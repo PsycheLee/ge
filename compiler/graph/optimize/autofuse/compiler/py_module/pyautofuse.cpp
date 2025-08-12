@@ -440,11 +440,13 @@ class CodeGen {
 
   static PyObject* device_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
   static PyObject* host_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
+  static PyObject* get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
 };
 
 PyMethodDef CodeGen::methods[] = {
   {"device_code_generator", reinterpret_cast<PyCFunction>(CodeGen::device_code_generator), METH_VARARGS | METH_KEYWORDS, nullptr},
   {"host_code_generator", reinterpret_cast<PyCFunction>(CodeGen::host_code_generator), METH_VARARGS | METH_KEYWORDS, nullptr},
+  {"get_kernel_and_json_generator", reinterpret_cast<PyCFunction>(CodeGen::get_kernel_and_json_generator), METH_VARARGS | METH_KEYWORDS, nullptr},
   {nullptr, nullptr, 0, nullptr}
 };
 
@@ -533,11 +535,9 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   PyObject *list_result_result = nullptr;
   PyObject *shape_info_obj = nullptr;
   PyObject *output_shape_obj = nullptr;
-  std::string tiling, infer_shape, get_kernel;
-  const char* kernel_path = nullptr;
-  const char* json_path = nullptr;
-  if (PyArg_ParseTuple(args, "OOOss", &list_result_result, &shape_info_obj,
-                       &output_shape_obj, &kernel_path, &json_path) == kPythonFail) {
+  std::string tiling;
+  std::string infer_shape;
+  if (PyArg_ParseTuple(args, "OOO", &list_result_result, &shape_info_obj, &output_shape_obj) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
   }
 
@@ -561,7 +561,6 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
     }
     tiling = self->codegen->GenerateTiling(fused_schedule_result->fused_schedule_result, symbol_source_info);
     infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
-    get_kernel = self->codegen->GenGetKernelAndJson(kernel_path, json_path);
     ret = ge::SUCCESS;
   } catch (const std::runtime_error &e) {
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
@@ -569,7 +568,28 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   GE_CHK_BOOL_RET_SPECIAL_STATUS(ret != ge::SUCCESS, PyErr_Format(PyExc_ValueError, "codegen generate host fail"),
                                  "codegen generate host fail");
 
-  return Py_BuildValue("sss", tiling.c_str(), infer_shape.c_str(), get_kernel.c_str());
+  return Py_BuildValue("ss", tiling.c_str(), infer_shape.c_str());
+}
+
+PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
+  (void)kwds;
+  auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
+  std::string get_kernel;
+  const char* kernel_path = nullptr;
+  const char* json_path = nullptr;
+  if (PyArg_ParseTuple(args, "ss", &kernel_path, &json_path) == kPythonFail) {
+    return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
+  }
+
+  ge::Status ret = ge::SUCCESS;
+  get_kernel = self->codegen->GenGetKernelAndJson(kernel_path, json_path);
+  if (get_kernel == "") {
+    ret = ge::FAILED;
+  }
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(ret != ge::SUCCESS, PyErr_Format(PyExc_ValueError, "codegen generate get_kernel fail"),
+                                 "codegen generate get_kernel fail");
+
+  return Py_BuildValue("s", get_kernel.c_str());
 }
 }
 

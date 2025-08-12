@@ -30,7 +30,7 @@ ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
 timestamp_list = []
 
 
-def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
+def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_compile):
     source = f"################ {kernel_name}.so ################\n"
 
     machine = platform.machine()
@@ -41,7 +41,8 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
     source += f"add_library({kernel_name} SHARED\n"
     source += f"    {asc_graph_name}_tiling_func.cpp\n"
     source += f"    {asc_graph_name}_infershape.cpp\n"
-    source += f"    {asc_graph_name}_get_kernel.cpp\n"
+    if is_last_compile:
+        source += f"    {asc_graph_name}_get_kernel.cpp\n"
     source += ")\n\n"
 
     source += f"target_compile_options({kernel_name} PRIVATE\n"
@@ -69,8 +70,8 @@ def generate_file(dst_dir, file_name, text):
         file.write(text)
 
 
-def ascbc_host_compile(graph_name, kernel_name, host_build_dir):
-    generate_cmake_lists(graph_name, kernel_name, host_build_dir)
+def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile):
+    generate_cmake_lists(graph_name, kernel_name, host_build_dir, is_last_compile)
     ori_directory = os.getcwd()
     # 切换到临时工作目录
     os.chdir(host_build_dir)
@@ -229,80 +230,79 @@ def static_shape_kernel_proc(kernel_src, temp_dir):
         file.write(code)
 
 
-def static_shape_compile(*args, temp_dir, params, graph_name, op_kernel_src):
+def static_shape_compile(kernel_name, temp_dir, graph_name):
     ori_directory = os.getcwd()
-    
-    cmake_command = ["cmake", "-S", ".", "-B", "./", "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++"]
-    make_command = ["make", "-C", "./", '-j']
-
-    force_unknown = params.get('force_unknown')
-    kernel_src = graph_name + "_op_kernel.cpp"
-    kernel_name = args[-1]
-    schedule_results = params['schedule_results']
-    input_num = schedule_results.get_input_num()
-    output_num = schedule_results.get_output_num()
-    kernel_build_dir = os.path.join(temp_dir, "device")
     host_build_dir = os.path.join(temp_dir, "host")
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, False)
+
+    kernel_src = graph_name + "_op_kernel.cpp"
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
 
-    if not force_unknown:
-        import ctypes
-        lib = ctypes.CDLL(host_so)
-        lib.AutofuseIsStaticShape.argtypes = []
-        lib.AutofuseIsStaticShape.restype = ctypes.c_bool
-        is_static = lib.AutofuseIsStaticShape()
-        if bool(is_static):
-            CommonUtility.print_compile_log("", f"static shape recompile", AscendCLogLevel.LOG_INFO)
-            ascendc_clean(temp_dir)
-            # 修改kernel文件
-            static_shape_kernel_proc(kernel_src, temp_dir)
-            lib.GenConstTilingData.argtypes = []
-            lib.GenConstTilingData.restype = ctypes.c_char_p
-            result = lib.GenConstTilingData(ctypes.c_char_p(None),
-                                            ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
-                                            ctypes.c_int(int(get_soc_spec('ub_size'))))
-            const_tiling_data = result.decode('utf-8')
-            tiling_data = os.path.join(temp_dir, "device", "autofuse_tiling_data.h")
-            tiling_data_bak = os.path.join(temp_dir, "device", "autofuse_tiling_data_bak.h")
-            # 备份原tilingdata文件
-            shutil.copy(tiling_data, tiling_data_bak)
-            with open(tiling_data, "w") as file:
-                file.write(const_tiling_data)
-            # 重新编译kernel文件
-            use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
-            enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
-            kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
-                input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir,
-                impl_mode=params.get('impl_mode'), use_list_tensor_desc=use_list_tensor_desc,
-                enable_parallel_compile=enable_parallel_compile)
-            # 重新编译host文件
-            shape_info = params.get('symbol_source_info')
-            output_symbol = json.loads(params.get('output_symbol_shape'))
-            code_gen = CodeGen()
-            tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(schedule_results,
-                shape_info, output_symbol, kernel_file, json_file)
-            # 重新生成get_kernel_src.cpp文件
-            generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
-            # 重新编译生成so
-            os.chdir(host_build_dir)
-            cmake_ret = subprocess.run(cmake_command, capture_output=True, text=True)
-            if cmake_ret.returncode != 0:
-                os.chdir(ori_directory)
-                CommonUtility.print_compile_log("", f"camke fail: {cmake_ret.stderr}", AscendCLogLevel.LOG_ERROR)
-                error_msg = f"execute cmake failed with return code {cmake_ret.returncode}\n"
-                error_msg += f"Standard Output:\n{cmake_ret.stdout}\n"
-                error_msg += f"Standard Error:\n{cmake_ret.stderr}\n"
-                raise Exception(error_msg)
-            make_ret = subprocess.run(make_command, capture_output=True, text=True)
-            if make_ret.returncode != 0:
-                os.chdir(ori_directory)
-                CommonUtility.print_compile_log("", f"make fail: {make_ret.stderr}", AscendCLogLevel.LOG_ERROR)
-                error_msg = f"execute cmake failed with return code {make_ret.returncode}\n"
-                error_msg += f"Standard Output:\n{make_ret.stdout}\n"
-                error_msg += f"Standard Error:\n{make_ret.stderr}\n"
-                raise Exception(error_msg)
-            # 回退到原始工作目录
-            os.chdir(ori_directory)
+    import ctypes
+    lib = ctypes.CDLL(host_so)
+
+    CommonUtility.print_compile_log("", f"static shape compile", AscendCLogLevel.LOG_INFO)
+    ascendc_clean(temp_dir)
+    # 修改kernel文件
+    static_shape_kernel_proc(kernel_src, temp_dir)
+    lib.GenConstTilingData.argtypes = []
+    lib.GenConstTilingData.restype = ctypes.c_char_p
+    result = lib.GenConstTilingData(ctypes.c_char_p(None),
+                                    ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
+                                    ctypes.c_int(int(get_soc_spec('ub_size'))))
+    const_tiling_data = result.decode('utf-8')
+    tiling_data = os.path.join(temp_dir, "device", "autofuse_tiling_data.h")
+    tiling_data_bak = os.path.join(temp_dir, "device", "autofuse_tiling_data_bak.h")
+    # 备份原tilingdata文件
+    shutil.copy(tiling_data, tiling_data_bak)
+    with open(tiling_data, "w") as file:
+        file.write(const_tiling_data)
+
+
+def is_static_compile(params, tiling_func_src):
+    import re
+    force_unknown = params.get('force_unknown')
+    if force_unknown:
+        return False;
+
+    static_shape = False;
+    pattern = r'AutofuseIsStaticShape\s*\(\s*\)\s*\{[^{}]*return\s+(true|false)\s*;'
+    match = re.search(pattern, tiling_func_src, re.IGNORECASE)
+    if match:
+        return_value = match.group(1).lower()
+        static_shape = (return_value == "true")
+    
+    return static_shape
+
+
+def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
+    #生成device代码
+    timestamp_set(True, graph_name, "GenDevice")
+    schedule_results = params['schedule_results']
+    tiling_data_src, op_kernel_src = code_gen.device_code_generator(schedule_results)
+    kernel_build_dir = os.path.join(temp_dir, "device")
+    generate_file(kernel_build_dir, "autofuse_tiling_data.h", tiling_data_src)
+    generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
+    timestamp_set(False, graph_name, "GenDevice")
+
+    #生成host代码
+    if not check_keys_in_dict(params, ['output_symbol_shape']):
+        CommonUtility.print_compile_log("", f"output_symbol_shape is not exist", AscendCLogLevel.LOG_ERROR)
+        raise Exception("An error occurred autofuse compile for check extra_params")
+    # output_symbol_shape stub
+    CommonUtility.print_compile_log("", f"params output_symbol_shape : {params['output_symbol_shape']}",
+                                    AscendCLogLevel.LOG_INFO)
+    timestamp_set(True, graph_name, "GenHost")
+    shape_info = params.get('symbol_source_info')
+    output_symbol = json.loads(params.get('output_symbol_shape'))
+    tiling_func_src, infershape_src = code_gen.host_code_generator(schedule_results, shape_info, output_symbol)
+    host_build_dir = os.path.join(temp_dir, "host")
+    generate_file(host_build_dir, "autofuse_tiling_data.h", tiling_data_src)
+    generate_file(host_build_dir, graph_name + "_tiling_func.cpp", tiling_func_src)
+    generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
+    timestamp_set(False, graph_name, "GenHost")
+
+    return op_kernel_src, tiling_func_src
 
 
 def asc_graph_compile(*args, temp_dir, params):
@@ -315,48 +315,43 @@ def asc_graph_compile(*args, temp_dir, params):
     kernel_name = args[-1]
     msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
-
-    timestamp_set(True, graph_name, "GenDevice")
     graph_name = camel_to_snake(graph_name)
     code_gen = CodeGen()
-    tiling_data_src, op_kernel_src = code_gen.device_code_generator(schedule_results)
+
     kernel_build_dir = os.path.join(temp_dir, "device")
     os.makedirs(kernel_build_dir, exist_ok=True)
+    host_build_dir = os.path.join(temp_dir, "host")
+    os.makedirs(host_build_dir, exist_ok=True)
+
+    #生成device和host代码
+    op_kernel_src, tiling_func_src = generate_device_and_host_code(graph_name=graph_name, temp_dir=temp_dir,
+        params=params, code_gen=code_gen)
+    static_compile_flag = is_static_compile(params, tiling_func_src)
+
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
-    generate_file(kernel_build_dir, "autofuse_tiling_data.h", tiling_data_src)
-    generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
-    timestamp_set(False, graph_name, "GenDevice")
+
+    #静态shape场景编译host so，并修改kernel代码和tiling_data代码
+    if static_compile_flag:
+        timestamp_set(True, graph_name, "CompileHost")
+        static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
+        timestamp_set(False, graph_name, "CompileHost", True)
+
+    #编译device代码
     timestamp_set(True, graph_name, "CompileDevice")
     kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
         input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'),
         use_list_tensor_desc=use_list_tensor_desc, enable_parallel_compile=enable_parallel_compile)
     timestamp_set(False, graph_name, "CompileDevice")
 
-    #编译host so
-    if not check_keys_in_dict(params, ['output_symbol_shape']):
-        CommonUtility.print_compile_log("", f"output_symbol_shape is not exist", AscendCLogLevel.LOG_ERROR)
-        raise Exception("An error occurred autofuse compile for check extra_params")
-    # output_symbol_shape stub
-    CommonUtility.print_compile_log("", f"params output_symbol_shape : {params['output_symbol_shape']}",
-                                    AscendCLogLevel.LOG_INFO)
-    timestamp_set(True, graph_name, "GenHost")
-    shape_info = params.get('symbol_source_info')
-    output_symbol = json.loads(params.get('output_symbol_shape'))
-    tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(schedule_results,
-        shape_info, output_symbol, kernel_file, json_file)
-    host_build_dir = os.path.join(temp_dir, "host")
-    os.makedirs(host_build_dir, exist_ok=True)
-    generate_file(host_build_dir, "autofuse_tiling_data.h", tiling_data_src)
-    generate_file(host_build_dir, graph_name + "_tiling_func.cpp", tiling_func_src)
-    generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
+    #生成get_kernel.cpp代码
+    timestamp_set(True, graph_name, "GenGetKernel")
+    get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
     generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
-    timestamp_set(False, graph_name, "GenHost")
-    timestamp_set(True, graph_name, "CompileHost")
-    ascbc_host_compile(graph_name, kernel_name, host_build_dir)
-    timestamp_set(False, graph_name, "CompileHost", True)
+    timestamp_set(True, graph_name, "GenGetKernel")
 
-    static_shape_compile(*args, temp_dir=temp_dir, params=params, graph_name=graph_name, op_kernel_src=op_kernel_src)
+    #重新编译host so
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, True)
 
     #拷贝so和json
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
