@@ -1577,10 +1577,16 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
   const uint32_t aicore_cnt_ini = platform_info.soc_info.ai_core_cnt;
   const uint32_t vec_core_cnt_ini = platform_info.soc_info.vector_core_cnt;
 
+  fe::PlatFormInfos platformInfos_device;
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(device_id, platformInfos_device) == 0,
+    "Get runtime platformInfos by device failed, deviceId = %d", device_id);
+
   if (UpdatePlatfromInfoWithRuntime(device_id, aicore_cnt_ini, vec_core_cnt_ini, platform_info,
     virtual_type) != SUCCESS) {
     return FAILED;
   }
+
+  GE_CHK_STATUS_RET(UpdatePlatfromInfoWithDevice(platformInfos_device, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
 
   GE_CHK_STATUS_RET(UpdatePlatfromInfoWithOption(options, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
 
@@ -1612,6 +1618,28 @@ Status ModelHelper::UpdatePlatfromInfoWithOption(std::map<std::string, std::stri
     platform_info.soc_info.ai_core_cnt, options));
   GE_CHK_STATUS_RET(UpdateCoreCountWithOption(kVectorcoreNum, kVectorcoreNum, vector_core_cnt_ini,
     platform_info.soc_info.vector_core_cnt, options));
+  return SUCCESS;
+}
+
+Status ModelHelper::UpdatePlatfromInfoWithDevice(fe::PlatFormInfos &platformInfos_device, const uint32_t ai_core_cnt_ini,
+  const uint32_t vector_core_cnt_ini, fe::PlatformInfo &platform_info) const {
+  const std::string soc_info_key = "SoCInfo";
+  const std::string aic_cnt_key = "ai_core_cnt";
+  const std::string vec_core_cnt_key = "vector_core_cnt";
+  const std::string enum_name_cube_num = "cube_num";
+  const std::string enum_name_vector_num = "vector_num";
+  std::map<std::string, std::string> res;
+
+  (void)platformInfos_device.GetPlatformResWithLock(soc_info_key, res);
+  std::string aicore_num_device = res[aic_cnt_key];
+  std::string vec_core_num_device = res[vec_core_cnt_key];
+  GELOGI("Get platform info from device, aicore_num: %s, vector_core_num: %s.",
+         aicore_num_device.c_str(), vec_core_num_device.c_str());
+
+  GE_CHK_STATUS_RET(UpdateCoreCountWithDevice(enum_name_cube_num, ai_core_cnt_ini, aicore_num_device,
+    platform_info.soc_info.ai_core_cnt));
+  GE_CHK_STATUS_RET(UpdateCoreCountWithDevice(enum_name_vector_num, vector_core_cnt_ini, vec_core_num_device,
+    platform_info.soc_info.vector_core_cnt));
   return SUCCESS;
 }
 
@@ -1792,6 +1820,22 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
     GELOGI("Change %s from platform %u to option %d.", key.c_str(), core_num_ini, core_num);
     platform_info_count = static_cast<uint32_t>(core_num);
   }
+  return SUCCESS;
+}
+
+Status ModelHelper::UpdateCoreCountWithDevice(const std::string &key, uint32_t core_num_ini,
+                                            const std::string &core_num_str, uint32_t &platform_info_count) const {
+  int32_t core_num = 0;
+  if (!core_num_str.empty()) {
+    GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(AICORE_NUM, core_num_str, core_num));
+  }
+
+  // rtsSetDeviceResLimit接口中value的类型是uint_32，所以不会出现小于0的情况，同时rts加了大于实际核数就报错的判断，因此这里不再做检查
+  if (core_num > 0 && static_cast<uint32_t>(core_num) < core_num_ini) {
+    GELOGI("Change %s from platform %u to device %d.", key.c_str(), core_num_ini, core_num);
+    platform_info_count = static_cast<uint32_t>(core_num);
+  }
+
   return SUCCESS;
 }
 
