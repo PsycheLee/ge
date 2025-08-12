@@ -6561,6 +6561,7 @@ TEST_F(GraphCompilerTest, Hccl_memcpy_pass_insert_assign_test)
 }
 
 TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock910B1>());
   char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
   (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
   char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
