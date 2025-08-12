@@ -60,12 +60,16 @@ class SuperKernelPass : public GraphPass {
 
  private:
   Status SelectFusionScope();
+  Status AutomaticSplitScope(const std::set<std::string> &no_fusion_scope,
+                             std::map<std::string, std::vector<int64_t>> &scope_cut_id);
 
   Status RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph) const;
+  Status ParseSuperKernelOptions(const std::string &super_kernel_scope, const std::string &super_kernel_options);
 
   std::map<std::string, std::vector<NodePtr>> ori_super_nodes_;
   std::map<std::string, std::map<int64_t, std::vector<size_t>>> ori_super_nodes_id_;
   std::map<int64_t, std::vector<NodePtr>> ori_stream_ordered_nodes_;
+  std::map<std::string, std::string> super_kernel_scope_options_;
 };
 
 class SuperKernelScope {

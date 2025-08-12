@@ -1525,6 +1525,47 @@ TEST_F(GraphCompilerTest, test_build_super_kernel) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+TEST_F(GraphCompilerTest, test_build_super_kernel_strict_check) {
+  MockAIcoreEngineEnGenerateTask();
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
+      .Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+
+  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+
+  auto relu = OP_CFG(RELU).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
+      .Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
+    CHAIN(NODE("add_2", add2)->EDGE(0, 0)->NODE("relu", relu));
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto add1_node = compute_graph->FindNode("add_1");
+  EXPECT_NE(add1_node, nullptr);
+  AttrUtils::SetStr(add1_node->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=abort");
+  auto relu_node = compute_graph->FindNode("relu");
+  EXPECT_NE(relu_node, nullptr);
+  AttrUtils::SetStr(relu_node->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=abort");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.CompileGraph(1);
+  EXPECT_NE(ret, SUCCESS);
+  AttrUtils::SetStr(add1_node->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
+  AttrUtils::SetStr(relu_node->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
+  ret = session.CompileGraph(1);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
 TEST_F(GraphCompilerTest, test_build_select_sk_non_hccl_stream) {
   dlog_setlevel(1,1,0);
   MockAIcoreEngineEnGenerateTask();
