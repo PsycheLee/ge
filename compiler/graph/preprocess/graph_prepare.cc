@@ -2002,8 +2002,6 @@ Status GraphPrepare::PrepareInit(const GraphNodePtr &graph_node, uint64_t sessio
   GE_CHECK_NOTNULL(compute_graph);
 
   PP_RUN("Init", Init, const_graph, session_id, graph_rebuild_state_ctrl, resource_context_mgr);
-  PP_RUN("SetRtContext", RtContextUtil::GetInstance().SetRtContext, session_id, compute_graph->GetGraphID(),
-                         GetContext().DeviceId(), RT_CTX_GEN_MODE, rtContext_t());
   return SUCCESS;
 }
 

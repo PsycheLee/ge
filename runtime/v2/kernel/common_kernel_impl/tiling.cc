@@ -464,15 +464,7 @@ std::vector<std::string> PrintTilingData(const KernelContext *context) {
       ss << "Tiling cache status: disabled, ";
     } else if (args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kMissed ||
                args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kHit) {
-      const auto cacheable_fwk_data =
-          context->GetInputPointer<CacheableTilingFwkData>(context->GetInputNum() - kFwkDataOffset);
-      if (cacheable_fwk_data != nullptr &&
-          cacheable_fwk_data->build_tiling_cache_key_func_name != nullptr) {
-        ss << "Symbol Tiling ";
-      } else {
-        ss << "Tiling ";
-      }
-      ss << "cache status: "
+      ss << "Tiling cache status: "
          << (args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kMissed ? "missed" : "hit")
          << ", ";
     }
@@ -712,6 +704,9 @@ ge::graphStatus FormatArgsException(KernelContext *context, const size_t fixed_i
   GE_ASSERT_SUCCESS(DfxUpdateTensorSizeAndShape(context, dump_addr, args_size_num, workspace_num, *args_idx_to_io_idx));
 
   if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
+    const auto &tiling_data = launch_arg->GetTilingData();
+    GELOGI("[TilingAppendDfxInfo] capacity: %zu, data size: %zu, args size: %zu, workspace size: %zu, shape size: %zu",
+           tiling_data.GetCapacity(), tiling_data.GetDataSize(), args_size_num, workspace_num, shape_size_num);
     for (size_t i = 0U; i < (args_size_num + workspace_num); i++) {
       GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%llu], atomic index[%llu]", i, *(dump_addr + i), atomic_index);
     }
@@ -771,7 +766,8 @@ ge::graphStatus TilingAppendMemcheckInfo(KernelContext *context, const size_t fi
 
 ge::graphStatus TilingAppendAtomicIndex(TilingData &tiling_data, const int64_t &atomic_index) {
   int64_t *append_atomic_index_ptr = ge::PtrToPtr<void, int64_t>(tiling_data.Expand(sizeof(int64_t)));
-  GE_ASSERT_NOTNULL(append_atomic_index_ptr);
+  GE_ASSERT_NOTNULL(append_atomic_index_ptr, "Append atomic_index failed, tilingData size=%zu, capacity=%zu",
+                    tiling_data.GetDataSize(), tiling_data.GetCapacity());
   append_atomic_index_ptr[0] = atomic_index;
   return ge::GRAPH_SUCCESS;
 }

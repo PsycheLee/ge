@@ -18,7 +18,7 @@
 #include "common/checker.h"
 #include "executor/cpu_sched_model.h"
 #include "executor/cpu_id_resource_manager.h"
-#include "exec_runtime/deploy/model_events_builder.h"
+#include "model_events_builder.h"
 #include "executor/dynamic_model_executor.h"
 #include "executor/sched_task_info.h"
 

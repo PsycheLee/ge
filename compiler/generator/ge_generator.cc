@@ -647,19 +647,6 @@ Status GeGenerator::GenerateModel(const Graph &graph, const std::string &file_na
                                   const std::vector<GeTensor> &inputs,
                                   ModelBufferData &model, bool is_offline,
                                   OfflineModelFormat om_format) {
-  rtContext_t ctx = nullptr;
-  auto rt = rtCtxGetCurrent(&ctx);
-  if (rt != RT_ERROR_NONE) {
-    GELOGD("Current ctx is null.");
-    ctx = nullptr;
-  }
-  std::function<void()> callback = [&ctx]() {
-    if (ctx != nullptr) {
-      (void)rtCtxSetCurrent(ctx);
-    }
-  };
-  GE_MAKE_GUARD(restore, callback);
-
   FlowModelPtr flow_model = nullptr;
   GE_CHECK_NOTNULL_EXEC(impl_, return PARAM_INVALID);
   impl_->is_offline_ = is_offline;

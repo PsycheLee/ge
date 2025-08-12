@@ -14,8 +14,7 @@
 #include "ge/ge_api_error_codes.h"
 #include "common/model/ge_root_model.h"
 #include "executor/ge_executor.h"
-#include "exec_runtime/deploy/model_events_builder.h"
-
+#include "model_events_builder.h"
 
 namespace ge {
 class ServerModelExecutor {

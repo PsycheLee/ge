@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "exec_runtime/deploy/model_events_builder.h"
+#include "dflow/deployer/executor/model_events_builder.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace std;

@@ -92,7 +92,7 @@
 
 #include "dflow/compiler/udf/udf_process_node_engine.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
-#include "exec_runtime/deploy/model_events_builder.h"
+#include "dflow/deployer/executor/model_events_builder.h"
 #include "external/flow_graph/data_flow.h"
 #include "proto/dflow.pb.h"
 #include "faker/ge_model_builder.h"

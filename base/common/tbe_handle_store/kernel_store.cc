@@ -75,10 +75,6 @@ bool KernelStore::Build() {
 
 bool KernelStore::PreBuild() {
   GELOGD("PreBuild set soc version and context");
-  rtContext_t rt_context;
-  GE_CHK_RT_RET(rtCtxCreate(&rt_context, RT_CTX_GEN_MODE, 0));
-  GE_CHK_RT_RET(rtCtxSetCurrent(rt_context));
-
   pre_buffer_.clear();
   size_t buff_size = 0U;
   for (const auto &item : kernels_) {

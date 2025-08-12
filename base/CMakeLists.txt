@@ -130,7 +130,6 @@ set(SRC_BASE_LIST
     "common/profiling/device_memory_recorder.cc"
     "common/dump/global_dumper.cc"
     "exec_runtime/deploy/deploy_planner.cc"
-    "exec_runtime/deploy/model_events_builder.cc"
     "exec_runtime/execution_runtime.cc"
     "common/profiling/profiling_definitions.cc"
     "common/op_so_store/op_so_store.cc"
