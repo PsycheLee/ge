@@ -60,9 +60,6 @@ class GraphLoader {
                                 const int64_t die_id = std::numeric_limits<int64_t>::max(),
                                 const rtStream_t stream = nullptr);
 
-  static Status MultiLoadModelOnline(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
-                                     const std::vector<NamedAttrs> &deploy_info);
-
   static Status GetModelDescInfoFromMem(const ModelData &model_data, ModelInOutInfo &info);
 
   static Status GetRuntimeModelId(const uint32_t model_id, uint32_t &model_runtime_id);

@@ -70,79 +70,6 @@ Status GraphExecutor::PrepareInputOutputData(const std::vector<GeTensor> &input_
   return SUCCESS;
 }
 
-Status GraphExecutor::SyncMultiExecuteModel(const GeRootModelPtr &ge_root_model,
-                                            const std::vector<GeTensor> &input_tensor,
-                                            std::vector<GeTensor> &output_tensor) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
-  GE_CHECK_NOTNULL(ge_root_model);
-  const auto root_graph = ge_root_model->GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
-  std::vector<NamedAttrs> deploy_info;
-  if ((!AttrUtils::GetListNamedAttrs(root_graph, ATTR_NAME_DEPLOY_INFO, deploy_info)) || deploy_info.empty()) {
-    REPORT_CALL_ERROR("E19999", "Sync execute model fail, graph %s has invalid deploy attr %s",
-                      root_graph->GetName().c_str(), ATTR_NAME_DEPLOY_INFO.c_str());
-    GELOGE(FAILED, "[SyncMultiExecuteModel] graph %s has invalid deploy attr %s", root_graph->GetName().c_str(),
-           ATTR_NAME_DEPLOY_INFO.c_str());
-    return FAILED;
-  }
-
-  const auto &model = ModelManager::GetInstance().GetModel(GetExecuteModelId(ge_root_model));
-  GE_CHECK_NOTNULL(model);
-  const uint32_t device_id = model->GetDeviceId();
-  std::vector<size_t> deploy_id;
-  const auto thread_instances_size = ModelUtils::GetDeployNum(ge_root_model, deploy_id, device_id);
-  const auto model_ids = ge_root_model->GetAllModelId();
-  if (model_ids.size() != thread_instances_size) {
-    GELOGE(FAILED,
-           "[SyncMultiExecuteModel] something wrong, attr deploy numbers %zu should be equal to loaded models %zu",
-           thread_instances_size, model_ids.size());
-    return FAILED;
-  }
-
-  ThreadPool executor("ge_exmdlsy", static_cast<uint32_t>(thread_instances_size), false);
-  std::vector<std::future<Status>> vector_future;
-  std::vector<std::vector<GeTensor>> graph_inputs;
-  graph_inputs.reserve(thread_instances_size);
-  std::vector<std::vector<GeTensor>> output_tensor_no_use(thread_instances_size);
-  for (size_t i = 0UL; i < thread_instances_size; ++i) {
-    std::vector<GeTensorPtr> attr_inputs;
-    graph_inputs.push_back(input_tensor);
-    if (AttrUtils::MutableListTensor(deploy_info[i], ATTR_NAME_DEPLOY_GRAPH_INPUTS, attr_inputs)) {
-      for (const auto &ge_tensor_ptr : attr_inputs) {
-        graph_inputs[i].push_back(*ge_tensor_ptr);
-      }
-    }
-    SyncExecuteModelFunc execute_model_func(&GraphExecutor::SyncExecuteModel);
-    std::future<Status> f;
-    bool need_return_result = false;
-    if ((AttrUtils::GetBool(deploy_info[i], ATTR_NAME_DEPLOY_NEED_RETURN_RESULT, need_return_result) &&
-        need_return_result)) {
-      GELOGI("[SyncMultiExecuteModel] model[%u] will return result.", model_ids[i]);
-      f = executor.commit(execute_model_func, this, model_ids[i], cref(graph_inputs[i]),
-                          ref(output_tensor), ErrorManager::GetInstance().GetErrorManagerContext());
-    } else {
-      f = executor.commit(execute_model_func, this, model_ids[i], cref(graph_inputs[i]),
-                          ref(output_tensor_no_use[i]), ErrorManager::GetInstance().GetErrorManagerContext());
-    }
-    if (!f.valid()) {
-      GELOGE(FAILED, "[Call][Commit] failed, Future is invalid");
-      return FAILED;
-    }
-    vector_future.emplace_back(std::move(f));
-  }
-
-  Status last_status = SUCCESS;
-  for (size_t i = 0UL; i < vector_future.size(); ++i) {
-    const Status ret_status = vector_future[i].get();
-    if (ret_status != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", " Execute multi model %zu  failed", i);
-      GELOGE(ret_status, "[SyncMultiExecuteModel] Execute multi model[%zu] failed", i);
-      last_status = ret_status;
-    }
-  }
-  return last_status;
-}
-
 Status GraphExecutor::SyncExecuteModel(const uint32_t model_id, const std::vector<GeTensor> &input_tensor,
                                        std::vector<GeTensor> &output_tensor,
                                        const error_message::Context &error_context) const {
@@ -183,14 +110,9 @@ Status GraphExecutor::ExecuteGraph(const GraphId graph_id, const GeRootModelPtr 
                                    const std::vector<GeTensor> &input_tensor, std::vector<GeTensor> &output_tensor) {
   GE_CHECK_NOTNULL(ge_root_model);
   GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
-  std::vector<NamedAttrs> deploy_info;
   Status ret = SUCCESS;
-  if (AttrUtils::GetListNamedAttrs(ge_root_model->GetRootGraph(), ATTR_NAME_DEPLOY_INFO, deploy_info)) {
-    ret = SyncMultiExecuteModel(ge_root_model, input_tensor, output_tensor);
-  } else {
-    ret = SyncExecuteModel(ge_root_model->GetModelId(), input_tensor, output_tensor,
-                           ErrorManager::GetInstance().GetErrorManagerContext());
-  }
+  ret = SyncExecuteModel(ge_root_model->GetModelId(), input_tensor, output_tensor,
+                         ErrorManager::GetInstance().GetErrorManagerContext());
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_SYNC_MODEL_FAILED, "[SyncExecute][Model] Error! graph id:%u", graph_id);
     return GE_GRAPH_SYNC_MODEL_FAILED;
@@ -203,14 +125,9 @@ Status GraphExecutor::ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, con
   GELOGI("[GraphExecutor] Start to async execute graph, graph_id=%u", graph_id);
   GE_CHECK_NOTNULL(ge_root_model);
   GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
-  std::vector<NamedAttrs> deploy_info;
   Status ret = SUCCESS;
-  if (AttrUtils::GetListNamedAttrs(ge_root_model->GetRootGraph(), ATTR_NAME_DEPLOY_INFO, deploy_info)) {
-    ret = AsyncMultiExecuteModel(ge_root_model, args->input_tensor, args->callback);
-  } else {
-    ret = AsyncExecuteModelArgsPtr(ge_root_model, GetExecuteModelId(ge_root_model), args,
-                                   ErrorManager::GetInstance().GetErrorManagerContext());
-  }
+  ret = AsyncExecuteModelArgsPtr(ge_root_model, GetExecuteModelId(ge_root_model), args,
+                                 ErrorManager::GetInstance().GetErrorManagerContext());
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_SYNC_MODEL_FAILED, "[AsyncExecute][Model] Error! graph id:%u", graph_id);
     return GE_GRAPH_SYNC_MODEL_FAILED;
@@ -226,14 +143,9 @@ Status GraphExecutor::ExecuteGraphAsync(const GraphId graph_id, const GeRootMode
   GELOGI("[GraphExecutor] Start to async execute graph, graph_id=%u", graph_id);
   GE_CHECK_NOTNULL(ge_root_model);
   GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
-  std::vector<NamedAttrs> deploy_info;
   Status ret = SUCCESS;
-  if (AttrUtils::GetListNamedAttrs(ge_root_model->GetRootGraph(), ATTR_NAME_DEPLOY_INFO, deploy_info)) {
-    ret = AsyncMultiExecuteModel(ge_root_model, input_tensor, callback);
-  } else {
-    ret = AsyncExecuteModel(ge_root_model, GetExecuteModelId(ge_root_model), input_tensor,
-                            ErrorManager::GetInstance().GetErrorManagerContext(), callback);
-  }
+  ret = AsyncExecuteModel(ge_root_model, GetExecuteModelId(ge_root_model), input_tensor,
+                          ErrorManager::GetInstance().GetErrorManagerContext(), callback);
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_SYNC_MODEL_FAILED, "[AsyncExecute][Model] Error! graph id:%u", graph_id);
     return GE_GRAPH_SYNC_MODEL_FAILED;
@@ -294,79 +206,6 @@ uint32_t GraphExecutor::GetExecuteModelId(const GeRootModelPtr &ge_root_model) {
     }
   }
   return ret_model_id;
-}
-
-Status GraphExecutor::AsyncMultiExecuteModel(const GeRootModelPtr &ge_root_model, const std::vector<Tensor> &inputs,
-                                             const RunAsyncCallback &callback) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
-  // get deploy number of model instance
-  GE_CHECK_NOTNULL(ge_root_model);
-  const auto root_graph = ge_root_model->GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
-  std::vector<NamedAttrs> deploy_info;
-  if ((!AttrUtils::GetListNamedAttrs(root_graph, ATTR_NAME_DEPLOY_INFO, deploy_info)) || deploy_info.empty()) {
-    REPORT_CALL_ERROR("E19999", "Async execute model fail, graph %s has invalid deploy attr %s",
-                      root_graph->GetName().c_str(), ATTR_NAME_DEPLOY_INFO.c_str());
-    GELOGE(FAILED, "[AsyncMultiExecuteModel] graph %s has invalid deploy attr %s", root_graph->GetName().c_str(),
-           ATTR_NAME_DEPLOY_INFO.c_str());
-    return FAILED;
-  }
-
-  const auto &model = ModelManager::GetInstance().GetModel(GetExecuteModelId(ge_root_model));
-  GE_CHECK_NOTNULL(model);
-  const uint32_t device_id = model->GetDeviceId();
-  std::vector<size_t> deploy_id;
-  const auto thread_instances_size = ModelUtils::GetDeployNum(ge_root_model, deploy_id, device_id);
-  const auto model_ids = ge_root_model->GetAllModelId();
-  if (model_ids.size() != thread_instances_size) {
-    GELOGE(FAILED,
-           "[AsyncMultiExecuteModel] something wrong, attr deploy numbers %zu should be equal to loaded models %zu",
-           thread_instances_size, model_ids.size());
-    return FAILED;
-  }
-
-  ThreadPool executor("ge_exmdlasy", static_cast<uint32_t>(thread_instances_size), false);
-  std::vector<std::future<Status>> vector_future;
-  std::vector<std::vector<Tensor>> graph_inputs;
-  graph_inputs.reserve(thread_instances_size);
-  for (size_t i = 0U; i < thread_instances_size; ++i) {
-    graph_inputs.push_back(inputs);
-    std::vector<GeTensorPtr> attr_inputs;
-    if (AttrUtils::MutableListTensor(deploy_info[i], ATTR_NAME_DEPLOY_GRAPH_INPUTS, attr_inputs)) {
-      for (const auto &ge_tensor_ptr : attr_inputs) {
-        graph_inputs[i].push_back(TensorAdapter::AsTensor(*ge_tensor_ptr));
-      }
-    }
-    AsyncExecuteModelFunc execute_model_func(&GraphExecutor::AsyncExecuteModel);
-    std::future<Status> f;
-    bool need_return_result = false;
-    if ((AttrUtils::GetBool(deploy_info[i], ATTR_NAME_DEPLOY_NEED_RETURN_RESULT, need_return_result) &&
-        need_return_result)) {
-      f = executor.commit(execute_model_func, this, ge_root_model, model_ids[i], cref(graph_inputs[i]),
-                          ErrorManager::GetInstance().GetErrorManagerContext(), cref(callback));
-    } else {
-      const RunAsyncCallback callback_stub = [](Status status, std::vector<Tensor> &tensors) {
-        (void)status;
-        (void)tensors;
-      };
-      f = executor.commit(execute_model_func, this, ge_root_model, model_ids[i], cref(graph_inputs[i]),
-                          ErrorManager::GetInstance().GetErrorManagerContext(), cref(callback_stub));
-    }
-    if (!f.valid()) {
-      GELOGE(FAILED, "[Call][Commit] failed, Future is invalid");
-      return FAILED;
-    }
-    vector_future.emplace_back(std::move(f));
-  }
-  for (size_t i = 0U; i < vector_future.size(); ++i) {
-    const Status ret_status = vector_future[i].get();
-    if (ret_status != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", " Execute multi model %zu  failed", i);
-      GELOGE(ret_status, "[AsyncMultiExecuteModel] Execute multi model[%zu] failed", i);
-      return ret_status;
-    }
-  }
-  return SUCCESS;
 }
 
 Status GraphExecutor::AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_model, const uint32_t model_id,

@@ -255,20 +255,6 @@ TEST_F(UtestModelHelper, GetModelNameFromMergedGraphName)
   graph->SetName("graph_1");
   EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
   EXPECT_EQ(model_name, "graph");
-
-  std::string process_node_engine_id = "NPU";
-  graph->SetName("graph_" + process_node_engine_id);
-  (void)ge::AttrUtils::SetStr(graph, ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, process_node_engine_id);
-  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
-  EXPECT_EQ(model_name, "graph");
-
-  graph->SetName("graph_" + process_node_engine_id + "_1");
-  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
-  EXPECT_EQ(model_name, "graph");
-
-  graph->SetName("graph_NPU_" + process_node_engine_id + "_1");
-  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
-  EXPECT_EQ(model_name, "graph_NPU");
 }
 
 TEST_F(UtestModelHelper, SaveModelIntroduction) {

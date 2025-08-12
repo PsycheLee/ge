@@ -232,13 +232,6 @@ class ModelUtils {
   /// @return Status
   static Status ResetDevice(const uint32_t device_id);
 
-  /// @ingroup ge
-  /// @brief Get deploy number.
-  /// @return size_t
-  static size_t GetDeployNum(const GeRootModelPtr &ge_root_model,
-                             std::vector<size_t> &deploy_id,
-                             const uint32_t device_id);
-
   static bool IsReuseZeroCopyMemory();
   static bool IsGeUseExtendSizeMemory(bool dynamic_graph = false);
   static vector_bit_t GetInputTensorNeedRawData(const OpDescPtr &op_desc);

@@ -1463,15 +1463,6 @@ Status ModelHelper::GetModelNameFromMergedGraphName(const ComputeGraphPtr &compu
     end_position = graph_name.find_last_of('_');
   }
   model_name = graph_name.substr(start_position, end_position);
-  std::string pne_id;
-  (void)AttrUtils::GetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
-  if ((!pne_id.empty()) && (model_name.length() > pne_id.length())) {
-    pne_id = "_" + pne_id;
-    const std::string end_name = model_name.substr(model_name.length() - pne_id.length(), model_name.length());
-    if (end_name == pne_id) {
-      model_name = model_name.substr(start_position, model_name.length() - pne_id.length());
-    }
-  }
   if (model_name.empty()) {
     GELOGW("Get model_name unsuccessful, check params --output");
     return FAILED;

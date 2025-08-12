@@ -750,14 +750,9 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
     }
 
     GE_TIMESTAMP_START(LoadModelOnline);
-    std::vector<NamedAttrs> deploy_info;
-    if (AttrUtils::GetListNamedAttrs(root_graph, ATTR_NAME_DEPLOY_INFO, deploy_info) && (!deploy_info.empty())) {
-      ret = GraphLoader::MultiLoadModelOnline(ge_root_model, graph_node, deploy_info);
-    } else {
-      ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, GetContext().DeviceId(),
-                                         ErrorManager::GetInstance().GetErrorManagerContext(),
-                                         std::numeric_limits<int64_t>::max(), stream);
-    }
+    ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, GetContext().DeviceId(),
+                                       ErrorManager::GetInstance().GetErrorManagerContext(),
+                                       std::numeric_limits<int64_t>::max(), stream);
     GE_TIMESTAMP_EVENT_END(LoadModelOnline, "GraphLoader::LoadModelOnline");
   }
   if (ret != SUCCESS) {
