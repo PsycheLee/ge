@@ -4889,6 +4889,60 @@ TEST_F(UTEST_FE_TRANSOP_INSERT, merge_two_tansposed_case7) {
   EXPECT_EQ(transpose_count, 0);
 }
 
+TEST_F(UTEST_FE_TRANSOP_INSERT, merge_two_tansposed_case8) {
+  vector<int64_t> dims1 = {4,8,1,8,8};
+  vector<int64_t> dims2 = {4,8,8,1,8};
+  ge::GeShape shape1(dims1);
+  ge::GeShape shape2(dims2);
+  ge::GeTensorDesc tensor_desc1(shape1, ge::FORMAT_ND, ge::DT_FLOAT);
+  tensor_desc1.SetOriginFormat(ge::FORMAT_ND);
+  tensor_desc1.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc1.SetOriginShape(shape1);
+
+  ge::GeTensorDesc tensor_desc2(shape2, ge::FORMAT_ND, ge::DT_FLOAT);
+  tensor_desc2.SetOriginFormat(ge::FORMAT_ND);
+  tensor_desc2.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc2.SetOriginShape(shape2);
+
+  ge::OpDescPtr data_op = std::make_shared<ge::OpDesc>("data", "Data");
+  ge::OpDescPtr transpose1_op = std::make_shared<ge::OpDesc>("transpose1", TRANSPOSE);
+  ge::OpDescPtr transpose2_op = std::make_shared<ge::OpDesc>("transpose2", TRANSPOSE);
+  ge::OpDescPtr netout_op = std::make_shared<ge::OpDesc>("nteout", "NetOutput");
+
+  data_op->AddOutputDesc(tensor_desc1);
+  transpose1_op->AddInputDesc("x", tensor_desc1);
+  transpose1_op->AddOutputDesc(tensor_desc2);
+  transpose2_op->AddInputDesc("x", tensor_desc2);
+  transpose2_op->AddOutputDesc(tensor_desc1);
+  netout_op->AddInputDesc(tensor_desc1);
+
+  ge::GeTensorDesc outTensor1(ge::GeShape({5}), ge::FORMAT_ND, ge::DT_INT32);
+  transpose1_op->AddInputDesc("perm", outTensor1);
+  transpose2_op->AddInputDesc("perm", outTensor1);
+  ge::GeTensorPtr const_out_tenosr1 = nullptr;
+  const_out_tenosr1 = std::make_shared<ge::GeTensor>(outTensor1);
+  vector<int32_t> perm_vec1 = {0,1,3,2,4};
+  const_out_tenosr1->SetData(reinterpret_cast<uint8_t *>(perm_vec1.data()), perm_vec1.size() * sizeof(int32_t));
+  ge::OpDescPtr outOpDesc1 = ge::OpDescUtils::CreateConstOp(const_out_tenosr1);
+
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  ge::NodePtr data_node = graph->AddNode(data_op);
+  ge::NodePtr constNode1 = graph->AddNode(outOpDesc1);
+  ge::NodePtr transpose1_node = graph->AddNode(transpose1_op);
+  ge::NodePtr transpose2_node = graph->AddNode(transpose2_op);
+  ge::NodePtr netout_node = graph->AddNode(netout_op);
+  GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), transpose1_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(constNode1->GetOutDataAnchor(0), transpose1_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(transpose1_node->GetOutDataAnchor(0), transpose2_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(constNode1->GetOutDataAnchor(0), transpose2_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(transpose2_node->GetOutDataAnchor(0), netout_node->GetInDataAnchor(0));
+
+  GraphUtils::RemoveJustNode(graph, constNode1);
+
+  TransNodeMerging trans_op_merger;
+  EXPECT_EQ(trans_op_merger.MergeAllTransOps(*(graph.get()), {}, false), fe::FAILED);
+}
+
 TEST_F(UTEST_FE_TRANSOP_INSERT, stable_toposorting_of_insert_node)
 {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
