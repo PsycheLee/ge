@@ -14,7 +14,6 @@
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/thread_pool.h"
 #include "deploy/deployer/heterogeneous_model_deployer.h"
-#include "deploy/flowrm/flow_route_planner.h"
 #include "deploy/flowrm/network_manager.h"
 #include "deploy/flowrm/heterogeneous_exchange_deployer.h"
 #include "deploy/flowrm/cluster/flow_cluster_manager.h"
@@ -22,7 +21,6 @@
 #include "deploy/resource/heterogeneous_deploy_planner.h"
 #include "deploy/resource/deployer_port_distributor.h"
 #include "exec_runtime/execution_runtime.h"
-#include "deploy/heterogeneous_execution_runtime.h"
 #include "graph/ge_context.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
@@ -31,7 +29,6 @@
 #include "common/config/configurations.h"
 #include "deploy/model_send/flow_model_sender.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
-#include "deploy/flowrm/cluster/flow_cluster_manager.h"
 #include "deploy/deployer/deployer_authentication.h"
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "common/utils/memory_statistic_manager.h"
@@ -153,7 +150,7 @@ Status MasterModelDeployer::Initialize(const std::map<std::string, std::string> 
   return SUCCESS;
 }
 
-Status MasterModelDeployer::PrepareFlowGwInfos(std::string rank_table_str,
+Status MasterModelDeployer::PrepareFlowGwInfos(const std::string &rank_table_str,
                                                std::map<std::string, DeployFlowGwInfo> &deploy_flowgw_infos) const {
   const auto &devices = ResourceManager::GetInstance().GetDeviceInfoList();
   std::string profiling_on_str = "0";
@@ -361,17 +358,7 @@ Status MasterModelDeployer::DeployStateUpdate(DeployState &deploy_state, uint32_
   return SUCCESS;
 }
 
-bool MasterModelDeployer::EverDeployedModel() const {
-  return ever_deployed_model_;
-}
-
-Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model,
-                                        const std::vector<uint32_t> &input_queue_ids,
-                                        const std::vector<uint32_t> &output_queue_ids,
-                                        DeployResult &deploy_result) {
-  (void)input_queue_ids;
-  (void)output_queue_ids;
-  ever_deployed_model_.store(true);
+Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model, DeployResult &deploy_result) {
   GE_TIMESTAMP_START(DeployMallocTrim);
   // to avoid memory fragment and ensure optimal deployment performance, use malloc_trim to back free stack to system
   (void)malloc_trim(0);

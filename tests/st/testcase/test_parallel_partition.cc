@@ -535,8 +535,7 @@ class RuntimeMock : public RuntimeStub {
 
 void MockModelDeployerFunction() {
   auto mock_deploy_model =
-    [](const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
-       const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result) -> Status {
+    [](const FlowModelPtr &flow_model, DeployResult &deploy_result) -> Status {
     if (flow_model->GetRootGraph()->GetName().find("init_var_graph") != std::string::npos) {
       deploy_result.input_queue_attrs = {{1, 0, 0}};
     }

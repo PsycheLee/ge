@@ -32,13 +32,8 @@ class MasterModelDeployer : public ModelDeployer {
 
   Status Finalize();
 
-  Status DeployModel(const FlowModelPtr &flow_model,
-                     const std::vector<uint32_t> &input_queue_ids,
-                     const std::vector<uint32_t> &output_queue_ids,
-                     DeployResult &deploy_result) override;
+  Status DeployModel(const FlowModelPtr &flow_model, DeployResult &deploy_result) override;
   Status Undeploy(const uint32_t model_id) override;
-
-  bool EverDeployedModel() const override;
 
   Status UpdateProfilingInfo(const bool is_prof_start) override;
 
@@ -79,7 +74,7 @@ class MasterModelDeployer : public ModelDeployer {
                                      DeployResult &deploy_result);
   static void UndeployModel(DeployedModel &deployed_model);
   Status InitFlowGwInfo(DeployState &deploy_state);
-  Status PrepareFlowGwInfos(std::string rank_table_str,
+  Status PrepareFlowGwInfos(const std::string &rank_table_str,
                             std::map<std::string, DeployFlowGwInfo> &deploy_flowgw_infos) const;
   Status InitProcessResourceRequest(const DeployFlowGwInfo &flowgw_info) const;
   int32_t GetRankTableOrder();
@@ -112,7 +107,6 @@ class MasterModelDeployer : public ModelDeployer {
   bool flow_gw_inited_ = false;
   mutable std::mutex mu_for_init_;
   AbnormalStatusHandler abnormal_status_handler_;
-  std::atomic_bool ever_deployed_model_{false};
 };
 }  // namespace ge
 #endif  // RUNTIME_DEPLOY_HETEROGENEOUS_MODEL_DEPLOYER_H_

@@ -738,9 +738,6 @@ class ExchangeServiceMock : public ExchangeService {
   Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout){
     return 0;
   }
-  Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
-    return 0;
-  }
 
   MOCK_METHOD4(DequeueTensor, Status(int32_t, uint32_t, GeTensor & , ExchangeService::ControlInfo &));
   MOCK_METHOD4(DequeueMbuf, Status(int32_t, uint32_t, rtMbufPtr_t *, int32_t));
@@ -759,8 +756,7 @@ class ExchangeServiceMock : public ExchangeService {
 #include "dflow/flow_graph/data_flow_attr_define.h"
 class ModelDeployerMock : public ModelDeployer {
  public:
-  Status DeployModel(const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
-                     const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result) override {
+  Status DeployModel(const FlowModelPtr &flow_model, DeployResult &deploy_result) override {
     deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
     deploy_result.output_queue_attrs = {{4, 0, 0}, {5, 0, 0}};
     GetModelInputAlignAttrs(flow_model->GetRootGraph(), deploy_result.input_align_attrs);

@@ -2715,7 +2715,7 @@ Status ModelManager::LoadAsHeterogeneousModel(const uint32_t model_id,
   GE_CHECK_NOTNULL(execution_runtime);
   auto &model_deployer = execution_runtime->GetModelDeployer();
   DeployResult deploy_result;
-  GE_CHK_STATUS_RET_NOLOG(model_deployer.DeployModel(flow_model, {}, {}, deploy_result));
+  GE_CHK_STATUS_RET_NOLOG(model_deployer.DeployModel(flow_model, deploy_result));
   auto executor = MakeShared<HeterogeneousModelExecutor>(flow_model, deploy_result);
   GE_CHECK_NOTNULL(executor);
   executor->SetModelId(model_id);

@@ -158,9 +158,6 @@ class InnerProcessMsgForwardingTest : public testing::Test {
     Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
       return SUCCESS;
     }
-    Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
-      return SUCCESS;
-    }
     Status DestroyQueue(int32_t device_id, uint32_t queue_id) override {
       return SUCCESS;
     }
@@ -171,8 +168,6 @@ class InnerProcessMsgForwardingTest : public testing::Test {
   class MockModelDeployer : public ModelDeployer {
    public:
     Status DeployModel(const FlowModelPtr &flow_model,
-                       const vector<uint32_t> &input_queue_ids,
-                       const vector<uint32_t> &output_queue_ids,
                        DeployResult &deploy_result) override {
       return SUCCESS;
     }

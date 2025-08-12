@@ -281,8 +281,6 @@ void SaveStandardOmToFile(const std::string &path) {
 class MockModelDeployer : public ModelDeployer {
  public:
   Status DeployModel(const FlowModelPtr &flow_model,
-                     const vector<uint32_t> &input_queue_ids,
-                     const vector<uint32_t> &output_queue_ids,
                      DeployResult &deploy_result) override {
     deploy_result.model_id = 1;
     return SUCCESS;
@@ -319,9 +317,6 @@ class MockExchangeService : public ExchangeService {
     return SUCCESS;
   }
   Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
-    return SUCCESS;
-  }
-  Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
     return SUCCESS;
   }
   Status Dequeue(int32_t device_id, uint32_t queue_id, void *data, size_t size, ControlInfo &control_info) override {

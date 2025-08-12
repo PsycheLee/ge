@@ -802,7 +802,6 @@ class MockMmpaUdfClient : public ge::MmpaStubApiGe {
 class ModelDeployerMock : public ModelDeployer {
  public:
   Status DeployModel(const FlowModelPtr &flow_model,
-                     const vector<uint32_t> &input_queue_ids, const vector<uint32_t> &output_queue_ids,
                      DeployResult &deploy_result) override {
     deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
     deploy_result.output_queue_attrs = {{4, 0, 0}};
@@ -835,7 +834,6 @@ class MockRemoteDeployer : public RemoteDeployer {
 class ModelDeployerMock2 : public ModelDeployer {
  public:
   Status DeployModel(const FlowModelPtr &flow_model,
-                     const vector<uint32_t> &input_queue_ids, const vector<uint32_t> &output_queue_ids,
                      DeployResult &deploy_result) override {
     deploy_result.input_queue_attrs = {};
     deploy_result.output_queue_attrs = {{1, 0, 0}};
@@ -1003,10 +1001,7 @@ class ExchangeServiceMock : public ExchangeService {
                  const ControlInfo &control_info) override {
     return 0;
   }
-  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout){
-    return 0;
-  }
-  Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
+  Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
     return 0;
   }
   Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
@@ -3962,26 +3957,26 @@ TEST_F(STEST_helper_runtime, TestDeployWithCompileRes) {
   resources.compile_resource_.logic_dev_id_to_res_type["0:0:0:1"] = "stub_dev";
 
   DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), FAILED);
   // host resource type error
   const auto compile_res1 = MakeShared<ModelCompileResource>();
   compile_res1->host_resource_type = "ERROR";
   flow_model->SetCompileResource(compile_res1);
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), FAILED);
 
   // host resource type is correct, can not found device
   const auto compile_res2 = MakeShared<ModelCompileResource>();
   compile_res2->host_resource_type = ResourceManager::GetInstance().compile_resource_.host_resource_type;
   compile_res2->logic_dev_id_to_res_type["0:1:0"] = "ERROR";
   flow_model->SetCompileResource(compile_res2);
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), FAILED);
 
   // host resource type is correct, device is less than current resource ,but type is incorrect
   const auto compile_res3 = MakeShared<ModelCompileResource>();
   compile_res3->host_resource_type = ResourceManager::GetInstance().compile_resource_.host_resource_type;
   compile_res3->logic_dev_id_to_res_type["0:0:0"] = "ERROR";
   flow_model->SetCompileResource(compile_res3);
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), FAILED);
 
   // host resource type is correct, device is less than current resource , and type is correct
   const auto compile_res4 = MakeShared<ModelCompileResource>();
@@ -3993,7 +3988,7 @@ TEST_F(STEST_helper_runtime, TestDeployWithCompileRes) {
   std::map<std::string, std::vector<uint32_t>> device_to_rank_ids;
   device_to_rank_ids["0:0:0"] = {1};
   flow_model->SetDeviceToRankIds(device_to_rank_ids);
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), FAILED);
 
   DeployerProxy::GetInstance().deployers_.clear();
   ResourceManager::GetInstance().Finalize();
@@ -4161,7 +4156,7 @@ TEST_F(STEST_helper_runtime, TestDeployWithFlow) {
 
   DeployResult deploy_result;
   // can not transfer submodel
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), FAILED);
   DeployerProxy::GetInstance().deployers_.clear();
   ResourceManager::GetInstance().Finalize();
   unsetenv("HELPER_RES_FILE_PATH");
@@ -5314,7 +5309,7 @@ TEST_F(STEST_helper_runtime, TestDeployWithData) {
   model_name_to_rank_id["g1"] = 0U;
   flow_model->SetModelNameToRankId(model_name_to_rank_id);
   DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
   ASSERT_NE(deploy_result.dev_abnormal_callback, nullptr);
   ASSERT_EQ(deploy_result.dev_abnormal_callback(), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
@@ -5384,7 +5379,7 @@ TEST_F(STEST_helper_runtime, TestDeployWithRefData) {
   model_name_to_rank_id["g1"] = 0U;
   flow_model->SetModelNameToRankId(model_name_to_rank_id);
   DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   std::vector<ge::Tensor> input_tensors;
@@ -5453,7 +5448,7 @@ TEST_F(STEST_helper_runtime, TestDeployWithRefData_Device) {
   model_name_to_rank_id["g1"] = 0U;
   flow_model->SetModelNameToRankId(model_name_to_rank_id);
   DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
   uint32_t model_id = 666U;
   uint32_t device_id = 0U;
   for (const auto &submodel : flow_model->GetSubmodels()) {
@@ -5592,7 +5587,7 @@ TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServerWithSharedContent) {
   flow_model->SetModelNameToRankId(model_name_to_rank_id);
 
   DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
 
   grpc_server.Finalize();
   if (server_thread.joinable()) {
@@ -5656,7 +5651,7 @@ TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServer) {
   flow_model->SetModelNameToRankId(model_name_to_rank_id);
   DeployResult deploy_result;
   MasterModelDeployer model_deployer;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   std::vector<ge::Tensor> input_tensors;
@@ -5760,7 +5755,7 @@ TEST_F(STEST_helper_runtime, TestParallelSubmodelsDeployWithData) {
   flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));
 
   DeployResult deploy_result;
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   std::vector<ge::Tensor> input_tensors;
@@ -6028,13 +6023,13 @@ TEST_F(STEST_helper_runtime, TestDeployModelWithEventDef) {
 
   DeployResult deploy_result;
   flow_model->SetModelRelation(std::make_shared<ModelRelation>(*model_relation.get()));
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   for (auto submodel : flow_model->GetSubmodels()) {
     submodel.second->SetModelType(PNE_ID_CPU);
   }
-  ASSERT_NE(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_NE(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
   ExecutionRuntime::FinalizeExecutionRuntime();
   unsetenv("RESOURCE_CONFIG_PATH");
 }
@@ -6128,7 +6123,7 @@ TEST_F(STEST_helper_runtime, DeployFlowModelWithHcomClusterDesc) {
 
   // 3. Test Deploy flow model
   DeployResult deploy_result;
-  EXPECT_EQ(MasterModelDeployer().DeployModel(root_flow_model, {1}, {2, 3}, deploy_result), SUCCESS);
+  EXPECT_EQ(MasterModelDeployer().DeployModel(root_flow_model, deploy_result), SUCCESS);
 
   ExecutionRuntime::FinalizeExecutionRuntime();
   TsdClient::GetInstance().Finalize();
@@ -6320,7 +6315,7 @@ TEST_F(STEST_helper_runtime, TestWithExternalFlow) {
   // FlowSend/FlowRecv not supported
 
   mock_handle = (void *) 0x8888;
-  EXPECT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  EXPECT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
 
   grpc_server.Finalize();
   if (server_thread.joinable()) {
@@ -7401,7 +7396,7 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedWithExternalFlow) {
   // FlowSend/FlowRecv not supported
   MasterModelDeployer model_deployer;
   mock_handle = (void *) 0x8888;
-  EXPECT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  EXPECT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
 
   grpc_server.Finalize();
   if (server_thread.joinable()) {
@@ -7465,7 +7460,7 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlowOnServer) {
   (void)AttrUtils::SetBool(flow_model->GetRootGraph(), "dynamic_schedule_enable", true);
   DeployResult deploy_result;
   MasterModelDeployer model_deployer;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   std::vector<ge::Tensor> input_tensors;
@@ -7548,7 +7543,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithMulModelInstanceOnServer) {
   DeployResult deploy_result;
   auto *const execution_runtime = ExecutionRuntime::GetInstance();
   auto &model_deployer = execution_runtime->GetModelDeployer();
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
   ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
@@ -7642,7 +7637,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithProcessAbnormal) {
   DeployResult deploy_result;
   auto *const execution_runtime = ExecutionRuntime::GetInstance();
   auto &model_deployer = execution_runtime->GetModelDeployer();
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
   std::vector<ge::Tensor> input_tensors;
@@ -7741,7 +7736,7 @@ TEST_F(STEST_helper_runtime, TestRedeployWithOneModelInstanceOnServer) {
   DeployResult deploy_result;
   auto *const execution_runtime = ExecutionRuntime::GetInstance();
   auto &model_deployer = execution_runtime->GetModelDeployer();
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
   ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
   ASSERT_EQ(executor->Initialize(), SUCCESS);
@@ -8223,7 +8218,7 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlow) {
 
   DeployResult deploy_result;
   // can not transfer submodel
-  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), FAILED);
   DeployerProxy::GetInstance().deployers_.clear();
   ResourceManager::GetInstance().Finalize();
   unsetenv("HELPER_RES_FILE_PATH");
@@ -8318,7 +8313,7 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_one_device) {
   flow_model->SetModelNameToRankId(model_name_to_rank_id);
   DeployResult deploy_result;
   MasterModelDeployer model_deployer;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
 
   if (deploy_result.exception_notify_callback != nullptr) {
     UserExceptionNotify notify{};
@@ -8401,7 +8396,7 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_device) {
   flow_model->SetDeviceToRankIds(device_to_rank_ids);
   DeployResult deploy_result;
   MasterModelDeployer model_deployer;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
 
   std::vector<DeployPlan::DeviceInfo> device_infos;
   DeployPlan::DeviceInfo device_info(1, 0, 0);
