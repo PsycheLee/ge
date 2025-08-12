@@ -136,6 +136,18 @@ class CastAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"cast.h"};
   }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Cast";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
+  }
 };
 
 class AbsAscIrCodegenImplV2 : public AscIrCodegen {
@@ -146,6 +158,18 @@ class AbsAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Abs";
   }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Abs";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
+  }
 };
 
 class ExpAscIrCodegenImplV2 : public AscIrCodegen {
@@ -155,6 +179,18 @@ class ExpAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Exp";
+  }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Exp";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
   }
 };
 
@@ -195,6 +231,18 @@ class LnAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Ln";
   }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Ln";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
+  }
 };
 
 class SqrtAscIrCodegenImplV2 : public AscIrCodegen {
@@ -204,6 +252,18 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Sqrt";
+  }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Sqrt";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
   }
 };
 
@@ -232,6 +292,18 @@ class NegAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Neg";
   }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Neg";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
+  }
 };
 
 class ReluAscIrCodegenImplV2 : public AscIrCodegen {
@@ -241,6 +313,18 @@ class ReluAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Relu";
+  }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Relu";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
   }
 };
 
@@ -344,6 +428,18 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"reduce_init.h"};
   }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Max";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
+  }
 };
 
 class SumAscIrCodegenImplV2 : public AscIrCodegen {
@@ -377,6 +473,18 @@ class MinAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"reduce_init.h"};
+  }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Min";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
   }
 };
 
@@ -611,6 +719,18 @@ class SubAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"subs.h"};
   }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Sub";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
+  }
 };
 
 class AddAscIrCodegenImplV2 : public AscIrCodegen {
@@ -621,6 +741,18 @@ class AddAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Add";
   }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Add";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
+  }
 };
 
 class MulAscIrCodegenImplV2 : public AscIrCodegen {
@@ -630,6 +762,18 @@ class MulAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Mul";
+  }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Mul";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
   }
 };
 
@@ -647,6 +791,18 @@ class TrueDivAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"scalar_div.h"};
+  }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Div";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
   }
 };
 
@@ -712,6 +868,18 @@ class LeakyReluAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "LeakyRelu";
+  }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "LeakyRelu";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
   }
 };
 /*********************************************************************************/
@@ -854,6 +1022,18 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"logical.h"};
   }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Or";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
+  }
 };
 
 class LogicalAndAscIrCodegenImplV2 : public AscIrCodegen {
@@ -887,6 +1067,18 @@ class BitwiseAndAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"bitwise_and.h"};
+  }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "And";
+  }
+
+  virtual bool IsSupportVectorFunction() const {
+    return true;
   }
 };
 
