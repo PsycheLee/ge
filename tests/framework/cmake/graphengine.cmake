@@ -49,9 +49,13 @@ protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF
 
 # ---- File glob by group ----
 file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
-    "${METADEF_DIR}/base/utils/type_utils.cc"
     "${METADEF_DIR}/graph/*.cc"
     "${METADEF_DIR}/graph/*.cpp"
+    "${METADEF_DIR}/base/utils/file_utils.cc"
+    "${METADEF_DIR}/base/common/plugin/plugin_manager.cc"
+    "${METADEF_DIR}/base/attr_store.cc"
+    "${METADEF_DIR}/base/any_value.cc"
+    "${METADEF_DIR}/base/utils/aligned_ptr.cc"
     "${METADEF_DIR}/exe_graph/*.cc"
     "${METADEF_DIR}/register/*.cc"
     "${METADEF_DIR}/register/op_tiling/*.cc"
