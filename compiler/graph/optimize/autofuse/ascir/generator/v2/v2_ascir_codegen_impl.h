@@ -90,7 +90,7 @@ class LoadAscIrCodegenImplV2 : public AscIrCodegen {
     return "Load";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"datacopy.h"};
+    return {std::string("datacopy") + std::string("_reg_base.h")};
   }
 };
 
@@ -909,7 +909,7 @@ class StoreAscIrCodegenImplV2 : public AscIrCodegen {
     return "Store";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"datacopy.h"};
+    return {std::string("datacopy") + std::string("_reg_base.h")};
   }
 };
 /*********************************************************************************/

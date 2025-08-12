@@ -3759,6 +3759,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcDatacopyStr = {
     #include "datacopy_str.h"
   };
+  const string kAscendcDatacopyRegBaseStr = {
+    #include "datacopy_reg_base.h"
+  };
   const string kAscendcIsfiniteStr = {
     #include "isfinite_str.h"
   };
@@ -3833,6 +3836,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"compare_v2.h", kAscendcCompareV2Str},
       {"concat.h", kAscendcConcatStr},
       {"datacopy.h", kAscendcDatacopyStr},
+      {"datacopy_reg_base.h", kAscendcDatacopyRegBaseStr},
       {"isfinite.h", kAscendcIsfiniteStr},
       {"isnan.h", kAscendcIsnanStr},
       {"logical_not.h", kAscendcLogical_notStr},

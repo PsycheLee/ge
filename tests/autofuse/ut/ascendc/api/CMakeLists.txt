@@ -29,6 +29,7 @@ add_library(test_ascendc OBJECT
     ./test_brc_inline_api.cpp)
 target_link_libraries(test_ascendc
     ascendc_api_extend
+    ascendc_api_regbase_extend
     tikicpulib_ascend910B1
     depends
     GTest::gtest)

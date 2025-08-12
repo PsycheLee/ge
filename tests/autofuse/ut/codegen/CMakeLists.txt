@@ -16,4 +16,5 @@ target_link_libraries(test_codegen
     aihac_symbolizer
     json
     ascendc_api_extend
+    ascendc_api_regbase_extend
     GTest::gtest)
