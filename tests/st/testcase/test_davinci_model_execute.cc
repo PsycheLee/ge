@@ -4389,6 +4389,9 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
     op_desc_2->SetId(20);
     AttrUtils::SetInt(op_desc_2, ATTR_NAME_ATTACHED_STREAM_ID, 0);
     AttrUtils::SetInt(op_desc_2, "op_para_size", 256);
+    AttrUtils::SetStr(op_desc_2, "_op_aicore_num", "2");
+    AttrUtils::SetStr(op_desc_2, "_op_vectorcore_num", "5");
+
 
     gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
     auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();

@@ -1803,16 +1803,13 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
 
   // 如果options中的值大于core_num_ini， 非法，直接报错
   if (static_cast<uint32_t>(core_num) > core_num_ini) {
-    GELOGE(ge::PARAM_INVALID, "The value [%d] of [%s] in options is invalid."
-                              "Current system maximum core count is [%u], the value should not be greater than it.",
-           core_num, ge::GetContext().GetReadableName(AICORE_NUM).c_str(), core_num_ini);
-
-    std::stringstream reason;
-    reason << "The value [" << core_num << "] of [" << ge::GetContext().GetReadableName(AICORE_NUM) << "] in options is invalid."
-           << "Current system maximum core count is [" << core_num_ini << "], the value should not be greater than it.";
+    const std::string readable_name = ge::GetContext().GetReadableName(AICORE_NUM);
+    const std::string reason = "The value [" + std::to_string(core_num) + "] of [" + readable_name + "] in options is invalid."
+                               "Current system maximum core count is [" + std::to_string(core_num_ini) + "], the value should not be greater than it.";
+    GELOGE(ge::PARAM_INVALID, "%s", reason.c_str());
     REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                        std::vector<std::string>(
-                           {ge::GetContext().GetReadableName(AICORE_NUM), std::to_string(core_num), reason.str()}));
+                           {readable_name, std::to_string(core_num), reason}));
     return ge::PARAM_INVALID;
   }
 
