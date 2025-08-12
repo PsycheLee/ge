@@ -25,6 +25,8 @@
 #include "autofuser.h"
 #include "lowerings.h"
 
+#include "ascir_ops_utils.h"
+
 namespace ge {
 namespace {
 graphStatus FallbackLowering(const NodePtr &node) {
@@ -774,11 +776,46 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
   return GRAPH_SUCCESS;
 }
 
+bool IsSingleTransposeShouldSkipLifting(const NodePtr &node) {
+  const auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(fuse_attrs);
+  const auto asc_graph = fuse_attrs->GetAscGraph();
+  GE_ASSERT_NOTNULL(asc_graph);
+  for (const auto &asc_node : asc_graph->GetAllNodes()) {
+    if (ge::ops::IsOps<ge::ascir_op::Transpose>(asc_node)) {
+      const auto input_size = asc_node->inputs[0].attr.axis.size();
+      GE_ASSERT_TRUE(input_size > 0, "input_size %d out of range", input_size);
+      const auto &input_tail_axis = asc_node->inputs[0].attr.axis[input_size - 1];
+      const auto &output_tail_axis = asc_node->outputs[0].attr.axis[input_size - 1];
+      const auto repeat = asc_node->inputs[0].attr.repeats[input_size - 1];
+      int64_t dim = -1;
+      GE_ASSERT_TRUE(repeat.GetHint(dim), "Failed to get int value, expr = %s", ge::SymbolicUtils::ToString(repeat).c_str());
+      const auto data_type_size = GetSizeByDataType(asc_node->inputs[0].attr.dtype);
+      GE_ASSERT_TRUE(data_type_size > 0, "data_type_size must greater than 0", ge::SymbolicUtils::ToString(repeat).c_str());
+      constexpr int64_t limited_tail_size = 512U;
+      const auto limited_size = limited_tail_size / data_type_size;
+      // 目前仅非尾轴转置且大尾轴场景跳过Lifting
+      if ((input_tail_axis == output_tail_axis) && (dim >= limited_size)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool IsSpecificConditionSkipLifting(const NodePtr &node) {
+  if (IsSingleTransposeShouldSkipLifting(node)) {
+    return true;
+  }
+  // 可新增其他特殊场景
+  return false;
+}
+
 bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
-  auto nodes = fuse_attrs->GetOriginNodes();
-  vector<const Node*> compute_ops =GetComputeOps(nodes);
+  auto origin_nodes = fuse_attrs->GetOriginNodes();
+  vector<const Node*> compute_ops = GetComputeOps(origin_nodes);
   if (compute_ops.size() >= min_compute_nodes) {
     GELOGD("Skip lifting node %s as num fused nodes num %zu >= %zu", node->GetName().c_str(),
            compute_ops.size(), min_compute_nodes);
@@ -805,13 +842,19 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   }
 
   static constexpr size_t kMinOneNodeInData = 64U;
-  if (fuse_attrs->GetOriginNodes().size() == 1U && fuse_attrs->GetOriginNodes().at(0) != nullptr &&
-      fuse_attrs->GetOriginNodes().at(0)->GetAllInDataAnchorsSize() >= kMinOneNodeInData) {
+  if (origin_nodes.size() == 1U && origin_nodes.at(0) != nullptr &&
+      origin_nodes.at(0)->GetAllInDataAnchorsSize() >= kMinOneNodeInData) {
     GELOGI("Skip lifting node %s as it Only one node But Origin Input Size %u", node->GetName().c_str(),
            fuse_attrs->GetOriginNodes().at(0)->GetAllInDataAnchorsSize());
     return true;
   }
 
+  // AscIR只包含Transpose类型节点时跳过lifting
+  if ((origin_nodes.size() == 1U) && (IsSpecificConditionSkipLifting(node))) {
+    GELOGI("Skip lifting node %s as Origin Node is Non-tail axis Transpose with Tail axis exceeding 512B",
+            node->GetName().c_str());
+    return true;
+  }
   return false;
 }
 
