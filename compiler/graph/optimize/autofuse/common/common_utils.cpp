@@ -252,17 +252,10 @@ bool IsEmptyTensorSence(const ascir::FusedScheduledResult& fused_schedule_result
 }
 
 bool IsSupportBlkTensorInput(const ge::AscNodePtr &node) {
-  // where + compare + select ?
-  if (ge::ops::IsOps<ge::ascir_op::Where>(node) ||
-      ge::ops::IsOps<ge::ascir_op::Eq>(node) ||
-      ge::ops::IsOps<ge::ascir_op::Ne>(node) ||
-      ge::ops::IsOps<ge::ascir_op::Gt>(node) ||
-      ge::ops::IsOps<ge::ascir_op::Lt>(node) ||
-      ge::ops::IsOps<ge::ascir_op::Ge>(node) ||
-      ge::ops::IsOps<ge::ascir_op::Le>(node)) {
-    return true;
-  }
-  return false;
+  static const std::set<std::string> supported_ops = {
+    "Where", "Select", "Eq", "Ne", "Gt", "Lt", "Ge", "Le"
+  };
+  return (supported_ops.count(node->GetType()) > 0U);
 }
 
 /**
