@@ -250,6 +250,31 @@ void UpdateAttrNames(ge::OpDescPtr dst_op_desc, ge::OpDescPtr old_src_op_desc, g
   dst_op_desc->SetInputName(new_input_name);
 }
 
+Status RemoveTransposePerm(const BasicInfoForRemovingNode &info, ge::ComputeGraph &fused_graph) {
+  if (info.node->GetType() == TRANSPOSE) {
+    ge::InDataAnchorPtr perm_in_anchor = info.node->GetInDataAnchor(kTransposeInputPerm);
+    if(!(perm_in_anchor == nullptr || perm_in_anchor->GetPeerOutAnchor() == nullptr ||
+                                perm_in_anchor->GetPeerOutAnchor()->GetOwnerNode() == nullptr)) {
+      auto const_node = perm_in_anchor->GetPeerOutAnchor()->GetOwnerNode();
+      ge::OutDataAnchorPtr out_anchor_of_node = const_node->GetOutDataAnchor(0);
+      FE_CHECK_NOTNULL(out_anchor_of_node);
+
+      if (out_anchor_of_node->GetPeerInDataAnchors().size() == kTransposeOutputSize) {
+        if (ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph.shared_from_this(), const_node) != ge::GRAPH_SUCCESS) {
+          REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: failed to remove node[%s, %s].",
+                          fused_graph.GetName().c_str(), const_node->GetNamePtr(), const_node->GetTypePtr());
+          return FAILED;
+        }
+      } else if (ge::GraphUtils::RemoveEdge(out_anchor_of_node, perm_in_anchor) != ge::GRAPH_SUCCESS) {
+        REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [1]:Failed to remove edge from [%s] to [%s].",
+                        const_node->GetNamePtr(), info.node->GetNamePtr());
+        return FAILED;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
 Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node_nullflag,
                           std::stack<uint32_t> &in_anchor_index_stack, ge::ComputeGraph &fused_graph) {
   (void)father_node_nullflag;
@@ -259,18 +284,10 @@ Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node
    * edge between node and it's father's father.
    */
   if (info.dst_in_anchor_size_of_node == 1) {
-    if (info.node->GetType() == TRANSPOSE) {
-      ge::InDataAnchorPtr perm_in_anchor = info.node->GetInDataAnchor(kTransposeInputPerm);
-      if(!(perm_in_anchor == nullptr || perm_in_anchor->GetPeerOutAnchor() == nullptr ||
-                                  perm_in_anchor->GetPeerOutAnchor()->GetOwnerNode() == nullptr)) {
-        auto const_node = perm_in_anchor->GetPeerOutAnchor()->GetOwnerNode();
-        if (const_node->GetAllOutDataAnchorsSize() == kTransposeOutputSize &&
-            ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph.shared_from_this(), const_node) != ge::GRAPH_SUCCESS) {
-          REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: failed to remove node[%s, %s].",
-                          fused_graph.GetName().c_str(), const_node->GetNamePtr(), const_node->GetTypePtr());
-          return FAILED;
-        }
-      }
+    if (RemoveTransposePerm(info, fused_graph) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Failed to remove perm of transpose op[%s]",
+                      info.node->GetNamePtr());
+      return FAILED;
     }
     if (ge::GraphUtils::IsolateNode(info.node, {0}) != ge::GRAPH_SUCCESS) {
       FE_CHECK_NOTNULL(info.src_op_desc);
@@ -279,7 +296,6 @@ Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node
       return FAILED;
     }
     FE_LOGD("[Trans][Merge] Isolate Node %s.", info.node->GetNamePtr());
-
     if (ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph.shared_from_this(), info.node) != ge::GRAPH_SUCCESS) {
       REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: failed to remove node[%s, %s].",
                       fused_graph.GetName().c_str(), info.node->GetNamePtr(), info.node->GetTypePtr());
