@@ -25,6 +25,10 @@
 #include "common/proto_util.h"
 #include "graph/ge_local_context.h"
 #include "graph/utils/file_utils.h"
+#include "graph/utils/op_type_utils.h"
+#include "graph/build/memory/var_mem_assign_util.h"
+#include "graph/manager/graph_var_manager.h"
+#include "common/math/math_util.h"
 #include "common/file_constant_utils.h"
 #include "common/helper/file_saver.h"
 #include "common/model/model_introduction.h"
@@ -59,6 +63,29 @@ namespace ge {
 namespace {
 // 模型中大小支持超4G的Partition类型，当前只识别了表格中部分，其他部分分析支持超4G后也可以加到这个表格中
 std::unordered_set<ModelPartitionType> kSupportBeyond4GTypes = {WEIGHTS_DATA, TBE_KERNELS, CUST_AICPU_KERNELS};
+const std::string kMultiBatchNodePostfix = "_ascend_mbatch_batch_";
+void UpdateFftsPlusTaskAddr(domi::TaskDef &task_def, const std::map<int64_t, int64_t> &logical_addr_mapping) {
+  auto *const mutable_ffts_plus_task = task_def.mutable_ffts_plus_task();
+  for (int32_t i = 0; i < mutable_ffts_plus_task->ffts_plus_ctx_size(); ++i) {
+    auto *const mutable_ctx_def = mutable_ffts_plus_task->mutable_ffts_plus_ctx(i);
+    auto *const mutable_mix_aic_aiv_ctx = mutable_ctx_def->mutable_mix_aic_aiv_ctx();
+    for (int32_t k = 0; k < mutable_mix_aic_aiv_ctx->task_addr_size(); ++k) {
+      const auto orig_task_addr = mutable_mix_aic_aiv_ctx->task_addr(k);
+      const auto &it = logical_addr_mapping.find(static_cast<int64_t>(orig_task_addr));
+      if (it != logical_addr_mapping.cend()) {
+        mutable_mix_aic_aiv_ctx->set_task_addr(k, static_cast<uint64_t>(it->second));
+        GELOGD("update task_addr[%d], [%ld] to [%ld]", k, orig_task_addr, it->second);
+      } else {
+        GELOGW("update task_addr[%d] [%ld] NOT match", k, orig_task_addr);
+      }
+    }
+  }
+}
+
+NodePtr TryGetVarNodeByOffset(const std::map<int64_t, NodePtr> &var_offsets, const int64_t offset) {
+  const auto find_ret = var_offsets.find(offset);
+  return (find_ret == var_offsets.cend() ? nullptr : find_ret->second);
+}
 }  // namespace
 
 std::string ModelHelper::output_file_name_;
@@ -1783,4 +1810,242 @@ void ModelHelper::UpdateCoreCountWithRuntime(const std::string &key, uint32_t pl
   platform_info_count = static_cast<uint32_t>(core_num_rts);
 }
 
+Status ModelHelper::UpdateGeRootModelTaskAddr(const GeRootModelPtr &ge_root_model,
+                                              const ComputeGraphPtr &root_graph,
+                                              std::set<ComputeGraph *> &refreshed_graphs,
+                                              const bool is_cache) {
+  GE_ASSERT_NOTNULL(root_graph);
+  GE_ASSERT_NOTNULL(ge_root_model);
+  std::map<int64_t, int64_t> logical_addr_mapping;
+  const auto session_id = root_graph->GetSessionID();
+  GE_CHK_STATUS_RET(
+      RefreshAndGetAddrMapping(root_graph, session_id, is_cache, logical_addr_mapping, refreshed_graphs),
+      "Refresh and get addr mapping in submodel graph failed. graph name %s", root_graph->GetName().c_str());
+  GE_CHK_STATUS_RET(UpdateModelTaskAddr(ge_root_model, session_id, logical_addr_mapping, refreshed_graphs));
+  return SUCCESS;
+}
+
+Status ModelHelper::RefreshAndGetAddrMapping(const ComputeGraphPtr &graph, const uint64_t session_id,
+                                             const bool is_cache,
+                                             std::map<int64_t, int64_t> &logical_addr_mapping,
+                                             std::set<ComputeGraph *> &refreshed_graphs) {
+  if (refreshed_graphs.find(graph.get()) != refreshed_graphs.cend()) {
+    GELOGI("graph[%s] has been refreshed, no need refresh again", graph->GetName().c_str());
+    return SUCCESS;
+  }
+  std::map<int64_t, NodePtr> unrefreshed_offsets;
+  for (const auto &node : graph->GetAllNodes()) {
+    const auto &node_type = node->GetType();
+    // not support variable in om in current version
+    GE_CHK_BOOL_RET_STATUS((is_cache || !OpTypeUtils::IsVariableNode(node_type)), FAILED,
+                           "Variable in om is not supported in current version. Node %s is variable.",
+                           node->GetName().c_str());
+    if ((node_type == VARIABLE) || (node_type == CONSTANTOP) || (node_type == FILECONSTANT)) {
+      const auto &op_desc = node->GetOpDesc();
+      GE_CHECK_NOTNULL(op_desc);
+      const auto &output_offsets = op_desc->GetOutputOffset();
+      GE_CHK_BOOL_RET_STATUS(!output_offsets.empty(), FAILED, "Node:%s output offsets is empty",
+                             node->GetName().c_str());
+      (void) unrefreshed_offsets.emplace(output_offsets[0U], node);
+      if (node_type == VARIABLE) {
+        const auto &name = node->GetName();
+        const auto pos = name.find(kMultiBatchNodePostfix);
+        if (pos != std::string::npos) {
+          VarManager::Instance(session_id)->SetBatchVariablesKeyName(name, name.substr(0, pos));
+        }
+      }
+    }
+  }
+  NodeRefreshInfo inputs_need_refresh;
+  NodeRefreshInfo outputs_need_refresh;
+  GE_CHK_STATUS_RET(RecordOffsetsRefreshInfo(graph, unrefreshed_offsets, inputs_need_refresh, outputs_need_refresh),
+                    "Failed to record nodes need refresh offsets in graph:%s", graph->GetName().c_str());
+  GE_CHK_STATUS_RET(VarMemAssignUtil::AssignConstantOpMemory(graph),
+                    "assign constant op memory failed, graph_name=%s.", graph->GetName().c_str());
+  GE_CHK_STATUS_RET(RefreshNodeOffset(inputs_need_refresh, outputs_need_refresh, logical_addr_mapping),
+                    "Failed to refresh node offset in graph:%s", graph->GetName().c_str());
+  (void)refreshed_graphs.emplace(graph.get());
+  return SUCCESS;
+}
+
+Status ModelHelper::RecordOffsetsRefreshInfo(const ComputeGraphPtr &graph,
+                                             const std::map<int64_t, NodePtr> &unrefreshed_offsets,
+                                             NodeRefreshInfo &inputs_need_refresh,
+                                             NodeRefreshInfo &outputs_need_refresh) {
+  for (const auto &node : graph->GetAllNodes()) {
+    const auto &op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    const auto &input_offsets = op_desc->GetInputOffset();
+    const auto &input_descs = op_desc->GetAllInputsDescPtr();  // not null, optional input excluded
+    GE_CHK_BOOL_RET_STATUS(input_offsets.size() <= input_descs.size(), PARAM_INVALID,
+                           "number of input offsets(%zu) mismatches that of input tensor descs'(%zu)",
+                           input_offsets.size(), input_descs.size());
+    for (size_t i = 0U; i < input_offsets.size(); ++i) {
+      auto offset = input_offsets[i];
+      int64_t inner_offset = 0;
+      (void) ge::AttrUtils::GetInt(input_descs.at(i), ATTR_NAME_INNER_OFFSET, inner_offset);
+      GELOGD("Node[%s] input[%zu], offset = %ld, inner_offset = %ld, raw_offset = %ld",
+             op_desc->GetName().c_str(), i, inner_offset, offset, offset - inner_offset);
+      GE_ASSERT_SUCCESS(CheckInt64SubOverflow(offset, inner_offset));
+      offset -= inner_offset;
+      const auto &var_node = TryGetVarNodeByOffset(unrefreshed_offsets, offset);
+      if ((var_node == nullptr) || (var_node == node)) {
+        continue;
+      }
+      inputs_need_refresh[var_node][node].emplace_back(i, inner_offset);
+      GELOGI("Find node:%s input offset:%zu use var:%s offset:%ld", node->GetName().c_str(), i,
+             var_node->GetName().c_str(), offset);
+    }
+    const auto &output_offsets = op_desc->GetOutputOffset();
+    GE_CHECK_LE(output_offsets.size(), std::numeric_limits<uint32_t>::max());
+    for (size_t i = 0U; i < output_offsets.size(); ++i) {
+      auto offset = output_offsets[i];
+      int64_t inner_offset = 0;
+      (void) ge::AttrUtils::GetInt(op_desc->GetOutputDesc(static_cast<uint32_t>(i)),
+                                  ATTR_NAME_INNER_OFFSET, inner_offset);
+      GELOGD("Node[%s] output[%zu], offset = %ld, inner_offset = %ld, raw_offset = %ld",
+             op_desc->GetName().c_str(), i, offset, inner_offset, offset - inner_offset);
+      GE_ASSERT_SUCCESS(CheckInt64SubOverflow(offset, inner_offset));
+      offset -= inner_offset;
+      const auto &var_node = TryGetVarNodeByOffset(unrefreshed_offsets, offset);
+      if ((var_node == nullptr) || (var_node == node)) {
+        continue;
+      }
+      outputs_need_refresh[var_node][node].emplace_back(i, inner_offset);
+      GELOGI("Find node:%s output offset:%zu use var:%s offset:%ld", node->GetName().c_str(), i,
+             var_node->GetName().c_str(), offset);
+    }
+  }
+  GELOGI("Success to record offsets refresh info of graph:%s", graph->GetName().c_str());
+  return SUCCESS;
+}
+
+Status ModelHelper::RefreshNodeOffset(const NodeRefreshInfo &inputs_need_refresh,
+                                      const NodeRefreshInfo &outputs_need_refresh,
+                                      std::map<int64_t, int64_t> &logical_addr_mapping) {
+  for (const auto &item : inputs_need_refresh) {
+    const auto &var_node = item.first;
+    const auto &var_output_offsets = var_node->GetOpDesc()->GetOutputOffset();
+    GE_CHK_BOOL_RET_STATUS(!var_output_offsets.empty(), FAILED, "Failed to get output offset of node:%s",
+                           var_node->GetName().c_str());
+    const int64_t var_offset = var_node->GetOpDesc()->GetOutputOffset()[0U];
+    for (const auto &node_to_refresh_inputs : item.second) {
+      const auto &refresh_node = node_to_refresh_inputs.first;
+      std::vector<int64_t> input_offsets = refresh_node->GetOpDesc()->GetInputOffset();
+      for (const auto &index_and_inner_offset : node_to_refresh_inputs.second) {
+        const size_t index = index_and_inner_offset.first;
+        const int64_t inner_offset = index_and_inner_offset.second;
+        GE_CHK_BOOL_RET_STATUS((index < input_offsets.size()), FAILED,
+                               "Node:%s input index:%zu is out of range, output size:%zu",
+                               refresh_node->GetName().c_str(), index, input_offsets.size());
+        const auto orig_input_offset = input_offsets[index];
+        GE_ASSERT_SUCCESS(CheckInt64AddOverflow(var_offset, inner_offset));
+        const int64_t new_input_offset = var_offset + inner_offset;
+        if (new_input_offset != orig_input_offset) {
+          input_offsets[index] = new_input_offset;
+          GELOGI("Node:%s input:[%zu] offset use var offset:%ld",
+                 refresh_node->GetName().c_str(),
+                 index,
+                 new_input_offset);
+          logical_addr_mapping[orig_input_offset] = new_input_offset;
+          GELOGD("mapping [%ld] to [%ld]", orig_input_offset, new_input_offset);
+        }
+      }
+      refresh_node->GetOpDesc()->SetInputOffset(input_offsets);
+    }
+  }
+  for (const auto &item : outputs_need_refresh) {
+    const auto &var_node = item.first;
+    const auto &var_output_offsets = var_node->GetOpDesc()->GetOutputOffset();
+    GE_CHK_BOOL_RET_STATUS(!var_output_offsets.empty(), FAILED, "Failed to get output offset of node:%s",
+                           var_node->GetName().c_str());
+    const int64_t var_offset = var_node->GetOpDesc()->GetOutputOffset()[0U];
+    for (const auto &node_to_refresh_outputs : item.second) {
+      const auto &refresh_node = node_to_refresh_outputs.first;
+      std::vector<int64_t> output_offsets = refresh_node->GetOpDesc()->GetOutputOffset();
+      for (const auto &index_and_inner_offset : node_to_refresh_outputs.second) {
+        const size_t index = index_and_inner_offset.first;
+        const int64_t inner_offset = index_and_inner_offset.second;
+        GE_CHK_BOOL_RET_STATUS((index < output_offsets.size()), FAILED,
+                               "Node:%s output index:%zu is out of range, output size:%zu",
+                               refresh_node->GetName().c_str(), index, output_offsets.size());
+        const auto orig_output_offset = output_offsets[index];
+        GE_ASSERT_SUCCESS(CheckInt64AddOverflow(var_offset, inner_offset));
+        const int64_t new_output_offset = var_offset + inner_offset;
+        if (new_output_offset != orig_output_offset) {
+          output_offsets[index] = new_output_offset;
+          GELOGI("Node:%s output:[%zu] offset use var offset:%ld",
+                 refresh_node->GetName().c_str(),
+                 index,
+                 new_output_offset);
+          logical_addr_mapping[orig_output_offset] = new_output_offset;
+          GELOGD("mapping [%ld] to [%ld]", output_offsets[index], new_output_offset);
+        }
+      }
+      refresh_node->GetOpDesc()->SetOutputOffset(output_offsets);
+    }
+  }
+  return SUCCESS;
+}
+
+Status ModelHelper::UpdateModelTaskAddr(const GeRootModelPtr &ge_root_model, const uint64_t session_id,
+                                        const std::map<int64_t, int64_t> &logical_addr_mapping,
+                                        std::set<ComputeGraph *> &refreshed_graphs) {
+  GE_ASSERT_NOTNULL(ge_root_model);
+  for (auto &name_and_model : ge_root_model->GetSubgraphInstanceNameToModel()) {
+    const auto &ge_model = name_and_model.second;
+    GE_ASSERT_NOTNULL(ge_model);
+    auto model_task_def = ge_model->GetModelTaskDefPtr();
+    if (model_task_def != nullptr) {
+      for (int32_t task_idx = 0; task_idx < model_task_def->task_size(); ++task_idx) {
+        auto *task_def = model_task_def->mutable_task(task_idx);
+        if (task_def->type() == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+          UpdateFftsPlusTaskAddr(*task_def, logical_addr_mapping);
+        }
+      }
+    }
+    // for dynamic shape, graphs in ge model are used to generate lowering kernel in rt2 procedure
+    const auto model_graph = ge_model->GetGraph();
+    GE_ASSERT_NOTNULL(model_graph);
+    std::map<int64_t, int64_t> useless_mapping;
+    GE_CHK_STATUS_RET(RefreshAndGetAddrMapping(model_graph, session_id, true, useless_mapping, refreshed_graphs),
+                      "Refresh and get addr mapping in ge model graph failed. graph name %s", model_graph->GetName().c_str());
+  }
+  return SUCCESS;
+}
+
+Status ModelHelper::UpdateSessionGraphId(const ComputeGraphPtr &graph,
+                                         const std::string &session_graph_id,
+                                         bool &refreshed) {
+  GE_CHECK_NOTNULL(graph);
+  std::string value;
+  if (AttrUtils::GetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, value) && (value == session_graph_id)) {
+    GELOGD("graph[%s] session graph id is same, no need update.", graph->GetName().c_str());
+    return SUCCESS;
+  }
+  refreshed = true;
+  GELOGI("need update graph[%s] session graph id from %s to %s.", graph->GetName().c_str(), value.c_str(),
+         session_graph_id.c_str());
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
+                         "Set ATTR_NAME_SESSION_GRAPH_ID[%s] failed for graph:%s", session_graph_id.c_str(),
+                         graph->GetName().c_str());
+  for (const auto &node : graph->GetDirectNode()) {
+    const auto &opdesc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(opdesc);
+    std::string op_session_graph_id;
+    bool get_success = AttrUtils::GetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID, op_session_graph_id);
+    // some op save session graph id in opdesc
+    if (get_success && (op_session_graph_id != session_graph_id)) {
+      GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
+                             "Set ATTR_NAME_SESSION_GRAPH_ID[%s] failed for op:%s", session_graph_id.c_str(),
+                             opdesc->GetName().c_str());
+    }
+  }
+  for (const auto &subgraph : graph->GetAllSubgraphs()) {
+    GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(*subgraph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
+                           "Set ATTR_NAME_SESSION_GRAPH_ID[%s] failed for graph:%s", session_graph_id.c_str(),
+                           subgraph->GetName().c_str());
+  }
+  return SUCCESS;
+}
 }  // namespace ge

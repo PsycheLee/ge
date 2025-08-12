@@ -1145,8 +1145,22 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
     GE_COMPILE_TRACE_TIMESTAMP_END(BuildModel, "FlowModelBuild");
   } else {
     GE_TRACE_START(BuildModel);
-    GE_CHK_STATUS_RET(BuildModel(graph_node, inputs, flow_model),
+    GeRootModelPtr ge_root_model = nullptr;
+    GE_CHECK_NOTNULL(graph_node->GetGraph());
+    ComputeGraphPtr root_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
+    GE_CHECK_NOTNULL(root_graph);
+    graph_node->SetComputeGraph(root_graph);
+    GE_CHK_STATUS_RET(BuildModel(graph_node, inputs, root_graph, ge_root_model),
                       "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
+    flow_model = MakeShared<FlowModel>(root_graph);
+    GE_CHECK_NOTNULL(flow_model);
+    flow_model->SetModelName(root_graph->GetName());
+    flow_model->SetRootGraph(root_graph);
+    graph_node->SetFlowModel(flow_model);
+    if (ge_root_model != nullptr) {
+      GE_CHK_STATUS_RET(flow_model->AddSubModel(FlowModelHelper::ToPneModel(ge_root_model)),
+                        "[Add][Submodel] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
+    }
     GE_COMPILE_TRACE_TIMESTAMP_END(BuildModel, "ModelBuild");
   }
 
@@ -1155,52 +1169,42 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
 }
 
 Status GraphManager::BuildModel(const GraphNodePtr &graph_node, const std::vector<GeTensor> &input_tensors,
-                                FlowModelPtr &flow_model) {
-  ComputeGraphPtr root_graph = nullptr;
-  GE_CHECK_NOTNULL(graph_node->GetGraph());
-  root_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
+                                ComputeGraphPtr &root_graph, GeRootModelPtr &ge_root_model) {
   GE_CHECK_NOTNULL(root_graph);
   GE_DUMP(root_graph, "GraphPreRunBegin");
   GELOGI("Build model start, graph id = %d, graph_name = %s", graph_node->GetGraphId(), root_graph->GetName().c_str());
-  graph_node->SetComputeGraph(root_graph);
 
   ModelCache model_cache;
   GE_CHK_STATUS_RET(model_cache.Init(root_graph, graph_rebuild_state_ctrl_.get()),
                     "Failed to init model cache");
-  GE_CHK_STATUS_RET(model_cache.TryLoadFlowModelFromCache(root_graph, flow_model),
+  GE_CHK_STATUS_RET(model_cache.TryLoadModelFromCache(root_graph, ge_root_model),
                     "Failed to load model from cache.");
-  if (flow_model != nullptr) {
+  if (ge_root_model != nullptr) {
     GEEVENT("Load model from cache success.");
-    graph_node->SetFlowModel(flow_model);
-    const auto compute_graph_cached = flow_model->GetRootGraph();
-    GE_CHECK_NOTNULL(compute_graph_cached);
-    auto graph_cached = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph_cached);
+    auto const root_graph_cached = ge_root_model->GetRootGraph();
+    GE_CHECK_NOTNULL(root_graph_cached);
+    const auto graph_cached = GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph_cached);
     GE_CHECK_NOTNULL(graph_cached);
-    graph_node->SetComputeGraph(compute_graph_cached);
+    graph_node->SetComputeGraph(root_graph_cached);
     graph_node->SetGraph(graph_cached);
     GE_CHK_STATUS_RET(ResortAndUpdateMultiBatchContext(graph_node), "Resort and update multi batch failed.");
     return SUCCESS;
+  } else {
+    GE_CHK_STATUS_RET_NOLOG(DoBuildModel(root_graph, input_tensors, ge_root_model));
+    GE_CHK_STATUS_RET(model_cache.TryCacheModel(ge_root_model), "Failed to cache model.");
+    const auto graph_cached = GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph);
+    GE_CHECK_NOTNULL(graph_cached);
+    graph_node->SetComputeGraph(root_graph);
+    graph_node->SetGraph(graph_cached);
+    GELOGI("Build model successfully, graph id = %d, graph_name = %s", graph_node->GetGraphId(),
+           root_graph->GetName().c_str());
   }
-
-  flow_model = MakeShared<FlowModel>(root_graph);
-  GE_CHECK_NOTNULL(flow_model);
-  flow_model->SetModelName(root_graph->GetName());
-  Status ret = DoBuildModel(root_graph, input_tensors, flow_model);
-  flow_model->SetRootGraph(root_graph);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
-  GE_CHK_STATUS_RET_NOLOG(ret);
-  GE_CHK_STATUS_RET(model_cache.TryCacheFlowModel(flow_model), "Failed to cache model.");
-  graph_node->SetFlowModel(flow_model);
-  GELOGI("Build model successfully, graph id = %d, graph_name = %s",
-         graph_node->GetGraphId(),
-         root_graph->GetName().c_str());
   return SUCCESS;
 }
 
 Status GraphManager::DoBuildModel(ComputeGraphPtr &compute_graph,
                                   const std::vector<GeTensor> &input_tensors,
-                                  const FlowModelPtr &flow_model) {
+                                  GeRootModelPtr &ge_root_model) {
   GE_CHK_STATUS_RET(OptimizeGraph(input_tensors, compute_graph),
                     "[Optimize][Graph] failed, graph = %s", compute_graph->GetName().c_str());
   auto graph_stage = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
@@ -1209,15 +1213,9 @@ Status GraphManager::DoBuildModel(ComputeGraphPtr &compute_graph,
     GELOGD("graph_stage:%d.", static_cast<int32_t>(graph_stage));
     return SUCCESS;
   }
-  GeRootModelPtr ge_root_model = nullptr;
   GE_CHK_STATUS_RET(BuildGraph(compute_graph, ge_root_model), "[Build][Graph] failed, graph = %s",
                     compute_graph->GetName().c_str());
   RtContextUtil::GetInstance().DestroyRtContexts(compute_graph->GetSessionID(), compute_graph->GetGraphID());
-  if (ge_root_model != nullptr) {
-    GE_CHK_STATUS_RET(flow_model->AddSubModel(FlowModelHelper::ToPneModel(ge_root_model)),
-                      "[Add][Submodel] failed, graph = %s",
-                      compute_graph->GetName().c_str());
-  }
   GELOGI("[Build][Graph] successfully, graph = %s", compute_graph->GetName().c_str());
   return SUCCESS;
 }

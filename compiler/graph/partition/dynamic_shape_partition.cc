@@ -451,43 +451,8 @@ Status DynamicShapePartitioner::Partition() {
     GELOGD("Finish dynamic shape partition graph %s.", GetRootGraph()->GetName().c_str());
     ClearResource();
   }
-  bool is_pipeline_partitioned = false;
-  (void)AttrUtils::GetBool(*root_graph, ATTR_NAME_PIPELINE_PARTITIONED, is_pipeline_partitioned);
-  if (is_pipeline_partitioned) {
-    (void)AttrUtils::SetBool(*root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, false);
-  }
   SetRootGraph(root_graph); // recovery root_graph_
   GE_DUMP(GetRootGraph(), "After_DSP");
-  return SUCCESS;
-}
-
-Status DynamicShapePartitioner::GetSubgraphsOfIndependentCompileGraph(const ComputeGraphPtr &independent_compile_graph,
-    std::vector<ComputeGraphPtr> &all_subgraphs) const {
-  all_subgraphs.clear();
-  GE_ASSERT_NOTNULL(independent_compile_graph, "[Check][Param] independent_compile_graph not valid");
-  auto root_graph = GraphUtils::FindRootGraph(independent_compile_graph);
-  GE_ASSERT_NOTNULL(root_graph, "[Check][Param] root_graph not valid");
-
-  bool pipeline_partitioned = false;
-  (void)AttrUtils::GetBool(*root_graph, ATTR_NAME_PIPELINE_PARTITIONED, pipeline_partitioned);
-  if (!pipeline_partitioned) {
-    all_subgraphs = root_graph->GetAllSubgraphs();
-    return SUCCESS;
-  }
-
-  for (const auto &node : independent_compile_graph->GetAllNodes()) {
-    auto op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc, "[Check][Param] op_desc not valid");
-    const auto &subgraph_names = op_desc->GetSubgraphInstanceNames();
-    if (subgraph_names.empty()) {
-      continue;
-    }
-    for (const auto &subgraph_name : subgraph_names) {
-      auto subgraph = root_graph->GetSubgraph(subgraph_name);
-      GE_ASSERT_NOTNULL(subgraph, "[Check][Param] subgraph not valid");
-      all_subgraphs.emplace_back(subgraph);
-    }
-  }
   return SUCCESS;
 }
 
@@ -499,9 +464,9 @@ Status DynamicShapePartitioner::CtrlEdgeTransfer() const {
   if (!is_dynamic_shape) {
     return SUCCESS;
   }
-  std::vector<ComputeGraphPtr> all_subgraphs;
-  GE_CHK_STATUS_RET(GetSubgraphsOfIndependentCompileGraph(GetRootGraph(), all_subgraphs),
-                    "[Get][Subgraph]for Graph:%s failed", GetRootGraph()->GetName().c_str());
+  auto root_graph = GraphUtils::FindRootGraph(GetRootGraph());
+  GE_ASSERT_NOTNULL(root_graph, "[Check][Param] root_graph not valid");
+  const auto all_subgraphs = root_graph->GetAllSubgraphs();
   for (auto &subgraph : all_subgraphs) {
     for (ge::NodePtr &n : subgraph->GetDirectNode()) {
       auto op_desc = n->GetOpDesc();

@@ -43,19 +43,16 @@ std::unique_ptr<RankTableGenerator> RankTableGeneratorFactory::Create(const std:
     return nullptr;
   }
 
-  if (local_version != peer_version) {
-    GELOGE(ge::LLM_PARAM_INVALID, "local and peer version in option:%s must be the same now.",
-           llm_datadist::OPTION_LOCAL_COMM_RES);
+  if ((local_version != kConfigVersionV1 && local_version != kConfigVersionV2) ||
+      (peer_version != kConfigVersionV1 && peer_version != kConfigVersionV2)) {
+    GELOGE(ge::LLM_PARAM_INVALID, "version in option:%s only support %s and %s, local version:%s, peer version:%s.",
+           llm_datadist::OPTION_LOCAL_COMM_RES, kConfigVersionV1, kConfigVersionV2,
+           local_version.c_str(), peer_version.c_str());
     return nullptr;
   }
 
-  if (local_version != kConfigVersionV1 && local_version != kConfigVersionV2) {
-    GELOGE(ge::LLM_PARAM_INVALID, "version in option:%s only support %s and %s.",
-           llm_datadist::OPTION_LOCAL_COMM_RES, kConfigVersionV1, kConfigVersionV2);
-    return nullptr;
-  }
-
-  if (local_version == kConfigVersionV1) {
+  auto version = std::min(local_version, peer_version);
+  if (version == kConfigVersionV1) {
     return MakeUnique<RankTableGeneratorV1>(local_comm_res, peer_comm_res);
   }
   return MakeUnique<RankTableGeneratorV2>(local_comm_res, peer_comm_res);

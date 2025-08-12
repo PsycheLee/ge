@@ -269,14 +269,12 @@ TEST_F(BuildCacheTest, update_model_task_addr) {
       {{"ge.graph_compiler_cache_dir", "./build_cache_dir"}, {"ge.runFlag", "0"}, {"ge.graph_key", "graph_key1"}};
   Session session(options);
 
-  FlowModelPtr flow_model = MakeShared<ge::FlowModel>(compute_graph);
-  flow_model->AddSubModel(ge_root_model, PNE_ID_NPU);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache flow_model_cache;
     auto ret = flow_model_cache.Init(compute_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = flow_model_cache.TryCacheFlowModel(flow_model);
+    ret = flow_model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
   }
 
@@ -284,12 +282,10 @@ TEST_F(BuildCacheTest, update_model_task_addr) {
     ModelCache flow_model_cache_for_load;
     auto ret = flow_model_cache_for_load.Init(compute_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(compute_graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = flow_model_cache_for_load.TryLoadModelFromCache(compute_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
-    EXPECT_EQ(load_flow_model->GetModelRelation(), nullptr);
-    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 1);
+    ASSERT_NE(load_model, nullptr);
   }
 }
 }  // namespace ge

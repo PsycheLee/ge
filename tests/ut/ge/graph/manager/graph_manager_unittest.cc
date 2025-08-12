@@ -2071,7 +2071,6 @@ TEST_F(UtestGraphManagerTest, test_StartForRunGraph) {
   GraphId graph_id2 = 1;
   const GraphNodePtr graph_node2 = MakeShared<ge::GraphNode>(graph_id2);
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
-  //ComputeGraphPtr compute_graph = CreateGraphWithVariableOutput();
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
   auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
@@ -2090,41 +2089,6 @@ TEST_F(UtestGraphManagerTest, test_StartForRunGraph) {
   uint64_t session_id = 1;
   EXPECT_EQ(graph_manager.StartForRunGraph(graph_node2, inputs, flow_root_model, session_id), FAILED);
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
-}
-
-TEST_F(UtestGraphManagerTest, test_StartForRunGraph_WithCache) {
-  OptionSetter option_setter({{"ge.graph_compiler_cache_dir", "./ut_cache_dir"},
-                              {"ge.graph_key", "graph_key_xxx"},
-                              {SOC_VERSION, "Ascend910"}});
-  (void)system("mkdir ./ut_cache_dir");
-  GraphManager graph_manager;
-  std::map<std::string, std::string> options = {};
-  StubExecutorFail executor;
-  EXPECT_EQ(graph_manager.Initialize(options), SUCCESS);
-  graph_manager.executor_ = &executor;
-  GraphId graph_id2 = 1;
-  const GraphNodePtr graph_node2 = MakeShared<ge::GraphNode>(graph_id2);
-  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
-  //ComputeGraphPtr compute_graph = CreateGraphWithVariableOutput();
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
-  flow_root_compute_graph->SetAllSubgraphs({compute_graph});
-  FlowModelPtr flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
-  ge_root_model->SetModelId(1);
-  graph_node2->SetFlowModel(flow_root_model);
-  graph_node2->SetBuildFlag(false);
-  graph_node2->SetLoadFlag(false);
-  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
-  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
-  graph_node2->SetGraph(graph_ptr);
-  graph_manager.AddGraphNode(graph_id2, graph_node2);
-  const std::vector<GeTensor> inputs;
-  uint64_t session_id = 1;
-  EXPECT_EQ(graph_manager.StartForRunGraph(graph_node2, inputs, flow_root_model, session_id), FAILED);
-  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
-  (void)system("rm -rf ./ut_cache_dir");
 }
 
 TEST_F(UtestGraphManagerTest, ResortAndUpdateMultiBatchContext) {

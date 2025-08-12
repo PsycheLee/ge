@@ -26,10 +26,6 @@
 #include "graph/ge_context.h"
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "graph/utils/file_utils.h"
-#include "dflow/base/model/flow_model_om_loader.h"
-#include "dflow/base/model/flow_model_om_saver.h"
-#include "dflow/compiler/partition/graph_deployment_optimizer_impl.h"
-#include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "common/file_constant_utils.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
@@ -48,9 +44,6 @@ constexpr int32_t kIndentationLen = 4;
 constexpr const char *kFinalWeightDirName = "/weight/";
 constexpr const char *kLockFileName = ".lock";
 constexpr const char *kSuspendGraphOriginalName = "_suspend_graph_original_name";
-constexpr const char *kAttrNameDataFlowCompilerResult = "_dflow_compiler_result";
-constexpr const char *kAttrNameDataFlowRunningResourceInfo = "_dflow_running_resource_info";
-constexpr const char *kAttrNameDataFlowRunnableResource = "_dflow_runnable_resource";
 const std::unordered_set<std::string> kDataUnChangedNodeType = {RESHAPE, REFORMAT, SQUEEZEV2, UNSQUEEZEV2};
 constexpr size_t kMaxUpdateCacheThreadPoolSize = 8U;
 
@@ -392,14 +385,16 @@ Status ModelCache::TryMatchVarDescWithCache(bool &is_matched, VarDescCache &upda
   return SUCCESS;
 }
 
-Status ModelCache::TryLoadFlowModelFromCache(const ComputeGraphPtr &root_graph, FlowModelPtr &flow_model) {
+Status ModelCache::TryLoadModelFromCache(const ComputeGraphPtr &root_graph, GeRootModelPtr &ge_root_model) {
   if (!cache_enable_) {
     GELOGD("cache is disable, no need load cache.");
     return SUCCESS;
   }
 
   GE_DISMISSABLE_GUARD(record_var_desc, ([this]() {
-    GE_CHK_STATUS(VarManager::Instance(session_id_)->VarDescInfoToSerial(session_id_, var_desc_before_compile_));
+    if (VarManager::Instance(session_id_) != nullptr) {
+      GE_CHK_STATUS(VarManager::Instance(session_id_)->VarDescInfoToSerial(session_id_, var_desc_before_compile_));
+    }
   }));
   bool is_need_load = true;
   GE_CHK_STATUS_RET(CheckCacheFile(root_graph, is_need_load), "Check file can be loaded failed.");
@@ -407,29 +402,100 @@ Status ModelCache::TryLoadFlowModelFromCache(const ComputeGraphPtr &root_graph, 
     GELOGD("Cache not matched or submodel cache is udf.");
     return SUCCESS;
   }
-  flow_model = nullptr;
-  GE_TRACE_START(LoadFlowModel);
-  std::string split_om_data_base_dir;
-  GE_CHK_STATUS_RET(GetSplitOmDataBaseDir(split_om_data_base_dir), "Get split om data file dir failed.");
-  GE_CHK_STATUS_RET(FlowModelHelper::LoadToFlowModel(cache_index_.cache_file_name, flow_model, split_om_data_base_dir),
-                    "Failed to load flow model, cache_file:%s", cache_index_.cache_file_name.c_str());
-
-  std::set<PneModelPtr> refreshed_models;
-  GE_CHK_STATUS_RET(
-      FlowModelOmLoader::AssignConstantVarMem(flow_model, cache_dir_ + "/weight/",
-                                              session_id_, graph_id_, refreshed_models, true),
+  ge_root_model = nullptr;
+  GE_TRACE_START(LoadModel);
+  GE_CHK_STATUS_RET(LoadToGeRootModel(cache_index_.cache_file_name, ge_root_model),
+                    "Failed to load model, cache_file:%s", cache_index_.cache_file_name.c_str());
+  GE_CHK_STATUS_RET(AssignConstantVarMem(ge_root_model, cache_dir_ + "/weight/", session_id_, graph_id_),
       "Failed to assign constant mem for cache model, cache_file:%s", cache_index_.cache_file_name.c_str());
-  GE_ASSERT_SUCCESS(FlowModelHelper::UpdateGeModelSessionId(flow_model, session_id_),
-                    "Failed to update ge model session id");
+  GE_ASSERT_SUCCESS(UpdateGeModelSessionId(ge_root_model, session_id_), "Failed to update ge model session id");
   std::string session_graph_id;
   if (AttrUtils::GetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-    GE_CHK_STATUS_RET(FlowModelHelper::UpdateSessionGraphId(flow_model, session_graph_id, refreshed_models),
-                      "Failed to update flow model session graph id, session_graph_id:%s", session_graph_id.c_str());
+    GE_CHK_STATUS_RET(UpdateSessionGraphId(ge_root_model, session_graph_id),
+                      "Failed to update model session graph id, session_graph_id:%s", session_graph_id.c_str());
   }
-  const std::string trace_log = "loading flow model cache by key[" + cache_index_.graph_key + "]";
-  GE_COMPILE_TRACE_TIMESTAMP_END(LoadFlowModel, trace_log.c_str());
+  const std::string trace_log = "loading model cache by key[" + cache_index_.graph_key + "]";
+  GE_COMPILE_TRACE_TIMESTAMP_END(LoadModel, trace_log.c_str());
   GE_DISMISS_GUARD(record_var_desc);
-  GELOGI("load flow model from cache file:%s success.", cache_index_.cache_file_name.c_str());
+  GELOGI("load model from cache file:%s success.", cache_index_.cache_file_name.c_str());
+  return SUCCESS;
+}
+
+Status ModelCache::LoadToGeRootModel(const std::string &model_path, GeRootModelPtr &ge_root_model) {
+  ge_root_model = nullptr;
+  ModelData model;
+  // Load model from file, default 0 priority.
+  GE_CHK_STATUS_RET_NOLOG(ModelParserBase::LoadFromFile(model_path.c_str(), 0, model));
+  GE_MAKE_GUARD(model_guard, [&model]() {
+    if (model.model_data != nullptr) {
+      delete[] static_cast<char *>(model.model_data);
+      model.model_data = nullptr;
+    }
+  });
+
+  ModelHelper model_helper;
+  GE_CHK_STATUS_RET(model_helper.LoadRootModel(model), "[Load][RootModel] failed.");
+  ge_root_model = model_helper.GetGeRootModel();
+  GE_CHECK_NOTNULL(ge_root_model);
+  GE_CHECK_NOTNULL(ge_root_model->GetRootGraph());
+  GELOGD("load ge root model success, model_name=%s, graph=%s.", ge_root_model->GetModelName().c_str(),
+         ge_root_model->GetRootGraph()->GetName().c_str());
+  // ge root model dynamic model name is empty, need set by graph name.
+  if (ge_root_model->GetModelName().empty()) {
+    ge_root_model->SetModelName(ge_root_model->GetRootGraph()->GetName());
+  }
+  return SUCCESS;
+}
+
+Status ModelCache::AssignConstantVarMem(const GeRootModelPtr &ge_root_model,
+    const std::string &model_path, const uint64_t session_id, const uint32_t graph_id) {
+  const auto root_graph = ge_root_model->GetRootGraph();
+  std::set<ComputeGraph *> refreshed_graphs;
+  GE_CHK_STATUS_RET(FileConstantUtils::SetExternalPath(root_graph, model_path), "Failed to set external path:%s.",
+                    model_path.c_str());
+  root_graph->SetSessionID(session_id);
+  root_graph->SetGraphID(graph_id);
+  GE_CHK_STATUS_RET(ModelHelper::UpdateGeRootModelTaskAddr(ge_root_model, root_graph, refreshed_graphs, true),
+                    "Update model task address failed, graph name %s", root_graph->GetName().c_str());
+  return SUCCESS;
+}
+
+Status ModelCache::UpdateGeModelSessionId(const GeRootModelPtr &ge_root_model, const uint64_t session_id) {
+  const auto &ge_models = ge_root_model->GetSubgraphInstanceNameToModel();
+  for (const auto &pair : ge_models) {
+    const auto &ge_model = pair.second;
+    uint64_t old_session_id = std::numeric_limits<uint64_t>::max();
+    (void)AttrUtils::GetInt(ge_model, MODEL_ATTR_SESSION_ID, old_session_id);
+    if (old_session_id != session_id) {
+      GE_ASSERT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_SESSION_ID, session_id));
+      GELOGI("update ge model[%s] session id from %llu to %llu",
+             ge_model->GetName().c_str(), old_session_id, session_id);
+    }
+  }
+  return SUCCESS;
+}
+
+Status ModelCache::UpdateSessionGraphId(const GeRootModelPtr &ge_root_model,
+                                        const std::string &session_graph_id) {
+  const auto &root_graph = ge_root_model->GetRootGraph();
+  GE_CHECK_NOTNULL(root_graph, ", model root graph is null");
+  std::string old_session_graph_id;
+  if (AttrUtils::GetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, old_session_graph_id) &&
+      (old_session_graph_id == session_graph_id)) {
+    GELOGD("session graph id is same, no need update.");
+    return SUCCESS;
+  }
+  // -1 is offline session, no need to update
+  if (old_session_graph_id.find("-1") != std::string::npos) {
+    GELOGI("old session graph id[%s] is offline, no need update.", old_session_graph_id.c_str());
+    return SUCCESS;
+  }
+  GELOGI("need update graph[%s] session graph id from %s to %s.", root_graph->GetName().c_str(),
+         old_session_graph_id.c_str(), session_graph_id.c_str());
+  bool refreshed;
+  GE_CHK_STATUS_RET(ModelHelper::UpdateSessionGraphId(root_graph, session_graph_id, refreshed),
+                    "update graph[%s] session graph id failed",
+                    root_graph->GetName().c_str());
   return SUCCESS;
 }
 
@@ -448,32 +514,20 @@ Status ModelCache::CheckCacheFile(const ComputeGraphPtr &root_graph, bool &need_
   return SUCCESS;
 }
 
-Status ModelCache::TryCacheFlowModel(const FlowModelPtr &flow_model) {
+Status ModelCache::TryCacheModel(GeRootModelPtr &ge_root_model) {
   if (!cache_enable_ || cache_debug_mode_) {
     GELOGD("cache is disable or in debug mode, no need cache.");
     return SUCCESS;
   }
   GenerateCacheFile();
-  auto ret = SaveFlowModelToGeRootModel(flow_model, cache_index_.cache_file_name);
-  GE_CHK_STATUS_RET(ret, "Failed to cache no model relation flow model, cache_file:%s",
+  auto ret = SaveModelToGeRootModel(ge_root_model, cache_index_.cache_file_name);
+  GE_CHK_STATUS_RET(ret, "Failed to cache no model relation model, cache_file:%s",
                     cache_index_.cache_file_name.c_str());
-  GELOGI("cache flow model success, cache file:%s", cache_index_.cache_file_name.c_str());
+  GELOGI("cache model success, cache file:%s", cache_index_.cache_file_name.c_str());
 
   GE_CHK_STATUS_RET(SaveVarDescToFile(), "Failed to save var desc to file");
   GE_CHK_STATUS_RET(SaveCacheIndexFile(), "Failed to save cache file index, cache_file:%s, cache file index:%s",
                     cache_index_.cache_file_name.c_str(), index_file_.c_str());
-  return SUCCESS;
-}
-
-Status ModelCache::GetSplitOmDataBaseDir(std::string &split_om_data_base_dir) const {
-  std::string om_data_base_dir = cache_dir_ + cache_index_.graph_key;
-  split_om_data_base_dir = RealPath(om_data_base_dir.c_str());
-  if (!split_om_data_base_dir.empty()) {
-    split_om_data_base_dir += "/";
-    GELOGD("Get split om data file base path[%s].", split_om_data_base_dir.c_str());
-  } else {
-    GELOGI("There is no om data file path result of current model may not flow model.");
-  }
   return SUCCESS;
 }
 
@@ -585,23 +639,29 @@ Status ModelCache::ReadCacheConfig(const std::string &config_file, CacheConfig &
   return SUCCESS;
 }
 
-Status ModelCache::SaveFlowModelToGeRootModel(const FlowModelPtr &flow_model, const std::string &cache_file_name) {
-  const auto &submodels = flow_model->GetSubmodels();
-  if (submodels.size() != 1U) {
-    GELOGE(FAILED, "save ge root model must be only one submodel, but size=%zu.", submodels.size());
-    return FAILED;
-  }
-  const auto &submodel = submodels.cbegin()->second;
+Status ModelCache::SaveModelToGeRootModel(GeRootModelPtr &ge_root_model, const std::string &cache_file_name) {
+  GE_ASSERT_NOTNULL(ge_root_model);
   ModelBufferData model_buff;
-  auto ret = submodel->SerializeModel(model_buff);
-  GE_CHK_STATUS_RET(ret, "Failed to serialize model, model_name=%s, model_type=%s", submodel->GetModelName().c_str(),
-                    submodel->GetModelType().c_str());
+  auto ret = SerializeModel(ge_root_model, model_buff);
+  GE_CHK_STATUS_RET(ret, "Failed to serialize model, model_name=%s", ge_root_model->GetModelName().c_str());
   ret = FileSaver::SaveToFile(cache_file_name, model_buff.data.get(), model_buff.length);
-  GE_CHK_STATUS_RET(ret, "Failed to save model, model_name=%s, model_type=%s, file_name=%s, length=%lu.",
-                    submodel->GetModelName().c_str(), submodel->GetModelType().c_str(), cache_file_name.c_str(),
+  GE_CHK_STATUS_RET(ret, "Failed to save model, model_name=%s, file_name=%s, length=%lu.",
+                    ge_root_model->GetModelName().c_str(), cache_file_name.c_str(),
                     model_buff.length);
-  GELOGD("save to ge root model success, model_name=%s, file_name=%s.", submodel->GetModelName().c_str(),
+  GELOGI("save to ge root model success, model_name=%s, file_name=%s.", ge_root_model->GetModelName().c_str(),
          cache_file_name.c_str());
+  return SUCCESS;
+}
+
+Status ModelCache::SerializeModel(const GeRootModelPtr &ge_root_model, ModelBufferData &model_buff) {
+  bool is_unknown_shape = false;
+  (void) ge_root_model->CheckIsUnknownShape(is_unknown_shape);
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(false);
+  GE_CHK_STATUS_RET(model_helper.SaveToOmRootModel(ge_root_model, "no-output.om", model_buff, is_unknown_shape),
+                    "[Serialize][Submodel] failed, model_name = [%s]", ge_root_model->GetModelName().c_str());
+  GELOGD("[Serialize][Submodel] succeeded, model_name = [%s], size = %lu", ge_root_model->GetModelName().c_str(),
+         model_buff.length);
   return SUCCESS;
 }
 
