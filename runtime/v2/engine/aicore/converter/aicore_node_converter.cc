@@ -58,6 +58,7 @@ struct RunCfg {
   bg::ValueHolderPtr schedule_mode = nullptr;
   bg::ValueHolderPtr local_mem_size = nullptr;
   bg::ValueHolderPtr tiling_input_launch_arg = nullptr;
+  bg::ValueHolderPtr workspaces_size = nullptr;
 };
 constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
 constexpr char const *kMemSetAttrKey = "tbe_op_atomic_dtypes";
@@ -141,6 +142,7 @@ RunCfg CollectRunConfig(const ge::NodePtr &node, const LowerInput &lower_input, 
     run_cfg.block_dim = tiling_ret[TilingContext::kOutputBlockDim];
     run_cfg.schedule_mode = tiling_ret[TilingContext::kOutputScheduleMode];
     run_cfg.local_mem_size = tiling_ret[TilingContext::kOutputLocalMemorySize];
+    run_cfg.workspaces_size = tiling_ret[TilingContext::kOutputWorkspace];
   } else {
     auto block_dim_value = task_def->kernel().block_dim();
     run_cfg.block_dim = bg::ValueHolder::CreateConst(&block_dim_value, sizeof(block_dim_value));
@@ -149,6 +151,7 @@ RunCfg CollectRunConfig(const ge::NodePtr &node, const LowerInput &lower_input, 
     uint32_t local_mem = 0;
     (void)ge::AttrUtils::GetInt(op_desc, kLocalMemorySize, local_mem);
     run_cfg.local_mem_size = bg::ValueHolder::CreateConst(&local_mem, sizeof(local_mem));
+    run_cfg.workspaces_size = CreateVectorHolder(op_desc->GetWorkspaceBytes());
   }
   return run_cfg;
 }
@@ -1132,12 +1135,12 @@ LowerResult LoweringStaticAicoreNode(const ge::NodePtr &node, const LowerInput &
   auto bin = SinkBinForAicore(node, compile_result);
 
   // 3. get workspace
-  auto workspaces_size = CreateVectorHolder(op_desc->GetWorkspaceBytes());
-  auto workspaces_addr = bg::AllocAiCoreWorkspaceMem(node, kOnDeviceHbm, workspaces_size, *(lower_input.global_data));
   gert::GertTensorData *tensor_data = nullptr;
   auto shapebuffer_addr = bg::ValueHolder::CreateConst(&tensor_data, sizeof(gert::GertTensorData *));
 
   RunCfg run_cfg = CollectRunConfig(node, lower_input, task_def, output_shapes, launch_arg);
+  auto workspaces_size = run_cfg.workspaces_size;
+  auto workspaces_addr = bg::AllocAiCoreWorkspaceMem(node, kOnDeviceHbm, workspaces_size, *(lower_input.global_data));
 
   // 4. memset or atomic clean
   bg::ValueHolderPtr atomic_launch_holder = nullptr;
