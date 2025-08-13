@@ -1080,8 +1080,16 @@ Status TPipe::InitTQueBuffers(const TQue &que, std::string &result) const {
   stringstream ss;
   std::string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
-  ss << this->name << "."
-     << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
+  if (!using_att_calc_qbt_size_) {
+    ss << this->name << "."
+       << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
+  } else {
+    ss << "// ";  
+    ss << this->name << "."
+       << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));" << std::endl;
+    ss << this->name << "."
+       << "InitBuffer(" << que << ", " << que.buf_num << ", t.q" << std::to_string(que.id) << "_size);";
+  }
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -1090,8 +1098,17 @@ Status TPipe::InitTBufBuffer(const TBuf &buf, std::string &result) const {
   stringstream ss;
   std::string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, blk_align), "Codegen blk align failed");
-  ss << this->name << "."
-     << "InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));";
+  if (!using_att_calc_qbt_size_) {
+    ss << this->name << "."
+       << "InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));";
+  } else {
+    ss << "// ";
+    ss << this->name << "."
+       << "InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));" << std::endl;
+    ss << this->name << "."
+       << "InitBuffer(" << buf << ", t.b" << std::to_string(buf.id) << "_size);";
+  }
+
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -1332,9 +1349,19 @@ std::string TPipe::TmpBufAlloc(const ascir::ImplGraph &graph) const {
       tmp_buf_name = this->tmp_buf.AsArg() + "_" + std::to_string(size.first);
     }
     ss << "TBuf<TPosition::VECCALC> " << tmp_tbuf_name << ";" << std::endl;
-    ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
-    ss << tiler.Size(final_size);
-    ss << ");" << std::endl;
+    if (!using_att_calc_qbt_size_) {
+      ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
+      ss << tiler.Size(final_size);
+      ss << ");" << std::endl;
+    } else {
+      ss << "// ";
+      ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
+      ss << tiler.Size(final_size);
+      ss << ");" << std::endl;
+      ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
+      ss << "t." << tmp_tbuf_name << "_size";
+      ss << ");" << std::endl;
+    }
     ss << tmp_buf_name << " = " << tmp_tbuf_name << ".Get<uint8_t>();" << std::endl;
   }
   return ss.str();
@@ -1504,6 +1531,10 @@ void TPipe::ParseQueBindings(const ascir::ImplGraph &graph) {
       }
     }
   }
+}
+
+void TPipe::SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size) {
+  using_att_calc_qbt_size_ = using_att_calc_qbt_size;
 }
 
 Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
@@ -3524,14 +3555,14 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
 }
 
 Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss,
-                                        std::string &result, bool use_list_tensor, bool is_inductor) {
+                                        std::string &result, bool use_list_tensor, const CodegenConfig& config) {
   std::stringstream ss1;
   std::string graph_name = GenValidName(fused_schedule_result.fused_graph_name.GetString());
-  if (is_inductor) {
-    ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, is_inductor) << " {"
+  if (config.is_inductor) {
+    ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, config.is_inductor) << " {"
         << std::endl;
   } else {
-    ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, is_inductor) << " {"
+    ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, config.is_inductor) << " {"
         << std::endl;
     ss1 << "  REGISTER_TILING_DEFAULT(" << "AutofuseTilingData);" << std::endl;
     if (IsEmptyTensorSence(fused_schedule_result)) {
@@ -3556,6 +3587,7 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
       auto schedule_graphs = scheduled_results[0].schedule_groups[0].impl_graphs;
       for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
         Kernel kernel(schedule_graphs[i].GetName());
+        kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
         kernel.SetUseListTensor(use_list_tensor);
         kernel.tiler.SetTilingCaseId(i);
         GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[i], fused_schedule_result, kernel),
@@ -3581,6 +3613,7 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
             std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
                                       "G" + std::to_string(j) + "TilingData";
             Kernel kernel(schedule_graphs[k].GetName());
+            kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
             kernel.SetUseListTensor(use_list_tensor);
             kernel.tiler.SetTilingCaseId(k);
             kernel.tiler.EnableGroupParallel(scheduled_results[i].enable_group_parallel);
@@ -3619,6 +3652,10 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
 
 void Kernel::SetUseListTensor(bool use_list_tensor) {
   use_list_tensor_ = use_list_tensor;
+}
+
+void Kernel::SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size) {
+  this->tpipe.SetUsingAttCalcQBTSizeConfig(using_att_calc_qbt_size);
 }
 
 std::string Kernel::GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const {

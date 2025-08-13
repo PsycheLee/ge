@@ -49,7 +49,7 @@ TEST_F(LoadRsumBlkStoreSt, reduceSumTest) {
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
          // lib + 用例文件夹名 + _gen_tiling.so
-        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling", .using_att_calc_qbt_size = false});
     std::fstream kernel_file(kernel_src_file_name_block, std::ios::out);
     std::fstream tiling_file(tiling_src_file_name_block, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name_block, std::ios::out);
@@ -86,7 +86,7 @@ TEST_F(LoadRsumBlkStoreSt, reduceSumTest) {
   try {
     auto codegen_int32_blk = codegen::Codegen(codegen::CodegenOptions{
          // lib + 用例文件夹名 + _gen_tiling.so
-        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling", .using_att_calc_qbt_size = false});
     std::fstream kernel_file_int32_blk(kernel_src_file_name_int32_block, std::ios::out);
 
     ascir::ScheduledResult schedule_result_int32_blk;

@@ -26,7 +26,8 @@ std::string GetKernelTaskType(const ascir::FusedScheduledResult &schedule_result
 
 }  // namespace
 Codegen::Codegen(const CodegenOptions &options)
-    : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
+    : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol),
+      using_att_calc_qbt_size_(options.using_att_calc_qbt_size) {}
 
 Status Codegen::Generate(const ascir::FusedScheduledResult &fused_schedule_result, CodegenResult &result) const {
   // fot UT/ST shape info stub
@@ -79,6 +80,7 @@ Status Codegen::GenerateKernel(const ascir::FusedScheduledResult &fused_schedule
                                bool is_inductor) const {
   const auto io_num = fused_schedule_result.input_nodes.size() + fused_schedule_result.output_nodes.size();
   bool use_list_tensor = io_num >= kMaxUnfoldedIoNum;
+  CodegenConfig config = {is_inductor, using_att_calc_qbt_size_};
   if (is_inductor) {
     use_list_tensor = false;
     GE_ASSERT_TRUE(io_num < kKernelMaxIoNum, "Too many io, io num is %zu", io_num);
@@ -90,7 +92,7 @@ Status Codegen::GenerateKernel(const ascir::FusedScheduledResult &fused_schedule
   std::stringstream ss;
   std::string kernel_task_type = GetKernelTaskType(fused_schedule_result);
   ss << Kernel::IncludeAndDefines(kernel_task_type, use_list_tensor);
-  return Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, use_list_tensor, is_inductor);
+  return Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, use_list_tensor, config);
 }
 
 std::string Codegen::GenGetKernelAndJson(const std::string &kernel_path, const std::string &json_path) const {

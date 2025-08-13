@@ -21,6 +21,7 @@ int main(int argc, char *argv[]) {
   codegen::Codegen c(codegen::CodegenOptions{
       .tiling_lib_path = "./libtest_load_broadcast_multi_axis_store_codegen_tiling_gen.so",
       .tiling_lib_codegen_symbol = "CodegenTiling",
+      .using_att_calc_qbt_size = false,
   });
 
   std::fstream kernel_file("load_broadcast_multi_axis_store_kernel.cpp", std::ios::out);
@@ -52,6 +53,7 @@ int main(int argc, char *argv[]) {
   codegen::Codegen c_2(codegen::CodegenOptions{
       .tiling_lib_path = "./libtest_load_broadcast_multi_axis_store_codegen_tiling_gen.so",
       .tiling_lib_codegen_symbol = "CodegenTiling",
+      .using_att_calc_qbt_size = false,
   });
 
   std::fstream kernel_file_2("load_broadcast_multi_axis_store_2_kernel.cpp", std::ios::out);
@@ -82,6 +84,7 @@ int main(int argc, char *argv[]) {
   codegen::Codegen c_3(codegen::CodegenOptions{
       .tiling_lib_path = "./libtest_load_broadcast_multi_axis_store_codegen_tiling_gen.so",
       .tiling_lib_codegen_symbol = "CodegenTiling",
+      .using_att_calc_qbt_size = false,
   });
 
   std::fstream kernel_file_3("load_broadcast_multi_axis_store_3_kernel.cpp", std::ios::out);

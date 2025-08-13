@@ -51,7 +51,7 @@ TEST_F(LoadMaxMinStoreUT, MaxMinCodegen) {
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
          // lib + 用例文件夹名 + _gen_tiling.so
-        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling", .using_att_calc_qbt_size = false});
     std::fstream kernel_file(kernel_src_file_name, std::ios::out);
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
@@ -82,7 +82,8 @@ TEST_F(LoadMaxMinStoreUT, EnableCacheMax) {
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{// lib + 用例文件夹名 + _gen_tiling.so
                                                             .tiling_lib_path = ATT_SO_NAME,
-                                                            .tiling_lib_codegen_symbol = "CodegenTiling"});
+                                                            .tiling_lib_codegen_symbol = "CodegenTiling",
+                                                            .using_att_calc_qbt_size = false});
     ascir::FusedScheduledResult fused_schedule_result;
     optimize::Optimizer optimizer(optimize::OptimizerOptions{});
     optimizer.Optimize(test_graph, fused_schedule_result);
@@ -103,7 +104,8 @@ TEST_F(LoadMaxMinStoreUT, EnableCacheSum) {
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{// lib + 用例文件夹名 + _gen_tiling.so
                                                             .tiling_lib_path = ATT_SO_NAME,
-                                                            .tiling_lib_codegen_symbol = "CodegenTiling"});
+                                                            .tiling_lib_codegen_symbol = "CodegenTiling",
+                                                            .using_att_calc_qbt_size = false});
     ascir::FusedScheduledResult fused_schedule_result;
     optimize::Optimizer optimizer(optimize::OptimizerOptions{});
     optimizer.Optimize(test_graph, fused_schedule_result);

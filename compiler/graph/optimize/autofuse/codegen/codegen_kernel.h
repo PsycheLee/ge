@@ -314,6 +314,9 @@ class TPipe : public Variable {
     return std::find(need_gen_blk_tensors.begin(), need_gen_blk_tensors.end(), tensorid) != need_gen_blk_tensors.end();
   }
   Status BlkTensorAllocAndInit(std::string &result) const;
+  void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
+ private:
+  bool using_att_calc_qbt_size_ = true;
 };
 
 struct ApiCall;
@@ -449,6 +452,11 @@ struct ReduceOpType {
   static constexpr int32_t kMean = 6;
 };
 
+struct CodegenConfig {
+  bool is_inductor;
+  bool using_att_calc_qbt_size; // 是否使用att计算tque/tbuf/tmpbuf
+};
+
 class KernelUtils {
  public:
   static std::string Max();
@@ -500,7 +508,7 @@ class Kernel {
   Status LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const;
   static Status GenKernelFuncByTilingKey(const ascir::FusedScheduledResult& fused_schedule_result,
                                          std::stringstream &ss, std::string &result,
-                                         bool use_list_tensor = false, bool is_inductor = false);
+                                         bool use_list_tensor = false, const CodegenConfig& config = {false, true});
   void SetUseListTensor(bool use_list_tensor);
   Status ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id);
   Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
@@ -510,8 +518,8 @@ class Kernel {
                               std::unordered_set<const std::string*>& kernel_file_ptr);
   Status IsDataTypeSupported(const ascir::ImplGraph &graph) const;
   Status GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const;
-
-  private:
+  void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
+ private:
   std::string GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const;
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,

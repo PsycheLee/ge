@@ -44,7 +44,7 @@ TEST_F(LoadWhereStoreTest, LoadWhereStoreCodegen) {
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
-        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling", .using_att_calc_qbt_size = false});
 
     std::fstream kernel_file(kernel_src_file_name, std::ios::out);
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);

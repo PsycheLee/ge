@@ -52,7 +52,7 @@ TEST_F(LoadRsumStoreSt, reduceSumTest) {
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
          // lib + 用例文件夹名 + _gen_tiling.so
-        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling", .using_att_calc_qbt_size = false});
     std::fstream kernel_file(kernel_src_file_name, std::ios::out);
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
@@ -92,7 +92,7 @@ TEST_F(LoadRsumStoreSt, reduceSumTest) {
   try {
     auto codegen_int32 = codegen::Codegen(codegen::CodegenOptions{
          // lib + 用例文件夹名 + _gen_tiling.so
-        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling", .using_att_calc_qbt_size = false});
     std::fstream kernel_file_int32(kernel_src_file_name_int32, std::ios::out);
     std::fstream tiling_file_int32(tiling_src_file_name_int32, std::ios::out);
     std::fstream tiling_data_file_int32(tiling_data_src_file_name_int32, std::ios::out);

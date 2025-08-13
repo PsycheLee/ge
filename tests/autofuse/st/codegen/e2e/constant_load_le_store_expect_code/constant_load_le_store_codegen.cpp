@@ -14,7 +14,7 @@ int main() {
   ConstantLoadLeStore_AfterAutofuse(test_graph, test_impl_graphs);
 
   auto codegen = codegen::Codegen(codegen::CodegenOptions{
-      .tiling_lib_path = "./libtest_constant_load_le_store_codegen_tiling_gen.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
+      .tiling_lib_path = "./libtest_constant_load_le_store_codegen_tiling_gen.so", .tiling_lib_codegen_symbol = "CodegenTiling", .using_att_calc_qbt_size = false});
 
   std::fstream kernel_file("constant_load_le_store_kernel.cpp", std::ios::out);
   std::fstream tiling_file("constant_load_le_store_tiling.cpp", std::ios::out);

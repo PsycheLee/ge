@@ -49,6 +49,7 @@ TEST_F(LoadMultiAxisStoreTest, LoadMultiAxisStoreCodegen) {
     codegen::Codegen c(codegen::CodegenOptions{
         .tiling_lib_path = ATT_SO_NAME,
         .tiling_lib_codegen_symbol = "CodegenTiling",
+        .using_att_calc_qbt_size = false,
     });
     ascir::ScheduledResult schedule_result;
     std::vector<ascir::ScheduledResult> schedule_results{schedule_result};

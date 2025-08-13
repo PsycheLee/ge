@@ -24,6 +24,7 @@ int main(int argc, char *argv[]) {
   codegen::Codegen c(codegen::CodegenOptions{
       .tiling_lib_path = "./libtest_load_broadcast_store_codegen_tiling_gen.so",
       .tiling_lib_codegen_symbol = "CodegenTiling",
+      .using_att_calc_qbt_size = false,
   });
   ascir::ScheduledResult schedule_result;
   std::vector<ascir::ScheduledResult> schedule_results{schedule_result};
@@ -58,6 +59,7 @@ int main(int argc, char *argv[]) {
   codegen::Codegen c_int64(codegen::CodegenOptions{
       .tiling_lib_path = "./libtest_load_broadcast_store_codegen_tiling_gen.so",
       .tiling_lib_codegen_symbol = "CodegenTiling",
+      .using_att_calc_qbt_size = false,
   });
   ascir::ScheduledResult schedule_result_int64;
   std::vector<ascir::ScheduledResult> schedule_results_int64{schedule_result_int64};
@@ -91,6 +93,7 @@ int main(int argc, char *argv[]) {
   codegen::Codegen c_uint8(codegen::CodegenOptions{
       .tiling_lib_path = "./libtest_load_broadcast_store_codegen_tiling_gen.so",
       .tiling_lib_codegen_symbol = "CodegenTiling",
+      .using_att_calc_qbt_size = false,
   });
   ascir::ScheduledResult schedule_result_uint8;
   std::vector<ascir::ScheduledResult> schedule_results_uint8{schedule_result_uint8};
