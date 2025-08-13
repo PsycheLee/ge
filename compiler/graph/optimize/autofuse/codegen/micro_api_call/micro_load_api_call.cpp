@@ -15,10 +15,11 @@ namespace codegen {
 Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
                                   string &result) {
   std::stringstream ss;
-  GE_ASSERT_NOTNULL(tensor_mng.GetTensor(0));
+  auto tensor_id = GetInputTensorIdByIndex(0);
+  GE_ASSERT_NOTNULL(tensor_mng.GetTensor(tensor_id));
   ss << "AscendC::MicroAPI::DataCopy";
   if (!dist_.empty()) {
-    auto dtype = tensor_mng.GetTensor(0)->dtype_;
+    auto dtype = tensor_mng.GetTensor(tensor_id)->dtype_;
     string dtype_name;
     Tensor::DtypeName(dtype, dtype_name);
     ss << "<" << dtype_name << ", AscendC::MicroAPI::LoadDist::" << this->dist_ << ">";
@@ -31,16 +32,20 @@ Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &
 
 Status MicroLoadApiCall::Init(const ascir::NodeView &node) {
   this->dist_ = "";
-  auto out_node = std::dynamic_pointer_cast<ge::AscNode>(node->outputs[0].anchor.GetOwnerNode());
-  if (ge::ops::IsOps<ge::ascir_op::Cast>(out_node)) {
-    auto in_dtype_size = ge::GetSizeByDataType(out_node->inputs[0].attr.dtype);
-    auto out_dtype_size = ge::GetSizeByDataType(out_node->outputs[0].attr.dtype);
-    if (in_dtype_size == 8 && out_dtype_size == 16) {
-      this->dist_ = "DIST_UNPACK_B8";
-    } else if (in_dtype_size == 16 && out_dtype_size == 32) {
-      this->dist_ = "DIST_UNPACK_B16";
-    } else if (in_dtype_size == 8 && out_dtype_size == 32) {
-      this->dist_ = "DIST_UNPACK4_B8";
+    for (auto outAnchor : node->GetAllOutAnchors()) {
+    GE_ASSERT_NOTNULL(outAnchor);
+    GE_ASSERT_NOTNULL(outAnchor->GetFirstPeerAnchor());
+    auto out_node = std::dynamic_pointer_cast<ge::AscNode>(outAnchor->GetFirstPeerAnchor()->GetOwnerNode());
+    if (ge::ops::IsOps<ge::ascir_op::Cast>(out_node)) {
+      auto in_dtype_size = ge::GetSizeByDataType(out_node->inputs[0].attr.dtype);
+      auto out_dtype_size = ge::GetSizeByDataType(out_node->outputs[0].attr.dtype);
+      if (in_dtype_size == 1 && out_dtype_size == 2) {
+        this->dist_ = "DIST_UNPACK_B8";
+      } else if (in_dtype_size == 2 && out_dtype_size == 4) {
+        this->dist_ = "DIST_UNPACK_B16";
+      } else if (in_dtype_size == 1 && out_dtype_size == 4) {
+        this->dist_ = "DIST_UNPACK4_B8";
+      }
     }
   }
   return ge::SUCCESS;

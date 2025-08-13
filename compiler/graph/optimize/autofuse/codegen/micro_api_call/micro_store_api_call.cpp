@@ -36,14 +36,14 @@ Status MicroStoreApiCall::Init(const ascir::NodeView &node) {
   if (ge::ops::IsOps<ge::ascir_op::Cast>(in_node)) {
     auto in_dtype_size = ge::GetSizeByDataType(in_node->inputs[0].attr.dtype);
     auto out_dtype_size = ge::GetSizeByDataType(in_node->outputs[0].attr.dtype);
-    if (in_dtype_size == 16 && out_dtype_size == 8) {
+    if (in_dtype_size == 2 && out_dtype_size == 1) {
       this->dist_ = "DIST_PACK_B16";
-    } else if (in_dtype_size == 32 && out_dtype_size == 16) {
+    } else if (in_dtype_size == 4 && out_dtype_size == 2) {
       this->dist_ = "DIST_PACK_B32";
-    } else if (in_dtype_size == 64 && out_dtype_size == 32) {
-      this->dist_ = "DIST_UNPACK_B64";
-    } else if (in_dtype_size == 32 && out_dtype_size == 8) {
-      this->dist_ = "DIST_UNPACK4_B32";
+    } else if (in_dtype_size == 8 && out_dtype_size == 4) {
+      this->dist_ = "DIST_PACK_B64";
+    } else if (in_dtype_size == 4 && out_dtype_size == 1) {
+      this->dist_ = "DIST_PACK4_B32";
     }
   }
   return ge::SUCCESS;
