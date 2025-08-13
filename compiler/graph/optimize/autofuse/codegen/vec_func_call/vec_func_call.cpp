@@ -20,6 +20,7 @@
 
 namespace {
 constexpr size_t kVFMaxLoop = 4U;
+constexpr size_t kCommaSpaceLength = 2U;  // 逗号和空格的长度 ", "
 }  // namespace
 
 namespace codegen {
@@ -28,7 +29,6 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
-/*****************************************************************************************************/
 Status VfCall::ParseAttr(const ascir::NodeView &node) {
   vf_call_name_ = "VFCall" + node->GetName();
   ge::AscGraph sub_graph("sub_graph");
@@ -132,12 +132,12 @@ static void CreateSingleStridesInfo(const TPipe &tpipe, const std::vector<ascir:
 }
 
 static void ParamPostProcess(std::stringstream &ss) {
-  if (ss.str().length() < 2) {
+  if (ss.str().length() < kCommaSpaceLength) {
     return;
   }
   std::string str = ss.str();
-  if (str.substr(str.length() - 2) == ", ") {
-    str = str.substr(0, str.length() - 2);
+  if (str.substr(str.length() - kCommaSpaceLength) == ", ") {
+    str = str.substr(0, str.length() - kCommaSpaceLength);
     ss.str("");
     ss << str;
   }

@@ -11,6 +11,13 @@
 
 #include "micro_load_api_call.h"
 
+namespace {
+// 数据类型大小常量定义
+constexpr int DTYPE_SIZE_1BYTE = 1;
+constexpr int DTYPE_SIZE_2BYTE = 2;
+constexpr int DTYPE_SIZE_4BYTE = 4;
+}  // namespace
+
 namespace codegen {
 Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
                                   string &result) {
@@ -39,11 +46,11 @@ Status MicroLoadApiCall::Init(const ascir::NodeView &node) {
     if (ge::ops::IsOps<ge::ascir_op::Cast>(out_node)) {
       auto in_dtype_size = ge::GetSizeByDataType(out_node->inputs[0].attr.dtype);
       auto out_dtype_size = ge::GetSizeByDataType(out_node->outputs[0].attr.dtype);
-      if (in_dtype_size == 1 && out_dtype_size == 2) {
+      if (in_dtype_size == DTYPE_SIZE_1BYTE && out_dtype_size == DTYPE_SIZE_2BYTE) {
         this->dist_ = "DIST_UNPACK_B8";
-      } else if (in_dtype_size == 2 && out_dtype_size == 4) {
+      } else if (in_dtype_size == DTYPE_SIZE_2BYTE && out_dtype_size == DTYPE_SIZE_4BYTE) {
         this->dist_ = "DIST_UNPACK_B16";
-      } else if (in_dtype_size == 1 && out_dtype_size == 4) {
+      } else if (in_dtype_size == DTYPE_SIZE_1BYTE && out_dtype_size == DTYPE_SIZE_4BYTE) {
         this->dist_ = "DIST_UNPACK4_B8";
       }
     }

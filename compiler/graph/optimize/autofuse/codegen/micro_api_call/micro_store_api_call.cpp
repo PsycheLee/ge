@@ -11,6 +11,14 @@
 
 #include "micro_store_api_call.h"
 
+namespace {
+// 数据类型大小常量定义
+constexpr int DTYPE_SIZE_1BYTE = 1;
+constexpr int DTYPE_SIZE_2BYTE = 2;
+constexpr int DTYPE_SIZE_4BYTE = 4;
+constexpr int DTYPE_SIZE_8BYTE = 8;
+}  // namespace
+
 namespace codegen {
 Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
                                    string &result) {
@@ -36,13 +44,13 @@ Status MicroStoreApiCall::Init(const ascir::NodeView &node) {
   if (ge::ops::IsOps<ge::ascir_op::Cast>(in_node)) {
     auto in_dtype_size = ge::GetSizeByDataType(in_node->inputs[0].attr.dtype);
     auto out_dtype_size = ge::GetSizeByDataType(in_node->outputs[0].attr.dtype);
-    if (in_dtype_size == 2 && out_dtype_size == 1) {
+    if (in_dtype_size == DTYPE_SIZE_2BYTE && out_dtype_size == DTYPE_SIZE_1BYTE) {
       this->dist_ = "DIST_PACK_B16";
-    } else if (in_dtype_size == 4 && out_dtype_size == 2) {
+    } else if (in_dtype_size == DTYPE_SIZE_4BYTE && out_dtype_size == DTYPE_SIZE_2BYTE) {
       this->dist_ = "DIST_PACK_B32";
-    } else if (in_dtype_size == 8 && out_dtype_size == 4) {
+    } else if (in_dtype_size == DTYPE_SIZE_8BYTE && out_dtype_size == DTYPE_SIZE_4BYTE) {
       this->dist_ = "DIST_PACK_B64";
-    } else if (in_dtype_size == 4 && out_dtype_size == 1) {
+    } else if (in_dtype_size == DTYPE_SIZE_4BYTE && out_dtype_size == DTYPE_SIZE_1BYTE) {
       this->dist_ = "DIST_PACK4_B32";
     }
   }

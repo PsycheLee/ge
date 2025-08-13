@@ -21,7 +21,7 @@ class VfCall : public ApiCall {
 
   // todo::当前不支持通过node获取owner asc graph, 暂时先通一个set方法保存
   void SetOwerAscGraph(ge::AscGraph &asc_graph) {
-    //owner_asc_graph_ = asc_graph;
+    owner_asc_graph_ = asc_graph;
   }
 
   // 生成vf func的定义
