@@ -40,6 +40,7 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
   auto y = outputs[0].get();
   stringstream ss;
   ApiLoopParams param;
+  VectorizedAixsLoopMergeStatus merge_info;
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
 
