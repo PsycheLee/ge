@@ -92,6 +92,13 @@ class LoadAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {std::string("datacopy") + std::string("_reg_base.h")};
   }
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroLoadApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Load";
+  }
 };
 
 class BroadcastAscIrCodegenImplV2 : public AscIrCodegen {
@@ -910,6 +917,13 @@ class StoreAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {std::string("datacopy") + std::string("_reg_base.h")};
+  }
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroStoreApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Store";
   }
 };
 /*********************************************************************************/
