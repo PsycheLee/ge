@@ -8,37 +8,42 @@
  * ===================================================================================================================*/
 #ifndef __AUTOFUSE_VEC_FUNC_CALL_H__
 #define __AUTOFUSE_VEC_FUNC_CALL_H__
-#include "../codegen_kernel.h"
 
+#include "vf_loop.h"
+#include "../codegen_kernel.h"
+#include "vf_loop.h"
+#include "common_utils.h"
 namespace codegen {
 class VfCall : public ApiCall {
  public:
-  explicit VfCall(const std::string &api_name = "VfCall", uint32_t unroll_num = 1)
-      : ApiCall(api_name), unroll_num_(unroll_num) {}
-  ~VfCall() final = default;
+  explicit VfCall(const std::string &api_name = "VfCall") : ApiCall(api_name), root_loop_(ge::kIdNone) {}
+  ~VfCall() final;
+
+  // todo::当前不支持通过node获取owner asc graph, 暂时先通一个set方法保存
+  void SetOwerAscGraph(ge::AscGraph &asc_graph) {
+    //owner_asc_graph_ = asc_graph;
+  }
 
   // 生成vf func的定义
-  Status GenerateFuncDefinition(const Tiler &tiler, std::stringstream &ss) const {
-    // todo:待实现
-    return ge::SUCCESS;
-  };
+  Status GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const;
+  Status GenerateFuncDefinition(const Tiler &tiler, std::stringstream &ss) const;
 
   // 生成vf func的调用
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                  std::string &result) const override {
-    // todo:待实现
-    return ge::SUCCESS;
-  }
-  status ParseAttr(const ascir::NodeView *node) override {
-    // todo:待实现
-    return ge::SUCCESS;
-  }
+                  std::string &result) const override;
+
+  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+
+  Status ParseAttr(const ascir::NodeView &node) override;
+  Status ParseSubGraph(const ascir::NodeView &node, const ascir::ImplGraph &graph);
 
  private:
-
- private:
-  uint32_t unroll_num_{1};
-  std::vector<MicroApiCall> micro_api_calls_;
+  std::string vf_call_name_;
+  TensorManager tensor_mgr_;
+  VFLoop root_loop_;
+  std::string max_dtype_size_;
 };
 }  // namespace codegen
-#endif // __AUTOFUSE_CLIP_BY_VALUE_API_CALL_H__
+#endif  // __AUTOFUSE_VEC_FUNC_CALL_H__

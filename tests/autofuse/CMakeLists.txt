@@ -225,6 +225,11 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/cast_api_call.cpp
     ${CODEGEN_DIR}/api_call/unary_bitwidth_change_api_call.cpp
     ${CODEGEN_DIR}/api_call/compare_api_call.cpp
+    ${CODEGEN_DIR}/vec_func_call/vec_func_call.cpp
+    ${CODEGEN_DIR}/vec_func_call/vf_loop.cpp
+    ${CODEGEN_DIR}/micro_api_call/micro_api_call.cpp
+    ${CODEGEN_DIR}/micro_api_call/micro_load_api_call.cpp
+    ${CODEGEN_DIR}/micro_api_call/micro_store_api_call.cpp
     )
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
@@ -234,6 +239,7 @@ target_include_directories(codegen PUBLIC
     ${CODEGEN_DIR}
     ${CODEGEN_DIR}/api_call
     ${CODEGEN_DIR}/reg_api_call
+    ${CODEGEN_DIR}/micro_api_call
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
     )

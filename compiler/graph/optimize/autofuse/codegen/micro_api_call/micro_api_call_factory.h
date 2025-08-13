@@ -33,13 +33,13 @@ class MicroApiCallFactory {
   MicroApiCallFactory(const MicroApiCallFactory&) = delete;
   MicroApiCallFactory& operator=(const MicroApiCallFactory&) = delete;
 
-  class Registerar {
+  class Register {
    public:
-    Registerar(const std::string class_name, const MicroApiCallCreatorFun &func) noexcept {
+    Register(const std::string& class_name, const MicroApiCallCreatorFun &func) noexcept {
       MicroApiCallFactory::Instance().RegisterCreator(class_name, func);
     }
 
-    ~Registerar() = default;
+    ~Register() = default;
   };
 
  private:
@@ -47,7 +47,7 @@ class MicroApiCallFactory {
   MicroApiCallFactory() = default;
 
   ~MicroApiCallFactory() = default;
-  void RegisterCreator(const std::string class_name, const MicroApiCallCreatorFun &func) {
+  void RegisterCreator(const std::string& class_name, const MicroApiCallCreatorFun &func) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto iter = creator_map_.find(class_name);
     if (iter != creator_map_.end()) {
@@ -70,7 +70,7 @@ class MicroApiCallRegister {
     MicroApiCallCreatorFun creator = [](const std::string& name) {
       return new T(name);  // 直接使用模板类型T
     };
-    MicroApiCallFactory::Registerar(className, creator);
+    MicroApiCallFactory::Register(className, creator);
   }
 };
 

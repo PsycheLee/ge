@@ -32,8 +32,7 @@ static bool EnableCastMaskModeOptimize(const std::string &input_dtype, const std
       {"half", "int4_t"},     {"float", "half"},       {"float", "int64_t"},   {"float", "int32_t"},
       {"float", "int16_t"},   {"float", "bfloat16"},   {"int4_t", "half"},     {"int16_t", "half"},
       {"int16_t", "float"},   {"int32_t", "float"},    {"int32_t", "int64_t"}, {"int32_t", "int16_t"},
-      {"int32_t", "half"},    {"bfloat16", "int32_t"},
-      {"uint8_t", "float"},   {"uint8_t", "int32_t"},
+      {"int32_t", "half"},    {"bfloat16", "int32_t"}, {"uint8_t", "float"},   {"uint8_t", "int32_t"},
       {"uint8_t", "int16_t"}, {"uint8_t", "int8_t"},   {"uint8_t", "int4_t"},  {"int64_t", "half"},
       {"half", "int64_t"}};
   std::pair<std::string, std::string> src_cast_dst = {input_dtype, output_dtype};
@@ -61,8 +60,10 @@ Status CastApiCall::Generate(std::string unaryname, const TPipe &tpipe, const st
   std::vector<Tensor> ub_outputs;
   ub_inputs.push_back(x);
   ub_outputs.push_back(y);
-  bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
+  VectorizedAixsLoopMergeStatus merge_info;
+  bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
+  GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+  SaveApiLoopAxisParams(merge_info, param);
   stringstream ss;
   size_t outer_repeats_size = param.outer_repeats.size();
   if (outer_repeats_size == 0U) {

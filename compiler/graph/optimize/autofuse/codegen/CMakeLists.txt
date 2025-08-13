@@ -1,5 +1,7 @@
 add_subdirectory(api_call)
 add_subdirectory(reg_api_call)
+add_subdirectory(micro_api_call)
+add_subdirectory(vec_func_call)
 target_sources(aihac_codegen PRIVATE
     codegen_kernel.cpp
     codegen_tiling.cpp

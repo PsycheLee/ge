@@ -55,8 +55,9 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
   if (x2.IsAnyScalar()) {
     ub_inputs.push_back(x1);
     ub_outputs.push_back(y);
-    bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
-    GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
+    bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
+    GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+    SaveApiLoopAxisParams(merge_info, param);
     std::string scalar_local_blk_tensor_name_x2 = x2.IsConstScalar() ? "local_blk_tensor_of_" + x2.name : x2.name;
     if (param.outer_repeats.size() == 0U) {
       ss << "CompareScalarExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
@@ -77,8 +78,9 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
     ub_inputs.push_back(x1);
     ub_inputs.push_back(x2);
     ub_outputs.push_back(y);
-    bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
-    GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
+    bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
+    GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+    SaveApiLoopAxisParams(merge_info, param);
     size_t outer_repeats_size = param.outer_repeats.size();
     if (outer_repeats_size == 0U) {
       ss << "CompareExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x1
@@ -137,7 +139,7 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
 }
 
 Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                             std::string &result) const {
+                                std::string &result) const {
   std::vector<reference_wrapper<const Tensor>> input_tensors;
   for (const auto &in : this->inputs) {
     auto tensor_ptr = tpipe.GetTensor(in->id);

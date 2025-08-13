@@ -11,8 +11,22 @@
 #include <vector>
 #include <string>
 #include <sstream>
+#include "../runtime_stub.h"
+#include "common/platform_context.h"
 
 class TestBackendAddAbsE2e : public testing::Test {
+ protected:
+  void SetUp() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    setenv("AUTOFUSE_ENABLE_VF", "1", 1);
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v2 = std::make_shared<ge::RuntimeStubV2>();
+    ge::RuntimeStub::SetInstance(stub_v2);
+  }
+  void TearDown() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    ge::RuntimeStub::Reset();
+  }
 };
 
 TEST_F(TestBackendAddAbsE2e, AddAbsE2eCodegen) {
@@ -22,7 +36,7 @@ TEST_F(TestBackendAddAbsE2e, AddAbsE2eCodegen) {
 #define REGISTER_TILING_DEFAULT(tiling)
 #define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
-  
+
   // shape_info 和 AddAbsFusedGraph入参dims_size匹配（个数相同，命名规则为s开头、编号从0开始）
   std::map<std::string, std::string> shape_info(
         { {"s0", "stub_s0"}, {"s1", "stub_s1"}, {"s2", "stub_s2"} }
@@ -55,6 +69,6 @@ TEST_F(TestBackendAddAbsE2e, AddAbsE2eCodegen) {
   catch (...) {
     gen_success = false;
   }
-  
+
   EXPECT_EQ(gen_success, true);
 }

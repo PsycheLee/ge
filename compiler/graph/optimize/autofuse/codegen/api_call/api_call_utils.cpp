@@ -207,12 +207,12 @@ void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output
 }
 
 void CreateComputeNodeOuterFor(const std::vector<std::string> &outer_repeats, const std::stringstream &ss1,
-                               std::stringstream& ss, size_t cur_idx) {
+                               std::stringstream &ss, size_t cur_idx) {
   if (cur_idx == outer_repeats.size()) {
     return;
   }
-  ss << "for( int outer_for_" << cur_idx << " = 0; outer_for_" << cur_idx << " < "
-     << outer_repeats[cur_idx] << "; outer_for_" << cur_idx << "++) {" << std::endl;
+  ss << "for(int outer_for_" << cur_idx << " = 0; outer_for_" << cur_idx << " < " << outer_repeats[cur_idx]
+     << "; outer_for_" << cur_idx << "++) {" << std::endl;
   CreateComputeNodeOuterFor(outer_repeats, ss1, ss, cur_idx + 1);
   if (cur_idx == outer_repeats.size() - 1) {
     ss << ss1.str() << std::endl;
@@ -270,6 +270,8 @@ void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx
 }
 
 void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiLoopParams &param) {
+  param.inputs_strides.resize(merge_info.inputs_strides.size());
+  param.outputs_strides.resize(merge_info.outputs_strides.size());
   if (merge_info.merge_repeats.size() == 1) {
     param.cal_count = merge_info.merge_repeats[0];
   } else if (merge_info.merge_repeats.size() > 1) {
@@ -289,10 +291,8 @@ void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiL
   }
 }
 
-bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, ApiLoopParams &param,
-                           const TPipe &tpipe) {
-  param.inputs_strides.resize(inputs.size());
-  param.outputs_strides.resize(outputs.size());
+bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                                       VectorizedAixsLoopMergeStatus &merge_info, const TPipe &tpipe) {
   VectorizedAixsLoopStatus axis_info;
   for (size_t i = 0; i < inputs.size(); i++) {
     axis_info.prev_input_axis_stride.push_back(ge::ops::One);
@@ -300,7 +300,6 @@ bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<
   for (size_t i = 0; i < outputs.size(); i++) {
     axis_info.prev_output_axis_stride.push_back(ge::ops::One);
   }
-  VectorizedAixsLoopMergeStatus merge_info;
   merge_info.inputs_strides.resize(inputs.size());
   merge_info.outputs_strides.resize(outputs.size());
 
@@ -360,7 +359,6 @@ bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<
   for (size_t i = 0; i < merge_info.outputs_strides.size(); i++) {
     std::reverse(merge_info.outputs_strides[i].begin(), merge_info.outputs_strides[i].end());
   }
-  SaveApiLoopAxisParams(merge_info, param);
   return true;
 }
 

@@ -459,6 +459,28 @@ static const bool IsTileInner(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeTileInner);
 }
 
+static const bool IsMergeFromInner(const Tiler &tiler, const ascir::Axis &axis) {
+  if (axis.from.size() == 0) {
+    return IsInner(axis);
+  }
+
+  bool contain_inner = false;
+  std::function<void(int)> func = [&](int current_axis_id) {
+    const auto &current_axis = tiler.GetAxis(current_axis_id);
+    for (const auto &from : current_axis.from) {
+      const auto &from_axis = tiler.GetAxis(from);
+      if (IsInner(from_axis)) {
+        contain_inner = true;
+        break;
+      } else if (from_axis.type == ascir::Axis::Type::kAxisTypeMerged) {
+        func(from);
+      }
+    }
+  };
+  func(axis.id);
+  return contain_inner;
+}
+
 const bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
   if (src == dst) {
     return true;
@@ -1824,7 +1846,7 @@ Status ApiCall::PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId>
   return ge::SUCCESS;
 }
 
-Status ApiCall::GenerateFuncDefinition(const Tiler &tiler, stringstream &ss) const {
+Status ApiCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, stringstream &ss) const {
   return ge::SUCCESS;
 }
 
@@ -3229,8 +3251,10 @@ Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
     GE_ASSERT_TRUE(CollectOutputDtypes(node, output_dtypes), "Collect output dtypes failed, node = %s",
                    node->GetNamePtr());
     // 一些api暂不支持int64输入，但是有一些存量st，因此临时屏蔽这些api的int64类型检测，ascir支持后放开.
-    if (ignore_node_type.find(node->GetType()) != ignore_node_type.end() &&
-        std::find(input_dtypes.begin(), input_dtypes.end(), ge::DT_INT64) != input_dtypes.end()) {
+    // VF node理论上可以支持所有类型，这里不做校验
+    if ((ignore_node_type.find(node->GetType()) != ignore_node_type.end() &&
+         std::find(input_dtypes.begin(), input_dtypes.end(), ge::DT_INT64) != input_dtypes.end())
+        || node->GetType() == "VectorFunc") {
       continue;
     }
     if (ge::ascir::CommonInferDtype(node->GetType(), input_dtypes, output_dtypes)) {
@@ -3425,7 +3449,7 @@ Status Kernel::GenerateSubGraphFuncDef(const Loop *root_loop, std::stringstream 
         loop_stack.push(body.loop);
       } else if (body.type == LoopType::CALL) {
         GE_ASSERT_NOTNULL(body.call);
-        GE_ASSERT_SUCCESS(body.call->GenerateFuncDefinition(tiler, ss), "gen func definiton failed, api_name:%s",
+        GE_ASSERT_SUCCESS(body.call->GenerateFuncDefinition(tpipe, tiler, ss), "gen func definiton failed, api_name:%s",
                           body.call->api_name_.c_str());
       }
     }
@@ -3443,7 +3467,7 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   ss << this->TilingKeyFuncDeclare(impl_graph_name, tiling_data) << " {" << std::endl;
 
   for (auto &[id, axis] : tiler.axis_map) {
-    if (IsInner(axis)) {
+    if (IsInner(axis) || IsMergeFromInner(tiler, axis)) {
       continue;
     }
 

@@ -65,10 +65,10 @@ void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &oute
 void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss);
 std::string CalcInnerOffset(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &strides);
 void CreateComputeNodeOuterFor(const std::vector<std::string> &outer_repeats, const std::stringstream &ss1,
-                               std::stringstream& ss, size_t cur_idx);
+                               std::stringstream &ss, size_t cur_idx);
 
-bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, ApiLoopParams &param,
-                           const TPipe &tpipe);
+  bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                                         VectorizedAixsLoopMergeStatus &merge_info, const TPipe &tpipe);
 
 bool CheckAxisContinuous(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
                          VectorizedAixsLoopStatus &axis_info, int64_t index);

@@ -10,49 +10,99 @@
 #define __AUTOFUSE_MICRO_API_CALL_H__
 
 #include <string>
+#include <utility>
 #include "ascir.h"
+#include "ascgen_log.h"
+#include "../codegen_kernel.h"
 namespace codegen {
 
-class MicroApiTensor {
+struct CallParam {
+  std::string p_reg;
+  std::string offset;
+};
+
+class MicroApiTensor : public Variable {
  public:
   virtual ~MicroApiTensor() = default;
-  explicit MicroApiTensor(uint32_t id) name_("v_reg_" + std::to_string(id)), id_(id){}
+  explicit MicroApiTensor(const ascir::TensorAttr &tensor, std::string &dtype_name, const std::string &scalar_value);
+
+  static const Type UBTensorTypes(std::string &dtype_name);
+  static const Type RegTensorTypes(std::string &dtype_name);
+
+ public:
+  uint32_t id_;
+  ge::DataType dtype_;
+  ascir::Position position_;
+  vector<ascir::AxisId> axis_;
+  vector<ascir::SizeExpr> axis_size_;
+  vector<ascir::SizeExpr> axis_strides_;
+  vector<ascir::AxisId> vectorized_axis_;
+  vector<ascir::SizeExpr> vectorized_strides_;
+  Uint32 size_;
+  Uint32 actual_size_;
+  std::string const_value_;
+  bool is_constant_;
+};
+
+class TensorManager {
+ public:
+  Status AddTensor(const MicroApiTensor &tensor);
+  const MicroApiTensor* GetTensor(ascir::TensorId id) const;
+  Status GenerateVreg(std::string &result) const;
 
  private:
-  std::string name_;
-  uint32_t id_;
+  map<ascir::TensorId, MicroApiTensor> tensors_;
 };
 
 class MicroApiCall {
  public:
-  explicit MicroApiCall(const std::string &api_name, const std::string &mask_reg)
-      : api_name_(api_name), mask_reg_(mask_reg) {}
-  ~MicroApiCall() final = default;
+  explicit MicroApiCall(std::string api_name)
+      : api_name_(std::move(api_name)) {}
+  ~MicroApiCall() = default;
 
   // 生成micro api的调用
-  Status Generate() const {
+  virtual Status Generate(const TensorManager& tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result);
+
+  // 生成outputs;
+  virtual Status Init(const ascir::NodeView &node) {
     // todo:待实现
     return ge::SUCCESS;
   }
 
-  // 添加输入tensor
-  Status AddInputTensor(const MicroApiTensor *tensor) {
-    // todo:待实现
-    return ge::SUCCESS;
+  void AddInput(ascir::TensorId id) {
+    inputs_.push_back(id);
   }
-  // 添加输出tensor
-  Status AddOutputTensor(MicroApiTensor &tensor) {
-    // todo:待实现
-    return ge::SUCCESS;
+
+  void AddOutput(ascir::TensorId id) {
+    outputs_.push_back(id);
   }
- private:
+
+  size_t GetInputSize() {
+    return inputs_.size();
+  }
+
+  size_t GetOutputSize() {
+    return outputs_.size();
+  }
+
+  // 调用者保证index合法性
+  ascir::TensorId GetInputTensorIdByIndex(uint32_t index) {
+    return inputs_[index];
+  }
+
+  // 调用者保证index合法性
+  ascir::TensorId GetOutputTensorIdByIndex(uint32_t index) {
+    return outputs_[index];
+  }
+
+  std::string GetMicroApiName() {
+    return api_name_;
+  }
 
  private:
   std::string api_name_;
-  std::string mask_reg_;
-  std::vector<const MicroApiTensor *> inputs;
-  std::vector<MicroApiTensor> outputs;
-  // todo::
+  std::vector<ascir::TensorId> inputs_;
+  std::vector<ascir::TensorId> outputs_;
 };
 }  // namespace codegen
-#endif // __AUTOFUSE_CLIP_BY_VALUE_API_CALL_H__
+#endif // __AUTOFUSE_MICRO_API_CALL_H__

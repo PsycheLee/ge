@@ -35,7 +35,8 @@ function(do_backend_e2e_st_test)
                           error_manager
                           json
                           GTest::gtest
-                          GTest::gtest_main)
+                          GTest::gtest_main
+                          runtime_stub)
 
 
     list (JOIN ARG_KERNEL_SRC ":" KERNEL_SRC_LIST)

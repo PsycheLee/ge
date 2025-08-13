@@ -1,0 +1,254 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "asc_tensor_utils.h"
+#include "../codegen_kernel.h"
+#include "ascir_ops.h"
+#include "micro_api_call_factory.h"
+#include "vf_loop.h"
+#include "ascir_ops.h"
+
+using namespace ge::ops;
+using namespace ge::ascir_op;
+
+namespace codegen {
+
+VFLoop::VFLoop(const ascir::AxisId axis) {
+  axis_id_ = axis;
+}
+
+/********************************** 子图图解析阶段调用 ***********************************/
+void VFLoop::AddLoop(VFLoop *loop) {
+  loop->parent_ = this;
+  VFLoopBody tmp;
+  tmp.type_ = LoopType::LOOP;
+  tmp.loop_ = loop;
+  this->bodys_.emplace_back(tmp);
+}
+
+void VFLoop::AddCall(MicroApiCall *call) {
+  VFLoopBody tmp;
+  tmp.type_ = LoopType::CALL;
+  tmp.call_ = call;
+  this->bodys_.emplace_back(tmp);
+}
+
+/* 图解析阶段调用 */
+Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir::NodeView &vf_node) {
+  auto current_loop = this;
+  std::vector<ascir::AxisId> current_axis;
+
+  std::map<ascir::TensorId, MicroApiCall *> tensor_calls;
+  map<ascir::BufId, MicroApiTensor *> buf_last_use;
+  map<ascir::QueId, MicroApiTensor *> que_last_use;
+  map<ascir::QueId, map<ascir::ReuseId, MicroApiTensor *>> que_last_share;
+
+  for (auto node : nodes) {
+    // Loop enter or create
+    GELOGI("node:%s, ComputeUnit:%u\r\n", node->GetNamePtr(), static_cast<uint32_t>(node->attr.api.unit));
+    if (node->attr.api.unit != ge::ComputeUnit::kUnitNone) {
+      auto node_axis = node->attr.sched.axis;
+      auto node_loop_axis = node->attr.sched.loop_axis;
+      int32_t loop_distance;
+      GE_CHK_STATUS_RET(LoopAxisDistance(current_axis, node_axis, node_loop_axis, loop_distance),
+                        "Codegen get loop axis distance failed");
+      while (loop_distance != 0) {
+        if (loop_distance > 0) {
+          auto axis = node_axis[current_axis.size()];
+          current_axis.push_back(axis);
+          current_loop->AddLoop(new VFLoop(axis));
+          current_loop = current_loop->bodys_.back().loop_;
+        } else {
+          current_axis.pop_back();
+          current_loop = current_loop->parent_;
+        }
+
+        GE_CHK_STATUS_RET(LoopAxisDistance(current_axis, node_axis, node_loop_axis, loop_distance),
+                          "Codegen get loop axis distance failed");
+      }
+    }
+
+    // Add call
+    auto call = CreateMicroApiCallObject(node);
+    GE_ASSERT_NOTNULL(call, "Create api call object failed, ascir type:%s", node->GetTypePtr());
+    GE_CHK_STATUS_RET(call->Init(node), "ApiCall Init failed, ascir type:%s", node->GetTypePtr());
+    if (!IsOps<Data>(node) && !IsOps<Output>(node)) {
+      current_loop->AddCall(call);
+    }
+
+    for (auto in : node->inputs()) {
+      if (in == nullptr) {
+        call->AddInput(ge::kIdNone);
+        continue;
+      }
+
+      auto in_call = tensor_calls.find(in->attr.mem.tensor_id);
+      GE_CHK_BOOL_RET_STATUS(in_call != tensor_calls.end(), ge::FAILED,
+          "Codegen node[%s] no API call found for input tensor id[%ld], it may be a topological order error",
+          node->GetNamePtr(), in->attr.mem.tensor_id);
+      // Load和Store api需要使用UB tensor信息，所以这里需要保存vf_node上的tensor_id，在LoadApiCall中通过Tpipe获取对应Tensor.
+      if (IsOps<Load>(node)) {
+        int64_t index;
+        auto data_node = std::dynamic_pointer_cast<ge::AscNode>(node->inputs[0].anchor.GetOwnerNode());
+        GE_CHK_GRAPH_STATUS_RET(data_node->attr.ir_attr->GetAttrValue("index", index),
+                                "Get Data index failed, node:%s, index:%ld", data_node->GetNamePtr(), index);
+        call->AddInput(vf_node->inputs[index].attr.mem.tensor_id);
+      } else {
+        call->AddInput(in->attr.mem.tensor_id);
+      }
+    }
+
+    if (ge::ops::IsOps<ge::ascir_op::Output>(node)) {
+      continue;
+    }
+
+    for (auto out : node->outputs()) {
+      tensor_calls.insert({out->attr.mem.tensor_id, call});
+      if (IsOps<Store>(node)) {
+        int64_t index;
+        auto peer_input = node->outputs[0].anchor.GetPeerInDataAnchors().at(0);
+        auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+        GE_CHK_GRAPH_STATUS_RET(output_node->attr.ir_attr->GetAttrValue("index", index),
+                                "Get Output index failed, node:%s, index:%ld", output_node->GetNamePtr(), index);
+        call->AddOutput(vf_node->outputs[index].attr.mem.tensor_id);
+      } else {
+        call->AddOutput(out->attr.mem.tensor_id);
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
+void VFLoop::Destruct(){
+    for (auto body : this->bodys_) {
+    if (body.type_ == LoopType::LOOP) {
+      body.loop_->Destruct();
+      delete body.loop_;
+    } else if (body.type_ == LoopType::CALL) {
+      delete body.call_;
+    }
+  }
+}
+
+/********************************** 生成阶段调用 ***********************************/
+Status VFLoop::Generate(const TPipe &tpipe, const TensorManager& tensor_mgr, size_t depth, std::string &result, std::string &loop_size_result) const {
+  std::vector<ascir::AxisId> current_axis;
+  std::stringstream ss;
+  std::stringstream loop_size_ss;
+  GE_CHK_STATUS_RET(this->GenerateLoop(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss), "Generate loop failed");
+  result = ss.str();
+  loop_size_result = loop_size_ss.str();
+  return ge::SUCCESS;
+}
+
+Status VFLoop::GenerateLoop(const TPipe &tpipe, const TensorManager& tensor_mgr, size_t depth, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss, std::stringstream& loop_size_ss) const {
+  if (this->axis_id_ == ge::kIdNone) {
+    GE_CHK_STATUS_RET(this->GenerateBody(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss),
+                      "Codegen generate body failed when axis id is none");
+    return ge::SUCCESS;
+  }
+
+  const auto &axis = tpipe.tiler.GetAxis(this->axis_id_);
+  auto current_depth = current_axis.size();
+  if (current_depth == depth) {
+    loop_size_ss << "  uint16_t " << axis.loop_size.Str() << " = " << "loop_times;\n";
+    ss << "  uint32_t sreg_" << current_depth << " = element_count;\n";
+    ss << "  AscendC::MicroAPI::MaskReg preg_" << current_depth << ";\n";
+  } else {
+    loop_size_ss << "  uint16_t " << axis.loop_size.Str() << " = " << "static_cast<uint16_t>(output_dims_" << current_depth << ");\n";
+  }
+  current_axis.push_back(this->axis_id_);
+  ss << "for (" << "uint16_t " << axis.Variable::name << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
+     << "{" << std::endl;
+  if (current_depth == depth) {
+    ss << "    preg_" << current_depth << " = " << "AscendC::MicroAPI::UpdateMask<" << "float" << ">(" << "sreg_" << current_depth << ");\n";
+  }
+  GE_CHK_STATUS_RET(this->GenerateBody(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss),
+                      "Codegen generate body failed for normal loop");
+  ss << "}" << std::endl;
+
+  current_axis.pop_back();
+  return ge::SUCCESS;
+}
+Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager& tensor_mgr, size_t depth, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss, std::stringstream& loop_size_ss) const {
+  for (const auto &body : this->bodys_) {
+    if (body.type_ == LoopType::LOOP) {
+      GE_CHK_STATUS_RET(body.loop_->GenerateLoop(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss), "Generate loop for body failed");
+    } else if (body.type_ == LoopType::CALL) {
+      std::string preg_name = "preg_" + std::to_string(depth);
+      if (body.call_->GetMicroApiName() == "Load") {
+        std::stringstream offset_expr;
+        offset_expr << "0";
+        ascir::TensorId out_tensor_id = body.call_->GetOutputTensorIdByIndex(0);
+        const MicroApiTensor* out_tensor_ptr = tensor_mgr.GetTensor(out_tensor_id);
+        ascir::TensorId in_tensor_id = body.call_->GetInputTensorIdByIndex(0);
+        const Tensor* in_tensor_ptr = tpipe.GetTensor(in_tensor_id);
+
+        for (size_t i = 0; i < out_tensor_ptr->vectorized_strides_.size(); i++) {
+          auto current_stride = out_tensor_ptr->vectorized_strides_[i];
+          auto current_axis_id = out_tensor_ptr->vectorized_axis_[i];
+          const auto &axis = tpipe.tiler.GetAxis(current_axis_id);
+          if (current_stride == ascir::SizeExpr::Parse("1")) {
+            offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
+          } else {
+            offset_expr << " + " << axis.Variable::name << " * " << in_tensor_ptr->name << "_stride_" << i;
+          }
+        }
+
+        std::string offset = offset_expr.str();
+        std::string micro_api_call_str;
+        CallParam param = {preg_name, offset};
+        body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
+        ss << micro_api_call_str;
+      } else if (body.call_->GetMicroApiName() == "Store") {
+        std::stringstream offset_expr;
+        offset_expr << "0";
+        ascir::TensorId out_tensor_id = body.call_->GetOutputTensorIdByIndex(0);
+        const Tensor* out_tensor_ptr = tpipe.GetTensor(out_tensor_id);
+        ascir::TensorId in_tensor_id = body.call_->GetInputTensorIdByIndex(0);
+        const MicroApiTensor* in_tensor_ptr = tensor_mgr.GetTensor(in_tensor_id);
+
+        for (size_t i = 0; i < in_tensor_ptr->vectorized_strides_.size(); i++) {
+          auto current_stride = in_tensor_ptr->vectorized_strides_[i];
+          auto current_axis_id = in_tensor_ptr->vectorized_axis_[i];
+          const auto &axis = tpipe.tiler.GetAxis(current_axis_id);
+          if (current_stride == ascir::SizeExpr::Parse("1")) {
+            offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
+          } else {
+            offset_expr << " + " << axis.Variable::name << " * " << out_tensor_ptr->name << "_stride_" << i;
+          }
+        }
+
+        std::string offset = offset_expr.str();
+        std::string micro_api_call_str;
+        CallParam param = {preg_name, offset};
+        body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
+        ss << micro_api_call_str;
+      } else {
+        std::string micro_api_call_str;
+        CallParam param = {preg_name, ""};
+        body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
+        ss << micro_api_call_str;
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
+
+bool VFLoop::IsBodyContainLoop() const{
+  for (auto &body : bodys_) {
+    if (body.type_ == LoopType::LOOP) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace codegen

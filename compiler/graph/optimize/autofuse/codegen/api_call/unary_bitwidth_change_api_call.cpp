@@ -37,12 +37,14 @@ Status UnaryBitWidthChangeApiCall::Generate(std::string unaryname, const TPipe &
                  static_cast<int32_t>(y.dtype));
 
   ApiLoopParams param;
+  VectorizedAixsLoopMergeStatus merge_info;
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
   ub_inputs.push_back(x);
   ub_outputs.push_back(y);
-  bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
+  bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
+  GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+  SaveApiLoopAxisParams(merge_info, param);
   stringstream ss;
   if (param.outer_repeats.size() == 0) {
     ss << unaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
@@ -99,6 +101,7 @@ Status UnaryBitWidthChangeApiCall::Generate(const TPipe &tpipe, const std::vecto
   return ge::SUCCESS;
 }
 
-static ApiCallRegister<UnaryBitWidthChangeApiCall> register_unary_bitwidth_change_api_call("UnaryBitWidthChangeApiCall");
+static ApiCallRegister<UnaryBitWidthChangeApiCall> register_unary_bitwidth_change_api_call(
+    "UnaryBitWidthChangeApiCall");
 
 } // namespace codegen

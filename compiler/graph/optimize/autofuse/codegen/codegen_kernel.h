@@ -371,7 +371,7 @@ class ApiCall {
   virtual Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                             const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                             std::string &result) const;
-  virtual Status GenerateFuncDefinition(const Tiler &tiler, std::stringstream &ss) const;
+  virtual Status GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const;
   Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                      const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -557,4 +557,7 @@ class Kernel {
 
 std::ostream &operator<<(std::ostream &os, const codegen::Code &obj);
 
+Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
+                        const std::vector<ascir::AxisId> &node_sched_axis, const ascir::AxisId node_loop_axis,
+                        int32_t &distance);
 #endif

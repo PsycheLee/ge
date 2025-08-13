@@ -39,6 +39,9 @@ class DataAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Data";
   }
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
 };
 
 class ScalarAscIrCodegenImplV2 : public AscIrCodegen {
@@ -65,6 +68,9 @@ class OutputAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
+  }
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
   }
   virtual std::string GetApiName() const {
     return "Output";

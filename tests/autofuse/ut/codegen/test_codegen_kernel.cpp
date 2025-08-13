@@ -1240,7 +1240,7 @@ class MockApiCall : public virtual codegen::ApiCall {
     return 0;
   }
 
-  virtual Status GenerateFuncDefinition(const Tiler &tiler, std::stringstream &ss) const {
+  virtual Status GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const {
     ss << "func_test_Definition:" << api_name_ << std::endl;
     return ge::SUCCESS;
   };
