@@ -612,7 +612,7 @@ bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNod
     }
   } else {
     // 横向融合导致内存峰值增加的不做融合
-    if (CanFusionIncreasePeakMemory(node1, node2)) {
+    if (CanFusionIncreasePeakMemory(node1, node2) || CheckWriteMemoryAfterFusion(node1, node2)) {
       GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [it will increase peak memory after fuse].",
              node1->GetNamePtr(), node1->GetOrgNode()->GetType().c_str(), node2->GetNamePtr(),
              node2->GetOrgNode()->GetType().c_str());
@@ -746,5 +746,31 @@ Status FusionStrategySolver::PrintAndSetOriginInputAndOutput(const ComputeGraphP
   }
 
   return SUCCESS;
+}
+
+bool FusionStrategySolver::CheckWriteMemoryAfterFusion(const FusingNodePtr &node1, const FusingNodePtr &node2) const {
+  std::set<ge::MemoryBuffer> node1_write_memory;
+  GE_ASSERT_SUCCESS(GetWritesByNode(node1->GetOrgNode(), node1_write_memory));
+  std::set<ge::MemoryBuffer> node2_write_memory;
+  GE_ASSERT_SUCCESS(GetWritesByNode(node2->GetOrgNode(), node2_write_memory));
+  std::set<ge::MemoryBuffer> output_memory_set;
+  std::set_union(node1_write_memory.begin(), node1_write_memory.end(),
+                 node2_write_memory.begin(), node2_write_memory.end(),
+                 std::inserter(output_memory_set, output_memory_set.begin()));
+  Expression output_memory = kSymbolZero;
+  for (const auto &memory_buffer : output_memory_set) {
+    output_memory = output_memory + memory_buffer.size;
+  }
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  ge::Expression max_output_memory_size = ge::Symbol(config.max_output_memory_size_after_fusion);
+  int64_t const_value1 = 0;
+  int64_t const_value2 = 0;
+  if (output_memory.GetConstValue<int64_t>(const_value1) && max_output_memory_size.GetConstValue<int64_t>(const_value2)) {
+    GELOGD("after node1 %s(%s) and node2 %s(%s) fusion, output memory size(%" PRId64 ") exceed threshold(%" PRId64 ")",
+           node1->GetNamePtr(), node1->GetOrgNode()->GetType().c_str(), node2->GetNamePtr(),
+           node2->GetOrgNode()->GetType().c_str(), const_value1, const_value2);
+    return const_value1 > const_value2;
+  }
+  return SymbolicUtils::StaticCheckGt(output_memory, max_output_memory_size) == ge::TriBool::kTrue;
 }
 }

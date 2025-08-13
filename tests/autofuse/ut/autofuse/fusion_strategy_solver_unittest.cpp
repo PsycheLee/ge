@@ -2957,4 +2957,49 @@ TEST_F(UtestFusionStrategySolver, Can_Not_Fuse_By_Sched_Axis_Size_Not_Equal) {
   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
 }
 
+/*
+ *      data
+ *       |
+ *       A
+ *     /   \
+ *    B     E
+ *     \   /
+ *   netoutput
+ */
+TEST_F(UtestFusionStrategySolver, Fuse_output_memory_size_exceed_threshold) {
+  class MockFusionDecider : public AscBackendFusionDecider {
+    bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
+      return false;
+    }
+  };
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                  .OutNames({"y"}).Build("data");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B");
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("E");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
+    CHAIN(NODE(a)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
+  FusionStrategySolver fusion_strategy_solver;
+  int64_t old_max_output_memory_size_after_fusion =
+      AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_output_memory_size_after_fusion;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_output_memory_size_after_fusion = 100;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_output_memory_size_after_fusion =
+      old_max_output_memory_size_after_fusion;
+}
+
 } // namespace ge

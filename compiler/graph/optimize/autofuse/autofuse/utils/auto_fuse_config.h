@@ -121,6 +121,7 @@ class AutoFuseConfig {
     uint64_t max_fusion_size = 64U;           // 融合节点里原始节点最大个数
     uint32_t max_input_nums_after_fuse = 8U;  // 融合后节点的最大输入个数
     uint32_t max_op_name_len = 140U;          // ascbackend和fusedascbackend节点名最大长度
+    int64_t max_output_memory_size_after_fusion = 13LL * 1024 * 1024 * 1024;  // 节点融合后输出内存最大值，暂时设置为13G
     AutoFuseFwkType fwk_type = AutoFuseFwkType::kGe;
     std::unordered_set<std::string> improve_precision_blacklist;
   };

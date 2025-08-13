@@ -336,8 +336,8 @@ bool AscGraphAxisMapping::AscNodeInputIsSimplestLoad(const NodePtr &peer_node, c
     GE_ASSERT_NOTNULL(pre_data_node);
     std::vector<ViewOpAttrInfo> attr_infos;
     if (!BackendUtils::IsSimplestLoad(peer_node, pre_load_node, pre_data_node, attr_infos)) {
-      GELOGD("cur node %s(%s) ascgraph date node %s(%s) have view op.", peer_node->GetNamePtr(),
-             peer_node->GetType().c_str(), pre_data_node->GetNamePtr(), pre_data_node->GetType().c_str());
+      GELOGD_IF(open_log_, "cur node %s(%s) ascgraph date node %s(%s) have view op.", peer_node->GetNamePtr(),
+                peer_node->GetType().c_str(), pre_data_node->GetNamePtr(), pre_data_node->GetType().c_str());
       return false;
     }
   }

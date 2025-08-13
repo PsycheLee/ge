@@ -233,6 +233,14 @@ class FusionStrategySolver {
    * @return 如果设置成功，返回SUCCESS；否则返回相应的错误码
    */
   Status PrintAndSetOriginInputAndOutput(const ComputeGraphPtr &graph) const;
+  /*
+   * 检查node1和node2融合后的输出内存是否超过阈值
+   *
+   * @param node1 节点1的指针
+   * @param node2 节点2的指针
+   * @return 如果node1和node2融合后的输出内存超过阈值，返回true；否则返回false
+   */
+  bool CheckWriteMemoryAfterFusion(const FusingNodePtr &node1, const FusingNodePtr &node2) const;
 };
 }  // namespace ge
 

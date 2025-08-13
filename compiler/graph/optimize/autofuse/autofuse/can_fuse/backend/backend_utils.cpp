@@ -2012,9 +2012,11 @@ bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2,
 
   // 融合后节点数超过总数限制不做融合
   if ((attr1->GetFusionNodesSize() + attr2->GetFusionNodesSize()) > max_fusion_nodes_size) {
-    GELOGI("cannot fuse %s with %s: exceeds max fusion:%lu, node1 size:%zu, node2 size:%lu.",
-           node1->GetNamePtr(), node2->GetNamePtr(), max_fusion_nodes_size, attr1->GetFusionNodesSize(),
-           attr2->GetFusionNodesSize());
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 size(%" PRIu64 ") plus node2 size(%"
+        PRIu64 ") exceeds max fusion nodes size(%" PRIu64 ")].", node1->GetNamePtr(), node1->GetType().c_str(),
+        node2->GetNamePtr(), node2->GetType().c_str(), attr1->GetFusionNodesSize(), attr2->GetFusionNodesSize(),
+        max_fusion_nodes_size);
     return false;
   }
   return true;
