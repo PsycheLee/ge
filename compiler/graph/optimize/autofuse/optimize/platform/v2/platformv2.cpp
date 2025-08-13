@@ -10,9 +10,16 @@
 #include "platformv2.h"
 #include "un_alignment_strategy.h"
 #include "template_generator_v2.h"
+#include "partition/vector_func_partitioner.h"
 
 namespace optimize {
-ge::Status PlatformV2::MergeSubFunctions(ge::AscGraph &impl_graph) {
+ge::Status PlatformV2::PartitionSubFunctions(ge::AscGraph &impl_graph) {
+  // 待codegen上库之后使能
+  if (getenv("AUTOFUSE_ENABLE_VF") != nullptr) {
+    VectorFuncPartitioner partitioner(impl_graph);
+    GE_ASSERT_SUCCESS(partitioner.Partition(), "Failed to partition sub funcs for graph [%s].",
+                      impl_graph.GetName().c_str());
+  }
   return ge::SUCCESS;
 }
 

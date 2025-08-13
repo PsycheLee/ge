@@ -12,7 +12,7 @@
 #include "template_generator_v1.h"
 
 namespace optimize {
-ge::Status PlatformV1::MergeSubFunctions(ge::AscGraph &impl_graph) {
+ge::Status PlatformV1::PartitionSubFunctions(ge::AscGraph &impl_graph) {
   return ge::SUCCESS;
 }
 

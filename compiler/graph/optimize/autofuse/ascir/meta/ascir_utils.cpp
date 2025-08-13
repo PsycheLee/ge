@@ -455,7 +455,13 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
     AscGraphDumperContext::GetThreadLocalCtx().AddWatchGraph(suffix, graph);
     return;
   }
-  return AlwaysDumpGraph(graph, suffix, graph_id, verbose);
+  AlwaysDumpGraph(graph, suffix, graph_id, verbose);
+
+  std::vector<ge::AscGraph> subgraphs;
+  (void)graph.GetAllSubGraphs(subgraphs);
+  for (auto &subgraph : subgraphs) {
+    DumpGraph(subgraph, "_Subgraph_", graph_id, true);
+  }
 }
 
 void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t graph_id, const bool verbose) {

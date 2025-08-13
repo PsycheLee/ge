@@ -1,0 +1,588 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "ascendc_ir.h"
+#include "ascir_ops.h"
+#include "ascir_utils.h"
+
+#include "gtest/gtest.h"
+#include "ascendc_ir_def.h"
+#define private public
+#include "autoschedule/alignment_handler.h"
+#include "platform/v2/partition/vector_func_partitioner.h"
+#undef private
+#include "ascir_ops_utils.h"
+#include "schedule_utils.h"
+#include "platform_context.h"
+#include "platform/v2/platformv2.h"
+
+using namespace std;
+using namespace ascir;
+using namespace ge;
+using namespace ge::ops;
+using namespace optimize::autoschedule;
+
+namespace optimize {
+using namespace ge;
+class VfPartition : public testing::Test {
+ protected:
+  void SetUp() override {}
+  void TearDown() override {}
+};
+
+TEST_F(VfPartition, brc_abs) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(10);
+  auto s1 = ge::Symbol(10);
+  auto s2 = ge::Symbol(10);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z1", s2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(1);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  *load0.y.repeats = {s0, One, s2};
+  *load0.y.strides = {s2, Zero, One};
+  *load0.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Abs abs00("abs00");
+  abs00.x = load0.y;
+  abs00.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs00.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs00.y.dtype = ge::DT_FLOAT;
+  *abs00.y.axis = {z0.id, z1.id, z2.id};
+  *abs00.y.repeats = {s0, One, s2};
+  *abs00.y.strides = {s2, Zero, One};
+  *abs00.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Abs abs01("abs01");
+  abs01.x = abs00.y;
+  abs01.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs01.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs01.y.dtype = ge::DT_FLOAT;
+  *abs01.y.axis = {z0.id, z1.id, z2.id};
+  *abs01.y.repeats = {s0, One, s2};
+  *abs01.y.strides = {s2, Zero, One};
+  *abs01.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Abs abs02("abs01");
+  abs02.x = abs01.y;
+  abs02.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs02.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs02.y.dtype = ge::DT_FLOAT;
+  *abs02.y.axis = {z0.id, z1.id, z2.id};
+  *abs02.y.repeats = {s0, One, s2};
+  *abs02.y.strides = {s2, Zero, One};
+  *abs02.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.x = abs02.y;
+  brc.attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc.y.dtype = ge::DT_FLOAT;
+  *brc.y.axis = {z0.id, z1.id, z2.id};
+  *brc.y.repeats = {s0, s1, s2};
+  *brc.y.strides = {s1 * s2, s1, One};
+  *brc.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = brc.y;
+  abs.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id, z1.id, z2.id};
+  *abs.y.repeats = {s0, s1, s2};
+  *abs.y.strides = {s1 * s2, s1, One};
+  *abs.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = brc.y;
+  abs1.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs1.y.dtype = ge::DT_FLOAT;
+  *abs1.y.axis = {z0.id, z1.id, z2.id};
+  *abs1.y.repeats = {s0, s1, s2};
+  *abs1.y.strides = {s1 * s2, s1, One};
+  *abs1.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Add add("add");
+  add.x1 = abs.y;
+  add.x2 = abs1.y;
+  add.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.axis = {z0.id, z1.id, z2.id};
+  *add.y.repeats = {s0, s1, s2};
+  *add.y.strides = {s1 * s2, s1, One};
+  *add.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Store store("store");
+  store.x = add.y;
+  store.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s1, One};
+  *store.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetType() == "VectorFunc") {
+      const std::string *graph_name = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "sub_graph_name");
+      ASSERT_NE(graph_name, nullptr);
+      AscGraph subgraph("tmp");
+      ASSERT_EQ(graph.FindSubGraph(*graph_name, subgraph), ge::SUCCESS);
+    }
+  }
+}
+
+TEST_F(VfPartition, add_more_than_30) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(10);
+  auto s1 = ge::Symbol(10);
+  auto s2 = ge::Symbol(10);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(1);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load_i("load0");
+  load_i.x = data0.y;
+  load_i.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load_i.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load_i.y.dtype = ge::DT_FLOAT;
+  *load_i.y.axis = {z0.id, z1.id, z2.id};
+  *load_i.y.repeats = {s0, One, s2};
+  *load_i.y.strides = {s2, Zero, One};
+  *load_i.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  std::vector<ge::ascir_op::Abs> abs_list;
+  for (int i = 0; i < 40; ++i) {
+    ge::ascir_op::Abs abs_i(std::to_string(i).c_str());
+    abs_i.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+    abs_i.attr.sched.axis = {z0.id, z1.id, z2.id};
+    abs_i.y.dtype = ge::DT_FLOAT;
+    *abs_i.y.axis = {z0.id, z1.id, z2.id};
+    *abs_i.y.repeats = {s0, One, s2};
+    *abs_i.y.strides = {s2, Zero, One};
+    *abs_i.y.vectorized_axis = {z0.id, z1.id, z2.id};
+    abs_list.push_back(abs_i);
+  }
+  abs_list[0].x = load_i.y;
+  for (int i = 1; i < 40; ++i) {
+    abs_list[i].x = abs_list[i - 1].y;
+  }
+
+  ge::ascir_op::Abs abs_o("abs0");
+  abs_o.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs_o.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs_o.y.dtype = ge::DT_FLOAT;
+  *abs_o.y.axis = {z0.id, z1.id, z2.id};
+  *abs_o.y.repeats = {s0, One, s2};
+  *abs_o.y.strides = {s2, One, One};
+  *abs_o.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  abs_o.x = abs_list[39].y;
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.x = abs_o.y;
+  brc.attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc.y.dtype = ge::DT_FLOAT;
+  *brc.y.axis = {z0.id, z1.id, z2.id};
+  *brc.y.repeats = {s0, s1, s2};
+  *brc.y.strides = {s1 * s2, s2, One};
+  *brc.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Add add("add");
+  add.x1 = abs_o.y;
+  add.x2 = brc.y;
+  add.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.axis = {z0.id, z1.id, z2.id};
+  *add.y.repeats = {s0, s1, s2};
+  *add.y.strides = {s1 * s2, s2, One};
+  *add.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Store store("store");
+  store.x = add.y;
+  store.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store.attr.sched.axis = {z0.id, z1.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+  *store.y.vectorized_axis = {z0.id, z1.id};
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetType() == "VectorFunc") {
+      const std::string *graph_name = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "sub_graph_name");
+      ASSERT_NE(graph_name, nullptr);
+      AscGraph subgraph("tmp");
+      ASSERT_EQ(graph.FindSubGraph(*graph_name, subgraph), ge::SUCCESS);
+    }
+  }
+
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  auto brc_node = graph.FindNode("brc");
+  EXPECT_NE(brc_node, nullptr);
+  EXPECT_EQ(sub_graphs.size(), 2UL);
+}
+
+TEST_F(VfPartition, can_merge) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(10);
+  auto s1 = ge::Symbol(10);
+  auto s2 = ge::Symbol(10);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z1", s2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(1);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  *load0.y.repeats = {s0, One, s2};
+  *load0.y.strides = {s2, Zero, One};
+  *load0.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Abs abs00("abs00");
+  abs00.x = load0.y;
+  abs00.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs00.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs00.y.dtype = ge::DT_FLOAT;
+  *abs00.y.axis = {z0.id, z1.id, z2.id};
+  *abs00.y.repeats = {s0, One, s2};
+  *abs00.y.strides = {s2, Zero, One};
+  *abs00.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Abs abs01("abs01");
+  abs01.x = abs00.y;
+  abs01.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs01.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs01.y.dtype = ge::DT_FLOAT;
+  *abs01.y.axis = {z0.id, z1.id, z2.id};
+  *abs01.y.repeats = {s0, One, s2};
+  *abs01.y.strides = {s2, Zero, One};
+  *abs01.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Abs abs02("abs01");
+  abs02.x = abs01.y;
+  abs02.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs02.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs02.y.dtype = ge::DT_FLOAT;
+  *abs02.y.axis = {z0.id, z1.id, z2.id};
+  *abs02.y.repeats = {s0, One, s2};
+  *abs02.y.strides = {s2, Zero, One};
+  *abs02.y.vectorized_axis = {z0.id, z1.id, z2.id};
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  AscNodePtr asc_node0 = graph.FindNode("abs00");
+  AscNodePtr asc_node1 = graph.FindNode("abs01");
+
+  Cluster from1(asc_node0, 1);
+  Cluster to1(asc_node1, 2);
+  from1.meta_data_ = {true, 10, 2, 2, 1};
+  to1.meta_data_ = {true, 10, 2, 2, 2};
+  EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
+  from1.meta_data_ = {false, 10, 2, 2, 1};
+  to1.meta_data_ = {true, 10, 2, 2, 1};
+  EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
+
+  from1.meta_data_ = {true, 16, 2, 2, 1};
+  to1.meta_data_ = {true, 16, 2, 2, 1};
+  EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
+
+  from1.meta_data_ = {true, 4, 1, 2, 1};
+  to1.meta_data_ = {true, 4, 2, 4, 1};
+  EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
+
+  from1.meta_data_ = {true, 4, 2, 2, 1};
+  to1.meta_data_ = {true, 4, 2, 4, 1};
+  EXPECT_TRUE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
+
+
+  auto cluster_ptr1 = std::make_shared<Cluster>(asc_node0, 0);
+  auto cluster_ptr2 = std::make_shared<Cluster>(asc_node0, 1);
+  auto cluster_ptr3 = std::make_shared<Cluster>(asc_node0, 2);
+  auto cluster_ptr4 = std::make_shared<Cluster>(asc_node0, 3);
+  cluster_ptr2->AddOutput(*cluster_ptr3);
+  cluster_ptr2->AddOutput(*cluster_ptr3);
+  cluster_ptr3->AddInput(*cluster_ptr2);
+  cluster_ptr3->AddInput(*cluster_ptr2);
+  cluster_ptr2->AddOutput(*cluster_ptr4);
+  cluster_ptr1->AddOutput(*cluster_ptr2);
+  cluster_ptr1->MergeFrom(*cluster_ptr2);
+}
+
+TEST_F(VfPartition, skip_fuse_for_io_num) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(999);
+  auto s1 = ge::Symbol(10);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(1);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, s1};
+  *load.y.strides = {s1, One};
+  *load.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = data0.y;
+  load1.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, s1};
+  *load1.y.strides = {s1, One};
+  *load1.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = data0.y;
+  load2.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {s0, s1};
+  *load2.y.strides = {s1, One};
+  *load2.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = data0.y;
+  load3.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load3.attr.sched.axis = {z0.id, z1.id};
+  load3.y.dtype = ge::DT_FLOAT;
+  *load3.y.axis = {z0.id, z1.id};
+  *load3.y.repeats = {s0, s1};
+  *load3.y.strides = {s1, One};
+  *load3.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load.y;
+  abs.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id, z1.id};
+  *abs.y.repeats = {s0, s1};
+  *abs.y.strides = {s1, One};
+  *abs.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = load1.y;
+  abs1.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs1.attr.sched.axis = {z0.id, z1.id};
+  abs1.y.dtype = ge::DT_FLOAT;
+  *abs1.y.axis = {z0.id, z1.id};
+  *abs1.y.repeats = {s0, s1};
+  *abs1.y.strides = {s1, One};
+  *abs1.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Abs abs2("abs2");
+  abs2.x = load2.y;
+  abs2.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs2.attr.sched.axis = {z0.id, z1.id};
+  abs2.y.dtype = ge::DT_FLOAT;
+  *abs2.y.axis = {z0.id, z1.id};
+  *abs2.y.repeats = {s0, s1};
+  *abs2.y.strides = {s1, One};
+  *abs2.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Abs abs3("abs3");
+  abs3.x = load3.y;
+  abs3.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs3.attr.sched.axis = {z0.id, z1.id};
+  abs3.y.dtype = ge::DT_FLOAT;
+  *abs3.y.axis = {z0.id, z1.id};
+  *abs3.y.repeats = {s0, s1};
+  *abs3.y.strides = {s1, One};
+  *abs3.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Add add("add");
+  add.x1 = abs.y;
+  add.x2 = abs1.y;
+  add.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add.attr.sched.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.axis = {z0.id, z1.id};
+  *add.y.repeats = {s0, s1};
+  *add.y.strides = {s1, One};
+  *add.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Add add1("add1");
+  add1.x1 = abs2.y;
+  add1.x2 = abs3.y;
+  add1.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add1.attr.sched.axis = {z0.id, z1.id};
+  add1.y.dtype = ge::DT_FLOAT;
+  *add1.y.axis = {z0.id, z1.id};
+  *add1.y.repeats = {s0, s1};
+  *add1.y.strides = {s1, One};
+  *add1.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Add add2("add2");
+  add2.x1 = add1.y;
+  add2.x2 = add.y;
+  add2.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add2.attr.sched.axis = {z0.id, z1.id};
+  add2.y.dtype = ge::DT_FLOAT;
+  *add2.y.axis = {z0.id, z1.id};
+  *add2.y.repeats = {s0, s1};
+  *add2.y.strides = {s1, One};
+  *add2.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Store store("store");
+  store.x = add2.y;
+  store.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store.attr.sched.axis = {z0.id, z1.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+  *store.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Output out("out");
+  out.x = store.y;
+  out.attr.api.compute_type = ComputeType::kComputeInvalid;
+  out.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  out.y.dtype = ge::DT_FLOAT;
+  out.ir_attr.SetIndex(0);
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  EXPECT_EQ(sub_graphs.size(), 2UL);
+}
+
+TEST_F(VfPartition, cast_reverse) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(999);
+  auto s1 = ge::Symbol(10);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_UINT16;
+  data0.ir_attr.SetIndex(1);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_UINT16;
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, s1};
+  *load.y.strides = {s1, One};
+  *load.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load.y;
+  abs.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_UINT16;
+  *abs.y.axis = {z0.id, z1.id};
+  *abs.y.repeats = {s0, s1};
+  *abs.y.strides = {s1, One};
+  *abs.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Cast cast("cast");
+  cast.x = abs.y;
+  cast.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  cast.attr.sched.axis = {z0.id, z1.id};
+  cast.y.dtype = ge::DT_UINT64;
+  *cast.y.axis = {z0.id, z1.id};
+  *cast.y.repeats = {s0, s1};
+  *cast.y.strides = {s1, One};
+  *cast.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = cast.y;
+  abs1.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs1.attr.sched.axis = {z0.id, z1.id};
+  abs1.y.dtype = ge::DT_UINT64;
+  *abs1.y.axis = {z0.id, z1.id};
+  *abs1.y.repeats = {s0, s1};
+  *abs1.y.strides = {s1, One};
+  *abs1.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Store store("store");
+  store.x = abs1.y;
+  store.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store.attr.sched.axis = {z0.id, z1.id};
+  store.y.dtype = ge::DT_UINT64;
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+  *store.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Output out("out");
+  out.x = store.y;
+  out.attr.api.compute_type = ComputeType::kComputeInvalid;
+  out.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  out.y.dtype = ge::DT_UINT64;
+  out.ir_attr.SetIndex(0);
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  auto cast_node = graph.FindNode("cast");
+  EXPECT_NE(cast_node, nullptr);
+  EXPECT_EQ(sub_graphs.size(), 2UL);
+}
+}  // namespace optimize

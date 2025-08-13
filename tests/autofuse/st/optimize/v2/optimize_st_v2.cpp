@@ -225,7 +225,11 @@ TEST_F(OptimizerStV2, ReduceNeedAlignment) {
 
   const auto &impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[1];
   const auto &reduce_node = impl_graph.FindNode("b0_max");
-  std::vector<Expression> golden_stride = {Zero, Symbol(16), One, };
+  std::vector<Expression> golden_stride = {
+      Zero,
+      Symbol(16),
+      One,
+  };
   EXPECT_EQ(reduce_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 
@@ -236,7 +240,7 @@ TEST_F(OptimizerStV2, PlatformRegTest) {
   EXPECT_EQ(info.name, "Ascend910_9591");
   auto platform_v2 = ::optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_NE(platform_v2, nullptr);
-  EXPECT_EQ(platform_v2->MergeSubFunctions(graph), ge::SUCCESS);
+  EXPECT_EQ(platform_v2->PartitionSubFunctions(graph), ge::SUCCESS);
 }
 
 TEST_F(OptimizerStV2, NotRemovePad) {

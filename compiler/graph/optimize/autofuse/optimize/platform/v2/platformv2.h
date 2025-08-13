@@ -16,7 +16,7 @@ namespace optimize {
 class PlatformV2 : public BasePlatform {
  public:
   ~PlatformV2() override = default;
-  ge::Status MergeSubFunctions(ge::AscGraph &impl_graph) override;
+  ge::Status PartitionSubFunctions(ge::AscGraph &impl_graph) override;
   std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() override;
   std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() override;
 };

@@ -19,7 +19,7 @@ class BasePlatform {
   virtual ~BasePlatform() = default;
 
   // 融合子图划分
-  virtual ge::Status MergeSubFunctions(ge::AscGraph &impl_graph) = 0;
+  virtual ge::Status PartitionSubFunctions(ge::AscGraph &impl_graph) = 0;
   // 向量化轴对齐策略选择
   virtual std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() = 0;
   // 根据通用模板生成其他模板

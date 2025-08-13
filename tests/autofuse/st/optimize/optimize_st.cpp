@@ -5214,7 +5214,7 @@ TEST_F(OptimizerSt, platform_reg_test) {
   auto platform_v1_new = optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_EQ(platform_v1, platform_v1_new);
 
-  EXPECT_EQ(platform_v1->MergeSubFunctions(graph), ge::SUCCESS);
+  EXPECT_EQ(platform_v1->PartitionSubFunctions(graph), ge::SUCCESS);
 }
 
 TEST_F(OptimizerSt, ReduceNeedAlignment) {

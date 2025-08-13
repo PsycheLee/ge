@@ -17,6 +17,7 @@
 #include "graph_utils.h"
 #include "common_utils.h"
 #include "symbolizer/symbolic_utils.h"
+#include "platform/platform_factory.h"
 
 using namespace ge::ascir_op;
 using namespace ge::ops;
@@ -283,11 +284,18 @@ Status BufQueAllocator::AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph, 
 }
 
 Status BufQueAllocator::AllocBufQue(::ascir::FusedScheduledResult &fused_scheduled_result) {
+  const auto &platform = PlatformFactory::GetInstance().GetPlatform();
+  GE_CHECK_NOTNULL(platform, "Platform is not found.");
+
   GE_CHK_STATUS_RET(AllocateForIoNodes(fused_scheduled_result), "AllocateForIoNodes failed");
   for (auto &scheduled_results : fused_scheduled_result.node_idx_to_scheduled_results) {
     for (auto &scheduled_result : scheduled_results) {
       for (auto &schedule_group : scheduled_result.schedule_groups) {
         for (auto &impl_graph : schedule_group.impl_graphs) {
+          // partition sub funcs before allocate
+          GE_ASSERT_SUCCESS(platform->PartitionSubFunctions(impl_graph), "Failed to partition vf func for graph %s.",
+                            impl_graph.GetName().c_str());
+
           GE_ASSERT_SUCCESS(AllocBufQueForSingleImplGraph(impl_graph, scheduled_result.is_reduce_mem_reuse),
                             "Failed to allocate buf que for graph [%s].", impl_graph.GetName().c_str());
         }
