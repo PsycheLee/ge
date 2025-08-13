@@ -24,8 +24,6 @@ constexpr int64_t kDepDefQueDepth = 128L;
 constexpr uint32_t kMaxQueueNameLen = 127U;
 const DeployPlan::DeviceInfo kLocalDeviceInfo{CPU, kLocalNodeId, 0};
 constexpr const char_t *kEnableFusionTrue = "true";
-constexpr const char_t *kExternalModelName = "ExternalModel";
-constexpr const char_t *kAttrNameTagNames = "tag_names";
 constexpr const char_t *kAttrNameInvokedModelFusionInputs = "_invoked_model_fusion_inputs";
 constexpr const char_t *kAttrValueDevicePlacement = "device";
 const std::string kDynamicSchedRelationSuffix = "_dynamic_sched";
@@ -161,14 +159,6 @@ const DeployPlan::DeviceInfo &DeployPlan::GetRootModelQueueDeviceInfo() const {
   return root_model_info_.queue_device_info;
 }
 
-const std::map<std::string, DeployPlan::DeviceInfo> &DeployPlan::GetFlowSendTagNameToLocalDeviceInfo() const {
-  return flow_send_tag_name_to_local_device_info_;
-}
-
-const std::map<std::string, DeployPlan::DeviceInfo> &DeployPlan::GetFlowRecvTagNameToLocalDeviceInfo() const {
-  return flow_recv_tag_name_to_local_device_info_;
-}
-
 const DeployPlan::DynamicSchedPlan &DeployPlan::GetDynamicSchedPlan() const {
   return dynamic_sched_plan_;
 }
@@ -191,15 +181,6 @@ bool DeployPlan::IsEnableExceptionCatch() const {
 
 DeployPlan::ModelDeployInfo &DeployPlan::GetModelDeployInfos() {
   return model_deploy_infos_;
-}
-
-const DeployPlan::DeviceInfo &DeployPlan::DeviceInfo::ExternalDevice() {
-  static DeviceInfo device_info(-1, -1, -1);
-  return device_info;
-}
-
-bool DeployPlan::DeviceInfo::IsExternal(const DeployPlan::DeviceInfo &device_info) {
-  return device_info.GetKey() == ExternalDevice().GetKey();
 }
 
 bool DeployPlan::DeviceInfo::WithProxy() const {
@@ -441,7 +422,6 @@ Status DeployPlannerBase::ParseModelRelation() {
   GenerateDynamicSchedModelId();
   GE_CHK_STATUS_RET(AssignEnqueueQueues(), "Failed to assign enqueue queues");
   GE_CHK_STATUS_RET(AssignDynamicSchedEnqueueQueues(), "Failed to assign dynamic sched enqueue queues");
-  GE_CHK_STATUS_RET(ResolveExternalFlowEndpoints(), "Failed to resolve external flow endpoints");
   GE_CHK_STATUS_RET(ResolveEnqueueFusion(), "Failed to resolve enqueue fusion");
   GE_CHK_STATUS_RET(ResolveInvokedFusion(), "Failed to resolve invoked fusion");
   GE_CHK_STATUS_RET(ResolveDataFlows(), "Failed to resolve flow relations");
@@ -1171,14 +1151,7 @@ Status DeployPlannerBase::AssignDequeueQueues() {
           dst_endpoint_idx = src_endpoint_idx;
         } else {
           GE_CHK_STATUS_RET_NOLOG(GetOrCreateInputEndpoint(model_queue_loc, queue_info, dst_endpoint_idx));
-          if (!IsExternalEndpoint(queue_info)) { // not Queue -> FlowSend
-            GE_CHK_STATUS_RET_NOLOG(ResolveDequeueFusion(src_endpoint_idx, dst_endpoint_idx));
-          }
-          const auto &src_endpoint = deploy_plan_.queues_[src_endpoint_idx];
-          if (IsExternalEndpoint(src_endpoint)) {
-            // FlowRecv -> Queue
-            deploy_plan_.flow_recv_tag_name_to_local_device_info_[src_endpoint.name] = queue_info.device_info;
-          }
+          GE_CHK_STATUS_RET_NOLOG(ResolveDequeueFusion(src_endpoint_idx, dst_endpoint_idx));
           // aggregation endpoint need to known current intance index
           InputGroupAttr input_group_attr = {};
           input_group_attr.instance_num = static_cast<int32_t>(queue_loc_and_queue_infos.second.size());
@@ -1274,14 +1247,10 @@ void DeployPlannerBase::GenTagEntityPair(int32_t endpoint_idx,
   auto tag_name = mapping_queue_info.name + "_" + std::to_string(endpoint_idx);
   const auto &queue_info = deploy_plan_.queues_[endpoint_idx];
   entity_pair.first = queue_info;
-  if (!IsExternalEndpoint(queue_info)) {
-    entity_pair.first.name = tag_name;
-  }
+  entity_pair.first.name = tag_name;
 
   entity_pair.second = mapping_queue_info;
-  if (!IsExternalEndpoint(mapping_queue_info)) {
-    entity_pair.second.name = tag_name;
-  }
+  entity_pair.second.name = tag_name;
 }
 
 Status DeployPlannerBase::GetOrCreateMappingTagPairEntry(const int32_t endpoint_idx,
@@ -1291,11 +1260,10 @@ Status DeployPlannerBase::GetOrCreateMappingTagPairEntry(const int32_t endpoint_
   const auto &queue_info = deploy_plan_.queues_[endpoint_idx];
   auto src_is_multi_deployed = IsMultiDeployed(queue_info.model_instance_name);
   auto dst_is_multi_deployed = IsMultiDeployed(mapping_queue_info.model_instance_name);
-  auto dst_in_ext_flow = IsExternalEndpoint(mapping_queue_info);
 
   auto device_key = mapping_queue_info.device_info.GetKey();
   auto mapping_key = std::make_pair(endpoint_idx, device_key);
-  auto get_from_cache = (!src_is_multi_deployed && !dst_is_multi_deployed && !dst_in_ext_flow) || (!use_balanced);
+  auto get_from_cache = (!src_is_multi_deployed && !dst_is_multi_deployed) || (!use_balanced);
   if (get_from_cache) {
     const auto &it = endpoint_device_tags_mapping_.find(mapping_key);
     if (it != endpoint_device_tags_mapping_.cend()) {
@@ -1322,10 +1290,9 @@ Status DeployPlannerBase::GetOrCreateMappingEntry(const int32_t endpoint_idx,
   const auto &queue_info = deploy_plan_.queues_[endpoint_idx];
   auto src_is_multi_deployed = IsMultiDeployed(queue_info.model_instance_name);
   auto dst_is_multi_deployed = IsMultiDeployed(mapping_queue_info.model_instance_name);
-  auto dst_in_ext_flow = IsExternalEndpoint(mapping_queue_info);
   auto device_key = mapping_queue_info.device_info.GetKey();
   auto mapping_key = std::make_pair(endpoint_idx, device_key);
-  auto get_from_cache = (!src_is_multi_deployed && !dst_is_multi_deployed && !dst_in_ext_flow);
+  auto get_from_cache = (!src_is_multi_deployed && !dst_is_multi_deployed);
   if (get_from_cache) {
     const auto &it = endpoint_device_mapping_.find(mapping_key);
     if (it != endpoint_device_mapping_.cend()) {
@@ -1679,8 +1646,6 @@ DeployPlan::SubmodelInfo &DeployPlannerBase::MutableSubmodelInfo(const std::stri
     return head_model_info_;
   } else if (name == tail_model_queue_info_.model_name) {
     return tail_model_info_;
-  } else if (name == kExternalModelName) {
-    return external_model_info_;
   } else {
     return deploy_plan_.submodels_[name];
   }
@@ -2134,68 +2099,6 @@ Status ModelRelationFlattener::CheckConsistency(const ModelRelation::ModelEndpoi
   }
 
   return SUCCESS;
-}
-
-void DeployPlannerBase::SetFlowSends(const std::map<std::string, std::vector<DeployPlan::QueueInfo>> &flow_sends) {
-  flow_sends_ = flow_sends;
-}
-void DeployPlannerBase::SetFlowRecvs(const std::map<std::string, std::vector<DeployPlan::QueueInfo>> &flow_recvs) {
-  flow_recvs_ = flow_recvs;
-}
-
-Status DeployPlannerBase::ConvertToTagInfo(const Endpoint &endpoint, std::vector<DeployPlan::QueueInfo> &tag_infos) {
-  const auto tag_names = endpoint.GetAttr<std::vector<std::string>>(kAttrNameTagNames, {});
-  GE_CHK_BOOL_RET_STATUS(!tag_names.empty(), PARAM_INVALID, "[%s] tag names is empty", endpoint.GetName().c_str());
-  for (const auto &tag_name : tag_names) {
-    DeployPlan::QueueInfo tag_info{};
-    tag_info.name = tag_name;
-    tag_info.model_instance_name = kExternalModelName;
-    tag_info.device_info = DeployPlan::DeviceInfo::ExternalDevice();
-    tag_info.depth = kDepDefQueDepth;
-    tag_infos.emplace_back(std::move(tag_info));
-  }
-  return SUCCESS;
-}
-
-Status DeployPlannerBase::ResolveExternalFlowEndpoints() {
-  int32_t flow_send_index = 0;
-  for (const auto &name_and_tag_info : flow_sends_) {
-    const auto &endpoint_name = name_and_tag_info.first;
-    const auto &flow_sends = name_and_tag_info.second;
-    const auto &src_indices = src_endpoint_indices_[endpoint_name];
-    GE_ASSERT_TRUE(src_indices.size() == 1U,
-                   "Invalid src endpoint number: %zu, endpoint name = %s",
-                   src_indices.size(),
-                   endpoint_name.c_str());
-    const auto src_endpoint_index = src_indices.front();
-    const auto &local_device_info = deploy_plan_.queues_[src_endpoint_index].device_info;
-    for (const auto &tag_info : flow_sends) {
-      ModelQueueIndex model_queue_index;
-      model_queue_index.model_name = tag_info.model_instance_name;
-      model_queue_index.id = flow_send_index++;
-      endpoint_pairs_[src_endpoint_index][model_queue_index].emplace_back(tag_info);
-      deploy_plan_.flow_send_tag_name_to_local_device_info_[tag_info.name] = local_device_info;
-      GELOGD("FlowSend added, endpoint_name = %s, tag_name = %s",
-             endpoint_name.c_str(), tag_info.name.c_str());
-    }
-  }
-
-  for (const auto &name_and_tag_infos : flow_recvs_) {
-    for (const auto &tag_info : name_and_tag_infos.second) {
-      int32_t peer_endpoint_index = -1;
-      GE_CHK_STATUS_RET_NOLOG(CreateEndpointInfo(tag_info, peer_endpoint_index));
-      src_endpoint_indices_[name_and_tag_infos.first].emplace_back(peer_endpoint_index);
-      GELOGD("FlowRecv added, endpoint_name = %s, tag_name = %s",
-             deploy_plan_.queues_[peer_endpoint_index].name.c_str(), tag_info.name.c_str());
-      // FlowRecv可能来自于不同子DataFlow, 无法生成连续的trans id, 所以需要分别进行tag -> queue的绑定
-      no_group_endpoint_names_.emplace(tag_info.name);
-    }
-  }
-  return SUCCESS;
-}
-
-bool DeployPlannerBase::IsExternalEndpoint(const DeployPlan::QueueInfo &endpoint_info) {
-  return DeployPlan::DeviceInfo::IsExternal(endpoint_info.device_info);
 }
 
 const bool &DeployPlannerBase::GetIsDynamicSched() const {

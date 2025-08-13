@@ -12,7 +12,6 @@
 #include "debug/ge_util.h"
 #include "common/plugin/ge_util.h"
 #include "deploy/hcom/cluster/cluster_service_impl.h"
-#include "deploy/flowrm/cluster/flow_cluster_service_impl.h"
 #include "proto/cluster.pb.h"
 
 namespace ge {
@@ -37,21 +36,6 @@ Status ClusterGrpcClient::QueryAllNodes(const cluster::MemberRequest &request, c
 }
 Status ClusterGrpcClient::RegisterFinished(const cluster::MemberRequest &request, cluster::ClusterResponse &response) {
   ClusterServiceImpl::RegisterFinished(&request, &response);
-  return SUCCESS;
-}
-
-Status ClusterGrpcClient::SyncFlowTagsStart(const cluster::SyncFlowTagsRequest &request, cluster::ClusterResponse &response) {
-  FlowClusterServiceImpl::SyncFlowTagsStart("ip:port", &request, &response);
-  return SUCCESS;
-}
-
-Status ClusterGrpcClient::QueryFlowTags(const cluster::QueryFlowTagsRequest &request, cluster::QueryFlowTagsResponse &response) {
-  FlowClusterServiceImpl::QueryFlowTags("ip:port", &request, &response);
-  return SUCCESS;
-}
-
-Status ClusterGrpcClient::SyncFlowTagsEnd(const ::cluster::SyncFlowTagsRequest &request, cluster::ClusterResponse &response) {
-  FlowClusterServiceImpl::SyncFlowTagsEnd("ip:port", &request, &response);
   return SUCCESS;
 }
 }  // namespace geClusterServer

@@ -25,7 +25,6 @@
 #include "graph/ge_local_context.h"
 #include "stub/heterogeneous_stub_env.h"
 #include "depends/runtime/src/runtime_stub.h"
-#include "deploy/flowrm/cluster/flow_cluster_manager.h"
 
 using namespace std;
 

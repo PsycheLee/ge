@@ -1097,38 +1097,6 @@ TEST_F(HeterogeneousModelExecutorTest, CheckIsExecute) {
   ASSERT_EQ(default_executor_->CheckIsExecSubmodel(deploy_device_id, "[0,1]"), false);
 }
 
-TEST_F(HeterogeneousModelExecutorTest, BuildInputTensorDescMapping_DataLinkToFlowSend) {
-  DEF_GRAPH(flow_graph) {
-    auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0);
-    auto node0 = OP_CFG("Neg").InCnt(1).OutCnt(1);
-    auto flow_send_0 = OP_CFG("FlowSend").InCnt(1).OutCnt(0).Attr("tag_names", std::vector<std::string>{"FlowSend"});
-    auto flow_send_1 = OP_CFG("FlowSend").InCnt(1).OutCnt(0).Attr("tag_names", std::vector<std::string>{"FlowSend_1"});
-    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("node0", node0)->NODE("flow_send_0", flow_send_0));
-    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("flow_send_1", flow_send_1));
-  };
-
-  auto root_graph = ToComputeGraph(flow_graph);
-
-  auto flow_model = std::make_shared<FlowModel>();
-  auto model_relation = std::make_shared<ModelRelation>();
-  model_relation->endpoints.emplace_back("data0", EndpointType::kFlowSend);
-  model_relation->endpoints.emplace_back("node0", EndpointType::kFlowSend);
-  model_relation->root_model_endpoint_info.input_endpoint_names = {"data0"};
-  flow_model->SetModelRelation(model_relation);
-  flow_model->SetRootGraph(root_graph);
-
-  DeployResult deploy_result;
-  deploy_result.model_id = 777;
-  deploy_result.input_queue_attrs = {{1, 0, 0}};
-
-  HeterogeneousModelExecutor executor(flow_model, deploy_result);
-  executor.model_relation_ = model_relation;
-  std::map<std::string, GeTensorDescPtr> mapping;
-  EXPECT_EQ(executor.BuildInputTensorDescMapping(mapping), SUCCESS);
-  ASSERT_EQ(mapping.size(), 1U);
-  ASSERT_EQ(mapping.count("data0"), 1U);
-}
-
 TEST_F(HeterogeneousModelExecutorTest, BuildInputTensorDescMapping_DataCtrLinkToOut) {
   DEF_GRAPH(flow_graph) {
     auto data0 = OP_CFG("Data").InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0);

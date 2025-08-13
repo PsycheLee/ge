@@ -42,8 +42,6 @@ static void RegisterOpCreatorV2(const std::string &op_type, const std::vector<st
 
 ge::Status GeApi::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   GELOGI("Stub GE Initialize");
-  RegisterOpCreatorV2("FlowSend", {"x"}, {"y"}, {"tag_names"});
-  RegisterOpCreatorV2("FlowRecv", {"x"}, {"y"}, {"tag_names"});
   RegisterOpCreatorV2("FlowNode", {"x"}, {"y"}, {});
   RegisterOpCreatorV2("MatMul", {"x"}, {"y"}, {});
   RegisterOpCreatorV2("Data", {"x"}, {"y"}, {});

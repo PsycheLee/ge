@@ -75,22 +75,4 @@ Status ClusterGrpcClient::RegisterFinished(const cluster::MemberRequest &request
   grpc::ClientContext context;
   return CheckStatus(impl_->stub_->RegisterFinished(&context, request, &response));
 }
-
-Status ClusterGrpcClient::SyncFlowTagsStart(const cluster::SyncFlowTagsRequest &request,
-                                            cluster::ClusterResponse &response) {
-  grpc::ClientContext context;
-  return CheckStatus(impl_->stub_->SyncFlowTagsStart(&context, request, &response), false);
-}
-
-Status ClusterGrpcClient::QueryFlowTags(const cluster::QueryFlowTagsRequest &request,
-                                        cluster::QueryFlowTagsResponse &response) {
-  grpc::ClientContext context;
-  return CheckStatus(impl_->stub_->QueryFlowTags(&context, request, &response), false);
-}
-
-Status ClusterGrpcClient::SyncFlowTagsEnd(const cluster::SyncFlowTagsRequest &request,
-                                          cluster::ClusterResponse &response) {
-  grpc::ClientContext context;
-  return CheckStatus(impl_->stub_->SyncFlowTagsEnd(&context, request, &response), false);
-}
 }  // namespace ge

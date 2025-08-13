@@ -185,4 +185,11 @@ TEST_F(RankDeployPlannerTest, TestAddRankToDevices) {
     std::vector<DeviceInfo> devices = {device_info};
     ASSERT_EQ(RankDeployPlanner::AddRankToDevices(*model, devices), SUCCESS);
 }
+TEST_F(RankDeployPlannerTest, TestCheckWithRank) {
+  FlowModel model;
+  EXPECT_FALSE(RankDeployPlanner::CheckWithRank(model));
+  setenv("HELP_CLUSTER", "{}", 1);
+  EXPECT_TRUE(RankDeployPlanner::CheckWithRank(model));
+  unsetenv("HELP_CLUSTER");
+}
 }  // namespace ge

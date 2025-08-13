@@ -73,7 +73,7 @@ class MasterModelDeployer : public ModelDeployer {
                                      const ExchangeRoute &route,
                                      DeployResult &deploy_result);
   static void UndeployModel(DeployedModel &deployed_model);
-  Status InitFlowGwInfo(DeployState &deploy_state);
+  Status InitFlowGwInfo();
   Status PrepareFlowGwInfos(const std::string &rank_table_str,
                             std::map<std::string, DeployFlowGwInfo> &deploy_flowgw_infos) const;
   Status InitProcessResourceRequest(const DeployFlowGwInfo &flowgw_info) const;

@@ -14,10 +14,6 @@ service ClusterService {
   rpc RegisterMemberToChief(MemberRequest) returns (ClusterResponse) {}
   rpc QuerryAllNodes(MemberRequest) returns (ClusterResponse) {}
   rpc RegisterFinished(MemberRequest) returns (ClusterResponse) {}
-
-  rpc SyncFlowTagsStart(SyncFlowTagsRequest) returns (ClusterResponse) {}
-  rpc QueryFlowTags(QueryFlowTagsRequest) returns (QueryFlowTagsResponse) {}
-  rpc SyncFlowTagsEnd(SyncFlowTagsRequest) returns (ClusterResponse) {}
 }
 
 enum NodeType {
@@ -48,41 +44,4 @@ message ClusterResponse {
   ClusterResponseErrorType error_code = 1;
   string error_message = 2;
   repeated NodeInfo node_info = 3;
-}
-
-message RegisterFinishedRequest {
-  NodeInfo node_info = 1;
-}
-
-message FlowTagInfo {
-  string tag_name = 1;
-  uint32 tag_id = 2;
-  uint32 rank_id = 3;
-  uint32 peer_rank_id = 4;  // fill by master
-}
-
-message FlowClusterTags {
-  string cluster_name = 1;
-  uint32 max_tag_id = 2;
-  repeated FlowTagInfo flow_sends = 3;
-  repeated FlowTagInfo flow_recvs = 4;
-}
-
-message SyncFlowTagsRequest {
-  FlowClusterTags flow_cluster_tags = 1;
-}
-
-message SyncFlowTagsResponse {
-  ClusterResponseErrorType error_code = 1;
-  string error_message = 2;
-}
-
-message QueryFlowTagsRequest {
-  string cluster_name = 1;
-}
-
-message QueryFlowTagsResponse {
-  ClusterResponseErrorType error_code = 1;
-  string error_message = 2;
-  FlowClusterTags flow_cluster_tags = 3;
 }

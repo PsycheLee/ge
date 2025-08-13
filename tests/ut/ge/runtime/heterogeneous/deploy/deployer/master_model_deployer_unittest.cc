@@ -489,10 +489,9 @@ TEST_F(MasterModelDeployerTest, TestGetVarManagerAndSendToRemote) {
 }
 
 TEST_F(MasterModelDeployerTest, TestInitFlowGwInfoSuccess) {
-  DeployState deploy_state;
   uint32_t old_port = NetworkManager::GetInstance().main_port_;
   MasterModelDeployer model_deployer;
-  ASSERT_EQ(model_deployer.InitFlowGwInfo(deploy_state), SUCCESS);
+  ASSERT_EQ(model_deployer.InitFlowGwInfo(), SUCCESS);
   NetworkManager::GetInstance().main_port_ = old_port;
 }
 

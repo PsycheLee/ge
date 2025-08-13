@@ -102,7 +102,6 @@ set(COMPILER_DATA_FLOW_SRC_LIST
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_model_relation_builder.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_utils.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_operators.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/function_compile.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/process_point_loader.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/inner_pp_loader.cc"

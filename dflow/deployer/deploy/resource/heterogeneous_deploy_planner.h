@@ -70,7 +70,7 @@ class HeterogeneousDeployPlanner : public DeployPlannerBase {
                                     const std::string &engine_type,
                                     const std::string &device_index,
                                     const DeployPlan::DeviceInfo &device_info);
-  Status IndexFlowSendsAndFlowRecvs(const ModelRelation &model_relation);
+
   void AddDynamicSchedRelation(std::map<std::string, PneModelPtr> &model_instance_to_models,
                                ModelRelation &resolved_model_relation);
   void AddDynamicSchedModel(std::map<std::string, PneModelPtr> &model_instance_to_models,

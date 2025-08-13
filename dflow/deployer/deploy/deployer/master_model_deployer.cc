@@ -16,7 +16,6 @@
 #include "deploy/deployer/heterogeneous_model_deployer.h"
 #include "deploy/flowrm/network_manager.h"
 #include "deploy/flowrm/heterogeneous_exchange_deployer.h"
-#include "deploy/flowrm/cluster/flow_cluster_manager.h"
 #include "deploy/resource/resource_manager.h"
 #include "deploy/resource/heterogeneous_deploy_planner.h"
 #include "deploy/resource/deployer_port_distributor.h"
@@ -189,7 +188,7 @@ Status MasterModelDeployer::PrepareFlowGwInfos(const std::string &rank_table_str
   return SUCCESS;
 }
 
-Status MasterModelDeployer::InitFlowGwInfo(DeployState &deploy_state) {
+Status MasterModelDeployer::InitFlowGwInfo() {
   std::lock_guard<std::mutex> lk(mu_for_init_);
   if (flow_gw_inited_) {
     GELOGI("Init flow gw success, flow_gw_inited = %d", flow_gw_inited_);
@@ -200,13 +199,6 @@ Status MasterModelDeployer::InitFlowGwInfo(DeployState &deploy_state) {
 
   auto &rank_builder = DeployContext::LocalContext().GetRankTableBuilder();
   std::string rank_table_json_str;
-  if (FlowClusterManager::HasExternalEndpoints(deploy_state.GetFlowModel())) {
-    GELOGI("need sync flow clusters");
-    std::vector<HcomNode> all_nodes;
-    GE_CHK_STATUS_RET(FlowClusterManager::GetInstance().MergeFlowClusters(rank_table.node_list, all_nodes));
-    rank_table.node_list = std::move(all_nodes);
-    rank_table.collective_id = "flow-gw-worldgroup";
-  }
   rank_builder.SetRankTable(rank_table);
   bool ret = rank_builder.GetRankTable(rank_table_json_str);
   GE_CHK_BOOL_RET_STATUS(ret, FAILED, "failed to get rank table");
@@ -374,16 +366,16 @@ Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model, DeployRe
     return FAILED;
   }
 
-  DeployState deploy_state(flow_model);
   auto deploy_with_flow = DeployWithFlow(flow_model);
   if (deploy_with_flow) {
-    GE_CHK_STATUS_RET(InitFlowGwInfo(deploy_state));
+    GE_CHK_STATUS_RET(InitFlowGwInfo());
   }
 
   // register device status callback
   auto root_model_id = ++model_id_gen_;
 
   GE_CHECK_NOTNULL(flow_model->GetRootGraph());
+  DeployState deploy_state(flow_model);
   GE_CHK_STATUS_RET(DeployStateUpdate(deploy_state, root_model_id, flow_model, deploy_with_flow));
 
   auto &local_context = DeployContext::LocalContext();

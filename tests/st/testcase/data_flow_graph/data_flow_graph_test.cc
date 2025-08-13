@@ -29,7 +29,6 @@
 #include "graph/ge_global_options.h"
 #include "framework/common/ge_types.h"
 #include "graph/preprocess/hccl_offline_option_builder.h"
-#include "dflow/compiler/data_flow_graph/data_flow_operators.h"
 #include "init_ge.h"
 #include "macro_utils/dt_public_scope.h"
 #include "exec_runtime/execution_runtime.h"
@@ -544,8 +543,6 @@ Graph BuildDataFlowGraphWithRedundantNode(const std::string &name) {
   auto data0 = dflow::FlowData("Data0", 0);
   auto data1 = dflow::FlowData("Data1", 1);
   auto data2 = dflow::FlowData("Data2", 2);
-  std::vector<AscendString> tag_names{"tag_flow_send_1"};
-  auto flow_send_1 = dflow::FlowSend("flow_send_1", tag_names).SetInput("x", data0);
   auto node0 = dflow::FlowNode("node0", 2, 2).SetInput(0,data0).SetInput(1, data1);
   auto node1 = dflow::FlowNode("node1", 2, 1).SetInput(0,node0).SetInput(1, data2);
   auto node2 = dflow::FlowNode("node2", 2, 1).SetInput(0,node1).SetInput(1, data2);
@@ -2776,30 +2773,6 @@ TEST_F(DataFlowGraphTest, DataFlowInfoGetUserData_Failed_InvalidParams) {
   int8_t user_data[65];
   ASSERT_EQ(info.GetUserData(user_data, 0U), ACL_ERROR_GE_PARAM_INVALID);
   ASSERT_EQ(info.GetUserData(user_data, 65U), ACL_ERROR_GE_PARAM_INVALID);
-}
-
-TEST_F(DataFlowGraphTest, TestDataFlowWithFlowSendAndFlowRecv) {
-  auto data0 = dflow::FlowData("Data0", 0);
-  auto flow_recv = dflow::FlowRecv("flow_recv", "tag_flow_recv");
-  auto node0 = dflow::FlowNode("Node0", 2, 1).SetInput(0, data0).SetInput(1, flow_recv);
-  auto graph_pp0 = dflow::GraphPp("graph_pp0", BuildGeGraph);
-  node0.AddPp(graph_pp0);
-  auto flow_send = dflow::FlowSend("flow_send", "tag_flow_send").SetInput("x", node0);
-  std::vector<AscendString> tag_names{"tag_flow_send_1"};
-  auto flow_send_1 = dflow::FlowSend("flow_send_1", tag_names).SetInput("x", data0);
-
-  std::vector<dflow::FlowOperator> inputsOperator{data0};
-  std::vector<dflow::FlowOperator> outputsOperator{node0};
-
-  dflow::FlowGraph flow_graph("FlowGraph");
-  flow_graph.SetInputs(inputsOperator).SetOutputs(outputsOperator);
-  std::map<AscendString, AscendString> options = {{"ge.runFlag", "0"}};
-  Session session(options);
-  session.AddGraph(0, flow_graph.ToGeGraph());
-  std::vector<InputTensorInfo> inputs;
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  auto ret = session.BuildGraph(0, inputs);
-  ASSERT_EQ(ret, SUCCESS);
 }
 
 /*

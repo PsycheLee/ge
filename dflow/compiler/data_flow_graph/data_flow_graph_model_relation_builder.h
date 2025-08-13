@@ -36,14 +36,6 @@ class DataFlowGraphModelRelationBuilder : public ModelRelationBuilder {
                                                    const NodeFlowInfo &node_flow_info,
                                                    ModelRelation::ModelEndpointInfo *&model_endpoint_info,
                                                    uint32_t &queue_index);
-  Status DoBuildForFlowSend(const NodePtr &flow_send_node,
-                            std::map<NodePtr, std::map<int, std::string>> &paired_inputs);
-  Status DoBuildForFlowRecv(const DataFlowGraph &data_flow_graph,
-                            const NodePtr &flow_recv_node,
-                            std::map<NodePtr, std::map<int, std::string>> &paired_inputs);
-  Status AssignTagInfo(const OpDescPtr &op_desc, Endpoint &endpoint);
-
-  std::map<std::string, std::string> tag_name_to_endpoint_name_;
 };
 }  // namespace ge
 #endif

@@ -625,44 +625,6 @@ Status HeterogeneousDeployPlanner::PrepareTargetDevices(std::map<std::string, Pn
     GELOGD("Model [%s] will be deployed on device [%s]", model_instance_name.c_str(),
            submodel_info.device_info.GetDesc().c_str());
   }
-
-  GE_ASSERT_SUCCESS(IndexFlowSendsAndFlowRecvs(model_relation));
-  return SUCCESS;
-}
-
-Status HeterogeneousDeployPlanner::IndexFlowSendsAndFlowRecvs(const ModelRelation &model_relation) {
-  // single output to multiple FlowSends, each has one tag
-  std::map<std::string, std::vector<DeployPlan::QueueInfo>> flow_sends;
-  // receive from group of tags (load balance)
-  std::map<std::string, std::vector<DeployPlan::QueueInfo>> flow_recvs;
-  for (const auto &endpoint : model_relation.endpoints) {
-    const auto endpoint_type = endpoint.GetEndpointType();
-    if (endpoint_type == EndpointType::kFlowSend) {
-      std::vector<DeployPlan::QueueInfo> tag_infos;
-      GE_ASSERT_SUCCESS(ConvertToTagInfo(endpoint, tag_infos));
-      GE_CHK_BOOL_RET_STATUS(tag_infos.size() == 1U,
-                             PARAM_INVALID,
-                             "[%s] invalid tag name number, expect 1, but = %zu",
-                             endpoint.GetName().c_str(), tag_infos.size());
-      GELOGD("FlowSend added, name = %s, tag_name = %s",
-             endpoint.GetName().c_str(),
-             tag_infos[0].name.c_str());
-      flow_sends[endpoint.GetName()].emplace_back(std::move(tag_infos[0]));
-    } else if  (endpoint_type == EndpointType::kFlowRecv) {
-      std::vector<DeployPlan::QueueInfo> tag_infos;
-      GE_ASSERT_SUCCESS(ConvertToTagInfo(endpoint, tag_infos));
-      for (const auto &tag_info : tag_infos) {
-        flow_recvs[endpoint.GetName()].emplace_back(tag_info);
-        GELOGD("FlowRecv added, endpoint name = %s, tag_name = %s",
-               endpoint.GetName().c_str(),
-               tag_info.name.c_str());
-      }
-    } else {
-      // do nothing
-    }
-  }
-  SetFlowSends(flow_sends);
-  SetFlowRecvs(flow_recvs);
   return SUCCESS;
 }
 
