@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "base/base_types.h"
-#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 // 表示取值范围的集合
@@ -27,8 +26,8 @@ struct DimRange {
   Expr upper_bound;
   Expr lower_bound;
   bool operator== (const DimRange &v) const {
-    return (ge::SymbolicUtils::StaticCheckEq(this->upper_bound, v.upper_bound) == ge::TriBool::kTrue) &&
-           (ge::SymbolicUtils::StaticCheckEq(this->lower_bound, v.lower_bound) == ge::TriBool::kTrue);
+    return (this->upper_bound == v.upper_bound) &&
+           (this->lower_bound == v.lower_bound);
   }
 };
 using Coordinates = std::vector<DimRange>;

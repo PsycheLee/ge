@@ -17,7 +17,6 @@
 #include "buf_occupy_expr.h"
 #include "arg_list_manager.h"
 #include "api_perf_register/ascendc_api_perf.h"
-#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 constexpr char kKernelInitBuffer[] = "KERNEL_INIT_BUFFER";
@@ -44,7 +43,7 @@ ge::Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<Tens
     Expr total_size;
     for (const auto &tensor : tensors) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
-      if (IsValid(align) && ge::SymbolicUtils::StaticCheckEq(align, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
+      if (IsValid(align) && !(align == 1)) {
         tensor_size_expr = ge::sym::Mul(ge::sym::Ceiling(ge::sym::Div(tensor_size_expr, align)), align);
       }
       GELOGD("Get tensor [%s] size : [%s]", tensor->name.c_str(), tensor_size_expr.Serialize().get());
@@ -81,8 +80,7 @@ ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &occ
     }
     // 对于单个container内的占用，取max
     Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
-    if (IsValid(container->align) &&
-        ge::SymbolicUtils::StaticCheckEq(container->align, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
+    if (IsValid(container->align) && !(container->align == 1)) {
       tensor_size_expr = ge::sym::Mul(ge::sym::Ceiling(ge::sym::Div(tensor_size_expr, container->align)), container->align);
     }
     GELOGD("Get tensor [%s] size : [%s]", tensor->name.c_str(), tensor_size_expr.Serialize().get());

@@ -182,7 +182,7 @@ bool EquivalentGraphRecognizer::CompareExpression(const ge::Expression &expr1, c
     return false;
   }
   if (expr1.IsConstExpr() && expr2.IsConstExpr()) {
-    if (ge::SymbolicUtils::StaticCheckEq(expr1, expr2) != ge::TriBool::kTrue) {
+    if (expr1 != expr2) {
       GELOGD("Expression: [%s] and Expression: [%s] has different const value", expr1.Serialize().get(),
              expr2.Serialize().get());
       return false;
@@ -224,7 +224,7 @@ bool EquivalentGraphRecognizer::CompareExpression(const ge::Expression &expr1, c
       }
     }
   }
-  return ge::SymbolicUtils::StaticCheckEq(replaced_expr1, expr2) == ge::TriBool::kTrue;
+  return replaced_expr1 == expr2;
 }
 
 bool EquivalentGraphRecognizer::CompareExprs(const std::vector<ge::Expression> &exprs1,

@@ -26,7 +26,6 @@
 #include "util/base_types_printer.h"
 #include "base/att_const_values.h"
 #include "generator/preprocess/args_replace.h"
-#include "graph/symbolizer/symbolic_utils.h"
 namespace att {
 const int32_t kDefaultPenaltyFactor = 0;
 const int32_t kDefualtAlign = 1;
@@ -261,7 +260,7 @@ Expr ArgsManager::GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &m
     if (vars_infos_[ori_var_align.first].do_search == false) {
       continue;
     }
-    if (ge::SymbolicUtils::StaticCheckEq(ori_var_align.first, ori_expr) == ge::TriBool::kTrue) {
+    if (ori_var_align.first == ori_expr) {
       continue;
     }
     replace_vars.emplace_back(ori_var_align);
@@ -300,8 +299,7 @@ bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &rep
     GELOGD("ori_var: %s, ori_init_value: %s", init_value.first.Str().get(), init_value.second.Str().get());
   }
   new_var_info.max_value = GetNewExprMaxValueReplaced(old_var, local_new_expr_replacements.at(new_var));
-  if (ge::SymbolicUtils::StaticCheckEq(vars_infos_[old_var].init_value, vars_infos_[old_var].max_value) ==
-      ge::TriBool::kTrue) {
+  if (vars_infos_[old_var].init_value == vars_infos_[old_var].max_value) {
     new_var_info.init_value = new_var_info.max_value;
   } else {
     new_var_info.init_value = GetNewExprInitValueReplaced(new_var);

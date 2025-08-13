@@ -46,5 +46,4 @@ std::string TilingDataGenUtils::StructElementDefine(const std::string &type_name
   struct_define += "END_TILING_DATA_DEF";
   return struct_define;
 }
-
 }  // namespace att

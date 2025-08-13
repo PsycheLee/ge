@@ -16,12 +16,11 @@
 #include "l0_solver_gen.h"
 #include "ge_common/ge_api_error_codes.h"
 #include "ge_common/debug/log.h"
-#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 bool L0TileSolverGen::CheckIsInnerMost(const Expr &arg) {
   for (const auto &innermost_arg : innermost_args_) {
-    if (ge::SymbolicUtils::StaticCheckEq(innermost_arg, arg) == ge::TriBool::kTrue) {
+    if (innermost_arg == arg) {
       return true;
     }
   }
@@ -123,7 +122,7 @@ bool L0TileSolverGen::IsMulticoreArg(const Expr &arg) {
     return false;
   }
   for (auto mc_arg : mc_args_) {
-    if (ge::SymbolicUtils::StaticCheckEq(mc_arg, arg) == ge::TriBool::kTrue) {
+    if (mc_arg == arg) {
       return true;
     }
   }

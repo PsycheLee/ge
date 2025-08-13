@@ -15,7 +15,6 @@
  */
 
 #include "arg_list_reorder.h"
-#include "graph/symbolizer/symbolic_utils.h"
 namespace att {
 // node白名单，白名单内的节点不参与arglist重排序
 const std::vector<std::string> g_node_white_list = {"Data", "Output", "Constant", "Workspace", "TbufData"};
@@ -49,10 +48,8 @@ bool ArgListReorder::CheckReduce(const SubAxis *dim, const Expr &repeat, const E
       auto output_repeat = tensor->repeat[i];
       auto output_stride = tensor->stride[i];
       if (dim_info->name == dim->name) {
-        if ((ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(output_repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue) ||
-            (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) != ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(output_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue)) {
+        if ((repeat != ge::sym::kSymbolOne && output_repeat == ge::sym::kSymbolOne) ||
+            (stride != ge::sym::kSymbolZero && output_stride == ge::sym::kSymbolZero)) {
           reduce_map_.insert({dim->name, true});
           return true;
         }
@@ -73,10 +70,8 @@ bool ArgListReorder::CheckBroadcast(const SubAxis *dim, const Expr &repeat, cons
       auto output_repeat = tensor->repeat[i];
       auto output_stride = tensor->stride[i];
       if (dim_info->name == dim->name) {
-        if ((ge::SymbolicUtils::StaticCheckEq(output_repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue) ||
-            (ge::SymbolicUtils::StaticCheckEq(output_stride, ge::sym::kSymbolZero) != ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue)) {
+        if ((output_repeat != ge::sym::kSymbolOne && repeat == ge::sym::kSymbolOne) ||
+            (output_stride != ge::sym::kSymbolZero && stride == ge::sym::kSymbolZero)) {
           broadcast_map_.insert({dim->name, true});
           return true;
         }

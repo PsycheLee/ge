@@ -23,7 +23,6 @@
 #include "util/base_types_printer.h"
 #include "base/att_const_values.h"
 #include "generator/preprocess/preprocess_utils.h"
-#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 const std::string kAlignDelim = "_div_align";
@@ -41,7 +40,7 @@ inline bool IsPowerOfTwo(int32_t n) {
 void ArgsReplacer::GetReplaceResult(ExprExprMap &replaced_vars, ExprExprMap &replacements,
                                     ExprExprMap &new_expr_replacements) {
   for (auto &new_to_ori_expr : new_expr_ori_expr_map_) {
-    if (ge::SymbolicUtils::StaticCheckEq(new_to_ori_expr.first, new_to_ori_expr.second) != ge::TriBool::kTrue) {
+    if (new_to_ori_expr.first != new_to_ori_expr.second) {
       replaced_vars.emplace(new_to_ori_expr.first, new_to_ori_expr.second);
       replacements.emplace(new_to_ori_expr.second, ori_expr_new_expr_map_[new_to_ori_expr.second]);
       new_expr_replacements.emplace(new_to_ori_expr.first, new_expr_replacements_[new_to_ori_expr.first]);

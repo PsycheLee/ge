@@ -20,7 +20,6 @@
 #include "arg_list_manager.h"
 #include "common/checker.h"
 #include "common/ge_common/util.h"
-#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 namespace {
@@ -34,14 +33,14 @@ const Expr kMte2PipeHeadSmallB = CreateExpr(882.09f);
 const Expr kMte3PipeHeadcost = CreateExpr(497.36f);
 void UpdateDim(const std::vector<Expr> &stride, std::vector<Expr> &dims) {
   for (size_t i = stride.size() - 1UL; i >= 1UL; --i) {
-    if (ge::SymbolicUtils::StaticCheckEq(stride[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
+    if (stride[i] == 0) {
       continue;
     }
     size_t cur = i - 1UL;
-    while (cur >= 1UL && ge::SymbolicUtils::StaticCheckEq(stride[cur], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
+    while (cur >= 1UL && stride[cur] == 0) {
       --cur;
     }
-    if (ge::SymbolicUtils::StaticCheckEq(stride[cur], ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
+    if (stride[cur] != 0) {
       dims[i] = stride[cur];
     }
     break;
@@ -206,7 +205,7 @@ ge::Status GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, Expr &mte2_p
       auto dims = node.inputs[0]->repeat;
       Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
       Expr data_size = dim_product * CreateExpr(node.inputs[0]->data_type_size);
-      if (ge::SymbolicUtils::StaticCheckEq(max_data_size, ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
+      if (max_data_size != ge::sym::kSymbolZero) {
         max_data_size = ge::sym::Max(data_size, max_data_size);
       } else {
         max_data_size = data_size;

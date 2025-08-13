@@ -22,6 +22,7 @@
 #include "common/checker.h"
 #include "code_printer.h"
 #include "generator_utils/tilingdata_gen_utils.h"
+#include "generator/preprocess/ast_optimizer.h"
 
 namespace att {
 namespace {
@@ -509,7 +510,16 @@ std::string MemoryTilingDataGen::GenFuncImpl(const std::pair<std::string, Expr> 
     func_impl += "    const auto " + Str(origin_var) + " = tiling_data.get_" + Str(origin_var) + "();\n";
     define_vars.insert(Str(origin_var));
   }
-  func_impl += "    tiling_data.set_" + var_name + "(" + Str(used_expr) + ");\n";
+
+  Optimizer ast_optimizer;
+  Parser parser(Str(used_expr));
+  ASTPtr ast = parser.Parse();
+  GE_ASSERT_NOTNULL(ast, "Parse expr failed: %s", Str(used_expr).c_str());
+  ast_optimizer.Optimize(ast);
+  std::string tmp_var = ast_optimizer.RebuildExpr(*ast.get(), 1);
+
+  func_impl += ast_optimizer.GenerateCode();
+  func_impl += "    tiling_data.set_" + var_name + "(" + tmp_var + ");\n";
   func_impl += "  }\n";
   return func_impl;
 }

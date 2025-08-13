@@ -50,11 +50,10 @@ void UpdateContinousIdx(size_t idx, const std::vector<Expr> &strides, const std:
                         std::vector<bool> &is_continuous) {
   size_t cur = idx - 1UL;
   Expr cur_axis_stride = repeats[idx] * strides[idx];
-  while (cur >= 1UL && ge::SymbolicUtils::StaticCheckEq(strides[cur], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
+  while (cur >= 1UL && strides[cur] == 0) {
     --cur;
   }
-  if (ge::SymbolicUtils::StaticCheckEq(strides[cur], ge::sym::kSymbolZero) != ge::TriBool::kTrue &&
-      ge::SymbolicUtils::StaticCheckEq( cur_axis_stride, strides[cur]) != ge::TriBool::kTrue) {
+  if (strides[cur] != 0 && cur_axis_stride != strides[cur]) {
     is_continuous[idx] = false;
   }
 }
@@ -78,7 +77,7 @@ void UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr>
   GELOGD("tensor strides is {%s}.", GetVecString(strides).c_str());
   for (size_t i = (repeats.size() - 1UL); i >= 1UL; --i) {
     // 判断哪些轴是非连续轴
-    if (ge::SymbolicUtils::StaticCheckEq(strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
+    if (strides[i] == 0) {
       continue;
     }
     UpdateContinousIdx(i, strides, repeats, is_continuous);
@@ -99,8 +98,7 @@ void UpdateTensorDim(const std::string &op_type, const std::vector<bool> is_cont
     } else {
       // 非连续轴的dim使用stride
       size_t cur = i - 1UL;
-      while (cur >= 1UL && ge::SymbolicUtils::StaticCheckEq(tensor.strides[cur], ge::sym::kSymbolZero) ==
-                               ge::TriBool::kTrue) {
+      while (cur >= 1UL && tensor.strides[cur] == 0) {
         --cur;
       }
       if (IsLoadStore(op_type)) {
@@ -179,7 +177,7 @@ ge::Status CopyPerf(const std::string &op_type, uint32_t data_type_size, const s
   Expr data_size = Mul(dim_product, CreateExpr(data_type_size));
   auto cycles = Div(data_size, kBandwidthMap.at(op_type));
   Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
-  if (ge::SymbolicUtils::StaticCheckEq(dens, ge::sym::kSymbolZero) == ge::TriBool::kTrue ) {
+  if (dens == 0) {
     dens = CreateExpr(1);
   }
   auto weight = Div(kSymPowerofEight, dens);
@@ -199,7 +197,7 @@ ge::Status MoveGmtoL1Api([[maybe_unused]] const std::vector<TensorShapeInfo> &in
   auto cycles = Div(data_size, kBandwidthMap.at(kMoveGmToL1));
   cycles = Add(cycles, kNd2NzStartCost);
   Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
-  if (ge::SymbolicUtils::StaticCheckEq(dens, ge::sym::kSymbolZero) == ge::TriBool::kTrue ) {
+  if (dens == 0) {
     dens = CreateExpr(1);
   }
   auto weight = Div(kSymPowerofEight, dens);
@@ -227,7 +225,7 @@ ge::Status MovefromL1Perf(const std::string &op_type, uint32_t data_type_size, c
   auto cycles = Div(data_size, kBandwidthMap.at(op_type));
   cycles = Add(cycles, kMte1StartCost);
   Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
-  if (ge::SymbolicUtils::StaticCheckEq(dens, ge::sym::kSymbolZero) == ge::TriBool::kTrue ) {
+  if (dens == 0) {
     dens = CreateExpr(1);
   }
   auto weight = Div(kSymPowerofEight, dens);
@@ -769,14 +767,12 @@ ge::Status BroadcastBoth(const std::string &data_type, const std::vector<Expr> &
 
 ge::Status BroadcastTwoDim(const std::string &data_type, const std::vector<Expr> &input_dims,
                            const std::vector<Expr> &output_dims, PerfOutputInfo &perf_res) {
-  if (ge::SymbolicUtils::StaticCheckEq(input_dims[0], ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
-      ge::SymbolicUtils::StaticCheckEq(input_dims[1], output_dims[1]) == ge::TriBool::kTrue) {
+  if (input_dims[0] == 1U && input_dims[1] == output_dims[1]) {
     GE_ASSERT_SUCCESS(BroadcastOuter(data_type, input_dims, output_dims, perf_res), "Gen BroadcastOuter perf Failed.");
-  } else if (ge::SymbolicUtils::StaticCheckEq(input_dims[0], ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(input_dims[1], ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
+  } else if (input_dims[0] == 1U && input_dims[1] == 1U) {
     GE_ASSERT_SUCCESS(BroadcastBoth(data_type, input_dims, output_dims, perf_res), "Gen BroadcastBoth perf Failed.");
-  } else if (ge::SymbolicUtils::StaticCheckEq(input_dims[0], output_dims[0]) == ge::TriBool::kTrue) {
-    if (ge::SymbolicUtils::StaticCheckEq(input_dims[1], ge::sym::kSymbolOne) == ge::TriBool::kTrue ) {
+  } else if (input_dims[0] == output_dims[0]) {
+    if (input_dims[1] == 1U) {
       GE_ASSERT_SUCCESS(TwoDimBroadcastLastDim(data_type, input_dims, output_dims, perf_res, false),
                         "Gen BroadcastInner perf Failed.");
     } else {
@@ -789,12 +785,9 @@ ge::Status BroadcastTwoDim(const std::string &data_type, const std::vector<Expr>
 
 ge::Status BroadcastThreeDim(const std::string &data_type, const std::vector<Expr> &input_dims,
                              const std::vector<Expr> &output_dims, PerfOutputInfo &perf_res) {
-  if (ge::SymbolicUtils::StaticCheckEq(input_dims[0], ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
-      ge::SymbolicUtils::StaticCheckEq(input_dims[1], output_dims[1]) == ge::TriBool::kTrue) {
+  if (input_dims[0] == 1U && input_dims[1] == output_dims[1]) {
     GE_ASSERT_SUCCESS(BroadcastOuter(data_type, input_dims, output_dims, perf_res), "Gen BroadcastOuter perf Failed.");
-  } else if (ge::SymbolicUtils::StaticCheckEq(input_dims[0], output_dims[0]) == ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(input_dims[1], ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(input_dims[2], output_dims[2]) == ge::TriBool::kTrue) {
+  } else if (input_dims[0] == output_dims[0] && input_dims[1] == 1U && input_dims[2] == output_dims[2]) {
     GE_ASSERT_SUCCESS(BroadcastMiddle(data_type, input_dims, output_dims, perf_res),
                       "Gen BroadcastMiddle perf Failed.");
   }
@@ -808,10 +801,7 @@ ge::Status BroadcastFourDim(const std::string &data_type, const std::vector<Expr
   std::vector<Expr> cur_output_dims;
   PerfOutputInfo broadcast_perf1;
   PerfOutputInfo broadcast_perf2;
-  if (ge::SymbolicUtils::StaticCheckEq(input_dims[kNumZero], ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
-      ge::SymbolicUtils::StaticCheckEq(input_dims[kNumTwo], ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
-      ge::SymbolicUtils::StaticCheckEq(input_dims[kNumOne], output_dims[kNumOne]) == ge::TriBool::kTrue &&
-      ge::SymbolicUtils::StaticCheckEq(input_dims[kNumThree], output_dims[kNumThree]) == ge::TriBool::kTrue) {
+  if (input_dims[kNumZero] == 1U && input_dims[kNumTwo] == 1U && input_dims[kNumOne] == output_dims[kNumOne] && input_dims[kNumThree] == output_dims[kNumThree]) {
     cur_input_dims = {input_dims[kNumOne], input_dims[kNumTwo], input_dims[kNumThree]};
     cur_output_dims = {output_dims[kNumOne], output_dims[kNumTwo], output_dims[kNumThree]};
     GE_ASSERT_SUCCESS(BroadcastThreeDim(data_type, cur_input_dims, cur_output_dims, broadcast_perf1), "Gen Broadcast perf Failed.");
@@ -819,10 +809,7 @@ ge::Status BroadcastFourDim(const std::string &data_type, const std::vector<Expr
     cur_output_dims = {output_dims[kNumZero], output_dims[kNumOne] * output_dims[kNumTwo] * output_dims[kNumThree]};
     GE_ASSERT_SUCCESS(BroadcastTwoDim(data_type, cur_input_dims, cur_output_dims, broadcast_perf2), "Gen Broadcast perf Failed.");
     perf_res.pipe_res[PipeType::AIV_VEC] = GetPipeCost(broadcast_perf1, PipeType::AIV_VEC) + GetPipeCost(broadcast_perf2, PipeType::AIV_VEC);
-  } else if (ge::SymbolicUtils::StaticCheckEq(input_dims[kNumZero], output_dims[kNumZero]) == ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(input_dims[kNumOne], ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(input_dims[kNumTwo], output_dims[kNumTwo]) == ge::TriBool::kTrue &&
-             ge::SymbolicUtils::StaticCheckEq(input_dims[kNumThree], ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
+  } else if (input_dims[kNumZero] == output_dims[kNumZero] && input_dims[kNumOne] == 1U && input_dims[kNumTwo] == output_dims[kNumTwo] && input_dims[kNumThree] == 1U) {
     cur_input_dims = {input_dims[kNumZero] * input_dims[kNumOne] * input_dims[kNumTwo], input_dims[kNumThree]};
     cur_output_dims = {input_dims[kNumZero] * input_dims[kNumOne] * input_dims[kNumTwo], output_dims[kNumThree]};
     GE_ASSERT_SUCCESS(BroadcastTwoDim(data_type, cur_input_dims, cur_output_dims, broadcast_perf1), "Gen Broadcast perf Failed.");
@@ -840,8 +827,8 @@ ge::Status ExpandBroadCastDims(std::vector<Expr> &input_dims, const std::vector<
   std::string expand_log;
   std::vector<bool> valid_dims(output_dims.size(), false);
   for (size_t i = 0; i < input_dims.size(); ++i) {
-    if (ge::SymbolicUtils::StaticCheckEq(input_dims[i], output_dims[i + offset]) != ge::TriBool::kTrue ) {
-      if ( offset == 0 && ge::SymbolicUtils::StaticCheckEq(input_dims[i], output_dims[i + 1]) == ge::TriBool::kTrue) {
+    if (input_dims[i] != output_dims[i + offset]) {
+      if (offset == 0 && input_dims[i] == output_dims[i + 1]) {
         valid_dims[i] = true;
         ++offset;
       } else {
@@ -871,7 +858,7 @@ ge::Status MergeAxis(std::vector<Expr> &input_dims, std::vector<Expr> &output_di
   Expr tmp = ge::sym::kSymbolOne;
   bool status = true;
   for (const auto &expr : input_dims) {
-    if (ge::SymbolicUtils::StaticCheckEq(expr, ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
+    if (expr == 1U) {
       status = false;
       break;
     }
@@ -884,9 +871,8 @@ ge::Status MergeAxis(std::vector<Expr> &input_dims, std::vector<Expr> &output_di
   input_dims.clear();
   output_dims.clear();
   for (size_t i = 0; i < tmp_input_dims.size(); ++i) {
-    if (ge::SymbolicUtils::StaticCheckEq(tmp_input_dims[i], ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
-        ge::SymbolicUtils::StaticCheckEq(tmp_output_dims[i], ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
-      if (ge::SymbolicUtils::StaticCheckEq(tmp, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
+    if (tmp_input_dims[i] == 1 && tmp_output_dims[i] != 1) {
+      if (tmp != 1) {
         input_dims.emplace_back(tmp);
         output_dims.emplace_back(tmp);
       }
@@ -894,13 +880,13 @@ ge::Status MergeAxis(std::vector<Expr> &input_dims, std::vector<Expr> &output_di
       input_dims.emplace_back(tmp_input_dims[i]);
       output_dims.emplace_back(tmp_output_dims[i]);
     } else {
-      if (ge::SymbolicUtils::StaticCheckEq(tmp_input_dims[i], tmp_output_dims[i]) != ge::TriBool::kTrue ) {
+      if (tmp_input_dims[i] != tmp_output_dims[i]) {
         GELOGW("Invalid merge.");
       }
       tmp = Mul(tmp, tmp_input_dims[i]);
     }
   }
-  if (ge::SymbolicUtils::StaticCheckEq(tmp, ge::sym::kSymbolOne) != ge::TriBool::kTrue ) {
+  if (tmp != 1) {
     input_dims.emplace_back(tmp);
     output_dims.emplace_back(tmp);
   }
@@ -1518,7 +1504,7 @@ ge::Status CompareExtendPerf(const NodeDetail &node_info, const std::string &mod
   if (it != kRptEleMap.end()) {
     one_rpt_size = it->second;
   }
-  GE_ASSERT_TRUE(ge::SymbolicUtils::StaticCheckEq(one_rpt_size, ge::sym::kSymbolZero) != ge::TriBool::kTrue);
+  GE_ASSERT_TRUE(one_rpt_size != ge::sym::kSymbolZero);
   Expr element_extent = ge::sym::Div(last_axis, one_rpt_size);
   Expr element_reminder = ge::sym::Mod(last_axis, one_rpt_size);
   Expr repeat_times = first_axis;
