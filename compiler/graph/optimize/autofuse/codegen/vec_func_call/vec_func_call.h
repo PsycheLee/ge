@@ -44,6 +44,7 @@ class VfCall : public ApiCall {
   TensorManager tensor_mgr_;
   VFLoop root_loop_;
   std::string max_dtype_size_;
+  ge::AscGraph owner_asc_graph_;
 };
 }  // namespace codegen
 #endif  // __AUTOFUSE_VEC_FUNC_CALL_H__
