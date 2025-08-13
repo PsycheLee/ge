@@ -149,109 +149,12 @@ GeRootModelPtr BuildGeRootModel(const string &name, ComputeGraphPtr graph) {
   return ge_root_model;
 }
 
-UdfModelPtr BuildUdfModel(const string &name, ComputeGraphPtr graph) {
-  auto udf_model = MakeShared<UdfModel>(graph);
-  udf_model->SetModelName(name);
-  auto &udf_model_def = udf_model->MutableUdfModelDef();
-  auto *udf_def = udf_model_def.add_udf_def();
-  udf_def->set_name(name);
-  udf_def->set_func_name(name);
-  auto deploy_resource = MakeShared<ModelDeployResource>();
-  deploy_resource->resource_type = "x86";
-  udf_model->SetDeployResource(deploy_resource);
-  udf_model->SetSavedModelPath("./workspace/release/test1_release.tar.gz");
-  udf_model->SetNormalizedModelName("test1_release");
-  return udf_model;
-}
-
-void AddModelQueueDef(const std::shared_ptr<ModelRelation> &model_relation, const std::vector<std::string> &names) {
-  for (const auto &name : names) {
-    Endpoint queue_def(name, EndpointType::kQueue);
-    QueueNodeUtils(queue_def).SetDepth(100L).SetEnqueuePolicy("FIFO").SetNodeAction(kQueueActionControl);
-    model_relation->endpoints.emplace_back(queue_def);
-  }
-}
-
-void AddSubModelQueueInfo(const std::shared_ptr<ModelRelation> &model_relation, const std::string &model_name,
-                          const ModelRelation::ModelEndpointInfo &model_queue_info) {
-  AddModelQueueDef(model_relation, model_queue_info.input_endpoint_names);
-  AddModelQueueDef(model_relation, model_queue_info.output_endpoint_names);
-  AddModelQueueDef(model_relation, model_queue_info.external_input_queue_names);
-  AddModelQueueDef(model_relation, model_queue_info.external_output_queue_names);
-  model_relation->submodel_endpoint_infos.emplace(model_name, model_queue_info);
-}
-
-void AddModelP2pNode(const std::shared_ptr<ModelRelation> &model_relation, const std::vector<std::string> &names) {
-  for (const auto &name : names) {
-    Endpoint p2p_node(name, EndpointType::kQueue);
-    P2pNode(p2p_node)
-        .SetType("HcomSend")
-        .SetGroupName("hccl_world_group")
-        .SetTag(1002L)
-        .SetPeerRank(1001L)
-        .SetLogicPeerRank(10001L)
-        .SetDeviceIndices("0:0:1:NPU")
-        .SetIsOutput(true);
-    model_relation->endpoints.emplace_back(p2p_node);
-  }
-}
-
-void AddSubModelP2pNodeInfo(const std::shared_ptr<ModelRelation> &model_relation, const std::string &model_name,
-                          const ModelRelation::ModelEndpointInfo &model_queue_info) {
-  AddModelQueueDef(model_relation, model_queue_info.input_endpoint_names);
-  AddModelQueueDef(model_relation, model_queue_info.output_endpoint_names);
-  AddModelQueueDef(model_relation, model_queue_info.external_input_queue_names);
-  AddModelQueueDef(model_relation, model_queue_info.external_output_queue_names);
-  AddModelP2pNode(model_relation, model_queue_info.p2p_input_node_names);
-  AddModelP2pNode(model_relation, model_queue_info.p2p_output_node_names);
-  model_relation->submodel_endpoint_infos.emplace(model_name, model_queue_info);
-}
-
-FlowModelPtr BuildFlowModelWithOutP2pNode(const string &name, ComputeGraphPtr graph) {
+GeRootModelPtr BuildGeModel(const string &name, ComputeGraphPtr graph) {
   auto graph1 = FakeComputeGraph("graph1");
-  auto graph2 = FakeComputeGraph("graph2");
-  auto ge_root_model1 = BuildGeRootModel("graph1", graph1);
-  auto ge_root_model2 = BuildGeRootModel("graph2", graph2);
-  auto model_relation = MakeShared<ModelRelation>();
-  ModelRelation::ModelEndpointInfo model1_queue_info;
-  model1_queue_info.input_endpoint_names = {"model1_in1", "model1_in2"};
-  model1_queue_info.output_endpoint_names = {"model1_out1", "model1_out2"};
-  model1_queue_info.p2p_output_node_names = {"p2p_node_output1"};
-  AddSubModelP2pNodeInfo(model_relation, "model1", model1_queue_info);
-  ModelRelation::ModelEndpointInfo model2_queue_info;
-  model2_queue_info.input_endpoint_names = {"model2_in1", "model2_in2"};
-  model2_queue_info.output_endpoint_names = {"model2_out1", "model2_out2"};
-  model2_queue_info.p2p_input_node_names = {"p2p_node_input1"};
-  AddSubModelP2pNodeInfo(model_relation, "model2", model2_queue_info);
-
-  FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
-  flow_model->SetModelRelation(model_relation);
-  flow_model->AddSubModel(ge_root_model1, PNE_ID_NPU);
-  return flow_model;
+  return BuildGeRootModel("graph1", graph1);
 }
 
-FlowModelPtr BuildFlowModelWithoutUdf(const string &name, ComputeGraphPtr graph) {
-  auto graph1 = FakeComputeGraph("graph1");
-  auto graph2 = FakeComputeGraph("graph2");
-  auto ge_root_model1 = BuildGeRootModel("graph1", graph1);
-  auto ge_root_model2 = BuildGeRootModel("graph2", graph2);
-  auto model_relation = MakeShared<ModelRelation>();
-  ModelRelation::ModelEndpointInfo model1_queue_info;
-  model1_queue_info.input_endpoint_names = {"model1_in1", "model1_in2"};
-  model1_queue_info.output_endpoint_names = {"model1_out1", "model1_out2"};
-  AddSubModelQueueInfo(model_relation, "model1", model1_queue_info);
-  ModelRelation::ModelEndpointInfo model2_queue_info;
-  model2_queue_info.input_endpoint_names = {"model2_in1", "model2_in2"};
-  model2_queue_info.output_endpoint_names = {"model2_out1", "model2_out2"};
-  AddSubModelQueueInfo(model_relation, "model2", model2_queue_info);
-
-  FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
-  flow_model->SetModelRelation(model_relation);
-  flow_model->AddSubModel(ge_root_model1, PNE_ID_NPU);
-  return flow_model;
-}
-
-FlowModelPtr BuildFlowModelWithOutUdfV2(const string &name, ComputeGraphPtr graph) {
+GeRootModelPtr BuildGeModel2(const string &name, ComputeGraphPtr graph) {
   EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
   auto graph1 = FakeComputeGraphWithConstant("graph1");
   EXPECT_EQ(VarMemAssignUtil::AssignConstantOpMemory(graph1), SUCCESS);
@@ -259,50 +162,8 @@ FlowModelPtr BuildFlowModelWithOutUdfV2(const string &name, ComputeGraphPtr grap
   const auto &fake_node = graph1->FindNode("fused_op1");
   fake_node->GetOpDesc()->SetInputOffset(constant_node->GetOpDesc()->GetOutputOffset());
   fake_node->GetOpDesc()->SetOutputOffset(constant_node->GetOpDesc()->GetOutputOffset());
-  auto graph2 = FakeComputeGraphWithVar("graph2");
-  EXPECT_EQ(VarMemAssignUtil::AssignConstantOpMemory(graph2), SUCCESS);
   auto ge_root_model1 = BuildGeRootModel("graph1", graph1);
-  auto ge_root_model2 = BuildGeRootModel("graph2", graph2);
-  auto model_relation = MakeShared<ModelRelation>();
-  ModelRelation::ModelEndpointInfo model1_queue_info;
-  model1_queue_info.input_endpoint_names = {"model1_in1", "model1_in2"};
-  model1_queue_info.output_endpoint_names = {"model1_out1", "model1_out2"};
-  AddSubModelQueueInfo(model_relation, "model1", model1_queue_info);
-  ModelRelation::ModelEndpointInfo model2_queue_info;
-  model2_queue_info.input_endpoint_names = {"model2_in1", "model2_in2"};
-  model2_queue_info.output_endpoint_names = {"model2_out1", "model2_out2"};
-  AddSubModelQueueInfo(model_relation, "model2", model2_queue_info);
-
-  FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
-  flow_model->SetModelRelation(model_relation);
-  flow_model->AddSubModel(ge_root_model1, PNE_ID_NPU);
-  return flow_model;
-}
-
-FlowModelPtr BuildFlowModelWithUdf(const string &name, ComputeGraphPtr graph) {
-  auto graph1 = FakeComputeGraph("graph1");
-  auto udf_graph = FakeComputeGraph("udf_graph");
-  auto ge_root_model1 = BuildGeRootModel("graph1", graph1);
-  auto udf_model = BuildUdfModel("udf_model", udf_graph);
-  auto model_relation = MakeShared<ModelRelation>();
-  ModelRelation::ModelEndpointInfo model1_queue_info;
-  model1_queue_info.input_endpoint_names = {"model1_in1", "model1_in2"};
-  model1_queue_info.output_endpoint_names = {"model1_out1", "model1_out2"};
-  AddSubModelQueueInfo(model_relation, "model1", model1_queue_info);
-
-  ModelRelation::ModelEndpointInfo udf_model_queue_info;
-  udf_model_queue_info.input_endpoint_names = {"udf_model_in1", "udf_model_in2"};
-  udf_model_queue_info.output_endpoint_names = {"udf_model_out1", "udf_model_out2"};
-  udf_model_queue_info.invoke_model_keys = {"invoke_key1"};
-  ModelRelation::InvokedModelQueueInfo invoke_model_queue_info;
-  invoke_model_queue_info.input_queue_names = {"model1_in1", "model1_in2"};
-  invoke_model_queue_info.output_queue_names = {"udf_model_out1", "udf_model_out2"};
-  AddSubModelQueueInfo(model_relation, "udf_model", udf_model_queue_info);
-
-  FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
-  flow_model->SetModelRelation(model_relation);
-  flow_model->AddSubModel(ge_root_model1, PNE_ID_NPU);
-  return flow_model;
+  return ge_root_model1;
 }
 
 bool ReadIndexFile(const std::string &index_file, std::vector<ge::CacheFileIdx> &cache_file_list) {
@@ -632,8 +493,8 @@ TEST_F(ModelCacheTest, save_cache_no_need_cache) {
   auto ret = model_cache.Init(graph1, nullptr);
   EXPECT_EQ(ret, SUCCESS);
 
-  FlowModelPtr flow_model;
-  ret = model_cache.TryCacheFlowModel(flow_model);
+  GeRootModelPtr ge_root_model;
+  ret = model_cache.TryCacheModel(ge_root_model);
   EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -644,8 +505,8 @@ TEST_F(ModelCacheTest, save_cache_init_graph_no_need_cache) {
   auto ret = model_cache.Init(graph1, nullptr);
   EXPECT_EQ(ret, SUCCESS);
 
-  FlowModelPtr flow_model;
-  ret = model_cache.TryCacheFlowModel(flow_model);
+  GeRootModelPtr ge_root_model;
+  ret = model_cache.TryCacheModel(ge_root_model);
   EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -655,8 +516,8 @@ TEST_F(ModelCacheTest, save_cache_only_cache_dir_option) {
   ModelCache model_cache;
   auto ret = model_cache.Init(graph1, nullptr);
   EXPECT_EQ(ret, SUCCESS);
-  FlowModelPtr flow_model;
-  ret = model_cache.TryCacheFlowModel(flow_model);
+  GeRootModelPtr ge_root_model;
+  ret = model_cache.TryCacheModel(ge_root_model);
   EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -666,8 +527,8 @@ TEST_F(ModelCacheTest, save_cache_only_graph_key_option) {
   auto graph1 = FakeComputeGraph("graph1");
   auto ret = model_cache.Init(graph1, nullptr);
   EXPECT_EQ(ret, SUCCESS);
-  FlowModelPtr flow_model;
-  ret = model_cache.TryCacheFlowModel(flow_model);
+  GeRootModelPtr ge_root_model;
+  ret = model_cache.TryCacheModel(ge_root_model);
   EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -692,7 +553,7 @@ TEST_F(ModelCacheTest, save_and_load_ge_root_model) {
     ModelCache model_cache;
     auto ret = model_cache.Init(graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_1", 1);
     EXPECT_EQ(check_ret, true);
@@ -702,12 +563,10 @@ TEST_F(ModelCacheTest, save_and_load_ge_root_model) {
     ModelCache model_cache_for_load;
     auto ret = model_cache_for_load.Init(graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = model_cache_for_load.TryLoadModelFromCache(graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
-    EXPECT_EQ(load_flow_model->GetModelRelation(), nullptr);
-    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 1);
+    ASSERT_NE(load_model, nullptr);
   }
 }
 
@@ -715,13 +574,13 @@ TEST_F(ModelCacheTest, save_and_load_flow_model) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_flow_model1");
   auto graph = FakeComputeGraph("root_graph");
-  FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", graph);
+  auto ge_root_model = BuildGeModel("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model1", 1);
     EXPECT_EQ(check_ret, true);
@@ -732,10 +591,10 @@ TEST_F(ModelCacheTest, save_and_load_flow_model) {
     ModelCache flow_model_cache_for_load;
     auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = flow_model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
+    ASSERT_NE(load_model, nullptr);
   }
 }
 
@@ -744,13 +603,13 @@ TEST_F(ModelCacheTest, save_and_load_with_subgraph) {
   SetGraphKeyOption("graph_key_flow_model_with_sub_graph");
   auto sub_graph = FakeComputeGraph("sub_graph");
   auto root_graph = FakeGraphWithSubGraph("root_graph", sub_graph);
-  FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", root_graph);
+  auto ge_root_model = BuildGeModel("flow_model1", root_graph);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(root_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model_with_sub_graph", 1);
     EXPECT_EQ(check_ret, true);
@@ -763,12 +622,12 @@ TEST_F(ModelCacheTest, save_and_load_with_subgraph) {
     ModelCache model_cache_for_load;
     auto ret = model_cache_for_load.Init(fake_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
-    EXPECT_EQ(load_flow_model->GetModelRelation(), nullptr);
-    const auto &loaded_graph = load_flow_model->GetRootGraph();
+    ASSERT_NE(load_model, nullptr);
+    
+    const auto &loaded_graph = load_model->GetRootGraph();
     // flow model root graph not save subgraph
     EXPECT_EQ(loaded_graph->GetAllSubgraphs().size(), 0);
   }
@@ -779,13 +638,13 @@ TEST_F(ModelCacheTest, fake_load_flow_model_failed) {
   SetGraphKeyOption("graph_key_flow_model_load_failed");
   auto sub_graph = FakeComputeGraph("sub_graph");
   auto root_graph = FakeGraphWithSubGraph("root_graph", sub_graph);
-  FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", root_graph);
+  auto ge_root_model = BuildGeModel("flow_model1", root_graph);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(root_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
   }
   {
@@ -819,14 +678,13 @@ TEST_F(ModelCacheTest, save_and_load_flow_model_with_constant) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_flow_model1");
   auto graph = FakeComputeGraphWithConstant("root_graph");
-  FlowModelPtr flow_model = BuildFlowModelWithOutUdfV2("flow_model1", graph);
-
+  auto ge_root_model = BuildGeModel2("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model1", 1);
     EXPECT_EQ(check_ret, true);
@@ -837,28 +695,25 @@ TEST_F(ModelCacheTest, save_and_load_flow_model_with_constant) {
     ModelCache model_cache_for_load;
     auto ret = model_cache_for_load.Init(fake_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
-    EXPECT_EQ(load_flow_model->GetModelRelation(), nullptr);
-    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 1);
+    ASSERT_NE(load_model, nullptr);
   }
 }
-
 
 TEST_F(ModelCacheTest, save_and_load_flow_model_with_var) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_flow_model1");
   auto graph = FakeComputeGraphWithVar("root_graph");
-  FlowModelPtr flow_model = BuildFlowModelWithOutUdfV2("flow_model1", graph);
+  auto ge_root_model = BuildGeModel2("flow_model1", graph);
 
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model1", 1);
     EXPECT_EQ(check_ret, true);
@@ -869,12 +724,10 @@ TEST_F(ModelCacheTest, save_and_load_flow_model_with_var) {
     ModelCache model_cache_for_load;
     auto ret = model_cache_for_load.Init(fake_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
-    EXPECT_EQ(load_flow_model->GetModelRelation(), nullptr);
-    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 1);
+    ASSERT_NE(load_model, nullptr);
   }
 }
 
@@ -885,23 +738,13 @@ TEST_F(ModelCacheTest, save_and_load_with_compile_resource) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_flow_model1");
   auto graph = FakeComputeGraph("root_graph");
-  FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", graph);
-  for (auto &submodel_iter : flow_model->GetSubmodels()) {
-    auto &submodel = submodel_iter.second;
-    ASSERT_TRUE(submodel != nullptr);
-    auto deploy_resource_ptr = std::make_shared<ModelDeployResource>();
-    ASSERT_TRUE(deploy_resource_ptr != nullptr);
-    ModelDeployResource &deploy_resource = *deploy_resource_ptr;
-    deploy_resource.resource_list["Memory"] = 1024;
-    deploy_resource.resource_list["CpuNum"] = 10;
-    submodel->SetDeployResource(deploy_resource_ptr);
-  }
+  auto ge_root_model = BuildGeModel("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(graph, &ctrl);
     static_cast<MockExecutionRuntime*>(execute_runtime)->SetDevResFlag();
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model1", 1);
     EXPECT_EQ(check_ret, true);
@@ -912,12 +755,10 @@ TEST_F(ModelCacheTest, save_and_load_with_compile_resource) {
     ModelCache model_cache_for_load;
     auto ret = model_cache_for_load.Init(fake_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
-    EXPECT_EQ(load_flow_model->GetModelRelation(), nullptr);
-    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 1);
+    ASSERT_NE(load_model, nullptr);
   }
   static_cast<MockExecutionRuntime*>(execute_runtime)->ResetCompileResFlag();
 }
@@ -935,7 +776,6 @@ TEST_F(ModelCacheTest, save_and_load_flow_model_with_invalid_graph_key) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption(graph_key);
   auto graph = FakeComputeGraph("root_graph");
-  FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   ModelCache model_cache;
   auto ret = model_cache.Init(graph, &ctrl);
@@ -946,33 +786,13 @@ TEST_F(ModelCacheTest, save_and_load_flow_model_check_rang_id_and_priority) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_flow_model_with_udf1");
   auto graph = FakeComputeGraph("root_graph");
-  FlowModelPtr flow_model = BuildFlowModelWithUdf("flow_model1", graph);
-  // fake rank info and priority
-  std::map<std::string, std::map<std::string, int32_t>> models_esched_priority;
-  std::map<std::string, std::vector<uint32_t>> group_name_to_rank_ids;
-  std::map<std::string, uint32_t> model_name_to_rank_id;
-  std::map<std::string, std::pair<std::string, uint32_t>> model_name_to_cluster_and_rank_id;
-  std::map<std::string, std::vector<uint32_t>> device_to_rank_ids;
-  uint32_t rank_id = 1;
-  for (const auto &submodel : flow_model->GetSubmodels()) {
-    models_esched_priority[submodel.first] = {{ATTR_NAME_ESCHED_PROCESS_PRIORITY, 1},
-                                              {ATTR_NAME_ESCHED_EVENT_PRIORITY, 2}};
-    group_name_to_rank_ids["group_name"].emplace_back(rank_id);
-    model_name_to_rank_id[submodel.first] = rank_id;
-    device_to_rank_ids["0_0_1_1"].emplace_back(rank_id);
-    model_name_to_cluster_and_rank_id[submodel.first] = std::make_pair(flow_model->GetModelName(), rank_id);
-    rank_id++;
-  }
-  flow_model->SetModelsEschedPriority(models_esched_priority);
-  flow_model->SetGroupNameToRankIds(group_name_to_rank_ids);
-  flow_model->SetModelNameToRankId(model_name_to_rank_id);
-  flow_model->SetDeviceToRankIds(device_to_rank_ids);
+  auto ge_root_model = BuildGeModel("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model_with_udf1", 1);
     EXPECT_EQ(check_ret, true);
@@ -983,18 +803,10 @@ TEST_F(ModelCacheTest, save_and_load_flow_model_check_rang_id_and_priority) {
     ModelCache model_cache_for_load;
     auto ret = model_cache_for_load.Init(fake_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
-    EXPECT_EQ(load_flow_model->GetModelRelation(), nullptr);
-    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 1);
-    uint32_t ge_root_model_num = 0;
-    for (const auto &pair : load_flow_model->GetSubmodels()) {
-      const auto model = pair.second;
-      ge_root_model_num++;
-    }
-    EXPECT_EQ(ge_root_model_num, 1);
+    ASSERT_NE(load_model, nullptr);
   }
 }
 
@@ -1002,20 +814,14 @@ TEST_F(ModelCacheTest, save_and_load_flow_model_compile_and_deploy) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_flow_model1");
   auto graph = FakeComputeGraph("root_graph");
-  GELOGD("model_cache after init");
-
-  constexpr const char *redundant_logic_device_id = "0:0:2:0";
-  FlowModelPtr flow_model = BuildFlowModelWithOutP2pNode("flow_model1", graph);
-  flow_model->SetRedundantLogicDeviceId(redundant_logic_device_id);
-  GELOGD("model_cache after BuildFlowModelWithoutUdf");
-
+  auto ge_root_model = BuildGeModel("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = model_cache.TryCacheFlowModel(flow_model);
-    GELOGD("model_cache after TryCacheFlowModel");
+    ret = model_cache.TryCacheModel(ge_root_model);
+    GELOGD("model_cache after TryCacheModel");
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model1", 1);
     EXPECT_EQ(check_ret, true);
@@ -1026,19 +832,18 @@ TEST_F(ModelCacheTest, save_and_load_flow_model_compile_and_deploy) {
     ModelCache model_cache_for_load;
     auto ret = model_cache_for_load.Init(fake_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
-    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 1);
+    ASSERT_NE(load_model, nullptr);
+    
 
     // load with no index file
     (void)system("rm -fr ./ut_cache_dir/graph_key_flow_model1.idx");
-    FlowModelPtr load_flow_model2;
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model2);
+    GeRootModelPtr load_model2;
+    ret = model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model2);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model2, nullptr);
-    ASSERT_EQ(load_flow_model2->GetSubmodels().size(), 1);
+    ASSERT_NE(load_model2, nullptr);
   }
 }
 
@@ -1052,15 +857,15 @@ TEST_F(ModelCacheTest, load_and_save_flow_model) {
   auto fake_graph = FakeComputeGraph("test_load_graph");
   AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
   GraphRebuildStateCtrl ctrl;
-  FlowModelPtr load_flow_model;
+  GeRootModelPtr load_model;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(fake_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
     // not match
-    ret = model_cache.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
+    ret = model_cache.TryLoadModelFromCache(fake_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    EXPECT_EQ(load_flow_model, nullptr);
+    EXPECT_EQ(load_model, nullptr);
 
     // mock var fusion
     GeTensorDesc tensor_desc1(GeShape({16, 16}), FORMAT_NCHW, DT_INT16);
@@ -1075,8 +880,8 @@ TEST_F(ModelCacheTest, load_and_save_flow_model) {
     EXPECT_EQ(VarManager::Instance(0)->RenewCurVarDesc("some_var", tensor_desc2), SUCCESS);
 
     auto graph = FakeComputeGraph("root_graph");
-    FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", graph);
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    auto ge_root_model = BuildGeModel("flow_model1", graph);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model1", 1);
     EXPECT_EQ(check_ret, true);
@@ -1089,12 +894,10 @@ TEST_F(ModelCacheTest, load_and_save_flow_model) {
     // resume var
     EXPECT_EQ(VarManager::Instance(0)->AssignVarMem("some_var", nullptr, tensor_desc, RT_MEMORY_HBM), SUCCESS);
     // match cache
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
+    ret = model_cache_for_load.TryLoadModelFromCache(fake_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
 
-    ASSERT_NE(load_flow_model, nullptr);
-    EXPECT_EQ(load_flow_model->GetModelRelation(), nullptr);
-    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 1);
+    ASSERT_NE(load_model, nullptr);
   }
 }
 
@@ -1103,7 +906,6 @@ TEST_F(ModelCacheTest, save_flow_model_open_lock_file_failed) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_flow_model1");
   auto graph = FakeComputeGraph("root_graph");
-  FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   ModelCache model_cache;
   auto ret = model_cache.Init(graph, &ctrl);
@@ -1116,7 +918,6 @@ TEST_F(ModelCacheTest, save_flow_model_open_lock_failed) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_flow_model1");
   auto graph = FakeComputeGraph("root_graph");
-  FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   ModelCache model_cache;
   auto ret = model_cache.Init(graph, &ctrl);
@@ -1176,14 +977,12 @@ TEST_F(ModelCacheTest, update_model_task_addr) {
   touch ./ut_cache_dir/graph_key_1.om
   )";
   (void)system(cmd.c_str());
-  FlowModelPtr flow_model = MakeShared<ge::FlowModel>(compute_graph);
-  flow_model->AddSubModel(ge_root_model, PNE_ID_NPU);
   GraphRebuildStateCtrl ctrl;
   {
     ModelCache model_cache;
     auto ret = model_cache.Init(compute_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = model_cache.TryCacheFlowModel(flow_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_1", 1);
     EXPECT_EQ(check_ret, true);
@@ -1193,12 +992,10 @@ TEST_F(ModelCacheTest, update_model_task_addr) {
     ModelCache model_cache_for_load;
     auto ret = model_cache_for_load.Init(compute_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    FlowModelPtr load_flow_model;
-    ret = model_cache_for_load.TryLoadFlowModelFromCache(compute_graph, load_flow_model);
+    GeRootModelPtr load_model;
+    ret = model_cache_for_load.TryLoadModelFromCache(compute_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
-    ASSERT_NE(load_flow_model, nullptr);
-    EXPECT_EQ(load_flow_model->GetModelRelation(), nullptr);
-    ASSERT_EQ(load_flow_model->GetSubmodels().size(), 1);
+    ASSERT_NE(load_model, nullptr);
   }
   RemoveCacheConfig();
 }

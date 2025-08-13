@@ -302,7 +302,7 @@ TEST_F(UtestGeApi, RunGraphAsync) {
 }
 
 TEST_F(UtestGeApi, AddGraph_for_max_load_option) {
-  std::map<AscendString, AscendString> options;
+  std::map<string, string> options;
   options.emplace("ge.graphMaxParallelModelNum", "10");
   EXPECT_EQ(GEInitialize(options), SUCCESS);
 
@@ -312,10 +312,12 @@ TEST_F(UtestGeApi, AddGraph_for_max_load_option) {
   EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
   delete session_ptr;
   EXPECT_EQ(GEFinalize(), SUCCESS);
+  options.clear();
+  ge::GetThreadLocalContext().SetGraphOption(options);
 }
 
 TEST_F(UtestGeApi, AddGraph_for_max_load_option2) {
-  std::map<AscendString, AscendString> options;
+  std::map<string, string> options;
   options.emplace("ge.graphMaxParallelModelNum", "-1");
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   const auto session_ptr = new Session(options);
@@ -324,6 +326,8 @@ TEST_F(UtestGeApi, AddGraph_for_max_load_option2) {
   EXPECT_EQ(session_ptr->AddGraph(graph_id, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph)), SUCCESS);
   delete session_ptr;
   EXPECT_EQ(GEFinalize(), SUCCESS);
+  options.clear();
+  ge::GetThreadLocalContext().SetGraphOption(options);
 }
 
 TEST_F(UtestGeApi, ge_session_ascend_string) {

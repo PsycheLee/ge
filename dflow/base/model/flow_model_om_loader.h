@@ -16,7 +16,6 @@
 #include "graph/manager/graph_var_manager.h"
 
 namespace ge {
-using NodeRefreshInfo = std::map<NodePtr, std::map<NodePtr, std::vector<std::pair<size_t, int64_t>>>>;
 
 class FlowModelOmLoader {
  public:
@@ -43,18 +42,6 @@ class FlowModelOmLoader {
   static Status LoadFlowSubmodelPartition(const std::vector<ModelPartition> &model_partitions,
                                           const std::string &split_om_data_base_dir,
                                           std::map<std::string, PneModelPtr> &flow_submodels);
-  static Status RecordOffsetsRefreshInfo(const ComputeGraphPtr &graph,
-                                         const std::map<int64_t, NodePtr> &unrefreshed_offsets,
-                                         NodeRefreshInfo &inputs_need_refresh, NodeRefreshInfo &outputs_need_refresh);
-  static Status RefreshNodeOffset(const NodeRefreshInfo &inputs_need_refresh,
-                                  const NodeRefreshInfo &outputs_need_refresh,
-                                  std::map<int64_t, int64_t> &logical_addr_mapping);
-  static Status RefreshAndGetAddrMapping(const ComputeGraphPtr &graph, const uint64_t session_id, const bool is_cache,
-                                         std::map<int64_t, int64_t> &logical_addr_mapping,
-                                         std::set<ComputeGraph *> &refreshed_graphs);
-  static Status UpdateModelTaskAddr(const PneModelPtr &pne_model, const uint64_t session_id,
-                                    const std::map<int64_t, int64_t> &logical_addr_mapping,
-                                    std::set<ComputeGraph *> &refreshed_graphs);
 };
 }  // namespace ge
 #endif  // BASE_PNE_MODEL_FLOW_MODEL_OM_LOADER_H_

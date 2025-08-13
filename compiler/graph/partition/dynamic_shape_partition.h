@@ -87,8 +87,6 @@ class DynamicShapePartitioner : public BasePartitioner {
   Status CtrlEdgeTransfer() const;
   std::string GetSubgraphName(const BaseCluster &cluster) const override;
   bool IsNeedBuildPartitionFrame(const BaseCluster &cluster) const override;
-  Status GetSubgraphsOfIndependentCompileGraph(const ComputeGraphPtr &independent_compile_graph,
-                                               std::vector<ComputeGraphPtr> &all_subgraphs) const;
   bool IsNodeSupportNoTiling(const ConstNodePtr &node) const;
   Status MarkOpNoTiling(const NodePtr &node, bool no_tiling) const;
   void RevertOpNoTilingAttr(const NodePtr &node) const;

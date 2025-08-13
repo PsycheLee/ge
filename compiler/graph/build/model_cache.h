@@ -12,7 +12,7 @@
 
 #include <mutex>
 #include "external/ge/ge_api_types.h"
-#include "dflow/inc/data_flow/model/flow_model.h"
+#include "common/model/ge_root_model.h"
 #include "nlohmann/json.hpp"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"
@@ -52,25 +52,25 @@ class ModelCache {
   static std::string GetGraphKeyFromContext();
 
   /**
-   * @brief try load flow model from cache.
-   * if return success, but flow_model is null, means no cache.
-   * @param root_graph root graph
-   * @param flow_model loaded flow model.
+   * @brief try load model from cache.
+   * if return success, but ge_root_model is null, means no cache.
+   * @param ge_root_model loaded model.
    * @return Status SUCCESS:load cache success or no cache.
    *                Other:failed.
    */
-  Status TryLoadFlowModelFromCache(const ComputeGraphPtr &root_graph, FlowModelPtr &flow_model);
+  Status TryLoadModelFromCache(const ComputeGraphPtr &root_graph, GeRootModelPtr &ge_root_model);
 
   /**
-   * @brief try cache flow model.
-   * @param flow_model cache flow model.
+   * @brief try cache model.
+   * @param ge_root_model cache model.
    * @return Status SUCCESS:cache success or no need cache
    *                Other: failed.
    */
-  Status TryCacheFlowModel(const FlowModelPtr &flow_model);
+  Status TryCacheModel(GeRootModelPtr &ge_root_model);
 
  private:
-  static Status SaveFlowModelToGeRootModel(const FlowModelPtr &flow_model, const std::string &cache_file_name);
+  static Status SaveModelToGeRootModel(GeRootModelPtr &ge_root_model, const std::string &cache_file_name);
+  static Status SerializeModel(const GeRootModelPtr &ge_root_model, ModelBufferData &model_buff);
   static bool IsMatchFileName(const std::string &str);
   static bool CheckFileExist(const std::string &file_path);
   static Status CreateIndexFile(const std::string &index_file);
@@ -95,9 +95,13 @@ class ModelCache {
   static Status CreateDir(const std::string &dir_path);
   static Status ReadJsonFile(const std::string &file_path, nlohmann::json &json_obj);
   static Status WriteJsonFile(const std::string &file_path, const nlohmann::json &json_obj);
+  static Status LoadToGeRootModel(const std::string &model_path, GeRootModelPtr &ge_root_model);
+  static Status AssignConstantVarMem(const GeRootModelPtr &ge_root_model,
+      const std::string &model_path, const uint64_t session_id, const uint32_t graph_id);
+  static Status UpdateGeModelSessionId(const GeRootModelPtr &ge_root_model, const uint64_t session_id);
+  static Status UpdateSessionGraphId(const GeRootModelPtr &ge_root_model, const std::string &session_graph_id);
   Status CheckCacheFile(const ComputeGraphPtr &root_graph, bool &need_load);
   static Status ReadCacheConfig(const std::string &config_file, CacheConfig &cache_config);
-  Status GetSplitOmDataBaseDir(std::string &split_om_data_base_dir) const;
   bool cache_enable_ = false;
   std::string cache_dir_;
   CacheFileIdx cache_index_;

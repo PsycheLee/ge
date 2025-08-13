@@ -286,9 +286,9 @@ class GraphManager {
   Status PreRun(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
                 uint64_t session_id = INVALID_SESSION_ID);
   Status BuildModel(const GraphNodePtr &graph_node, const std::vector<GeTensor> &input_tensors,
-                    FlowModelPtr &flow_model);
+                    ComputeGraphPtr &root_graph, GeRootModelPtr &ge_root_model);
   Status DoBuildModel(ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &input_tensors,
-                      const FlowModelPtr &flow_model);
+                      GeRootModelPtr &ge_root_model);
   static Status ResortAndUpdateMultiBatchContext(const GraphNodePtr &graph_node);
   static Status ResortDynamicBatchInput(const ComputeGraphPtr &compute_graph,
                                         const std::vector<std::vector<int64_t>> &batch_shapes);

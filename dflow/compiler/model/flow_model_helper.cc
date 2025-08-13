@@ -118,13 +118,13 @@ Status FlowModelHelper::UpdateSessionGraphId(const FlowModelPtr &flow_model,
   GELOGI("need update graph[%s] session graph id from %s to %s.", root_graph->GetName().c_str(),
          old_session_graph_id.c_str(), session_graph_id.c_str());
   bool root_refreshed = false;
-  GE_CHK_STATUS_RET(UpdateSessionGraphId(root_graph, session_graph_id, root_refreshed),
+  GE_CHK_STATUS_RET(ModelHelper::UpdateSessionGraphId(root_graph, session_graph_id, root_refreshed),
                     "update graph[%s] session graph id failed",
                     root_graph->GetName().c_str());
   for (const auto &submodel_pair : flow_model->GetSubmodels()) {
     const auto &submodel = submodel_pair.second;
     bool refreshed = false;
-    GE_CHK_STATUS_RET(UpdateSessionGraphId(submodel->GetRootGraph(), session_graph_id, refreshed),
+    GE_CHK_STATUS_RET(ModelHelper::UpdateSessionGraphId(submodel->GetRootGraph(), session_graph_id, refreshed),
                       "update submodel[%s] session graph id failed", submodel->GetModelName().c_str());
     if ((submodel->GetModelType() == PNE_ID_NPU) || (submodel->GetModelType() == PNE_ID_CPU)) {
       const auto graph_model = std::dynamic_pointer_cast<GraphModel>(submodel);
@@ -136,48 +136,13 @@ Status FlowModelHelper::UpdateSessionGraphId(const FlowModelPtr &flow_model,
       const auto &ge_models = ge_root_model->GetSubgraphInstanceNameToModel();
       for (const auto &pair : ge_models) {
         const auto &ge_model = pair.second;
-        GE_CHK_STATUS_RET(UpdateSessionGraphId(ge_model->GetGraph(), session_graph_id, refreshed),
+        GE_CHK_STATUS_RET(ModelHelper::UpdateSessionGraphId(ge_model->GetGraph(), session_graph_id, refreshed),
                           "update ge model[%s] session graph id failed", ge_model->GetName().c_str());
       }
     }
     if (refreshed) {
       refreshed_models.emplace(submodel);
     }
-  }
-  return SUCCESS;
-}
-
-Status FlowModelHelper::UpdateSessionGraphId(const ComputeGraphPtr &graph,
-                                             const std::string &session_graph_id,
-                                             bool &refreshed) {
-  GE_CHECK_NOTNULL(graph, ", flow model root graph is null");
-  std::string value;
-  if (AttrUtils::GetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, value) && (value == session_graph_id)) {
-    GELOGD("graph[%s] session graph id is same, no need update.", graph->GetName().c_str());
-    return SUCCESS;
-  }
-  refreshed = true;
-  GELOGI("need update graph[%s] session graph id from %s to %s.", graph->GetName().c_str(), value.c_str(),
-         session_graph_id.c_str());
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(*graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
-                         "Set ATTR_NAME_SESSION_GRAPH_ID[%s] failed for graph:%s", session_graph_id.c_str(),
-                         graph->GetName().c_str());
-  for (const auto &node : graph->GetDirectNode()) {
-    const auto &opdesc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(opdesc);
-    std::string op_session_graph_id;
-    bool get_success = AttrUtils::GetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID, op_session_graph_id);
-    // some op save session graph id in opdesc
-    if (get_success && (op_session_graph_id != session_graph_id)) {
-      GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(opdesc, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
-                             "Set ATTR_NAME_SESSION_GRAPH_ID[%s] failed for op:%s", session_graph_id.c_str(),
-                             opdesc->GetName().c_str());
-    }
-  }
-  for (const auto &subgraph : graph->GetAllSubgraphs()) {
-    GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(*subgraph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id), FAILED,
-                           "Set ATTR_NAME_SESSION_GRAPH_ID[%s] failed for graph:%s", session_graph_id.c_str(),
-                           subgraph->GetName().c_str());
   }
   return SUCCESS;
 }
