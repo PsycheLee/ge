@@ -27,7 +27,6 @@
 #include "graph/compute_graph.h"
 #include "graph/utils/graph_utils.h"
 #include "common/sgt_slice_type.h"
-#include "graph/build/memory/node_mem_deps_analyzer.h"
 #include "graph/build/memory/mem_reuse_strategy.h"
 #include "block_type_list.h"
 #include "continuous_mem.h"
@@ -411,8 +410,6 @@ class MemoryBlock {
   void SetOutStreamLifeTime(size_t out_time, size_t end_time, int64_t stream_id);
 
   size_t GetLifeBegin(bool for_sort = false) const;
-  const NodeTypeIndex &GetLifeEndNode() const;
-  const NodeTypeIndex &GetLifeBeginNode() const;
 
   size_t GetLifeEnd(int64_t stream_id) const;
 
@@ -424,11 +421,7 @@ class MemoryBlock {
 
   size_t GetDependLifeBegin(int64_t stream_id, DiffStreamEdgeLife &diff_stream_edge_life) const;
 
-  bool CrossLifeTimeNode(const BlockMemAssigner *const mem_assigner,
-                         const std::vector<NodeTypeIndex>::const_iterator &it, const MemoryBlock &child_block) const;
-
-  bool NotReuseByDependency(const BlockMemAssigner *const mem_assigner,
-                            const NodeTypeIndex &child_block_node) const;
+  bool CrossLifeTimeNode(const std::vector<NodeTypeIndex>::const_iterator &it, const MemoryBlock &child_block) const;
 
   MemoryBlock *Clone() const;
 
@@ -555,7 +548,6 @@ struct MemAssistInfo {
   ComputeGraphPtr compute_graph;
   AnchorToSymbol anchor_to_symbol;
   SymbolToAnchors symbol_to_anchors;
-  NodeMemDepsAnalyzer node_deps_analyzer;
   std::unordered_map<const Node *, std::vector<int64_t>> parent_nodes_to_stream_ids;
 };
 
@@ -604,8 +596,6 @@ class BlockMemAssigner : public MemAssigner {
   void SetOpMemOffset(bool is_zero_copy) const;
   void SetOpMemOffset(const std::vector<MemoryBlock *> &zero_copy_blocks) const;
   void SetOffsetForContinuousMem() const;
-  bool CanAReuseBByNodeTypeIndex(const NodeTypeIndex &a, const NodeTypeIndex &b, OpMemoryType mem_type) const;
-  bool IsNodeDepsAnalyzerInit() const { return node_deps_analyzer_.IsInit(); }
   bool HasSameOutAnchorWithDiffStream(const Node *n, const uint32_t index) const;
  protected:
   /// @ingroup domi
@@ -768,11 +758,6 @@ class BlockMemAssigner : public MemAssigner {
   /// @author
   MemoryBlock *ApplyMemory(const NodePtr &n,  const std::vector<bool> &workspace_reuse_flag,
                            const ApplyMemoryParam &param);
-
-  MemoryBlock *GetOutBlockByDependency(const size_t block_size, const ge::NodePtr &node, uint32_t out_index,
-                                       const std::string &batch_label);
-  MemoryBlock *GetWorkspaceBlockByDependency(const size_t block_size, const ge::NodePtr &node,
-                                             const std::string &batch_label);
   bool IsNodeOutputUseSameMemWithNetOutput(const ge::NodePtr &node, uint32_t out_index) const;
   /// @ingroup GE
   /// @brief Get the block: release first, reuse first
@@ -981,9 +966,6 @@ class BlockMemAssigner : public MemAssigner {
   std::vector<TAttr<int64_t>> int_attr_;
   std::vector<bool> input_index_to_reuse_mem_flag_;
   std::vector<bool> output_index_to_reuse_mem_flag_;
-
-  const NodeMemDepsAnalyzer &node_deps_analyzer_;
-  std::unordered_map<Node *, std::vector<MemoryBlock *>> node_to_workspace_blocks_;
 
   std::unordered_map<OutDataAnchor *, std::list<OutDataAnchor *> *> same_out_group_;
   std::list<std::list<OutDataAnchor *>> same_out_group_holder_;

@@ -103,7 +103,6 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_file_constant.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_data_slice.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_swap_pass.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_assign_sub_stream_pass.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/ffts_plus/scattered_collection_systemtest.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_mem_layout_conflict.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_input_merge_copy.cc"

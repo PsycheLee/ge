@@ -266,9 +266,7 @@ const ge::Node *GeParentNode(const ge::Node *const node, const ge::ComputeGraphP
       parent_node = owner_graph->GetParentNodeBarePtr();
       const bool is_root_graph =
           (parent_node != nullptr) && (parent_node->GetOwnerComputeGraphBarePtr() == compute_graph.get());
-      const bool is_ffts_graph_node =
-          (parent_node != nullptr) && ge::MemReuseUtils::IsFftsGraphNode(parent_node->GetOpDescBarePtr());
-      if ((!is_root_graph) && (!is_ffts_graph_node)) {
+      if (!is_root_graph) {
         parent_node = GeParentNode(parent_node, compute_graph, depth);
       }
     }
@@ -562,24 +560,6 @@ void HandleInStreamRedundantDependence(ge::DiffStreamEdgeLife &in_stream_edges) 
   }
 }
 
-bool IsInFftsSubgraphAndInvalidStream(const ge::NodeTypeIndex &node_type_index) {
-  return (node_type_index.thread_scope_id_ != ge::kInvalidThreadScopeId) &&
-         (node_type_index.stream_id_ == ge::kInvalidStreamId);
-}
-
-bool HasNodeInFftsSubgraphAndIsInvalidStream(const std::vector<ge::NodeTypeIndex> &node_type_index_list,
-                                             const ge::NodeTypeIndex &node_type_index) {
-  if (IsInFftsSubgraphAndInvalidStream(node_type_index)) {
-    return true;
-  }
-  for (const auto &item : node_type_index_list) {
-    if (IsInFftsSubgraphAndInvalidStream(item)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 bool NotMatchNoReuseType(const std::set<std::string> &no_reuse_types, const std::string &type) {
   // Match BaseType, BaseTypeV1~BaseTypeV4
   const auto type_length = type.length();
@@ -591,18 +571,6 @@ bool NotMatchNoReuseType(const std::set<std::string> &no_reuse_types, const std:
     return (no_reuse_types.count(type.substr(0, type_length - version_length)) == 0UL);
   }
   return (no_reuse_types.count(type) == 0UL);
-}
-
-// 对于ffts+子图，内存优先模式会分配sub_stream，不走根据依赖关系内存复用，node_deps_analyzer_也不会初始化
-bool ReuseByDependency(const std::vector<ge::NodeTypeIndex> &node_type_index_list,
-                       const ge::NodeTypeIndex &node_type_index,
-                       const bool is_analyzer_init) {
-  return is_analyzer_init && HasNodeInFftsSubgraphAndIsInvalidStream(node_type_index_list, node_type_index);
-}
-
-// 是ffts+子图，并且没有分配sub_stream 才走根据依赖关系复用
-bool ReuseByDependency(const int32_t thread_scope_id, const bool is_analyzer_init) {
-  return is_analyzer_init && (thread_scope_id != ge::kInvalidThreadScopeId);
 }
 }  // namespace
 
@@ -633,8 +601,7 @@ bool CrossLifeTime(const NodeTypeIndex &left, const NodeTypeIndex &right) {
 /// |-----------------------------parent block---------------------|
 /// |------child block1--------------||------child block2------|
 /// |--child block1-1-|
-bool CanIntervalLifeReuse(const BlockMemAssigner *const mem_assigner,
-                          const MemoryBlock &parent_block, MemoryBlock &child_block,
+bool CanIntervalLifeReuse(const MemoryBlock &parent_block, MemoryBlock &child_block,
                           std::vector<MemoryBlock *> &clone_blocks) {
   // judge by interval life time, only same stream can be judged by interval life time
   bool not_same_stream = ((parent_block.stream_id_ != child_block.stream_id_) || (!parent_block.same_stream_) ||
@@ -663,7 +630,7 @@ bool CanIntervalLifeReuse(const BlockMemAssigner *const mem_assigner,
   if (same_size) {
     for (auto it = child_block.NodeTypeIndexList().cbegin(); it != child_block.NodeTypeIndexList().cend();) {
       bool cross_node = (((*it).ref_input_ && pre_node_cross)
-          || ((!(*it).ref_input_) && parent_block.CrossLifeTimeNode(mem_assigner, it, child_block)));
+          || ((!(*it).ref_input_) && parent_block.CrossLifeTimeNode(it, child_block)));
       if (cross_node) {
         size_t node_pos = it - child_block.NodeTypeIndexList().cbegin();
         clone_block->AddNodeTypeIndex(*it, child_block.RealSizeList()[node_pos],
@@ -1054,20 +1021,6 @@ void MemoryBlock::AddZeroCopyLifeReuseBlock(MemoryBlock &block) {
   return;
 }
 
-bool CanOutBlockUseInBlock(const BlockMemAssigner *const mem_assigner,
-                           const MemoryBlock &in_block, const MemoryBlock &out_block) {
-  const auto end_node = in_block.GetLifeEndNode();
-  const auto begin_node = out_block.GetLifeBeginNode();
-  if (end_node.mem_type_ != begin_node.mem_type_) {
-    return false;
-  }
-  // out_block不能复用别人或者in_block不能被别人复用
-  if ((out_block.GetLifeBegin() == kMinLifeTime) || (in_block.GetLifeEnd(kInvalidStreamId) == kMaxLifeTime)) {
-    return false;
-  }
-  return mem_assigner->CanAReuseBByNodeTypeIndex(begin_node, end_node, end_node.mem_type_);
-}
-
 bool CanBlockLifeReuse(const BlockMemAssigner *const mem_assigner,
                        const MemoryBlock &in_block, const MemoryBlock &out_block,
                        DiffStreamEdgeLife &diff_stream_edge_life) {
@@ -1084,10 +1037,7 @@ bool CanBlockLifeReuse(const BlockMemAssigner *const mem_assigner,
     return false;
   }
   GELOGD("in_block[%s] out_block[%s]", GetName(in_block).c_str(), GetName(out_block).c_str());
-  if (ReuseByDependency(in_block.sub_graph_id_, mem_assigner->IsNodeDepsAnalyzerInit()) ||
-      ReuseByDependency(out_block.sub_graph_id_, mem_assigner->IsNodeDepsAnalyzerInit())) {
-    return CanOutBlockUseInBlock(mem_assigner, in_block, out_block);
-  } else if (in_block.stream_id_ == out_block.stream_id_) {
+  if (in_block.stream_id_ == out_block.stream_id_) {
     return (out_block.GetLifeBegin() > in_block.GetLifeEnd(out_block.stream_id_));
   } else {
     auto depend_node_id = out_block.GetDependLifeBegin(in_block.stream_id_, diff_stream_edge_life);
@@ -1170,7 +1120,7 @@ bool MemoryBlock::AddLifeReuseBlock(const BlockMemAssigner *const mem_assigner,
     return true;
   }
 
-  if (!can_block_life_reuse && !CanIntervalLifeReuse(mem_assigner, *this, *block, clone_blocks)) {
+  if (!can_block_life_reuse && !CanIntervalLifeReuse(*this, *block, clone_blocks)) {
     return false;
   }
 
@@ -1272,22 +1222,6 @@ size_t MemoryBlock::GetDependLifeBegin(int64_t stream_id, DiffStreamEdgeLife &di
          NodeTypeIndexList().front().node_->GetNamePtr(), first_node_id, stream_id_, stream_id, (*edge_it).node_id,
          (*edge_it).peer_node_id);
   return (*edge_it).peer_node_id;
-}
-
-const NodeTypeIndex &MemoryBlock::GetLifeEndNode() const {
-  if (!node_type_index_list_.empty()) {
-    return node_type_index_list_.back();
-  }
-  static NodeTypeIndex dumy_ret{nullptr, kOutput, 0};
-  return dumy_ret;
-}
-
-const NodeTypeIndex &MemoryBlock::GetLifeBeginNode() const {
-  if (!node_type_index_list_.empty()) {
-    return node_type_index_list_.front();
-  }
-  static NodeTypeIndex dumy_ret{nullptr, kOutput, 0};
-  return dumy_ret;
 }
 
 // 这里stream_id和self stream_id可能不同，最终会和stream_id block->GetDependLifeBegin(self stream_id)比较确保正确性
@@ -1415,15 +1349,10 @@ void MemoryBlock::SetOutStreamLifeTime(size_t out_time, size_t end_time, int64_t
   }
 }
 
-bool MemoryBlock::CrossLifeTimeNode(const BlockMemAssigner *const mem_assigner,
-                                    const std::vector<NodeTypeIndex>::const_iterator &it,
+bool MemoryBlock::CrossLifeTimeNode(const std::vector<NodeTypeIndex>::const_iterator &it,
                                     const MemoryBlock &child_block) const {
   if (node_type_index_list_.empty()) {
     return false;
-  }
-
-  if (ReuseByDependency(node_type_index_list_, *it, mem_assigner->IsNodeDepsAnalyzerInit())) {
-    return NotReuseByDependency(mem_assigner, *it);
   }
 
   const NodeTypeIndex &node_type_index = *it;
@@ -1450,31 +1379,6 @@ bool MemoryBlock::CrossLifeTimeNode(const BlockMemAssigner *const mem_assigner,
           return true;
         }
       }
-    }
-  }
-  return false;
-}
-
-// true表示不能复用
-bool MemoryBlock::NotReuseByDependency(const BlockMemAssigner *const mem_assigner,
-                                       const NodeTypeIndex &child_block_node) const {
-  for (const auto &node : node_type_index_list_) {
-    if (child_block_node.mem_type_ != node.mem_type_) {
-      return true;
-    }
-    bool node_can_not_reuse_child = (node.life_time_begin_ == kMinLifeTime)
-                                    || (child_block_node.life_time_end_ == kMaxLifeTime);
-    if (!node_can_not_reuse_child) {
-      node_can_not_reuse_child = !mem_assigner->CanAReuseBByNodeTypeIndex(node, child_block_node, node.mem_type_);
-    }
-    bool child_can_not_reuse_node = (child_block_node.life_time_begin_ == kMinLifeTime)
-                                    || (node.life_time_end_ == kMaxLifeTime);
-    if (!child_can_not_reuse_node) {
-      child_can_not_reuse_node = !mem_assigner->CanAReuseBByNodeTypeIndex(child_block_node, node, node.mem_type_);
-    }
-    // node不能复用child_block_node的内存，且child_block_node不能复用node的内存时，说明他们不能共用一个block，返回true
-    if (node_can_not_reuse_child && child_can_not_reuse_node) {
-      return true;
     }
   }
   return false;
@@ -1579,7 +1483,6 @@ std::string MemoryBlock::String() const {
 BlockMemAssigner::BlockMemAssigner(const MemAssistInfo &mem_assist_info)
     : compute_graph_(mem_assist_info.compute_graph), symbol_to_anchors_(mem_assist_info.symbol_to_anchors),
       anchor_to_symbol_(mem_assist_info.anchor_to_symbol), life_time_(0),
-      node_deps_analyzer_(mem_assist_info.node_deps_analyzer),
       parent_nodes_to_stream_ids_(mem_assist_info.parent_nodes_to_stream_ids) {
   std::string memory_optimization_policy;
   ge::GetContext().GetOption(MEMORY_OPTIMIZATION_POLICY, memory_optimization_policy);
@@ -1957,7 +1860,7 @@ Status BlockMemAssigner::SetRealStreamIdForParentNode(MemAssistInfo &mem_assist_
   for (const NodePtr &n : compute_graph->GetAllNodes()) {
     const auto op_desc = n->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(op_desc);
-    if (op_desc->GetSubgraphInstanceNames().empty() || MemReuseUtils::IsFftsGraphNode(op_desc)) {
+    if (op_desc->GetSubgraphInstanceNames().empty()) {
       continue;
     }
     parent_nodes_to_stream_ids[n.get()].resize(op_desc->GetOutputsSize(), kParentNodeDefaultStreamId);
@@ -2862,17 +2765,6 @@ void BlockMemAssigner::UpdateOpTensorMemType(const std::list<NodeIndexIO> &node_
   }
 }
 
-bool BlockMemAssigner::CanAReuseBByNodeTypeIndex(const NodeTypeIndex &a,
-                                                 const NodeTypeIndex &b, OpMemoryType mem_type) const {
-  if (mem_type == kWorkspace) {
-    return node_deps_analyzer_.CanAReuseBOutMem(a.node_, b.node_, 0U);
-  } else if (mem_type == kOutput) {
-    return node_deps_analyzer_.CanAReuseBOutMem(a.node_, b.node_, b.index_);
-  } else {
-    return false;
-  }
-}
-
 bool BlockMemAssigner::IsNodeAndPeerNodeTaskSupportZeroCopy(const ge::NodePtr &node, uint32_t output_index) const {
   GELOGD("Check node %s and peer node of output %u task zero copy supported", node->GetNamePtr(), output_index);
   if (is_feature_map_refreshable_) {
@@ -3036,13 +2928,7 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
   const NodeTypeIndex node_type_index{n.get(), param.mem_type, param.out_index, false, life_begin_, thread_scope_id,
       stream_id};
   if (do_reuse) {
-    if (ReuseByDependency(thread_scope_id, IsNodeDepsAnalyzerInit())) {
-      if (param.mem_type == kWorkspace) {
-        reusable_block = GetWorkspaceBlockByDependency(param.block_size, n, batch_label);
-      } else {
-        reusable_block = GetOutBlockByDependency(param.block_size, n, param.out_index, batch_label);
-      }
-    } else if (reuse_strategy_.reuse_first_release_) {
+    if (reuse_strategy_.reuse_first_release_) {
       reusable_block = GetFirstReleaseBlock(param.block_size, batch_label, reusable_blocks, node_type_index);
     } else {
       reusable_block = GetLastReleaseBlock(param.block_size, batch_label, reusable_blocks, node_type_index);
@@ -3108,59 +2994,6 @@ bool BlockMemAssigner::IsNodeOutputUseSameMemWithNetOutput(const ge::NodePtr &no
     }
   }
   return false;
-}
-
-MemoryBlock *BlockMemAssigner::GetOutBlockByDependency(const size_t block_size, const ge::NodePtr &node,
-                                                       uint32_t out_index, const std::string &batch_label) {
-  // 暂时子图输出不复用子图其他节点. 另外子图输入也不被其他人复用，见 InitOutReusableNodesMap
-  if (IsNodeOutputUseSameMemWithNetOutput(node, out_index)) {
-    GELOGD("Node %s(%s) %u output use same memory with netoutput",
-           node->GetName().c_str(), node->GetType().c_str(), out_index);
-    return nullptr;
-  }
-
-  for (auto iter = node_deps_analyzer_.GetReuableOutDataAnchorIterator(node); *iter != nullptr; ++iter) {
-    const auto &out_anchor = *iter;
-    const auto node_index_io = NodeIndexIO(out_anchor->GetOwnerNode(), out_anchor->GetIdx(), kOut);
-    const auto &symbol_iter = anchor_to_symbol_.find(node_index_io.ToString());
-    if (symbol_iter == anchor_to_symbol_.end()) {
-      continue;
-    }
-    auto block = symbol_blocks_[symbol_iter->first];
-    const bool not_reusable_flag = (block == nullptr) || block->GetContinuousFlag()
-                                   || (block->batch_label_ != batch_label)
-                                   || (block->Size() != block_size) || (!block->reuse_mem_)
-                                   || (block->child_block_);
-    if (not_reusable_flag) {
-      continue;
-    }
-    const auto last_node = block->GetLifeEndNode();
-    if (node_deps_analyzer_.CanAReuseBOutMem(node.get(), last_node.node_, last_node.index_)) {
-      return block;
-    }
-  }
-  return nullptr;
-}
-
-MemoryBlock *BlockMemAssigner::GetWorkspaceBlockByDependency(const size_t block_size, const ge::NodePtr &node,
-                                                             const std::string &batch_label) {
-  for (auto out_anchor_iter = node_deps_analyzer_.GetReuableOutDataAnchorIterator(node); *out_anchor_iter != nullptr;
-       ++out_anchor_iter) {
-    for (auto block : node_to_workspace_blocks_[(*out_anchor_iter)->GetOwnerNodeBarePtr()]) {
-      const bool not_reusable_flag = (block == nullptr) || block->GetContinuousFlag()
-                                     || (block->batch_label_ != batch_label)
-                                     || (block->Size() != block_size) || (!block->reuse_mem_)
-                                     || (block->child_block_);
-      if (not_reusable_flag) {
-        continue;
-      }
-      const auto last_node = block->GetLifeEndNode();
-      if (node_deps_analyzer_.CanAReuseBOutMem(node.get(), last_node.node_, 0U)) {
-        return block;
-      }
-    }
-  }
-  return nullptr;
 }
 
 MemoryBlock *BlockMemAssigner::GetFirstReleaseBlock(const size_t block_size, const std::string &batch_label,
@@ -4163,14 +3996,6 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
   // restore node-level flags
   is_op_reuse_mem_ = true;
 
-  // 临时规避方案，ffts+ 带有atomic clean的不做内存复用。依赖FE解决atomic clean在内存复用下的问题。
-  ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
-  slice_info_ptr = op_desc->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
-  if ((slice_info_ptr != nullptr) && (!slice_info_ptr->atomic_types.empty())) {
-    is_op_reuse_mem_ = false;
-    GELOGI("%s(%s) need single atomic clean", op_desc->GetName().c_str(), op_desc->GetType().c_str());
-  }
-
   if (op_reuse_env_valid_) {
     std::vector<std::string>::iterator it_name =
       std::find(op_no_reuse_mem_vec_.begin(), op_no_reuse_mem_vec_.end(), op_desc->GetNamePtr());
@@ -4190,7 +4015,7 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
   }
 
   // Allocate memory for the current node and release node memory of the same size in the workspace
-  GE_IF_BOOL_EXEC(is_ge_reuse_mem_ && (!ReuseByDependency(GetThreadScopeId(op_desc), IsNodeDepsAnalyzerInit())),
+  GE_IF_BOOL_EXEC(is_ge_reuse_mem_,
       for (auto iter = stream_workspace_blocks_.begin(); iter != stream_workspace_blocks_.end();
            ++iter) { ReleaseMemorys(iter->second, reusable_blocks_[iter->first]);
       });
@@ -4368,7 +4193,6 @@ Status BlockMemAssigner::AssignWorkSpaceMemoryWithReuse(const NodePtr &node, std
     GELOGI("%s's workspace fixed addr prior:%d, index:%zu.", node->GetNamePtr(), mem_block->is_fixed_addr_prior_, i);
 
     ++(mem_block->ref_count_);
-    node_to_workspace_blocks_[node.get()].emplace_back(mem_block);
     CheckWorkspaceReuse(workspace_reuse_flag, i, GetStreamId(node_op_desc), mem_block, memory_type);
   }
   return SUCCESS;
@@ -4501,10 +4325,6 @@ Status BlockMemAssigner::AssignMemoryWithReuse(std::vector<int64_t> &ranges) {
 
     GE_ASSERT_SUCCESS(AssignWorkSpaceMemoryWithReuse(n, ranges), "node: %s(%s) assign workspace memory failed.",
                       n->GetNamePtr(), n->GetTypePtr());
-
-    if (ReuseByDependency(GetThreadScopeId(node_op_desc), IsNodeDepsAnalyzerInit())) {
-      continue;
-    }
     ReleaseInputNodeOutMemory(n);
   }
 

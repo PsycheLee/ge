@@ -141,12 +141,6 @@ class UpdateForMdeGroupPass : public LogicalStreamPass {
   Status Run(ComputeGraphPtr graph, const std::vector<SubgraphPtr> &subgraphs, Context &context) override;
 };
 
-class FftsGraphSkipAssignStreamPass : public LogicalStreamPass {
- public:
-  STREAM_PASS_DEFAULT_FUNC(FftsGraphSkipAssignStreamPass);
-  Status Run(ComputeGraphPtr graph, const std::vector<SubgraphPtr> &subgraphs, Context &context) override;
-};
-
 // Update the stream of subgraphs to nodes.
 class UpdateForSkippedEnginePass : public LogicalStreamPass {
  public:
