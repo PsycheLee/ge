@@ -25,7 +25,6 @@ constexpr int64_t kInvalidStreamId = -1;
 
 class MemReuseUtils {
  public:
-  static bool IsFftsGraphNode(const ge::OpDesc *const desc);
   static int32_t GetThreadScopeId(const ge::OpDesc *const desc);
   static int64_t GetStreamId(const ge::OpDesc *const desc);
   static void SetStreamId(ge::OpDesc *const desc, int64_t stream_id);
@@ -35,7 +34,6 @@ class MemReuseUtils {
   static Status GetNoAlignSize(const GeTensorDesc &tensor, size_t &size);
   static Status GetOutputNoAlignSize(const ge::OpDesc &desc, uint32_t index, size_t &size);
   static bool IsAllOutRefAllInput(const NodePtr &node);
-  static bool HasFftsSubGraph(const ge::ComputeGraphPtr &graph);
   static Status GetTensorSize(const GeTensorDesc &tensor_desc, int64_t &size, const bool need_split_size = false);
   static bool IsNeedSplitSize(const ge::NodePtr &node, const uint32_t index);
   static bool IsNeedSplitSize(const ge::Node *const node, const uint32_t index);

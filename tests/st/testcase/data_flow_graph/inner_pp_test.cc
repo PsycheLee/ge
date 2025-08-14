@@ -195,9 +195,6 @@ class ExchangeServiceMock : public ExchangeService {
   Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout){
     return 0;
   }
-  Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override {
-    return 0;
-  }
 
   Status DequeueTensor(const int32_t device_id, const uint32_t queue_id, GeTensor &tensor,
                        ControlInfo &control_info) override {
@@ -222,8 +219,7 @@ class ExchangeServiceMock : public ExchangeService {
 
 class ModelDeployerMock : public ModelDeployer {
  public:
-  Status DeployModel(const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
-                     const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result) override {
+  Status DeployModel(const FlowModelPtr &flow_model, DeployResult &deploy_result) override {
     deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
     deploy_result.output_queue_attrs = {{4, 0, 0}};
     return SUCCESS;

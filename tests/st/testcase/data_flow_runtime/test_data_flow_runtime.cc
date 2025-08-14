@@ -100,8 +100,7 @@ Graph BuildBuiltinDataFlowGraph() {
   return flow_graph.ToGeGraph();
 }
 
-Status MockDeployModel(const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
-                       const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result) {
+Status MockDeployModel(const FlowModelPtr &flow_model, DeployResult &deploy_result) {
   deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}};
   deploy_result.output_queue_attrs = {{5, 0, 0}};
   deploy_result.dev_abnormal_callback = []() { return SUCCESS; };

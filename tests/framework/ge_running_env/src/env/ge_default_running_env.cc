@@ -31,8 +31,6 @@ std::vector<FakeOp> fake_ops = {
     FakeOp(ENTER).InfoStoreAndBuilder("RTSLib"),
     FakeOp(NETOUTPUT).InfoStoreAndBuilder("AicpuLib"),
     FakeOp(FLOWNODE).InfoStoreAndBuilder("AicpuLib"),
-    FakeOp(FLOWSEND).InfoStoreAndBuilder("AicpuLib"),
-    FakeOp(FLOWRECV).InfoStoreAndBuilder("AicpuLib"),
     FakeOp(MERGE).InfoStoreAndBuilder("RTSLib"),
     FakeOp(SWITCH).InfoStoreAndBuilder("RTSLib"),
     FakeOp(SWITCHN).InfoStoreAndBuilder("RTSLib"),

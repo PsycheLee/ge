@@ -13,7 +13,6 @@
 #include "external/ge/ge_api_error_codes.h"
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "deploy/deployer/deploy_state.h"
-#include "deploy/flowrm/cluster/flow_cluster_info.h"
 #include "proto/deployer.pb.h"
 
 namespace ge {
@@ -28,7 +27,6 @@ class FlowRoutePlanner {
   static Status ResolveFlowRoutePlan(const DeployPlan &deploy_plan,
                                      int32_t node_id,
                                      deployer::FlowRoutePlan &flow_route_plan,
-                                     std::map<std::string, FlowTagInfo> *external_flow_tags = nullptr,
                                      const PlanAttrs &plan_attrs = {});
   static void PrintFlowRoutePlan(const deployer::FlowRoutePlan &flow_route_plan);
   static void PrintEndpointDesc(const deployer::FlowRoutePlan &flow_route_plan,
@@ -45,8 +43,7 @@ class FlowRoutePlanner {
   static Status ResolveBindings(const DeployPlan &deploy_plan,
                                 int32_t node_id,
                                 deployer::FlowRoutePlan &flow_route_plan,
-                                const uint32_t root_model_id,
-                                std::map<std::string, FlowTagInfo> *external_flow_tags = nullptr);
+                                const uint32_t root_model_id);
   static Status AddFlowRoutePlanBindings(const DeployPlan &deploy_plan,
                                          int32_t node_id,
                                          std::vector<DeployPlan::DeviceInfo> &devices,
@@ -55,18 +52,12 @@ class FlowRoutePlanner {
   static Status AddGroupEntries(const DeployPlan &deploy_plan,
                                 int32_t index,
                                 std::vector<DeployPlan::DeviceInfo> &devices,
-                                std::map<std::string, std::set<size_t>> &relative_tag_indices,
-                                bool &has_external_endpoint);
+                                std::map<std::string, std::set<size_t>> &relative_tag_indices);
   static uint32_t GetTagIdByName(const std::string &tag_name);
   static Status GetDeviceHcomInfo(const DeployPlan::DeviceInfo &device_info, uint32_t &rank_id);
   static Status GetDeviceRankId(const DeployPlan::DeviceInfo &device_info, uint32_t &rank_id);
 
   static void SetEndpointType(const DeployPlan::QueueInfo &endpoint_info, deployer::EndpointDesc &endpoint_desc);
-  static Status ResolveExternalFlowTags(DeployState &deploy_state,
-                                        std::map<std::string, FlowTagInfo> &external_flow_tags);
-  static Status AssignExternalTagInfo(const std::map<std::string, FlowTagInfo> *external_flow_tags,
-                                      const std::string &tag_name,
-                                      deployer::TagDesc &tag_desc);
   static Status AssignTagInfo(const DeployPlan::DeviceInfo &device_info, deployer::TagDesc &tag_desc,
                               const std::string &tag_name, uint32_t index);
 };

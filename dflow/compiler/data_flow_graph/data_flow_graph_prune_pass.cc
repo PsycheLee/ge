@@ -23,7 +23,6 @@
 namespace ge {
 namespace {
 const std::string kAttrIsolatedData = "_isolate_data_after_prune";
-const std::set<std::string> kAnchorNodeTypes = {"FlowSend"};
 }
 Status DataFlowGraphPrunePass::Run(ge::ComputeGraphPtr graph) {
   if (graph == nullptr) {
@@ -38,11 +37,6 @@ Status DataFlowGraphPrunePass::Run(ge::ComputeGraphPtr graph) {
     return ge::SUCCESS;
   }
   std::vector<NodePtr> anchor_nodes{out_nodes.begin(), out_nodes.end()};
-  for (const auto &node_ptr : graph->GetDirectNode()) {
-    if (kAnchorNodeTypes.count(node_ptr->GetType()) != 0) {
-      anchor_nodes.emplace_back(node_ptr);
-    }
-  }
   std::unordered_set<NodePtr> nodes_seen;
   for (const auto &node_ptr : anchor_nodes) {
     std::deque<NodePtr> queue;

@@ -38,7 +38,7 @@ enum class StepCheckErrorCode : uint32_t {
 
 class DumpProperties {
  public:
-  DumpProperties();
+  DumpProperties() = default;
 
   ~DumpProperties() = default;
 
@@ -125,8 +125,6 @@ class DumpProperties {
     is_infer_op_debug_ = false;
   }
 
-  bool IsNeedDumpPath() const;
-
   bool IsDumpOpen() const;
 
   bool IsSingleOpNeedDump() const;
@@ -177,7 +175,6 @@ class DumpProperties {
 
   bool is_train_op_debug_ = false;
   bool is_infer_op_debug_ = false;
-  bool is_need_dump_path_ = true;
   uint32_t op_debug_mode_ = 0U;
 };
 }

@@ -31,7 +31,6 @@ class ExchangeServiceStub : public ExchangeService {
   MOCK_METHOD5(Enqueue, Status(int32_t device_id, uint32_t queue_id, const void *data, size_t size,
                                const ControlInfo &control_info));
   MOCK_METHOD4(EnqueueMbuf, Status(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout));
-  MOCK_METHOD3(Peek, Status(int32_t device_id, uint32_t queue_id, size_t &size));
   MOCK_METHOD4(DequeueTensor, Status(int32_t, uint32_t, GeTensor & , ExchangeService::ControlInfo &));
   MOCK_METHOD4(DequeueMbuf, Status(int32_t, uint32_t, rtMbufPtr_t *, int32_t));
   MOCK_METHOD2(ResetQueueInfo, void(const int32_t device_id, const uint32_t queue_id));
@@ -43,8 +42,7 @@ class ExchangeServiceStub : public ExchangeService {
 
 class ModelDeployerStub : public ModelDeployer {
  public:
-  MOCK_METHOD4(DeployModel, Status(const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
-                                   const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result));
+  MOCK_METHOD2(DeployModel, Status(const FlowModelPtr &flow_model, DeployResult &deploy_result));
   MOCK_METHOD1(Undeploy, Status(uint32_t model_id));
   MOCK_METHOD2(GetDeviceMeshIndex, Status(const int32_t device_id, std::vector<int32_t> &node_mesh_index));
   MOCK_METHOD1(GetValidLogicDeviceId, Status(std::string &device_id));

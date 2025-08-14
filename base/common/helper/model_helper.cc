@@ -1463,15 +1463,6 @@ Status ModelHelper::GetModelNameFromMergedGraphName(const ComputeGraphPtr &compu
     end_position = graph_name.find_last_of('_');
   }
   model_name = graph_name.substr(start_position, end_position);
-  std::string pne_id;
-  (void)AttrUtils::GetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
-  if ((!pne_id.empty()) && (model_name.length() > pne_id.length())) {
-    pne_id = "_" + pne_id;
-    const std::string end_name = model_name.substr(model_name.length() - pne_id.length(), model_name.length());
-    if (end_name == pne_id) {
-      model_name = model_name.substr(start_position, model_name.length() - pne_id.length());
-    }
-  }
   if (model_name.empty()) {
     GELOGW("Get model_name unsuccessful, check params --output");
     return FAILED;
@@ -1784,16 +1775,13 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
 
   // 如果options中的值大于core_num_ini， 非法，直接报错
   if (static_cast<uint32_t>(core_num) > core_num_ini) {
-    GELOGE(ge::PARAM_INVALID, "The value [%d] of [%s] in options is invalid."
-                              "Current system maximum core count is [%u], the value should not be greater than it.",
-           core_num, ge::GetContext().GetReadableName(AICORE_NUM).c_str(), core_num_ini);
-
-    std::stringstream reason;
-    reason << "The value [" << core_num << "] of [" << ge::GetContext().GetReadableName(AICORE_NUM) << "] in options is invalid."
-           << "Current system maximum core count is [" << core_num_ini << "], the value should not be greater than it.";
+    const std::string readable_name = ge::GetContext().GetReadableName(AICORE_NUM);
+    const std::string reason = "The value [" + std::to_string(core_num) + "] of [" + readable_name + "] in options is invalid."
+                               "Current system maximum core count is [" + std::to_string(core_num_ini) + "], the value should not be greater than it.";
+    GELOGE(ge::PARAM_INVALID, "%s", reason.c_str());
     REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                        std::vector<std::string>(
-                           {ge::GetContext().GetReadableName(AICORE_NUM), std::to_string(core_num), reason.str()}));
+                           {readable_name, std::to_string(core_num), reason}));
     return ge::PARAM_INVALID;
   }
 

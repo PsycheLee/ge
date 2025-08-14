@@ -30,6 +30,9 @@
 
 namespace ge {
 namespace {
+  const std::string scope_check_key= "strict-scope-check";
+  constexpr size_t default_pair_size = 2U;
+  const std::set<std::string> scope_check_valid_value{"bypass", "abort"};
   const std::string super_scope_key = "_super_kernel_scope";
   bool IsSendNode(const NodePtr node) {
     auto type = node->GetType();
@@ -85,8 +88,12 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
           op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id);
       continue;
     }
-    GELOGI("find super kernel sub op %s(%s), super_scope_name %s, stream_id %ld, cur_pos %zu",
-        op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id, cur_pos);
+    std::string super_kernel_options;
+    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_SUPER_KERNEL_OPTIONS, super_kernel_options);
+    GELOGI("find super kernel sub op %s(%s), super_scope_name %s, stream_id %ld, cur_pos %zu, super_kernel_options %s",
+           op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id,
+           cur_pos, super_kernel_options.c_str());
+    GE_ASSERT_SUCCESS(ParseSuperKernelOptions(super_scope_name, super_kernel_options));
     ori_super_nodes_[super_scope_name].emplace_back(node);
     ori_super_nodes_id_[super_scope_name][stream_id].emplace_back(cur_pos);
   }
@@ -111,6 +118,22 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
   return ge::SUCCESS;
 }
 
+Status SuperKernelPass::ParseSuperKernelOptions(const std::string &super_kernel_scope,
+                                                const std::string &super_kernel_options) {
+  // key : super_kernel_options, value: a_opt=xxx:b_opt=xxx:c_opt=xxx
+  const auto kernel_options = StringUtils::Split(super_kernel_options, ':');
+  for (const auto &kernel_option : kernel_options) {
+    const auto option_pair = StringUtils::Split(kernel_option, '=');
+    if ((option_pair.size() == default_pair_size) && (option_pair[0] == scope_check_key)) {
+      const auto it = scope_check_valid_value.find(option_pair[1]);
+      GE_ASSERT_TRUE(it != scope_check_valid_value.end(), "options %s, value is invalid, only support bypass or abort",
+                     scope_check_key.c_str(), option_pair[1].c_str());
+      super_kernel_scope_options_[super_kernel_scope] = option_pair[1];
+    }
+  }
+  return SUCCESS;
+}
+
 Status SuperKernelPass::RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph) const {
   int64_t topo_id_refresh = 0;
   for (auto &seen_node : root_graph->GetAllNodesPtr()) {
@@ -133,6 +156,42 @@ Status SuperKernelPass::RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph) co
         GELOGD("set sk sub op %s(%s) id %ld",
                sub_seen_op_desc->GetNamePtr(), sub_seen_op_desc->GetTypePtr(), topo_id_refresh);
         ++topo_id_refresh;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status SuperKernelPass::AutomaticSplitScope(const std::set<std::string> &no_fusion_scope,
+                                            std::map<std::string, std::vector<int64_t>> &scope_cut_id) {
+  for (const auto &scope : no_fusion_scope) {
+    if (scope_cut_id.find(scope) == scope_cut_id.end()) {
+      continue;
+    }
+    GE_ASSERT_TRUE(ori_super_nodes_.find(scope) != ori_super_nodes_.end());
+    auto &cut_id = scope_cut_id[scope];
+    std::sort(cut_id.begin(), cut_id.end());
+    auto &sub_nodes= ori_super_nodes_[scope];
+    GE_ASSERT_TRUE(!sub_nodes.empty());
+    cut_id.insert(cut_id.begin(), (sub_nodes[0]->GetOpDesc()->GetId() - 1));
+    cut_id.emplace_back(sub_nodes[sub_nodes.size() - 1]->GetOpDesc()->GetId() + 1);
+    for (size_t i = 0; i < (cut_id.size() - 1); ++i) {
+      const int64_t begin_id = cut_id[i];
+      const int64_t end_id = cut_id[i + 1];
+      GE_ASSERT_TRUE((end_id > begin_id), "%ld vs %ld", begin_id, end_id);
+      GELOGI("try to judge scope %s cut id form %ld to %ld", scope.c_str(), begin_id, end_id);
+      const std::string new_scope_name = scope + "_split_" + to_string(begin_id) + "_" + to_string(end_id);
+      for (auto &sub_node : sub_nodes) {
+        const int64_t cur_id = sub_node->GetOpDesc()->GetId();
+        if ((cur_id > begin_id) && (cur_id < end_id)) {
+          std::string super_scope_name;
+          if (AttrUtils::GetStr(sub_node->GetOpDesc(), super_scope_key, super_scope_name)) {
+            GE_ASSERT_TRUE(AttrUtils::SetStr(sub_node->GetOpDesc(), super_scope_key, new_scope_name));
+            ori_super_nodes_[new_scope_name].emplace_back(sub_node);
+            GELOGI("refresh node %s scope from %s to %s, id %ld, cut id form %ld to %ld", sub_node->GetNamePtr(),
+                   scope.c_str(), new_scope_name.c_str(), cur_id, begin_id, end_id);
+          }
+        }
       }
     }
   }
@@ -177,44 +236,27 @@ Status SuperKernelPass::SelectFusionScope() {
         bool need_cut = (super_scope_name != cur_scope_str) ||
                         ((support != 1) && !IsHcomOpSupportSk(cur_node->GetOpDescBarePtr()));
         if (need_cut) {
+          const auto check_val = super_kernel_scope_options_[cur_scope_str];
           GEEVENT("node %s stream id %ld index %zu scope %s, target scope %s, can not fusion, id is %ld, "
-              "supportSuperKernel is %ld", cur_node->GetNamePtr(), cur_stream_id, i, super_scope_name.c_str(),
-              cur_scope_str.c_str(), cur_node->GetOpDesc()->GetId(), support);
-          scope_cut_id[cur_scope_str].emplace_back(cur_node->GetOpDesc()->GetId());
+              "supportSuperKernel is %ld, check_val %s", cur_node->GetNamePtr(), cur_stream_id, i,
+              super_scope_name.c_str(), cur_scope_str.c_str(), cur_node->GetOpDesc()->GetId(),
+              support, check_val.c_str());
+          GE_ASSERT_TRUE((check_val != "abort"), "In abort check scene, node %s can not fusion in scope %s, "
+                         "please check your super_kernel_scope or ensure it can be super kernel fusion",
+                         cur_node->GetNamePtr(), cur_scope_str.c_str());
+          if (check_val == "bypass") {
+            GELOGW("current node %s can not fusion in scope %s, please check your super_kernel_scope or "
+                "ensure it can be super kernel fusion", cur_node->GetNamePtr(), cur_scope_str.c_str());
+          } else {
+            scope_cut_id[cur_scope_str].emplace_back(cur_node->GetOpDesc()->GetId());
+          }
           no_fusion_scope.insert(cur_scope_str);
           continue;
         }
       }
     }
   }
-  for (const auto &scope : no_fusion_scope) {
-    GE_ASSERT_TRUE(scope_cut_id.find(scope) != scope_cut_id.end());
-    GE_ASSERT_TRUE(ori_super_nodes_.find(scope) != ori_super_nodes_.end());
-    auto &cut_id = scope_cut_id[scope];
-    std::sort(cut_id.begin(), cut_id.end());
-    auto &sub_nodes= ori_super_nodes_[scope];
-    cut_id.insert(cut_id.begin(), (sub_nodes[0]->GetOpDesc()->GetId() - 1));
-    cut_id.emplace_back(sub_nodes[sub_nodes.size() - 1]->GetOpDesc()->GetId() + 1);
-    for (size_t i = 0; i < (cut_id.size() - 1); ++i) {
-      const int64_t begin_id = cut_id[i];
-      const int64_t end_id = cut_id[i + 1];
-      GE_ASSERT_TRUE((end_id > begin_id), "%ld vs %ld", begin_id, end_id);
-      GELOGI("try to judge scope %s cut id form %ld to %ld", scope.c_str(), begin_id, end_id);
-      const std::string new_scope_name = scope + "_split_" + to_string(begin_id) + "_" + to_string(end_id);
-      for (auto &sub_node : sub_nodes) {
-        const int64_t cur_id = sub_node->GetOpDesc()->GetId();
-        if ((cur_id > begin_id) && (cur_id < end_id)) {
-          std::string super_scope_name;
-          if (AttrUtils::GetStr(sub_node->GetOpDesc(), super_scope_key, super_scope_name)) {
-            GE_ASSERT_TRUE(AttrUtils::SetStr(sub_node->GetOpDesc(), super_scope_key, new_scope_name));
-              ori_super_nodes_[new_scope_name].emplace_back(sub_node);
-              GELOGI("refresh node %s scope from %s to %s, id %ld, cut id form %ld to %ld", sub_node->GetNamePtr(),
-                     scope.c_str(), new_scope_name.c_str(), cur_id, begin_id, end_id);
-          }
-        }
-      }
-    }
-  }
+  GE_ASSERT_SUCCESS(AutomaticSplitScope(no_fusion_scope, scope_cut_id));
 
   // 删除不能融合的
   for (const auto &scope : no_fusion_scope) {
@@ -591,11 +633,6 @@ Status SuperKernelScope::GetSkNodeLinkInfo() {
       out_nodes_order_[super_node_info_it.second.node_name].emplace_back(std::make_pair(parent_index, out_data_anchor_id));
     }
   }
-  for (const auto &input_ele : merge_node_input_set) {
-    GE_ASSERT_TRUE(merge_node_output_set.find(input_ele) == merge_node_output_set.end(),
-                   "%s should not be sk both input and output, please check your scope %s",
-                   input_ele.c_str(), super_scope_name_.c_str());
-  }
   return SUCCESS;
 }
 
@@ -654,7 +691,8 @@ Status SuperKernelScope::LinkSkInputNode() {
     GE_ASSERT_TRUE(AttrUtils::SetInt(data_op_desc, ATTR_NAME_PARENT_NODE_INDEX, id));
     auto inner_data_node = sub_graph_->AddNode(data_op_desc);
     GE_ASSERT_NOTNULL(inner_data_node);
-    newNodeMap_[in_node->GetName()] = inner_data_node;
+    // outside in node may have multiple outputs, lead to multiple data nodes in subgraph, so key add _out_id
+    newNodeMap_[in_node->GetName() + "_out_" + to_string(output_idx)] = inner_data_node;
     bool is_const = PassUtils::IsConstant(in_node);
     is_input_const.emplace_back(is_const);
     const std::vector<int64_t> v_output_offset = in_node->GetOpDesc()->GetOutputOffset();
@@ -693,7 +731,7 @@ Status SuperKernelScope::LinkSkOutputNode(NodePtr &inner_netoutput_node) {
       GE_ASSERT_SUCCESS(GraphUtils::AddEdge(super_node_->GetOutDataAnchor(i),
                                             dst_node->GetInDataAnchor(dst_in_data_anchor_id)));
       inner_netoutput_node->GetOpDesc()->UpdateInputDesc(i, dst_node->GetOpDesc()->GetInputDesc(dst_in_data_anchor_id));
-      newNodeMap_[dst_node->GetName()] = inner_netoutput_node;
+      newNodeMap_[dst_node->GetName() + "_in_" + to_string(dst_in_data_anchor_id)] = inner_netoutput_node;
       GELOGI("mapping origin node %s inner node %s", dst_node->GetNamePtr(), inner_netoutput_node->GetNamePtr());
       const std::vector<int64_t> v_input_offset = dst_node->GetOpDesc()->GetInputOffset();
       size_t real_input_cnt = 0UL;
@@ -823,6 +861,9 @@ Status SuperKernelScope::InsertRecvMem2DstNode(const NodePtr &dst_node, const ui
 Status SuperKernelScope::LinkEventNode() {
   std::map<std::string, std::set<std::string>> has_insert_send_rcv_nodes_set;
   for (auto &sub_info : super_nodes_info_) {
+    // refresh sub node send and rcv list here directly
+    GE_ASSERT_SUCCESS(RefreshSendList(sub_info.second.cur_node, 0, true));
+    GE_ASSERT_SUCCESS(RefreshRcvList(sub_info.second.cur_node, 0, true));
     for (auto &send_event_info : sub_info.second.send_nodes_info) {
       GELOGI("start to process %s send link, origin event_id is %u",
              sub_info.second.cur_node->GetNamePtr(), send_event_info.event_id);
@@ -949,7 +990,11 @@ Status SuperKernelScope::LinkInnerNodes(NodePtr &inner_netoutput_node) {
     GE_ASSERT_TRUE(it != newNodeMap_.end());
     super_node_info_it.second.cur_node = it->second;
     for (auto &input_node_info : super_node_info_it.second.input_nodes_info) {
-      it = newNodeMap_.find(input_node_info.node_name);
+      // outside in_node key is name + _out_id
+      std::string in_node_name = super_nodes_set_.find(input_node_info.node_name) != super_nodes_set_.end() ?
+          input_node_info.node_name :
+          (input_node_info.node_name + "_out_" + to_string(input_node_info.out_data_anchor_id));
+      it = newNodeMap_.find(in_node_name);
       GE_ASSERT_TRUE(it != newNodeMap_.end());
       input_node_info.cur_node = it->second;
       if (input_node_info.cur_node->GetType() == ge::DATA) {

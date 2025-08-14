@@ -62,10 +62,6 @@ class MockExchangeService : public ExchangeService {
   Status EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) override {
     return SUCCESS;
   }
-
-  Status Peek(const int32_t device_id, const uint32_t queue_id, size_t &size) override {
-    return SUCCESS;
-  }
   Status Dequeue(const int32_t device_id,
                  const uint32_t queue_id,
                  void *const data,

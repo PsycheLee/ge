@@ -570,25 +570,17 @@ Status HeterogeneousModelExecutor::BuildInputTensorDescMapping(std::map<std::str
       mapping[queue_name] = indices_to_tensor_descs[static_cast<int64_t>(i)];
     }
   }
-  std::set<std::string> flow_send_queue_names;
   std::set<std::string> input_dummy_queue_names;
   for (const auto &endpoint : model_relation_->endpoints) {
-    if (endpoint.GetEndpointType() == EndpointType::kFlowSend) {
-      flow_send_queue_names.emplace(endpoint.GetName());
-    }
     if (endpoint.GetEndpointType() == EndpointType::kDummyQueue) {
       input_dummy_queue_names.emplace(endpoint.GetName());
     }
   }
-  if ((!flow_send_queue_names.empty()) || (!input_dummy_queue_names.empty())) {
+  if (!input_dummy_queue_names.empty()) {
     std::map<int64_t, GeTensorDescPtr> indices_to_tensor_descs;
     GE_CHK_STATUS_RET_NOLOG(GetIndicesToTensorDesc(flow_model_->GetRootGraph(), indices_to_tensor_descs));
     for (size_t i = 0U; i < model_relation_->root_model_endpoint_info.input_endpoint_names.size(); ++i) {
       const auto &queue_name = model_relation_->root_model_endpoint_info.input_endpoint_names[i];
-      if (flow_send_queue_names.count(queue_name) != 0U) {
-        mapping[queue_name] = indices_to_tensor_descs[static_cast<int64_t>(i)];
-        GELOGI("Root model input %zu is linked to FlowSend, queue name = %s", i, queue_name.c_str());
-      }
       if (input_dummy_queue_names.count(queue_name) != 0U) {
         mapping[queue_name] = indices_to_tensor_descs[static_cast<int64_t>(i)];
         GELOGI("Root model input %zu is linked to netoutput by control link, queue name = %s", i, queue_name.c_str());

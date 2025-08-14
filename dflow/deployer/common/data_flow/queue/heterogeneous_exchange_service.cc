@@ -880,14 +880,6 @@ Status HeterogeneousExchangeService::DequeueTensor(int32_t device_id, uint32_t q
   return SUCCESS;
 }
 
-Status HeterogeneousExchangeService::Peek(int32_t device_id, uint32_t queue_id, size_t &size) {
-  (void) device_id;
-  (void) queue_id;
-  (void) size;
-  GELOGE(UNSUPPORTED, "[Peek] operation not supported.");
-  return UNSUPPORTED;
-}
-
 Status HeterogeneousExchangeService::EnqueueMbuf(int32_t device_id, uint32_t queue_id, rtMbufPtr_t m_buf, int32_t timeout) {
   GE_CHK_STATUS_RET(SetTransId(device_id, queue_id, m_buf), "Set mbuf trans id failed, device_id = %d, queue_id = %u",
                     device_id, queue_id);

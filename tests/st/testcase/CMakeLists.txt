@@ -103,7 +103,6 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_file_constant.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_data_slice.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_swap_pass.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_assign_sub_stream_pass.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/ffts_plus/scattered_collection_systemtest.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_mem_layout_conflict.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_input_merge_copy.cc"
@@ -239,7 +238,6 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/api/llm_datadist_impl.cc"
-        "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_operators.cc"
 )
 set(LLM_ENGINE_TEST_FILES
         "${AIR_CODE_DIR}/tests/st/testcase/llm_datadist/test_llm_engine.cc"

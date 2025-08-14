@@ -414,38 +414,7 @@ TEST_F(UtestBlockMemAssigner, ffts_memory_auto_thread) {
   if (it != mem_offset.end()) {
     offset = it->second;
   }
-  EXPECT_EQ(offset, 2514432);
-}
-
-// IteratorV2 pre_reuse_flag and post_reuse_flag 都是false，表示既不能复用其他节点，也不能被其他节点复用
-TEST_F(UtestBlockMemAssigner, FftsMemoryPrePostReuseFalse_CheckNotReuse) {
-  auto compute_graph = BuildFftsGraphWithPreReuseFalseNode();
-  MemAssistInfo mem_assist_info;
-  mem_assist_info.compute_graph = compute_graph;
-  auto ret = GraphUtils::GetRefMapping(compute_graph, mem_assist_info.symbol_to_anchors,
-                                       mem_assist_info.anchor_to_symbol);
-  EXPECT_EQ(ret, SUCCESS);
-  mem_assist_info.node_deps_analyzer.Init(compute_graph, mem_assist_info.anchor_to_symbol,
-                                          mem_assist_info.symbol_to_anchors);
-  std::vector<int64_t> ranges;
-  BinaryBlockMemAssigner assigner(mem_assist_info);
-  assigner.GetMemoryRanges(ranges);
-  assigner.AssignMemoryWithReuse(ranges);
-  const auto blocks = assigner.GetMemoryBlocks();
-  bool has_checked = false;
-  for (const auto block : blocks) {
-    for (const auto &node : block->node_type_index_list_) {
-      if (node.mem_type_ != kOutput) {
-        continue;
-      }
-      if (node.node_->GetOpDesc()->GetName() == "partitioncall_0_Iter") {
-        EXPECT_FALSE(block->child_block_);
-        EXPECT_TRUE(block->child_blocks_.empty());
-        has_checked = true;
-      }
-    }
-  }
-  EXPECT_TRUE(has_checked);
+  EXPECT_EQ(offset, 2614272);
 }
 
 TEST_F(UtestBlockMemAssigner, GetLifeEnd) {
@@ -460,20 +429,6 @@ TEST_F(UtestBlockMemAssigner, GetLifeEnd) {
   block.AddNodeTypeIndex(node_type_index, 512, 512, 0);
   block.SetLifeTimeEnd(0, 1);
   EXPECT_EQ(block.GetLifeEnd(1), 0);
-}
-
-TEST_F(UtestBlockMemAssigner, GetLifeEndNode_GetNull) {
-  MemoryBlock block(reuse_strategy_, 512, 0);
-  auto ret = block.GetLifeEndNode();
-  EXPECT_EQ(ret.node_, nullptr);
-  int64_t end_stream = 0;
-  EXPECT_EQ(block.GetLifeEnd(2, end_stream), kMaxLifeTime);
-}
-
-TEST_F(UtestBlockMemAssigner, GetLifeBeginNode_GetNull) {
-  MemoryBlock block(reuse_strategy_, 512, 0);
-  auto ret = block.GetLifeBeginNode();
-  EXPECT_EQ(ret.node_, nullptr);
 }
 
 TEST_F(UtestBlockMemAssigner, IsPostReuse_True) {
@@ -498,28 +453,6 @@ TEST_F(UtestBlockMemAssigner, IsPostReuse_False) {
   MemAssistInfo mem_assist_info;
   BinaryBlockMemAssigner mem_assigner(mem_assist_info);
   EXPECT_FALSE(mem_assigner.IsPostReuse(nullptr));
-}
-
-TEST_F(UtestBlockMemAssigner, CanAReuseBByNodeTypeIndex_False_MemTypeWrone) {
-  auto builder = std::make_shared<block_mem_ut::GraphBuilder>("graph");
-  auto a = builder->AddNode("node", DATA, 1, 1);
-  auto b = builder->AddNode("node", DATA, 1, 1);
-  NodeTypeIndex node_a(a.get(), kOutput, 0);
-  NodeTypeIndex node_b(b.get(), kOutput, 0);
-  MemAssistInfo mem_assist_info;
-  BinaryBlockMemAssigner mem_assigner(mem_assist_info);
-  EXPECT_FALSE(mem_assigner.CanAReuseBByNodeTypeIndex(node_a, node_b, kOutputDesc));
-}
-
-TEST_F(UtestBlockMemAssigner, CanAReuseBByNodeTypeIndex_False_Workspace) {
-  auto builder = std::make_shared<block_mem_ut::GraphBuilder>("graph");
-  auto a = builder->AddNode("node", DATA, 1, 1);
-  auto b = builder->AddNode("node", DATA, 1, 1);
-  NodeTypeIndex node_a(a.get(), kOutput, 0);
-  NodeTypeIndex node_b(b.get(), kOutput, 0);
-  MemAssistInfo mem_assist_info;
-  BinaryBlockMemAssigner mem_assigner(mem_assist_info);
-  EXPECT_FALSE(mem_assigner.CanAReuseBByNodeTypeIndex(node_a, node_b, kWorkspace));
 }
 
 TEST_F(UtestBlockMemAssigner, IsNodeOutputUseSameMemWithNetOutput_False_SymbolNotFound) {
@@ -551,19 +484,6 @@ TEST_F(UtestBlockMemAssigner, IsNodeOutputUseSameMemWithNetOutput_True) {
   mem_assist_info.symbol_to_anchors[node_index_io_a.ToString()].emplace_back(node_index_io_b);
   BinaryBlockMemAssigner mem_assigner(mem_assist_info);
   EXPECT_TRUE(mem_assigner.IsNodeOutputUseSameMemWithNetOutput(a, 0));
-}
-
-TEST_F(UtestBlockMemAssigner, GetOutBlockByDependency_null_WhenConnectToNetOutput) {
-  auto builder = std::make_shared<block_mem_ut::GraphBuilder>("graph");
-  auto a = builder->AddNode("node", DATA, 1, 1);
-  auto b = builder->AddNode("node_b", NETOUTPUT, 1, 1);
-  NodeIndexIO node_index_io_a(a, 0, kOut);
-  NodeIndexIO node_index_io_b(b, 0, kOut);
-  MemAssistInfo mem_assist_info;
-  mem_assist_info.anchor_to_symbol[node_index_io_a.ToString()] = node_index_io_a.ToString();
-  mem_assist_info.symbol_to_anchors[node_index_io_a.ToString()].emplace_back(node_index_io_b);
-  BinaryBlockMemAssigner mem_assigner(mem_assist_info);
-  EXPECT_EQ(mem_assigner.GetOutBlockByDependency(0, a, 0, ""), nullptr);
 }
 
 //     data

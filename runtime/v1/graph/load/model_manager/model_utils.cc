@@ -31,9 +31,6 @@ namespace {
 constexpr int32_t kSessionNoReuse = 1;
 constexpr uint64_t kSessionScopeMemoryMask = 0x100000000UL;
 constexpr uint64_t kMemoryTypeMask = 0xFFFFFFFFUL;
-// deploy info
-const std::string kMultiMode = "MultiMode";
-const std::string kSingleMode = "SingleMode";
 constexpr uint32_t kInvalidDeviceId = UINT32_MAX;
 constexpr char_t const *kUsedStreamNum = "used_stream_num";
 constexpr char_t const *kWorkSpace = "workspace";
@@ -1137,44 +1134,6 @@ Status ModelUtils::ResetDevice(const uint32_t device_id) {
     return RT_FAILED;
   }
   return SUCCESS;
-}
-
-///
-/// @ingroup ge
-/// @brief Get deploy number.
-/// @return size_t
-///
-size_t ModelUtils::GetDeployNum(const GeRootModelPtr &ge_root_model,
-                                std::vector<size_t> &deploy_id,
-                                const uint32_t device_id) {
-  const auto &root_graph = ge_root_model->GetRootGraph();
-  std::vector<NamedAttrs> deploy_info;
-  (void)AttrUtils::GetListNamedAttrs(root_graph, ATTR_NAME_DEPLOY_INFO, deploy_info);
-
-  for (size_t i = 0UL; i < deploy_info.size(); ++i) {
-    const auto thread_instance = deploy_info[i];
-    std::string device_type = kSingleMode;
-    int64_t device_id_fissioned = std::numeric_limits<int64_t>::max();
-    if ((!AttrUtils::GetInt(thread_instance, ATTR_NAME_DEPLOY_DEVICE_ID, device_id_fissioned)) ||
-        (device_id_fissioned == std::numeric_limits<int64_t>::max())) {
-      GELOGW("[GetDeployNum] graph %s has invalid deploy attr %s", root_graph->GetName().c_str(),
-             ATTR_NAME_DEPLOY_INFO.c_str());
-      return deploy_id.size();
-    }
-    if (AttrUtils::GetStr(thread_instance, ATTR_NAME_DEPLOY_DEVICE_TYPE, device_type) &&
-        (device_type == kMultiMode)) {
-      deploy_id.push_back(i);
-    }
-    if (device_type == kSingleMode) {
-      if (device_id_fissioned != static_cast<int64_t>(device_id)) {
-        GELOGW("[GetDeployNum] skip load for thread instance[%zu]", i);
-        continue;
-      }
-      deploy_id.push_back(i);
-    }
-  }
-  GELOGI("[GetDeployNum] get deploy info instance number is %zu", deploy_id.size());
-  return deploy_id.size();
 }
 
 Status ModelUtils::CalculateAicpuBlockingEventNum(const GeModelPtr &ge_model, uint32_t &aicpu_blocking_event_num) {

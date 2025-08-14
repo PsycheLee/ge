@@ -33,7 +33,6 @@ set(LLM_ENGINE_BASE_SRCS
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
-        "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_operators.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/mmpa_stub.cc"
 )

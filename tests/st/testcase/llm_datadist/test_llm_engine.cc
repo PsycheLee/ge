@@ -554,8 +554,6 @@ class LLMEngineTest : public ::testing::Test {
     GeApiStub::batch_size_ = 2;
     backup_operator_creators_v2_ = OperatorFactoryImpl::operator_creators_v2_;
     llm::GeApi::instance_.reset(new GeApiStub());
-    RegisterOpCreatorV2("FlowSend", {"x"}, {"y"}, {"tag_names"});
-    RegisterOpCreatorV2("FlowRecv", {"x"}, {"y"}, {"tag_names"});
     RegisterOpCreatorV2("FlowNode", {"x"}, {"y"}, {});
     RegisterOpCreatorV2("MatMul", {"x"}, {"y"}, {});
     RegisterOpCreatorV2("Data", {"x"}, {"y"}, {});

@@ -149,13 +149,6 @@ bool StreamUtils::HasAssignedUserStream(const Subgraph &subgraph) {
   return subgraph.stream_id != kInvalidStream && HasUserStreamLabel(subgraph);
 }
 
-bool StreamUtils::IsFftsPlusGraph(const ComputeGraphPtr &graph) {
-  const auto &functional_node = graph->GetParentNode();
-  if ((functional_node != nullptr) && IsFftsGraphNode(functional_node)) {
-    return true;
-  }
-  return false;
-}
 bool StreamUtils::IsDynamicSubGraph(const ComputeGraphPtr &graph) {
   const auto &functional_node = graph->GetParentNode();
   if (functional_node == nullptr) {
@@ -216,11 +209,6 @@ int64_t StreamUtils::GetAssignedTaskNum(const NodePtr &node) {
   }
   GELOGD("Node: %s, type: %s, task num: %lld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), task_num);
   return task_num;
-}
-
-bool StreamUtils::IsFftsGraphNode(const NodePtr &node) {
-  return node->GetOpDesc()->HasAttr(ATTR_NAME_FFTS_SUB_GRAPH) ||
-         node->GetOpDesc()->HasAttr(ATTR_NAME_FFTS_PLUS_SUB_GRAPH);
 }
 
 bool StreamUtils::EnableSingleStream() {

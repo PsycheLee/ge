@@ -129,12 +129,6 @@ set(HELPER_FLOW_RM_SRC_LIST
         deploy/flowrm/heterogeneous_exchange_deployer.cc
         deploy/flowrm/network_manager.cc
         deploy/flowrm/tsd_client.cc
-        deploy/flowrm/cluster/flow_cluster_manager.cc
-        deploy/flowrm/cluster/flow_cluster_worker.cc
-        deploy/flowrm/cluster/flow_cluster_chief_worker.cc
-        deploy/flowrm/cluster/flow_cluster_member_worker.cc
-        deploy/flowrm/cluster/flow_cluster_proto_utils.cc
-        deploy/flowrm/cluster/flow_cluster_service_impl.cc
         )
 
 set(HELPER_RESOURCE_MANAGER_SRC_LIST

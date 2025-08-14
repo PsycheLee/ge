@@ -22,8 +22,6 @@
 #include "graph/ge_context.h"
 #include "graph/utils/attr_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "runtime/config.h"
-#include "exec_runtime/execution_runtime.h"
 #include "common/global_variables/diagnose_switch.h"
 
 namespace {
@@ -159,12 +157,6 @@ Status DumpProperties::CheckEnableDump(const std::string &input) const {
   return SUCCESS;
 }
 
-DumpProperties::DumpProperties() {
-  int32_t is_heterogeneous = 0;
-  (void)rtGetIsHeterogenous(&is_heterogeneous);
-  is_need_dump_path_ = (is_heterogeneous != ExecutionRuntime::kRuntimeTypeHeterogeneous);
-}
-
 DumpProperties::DumpProperties(const DumpProperties &dump) {
   CopyFrom(dump);
 }
@@ -231,7 +223,7 @@ Status DumpProperties::InitByOptions() {
     GELOGE(FAILED, "ge.exec.enableDump and ge.exec.enableDumpDebug cannot be both set to 1 at the same time.");
     return FAILED;
   }
-  if (is_need_dump_path_ && ((enable_dump_ == kEnableFlag) || (enable_dump_debug_ == kEnableFlag))) {
+  if (((enable_dump_ == kEnableFlag) || (enable_dump_debug_ == kEnableFlag))) {
     std::string dump_path;
     if (GetContext().GetOption(OPTION_EXEC_DUMP_PATH, dump_path) == GRAPH_SUCCESS) {
       GE_CHK_STATUS_RET(CheckDumpPathValid(dump_path), "Check dump path failed.");
@@ -515,10 +507,6 @@ bool DumpProperties::IsSingleOpNeedDump() const {
     return true;
   }
   return false;
-}
-
-bool DumpProperties::IsNeedDumpPath() const {
-  return is_need_dump_path_;
 }
 
 bool DumpProperties::IsDumpOpen() const {

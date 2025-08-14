@@ -12,7 +12,6 @@
 #include "framework/common/types.h"
 #include "framework/common/util.h"
 #include "graph/utils/op_type_utils.h"
-#include "data_flow_operators.h"
 
 namespace {
 constexpr char const *kNodeFlowInfoTypeIn = "in";
@@ -41,10 +40,6 @@ Status DataFlowGraphModelRelationBuilder::DoBuildForNodeOutput(
     GE_CHECK_NOTNULL(in_data_anchor);
     const auto &peer_node = in_data_anchor->GetOwnerNode();
     GE_CHECK_NOTNULL(peer_node);
-    if (peer_node->GetType() == FLOWSEND) {
-      (void) paired_inputs[peer_node].emplace(in_data_anchor->GetIdx(), endpoint_name);
-      continue;
-    }
     if (peer_node->GetType() != FLOWNODE) {
       GELOGE(FAILED, "Peer node of Data is not a FlowNode, type = %s", peer_node->GetType().c_str());
       return FAILED;
@@ -170,10 +165,6 @@ Status DataFlowGraphModelRelationBuilder::BuildFromDataFlowGraph(const DataFlowG
     } else if (op_type == NETOUTPUT) {
       GE_CHK_STATUS_RET_NOLOG(
           GetInputQueueNames(node, paired_inputs, model_relation_.root_model_endpoint_info.output_endpoint_names));
-    } else if (op_type == FLOWSEND) {
-      GE_CHK_STATUS_RET_NOLOG(DoBuildForFlowSend(node, paired_inputs));
-    } else if (op_type == FLOWRECV) {
-      GE_CHK_STATUS_RET_NOLOG(DoBuildForFlowRecv(data_flow_graph, node, paired_inputs));
     } else {
       GELOGW("Error node type, name = %s, type = %s", node->GetName().c_str(), op_type.c_str());
     }
@@ -186,51 +177,6 @@ Status DataFlowGraphModelRelationBuilder::BuildFromDataFlowGraph(const DataFlowG
   GE_CHECK_NOTNULL(model_relation);
   *model_relation = std::move(model_relation_);
   GELOGD("Build model relation from data flow graph[%s] successfully.", data_flow_graph.GetName().c_str());
-  return SUCCESS;
-}
-
-Status DataFlowGraphModelRelationBuilder::DoBuildForFlowSend(
-    const NodePtr &flow_send_node,
-    std::map<NodePtr, std::map<int, std::string>> &paired_inputs) {
-  const auto &src_endpoint_name = paired_inputs[flow_send_node][0U];
-  GE_CHK_BOOL_RET_STATUS(!src_endpoint_name.empty(),
-                         PARAM_INVALID,
-                         "Failed to find input, node = %s",
-                         flow_send_node->GetNamePtr());
-  Endpoint endpoint(src_endpoint_name, EndpointType::kFlowSend);
-  GE_CHK_STATUS_RET_NOLOG(AssignTagInfo(flow_send_node->GetOpDesc(), endpoint));
-  model_relation_.endpoints.emplace_back(std::move(endpoint));
-  return SUCCESS;
-}
-
-Status DataFlowGraphModelRelationBuilder::DoBuildForFlowRecv(
-    const DataFlowGraph &data_flow_graph,
-    const NodePtr &flow_recv_node,
-    std::map<NodePtr, std::map<int, std::string>> &paired_inputs) {
-  const auto &endpoint_name = flow_recv_node->GetName();
-  Endpoint endpoint(endpoint_name, EndpointType::kFlowRecv);
-  GE_CHK_STATUS_RET_NOLOG(AssignTagInfo(flow_recv_node->GetOpDesc(), endpoint));
-  model_relation_.endpoints.emplace_back(std::move(endpoint));
-  GE_CHK_STATUS_RET(DoBuildForNodeOutput(data_flow_graph, flow_recv_node, endpoint_name, paired_inputs),
-                    "Failed to build FlowRecv, node = %s", flow_recv_node->GetNamePtr());
-  return SUCCESS;
-}
-
-Status DataFlowGraphModelRelationBuilder::AssignTagInfo(const OpDescPtr &op_desc, Endpoint &endpoint) {
-  std::vector<std::string> tag_names;
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::GetListStr(op_desc, dflow::kAttrNameTagNames, tag_names),
-                         PARAM_INVALID,
-                         "[%s] missing attribute tag_names", op_desc->GetNamePtr());
-  GE_CHK_BOOL_RET_STATUS(!tag_names.empty(),
-                         PARAM_INVALID,
-                         "[%s] attribute tag_names is empty", op_desc->GetNamePtr());
-  for (const auto &tag_name : tag_names) {
-    GE_CHK_BOOL_RET_STATUS(tag_name_to_endpoint_name_.emplace(tag_name, endpoint.GetName()).second,
-                           PARAM_INVALID, "[%s] tag name [%s] already set by endpoint [%s]",
-                           endpoint.GetName().c_str(), tag_name.c_str(), tag_name_to_endpoint_name_[tag_name].c_str());
-  }
-  endpoint.SetAttr<std::vector<std::string>>(dflow::kAttrNameTagNames, tag_names);
-  GELOGD("Endpoint = %s, tag names = %s", endpoint.GetName().c_str(), ToString(tag_names).c_str());
   return SUCCESS;
 }
 }  // namespace ge

@@ -884,7 +884,7 @@ Status InnerSession::SaveVariables(const Graph &graph, const std::vector<std::st
 
 Status InnerSession::AddDumpProperties(const DumpProperties &dump_properties) {
   if (!is_dump_server_inited_) {
-    if (dump_properties.IsNeedDumpPath() && (dump_properties.IsDumpOpen() || dump_properties.IsOpDebugOpen())) {
+    if ((dump_properties.IsDumpOpen() || dump_properties.IsOpDebugOpen())) {
       GE_IF_BOOL_EXEC(AdxDataDumpServerInit() != kDumpStatus,
                       GELOGE(PARAM_INVALID, "[Init][AdxDataDumpServer] failed, session_id:%lu.", session_id_);
                       return PARAM_INVALID)

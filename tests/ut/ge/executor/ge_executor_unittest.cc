@@ -1291,15 +1291,7 @@ TEST_F(UtestGeExecutor, execute_graph_with_stream) {
   unsetenv("SKT_ENABLE");
 }
 
-namespace {
-class GraphModelListenerMock : public GraphModelListener {
- public:
-  MOCK_METHOD0(ResetResult, uint32_t());
-  MOCK_METHOD0(GetResultCode, uint32_t());
-};
-}
-
-TEST_F(UtestGeExecutor, execute_graph_sync_multi) {
+TEST_F(UtestGeExecutor, execute_graph_sync) {
   VarManager::Instance(0)->Init(0, 0, 0, 0);
   map<string, string> options;
   options[GRAPH_MEMORY_MAX_SIZE] = "1048576";
@@ -1307,18 +1299,6 @@ TEST_F(UtestGeExecutor, execute_graph_sync_multi) {
   const char *const kVectorcoreNum = "ge.vectorcoreNum";
 
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
-
-  vector<NamedAttrs> deploy_info;
-  NamedAttrs thread_instance;
-  (void) thread_instance.SetAttr("_need_return_result", GeAttrValue::CreateFrom<bool>(true));
-  (void) thread_instance.SetAttr("_device_id", GeAttrValue::CreateFrom<int64_t>(0));
-  deploy_info.push_back(thread_instance);
-  NamedAttrs thread_instance2;
-  (void) thread_instance2.SetAttr("_need_return_result", GeAttrValue::CreateFrom<bool>(false));
-  (void) thread_instance2.SetAttr("_device_id", GeAttrValue::CreateFrom<int64_t>(0));
-  deploy_info.push_back(thread_instance2);
-  (void) ge::AttrUtils::SetListNamedAttrs(*graph, ATTR_NAME_DEPLOY_INFO, deploy_info);
-
   GeModelPtr ge_model = std::make_shared<GeModel>();
   ge_model->SetGraph(graph);
   AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240);
@@ -1450,7 +1430,6 @@ TEST_F(UtestGeExecutor, execute_graph_sync_multi) {
   }
 
   {
-    graph->DelAttr(ATTR_NAME_DEPLOY_INFO);
     const auto ge_root_model = MakeShared<GeRootModel>();
     EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
     ge_root_model->SetModelId(1);
@@ -1468,17 +1447,6 @@ TEST_F(UtestGeExecutor, execute_graph_async_multi) {
   VarManager::Instance(0)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
 
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
-
-  vector<NamedAttrs> deploy_info;
-  NamedAttrs thread_instance;
-  (void) thread_instance.SetAttr("_need_return_result", GeAttrValue::CreateFrom<bool>(true));
-  (void) thread_instance.SetAttr("_device_id", GeAttrValue::CreateFrom<int64_t>(0));
-  deploy_info.push_back(thread_instance);
-  NamedAttrs thread_instance2;
-  (void) thread_instance2.SetAttr("_need_return_result", GeAttrValue::CreateFrom<bool>(false));
-  (void) thread_instance2.SetAttr("_device_id", GeAttrValue::CreateFrom<int64_t>(0));
-  deploy_info.push_back(thread_instance2);
-  (void) ge::AttrUtils::SetListNamedAttrs(*graph, ATTR_NAME_DEPLOY_INFO, deploy_info);
 
   GeModelPtr ge_model = std::make_shared<GeModel>();
   ge_model->SetGraph(graph);

@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "logical_stream_allocator.h"
-#include "assign_sub_stream_pass.h"
 #include "assign_attached_stream_pass.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
@@ -701,22 +700,6 @@ bool AllReduceParallelPass::IsHcomNode(const std::string& node_type) const {
   return (node_type == HCOMALLREDUCE || node_type == HVDCALLBACKALLREDUCE);
 }
 
-Status FftsGraphSkipAssignStreamPass::Run(ComputeGraphPtr graph, const std::vector<SubgraphPtr> &subgraphs,
-                                          Context &context) {
-  (void)subgraphs;
-  (void)context;
-  if (!StreamUtils::IsFftsPlusGraph(graph)) {
-    return SUCCESS;
-  }
-  for (const NodePtr &node : graph->GetDirectNode()) {
-    const auto &op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
-    op_desc->SetStreamId(kInvalidStream);
-    GELOGD("Ffts node %s of type %s set invalid stream.", node->GetName().c_str(), node->GetType().c_str());
-  }
-  return SUCCESS;
-}
-
 LogicalStreamAllocator::LogicalStreamAllocator(const std::map<std::string, int32_t> &max_parallel_num)
   : max_parallel_num_(max_parallel_num) {
 }
@@ -806,9 +789,6 @@ Status LogicalStreamAllocator::RunPasses(const ComputeGraphPtr &graph, const std
     passes.emplace_back(MakeShared<SingleStreamPass>());
     passes.emplace_back(MakeShared<NodeStreamUpdatePass>());
     passes.emplace_back(MakeShared<UpdateForSkippedEnginePass>());
-  } else if (StreamUtils::IsFftsPlusGraph(graph)) {
-    passes.emplace_back(MakeShared<AssignSubStreamPass>());
-    passes.emplace_back(MakeShared<FftsGraphSkipAssignStreamPass>());
   } else {
     passes.emplace_back(MakeShared<UpdateForMdeGroupPass>());
     passes.emplace_back(MakeShared<AssignByLabelPass>());

@@ -228,7 +228,6 @@ set(DATA_FLOW_GRAPH_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_model_relation_builder.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/function_compile.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_operators.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/inner_pp_loader.cc"
 )
 
@@ -253,7 +252,6 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/build/stream/assign_attached_event_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/attach_resource_assign_helper.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/logical_stream_allocator.cc"
-    "${AIR_CODE_DIR}/compiler/graph/build/stream/assign_sub_stream_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/stream_allocator.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/dynamic_stream_allocator.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/stream_utils.cc"
@@ -261,7 +259,6 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/build/memory/block_mem_assigner.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/memory/block_type_list.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/memory/continuous_mem.cc"
-    "${AIR_CODE_DIR}/compiler/graph/build/memory/node_mem_deps_analyzer.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/memory/checker/dependency_analyzer.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/memory/checker/reuse_checker.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/memory/checker/node_checker_utils.cc"
@@ -869,12 +866,6 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/pne_executor_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flowgw_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flowgw_client_manager.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_chief_worker.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_manager.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_member_worker.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_proto_utils.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_service_impl.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_worker.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flow_route_manager.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flow_route_planner.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/heterogeneous_exchange_deployer.cc"
@@ -1270,7 +1261,6 @@ set(MULTI_PARTS_TEST_FILES
     "graph/build/buffer_pool_mem_assigner_unittest.cc"
     "graph/build/graph_mem_assigner_unittest.cc"
     "graph/build/block_mem_assigner_unittest.cc"
-    "graph/build/node_mem_deps_analyzer_unittest.cc"
     "graph/build/memory/checker/dependency_analyzer_unittest.cc"
     "graph/build/memory/checker/reuse_checker_unittest.cc"
     "graph/build/memory/checker/node_checker_utils_unittest.cc"
@@ -1310,7 +1300,6 @@ set(MULTI_PARTS_TEST_FILES
     "graph/graph_rebuild_state_ctrl_unittest.cc"
     "graph/build/logical_stream_allocator_unittest.cc"
     "graph/build/stream/stream_utils_unittest.cc"
-    "graph/build/assign_sub_stream_pass_unittest.cc"
     "graph/build/assign_attached_stream_pass_unittest.cc"
     "graph/build/assign_attached_notify_pass_unittest.cc"
     "graph/build/assign_attached_event_pass_unittest.cc"
@@ -1436,7 +1425,6 @@ SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/deploy/flowrm/flow_route_manager_unittest.cc
         runtime/heterogeneous/deploy/flowrm/flow_route_planner_unittest.cc
         runtime/heterogeneous/deploy/flowrm/heterogeneous_exchange_deployer_unittest.cc
-        runtime/heterogeneous/deploy/flowrm/cluster/flow_cluster_service_impl_unittest.cc
         runtime/heterogeneous/deploy/model_send/flow_model_sender_unittest.cc
         runtime/heterogeneous/deploy/hcom/cluster/cluster_client_unittest.cc
         runtime/heterogeneous/deploy/hcom/cluster/cluster_data_unittest.cc

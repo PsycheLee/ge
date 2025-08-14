@@ -12,7 +12,6 @@
 #include "nlohmann/json.hpp"
 #include "common/util/mem_utils.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph.h"
-#include "dflow/compiler/data_flow_graph/data_flow_operators.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "proto/dflow.pb.h"
 #include "graph/utils/graph_utils.h"
@@ -26,7 +25,7 @@ using namespace testing;
 namespace ge {
 class DataFlowGraphTest : public Test {
  protected:
-  void SetUp() {
+  void SetUp() override {
     std::string cmd = "mkdir -p temp; cd temp; touch libtest.so";
     (void) system(cmd.c_str());
     std::ofstream cmakefile("./temp/CMakeLists.txt");
@@ -51,7 +50,7 @@ class DataFlowGraphTest : public Test {
           R"({"cluster":[{"cluster_nodes":[{"is_local":true, "item_list":[{"item_id":0}], "node_id":0, "node_type":"ATLAS300"}]}],"item_def":[{"aic_type":"[DAVINCI_V100:10]","item_type":"","memory":"[DDR:80GB]","resource_type":"Ascend"}],"node_def":[{"item_type":"","links_mode":"TCP:128Gb","node_type":"ATLAS300","resource_type":"X86","support_links":"[ROCE]"}]})";
     }
   }
-  void TearDown() {
+  void TearDown() override {
     std::string cmd = "rm -rf temp";
     (void) system(cmd.c_str());
   }
@@ -361,52 +360,6 @@ TEST_F(DataFlowGraphTest, AddLoadedModel_repeat) {
   FlowModelPtr flow_model = MakeShared<FlowModel>(root_graph);
   EXPECT_EQ(data_flow_graph.AddLoadedModel("FlowNode", "loaded_name", flow_model), SUCCESS);
   EXPECT_NE(data_flow_graph.AddLoadedModel("FlowNode", "loaded_name", flow_model), SUCCESS);
-}
-
-TEST_F(DataFlowGraphTest, FlowSendOp_OneTag) {
-  dflow::FlowSend flow_send_op("flow_send", "tag0");
-  auto op_desc = OpDescUtils::GetOpDescFromOperator(flow_send_op);
-  EXPECT_EQ(op_desc->GetName(), "flow_send");
-  std::vector<std::string> tag_names;
-  AttrUtils::GetListStr(op_desc, dflow::kAttrNameTagNames, tag_names);
-  EXPECT_EQ(tag_names, std::vector<std::string>{"tag0"});
-}
-
-TEST_F(DataFlowGraphTest, FlowSendOp_MultiTags) {
-  std::vector<AscendString> tags;
-  tags.emplace_back("tag1");
-  tags.emplace_back("tag2");
-
-  dflow::FlowSend flow_send_op("flow_send", tags);
-  auto op_desc = OpDescUtils::GetOpDescFromOperator(flow_send_op);
-  EXPECT_EQ(op_desc->GetName(), "flow_send");
-  std::vector<std::string> tag_names;
-  AttrUtils::GetListStr(op_desc, dflow::kAttrNameTagNames, tag_names);
-  std::vector<std::string> expected {"tag1", "tag2"};
-  EXPECT_EQ(tag_names, expected);
-}
-
-TEST_F(DataFlowGraphTest, FlowRecvOp_OneTag) {
-  dflow::FlowRecv flow_recv_op("flow_recv", "tag0");
-  auto op_desc = OpDescUtils::GetOpDescFromOperator(flow_recv_op);
-  EXPECT_EQ(op_desc->GetName(), "flow_recv");
-  std::vector<std::string> tag_names;
-  AttrUtils::GetListStr(op_desc, dflow::kAttrNameTagNames, tag_names);
-  EXPECT_EQ(tag_names, std::vector<std::string>{"tag0"});
-}
-
-TEST_F(DataFlowGraphTest, FlowRecvOp_MultiTags) {
-  std::vector<AscendString> tags;
-  tags.emplace_back("tag1");
-  tags.emplace_back("tag2");
-
-  dflow::FlowRecv flow_recv_op("flow_recv", tags);
-  auto op_desc = OpDescUtils::GetOpDescFromOperator(flow_recv_op);
-  EXPECT_EQ(op_desc->GetName(), "flow_recv");
-  std::vector<std::string> tag_names;
-  AttrUtils::GetListStr(op_desc, dflow::kAttrNameTagNames, tag_names);
-  std::vector<std::string> expected {"tag1", "tag2"};
-  EXPECT_EQ(tag_names, expected);
 }
 
 TEST_F(DataFlowGraphTest, Initialize_Exception_Catch_Without_Align) {
