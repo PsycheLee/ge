@@ -1967,10 +1967,10 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape) {
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 6);
   ASSERT_EQ(out_shape.GetDim(0), Symbol(1));
-  ASSERT_EQ(out_shape.GetDim(1), sym::Ceiling(Symbol("s1")));
-  ASSERT_EQ(out_shape.GetDim(2), sym::Ceiling(Symbol("s2")));
-  ASSERT_EQ(out_shape.GetDim(3), sym::Ceiling(Symbol("s3")));
-  ASSERT_EQ(out_shape.GetDim(4), sym::Ceiling(Symbol("s4")));
+  ASSERT_EQ(out_shape.GetDim(1), Symbol("s1"));
+  ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
+  ASSERT_EQ(out_shape.GetDim(3), Symbol("s3"));
+  ASSERT_EQ(out_shape.GetDim(4), Symbol("s4"));
   ASSERT_EQ(out_shape.GetDim(5), Symbol(1));
 }
 
@@ -2121,7 +2121,7 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   // end
   std::vector<int64_t> data2_value = {5, 5, 5, 5, 5};
   // strides
-  std::vector<int64_t> data3_value = {1, 1, 1, 1, 1};
+  std::vector<int64_t> data3_value = {1, 2, 1, 1, 1};
 
   auto strided_sliced = EsStridedSliceD(data0, data1_value.data(), 5, data2_value.data(), 5, data3_value.data(), 5,
                                         static_cast<int64_t>(0),
@@ -2163,11 +2163,11 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 5);
-  ASSERT_EQ(out_shape.GetDim(0), sym::Ceiling(Symbol("s0")));
-  ASSERT_EQ(out_shape.GetDim(1), sym::Ceiling(Symbol("s1") - Symbol(1)));
-  ASSERT_EQ(out_shape.GetDim(2), sym::Ceiling(Symbol("s2") - Symbol(2)));
+  ASSERT_EQ(out_shape.GetDim(0), Symbol("s0"));
+  ASSERT_EQ(out_shape.GetDim(1), sym::Ceiling((Symbol("s1") - Symbol(1)) / Symbol(2)));
+  ASSERT_EQ(out_shape.GetDim(2), Symbol("s2") - Symbol(2));
   ASSERT_EQ(out_shape.GetDim(3), Symbol(2));
-  ASSERT_EQ(out_shape.GetDim(4), sym::Ceiling(Symbol("s4") - Symbol(4)));
+  ASSERT_EQ(out_shape.GetDim(4), Symbol("s4") - Symbol(4));
 }
 
 /*
