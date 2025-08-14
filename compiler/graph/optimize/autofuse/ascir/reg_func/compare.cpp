@@ -101,6 +101,9 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetCompareNormalTmpSize(const ge::A
                                                             node_inputs[0].attr.vectorized_strides[0].Str().get());
         Expression input_size = node_inputs[0].attr.repeats[axis_ids[0]] * node_inputs[0].attr.vectorized_strides[0];
         Expression total_size = ge::Symbol(ge::GetSizeByDataType(node_inputs[0].attr.dtype)) * input_size;
+        if (node_inputs[0].attr.dtype == ge::DataType::DT_INT64) {
+            total_size = total_size * ge::Symbol(5); // Five times the temp buf is required.
+        }
         return GetTmpBuffer(total_size);
     }
 }

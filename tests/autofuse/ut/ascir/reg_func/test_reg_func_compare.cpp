@@ -110,6 +110,72 @@ TEST_F(CalcCompareTmpSizeTest, CalcGeOneAxisTmpSize_ShouldReturnCorrectSize_When
     ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
+/**
+ * @tc.name:CalcGtOneAxisInt64TmpSize_ShouldReturnCorrectSize_WhenNodelsValid
+ * @tc.number: CalcGtOneAxisInt64TmpSize_Test_001
+ * @tc.desc: Test when node is valid then CalcGtOneAxisInt64TmpSize returns correct size
+ */
+TEST_F(CalcCompareTmpSizeTest, CalcGtOneAxisInt64TmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
+{
+    ge::AscGraph graph("test");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto zo = graph.CreateAxis("zo", s1 + s2);
+    auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+    auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
+
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Gt gt("compare");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {zo_s_0.id};
+    x1.y.dtype = ge::DT_INT64;
+    *x1.y.axis = {zo_s_0.id};
+    *x1.y.repeats = {s1};
+    *x1.y.strides = {Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {zo_s_0.id};
+    load1.y.dtype = ge::DT_INT64;
+    *load1.y.axis = {zo_s_0.id};
+    *load1.y.repeats = {s1};
+    *load1.y.strides = {Symbol(1)};
+    *load1.y.vectorized_axis = {zo_s_0.id};
+
+    gt.x1 = load1.y;
+    gt.x2 = load1.y;
+    gt.attr.sched.axis = {zo_s_0.id};
+    gt.y.dtype = ge::DT_INT64;
+    *gt.y.axis = {zo_s_0.id};
+    *gt.y.repeats = {s1};
+    *gt.y.strides = {Symbol(1)};
+
+    store.x = gt.y;
+    store.attr.sched.axis = {zo_s_0.id};
+    store.y.dtype = ge::DT_INT64;
+    *store.y.axis = {zo_s_0.id};
+    *store.y.repeats = {s1};
+    *store.y.strides = {Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {zo_s_0.id};
+    y.y.dtype = ge::DT_INT64;
+    *y.y.axis = {zo_s_0.id};
+    *y.y.repeats = {s1};
+    *y.y.strides = {Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
+    node->inputs[0].attr.vectorized_strides = {Symbol(1)};
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGeTmpSize(*node);
+    ASSERT_EQ(result.size(), 1);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(40) * s1, MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->life_time_axis_id, -1);
+}
 
 /**
  * @tc.name:CalcGeTmpSize_ShouldReturnCorrectSize_WhenNodelsValid
@@ -647,8 +713,8 @@ TEST_F(CalcCompareTmpSizeTest, CalcGTTmpSize_INT64_ShouldReturnCorrectSize_WhenN
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 /**
- * @tc.name:CalcGtTmpSize_ShouldReturnCorrectSize_WhenNodelsValid
- * @tc.number: CalcGTTmpSize_INT64
+ * @tc.name:CalcEqTmpSize_ShouldReturnCorrectSize_WhenNodelsValid
+ * @tc.number: CalcEQTmpSize_INT64
  * @tc.desc: Test when node is valid then CalcEqTmpSize returns correct size
  */
 TEST_F(CalcCompareTmpSizeTest, CalcEQTmpSize_INT64_ShouldReturnCorrectSize_WhenNodelsValid)

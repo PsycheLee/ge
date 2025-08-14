@@ -647,20 +647,24 @@ inline __aicore__ void CompareExtend(const LocalTensor<T> &dst, const LocalTenso
     ASSERT(false && "CompareExtend size not support.");
   }
 }
-inline __aicore__ void GetSignBitTensor(const AscendC::LocalTensor<uint16_t> &dst,
-                                        const AscendC::LocalTensor<int64_t> &src,
+
+inline __aicore__ void GetSignBitTensor(const AscendC::LocalTensor<uint16_t> &dst0, const AscendC::LocalTensor<uint16_t> &dst1,
+                                        const AscendC::LocalTensor<int64_t> &src0, const AscendC::LocalTensor<int64_t> &src1,
                                         const AscendC::LocalTensor<uint32_t> &inner_dup, const uint32_t cal_cnt) {
   AscendC::PipeBarrier<PIPE_V>();
   uint32_t quadruple_cal_cnt = 4 * cal_cnt;
   AscendC::Duplicate(inner_dup, uint32_t(0x80000000), 2 * cal_cnt);
   AscendC::LocalTensor<uint16_t> inner_dup_tmp = inner_dup.ReinterpretCast<uint16_t>();
-  AscendC::LocalTensor<uint16_t> src_tmp = src.ReinterpretCast<uint16_t>();
+  AscendC::LocalTensor<uint16_t> src0_tmp = src0.ReinterpretCast<uint16_t>();
+  AscendC::LocalTensor<uint16_t> src1_tmp = src1.ReinterpretCast<uint16_t>();
   AscendC::PipeBarrier<PIPE_V>();
-  AscendC::And(dst, src_tmp, inner_dup_tmp, quadruple_cal_cnt);
-  AscendC::LocalTensor<int32_t> dst_tmp = dst.ReinterpretCast<int32_t>();
+  AscendC::And(dst0, src0_tmp, inner_dup_tmp, quadruple_cal_cnt);
+  AscendC::And(dst1, src1_tmp, inner_dup_tmp, quadruple_cal_cnt);
+  AscendC::LocalTensor<int32_t> dst0_tmp = dst0.ReinterpretCast<int32_t>();
+  AscendC::LocalTensor<int32_t> dst1_tmp = dst1.ReinterpretCast<int32_t>();
   AscendC::PipeBarrier<PIPE_V>();
-  AscendC::Maxs(dst_tmp, dst_tmp, -1, 2 * cal_cnt);
-  AscendC::Duplicate(inner_dup, uint32_t(0xFFFFFFFF), 2 * cal_cnt);
+  AscendC::Maxs(dst0_tmp, dst0_tmp, -1, 2 * cal_cnt);
+  AscendC::Maxs(dst1_tmp, dst1_tmp, -1, 2 * cal_cnt);
   uint32_t one_rpt_cnt = KernelUtils::RptSize<int64_t>();
   uint32_t rpt_times = cal_cnt / one_rpt_cnt;
   uint32_t tail_rpt_cnt = cal_cnt - rpt_times * one_rpt_cnt;
@@ -675,7 +679,8 @@ inline __aicore__ void GetSignBitTensor(const AscendC::LocalTensor<uint16_t> &ds
     AscendC::Duplicate(inner_dup[2 * (cal_cnt - tail_rpt_cnt)], 1U, mask, 1, 1, 8);
   }
   AscendC::PipeBarrier<PIPE_V>();
-  AscendC::And(dst, dst, inner_dup_tmp, quadruple_cal_cnt);
+  AscendC::And(dst0, dst0, inner_dup_tmp, quadruple_cal_cnt);
+  AscendC::And(dst1, dst1, inner_dup_tmp, quadruple_cal_cnt);
 }
 
 inline __aicore__ void CastTensorToHalf(const AscendC::LocalTensor<int32_t> &dst,
@@ -782,8 +787,7 @@ inline __aicore__ void CompareSingleLoopGT(const AscendC::LocalTensor<T> &dst,  
   AscendC::LocalTensor<uint32_t> inner_dup = KernelUtils::NewTensor<uint32_t>(tmp_buf, offset, double_cal_cnt);
   AscendC::LocalTensor<uint16_t> inner_dup_tmp = inner_dup.ReinterpretCast<uint16_t>();
   // step 1. Get src0 and src1 sign bit
-  GetSignBitTensor(src0_bits, src0, inner_dup, cal_cnt);
-  GetSignBitTensor(src1_bits, src1, inner_dup, cal_cnt);
+  GetSignBitTensor(src0_bits, src1_bits, src0, src1, inner_dup, cal_cnt);
   // step 2. use src0_bits to store sign bit sub results
   AscendC::LocalTensor<int32_t> src0_bits_tmp = src0_bits.ReinterpretCast<int32_t>();
   AscendC::LocalTensor<int32_t> src1_bits_tmp = src1_bits.ReinterpretCast<int32_t>();
