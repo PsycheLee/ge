@@ -49,6 +49,11 @@ const string kInner = "built-in";
 const string kOpsProtoPath = "/op_proto/lib/";
 const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/";
 const std::string kHcomGroups = "hcom_group_names";
+const std::string kSocInfoKey = "SoCInfo";
+const std::string kAicCntKey = "ai_core_cnt";
+const std::string kVecCoreCntKey = "vector_core_cnt";
+const std::string kEnumNameCubeNum = "cube_num";
+const std::string kEnumNameVectorNum = "vector_num";
 constexpr const char_t* kSoSuffix = ".so";
 constexpr const char_t* kRt2SoSuffix = "rt2.0.so";
 constexpr const char_t* kRtSoSuffix = "rt.so";
@@ -1525,18 +1530,27 @@ Status ModelHelper::InitRuntimePlatform() {
       fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(device_id, platform_infos) == 0,
       "Get runtime platformInfos by device failed, deviceId = %d", device_id);
 
-  const std::string soc_info_key = "SoCInfo";
-  const std::string aic_cnt_key = "ai_core_cnt";
-  const std::string vec_core_cnt_key = "vector_core_cnt";
   std::map<std::string, std::string> res;
-  GE_ASSERT_TRUE(platform_infos.GetPlatformResWithLock(soc_info_key, res));
+  GE_ASSERT_TRUE(platform_infos.GetPlatformResWithLock(kSocInfoKey, res));
 
-  res[aic_cnt_key] = std::to_string(aicore_num);
-  res[vec_core_cnt_key] = std::to_string(vec_core_num);
-  platform_infos.SetPlatformResWithLock(soc_info_key, res);
+  res[kAicCntKey] = std::to_string(aicore_num);
+  res[kVecCoreCntKey] = std::to_string(vec_core_num);
+  platform_infos.SetPlatformResWithLock(kSocInfoKey, res);
   GE_ASSERT_TRUE(
       fe::PlatformInfoManager::GeInstance().UpdateRuntimePlatformInfosByDevice(device_id, platform_infos) == 0U,
       "Update runtime platformInfos by device failed, deviceId = %d", device_id);
+  return SUCCESS;
+}
+
+Status ModelHelper::InitRuntimeAndGetDevicePlatformInfos(int32_t device_id, const std::string &soc_version,fe::PlatFormInfos &platform_infos_device) const {
+  // 初始化 runtime platform info
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().InitRuntimePlatformInfos(soc_version) == 0U,
+      "[Init][PlatformInfo]init runtime platform info failed, SocVersion = %s", soc_version.c_str());
+
+  // 获取指定 device 的 platform info
+  GE_ASSERT_TRUE(fe::PlatformInfoManager::GeInstance().GetRuntimePlatformInfosByDevice(device_id, platform_infos_device) == 0,
+     "Get runtime platformInfos by device failed, deviceId = %d", device_id);
+
   return SUCCESS;
 }
 
@@ -1577,10 +1591,13 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
   const uint32_t aicore_cnt_ini = platform_info.soc_info.ai_core_cnt;
   const uint32_t vec_core_cnt_ini = platform_info.soc_info.vector_core_cnt;
 
-  if (UpdatePlatfromInfoWithRuntime(device_id, aicore_cnt_ini, vec_core_cnt_ini, platform_info,
-    virtual_type) != SUCCESS) {
-    return FAILED;
-  }
+  fe::PlatFormInfos platformInfos_device;
+  GE_CHK_STATUS_RET(InitRuntimeAndGetDevicePlatformInfos(device_id, soc_version, platformInfos_device) != SUCCESS);
+
+  GE_CHK_STATUS_RET(UpdatePlatfromInfoWithRuntime(device_id, aicore_cnt_ini, vec_core_cnt_ini, platform_info,
+    virtual_type) != SUCCESS);
+
+  GE_CHK_STATUS_RET(UpdatePlatfromInfoWithDevice(platformInfos_device, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
 
   GE_CHK_STATUS_RET(UpdatePlatfromInfoWithOption(options, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
 
@@ -1612,6 +1629,23 @@ Status ModelHelper::UpdatePlatfromInfoWithOption(std::map<std::string, std::stri
     platform_info.soc_info.ai_core_cnt, options));
   GE_CHK_STATUS_RET(UpdateCoreCountWithOption(kVectorcoreNum, kVectorcoreNum, vector_core_cnt_ini,
     platform_info.soc_info.vector_core_cnt, options));
+  return SUCCESS;
+}
+
+Status ModelHelper::UpdatePlatfromInfoWithDevice(fe::PlatFormInfos &platformInfos_device, const uint32_t ai_core_cnt_ini,
+  const uint32_t vector_core_cnt_ini, fe::PlatformInfo &platform_info) const {
+  std::map<std::string, std::string> res;
+
+  (void)platformInfos_device.GetPlatformResWithLock(kSocInfoKey, res);
+  std::string aicore_num_device = res[kAicCntKey];
+  std::string vec_core_num_device = res[kVecCoreCntKey];
+  GELOGI("Get platform info from device, aicore_num: %s, vector_core_num: %s.",
+         aicore_num_device.c_str(), vec_core_num_device.c_str());
+
+  GE_CHK_STATUS_RET(UpdateCoreCountWithDevice(kEnumNameCubeNum, ai_core_cnt_ini, aicore_num_device,
+    platform_info.soc_info.ai_core_cnt));
+  GE_CHK_STATUS_RET(UpdateCoreCountWithDevice(kEnumNameVectorNum, vector_core_cnt_ini, vec_core_num_device,
+    platform_info.soc_info.vector_core_cnt));
   return SUCCESS;
 }
 
@@ -1789,6 +1823,22 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
     GELOGI("Change %s from platform %u to option %d.", key.c_str(), core_num_ini, core_num);
     platform_info_count = static_cast<uint32_t>(core_num);
   }
+  return SUCCESS;
+}
+
+Status ModelHelper::UpdateCoreCountWithDevice(const std::string &key, uint32_t core_num_ini,
+                                            const std::string &core_num_str, uint32_t &platform_info_count) const {
+  int32_t core_num = 0;
+  if (!core_num_str.empty()) {
+    GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(AICORE_NUM, core_num_str, core_num));
+  }
+
+  // rtsSetDeviceResLimit接口中value的类型是uint_32，所以不会出现小于0的情况，同时rts加了大于实际核数就报错的判断，因此这里不再做检查
+  if (core_num > 0 && static_cast<uint32_t>(core_num) < core_num_ini) {
+    GELOGI("Change %s from platform %u to device %d.", key.c_str(), core_num_ini, core_num);
+    platform_info_count = static_cast<uint32_t>(core_num);
+  }
+
   return SUCCESS;
 }
 
