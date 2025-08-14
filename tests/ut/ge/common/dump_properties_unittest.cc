@@ -10,7 +10,9 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
+#define private public
 #include "common/dump/dump_properties.h"
+#undef private
 #include "ge_local_context.h"
 #include "ge/ge_api_types.h"
 #include "common/debug/log.h"
@@ -156,5 +158,151 @@ TEST_F(UTEST_dump_properties, init_by_options_success_3) {
   GetThreadLocalContext().SetGlobalOption(options);
   Status st = dp.InitByOptions();
   EXPECT_EQ(st, SUCCESS);
+}
+
+TEST_F(UTEST_dump_properties, check_SetOpDumpRange) {
+  DumpProperties dp;
+  std::string model = "model_test";
+  std::vector<std::pair<std::string, std::string>> op_ranges = {{"a", "b"}, {"c", "d"}};
+  dp.SetOpDumpRange("", op_ranges);
+  EXPECT_EQ(dp.model_dump_op_ranges_map_.size(), 0);
+
+  dp.SetOpDumpRange(model, {});
+  EXPECT_EQ(dp.model_dump_op_ranges_map_.size(), 0);
+
+  dp.SetOpDumpRange(model, op_ranges);
+  EXPECT_EQ(dp.model_dump_op_ranges_map_.size(), 1);
+  EXPECT_EQ(dp.model_dump_op_ranges_map_[model].size(), 2);
+}
+
+TEST_F(UTEST_dump_properties, check_GetDumpOpRangeSize) {
+  DumpProperties dp;
+  std::string model = "model_test";
+  EXPECT_EQ(dp.GetDumpOpRangeSize(model, ""), 0);
+
+  std::vector<std::pair<std::string, std::string>> op_ranges = {{"a", "b"}, {"c", "d"}};
+  dp.SetOpDumpRange(model, op_ranges);
+  EXPECT_EQ(dp.GetDumpOpRangeSize(model, ""), 2);
+}
+
+TEST_F(UTEST_dump_properties, check_DumpProcFsmTransition) {
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kInit, DumpProcEvent::kRangeStart), DumpProcState::kStart);
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kInit, DumpProcEvent::kRangeEnd), DumpProcState::kError);
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kInit, DumpProcEvent::kOutOfRange), DumpProcState::kInit);
+
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kStart, DumpProcEvent::kRangeStart), DumpProcState::kStart);
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kStart, DumpProcEvent::kRangeEnd), DumpProcState::kStop);
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kStart, DumpProcEvent::kOutOfRange), DumpProcState::kStart);
+
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kStop, DumpProcEvent::kRangeStart), DumpProcState::kError);
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kStop, DumpProcEvent::kRangeEnd), DumpProcState::kStop);
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kStop, DumpProcEvent::kOutOfRange), DumpProcState::kInit);
+
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kError, DumpProcEvent::kRangeStart), DumpProcState::kError);
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kError, DumpProcEvent::kRangeEnd), DumpProcState::kError);
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kError, DumpProcEvent::kOutOfRange), DumpProcState::kError);
+
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kEnd, DumpProcEvent::kRangeStart), DumpProcState::kError);
+  EXPECT_EQ(DumpProperties::DumpProcFsmTransition(DumpProcState::kInit, DumpProcEvent::kEnd), DumpProcState::kError);
+}
+
+TEST_F(UTEST_dump_properties, check_SetDumpFsmState) {
+  DumpProperties dp;
+  std::string model = "model_test";
+  std::vector<std::pair<std::string, std::string>> op_ranges = {{"b", "d"}, {"c", "e"}};
+  dp.SetOpDumpRange("", op_ranges);
+
+  // op list:a, b, c, d, e, f need dump op:b, c, e
+  std::vector<DumpProcState> dump_fsm_state = {DumpProcState::kInit, DumpProcState::kInit};
+  std::unordered_set<std::string> dump_op_in_range;
+  dp.SetOpDumpRange(model, op_ranges);
+
+  // 未配置的model
+  EXPECT_EQ(dp.SetDumpFsmState("test", "", "a", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+
+  // 配置model
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "a", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kInit);
+  EXPECT_EQ(dump_fsm_state[1], DumpProcState::kInit);
+  EXPECT_EQ(dump_op_in_range.size(), 0);
+
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "b", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kStart);
+  EXPECT_EQ(dump_fsm_state[1], DumpProcState::kInit);
+  EXPECT_EQ(dump_op_in_range.size(), 1);
+
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "c", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kStart);
+  EXPECT_EQ(dump_fsm_state[1], DumpProcState::kStart);
+  EXPECT_EQ(dump_op_in_range.size(), 2);
+
+  // is_update_dump_op_range is false
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "d", dump_fsm_state, dump_op_in_range, false), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kStop);
+  EXPECT_EQ(dump_fsm_state[1], DumpProcState::kStart);
+  EXPECT_EQ(dump_op_in_range.size(), 2);
+
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "e", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kInit);
+  EXPECT_EQ(dump_fsm_state[1], DumpProcState::kStop);
+  EXPECT_EQ(dump_op_in_range.size(), 3);
+
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "f", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kInit);
+  EXPECT_EQ(dump_fsm_state[1], DumpProcState::kInit);
+  EXPECT_EQ(dump_op_in_range.size(), 3);
+
+  // range start the same with range end
+  std::vector<std::pair<std::string, std::string>> op_ranges_only_one_op = {{"a", "a"}};
+  dump_fsm_state.assign(1, DumpProcState::kInit);
+  dump_op_in_range.clear();
+  dp.SetOpDumpRange(model, op_ranges_only_one_op);
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "a", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kStop);
+
+  // kError1
+  std::vector<std::pair<std::string, std::string>> op_ranges_error1 = {{"b", "a"}};
+  dump_fsm_state.assign(1, DumpProcState::kInit);
+  dump_op_in_range.clear();
+  dp.SetOpDumpRange(model, op_ranges_error1);
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "a", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kError);
+
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "b", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kError);
+
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "a", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kError);
+
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "d", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kError);
+
+  // kError2
+  std::vector<std::pair<std::string, std::string>> op_ranges_error2 = {{"a", "b"}};
+  dump_fsm_state.assign(1, DumpProcState::kInit);
+  dump_op_in_range.clear();
+  dp.SetOpDumpRange(model, op_ranges_error2);
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "a", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kStart);
+
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "b", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kStop);
+
+  EXPECT_EQ(dp.SetDumpFsmState(model, "", "a", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+  EXPECT_EQ(dump_fsm_state[0], DumpProcState::kError);
+
+  // kError3
+  std::vector<std::pair<std::string, std::string>> op_ranges_error3 = {{"a", "b"}};
+  dump_fsm_state.assign(2, DumpProcState::kInit);
+  dump_op_in_range.clear();
+  dp.SetOpDumpRange(model, op_ranges_error3);
+  EXPECT_NE(dp.SetDumpFsmState(model, "", "a", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
+
+  // kError4
+  std::vector<std::pair<std::string, std::string>> op_ranges_error4 = {{"a", "b"},{"c", "d"}};
+  dump_fsm_state.assign(1, DumpProcState::kInit);
+  dump_op_in_range.clear();
+  dp.SetOpDumpRange(model, op_ranges_error4);
+  EXPECT_NE(dp.SetDumpFsmState(model, "", "a", dump_fsm_state, dump_op_in_range), ge::SUCCESS);
 }
 }  // namespace ge

@@ -1569,6 +1569,122 @@ TEST_F(DavinciModelTest, davinci_model_execute_dumpok) {
   }
 }
 
+
+TEST_F(DavinciModelTest, davinci_model_execute_dumpok_with_op_range) {
+  const auto SetUnknownOpKernelForNoTiling = [](const ComputeGraph::Vistor<NodePtr> &all_nodes) {
+    GeTensorDesc tensor0(GeShape({1, -1, 224, 224}), FORMAT_NCHW, DT_INT64);
+    TensorUtils::SetSize(tensor0, 64);
+    AttrUtils::SetBool(tensor0, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+    AttrUtils::SetInt(tensor0, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 0);
+    std::vector<int64_t> max_shape_list = {1, 10, 224, 224};
+    AttrUtils::SetListInt(tensor0, ATTR_NAME_TENSOR_MAX_SHAPE, max_shape_list);
+
+    GeTensorDesc tensor1(GeShape({1, -1, 224, 224}), FORMAT_NCHW, DT_INT64);
+    TensorUtils::SetSize(tensor1, 64);
+    AttrUtils::SetBool(tensor1, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+    AttrUtils::SetInt(tensor1, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, 1024);
+    AttrUtils::SetListInt(tensor1, ATTR_NAME_TENSOR_MAX_SHAPE, max_shape_list);
+
+    for (const auto &node : all_nodes) {
+      const auto op_desc = node->GetOpDesc();
+      if (op_desc->GetType() == DATA) {
+        op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+        op_desc->UpdateOutputDesc(0, tensor0);
+        op_desc->SetOutputOffset({2048});
+        op_desc->SetWorkspace({});
+        op_desc->SetWorkspaceBytes({});
+      } else if (op_desc->GetType() == ADD) {
+        op_desc->SetOpKernelLibName("aicpu_ascend_kernel");//aicpu_ascend_kernel AIcoreEngine
+        op_desc->UpdateInputDesc(0, tensor0);
+        op_desc->UpdateOutputDesc(0, tensor1);
+        op_desc->SetInputOffset({0, 2048});
+        op_desc->SetOutputOffset({2112});
+        op_desc->SetWorkspace(vector<int64_t>{32});
+        std::vector<int64_t> tvm_workspace_memory_type = {ge::AicpuWorkSpaceType::CUST_LOG};
+        ge::AttrUtils::SetListInt(op_desc, ATTR_NAME_AICPU_WORKSPACE_TYPE, tvm_workspace_memory_type);
+        op_desc->SetWorkspaceBytes(vector<int64_t>{32});
+      } else if (op_desc->GetType() == HCOMREDUCE) {
+        op_desc->SetOpKernelLibName("ops_kernel_info_hccl");
+        op_desc->UpdateInputDesc(0, tensor0);
+        op_desc->UpdateOutputDesc(0, tensor1);
+        int32_t root_id = 0;
+        ge::AttrUtils::SetInt(op_desc, HCOM_ATTR_ROOT_RANK, root_id);
+        op_desc->SetInputOffset({2048});
+        op_desc->SetOutputOffset({2048});
+        op_desc->SetWorkspace({});
+        op_desc->SetWorkspaceBytes({});
+      } else {
+        op_desc->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+        op_desc->UpdateInputDesc(0, tensor1);
+        op_desc->SetInputOffset({2112});
+        op_desc->SetSrcName( { "add" } );
+        op_desc->SetSrcIndex({ 0 });
+      }
+    }
+  };
+
+  auto add = OP_CFG(ADD).Attr(ATTR_NAME_OP_NO_TILING, true);
+  auto hcom_reduce = OP_CFG(HCOMREDUCE).Attr(ATTR_NAME_OP_NO_TILING, true);
+  auto data1 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true);
+  auto data2 = OP_CFG(DATA).Attr(ATTR_NAME_OP_NO_TILING, true);
+  auto output = OP_CFG(NETOUTPUT).Attr(ATTR_NAME_OP_NO_TILING, true);
+  DEF_GRAPH(g1) {
+          CHAIN(NODE("data", data1)->EDGE(0, 0)->NODE("add", add));
+          CHAIN(NODE("data", data2)->EDGE(0, 0)->NODE("hcom_reduce", hcom_reduce));
+          CHAIN(NODE("hcom_reduce", hcom_reduce)->EDGE(0, 1)->NODE("add", add));
+          CHAIN(NODE("add", add)->EDGE(0, 0)->NODE("output", output));
+  };
+
+  auto graph = ToComputeGraph(g1);
+  SetUnknownOpKernelForNoTiling(graph->GetAllNodes());
+  EXPECT_NE(graph, nullptr);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  TBEKernelStore tbe_kernel_store;
+  CustAICPUKernelStore cpu_kernel_store;
+  InitKernelTaskDef_CUST_CPU(graph, *model_task_def, "add", cpu_kernel_store);
+  InitHcclTaskDef(graph, *model_task_def, "hcom_reduce", "HcomBroadcast");
+  InitEventTaskDef(graph, *model_task_def);
+  InitFusionTaskDef(graph, *model_task_def);
+  InitEndGraphDef(graph, *model_task_def, "output");
+  InitProfilerTaskDef(graph, *model_task_def);
+  InitModelExitTaskDef(graph, *model_task_def);
+
+  DumpProperties dump_properties;
+  dump_properties.SetDumpMode("all");
+  // model.om_name_ = "test";
+  std::vector<std::pair<std::string, std::string>> op_ranges = {{"add", "add"}, {"hcom_reduce","add"}};
+  dump_properties.SetOpDumpRange("test", op_ranges);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+  DumpManager::GetInstance().AddDumpProperties(0, dump_properties);
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  SetGeModelAttrs(ge_model);
+  EXPECT_NE(ge_model, nullptr);
+  ge_model->SetName("test");
+  {
+    GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+    ge_root_model->Initialize(graph);
+    auto flow_root_model = MakeShared<FlowModel>(graph);
+    flow_root_model->AddSubModel(ge_root_model);
+    ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
+
+    GraphId graph_id = 1001;
+    GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+    graph_node->SetFlowModel(flow_root_model);
+    graph_node->SetLoadFlag(true);
+    graph_node->SetAsync(true);
+
+    ModelExecutor model_executor;
+    EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+    model_executor.StartRunThread();
+    EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+    EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  }
+}
+
 TEST_F(DavinciModelTest, davinci_model_execute_exception_dumpok) {
   const auto SetUnknownOpKernelForNoTiling = [](const ComputeGraph::Vistor<NodePtr> &all_nodes) {
     GeTensorDesc tensor0(GeShape({1, -1, 224, 224}), FORMAT_NCHW, DT_INT64);

@@ -671,12 +671,41 @@ class DavinciModel {
     OpDebugUnRegister();
   }
 
+  void ResetDumpFsmState() {
+    dump_fsm_state_.clear();
+    size_t num = GetDumpProperties().GetDumpOpRangeSize(dump_model_name_, om_name_);
+    if (num > 0U) {
+      GELOGI("Model[%s] om name[%s] op range size[%zu].", dump_model_name_.c_str(), om_name_.c_str(), num);
+      dump_fsm_state_.resize(num, DumpProcState::kInit);
+    }
+
+    dump_op_in_range_.clear();
+  }
+
+  Status SetDumpFsmState(const std::string &op_name, const rtModelTaskType_t task_type) {
+    if (dump_fsm_state_.empty()) {
+      return SUCCESS;
+    }
+
+    bool is_update_dump_op_range = true;
+    if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+      is_update_dump_op_range = false;
+      GELOGW("op[%s] task type[%d] no support dump with op range", op_name.c_str(), static_cast<int32_t>(task_type));
+    }
+    return GetDumpProperties().SetDumpFsmState(
+      dump_model_name_, om_name_, op_name, dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range);
+  }
+
+  bool IsInDumpOpRange(const std::string &op_name) {
+    return (dump_op_in_range_.count(op_name) == 1U);
+  }
+
   bool OpNeedDump(const std::string &op_name) {
     if (GetDumpProperties().IsDumpWatcherModelEnable()) {
       return false;
     }
 
-    return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name);
+    return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name) || IsInDumpOpRange(op_name);
   }
 
   bool OpNeedSetDumpFlagOnWatcherModel(const std::string &op_name) const {
@@ -1715,6 +1744,9 @@ class DavinciModel {
   std::map<uint32_t, std::shared_ptr<MemoryBlockManager>> mem_type_to_allocator_;
 
   std::map<uint32_t, std::vector<ArgDesc>> tiling_sink_task_arg_descs_list_;
+
+  std::vector<DumpProcState> dump_fsm_state_;
+  std::unordered_set<std::string> dump_op_in_range_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_DAVINCI_MODEL_H_

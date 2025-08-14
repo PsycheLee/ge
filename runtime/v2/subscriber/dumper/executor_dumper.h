@@ -238,6 +238,12 @@ private:
   ge::Status DoStreamSyncAfterFftsTask(const Node *node);
   bool IsSingleOpScene() const;
 
+  ge::Status ResetDumpFsmState();
+  ge::Status SetDumpFsmState(const Node *node, const char *const node_type);
+  bool IsInDumpOpRange(const std::string &op_name) const {
+    return (dump_op_in_range_.count(op_name) == 1U);
+  }
+
 protected:
   std::unordered_map<std::string, ExceptionDumpUint> node_names_to_extra_units_{};  // key computer node name
   std::unordered_map<std::string, Node *> kernel_names_to_exe_nodes_{};
@@ -262,6 +268,8 @@ private:
   bool is_dumper_switch_reg_{false};
   uintptr_t global_step_addr_{0U};
   bool has_davinci_models_{false};
+  std::vector<ge::DumpProcState> dump_fsm_state_;
+  std::unordered_set<std::string> dump_op_in_range_;
 };
 }  // namespace gert
 #endif
