@@ -225,8 +225,7 @@ ge::Status VectorFuncPartitioner::InitClusters() {
     // init metadata.
     auto codegen_impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(codegen_impl, "Cannot find impl for ir type:[%s].", node->GetTypePtr());
-    // TTODO call support vf
-    cluster->meta_data_.enable_vf = ScheduleUtils::IsElewise(node);
+    cluster->meta_data_.enable_vf = codegen_impl->IsSupportVectorFunction();
     if (cluster->meta_data_.enable_vf) {
       cluster->meta_data_.ins_num = codegen_impl->GetInstNum();
       cluster->meta_data_.loop_axis = node->attr.sched.loop_axis;

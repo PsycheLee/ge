@@ -143,10 +143,8 @@ TEST_F(VfPartition, brc_abs) {
 
   ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
 
-  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
   VectorFuncPartitioner partitioner(graph);
   ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
-  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
 
   for (const auto &node : graph.GetAllNodes()) {
     if (node->GetType() == "VectorFunc") {
