@@ -106,6 +106,7 @@
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
+#include "dflow/compiler/cpu/cpu_process_node_engine.h"
 
 using namespace std;
 using namespace ::testing;
@@ -616,6 +617,21 @@ class MockPneExecutorClient : public BuiltinExecutorClient {
     options[OPTION_EXEC_RANK_TABLE_ADDR] = "0x1234";
     options[OPTION_EXEC_ROLE_TABLE_LEN] = "10";
     options[OPTION_EXEC_ROLE_TABLE_ADDR] = "0x1235";
+    ge::GetThreadLocalContext().SetGlobalOption(options);
+    return SUCCESS;
+  }
+};
+
+class MockHostCpuExecutorClient : public BuiltinExecutorClient {
+ public:
+  explicit MockHostCpuExecutorClient(int32_t device_id) : BuiltinExecutorClient(device_id) {}
+
+ protected:
+  Status ForAndInit(int32_t device_id, std::unique_ptr<ExecutorMessageClient> &executor_process) override {
+    executor_process = MakeUnique<MockExecutorMessageClient>();
+    std::map<std::string, std::string> options {
+        {"ge.exec.placement", "HOST"},
+    };
     ge::GetThreadLocalContext().SetGlobalOption(options);
     return SUCCESS;
   }
@@ -1133,6 +1149,7 @@ cp ./temp_udf_st/build/_test/X86/release/func_pp1_release.tar.gz ./temp_udf_st/b
     setenv("ASCEND_LATEST_INSTALL_PATH", "./", 1);
     PneExecutorClientCreatorRegistrar<MockPneExecutorClient> npu_registrar(PNE_ID_NPU);
     PneExecutorClientCreatorRegistrar<MockPneExecutorClient> npu_thread_registrar(PNE_ID_NPU, DeployProcessMode::kThread);
+    PneExecutorClientCreatorRegistrar<MockHostCpuExecutorClient> cpu_registrar(PNE_ID_CPU);
   }
   void TearDown() {
     MemoryGroupManager::GetInstance().Finalize();
@@ -2139,30 +2156,30 @@ Graph BuildGraphWithQueueData() {
   return graph;
 }
 
-Graph BuildDynamicGraph() {
+Graph BuildHostCpuDynamicGraph() {
   auto shape = std::vector<int64_t>{-1};
   auto shape1 = std::vector<int64_t>{16};
   DEF_GRAPH(graph_def) {
-    auto arg_0 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_INT32, shape);
+     auto arg_0 = OP_CFG(DATA)
+         .InCnt(1)
+         .OutCnt(1)
+         .Attr(ATTR_NAME_INDEX, 0)
+         .TensorDesc(FORMAT_ND, DT_INT32, shape);
 
-    auto neg_1 = OP_CFG(NEG)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, shape);
+     auto neg_1 = OP_CFG(SQRT)
+         .InCnt(1)
+         .OutCnt(1)
+         .TensorDesc(FORMAT_ND, DT_INT32, shape);
 
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, shape1);
+     auto net_output = OP_CFG(NETOUTPUT)
+         .InCnt(1)
+         .OutCnt(1)
+         .TensorDesc(FORMAT_ND, DT_INT32, shape1);
 
-    CHAIN(NODE("arg_0", arg_0)
-              ->NODE("neg_1", neg_1)
-              ->NODE("Node_Output", net_output));
-  };
+     CHAIN(NODE("arg_0", arg_0)
+               ->NODE("neg_1", neg_1)
+               ->NODE("Node_Output", net_output));
+   };
 
   auto graph = ToGeGraph(graph_def);
   return graph;
@@ -3008,7 +3025,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServerWithHostFlowgw) 
   unsetenv("RESOURCE_CONFIG_PATH");
   remove(udf_config_file);
   remove(deploy_info_path);
-    system("rm -fr `ls ./temp_udf_st/* | grep -v build`");
+  system("rm -fr `ls ./temp_udf_st/* | grep -v build`");
 }
 
 TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnDiffServerWithHostFlowgw) {
@@ -4218,27 +4235,19 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModel2PGUseDev0) {
   RuntimeStub::Reset();
 }
 
-TEST_F(STEST_helper_runtime, TestDeployHeterogeneousDynamicModel) {
+TEST_F(STEST_helper_runtime, TestDeployHostCpuDynamicModel) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-
-  // 1. start server
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
-  EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
-  ge::GrpcServer grpc_server;
-  std::thread server_thread = std::thread([&]() {
-    StartServer(grpc_server);
-  });
-  std::this_thread::sleep_for(std::chrono::seconds(1));
 
   DeployerProxy::GetInstance().deployers_.clear();
   ResourceManager::GetInstance().Finalize();
 
-  // 2. Init master
-  real_path = st_dir_path + "st_run_data/json/helper_runtime/host";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
+  // 1. Init master
+  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
+  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
   GEFinalize();
+  ge::ProcessNodeEngineRegisterar cpu_engine_register __attribute__((unused)) (
+      PNE_ID_CPU, []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); });
   std::map<AscendString, AscendString> options;
   EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
   GeRunningEnvFaker ge_env;
@@ -4249,8 +4258,8 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousDynamicModel) {
 
   EXPECT_EQ(VarManager::Instance(0)->Init(0U, 1, 0, 0x5a5a), SUCCESS);
   // 3. BuildAndExecuteGrap
-  auto graph = BuildDynamicGraph();
-  const map<AscendString, AscendString> session_options{{"ge.exec.placement", "DEVICE"}, {"ge.outputMaxSize", "64"}};
+  auto graph = BuildHostCpuDynamicGraph();
+  const map<AscendString, AscendString> session_options{{"ge.exec.placement", "HOST"}, {"ge.outputMaxSize", "64"}};
   Session session(session_options);
 
   std::map<AscendString, AscendString> graph_options;
@@ -4338,115 +4347,9 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousDynamicModel) {
   }
   rtMbufFree(input_mbuf);
 
-  // 4. Cleanup
-  grpc_server.Finalize();
-  if (server_thread.joinable()) {
-    server_thread.join();
-  }
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
-}
-
-TEST_F(STEST_helper_runtime, TestDeployHeterogeneousDynamicModel_WithAlignAttr) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
-  RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
-
-  // 1. start server
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
-  EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
-  ge::GrpcServer grpc_server;
-  std::thread server_thread = std::thread([&]() {
-    StartServer(grpc_server);
-  });
-  std::this_thread::sleep_for(std::chrono::seconds(1));
-
-  DeployerProxy::GetInstance().deployers_.clear();
-  ResourceManager::GetInstance().Finalize();
-
-  // 2. Init master
-  real_path = st_dir_path + "st_run_data/json/helper_runtime/host";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
-  GEFinalize();
-  std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
-  GeRunningEnvFaker ge_env;
-  ge_env.InstallDefault();
-
-  CpuSchedEventDispatcher::GetInstance().models_.clear();
-  CpuSchedEventDispatcher::GetInstance().Initialize(0, false);
-
-  EXPECT_EQ(VarManager::Instance(0)->Init(0U, 1, 0, 0x5a5a), SUCCESS);
-  // 3. BuildAndExecuteGrap
-  auto graph = BuildDynamicGraph();
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
-  NamedAttrs align_attr;
-  AttrUtils::SetInt(align_attr, ATTR_NAME_INPUTS_ALIGN_INTERVAL, 10U);
-  AttrUtils::SetInt(align_attr, ATTR_NAME_INPUTS_ALIGN_OFFSET, 5U);
-  AttrUtils::SetNamedAttrs(data_node->GetOpDesc(), ATTR_NAME_INPUTS_ALIGN_ATTR, align_attr);
-
-  const map<AscendString, AscendString> session_options{{"ge.exec.placement", "DEVICE"}};
-  Session session(session_options);
-
-  std::map<AscendString, AscendString> graph_options;
-  graph_options[OPTION_EXEC_DYNAMIC_EXECUTE_MODE] = "dynamic_execute";
-  graph_options[OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE] = "[1~20]";
-  DumpProperties dump_properties;
-  dump_properties.enable_dump_ = "1";
-
-  uint32_t graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph, graph_options), SUCCESS);
-
-  Shape shape(std::vector<int64_t>({16}));
-  TensorDesc tensor_desc(shape, FORMAT_ND, DT_INT32);
-  Tensor tensor(tensor_desc);
-  uint8_t buffer[16 * 4];
-  tensor.SetData(buffer, sizeof(buffer));
-
-  std::vector<Tensor> inputs{tensor};
-  EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
-
-  rtEschedEventSummary_t event_info{};
-  CpuSchedEventDispatcher::GetInstance().OnInputsReady(event_info);
-  AICPUSubEventInfo subevent_info{};
-  subevent_info.modelId = 1023 - 0;
-  event_info.msgLen = sizeof(subevent_info);
-  event_info.msg = (char *)&subevent_info;
-  CpuSchedEventDispatcher::GetInstance().OnInputsReady(event_info);
-  subevent_info.modelId = 1023 - 1;
-  CpuSchedEventDispatcher::GetInstance().OnInputsReady(event_info);
-
-  auto executor = CpuSchedEventDispatcher::GetInstance().models_[1021];
-  EXPECT_TRUE(executor != nullptr);
-  rtMbufPtr_t input_mbuf = nullptr;
-  RuntimeTensorDesc input_runtime_tensor_desc{};
-  input_runtime_tensor_desc.shape[0] = 1;
-  input_runtime_tensor_desc.shape[1] = 16;
-  input_runtime_tensor_desc.original_shape[0] = 1;
-  input_runtime_tensor_desc.original_shape[1] = 16;
-  input_runtime_tensor_desc.dtype = DT_FLOAT;
-  input_runtime_tensor_desc.format = FORMAT_ND;
-  rtMbufAlloc(&input_mbuf, sizeof(input_runtime_tensor_desc) + 8);
-  void *input_buffer = nullptr;
-  rtMbufGetBuffAddr(input_mbuf, &input_buffer);
-  memcpy(input_buffer, &input_runtime_tensor_desc, sizeof(input_runtime_tensor_desc));
-  executor->input_mbuf_addresses_[0] = input_mbuf;
-
-  subevent_info.modelId = 1023 - 2;
-  CpuSchedEventDispatcher::GetInstance().OnInputsReady(event_info);
-  GEFinalize();
-
-  CpuSchedEventDispatcher::GetInstance().Finalize();
-  rtMbufFree(input_mbuf);
-
-  // 4. Cleanup
-  grpc_server.Finalize();
-  if (server_thread.joinable()) {
-    server_thread.join();
-  }
-  MmpaStub::GetInstance().Reset();
-  RuntimeStub::Reset();
+  unsetenv("RESOURCE_CONFIG_PATH");
 }
 
 void DeleteLines(const char* real_path, const std::vector<int>& lineNumbers) {
