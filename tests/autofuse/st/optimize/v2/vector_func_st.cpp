@@ -496,4 +496,125 @@ TEST_F(VectorFuncSt, cast_bit_with) {
       asc_graphs);
   EXPECT_EQ(asc_graphs.size(), 2UL);
 }
+
+TEST_F(VectorFuncSt, cycle_bugfix) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(999);
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(1);
+  data1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load0.attr.sched.axis = {z0.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.axis = {z0.id};
+  *load0.y.repeats = {s0};
+  *load0.y.strides = {One};
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load1.attr.sched.axis = {z0.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id};
+  *load1.y.repeats = {s0};
+  *load1.y.strides = {One};
+
+  ge::ascir_op::Exp exp("exp");
+  exp.x = load1.y;
+  exp.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  exp.attr.sched.axis = {z0.id};
+  exp.y.dtype = ge::DT_FLOAT;
+  *exp.y.axis = {z0.id};
+  *exp.y.repeats = {s0};
+  *exp.y.strides = {One};
+
+  ge::ascir_op::Sub sub("sub");
+  sub.x1 = load0.y;
+  sub.x2 = exp.y;
+  sub.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  sub.attr.sched.axis = {z0.id};
+  sub.y.dtype = ge::DT_FLOAT;
+  *sub.y.axis = {z0.id};
+  *sub.y.repeats = {s0};
+  *sub.y.strides = {One};
+
+  ge::ascir_op::Relu relu("relu");
+  relu.x = sub.y;
+  relu.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  relu.attr.sched.axis = {z0.id};
+  relu.y.dtype = ge::DT_FLOAT;
+  *relu.y.axis = {z0.id};
+  *relu.y.repeats = {s0};
+  *relu.y.strides = {One};
+
+  ge::ascir_op::Mul mul("mul");
+  mul.x1 = sub.y;
+  mul.x2 = exp.y;
+  mul.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  mul.attr.sched.axis = {z0.id};
+  mul.y.dtype = ge::DT_FLOAT;
+  *mul.y.axis = {z0.id};
+  *mul.y.repeats = {s0};
+  *mul.y.strides = {One};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = mul.y;
+  abs.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs.attr.sched.axis = {z0.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id};
+  *abs.y.repeats = {s0};
+  *abs.y.strides = {One};
+
+  ge::ascir_op::Add add("add");
+  add.x1 = relu.y;
+  add.x2 = abs.y;
+  add.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add.attr.sched.axis = {z0.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.axis = {z0.id};
+  *add.y.repeats = {s0};
+  *add.y.strides = {One};
+
+  ge::ascir_op::Store store("store");
+  store.x = add.y;
+  store.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store.attr.sched.axis = {z0.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id};
+  *store.y.repeats = {s0};
+  *store.y.strides = {One};
+
+  Output out("out");
+  out.x = store.y;
+  out.attr.api.compute_type = ComputeType::kComputeInvalid;
+  out.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  out.y.dtype = ge::DT_FLOAT;
+  out.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  std::vector<ge::AscGraph> asc_graphs;
+  fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllSubGraphs(
+      asc_graphs);
+  EXPECT_EQ(asc_graphs.size(), 2UL);
+}
+
 }  // namespace optimize

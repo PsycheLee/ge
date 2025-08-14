@@ -395,11 +395,12 @@ ge::Status VectorFuncPartitioner::AddInputDataAnchors(
   return ge::SUCCESS;
 }
 
-ge::Status VectorFuncPartitioner::AddOutputDataAnchors(const ClusterPtr &cluster, const ge::NodePtr &node,
-                                                       std::vector<ge::OutDataAnchorPtr> &out_anchors) {
+ge::Status VectorFuncPartitioner::AddOutputDataAnchors(
+    const ClusterPtr &cluster, const ge::NodePtr &node,
+    std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> &out_data_to_peer_in_anchors) {
   for (const auto &anchor : node->GetAllOutDataAnchors()) {
     GE_ASSERT_NOTNULL(anchor);
-    const auto &peer_in_anchors = anchor->GetPeerInDataAnchorsPtr();
+    const auto &peer_in_anchors = anchor->GetPeerInDataAnchors();
     for (const auto &peer_in_anchor : peer_in_anchors) {
       GE_ASSERT_NOTNULL(peer_in_anchor);
       auto peer_out_node = peer_in_anchor->GetOwnerNode();
@@ -407,8 +408,7 @@ ge::Status VectorFuncPartitioner::AddOutputDataAnchors(const ClusterPtr &cluster
       ClusterPtr dst_cluster = cluster_dict_.GetNodeCluster(peer_out_node);
       GE_ASSERT_NOTNULL(dst_cluster, "Cannot find cluster for node [%s]", peer_out_node->GetNamePtr());
       if (dst_cluster->Id() != cluster->Id()) {
-        out_anchors.push_back(anchor);
-        break;
+        out_data_to_peer_in_anchors[anchor].push_back(peer_in_anchor);
       }
     }
   }
@@ -482,8 +482,8 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
                                                 ge::ascir_op::VectorFunc &vf_op) {
   auto vf_ge_graph = ge::AscGraphUtils::GetComputeGraph(vf_graph);
   GE_ASSERT_NOTNULL(vf_ge_graph);
-  std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> out_data_to_peer_in_anchors;
-  std::vector<ge::OutDataAnchorPtr> out_data_anchors;
+  std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> load_to_peer_in_anchors;
+  std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> store_to_peed_in_anchors;
   // move node to subgraph
   for (const auto &node : cluster->Nodes()) {
     GE_ASSERT_NOTNULL(node);
@@ -497,17 +497,17 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
 
   for (const auto &node : cluster->Nodes()) {
     GE_ASSERT_NOTNULL(node);
-    GE_ASSERT_SUCCESS(AddInputDataAnchors(node, out_data_to_peer_in_anchors));
-    GE_ASSERT_SUCCESS(AddOutputDataAnchors(cluster, node, out_data_anchors));
+    GE_ASSERT_SUCCESS(AddInputDataAnchors(node, load_to_peer_in_anchors));
+    GE_ASSERT_SUCCESS(AddOutputDataAnchors(cluster, node, store_to_peed_in_anchors));
   }
 
-  vf_op.InstanceOutputy(out_data_anchors.size());
+  vf_op.InstanceOutputy(store_to_peed_in_anchors.size());
   std::vector<ge::AscOpOutput> outputs;
   std::vector<ge::Operator> ops;
-  outputs.reserve(out_data_to_peer_in_anchors.size());
-  ops.reserve(out_data_to_peer_in_anchors.size());
+  outputs.reserve(load_to_peer_in_anchors.size());
+  ops.reserve(load_to_peer_in_anchors.size());
   size_t parent_in_idx = 0UL;
-  for (auto &iter : out_data_to_peer_in_anchors) {
+  for (auto &iter : load_to_peer_in_anchors) {
     auto out_anchor = iter.first;
     GE_ASSERT_SUCCESS(InsertDataAndLoadNode(vf_graph, out_anchor, iter.second, parent_in_idx));
     ops.push_back(ge::OpDescUtils::CreateOperatorFromNode(out_anchor->GetOwnerNode()));
@@ -526,13 +526,14 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
                     impl_graph_.GetName().c_str());
 
   int64_t parent_out_idx = 0;
-  for (const auto &out_anchor : out_data_anchors) {
+  for (const auto &iter : store_to_peed_in_anchors) {
+    const auto &out_anchor = iter.first;
     GE_ASSERT_NOTNULL(out_anchor);
     auto pre_node = std::dynamic_pointer_cast<ge::AscNode>(out_anchor->GetOwnerNode());
     GE_ASSERT_NOTNULL(pre_node);
     vf_node->attr = pre_node->attr;
     vf_node->outputs[parent_out_idx].attr = pre_node->outputs[out_anchor->GetIdx()].attr;
-    for (const auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    for (const auto &in_anchor : iter.second) {
       GE_ASSERT_NOTNULL(in_anchor);
       // remove old
       GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(out_anchor, in_anchor));
