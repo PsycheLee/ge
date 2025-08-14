@@ -278,17 +278,16 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
   LocalTensor<half> all_one_buf = KernelUtils::NewTensor<half>(tmp_buf, 0, KernelUtils::RptSize<half>());
   Duplicate(all_one_buf, (half)1.0f, KernelUtils::RptSize<half>());
 
-  LocalTensor<int32_t> sub_res_buf =
-      KernelUtils::NewTensor<int32_t>(tmp_buf, ONE_REPEAT_BYTE_SIZE, ONE_REPEAT_BYTE_SIZE * first_axis);
+  LocalTensor<int32_t> sub_res_buf = KernelUtils::NewTensor<int32_t>(
+      tmp_buf, ONE_REPEAT_BYTE_SIZE, ONE_REPEAT_BYTE_SIZE * first_axis / sizeof(int32_t));
   LocalTensor<int64_t> sub_res_64_buf = sub_res_buf.ReinterpretCast<int64_t>();
   LocalTensor<uint8_t> sub_res_reuse_buf = sub_res_buf.template ReinterpretCast<uint8_t>();
-  LocalTensor<float> cast_res_buf = KernelUtils::NewTensor<float>(tmp_buf, ONE_REPEAT_BYTE_SIZE * (1 + first_axis),
-                                                                  ONE_REPEAT_BYTE_SIZE * first_axis);
+  LocalTensor<float> cast_res_buf = KernelUtils::NewTensor<float>(
+      tmp_buf, ONE_REPEAT_BYTE_SIZE * (1 + first_axis), ONE_REPEAT_BYTE_SIZE * first_axis / sizeof(float));
   LocalTensor<uint8_t> cmp_res_buf = KernelUtils::NewTensor<uint8_t>(sub_res_reuse_buf, 0,
                                                                      (ONE_REPEAT_BYTE_SIZE * first_axis) / 8);
-  LocalTensor<half> sel_res_buf =
-      KernelUtils::NewTensor<half>(sub_res_reuse_buf, (ONE_REPEAT_BYTE_SIZE * first_axis) / 8, ONE_REPEAT_BYTE_SIZE *
-                                   first_axis);
+  LocalTensor<half> sel_res_buf = KernelUtils::NewTensor<half>(
+      sub_res_reuse_buf, (ONE_REPEAT_BYTE_SIZE * first_axis) / 8, ONE_REPEAT_BYTE_SIZE * first_axis / sizeof(half));
 
   constexpr uint32_t elem_in_one_repeat = ONE_REPEAT_BYTE_SIZE / sizeof(int64_t);
 

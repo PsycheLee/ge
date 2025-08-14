@@ -3074,10 +3074,7 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGrap
   std::string tmp;
 
   ss << this->tpipe.Define() << std::endl;
-  ss << std::endl;
 
-  ss << this->tpipe.TmpBufAlloc(graph) << std::endl;
-  ss << std::endl;
   if (!this->pre_api_extract_dup.empty()) {
     ss << this->tpipe.GenDuplicateBufAlloc(this->pre_api_extract_dup) << std::endl;
   }
@@ -3087,7 +3084,9 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGrap
 
   GE_CHK_STATUS_RET(this->tpipe.LocalTensorQueBufAlloc(tmp), "Codegen alloc local tensor que buf failed");
   ss << tmp;
+  ss << std::endl;
 
+  ss << this->tpipe.TmpBufAlloc(graph) << std::endl;
   ss << std::endl;
 
   result = ss.str();
