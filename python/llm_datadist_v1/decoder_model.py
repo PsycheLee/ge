@@ -12,14 +12,24 @@
 
 from typing import List, Dict, Tuple, Union
 
-from llm_datadist.configs import LLMReq
-from llm_datadist.status import LLMStatusCode, raise_if_false, raise_if_true
-from llm_datadist.utils import log
-from llm_datadist.v2.kv_cache_manager import KvCacheManager
-from llm_datadist.v2.llm_types import ModelRunner, CacheKey, KvCache, CacheDesc
-from llm_datadist.v2.llm_utils import CacheDescParser, clone_cache_desc, calc_tensor_size, is_invalid_id, get_req_desc, \
+
+try:
+    from llm_datadist.configs import LLMReq
+    from llm_datadist.status import LLMStatusCode, raise_if_false, raise_if_true
+    from llm_datadist.utils import log
+    from llm_datadist.v2.llm_types import ModelRunner, CacheKey, KvCache, CacheDesc
+    from llm_datadist.v2.llm_utils import CacheDescParser, clone_cache_desc, calc_tensor_size, is_invalid_id, get_req_desc, \
     is_valid_id
-from llm_datadist.v2.offline_model_runner import OfflineModelRunner, SwitchableOfflineModelRunner
+except ModuleNotFoundError:
+    from llm_datadist_v1.configs import LLMReq
+    from llm_datadist_v1.status import LLMStatusCode, raise_if_false, raise_if_true
+    from llm_datadist_v1.utils import log
+    from llm_datadist_v1.llm_types import ModelRunner, CacheKey, KvCache, CacheDesc
+    from llm_datadist_v1.llm_utils import CacheDescParser, clone_cache_desc, calc_tensor_size, is_invalid_id, get_req_desc, \
+    is_valid_id
+
+from llm_datadist_v1.kv_cache_manager import KvCacheManager
+from llm_datadist_v1.offline_model_runner import OfflineModelRunner, SwitchableOfflineModelRunner
 
 
 class DecoderModel(object):

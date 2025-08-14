@@ -11,11 +11,18 @@
 # ======================================================================================================================
 
 import threading
-from typing import List, Dict
-from llm_datadist.utils import log
-from llm_datadist.status import raise_if_false, LLMStatusCode
-from llm_datadist.configs import LLMReq
-from llm_datadist.v2.llm_types import CapacityState
+from typing import List
+
+try:
+    from llm_datadist.utils import log
+    from llm_datadist.status import raise_if_false, LLMStatusCode
+    from llm_datadist.configs import LLMReq
+    from llm_datadist.v2.llm_types import CapacityState
+except ModuleNotFoundError:
+    from llm_datadist_v1.utils import log
+    from llm_datadist_v1.status import raise_if_false, LLMStatusCode
+    from llm_datadist_v1.configs import LLMReq
+    from llm_datadist_v1.llm_types import CapacityState
 
 __all__ = ['RequestGroup', 'LogicalTokenSize', 'TokenManager']
 

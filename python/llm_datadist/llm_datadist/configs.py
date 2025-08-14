@@ -13,7 +13,7 @@
 import json
 import socket
 from enum import Enum
-from typing import List, Tuple, Union, Optional
+from typing import List, Tuple, Union
 
 from .data_type import DataType
 from .utils.utils import check_isinstance, check_dict, check_uint64, check_int32, check_uint32, check_uint16

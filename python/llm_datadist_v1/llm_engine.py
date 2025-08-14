@@ -12,11 +12,20 @@
 
 from typing import Union, List, Tuple, Dict
 from . import llm_wrapper
-from .status import LLMStatusCode, code_2_status, Status, handle_llm_status, raise_if_false
+
+try:
+    from llm_datadist.status import LLMStatusCode, code_2_status, Status, handle_llm_status, raise_if_false
+    from llm_datadist.configs import LLMRole, LLMClusterInfo, LLMReq, LLMModelStatus, LLMEngineStatus
+    from llm_datadist.utils import log
+    from llm_datadist.utils.utils import check_isinstance, check_dict
+except ModuleNotFoundError:
+    from .status import LLMStatusCode, code_2_status, Status, handle_llm_status, raise_if_false
+    from .configs import LLMRole, LLMClusterInfo, LLMReq, LLMModelStatus, LLMEngineStatus
+    from .utils import log
+    from .utils.utils import check_isinstance, check_dict
+
 from .tensor import Tensor
-from .configs import LLMRole, LLMClusterInfo, LLMReq, LLMModelStatus, LLMEngineStatus
-from .utils import log
-from .utils.utils import check_isinstance, check_dict
+
 
 
 def _llm_req_str(llm_req: LLMReq):
