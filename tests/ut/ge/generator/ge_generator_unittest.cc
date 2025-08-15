@@ -245,16 +245,6 @@ TEST_F(UtestGeGenerator, test_graph_manager) {
   EXPECT_EQ(graph_manager.ConvertGraphToFile(root_graph, graph_partitioner, "./"), GRAPH_SUCCESS);
 }
 
-TEST_F(UtestGeGenerator, test_set_model_name) {
-  GeGenerator generator;
-  generator.Initialize({});
-  GeRootModelPtr ge_root_model = std::make_shared<GeRootModel>();
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(ComputeGraph("graph"));
-  (void)AttrUtils::SetBool(graph, "_dynamic_shape_partitioned", true);
-  ge_root_model->root_graph_ = std::move(graph);
-  EXPECT_EQ(generator.SetModelNameForDump(ge_root_model), SUCCESS);
-}
-
 TEST_F(UtestGeGenerator, test_remove_const) {
   GeGenerator generator;
   GeTensorDesc tensor_desc;
@@ -960,7 +950,7 @@ TEST_F(UtestGeGenerator, GenerateFlowModelSetOmSysInfo_fail) {
   AttrUtils::GetStr(*ge_model, "arch_type", arch_type);
   EXPECT_EQ(soc_version, "invalid_version");
   EXPECT_EQ(arch_type, "");
-
+  EXPECT_STREQ(ge_model->GetName().c_str(), compute_graph->GetName().c_str());
   EXPECT_EQ(instance.Finalize(), SUCCESS);
   FinalizeGeLib();
   ge::GEThreadLocalContext().SetGraphOption(back_up);

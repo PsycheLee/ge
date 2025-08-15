@@ -617,6 +617,7 @@ Status GeGenerator::SetModelNameForDump(const GeRootModelPtr &ge_root_model) {
                       ge_root_model->GetModelId());
     return FAILED;
   }
+  GE_CHECK_NOTNULL(ge_root_model->GetRootGraph());
   GeModelPtr model_root = nullptr;
   if (is_unknown_shape) {
     model_root = MakeShared<GeModel>();
@@ -624,22 +625,12 @@ Status GeGenerator::SetModelNameForDump(const GeRootModelPtr &ge_root_model) {
     model_root->SetGraph(ge_root_model->GetRootGraph());
     ge_root_model->SetSubgraphInstanceNameToModel(ge_root_model->GetRootGraph()->GetName(), model_root);
   }
-
-  ModelHelper model_helper;
-  std::string model_name;
-  GE_CHECK_NOTNULL(ge_root_model->GetRootGraph());
-  Status name_ret = model_helper.GetModelNameFromMergedGraphName(ge_root_model->GetRootGraph(),
-                                                                 model_name);
-  if (name_ret != SUCCESS) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10000", {"parameter"}, {"output"});
-    GELOGE(FAILED, "[Check][GetModelNameStep]Get model_name failed. Param --output is invalid, root graph name: %s",
-           ge_root_model->GetRootGraph()->GetName().c_str());
-    return PARAM_INVALID;
-  }
+  const auto model_name = ge_root_model->GetRootGraph()->GetName();
   std::map<std::string, GeModelPtr> name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
   GeModelPtr &ge_model = name_to_ge_model[ge_root_model->GetRootGraph()->GetName()];
   GE_CHECK_NOTNULL(ge_model);
   ge_model->SetName(model_name);
+  GELOGI("Model name is set from the root graph name %s", model_name.c_str());
   return SUCCESS;
 }
 
