@@ -10,6 +10,9 @@
 #include "swap_impl.h"
 #include "common/llm_thread_pool.h"
 #include "common/ge_common/debug/log.h"
+#include "acl/acl.h"
+// for rtMemcpyEx & rtMemcpyAsyncWithoutCheckKind
+#include "runtime/rt.h"
 
 namespace llm {
 namespace {
@@ -25,8 +28,8 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
   GE_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(block_mapping, ordered_block_mapping));
   const auto start = std::chrono::steady_clock::now();
   LLMThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum);
-  rtContext_t rt_context = nullptr;
-  LLM_CHK_ACL_RET(rtCtxGetCurrent(&rt_context));
+  aclrtContext rt_context = nullptr;
+  LLM_CHK_ACL_RET(aclrtGetCurrentContext(&rt_context));
   std::vector<std::future<ge::Status>> rets;
   std::atomic<size_t> rt_copy_time{0UL};
   for (size_t i = 0U; i < src_addrs.size(); ++i) {
@@ -34,7 +37,7 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
     auto dst_addr = dst_addrs[i];
     std::future<ge::Status> f = swap_out_pool.commit([src_addr, dst_addr, &ordered_block_mapping, &block_size,
                                                       &rt_context, &rt_copy_time, &copy_info]() -> ge::Status {
-      LLM_CHK_ACL_RET(rtCtxSetCurrent(rt_context));
+      LLM_CHK_ACL_RET(aclrtSetCurrentContext(rt_context));
       for (const auto &ordered_block : ordered_block_mapping) {
         const int64_t src_index = ordered_block.front().first;
         const int64_t dst_index = ordered_block.front().second;
@@ -76,8 +79,8 @@ ge::Status SwapImpl::SwapBlocksV2(const Cache &src, const Cache &dst, const uint
   const auto &dst_addrs = dst.per_device_tensor_addrs;
   GELOGI("Begin swap blocks, cache num:%zu, swap block num:%zu, swap type:%u", src_addrs.front().size(),
          block_mapping.size(), type);
-  LLM_CHK_ACL_RET(rtSetDevice(device_id_));
-  GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
+  LLM_CHK_ACL_RET(aclrtSetDevice(device_id_));
+  GE_MAKE_GUARD(reset_device, [this]() { LLM_CHK_ACL(aclrtResetDevice(device_id_)); });
   rtMemcpyKind_t kind = (type == kSwapOut) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_HOST_TO_DEVICE;
   GE_CHK_STATUS_RET(
       SwapBlocks(src_addrs.front(), dst_addrs.front(), block_size, block_mapping, CopyInfo{CopyType::kMemcpy, kind}),

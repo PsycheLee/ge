@@ -64,9 +64,9 @@ ge::Status LinkEntity::Initialize() {
   GELOGI("HcclCommPrepare success, cost=%ld ms.", cost);
 
   // create stream
-  rtStream_t stream = nullptr;
+  aclrtStream stream = nullptr;
   GE_ASSERT_RT_OK(
-      rtStreamCreateWithFlags(&stream, RT_STREAM_PRIORITY_DEFAULT, RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC));
+      aclrtCreateStreamWithConfig(&stream, 0, ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
   SetStream(stream);
   GE_DISMISS_GUARD(fail_guard);
   return ge::SUCCESS;
@@ -75,9 +75,9 @@ ge::Status LinkEntity::Initialize() {
 ge::Status LinkEntity::Finalize() {
   auto ret = ge::SUCCESS;
   if (GetStream() != nullptr) {
-    rtError_t rt_ret = rtStreamAbort(GetStream());
-    GELOGI("Call rtStreamAbort ret:%d.", ret);
-    ret = rt_ret != RT_ERROR_NONE ? ge::LLM_UNLINK_FAILED : ret;
+    aclError rt_ret = aclrtStreamAbort(GetStream());
+    GELOGI("Call aclrtStreamAbort ret:%d.", ret);
+    ret = rt_ret != ACL_ERROR_NONE ? ge::LLM_UNLINK_FAILED : ret;
   }
 
   for (auto reg_handle : entity_info_.register_mem_handles) {
@@ -90,9 +90,9 @@ ge::Status LinkEntity::Finalize() {
   hccl_ret = HcclAdapter::GetInstance().HcclCommDestroy(entity_info_.comm);
   ret = hccl_ret != HcclResult::HCCL_SUCCESS ? ge::LLM_UNLINK_FAILED : ret;
   if (GetStream() != nullptr) {
-    rtError_t rt_ret = rtStreamDestroy(GetStream());
-    GELOGI("Call rtStreamDestroy ret:%d.", ret);
-    ret = rt_ret != RT_ERROR_NONE ? ge::LLM_UNLINK_FAILED : ret;
+    aclError rt_ret = aclrtDestroyStream(GetStream());
+    GELOGI("Call aclrtDestroyStream ret:%d.", ret);
+    ret = rt_ret != ACL_ERROR_NONE ? ge::LLM_UNLINK_FAILED : ret;
   }
   return ret;
 }

@@ -306,9 +306,10 @@ TEST_F(LlmDataDistSTest, TestAutoLocalCommResA2) {
    public:
     rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) override {
       (void)strcpy_s(version, maxLen, "Ascend910B1");
-      return RT_ERROR_NONE;
+      return ACL_ERROR_NONE;
     }
   };
+  // mock override rtGetSocVersion, so using RuntimeStub
   ge::RuntimeStub::SetInstance(std::make_shared<AutoCommResV1RuntimeMock>());
   LlmDataDist llm_datadist_p(1U, LlmRole::kPrompt);
   std::map<AscendString, AscendString> options_p;

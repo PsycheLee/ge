@@ -11,6 +11,7 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_SWAP_IMPL_H_
 
 #include "common/llm_utils.h"
+// for rtMemcpyEx
 #include "runtime/rt.h"
 
 namespace llm {

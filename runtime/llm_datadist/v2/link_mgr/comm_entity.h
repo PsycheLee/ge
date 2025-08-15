@@ -13,7 +13,7 @@
 #include <vector>
 #include <list>
 
-#include "runtime/rt.h"
+#include "acl/acl.h"
 
 #include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api_types.h"
@@ -68,10 +68,10 @@ class CommEntity {
 
   void *GetReq();
   void *GetResp();
-  rtStream_t GetStream() const;
-  void SetStream(rtStream_t stream);
-  rtContext_t GetCurrentContext() const;
-  void SetContext(rtContext_t context);
+  aclrtStream GetStream() const;
+  void SetStream(aclrtStream stream);
+  aclrtContext GetCurrentContext() const;
+  void SetContext(aclrtContext context);
   uint64_t GetClusterId() const;
   uint64_t GetCommId() const;
   std::vector<HcclMemDesc> &GetMemDescs();
@@ -87,12 +87,12 @@ class CommEntity {
   void MarkEntityIdle();
   void SetHostMemPool(LlmMemPool *host_mem_pool);
   LlmMemPool *GetHostMemPool() const;
-  ge::Status BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream = nullptr);
-  ge::Status BatchGetAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream = nullptr);
-  SendStatisticInfo &GetSendStatisticInfo(rtStream_t stream = nullptr);
+  ge::Status BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, aclrtStream stream = nullptr);
+  ge::Status BatchGetAsync(std::vector<HcclOneSideOpDesc> &op_descs, aclrtStream stream = nullptr);
+  SendStatisticInfo &GetSendStatisticInfo(aclrtStream stream = nullptr);
   RecvStatisticInfo &GetRecvStatisticInfo();
   void Dump() const;
-  ge::Status SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream);
+  ge::Status SendRequest(const FillRequestFunc &fill_request_func, aclrtStream stream);
   ge::Status SendResponse(const FillResponseFunc &fill_response_func);
   ge::Status SendResponse(ge::Status status);
   ge::Status GetResponse(const ResponseInfo *&response_info,
@@ -125,8 +125,8 @@ class CommEntity {
   uint64_t local_cluster_id_;
   uint32_t local_rank_id_;
   std::string desc_;
-  rtStream_t stream_;
-  rtContext_t rt_context_{nullptr};
+  aclrtStream stream_;
+  aclrtContext rt_context_{nullptr};
   EntityInfo info_{};
   void *req_ = nullptr;
   void *transfer_buffer_ = nullptr;
@@ -138,7 +138,7 @@ class CommEntity {
   CacheManager *cache_manager_{};
   LlmMemPool *host_mem_pool_{};
   std::mutex info_mutex_;
-  std::map<rtStream_t, SendStatisticInfo> send_statistic_infos_;
+  std::map<aclrtStream, SendStatisticInfo> send_statistic_infos_;
   RecvStatisticInfo recv_statistic_info_;
   std::unique_ptr<DataTransferJob> data_transfer_job_;
   std::chrono::steady_clock::time_point timeout_point_;
@@ -149,7 +149,7 @@ class CommEntity {
 
 class BufferedSender {
  public:
-  void Initialize(CommEntity &comm_entity, rtStream_t stream = nullptr, bool put_or_get = true);
+  void Initialize(CommEntity &comm_entity, aclrtStream stream = nullptr, bool put_or_get = true);
 
   ge::Status Put(void *local_addr, void *remote_addr, size_t size, bool flush = false);
 
@@ -158,7 +158,7 @@ class BufferedSender {
  private:
   std::vector<HcclOneSideOpDesc> op_descs_;
   CommEntity *comm_entity_ = nullptr;
-  rtStream_t stream_ = nullptr;
+  aclrtStream stream_ = nullptr;
   bool put_or_get_ = true;
 };
 }  // namespace llm

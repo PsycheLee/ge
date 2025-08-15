@@ -128,7 +128,7 @@ ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMe
 ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) const {
   GELOGI("Start call DestroyRes");
   ge::Status unlink_ret = ge::SUCCESS;
-  GE_CHK_BOOL_EXEC(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
+  GE_CHK_BOOL_EXEC(aclrtSetCurrentContext(rt_context_) == ACL_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
   for (const auto &entity : comm_entities) {
     std::lock_guard<std::mutex> pull_lock(entity->GetPullMutex());
     std::lock_guard<std::mutex> process_lock(entity->GetProcessMutex());
@@ -145,12 +145,12 @@ ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &co
       GE_CHK_BOOL_EXEC(ret == HcclResult::HCCL_SUCCESS, unlink_ret = ge::LLM_UNLINK_FAILED);
     }
     if (entity->GetStream() != nullptr) {
-      rtError_t ret = rtStreamAbort(entity->GetStream());
-      GELOGI("Call rtStreamAbort ret:%d", ret);
-      GE_CHK_BOOL_EXEC(ret == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
-      ret = rtStreamDestroy(entity->GetStream());
-      GELOGI("Call rtStreamDestroy ret:%d", ret);
-      GE_CHK_BOOL_EXEC(ret == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
+      aclError ret = aclrtStreamAbort(entity->GetStream());
+      GELOGI("Call aclrtStreamAbort ret:%d", ret);
+      GE_CHK_BOOL_EXEC(ret == ACL_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
+      ret = aclrtDestroyStream(entity->GetStream());
+      GELOGI("Call aclrtDestroyStream ret:%d", ret);
+      GE_CHK_BOOL_EXEC(ret == ACL_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
     }
     entity->MarkEntityDestroyed();
   }
@@ -191,7 +191,7 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
   }
   GEEVENT("Begin to prepare memory for clusters[%s], ranks[%s].", ToString(cluster_ids).c_str(),
           ToString(rank_ids).c_str());
-  GE_ASSERT_RT_OK(rtCtxSetCurrent(rt_context_));
+  GE_ASSERT_RT_OK(aclrtSetCurrentContext(rt_context_));
   auto local_rank_id = req.cluster2rank[cluster_id_];
   for (auto &iter : req.cluster2rank) {
     if (iter.first != cluster_id_) {
@@ -204,9 +204,9 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
       entity->SetCacheManager(cache_manager_);
       GE_CHK_STATUS_RET(entity->Initialize(remote_cache_accessible_, false));
       // create stream
-      rtStream_t stream = nullptr;
+      aclrtStream stream = nullptr;
       GE_ASSERT_RT_OK(
-          rtStreamCreateWithFlags(&stream, RT_STREAM_PRIORITY_DEFAULT, RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC));
+          aclrtCreateStreamWithConfig(&stream, 0, ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
       entity->SetStream(stream);
       entity->SetContext(rt_context_);
       // prepare mem
@@ -250,14 +250,14 @@ void CommLinkManager::Finalize() {
   }
   thread_pool_.Destroy();
   if (device_id_ != -1) {
-    (void)rtDeviceReset(device_id_);
+    (void)aclrtResetDevice(device_id_);
   }
 }
 
 ge::Status CommLinkManager::Initialize(int32_t device_id, const std::map<ge::AscendString, ge::AscendString> &options) {
-  GE_ASSERT_RT_OK(rtSetDevice(device_id));
+  GE_ASSERT_RT_OK(aclrtSetDevice(device_id));
   device_id_ = device_id;
-  GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
+  GE_ASSERT_RT_OK(aclrtGetCurrentContext(&rt_context_));
   const auto it = options.find(LLM_OPTION_RDMA_TRAFFIC_CLASS);
   if (it != options.end()) {
     GE_CHK_STATUS_RET(LLMUtils::ToNumber(it->second.GetString(), rdmaTrafficClass_), "llm.RdmaTrafficClass is invalid, value = %s",
@@ -289,7 +289,7 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
                            "Link num is over limit:%u.", kMaxLinkNum);
   }
   auto local_rank = cluster2rank.at(cluster_id_);
-  GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_UNLINK_FAILED,
+  GE_CHK_BOOL_RET_STATUS(aclrtSetCurrentContext(rt_context_) == ACL_ERROR_NONE, ge::LLM_UNLINK_FAILED,
                          "Set runtime context failed.");
   HcclComm comm;
   HcclCommConfig config{};

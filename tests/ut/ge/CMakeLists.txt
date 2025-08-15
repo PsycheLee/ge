@@ -2131,6 +2131,7 @@ target_include_directories(ut_libge_helper_utest PRIVATE
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/heterogeneous/
         ${AIR_CODE_DIR}/tests/depends/runtime/src
+        ${AIR_CODE_DIR}/tests/depends/ascendcl/src
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${ASCEND_INSTALL_PATH}/include
         ${ASCGEN_DIR}/inc
@@ -2304,6 +2305,7 @@ target_link_libraries(ut_llm_engine_utest
         msprof_headers
         datagw_headers
         ascend_hal_headers
+        ascendcl_headers
         flow_graph
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
