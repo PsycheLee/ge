@@ -641,22 +641,13 @@ TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos) {
   DavinciModel model(0, nullptr);
   ModelHelper model_helper;
   model_helper.HandleDeviceInfo(model.platform_infos_);
+
   EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
   void *cust_platform_infos_addr = nullptr;
-  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr, nullptr), SUCCESS);
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr), SUCCESS);
   void *cust_platform_infos_addr_1 = nullptr;
-  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_1, nullptr), SUCCESS); // 命中cust_platform_infos_addr_to_launch_缓存
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_1), SUCCESS);
   EXPECT_EQ(cust_platform_infos_addr, cust_platform_infos_addr_1);
-
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("default");
-  // variable1
-  ge::OpDescPtr op_desc_ptr = std::make_shared<ge::OpDesc>();
-  op_desc_ptr->SetName("Variable1");
-  AttrUtils::SetStr(op_desc_ptr, "_op_aicore_num", "2");
-  AttrUtils::SetStr(op_desc_ptr, "_op_vectorcore_num", "4");
-  ge::NodePtr variable_node = graph->AddNode(op_desc_ptr);
-  void *cust_platform_infos_addr_2 = nullptr;
-  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_2, variable_node), SUCCESS);
 
   uintptr_t resource_id = 1;    // for rtCtxGetCurrent stub.
   std::string so_name = "b.so";
@@ -674,23 +665,6 @@ TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos) {
   mm.cust_op_master_so_names_to_bin_[so_name] = op_so_bin;
   EXPECT_EQ(mm.cust_op_master_so_names_to_bin_.size(), 1UL);
   EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
-
-  void *cust_platform_infos_addr_3 = nullptr;
-  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_3, nullptr), SUCCESS);  // 命中cust_platform_infos_addr_缓存
-  EXPECT_EQ(cust_platform_infos_addr, cust_platform_infos_addr_3);
-
-  // variable2
-  ge::OpDescPtr op_desc_ptr2 = std::make_shared<ge::OpDesc>();
-  op_desc_ptr2->SetName("Variable2");
-  AttrUtils::SetStr(op_desc_ptr, "_op_aicore_num", "2");
-  AttrUtils::SetStr(op_desc_ptr, "_op_vectorcore_num", "4");
-  ge::NodePtr variable_node2 = graph->AddNode(op_desc_ptr);
-  void *cust_platform_infos_addr_4 = nullptr;
-  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_4, variable_node2), SUCCESS);  // 命中cust_platform_infos_addr_缓存
-  EXPECT_EQ(cust_platform_infos_addr_2, cust_platform_infos_addr_4);
-
-  EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
-
   MemManager::Instance().MemInstance(RT_MEMORY_HBM).ReleaseResource();
 }
 
