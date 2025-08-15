@@ -1303,7 +1303,11 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
     tensor_depth_max << ")";
     tensor_bufnum_max << ")";
 
-    ss << que.size.DefineConst(tensor_size_max.str()) << std::endl;
+    if (using_att_calc_qbt_size_) {
+      ss << "// " << que.size.DefineConst(tensor_size_max.str()) << std::endl;
+    } else {
+      ss << que.size.DefineConst(tensor_size_max.str()) << std::endl;
+    }
     ss << que.buf_num.DefineConst(tensor_bufnum_max.str()) << std::endl;
     ss << que.Define() << std::endl;
     std::string init;
@@ -1471,7 +1475,11 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
     }
     tensor_size_max << ")";
 
-    ss << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
+    if (using_att_calc_qbt_size_) {
+      ss << "// " << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
+    } else {
+      ss << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
+    }
     ss << buf.Define() << std::endl;
     std::string init;
     GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
