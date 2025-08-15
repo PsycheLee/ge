@@ -344,7 +344,7 @@ TEST_F(UTEST_dump_op, get_addr_type) {
   EXPECT_EQ(dump_op.GetAddrType(task, desc), toolkit::aicpu::dump::AddressType::RAW_ADDR);
 }
 
-TEST_F(UTEST_dump_op, dump_opblacklist_output_ok) {
+TEST_F(UTEST_dump_op, dump_modelname_opblacklist_output_ok) {
   DumpOp dump_op;
   DumpProperties dump_properties;
 
@@ -385,7 +385,48 @@ TEST_F(UTEST_dump_op, dump_opblacklist_output_ok) {
   free(addr_out);
 }
 
-TEST_F(UTEST_dump_op, dump_opblacklist_input_ok) {
+TEST_F(UTEST_dump_op, dump_omname_opblacklist_output_ok) {
+  DumpOp dump_op;
+  DumpProperties dump_properties;
+
+  OpDescPtr op_desc = std::make_shared<ge::OpDesc>("conv", "conv");
+  op_desc->SetStreamId(0);
+  op_desc->SetId(0);
+
+  op_desc->SetWorkspace({});
+  op_desc->SetWorkspaceBytes({});
+  op_desc->SetInputOffset({100, 200});
+  op_desc->SetOutputOffset({100, 200});
+
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  op_desc->AddOutputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);
+
+  std::set<std::string> temp;
+  dump_properties.model_dump_properties_map_.emplace("model2", temp);
+  dump_properties.enable_dump_ = "1";
+  dump_properties.dump_mode_ = "output";
+  std::map<std::string, ModelOpBlacklist> new_blacklist_map;
+  ModelOpBlacklist model1_bl;
+  model1_bl.dump_opname_blacklist["conv"].output_indices = {0};
+  model1_bl.dump_optype_blacklist["conv"].output_indices = {1};
+  new_blacklist_map["model2"] = model1_bl;
+  dump_properties.SetModelDumpBlacklistMap(new_blacklist_map);
+  dump_op.SetDynamicModelInfo("model1", "model2", 1);
+
+  std::vector<uintptr_t> output_addrs;
+  int64_t *addr_out = (int64_t *)malloc(1024);
+  output_addrs.push_back(reinterpret_cast<uintptr_t>(addr_out));
+  dump_op.SetDumpInfo(dump_properties, op_desc, {}, output_addrs, nullptr);
+
+  toolkit::aicpu::dump::Task task;
+  auto ret = dump_op.DumpOutput(task, op_desc, output_addrs);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  
+  free(addr_out);
+}
+
+TEST_F(UTEST_dump_op, dump_modelname_opblacklist_input_ok) {
   DumpOp dump_op;
   DumpProperties dump_properties;
 
@@ -413,6 +454,61 @@ TEST_F(UTEST_dump_op, dump_opblacklist_input_ok) {
   model1_bl.dump_optype_blacklist["conv"].input_indices = {0};
   model1_bl.dump_opname_blacklist["conv"].input_indices = {1};
   new_blacklist_map["model1"] = model1_bl;
+  dump_properties.SetModelDumpBlacklistMap(new_blacklist_map);
+  EXPECT_EQ(dump_op.global_step_, 0U);
+  EXPECT_EQ(dump_op.loop_per_iter_, 0U);
+  EXPECT_EQ(dump_op.loop_cond_, 0U);
+  dump_op.SetLoopAddr(2U, 2U, 2U);
+  EXPECT_EQ(dump_op.global_step_, 2U);
+  EXPECT_EQ(dump_op.loop_per_iter_, 2U);
+  EXPECT_EQ(dump_op.loop_cond_, 2U);
+  dump_op.SetDynamicModelInfo("model1", "model2", 1);
+
+  std::vector<uintptr_t> input_addrs;
+  std::vector<uintptr_t> output_addrs;
+  int64_t *addr_in = (int64_t *)malloc(1024);
+  int64_t *addr_out = (int64_t *)malloc(1024);
+  input_addrs.push_back(reinterpret_cast<uintptr_t>(addr_in));
+  output_addrs.push_back(reinterpret_cast<uintptr_t>(addr_out));
+  dump_op.SetDumpInfo(dump_properties, op_desc, input_addrs, output_addrs, nullptr);
+  auto ret = dump_op.LaunchDumpOp(false);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  toolkit::aicpu::dump::Task task;
+  EXPECT_EQ(dump_op.DumpInput(task, op_desc, input_addrs), ge::SUCCESS);
+
+  free(addr_in);
+  free(addr_out);
+}
+
+TEST_F(UTEST_dump_op, dump_omname_opblacklist_input_ok) {
+  DumpOp dump_op;
+  DumpProperties dump_properties;
+
+  OpDescPtr op_desc = std::make_shared<ge::OpDesc>("conv", "conv");
+  op_desc->SetStreamId(0);
+  op_desc->SetId(0);
+
+  op_desc->SetWorkspace({});
+  op_desc->SetWorkspaceBytes({});
+  op_desc->SetInputOffset({100, 200});
+  op_desc->SetOutputOffset({100, 200});
+
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  ge::AttrUtils::SetStr(tensor, ATTR_DATA_DUMP_REF, "conv:input:1");
+  ge::AttrUtils::SetBool(tensor, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, true);
+  op_desc->AddInputDesc(tensor);
+  op_desc->AddInputDesc(tensor);
+
+  std::set<std::string> temp;
+  dump_properties.model_dump_properties_map_.emplace("model2", temp);
+  dump_properties.enable_dump_ = "1";
+  dump_properties.dump_mode_ = "input";
+  std::map<std::string, ModelOpBlacklist> new_blacklist_map;
+  ModelOpBlacklist model1_bl;
+  model1_bl.dump_optype_blacklist["conv"].input_indices = {0};
+  model1_bl.dump_opname_blacklist["conv"].input_indices = {1};
+  new_blacklist_map["model2"] = model1_bl;
   dump_properties.SetModelDumpBlacklistMap(new_blacklist_map);
   EXPECT_EQ(dump_op.global_step_, 0U);
   EXPECT_EQ(dump_op.loop_per_iter_, 0U);
