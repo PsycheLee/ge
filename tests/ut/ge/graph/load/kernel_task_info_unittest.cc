@@ -37,7 +37,6 @@
 #include "common/share_graph.h"
 #include "common/dump/dump_manager.h"
 #include "common/dump/dump_utils.h"
-#include "graph/manager/mem_manager.h"
 
 extern std::string g_qos_manager_stub_mock;
 
@@ -3439,7 +3438,6 @@ TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success
   IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                         std::move(task_run_param.parsed_workspace_addrs)};
   EXPECT_EQ(super_kernel_task_info.ParseOpIndex(skt_task), 21);
-  MemManager::Instance().Initialize({ RT_MEMORY_HBM });
   EXPECT_EQ(super_kernel_task_info.Init(skt_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
   std::vector<TaskArgsRefreshInfo> infos;
   EXPECT_EQ(super_kernel_task_info.GetTaskArgsRefreshInfos(infos), SUCCESS);
