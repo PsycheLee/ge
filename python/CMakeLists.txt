@@ -8,5 +8,6 @@
 # ======================================================================================================================
 
 add_subdirectory(llm_datadist)
+add_subdirectory(llm_datadist_v1)
 add_subdirectory(llm_wrapper)
 add_subdirectory(metadef_wrapper)

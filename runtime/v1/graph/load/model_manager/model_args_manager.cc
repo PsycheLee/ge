@@ -1491,6 +1491,8 @@ Status ModelArgsManager::ParseModelTaskDef(domi::ModelTaskDef &model_task_def,
   const auto need_log = IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG);
   const size_t task_size = static_cast<size_t>(model_task_def.task_size());
   task_list_ptr_->resize(task_size);
+
+  davinci_model_->ResetDumpFsmState();
   for (size_t i = 0UL; i < task_size; ++i) {
     domi::TaskDef *const task_def = model_task_def.mutable_task(static_cast<int32_t>(i));
     auto &task_info = task_list_ptr_->at(i);
@@ -1505,8 +1507,13 @@ Status ModelArgsManager::ParseModelTaskDef(domi::ModelTaskDef &model_task_def,
     const auto op_index = task_info->ParseOpIndex(*task_def);
     GE_ASSERT_SUCCESS(task_node_map.AddRelation(i, op_index));  // logged in function when error
 
+    const OpDescPtr op_desc = davinci_model_->GetOpByIndex(static_cast<uint32_t>(op_index));
+    if (op_desc != nullptr) {
+      GE_ASSERT_SUCCESS(
+        davinci_model_->SetDumpFsmState(op_desc->GetName(),static_cast<rtModelTaskType_t>(task_def->type())));
+    }
+
     if (need_log) {
-      const OpDescPtr op_desc = davinci_model_->GetOpByIndex(static_cast<uint32_t>(op_index));
       DebugLogTaskRunParam(i, op_index, task_indexes_to_run_param[i], op_desc);
     }
   }

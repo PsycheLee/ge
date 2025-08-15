@@ -81,6 +81,32 @@ ge::graphStatus TilingParseForAdd(TilingParseContext *context) {
 IMPL_OP(Add).InferShape(InferShapeForAdd).Tiling(TilingForAdd).TilingParse<AddCompileInfo>(TilingParseForAdd)
             .OpExecuteFunc(OpExecuteDoNothing);
 
+ge::graphStatus InferShapeForCast(InferShapeContext *context) {
+  auto input_shape_0 = *context->GetInputShape(0);
+  auto output_shape = context->GetOutputShape(0);
+  output_shape->SetDimNum(input_shape_0.GetDimNum());
+  for (size_t i = 0; i < input_shape_0.GetDimNum(); ++i) {
+    output_shape->SetDim(i, input_shape_0.GetDim(i));
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus TilingForCast(TilingContext *context) {
+  return ge::GRAPH_SUCCESS;
+}
+
+struct CastCompileInfo {
+  int64_t a;
+};
+
+ge::graphStatus TilingParseForCast(TilingParseContext *context) {
+  auto compile_info = context->GetCompiledInfo<CastCompileInfo>();
+  compile_info->a = 10;
+  return ge::GRAPH_SUCCESS;
+}
+
+IMPL_OP(Cast).InferShape(InferShapeForCast).Tiling(TilingForCast).TilingParse<CastCompileInfo>(TilingParseForCast);
+
 ge::graphStatus InferShapeForMul(InferShapeContext *context) {
   auto input_shape_0 = *context->GetInputShape(0);
   auto input_shape_1 = *context->GetInputShape(1);

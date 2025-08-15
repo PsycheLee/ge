@@ -343,13 +343,22 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     fi
     if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
       unset LD_PRELOAD
-      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
       cp ${BUILD_PATH}/tests/depends/python/llm_datadist_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
       cp ${BUILD_PATH}/tests/depends/python/metadef_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
+      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist_v1
+      cp ${BUILD_PATH}/tests/depends/python/metadef_wrapper.so ${BASEPATH}/python/llm_datadist_v1
       cp -r ${BASEPATH}/tests/python_tests ./
-      export PYTHONPATH=$PYTHONPATH:${BASEPATH}/python/llm_datadist/
+      PYTHON_ORIGINAL_PATH=$PYTHONPATH
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       export LD_PRELOAD=${USE_ASAN}
+      echo "----------ut start----------"
       ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests
+      echo "wait for 5 seconds and v1 ut will start..."
+      sleep 5
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/
+      echo "----------v1 ut start----------"
+      ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/v1
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       unset LD_PRELOAD
     fi
 
@@ -463,13 +472,22 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
 
     if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]]; then
       unset LD_PRELOAD
-      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
       cp ${BUILD_PATH}/tests/depends/python/llm_datadist_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
       cp ${BUILD_PATH}/tests/depends/python/metadef_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
+      cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist_v1
+      cp ${BUILD_PATH}/tests/depends/python/metadef_wrapper.so ${BASEPATH}/python/llm_datadist_v1
       cp -r ${BASEPATH}/tests/python_tests ./
-      export PYTHONPATH=$PYTHONPATH:${BASEPATH}/python/llm_datadist/
+      PYTHON_ORIGINAL_PATH=$PYTHONPATH
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       export LD_PRELOAD=${USE_ASAN}
+      echo "----------st start----------"
       ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/st
+      echo "wait for 5 seconds and v1 st will start..."
+      sleep 5
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/
+      echo "----------v1 st start----------"
+      ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/v1/st
+      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       unset LD_PRELOAD
     fi
 

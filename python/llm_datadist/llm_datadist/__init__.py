@@ -11,22 +11,29 @@
 # ======================================================================================================================
 
 import os
-from .llm_engine import LLMEngine
 from .status import LLMStatusCode, LLMException, Status
 from .configs import LLMReq, LLMClusterInfo, LLMRole, LlmConfig, ModelConfig, LlmConfig as LLMConfig
-from .tensor import TensorDesc, Tensor
 from .data_type import DataType
 from .v2.llm_types import KvCache, CacheDesc, CacheKey, CacheKeyByIdAndIndex, ModelRunner, BlocksCacheKey, Placement, \
     RegisterMemStatus, Cache, LayerSynchronizer, TransferConfig, CacheTask, TransferWithCacheKeyConfig, \
     Memtype, MemInfo
-from .v2.kv_cache_manager import KvCacheManager
 from .v2.llm_datadist import LLMDataDist
 
-__all__ = ["LLMReq", "LLMClusterInfo", "LLMEngine", "LLMStatusCode", "LLMException",
-           "LLMRole", "LlmConfig", "LLMConfig", "ModelConfig", "TensorDesc", "Tensor", "DataType", "Status",
-           "KvCacheManager", "CacheDesc", "CacheKey", "CacheKeyByIdAndIndex", "KvCache", "Cache",
+
+
+__all__ = ["LLMReq", "LLMClusterInfo", "LLMStatusCode", "LLMException",
+           "LLMRole", "LlmConfig", "LLMConfig", "ModelConfig", "DataType", "Status",
+           "CacheDesc", "CacheKey", "CacheKeyByIdAndIndex", "KvCache", "Cache",
            "ModelRunner", "BlocksCacheKey", "LLMDataDist", "Placement", "RegisterMemStatus", "LayerSynchronizer",
            "TransferConfig", "CacheTask", "TransferWithCacheKeyConfig", "Memtype", "MemInfo"]
+
+try:
+    from llm_datadist_v1.llm_engine import LLMEngine
+    from llm_datadist_v1.tensor import TensorDesc, Tensor
+    from llm_datadist_v1.kv_cache_manager import KvCacheManager
+    __all__ += ['LLMEngine', 'TensorDesc', 'Tensor', 'KvCacheManager']
+except ModuleNotFoundError:
+    pass
 
 _ENV_VAR_NAME_AUTO_USE_UC_MEMORY = 'AUTO_USE_UC_MEMORY'
 

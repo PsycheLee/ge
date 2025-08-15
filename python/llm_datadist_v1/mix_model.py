@@ -11,11 +11,19 @@
 # ======================================================================================================================
 
 from typing import List, Dict, Tuple, Union
-from llm_datadist.utils import log
-from llm_datadist.configs import LLMReq
-from llm_datadist.v2.llm_types import ModelRunner
-from llm_datadist.v2.llm_utils import get_req_desc
-from llm_datadist.v2.offline_model_runner import OfflineModelRunner, SwitchableOfflineModelRunner
+
+try:
+    from llm_datadist.utils import log
+    from llm_datadist.configs import LLMReq
+    from llm_datadist.v2.llm_types import ModelRunner
+    from llm_datadist.v2.llm_utils import get_req_desc
+except ModuleNotFoundError:
+    from llm_datadist_v1.utils import log
+    from llm_datadist_v1.configs import LLMReq
+    from llm_datadist_v1.llm_types import ModelRunner
+    from llm_datadist_v1.llm_utils import get_req_desc
+
+from llm_datadist_v1.offline_model_runner import OfflineModelRunner, SwitchableOfflineModelRunner
 
 
 class MixModel:

@@ -2049,6 +2049,161 @@ TEST_F(ExecutorDumperUT, DoFftsplusDataDump_new) {
   free(launch_node_3);
 }
 
+TEST_F(ExecutorDumperUT, DoFftsplusDataDumpWithOpRange_new) {
+  GlobalDumper::GetInstance()->SetEnableFlags(1UL);
+  auto executor = BuildExecutorFromSingleNodeForDump();
+  ASSERT_NE(executor, nullptr);
+  auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+  ASSERT_NE(dumper, nullptr);
+  uint64_t id = FindFirstNonEmptyId(dumper);
+
+  ge::DumpProperties dump_properties;
+  std::vector<std::pair<std::string, std::string>> op_ranges = {{"add1", "add1"},};
+  dump_properties.SetOpDumpRange("test", op_ranges);
+  dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+
+  uint64_t offset_vec[5] = {0};
+  uint32_t thread_dim = 2U;
+  auto thread_offset = ContinuousVector::Create<uint64_t>(2);
+  auto thread_offset_vec = reinterpret_cast<ContinuousVector *>(thread_offset.get());
+  thread_offset_vec->SetSize(2);
+  auto thread_offset_vec_ptr = reinterpret_cast<uint64_t *>(thread_offset_vec->MutableData());
+  thread_offset_vec_ptr[0] = reinterpret_cast<uint64_t>(&offset_vec[0]);
+  thread_offset_vec_ptr[1] = reinterpret_cast<uint64_t>(&offset_vec[1]);
+  auto context_holder_1 = KernelRunContextFaker()
+                              .NodeName(std::move("add1"))
+                              .KernelIONum(6, 0)
+                              .KernelType("FFTSUpdateAutoAICoreArgs")
+                              .KernelName("FFTSUpdateAutoAICoreArgs")
+                              .Build();
+  context_holder_1.value_holder[5].Set(thread_offset_vec, nullptr);
+  context_holder_1.value_holder[3].Set(reinterpret_cast<void *>(thread_dim), nullptr);
+  size_t size = sizeof(Node) + sizeof(AsyncAnyValue *) * 6;
+  Node *launch_node_1 = (Node *)malloc(size);
+  launch_node_1->node_id = id;
+  memcpy(&launch_node_1->context, context_holder_1.context, sizeof(KernelRunContext) + 6 * sizeof(AsyncAnyValue *));
+  launch_node_1->func = nullptr;
+
+  rtStream_t stream_ = reinterpret_cast<void *>(0x12);
+  NodeMemPara node_para;
+  size_t descBufLen = sizeof(rtFftsPlusComCtx_t) * static_cast<size_t>(10);
+  size_t total_size = sizeof(TransTaskInfo) + descBufLen + sizeof(rtFftsPlusSqe_t);
+  auto holder = ge::MakeUnique<uint8_t[]>(total_size);
+  TransTaskInfo *pre_data_ptr = reinterpret_cast<TransTaskInfo *>(holder.get());
+  size_t buf_offset = sizeof(rtFftsPlusSqe_t);
+  pre_data_ptr->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = buf_offset;
+  pre_data_ptr->rt_task_info.descBufLen = descBufLen;
+  pre_data_ptr->rt_task_info.descBuf = holder.get() + sizeof(TransTaskInfo);
+  node_para.host_addr = pre_data_ptr;
+  node_para.dev_addr = pre_data_ptr;
+  auto context_holder = KernelRunContextFaker()
+                            .NodeName(std::move("add1"))
+                            .KernelIONum(2, 0)
+                            .Inputs({reinterpret_cast<void *>(stream_), &node_para})
+                            .KernelType("LaunchFFTSPlusTask")
+                            .KernelName("LaunchFFTSPlusTask")
+                            .Build();
+  size = sizeof(Node) + sizeof(AsyncAnyValue *) * 2;
+  Node *launch_node = (Node *)malloc(size);
+  launch_node->node_id = id;
+  memcpy(&launch_node->context, context_holder.context, sizeof(KernelRunContext) + 2 * sizeof(AsyncAnyValue *));
+  launch_node->func = nullptr;
+
+  // dynamic dump ffts_plus
+  EXPECT_EQ(dumper->UpdateFftsplusLaunchTask(launch_node), ge::SUCCESS);
+
+  // dynamic dump ffts_plus
+  EXPECT_EQ(dumper->DataDump(launch_node, kModelStart), ge::SUCCESS);
+  EXPECT_EQ(dumper->DataDump(launch_node, kExecuteStart), ge::SUCCESS);
+
+  auto ctx_ids = ContinuousVector::Create<int32_t>(4);
+  auto ctx_ids_vec = reinterpret_cast<ContinuousVector *>(ctx_ids.get());
+  ctx_ids_vec->SetSize(4);
+  auto ctx_ids_ptr = reinterpret_cast<int32_t *>(ctx_ids_vec->MutableData());
+  for (size_t i = 0U; i < ctx_ids_vec->GetSize(); i++) {
+    ctx_ids_ptr[i] = i;
+  }
+  TransTaskInfo *task_info_ptr = reinterpret_cast<TransTaskInfo *>(holder.get());
+  // buf_offset = sizeof(rtFftsPlusComCtx_t);
+  task_info_ptr->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = buf_offset;
+  task_info_ptr->rt_task_info.descBufLen = descBufLen;
+  const size_t args_size = sizeof(rtFftsPlusComCtx_t);
+  auto *buff_ptr = &task_info_ptr->args[args_size];
+  for (int i = 0; i < 4; ++i) {
+    auto context = reinterpret_cast<rtFftsPlusAicAivCtx_t *>(buff_ptr);
+    context->contextType = RT_CTX_TYPE_AICORE;
+    context->threadDim = 1U;
+    buff_ptr += sizeof(rtFftsPlusComCtx_t);
+  }
+  rtFftsPlusTaskInfo_t task_inf;
+  auto *const ffts_plus_sqe = ge::PtrToPtr<uint8_t, rtFftsPlusSqe_t>(task_info_ptr->args);
+  task_inf.fftsPlusSqe = ffts_plus_sqe;
+  task_inf.descBuf = &task_info_ptr->args[args_size];
+  ffts_plus_sqe->totalContextNum = 16;
+
+  auto context_holder_2 = KernelRunContextFaker()
+                              .NodeName(std::move("add1"))
+                              .KernelIONum(15, 0)
+                              .KernelType("StaAutoUpdateContext")
+                              .KernelName("StaAutoUpdateContext")
+                              .Build();
+  context_holder_2.value_holder[3].Set(ctx_ids_vec, nullptr);
+  context_holder_2.value_holder[1].Set(&task_inf, nullptr);
+  size = sizeof(Node) + sizeof(AsyncAnyValue *) * 15;
+  Node *launch_node_2 = (Node *)malloc(size);
+  launch_node_2->node_id = id;
+  memcpy(&launch_node_2->context, context_holder_2.context, sizeof(KernelRunContext) + 15 * sizeof(AsyncAnyValue *));
+  launch_node_2->func = nullptr;
+
+  // dynamic dump ffts_plus
+  EXPECT_EQ(dumper->DataDump(launch_node_2, kModelStart), ge::SUCCESS);
+  EXPECT_EQ(dumper->DataDump(launch_node_2, kExecuteStart), ge::SUCCESS);
+  EXPECT_EQ(dumper->DataDump(launch_node_2, kExecuteEnd), ge::SUCCESS);
+  EXPECT_EQ(dumper->DataDump(launch_node_2, kModelEnd), ge::SUCCESS);
+
+  auto context_holder_3 = KernelRunContextFaker()
+                              .KernelIONum(static_cast<size_t>(kernel::UpdateKey::RESERVED), 1)
+                              .NodeName(std::move("add1"))
+                              .NodeIoNum(2, 2)
+                              .IrInputNum(2)
+                              .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NC1HWC0)
+                              .NodeInputTd(1, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NC1HWC0)
+                              .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NC1HWC0)
+                              .NodeOutputTd(1, ge::DT_FLOAT16, ge::FORMAT_NCHW, ge::FORMAT_NC1HWC0)
+                              .KernelType("AICoreUpdateContext")
+                              .KernelName("AICoreUpdateContext")
+                              .Build();
+  Shape shape({800, 800, 1000});
+  auto in_slice = ContinuousVector::Create<Shape>(12);
+  auto in_slice_vec = reinterpret_cast<ContinuousVector *>(in_slice.get());
+  in_slice_vec->SetSize(2);
+  auto in_slice_ptr = reinterpret_cast<Shape *>(in_slice_vec->MutableData());
+  for (size_t i = 0; i < in_slice_vec->GetSize(); i++) {
+    in_slice_ptr[i] = shape;
+  }
+
+  auto out_slice = ContinuousVector::Create<Shape>(12);
+  auto out_slice_vec = reinterpret_cast<ContinuousVector *>(out_slice.get());
+  out_slice_vec->SetSize(2);
+  auto out_slice_ptr = reinterpret_cast<Shape *>(out_slice_vec->MutableData());
+  for (size_t i = 0; i < out_slice_vec->GetSize(); i++) {
+    out_slice_ptr[i] = shape;
+  }
+  context_holder_3.value_holder[static_cast<size_t>(kernel::UpdateKey::LAST_IN_SLICE)].Set(in_slice_vec, nullptr);
+  context_holder_3.value_holder[static_cast<size_t>(kernel::UpdateKey::LAST_OUT_SLICE)].Set(out_slice_vec, nullptr);
+  size = sizeof(Node) + sizeof(AsyncAnyValue *) * 6;
+  Node *launch_node_3 = (Node *)malloc(size);
+  launch_node_3->node_id = id;
+  memcpy(&launch_node_3->context, context_holder_3.context, sizeof(KernelRunContext) + 6 * sizeof(AsyncAnyValue *));
+  launch_node_3->func = nullptr;
+
+  free(launch_node);
+  free(launch_node_1);
+  free(launch_node_2);
+  free(launch_node_3);
+}
+
 TEST_F(ExecutorDumperUT, SetAicoreFftsplusDataDumpFlag) {
   GlobalDumper::GetInstance()->SetEnableFlags(1UL);
   auto executor = BuildExecutorFromSingleNodeForDump();

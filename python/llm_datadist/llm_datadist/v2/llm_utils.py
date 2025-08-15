@@ -11,7 +11,7 @@
 # ======================================================================================================================
 from dataclasses import dataclass
 from threading import Thread
-from typing import Any, Dict, List, Optional, Union, Tuple
+from typing import Dict, List, Optional, Union, Tuple
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_list_uint64, check_uint64, check_uint32
 from llm_datadist.configs import LLMReq
@@ -19,7 +19,7 @@ from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false, cod
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
     CacheTask, TransferConfig, LayerSynchronizer, Cache, TransferWithCacheKeyConfig, PushType, MemInfo
-from llm_datadist import llm_wrapper
+from llm_datadist import llm_datadist_wrapper as llm_wrapper
 
 # UINT64_MAX
 _INVALID_ID = 2 ** 64 - 1
@@ -107,13 +107,6 @@ class CacheDescParser(object):
                                kv_tensor_format)
         log.info(f'parse cache_desc from option, value = {cache_desc}')
         return cache_desc
-
-
-def build_npu_tensors(kv_cache: KvCache, device_index: int = 0) -> List[int]:
-    return llm_wrapper.build_npu_tensors(kv_cache.cache_desc.shape,
-                                         kv_cache.cache_desc.data_type.value,
-                                         kv_cache.cache_desc.size,
-                                         kv_cache.per_device_tensor_addrs[device_index])
 
 
 def get_req_desc(llm_reqs: Union[List[LLMReq], Tuple[LLMReq]]):
@@ -309,12 +302,6 @@ def transfer_cache_async(params: TransferCacheParameters,
         raise_if_false(len(params.src_block_indices) == len(params.dst_block_indices),
                        "num_block_indices mismatches, src_num = {0}, dst_num = {1}",
                        len(params.src_block_indices), len(params.dst_block_indices))
-    else:  # src is cache
-        raise_if_true((transfer_cache_func == llm_wrapper.transfer_cache) and (params.dst_block_indices is not None),
-                      "transfer from cache to blocks is not supported")
-        if params.dst_block_indices:
-            raise_if_false(params.dst_block_memory_size is not None,
-                           "dst_block_memory_size must be set when transfer from cache to blocks")
     check_isinstance("layer_synchronizer", layer_synchronizer, LayerSynchronizer, allow_none=False)
     if not enable_remote_cache:
         check_isinstance("transfer_configs", params.transfer_configs, [list, tuple], TransferConfig, allow_none=False)

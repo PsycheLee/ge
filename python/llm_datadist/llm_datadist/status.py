@@ -11,9 +11,12 @@
 # ======================================================================================================================
 
 from enum import Enum
-from llm_datadist import llm_wrapper
 from llm_datadist.utils import log
 
+try:
+    from llm_datadist import llm_datadist_wrapper as llm_wrapper
+except ImportError:
+    from llm_datadist_v1 import llm_wrapper
 
 class LLMStatusCode(Enum):
     LLM_SUCCESS = llm_wrapper.kSuccess

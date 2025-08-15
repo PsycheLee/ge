@@ -10,9 +10,8 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-from typing import List, Optional, Tuple, Union, Dict, Callable, Any
+from typing import List, Optional, Tuple, Union, Dict
 
-from llm_datadist import KvCacheManager
 from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint32, check_int64, check_uint64, check_uint8
@@ -21,7 +20,8 @@ from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAn
     Memtype
 from llm_datadist.v2.llm_utils import (
     pack_cache_desc, pack_cache_key, pack_block_cache_key, pack_mem_info, \
-    pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters, layer_range_to_tensor_indices
+    pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters, layer_range_to_tensor_indices, \
+    is_invalid_id, is_valid_id
 )
 
 _NUM_TENSORS_PER_LAYER = 2
@@ -52,6 +52,15 @@ class CacheManager(object):
         self._enable_host_mem_pool = "llm.HostMemPoolConfig" in options and len(options["llm.HostMemPoolConfig"]) > 0
         self._enable_remote_cache_accessible = options.get("llm.EnableRemoteCacheAccessible", '0') == '1'
         self._enable_local_comm_res = "llm.LocalCommRes" in options
+
+    @staticmethod
+    def check_cache_key(cache_key: CacheKey) -> None:
+        raise_if_true(is_invalid_id(cache_key.req_id) and is_invalid_id(cache_key.prefix_id),
+                      f'one of req id and prefix id should contain valid value:[0, 2**64-1), '
+                      f'req id:{cache_key.req_id},prefix id{cache_key.prefix_id}.')
+        raise_if_true(is_valid_id(cache_key.req_id) and is_valid_id(cache_key.prefix_id),
+                      'only one of req id and prefix id should contain valid value:[0, 2**64-1), '
+                      f'req id:{cache_key.req_id}, prefix id{cache_key.prefix_id}.')
 
     def allocate_blocks_cache(self,
                               cache_desc: CacheDesc,
@@ -234,7 +243,7 @@ class CacheManager(object):
             packed_cache_key = pack_block_cache_key(src_cache_key)
         else:
             if isinstance(src_cache_key, CacheKey):
-                KvCacheManager.check_cache_key(src_cache_key)
+                CacheManager.check_cache_key(src_cache_key)
             raise_if_false(len(src_blocks) == 0,
                            "src_blocks should be empty when src_cache_key is not instance of BlocksCacheKey.")
             packed_cache_key = pack_cache_key(src_cache_key) if isinstance(src_cache_key, CacheKey) \
@@ -284,7 +293,7 @@ class CacheManager(object):
         if not self._enable_local_comm_res:
             raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
         if isinstance(cache_key, CacheKey):
-            KvCacheManager.check_cache_key(cache_key)
+            CacheManager.check_cache_key(cache_key)
             packed_cache_key = pack_cache_key(cache_key)
         else:
             packed_cache_key = pack_cache_key_by_id(cache_key)

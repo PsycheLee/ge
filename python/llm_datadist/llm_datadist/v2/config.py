@@ -191,7 +191,7 @@ class EngineConfig:
         log.info('using numa config: %s', numa_config_path)
 
     @staticmethod
-    def parse_listen_ip_info(listen_ip_info: str) -> (int, int):
+    def parse_listen_ip_info(listen_ip_info: str) -> tuple[int, int]:
         check_isinstance('listen_ip_info', listen_ip_info, [str])
         ip_and_port = listen_ip_info.split(':')
         raise_if_false(len(ip_and_port) == 2,

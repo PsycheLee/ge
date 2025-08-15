@@ -10,7 +10,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-from functools import reduce
 import ctypes
 
 _MAX_UINT8 = ctypes.c_uint8(2**8 - 1).value

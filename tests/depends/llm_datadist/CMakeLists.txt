@@ -7,6 +7,31 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
+add_library(llm_mmpa_stub SHARED
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/mmpa_stub.cc"
+)
+
+target_include_directories(llm_mmpa_stub PRIVATE
+        ${METADEF_DIR}/inc
+        ${METADEF_DIR}/inc/external
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/tests
+        ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
+)
+
+target_link_libraries(llm_mmpa_stub PRIVATE
+        graphengine
+        -Wl,-as-needed
+        ${AIR_COMMON_LINK_OPTION}
+)
+
+target_compile_options(llm_mmpa_stub PRIVATE
+        ${AIR_COMMON_COMPILE_OPTION}
+)
+
 set(LLM_ENGINE_BASE_SRCS
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_manager.cc"
@@ -34,7 +59,6 @@ set(LLM_ENGINE_BASE_SRCS
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/mmpa_stub.cc"
 )
 
 add_library(llm_engine_base SHARED
@@ -67,7 +91,7 @@ target_link_libraries(llm_engine_base PRIVATE
         intf_pub
         graphengine
         flow_graph
-        gert_op_impl ge_graph_dsl ge_runtime_stub
+        gert_op_impl ge_graph_dsl ge_runtime_stub llm_mmpa_stub
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}
 )
@@ -119,7 +143,7 @@ target_include_directories(llm_datadist_base PRIVATE
 
 target_link_libraries(llm_datadist_base PRIVATE
         intf_pub
-        gert_op_impl ge_runtime_stub
+        gert_op_impl ge_runtime_stub llm_mmpa_stub
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}
 )
