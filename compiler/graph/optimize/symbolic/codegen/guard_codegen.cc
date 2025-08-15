@@ -124,7 +124,7 @@ auto Mod(Ta left, Tb right) -> decltype(left % right) {
   return left % right;
 }
 
-// 针对浮点数的特化版本（使用 std::fmod）
+// pecialized version for float (using std::fmod)
 template <typename Ta, typename Tb>
 auto Mod(Ta left, Tb right) ->
     typename std::enable_if<std::is_floating_point<Ta>::value || std::is_floating_point<Tb>::value,
