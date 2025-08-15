@@ -452,9 +452,9 @@ TEST_F(TilingGroupUT, transpose_axis_group1) {
   EXPECT_EQ(TilingGroup::GenTransposeTilingGroup(*transpose_node, res), ge::SUCCESS);
   std::vector<int64_t> golden_x{3};
   EXPECT_EQ(res.x_group, golden_x);
-  std::vector<int64_t> golden_y{0, 1, 2};
+  std::vector<int64_t> golden_y{1, 2};
   EXPECT_EQ(res.y_group, golden_y);
-  std::vector<size_t> golden_order{3, 0, 1, 2};
+  std::vector<size_t> golden_order{3, 1, 2};
   EXPECT_EQ(res.axes_order, golden_order);
 }
 
@@ -622,6 +622,63 @@ TEST_F(TilingGroupUT, transpose_axis_group4) {
   auto transpose_node = graph.FindNode("transpose");
   AxisGroup res;
   EXPECT_EQ(TilingGroup::GenTransposeTilingGroup(*transpose_node, res), ge::FAILED);
+}
+
+TEST_F(TilingGroupUT, transpose_axis_group5) {
+  ge::AscGraph graph("test_graph");
+  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  load_i.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load_i.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  *load_i.y.axis = {z0.id, z1.id, z2.id};
+  *load_i.y.repeats = {s0, s1, s2};
+  *load_i.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  ge::ascir_op::Transpose transpose("transpose");
+  transpose.x = {load_i.y};
+  transpose.attr.sched.axis = {z0.id, z1.id, z2.id};
+  transpose.y.dtype = ge::DT_FLOAT16;
+  *transpose.y.axis = {z0.id, z2.id, z1.id};
+  *transpose.y.repeats = {s0, s2, s1};
+  *transpose.y.strides = {s2 * s1, s1, ge::ops::One};
+
+  ge::ascir_op::Store store("store");
+  store.x = transpose.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, };
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z2.id, z1.id};
+  *store.y.repeats = {s0, s2, s1};
+  *store.y.strides = {s2 * s1, s1, ge::ops::One};
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.sched.axis = {z1.id, z0.id, z2.id};
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id, z2.id, z1.id};
+  // (0,1,2) => (0,2,1) 分组 ((2),(1),(),(0))
+  auto transpose_node = graph.FindNode("transpose");
+  AxisGroup res;
+  EXPECT_EQ(TilingGroup::GenTransposeTilingGroup(*transpose_node, res), ge::SUCCESS);
+  std::vector<int64_t> golden_x{2};
+  EXPECT_EQ(res.x_group, golden_x);
+  std::vector<int64_t> golden_y{1};
+  EXPECT_EQ(res.y_group, golden_y);
+  std::vector<int64_t> golden_n{0};
+  EXPECT_EQ(res.n_group, golden_n);
 }
 
 TEST_F(TilingGroupUT, gen_first_axis_concat_axis_group) {

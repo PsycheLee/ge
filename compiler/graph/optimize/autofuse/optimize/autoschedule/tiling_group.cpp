@@ -412,15 +412,13 @@ Status TilingGroup::GenTransposeTilingGroup(ge::AscNode &node, AxisGroup &axes_g
   std::set<int64_t> remaining_axis(input_axis.begin(), input_axis.end());
   GELOGD("GenTransposeTilingGroup input_axis %s, output_axis %s", ge::ViewMemberToString(input_axis).c_str(),
          ge::ViewMemberToString(output_axis).c_str());
-  bool same_axis = true;
   for (int64_t i = static_cast<int64_t>(input_axis.size()) - 1; i >= 0; --i) {
-    // 如果input和output在该位置上的轴一致 => ngroup加入此轴
-    if (input_axis[i] == output_axis[i] && same_axis) {
+    // 如果input和output在该位置上的轴一致 => ngroup加入此轴, 当前att不能保证Xgroup和YGroup切同一根轴的结果一样
+    if (input_axis[i] == output_axis[i]) {
       axes_group.n_group.emplace(axes_group.n_group.begin(), input_axis[i]);
       remaining_axis.erase(input_axis[i]);
       continue;
     }
-    same_axis = false;
     // 如果input上的轴未出现在ygroup => xgroup加入此轴 否则跳过
     if (std::find(axes_group.y_group.begin(), axes_group.y_group.end(), input_axis[i]) == axes_group.y_group.end()) {
       axes_group.x_group.emplace(axes_group.x_group.begin(), input_axis[i]);
@@ -429,10 +427,6 @@ Status TilingGroup::GenTransposeTilingGroup(ge::AscNode &node, AxisGroup &axes_g
     if (std::find(axes_group.x_group.begin(), axes_group.x_group.end(), output_axis[i]) == axes_group.x_group.end()) {
       axes_group.y_group.emplace(axes_group.y_group.begin(), output_axis[i]);
       remaining_axis.erase(output_axis[i]);
-    } else {
-      // output上的轴出现在xgroup => ygroup加output中剩余的全部轴
-      PlaceRemainingAxis(i, remaining_axis, axes_group, output_axis);
-      break;
     }
   }
   for (int64_t axis : axes_group.x_group) {
