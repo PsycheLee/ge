@@ -61,7 +61,6 @@ class HeterogeneousExchangeService : public ExchangeService {
                  const ControlInfo &control_info) override;
   Status Enqueue(const int32_t device_id, const uint32_t queue_id, const std::vector<BuffInfo> &buffs,
                  const ControlInfo &control_info) override;
-  Status Peek(int32_t device_id, uint32_t queue_id, size_t &size) override;
   Status Dequeue(int32_t device_id, uint32_t queue_id, void *data, size_t size, ControlInfo &control_info) override;
   Status DequeueMbufTensor(const int32_t device_id, const uint32_t queue_id, std::shared_ptr<AlignedPtr> &aligned_ptr,
                            const size_t size, ControlInfo &control_info) override;

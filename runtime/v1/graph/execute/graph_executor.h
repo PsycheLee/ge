@@ -119,10 +119,6 @@ class GraphExecutor {
   Status SyncExecuteModel(const uint32_t model_id, const std::vector<GeTensor> &input_tensor,
                           std::vector<GeTensor> &output_tensor, const error_message::Context &error_context) const;
 
-  Status SyncMultiExecuteModel(const GeRootModelPtr &ge_root_model,
-                               const std::vector<GeTensor> &input_tensor,
-                               std::vector<GeTensor> &output_tensor);
-
   Status AsyncExecuteModel(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
                            const std::vector<Tensor> &inputs,
                            const error_message::Context &error_context,
@@ -131,9 +127,6 @@ class GraphExecutor {
   Status AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
                                   const std::shared_ptr<RunArgs> &args,
                                   const error_message::Context &error_context) const;
-
-  Status AsyncMultiExecuteModel(const GeRootModelPtr &ge_root_model, const std::vector<Tensor> &inputs,
-                                const RunAsyncCallback &callback);
 };
 
 using SyncExecuteModelFunc = std::function<Status(GraphExecutor *executor,

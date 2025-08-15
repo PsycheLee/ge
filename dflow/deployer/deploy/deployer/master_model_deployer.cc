@@ -14,15 +14,12 @@
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/thread_pool.h"
 #include "deploy/deployer/heterogeneous_model_deployer.h"
-#include "deploy/flowrm/flow_route_planner.h"
 #include "deploy/flowrm/network_manager.h"
 #include "deploy/flowrm/heterogeneous_exchange_deployer.h"
-#include "deploy/flowrm/cluster/flow_cluster_manager.h"
 #include "deploy/resource/resource_manager.h"
 #include "deploy/resource/heterogeneous_deploy_planner.h"
 #include "deploy/resource/deployer_port_distributor.h"
 #include "exec_runtime/execution_runtime.h"
-#include "deploy/heterogeneous_execution_runtime.h"
 #include "graph/ge_context.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
@@ -31,7 +28,6 @@
 #include "common/config/configurations.h"
 #include "deploy/model_send/flow_model_sender.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
-#include "deploy/flowrm/cluster/flow_cluster_manager.h"
 #include "deploy/deployer/deployer_authentication.h"
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "common/utils/memory_statistic_manager.h"
@@ -153,7 +149,7 @@ Status MasterModelDeployer::Initialize(const std::map<std::string, std::string> 
   return SUCCESS;
 }
 
-Status MasterModelDeployer::PrepareFlowGwInfos(std::string rank_table_str,
+Status MasterModelDeployer::PrepareFlowGwInfos(const std::string &rank_table_str,
                                                std::map<std::string, DeployFlowGwInfo> &deploy_flowgw_infos) const {
   const auto &devices = ResourceManager::GetInstance().GetDeviceInfoList();
   std::string profiling_on_str = "0";
@@ -192,7 +188,7 @@ Status MasterModelDeployer::PrepareFlowGwInfos(std::string rank_table_str,
   return SUCCESS;
 }
 
-Status MasterModelDeployer::InitFlowGwInfo(DeployState &deploy_state) {
+Status MasterModelDeployer::InitFlowGwInfo() {
   std::lock_guard<std::mutex> lk(mu_for_init_);
   if (flow_gw_inited_) {
     GELOGI("Init flow gw success, flow_gw_inited = %d", flow_gw_inited_);
@@ -203,13 +199,6 @@ Status MasterModelDeployer::InitFlowGwInfo(DeployState &deploy_state) {
 
   auto &rank_builder = DeployContext::LocalContext().GetRankTableBuilder();
   std::string rank_table_json_str;
-  if (FlowClusterManager::HasExternalEndpoints(deploy_state.GetFlowModel())) {
-    GELOGI("need sync flow clusters");
-    std::vector<HcomNode> all_nodes;
-    GE_CHK_STATUS_RET(FlowClusterManager::GetInstance().MergeFlowClusters(rank_table.node_list, all_nodes));
-    rank_table.node_list = std::move(all_nodes);
-    rank_table.collective_id = "flow-gw-worldgroup";
-  }
   rank_builder.SetRankTable(rank_table);
   bool ret = rank_builder.GetRankTable(rank_table_json_str);
   GE_CHK_BOOL_RET_STATUS(ret, FAILED, "failed to get rank table");
@@ -361,17 +350,7 @@ Status MasterModelDeployer::DeployStateUpdate(DeployState &deploy_state, uint32_
   return SUCCESS;
 }
 
-bool MasterModelDeployer::EverDeployedModel() const {
-  return ever_deployed_model_;
-}
-
-Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model,
-                                        const std::vector<uint32_t> &input_queue_ids,
-                                        const std::vector<uint32_t> &output_queue_ids,
-                                        DeployResult &deploy_result) {
-  (void)input_queue_ids;
-  (void)output_queue_ids;
-  ever_deployed_model_.store(true);
+Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model, DeployResult &deploy_result) {
   GE_TIMESTAMP_START(DeployMallocTrim);
   // to avoid memory fragment and ensure optimal deployment performance, use malloc_trim to back free stack to system
   (void)malloc_trim(0);
@@ -387,16 +366,16 @@ Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model,
     return FAILED;
   }
 
-  DeployState deploy_state(flow_model);
   auto deploy_with_flow = DeployWithFlow(flow_model);
   if (deploy_with_flow) {
-    GE_CHK_STATUS_RET(InitFlowGwInfo(deploy_state));
+    GE_CHK_STATUS_RET(InitFlowGwInfo());
   }
 
   // register device status callback
   auto root_model_id = ++model_id_gen_;
 
   GE_CHECK_NOTNULL(flow_model->GetRootGraph());
+  DeployState deploy_state(flow_model);
   GE_CHK_STATUS_RET(DeployStateUpdate(deploy_state, root_model_id, flow_model, deploy_with_flow));
 
   auto &local_context = DeployContext::LocalContext();

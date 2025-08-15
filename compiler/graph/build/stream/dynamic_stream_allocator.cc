@@ -120,10 +120,6 @@ Status DynamicStreamAllocator::AssignStreamsForGraph(const ComputeGraphPtr &grap
                                                      const Graph2SubGraphInfoList &subgraph_map,
                                                      const std::map<std::string, EngineConfPtr> &engine_confs) {
   GE_CHECK_NOTNULL(graph);
-  if (StreamUtils::IsFftsPlusGraph(graph)) {
-    GELOGD("Graph: %s is ffts+, skip assigning stream.", graph->GetName().c_str());
-    return SUCCESS;
-  }
 
   std::map<std::string, int32_t> max_parallel_num;
   std::vector<SubgraphPtr> subgraphs;
@@ -285,8 +281,7 @@ Status DynamicStreamAllocator::AssignWithReuse(const std::vector<SubgraphPtr> &s
                                                const std::unordered_map<NodePtr, SubgraphPtr> &pld_subgraph_map) const {
   for (const auto &subgraph : subgraphs) {
     GE_CHECK_NOTNULL(subgraph->subgraph_info.GetSubGraph());
-    if (StreamUtils::HasAssignedStream(*subgraph) ||
-        StreamUtils::IsFftsPlusGraph(subgraph->subgraph_info.GetSubGraph())) {
+    if (StreamUtils::HasAssignedStream(*subgraph)) {
       continue;
     }
 
@@ -376,8 +371,7 @@ bool DynamicStreamAllocator::CouldReuse(const SubgraphPtr &subgraph, const Subgr
 Status DynamicStreamAllocator::AssignRemainSubgraphNeedAssignStream(const std::vector<SubgraphPtr> &subgraphs) {
   for (const auto &subgraph : subgraphs) {
     GE_CHECK_NOTNULL(subgraph->subgraph_info.GetSubGraph());
-    if (StreamUtils::HasAssignedStream(*subgraph) ||
-        StreamUtils::IsFftsPlusGraph(subgraph->subgraph_info.GetSubGraph())) {
+    if (StreamUtils::HasAssignedStream(*subgraph)) {
       continue;
     }
 
@@ -451,10 +445,6 @@ Status DynamicStreamAllocator::ReassignStreamByStreamLabel(const ComputeGraphPtr
 
 Status DynamicStreamAllocator::GetNodeNumOfPerStream(const ComputeGraphPtr &graph,
                                                      std::vector<int64_t> &stream_node_num) const {
-  if (StreamUtils::IsFftsPlusGraph(graph)) {
-    GELOGD("Graph: %s is ffts+, skip getting stream nodes.", graph->GetName().c_str());
-    return SUCCESS;
-  }
   for (const auto &node : graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
@@ -560,11 +550,6 @@ bool DynamicStreamAllocator::IsForcedAssignMainStream(const NodePtr &node) const
 
 Status DynamicStreamAllocator::RefreshStreamsForGraph(const ComputeGraphPtr &graph,
                                                       const std::map<int64_t, int64_t> &old_to_new_streams) {
-  if (StreamUtils::IsFftsPlusGraph(graph)) {
-    GELOGD("Graph: %s is ffts+, skip refreshing stream.", graph->GetName().c_str());
-    return SUCCESS;
-  }
-
   for (const auto &node : graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
@@ -617,11 +602,6 @@ Status DynamicStreamAllocator::InsertEvents(const ComputeGraphPtr &root_graph) {
 }
 
 Status DynamicStreamAllocator::ConvertEdgesToEvents(const ComputeGraphPtr &graph) {
-  if (StreamUtils::IsFftsPlusGraph(graph)) {
-    GELOGD("Graph: %s is ffts+, skip inserting events.", graph->GetName().c_str());
-    return SUCCESS;
-  }
-
   for (const auto &cur_node : graph->GetDirectNode()) {
     // Take the adjacent points, then judge whether need to insert the event
     for (const OutDataAnchorPtr &anchor : cur_node->GetAllOutDataAnchors()) {
@@ -685,11 +665,6 @@ Status DynamicStreamAllocator::OptimizeEvents() {
 }
 
 Status DynamicStreamAllocator::SetEventAttrToNodes(const ComputeGraphPtr &graph) {
-  if (StreamUtils::IsFftsPlusGraph(graph)) {
-    GELOGD("Graph: %s is ffts+, skip setting event attrs.", graph->GetName().c_str());
-    return SUCCESS;
-  }
-
   for (const auto &node : graph->GetDirectNode()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);

@@ -102,6 +102,8 @@ target_include_directories(aihacb_autofusion_stub PRIVATE
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${ops_header_dir}
+        ${ASCEND_INSTALL_PATH}/include/experiment/runtime
+        ${ASCEND_INSTALL_PATH}/include/experiment/msprof
         )
 
 target_link_libraries(aihacb_autofusion_stub PRIVATE

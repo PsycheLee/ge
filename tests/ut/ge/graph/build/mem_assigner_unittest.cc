@@ -2495,55 +2495,6 @@ TEST_F(UtestMemoryAssignerTest, graph_memory_assign_atomic_output_and_workspace)
   }
 }
 
-TEST_F(UtestMemoryAssignerTest, Mock_ffts_reuse_no_functinon_op) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
-  MakeFftsReuseGraph(graph, kInvalidThreadScopeId, kInvalidThreadScopeId);
-  HybridMemAssigner hybridMemAssigner(graph);
-  ge::Status ret = hybridMemAssigner.Assign();
-  size_t offset = 0;
-  auto it = hybridMemAssigner.GetMemOffsets().find(RT_MEMORY_HBM);
-  if (it != hybridMemAssigner.GetMemOffsets().end()) {
-    offset = it->second;
-  }
-  EXPECT_EQ(offset, 3584);
-  EXPECT_EQ(ret, SUCCESS);
-}
-
-TEST_F(UtestMemoryAssignerTest, Mock_ffts_reuse_two_functinon_op) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
-  MakeFftsReuseGraph(graph, 0, 1);
-  HybridMemAssigner hybridMemAssigner(graph);
-  ge::Status ret = hybridMemAssigner.Assign();
-  size_t offset = 0;
-  auto it = hybridMemAssigner.GetMemOffsets().find(RT_MEMORY_HBM);
-  if (it != hybridMemAssigner.GetMemOffsets().end()) {
-    offset = it->second;
-  }
-  EXPECT_EQ(offset, 8192);
-  EXPECT_EQ(ret, SUCCESS);
-}
-
-TEST_F(UtestMemoryAssignerTest, Mock_ffts_reuse_one_functinon_op) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
-  MakeFftsReuseGraph(graph, 0, kInvalidThreadScopeId);
-  HybridMemAssigner hybridMemAssigner(graph);
-  ge::Status ret = hybridMemAssigner.Assign();
-  size_t offset = 0;
-  auto it = hybridMemAssigner.GetMemOffsets().find(RT_MEMORY_HBM);
-  if (it != hybridMemAssigner.GetMemOffsets().end()) {
-    offset = it->second;
-  }
-  EXPECT_EQ(offset, 4608);
-
-  auto sub_graph = graph->GetSubgraph("sub_graph");
-  ASSERT_NE(sub_graph, nullptr);
-  auto node = sub_graph->FindNode("A");
-  EXPECT_NE(node, nullptr);
-  vector<int64_t> workspace_list = node->GetOpDesc()->GetWorkspace();
-  EXPECT_EQ(workspace_list.size(), 0);
-  EXPECT_EQ(ret, SUCCESS);
-}
-
 TEST_F(UtestMemoryAssignerTest, one_session_scope_op) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
   MakeSessionScopeReuseGraph(graph);

@@ -1221,29 +1221,4 @@ TEST_F(UtestLogicalStreamAllocator, test_parallel_group_with_mde_topo) {
   }
   MmpaStub::GetInstance().Reset();
 }
-
-TEST_F(UtestLogicalStreamAllocator, ffts_graph_stream_invalid) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("root_graph");
-  const auto partitioned_call_desc = std::make_shared<OpDesc>("parent_node", "PartitionedCall");
-  AttrUtils::SetStr(partitioned_call_desc, ATTR_NAME_FFTS_SUB_GRAPH, "ffts_graph");
-  partitioned_call_desc->AddSubgraphName("subgraph");
-  partitioned_call_desc->SetSubgraphInstanceName(0, "subgraph");
-
-  const auto partitioned_node = graph->AddNode(partitioned_call_desc);
-  ge::ComputeGraphPtr subgraph = std::make_shared<ge::ComputeGraph>("subgraph");
-  const auto relu_desc = std::make_shared<OpDesc>("relu", RELU);
-  relu_desc->SetStreamId(1);
-  const auto relu = subgraph->AddNode(relu_desc);
-  subgraph->SetParentNode(partitioned_node);
-  graph->AddSubGraph(subgraph);
-
-  LogicalStreamPass::Context context;
-  vector<SubgraphPtr> subgraphs;
-  LogicalStreamPassPtr update_pass = std::make_shared<FftsGraphSkipAssignStreamPass>();
-  const auto ret = update_pass->Run(subgraph, subgraphs, context);
-  EXPECT_EQ(ret, SUCCESS);
-
-  auto tmp = subgraph->FindNode("relu");
-  EXPECT_EQ(tmp->GetOpDesc()->GetStreamId(), -1);
-}
 }  // namespace ge

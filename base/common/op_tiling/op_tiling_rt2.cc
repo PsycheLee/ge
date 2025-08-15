@@ -497,6 +497,10 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
 
 ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& res, const std::string& key_ini,
                      const std::string& key_op, const ge::OpDesc::OpDescPtr &op_desc) {
+  std::string core_num_config_name = key_op;
+  if (!core_num_config_name.empty() && core_num_config_name[0] == '_') {
+    core_num_config_name.erase(0, 1); // 删除第一个字符"_"
+  }
   auto it = res.find(key_ini);
   int32_t core_num = -1;
   int32_t core_num_ini = std::stoi(it->second);
@@ -506,9 +510,21 @@ ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& re
   }
   auto core_num_str = ge::AttrUtils::GetStr(op_desc, key_op);
   if (core_num_str != nullptr && !core_num_str->empty()) {
-    GE_CHK_STATUS_RET(ge::CheckCoreNumValidAndConvertToInt32(key_ini, *core_num_str, core_num));
-    if (core_num > 0 && core_num < core_num_ini) {
-      GELOGD("Change %s from platform %ld to op_desc %ld.", key_ini.c_str(), core_num_ini, core_num);
+    GE_CHK_STATUS_RET(ge::CheckCoreNumValidAndConvertToInt32(core_num_config_name, *core_num_str, core_num));
+    // 如果options中的值大于core_num_ini， 非法，直接报错
+    if (core_num > core_num_ini) {
+      const std::string reason = "The value [" + std::to_string(core_num) + "] of [" + core_num_config_name +
+                           "] is invalid. Current system maximum core count is [" +
+                           std::to_string(core_num_ini) + "], the value should not be greater than it.";
+      GELOGE(ge::PARAM_INVALID, "%s", reason.c_str());
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                         std::vector<std::string>(
+                             {core_num_config_name, std::to_string(core_num), reason}));
+      return ge::PARAM_INVALID;
+    }
+
+    if (core_num > 0) {
+      GELOGD("Change %s from platform %d to op_desc %d.", key_ini.c_str(), core_num_ini, core_num);
       res[key_ini] = *core_num_str;
     }
   }

@@ -747,6 +747,7 @@ class DavinciModel {
   }
   bool IsFeatureBaseRefreshable() const;
   bool IsKnownNode() const;
+  bool NeedUpdateCoreCountFromNode(const NodePtr &node, fe::PlatFormInfos &platform_infos, std::string &addr_key_out) const;
 
   // todo 临时方案
   // 此处因解决地址可刷新问题临时去掉const修饰
@@ -872,9 +873,9 @@ class DavinciModel {
     return is_static_model_addr_fixed_;
   }
   Status LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
-                           bool is_custom = false);
-  Status LoadCustPlatformInfos(void *&cust_platform_infos_addr);
-  Status LaunchCustPlatformInfos() const;
+                           bool is_custom = false, const NodePtr &node = nullptr);
+  Status LoadCustPlatformInfos(void *&cust_platform_infos_addr, const NodePtr &node);
+  Status LaunchCustPlatformInfos();
   Status LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node);
 
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len,
@@ -1690,6 +1691,8 @@ class DavinciModel {
   size_t logical_fixed_fm_mem_allocations_size_{0U};
 
   std::map<std::string, void *> platform_infos_addr_;
+  std::map<std::string, void *> cust_platform_infos_addr_; // 已经launch的缓存
+  std::map<std::string, void *> cust_platform_infos_addr_to_launch_; // 已申请内存，待launch的缓存
   bool is_dump_to_std_enable_ = false;
   std::unordered_set<uint32_t> frozen_input_indexes_;
 

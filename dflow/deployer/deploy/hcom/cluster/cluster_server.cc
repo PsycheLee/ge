@@ -16,7 +16,6 @@
 #include "common/plugin/ge_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "deploy/hcom/cluster/cluster_service_impl.h"
-#include "deploy/flowrm/cluster/flow_cluster_service_impl.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
@@ -43,27 +42,6 @@ class ClusterService : public cluster::ClusterService::Service {
                                 ::cluster::ClusterResponse *response) override {
     (void) context;
     ClusterServiceImpl::RegisterFinished(request, response);
-    return grpc::Status::OK;
-  }
-
-  grpc::Status SyncFlowTagsStart(::grpc::ServerContext *context,
-                                 const ::cluster::SyncFlowTagsRequest *request,
-                                 ::cluster::ClusterResponse *response) override {
-    FlowClusterServiceImpl::SyncFlowTagsStart(context->peer(), request, response);
-    return grpc::Status::OK;
-  }
-
-  grpc::Status QueryFlowTags(::grpc::ServerContext *context,
-                             const ::cluster::QueryFlowTagsRequest *request,
-                             ::cluster::QueryFlowTagsResponse *response) override {
-    FlowClusterServiceImpl::QueryFlowTags(context->peer(), request, response);
-    return grpc::Status::OK;
-  }
-
-  grpc::Status SyncFlowTagsEnd(::grpc::ServerContext *context,
-                               const ::cluster::SyncFlowTagsRequest *request,
-                               ::cluster::ClusterResponse *response) override {
-    FlowClusterServiceImpl::SyncFlowTagsEnd(context->peer(), request, response);
     return grpc::Status::OK;
   }
 };

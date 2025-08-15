@@ -286,21 +286,6 @@ TEST_F(UtestGraphExecuteTest, PrepareInputData_Invalid) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
-TEST_F(UtestGraphExecuteTest, SyncMultiExecuteModel_Invalid) {
-  GraphExecutor executor;
-  GeTensorDesc td(GeShape(), FORMAT_NCHW, DT_FLOAT);
-  GeTensor ge_tensor(td);
-  std::vector<GeTensor> input_tensor;
-  input_tensor.emplace_back(ge_tensor);
-  std::vector<GeTensor> output_tensor;
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("test");
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-
-  auto ret = executor.SyncMultiExecuteModel(ge_root_model, input_tensor, output_tensor);
-  EXPECT_EQ(ret, FAILED);
-}
-
 TEST_F(UtestGraphExecuteTest, SyncExecuteModel_Invalid) {
   GraphExecutor executor;
   GeTensorDesc td(GeShape(), FORMAT_NCHW, DT_FLOAT);
@@ -370,75 +355,8 @@ TEST_F(UtestGraphExecuteTest, SetCallback_Invalid) {
   EXPECT_EQ(ModelManager::GetInstance().DeleteModel(1U), SUCCESS);
 }
 
-TEST_F(UtestGraphExecuteTest, AsyncMultiExecuteModel_Invalid) {
-  GraphExecutor executor;
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("test");
-  graph->SetGraphUnknownFlag(true);
-  // is_unknown_shape_graph_ = true
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-  RunAsyncCallback callback = [](Status, std::vector<ge::Tensor> &) {};
-
-  auto listener = MakeShared<RunAsyncListener>();
-  shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(1, listener);
-  davinci_model1->SetId(1);
-  ModelManager::GetInstance().InsertModel(1, davinci_model1);
-
-  TensorDesc td(Shape(), FORMAT_NCHW, DT_FLOAT);
-  Tensor tensor(td);
-  std::vector<Tensor> inputs;
-  inputs.emplace_back(tensor);
-
-  auto ret = executor.AsyncMultiExecuteModel(ge_root_model, inputs, callback);
-  EXPECT_EQ(ret, FAILED);
-  EXPECT_EQ(ModelManager::GetInstance().DeleteModel(1U), SUCCESS);
-}
-
 TEST_F(UtestGraphExecuteTest, GetModelByID_Invalid) {
   EXPECT_EQ(ModelManager::GetInstance().GetModel(UINT32_MAX), nullptr);
-}
-
-TEST_F(UtestGraphExecuteTest, ExecuteGraphAsync_Invalid2) {
-  GraphExecutor executor;
-  TensorDesc td(Shape(), FORMAT_NCHW, DT_FLOAT);
-  Tensor tensor(td);
-  std::vector<Tensor> input_tensor;
-  input_tensor.emplace_back(tensor);
-  RunAsyncCallback callback;
-
-  GraphId graph_id = 0;
-  uint64_t session_id = 0;
-  error_message::Context error_context;
-  GEThreadLocalContext context;
-  // create graph
-  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
-  vector<NamedAttrs> deploy_info;
-  NamedAttrs thread_instance;
-  (void) thread_instance.SetAttr("_need_return_result", GeAttrValue::CreateFrom<bool>(true));
-  (void) thread_instance.SetAttr("_device_id", GeAttrValue::CreateFrom<int64_t>(0));
-  (void) thread_instance.SetAttr("_device_type", GeAttrValue::CreateFrom<std::string>("MultiMode"));
-  deploy_info.push_back(thread_instance);
-  (void) ge::AttrUtils::SetListNamedAttrs(*compute_graph, ATTR_NAME_DEPLOY_INFO, deploy_info);
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
-  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->SetGraph(graph_ptr);
-
-  std::shared_ptr<RunArgs> arg;
-  arg = std::make_shared<RunArgs>();
-  ASSERT_TRUE(arg != nullptr);
-  arg->graph_id = graph_id;
-  arg->session_id = session_id;
-  arg->error_context = error_context;
-  arg->context = context;
-  arg->input_tensor = input_tensor;
-  arg->graph_node = graph_node;
-  arg->callback = [&](Status status, std::vector<Tensor> &outputs) {};
-
-  auto ret = executor.ExecuteGraphAsync(ge_root_model, arg);
-  EXPECT_EQ(ret, GE_GRAPH_SYNC_MODEL_FAILED);
 }
 
 TEST_F(UtestGraphExecuteTest, ExecuteGraphAsync_Invalid3) {

@@ -143,19 +143,6 @@ TEST_F(UtestGraphLoader, LoadModelOnline_Invalid) {
   EXPECT_EQ(ret, RT_FAILED);
 }
 
-TEST_F(UtestGraphLoader, MultiLoadModelOnline_Invalid) {
-  ComputeGraphPtr graph = make_shared<ComputeGraph>("default");
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-
-  uint32_t graph_id = 0;
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-
-  std::vector<NamedAttrs> deploy_info;
-  auto ret = GraphLoader::MultiLoadModelOnline(ge_root_model, graph_node, deploy_info);
-  EXPECT_EQ(ret, SUCCESS); // empty instance.
-}
-
 TEST_F(UtestGraphLoader, GetMaxUsedMemory_Invalid) {
   uint32_t model_id = 1;
   uint64_t max_size;
@@ -172,5 +159,4 @@ TEST_F(UtestGraphLoader, LoadDataFromFile_Invalid) {
   auto ret = GraphLoader::LoadDataFromFile(path, priority, model_data);
   EXPECT_EQ(ret, ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID);
 }
-
 }

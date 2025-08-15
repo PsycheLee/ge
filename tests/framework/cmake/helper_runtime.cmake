@@ -59,12 +59,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/heterogeneous_exchange_deployer.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/network_manager.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/tsd_client.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_chief_worker.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_manager.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_member_worker.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_proto_utils.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_service_impl.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_worker.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/model_recv/flow_model_receiver.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/model_send/flow_model_sender.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_client.cc

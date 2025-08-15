@@ -212,9 +212,8 @@ TEST_F(MasterModelDeployerTest, TestDeployModel_Success) {
   DeployResult deploy_result;
   auto mock_runtime = std::make_shared<MockRuntimeNoLeaks>();
   RuntimeStub::SetInstance(mock_runtime);
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
-  ASSERT_EQ(model_deployer.EverDeployedModel(), true);
   ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ASSERT_EQ(model_deployer.Undeploy(deploy_result.model_id), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 0);
@@ -257,7 +256,7 @@ TEST_F(MasterModelDeployerTest, TestFinalize) {
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
   ASSERT_EQ(model_deployer.Finalize(), SUCCESS);
   ASSERT_TRUE(model_deployer.deployed_models_.empty());
@@ -274,7 +273,7 @@ TEST_F(MasterModelDeployerTest, TestWithErrorHostCompileRes) {
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), FAILED);
 }
 
 TEST_F(MasterModelDeployerTest, TestGetDeviceMeshIndex) {
@@ -309,11 +308,11 @@ TEST_F(MasterModelDeployerTest, TestWithDeviceCompileRes) {
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), FAILED);
 
   flow_model->GetCompileResource()->logic_dev_id_to_res_type.clear();
   ResourceManager::GetInstance().compile_resource_.logic_dev_id_to_res_type["0"] = "Ascend";
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), FAILED);
 
   ResourceManager::GetInstance().compile_resource_.host_resource_type.clear();
   ResourceManager::GetInstance().compile_resource_.logic_dev_id_to_res_type.clear();
@@ -334,7 +333,7 @@ TEST_F(MasterModelDeployerTest, TestWithDeviceCompileResMoreErr) {
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), FAILED);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), FAILED);
 
   ResourceManager::GetInstance().compile_resource_.host_resource_type.clear();
   ResourceManager::GetInstance().compile_resource_.logic_dev_id_to_res_type.clear();
@@ -490,10 +489,9 @@ TEST_F(MasterModelDeployerTest, TestGetVarManagerAndSendToRemote) {
 }
 
 TEST_F(MasterModelDeployerTest, TestInitFlowGwInfoSuccess) {
-  DeployState deploy_state;
   uint32_t old_port = NetworkManager::GetInstance().main_port_;
   MasterModelDeployer model_deployer;
-  ASSERT_EQ(model_deployer.InitFlowGwInfo(deploy_state), SUCCESS);
+  ASSERT_EQ(model_deployer.InitFlowGwInfo(), SUCCESS);
   NetworkManager::GetInstance().main_port_ = old_port;
 }
 
@@ -542,7 +540,7 @@ TEST_F(MasterModelDeployerTest, TestDynamicSchedDeployModel_Success) {
   (void)AttrUtils::SetBool(flow_model->GetRootGraph(), "dynamic_schedule_enable", true);
   auto mock_runtime = std::make_shared<MockRuntimeNoLeaks>();
   RuntimeStub::SetInstance(mock_runtime);
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
   ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ASSERT_EQ(model_deployer.Undeploy(deploy_result.model_id), SUCCESS);
@@ -583,7 +581,7 @@ TEST_F(MasterModelDeployerTest, TestExceptionClearDeployModel_Success) {
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
   (void)AttrUtils::SetBool(flow_model->GetRootGraph(), "dynamic_schedule_enable", true);
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
 
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
   std::vector<DeployPlan::DeviceInfo> device_infos;
@@ -630,7 +628,7 @@ TEST_F(MasterModelDeployerTest, TestExceptionClearDeployModelOneModel_Success) {
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
   (void)AttrUtils::SetBool(flow_model->GetRootGraph(), "dynamic_schedule_enable", true);
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
+  ASSERT_EQ(model_deployer.DeployModel(flow_model, deploy_result), SUCCESS);
 
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
   std::vector<DeployPlan::DeviceInfo> device_infos;

@@ -1525,63 +1525,6 @@ TEST_F(UtestModelExecutorTest, test_execute_graph_with_stream) {
   rtStreamDestroy(stream);
 }
 
-TEST_F(UtestModelExecutorTest, success_multi_load_model) {
-
-  auto compute_graph = MakeShared<ComputeGraph>("test_graph");
-  vector<NamedAttrs> deploy_info;
-  NamedAttrs thread_instance;
-  (void) thread_instance.SetAttr("_need_return_result", GeAttrValue::CreateFrom<bool>(true));
-  (void) thread_instance.SetAttr("_device_id", GeAttrValue::CreateFrom<int64_t>(0));
-  deploy_info.push_back(thread_instance);
-  NamedAttrs thread_instance2;
-  (void) thread_instance2.SetAttr("_need_return_result", GeAttrValue::CreateFrom<bool>(false));
-  (void) thread_instance2.SetAttr("_device_id", GeAttrValue::CreateFrom<int64_t>(0));
-  deploy_info.push_back(thread_instance2);
-  (void) ge::AttrUtils::SetListNamedAttrs(*compute_graph, ATTR_NAME_DEPLOY_INFO, deploy_info);
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
-
-  ModelExecutor model_executor;
-  auto ret = SUCCESS;
-  std::future<Status> f_ = std::async(std::launch::async, [&ret, ge_root_model, graph_node, deploy_info]() -> Status {
-    ret = GraphLoader::MultiLoadModelOnline(ge_root_model, graph_node, deploy_info);
-    return SUCCESS;
-  });
-  std::chrono::milliseconds span(10);
-  while (f_.wait_for(span) != std::future_status::ready) {
-    std::cout << ".";
-  }
-  EXPECT_EQ(ret, PARAM_INVALID);  // GeModel is null
-}
-
-TEST_F(UtestModelExecutorTest, success_multi_load_model_multi_mode) {
-
-  auto compute_graph = MakeShared<ComputeGraph>("test_graph");
-  vector<NamedAttrs> deploy_info;
-  NamedAttrs thread_instance;
-  (void) thread_instance.SetAttr("_need_return_result", GeAttrValue::CreateFrom<bool>(true));
-  (void) thread_instance.SetAttr("_device_id", GeAttrValue::CreateFrom<int64_t>(0));
-  (void) thread_instance.SetAttr("_device_type", GeAttrValue::CreateFrom<std::string>("MultiMode"));
-  deploy_info.push_back(thread_instance);
-  (void) ge::AttrUtils::SetListNamedAttrs(*compute_graph, ATTR_NAME_DEPLOY_INFO, deploy_info);
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
-
-  ModelExecutor model_executor;
-  auto ret = SUCCESS;
-  std::future<Status> f_ = std::async(std::launch::async, [&ret, ge_root_model, graph_node, deploy_info]() -> Status {
-    ret = GraphLoader::MultiLoadModelOnline(ge_root_model, graph_node, deploy_info);
-    return SUCCESS;
-  });
-  std::chrono::milliseconds span(10);
-  while (f_.wait_for(span) != std::future_status::ready) {
-    std::cout << ".";
-  }
-  EXPECT_EQ(ret, PARAM_INVALID);  // GeModel is null
-}
-
 static bool is_err_cb_called = false;
 static void err_cb_stub(Status sta, std::vector<ge::Tensor> tens) {
   is_err_cb_called = true;

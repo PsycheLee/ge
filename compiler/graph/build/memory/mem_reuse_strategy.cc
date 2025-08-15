@@ -18,15 +18,9 @@
 #include "mem_assigner.h"
 
 namespace ge {
-bool MemReuseUtils::IsFftsGraphNode(const ge::OpDesc *const desc) {
-  return ((desc != nullptr) && (desc->HasAttr(ge::ATTR_NAME_FFTS_SUB_GRAPH)
-      || desc->HasAttr(ge::ATTR_NAME_FFTS_PLUS_SUB_GRAPH)));
-}
-
 int32_t MemReuseUtils::GetThreadScopeId(const ge::OpDesc *const desc) {
   int32_t thread_scope_id = ge::kInvalidThreadScopeId;
-  if ((desc != nullptr) && ge::AttrUtils::GetInt(desc, ge::ATTR_NAME_THREAD_SCOPE_ID, thread_scope_id)
-      && !IsFftsGraphNode(desc)) {
+  if ((desc != nullptr) && ge::AttrUtils::GetInt(desc, ge::ATTR_NAME_THREAD_SCOPE_ID, thread_scope_id)) {
     return thread_scope_id;
   }
   return ge::kInvalidThreadScopeId;
@@ -38,7 +32,7 @@ int64_t MemReuseUtils::GetStreamId(const ge::OpDesc *const desc) {
     if (ge::AttrUtils::GetInt(desc, ge::ATTR_NAME_SUB_STREAM_ID, sub_stream_id)) {
       return sub_stream_id;
     } else {
-      if ((GetThreadScopeId(desc) != ge::kInvalidThreadScopeId) && (!IsFftsGraphNode(desc))) {
+      if ((GetThreadScopeId(desc) != ge::kInvalidThreadScopeId)) {
         return ge::kInvalidStreamId;
       }
     }
@@ -107,18 +101,6 @@ bool MemReuseUtils::IsAllOutRefAllInput(const NodePtr &node) {
     }
   }
   return true;
-}
-
-bool MemReuseUtils::HasFftsSubGraph(const ge::ComputeGraphPtr &graph) {
-  for (const auto &node : graph->GetAllNodes()) {
-    if ((node->GetType() == ge::PARTITIONEDCALL) && (node->GetOpDesc() != nullptr)) {
-      if (node->GetOpDesc()->HasAttr(ge::ATTR_NAME_FFTS_SUB_GRAPH)
-          || node->GetOpDesc()->HasAttr(ge::ATTR_NAME_FFTS_PLUS_SUB_GRAPH)) {
-        return true;
-      }
-    }
-  }
-  return false;
 }
 
 Status MemReuseUtils::GetTensorSize(const GeTensorDesc &tensor_desc, int64_t &size,
@@ -267,8 +249,7 @@ bool GetDiffStreamNodes(const Node *const node, const int64_t stream_id, std::ve
       const auto out_node_desc = out_data_node->GetOpDescBarePtr();
       GE_ASSERT_NOTNULL(out_node_desc);
       const bool no_need_process = (stream_id == kInvalidStreamId) || MemReuseUtils::IsMergeNode(out_data_node)
-          || (MemReuseUtils::GetThreadScopeId(out_node_desc) != ge::kInvalidThreadScopeId)
-          || MemReuseUtils::IsFftsGraphNode(out_node_desc);
+          || (MemReuseUtils::GetThreadScopeId(out_node_desc) != ge::kInvalidThreadScopeId);
       if (no_need_process) {
         return false;
       }

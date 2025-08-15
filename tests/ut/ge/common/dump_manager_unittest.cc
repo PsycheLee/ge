@@ -142,7 +142,6 @@ TEST_F(UTEST_dump_manager, add_invalid_dump_opblacklist_failed) {
 
 TEST_F(UTEST_dump_manager, add_dump_properties_success) {
   DumpProperties dump_properties;
-  EXPECT_EQ(dump_properties.IsNeedDumpPath(), true);
   DumpManager::GetInstance().AddDumpProperties(0, dump_properties);
   auto dump = DumpManager::GetInstance().GetDumpProperties(0);
   std::map<uint64_t, DumpProperties> dumpPropertiesMap;

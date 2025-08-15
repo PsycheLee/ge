@@ -149,8 +149,7 @@ Status DequeueNoTilingStub(int32_t device_id, uint32_t queue_id, void *data, siz
 Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
   ExecutionRuntime::SetExecutionRuntime(std::make_shared<ExecutionRuntimeStub>());
   auto mock_deploy_model =
-    [](const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
-       const vector<uint32_t> &output_queue_ids, DeployResult &deploy_result) -> Status {
+    [](const FlowModelPtr &flow_model, DeployResult &deploy_result) -> Status {
     deploy_result.input_queue_attrs = {{1, 0, 0}, {2, 0, 0}, {3, 0, 0}};
     deploy_result.broadcast_input_queue_attrs.resize(3);
     deploy_result.output_queue_attrs = {{4, 0, 0}};

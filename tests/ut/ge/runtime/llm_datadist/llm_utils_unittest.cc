@@ -66,8 +66,6 @@ class LLMUtilsTest : public ::testing::Test {
  protected:
   void SetUp() override {
     backup_operator_creators_v2_ = OperatorFactoryImpl::operator_creators_v2_;
-    RegisterOpCreatorV2("FlowSend", {"x"}, {"y"}, {"tag_names"});
-    RegisterOpCreatorV2("FlowRecv", {"x"}, {"y"}, {"tag_names"});
 
     GeRunningEnvFaker ge_env;
     ge_env.InstallDefault();

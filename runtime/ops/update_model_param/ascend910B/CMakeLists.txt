@@ -26,6 +26,16 @@ add_custom_target(runtime_update_model_param_ascend910B
         -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw
         -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl
         -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/interface
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/basic_api
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/simt_api/dav_c310
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/impl/aicore/micro_api/dav_c310
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/basic_api
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/simit_api
+        -I${TOP_DIR}/atc/opcompiler/ascendc_compiler/framework/tikcfw/include/aicore/micro_api
         -I${TILING_GEN_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/update_model_param.h
         -o ${CMAKE_CURRENT_BINARY_DIR}/UpdateModelParam_0_ascend910B.o

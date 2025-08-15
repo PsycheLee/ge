@@ -70,24 +70,14 @@ class ModelDeployer {
 
   /// Deploy model to devices
   /// @param model                models to deploy
-  /// @param model_relation       relation among the models, can be nullptr iff models contains single model
-  /// @param input_queue_ids      queue id of inputs
-  /// @param output_queue_ids     queue id of outputs
   /// @param deploy_result        deploy result
   /// @return                     SUCCESS if deployed successfully, otherwise returns appropriate error code
-  virtual Status DeployModel(const FlowModelPtr &flow_model,
-                             const std::vector<uint32_t> &input_queue_ids,
-                             const std::vector<uint32_t> &output_queue_ids,
-                             DeployResult &deploy_result) = 0;
+  virtual Status DeployModel(const FlowModelPtr &flow_model, DeployResult &deploy_result) = 0;
 
   /// Undeploy model
   /// @param model_id             id of the deployed model
   /// @return                     SUCCESS if undeployed successfully, otherwise returns appropriate error code
   virtual Status Undeploy(const uint32_t model_id) = 0;
-
-  /// check whether a model has been deployed
-  /// @return                     true if has deployed model, otherwise returns false
-  virtual bool EverDeployedModel() const { return true; };
 
   virtual Status UpdateProfilingInfo(const bool) {return SUCCESS; };
 

@@ -873,32 +873,6 @@ TEST_F(UtestDynamicStreamAllocator, aicore_dsa_hccl_stream_label) {
   EXPECT_EQ(GetRecvEventNum(graph, "output"), 1);
 }
 
-TEST_F(UtestDynamicStreamAllocator, ffts_graph_skip_assign) {
-  DEF_GRAPH(ffts_graph) { CHAIN(NODE("sub_data", DATA)->NODE("sub_relu", RELU)->NODE("sub_output", NETOUTPUT)); };
-  DEF_GRAPH(g1) {
-    auto ffts_node = OP_CFG(PARTITIONEDCALL).Attr(ATTR_NAME_FFTS_PLUS_SUB_GRAPH, "aaa");
-    CHAIN(NODE("data", DATA)->NODE("ffts_node", ffts_node, ffts_graph)->NODE("output", NETOUTPUT));
-  };
-  auto graph = ToComputeGraph(g1);
-  for (const auto &subgraph : graph->GetAllSubgraphs()) {
-    subgraph->SetGraphUnknownFlag(true);
-  }
-
-  auto gelocal = CreateSubgraph("gelocal", graph, "data", "DNN_VM_GE_LOCAL", 0, 1);
-  auto ffts_plus = CreateSubgraph("ffts", graph, "ffts_node", "ffts_plus", 1, 1);
-  auto gelocal_output = CreateSubgraph("gelocal_output", graph, "output", "DNN_VM_GE_LOCAL", 1, 0);
-
-  Graph2SubGraphInfoList subgraph_map;
-  subgraph_map[graph] = {gelocal, ffts_plus, gelocal_output};
-
-  DynamicStreamAllocator allocator;
-  auto ret = allocator.AssignStreamsForDynamicShapeGraph(graph, subgraph_map);
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(allocator.GetStreamNum(), 1);
-  EXPECT_EQ(allocator.GetEventNum(), 0);
-  EXPECT_EQ(GetStreamId(graph, "ffts_node"), 0);
-}
-
 TEST_F(UtestDynamicStreamAllocator, dynamic_subgraph_alloc_attached_resource) {
   DEF_GRAPH(sub_then) {
     CHAIN(NODE("data_then", DATA)->NODE("relu_then", RELU)->NODE("output_then", NETOUTPUT));

@@ -13,7 +13,6 @@
 #include "dflow/compiler/data_flow_graph/data_flow_graph_prune_pass.h"
 #include "external/flow_graph/data_flow.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "dflow/compiler/data_flow_graph/data_flow_operators.h"
 
 using namespace testing;
 
@@ -161,8 +160,6 @@ TEST_F(DataFlowGraphPassTest, Prune_pass_with_send_succ) {
   auto data0 = dflow::FlowData("Data0", 0);
   auto data1 = dflow::FlowData("Data1", 1);
   auto data2 = dflow::FlowData("Data2", 2);
-  std::vector<AscendString> tag_names{"tag_flow_send_1"};
-  auto flow_send_1 = dflow::FlowSend("flow_send_1", tag_names).SetInput("x", data0);
   auto node0 = dflow::FlowNode("Node0", 2, 1).SetInput(0, data0).SetInput(1, data1);
   auto node1 = dflow::FlowNode("Node1", 2, 1).SetInput(0, data0).SetInput(1, data2);
 
@@ -175,8 +172,8 @@ TEST_F(DataFlowGraphPassTest, Prune_pass_with_send_succ) {
 
   DataFlowGraphPrunePass pass;
   ASSERT_EQ(pass.Run(nullptr), GE_GRAPH_ISNULL);
-  ASSERT_EQ(graph->GetDirectNode().size(), 6);
-  ASSERT_EQ(pass.Run(graph), SUCCESS);
   ASSERT_EQ(graph->GetDirectNode().size(), 5);
+  ASSERT_EQ(pass.Run(graph), SUCCESS);
+  ASSERT_EQ(graph->GetDirectNode().size(), 4);
 }
 }  // namespace ge

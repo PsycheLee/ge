@@ -15,7 +15,6 @@
 #include "common/config/configurations.h"
 #include "exec_runtime/execution_runtime.h"
 #include "deploy/resource/heterogeneous_deploy_planner.h"
-#include "deploy/flowrm/cluster/flow_cluster_manager.h"
 
 namespace ge {
 namespace {
@@ -50,13 +49,11 @@ bool RankDeployPlanner::CheckWithRank(const FlowModel &flow_model) {
     return true;
   }
 
-  if (!FlowClusterManager::HasExternalEndpoints(flow_model)) {
-    const char_t *env = nullptr;
-    MM_SYS_GET_ENV(MM_ENV_HELP_CLUSTER, env);
-    if (env != nullptr) {
-      GELOGI("Deploy flow model with cluster");
-      return true;
-    }
+  const char_t *env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELP_CLUSTER, env);
+  if (env != nullptr) {
+    GELOGI("Deploy flow model with cluster");
+    return true;
   }
   GELOGI("Deploy flow model without rank table");
   return false;

@@ -139,6 +139,99 @@ TEST_F(SuperKernelPassTest, super_kernel_pass_run_stream_id_not_equal) {
   ComputeGraphPtr sub_graph;
 }
 
+TEST_F(SuperKernelPassTest, super_kernel_verify_abort) {
+  DEF_GRAPH(g1) {
+    const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto cast1= OP_CFG(CAST).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto send1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 1);
+    const auto rcv2 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 1);
+    CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("BatchMatMul1", BatchMatMul1)->EDGE(0, 0)->
+        EDGE(0, 0)->NODE("Dequantize1", Dequantize1)->EDGE(0, 0)->
+        NODE("cast1", cast1)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
+    CHAIN(NODE("data2", DATA)->EDGE(0, 0)->NODE("Cmo2", CMO)->EDGE(0, 1)->NODE("net_output", NETOUTPUT));
+    CHAIN(NODE("BatchMatMul1")->CTRL_EDGE()->NODE("Cmo2"));
+    CHAIN(NODE("BatchMatMul1")->CTRL_EDGE()->NODE("send1", send1));
+    CHAIN(NODE("rcv2", rcv2)->CTRL_EDGE()->NODE("Cmo2"));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  compute_graph->TopologicalSorting();
+  auto BatchMatMul1 = compute_graph->FindNode("BatchMatMul1");
+  auto Dequantize1 = compute_graph->FindNode("Dequantize1");
+  auto cast1 = compute_graph->FindNode("cast1");
+  auto Cmo2 = compute_graph->FindNode("Cmo2");
+  auto send1 = compute_graph->FindNode("send1");
+  auto rcv2 = compute_graph->FindNode("rcv2");
+  BatchMatMul1->GetOpDesc()->SetStreamId(1);
+  Dequantize1->GetOpDesc()->SetStreamId(1);
+  Dequantize1->GetOpDesc()->DelAttr("_super_kernel_scope");
+  cast1->GetOpDesc()->SetStreamId(1);
+  send1->GetOpDesc()->SetStreamId(1);
+
+  Cmo2->GetOpDesc()->SetStreamId(2);
+  rcv2->GetOpDesc()->SetStreamId(2);
+  SuperKernelPass super_kernel_pass;
+
+  AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=xxx");
+  AttrUtils::SetStr(cast1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=xxx");
+  auto ret = super_kernel_pass.Run(compute_graph);
+  EXPECT_NE(ret, SUCCESS);
+  AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=");
+  AttrUtils::SetStr(cast1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=");
+  ret = super_kernel_pass.Run(compute_graph);
+  EXPECT_NE(ret, SUCCESS);
+  AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=abort");
+  AttrUtils::SetStr(cast1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=abort");
+  ret = super_kernel_pass.Run(compute_graph);
+  EXPECT_NE(ret, SUCCESS);
+}
+
+TEST_F(SuperKernelPassTest, super_kernel_verify_bypass) {
+  DEF_GRAPH(g1) {
+    const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto cast1= OP_CFG(CAST).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto send1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 1);
+    const auto rcv2 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 1);
+    CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("BatchMatMul1", BatchMatMul1)->EDGE(0, 0)->
+        EDGE(0, 0)->NODE("Dequantize1", Dequantize1)->EDGE(0, 0)->
+        NODE("cast1", cast1)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
+    CHAIN(NODE("data2", DATA)->EDGE(0, 0)->NODE("Cmo2", CMO)->EDGE(0, 1)->NODE("net_output", NETOUTPUT));
+    CHAIN(NODE("BatchMatMul1")->CTRL_EDGE()->NODE("Cmo2"));
+    CHAIN(NODE("BatchMatMul1")->CTRL_EDGE()->NODE("send1", send1));
+    CHAIN(NODE("rcv2", rcv2)->CTRL_EDGE()->NODE("Cmo2"));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  compute_graph->TopologicalSorting();
+  auto BatchMatMul1 = compute_graph->FindNode("BatchMatMul1");
+  auto Dequantize1 = compute_graph->FindNode("Dequantize1");
+  auto cast1 = compute_graph->FindNode("cast1");
+  auto Cmo2 = compute_graph->FindNode("Cmo2");
+  auto send1 = compute_graph->FindNode("send1");
+  auto rcv2 = compute_graph->FindNode("rcv2");
+  BatchMatMul1->GetOpDesc()->SetStreamId(1);
+  Dequantize1->GetOpDesc()->SetStreamId(1);
+  Dequantize1->GetOpDesc()->DelAttr("_super_kernel_scope");
+  cast1->GetOpDesc()->SetStreamId(1);
+  send1->GetOpDesc()->SetStreamId(1);
+
+  Cmo2->GetOpDesc()->SetStreamId(2);
+  rcv2->GetOpDesc()->SetStreamId(2);
+  SuperKernelPass super_kernel_pass;
+
+  AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
+  AttrUtils::SetStr(cast1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
+  auto ret = super_kernel_pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  NodePtr sk_node;
+  for (auto &node : compute_graph->GetDirectNode()) {
+    if (node->GetType() == "SuperKernel") {
+      sk_node = node;
+    }
+  }
+  EXPECT_EQ(sk_node, nullptr);
+}
+
 TEST_F(SuperKernelPassTest, super_kernel_verify_single_stream_not_match) {
   DEF_GRAPH(g1) {
     const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
@@ -367,7 +460,6 @@ TEST_F(SuperKernelPassTest, super_kernel_multi_stream_no_fusion) {
   rcv2_2->GetOpDesc()->SetStreamId(2);
 
   SuperKernelPass super_kernel_pass;
-  dlog_setlevel(0,0,0);
   auto ret = super_kernel_pass.Run(compute_graph);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -441,11 +533,20 @@ TEST_F(SuperKernelPassTest, super_kernel_ringing) {
     const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
     const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
     const auto hcom_reduce_scatter_2 = OP_CFG(HCOMREDUCESCATTER);
+    const auto send1_2 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 100);
+    const auto rcv1_2 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 100);
+    const auto send2_1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 101);
+    const auto rcv2_1 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 101);
 
     CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("matmul_1", matmul_1)->EDGE(0, 0)->
         NODE("dequant_1", dequant_1)->EDGE(0, 0)->NODE("hcom_reduce_scatter_2", hcom_reduce_scatter_2)->EDGE(0, 0)->
         NODE("batch_matmul_1", batch_matmul_1)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
 
+    CHAIN(NODE("dequant_1")->CTRL_EDGE()->NODE("send1_2", send1_2));
+    CHAIN(NODE("rcv1_2", rcv1_2)->CTRL_EDGE()->NODE("hcom_reduce_scatter_2"));
+
+    CHAIN(NODE("hcom_reduce_scatter_2")->CTRL_EDGE()->NODE("send2_1", send2_1));
+    CHAIN(NODE("rcv2_1", rcv2_1)->CTRL_EDGE()->NODE("batch_matmul_1"));
   };
   auto compute_graph = ToComputeGraph(g1);
   compute_graph->TopologicalSorting();
@@ -454,16 +555,65 @@ TEST_F(SuperKernelPassTest, super_kernel_ringing) {
   auto dequant_1 = compute_graph->FindNode("dequant_1");
   auto batch_matmul_1 = compute_graph->FindNode("batch_matmul_1");
   auto hcom_reduce_scatter_2 = compute_graph->FindNode("hcom_reduce_scatter_2");
+  auto send1_2 = compute_graph->FindNode("send1_2");
+  auto rcv1_2 = compute_graph->FindNode("rcv1_2");
+  auto send2_1 = compute_graph->FindNode("send2_1");
+  auto rcv2_1 = compute_graph->FindNode("rcv2_1");
 
   matmul_1->GetOpDesc()->SetStreamId(1);
   dequant_1->GetOpDesc()->SetStreamId(1);
   batch_matmul_1->GetOpDesc()->SetStreamId(1);
   hcom_reduce_scatter_2->GetOpDesc()->SetStreamId(2);
   AttrUtils::SetBool(hcom_reduce_scatter_2->GetOpDesc(), "_hccl", true);
+  send1_2->GetOpDesc()->SetStreamId(1);
+  rcv2_1->GetOpDesc()->SetStreamId(1);
+  rcv1_2->GetOpDesc()->SetStreamId(2);
+  send2_1->GetOpDesc()->SetStreamId(2);
 
   SuperKernelPass super_kernel_pass;
   auto ret = super_kernel_pass.Run(compute_graph);
-  EXPECT_NE(ret, SUCCESS);
+  EXPECT_EQ(ret, SUCCESS);
+  NodePtr sk_node;
+  size_t sk_cnt = 0;
+  for (auto &node : compute_graph->GetDirectNode()) {
+    if (node->GetType() == "SuperKernel") {
+      sk_node = node;
+      ++sk_cnt;
+    }
+  }
+  EXPECT_NE(sk_node, nullptr);
+  EXPECT_EQ(sk_cnt, 1);
+  ComputeGraphPtr sub_graph;
+  sub_graph = sk_node->GetOpDesc()->TryGetExtAttr("_sk_sub_graph", sub_graph);
+  EXPECT_NE(sub_graph, nullptr);
+  auto sub_dequant_1 = sub_graph->FindNode("dequant_1");
+  EXPECT_NE(sub_dequant_1, nullptr);
+  auto sub_batch_matmul_1 = sub_graph->FindNode("batch_matmul_1");
+  EXPECT_NE(sub_batch_matmul_1, nullptr);
+
+  auto out_ctl_nodes = sub_dequant_1->GetOutControlNodes();
+  EXPECT_EQ(out_ctl_nodes.size(), 1);
+  EXPECT_EQ(out_ctl_nodes.at(0)->GetType(), "SendMem");
+  uint32_t event_1_send_event_id = 999;
+  EXPECT_TRUE(AttrUtils::GetInt(out_ctl_nodes.at(0)->GetOpDesc(), SEND_ATTR_EVENT_ID, event_1_send_event_id));
+  auto in_ctl_nodes = hcom_reduce_scatter_2->GetInControlNodes();
+  EXPECT_EQ(in_ctl_nodes.size(), 1);
+  EXPECT_EQ(in_ctl_nodes.at(0)->GetType(), "RecvMem");
+  uint32_t event_1_rcv_event_id = 999;
+  EXPECT_TRUE(AttrUtils::GetInt(in_ctl_nodes.at(0)->GetOpDesc(), RECV_ATTR_EVENT_ID, event_1_rcv_event_id));
+  EXPECT_EQ(event_1_send_event_id, event_1_rcv_event_id);
+
+  out_ctl_nodes = hcom_reduce_scatter_2->GetOutControlNodes();
+  EXPECT_EQ(out_ctl_nodes.size(), 1);
+  EXPECT_EQ(out_ctl_nodes.at(0)->GetType(), "SendMem");
+  uint32_t event_2_send_event_id = 999;
+  EXPECT_TRUE(AttrUtils::GetInt(out_ctl_nodes.at(0)->GetOpDesc(), SEND_ATTR_EVENT_ID, event_2_send_event_id));
+  in_ctl_nodes = sub_batch_matmul_1->GetInControlNodes();
+  EXPECT_EQ(in_ctl_nodes.size(), 1);
+  EXPECT_EQ(in_ctl_nodes.at(0)->GetType(), "RecvMem");
+  uint32_t event_2_rcv_event_id = 999;
+  EXPECT_TRUE(AttrUtils::GetInt(in_ctl_nodes.at(0)->GetOpDesc(), RECV_ATTR_EVENT_ID, event_2_rcv_event_id));
+  EXPECT_EQ(event_2_send_event_id, event_2_rcv_event_id);
 }
 
 TEST_F(SuperKernelPassTest, super_kernel_two_graph) {
@@ -603,7 +753,6 @@ TEST_F(SuperKernelPassTest, super_kernel_two_sk_sync_end) {
   rcv_1->GetOpDesc()->SetStreamId(2);
 
   SuperKernelPass super_kernel_pass;
-  dlog_setlevel(0,0,0);
   auto ret = super_kernel_pass.Run(compute_graph);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -725,7 +874,6 @@ TEST_F(SuperKernelPassTest, super_kernel_two_sk_sync_split_logic_stream) {
   rcv_2->GetOpDesc()->SetStreamId(3);
 
   SuperKernelPass super_kernel_pass;
-  dlog_setlevel(0,0,0);
   auto ret = super_kernel_pass.Run(compute_graph);
   EXPECT_EQ(ret, SUCCESS);
 

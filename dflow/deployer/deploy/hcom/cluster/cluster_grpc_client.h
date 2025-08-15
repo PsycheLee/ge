@@ -29,10 +29,6 @@ class ClusterGrpcClient {
   Status QueryAllNodes(const cluster::MemberRequest &request, cluster::ClusterResponse &response);
   Status RegisterFinished(const cluster::MemberRequest &request, cluster::ClusterResponse &response);
 
-  Status SyncFlowTagsStart(const cluster::SyncFlowTagsRequest &request, cluster::ClusterResponse &response);
-  Status QueryFlowTags(const cluster::QueryFlowTagsRequest &request, cluster::QueryFlowTagsResponse &response);
-  Status SyncFlowTagsEnd(const cluster::SyncFlowTagsRequest &request, cluster::ClusterResponse &response);
-
   static Status CheckStatus(const ::grpc::Status &status, bool print_error = true);
 
  private:

@@ -473,7 +473,6 @@ Status DataFlowGraph::WaitPreprocessTaskFinish() {
 }
 
 bool DataFlowGraph::NeedSkip(const string &op_type) {
-  return OpTypeUtils::IsDataNode(op_type) || (op_type == NETOUTPUT) ||
-      (op_type == FLOWSEND) || (op_type == FLOWRECV);
+  return OpTypeUtils::IsDataNode(op_type) || (op_type == NETOUTPUT);
 }
 }  // namespace ge

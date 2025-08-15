@@ -65,50 +65,6 @@ Status GraphLoader::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge
   return SUCCESS;
 }
 
-Status GraphLoader::MultiLoadModelOnline(const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
-                                         const std::vector<NamedAttrs> &deploy_info) {
-  // get deploy number of model instance
-  const auto &root_graph = ge_root_model->GetRootGraph();
-  std::vector<size_t> deploy_id;
-  const auto device_id_fission_from = GetContext().DeviceId();
-  const auto thread_instances_size = ModelUtils::GetDeployNum(ge_root_model, deploy_id, device_id_fission_from);
-  GELOGI("Graph %s need to load model %zu times, and fission from device %u, multi deploy size %zu.",
-         root_graph->GetName().c_str(), thread_instances_size, device_id_fission_from, deploy_info.size());
-
-  ThreadPool executor("ge_ldmdlonl", static_cast<uint32_t>(thread_instances_size), false);
-  std::vector<std::future<Status>> vector_future;
-  for (size_t i = 0U; i < thread_instances_size; ++i) {
-    const auto thread_instance = deploy_info[deploy_id[i]];
-    std::string device_type = "SingleMode";
-    int64_t device_id_fissioned = std::numeric_limits<int64_t>::max();
-    if (AttrUtils::GetStr(thread_instance, ATTR_NAME_DEPLOY_DEVICE_TYPE, device_type) && (device_type == "MultiMode")) {
-      if ((!AttrUtils::GetInt(thread_instance, ATTR_NAME_DEPLOY_DEVICE_ID, device_id_fissioned)) ||
-          (device_id_fissioned == std::numeric_limits<int64_t>::max())) {
-        REPORT_CALL_ERROR("E19999", "graph %s has invalid deploy attr _device_id", root_graph->GetName().c_str());
-        GELOGE(GRAPH_FAILED, "graph %s has invalid deploy attr _device_id", root_graph->GetName().c_str());
-        return GRAPH_FAILED;
-      }
-    }
-
-    uint32_t model_id = INVALID_MODEL_ID;
-    const error_message::Context &error_context = ErrorManager::GetInstance().GetErrorManagerContext();
-    std::future<Status> f = executor.commit(&GraphLoader::LoadModelOnline, model_id, ge_root_model, graph_node,
-                                            device_id_fission_from, error_context, device_id_fissioned, nullptr);
-
-    if (!f.valid()) {
-      GELOGE(FAILED, "[Call][Commit] failed, Future is invalid");
-      return FAILED;
-    }
-    vector_future.emplace_back(std::move(f));
-  }
-
-  Status status = SUCCESS;
-  for (size_t i = 0U; i < vector_future.size(); ++i) {
-    GE_CHK_STATUS_EXEC(vector_future[i].get(), status = _chk_status, "Load multi model %zu failed", i);
-  }
-  return status;
-}
-
 Status GraphLoader::LoadDataFromFile(const std::string &path, const int32_t priority, ModelData &model_data) {
   if (!CheckInputPathValid(path, "model_file")) {
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID, "[Check][Param] model path is invalid:%s", path.c_str());

@@ -9,15 +9,12 @@
 
 #include "deploy/flowrm/flow_route_planner.h"
 #include "deploy/flowrm/network_manager.h"
-#include "deploy/flowrm/cluster/flow_cluster_manager.h"
 #include "deploy/resource/resource_manager.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "graph/ge_context.h"
 
 namespace ge {
 namespace {
-constexpr int32_t kNodeIdLocal = 0;
-constexpr int32_t kDeviceIdHost = 0;
 bool HasNMappingNode(const FlowModelPtr &flow_model) {
   GE_ASSERT_NOTNULL(flow_model);
   bool contains_n_mapping_node = false;
@@ -34,8 +31,6 @@ Status FlowRoutePlanner::ResolveFlowRoutePlans(DeployState &deploy_state) {
     GELOGI("flow route plan already resolved");
     return SUCCESS;
   }
-  std::map<std::string, FlowTagInfo> external_flow_tags;
-  GE_CHK_STATUS_RET_NOLOG(ResolveExternalFlowTags(deploy_state, external_flow_tags));
   const auto &deploy_plan = deploy_state.GetDeployPlan();
   std::set<int32_t> unique_node_ids;
   // add head device for modelIO
@@ -52,7 +47,7 @@ Status FlowRoutePlanner::ResolveFlowRoutePlans(DeployState &deploy_state) {
   plan_attrs.keep_out_of_order = HasNMappingNode(deploy_state.GetFlowModel()) || deploy_state.IsEnableExceptionCatch();
   for (const auto &node_id : unique_node_ids) {
     deployer::FlowRoutePlan route_plan;
-    GE_CHK_STATUS_RET_NOLOG(ResolveFlowRoutePlan(deploy_plan, node_id, route_plan, &external_flow_tags, plan_attrs));
+    GE_CHK_STATUS_RET_NOLOG(ResolveFlowRoutePlan(deploy_plan, node_id, route_plan, plan_attrs));
     deploy_state.AddFlowRoutePlanToDeploy(node_id, route_plan);
   }
   return SUCCESS;
@@ -61,12 +56,11 @@ Status FlowRoutePlanner::ResolveFlowRoutePlans(DeployState &deploy_state) {
 Status FlowRoutePlanner::ResolveFlowRoutePlan(const DeployPlan &deploy_plan,
                                               int32_t node_id,
                                               deployer::FlowRoutePlan &flow_route_plan,
-                                              std::map<std::string, FlowTagInfo> *external_flow_tags,
                                               const PlanAttrs &plan_attrs) {
   GELOGD("ResolveFlowRoutePlan start, target node id = %d", node_id);
   GE_CHK_STATUS_RET_NOLOG(ResolveEndpoints(deploy_plan, node_id, flow_route_plan, plan_attrs));
   GE_CHK_STATUS_RET_NOLOG(
-      ResolveBindings(deploy_plan, node_id, flow_route_plan, plan_attrs.root_model_id, external_flow_tags));
+      ResolveBindings(deploy_plan, node_id, flow_route_plan, plan_attrs.root_model_id));
   PrintFlowRoutePlan(flow_route_plan);
   return SUCCESS;
 }
@@ -156,8 +150,7 @@ Status FlowRoutePlanner::FillGroupEndpoint(const DeployPlan &deploy_plan,
 Status FlowRoutePlanner::ResolveBindings(const DeployPlan &deploy_plan,
                                          int32_t node_id,
                                          deployer::FlowRoutePlan &flow_route_plan,
-                                         const uint32_t root_model_id,
-                                         std::map<std::string, FlowTagInfo> *external_flow_tags) {
+                                         const uint32_t root_model_id) {
   std::map<std::string, std::set<size_t>> device_2_tag_indices;
   std::vector<DeployPlan::DeviceInfo> devices;
   GE_CHK_STATUS_RET(AddFlowRoutePlanBindings(deploy_plan, node_id, devices, flow_route_plan, device_2_tag_indices),
@@ -183,11 +176,8 @@ Status FlowRoutePlanner::ResolveBindings(const DeployPlan &deploy_plan,
         endpoint_desc->set_type(static_cast<int32_t>(ExchangeEndpointType::kEndpointTypeTag));
         endpoint_desc->set_root_model_id(root_model_id);
         auto tag_desc = endpoint_desc->mutable_tag_desc();
-        if (DeployPlan::DeviceInfo::IsExternal(entry_info.device_info)) {
-          GE_CHK_STATUS_RET(AssignExternalTagInfo(external_flow_tags, entry_info.name, *tag_desc));
-        } else {
-          GE_CHK_STATUS_RET(AssignTagInfo(device_info, *tag_desc, entry_info.name, i));
-        }
+        GE_CHK_STATUS_RET(AssignTagInfo(device_info, *tag_desc, entry_info.name, i));
+
         tag_desc->set_rank_id(target_device_rank_id);
         tag_desc->set_name(entry_info.name);
         tag_desc->set_depth(entry_info.depth);
@@ -223,21 +213,17 @@ Status FlowRoutePlanner::AddFlowRoutePlanBindings(const DeployPlan &deploy_plan,
     GE_CHK_STATUS_RET_NOLOG(deploy_plan.GetQueueInfo(dst_q_idx, dst_queue_info));
     // collect bindings that related to target device
     if (src_queue_info->device_info.GetNodeId() == node_id || dst_queue_info->device_info.GetNodeId() == node_id) {
-      bool has_external_endpoint = false;
       GE_CHK_STATUS_RET(AddGroupEntries(deploy_plan,
                                         src_q_idx,
                                         devices,
-                                        relative_tag_indices,
-                                        has_external_endpoint),
+                                        relative_tag_indices),
                         "Failed to add group entries.");
       GE_CHK_STATUS_RET(AddGroupEntries(deploy_plan,
                                         dst_q_idx,
                                         devices,
-                                        relative_tag_indices,
-                                        has_external_endpoint),
+                                        relative_tag_indices),
                         "Failed to add group entries.");
-      GELOGD("src index = %d, dst index = %d, src = %s@%s, dst = %s@%s, src is group = %d, dst is group = %d,"
-             "has_external_endpoint = %d",
+      GELOGD("src index = %d, dst index = %d, src = %s@%s, dst = %s@%s, src is group = %d, dst is group = %d",
              src_q_idx,
              dst_q_idx,
              src_queue_info->name.c_str(),
@@ -245,9 +231,8 @@ Status FlowRoutePlanner::AddFlowRoutePlanBindings(const DeployPlan &deploy_plan,
              dst_queue_info->name.c_str(),
              dst_queue_info->device_info.GetDesc().c_str(),
              deploy_plan.IsGroupEndpoint(src_q_idx),
-             deploy_plan.IsGroupEndpoint(dst_q_idx),
-             static_cast<int32_t>(has_external_endpoint));
-      auto new_binding = (has_external_endpoint || src_queue_info->owned) ?
+             deploy_plan.IsGroupEndpoint(dst_q_idx));
+      auto new_binding = src_queue_info->owned ?
                          flow_route_plan.add_bindings_before_load() :
                          flow_route_plan.add_bindings();
       GE_CHECK_NOTNULL(new_binding);
@@ -261,19 +246,13 @@ Status FlowRoutePlanner::AddFlowRoutePlanBindings(const DeployPlan &deploy_plan,
 Status FlowRoutePlanner::AddGroupEntries(const DeployPlan &deploy_plan,
                                          int32_t index,
                                          std::vector<DeployPlan::DeviceInfo> &devices,
-                                         std::map<std::string, std::set<size_t>> &relative_tag_indices,
-                                         bool &has_external_endpoint) {
+                                         std::map<std::string, std::set<size_t>> &relative_tag_indices) {
   if (deploy_plan.IsGroupEndpoint(index)) {
     const DeployPlan::QueueInfo *queue_info = nullptr;
     GE_CHK_STATUS_RET_NOLOG(deploy_plan.GetQueueInfo(index, queue_info));
     const auto &device_info = queue_info->device_info;
-    const auto &entry_info_list = deploy_plan.GetGroupEntryInfoList();
     const auto &entries = deploy_plan.GetGroups().at(index);
     GELOGI("Add group entries, group index = %d, entries = %s", index, ToString(entries).c_str());
-    for (const auto entry_index : entries) {
-      has_external_endpoint =
-          (has_external_endpoint || DeployPlan::DeviceInfo::IsExternal(entry_info_list[entry_index].device_info));
-    }
     const auto &it = relative_tag_indices.find(device_info.GetKey());
     if (it == relative_tag_indices.cend()) {
       devices.emplace_back(device_info);
@@ -378,53 +357,6 @@ void FlowRoutePlanner::PrintEndpointDesc(const deployer::FlowRoutePlan &flow_rou
       }
     }
   }
-}
-
-Status FlowRoutePlanner::ResolveExternalFlowTags(
-    DeployState &deploy_state,
-    std::map<std::string, FlowTagInfo> &external_flow_tags) {
-  if (!FlowClusterManager::HasExternalEndpoints(deploy_state.GetFlowModel())) {
-    return SUCCESS;
-  }
-
-  FlowClusterTags local_flow_tags;
-  local_flow_tags.cluster_name = FlowClusterManager::LocalCusterName();
-  const auto &deploy_plan = deploy_state.GetDeployPlan();
-  for (const auto &tag_name_and_device_info : deploy_plan.GetFlowSendTagNameToLocalDeviceInfo()) {
-    FlowTagInfo flow_tag;
-    flow_tag.tag_name = tag_name_and_device_info.first;
-    const auto &device_info = tag_name_and_device_info.second;
-    GE_CHK_STATUS_RET(GetDeviceRankId(device_info, flow_tag.rank_id), "Failed to get rank_id");
-    local_flow_tags.flow_sends.emplace_back(std::move(flow_tag));
-  }
-
-  for (const auto &tag_name_and_device_info : deploy_plan.GetFlowRecvTagNameToLocalDeviceInfo()) {
-    FlowTagInfo flow_tag;
-    flow_tag.tag_name = tag_name_and_device_info.first;
-    const auto &device_info = tag_name_and_device_info.second;
-    GE_CHK_STATUS_RET(GetDeviceRankId(device_info, flow_tag.rank_id), "Failed to get rank_id");
-    local_flow_tags.flow_recvs.emplace_back(std::move(flow_tag));
-  }
-
-  GE_CHK_STATUS_RET(FlowClusterManager::GetInstance().ResolveFlowTags(local_flow_tags));
-  for (const auto &flow_send : local_flow_tags.flow_sends) {
-    external_flow_tags[flow_send.tag_name] = flow_send;
-  }
-  for (const auto &flow_recv : local_flow_tags.flow_recvs) {
-    external_flow_tags[flow_recv.tag_name] = flow_recv;
-  }
-  return SUCCESS;
-}
-
-Status FlowRoutePlanner::AssignExternalTagInfo(const std::map<std::string, FlowTagInfo> *external_flow_tags,
-                                               const std::string &tag_name, deployer::TagDesc &tag_desc) {
-  GE_CHECK_NOTNULL(external_flow_tags);
-  const auto &it = external_flow_tags->find(tag_name);
-  GE_CHK_BOOL_RET_STATUS(it != external_flow_tags->cend(), FAILED, "Tag name [%s] not found", tag_name.c_str());
-  const auto &flow_tag_info = it->second;
-  tag_desc.set_tag_id(flow_tag_info.tag_id);
-  tag_desc.set_peer_rank_id(flow_tag_info.peer_rank_id);
-  return SUCCESS;
 }
 
 Status FlowRoutePlanner::AssignTagInfo(const DeployPlan::DeviceInfo &device_info, deployer::TagDesc &tag_desc,

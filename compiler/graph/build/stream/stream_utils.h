@@ -48,13 +48,11 @@ class StreamUtils {
   static std::map<std::string, EngineConfPtr> GetEngineConfs();
   static const std::map<std::string, PriorityEnum> &GetEnginePriority();
 
-  static bool IsFftsPlusGraph(const ComputeGraphPtr &graph);
   static bool IsDynamicSubGraph(const ComputeGraphPtr &graph);
   static int64_t GetStreamId(const OpDescPtr &op_desc, const bool is_attached_stream);
   static void SetStreamId(const OpDescPtr &op_desc, const int64_t stream_id, const bool is_attached_stream);
   static int64_t GetAssignedTaskNum(const NodePtr &node);
   static bool IsHcclOp(const ge::OpDesc *const op_desc);
-  static bool IsFftsGraphNode(const NodePtr &node);
 
   static bool IsEngineSkip(const Subgraph &subgraph);
   static bool IsEngineAttach(const Subgraph &subgraph);

@@ -25,14 +25,24 @@
 #include "common/env_path.h"
 #include "tests/framework/ge_runtime_stub/include/common/summary_checker.h"
 #include "faker/space_registry_faker.h"
+#include "depends/runtime/src/runtime_stub.h"
 
 using namespace std;
 using namespace testing;
 
 namespace ge {
+class RuntimeMock910B2 : public RuntimeStub {
+ public:
+  rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) {
+    (void)strcpy_s(version, maxLen, "Ascend910B2");
+    return RT_ERROR_NONE;
+  }
+};
+
 class TestCanfusePass : public testing::Test {
  protected:
   void SetUp() override {
+    RuntimeStub::SetInstance(std::make_shared<RuntimeMock910B2>());
     // 符号化infer需要数据依赖注册在SpaceRegistry之前
     IMPL_OP(ReduceMax).InputsDataDependency({1});
     gert::LoadDefaultSpaceRegistry();
@@ -60,6 +70,7 @@ class TestCanfusePass : public testing::Test {
   }
 
   void TearDown() override {
+    RuntimeStub::Reset();
     ge_env.Reset();
     ge_env.InstallDefault();
     ge::GetThreadLocalContext().SetGlobalOption(global_options);
