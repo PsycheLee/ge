@@ -159,6 +159,7 @@ class CastAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -181,6 +182,7 @@ class AbsAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -203,6 +205,7 @@ class ExpAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -254,6 +257,7 @@ class LnAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -276,6 +280,7 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -315,6 +320,7 @@ class NegAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -337,6 +343,7 @@ class ReluAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -451,6 +458,7 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -497,6 +505,7 @@ class MinAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -742,6 +751,7 @@ class SubAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -764,6 +774,7 @@ class AddAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -786,6 +797,7 @@ class MulAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -815,6 +827,7 @@ class TrueDivAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -892,6 +905,7 @@ class LeakyReluAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -1052,6 +1066,7 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
@@ -1098,6 +1113,7 @@ class BitwiseAndAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
     return true;
   }
 };
