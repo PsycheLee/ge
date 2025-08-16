@@ -11,19 +11,39 @@
 # ======================================================================================================================
 
 from abc import ABC
-from typing import Any, Dict, List, Optional
-from llm_datadist.v2.llm_wrapper import LLMDataDistWrapper
-from llm_datadist.configs import LLMRole
-from llm_datadist.status import handle_llm_status, LLMException, raise_if_false
-from llm_datadist.tensor import Tensor
-from llm_datadist.utils import log
-from llm_datadist.utils.utils import check_isinstance
-from llm_datadist.v2.llm_types import ModelRunner, KvCache
-from llm_datadist.v2.llm_utils import build_npu_tensors
-from llm_datadist.v2.config import ClusterConfig
+from typing import Any, Dict, List, Optional, Tuple
+
+try:
+    from llm_datadist.configs import LLMRole
+    from llm_datadist.status import handle_llm_status, LLMException, raise_if_false
+    from llm_datadist.utils import log
+    from llm_datadist.utils.utils import check_isinstance
+    from llm_datadist.v2.llm_types import ModelRunner, KvCache
+    from llm_datadist.v2.config import ClusterConfig
+except ModuleNotFoundError:
+    from llm_datadist_v1.configs import LLMRole
+    from llm_datadist_v1.status import handle_llm_status, LLMException, raise_if_false
+    from llm_datadist_v1.utils import log
+    from llm_datadist_v1.utils.utils import check_isinstance
+    from llm_datadist_v1.llm_types import ModelRunner, KvCache
+    from llm_datadist_v1.config import ClusterConfig
+
+from llm_datadist_v1.tensor import Tensor
+from llm_datadist_v1 import llm_wrapper
+from llm_datadist_v1.llm_utils import build_npu_tensors
 
 TensorId = int
 _KEY_PREFIX_KV_CACHE = 'prefix_kv_cache'
+
+
+class LLMDataDistWrapper:
+    @staticmethod
+    def add_model(model_options: Dict[str, str]) -> Tuple[int, int]:
+        return llm_wrapper.add_model(model_options)
+
+    @staticmethod
+    def run_model(model_id: int, device_id_to_inputs: Dict[int, List], req_desc: str) -> Tuple[int, List]:
+        return llm_wrapper.run_model(model_id, device_id_to_inputs, req_desc)
 
 
 class OfflineModelRunner(ModelRunner, ABC):

@@ -627,10 +627,10 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslice_infershape) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   const std::vector<Expression> expect_output_shape = {Symbol(1),
-                                                       sym::Ceiling(Symbol("s1")),
-                                                       sym::Ceiling(Symbol("s2")),
-                                                       sym::Ceiling(Symbol("s3")),
-                                                       sym::Ceiling(Symbol("s4")),
+                                                       Symbol("s1"),
+                                                       Symbol("s2"),
+                                                       Symbol("s3"),
+                                                       Symbol("s4"),
                                                        Symbol(1)};
   ExpectNodeInfo expect_node1(STRIDEDSLICE, expect_output_shape, {}, {}, {});
   std::vector<ExpectNodeInfo> expect_node_vec;

@@ -298,8 +298,13 @@ Status CalcOutputShape(const int64_t shrink_axis_mask, const std::pair<int64_t, 
       continue;
     }
     GE_ASSERT_TRUE(index_input.strides_indexes[i] != kSymbolZero);
-    auto result_dim =
-        sym::Ceiling((index_input.end_indexes[i] - index_input.start_indexes[i]) / index_input.strides_indexes[i]);
+    Expression result_dim;
+    if (EXPECT_SYMBOL_EQ(index_input.strides_indexes[i], kSymbolOne)) {
+      result_dim = (index_input.end_indexes[i] - index_input.start_indexes[i]);
+    } else {
+      result_dim =
+          sym::Ceiling((index_input.end_indexes[i] - index_input.start_indexes[i]) / index_input.strides_indexes[i]);
+    }
     ASSERT_SYMBOL_GE(result_dim, kSymbolZero);
     auto output_dim = (index_input.is_new_axis[i] == true) ? Symbol(1) : result_dim;
     output_symbols_shape.emplace_back(output_dim);

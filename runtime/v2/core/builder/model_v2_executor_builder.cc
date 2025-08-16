@@ -39,25 +39,6 @@
 #include "graph/manager/session_id_manager.h"
 
 namespace gert {
-namespace {
-bool EnableHostCache() {
-  int32_t host_cache_capacity = 0;
-  const char_t *enable_host_cache_env = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_HOST_CACHE_CAPACITY, enable_host_cache_env);
-  if (enable_host_cache_env == nullptr) {
-    GELOGD("HOST_CACHE_CAPACITY env does not exist. Turn off HOST CACHE");
-    return false;
-  }
-  GELOGD("HOST_CACHE_CAPACITY env is %s.", enable_host_cache_env);
-  if (ge::ConvertToInt32(std::string(enable_host_cache_env), host_cache_capacity) != ge::SUCCESS) {
-    return false;
-  }
-  if (host_cache_capacity <= 0) {
-    return false;
-  }
-  return true;
-}
-} // namespace
 ge::ExecuteGraphPtr GetExecuteGraph(ge::ExecuteGraph *const root_graph, SubExeGraphType eg_type) {
   auto graph_type_str = GetSubExeGraphTypeStr(eg_type);
   auto graph_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(root_graph, graph_type_str);
@@ -139,12 +120,6 @@ std::unique_ptr<ModelV2Executor> ModelV2ExecutorBuilder::Build(const ExecutorOpt
   GE_TIMESTAMP_EVENT_END(ReadInModelDesc, "ModelV2ExecutorBuilderBuild::ReadInModelDesc");
 
   GE_TIMESTAMP_START(BuildGraph);
-  // todo 临时环境变量
-  /**
-   * 规避方案：因版本尚未决策该特性在acl侧如何对外开放，先使用环境变量使能
-   * 方案详述：后续在acl侧调用ge接口时传入开关
-   */
-  bool enable_host_cache = EnableHostCache();
 
   const ModelLevelData model_level_data = {compute_node_info, kernel_extend_info};
   for (int32_t i = 0; i < kSubExeGraphTypeEnd; ++i) {
@@ -155,14 +130,9 @@ std::unique_ptr<ModelV2Executor> ModelV2ExecutorBuilder::Build(const ExecutorOpt
     if (i != static_cast<SubExeGraphType>(kMainExeGraph)) {
       ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value).Build(executor->graphs_[i]);
     } else {
-      if (enable_host_cache) {
-        ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value)
-                  .Build(ExecutorType::kHostCache, executor->graphs_[i]);
-      } else {
-        ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value)
-                  .ExecutorOpt(executor_option)
-                  .Build(executor->graphs_[i]);
-      }
+      ret = GraphExecutorBuilder(model_level_data, subgraph, &symbols_to_value)
+                .ExecutorOpt(executor_option)
+                .Build(executor->graphs_[i]);
     }
     GE_ASSERT_SUCCESS(ret, "Failed to build subgraph executor %s",
                       GetSubExeGraphTypeStr(static_cast<SubExeGraphType>(i)));

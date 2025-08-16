@@ -108,6 +108,17 @@ TEST_F(UTEST_dump_manager, dump_status_with_dump_list) {
   EXPECT_EQ(ret, ge::PARAM_INVALID);
 }
 
+TEST_F(UTEST_dump_manager, add_dump_list_with_op_range) {
+  DumpConfig dump_config;
+  dump_config.dump_status = "on";
+  ModelDumpConfig dump_list;
+  dump_list.model_name = "test";
+  dump_list.dump_op_ranges.push_back(std::make_pair("a","b"));
+  dump_config.dump_list.push_back(dump_list);
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+}
+
 TEST_F(UTEST_dump_manager, add_valid_dump_opblacklist_success) {
   DumpConfig dump_config;
   dump_config.dump_status = "on";

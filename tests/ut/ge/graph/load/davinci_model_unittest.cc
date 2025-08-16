@@ -1190,6 +1190,22 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_TRUE(model.IsDumpWatcherModelEnable());
   }
 
+  {   
+    // Scene 8: dump on op_ranges
+    DavinciModel model(0, nullptr);
+    DumpProperties dump_properties;
+    dump_properties.SetDumpMode("output");
+    model.om_name_ = "test";
+    std::vector<std::pair<std::string, std::string>> op_ranges = {{"square", "deque"},};
+    dump_properties.SetOpDumpRange("test", op_ranges);
+
+    model.SetDumpProperties(dump_properties);
+    model.Assign(ge_model);
+    EXPECT_EQ(model.Init(), SUCCESS);
+    EXPECT_TRUE(model.OpNeedDump("square"));
+    EXPECT_TRUE(model.OpNeedDump("deque"));         
+  }  
+
   graph_options[STATIC_MEMORY_POLICY] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
 }

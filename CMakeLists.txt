@@ -351,7 +351,8 @@ else ()
                                         gert
                                         llm_engine
                                         llm_datadist
-                                        llm_datadist_python)
+                                        llm_datadist_python
+                                        llm_datadist_python_v1)
     endif ()
 
     if(MINDSPORE_MODE)

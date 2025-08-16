@@ -827,7 +827,8 @@ bool ExecutorDumper::IsOpInDumpList(const ge::DumpProperties &dump_properties, c
   if (dump_properties.IsOpDebugOpen() || (IsSingleOpScene() && dump_properties.IsSingleOpNeedDump())) {
     return true;
   }
-  if (dump_properties.IsLayerNeedDump(extend_info_->model_name, extend_info_->model_data.om_name, op_name)) {
+  if (dump_properties.IsLayerNeedDump(
+    extend_info_->model_name, extend_info_->model_data.om_name, op_name) || IsInDumpOpRange(op_name)) {
     return true;
   }
   std::vector<std::string> original_names;
@@ -1115,10 +1116,49 @@ ge::Status ExecutorDumper::DoStreamSyncAfterFftsTask(const Node *node) {
   return ge::SUCCESS;
 }
 
+ge::Status ExecutorDumper::ResetDumpFsmState() {
+  dump_fsm_state_.clear();
+  GE_ASSERT_NOTNULL(extend_info_);
+  auto dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
+  size_t num = dump_properties.GetDumpOpRangeSize(extend_info_->model_name, extend_info_->model_data.om_name);
+  if (num > 0U) {
+    GELOGI("Model[%s] om name[%s] op range size[%zu].",
+      extend_info_->model_name.c_str(), extend_info_->model_data.om_name.c_str(), num);
+    dump_fsm_state_.resize(num, ge::DumpProcState::kInit);
+  }
+  dump_op_in_range_.clear();
+  return ge::SUCCESS;
+}
+
+ge::Status ExecutorDumper::SetDumpFsmState(const Node *node, const char *const node_type) {
+  if (dump_fsm_state_.empty()) {
+    return ge::SUCCESS;
+  }
+
+  const auto compute_node_info = static_cast<const ComputeNodeInfo *>(node->context.compute_node_info);
+  if(compute_node_info == nullptr) {
+    return ge::SUCCESS;
+  }
+
+  auto dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
+  GE_ASSERT_NOTNULL(extend_info_);
+
+  bool is_update_dump_op_range = true;
+  if (IsLaunchFFTSPlusTaskNode(node_type)) {
+    is_update_dump_op_range = false;
+    GELOGW("op[%s] node type[%s] no support dump with op range", compute_node_info->GetNodeName(), node_type);
+  }
+  GE_ASSERT_SUCCESS(dump_properties.SetDumpFsmState(extend_info_->model_name, extend_info_->model_data.om_name,
+    compute_node_info->GetNodeName(), dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range));
+
+  return ge::SUCCESS;
+}
+
 ge::Status ExecutorDumper::DataDump(const Node *node, ExecutorEvent event) {
   if (event == ExecutorEvent::kModelStart) {
     SaveSessionId();
     UpdateStepNum();
+    GE_ASSERT_SUCCESS(ResetDumpFsmState());
     return Init();
   } else if (event == ExecutorEvent::kModelEnd) {
     CountIterNum();
@@ -1128,6 +1168,10 @@ ge::Status ExecutorDumper::DataDump(const Node *node, ExecutorEvent event) {
   const auto kernel_extend_info = static_cast<const KernelExtendInfo *>(node->context.kernel_extend_info);
   GE_ASSERT_NOTNULL(kernel_extend_info);
   const auto kernel_type = kernel_extend_info->GetKernelType();
+  if ((event == ExecutorEvent::kExecuteStart) && IsLaunchNode(kernel_type)) {
+    GE_ASSERT_SUCCESS(SetDumpFsmState(node, kernel_type));
+  }
+
   if (IsHcomLaunchNode(kernel_type)) {
     return InsertHcclDumpOp(node->context, event);
   }

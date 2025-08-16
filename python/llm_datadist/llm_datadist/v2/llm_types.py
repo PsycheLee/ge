@@ -17,7 +17,7 @@ from abc import abstractmethod, ABC
 from enum import Enum
 from typing import Any, List, Optional, Tuple, Union
 
-from llm_datadist import llm_wrapper, LLMException
+from llm_datadist import llm_datadist_wrapper as llm_wrapper, LLMException
 from llm_datadist.data_type import DataType
 from llm_datadist.status import raise_if_false, LLMStatusCode, raise_if_true
 from llm_datadist.utils import log

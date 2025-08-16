@@ -1264,7 +1264,7 @@ Status KernelTaskInfo::AssembleTilingContextArgs(const ArgDesc &arg_desc,
         // init platform info on device
         void *platform_infos_addr{nullptr};
         if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
-          GE_ASSERT_SUCCESS(davinci_model_->LoadCustPlatformInfos(platform_infos_addr, node));
+          GE_ASSERT_SUCCESS(davinci_model_->LoadCustPlatformInfos(platform_infos_addr));
         } else {
           GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr, node));
         }

@@ -853,7 +853,10 @@ Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &
 class MockMmpa : public MmpaStubApiGe {
  public:
   void *DlOpen(const char *file_name, int32_t mode) override {
-    return mock_handle;
+    if (string("libmodel_deployer.so") == file_name) {
+      return mock_handle;
+    }
+    return MmpaStubApiGe::DlOpen(file_name, mode);
   }
   void *DlSym(void *handle, const char *func_name) override {
     if (std::string(func_name) == "InitializeHeterogeneousRuntime") {
@@ -1111,6 +1114,7 @@ cd -
     unsetenv("RESOURCE_CONFIG_PATH");
     auto path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/st/config_file/right_json/host"});
     setenv("HELPER_RES_FILE_PATH", path.c_str(), MMPA_MAX_PATH);
+    mock_handle = (void *)0xffffffff;
     ReInitGe();
   }
 

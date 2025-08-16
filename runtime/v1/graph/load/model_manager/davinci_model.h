@@ -671,12 +671,41 @@ class DavinciModel {
     OpDebugUnRegister();
   }
 
+  void ResetDumpFsmState() {
+    dump_fsm_state_.clear();
+    size_t num = GetDumpProperties().GetDumpOpRangeSize(dump_model_name_, om_name_);
+    if (num > 0U) {
+      GELOGI("Model[%s] om name[%s] op range size[%zu].", dump_model_name_.c_str(), om_name_.c_str(), num);
+      dump_fsm_state_.resize(num, DumpProcState::kInit);
+    }
+
+    dump_op_in_range_.clear();
+  }
+
+  Status SetDumpFsmState(const std::string &op_name, const rtModelTaskType_t task_type) {
+    if (dump_fsm_state_.empty()) {
+      return SUCCESS;
+    }
+
+    bool is_update_dump_op_range = true;
+    if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
+      is_update_dump_op_range = false;
+      GELOGW("op[%s] task type[%d] no support dump with op range", op_name.c_str(), static_cast<int32_t>(task_type));
+    }
+    return GetDumpProperties().SetDumpFsmState(
+      dump_model_name_, om_name_, op_name, dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range);
+  }
+
+  bool IsInDumpOpRange(const std::string &op_name) {
+    return (dump_op_in_range_.count(op_name) == 1U);
+  }
+
   bool OpNeedDump(const std::string &op_name) {
     if (GetDumpProperties().IsDumpWatcherModelEnable()) {
       return false;
     }
 
-    return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name);
+    return GetDumpProperties().IsLayerNeedDump(dump_model_name_, om_name_, op_name) || IsInDumpOpRange(op_name);
   }
 
   bool OpNeedSetDumpFlagOnWatcherModel(const std::string &op_name) const {
@@ -747,7 +776,6 @@ class DavinciModel {
   }
   bool IsFeatureBaseRefreshable() const;
   bool IsKnownNode() const;
-  bool NeedUpdateCoreCountFromNode(const NodePtr &node, fe::PlatFormInfos &platform_infos, std::string &addr_key_out) const;
 
   // todo 临时方案
   // 此处因解决地址可刷新问题临时去掉const修饰
@@ -873,9 +901,9 @@ class DavinciModel {
     return is_static_model_addr_fixed_;
   }
   Status LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
-                           bool is_custom = false, const NodePtr &node = nullptr);
-  Status LoadCustPlatformInfos(void *&cust_platform_infos_addr, const NodePtr &node);
-  Status LaunchCustPlatformInfos();
+                           bool is_custom = false);
+  Status LoadCustPlatformInfos(void *&cust_platform_infos_addr);
+  Status LaunchCustPlatformInfos() const;
   Status LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node);
 
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len,
@@ -1691,8 +1719,6 @@ class DavinciModel {
   size_t logical_fixed_fm_mem_allocations_size_{0U};
 
   std::map<std::string, void *> platform_infos_addr_;
-  std::map<std::string, void *> cust_platform_infos_addr_; // 已经launch的缓存
-  std::map<std::string, void *> cust_platform_infos_addr_to_launch_; // 已申请内存，待launch的缓存
   bool is_dump_to_std_enable_ = false;
   std::unordered_set<uint32_t> frozen_input_indexes_;
 
@@ -1715,6 +1741,9 @@ class DavinciModel {
   std::map<uint32_t, std::shared_ptr<MemoryBlockManager>> mem_type_to_allocator_;
 
   std::map<uint32_t, std::vector<ArgDesc>> tiling_sink_task_arg_descs_list_;
+
+  std::vector<DumpProcState> dump_fsm_state_;
+  std::unordered_set<std::string> dump_op_in_range_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_DAVINCI_MODEL_H_

@@ -12,6 +12,7 @@
 
 #include <map>
 #include <set>
+#include <unordered_set>
 #include <string>
 
 #include "external/ge/ge_api_types.h"
@@ -34,6 +35,21 @@ enum class StepCheckErrorCode : uint32_t {
   kTooManySets,
   kIncorrectFormat,
   kReverseStep
+};
+
+enum class DumpProcState : int32_t {
+  kInit = 0,
+  kStart = 1,
+  kStop = 2,
+  kError = 3,
+  kEnd
+};
+
+enum class DumpProcEvent : int32_t {
+  kRangeStart = 0,
+  kRangeEnd = 1,
+  kOutOfRange = 2,
+  kEnd
 };
 
 class DumpProperties {
@@ -91,7 +107,7 @@ class DumpProperties {
   const std::string &GetDumpData() const;
 
   void GetOrCreateModelBlacklist(const std::string& model_name, ModelOpBlacklist& out_model_blacklist);
-  bool GetModelBlacklist(const std::string& model_name, 
+  bool GetModelBlacklist(const std::string& model_name,
     const ModelOpBlacklist*& out_model_blacklist) const;
   const std::map<std::string, ModelOpBlacklist> &GetModelDumpBlacklistMap() const;
   void SetModelDumpBlacklistMap(const std::map<std::string, ModelOpBlacklist>& new_map);
@@ -138,6 +154,14 @@ class DumpProperties {
 
   uint32_t GetOpDebugMode() const { return op_debug_mode_; }
 
+  void SetOpDumpRange(const std::string &model, const std::vector<std::pair<std::string, std::string>> &op_range);
+
+  size_t GetDumpOpRangeSize(const std::string &model, const std::string &om_name) const;
+
+  Status SetDumpFsmState(const std::string &model, const std::string &om_name, const std::string &op_name,
+                         std::vector<DumpProcState> &dump_fsm_state,
+                         std::unordered_set<std::string> &dump_op_in_range,
+                         const bool is_update_dump_op_range = true) const;
  private:
   void CopyFrom(const DumpProperties &other);
 
@@ -159,6 +183,12 @@ class DumpProperties {
 
   bool IsNeedDump(const std::string &model, const std::string &om_name, const std::string &op_name) const;
 
+  std::string GetDumpOpRangeModelName(const std::string &model, const std::string &om_name) const;
+
+  static DumpProcState DumpProcFsmTransition(DumpProcState current, DumpProcEvent evt);
+
+  DumpProcEvent GetOpProcEvent(const std::string &op_name, const std::pair<std::string, std::string> &range) const;
+
   std::string enable_dump_;
   std::string enable_dump_debug_;
 
@@ -176,6 +206,7 @@ class DumpProperties {
   bool is_train_op_debug_ = false;
   bool is_infer_op_debug_ = false;
   uint32_t op_debug_mode_ = 0U;
+  std::map<std::string, std::vector<std::pair<std::string, std::string>>> model_dump_op_ranges_map_;
 };
 }
 

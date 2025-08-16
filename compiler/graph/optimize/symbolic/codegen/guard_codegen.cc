@@ -59,14 +59,14 @@ std::string GetFileHeader() {
 
 using char_t = char;
 namespace {
-// 整数比较
+// integer comparison
 template <typename T>
 typename std::enable_if<std::is_integral<T>::value, bool>::type
 CompareEqual(T a, T b) {
   return a == b;
 }
 
-// 浮点数比较（绝对误差 + 相对误差）
+// float comparison (absolute tolerance  + relative tolerance)
 template <typename T>
 typename std::enable_if<std::is_floating_point<T>::value, bool>::type
 CompareEqual(T a, T b) {
@@ -75,7 +75,7 @@ CompareEqual(T a, T b) {
     return true;
   }
   const T rel_diff = abs_diff / std::max(std::abs(a), std::abs(b));
-  return rel_diff <= static_cast<T>(1e-6); // 可调整阈值
+  return rel_diff <= static_cast<T>(1e-6); // adjustable threshold
 }
 
 template <typename TA, typename TB,
@@ -124,7 +124,7 @@ auto Mod(Ta left, Tb right) -> decltype(left % right) {
   return left % right;
 }
 
-// 针对浮点数的特化版本（使用 std::fmod）
+// pecialized version for float (using std::fmod)
 template <typename Ta, typename Tb>
 auto Mod(Ta left, Tb right) ->
     typename std::enable_if<std::is_floating_point<Ta>::value || std::is_floating_point<Tb>::value,

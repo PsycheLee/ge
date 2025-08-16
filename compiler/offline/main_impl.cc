@@ -100,9 +100,10 @@ void SetBuildGraphModeOffline(std::map<std::string, std::string> &options) {
 void SetRegOptionNameMap(json &option_name_map) {
   const auto &reg_opt_tables = ge::OptionRegistry::GetInstance().GetVisibleOptions(ge::OoEntryPoint::kAtc);
   for (const auto &reg_opt : reg_opt_tables) {
-    option_name_map.emplace(reg_opt.second.name, reg_opt.first);
+    const auto readable_name = "--" + reg_opt.first;
+    option_name_map.emplace(reg_opt.second.name, readable_name);
     GELOGD("The atc parameter [%s] is registered for the ir parameter [%s]", reg_opt.second.name.c_str(),
-           reg_opt.first.c_str());
+           readable_name.c_str());
   }
 }
 
@@ -153,6 +154,7 @@ void SetOptionNameMap(std::map<std::string, std::string> &options) {
   option_name_map.emplace(ge::OPTION_HOST_ENV_OS, "--host_env_os");
   option_name_map.emplace(ge::OPTION_HOST_ENV_CPU, "--host_env_cpu");
   option_name_map.emplace(ge::QUANT_DUMPABLE, "--quant_dumpable");
+  option_name_map.emplace(ge::OO_LEVEL, "--oo_level");
   SetRegOptionNameMap(option_name_map);
   options.emplace(ge::OPTION_NAME_MAP, option_name_map.dump());
 }

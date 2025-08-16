@@ -31,11 +31,11 @@ bool ExportCompileStatChecker(const std::string &opt_value) {
   static const std::set<std::string> kExportCompileStatValidValues = {"0", "1", "2"};
   if (kExportCompileStatValidValues.count(opt_value) == 0UL) {
     auto reason = "valid value is: [" + ValidValuesToString(kExportCompileStatValidValues) + "]";
+    const auto opt_name = "--" + ge::GetContext().GetReadableName(OPTION_EXPORT_COMPILE_STAT);
     REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>(
-                           {ge::GetContext().GetReadableName(OPTION_EXPORT_COMPILE_STAT), opt_value.c_str(), reason}));
-    GELOGE(ge::PARAM_INVALID, "[Check][Option] option[%s] value[%s] invalid, %s.",
-           ge::GetContext().GetReadableName(OPTION_EXPORT_COMPILE_STAT).c_str(), opt_value.c_str(), reason.c_str());
+                       std::vector<std::string>({opt_name, opt_value, reason}));
+    GELOGE(ge::PARAM_INVALID, "[Check][Option] option[%s] value[%s] invalid, %s.", opt_name.c_str(), opt_value.c_str(),
+           reason.c_str());
     return false;
   }
   return true;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# -------------------------------------------------------------------
+#-------------------------------------------------------------------
 # Copyright (c) 2024 Huawei Technologies Co., Ltd.
 # This file is a part of the CANN Open Software.
 # Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
@@ -10,15 +10,14 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-from typing import Tuple, List, Dict
-from llm_datadist import llm_wrapper
+from setuptools import setup
+from setuptools import find_packages
 
-
-class LLMDataDistWrapper:
-    @staticmethod
-    def add_model(model_options: Dict[str, str]) -> Tuple[int, int]:
-        return llm_wrapper.add_model(model_options)
-
-    @staticmethod
-    def run_model(model_id: int, device_id_to_inputs: Dict[int, List], req_desc: str) -> Tuple[int, List]:
-        return llm_wrapper.run_model(model_id, device_id_to_inputs, req_desc)
+setup(
+    name='llm_datadist_v1',
+    version='0.0.1',
+    description='llm datadist v1 api',
+    packages=find_packages(),
+    include_package_data=True,
+    ext_modules=[]
+)

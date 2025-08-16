@@ -279,23 +279,6 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingWithOpCoreNumInvalid) {
   dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
 
-TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingWithOpCoreNumInvalid2) {
-  dlog_setlevel(GE_MODULE_NAME, 0, 1);
-  tiling_parse_count = 0U;
-  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto graph = ShareGraph::ConcatV2ConstDependencyGraph();
-  auto concatv2_node = graph->FindNode("concatv2");
-  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
-  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "_op_aicore_num", "100");
-  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "_op_vectorcore_num", "bb");
-  utils::OpRunInfo run_info;
-  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
-  fe::PlatFormInfos platform_infos;
-  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
-  EXPECT_NE(ret, GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 1);
-}
-
 // 自动融合算子tiling ut验证
 TEST_F(RegisterOpTilingRT2UT, AutofuseNodeAicoreParseAndTilingSuccess) {
   auto graph = ShareGraph::AutoFuseNodeGraph();

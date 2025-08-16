@@ -116,7 +116,6 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
   SetJitCompileDefaultValue(new_options);
   SetSyncTimeout(new_options);
   SetOptionNameMap(new_options);
-  GELOGI("set Op time out start");
   const auto &wait_iter = options.find(OP_WAIT_TIMEOUT);
   if (wait_iter != options.end()) {
     std::string op_wait_timeout = wait_iter->second;

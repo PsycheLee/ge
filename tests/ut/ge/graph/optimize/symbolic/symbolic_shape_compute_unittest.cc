@@ -2012,7 +2012,6 @@ TEST_F(SymbolicShapeComputeUT, test_expanddims_host_compute2) {
 // ┌────────┐  (0,0)   ┌──────────┐
 // │ data_0 │ ───────> │  shape1  │
 // └────────┘          └──────────┘
-/*
 TEST_F(SymbolicShapeComputeUT, test_reduce_prod_with_value_symbols) {
   std::vector<int64_t> const_data0 = {2, 2, 3, 2};
   auto const_node0 = EsCreateVectorInt64(graph_, const_data0.data(), 4);
@@ -2044,16 +2043,16 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_with_value_symbols) {
   auto s1 = ge::Symbol("s1");
   auto s2 = ge::Symbol("s2");
   std::vector<Expression> expect_symbolic_value = {
-      (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1),
+      ((s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1)).Simplify(),
       ge::Symbol(64),
       s2 * s2 * s2 * s2 * s2 * s2,
-      (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1),
+      ((s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1)).Simplify(),
       ge::Symbol(64),
       s2 * s2 * s2 * s2 * s2 * s2,
-      (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1),
+      ((s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1)).Simplify(),
       ge::Symbol(64),
       s2 * s2 * s2 * s2 * s2 * s2,
-      (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1),
+      ((s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1) * (s0 + s1)).Simplify(),
       ge::Symbol(64),
       s2 * s2 * s2 * s2 * s2 * s2};
   std::vector<Expression> expect_symbolic_shape = {Symbol(2), Symbol(6)};
@@ -2062,7 +2061,6 @@ TEST_F(SymbolicShapeComputeUT, test_reduce_prod_with_value_symbols) {
   expect_node_vec.push_back(expect_node);
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
-*/
 
 //           ┌────────┐  (0,1)
 //           │const_1 │ ────────
@@ -2509,8 +2507,8 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_infershape) {
   td0.SetOriginShape(shape0);
   ge::Tensor tensor0{td0};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
-  std::vector<Expression> expect_symbolic_shape = {Symbol(1), sym::Ceiling(Symbol("s1")), sym::Ceiling(Symbol("s2")),
-                                                   sym::Ceiling(Symbol("s3")), sym::Ceiling(Symbol("s4")), Symbol(1)};
+  std::vector<Expression> expect_symbolic_shape = {Symbol(1), Symbol("s1"), Symbol("s2"),
+                                                   Symbol("s3"), Symbol("s4"), Symbol(1)};
   ExpectNodeInfo expect_node(STRIDEDSLICE, expect_symbolic_shape, {}, {}, {});
   std::vector<ExpectNodeInfo> expect_node_vec;
   expect_node_vec.push_back(expect_node);

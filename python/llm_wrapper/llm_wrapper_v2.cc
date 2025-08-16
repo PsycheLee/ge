@@ -26,6 +26,8 @@
 #include "framework/common/util.h"
 #include "llm_datadist_v2_wrapper.h"
 #include "llm_tensor.h"
+#include "graph/utils/tensor_utils.h"
+#include "common/ge_common/util.h"
 #include "common/plugin/ge_util.h"
 
 #undef PYBIND11_CHECK_PYTHON_VERSION
@@ -76,7 +78,17 @@ std::vector<std::pair<int64_t, int64_t>> PyDictToVector(const py::dict &py_dict)
   return result;
 }
 
+int64_t CalcTensorSize(const std::vector<int64_t> &shape, int32_t data_type) {
+  int64_t tensor_size = -1;
+  (void) ge::TensorUtils::CalcTensorMemSize(ge::GeShape(shape),
+                                            ge::FORMAT_ND,
+                                            static_cast<ge::DataType>(data_type),
+                                            tensor_size);
+  return tensor_size;
+}
+
 void BuildDataDistV2Funcs(py::module &m) {
+  (void)m.def("calc_tensor_size", &CalcTensorSize);
   (void)m.def("dict_to_vector", &PyDictToVector, py::call_guard<py::gil_scoped_release>());
   (void)m.def("initialize_v2", &LLMDataDistV2Wrapper::Init, py::call_guard<py::gil_scoped_release>());
   (void)m.def("finalize_v2", &LLMDataDistV2Wrapper::Finalize, py::call_guard<py::gil_scoped_release>());
