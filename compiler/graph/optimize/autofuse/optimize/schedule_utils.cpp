@@ -19,6 +19,7 @@
 #include "node_utils.h"
 #include "ascir_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "ascir_ops_utils.h"
 
 namespace {
 bool IsMulConsumerStruct(const ge::NodePtr &node) {
@@ -780,6 +781,27 @@ Status ScheduleUtils::RemoveNode(const ascir::ImplGraph &impl_graph, const ge::A
   GE_CHECK_NOTNULL(ge::AscGraphUtils::GetComputeGraph(impl_graph));
   ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(impl_graph), node);
   return ge::SUCCESS;
+}
+
+bool ScheduleUtils::FindContinuesBroadcastNode(const ascir::NodeView &node, std::vector<ge::AscNodePtr> &continues_brc_nodes) {
+  auto brc_node = node;
+  continues_brc_nodes.push_back(node);
+  while (brc_node != nullptr) {
+    GE_ASSERT_TRUE(brc_node->GetInDataNodesSize() == 1UL, "Brc[%s] input size != 1", brc_node->GetNamePtr());
+    GE_ASSERT_TRUE(brc_node->GetOutDataNodesSize() > 0UL, "Brc[%s] has not output.", brc_node->GetNamePtr());
+    GE_ASSERT_NOTNULL(brc_node->GetOutDataNodes().at(0UL));
+    ge::AscNodePtr next_brc_node = std::dynamic_pointer_cast<ge::AscNode>(brc_node->GetOutDataNodes().at(0UL));
+    GE_ASSERT_NOTNULL(next_brc_node);
+    // 如果下一个节点是brc，则本节点输出引用只能是1个；否则，本节点可以接多个引用。
+    if (!ge::ops::IsOps<ge::ascir_op::Broadcast>(next_brc_node) || brc_node->GetOutDataNodesSize() != 1UL) {
+      GELOGD("Next node of Broadcast is %s[%s], stop find.", next_brc_node->GetTypePtr(), next_brc_node->GetNamePtr());
+      break;
+    }
+
+    continues_brc_nodes.push_back(next_brc_node);
+    brc_node = next_brc_node;
+  }
+  return true;
 }
 
 }  // namespace optimize

@@ -18,6 +18,7 @@ class PlatformV2 : public BasePlatform {
   ~PlatformV2() override = default;
   ge::Status PartitionSubFunctions(ge::AscGraph &impl_graph) override;
   std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() override;
+  unique_ptr<BasePassRunner> GetPassRunner() override;
   std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() override;
 };
 }  // namespace optimize

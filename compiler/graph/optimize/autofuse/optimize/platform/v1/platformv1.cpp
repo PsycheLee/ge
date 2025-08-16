@@ -9,6 +9,7 @@
 
 #include "platformv1.h"
 #include "alignment_strategy.h"
+#include "pass_runner_v1.h"
 #include "template_generator_v1.h"
 
 namespace optimize {
@@ -18,6 +19,9 @@ ge::Status PlatformV1::PartitionSubFunctions(ge::AscGraph &impl_graph) {
 
 std::unique_ptr<BaseAlignmentStrategy> PlatformV1::GetAlignmentStrategy() {
   return ge::ComGraphMakeUnique<AlignmentStrategy>();
+}
+unique_ptr<BasePassRunner> PlatformV1::GetPassRunner() {
+  return std::make_unique<PassRunnerV1>();
 }
 
 std::unique_ptr<BaseTemplateGenerator> PlatformV1::GetTemplateGenerator() {

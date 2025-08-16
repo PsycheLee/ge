@@ -1,0 +1,120 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include "reg_broadcast_api_call.h"
+#include <sstream>
+#include "ascir_ops.h"
+#include "common_utils.h"
+#include "common/ge_common/debug/log.h"
+#include "api_call_utils.h"
+#include "api_call_factory.h"
+
+namespace codegen {
+using namespace std;
+using namespace ascgen_utils;
+
+Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                                     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                                     const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                                     std::string &result) const {
+  size_t min_vectorized_axis_size = 1UL;
+  size_t max_vectorized_axis_size = 9UL;
+  const auto &x = inputs[0].get();
+  if (x.vectorized_axis.size() < min_vectorized_axis_size || x.vectorized_axis.size() > max_vectorized_axis_size) {
+    GELOGE(ge::FAILED, "Codegen broadcast input vec axis size[%zu] is either 0 or greater than 9",
+           x.vectorized_axis.size());
+    return ge::FAILED;
+  }
+
+  const auto &y = outputs[0].get();
+  if (y.vectorized_axis.size() < min_vectorized_axis_size || y.vectorized_axis.size() > max_vectorized_axis_size) {
+    GELOGE(ge::FAILED, "Codegen broadcast output vec axis size[%zu] is either 0 or greater than 9",
+           y.vectorized_axis.size());
+    return ge::FAILED;
+  }
+
+  if (x.vectorized_axis.size() != y.vectorized_axis.size()) {
+    GELOGE(ge::FAILED, "Codegen broadcast input vec axis size[%zu] not equal output vec axis size[%zu]",
+           x.vectorized_axis.size(), y.vectorized_axis.size());
+    return ge::FAILED;
+  }
+
+  std::stringstream ss;
+  // 生成参数 const uint32_t *dst_shape;
+  ss << "const uint32_t dst_shape_" << x.id << "_brc_to_"<< y.id << "[" << y.vectorized_axis.size() << "] = " << "{";
+  for (size_t pos = 0UL; pos < y.vectorized_axis.size(); pos++) {
+    GetOneAxisSize(tpipe, y, pos, ss);
+    if (pos != y.vectorized_axis.size() - 1) {
+      ss << ", ";
+    }
+  }
+  ss << "};\n";
+
+  // 生成参数 const uint32_t *src_shape;
+  ss << "const uint32_t src_shape_" << x.id << "_brc_to_"<< y.id << "[" << x.vectorized_axis.size() << "] = " << "{";
+  for (size_t pos = 0UL; pos < x.vectorized_axis.size(); pos++) {
+    GetOneAxisSize(tpipe, x, pos, ss);
+    if (pos != x.vectorized_axis.size() - 1) {
+      ss << ", ";
+    }
+  }
+  ss << "};\n";
+
+  std::string dtype_name;
+  Tensor::DtypeName(x.dtype, dtype_name);
+  ss << "BroadcastExtend<" << dtype_name << "," << x.vectorized_axis.size() << ">(";
+  // 传入参数  const LocalTensor<T> &dst;
+  ss << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";
+  // 传入参数  const LocalTensor<T> &src;
+  ss << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], ";
+
+  ss << "dst_shape_" << x.id << "_brc_to_"<< y.id << ", src_shape_" << x.id << "_brc_to_"<< y.id << ");\n";
+
+  result = ss.str();
+  return ge::SUCCESS;
+}
+Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const vector<ascir::AxisId> &current_axis,
+                                     string &result) const {
+  std::vector<reference_wrapper<const Tensor>> input_tensors;
+  for (const auto &input : this->inputs) {
+    auto tensor_ptr = tpipe.GetTensor(input->id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+    input_tensors.emplace_back(*tensor_ptr);
+  }
+
+  std::vector<reference_wrapper<const Tensor>> output_tensors;
+  for (const auto &output : this->outputs) {
+    auto tensor_ptr = tpipe.GetTensor(output.id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+    output_tensors.emplace_back(*tensor_ptr);
+  }
+
+  stringstream ss;
+  // apicall pre process
+  std::string pre_result;
+  GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
+                    "Codegen generate API call pre_p failed");
+  ss << pre_result;
+
+  std::string local_result;
+  GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
+                    "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
+  ss << local_result;
+
+  // apicall post process
+  std::string post_result;
+  GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
+                    "Codegen generate API call post_p failed");
+  ss << post_result;
+
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+static ApiCallRegister<BroadcastRegApiCall> register_binary_api_call("BroadcastRegApiCall");
+}  // namespace codegen

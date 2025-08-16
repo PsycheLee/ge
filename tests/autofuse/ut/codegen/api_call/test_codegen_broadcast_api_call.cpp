@@ -513,7 +513,7 @@ TEST(CodegenKernel, BroadcastApiCall_ABAB) {
   *load_op.y.strides = {(s1 * s3), s3, Zero, One, Zero};
   broadcast_op.x = load_op.y;
   *broadcast_op.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *broadcast_op.y.repeats = {s0, s1, s2, s3};
+  *broadcast_op.y.repeats = {s0, s1, s2, s3, s4};
   *broadcast_op.y.strides = {(s1 * s2 * s3 * s4), (s2 * s3 * s4), (s3 * s4), s4, One};
 
   auto load = graph.FindNode("load");

@@ -9,6 +9,7 @@
 
 #include "platformv2.h"
 #include "un_alignment_strategy.h"
+#include "pass_runner_v2.h"
 #include "template_generator_v2.h"
 #include "partition/vector_func_partitioner.h"
 
@@ -25,6 +26,10 @@ ge::Status PlatformV2::PartitionSubFunctions(ge::AscGraph &impl_graph) {
 
 std::unique_ptr<BaseAlignmentStrategy> PlatformV2::GetAlignmentStrategy() {
   return ge::ComGraphMakeUnique<UnAlignmentStrategy>();
+}
+
+unique_ptr<BasePassRunner> PlatformV2::GetPassRunner() {
+  return std::make_unique<PassRunnerV2>();
 }
 
 std::unique_ptr<BaseTemplateGenerator> PlatformV2::GetTemplateGenerator() {

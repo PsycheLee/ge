@@ -114,13 +114,13 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "BroadcastApiCall";
+    return "BroadcastRegApiCall";
   }
   virtual std::string GetApiName() const {
     return "Broadcast";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"duplicate.h", "broadcast.h"};
+    return {std::string("broadcast") + std::string("_reg_base.h")};
   }
 };
 

@@ -10,15 +10,12 @@
 #include "optimize.h"
 #include <queue>
 #include "attr_utils.h"
-
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 #include "ascir_utils.h"
 #include "autoschedule/autoschedule.h"
 #include "fused_graph/fused_graph_unfolder.h"
 #include "fused_graph/fused_graph_modifier.h"
-#include "graph_utils.h"
-#include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "task_generator/schedule_task_generator.h"
 #include "autofuse/utils/autofuse_attrs.h"
@@ -28,6 +25,7 @@
 #include "common_utils.h"
 #include "node_utils.h"
 #include "util/mem_utils.h"
+#include "optimize/graph_pass/pass_runner_handler.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
 using namespace ascir;
@@ -45,34 +43,6 @@ struct ExpressionStaticCheckEq {
   }
 };
 using ConcatDimAxisMap = std::unordered_map<ge::Expression, ge::AxisId, ge::ExpressionHash, ExpressionStaticCheckEq>;
-
-struct ScalarInputSupportInfo {
-  std::vector<int32_t> ir_indices;   // ir定义中支持scalar输入的索引
-  std::vector<int32_t> api_indices;  // api定义中实际支持scalar输入的索引
-  // 如果ir定义中支持的scalar输入不在实际支持的范围中，是否支持与第2个输入交换顺序，针对add/mul/max/min/eq/ne，其他场景暂不支持调换
-  bool swap_with_2nd_input = false;
-};
-const std::map<std::string, ScalarInputSupportInfo> kApiScalarInputSupportMap = {
-    {Add::Type, {{0, 1}, {1}, true}},         // API只支持索引1是scalar，调换两个输入不影响结果
-    {Mul::Type, {{0, 1}, {1}, true}},         // API只支持索引1是scalar，调换两个输入不影响结果
-    {Maximum::Type, {{0, 1}, {1}, true}},     // API只支持索引1是scalar，调换两个输入不影响结果
-    {Minimum::Type, {{0, 1}, {1}, true}},     // API只支持索引1是scalar，调换两个输入不影响结果
-    {Ge::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Eq::Type, {{0, 1}, {1}, true}},          // API只支持索引1是scalar，调换两个输入不影响结果
-    {Ne::Type, {{0, 1}, {1}, true}},          // API只支持索引1是scalar，调换两个输入不影响结果
-    {Gt::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Le::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Lt::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Sub::Type, {{0, 1}, {0, 1}, false}},     // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Div::Type, {{0, 1}, {0, 1}, false}},     // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {TrueDiv::Type, {{0, 1}, {0, 1}, false}}, // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {LogicalAnd::Type, {{0, 1}, {1}, true}},  // API只支持索引1是scalar，调换两个输入不影响结果
-    {LogicalOr::Type, {{0, 1}, {1}, true}},   // API只支持索引1是scalar，调换两个输入不影响结果
-    {ClipByValue::Type, {{0, 1, 2}, {0, 1, 2}, false}},
-    {Pow::Type, {{0, 1}, {0, 1}, false}},     // API同时支持索引0和1是scalar，不支持调换顺序
-    {Where::Type, {{1, 2}, {1, 2}, false}},   // API同时支持索引1和2是scalar，不支持调换顺序
-    {Select::Type, {{1, 2}, {1, 2}, false}},  // API同时支持索引1和2是scalar，不支持调换顺序
-};
 
 bool IsAxisContinuous(const ge::AscGraph &graph, const int64_t pre_id_idx, const int64_t post_id_idx) {
   for (auto node : graph.GetAllNodes()) {
@@ -123,353 +93,6 @@ std::vector<std::vector<int64_t>> MergeContinuousPairs(const std::vector<std::pa
   continuous_ids.push_back(current_chain);
 
   return continuous_ids;
-}
-
-Status StoreLoadCancellation(ascir::ImplGraph &owner_graph) {
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (!IsOps<Store>(node)) {
-      continue;
-    }
-    GE_ASSERT_TRUE(node->GetOutDataNodesSize() == 1U, "There shouldn't be multiple outputs for the node [%s].",
-                   node->GetNamePtr());
-    auto store_out = node->GetOutDataNodes().at(0UL);
-    GE_CHECK_NOTNULL(store_out);
-    if (!IsOps<Load>(store_out)) {
-      continue;
-    }
-    auto in_anchor = node->GetInDataAnchor(0);
-    GE_ASSERT_NOTNULL(in_anchor);
-    auto src_anchor = in_anchor->GetPeerOutAnchor();
-    GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(src_anchor, in_anchor));
-    auto store_out_anchor = store_out->GetOutDataAnchor(0);
-    GE_ASSERT_NOTNULL(store_out_anchor);
-    for (auto &dst_anchor : store_out_anchor->GetPeerInDataAnchors()) {
-      GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(store_out_anchor, dst_anchor),
-                        "Failed to remove edge between load and load's output node");
-      GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(src_anchor, dst_anchor),
-                        "Failed to add edge between store's input node and load's output node.");
-    }
-    auto owner_compute_graph = node->GetOwnerComputeGraph();
-    GE_ASSERT_NOTNULL(owner_compute_graph);
-    GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(node), "Failed to remove node [%s] from graph [%s].",
-                      node->GetNamePtr(), owner_compute_graph->GetName().c_str());
-    GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(store_out), "Failed to remove node [%s] from graph [%s].",
-                      store_out->GetNamePtr(), owner_compute_graph->GetName().c_str());
-  }
-  return ge::SUCCESS;
-}
-
-Status BroadcastConstToStore(ascir::ImplGraph &owner_graph) {
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (!IsOps<Store>(node) || !ge::ascir::AscTensorUtils::IsConstTensor(node->inputs[0])) {
-      continue;
-    }
-    const auto const_node = ge::ascir::AscTensorUtils::GetOwner(node->inputs[0]);
-    if (const_node == nullptr) {
-      continue;
-    }
-    const std::string node_name = "scalar_broadcast_" + node->GetName();
-    Broadcast scalar_broadcast(node_name.c_str());
-
-    ge::AscNodePtr broadcast_node = owner_graph.AddNode(scalar_broadcast);
-    GE_ASSERT_NOTNULL(broadcast_node);
-    ge::GraphUtils::RemoveEdge(const_node->GetOutDataAnchor(0), node->GetInDataAnchor(0));
-    ge::GraphUtils::AddEdge(broadcast_node->GetOutDataAnchor(0), node->GetInDataAnchor(0));
-    ge::GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), broadcast_node->GetInDataAnchor(0));
-    scalar_broadcast.attr.sched = node->attr.sched;
-    scalar_broadcast.attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
-    scalar_broadcast.attr.api.type = ge::ApiType::kAPITypeCompute;
-    scalar_broadcast.y.dtype = static_cast<ge::DataType>(node->inputs[0].attr.dtype);
-    *scalar_broadcast.y.axis = node->outputs[0].attr.axis;
-    *scalar_broadcast.y.repeats = node->outputs[0].attr.repeats;
-    *scalar_broadcast.y.strides = node->outputs[0].attr.strides;
-  }
-  return ge::SUCCESS;
-}
-
-Status ScalarTo1DTensor(ascir::ImplGraph &owner_graph) {
-  bool need_trans{false};
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (!ScheduleUtils::IsBuffer(node) && node->attr.sched.axis.empty()) {
-      need_trans = true;
-      break;
-    }
-  }
-  if (!need_trans) {
-    return ge::SUCCESS;
-  }
-
-  auto const_axis = owner_graph.CreateAxis("axis_1d", ge::ops::One);
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (!ScheduleUtils::IsBuffer(node) && node->attr.sched.axis.empty()) {
-      node->attr.sched.axis = {const_axis.id};
-      for (auto output_attr : node->outputs()) {
-        if (output_attr->attr.axis.empty()) {
-          output_attr->attr.axis = {const_axis.id};
-          output_attr->attr.repeats = {ge::ops::One};
-          output_attr->attr.strides = {ge::ops::One};
-        }
-      }
-    }
-  }
-  return ge::SUCCESS;
-}
-
-Status SetAxisInfoForScalar(ascir::ImplGraph &owner_graph) {
-  auto all_axis = owner_graph.GetAllAxis();
-  std::vector<int64_t> axis_ids;
-  axis_ids.reserve(all_axis.size());
-  for (auto &axis : all_axis) {
-    axis_ids.emplace_back(axis->id);
-  }
-  std::vector<ge::Expression> repeat_stride(all_axis.size(), ge::sym::kSymbolOne);
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (!IsOps<Scalar>(node)) {
-      continue;
-    }
-    node->attr.sched.axis = axis_ids;
-    for (auto output_attr : node->outputs()) {
-      output_attr->attr.axis = axis_ids;
-      output_attr->attr.repeats = repeat_stride;
-      output_attr->attr.strides = repeat_stride;
-    }
-  }
-  return ge::SUCCESS;
-}
-
-bool FindContinuesBroadcastNode(const ascir::NodeView &node, std::vector<ge::AscNodePtr> &continues_brc_nodes) {
-  auto brc_node = node;
-  continues_brc_nodes.push_back(node);
-  while (brc_node != nullptr) {
-    ge::AscNodePtr next_brc_node;
-    GE_ASSERT_TRUE(brc_node->GetInDataNodesSize() == 1UL, "Brc[%s] input size != 1", brc_node->GetNamePtr());
-    GE_ASSERT_TRUE(brc_node->GetOutDataNodesSize() > 0UL, "Brc[%s] has not output.", brc_node->GetNamePtr());
-    GE_ASSERT_NOTNULL(brc_node->GetOutDataNodes().at(0UL));
-    next_brc_node = std::dynamic_pointer_cast<ge::AscNode>(brc_node->GetOutDataNodes().at(0UL));
-    GE_ASSERT_NOTNULL(next_brc_node);
-    // 如果下一个节点是brc，则本节点输出引用只能是1个；否则，本节点可以接多个引用。
-    if (!IsOps<Broadcast>(next_brc_node) || brc_node->GetOutDataNodesSize() != 1UL) {
-      GELOGD("Next node of Broadcast is %s[%s], stop find.", next_brc_node->GetTypePtr(), next_brc_node->GetNamePtr());
-      break;
-    }
-    continues_brc_nodes.push_back(next_brc_node);
-    brc_node = next_brc_node;
-  }
-  return true;
-}
-
-Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_supported) {
-  is_supported = false;
-  if (!IsOps<Broadcast>(brc_node)) {
-    return ge::SUCCESS;
-  }
-
-  for (const auto &out_anchor : brc_node->GetAllOutDataAnchors()) {
-    GE_CHECK_NOTNULL(out_anchor);
-    for (const auto &next_in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
-      GE_CHECK_NOTNULL(next_in_anchor);
-      const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
-      GE_CHECK_NOTNULL(next_node);
-      // step1: 判断节点在IR定义的时候是否支持scalar输入
-      const auto it = kApiScalarInputSupportMap.find(next_node->GetType());
-      if (it == kApiScalarInputSupportMap.end()) {
-        GELOGD("Next node %s[%s] is not support scalar input.", next_node->GetTypePtr(), next_node->GetNamePtr());
-        return ge::SUCCESS;
-      }
-      // 2025-06-11 针对Gt+Int32场景，拦截Scalar支持，因为在B4上性能劣化，待后续通用优化后再放开。
-      // 后续优化逻辑点：codegen支持广义broadcast inline，将scalar广播成1个block的动作提到api外部，可以减少计算，优化流水。
-      if (IsOps<Gt>(next_node) && next_node->inputs[0].attr.dtype == ge::DT_INT32) {
-        GELOGD("Next node is Gt[%s]+int32, not support scalar input.", next_node->GetNamePtr());
-        return ge::SUCCESS;
-      }
-      // step2: 判断在IR定义中，该node当前输入是否支持scalar
-      const auto &suppt_info = it->second;
-      const auto idx = next_in_anchor->GetIdx();
-      if (std::find(suppt_info.ir_indices.begin(), suppt_info.ir_indices.end(), idx) == suppt_info.ir_indices.end()) {
-        GELOGD("The input index %d of %s[%s] is not support scalar.", idx, next_node->GetTypePtr(),
-               next_node->GetNamePtr());
-        return ge::SUCCESS;
-      }
-      // step3: 判断后端api的当前输入是否支持scalar，如果不支持，跳转step4
-      if (std::find(suppt_info.api_indices.begin(), suppt_info.api_indices.end(), idx) !=
-          suppt_info.api_indices.end()) {
-        continue;
-      }
-      // step4: 如果可以交换顺序，并且要交换的输入是scalar，也不可以支持
-      constexpr int32_t swap_input_index = 1;
-      if (suppt_info.swap_with_2nd_input && next_node->inputs.Size() > swap_input_index &&
-          ScheduleUtils::IsScalarInput(next_node->inputs[swap_input_index].attr.repeats)) {
-        GELOGD("The input index 1 of %s[%s] is already scalar, not support swap with %d.", next_node->GetTypePtr(),
-               next_node->GetNamePtr(), idx);
-        return ge::SUCCESS;
-      }
-      // step5: 如果可以交换顺序，且api只支持1个scalar输入，则不允许所有输入中存在相同节点的情况。
-      if (suppt_info.swap_with_2nd_input && suppt_info.api_indices.size() == 1UL &&
-          ScheduleUtils::HasSameInput(next_node)) {
-        GELOGD("Node %s(%s) has same input, not support.", next_node->GetTypePtr(), next_node->GetNamePtr());
-        return ge::SUCCESS;
-      }
-      // step6: 交换两个输入
-      GE_ASSERT_SUCCESS(ScheduleUtils::SwapInputIndex(next_node, idx, swap_input_index));
-    }
-  }
-  // 所有输入都支持scalar输入，才算支持
-  is_supported = true;
-  return ge::SUCCESS;
-}
-
-Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
-  for (auto node : owner_graph.GetAllNodes()) {
-    GE_CHECK_NOTNULL(node);
-    GELOGD("Check node : %s %s, out size: %d, in size: %d", node->GetTypePtr(), node->GetNamePtr(),
-           node->GetOutDataNodesSize(), node->GetInDataNodesSize());
-    if (!IsOps<Broadcast>(node) || !ScheduleUtils::IsScalarBroadcastNode(node)) {
-      continue;
-    }
-    GELOGD("Find scalar Broadcast node [%s], start to check", node->GetNamePtr());
-
-    // Find more continuous Broadcast nodes.
-    std::vector<ge::AscNodePtr> continues_brc_nodes;
-    if (!FindContinuesBroadcastNode(node, continues_brc_nodes) || continues_brc_nodes.empty()) {
-      continues_brc_nodes.clear();
-      continue;
-    }
-    const auto &last_brc_node = continues_brc_nodes[continues_brc_nodes.size() - 1UL];
-
-    // Determine whether the next node supports scalar input ?
-    bool is_next_node_supported_scalar = false;
-    GE_ASSERT_SUCCESS(IsNextNodeSupportScalarInput(last_brc_node, is_next_node_supported_scalar));
-    if (!is_next_node_supported_scalar) {
-      continues_brc_nodes.clear();
-      continue;
-    }
-
-    // Relink first Broadcast input to last Broadcast input
-    GE_CHECK_NOTNULL(node->GetInDataAnchor(0));
-    auto pre_node_out_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-    GE_ASSERT_NOTNULL(pre_node_out_anchor);
-    for (const auto &out_anchor : last_brc_node->GetAllOutDataAnchors()) {
-      GE_CHECK_NOTNULL(out_anchor);
-      for (const auto &next_in_anchor : out_anchor->GetPeerInDataAnchors()) {
-        GE_CHECK_NOTNULL(next_in_anchor);
-        GE_CHECK_NOTNULL(next_in_anchor->GetOwnerNode());
-        const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
-        next_node->inputs[next_in_anchor->GetIdx()].attr = node->inputs[0].attr;
-        GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, next_in_anchor, pre_node_out_anchor));
-      }
-    }
-
-    // Remove all broadcast nodes.
-    for (const auto &continues_brc_node : continues_brc_nodes) {
-      GELOGD("Scalar Broadcast node [%s] can be optimized, remove it.", continues_brc_node->GetNamePtr());
-      ge::NodeUtils::UnlinkAll(*continues_brc_node);
-      GE_CHECK_NOTNULL(continues_brc_node->GetOwnerComputeGraph());
-      ge::GraphUtils::RemoveNodeWithoutRelink(continues_brc_node->GetOwnerComputeGraph(), continues_brc_node);
-    }
-  }
-  return ge::SUCCESS;
-}
-
-bool IsNodeNeedAxis(const ge::AscNode &node) {
-  const static std::set<ge::ComputeType> no_axis_types{ ge::ComputeType::kComputeInvalid };
-  return no_axis_types.count(node.attr.api.compute_type) == 0;
-}
-
-bool IsAllReduce(ge::AscNode &node) {
-  std::vector<ascir::AxisId> axes;
-  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
-  std::vector<ascir::SizeExpr> src_strides;
-  std::vector<ascir::SizeExpr> dst_strides = node.outputs[0].attr.strides;
-  GE_CHK_STATUS_RET(ScheduleUtils::GetReduceInputStrides(node, src_strides), "Get loop strides failed.");
-  GE_ASSERT_TRUE((src_strides.size() == node.outputs[0].attr.strides.size()),
-                 "The output dim cnt [%zu] of reduce mismatch with input dim cnt [%zu].", dst_strides.size(),
-                 src_strides.size());
-  GE_ASSERT_TRUE((src_strides.size() == axes.size()),
-                 "The input dim cnt [%zu] of reduce mismatch with input dim cnt [%zu].", src_strides.size(),
-                 axes.size());
-  std::vector<ascir::AxisId> reduce_axes;
-  for (size_t i = 0; i < src_strides.size(); ++i) {
-    if (ge::SymbolicUtils::StaticCheckEq( src_strides[i], dst_strides[i]) != ge::TriBool::kTrue &&
-        ge::SymbolicUtils::StaticCheckEq(dst_strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
-      reduce_axes.push_back(axes[i]);
-    }
-  }
-  return reduce_axes.size() == axes.size();
-}
-
-Status ExpandDimsAtFirst(ascir::ImplGraph &owner_graph, const std::string &name, const ge::Expression &size) {
-  const auto graph_attr = ge::AscGraphUtils::GetComputeGraph(owner_graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
-  GELOGD("before: axes = %s", ScheduleUtils::AxesToString(graph_attr->axis).c_str());
-  const auto src_axes = graph_attr->axis; // copy
-  std::vector<ge::AxisPtr> new_axes;
-  std::shared_ptr<ge::Axis> const_axis = ge::MakeShared<ge::Axis>();
-  GE_CHECK_NOTNULL(const_axis, "create axis failed");
-  const_axis->id = 0;
-  const_axis->name = name;
-  const_axis->type = ge::Axis::kAxisTypeOriginal;
-  const_axis->size = size;
-  new_axes.push_back(std::move(const_axis));
-  for (const auto& src_axis : src_axes) {
-    std::shared_ptr<ge::Axis> new_axis = ge::MakeShared<ge::Axis>();
-    GE_CHECK_NOTNULL(new_axis, "create axis failed");
-    new_axis->id = src_axis->id + 1;
-    new_axis->name = src_axis->name;
-    new_axis->type = src_axis->type;
-    new_axis->size = src_axis->size;
-    new_axes.push_back(std::move(new_axis));
-  }
-  graph_attr->axis = std::move(new_axes);
-  GELOGD("after: axes = %s", ScheduleUtils::AxesToString(graph_attr->axis).c_str());
-  return ge::SUCCESS;
-}
-
-Status ExpandDimsForAllReduce(ascir::ImplGraph &owner_graph) {
-  std::vector<ascir::AxisId> old_axis_ids;
-  std::vector<ascir::AxisId> new_axis_ids;
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (node->attr.api.compute_type == ge::ComputeType::kComputeReduce) {
-      if (!IsAllReduce(*node)) {
-        continue;
-      }
-      GE_CHK_STATUS_RET(ExpandDimsAtFirst(owner_graph, "axis_1d", ge::ops::One), "Expand dims at first failed");
-      old_axis_ids = node->attr.sched.axis;
-      new_axis_ids.insert(new_axis_ids.end(), old_axis_ids.begin(), old_axis_ids.end());
-      new_axis_ids.push_back(static_cast<int64_t>(new_axis_ids.size()));
-      break;
-    }
-  }
-  if (new_axis_ids.empty()) {
-    return ge::SUCCESS;
-  }
-  GELOGD("Expand dims for all reduce graph:%s", owner_graph.GetName().c_str());
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (!IsNodeNeedAxis(*node)) {
-      continue;
-    }
-    auto cur_axis_ids = node->attr.sched.axis;
-    GE_ASSERT_TRUE(!cur_axis_ids.empty() && cur_axis_ids == old_axis_ids,
-      "Expand dims for all reduce failed node:%s, Axis id mismatches with reduce, cannot be modified.",
-      node->GetName().c_str());
-    node->attr.sched.axis = new_axis_ids;
-    for (const auto output_attr : node->outputs()) {
-      output_attr->attr.axis = new_axis_ids;
-      GE_ASSERT_TRUE(output_attr->attr.strides.size() == old_axis_ids.size(),
-        "Expand dims for all reduce failed node:%s, Strides mismatches with reduce, cannot be modified.",
-        node->GetName().c_str());
-      GE_ASSERT_TRUE(output_attr->attr.repeats.size() == old_axis_ids.size(),
-        "Expand dims for all reduce failed node:%s, Repeats mismatches with reduce, cannot be modified.",
-        node->GetName().c_str());
-      if (ge::SymbolicUtils::StaticCheckEq(output_attr->attr.strides[0UL], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
-        output_attr->attr.strides.insert(output_attr->attr.strides.begin(), ge::ops::One);
-      }
-      else {
-        output_attr->attr.strides.insert(output_attr->attr.strides.begin(),
-          ge::sym::Mul(output_attr->attr.repeats[0UL], output_attr->attr.strides[0UL]));
-      }
-      output_attr->attr.repeats.insert(output_attr->attr.repeats.begin(), ge::ops::One);
-    }
-  }
-  return ge::SUCCESS;
 }
 
 std::unordered_set<size_t> IdentifyZeroStrideAxisIndices(const ascir::ImplGraph &owner_graph) {
@@ -524,22 +147,6 @@ std::unordered_set<size_t> IdentifyZeroStrideAxisIndices(const ascir::ImplGraph 
   }
 
   return zero_stride_axis_indices;
-}
-
-using PassFunc = std::function<int32_t(ascir::ImplGraph &owner_graph)>;
-
-template <typename func = PassFunc, typename... PassFuncs>
-Status RunPassImpl(ascir::ImplGraph &optimize_graph, PassFunc pass_func, PassFuncs... rest_func) {
-  GE_CHK_STATUS_RET(pass_func(optimize_graph));
-  if constexpr (sizeof...(rest_func) > 0) {
-    return RunPassImpl(optimize_graph, rest_func...);
-  }
-  return ge::SUCCESS;
-}
-
-template <typename... PassFuncs>
-Status RunPass(ascir::ImplGraph &optimize_graph, PassFuncs... funcs) {
-  return RunPassImpl(optimize_graph, funcs...);
 }
 
 static void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_graph,
@@ -887,8 +494,7 @@ Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::
 }
 
 Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
-  return RunPass(impl_graph, StoreLoadCancellation, BroadcastConstToStore, ScalarTo1DTensor, SetAxisInfoForScalar,
-                 ScalarBroadcastOptimization, ExpandDimsForAllReduce);
+  return autoschedule::PassRunnerHandler::RunPasses(impl_graph);
 }
 
 Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
@@ -1127,7 +733,9 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(hint_graph), "CompleteApiInfo failed");
   ascir::ImplGraph optimize_graph(hint_graph.GetName().c_str());
   GE_ASSERT_TRUE(optimize_graph.CopyFrom(hint_graph));
+
   GE_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");
+
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(optimize_graph), "CompleteApiInfo failed");
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(optimize_graph));
   utils::DumpGraph(optimize_graph, "AfterGraphPass");

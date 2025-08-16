@@ -342,6 +342,7 @@ class ScheduleUtils {
   }
   static Status RemoveNode(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
     const ge::OutDataAnchorPtr &pre_out_anchor);
+  static bool FindContinuesBroadcastNode(const ascir::NodeView &node, vector<ge::AscNodePtr> &continues_brc_nodes);
 };
 bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr);
 }  // namespace optimize

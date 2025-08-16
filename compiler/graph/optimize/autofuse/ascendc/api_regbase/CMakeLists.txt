@@ -1,5 +1,6 @@
 set(ascendc_api_regbase_extend_src
         datacopy.h
+        broadcast.h
 )
 
 set(generated_regbase_files)
@@ -20,7 +21,8 @@ endforeach()
 
 add_custom_target(generated_regbase_files ALL DEPENDS ${generated_regbase_files})
 
-add_library(ascendc_api_regbase_extend INTERFACE)
+add_library(ascendc_api_regbase_extend INTERFACE
+        broadcast.h)
 target_include_directories(ascendc_api_regbase_extend INTERFACE
         ${CMAKE_CURRENT_BINARY_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR})

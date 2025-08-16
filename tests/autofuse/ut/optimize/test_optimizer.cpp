@@ -35,8 +35,7 @@
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "platform/platform_factory.h"
-#include "platform_context.h"
-#include "platform/v1/platformv1.h"
+
 
 using namespace ge;
 using namespace ge::ops;
@@ -478,6 +477,7 @@ TEST_F(TestOptimizer, SplitMultiOutputsData) {
   output3.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
   output3.ir_attr.SetIndex(2);
   EXPECT_EQ(optimizer.GraphPass(graph), 0);
+
 
   auto load0_node = graph.FindNode("a");
   auto load1_node = graph.FindNode("d");
@@ -5393,11 +5393,12 @@ TEST_F(TestOptimizer, AllReduce) {
 
   Sum sum("sum");
   sum.attr.sched.axis = {z0.id, z1.id};
+  sum.attr.api.compute_type = ComputeType::kComputeReduce;
   sum.x = load.y;
   *sum.y.axis = {z0.id, z1.id};
   sum.y.dtype = ge::DT_FLOAT;
-  *sum.y.strides = {ge::ops::One, ge::ops::One};
-  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
 
   Store store_op1("store1");
   store_op1.attr.sched.axis = {z0.id, z1.id};
@@ -5405,8 +5406,8 @@ TEST_F(TestOptimizer, AllReduce) {
   *store_op1.y.axis = {z0.id, z1.id};
   store_op1.y.dtype = ge::DT_FLOAT;
   *store_op1.y.axis = {z0.id, z1.id};
-  *store_op1.y.strides = {ge::ops::One, ge::ops::One};
-  *store_op1.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
 
   Output output_op("output");
   output_op.x = store_op1.y;
