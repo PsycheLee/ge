@@ -11,6 +11,7 @@
 #include "acl/acl.h"
 #include "common/checker.h"
 #include "hccl/hccl_adapter.h"
+#include "cache_mgr/comm_mem_manager.h"
 
 namespace llm {
 SharedDevBuffer CacheAccessTable::shared_dev_buffer_;
@@ -76,30 +77,21 @@ CacheEntry ToCacheEntry(const CacheSummary &cache_summary) {
 }
 }  // namespace
 
-void *SharedDevBuffer::GetOrCreateBuffer(size_t size, bool mem_register) {
+void *SharedDevBuffer::GetOrCreateBuffer(size_t size) {
   std::lock_guard<std::mutex> lk(mu_);
   if (buffer_ == nullptr) {
     GE_ASSERT_RT_OK(aclrtMalloc(&buffer_, size, ACL_MEM_MALLOC_HUGE_ONLY));
-    if (mem_register) {
-      GE_DISMISSABLE_GUARD(fail_guard, ([this]() { LLM_CHK_ACL(aclrtFree(buffer_)); }));
-      HcclMem hccl_mem = {};
-      hccl_mem.type = HcclMemType::HCCL_MEM_TYPE_DEVICE;
-      hccl_mem.addr = buffer_;
-      hccl_mem.size = size;
-      auto ret = HcclAdapter::GetInstance().HcclRegisterGlobalMem(&hccl_mem, &mem_register_handle_);
-      if (ret != HCCL_SUCCESS) {
-        GELOGE(ge::FAILED, "Failed to invoke HcclRegisterGlobalMem, ret = %d", static_cast<int32_t>(ret));
-        return nullptr;
-      }
-      GE_DISMISS_GUARD(fail_guard);
+    GE_DISMISSABLE_GUARD(fail_guard, ([this]() { LLM_CHK_ACL(aclrtFree(buffer_)); }));
+    auto ret = GlobalMemManager::GetInstance().RegisterMem(buffer_, size, HcclMemType::HCCL_MEM_TYPE_DEVICE,
+                                                           mem_register_handle_);
+    if (ret != ge::SUCCESS) {
+      GELOGE(ge::FAILED, "Failed to register global mem, ret = %u", ret);
+      return nullptr;
     }
+    GE_DISMISS_GUARD(fail_guard);
   }
   ref_count_ += 1;
   return buffer_;
-}
-
-void *SharedDevBuffer::GetMemRegisterHandle() const {
-  return mem_register_handle_;
 }
 
 void SharedDevBuffer::Unref() {
@@ -108,7 +100,7 @@ void SharedDevBuffer::Unref() {
     if (--ref_count_ == 0) {
       LLM_CHK_ACL(aclrtFree(buffer_));
       if (mem_register_handle_ != nullptr) {
-        HcclAdapter::GetInstance().HcclDeregisterGlobalMem(mem_register_handle_);
+        GlobalMemManager::GetInstance().UnregisterMem(mem_register_handle_);
         mem_register_handle_ = nullptr;
       }
       buffer_ = nullptr;
@@ -223,16 +215,12 @@ CacheAccessTable::~CacheAccessTable() {
   }
 }
 
-ge::Status CacheAccessTable::Initialize(bool remote_cache_accessible, bool mem_register) {
+ge::Status CacheAccessTable::Initialize(bool remote_cache_accessible) {
   GE_CHK_BOOL_RET_SPECIAL_STATUS(dev_buffer_ != nullptr, ge::SUCCESS, "Already initialized");
   buffer_size_ = remote_cache_accessible ? kCacheAccessTableBufferSize : sizeof(CacheTableHeader);
-  dev_buffer_ = shared_dev_buffer_.GetOrCreateBuffer(buffer_size_, mem_register);
+  dev_buffer_ = shared_dev_buffer_.GetOrCreateBuffer(buffer_size_);
   GE_CHECK_NOTNULL(dev_buffer_);
   return ge::SUCCESS;
-}
-
-void *CacheAccessTable::GetSharedMemRegisterHandle() {
-  return shared_dev_buffer_.GetMemRegisterHandle();
 }
 
 ge::Status CacheAccessTable::LoadFromBuffer(const uint8_t *buffer, size_t buffer_size) {

@@ -35,29 +35,9 @@ void StatisticManager::UpdateCost(const uint64_t cost, std::atomic<uint64_t> &to
   }
 }
 
-void StatisticManager::AddRegisterMemCost(const uint64_t cost) {
-  UpdateCost(cost, link_statistic_info_.register_mem_times, link_statistic_info_.register_mem_min_cost,
-             link_statistic_info_.register_mem_max_cost, link_statistic_info_.register_mem_total_cost);
-}
-
-void StatisticManager::AddDeregisterMemCost(const uint64_t cost) {
-  UpdateCost(cost, link_statistic_info_.deregister_mem_times, link_statistic_info_.deregister_mem_min_cost,
-             link_statistic_info_.deregister_mem_max_cost, link_statistic_info_.deregister_mem_total_cost);
-}
-
 void StatisticManager::AddExchangeMemCost(const uint64_t cost) {
   UpdateCost(cost, link_statistic_info_.exchange_mem_times, link_statistic_info_.exchange_mem_min_cost,
              link_statistic_info_.exchange_mem_max_cost, link_statistic_info_.exchange_mem_total_cost);
-}
-
-void StatisticManager::AddEnableMemCost(const uint64_t cost) {
-  UpdateCost(cost, link_statistic_info_.enable_mem_times, link_statistic_info_.enable_mem_min_cost,
-             link_statistic_info_.enable_mem_max_cost, link_statistic_info_.enable_mem_total_cost);
-}
-
-void StatisticManager::AddDisableMemCost(const uint64_t cost) {
-  UpdateCost(cost, link_statistic_info_.disable_mem_times, link_statistic_info_.disable_mem_min_cost,
-             link_statistic_info_.disable_mem_max_cost, link_statistic_info_.disable_mem_total_cost);
 }
 
 void StatisticManager::AddCommInitCost(const uint64_t cost) {
@@ -171,87 +151,39 @@ void StatisticManager::DumpLinkProfilingTrack() const {
       link_statistic_info_.comm_prepare_times == 0U
           ? 0U
           : link_statistic_info_.comm_prepare_total_cost / link_statistic_info_.comm_prepare_times;
-  const uint64_t register_mem_avg_cost =
-      link_statistic_info_.register_mem_times == 0U
-          ? 0U
-          : link_statistic_info_.register_mem_total_cost / link_statistic_info_.register_mem_times;
   const uint64_t exchange_mem_avg_cost =
       link_statistic_info_.exchange_mem_times == 0U
           ? 0U
           : link_statistic_info_.exchange_mem_total_cost / link_statistic_info_.exchange_mem_times;
-  const uint64_t enable_mem_avg_cost =
-      link_statistic_info_.enable_mem_times == 0U
-          ? 0U
-          : link_statistic_info_.enable_mem_total_cost / link_statistic_info_.enable_mem_times;
-  auto comm_prepare_enable = link_statistic_info_.comm_prepare_times > 0U;
-  if (!comm_prepare_enable) {
-    GEEVENT(
-        "Link statistic info:"
-        "init comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
-        "register mem info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
-        "exchange mem info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
-        "enable mem info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us]",
-        link_statistic_info_.comm_init_times, link_statistic_info_.comm_init_max_cost,
-        link_statistic_info_.comm_init_min_cost, comm_init_avg_cost,
-        link_statistic_info_.register_mem_times, link_statistic_info_.register_mem_max_cost,
-        link_statistic_info_.register_mem_min_cost, register_mem_avg_cost,
-        link_statistic_info_.exchange_mem_times, link_statistic_info_.exchange_mem_max_cost,
-        link_statistic_info_.exchange_mem_min_cost, exchange_mem_avg_cost,
-        link_statistic_info_.enable_mem_times, link_statistic_info_.enable_mem_max_cost,
-        link_statistic_info_.enable_mem_min_cost, enable_mem_avg_cost
-        );
-  } else {
-    GEEVENT(
-        "Link statistic info:"
-        "init comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
-        "prepare comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
-        "register global mem info[times:%lu], comm bind mem info[times:%lu]",
-        link_statistic_info_.comm_init_times, link_statistic_info_.comm_init_max_cost,
-        link_statistic_info_.comm_init_min_cost, comm_init_avg_cost,
-        link_statistic_info_.comm_prepare_times, link_statistic_info_.comm_prepare_max_cost,
-        link_statistic_info_.comm_prepare_min_cost, comm_prepare_avg_cost,
-        link_statistic_info_.register_global_mem_times, link_statistic_info_.comm_bind_mem_times
-        );
-  }
+  GEEVENT(
+      "Link statistic info:"
+      "init comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
+      "prepare comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
+      "register global mem info[times:%lu], comm bind mem info[times:%lu], ",
+      "exchange mem info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us]",
+      link_statistic_info_.comm_init_times, link_statistic_info_.comm_init_max_cost,
+      link_statistic_info_.comm_init_min_cost, comm_init_avg_cost,
+      link_statistic_info_.comm_prepare_times, link_statistic_info_.comm_prepare_max_cost,
+      link_statistic_info_.comm_prepare_min_cost, comm_prepare_avg_cost,
+      link_statistic_info_.register_global_mem_times, link_statistic_info_.comm_bind_mem_times,
+      link_statistic_info_.exchange_mem_times, link_statistic_info_.exchange_mem_max_cost,
+      link_statistic_info_.exchange_mem_min_cost, exchange_mem_avg_cost
+      );
 }
 
 void StatisticManager::DumpUnLinkProfilingTrack() const {
-  const uint64_t deregister_mem_avg_cost =
-      link_statistic_info_.deregister_mem_times == 0U
-          ? 0U
-          : link_statistic_info_.deregister_mem_total_cost / link_statistic_info_.deregister_mem_times;
-  const uint64_t disable_mem_avg_cost =
-      link_statistic_info_.disable_mem_times == 0U
-          ? 0U
-          : link_statistic_info_.disable_mem_total_cost / link_statistic_info_.disable_mem_times;
   const uint64_t comm_destroy_avg_cost =
       link_statistic_info_.comm_destroy_times == 0U
           ? 0U
           : link_statistic_info_.comm_destroy_total_cost / link_statistic_info_.comm_destroy_times;
-  auto comm_prepare_enable = link_statistic_info_.comm_prepare_times > 0U;
-  if (!comm_prepare_enable) {
-    GEEVENT(
-        "Unlink statistic info:"
-        "deregister mem info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
-        "disable mem info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
-        "destroy comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us]",
-        link_statistic_info_.deregister_mem_times,link_statistic_info_.deregister_mem_max_cost,
-        link_statistic_info_.deregister_mem_min_cost, deregister_mem_avg_cost,
-        link_statistic_info_.disable_mem_times,link_statistic_info_.disable_mem_max_cost,
-        link_statistic_info_.disable_mem_min_cost, disable_mem_avg_cost,
-        link_statistic_info_.comm_destroy_times,link_statistic_info_.comm_destroy_max_cost,
-        link_statistic_info_.comm_destroy_min_cost, comm_destroy_avg_cost
-        );
-  } else {
-    GEEVENT(
-        "Unlink statistic info:"
-        "destroy comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
-        "deregister global mem info[times:%lu], comm unbind mem info[times:%lu]",
-        link_statistic_info_.comm_destroy_times,link_statistic_info_.comm_destroy_max_cost,
-        link_statistic_info_.comm_destroy_min_cost, comm_destroy_avg_cost,
-        link_statistic_info_.deregister_global_mem_times, link_statistic_info_.comm_unbind_mem_times
-        );
-  }
+  GEEVENT(
+      "Unlink statistic info:"
+      "destroy comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
+      "deregister global mem info[times:%lu], comm unbind mem info[times:%lu]",
+      link_statistic_info_.comm_destroy_times,link_statistic_info_.comm_destroy_max_cost,
+      link_statistic_info_.comm_destroy_min_cost, comm_destroy_avg_cost,
+      link_statistic_info_.deregister_global_mem_times, link_statistic_info_.comm_unbind_mem_times
+      );
 }
 
 void StatisticManager::Reset() {

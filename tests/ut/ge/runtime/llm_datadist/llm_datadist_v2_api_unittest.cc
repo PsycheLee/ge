@@ -567,7 +567,6 @@ TEST_F(LlmDataDistUTest, AllocateCacheNotSupported) {
   LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kPrompt);
   std::map<AscendString, AscendString> options;
   options[llm_datadist::OPTION_DEVICE_ID] = "1";
-  options["llm.LocalCommRes"] = "mock";
   EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
 
   CacheDesc kv_desc{};
@@ -575,8 +574,8 @@ TEST_F(LlmDataDistUTest, AllocateCacheNotSupported) {
   kv_desc.data_type = DT_FLOAT16;
   kv_desc.shape = {1, 256};
   Cache cached_tensors;
-  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, cached_tensors), ge::UNSUPPORTED);
-  EXPECT_EQ(llm_datadist.DeallocateCache(0), ge::UNSUPPORTED);
+  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, cached_tensors), LLM_FEATURE_NOT_ENABLED);
+  EXPECT_EQ(llm_datadist.DeallocateCache(0), LLM_FEATURE_NOT_ENABLED);
   llm_datadist.Finalize();
 }
 
@@ -614,8 +613,8 @@ TEST_F(LlmDataDistUTest, CopyCacheNotSupported) {
   dst_cache.cache_id = cache_id2;
   dst_cache.cache_desc = kv_desc;
   dst_cache.tensor_addrs = tensor_addrs;
-  EXPECT_EQ(llm_datadist.CopyKvCache(src_cache, dst_cache, 0, 1), ge::UNSUPPORTED);
-  EXPECT_EQ(llm_datadist.CopyKvBlocks(src_cache, dst_cache, {0}, {{0}}), ge::UNSUPPORTED);
+  EXPECT_EQ(llm_datadist.CopyKvCache(src_cache, dst_cache, 0, 1), LLM_FEATURE_NOT_ENABLED);
+  EXPECT_EQ(llm_datadist.CopyKvBlocks(src_cache, dst_cache, {0}, {{0}}), LLM_FEATURE_NOT_ENABLED);
   llm_datadist.Finalize();
 }
 

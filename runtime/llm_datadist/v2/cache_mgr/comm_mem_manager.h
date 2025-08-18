@@ -11,33 +11,48 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_COMM_MEM_MANAGER_H_
 
 #include <vector>
+#include <mutex>
+#include <map>
+#include <set>
 #include "common/llm_inner_types.h"
 #include "hccl/hccl_adapter.h"
 
 namespace llm {
-struct CommAddr {
-  void *addr;
-  uint64_t size;
-  HcclMemType type;
+class GlobalMemManager {
+ public:
+  static GlobalMemManager &GetInstance();
+  ~GlobalMemManager() = default;
+  GlobalMemManager(const GlobalMemManager &) = delete;
+  GlobalMemManager(const GlobalMemManager &&) = delete;
+  GlobalMemManager &operator=(const GlobalMemManager &) = delete;
+  GlobalMemManager &operator=(const GlobalMemManager &&) = delete;
+
+  ge::Status RegisterMem(void *addr, uint64_t size, HcclMemType type, void *&handle);
+  ge::Status UnregisterMem(void *handle);
+  vector<void *> GetAllRegisterMemHandles();
+
+ private:
+  GlobalMemManager() = default;
+
+  std::mutex mutex_;
+  std::set<void *> handles_;
 };
 
 class CommMemManager {
  public:
   CommMemManager() = default;
-  virtual ~CommMemManager() = default;
-  virtual void Finalize();
-  virtual ge::Status RegisterCommMemAddr(void *addr, uint64_t size, HcclMemType type);
-  const vector<CommAddr> &GetCommMemAddrs() const;
-  virtual ge::Status RegisterCacheMem(int64_t cache_id, const CacheDesc &cache_desc,
-                                      const std::vector<uintptr_t> &addrs,
-                                      int64_t tensor_size);
-  virtual ge::Status UnregisterCacheMem(int64_t cache_id) {
-    (void)cache_id;
-    return ge::SUCCESS;
-  }
+  ~CommMemManager() = default;
+  void Finalize();
+  ge::Status RegisterCommMemAddr(void *addr, uint64_t size, HcclMemType type);
+  ge::Status RegisterCacheMem(int64_t cache_id, const CacheDesc &cache_desc, const std::vector<uintptr_t> &addrs,
+                              int64_t tensor_size);
+  ge::Status UnregisterCacheMem(int64_t cache_id);
+  vector<void *> GetAllRegisterMemHandles();
 
  private:
-  std::vector<CommAddr> comm_mem_addrs_;
+  std::mutex mutex_;
+  std::vector<void *> comm_register_mem_handles_;
+  std::map<int64_t, std::vector<void *>> cache_id_to_mem_handles_;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_COMM_MEM_MANAGER_H_

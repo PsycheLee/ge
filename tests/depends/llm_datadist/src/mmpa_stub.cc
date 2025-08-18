@@ -18,36 +18,13 @@
 #include "hccl_stub.h"
 
 HcclMem hccl_mems[9];
-int cnt = 0;
-HcclResult HcclRegisterMem1(HcclComm comm, uint32_t remoteRank, int type, void *addr, uint64_t size,
-                            HcclMemDesc *desc) {
-  if (cnt >= 9) {
-    return HCCL_E_INTERNAL;
-  }
-  hccl_mems[cnt++] = {static_cast<HcclMemType>(type), addr, size};
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclDeregisterMem1(HcclComm comm, HcclMemDesc *desc) {
-  cnt--;
-  return HcclResult::HCCL_SUCCESS;
-}
 HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
                                 HcclMemDescs *remote, uint32_t *actualNum) {
+  for (uint32_t i = 0U; i < local->arrayLength; ++i) {
+    strcpy(remote->array[i].desc, local->array[i].desc);
+  }
   *actualNum = local->arrayLength;
   remote->arrayLength = local->arrayLength;
-  remote->array = local->array;
-  return HcclResult::HCCL_SUCCESS;
-}
-int access_cnt = 0;
-HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem) {
-  if (access_cnt >= 9) {
-    return HCCL_E_INTERNAL;
-  }
-  *remoteMem = hccl_mems[access_cnt++];
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclDisableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc) {
-  access_cnt--;
   return HcclResult::HCCL_SUCCESS;
 }
 
@@ -125,11 +102,7 @@ class MockMmpa : public MmpaStubApiGe {
   void *DlSym(void *handle, const char *func_name) override {
     static const std::map<std::string, void*> func_map = {
         {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMemConfig)},
-        {"HcclRegisterMem", reinterpret_cast<void*>(&HcclRegisterMem1)},
-        {"HcclDeregisterMem", reinterpret_cast<void*>(&HcclDeregisterMem1)},
         {"HcclExchangeMemDesc", reinterpret_cast<void*>(&HcclExchangeMemDesc1)},
-        {"HcclEnableMemAccess", reinterpret_cast<void*>(&HcclEnableMemAccess1)},
-        {"HcclDisableMemAccess", reinterpret_cast<void*>(&HcclDisableMemAccess1)},
         {"HcclCommDestroy", reinterpret_cast<void*>(&HcclCommDestroy)},
         {"HcclBatchPut", reinterpret_cast<void*>(&HcclBatchPut1)},
         {"HcclBatchGet", reinterpret_cast<void*>(&HcclBatchGet1)},
