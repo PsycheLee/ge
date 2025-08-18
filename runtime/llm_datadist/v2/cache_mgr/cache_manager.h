@@ -14,6 +14,8 @@
 #include <mutex>
 #include <unordered_set>
 #include "llm_datadist/llm_error_codes.h"
+#include "acl/acl.h"
+// for rtMemcpyEx
 #include "runtime/rt.h"
 #include "common/common.h"
 #include "llm_mem_pool.h"
@@ -84,11 +86,11 @@ private:
   std::map<DataCacheKey, int64_t> prefix_key_to_id_;
   std::map<std::pair<int64_t, uint32_t>, DataCacheKey> cache_id_and_batch_id_to_cache_key_;
   LlmMemPool *npu_mem_pool_ = nullptr;
-  std::vector<rtStream_t> copy_streams_;
+  std::vector<aclrtStream> copy_streams_;
   LlmMemPool *host_mem_pool_ = nullptr;
   CacheAccessTableUpdater cache_access_table_updater_;
   bool enable_remote_cache_accessible_ = false;
-  rtContext_t rt_context_ = nullptr;
+  aclrtContext rt_context_ = nullptr;
 };
 }  // namespace llm
 

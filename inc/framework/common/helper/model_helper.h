@@ -66,7 +66,6 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   }
 
   Status GetBaseNameFromFileName(const std::string &file_name, std::string &base_name) const;
-  Status GetModelNameFromMergedGraphName(const ComputeGraphPtr &compute_graph, std::string &model_name) const;
 
   // for soft sync op
   Status GetHardwareInfo(std::map<std::string, std::string> &options) const;

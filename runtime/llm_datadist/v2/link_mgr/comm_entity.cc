@@ -42,29 +42,29 @@ CommEntity::CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, 
 }
 
 ge::Status CommEntity::Initialize(bool remote_cache_accessible, bool mem_register) {
-  LLM_CHK_ACL_RET(rtMallocHost(&req_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
-  LLM_CHK_ACL_RET(rtMallocHost(&resp_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
+  LLM_CHK_ACL_RET(aclrtMallocHost(&req_, kMetaNum * kDefaultMetaMemSize));
+  LLM_CHK_ACL_RET(aclrtMallocHost(&resp_, kMetaNum * kDefaultMetaMemSize));
   GE_CHK_STATUS_RET(cache_access_table_.Initialize(remote_cache_accessible, mem_register));
   if (!remote_cache_accessible) {
-    LLM_CHK_ACL_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-    LLM_CHK_ACL_RET(rtMallocHost(&host_transfer_buffer_, kTransferBufferSize, GE_MODULE_NAME_U16));
+    LLM_CHK_ACL_RET(aclrtMalloc(&transfer_buffer_, kTransferBufferSize, ACL_MEM_MALLOC_HUGE_FIRST));
+    LLM_CHK_ACL_RET(aclrtMallocHost(&host_transfer_buffer_, kTransferBufferSize));
   }
   return ge::SUCCESS;
 }
 
 CommEntity::~CommEntity() {
   if (req_ != nullptr) {
-    rtCtxSetCurrent(rt_context_);
-    GE_CHK_RT(rtFreeHost(req_));
+    aclrtSetCurrentContext(rt_context_);
+    LLM_CHK_ACL(aclrtFreeHost(req_));
   }
   if (resp_ != nullptr) {
-    GE_CHK_RT(rtFreeHost(resp_));
+    LLM_CHK_ACL(aclrtFreeHost(resp_));
   }
   if (host_transfer_buffer_ != nullptr) {
-    GE_CHK_RT(rtFreeHost(host_transfer_buffer_));
+    LLM_CHK_ACL(aclrtFreeHost(host_transfer_buffer_));
   }
   if (transfer_buffer_ != nullptr) {
-    GE_CHK_RT(rtFree(transfer_buffer_));
+    LLM_CHK_ACL(aclrtFree(transfer_buffer_));
   }
   Dump();
 }
@@ -115,7 +115,7 @@ ge::Status CommEntity::SetInfo() {
     std::vector<HcclOneSideOpDesc> op_descs;
     op_descs.emplace_back(HcclOneSideOpDesc{local, remote, size, HCCL_DATA_TYPE_UINT8});
     GE_CHK_STATUS_RET(BatchGetAsync(op_descs, stream_));
-    LLM_CHK_ACL_RET(rtStreamSynchronizeWithTimeout(stream_, timeout));
+    LLM_CHK_ACL_RET(aclrtSynchronizeStreamWithTimeout(stream_, timeout));
     return ge::SUCCESS;
   };
 
@@ -193,11 +193,11 @@ void *CommEntity::GetResp() {
   return resp_;
 }
 
-rtStream_t CommEntity::GetStream() const {
+aclrtStream CommEntity::GetStream() const {
   return stream_;
 }
 
-void CommEntity::SetStream(rtStream_t stream) {
+void CommEntity::SetStream(aclrtStream stream) {
   stream_ = stream;
 }
 
@@ -237,11 +237,11 @@ FsmState CommEntity::GetCurState() const {
   return cur_state_;
 }
 
-rtContext_t CommEntity::GetCurrentContext() const {
+aclrtContext CommEntity::GetCurrentContext() const {
   return rt_context_;
 }
 
-void CommEntity::SetContext(rtContext_t context) {
+void CommEntity::SetContext(aclrtContext context) {
   rt_context_ = context;
 }
 
@@ -253,7 +253,7 @@ LlmMemPool *CommEntity::GetHostMemPool() const {
   return host_mem_pool_;
 }
 
-ge::Status CommEntity::BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream) {
+ge::Status CommEntity::BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, aclrtStream stream) {
   auto stream_to_use = stream != nullptr ? stream : stream_;
   const auto start = std::chrono::steady_clock::now();
   auto ret = HcclAdapter::GetInstance().HcclBatchPut(comm_, rank_id_, op_descs.data(), op_descs.size(), stream_to_use);
@@ -270,7 +270,7 @@ ge::Status CommEntity::BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, r
   return ge::SUCCESS;
 }
 
-SendStatisticInfo &CommEntity::GetSendStatisticInfo(rtStream_t stream) {
+SendStatisticInfo &CommEntity::GetSendStatisticInfo(aclrtStream stream) {
   auto stream_to_use = stream != nullptr ? stream : stream_;
   std::lock_guard<std::mutex> lk(info_mutex_);
   const auto &iter = send_statistic_infos_.find(stream_to_use);
@@ -282,7 +282,7 @@ SendStatisticInfo &CommEntity::GetSendStatisticInfo(rtStream_t stream) {
   return send_statistic_infos_[stream_to_use];
 }
 
-ge::Status CommEntity::BatchGetAsync(std::vector<HcclOneSideOpDesc> &op_descs, rtStream_t stream) {
+ge::Status CommEntity::BatchGetAsync(std::vector<HcclOneSideOpDesc> &op_descs, aclrtStream stream) {
   auto stream_to_use = stream != nullptr ? stream : stream_;
   const auto start = std::chrono::steady_clock::now();
   auto ret = HcclAdapter::GetInstance().HcclBatchGet(comm_, rank_id_, op_descs.data(), op_descs.size(), stream_to_use);
@@ -349,17 +349,17 @@ void CommEntity::Dump() const {
           recv_statistic_info_.pull_min_cost, pull_avg_time);
 }
 
-ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream) {
+ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, aclrtStream stream) {
   uint64_t req_size = 0U;
   auto &req_info = *PtrToPtr<void, TransferCacheReq>(info_.send_buffer_req_ptr);
   fill_request_func(req_info, req_size);
   auto *local_sync_flag_ptr = PtrToPtr<void, int8_t>(info_.send_buffer_req_flag_ptr);
   *local_sync_flag_ptr = 1;
-  LLM_CHK_ACL_RET(rtMemcpyAsync(info_.send_dev_buffer_req_flag_ptr,
+  LLM_CHK_ACL_RET(aclrtMemcpyAsync(info_.send_dev_buffer_req_flag_ptr,
                               kDefaultMetaMemSize,
                               info_.send_buffer_req_flag_ptr,
                               kFlagSize + req_size,
-                              RT_MEMCPY_HOST_TO_DEVICE,
+                              ACL_MEMCPY_HOST_TO_DEVICE,
                               stream));
   std::vector<HcclOneSideOpDesc> request_desc{
       HcclOneSideOpDesc{info_.send_dev_buffer_req_ptr, info_.remote_req_ptr, req_size, HCCL_DATA_TYPE_UINT8}};
@@ -385,11 +385,11 @@ ge::Status CommEntity::SendResponse(const FillResponseFunc &fill_response_func) 
   fill_response_func(resp_info, resp_size);
   auto *local_sync_flag_ptr = PtrToPtr<void, int8_t>(info_.send_buffer_resp_flag_ptr);
   *local_sync_flag_ptr = 1;
-  LLM_CHK_ACL_RET(rtMemcpyAsync(info_.send_dev_buffer_resp_flag_ptr,
+  LLM_CHK_ACL_RET(aclrtMemcpyAsync(info_.send_dev_buffer_resp_flag_ptr,
                               kDefaultMetaMemSize,
                               info_.send_buffer_resp_flag_ptr,
                               kFlagSize + resp_size,
-                              RT_MEMCPY_HOST_TO_DEVICE,
+                              ACL_MEMCPY_HOST_TO_DEVICE,
                               stream_));
   std::vector<HcclOneSideOpDesc> response_desc{
       HcclOneSideOpDesc{info_.send_dev_buffer_resp_ptr, info_.remote_resp_ptr, resp_size, HCCL_DATA_TYPE_UINT8}};
@@ -456,7 +456,7 @@ void *CommEntity::GetTransferBuffer() const {
   return transfer_buffer_;
 }
 
-void BufferedSender::Initialize(CommEntity &comm_entity, rtStream_t stream, bool put_or_get) {
+void BufferedSender::Initialize(CommEntity &comm_entity, aclrtStream stream, bool put_or_get) {
   comm_entity_ = &comm_entity;
   stream_ = stream;
   put_or_get_ = put_or_get;

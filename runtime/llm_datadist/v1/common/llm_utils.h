@@ -16,6 +16,7 @@
 #include "ge/ge_api.h"
 #include "ge/ge_ir_build.h"
 #include "nlohmann/json.hpp"
+#include "acl/acl.h"
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "flow_graph/data_flow.h"
 #include "common/flow_graph_manager.h"

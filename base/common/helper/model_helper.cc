@@ -1452,30 +1452,6 @@ Status ModelHelper::GetBaseNameFromFileName(const std::string &file_name, std::s
   return SUCCESS;
 }
 
-Status ModelHelper::GetModelNameFromMergedGraphName(const ComputeGraphPtr &compute_graph,
-                                                    std::string &model_name) const {
-  const auto graph_name = compute_graph->GetName();
-  GELOGD("Get model_name from graph_name, graph_name:%s", graph_name.c_str());
-  // this can only be used after merged graph(graph name will be append with "_x", x is index);
-  if (graph_name.empty()) {
-    GELOGW("File path may not valid, check params --output");
-    return FAILED;
-  }
-  constexpr size_t start_position = 0U;
-  size_t end_position = graph_name.length();
-  // using graph as model_name (ignore "_x", x is the index of graph)
-  if (graph_name.find_last_of('_') != std::string::npos) {
-    end_position = graph_name.find_last_of('_');
-  }
-  model_name = graph_name.substr(start_position, end_position);
-  if (model_name.empty()) {
-    GELOGW("Get model_name unsuccessful, check params --output");
-    return FAILED;
-  }
-  GELOGD("Get model_name from graph_name, after format graph_name:%s", model_name.c_str());
-  return SUCCESS;
-}
-
 Status ModelHelper::GetHardwareInfo(std::map<std::string, std::string> &options) const {
   int32_t device_id = -1;
   (void)rtGetDevice(&device_id);
