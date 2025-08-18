@@ -23,6 +23,11 @@
 namespace ge {
 namespace ascir {
 
+inline bool OnlySecondInputSupportScalar(const std::vector<bool> &is_scalar_list) {
+  GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
+  return is_scalar_list[0] == false && is_scalar_list[1] == true;
+}
+
 /*********************************************************************************/
 class DataAscIrCodegenImpl : public AscIrCodegen {
  public:
@@ -458,12 +463,23 @@ class GeAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"compare.h", "compare_v2.h"};
   }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
+  }
 };
 
 class EqAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcEqTmpSize(node);
+  }
+
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list);
+  }
+  bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
+    return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
   }
 
   virtual std::string GetApiCallName() const {
@@ -492,6 +508,13 @@ class NeAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"compare.h", "compare_v2.h"};
   }
+  bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
+    return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list);
+  }
 };
 
 class GtAscIrCodegenImpl : public AscIrCodegen {
@@ -508,6 +531,9 @@ class GtAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"compare.h", "compare_v2.h"};
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
   }
 };
 
@@ -527,6 +553,9 @@ class LeAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"compare.h", "compare_v2.h"};
   }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
+  }
 };
 
 class LtAscIrCodegenImpl : public AscIrCodegen {
@@ -543,6 +572,9 @@ class LtAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"compare.h", "compare_v2.h"};
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list); // 不支持调换
   }
 };
 
@@ -589,6 +621,10 @@ class DivAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"scalar_div.h"};
   }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    (void)is_scalar_list; // 支持任意输入是scalar
+    return true;
+  }
 };
 
 class SubAscIrCodegenImpl : public AscIrCodegen {
@@ -606,6 +642,10 @@ class SubAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"subs.h"};
   }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    (void)is_scalar_list; // 支持任意输入是scalar
+    return true;
+  }
 };
 
 class AddAscIrCodegenImpl : public AscIrCodegen {
@@ -616,6 +656,13 @@ class AddAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Add";
   }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list);
+  }
+  bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
+    return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
+  }
 };
 
 class MulAscIrCodegenImpl : public AscIrCodegen {
@@ -625,6 +672,13 @@ class MulAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Mul";
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list);
+  }
+  bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
+    return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
   }
 };
 
@@ -643,6 +697,10 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"scalar_div.h"};
   }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    (void)is_scalar_list; // 支持任意输入是scalar
+    return true;
+  }
 };
 
 class MinimumAscIrCodegenImpl : public AscIrCodegen {
@@ -653,6 +711,13 @@ class MinimumAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "AscendC::Min";
   }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list);
+  }
+  bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
+    return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
+  }
 };
 
 class MaximumAscIrCodegenImpl : public AscIrCodegen {
@@ -662,6 +727,13 @@ class MaximumAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "AscendC::Max";
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list);
+  }
+  bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
+    return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
   }
 };
 /*********************************************************************************/
@@ -681,6 +753,10 @@ class WhereAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"duplicate.h", "where.h"};
   }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 3UL);
+    return is_scalar_list[0] == false; // 除第1个外都支持Scalar
+  }
 };
 
 class SelectAscIrCodegenImpl : public AscIrCodegen {
@@ -697,6 +773,10 @@ class SelectAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"duplicate.h", "where.h"};
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 3UL);
+    return is_scalar_list[0] == false; // 除第1个外都支持Scalar
   }
 };
 /*********************************************************************************/
@@ -724,6 +804,10 @@ class ClipByValueAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"clipbyvalue.h"};
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    (void)is_scalar_list; // 支持任意输入是scalar
+    return true;
   }
 };
 /*********************************************************************************/
@@ -849,6 +933,13 @@ class LogicalOrAscIrCodegenImpl : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"logical.h"};
   }
+  bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
+    return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list);
+  }
 };
 
 class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
@@ -865,6 +956,13 @@ class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"logical.h"};
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    return OnlySecondInputSupportScalar(is_scalar_list);
+  }
+  bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
+    GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
+    return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
   }
 };
 
@@ -917,6 +1015,10 @@ class PowAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"pow.h"};
+  }
+  bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
+    (void)is_scalar_list; // 支持任意输入是scalar
+    return true;
   }
 };
 

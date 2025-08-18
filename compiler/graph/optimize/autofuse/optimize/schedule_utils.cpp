@@ -20,6 +20,7 @@
 #include "ascir_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "ascir_ops_utils.h"
+#include "common_utils.h"
 
 namespace {
 bool IsMulConsumerStruct(const ge::NodePtr &node) {
@@ -684,14 +685,7 @@ bool ScheduleUtils::IsScalarBroadcastNode(const ascir::NodeView &node) {
   if (node->GetOutDataNodesSize() != 1UL || node->GetInDataNodesSize() != 1UL) {
     return false;
   }
-  return IsScalarInput(node->inputs[0].attr.repeats);
-}
-
-bool ScheduleUtils::IsScalarInput(const std::vector<ge::Expression> &repeats) {
-  return std::all_of(repeats.begin(), repeats.end(),
-                     [](const ge::Expression &repeat) {
-                       return ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
-                     });
+  return ascgen_utils::IsScalarInput(node->inputs[0].attr.repeats);
 }
 
 bool ScheduleUtils::HasSameInput(const ge::AscNodePtr &node) {

@@ -93,6 +93,12 @@ namespace ascgen_utils {
   std::unique_ptr<ge::ascir::AscIrAtt> GetAscIrAttImpl(const string &ascir_type);
   std::unique_ptr<ge::ascir::AscIrCodegen> GetAscIrCodegenImpl(const string &ascir_type);
 
+  bool IsScalarInput(const std::vector<ge::Expression> &repeats);
+  bool IsNodeSupportsVectorFunction(const ge::AscNodePtr &node);
+  bool IsNodeSupportsScalarInput(const ge::AscNodePtr &node, const std::vector<bool> &is_scalar_list);
+  bool IsNodeSupportsAllScalar(const ge::AscNodePtr &node);
+  bool IsNodeSupportsScalarIfExchangeInputs(const ge::AscNodePtr &node, const std::vector<bool> &is_scalar_list);
+
   inline bool ExpressEq(const ge::Expression &e1, const ge::Expression &e2) {
     return ge::SymbolicUtils::StaticCheckEq(e1, e2) == ge::kTrue;
   }

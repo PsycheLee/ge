@@ -511,6 +511,36 @@ std::unique_ptr<ge::ascir::AscIrCodegen> GetAscIrCodegenImpl(const string &ascir
   return ge::ascir::AscirRegistry::GetInstance().GetIrCodegenImpl(info.name, ascir_type);
 }
 
+bool IsScalarInput(const std::vector<ge::Expression> &repeats) {
+  return std::all_of(repeats.begin(), repeats.end(),
+                   [](const ge::Expression &repeat) {
+                     return ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+                   });
+}
+
+bool IsNodeSupportsVectorFunction(const ge::AscNodePtr &node) {
+  const auto &codegen_impl = GetAscIrCodegenImpl(node->GetType());
+  GE_ASSERT_NOTNULL(codegen_impl, "Failed to get AscIrCodegen implementation.");
+  return codegen_impl->IsVectorFunctionSupported(*node);
+}
+
+bool IsNodeSupportsScalarInput(const ge::AscNodePtr &node, const std::vector<bool> &is_scalar_list) {
+  const auto &codegen_impl = GetAscIrCodegenImpl(node->GetType());
+  GE_ASSERT_NOTNULL(codegen_impl, "Failed to get AscIrCodegen implementation.");
+  return codegen_impl->IsScalarInputSupported(is_scalar_list);
+}
+
+bool IsNodeSupportsAllScalar(const ge::AscNodePtr &node) {
+  std::vector<bool> is_scalar_list(node->GetInDataNodesSize(), true);
+  return IsNodeSupportsScalarInput(node, is_scalar_list);
+}
+
+bool IsNodeSupportsScalarIfExchangeInputs(const ge::AscNodePtr &node, const std::vector<bool> &is_scalar_list){
+  const auto &codegen_impl = GetAscIrCodegenImpl(node->GetType());
+  GE_ASSERT_NOTNULL(codegen_impl, "Failed to get AscIrCodegen implementation.");
+  return codegen_impl->IsScalarInputSupportedIfExchangeInputs(is_scalar_list);
+}
+
 bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node) {
   for (auto &out : node->outputs()) {
     for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {

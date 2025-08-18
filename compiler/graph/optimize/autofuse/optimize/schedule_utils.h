@@ -325,7 +325,6 @@ class ScheduleUtils {
   static std::string AxesToString(const std::vector<ge::AxisPtr> &axes);
   static bool IsNormStruct(const ascir::ImplGraph &implGraph);
   static bool IsReduceArFullLoad(const ascir::ImplGraph &implGraph);
-  static bool IsScalarInput(const std::vector<ge::Expression> &repeats);
   static bool HasSameInput(const ge::AscNodePtr &node);
   static bool IsLastAxisReduce(const ascir::ImplGraph &impl_graph);
   static bool IsScalarBroadcastNode(const ascir::NodeView &node);

@@ -14,40 +14,13 @@
 #include "graph_utils.h"
 #include "node_utils.h"
 #include "schedule_utils.h"
+#include "common_utils.h"
 
 using namespace ascir;
 using namespace ge::ascir_op;
 using namespace ge::ops;
 
 namespace optimize {
-struct ScalarInputSupportInfo {
-  std::vector<int32_t> ir_indices;   // ir定义中支持scalar输入的索引
-  std::vector<int32_t> api_indices;  // api定义中实际支持scalar输入的索引
-  // 如果ir定义中支持的scalar输入不在实际支持的范围中，是否支持与第2个输入交换顺序，针对add/mul/max/min/eq/ne，其他场景暂不支持调换
-  bool swap_with_2nd_input = false;
-};
-const static std::map<std::string, ScalarInputSupportInfo> kApiScalarInputSupportMap = {
-    {Add::Type, {{0, 1}, {1}, true}},          // API只支持索引1是scalar，调换两个输入不影响结果
-    {Mul::Type, {{0, 1}, {1}, true}},          // API只支持索引1是scalar，调换两个输入不影响结果
-    {Maximum::Type, {{0, 1}, {1}, true}},      // API只支持索引1是scalar，调换两个输入不影响结果
-    {Minimum::Type, {{0, 1}, {1}, true}},      // API只支持索引1是scalar，调换两个输入不影响结果
-    {Ge::Type, {{1}, {1}, false}},             // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Eq::Type, {{0, 1}, {1}, true}},           // API只支持索引1是scalar，调换两个输入不影响结果
-    {Ne::Type, {{0, 1}, {1}, true}},           // API只支持索引1是scalar，调换两个输入不影响结果
-    {Gt::Type, {{1}, {1}, false}},             // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Le::Type, {{1}, {1}, false}},             // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Lt::Type, {{1}, {1}, false}},             // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Sub::Type, {{0, 1}, {0, 1}, false}},      // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Div::Type, {{0, 1}, {0, 1}, false}},      // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {TrueDiv::Type, {{0, 1}, {0, 1}, false}},  // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {LogicalAnd::Type, {{0, 1}, {1}, true}},   // API只支持索引1是scalar，调换两个输入不影响结果
-    {LogicalOr::Type, {{0, 1}, {1}, true}},    // API只支持索引1是scalar，调换两个输入不影响结果
-    {ClipByValue::Type, {{0, 1, 2}, {0, 1, 2}, false}},
-    {Pow::Type, {{0, 1}, {0, 1}, false}},     // API同时支持索引0和1是scalar，不支持调换顺序
-    {Where::Type, {{1, 2}, {1, 2}, false}},   // API同时支持索引1和2是scalar，不支持调换顺序
-    {Select::Type, {{1, 2}, {1, 2}, false}},  // API同时支持索引1和2是scalar，不支持调换顺序
-};
-
 Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_supported) {
   is_supported = false;
   if (!IsOps<Broadcast>(brc_node)) {
@@ -60,51 +33,56 @@ Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_su
       GE_CHECK_NOTNULL(next_in_anchor);
       const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
       GE_CHECK_NOTNULL(next_node);
-      // step1: 判断节点在IR定义的时候是否支持scalar输入
-      const auto it = kApiScalarInputSupportMap.find(next_node->GetType());
-      if (it == kApiScalarInputSupportMap.end()) {
-        GELOGD("Next node %s[%s] is not support scalar input.", next_node->GetTypePtr(), next_node->GetNamePtr());
-        return ge::SUCCESS;
+      // step1: 判断节点是否是高阶API，此处优化只针对高阶API
+      if (ascgen_utils::IsNodeSupportsVectorFunction(next_node)) {
+        GELOGD("Not support vector function node %s(%s).", next_node->GetTypePtr(), next_node->GetNamePtr());
+        return ge::SUCCESS;  // 直接返回， is_supported 为 false
       }
-      // 2025-06-11 针对Gt+Int32场景，拦截Scalar支持，因为在B4上性能劣化，待后续通用优化后再放开。
-      // 后续优化逻辑点：codegen支持广义broadcast
-      // inline，将scalar广播成1个block的动作提到api外部，可以减少计算，优化流水。
-      if (IsOps<Gt>(next_node) && next_node->inputs[0].attr.dtype == ge::DT_INT32) {
-        GELOGD("Next node is Gt[%s]+int32, not support scalar input.", next_node->GetNamePtr());
-        return ge::SUCCESS;
-      }
-      // step2: 判断在IR定义中，该node当前输入是否支持scalar
-      const auto &suppt_info = it->second;
-      const auto idx = next_in_anchor->GetIdx();
-      if (std::find(suppt_info.ir_indices.begin(), suppt_info.ir_indices.end(), idx) == suppt_info.ir_indices.end()) {
-        GELOGD("The input index %d of %s[%s] is not support scalar.", idx, next_node->GetTypePtr(),
-               next_node->GetNamePtr());
-        return ge::SUCCESS;
-      }
-      // step3: 判断后端api的当前输入是否支持scalar，如果不支持，跳转step4
-      if (std::find(suppt_info.api_indices.begin(), suppt_info.api_indices.end(), idx) !=
-          suppt_info.api_indices.end()) {
+      // step2: 若当前节点支持全部是Scalar，则继续校验其他节点
+      if (ascgen_utils::IsNodeSupportsAllScalar(next_node)) {
         continue;
       }
-      // step4: 如果可以交换顺序，并且要交换的输入是scalar，也不可以支持
+
+      // step3: 不支持全部是Scalar，则判断当前输入是Scalar时是否支持，若支持，则继续校验其他节点
+      std::vector<bool> is_scalar_list(next_node->GetInDataNodesSize(), false);
+      const auto idx = static_cast<size_t>(next_in_anchor->GetIdx());
+      GE_ASSERT_TRUE(idx < is_scalar_list.size(), "Input index(%zu) of %s(%s) out of range(%zu)", idx,
+                     next_node->GetTypePtr(), next_node->GetNamePtr(), is_scalar_list.size());
+      is_scalar_list[idx] = true;
+      if (ascgen_utils::IsNodeSupportsScalarInput(next_node, is_scalar_list)) {
+        GELOGD("Next node %s[%s] supports scalar input.", next_node->GetTypePtr(), next_node->GetNamePtr());
+        continue;
+      }
+
+      // 因为1个输入和超过2个输入场景比较简单，不需要调换输入，则结束
+      if (is_scalar_list.size() != 2UL) {
+        return ge::SUCCESS;  // 直接返回， is_supported 为 false
+      }
+
+      // step4: 判断调换输入是否可以支持，若不支持，则结束
+      if (!ascgen_utils::IsNodeSupportsScalarIfExchangeInputs(next_node, is_scalar_list)) {
+        return ge::SUCCESS;  // 直接返回， is_supported 为 false
+      }
+
+      // step5: 若调换的输入已经是scalar，则不支持，结束
       constexpr int32_t swap_input_index = 1;
-      if (suppt_info.swap_with_2nd_input && next_node->inputs.Size() > swap_input_index &&
-          ScheduleUtils::IsScalarInput(next_node->inputs[swap_input_index].attr.repeats)) {
+      if (ascgen_utils::IsScalarInput(next_node->inputs[swap_input_index].attr.repeats)) {
         GELOGD("The input index 1 of %s[%s] is already scalar, not support swap with %d.", next_node->GetTypePtr(),
                next_node->GetNamePtr(), idx);
-        return ge::SUCCESS;
+        return ge::SUCCESS;  // 直接返回， is_supported 为 false
       }
-      // step5: 如果可以交换顺序，且api只支持1个scalar输入，则不允许所有输入中存在相同节点的情况。
-      if (suppt_info.swap_with_2nd_input && suppt_info.api_indices.size() == 1UL &&
-          ScheduleUtils::HasSameInput(next_node)) {
+
+      // step6: 可以交换顺序，但又不支持全部是Scalar，则不允许输入是相同节点（即输入都是Scalar），结束。
+      if (ScheduleUtils::HasSameInput(next_node)) {
         GELOGD("Node %s(%s) has same input, not support.", next_node->GetTypePtr(), next_node->GetNamePtr());
         return ge::SUCCESS;
       }
-      // step6: 交换两个输入
-      GE_ASSERT_SUCCESS(ScheduleUtils::SwapInputIndex(next_node, idx, swap_input_index));
+
+      // step7: 交换两个输入
+      GE_ASSERT_SUCCESS(ScheduleUtils::SwapInputIndex(next_node, 0, 1));
     }
   }
-  // 所有输入都支持scalar输入，才算支持
+  // 所有节点都支持scalar输入，才算支持
   is_supported = true;
   return ge::SUCCESS;
 }
