@@ -62,6 +62,7 @@ file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
     "${METADEF_DIR}/register/*.cpp"
     "${METADEF_DIR}/ops/*.cc"
     "${METADEF_DIR}/third_party/transformer/src/*.cc"
+    "${METADEF_DIR}/base/*.cc"
 )
 
 file(GLOB_RECURSE ASCIR_EXCLUDE_SOURCE CONFIGURE_DEPENDS
@@ -241,6 +242,7 @@ target_include_directories(metadef_graph PRIVATE
 target_link_libraries(metadef_graph PUBLIC
         intf_pub
         metadef_headers
+        -Wl,-z,muldefs
         runtime_headers
         ${AIR_COMMON_LINK_OPTION}
         ${STUB_LIBS}
