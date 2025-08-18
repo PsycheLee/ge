@@ -1250,6 +1250,7 @@ set(DATA_FLOW_GRAPH_TEST_FILES
     "pne/data_flow_graph/inner_pp_loader_unittest.cc"
 )
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
+file(GLOB_RECURSE ES_GRAPH_BUILDER_TEST_SRCS CONFIGURE_DEPENDS "graph/eager_style/eager_style_graph_builder/*.cc")
 
 set(MULTI_PARTS_TEST_FILES
     "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
@@ -2446,3 +2447,28 @@ target_link_libraries(ut_jit_execution
 
 set_target_properties(ut_jit_execution PROPERTIES CXX_STANDARD 17)
 
+add_executable(ut_eager_style_builder
+        ${ES_GRAPH_BUILDER_TEST_SRCS}
+        )
+
+target_compile_options(ut_eager_style_builder PRIVATE ${AIR_COMMON_COMPILE_OPTION}
+        -Werror=format
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+        -Wno-write-strings
+        )
+
+target_compile_definitions(ut_eager_style_builder PRIVATE
+        google=ascend_private
+        )
+
+target_link_libraries(ut_eager_style_builder
+        intf_pub_cxx17
+        metadef_headers
+        ${AIR_COMMON_LINK_OPTION}
+        -Wl,--whole-archive
+        ge_common_base
+        eager_style_graph_builder_base
+        -Wl,--no-whole-archive
+        st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        )

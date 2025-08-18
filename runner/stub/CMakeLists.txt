@@ -40,6 +40,7 @@ target_compile_options(atc_stub_ge_compiler PRIVATE
 target_link_libraries(atc_stub_ge_compiler PRIVATE
     intf_pub
     metadef_headers
+    eager_style_graph_builder_base_headers
 )
 
 set_target_properties(atc_stub_ge_compiler PROPERTIES
@@ -73,6 +74,7 @@ target_link_libraries(fwk_stub_ge_runner
         metadef_headers
     PUBLIC
         air_headers
+        eager_style_graph_builder_base_headers
 )
 
 set_target_properties(fwk_stub_ge_runner PROPERTIES
