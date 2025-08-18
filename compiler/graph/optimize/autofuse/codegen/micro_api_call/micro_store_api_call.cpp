@@ -23,16 +23,17 @@ namespace codegen {
 Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
                                    string &result) {
   std::stringstream ss;
-  GE_ASSERT_NOTNULL(tensor_mng.GetTensor(0));
+  auto tensor_id = GetInputTensorIdByIndex(0);
+  GE_ASSERT_NOTNULL(tensor_mng.GetTensor(tensor_id));
   ss << "AscendC::MicroAPI::DataCopy";
   if (!dist_.empty()) {
-    auto dtype = tensor_mng.GetTensor(0)->dtype_;
+    auto dtype = tensor_mng.GetTensor(tensor_id)->dtype_;
     string dtype_name;
     Tensor::DtypeName(dtype, dtype_name);
     ss << "<" << dtype_name << ", AscendC::MicroAPI::StoreDist::" << this->dist_ << ">";
   }
   ss << "(" << *(tpipe.GetTensor(this->GetOutputTensorIdByIndex(0))) << " + " << param.offset << ", "
-     << *(tensor_mng.GetTensor(this->GetInputTensorIdByIndex(0))) << ", " << param.p_reg << ");" << std::endl;
+     << *(tensor_mng.GetTensor(tensor_id)) << ", " << param.p_reg << ");" << std::endl;
   result = ss.str();
   return ge::SUCCESS;
   ;

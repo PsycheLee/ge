@@ -146,6 +146,11 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in8_out16) {
   *cast_op.y.repeats = {s0, s1};
   *cast_op.y.strides = {s1, One};
 
+  auto x = graph.FindNode("x");
+  x->outputs[0].attr.dtype = ge::DT_INT8;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+
   auto load = graph.FindNode("load");
   load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
   load->attr.api.type = ge::ApiType::kAPITypeCompute;
@@ -177,8 +182,7 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in8_out16) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
-  tpipe.AddTensor(load->outputs[0]);
-  tpipe.AddTensor(cast->outputs[0]);
+  tpipe.AddTensor(x->outputs[0]);
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
@@ -188,14 +192,16 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in8_out16) {
   current_axis.push_back(z0.id);
 
   codegen::ApiTensor x1;
-  x1.id = load->outputs[0].attr.mem.tensor_id;
+  x1.id = load->inputs[0].attr.mem.tensor_id;
   codegen::ApiTensor y1;
-  y1.id = cast->outputs[0].attr.mem.tensor_id;
+  y1.id = load->outputs[0].attr.mem.tensor_id;
+
   codegen::CallParam cp = {"p_reg", "offset"};
   auto tensor_load = load->GetName() + "_" + load->GetOpDesc()->GetOutputNameByIndex(0);
   MicroApiTensor tensor(load->outputs[0], tensor_load, "");
   auto tensor_cast = cast->GetName() + "_" + cast->GetOpDesc()->GetOutputNameByIndex(0);
   MicroApiTensor tensor1(cast->outputs[0], tensor_cast, "");
+
   TensorManager tensor_mng;
   tensor_mng.AddTensor(tensor);
   tensor_mng.AddTensor(tensor1);
@@ -207,7 +213,7 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in8_out16) {
   std::string result;
   call_0.Generate(tensor_mng, tpipe, cp, result);
   EXPECT_EQ(result, std::string{
-    "AscendC::MicroAPI::DataCopy<int8_t, AscendC::MicroAPI::LoadDist::DIST_UNPACK_B8>(vreg_1, local_0 + offset);\n"
+    "AscendC::MicroAPI::DataCopy<int8_t, AscendC::MicroAPI::LoadDist::DIST_UNPACK_B8>(vreg_0, local_0 + offset);\n"
   });
 }
 
@@ -234,6 +240,11 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in16_out32) {
   *cast_op.y.axis = {z0.id, z1.id};
   *cast_op.y.repeats = {s0, s1};
   *cast_op.y.strides = {s1, One};
+
+  auto x = graph.FindNode("x");
+  x->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
 
   auto load = graph.FindNode("load");
   load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
@@ -266,8 +277,7 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in16_out32) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
-  tpipe.AddTensor(load->outputs[0]);
-  tpipe.AddTensor(cast->outputs[0]);
+  tpipe.AddTensor(x->outputs[0]);
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
@@ -277,9 +287,9 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in16_out32) {
   current_axis.push_back(z0.id);
 
   codegen::ApiTensor x1;
-  x1.id = load->outputs[0].attr.mem.tensor_id;
+  x1.id = load->inputs[0].attr.mem.tensor_id;
   codegen::ApiTensor y1;
-  y1.id = cast->outputs[0].attr.mem.tensor_id;
+  y1.id = load->outputs[0].attr.mem.tensor_id;
   codegen::CallParam cp = {"p_reg", "offset"};
   auto tensor_load = load->GetName() + "_" + load->GetOpDesc()->GetOutputNameByIndex(0);
   MicroApiTensor tensor(load->outputs[0], tensor_load, "");
@@ -296,7 +306,7 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in16_out32) {
   std::string result;
   call_0.Generate(tensor_mng, tpipe, cp, result);
   EXPECT_EQ(result, std::string{
-    "AscendC::MicroAPI::DataCopy<half, AscendC::MicroAPI::LoadDist::DIST_UNPACK_B16>(vreg_1, local_0 + offset);\n"
+    "AscendC::MicroAPI::DataCopy<half, AscendC::MicroAPI::LoadDist::DIST_UNPACK_B16>(vreg_0, local_0 + offset);\n"
   });
 }
 
@@ -323,6 +333,11 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in8_out32) {
   *cast_op.y.axis = {z0.id, z1.id};
   *cast_op.y.repeats = {s0, s1};
   *cast_op.y.strides = {s1, One};
+
+  auto x = graph.FindNode("x");
+  x->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
 
   auto load = graph.FindNode("load");
   load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
@@ -355,8 +370,7 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in8_out32) {
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
-  tpipe.AddTensor(load->outputs[0]);
-  tpipe.AddTensor(cast->outputs[0]);
+  tpipe.AddTensor(x->outputs[0]);
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
@@ -366,9 +380,9 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in8_out32) {
   current_axis.push_back(z0.id);
 
   codegen::ApiTensor x1;
-  x1.id = load->outputs[0].attr.mem.tensor_id;
+  x1.id = load->inputs[0].attr.mem.tensor_id;
   codegen::ApiTensor y1;
-  y1.id = cast->outputs[0].attr.mem.tensor_id;
+  y1.id = load->outputs[0].attr.mem.tensor_id;
   codegen::CallParam cp = {"p_reg", "offset"};
   auto tensor_load = load->GetName() + "_" + load->GetOpDesc()->GetOutputNameByIndex(0);
   MicroApiTensor tensor(load->outputs[0], tensor_load, "");
@@ -385,6 +399,6 @@ TEST(CodegenKernel, LoadMicroApiCall_Load_Cast_in8_out32) {
   std::string result;
   call_0.Generate(tensor_mng, tpipe, cp, result);
   EXPECT_EQ(result, std::string{
-    "AscendC::MicroAPI::DataCopy<int8_t, AscendC::MicroAPI::LoadDist::DIST_UNPACK4_B8>(vreg_1, local_0 + offset);\n"
+    "AscendC::MicroAPI::DataCopy<int8_t, AscendC::MicroAPI::LoadDist::DIST_UNPACK4_B8>(vreg_0, local_0 + offset);\n"
   });
 }

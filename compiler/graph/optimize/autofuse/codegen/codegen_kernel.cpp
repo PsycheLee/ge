@@ -1801,9 +1801,9 @@ Status ApiCall::PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> 
                            const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                            std::string &result) const {
   stringstream ss;
-  GE_ASSERT_TRUE((outputs.size() == 1U), "ub_scalar support one output, actual %zu output", outputs.size());
   const auto &ub = outputs[0].get();
   if (ub.is_ub_scalar && !current_axis.empty()) {
+    GE_ASSERT_TRUE((outputs.size() == 1U), "ub_scalar support one output, actual %zu output", outputs.size());
     const auto loop_axis = tpipe.tiler.GetAxis(current_axis.back());
     GELOGD("t_name:%s, loop_axis_name:%s", ub.Str().c_str(), loop_axis.Str().c_str());
     ss << "if (" << loop_axis << " < 1) {" << std::endl;
@@ -1818,9 +1818,9 @@ Status ApiCall::PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId>
                             std::string &result) const {
   (void)tpipe;
   stringstream ss;
-  GE_ASSERT_TRUE((outputs.size() == 1U), "ub_scalar support one output, actual %zu output", outputs.size());
   const auto &ub = outputs[0].get();
   if (ub.is_ub_scalar && !current_axis.empty()) {
+    GE_ASSERT_TRUE((outputs.size() == 1U), "ub_scalar support one output, actual %zu output", outputs.size());
     GELOGD("t_name:%s, need_gen_get_value_of_ub_scalar:%d", ub.Str().c_str(),
            static_cast<int32_t>(ub.need_gen_get_value_of_ub_scalar));
     // 生成ub_scalar的变量初始化定义
