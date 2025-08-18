@@ -27,6 +27,8 @@ class BasePlatform {
   virtual std::unique_ptr<BasePassRunner> GetPassRunner() = 0;
   // 根据通用模板生成其他模板
   virtual std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() = 0;
+  // Concat是否支持小尾轴
+  virtual bool IsConcatSupportSmallTailKernel() const = 0;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_BASE_PLATFORM_H

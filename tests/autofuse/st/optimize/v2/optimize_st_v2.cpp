@@ -675,5 +675,119 @@ TEST_F(OptimizerStV2, ContinuesBroadcastOptimization_BABAB) {
   EXPECT_NE(compute_graph->FindNode("brc2"), nullptr);
 }
 
+TEST_F(OptimizerStV2, concat_last1dim) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = ge::Symbol(2);
+
+  auto tmp = graph.CreateAxis("tmp", s0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data x("x", graph);
+  x.attr.sched.axis = {z0.id, z1.id};
+  x.y.dtype = ge::DT_INT64;
+  x.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load("load");
+  load.x = x.y;
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_INT64;
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, One};
+  *load.y.strides = {One, One};
+
+  ge::ascir_op::Data x1("x1", graph);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  x1.y.dtype = ge::DT_INT64;
+  x1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_INT64;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, One};
+  *load1.y.strides = {One, One};
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {load.y, load1.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  concat.y.dtype = ge::DT_INT64;
+  *concat.y.axis = {z0.id, z1.id};
+  *concat.y.repeats = {s0, s1};
+  *concat.y.strides = {s1, One};
+
+  ge::ascir_op::Store store("store");
+  store.x = concat.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  store.y.dtype = ge::DT_INT64;
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+
+  ge::ascir_op::Output output0("output0");
+  output0.x = store.y;
+  output0.attr.sched.axis = {z0.id, z1.id};
+  output0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  output0.y.dtype = ge::DT_INT64;
+  output0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Data x2("x2", graph);
+  x2.attr.sched.axis = {z0.id, z1.id};
+  x2.y.dtype = ge::DT_INT64;
+  x2.ir_attr.SetIndex(2);
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = x2.y;
+  load3.attr.sched.axis = {z0.id, z1.id};
+  load3.y.dtype = ge::DT_INT64;
+  *load3.y.axis = {z0.id, z1.id};
+  *load3.y.repeats = {s0, s1};
+  *load3.y.strides = {s1, One};
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = load3.y;
+  store1.attr.sched.axis = {z0.id, z1.id};
+  store1.y.dtype = ge::DT_INT64;
+  *store1.y.axis = {z0.id, z1.id};
+  *store1.y.repeats = {s0, s1};
+  *store1.y.strides = {s1, One};
+
+  ge::ascir_op::Output y("y");
+  y.x = store1.y;
+  y.attr.sched.axis = {z0.id, z1.id};
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_INT64;
+  y.ir_attr.SetIndex(0);
+
+  auto axis = graph.GetAllAxis();
+  axis.erase(axis.begin());
+  const auto graph_attr = ge::AscGraphUtils::GetComputeGraph(graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
+  graph_attr->axis = axis;
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  auto res_axis = impl_graph.GetAllAxis();
+  for (size_t i = 0UL; i < res_axis.size(); i++) {
+    EXPECT_EQ(res_axis[i]->id, i);
+  }
+
+  auto load_node = impl_graph.FindNode("load");
+  ASSERT_NE(nullptr, load_node);
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "1");
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+  auto concat_node = impl_graph.FindNode("concat");
+  ASSERT_NE(nullptr, concat_node);
+  EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[0].Str().get()), "2");
+  EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+}
 }  // namespace optimize
 }  // namespace

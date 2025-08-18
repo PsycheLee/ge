@@ -92,12 +92,7 @@ Status ConcatApiCall::GenConcatApiCall(const TPipe &tpipe, const vector<std::ref
     ss << "ConcatExtendV2(concat_context, tiling, " << y << ", " << tpipe.tmp_buf << ");" << std::endl;
   } else {
     if (IsAllAligned(concat_tiling)) {
-      GenConcatTilingForAllAligned(concat_tiling, tpipe.tiler, ss);
-      GenSrcTensors(inputs, dtype_name, ss);
-      ss << "ConcatAllAligned<" << dtype_name << ", " << inputs.size() << ">("
-         << tpipe.tiler.ActualSize(concat_tiling.total_rows_expr) << ", " << "concat_tiling"
-         << ", " << y << ", " << "concat_src_tensors"
-         << ");" << std::endl;
+      GE_ASSERT_SUCCESS(GenerateForAllAligned(inputs, y, concat_tiling, tpipe.tiler, ss));
     } else {
       // 生成concat dim
       ss << "uint32_t concat_dim = " << concat_dim << ";" << std::endl;
@@ -107,6 +102,23 @@ Status ConcatApiCall::GenConcatApiCall(const TPipe &tpipe, const vector<std::ref
     }
   }
   result = ss.str();
+  return ge::SUCCESS;
+}
+
+ge::Status ConcatApiCall::GenerateForAllAligned(const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                                const Tensor &y,
+                                                const ConcatApiCall::ConcatTiling &tiling,
+                                                const Tiler &tiler,
+                                                std::stringstream &ss) {
+  std::string dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+                    static_cast<int32_t>(y.dtype));
+  GenConcatTilingForAllAligned(tiling, tiler, ss);
+  GenSrcTensors(inputs, dtype_name, ss);
+  ss << "ConcatAllAligned<" << dtype_name << ", " << inputs.size() << ">("
+     << tiler.ActualSize(tiling.total_rows_expr) << ", " << "concat_tiling"
+     << ", " << y << ", " << "concat_src_tensors"
+     << ");" << std::endl;
   return ge::SUCCESS;
 }
 
@@ -404,7 +416,6 @@ bool ConcatApiCall::IsAllAligned(ConcatApiCall::ConcatTiling &tiling) {
 void ConcatApiCall::GenConcatTilingForAllAligned(const ConcatApiCall::ConcatTiling &tiling, const Tiler &tiler,
                                                  std::stringstream &ss) {
   const auto qualifier = tiling.all_static ? "constexpr " : "const ";
-
   ss << qualifier;
   ss << "ConcatTilingAllAligned<" << tiling.src_col_size_exprs.size() << "> concat_tiling {" << std::endl;
   ss << "  .dst_col_size = " << tiler.Size(tiling.dst_col_actual_size_expr, true) << "," << std::endl;

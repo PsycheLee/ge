@@ -1023,17 +1023,17 @@ class StoreAscIrCodegenImplV2 : public AscIrCodegen {
 class ConcatAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcConcatTmpSize(node);
+    return CalcConcatTmpSizeV2(node);
   }
 
   virtual std::string GetApiCallName() const {
-    return "ConcatApiCall";
+    return "ConcatRegApiCall";
   }
   virtual std::string GetApiName() const {
     return "Concat";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"concat.h"};
+    return {"concat_reg_base.h"};
   }
 };
 /*********************************************************************************/

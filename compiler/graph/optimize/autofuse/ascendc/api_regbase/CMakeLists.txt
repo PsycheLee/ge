@@ -1,4 +1,5 @@
 set(ascendc_api_regbase_extend_src
+        concat.h
         datacopy.h
         broadcast.h
 )

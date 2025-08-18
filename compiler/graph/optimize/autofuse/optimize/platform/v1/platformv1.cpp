@@ -11,6 +11,7 @@
 #include "alignment_strategy.h"
 #include "pass_runner_v1.h"
 #include "template_generator_v1.h"
+#include "ascir/meta/ascir_utils.h"
 
 namespace optimize {
 ge::Status PlatformV1::PartitionSubFunctions(ge::AscGraph &impl_graph) {
@@ -26,6 +27,10 @@ unique_ptr<BasePassRunner> PlatformV1::GetPassRunner() {
 
 std::unique_ptr<BaseTemplateGenerator> PlatformV1::GetTemplateGenerator() {
   return ge::ComGraphMakeUnique<TemplateGeneratorV1>();
+}
+
+bool PlatformV1::IsConcatSupportSmallTailKernel() const {
+  return true;
 }
 
 #define REGISTER_PLATFORM_V1(platform_name, suffix) \

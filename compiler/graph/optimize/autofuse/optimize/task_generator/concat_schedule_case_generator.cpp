@@ -20,6 +20,7 @@
 #include "optimize/schedule_utils.h"
 #include "optimize/task_generator/concat_group_partitioner.h"
 #include "optimize/task_generator/concat_score_function_generator.h"
+#include "platform/platform_factory.h"
 
 namespace optimize {
 namespace {
@@ -52,7 +53,9 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   }
 
   // 如果匹配小尾轴, UB能全载，则不需要生成case3模板
-  if (ascir::utils::UseSmallTailConcatApi(*concat_node)) {
+  auto platform = PlatformFactory::GetInstance().GetPlatform();
+  GE_ASSERT_NOTNULL(platform);
+  if (platform->IsConcatSupportSmallTailKernel() && ascir::utils::UseSmallTailConcatApi(*concat_node)) {
     graphs.emplace_back(graph);
     GELOGI("match small tail pattern, 1 template was generated");
     return ge::SUCCESS;
@@ -79,7 +82,7 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
          static_cast<int32_t>(split));
   GE_ASSERT_TRUE(!graphs.empty(), "No template was generated");
   // 多模板, 为ub concat模板提供打分函数
-  if (graphs.size() > 1U) {
+  if ((graphs.size() > 1U) && platform->IsConcatSupportSmallTailKernel()) {
     concat_node = FindConcatNodes(graphs[0]).front();
     score_functions.resize(2U); // ub_concat + concat_2_store
     GE_CHK_STATUS_RET(GenerateScoreFuncForUbConcat(graph, concat_node, concat_dim, score_functions[0]),

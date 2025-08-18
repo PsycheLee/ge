@@ -16,8 +16,8 @@
 #include "graph/utils/graph_utils.h"
 
 #include "ascir_ops.h"
-#include "ascir/meta/ascir_utils.h"
 #include "ascir/meta/ascir_ops_utils.h"
+#include "platform/platform_factory.h"
 
 namespace optimize {
 namespace {
@@ -40,8 +40,12 @@ Status ConcatGroupPartitioner::Initialize() {
                  "unsupported dtype: %d, size = %ld",
                  static_cast<int32_t>(output_attr.dtype),
                  dtype_size_);
-  const auto is_tail_concat = (concat_dim_ == output_attr.repeats.size() - 1UL);
-  can_use_small_tail_ = is_tail_concat && (dtype_size_ == sizeof(uint16_t) || dtype_size_ == sizeof(uint32_t));
+  auto platform = PlatformFactory::GetInstance().GetPlatform();
+  GE_ASSERT_NOTNULL(platform);
+  if (platform->IsConcatSupportSmallTailKernel()) {
+    const auto is_tail_concat = (concat_dim_ == output_attr.repeats.size() - 1UL);
+    can_use_small_tail_ = is_tail_concat && (dtype_size_ == sizeof(uint16_t) || dtype_size_ == sizeof(uint32_t));
+  }
   group_type_to_limit_[kGroupTypeDefault] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeAligned] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeSmallTail] = kMaxBlockSizeForSmallTail;

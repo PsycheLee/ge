@@ -16,6 +16,7 @@
 
 #include "ascendc_ir.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "defalut_reg_func.h"
 
 namespace ge {
 namespace ascir {
@@ -150,6 +151,31 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSize(const ge::AscNode
          static_cast<int32_t>(concat_small_tail), ge::SymbolicUtils::ToString(tmp_buf_size).c_str(),
          ge::SymbolicUtils::ToString(min_tmp_buf_size).c_str());
   return tmp_buf_desc;
+}
+
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSizeV2(const ge::AscNode &node) {
+  AscNodeInputs node_inputs = node.inputs;
+  AscNodeOutputs node_outputs = node.outputs;
+  GE_ASSERT_TRUE(node_inputs.Size() > 0);
+  uint32_t concat_dim = 0;
+  for (uint32_t i = 0; i < node_outputs[0].attr.repeats.size(); ++i) {
+    if (node_outputs[0].attr.repeats[i] != node_inputs[0].attr.repeats[i]) {
+      concat_dim = i;
+      break;
+    }
+  }
+  auto type_size = GetSizeByDataType(node_inputs[0].attr.dtype);
+  GE_ASSERT_TRUE(type_size > 0,
+                 "%s Invalid node inputs dtype: %d",
+                 node.GetNamePtr(), static_cast<int32_t>(node_inputs[0].attr.dtype));
+  Expression min_tmp_buf_size = ge::Symbol(0);
+  bool is_aligned = IsAllStaticAligned(node_inputs, concat_dim, ALIGNSIZE32 / type_size);
+  if (is_aligned) {
+    GELOGD("%s is all aligned", node.GetNamePtr());
+    return {};
+  }
+  constexpr int64_t kTmpBufSizeForConcatByScatter = 1024L;
+  return GetTmpBuffer(ge::Symbol(kTmpBufSizeForConcatByScatter));
 }
 }  // namespace ascir
 }  // namespace ge

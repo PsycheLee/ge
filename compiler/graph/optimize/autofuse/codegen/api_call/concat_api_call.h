@@ -13,15 +13,12 @@
 #include "../codegen_kernel.h"
 
 namespace codegen {
-class ConcatApiCall final : public ApiCall {
+class ConcatApiCall : public ApiCall {
  public:
   explicit ConcatApiCall(const std::string &api_name) : ApiCall(api_name) {}
-  ~ConcatApiCall() final = default;
+  ~ConcatApiCall() override = default;
   Status Generate(const TPipe &tpipe, const vector<ascir::AxisId> &current_axis, string &result) const override;
  protected:
-  Status ParseAttr(const ascir::NodeView &node) override;
-
- private:
   struct ConcatTiling {
     uint32_t gcd = 1U;
     uint32_t tmp_buf_size = 0U;
@@ -50,12 +47,26 @@ class ConcatApiCall final : public ApiCall {
     uint32_t data_type_size = 0;
   };
 
+  Status ParseAttr(const ascir::NodeView &node) override;
   static Status ParseConcatDim(const Tensor &x0, const Tensor &y, size_t &concat_dim);
-  Status GenConcatApiCall(const TPipe &tpipe,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                          std::string &result) const;
 
+  static Status InitializeTiling(size_t concat_dim,
+                                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                                 const Tensor &y,
+                                 ConcatTiling &tiling);
+  static bool IsAllAligned(ConcatApiCall::ConcatTiling &tiling);
+  static Status GenerateForAllAligned(const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                      const Tensor &y,
+                                      const ConcatApiCall::ConcatTiling &tiling,
+                                      const Tiler &tiler,
+                                      std::stringstream &ss);
+
+  virtual Status GenConcatApiCall(const TPipe &tpipe,
+                                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                                  std::string &result) const;
+
+ private:
   static void GenConcatParams(const vector<std::reference_wrapper<const Tensor>> &inputs,
                               const Tensor &y,
                               const Tiler &tiler,
@@ -64,17 +75,9 @@ class ConcatApiCall final : public ApiCall {
   static void GenConcatTilingForAllAligned(const ConcatTiling &tiling,
                                            const Tiler &tiler,
                                            std::stringstream &ss);
-  static void GenSrcTensors(const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                            const std::string &dtype_name,
-                            std::stringstream &ss);
   Status CalcTiling(size_t concat_dim,
                     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                     ConcatTiling &tiling) const;
-  static Status InitializeTiling(size_t concat_dim,
-                                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                                 const Tensor &y,
-                                 ConcatTiling &tiling);
-  static bool IsAllAligned(ConcatApiCall::ConcatTiling &tiling);
   static Status CalcTilingForInputs(size_t concat_dim,
                                     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                     size_t block_size,
@@ -88,6 +91,9 @@ class ConcatApiCall final : public ApiCall {
                               const std::string &dtype_name,
                               const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                               std::stringstream &ss);
+  static void GenSrcTensors(const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                            const std::string &dtype_name,
+                            std::stringstream &ss);
 
   bool use_concat_small_tail_api_ = false;
   ascir::NodeView node_ = nullptr;

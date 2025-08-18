@@ -36,6 +36,10 @@ std::unique_ptr<BaseTemplateGenerator> PlatformV2::GetTemplateGenerator() {
   return ge::ComGraphMakeUnique<TemplateGeneratorV2>();
 }
 
+bool PlatformV2::IsConcatSupportSmallTailKernel() const {
+  return false;
+}
+
 #define REGISTER_PLATFORM_V2(platform_name, suffix) \
   static PlatformRegistrar<PlatformV2> registrar_##suffix(platform_name)
 

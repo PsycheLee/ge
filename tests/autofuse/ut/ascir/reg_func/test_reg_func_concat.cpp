@@ -28,6 +28,7 @@
 namespace ge {
 namespace ascir {
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSize(const ge::AscNode &node);
+extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSizeV2(const ge::AscNode &node);
 
 using namespace testing;
 using namespace ge::ascir_op;
@@ -689,6 +690,24 @@ TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSize_ShouldReturnCorrectSize_StaticGr
   ASSERT_EQ(result.size(), 1);
   Expression minTempSize = ge::Symbol(65536);
   ASSERT_EQ(result[0]->size, minTempSize);
+  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+}
+
+TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSizeV2_AllAligned) {
+  ge::AscGraph graph("test");
+  CreateStaticGraph<ge::DT_FLOAT>(graph, 100, 8, 16);
+  std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSizeV2(*node);
+  ASSERT_EQ(result.size(), 0);
+}
+
+TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSizeV2_NotAllAligned) {
+  ge::AscGraph graph("test");
+  CreateStaticGraph<ge::DT_FLOAT>(graph, 100, 7, 15);
+  std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSizeV2(*node);
+  ASSERT_EQ(result.size(), 1);
+  ASSERT_EQ(result[0]->size, 1024);
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
