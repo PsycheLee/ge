@@ -178,8 +178,8 @@ graphStatus LowerTile(const NodePtr &node) {
   for (auto i = 0U; i < in_dims.size(); i++) {
     auto m_index = i + new_axis_count;
     GE_WARN_ASSERT((in_dims[i] == Symbol(1) or multiples[m_index] == 1L),
-                   "Skip lowering node %s, as: Not support in_dims[%zu]=%s and multiples_dims[%zu]=%ld.",
-                   node->GetNamePtr(), i, in_dims[i].Str().get(), m_index, multiples[m_index]);
+                   "Skip lowering node %s, as: Not support in_dims[%zu]=%s and multiples_dims[%zu]=%ld, support in_dims[%zu]=1 or multiples_dims[%zu]=1.",
+                   node->GetNamePtr(), i, in_dims[i].Str().get(), m_index, multiples[m_index], i, m_index);
     brc_status.emplace_back(multiples[m_index] == 1L ? loop::BroadcastOp::DimKind::NORMAL
                                                      : loop::BroadcastOp::DimKind::BROADCAST);
   }

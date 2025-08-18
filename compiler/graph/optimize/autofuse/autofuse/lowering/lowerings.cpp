@@ -139,8 +139,12 @@ std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, con
     }
     auto nodes = kernel_box.GetAscendIrNodes();
     vector<const ge::Node *> compute_ops = GetComputeOps(nodes);
-    if (kernel_box.IsRealized() && !compute_ops.empty()) {
-      realized_kernel_boxes.emplace_back(kernel_box);
+    if (kernel_box.IsRealized()) {
+      if (!compute_ops.empty()) {
+        realized_kernel_boxes.emplace_back(kernel_box);
+      } else {
+        GELOGI("Fall back lowering for node scope: %s. As no Compute node", kernel_box.DebugString().c_str());
+      }
     }
   }
   if (realized_kernel_boxes.empty()) {
