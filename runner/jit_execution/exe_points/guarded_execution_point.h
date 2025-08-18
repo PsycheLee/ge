@@ -28,7 +28,7 @@ class GuardCheckFuncCaller {
   GuardCheckFuncCaller() = default;
   bool Match(const std::vector<gert::Tensor> &inputs) const;
   Status LoadGuardCheckFunc(ComputeGraphPtr computeGraphPtr);
-  Status UnloadGraphCheckFunc();
+  Status UnloadGraphCheckFunc() const;
  private:
   GuardCheckFunc func_{nullptr};
   int32_t file_handle_{-1};
@@ -63,7 +63,7 @@ class GuardedExecutionPoint {
   }
 
   Status RemoveItem();
-  uint32_t GetPriority();
+  uint32_t GetPriority() const;
   void SetPriority(uint32_t userPriority);
 
  private:
