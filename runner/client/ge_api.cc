@@ -892,7 +892,7 @@ Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, con
     ret = inner_session->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
   }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
-                         "Execute graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, stream:%p, isEnableSliceSchedule:%u.",
+                         "Execute graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, stream:%p, isEnableSliceSchedule:%d.",
                          ret, sessionId_, graph_id, stream, is_enable_slice_schedule);
   return SUCCESS;
 }
@@ -1037,7 +1037,7 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, 
   } else {
     ret = inner_session->LoadGraph(graph_id, options, stream);
   }
-  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Load graph failed, error code:%u, session_id:%lu, graph_id:%u, isEnableSliceSchedule:%u.",
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Load graph failed, error code:%u, session_id:%lu, graph_id:%u, isEnableSliceSchedule:%d.",
                          ret, sessionId_, graph_id, is_enable_slice_schedule);
 
   return ret;
@@ -1585,7 +1585,7 @@ ge::Status GetRegisteredIrDef(const char *op_type, std::vector<std::pair<ge::Asc
   GE_WARN_ASSERT(!op.IsEmpty(), "No operator found for type: %s", op_type);
   const auto desc = ge::OpDescUtils::GetOpDescFromOperator(op);
 
-  const static auto kInputTypeString = []() {
+  static const auto kInputTypeString = []() {
     std::map<ge::IrInputType, ge::AscendString> typeStr;
     typeStr[ge::IrInputType::kIrInputRequired] = "required";
     typeStr[ge::IrInputType::kIrInputOptional] = "optional";
@@ -1593,7 +1593,7 @@ ge::Status GetRegisteredIrDef(const char *op_type, std::vector<std::pair<ge::Asc
     return typeStr;
   }();
 
-  const static auto kOutputTypeString = []() {
+  static const auto kOutputTypeString = []() {
     std::map<ge::IrOutputType, ge::AscendString> typeStr;
     typeStr[ge::IrOutputType::kIrOutputRequired] = "required";
     typeStr[ge::IrOutputType::kIrOutputDynamic] = "dynamic";

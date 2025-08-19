@@ -25,6 +25,10 @@ constexpr const char kOptionRdmaServiceLevel[] = "llm.RdmaServiceLevel";
 static void from_json(const nlohmann::json &j, LLMExchangeInfo &l) {
   j.at("cache_table_addr").get_to(l.cache_table_addr);
   j.at("cache_table_size").get_to(l.cache_table_size);
+  j.at("req_addr").get_to(l.req_addr);
+  j.at("req_size").get_to(l.req_size);
+  j.at("resp_addr").get_to(l.resp_addr);
+  j.at("resp_size").get_to(l.resp_size);
   j.at("cluster_id").get_to(l.cluster_id);
   j.at("comm_res").get_to(l.comm_res);
   j.at("comm_name").get_to(l.comm_name);
@@ -36,6 +40,10 @@ static void to_json(nlohmann::json &j, const LLMExchangeInfo &l) {
   j = nlohmann::json{};
   j["cache_table_addr"] = l.cache_table_addr;
   j["cache_table_size"] = l.cache_table_size;
+  j["req_addr"] = l.req_addr;
+  j["req_size"] = l.req_size;
+  j["resp_addr"] = l.resp_addr;
+  j["resp_size"] = l.resp_size;
   j["cluster_id"] = l.cluster_id;
   j["comm_res"] = l.comm_res;
   j["comm_name"] = l.comm_name;
@@ -66,9 +74,13 @@ static void to_json(nlohmann::json &j, const LLMDisconnectInfo &l) {
 }
 
 ge::Status LinkMsgHandler::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
-  GE_CHECK_NOTNULL(link_entity_manager_);
-  GE_CHECK_NOTNULL(reg_mem_manager_);
+  GE_CHECK_NOTNULL(comm_entity_manager_);
+  GE_CHECK_NOTNULL(comm_mem_manager_);
   GE_CHECK_NOTNULL(cache_manager_);
+  GE_CHK_STATUS_RET(LLMUtils::ParseFlag(kLlmOptionEnableRemoteCacheAccessible,
+                                        options,
+                                        remote_cache_accessible_),
+                    "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
   const auto &ip_iter = options.find(kLlmOptionListenIp);
   if (ip_iter != options.cend()) {
     local_ip_ = ip_iter->second.GetString();
@@ -103,7 +115,7 @@ ge::Status LinkMsgHandler::Initialize(const std::map<ge::AscendString, ge::Ascen
   }
   GE_ASSERT_RT_OK(aclrtGetCurrentContext(&rt_context_));
   const auto &buffer_and_size = cache_manager_->GetCacheTableBufferAndSize();
-  GE_CHK_STATUS_RET(reg_mem_manager_->RegisterCommMemAddr(buffer_and_size.first,
+  GE_CHK_STATUS_RET(comm_mem_manager_->RegisterCommMemAddr(buffer_and_size.first,
                                                           buffer_and_size.second,
                                                           HcclMemType::HCCL_MEM_TYPE_DEVICE),
                     "Failed to register cache table addr");
@@ -112,8 +124,8 @@ ge::Status LinkMsgHandler::Initialize(const std::map<ge::AscendString, ge::Ascen
 
 void LinkMsgHandler::Finalize() {
   handler_plugin_.Finalize();
-  link_entity_manager_ = nullptr;
-  reg_mem_manager_ = nullptr;
+  comm_entity_manager_ = nullptr;
+  comm_mem_manager_ = nullptr;
   cache_manager_ = nullptr;
 }
 
@@ -212,6 +224,8 @@ ge::Status LinkMsgHandler::RecvMsg(int32_t fd, LinkMsgType &msg_type, std::vecto
 }
 
 ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<char> &msg) {
+  EntityMemInfoPtr mem_info_ptr = nullptr;
+  GE_CHK_STATUS_RET(CreateEntityMemInfo(mem_info_ptr), "Failed to create entity mem info");
   LLMExchangeInfo exchange_info = {};
   const auto &buffer_and_size = cache_manager_->GetCacheTableBufferAndSize();
   exchange_info.cache_table_addr = PtrToValue(buffer_and_size.first);
@@ -219,6 +233,10 @@ ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<c
   exchange_info.comm_res = local_comm_res_;
   exchange_info.comm_name = local_comm_name_;
   exchange_info.cluster_id = cluster_id_;
+  exchange_info.req_addr = PtrToValue(mem_info_ptr->req_);
+  exchange_info.req_size = mem_info_ptr->msg_size_;
+  exchange_info.resp_addr = PtrToValue(mem_info_ptr->resp_);
+  exchange_info.resp_size = mem_info_ptr->msg_size_;
   GE_CHK_STATUS_RET(SendMsg(fd, LinkMsgType::kConnect, exchange_info), "Failed to send connect msg");
 
   auto ret = ge::SUCCESS;
@@ -239,7 +257,8 @@ ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<c
   }
   GELOGI("Start to process link cluster, local cluster_id:%lu, remote cluster_id:%lu, timeout:%d ms.",
          cluster_id_, peer_exchange_info.cluster_id, peer_exchange_info.timeout);
-  ret = ExchangeInfoProcess(peer_exchange_info, peer_exchange_info.timeout, peer_exchange_info.force_link);
+  ret = ExchangeInfoProcess(peer_exchange_info, peer_exchange_info.timeout, peer_exchange_info.force_link,
+                            mem_info_ptr);
   if (ret == ge::SUCCESS) {
     GELOGI("Success to process link cluster, local cluster_id:%lu, remote cluster_id:%lu.",
            cluster_id_, peer_exchange_info.cluster_id);
@@ -293,31 +312,6 @@ ge::Status LinkMsgHandler::ConnectedProcess(int32_t fd) {
   return ge::SUCCESS;
 }
 
-ge::Status LinkMsgHandler::CreateCommEntity(const LinkEntityInfo &entity_info, bool force_link) {
-  if (force_link) {
-    GE_CHK_STATUS_RET(link_entity_manager_->DestroyEntity(entity_info.peer_cluster_id),
-                      "Failed to destroy previous entity, peer cluster id:%lu.",
-                      entity_info.peer_cluster_id);
-  }
-  LinkEntityPtr entity = nullptr;
-  GE_CHK_STATUS_RET(link_entity_manager_->CreateEntity(entity_info, entity));
-  GELOGI("Success to create comm entity:%s", entity->GetDesc().c_str());
-  entity->SetContext(rt_context_);
-  GE_DISMISSABLE_GUARD(fail_guard, ([this, &entity_info]() {
-      (void) link_entity_manager_->DestroyEntity(entity_info.peer_cluster_id);
-  }));
-  // prepare mem
-  auto &remote_mems = entity->GetRemoteMems();
-  HcclMem remote_mem{};
-  remote_mem.type = HcclMemType::HCCL_MEM_TYPE_DEVICE;
-  remote_mem.addr = ValueToPtr(entity_info.peer_cache_table_addr);
-  remote_mem.size = entity_info.peer_cache_table_size;
-  remote_mems.emplace_back(remote_mem);
-  GE_CHK_STATUS_RET(entity->SetInfo());
-  GE_DISMISS_GUARD(fail_guard);
-  return ge::SUCCESS;
-}
-
 std::string LinkMsgHandler::GetUniqueCommName(const std::string &local_name, const std::string &peer_name) {
   std::set<std::string> name_set;
   name_set.emplace(local_name);
@@ -325,8 +319,31 @@ std::string LinkMsgHandler::GetUniqueCommName(const std::string &local_name, con
   return "comm_" + *name_set.begin() + "_" + *name_set.rbegin();
 }
 
+ge::Status LinkMsgHandler::SetEntityMemInfo(const LLMExchangeInfo &peer_exchange_info,
+                                            EntityPtr entity, EntityMemInfoPtr &mem_info_ptr) {
+  // prepare mem
+  entity->SetEntityMemInfo(mem_info_ptr);
+  auto &remote_mems = entity->GetRemoteMems();
+  HcclMem remote_mem{};
+  remote_mem.type = HcclMemType::HCCL_MEM_TYPE_DEVICE;
+  remote_mem.addr = ValueToPtr(peer_exchange_info.cache_table_addr);
+  remote_mem.size = peer_exchange_info.cache_table_size;
+  remote_mems.emplace_back(remote_mem);
+  remote_mem.type = HcclMemType::HCCL_MEM_TYPE_HOST;
+  remote_mem.addr = ValueToPtr(peer_exchange_info.req_addr);
+  remote_mem.size = peer_exchange_info.req_size;
+  remote_mems.emplace_back(remote_mem);
+  remote_mem.type = HcclMemType::HCCL_MEM_TYPE_HOST;
+  remote_mem.addr = ValueToPtr(peer_exchange_info.resp_addr);
+  remote_mem.size = peer_exchange_info.resp_size;
+  remote_mems.emplace_back(remote_mem);
+  GE_CHK_STATUS_RET(entity->SetInfo(), "Failed to set entity mem info");
+  entity->MarkEntityIdle();
+  return ge::SUCCESS;
+}
+
 ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_exchange_info, int32_t timeout,
-                                               bool force_link) {
+                                               bool force_link, EntityMemInfoPtr &mem_info_ptr) {
   auto rank_table_generator = RankTableGeneratorFactory::Create(local_comm_res_, peer_exchange_info.comm_res);
   GE_CHK_BOOL_RET_STATUS(rank_table_generator != nullptr, ge::LLM_PARAM_INVALID,
                          "Failed to create rank table generator.");
@@ -336,24 +353,40 @@ ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_excha
   GE_CHK_BOOL_RET_STATUS(local_rank_id >= 0, ge::LLM_PARAM_INVALID,
                          "Failed to get local rank id, please check rank table.");
   auto peer_rank_id = rank_table_generator->GetPeerRankId();
-  GE_CHK_BOOL_RET_STATUS(local_rank_id >= 0, ge::LLM_PARAM_INVALID,
-                         "Failed to get peer rank id, please check rank table.");
-  LinkEntityInfo entity_info{};
-  entity_info.peer_cluster_id = peer_exchange_info.cluster_id;
-  entity_info.peer_rank_id = peer_rank_id;
-  entity_info.local_cluster_id = cluster_id_;
-  entity_info.local_rank_id = local_rank_id;
-  entity_info.comm_config = comm_config_;
   auto comm_name = GetUniqueCommName(local_comm_name_, peer_exchange_info.comm_name);
-  GE_ASSERT_EOK(strcpy_s(entity_info.comm_config.hcclCommName, COMM_NAME_MAX_LENGTH, comm_name.c_str()));
-  entity_info.rank_table = rank_table;
-  entity_info.register_mem_handles = reg_mem_manager_->GetAllRegisterMemHandles();
+  GE_ASSERT_EOK(strcpy_s(comm_config_.hcclCommName, COMM_NAME_MAX_LENGTH, comm_name.c_str()));
+
+  if (force_link) {
+    GE_CHK_STATUS_RET(comm_entity_manager_->DestroyEntity(peer_exchange_info.cluster_id),
+                      "Failed to destroy previous entity, peer cluster id:%lu.",
+                      peer_exchange_info.cluster_id);
+  }
+  CommEntityParams entity_param{};
+  entity_param.comm_id = UINT64_MAX;  // do not use comm_id
+  entity_param.peer_cluster_id = peer_exchange_info.cluster_id;
+  entity_param.peer_rank_id = peer_rank_id;
+  entity_param.local_cluster_id = cluster_id_;
+  entity_param.local_rank_id = local_rank_id;
+  entity_param.remote_cache_accessible = remote_cache_accessible_;
+  EntityCommInfo::CommParams comm_params{};
+  comm_params.rank_id = local_rank_id;
+  comm_params.comm_config = comm_config_;
+  comm_params.rank_table = rank_table;
+  comm_params.mem_handles = comm_mem_manager_->GetAllRegisterMemHandles();
   constexpr uint32_t kTimeInSec = 1000;
   auto left_time = timeout % kTimeInSec == 0 ? 0 : 1;
-  entity_info.link_timeout = timeout / kTimeInSec + left_time;
-  entity_info.peer_cache_table_addr = peer_exchange_info.cache_table_addr;
-  entity_info.peer_cache_table_size = peer_exchange_info.cache_table_size;
-  GE_CHK_STATUS_RET(CreateCommEntity(entity_info, force_link), "Failed to create comm entity");
+  comm_params.timeout = timeout / kTimeInSec + left_time;
+  EntityPtr entity = nullptr;
+  GE_CHK_STATUS_RET(comm_entity_manager_->CreateEntity(entity_param, comm_params, entity),
+                    "Failed to create entity");
+  GELOGI("Success to create comm entity:%s", entity->GetDesc().c_str());
+  entity->SetContext(rt_context_);
+  entity->SetCacheManager(cache_manager_);
+  GE_DISMISSABLE_GUARD(fail_guard, ([this, &peer_exchange_info]() {
+    (void) comm_entity_manager_->DestroyEntity(peer_exchange_info.cluster_id);
+  }));
+  GE_CHK_STATUS_RET(SetEntityMemInfo(peer_exchange_info, entity, mem_info_ptr), "Failed ti set entity mem info");
+  GE_DISMISS_GUARD(fail_guard);
   return ge::SUCCESS;
 }
 
@@ -373,7 +406,14 @@ ge::Status LinkMsgHandler::GenerateLocalCommRes(const ClusterInfo &cluster) {
 }
 
 ge::Status LinkMsgHandler::DisconnectInfoProcess(const LLMDisconnectInfo &peer_disconnect_info) {
-  return link_entity_manager_->DestroyEntity(peer_disconnect_info.cluster_id);
+  return comm_entity_manager_->DestroyEntity(peer_disconnect_info.cluster_id);
+}
+
+ge::Status LinkMsgHandler::CreateEntityMemInfo(EntityMemInfoPtr &mem_info_ptr) {
+  mem_info_ptr = MakeUnique<EntityMemInfo>(remote_cache_accessible_);
+  GE_CHECK_NOTNULL(mem_info_ptr);
+  GE_CHK_STATUS_RET(mem_info_ptr->Initialize(), "Failed to init mem info");
+  return ge::SUCCESS;
 }
 
 ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeout) {
@@ -392,6 +432,8 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
   GELOGI("connect to remote addr %s:%u success", remote_ip_str.c_str(), remote_port);
 
   GE_MAKE_GUARD(close_fd, ([conn_fd]() { MsgHandlerPlugin::Disconnect(conn_fd); }));
+  EntityMemInfoPtr mem_info_ptr = nullptr;
+  GE_CHK_STATUS_RET(CreateEntityMemInfo(mem_info_ptr), "Failed to create entity mem info");
   LLMExchangeInfo exchange_info = {};
   const auto &buffer_and_size = cache_manager_->GetCacheTableBufferAndSize();
   exchange_info.cache_table_addr = PtrToValue(buffer_and_size.first);
@@ -401,12 +443,17 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
   exchange_info.cluster_id = cluster_id_;
   exchange_info.timeout = timeout;
   // The local comm does not exist; force the peer link if the peer comm exists.
-  exchange_info.force_link = link_entity_manager_->GetEntityByRemoteClusterId(cluster.remote_cluster_id) == nullptr;
+  exchange_info.force_link = comm_entity_manager_->GetEntityByRemoteClusterId(cluster.remote_cluster_id) == nullptr;
+  exchange_info.req_addr = PtrToValue(mem_info_ptr->req_);
+  exchange_info.req_size = mem_info_ptr->msg_size_;
+  exchange_info.resp_addr = PtrToValue(mem_info_ptr->resp_);
+  exchange_info.resp_size = mem_info_ptr->msg_size_;
+
   GE_CHK_STATUS_RET(SendMsg(conn_fd, LinkMsgType::kConnect, exchange_info), "Failed to send connect msg");
   LLMExchangeInfo peer_exchange_info = {};
   GE_CHK_STATUS_RET(RecvMsg(conn_fd, LinkMsgType::kConnect, peer_exchange_info), "Failed to recv connect msg");
 
-  auto ret = ExchangeInfoProcess(peer_exchange_info, timeout, false);
+  auto ret = ExchangeInfoProcess(peer_exchange_info, timeout, false, mem_info_ptr);
   LLMLinkStatus status{};
   GE_CHK_STATUS_RET(RecvMsg(conn_fd, LinkMsgType::kStatus, status), "Failed to recv status msg");
   GE_CHK_STATUS_RET(status.error_code, "Failed to check peer process ret status, error code[%u], err msg[%s]",
@@ -461,6 +508,6 @@ ge::Status LinkMsgHandler::UnlinkCluster(const ClusterInfo &cluster, int32_t tim
 }
 
 size_t LinkMsgHandler::GetLinkSize() const {
-  return link_entity_manager_->GetEntitySize();
+  return comm_entity_manager_->GetEntitySize();
 }
 }  // namespace llm

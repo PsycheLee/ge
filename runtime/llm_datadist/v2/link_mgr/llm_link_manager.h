@@ -14,18 +14,21 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_inner_types.h"
 #include "link_msg_handler.h"
+#include "comm_link_manager.h"
 
 namespace llm {
-class LLMLinkManager {
+class LLMLinkManager : public CommLinkManager {
  public:
-  LLMLinkManager(uint64_t cluster_id, int32_t device_id, LinkEntityManager *link_entity_manager,
-                 RegMemManager *reg_mem_manager, CacheManager *cache_manager)
-      : device_id_(device_id),
+  LLMLinkManager(uint64_t cluster_id, int32_t device_id, CommEntityManager *comm_entity_manager,
+                 CommMemManager *comm_mem_manager, CacheManager *cache_manager, bool remote_cache_accessible)
+      : CommLinkManager(cluster_id, remote_cache_accessible),
+        device_id_(device_id),
         cluster_id_(cluster_id),
         rt_context_(nullptr),
-        msg_handler_(cluster_id, device_id_, link_entity_manager, reg_mem_manager, cache_manager) {};
-  ge::Status Initialize(const std::map<ge::AscendString, ge::AscendString> &options);
-  void Finalize();
+        msg_handler_(cluster_id, device_id_, comm_entity_manager, comm_mem_manager, cache_manager) {};
+  ~LLMLinkManager() override = default;
+  ge::Status Initialize(const std::map<ge::AscendString, ge::AscendString> &options) override;
+  void Finalize() override;
   ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                           int32_t timeout);
   ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,

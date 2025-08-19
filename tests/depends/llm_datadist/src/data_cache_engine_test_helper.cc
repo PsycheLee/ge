@@ -16,13 +16,17 @@ int cnt = 0;
 std::unique_ptr<HcclApiStub> HcclApiStub::instance_;
 void DataCacheEngineTestContext::Finalize() {
   cache_engine_.Finalize();
+  comm_entity_.reset();
   comm_entity_manager_.Finalize();
 }
 
 void DataCacheEngineTestContext::Initialize(size_t pool_size, bool use_host_pool, bool use_batch_get) {
   if (comm_entity_ == nullptr) {
+    comm_entity_manager_.SetCommMemManager(&comm_mem_manager_);
     comm_entity_manager_.Initialize(!use_batch_get);
-    EXPECT_EQ(comm_entity_manager_.CreateEntity(0, 0, 0, 0, 0, nullptr, comm_entity_), ge::SUCCESS);
+    CommEntityParams param{.comm_id = 0, .peer_cluster_id = 0, .peer_rank_id = 0,
+                           .local_cluster_id = 0, .local_rank_id = 0, .remote_cache_accessible = use_batch_get};
+    EXPECT_EQ(comm_entity_manager_.CreateEntity(param, comm_entity_), ge::SUCCESS);
     comm_entity_->SetCacheManager(&cache_manager_);
     cache_engine_.SetCommEntityManager(&comm_entity_manager_);
     cache_engine_.SetCommMemManager(&comm_mem_manager_);
@@ -55,8 +59,25 @@ llm::DataCacheEngine &DataCacheEngineTestContext::CacheEngine() {
 void DataCacheEngineTestContext::LinkEntities(CommEntity &src_comm_entity,
                                               CommEntity &dst_comm_entity,
                                               bool remote_cache_accessible) {
-  src_comm_entity.Initialize(remote_cache_accessible, false);
-  dst_comm_entity.Initialize(remote_cache_accessible, false);
+  src_comm_entity.Finalize();
+  dst_comm_entity.Finalize();
+  GELOGI("LinkEntities: remote_cache_accessible:%d.", static_cast<int32_t>(remote_cache_accessible));
+  EntityCommInfo::CommParams src_params{0, {}, "ranktable", {}, 1};
+  auto src_comm = std::make_shared<EntityCommInfo>(src_params);
+  src_comm->Initialize();
+  auto src_mem = std::make_unique<EntityMemInfo>(remote_cache_accessible);
+  src_mem->Initialize();
+  src_comm_entity.Initialize(remote_cache_accessible);
+  src_comm_entity.SetEntityMemInfo(src_mem);
+  src_comm_entity.SetEntityCommInfo(src_comm);
+  EntityCommInfo::CommParams dst_params{0, {}, "ranktable", {}, 1};
+  auto dst_comm = std::make_shared<EntityCommInfo>(dst_params);
+  dst_comm->Initialize();
+  auto dst_mem = std::make_unique<EntityMemInfo>(remote_cache_accessible);
+  dst_mem->Initialize();
+  dst_comm_entity.Initialize(remote_cache_accessible);
+  dst_comm_entity.SetEntityMemInfo(dst_mem);
+  dst_comm_entity.SetEntityCommInfo(dst_comm);
   std::vector<HcclMem> src_remote_mems(3);
   src_remote_mems[0].addr = dst_comm_entity.GetCacheManager()->GetCacheTableBufferAndSize().first;
   src_remote_mems[0].size = dst_comm_entity.GetCacheManager()->GetCacheTableBufferAndSize().second;
@@ -85,46 +106,17 @@ void DataCacheEngineTestContext::LinkEntities(CommEntity &src_comm_entity,
   dst_comm_entity.MarkEntityIdle();
 }
 
-HcclResult HcclApiStub::HcclRegisterMem(HcclComm comm,
-                                        uint32_t remoteRank,
-                                        int type,
-                                        void *addr,
-                                        uint64_t size,
-                                        HcclMemDesc *desc) {
-  if (cnt >= 16) {
-    return HCCL_E_INTERNAL;
-  }
-  hccl_mems[cnt++] = {static_cast<HcclMemType>(type), addr, size};
-  return HCCL_SUCCESS;
-}
-
-HcclResult HcclApiStub::HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc) {
-  cnt--;
-  return HCCL_SUCCESS;
-}
-
 HcclResult HcclApiStub::HcclExchangeMemDesc(HcclComm comm,
                                             uint32_t remoteRank,
                                             HcclMemDescs *local,
                                             int timeout,
                                             HcclMemDescs *remote,
                                             uint32_t *actualNum) {
+  for (uint32_t i = 0U; i < local->arrayLength; ++i) {
+    strcpy(remote->array[i].desc, local->array[i].desc);
+  }
   *actualNum = local->arrayLength;
   remote->arrayLength = local->arrayLength;
-  remote->array = local->array;
-  return HCCL_SUCCESS;
-}
-int access_cnt = 0;
-HcclResult HcclApiStub::HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem) {
-  if (access_cnt >= 16) {
-    return HCCL_E_INTERNAL;
-  }
-  *remoteMem = hccl_mems[access_cnt++];
-  return HCCL_SUCCESS;
-}
-
-HcclResult HcclApiStub::HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc) {
-  access_cnt--;
   return HCCL_SUCCESS;
 }
 
@@ -220,12 +212,8 @@ void *MockMmpaForHcclApi::DlOpen(const char *file_name, int32_t mode) {
 void *MockMmpaForHcclApi::DlSym(void *handle, const char *func_name) {
   static const std::map<std::string, void*> func_map = {
       {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMem)},
-      {"HcclRegisterMem", reinterpret_cast<void*>(&HcclRegisterMem)},
-      {"HcclDeregisterMem", reinterpret_cast<void*>(&HcclDeregisterMem)},
       {"HcclCommConfigInit", reinterpret_cast<void*>(&HcclCommConfigInit)},
       {"HcclExchangeMemDesc", reinterpret_cast<void*>(&HcclExchangeMemDesc)},
-      {"HcclEnableMemAccess", reinterpret_cast<void*>(&HcclEnableMemAccess)},
-      {"HcclDisableMemAccess", reinterpret_cast<void*>(&HcclDisableMemAccess)},
       {"HcclCommDestroy", reinterpret_cast<void*>(&HcclCommDestroy)},
       {"HcclBatchPut", reinterpret_cast<void*>(&HcclBatchPut)},
       {"HcclBatchGet", reinterpret_cast<void*>(&HcclBatchGet)},

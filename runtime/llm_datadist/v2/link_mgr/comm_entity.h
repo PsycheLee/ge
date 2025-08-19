@@ -53,12 +53,67 @@ using FillResponseFunc = std::function<void(ResponseInfo &, uint64_t &size)>;
 
 class DataTransferJob;
 
+class EntityMemInfo {
+ public:
+  explicit EntityMemInfo(bool remote_cache_accessible);
+  ~EntityMemInfo();
+  ge::Status Initialize();
+
+ private:
+  friend class CommEntity;
+  friend class LinkMsgHandler;
+  friend class CommLinkManager;
+
+  bool remote_cache_accessible_;
+  void *req_ = nullptr;
+  void *req_handle_ = nullptr;
+  void *transfer_buffer_ = nullptr;
+  void *transfer_buffer_handle_ = nullptr;
+  void *host_transfer_buffer_ = nullptr;
+  void *host_transfer_buffer_handle_ = nullptr;
+  void *resp_ = nullptr;
+  void *resp_handle_ = nullptr;
+  uint64_t msg_size_;
+  uint64_t buffer_size_;
+};
+
+using EntityMemInfoPtr = std::unique_ptr<EntityMemInfo>;
+
+class EntityCommInfo {
+ public:
+  struct CommParams {
+    uint32_t rank_id;
+    HcclCommConfig comm_config;
+    std::string rank_table;
+    vector<void *> mem_handles;
+    int32_t timeout;
+  };
+
+  explicit EntityCommInfo(const CommParams &comm_params);
+  ~EntityCommInfo();
+  ge::Status Initialize();
+  ge::Status Finalize();
+
+ private:
+  friend class CommEntity;
+  friend class CommLinkManager;
+
+  CommParams params_;
+  HcclComm comm_;
+  bool comm_inited_;
+  std::vector<void *> bind_handles_;
+};
+
+using EntityCommInfoPtr = std::shared_ptr<EntityCommInfo>;
+
 class CommEntity {
  public:
-  CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id, uint32_t local_rank_id,
-             HcclComm comm);
-  ge::Status Initialize(bool remote_cache_accessible, bool mem_register);
-  virtual ~CommEntity();
+  CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id,
+             uint64_t local_cluster_id, uint32_t local_rank_id);
+  ge::Status Initialize(bool remote_cache_accessible);
+  ge::Status Initialize(bool remote_cache_accessible, const EntityCommInfo::CommParams &params);
+  ge::Status Finalize();
+  ~CommEntity();
   void ClearReqFlag() const;
   ge::Status SetInfo();
   bool CheckEntityInfo() const;
@@ -68,14 +123,12 @@ class CommEntity {
 
   void *GetReq();
   void *GetResp();
-  aclrtStream GetStream() const;
-  void SetStream(aclrtStream stream);
+  aclrtStream  GetStream() const;
   aclrtContext GetCurrentContext() const;
   void SetContext(aclrtContext context);
   uint64_t GetClusterId() const;
   uint64_t GetCommId() const;
-  std::vector<HcclMemDesc> &GetMemDescs();
-  std::vector<HcclMemDesc> &GetEnabledAccessMemDescs();
+  HcclComm GetComm() const;
   std::vector<HcclMem> &GetRemoteMems();
   const EntityInfo &GetEntityInfo() const;
   void SetCacheManager(CacheManager *cache_manager);
@@ -87,6 +140,8 @@ class CommEntity {
   void MarkEntityIdle();
   void SetHostMemPool(LlmMemPool *host_mem_pool);
   LlmMemPool *GetHostMemPool() const;
+  void SetEntityMemInfo(EntityMemInfoPtr &mem_info);
+  void SetEntityCommInfo(EntityCommInfoPtr comm_info);
   ge::Status BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, aclrtStream stream = nullptr);
   ge::Status BatchGetAsync(std::vector<HcclOneSideOpDesc> &op_descs, aclrtStream stream = nullptr);
   SendStatisticInfo &GetSendStatisticInfo(aclrtStream stream = nullptr);
@@ -109,12 +164,7 @@ class CommEntity {
   std::mutex &GetProcessMutex();
   void *GetTransferBuffer() const;
   ge::Status SetRemoteAddresses();
-
   CacheAccessTable &GetCacheAccessTable();
-
- protected:
-  CacheAccessTable cache_access_table_;
-  HcclComm comm_;
 
  private:
   std::mutex process_mutex_;
@@ -127,13 +177,11 @@ class CommEntity {
   std::string desc_;
   aclrtStream stream_;
   aclrtContext rt_context_{nullptr};
+  EntityMemInfoPtr mem_info_ptr_{nullptr};
+  EntityCommInfoPtr comm_info_ptr_{nullptr};
+  bool inner_comm_ = false;
+  CacheAccessTable cache_access_table_;
   EntityInfo info_{};
-  void *req_ = nullptr;
-  void *transfer_buffer_ = nullptr;
-  void *host_transfer_buffer_ = nullptr;
-  void *resp_ = nullptr;
-  std::vector<HcclMemDesc> mem_descs_{};
-  std::vector<HcclMemDesc> enabled_access_mem_descs_{};
   std::vector<HcclMem> remote_mems_{};
   CacheManager *cache_manager_{};
   LlmMemPool *host_mem_pool_{};

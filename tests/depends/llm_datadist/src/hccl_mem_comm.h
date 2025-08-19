@@ -26,10 +26,12 @@ typedef struct {
   u64 size;
 } HcclMem;
 
-const u32 HCCL_MEM_DESC_LENGTH = 511;
+const u32 HCCL_MEM_DESC_LENGTH = 504;
 
 typedef struct {
-  char desc[HCCL_MEM_DESC_LENGTH + 1];
+  u32 localRank;
+  u32 remoteRank;
+  char desc[HCCL_MEM_DESC_LENGTH];
 } HcclMemDesc;
 
 typedef struct {

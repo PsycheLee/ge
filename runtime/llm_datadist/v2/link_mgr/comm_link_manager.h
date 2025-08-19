@@ -26,22 +26,34 @@ constexpr size_t kLinkThreadNum = 16U;
 }
 struct PrepareMemArg {
   uint64_t comm_id;
-  HcclComm comm;
+  EntityCommInfo::CommParams comm_params;
   std::map<uint64_t, uint32_t> cluster2rank;
 };
 struct CommStatus {
-  HcclComm comm;
+  EntityCommInfoPtr comm_ptr;
   std::atomic_bool unlink_flag;
   std::atomic_bool prepare_mem_flag;
   RegisterMemoryStatus status;
   std::future<ge::Status> task_fut;
 };
+
+struct ExchangeMemInfo {
+  uint64_t cache_table_addr;
+  uint64_t cache_table_size;
+  uint64_t req_addr;
+  uint64_t req_size;
+  uint64_t resp_addr;
+  uint64_t resp_size;
+};
+
 class CommLinkManager {
  public:
   explicit CommLinkManager(uint64_t cluster_id, bool remote_cache_accessible = false) :
       cluster_id_(cluster_id), remote_cache_accessible_(remote_cache_accessible) {};
 
-  ge::Status Initialize(int32_t device_id, const std::map<ge::AscendString, ge::AscendString> &options);
+  virtual ~CommLinkManager() = default;
+
+  virtual ge::Status Initialize(const std::map<ge::AscendString, ge::AscendString> &options);
 
   ge::Status Link(std::string &cluster_name, const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table,
                   uint64_t &comm_id);
@@ -50,9 +62,7 @@ class CommLinkManager {
 
   ge::Status QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status);
 
-  ge::Status RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos);
-
-  void Finalize();
+  virtual void Finalize();
 
   void SetCommEntityManager(CommEntityManager *comm_entity_manager);
 
@@ -66,11 +76,12 @@ class CommLinkManager {
   void FreeFlagGuard(PrepareMemArg &req);
   void CheckUnlink(PrepareMemArg &req, bool &check_unlink_flag);
   ge::Status PrepareMem(PrepareMemArg &req);
-  ge::Status ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
-                         uint64_t total_mem_num, bool &check_unlink_flag);
-  ge::Status PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
-                               bool &check_unlink_flag);
-  ge::Status DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) const;
+  ge::Status ExchangeMem(const EntityPtr &entity, uint32_t local_rank, uint32_t remote_rank);
+  ge::Status DestroyRes(EntityCommInfoPtr comm_ptr, std::vector<EntityPtr> &comm_entities) const;
+  ge::Status PrepareComm(uint64_t comm_id,
+                         EntityCommInfo::CommParams &comm_params,
+                         EntityCommInfoPtr &comm_info_ptr);
+  uint64_t GenerateCommId();
 
   std::atomic_bool running_{true};
   LLMThreadPool thread_pool_{kLinkThreadNamePrefix, kLinkThreadNum};

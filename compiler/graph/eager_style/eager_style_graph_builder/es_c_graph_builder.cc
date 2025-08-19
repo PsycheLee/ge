@@ -1,0 +1,162 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include "es_c_graph_builder.h"
+#include "graph/operator_factory.h"
+#include "graph/operator_reg.h"
+#include "compliant_node_builder.h"
+
+namespace ge {
+namespace {
+REG_OP(ES_PHONY_HEAD).OUTPUT(y, TesorType()).OP_END_FACTORY_REG(ES_PHONY_HEAD);
+const std::unordered_set<std::string> kDataOpSet = {"Data", "RefData", "AippData", "AnyData"};
+
+template <typename Iterator>
+std::string Join(Iterator begin, Iterator end, const std::string &sep = ",") {
+  if (begin == end) {
+    return "";
+  }
+  std::stringstream ss;
+  ss << *begin;
+  for (auto iter = std::next(begin); iter != end; ++iter) {
+    ss << sep << *iter;
+  }
+  return ss.str();
+}
+
+GNode CreateCompliantData(const char_t *name, const char_t *type, int64_t index, Graph *const graph,
+                          C_DataType data_type, C_Format format, const int64_t *dims, int64_t dim_num) {
+  std::vector<int64_t> dims_vec;
+  if (dims != nullptr) {
+    dims_vec.assign(dims, dims + dim_num);
+  }
+  auto av = ge::AttrValue();
+  av.SetAttrValue(index);
+  auto node = CompliantNodeBuilder(graph)
+                  .OpType(type)
+                  .Name(name)
+                  .IrDefInputs({{"x", CompliantNodeBuilder::kEsIrInputRequired, "x"}})
+                  .IrDefOutputs({{"y", CompliantNodeBuilder::kEsIrOutputRequired, "y"}})
+                  .IrDefAttrs({{"index", CompliantNodeBuilder::kEsAttrOptional, "Int", av}})
+                  .InstanceOutputDataType("y", static_cast<ge::DataType>(data_type))
+                  .InstanceOutputFormat("y", static_cast<ge::Format>(format))
+                  .InstanceOutputShape("y", dims_vec)
+                  .Build();
+  return node;
+}
+GNode CreateCompliantNetOutput(int32_t output_num, Graph *const graph) {
+  return CompliantNodeBuilder(graph)
+      .OpType("NetOutput")
+      .Name("NetOutput")
+      .IrDefInputs({{"x", CompliantNodeBuilder::kEsIrInputDynamic, ""}})
+      .IrDefOutputs({{"y", CompliantNodeBuilder::kEsIrOutputDynamic, ""}})
+      .InstanceDynamicInputNum("x", output_num)
+      .InstanceDynamicOutputNum("y", output_num)
+      .Build();
+}
+}  // namespace
+}  // namespace ge
+EsCTensorHolder *EsCGraphBuilder::GetTensorHolderFromNode(const ge::GNode &node, int32_t output_index) {
+  ge::AscendString op_type;
+  GE_ASSERT_GRAPH_SUCCESS(node.GetType(op_type));
+  GE_ASSERT(ge::kDataOpSet.find(op_type.GetString()) == ge::kDataOpSet.end(),
+            "Call `AppendGraphInput` or `CreateInput` to add graph input");
+  return GetTensorHolderFromNodeInner(node, output_index);
+}
+EsCTensorHolder *EsCGraphBuilder::GetTensorHolderFromNodeInner(const ge::GNode &node, int32_t output_index) {
+  auto tensor = ge::ComGraphMakeUnique<EsCTensorHolder>(*this, node, output_index);
+  GE_ASSERT_NOTNULL(tensor);
+  tensors_holder_.emplace_back(std::move(tensor));
+  return tensors_holder_.back().get();
+}
+EsCGraphBuilder::EsCGraphBuilder(const char *name) : graph_(std::make_unique<ge::Graph>(name)), nodes_num_(0) {
+  if (graph_ != nullptr) {
+    graph_->SetValid();
+  }
+}
+EsCTensorHolder *EsCGraphBuilder::AddGraphInput(int32_t index, const ge::char_t *name, const ge::char_t *type,
+                                                C_DataType data_type, C_Format format, const int64_t *dims,
+                                                int64_t dim_num) {
+  GE_ASSERT_TRUE(index >= 0, "Invalid input index %d, must be non-negative", index);
+  GE_ASSERT_TRUE(graph_input_indexes_.insert(index).second, "Duplicated graph input index %d", index);
+
+  if (type == nullptr) {
+    type = "Data";
+  } else {
+    GE_ASSERT_TRUE(ge::kDataOpSet.find(type) != ge::kDataOpSet.end(), "Input type must be one of {%s}",
+                   ge::Join(ge::kDataOpSet.begin(), ge::kDataOpSet.end()).c_str());
+  }
+
+  ge::GNode node;
+  if (name == nullptr) {
+    std::string cpp_name = "input_" + std::to_string(index);
+    node = ge::CreateCompliantData(cpp_name.c_str(), type, index, graph_.get(), data_type, format, dims, dim_num);
+  } else {
+    node = ge::CreateCompliantData(name, type, index, graph_.get(), data_type, format, dims, dim_num);
+  }
+  return GetTensorHolderFromNodeInner(node, 0);
+}
+ge::Status EsCGraphBuilder::SetGraphOutput(EsCTensorHolder *tensor, int32_t output_index) {
+  GE_ASSERT_NOTNULL(tensor);
+  GE_ASSERT_TRUE(output_index >= 0, "Invalid output index %d, must be non-negative", output_index);
+  GE_ASSERT_TRUE(output_indexes_to_tensor_.count(output_index) == 0, "Duplicated output index %d", output_index);
+  output_indexes_to_tensor_[output_index] = tensor;
+  return ge::SUCCESS;
+}
+bool EsCGraphBuilder::IsGraphValid() const {
+  if (!graph_input_indexes_.empty()) {
+    GE_ASSERT_TRUE(*graph_input_indexes_.begin() == 0, "Invalid graph, graph input index must starts with 0");
+    if (static_cast<size_t>(*graph_input_indexes_.rbegin()) + 1U != graph_input_indexes_.size()) {
+      std::stringstream ss;
+      ss << "Invalid graph, graph input indexes are not continuous: ";
+      bool first = true;
+      for (auto index : graph_input_indexes_) {
+        if (!first) {
+          ss << ", ";
+        }
+        ss << index;
+        first = false;
+      }
+      GELOGE(ge::GRAPH_FAILED, "%s", ss.str().c_str());
+      return false;
+    }
+  }
+
+  if (!output_indexes_to_tensor_.empty()) {
+    GE_ASSERT_TRUE(output_indexes_to_tensor_.begin()->first == 0, "Invalid graph, output index must starts with 0");
+    if (static_cast<size_t>(output_indexes_to_tensor_.rbegin()->first) + 1U != output_indexes_to_tensor_.size()) {
+      std::stringstream ss;
+      ss << "Invalid graph, output indexes are not continuous: ";
+      bool first = true;
+      for (auto index : output_indexes_to_tensor_) {
+        if (!first) {
+          ss << ", ";
+        }
+        ss << index.first;
+        first = false;
+      }
+      GELOGE(ge::GRAPH_FAILED, "%s", ss.str().c_str());
+      return false;
+    }
+  }
+
+  return true;
+}
+
+std::unique_ptr<ge::Graph> EsCGraphBuilder::BuildGraph() {
+  GE_ASSERT_TRUE(IsGraphValid());
+
+  auto node = ge::CreateCompliantNetOutput(static_cast<int32_t>(output_indexes_to_tensor_.size()), graph_.get());
+  for (const auto &output : output_indexes_to_tensor_) {
+    auto tensor = output.second;
+    GE_ASSERT_NOTNULL(tensor);
+    auto src_node = tensor->GetProducer();
+    GE_ASSERT_GRAPH_SUCCESS(graph_->AddDataEdge(src_node, tensor->GetOutIndex(), node, output.first));
+  }
+  return std::move(graph_);
+}

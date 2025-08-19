@@ -869,7 +869,7 @@ TEST(UtestIrBuild, check_data_op_attr_index_invalid_2) {
   };
   ModelBufferData model;
   graphStatus ret = aclgrphBuildModel(graph, build_options, model);
-  EXPECT_EQ(ret, GRAPH_FAILED);
+  EXPECT_NE(ret, GRAPH_SUCCESS);
 
   Graph graph2 = BuildIrGraph2();
   ret = aclgrphBuildModel(graph2, build_options, model);

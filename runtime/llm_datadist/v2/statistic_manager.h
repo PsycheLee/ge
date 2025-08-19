@@ -24,31 +24,10 @@ struct LinkStatisticInfo {
   uint64_t comm_destroy_min_cost = UINT64_MAX;
   uint64_t comm_destroy_total_cost = 0UL;
 
-  uint64_t register_mem_times = 0UL;
-  uint64_t deregister_mem_times = 0UL;
-
-  uint64_t register_mem_max_cost = 0UL;
-  uint64_t register_mem_min_cost = UINT64_MAX;
-  uint64_t register_mem_total_cost = 0UL;
-
-  uint64_t deregister_mem_max_cost = 0UL;
-  uint64_t deregister_mem_min_cost = UINT64_MAX;
-  uint64_t deregister_mem_total_cost = 0UL;
-
   uint64_t exchange_mem_times = 0UL;
   uint64_t exchange_mem_max_cost = 0UL;
   uint64_t exchange_mem_min_cost = UINT64_MAX;
   uint64_t exchange_mem_total_cost = 0UL;
-
-  uint64_t enable_mem_times = 0UL;
-  uint64_t enable_mem_max_cost = 0UL;
-  uint64_t enable_mem_min_cost = UINT64_MAX;
-  uint64_t enable_mem_total_cost = 0UL;
-
-  uint64_t disable_mem_times = 0UL;
-  uint64_t disable_mem_max_cost = 0UL;
-  uint64_t disable_mem_min_cost = UINT64_MAX;
-  uint64_t disable_mem_total_cost = 0UL;
 
   uint64_t register_global_mem_times = 0UL;
   uint64_t deregister_global_mem_times = 0UL;
@@ -73,23 +52,9 @@ struct LinkStatisticInfo {
     comm_destroy_min_cost = UINT64_MAX;
     comm_destroy_total_cost = 0UL;
 
-    register_mem_times = 0UL;
-    deregister_mem_times = 0UL;
-
-    register_mem_max_cost = 0UL;
-    register_mem_min_cost = UINT64_MAX;
-    register_mem_total_cost = 0UL;
-
-    deregister_mem_max_cost = 0UL;
-    deregister_mem_min_cost = UINT64_MAX;
-    deregister_mem_total_cost = 0UL;
-
     exchange_mem_max_cost = 0UL;
     exchange_mem_min_cost = UINT64_MAX;
     exchange_mem_total_cost = 0UL;
-
-    enable_mem_times = 0UL;
-    disable_mem_times = 0UL;
 
     register_global_mem_times = 0UL;
     deregister_global_mem_times = 0UL;
@@ -264,11 +229,7 @@ class StatisticManager {
   void Dump() const;
   void Reset();
 
-  void AddRegisterMemCost(const uint64_t cost);
-  void AddDeregisterMemCost(const uint64_t cost);
   void AddExchangeMemCost(const uint64_t cost);
-  void AddEnableMemCost(const uint64_t cost);
-  void AddDisableMemCost(const uint64_t cost);
   void AddCommInitCost(const uint64_t cost);
   void AddCommDestroyCost(const uint64_t cost);
   void AddBatchPutCost(const uint64_t cost);

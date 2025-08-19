@@ -112,7 +112,7 @@ class LLMDataDistV2Wrapper {
   static ge::Status SwitchRole(const std::string &role, std::map<std::string, std::string> &options);
 
  private:
-  static std::unique_ptr<LLMDataDistBase> llm_data_dist;
+  static std::unique_ptr<LLMDataDistV2> llm_data_dist;
 };
 }  // namespace llm
 

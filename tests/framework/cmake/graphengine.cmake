@@ -62,6 +62,7 @@ file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
     "${METADEF_DIR}/register/*.cpp"
     "${METADEF_DIR}/ops/*.cc"
     "${METADEF_DIR}/third_party/transformer/src/*.cc"
+    "${METADEF_DIR}/base/*.cc"
 )
 
 file(GLOB_RECURSE ASCIR_EXCLUDE_SOURCE CONFIGURE_DEPENDS
@@ -96,6 +97,10 @@ file(GLOB_RECURSE NN_ENGINE_SRC CONFIGURE_DEPENDS
 
 file(GLOB_RECURSE OFFLINE_SRC CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/offline/*.cc"
+)
+
+file(GLOB_RECURSE EAGER_STYLE_GRAPH_BUILDER_BASE_SRCS CONFIGURE_DEPENDS
+    "${AIR_CODE_DIR}/compiler/graph/eager_style/eager_style_graph_builder/*.cc"
 )
 
 file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
@@ -144,6 +149,7 @@ file(GLOB_RECURSE GE_SUB_ENGINE_SRCS CONFIGURE_DEPENDS
 
 list(REMOVE_ITEM GE_SRCS
     ${NN_ENGINE_SRC}
+    ${EAGER_STYLE_GRAPH_BUILDER_BASE_SRCS}
     ${AIR_CODE_DIR}/compiler/offline/main.cc
 )
 
@@ -241,6 +247,7 @@ target_include_directories(metadef_graph PRIVATE
 target_link_libraries(metadef_graph PUBLIC
         intf_pub
         metadef_headers
+        -Wl,-z,muldefs
         runtime_headers
         ${AIR_COMMON_LINK_OPTION}
         ${STUB_LIBS}

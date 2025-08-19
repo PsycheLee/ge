@@ -79,7 +79,7 @@ Status GuardCheckFuncCaller::LoadGuardCheckFunc(ComputeGraphPtr computeGraphPtr)
   return ge::SUCCESS;
 }
 
-Status GuardCheckFuncCaller::UnloadGraphCheckFunc() {
+Status GuardCheckFuncCaller::UnloadGraphCheckFunc() const{
   if (so_handle_) {
     mmDlclose(so_handle_);
   }
@@ -89,7 +89,7 @@ Status GuardCheckFuncCaller::UnloadGraphCheckFunc() {
   return ge::SUCCESS;
 }
 
-uint32_t GuardedExecutionPoint::GetPriority() {
+uint32_t GuardedExecutionPoint::GetPriority() const{
   return priority_;
 }
 

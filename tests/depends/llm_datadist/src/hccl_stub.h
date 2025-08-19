@@ -13,29 +13,24 @@
 #include "acl/acl.h"
 #include "hccl_mem_comm.h"
 
-HcclResult HcclRegisterMem(HcclComm comm, uint32_t remoteRank, int type, void *addr, uint64_t size,
-                           HcclMemDesc *desc) {
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc) {
-  return HcclResult::HCCL_SUCCESS;
-}
 HcclResult HcclExchangeMemDesc(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
                                HcclMemDescs *remote, uint32_t *actualNum) {
+  for (uint32_t i = 0U; i < local->arrayLength; ++i) {
+    strcpy(remote->array[i].desc, local->array[i].desc);
+  }
+  *actualNum = local->arrayLength;
+  remote->arrayLength = local->arrayLength;
   return HcclResult::HCCL_SUCCESS;
 }
-HcclResult HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem) {
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc) {
-  return HcclResult::HCCL_SUCCESS;
-}
+
 HcclResult HcclCommInitClusterInfoMemConfig(const char *cluster, uint32_t rank, HcclCommConfig *config, HcclComm *comm) {
   return HcclResult::HCCL_SUCCESS;
 }
+
 HcclResult HcclCommDestroy(HcclComm comm) {
   return HcclResult::HCCL_SUCCESS;
 }
+
 HcclResult HcclRemapRegistedMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize, uint64_t arraySize) {
   return HcclResult::HCCL_SUCCESS;
 }

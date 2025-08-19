@@ -186,22 +186,13 @@ class DataCacheEngineRunner {
   std::vector<std::vector<int32_t>> host_buffers_;
 };
 
-HcclResult HcclRegisterMemLongTime(HcclComm comm, uint32_t remoteRank, int type, void *addr, uint64_t size,
-                                   HcclMemDesc *desc) {
-  std::this_thread::sleep_for(std::chrono::milliseconds(100));
-  return HcclResult::HCCL_SUCCESS;
-}
 HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
                                 HcclMemDescs *remote, uint32_t *actualNum) {
+  for (uint32_t i = 0U; i < local->arrayLength; ++i) {
+    strcpy(remote->array[i].desc, local->array[i].desc);
+  }
   *actualNum = local->arrayLength;
   remote->arrayLength = local->arrayLength;
-  remote->array = local->array;
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem) {
-  remoteMem->addr = reinterpret_cast<void *>(0x8001);
-  remoteMem->size = 2U * 1024U * 1024U;
-  remoteMem->type = HCCL_MEM_TYPE_HOST;
   return HcclResult::HCCL_SUCCESS;
 }
 
@@ -214,11 +205,7 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
   void *DlSym(void *handle, const char *func_name) override {
     static const std::map<std::string, void*> func_map = {
         {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMemConfig)},
-        {"HcclRegisterMem", reinterpret_cast<void*>(&HcclRegisterMemLongTime)},
-        {"HcclDeregisterMem", reinterpret_cast<void*>(&HcclDeregisterMem)},
         {"HcclExchangeMemDesc", reinterpret_cast<void*>(&HcclExchangeMemDesc1)},
-        {"HcclEnableMemAccess", reinterpret_cast<void*>(&HcclEnableMemAccess1)},
-        {"HcclDisableMemAccess", reinterpret_cast<void*>(&HcclDisableMemAccess)},
         {"HcclCommDestroy", reinterpret_cast<void*>(&HcclCommDestroy)},
         {"HcclBatchPut", reinterpret_cast<void*>(&HcclBatchPut)},
         {"HcclBatchGet", reinterpret_cast<void*>(&HcclBatchGet)},
@@ -262,6 +249,7 @@ class DataCacheEngineSTest : public ::testing::Test {
   void TearDown() override {
     llm::HcclAdapter::GetInstance().Finalize();
     llm::MockMmpaForHcclApi::Reset();
+    ge::AclRuntimeStub::Reset();
   }
 };
 
@@ -405,9 +393,6 @@ TEST_F(DataCacheEngineSTest, PullCache_D2H_B2B_BigBlock) {
   llm::DataCacheEngineTestRunner test_runner(100 * 1024 * 1024);
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
   EXPECT_EQ(test_runner.Run(pull_cache_param), ge::SUCCESS);
-  ge::AclRuntimeStub::Reset();
-  llm::HcclAdapter::GetInstance().Finalize();
-  llm::MockMmpaForHcclApi::Reset();
 }
 
 TEST_F(DataCacheEngineSTest, PullDataCache_D2H_C2B) {

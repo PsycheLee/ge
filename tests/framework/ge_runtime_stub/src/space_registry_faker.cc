@@ -11,6 +11,8 @@
 #define protected public
 #define private public
 #include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
+#include "base/registry/op_impl_space_registry_v2_impl.h"
 #undef private
 #undef protected
 #include "faker/space_registry_faker.h"
@@ -166,7 +168,7 @@ OpTypesToImplMap *SpaceRegistryFaker::SavePreRegisteredSpaceRegistry() {
   if (implMap.empty()) {
     auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
     if (space_registry != nullptr) {
-      implMap = space_registry->merged_types_to_impl_;
+      implMap = space_registry->impl_->impl_->merged_types_to_impl_;
     }
   }
   return &implMap;
@@ -179,7 +181,7 @@ void SpaceRegistryFaker::RestorePreRegisteredSpaceRegistry() {
   }
 
   for (auto iter : *SavePreRegisteredSpaceRegistry()) {
-    space_registry->merged_types_to_impl_[iter.first.GetString()].infer_symbol_shape = iter.second.infer_symbol_shape;
+    space_registry->impl_->impl_->merged_types_to_impl_[iter.first.GetString()].infer_symbol_shape = iter.second.infer_symbol_shape;
   }
 }
 

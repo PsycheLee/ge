@@ -21,30 +21,90 @@ constexpr size_t kHostBufferSize = 1UL * 1024 * 1024 * 1024;
 constexpr size_t kAlignment = 4096U;
 }  // namespace
 
-ge::Status CommEntityManager::CreateEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id,
-                                           uint64_t local_cluster_id, uint32_t local_rank_id, HcclComm comm,
+ge::Status CommEntityManager::CreateEntity(const CommEntityParams &entity_params,
+                                           const EntityCommInfo::CommParams &comm_params,
                                            EntityPtr &entity_ptr) {
-  EntityPtr entity = MakeShared<CommEntity>(comm_id, cluster_id, rank_id, local_cluster_id, local_rank_id, comm);
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto &it = cluster_id_to_entity_id_.find(entity_params.peer_cluster_id);
+    GE_CHK_BOOL_RET_STATUS(it == cluster_id_to_entity_id_.cend(), ge::LLM_ALREADY_LINK,
+                           "Link already exists, peer cluster id:%lu", entity_params.peer_cluster_id);
+  }
+  EntityPtr entity = MakeShared<CommEntity>(entity_params.comm_id, entity_params.peer_cluster_id,
+                                            entity_params.peer_rank_id, entity_params.local_cluster_id,
+                                            entity_params.local_rank_id);
   GE_CHECK_NOTNULL(entity);
   entity->SetHostMemPool(host_mem_pool_.get());
+  GE_CHK_STATUS_RET(entity->Initialize(entity_params.remote_cache_accessible, comm_params),
+                    "Failed to init entity");
   auto entity_id = entity_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
   mgr_high_priority_flag_.store(true);
   std::lock_guard<std::mutex> lock(mutex_);
   (void)entity_map_.emplace(entity_id, entity);
+  cluster_id_to_entity_id_[entity_params.peer_cluster_id] = entity_id;
   mgr_high_priority_flag_.store(false);
   entity_ptr = entity;
+  GELOGI("Create entity success, peer cluster id:%lu, local cluster id:%lu",
+         entity_params.peer_cluster_id, entity_params.local_cluster_id);
   return ge::SUCCESS;
+}
+
+ge::Status CommEntityManager::CreateEntity(const CommEntityParams &entity_params, EntityPtr &entity_ptr) {
+  EntityPtr entity = MakeShared<CommEntity>(entity_params.comm_id, entity_params.peer_cluster_id,
+                                            entity_params.peer_rank_id, entity_params.local_cluster_id,
+                                            entity_params.local_rank_id);
+  GE_CHECK_NOTNULL(entity);
+  entity->SetHostMemPool(host_mem_pool_.get());
+  GE_CHK_STATUS_RET(entity->Initialize(entity_params.remote_cache_accessible),
+                    "Failed to init entity");
+  auto entity_id = entity_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
+  mgr_high_priority_flag_.store(true);
+  std::lock_guard<std::mutex> lock(mutex_);
+  (void)entity_map_.emplace(entity_id, entity);
+  cluster_id_to_entity_id_[entity_params.peer_cluster_id] = entity_id;
+  mgr_high_priority_flag_.store(false);
+  entity_ptr = entity;
+  GELOGI("Create entity success, peer cluster id:%lu, local cluster id:%lu",
+         entity_params.peer_cluster_id, entity_params.local_cluster_id);
+  return ge::SUCCESS;
+}
+
+ge::Status CommEntityManager::DestroyEntity(uint64_t peer_cluster_id) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto ret = ge::SUCCESS;
+  const auto &it = cluster_id_to_entity_id_.find(peer_cluster_id);
+  if (it != cluster_id_to_entity_id_.cend()) {
+    auto entity_id = it->second;
+    auto entity = entity_map_[entity_id];
+    std::lock_guard<std::mutex> pull_lock(entity->GetPullMutex());
+    auto entity_ret = entity->Finalize();
+    ret = entity_ret != ge::SUCCESS ? entity_ret : ret;
+    if (start_service_) {
+      std::lock_guard<std::mutex> process_lock(entity->GetProcessMutex());
+      entity->MarkEntityDestroyed();
+    } else {
+      cluster_id_to_entity_id_.erase(it);
+      entity_map_.erase(entity_id);
+    }
+    GELOGI("Destroy entity end, peer cluster id = %lu", peer_cluster_id);
+  }
+  return ret;
 }
 
 EntityPtr CommEntityManager::GetEntityByRemoteClusterId(const uint64_t remote_cluster_id) {
   std::lock_guard<std::mutex> lock(mutex_);
-  for (const auto &entity_pair : entity_map_) {
-    if ((entity_pair.second->GetCurState() != FsmState::FSM_DESTROYED_STATE) &&
-        (entity_pair.second->GetClusterId() == remote_cluster_id)) {
-      return entity_pair.second;
-    }
+  const auto &it = cluster_id_to_entity_id_.find(remote_cluster_id);
+  if (it == cluster_id_to_entity_id_.cend()) {
+    return nullptr;
   }
-  return nullptr;
+  auto entity_id = it->second;
+  auto entity = entity_map_[entity_id];
+  // destroy or memory not prepared
+  if (entity->GetCurState() == FsmState::FSM_DESTROYED_STATE ||
+      entity->GetCurState() == FsmState::FSM_INIT_STATE) {
+    return nullptr;
+  }
+  return entity;
 }
 
 std::vector<EntityPtr> CommEntityManager::QueryEntityByCommId(uint64_t comm_id) {
@@ -61,12 +121,25 @@ std::vector<EntityPtr> CommEntityManager::QueryEntityByCommId(uint64_t comm_id) 
 void CommEntityManager::DeleteEntities() {
   std::lock_guard<std::mutex> lock(mutex_);
   for (auto it = entity_map_.begin(); it != entity_map_.end();) {
-    if (it->second->GetCurState() == FsmState::FSM_DESTROYED_STATE) {
+    auto entity = it->second;
+    if (entity->GetCurState() == FsmState::FSM_DESTROYED_STATE) {
+      cluster_id_to_entity_id_.erase(entity->GetClusterId());
       it = entity_map_.erase(it);
       continue;
     }
     it++;
   }
+}
+
+size_t CommEntityManager::GetEntitySize() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  size_t num = 0U;
+  for (auto &entity_pair : entity_map_) {
+    if (entity_pair.second->GetCurState() != FsmState::FSM_DESTROYED_STATE) {
+      num++;
+    }
+  }
+  return num;
 }
 
 void CommEntityManager::HandleAllEntities() {
@@ -75,18 +148,20 @@ void CommEntityManager::HandleAllEntities() {
   }
   std::lock_guard<std::mutex> lock(mutex_);
   for (auto it = entity_map_.begin(); it != entity_map_.end();) {
-    if ((it->second->GetCurState() == FsmState::FSM_INIT_STATE) ||
-        (it->second->GetCurState() == FsmState::FSM_ERROR_STATE)) {
+    auto entity = it->second;
+    if ((entity->GetCurState() == FsmState::FSM_INIT_STATE) ||
+        (entity->GetCurState() == FsmState::FSM_ERROR_STATE)) {
       it++;
       continue;
     }
-    if (it->second->GetProcessMutex().try_lock()) {
-      std::lock_guard<std::mutex> process_lock(it->second->GetProcessMutex(), std::adopt_lock);
-      if (it->second->GetCurState() == FsmState::FSM_DESTROYED_STATE) {
+    if (entity->GetProcessMutex().try_lock()) {
+      std::lock_guard<std::mutex> process_lock(entity->GetProcessMutex(), std::adopt_lock);
+      if (entity->GetCurState() == FsmState::FSM_DESTROYED_STATE) {
+        cluster_id_to_entity_id_.erase(entity->GetClusterId());
         it = entity_map_.erase(it);
         continue;
       }
-      GE_CHK_BOOL_EXEC(it->second->ProcessState() == ge::SUCCESS, it->second->MarkEntityError(),
+      GE_CHK_BOOL_EXEC(entity->ProcessState() == ge::SUCCESS, entity->MarkEntityError(),
                        "Failed to process state");
     }
     it++;
@@ -106,6 +181,7 @@ void CommEntityManager::SetCommMemManager(CommMemManager *comm_mem_manager) {
 }
 
 ge::Status CommEntityManager::Initialize(bool start_service) {
+  start_service_ = start_service;
   if (!start_service) {
     GELOGI("No need to start FSM thread");
     return ge::SUCCESS;
@@ -127,18 +203,52 @@ ge::Status CommEntityManager::Initialize(bool start_service) {
 }
 
 void CommEntityManager::Finalize() {
-  GEEVENT("CommEntityManager finalize start");
+  GELOGI("CommEntityManager finalize start");
   running_ = false;
   if (cache_engine_thread_.joinable()) {
     cache_engine_thread_.join();
   }
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (auto &entity_pair : entity_map_) {
+    entity_pair.second->Finalize();
+  }
   entity_map_.clear();
+  cluster_id_to_entity_id_.clear();
 }
 
-void CommEntityManager::Dump() const {
+void CommEntityManager::Dump() {
+  std::lock_guard<std::mutex> lock(mutex_);
   for (auto &entity_pair : entity_map_) {
     entity_pair.second->Dump();
   }
 }
 
+ge::Status CommEntityManager::RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  std::vector<HcclComm> comms;
+  for (const auto &it : entity_map_) {
+    if (it.second->GetCurState() != FsmState::FSM_DESTROYED_STATE) {
+      comms.emplace_back(it.second->GetComm());
+    }
+  }
+  GE_CHK_BOOL_RET_STATUS(!comms.empty(), ge::LLM_NOT_YET_LINK, "No comm link yet");
+  std::vector<HcclMem> hccl_mems;
+  for (const auto &mem_info : mem_infos) {
+    HcclMem hccl_mem = {};
+    hccl_mem.type = static_cast<HcclMemType>(mem_info.mem_type);
+    hccl_mem.addr = ValueToPtr(mem_info.addr);
+    hccl_mem.size = mem_info.size;
+    hccl_mems.emplace_back(hccl_mem);
+  }
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = HcclAdapter::GetInstance().HcclRemapRegisteredMemory(&comms[0], &hccl_mems[0],
+      comms.size(), hccl_mems.size());
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED,
+                         "Failed to invoke HcclRemapRegisteredMemory, ret = %d",
+                         static_cast<int32_t>(ret));
+  const auto end = std::chrono::steady_clock::now();
+  const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  GELOGI("RemapRegisteredMemory success, mem info size = %zu, cost = %ld us.", mem_infos.size(), cost);
+  return ge::SUCCESS;
+}
 }  // namespace llm
