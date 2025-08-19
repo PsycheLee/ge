@@ -89,16 +89,18 @@ TEST(CodegenKernel, BroadcastRegApiCallAllCommonAxis) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::BroadcastRegApiCall call("Broadcast");
+  codegen::BroadcastRegApiCall call("BroadcastExtend");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, std::string{"const uint32_t dst_shape_0_brc_to_1[2] = {t.s0, t.s1};\n"
-                                "const uint32_t src_shape_0_brc_to_1[2] = {t.s0, t.s1};\n"
-                                "BroadcastExtend<float,2>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n"});
+  EXPECT_EQ(
+      result,
+      std::string{"const uint32_t dst_shape_0_brc_to_1[2] = {static_cast<uint32_t>(t.s0), static_cast<uint32_t>(t.s1)};\n"
+                  "const uint32_t src_shape_0_brc_to_1[2] = {static_cast<uint32_t>(t.s0), static_cast<uint32_t>(t.s1)};\n"
+                  "BroadcastExtend<float,2>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n"});
 }
 
 TEST(CodegenKernel, BroadcastRegApiCallUBScalar) {
@@ -166,16 +168,18 @@ TEST(CodegenKernel, BroadcastRegApiCallUBScalar) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::BroadcastRegApiCall call("Broadcast");
+  codegen::BroadcastRegApiCall call("BroadcastExtend");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, std::string{"const uint32_t dst_shape_0_brc_to_1[2] = {t.s0, t.s1};\n"
-                                "const uint32_t src_shape_0_brc_to_1[2] = {1, 1};\n"
-                                "BroadcastExtend<int64_t,2>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n"});
+  EXPECT_EQ(result,
+            std::string{
+                "const uint32_t dst_shape_0_brc_to_1[2] = {static_cast<uint32_t>(t.s0), static_cast<uint32_t>(t.s1)};\n"
+                "const uint32_t src_shape_0_brc_to_1[2] = {static_cast<uint32_t>(1), static_cast<uint32_t>(1)};\n"
+                "BroadcastExtend<int64_t,2>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n"});
 }
 
 TEST(CodegenKernel, BroadcastRegApiCallScalar) {
@@ -243,16 +247,18 @@ TEST(CodegenKernel, BroadcastRegApiCallScalar) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::BroadcastRegApiCall call("Broadcast");
+  codegen::BroadcastRegApiCall call("BroadcastExtend");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, std::string{"const uint32_t dst_shape_0_brc_to_1[1] = {t.s1};\n"
-                                "const uint32_t src_shape_0_brc_to_1[1] = {1};\n"
-                                "BroadcastExtend<int64_t,1>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n"});
+  EXPECT_EQ(
+      result,
+      std::string{"const uint32_t dst_shape_0_brc_to_1[1] = {static_cast<uint32_t>(t.s1)};\n"
+                  "const uint32_t src_shape_0_brc_to_1[1] = {static_cast<uint32_t>(1)};\n"
+                  "BroadcastExtend<int64_t,1>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n"});
 }
 
 TEST(CodegenKernel, BroadcastRegApiCallVectorizedSizeInvalid) {
@@ -320,7 +326,7 @@ TEST(CodegenKernel, BroadcastRegApiCallVectorizedSizeInvalid) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::BroadcastRegApiCall call("Broadcast");
+  codegen::BroadcastRegApiCall call("BroadcastExtend");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
@@ -399,7 +405,7 @@ TEST(CodegenKernel, BroadcastRegApiCall_BAB) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::BroadcastRegApiCall call("Broadcast");
+  codegen::BroadcastRegApiCall call("BroadcastExtend");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
@@ -407,8 +413,10 @@ TEST(CodegenKernel, BroadcastRegApiCall_BAB) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result,
-            "const uint32_t dst_shape_0_brc_to_1[3] = {t.s0, t.s1, t.s2};\n"
-            "const uint32_t src_shape_0_brc_to_1[3] = {1, t.s1, 1};\n"
+            "const uint32_t dst_shape_0_brc_to_1[3] = {static_cast<uint32_t>(t.s0), static_cast<uint32_t>(t.s1), "
+            "static_cast<uint32_t>(t.s2)};\n"
+            "const uint32_t src_shape_0_brc_to_1[3] = {static_cast<uint32_t>(1), static_cast<uint32_t>(t.s1), "
+            "static_cast<uint32_t>(1)};\n"
             "BroadcastExtend<int64_t,3>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n");
 }
 
@@ -489,7 +497,7 @@ TEST(CodegenKernel, BroadcastRegApiCall_BABAB) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::BroadcastRegApiCall call("Broadcast");
+  codegen::BroadcastRegApiCall call("BroadcastExtend");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
@@ -497,7 +505,9 @@ TEST(CodegenKernel, BroadcastRegApiCall_BABAB) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result,
-            "const uint32_t dst_shape_0_brc_to_1[5] = {t.s0, t.s1, t.s2, t.s3, t.s4};\n"
-            "const uint32_t src_shape_0_brc_to_1[5] = {1, t.s1, 1, t.s3, 1};\n"
+            "const uint32_t dst_shape_0_brc_to_1[5] = {static_cast<uint32_t>(t.s0), static_cast<uint32_t>(t.s1), "
+            "static_cast<uint32_t>(t.s2), static_cast<uint32_t>(t.s3), static_cast<uint32_t>(t.s4)};\n"
+            "const uint32_t src_shape_0_brc_to_1[5] = {static_cast<uint32_t>(1), static_cast<uint32_t>(t.s1), "
+            "static_cast<uint32_t>(1), static_cast<uint32_t>(t.s3), static_cast<uint32_t>(1)};\n"
             "BroadcastExtend<float,5>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n");
 }

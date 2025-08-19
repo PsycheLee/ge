@@ -46,9 +46,11 @@ Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir
 
   std::stringstream ss;
   // 生成参数 const uint32_t *dst_shape;
-  ss << "const uint32_t dst_shape_" << x.id << "_brc_to_"<< y.id << "[" << y.vectorized_axis.size() << "] = " << "{";
+  ss << "const uint32_t dst_shape_" << x.id << "_brc_to_" << y.id << "[" << y.vectorized_axis.size() << "] = " << "{";
   for (size_t pos = 0UL; pos < y.vectorized_axis.size(); pos++) {
+    ss << "static_cast<uint32_t>(";
     GetOneAxisSize(tpipe, y, pos, ss);
+    ss << ")";
     if (pos != y.vectorized_axis.size() - 1) {
       ss << ", ";
     }
@@ -56,9 +58,11 @@ Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir
   ss << "};\n";
 
   // 生成参数 const uint32_t *src_shape;
-  ss << "const uint32_t src_shape_" << x.id << "_brc_to_"<< y.id << "[" << x.vectorized_axis.size() << "] = " << "{";
+  ss << "const uint32_t src_shape_" << x.id << "_brc_to_" << y.id << "[" << x.vectorized_axis.size() << "] = " << "{";
   for (size_t pos = 0UL; pos < x.vectorized_axis.size(); pos++) {
+    ss << "static_cast<uint32_t>(";
     GetOneAxisSize(tpipe, x, pos, ss);
+    ss << ")";
     if (pos != x.vectorized_axis.size() - 1) {
       ss << ", ";
     }
@@ -67,13 +71,13 @@ Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir
 
   std::string dtype_name;
   Tensor::DtypeName(x.dtype, dtype_name);
-  ss << "BroadcastExtend<" << dtype_name << "," << x.vectorized_axis.size() << ">(";
+  ss << this->api_name_ << "<" << dtype_name << "," << x.vectorized_axis.size() << ">(";
   // 传入参数  const LocalTensor<T> &dst;
   ss << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";
   // 传入参数  const LocalTensor<T> &src;
   ss << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], ";
 
-  ss << "dst_shape_" << x.id << "_brc_to_"<< y.id << ", src_shape_" << x.id << "_brc_to_"<< y.id << ");\n";
+  ss << "dst_shape_" << x.id << "_brc_to_" << y.id << ", src_shape_" << x.id << "_brc_to_" << y.id << ");\n";
 
   result = ss.str();
   return ge::SUCCESS;
@@ -116,5 +120,5 @@ Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const vector<ascir::Axi
   return ge::SUCCESS;
 }
 
-static ApiCallRegister<BroadcastRegApiCall> register_binary_api_call("BroadcastRegApiCall");
+static ApiCallRegister<BroadcastRegApiCall> register_broadcast_reg_api_call("BroadcastRegApiCall");
 }  // namespace codegen

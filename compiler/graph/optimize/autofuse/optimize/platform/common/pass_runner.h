@@ -13,10 +13,6 @@
 #include <memory>
 #include "optimize/graph_pass/base_graph_pass.h"
 
-using namespace ascir;
-using namespace ge::ascir_op;
-using namespace ge::ops;
-
 namespace optimize {
 class BasePassRunner {
  protected:
