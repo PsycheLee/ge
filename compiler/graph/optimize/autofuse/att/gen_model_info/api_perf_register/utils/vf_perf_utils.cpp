@@ -73,18 +73,6 @@ const ge::ascir::AscIrAtt *GetDefaultAttImpl() {
   }
   return asc_ir_code_impl.get();
 }
-
-class AscIrCodeGenStubV2 : public ge::ascir::AscIrCodegen {
- public:
-  [[nodiscard]] bool IsSupportVectorFunction() const override {
-    return true;
-  }
-};
-
-const ge::ascir::AscIrCodegen *GetDefaultCodegenImpl() {
-  static att::AscIrCodeGenStubV2 default_codegen_impl;
-  return &default_codegen_impl;
-}
 }  // namespace
 
 ge::Status VfPerfUtils::GetMicroAPIPerf(const std::string &micro_api_type, const std::string &data_type, Expr &latency,
@@ -116,8 +104,6 @@ ge::Status VfPerfUtils::GetVectorFunctionPerf(const std::vector<NodePerfInfo> &n
   Expr max_latency = CreateExpr(0);
   auto asc_ir_att_impl = GetDefaultAttImpl();
   GE_ASSERT_NOTNULL(asc_ir_att_impl);
-  const auto asc_ir_code_impl = GetDefaultCodegenImpl();
-  GE_ASSERT_NOTNULL(asc_ir_code_impl);
   const auto param_table = static_cast<PerfParamTable *>(asc_ir_att_impl->GetAscendCApiPerfTable());
   GE_ASSERT_NOTNULL(param_table);
   const uint32_t micro_api_len = param_table->GetMicroApiLen();
@@ -129,9 +115,7 @@ ge::Status VfPerfUtils::GetVectorFunctionPerf(const std::vector<NodePerfInfo> &n
       // Load Store VF API暂认为非主导因素，待后续支持搬运类算子或Brc算子时再进行建模
       continue;
     }
-    // 在vf function内的必须支持vector
-    GE_ASSERT_TRUE(asc_ir_code_impl->IsSupportVectorFunction() == true,
-                   "op type %s not support vector function but in vf function", node_info.optype.c_str());
+    // 在vf function内的必须支持vector, 待校验
     GE_ASSERT_SUCCESS(GetRegBasePerf(node_info, micro_api_len, latency, throughput));
     // 每个op的latency相加, throughput求最大值
     all_micro_api_cost = ge::sym::Add(all_micro_api_cost, throughput);
