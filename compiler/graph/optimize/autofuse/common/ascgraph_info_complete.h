@@ -30,7 +30,7 @@ class AscGraphInfoComplete {
    */
   static Status CompleteApiInfo(const ge::AscGraph &optimize_graph);
 
-  static void AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet &size_vars);
+  static void AppendOriginalSizeVar(const ge::AscGraph &graph, SizeVarSet &size_vars);
 };
 }  // namespace optimize
 

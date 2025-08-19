@@ -153,6 +153,7 @@ struct ReuseScheduleGroup {
 using ReuseScheduleGroupPtr = std::shared_ptr<ReuseScheduleGroup>;
 struct ModelInfo {
   uint32_t tiling_case_id;
+  std::string graph_name;
   std::string sub_case_tag; // Reduce切R，优先切R轴的模板
   Expr workspace_size;  // 用于描述workspace占用
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束
@@ -177,6 +178,7 @@ struct ModelInfo {
   std::vector<ge::AscNodePtr> output_nodes; // 获取输入出schedule_results[0].output_nodes
   bool contains_heavy_op{false}; // 包含重型算子，比如where
   bool enable_group_parallel{false}; // 使能group并行
+  std::vector<Expr> sizes{}; // 图原始Sizes信息
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;

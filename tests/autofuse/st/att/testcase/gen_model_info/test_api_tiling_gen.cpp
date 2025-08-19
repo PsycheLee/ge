@@ -25,6 +25,7 @@
 #include "gen_tiling_impl.h"
 #include "ascendc_ir_dump_utils.h"
 #include "common_utils.h"
+#include "att_test_util.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -377,6 +378,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeSplitAscendGraph(graph_normal), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -473,6 +475,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeSplitAscendGraph(graph_normal), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -499,6 +502,7 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {1, 0, 2}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -595,6 +599,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {0, 2, 1}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -691,6 +696,7 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {2, 1, 0}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -787,6 +793,7 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 2, 1, 3}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -883,6 +890,7 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {2, 1, 0, 3}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -979,6 +987,7 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 3, 2, 1}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1075,6 +1084,7 @@ TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 1, 2, 3}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1100,6 +1110,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1169,6 +1180,7 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1198,6 +1210,7 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildTilingRudeceAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1263,6 +1276,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1330,6 +1344,7 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildMatMulDemoAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";

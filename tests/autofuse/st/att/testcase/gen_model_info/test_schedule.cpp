@@ -6,6 +6,7 @@
 #include "gen_model_info/stub_graph.h"
 #include "base/att_const_values.h"
 #include "gen_tiling_impl.h"
+#include "att_test_util.h"
 
 using namespace att;
 using namespace ge::ascir_op;
@@ -212,6 +213,7 @@ TEST_F(TestSchedule, case0) {
   MemoryReduceScalar(reduce_scalar_graph);
   graphs.emplace_back(reduce_scalar_graph);
 
+  UpdateGraphsVectorizedStirde(graphs);
   std::map<std::string, std::string> options;
   options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
   options.emplace(kOutputFilePath, kDefaultFilePath);

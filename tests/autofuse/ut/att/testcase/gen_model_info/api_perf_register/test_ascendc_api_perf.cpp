@@ -1300,7 +1300,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
   att::TensorShapeInfo output;
   output.data_type = "float16";
   output.dims = {CreateExpr(10), CreateExpr(20)};
-  output.repeats = {CreateExpr(100), CreateExpr(400)};
+  output.repeats = {CreateExpr(100), CreateExpr(200)};
   output.strides = {CreateExpr(400), CreateExpr(1)};
   output.gm_strides = {CreateExpr(800), CreateExpr(1)};
   output.input_strides = {CreateExpr(400), CreateExpr(1)};
@@ -1318,7 +1318,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
   auto pad = Mul(Mod(CreateExpr(400), att::CreateExpr(256)), att::CreateExpr(0.07));
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(9.90740013122559), Div(CreateExpr(15.8959999084473), blockdim));
-  auto cycles = Add(Add(Div(Mul(CreateExpr(1000 * 40 * 2), CreateExpr(1)), T), CreateExpr(27.0100002717972)), pad);
+  auto cycles = Add(Add(Div(Mul(CreateExpr(1000 * 40), CreateExpr(1)), T), CreateExpr(632.930002851486)), pad);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   auto tenary_ops = perf_res.tenary_ops;
   EXPECT_TRUE(tenary_ops.empty());

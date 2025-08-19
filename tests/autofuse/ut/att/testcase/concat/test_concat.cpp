@@ -23,6 +23,7 @@
 #include "../common/autofuse_config/auto_fuse_config.h"
 #include "gen_tiling_impl.h"
 #include "base/att_const_values.h"
+#include "att_test_util.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -666,6 +667,7 @@ TEST_F(TestGenConcat, case_axes_reorder)
   graph_normal.SetTilingKey(1101u);
   Concat_Normal_BeforeAutofuse(graph_normal);
   Concat_Normal_AfterScheduler(graph_normal);
+  UpdateGraphVectorizedStirde(graph_normal);
   Concat_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);
   graphs.emplace_back(graph_normal);
@@ -698,6 +700,7 @@ TEST_F(TestGenConcat, case_axes_reorder_by_env)
   graph_normal.SetTilingKey(1101u);
   Concat_Normal_BeforeAutofuse(graph_normal);
   Concat_Normal_AfterScheduler(graph_normal);
+  UpdateGraphVectorizedStirde(graph_normal);
   Concat_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);
 
@@ -728,6 +731,7 @@ TEST_F(TestGenConcat, case_axes_reorder_replace)
   graph_normal.SetTilingKey(1101u);
   Concat_Normal_BeforeAutofuse(graph_normal);
   Concat_Normal_AfterScheduler(graph_normal);
+  UpdateGraphVectorizedStirde(graph_normal);
   Concat_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);
   graphs.emplace_back(graph_normal);
@@ -883,6 +887,7 @@ TEST_F(TestGenConcat, tque_tbuf_case0)
   ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_single_case(tque_tbuf_case0), ge::SUCCESS);
   tque_tbuf_case0.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(tque_tbuf_case0);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
 
@@ -969,6 +974,8 @@ TEST_F(TestGenConcat, tque_tbuf_case1)
   graph_1.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_0);
   schedule_group2.impl_graphs.emplace_back(graph_1);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =

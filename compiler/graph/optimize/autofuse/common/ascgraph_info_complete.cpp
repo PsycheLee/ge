@@ -10,7 +10,6 @@
 #include "ascgraph_info_complete.h"
 #include <map>
 #include <queue>
-#include "schedule_utils.h"
 #include "ascir_ops.h"
 #include "ascendc_ir_def.h"
 #include "inc/graph/symbolizer/symbolic.h"
@@ -21,6 +20,13 @@ using namespace ge::ascir_op;
 
 namespace optimize {
 namespace {
+static Status GetNodeIrAttrOffset(const ge::NodePtr &node, ge::Expression &offset) {
+  auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
+  GE_ASSERT_NOTNULL(asc_node);
+  GE_ASSERT_NOTNULL(asc_node->attr.ir_attr);
+  return asc_node->attr.ir_attr->GetAttrValue("offset", offset);
+}
+
 void InsertFreeSymbolsIntoVarSet(const ge::Expression &exp, SizeVarSet &size_vars) {
   std::vector<ge::Expression> free_symbols = exp.FreeSymbols();
   size_vars.insert(free_symbols.begin(), free_symbols.end());
@@ -140,7 +146,7 @@ Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph)
   return ge::SUCCESS;
 }
 
-void AscGraphInfoComplete::AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet &size_vars) {
+void AscGraphInfoComplete::AppendOriginalSizeVar(const ge::AscGraph &graph, SizeVarSet &size_vars) {
   auto axes = graph.GetAllAxis();
   for (const auto &axis : axes) {
     InsertFreeSymbolsIntoVarSet(axis->size, size_vars);
@@ -152,7 +158,7 @@ void AscGraphInfoComplete::AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet
     }
 
     ge::Expression cur_load_offset;
-    if (ScheduleUtils::GetNodeIrAttrOffset(node, cur_load_offset) == ge::SUCCESS) {
+    if (GetNodeIrAttrOffset(node, cur_load_offset) == ge::SUCCESS) {
       InsertFreeSymbolsIntoVarSet(cur_load_offset, size_vars);
     }
 

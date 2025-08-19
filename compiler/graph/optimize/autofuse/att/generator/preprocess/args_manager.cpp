@@ -202,6 +202,15 @@ ExprInfoMap ArgsManager::GetOrigVarInfos(const ModelInfo &model_info) {
     auto var_info = GetNaiveVarInfo(arg_axis.get());
     expr_var_map.emplace(arg_axis->size->symbol_expr, var_info);
   }
+  for (const auto &var : model_info.sizes) {
+    if (expr_var_map.find(var) == expr_var_map.end()) {
+      VarInfo info;
+      info.is_input_var = true;
+      info.do_search = false;
+      GELOGD("append extra graph %s size var %s", model_info.graph_name.c_str(), var.Serialize().get());
+      expr_var_map.emplace(var, info);
+    }
+  }
   // 设置变量相关的等式与不等式
   for (auto &expr_info : expr_var_map) {
     for (const auto &eq_exprs : model_info.eq_exprs) {

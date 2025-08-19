@@ -20,6 +20,8 @@
 #include "gen_model_info.h"
 #include "ascir_ops.h"
 #include "tiling_code_generator.h"
+#include "att_test_util.h"
+#include "api_tiling_gen/gen_api_tiling.h"
 #include "gen_tiling_impl.h"
 #include "graph/utils/graph_utils.h"
 using namespace ge::ascir_op;
@@ -1048,6 +1050,7 @@ TEST_F(STestGenConcat, tque_tbuf_case0)
   ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_single_case(tque_tbuf_case0), ge::SUCCESS);
   tque_tbuf_case0.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(tque_tbuf_case0);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
 
@@ -1134,6 +1137,8 @@ TEST_F(STestGenConcat, tque_tbuf_case1)
   schedule_group1.impl_graphs.emplace_back(graph_0);
   schedule_group2.impl_graphs.emplace_back(graph_1);
 
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =
       ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
@@ -1246,6 +1251,7 @@ ge::Status ConstructConcatTwoTilingCaseS0S1() {
   graph_s0.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_nd);
   schedule_group1.impl_graphs.emplace_back(graph_s0);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
@@ -1332,6 +1338,8 @@ ge::Status ConstructTwoScheduleResultS0S1() {
   graph_s0.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_nd);
   schedule_group2.impl_graphs.emplace_back(graph_s0);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =
@@ -1424,6 +1432,7 @@ TEST_F(STestGenConcat, case_axes_reorder)
   Concat_Normal_AfterScheduler(graph_normal);
   Concat_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1458,6 +1467,7 @@ TEST_F(STestGenConcat, case_axes_reorder_got_static_shape)
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphStatic(graph_static), ge::SUCCESS);
   graph_static.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(graph_static);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
 
@@ -1531,6 +1541,7 @@ TEST_F(STestGenConcat, case_axes_reorder_got_dynamic_shape)
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_dynamic), ge::SUCCESS);
   graph_dynamic.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(graph_dynamic);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
 
@@ -1608,6 +1619,8 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
   graph_s0.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_nd);
   schedule_group2.impl_graphs.emplace_back(graph_s0);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =
@@ -1678,6 +1691,8 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_search_axis_name)
   graph_s0.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_nd);
   schedule_group2.impl_graphs.emplace_back(graph_s0);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =
@@ -1887,6 +1902,8 @@ TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
     graph_s0.SetTilingKey(1U);
     schedule_group1.impl_graphs.emplace_back(graph_nd);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
+    UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+    UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
 
     schedule_result1.schedule_groups.emplace_back(schedule_group1);
     schedule_result1.score_func =
@@ -1914,6 +1931,8 @@ TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
     graph_s0.SetTilingKey(3U);
     schedule_group1.impl_graphs.emplace_back(graph_nd);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
+    UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+    UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
 
     schedule_result1.schedule_groups.emplace_back(schedule_group1);
     schedule_result1.score_func =
@@ -2009,6 +2028,7 @@ TEST_F(STestGenConcat, fused_schedule_result_prompt_aligned)
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(1U);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
+    UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
     schedule_result2.schedule_groups.emplace_back(schedule_group2);
     schedule_results.emplace_back(schedule_result2);
     fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
@@ -2091,6 +2111,7 @@ TEST_F(STestGenConcat, test_vector_function_parse)
     ascir::AscGraph graph_s0(kFirstGraphName.c_str());
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(1U);
+    UpdateGraphVectorizedStirde(graph_s0);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
     schedule_result2.schedule_groups.emplace_back(schedule_group2);
     schedule_results.emplace_back(schedule_result2);

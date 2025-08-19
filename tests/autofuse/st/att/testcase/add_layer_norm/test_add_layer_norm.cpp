@@ -23,6 +23,7 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "gen_tiling_impl.h"
+#include "att_test_util.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -1947,6 +1948,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -2003,6 +2005,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -2058,6 +2061,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_replace)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -2102,6 +2106,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_golden)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -2164,7 +2169,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -2252,6 +2259,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_enable_grou
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
@@ -2338,6 +2348,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group1.impl_graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1};
@@ -2412,6 +2423,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
   Add_Layer_Norm_Normal_AfterScheduler(graph_slice, "_slice");
   Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_slice);
   schedule_group2.impl_graphs.emplace_back(graph_slice);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
@@ -2501,6 +2514,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
@@ -2582,6 +2598,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
@@ -2676,7 +2694,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -2763,6 +2783,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_second_
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group3);
@@ -2843,6 +2866,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_set_log_debug)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -2898,6 +2924,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
@@ -2977,6 +3006,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_by_env)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -3036,6 +3068,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -3093,6 +3128,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
+  UpdateGraphsVectorizedStirde(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";

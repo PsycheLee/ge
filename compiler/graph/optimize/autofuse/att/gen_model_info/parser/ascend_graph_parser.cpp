@@ -420,35 +420,57 @@ void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr
   return;
 }
 
+bool AscendGraphParser::IsLoadNode(const TensorPtr &tensor) {
+  if (tensor->node_type == kNodeLoad) {
+    return true;
+  }
+  return false;
+}
+
+bool AscendGraphParser::IsStoreNode(const TensorPtr &tensor) {
+  if (tensor->node_type == kNodeStore) {
+    return true;
+  }
+  return false;
+}
+
 ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) {
   std::unordered_map<int64_t, int64_t> axis_id_to_index;
   for (size_t i = 0u; i < tensor_attr.axis.size(); i++) {
     axis_id_to_index[tensor_attr.axis[i]] = i;
     GELOGD("Got tensor axis id = %ld, axis index = %ld", tensor_attr.axis[i], i);
   }
+  size_t vec_cur_idx = 0;
   for (auto &axis_id : tensor_attr.vectorized_axis) {
     // vectorized轴必须要在tensor轴中，不在需要报错。
     auto axis_index_iter = axis_id_to_index.find(axis_id);
+    GE_ASSERT_TRUE(vec_cur_idx < tensor_attr.vectorized_strides.size(), "%s(%s) vec_cur_idx %d is over limit",
+                   tensor->name.c_str(), tensor->node_type.c_str(), vec_cur_idx);
     GE_ASSERT_TRUE(axis_index_iter != axis_id_to_index.end(),
                    "Vectorized axis[%ld] not in tensor axis, tensor info is %s.", axis_id, tensor->ToString().c_str());
     auto axis_index = axis_index_iter->second;
     auto axis_repeat = tensor_attr.repeats[axis_index];
     auto axis_stride = tensor_attr.strides[axis_index];
+    auto vectorized_stride = tensor_attr.vectorized_strides[vec_cur_idx];
     tensor->repeat.emplace_back(axis_repeat);
-    tensor->stride.emplace_back(axis_stride);
+    tensor->stride.emplace_back(vectorized_stride);
     tensor->input_stride.emplace_back(axis_stride);
-    if (tensor->loc == HardwareDef::GM) {
+    if (IsLoadNode(tensor) || IsStoreNode(tensor)) {
       tensor->gm_stride.emplace_back(axis_stride);
     }
     tensor->dim_info.emplace_back(sub_axes_info_[axis_id].get());
     if (tensor->orig_idx.size() < tensor->repeat.size()) {
       tensor->orig_idx.emplace_back(axis_index);
     }
+    vec_cur_idx += 1;
   }
   // 处理tensor的strides
   SetContinuesStrides(tensor, tensor_attr);
   GE_ASSERT_TRUE(tensor->stride.size() == tensor->dim_info.size(), "Tenosr [%s] stride num[%lu] not equal to dim info num[%lu].", tensor->name.c_str(),
             tensor->stride.size(), tensor->dim_info.size());
+  GELOGD("parse tensor %s(%s): repeats [%s], gm_stride [%s], stride [%s]", tensor->name.c_str(),
+         tensor->node_type.c_str(), GetVecString(tensor->repeat).c_str(), GetVecString(tensor->gm_stride).c_str(),
+         GetVecString(tensor->stride).c_str());
   return ge::SUCCESS;
 }
 
@@ -571,6 +593,7 @@ ge::Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_nod
     TensorPtr tensor = ge::MakeShared<Tensor>();
     GE_ASSERT_NOTNULL(tensor, "Create tensor failed.");
     tensor->name = ge_node->GetName() + kOutputNamePrefix + std::to_string(out_id);
+    tensor->node_type = ge_node->GetType();
     auto data_type = ge_node->outputs[out_id].attr.dtype;
     GELOGD("Get node [%s] output[%zu] output datatype [%s] name[%s]", node_info.name.c_str(), out_id,
            BaseTypeUtils::DtypeToStr(data_type).c_str(), tensor->name.c_str());

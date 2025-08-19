@@ -12,6 +12,7 @@
 #include "common_utils.h"
 #include "api_perf_register/perf_param.h"
 #include "api_perf_register/v1/perf_param_v1.h"
+#include "att_const_values.h"
 
 namespace att {
 namespace {
@@ -186,25 +187,32 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   return ge::SUCCESS;
 }
 
-ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, NodeDetail &node_info) {
-  GELOGD("strides=[%s], repeats=[%s]", GetVecString(strides).c_str(), GetVecString(repeats).c_str());
+ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, NodeDetail &node_info,
+                     bool need_swap) {
+  GELOGD("%s(%s): strides=[%s], repeats=[%s], need_swap=%d", node_info.name.c_str(), node_info.optype.c_str(),
+         GetVecString(strides).c_str(), GetVecString(repeats).c_str(), need_swap);
   size_t total_len = repeats.size();
-  if (total_len < 2U || strides.empty()) {
+  if (total_len <= kNumTwo && need_swap) {
+    node_info.gm_stride = CreateExpr(0);
+    GELOGW("%s, can't swap stride. total_len=%zu", node_info.ToString().c_str(), total_len);
+    return ge::SUCCESS;
+  }
+  if (total_len == 1 || strides.empty()) {
+    node_info.gm_stride = CreateExpr(0);
+    GELOGW("%s, total len is %zu.", node_info.ToString().c_str(), total_len);
+    return ge::SUCCESS;
+  }
+  size_t block_count_idx = need_swap ? (total_len - kNumThree) : (total_len - kNumTwo);
+  if (ge::SymbolicUtils::StaticCheckEq(strides[block_count_idx], ge::sym::kSymbolZero) == ge::TriBool::kTrue ||
+      ge::SymbolicUtils::StaticCheckEq(strides[block_count_idx], ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
+    GELOGW("%s, strides[%zu] is 0 or 1", node_info.ToString().c_str(), block_count_idx, total_len);
     node_info.gm_stride = CreateExpr(0);
     return ge::SUCCESS;
   }
 
-  int32_t value = -1;
-  size_t block_count_idx = total_len - 2U;
-  if (strides[block_count_idx].GetConstValue(value)) {
-    if (value == 0 || value == 1) {
-      node_info.gm_stride = CreateExpr(0);
-      return ge::SUCCESS;
-    }
-  }
   node_info.gm_stride = ge::sym::Sub(strides[block_count_idx], repeats[total_len - 1]);
-  GELOGD("%s(%s): strides=[%s], repeats=[%s], stride=[%s]", node_info.name.c_str(), node_info.optype.c_str(),
-         GetVecString(strides).c_str(), GetVecString(repeats).c_str(), Str(node_info.gm_stride).c_str());
+  GELOGD("%s, block_count_idx=%zu, stride=[%s]", node_info.ToString().c_str(), block_count_idx,
+         Str(node_info.gm_stride).c_str());
   return ge::SUCCESS;
 }
 

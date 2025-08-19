@@ -31,6 +31,7 @@
 #include "gen_model_info/expr_gen/arg_list_reorder.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "schedule_result.h"
+#include "ascgraph_info_complete.h"
 
 namespace att {
 namespace {
@@ -245,6 +246,15 @@ void ProcessTilingR(std::vector<ModelInfo> &model_info_list, const ModelInfo &mo
   model_info_list.emplace_back(model_info_tiling_R);
 }
 
+void ProcessGraphOriginalSizeVar(const ge::AscGraph &graph, ModelInfo &model_info) {
+  optimize::SizeVarSet var_set;
+  model_info.sizes.clear();
+  optimize::AscGraphInfoComplete::AppendOriginalSizeVar(const_cast<ge::AscGraph &>(graph), var_set);
+  for (const auto &var : var_set) {
+    model_info.sizes.emplace_back(var);
+  }
+}
+
 ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
                              const std::map<std::string, std::string> &options,
                              bool enable_group_parallel) {
@@ -253,6 +263,7 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
   for (auto &graph : graph_list) {
     tiling_key = graph.GetTilingKey() >= 0 ? graph.GetTilingKey() : tiling_key;
     ModelInfo model_info;
+    model_info.graph_name = graph.GetName();
     model_info.tiling_case_id = tiling_key;
     model_info.enable_group_parallel = enable_group_parallel;
     std::vector<AttAxisPtr> tiling_R_arg_list;
@@ -276,6 +287,7 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
       GE_ASSERT_SUCCESS(GetApiTilingInfo(model_info.tiling_case_id, params, model_info.node_name_to_api_code),
                         "Generate api tiling info failed.");
     }
+    ProcessGraphOriginalSizeVar(graph, model_info);
     if (!tiling_R_arg_list.empty()) {
       ProcessTilingR(model_info_list, model_info, tiling_R_arg_list);
     }

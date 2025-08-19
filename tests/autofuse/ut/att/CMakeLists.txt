@@ -66,6 +66,7 @@ target_include_directories(att_ut PRIVATE
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
         ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
+        ${TOP_DIR}/tests/ut/att/testcase/ascir
         )
 
 target_compile_options(att_ut PRIVATE

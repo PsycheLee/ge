@@ -25,6 +25,7 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "tiling_code_generator.h"
 #include "transpose_base_type.h"
+#include "att_test_util.h"
 
 using namespace att;
 using namespace ge::ascir_op;
@@ -35,6 +36,7 @@ ge::Status CreateFaAscGraphWithAllModelInfos(const ge::char_t *tiling_data_name,
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
+  UpdateGraphVectorizedStirde(graph);
   if (strlen(tiling_data_name) != 0) {
     options.emplace(kTilingDataTypeName, tiling_data_name);
   }
@@ -161,6 +163,7 @@ Status Build2DTransposeAscendGraph(
   auto transpose_node = graph.FindNode("transpose");
   GE_ASSERT_NOTNULL(transpose_node);
   transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  UpdateGraphVectorizedStirde(graph);
   return ge::SUCCESS;
 }
 
@@ -236,6 +239,7 @@ Status Build2DPadAscendGraph(
   auto transpose_node = graph.FindNode("pad");
   GE_ASSERT_NOTNULL(transpose_node);
   transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  UpdateGraphVectorizedStirde(graph);
   return ge::SUCCESS;
 }
 
@@ -302,6 +306,7 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
   auto transpose_node = graph.FindNode("transpose");
   GE_ASSERT_NOTNULL(transpose_node);
   transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  UpdateGraphVectorizedStirde(graph);
   return ge::SUCCESS;
 }
 
@@ -380,6 +385,7 @@ Status BuildTransposeAscendGraph(
   auto transpose_node = graph.FindNode("transpose");
   GE_ASSERT_NOTNULL(transpose_node);
   transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  UpdateGraphVectorizedStirde(graph);
   return ge::SUCCESS;
 }
 
@@ -451,6 +457,7 @@ Status Build4DTransposeAscendGraph(
   auto transpose_node = graph.FindNode("transpose");
   GE_ASSERT_NOTNULL(transpose_node);
   transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  UpdateGraphVectorizedStirde(graph);
   return ge::SUCCESS;
 }
 
@@ -478,6 +485,7 @@ Status BuildFlashSoftmaxAscendGraph(ge::AscGraph &graph) {
   auto softmax = graph.FindNode("softmax");
   GE_ASSERT_NOTNULL(softmax);
   softmax->attr.api.unit = ComputeUnit::kUnitVector;
+  UpdateGraphVectorizedStirde(graph);
   return ge::SUCCESS;
 }
 
@@ -511,6 +519,7 @@ Status BuildTilingRudeceAscendGraph(ge::AscGraph &graph) {
   auto broadcast1 = graph.FindNode("broadcast");
   GE_ASSERT_NOTNULL(broadcast1);
   broadcast1->attr.api.unit = ComputeUnit::kUnitVector;
+  UpdateGraphVectorizedStirde(graph);
   return ge::SUCCESS;
 }
 
@@ -534,6 +543,7 @@ Status BuildMatMulDemoAscendGraph(ge::AscGraph &graph) {
   auto mat_mul = graph.FindNode("mat_mul");
   GE_ASSERT_NOTNULL(mat_mul);
   mat_mul->attr.api.unit = ComputeUnit::kUnitVector;
+  UpdateGraphVectorizedStirde(graph);
   return ge::SUCCESS;
 }
 }  // namespace cg
@@ -651,6 +661,7 @@ TEST_F(TestGenModelInfo, ModelInfoParser) {
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
+  UpdateGraphVectorizedStirde(graph);
   graphs.emplace_back(graph);
   EXPECT_EQ(GenerateModelInfo(graphs, model_info_list), ge::SUCCESS);
   EXPECT_EQ(MakeJson(model_info_list, json_info), ge::SUCCESS);

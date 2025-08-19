@@ -25,6 +25,7 @@
 #include "expr_gen/arg_list_manager.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascir_ops.h"
+#include "att_test_util.h"
 
 namespace ge {
 namespace ascir {
@@ -51,6 +52,7 @@ Status BuildEqAscendGraphND(ge::AscGraph &graph) {
   }
   auto eq = graph.FindNode("eq");
   GE_ASSERT_NOTNULL(eq);
+  UpdateGraphVectorizedStirde(graph);
   eq->outputs[0].attr.vectorized_strides.resize(3);
   eq->outputs[0].attr.vectorized_strides[0] = ge::Symbol(32);
   eq->outputs[0].attr.vectorized_strides[1] = ge::Symbol(16);
@@ -138,6 +140,7 @@ TEST_F(TestPipePerfExpr, case0)
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
+  UpdateGraphVectorizedStirde(graph);
 
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
@@ -190,6 +193,7 @@ TEST_F(TestPipePerfExpr, case1)
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
+  UpdateGraphVectorizedStirde(graph);
 
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
@@ -462,6 +466,7 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop_with_vf)
   dlog_setlevel(GE, 0, 1);
   ge::AscGraph graph("graph");
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph), ge::SUCCESS);
+  UpdateGraphVectorizedStirde(graph);
   TuningSpacePtr ts = std::make_shared<TuningSpace>();
   ASSERT_NE(ts, nullptr);
   att::AscendGraphParser ascend_graph_parser(ts);

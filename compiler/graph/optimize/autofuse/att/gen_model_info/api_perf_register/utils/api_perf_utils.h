@@ -66,7 +66,7 @@ using TenaryOpMap = std::map<Expr, TenaryOp, ExprCmp>;
 
  ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res);
  ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes, const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info);
- ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, NodeDetail &node_info);
+ ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, NodeDetail &node_info, bool need_swap = false);
  ge::Status SetDims(const std::vector<Expr> &dims, NodeDetail &node_info);
  ge::Status SetDims(const std::vector<Expr> &input_dims, const std::vector<Expr> &output_dims, NodeDetail &node_info);
  NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> &dims);

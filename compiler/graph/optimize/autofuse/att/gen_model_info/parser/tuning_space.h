@@ -32,6 +32,7 @@ const std::string kNodeWorkspace = "Workspace";
 const std::string kNodeOutput = "Output";
 const std::string kNodeTbufData = "TbufData";
 const std::string kNodeLoad = "Load";
+const std::string kNodeStore = "Store";
 const std::string kScalar = "Scalar";
 const std::string kNodeWorkspaceWithInput = "WorkspaceWithInput";
 

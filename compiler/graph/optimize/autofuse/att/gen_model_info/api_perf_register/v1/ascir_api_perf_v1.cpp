@@ -375,7 +375,7 @@ ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &repeat, con
   return ge::SUCCESS;
 }
 
-ge::Status GetDmaPerf(NodeDetail &node_info, PerfOutputInfo &perf_res) {
+ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info, PerfOutputInfo &perf_res) {
   PerfOutputInfo non_swap_perf;
   vector<Expr> used_dims;
   PerfOutputInfo swap_perf;
@@ -384,13 +384,16 @@ ge::Status GetDmaPerf(NodeDetail &node_info, PerfOutputInfo &perf_res) {
   size_t dim_size = node_info.input_dims.size();
   if (dim_size <= kNumTwo) {
     GELOGD("Dim size [%zu] without dma optimize, node name[%s].", dim_size, node_info.name.c_str());
+    GE_ASSERT_SUCCESS(SetStride(tensor_info.gm_strides, tensor_info.repeats, node_info));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, ge::sym::kSymbolOne, node_info.input_dims, non_swap_perf));
     GE_ASSERT_SUCCESS(UpdateTenary(non_swap_perf, perf_res));
   } else {
     GELOGD("Dim size [%zu] with dma optimize, node name[%s].", dim_size, node_info.name.c_str());
     GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, non_swap_outer_repeat, used_dims));
+    GE_ASSERT_SUCCESS(SetStride(tensor_info.gm_strides, tensor_info.repeats, node_info));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, non_swap_outer_repeat, used_dims, non_swap_perf));
     GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, swap_outer_repeat, used_dims, true));
+    GE_ASSERT_SUCCESS(SetStride(tensor_info.gm_strides, tensor_info.repeats, node_info, true));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, swap_outer_repeat, used_dims, swap_perf));
     GELOGD("The last two dim is [%s], the last three dim is [%s]", Str(node_info.input_dims[dim_size - kNumTwo]).c_str(),
            Str(node_info.input_dims[dim_size - kNumThree]).c_str());
@@ -444,8 +447,7 @@ ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
   NodeDetail dma_info =
       NodeDetail{node_name, kMoveGmToUb, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
-  GE_ASSERT_SUCCESS(SetStride(merged_output_shapes.gm_strides, merged_output_shapes.repeats, dma_info));
-  GE_ASSERT_SUCCESS(GetDmaPerf(dma_info, perf_res));
+  GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res));
   return ge::SUCCESS;
 }
 
@@ -470,8 +472,7 @@ ge::Status StoreApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
   NodeDetail dma_info =
       NodeDetail{node_name, kMoveUbToGm, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
-  GE_ASSERT_SUCCESS(SetStride(merged_output_shapes.gm_strides, merged_output_shapes.repeats, dma_info));
-  GE_ASSERT_SUCCESS(GetDmaPerf(dma_info, perf_res));
+  GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res));
   return ge::SUCCESS;
 }
 

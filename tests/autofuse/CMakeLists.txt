@@ -32,7 +32,7 @@ add_library(ascgen_common SHARED
 
 target_include_directories(ascgen_common PUBLIC
         ${COMMON_DIR}
-        ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
+        ${CMAKE_BINARY_DIR}/ascir_builtin_ops
 )
 
 if (ENABLE_OPEN_SRC)
@@ -136,7 +136,7 @@ target_include_directories(att PRIVATE
         ${ATT_DIR}/gen_model_info
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
-        ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
+        ${CMAKE_BINARY_DIR}/ascir_builtin_ops
         )
 
 add_definitions(-DFORMULAS_PERF)
