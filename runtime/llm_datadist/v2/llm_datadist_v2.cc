@@ -50,10 +50,10 @@ ge::Status LLMDataDistV2::DoInitialize(const std::map<ge::AscendString, ge::Asce
     comm_mem_manager_->Finalize();
     data_cache_engine_->Finalize();
   }));
-  GE_CHK_STATUS_RET(comm_entity_manager_->Initialize(!remote_cache_accessible),
-                    "CommEntityManager initialize failed.");
   GE_CHK_STATUS_RET(data_cache_engine_->Initialize(options), "DataCacheEngine initialize failed.");
   GE_CHK_STATUS_RET(llm_link_mgr_->Initialize(options), "CommLinkManager initialize failed.");
+  GE_CHK_STATUS_RET(comm_entity_manager_->Initialize(!remote_cache_accessible),
+                    "CommEntityManager initialize failed.");
 
   LlmDatadistTimer::Instance().Init();
   statistic_timer_handle_ = LlmDatadistTimer::Instance().CreateTimer([this]() {
