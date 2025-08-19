@@ -12,9 +12,9 @@
 #include <cstdio>  // for std::remove
 #include <iostream>
 #include "common/ge_common/util.h"
-#include "depends/runtime/src/runtime_stub.h"
+#include "depends/ascendcl/src/ascendcl_stub.h"
 #include "hccl_mem_comm.h"
-#include "runtime/rt.h"
+#include "depends/runtime/src/runtime_stub.h"
 #include "hccl_stub.h"
 
 HcclMem hccl_mems[9];
@@ -52,7 +52,7 @@ HcclResult HcclDisableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc) {
 }
 
 HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                         rtStream_t stream) {
+                         aclrtStream stream) {
   GELOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
   for (uint32_t i = 0; i < descNum; ++i) {
     auto src = desc[i].localAddr;
@@ -67,7 +67,7 @@ namespace {
 uintptr_t mock_handle = 0x8001;
 
 HcclResult HcclBatchGet1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                         rtStream_t stream) {
+                         aclrtStream stream) {
   GELOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
   for (uint32_t i = 0; i < descNum; ++i) {
     auto src = desc[i].localAddr;
@@ -78,7 +78,7 @@ HcclResult HcclBatchGet1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *
   return HCCL_SUCCESS;
 }
 
-// å†™å…¥/tmp/hccn.confæ–‡ä»¶
+// Ð´Èë/tmp/hccn.confÎÄ¼þ
 void WriteHccnConfFile() {
   const std::string file_path = "/tmp/hccn.conf";
   std::ofstream file(file_path);
@@ -87,7 +87,7 @@ void WriteHccnConfFile() {
     return;
   }
 
-  // å†™å…¥é¢„å®šä¹‰çš„ç½‘ç»œé…ç½®
+  // Ð´ÈëÔ¤¶¨ÒåµÄÍøÂçÅäÖÃ
   file << "netmask_0=1.2.3.4\n"
         << "address_0=1.1.1.0\n"
         << "netmask_1=1.2.3.4\n"
@@ -108,7 +108,7 @@ void WriteHccnConfFile() {
   file.close();
 }
 
-// åˆ é™¤/tmp/hccn.confæ–‡ä»¶
+// É¾³ý/tmp/hccn.confÎÄ¼þ
 void RemoveHccnConfFile() {
   const std::string file_path = "/tmp/hccn.conf";
   if (std::remove(file_path.c_str()) != 0) {
@@ -161,16 +161,18 @@ class MockMmpa : public MmpaStubApiGe {
     return 0;
   }
 };
-class RuntimeMock : public RuntimeStub {
+
+// for override rtGetSocVersion, using RuntimeStub
+class RuntimeMock : public ge::AclRuntimeStub, public ge::RuntimeStub {
  public:
-  rtError_t rtEventQueryStatus(rtEvent_t evt, rtEventStatus_t *status)  {
+  aclError aclrtQueryEventStatus(aclrtEvent evt, aclrtEventRecordedStatus *status)  {
     count++;
     if ((count % 5) == 0) {
-      *status = RT_EVENT_RECORDED;
+      *status = ACL_EVENT_RECORDED_STATUS_COMPLETE;
     } else {
-      *status = RT_EVENT_INIT;
+      *status = ACL_EVENT_RECORDED_STATUS_NOT_READY;
     }
-    return RT_ERROR_NONE;
+    return ACL_ERROR_NONE;
   }
 
   rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) override {
@@ -184,7 +186,10 @@ class StartMock {
  public:
   StartMock() {
     MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-    RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+    // mock override aclrtQueryEventStatus
+    ge::AclRuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+    // mock override rtGetSocVersion
+    ge::RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
     WriteHccnConfFile();
   }
 

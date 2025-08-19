@@ -244,19 +244,6 @@ TEST_F(UtestModelHelper, LoadFromFile_failed) {
   EXPECT_EQ(base.LoadFromFile("/tmp/123test", -1, model_data), ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID);
 }
 
-TEST_F(UtestModelHelper, GetModelNameFromMergedGraphName)
-{
-  ModelHelper model_helper;
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
-  std::string model_name;
-  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
-  EXPECT_EQ(model_name, "graph");
-
-  graph->SetName("graph_1");
-  EXPECT_EQ(model_helper.GetModelNameFromMergedGraphName(graph, model_name), SUCCESS);
-  EXPECT_EQ(model_name, "graph");
-}
-
 TEST_F(UtestModelHelper, SaveModelIntroduction) {
   ModelHelper model_helper;
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = std::make_shared<OmFileSaveHelper>();

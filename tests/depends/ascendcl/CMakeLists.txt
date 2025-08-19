@@ -19,10 +19,10 @@ target_link_libraries(ascendcl_stub
         c_sec
         cce_headers
         msprof_headers
-        datagw_headers    
-        runtime
+        datagw_headers
     PUBLIC
         ascendcl_headers
 )
 
 stub_module(ascendcl_static ascendcl_stub)
+stub_module(ascendcl ascendcl_stub)

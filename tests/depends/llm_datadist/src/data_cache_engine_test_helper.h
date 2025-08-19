@@ -17,6 +17,8 @@
 #include "cache_mgr/data_cache_engine.h"
 #include "common/llm_utils.h"
 #include "depends/mmpa/src/mmpa_stub.h"
+#include "depends/ascendcl/src/ascendcl_stub.h"
+// for rtGetSocVersion, rtGetDevicePhyIdByIndex, rtGetDeviceInfo
 #include "depends/runtime/src/runtime_stub.h"
 
 namespace llm {
@@ -41,9 +43,9 @@ class HcclApiStub {
                                                 HcclComm *comm);
   virtual HcclResult HcclCommDestroy(HcclComm comm);
   virtual HcclResult HcclBatchPut(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                                  rtStream_t stream);
+                                  aclrtStream stream);
   virtual HcclResult HcclBatchGet(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                                  rtStream_t stream);
+                                  aclrtStream stream);
   virtual HcclResult HcclRemapRegistedMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
                                              uint64_t arraySize);
   virtual HcclResult HcclRegisterGlobalMem(HcclMem *mem, void **memHandle);
@@ -117,11 +119,11 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
     return HcclApiStub::GetInstance().HcclCommDestroy(comm);
   }
   static HcclResult HcclBatchPut(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                                 rtStream_t stream) {
+                                 aclrtStream stream) {
     return HcclApiStub::GetInstance().HcclBatchPut(comm, remoteRank, desc, descNum, stream);
   }
   static HcclResult HcclBatchGet(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                                 rtStream_t stream) {
+                                 aclrtStream stream) {
     return HcclApiStub::GetInstance().HcclBatchGet(comm, remoteRank, desc, descNum, stream);
   }
   static void HcclCommConfigInit(HcclCommConfig *config) {
@@ -152,36 +154,42 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
   }
 };
 
-class DataCacheEngineRuntimeMock : public ge::RuntimeStub {
+class DataCacheEngineRuntimeMock : public ge::AclRuntimeStub {
  public:
-  rtError_t rtEventQueryStatus(rtEvent_t evt, rtEventStatus_t *status) override {
+  aclError aclrtQueryEventStatus(aclrtEvent evt, aclrtEventRecordedStatus *status) {
     if (++counter_ % 5 == 0) {
-      *status = RT_EVENT_RECORDED;
+      *status = ACL_EVENT_RECORDED_STATUS_COMPLETE;
     } else {
-      *status = RT_EVENT_INIT;
+      *status = ACL_EVENT_RECORDED_STATUS_NOT_READY;
     }
-    return RT_ERROR_NONE;
+    return ACL_ERROR_NONE;
   }
 
  private:
   int32_t counter_ = 0;
 };
 
-class AutoCommResRuntimeMock : public ge::RuntimeStub {
+// for rtGetSocVersion, rtGetDevicePhyIdByIndex, rtGetDeviceInfo
+class AutoCommResRuntimeMock : public ge::AclRuntimeStub, public ge::RuntimeStub {
  public:
   static void Install() {
+    ge::AclRuntimeStub::SetInstance(std::make_shared<AutoCommResRuntimeMock>());
+    // for rtGetSocVersion, rtGetDevicePhyIdByIndex, rtGetDeviceInfo
     ge::RuntimeStub::SetInstance(std::make_shared<AutoCommResRuntimeMock>());
     WriteHccnConfFile();
   }
 
   static void Reset() {
+    // for rtGetSocVersion, rtGetDevicePhyIdByIndex, rtGetDeviceInfo
     ge::RuntimeStub::Reset();
+    ge::AclRuntimeStub::Reset();
     RemoveHccnConfFile();
   }
 
+  // override RuntimeStub::rtGetSocVersion
   rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) override {
     (void)strcpy_s(version, maxLen, "Ascend910_9391");
-    return RT_ERROR_NONE;
+    return ACL_ERROR_NONE;
   }
 
  private:
