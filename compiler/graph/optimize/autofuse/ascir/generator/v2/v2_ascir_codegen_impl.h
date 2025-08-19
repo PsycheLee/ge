@@ -467,19 +467,6 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegen {
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"reduce_init.h"};
   }
-
-  virtual std::string GetMicroApiCallName() const {
-    return "MicroApiCall";
-  }
-
-  virtual std::string GetMicroApiName() const {
-    return "Max";
-  }
-
-  virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
-    (void)node;
-    return true;
-  }
 };
 
 class SumAscIrCodegenImplV2 : public AscIrCodegen {
@@ -513,19 +500,6 @@ class MinAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {"reduce_init.h"};
-  }
-
-  virtual std::string GetMicroApiCallName() const {
-    return "MicroApiCall";
-  }
-
-  virtual std::string GetMicroApiName() const {
-    return "Min";
-  }
-
-  virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
-    (void)node;
-    return true;
   }
 };
 
@@ -904,6 +878,19 @@ class MinimumAscIrCodegenImplV2 : public AscIrCodegen {
     GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
     return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
   }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Min";
+  }
+
+  virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
+    return true;
+  }
 };
 
 class MaximumAscIrCodegenImplV2 : public AscIrCodegen {
@@ -921,6 +908,19 @@ class MaximumAscIrCodegenImplV2 : public AscIrCodegen {
   bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
     GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
     return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
+  }
+
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
+  }
+
+  virtual std::string GetMicroApiName() const {
+    return "Max";
+  }
+
+  virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    (void)node;
+    return true;
   }
 };
 /*********************************************************************************/
