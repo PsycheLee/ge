@@ -72,9 +72,9 @@ target_link_libraries(fwk_stub_ge_runner
     PRIVATE
         intf_pub
         metadef_headers
+        eager_style_graph_builder_base_headers
     PUBLIC
         air_headers
-        eager_style_graph_builder_base_headers
 )
 
 set_target_properties(fwk_stub_ge_runner PROPERTIES
