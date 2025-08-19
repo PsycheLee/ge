@@ -959,5 +959,21 @@ inline Status CheckInt32DivOverflow(const int32_t a, const int32_t b) {
     GELOGW("Double %lf can not less than or equal to zero! ", (a));                                      \
     return INTERNAL_ERROR;                                                                               \
   }
+
+template <typename T>
+inline bool IsEqualWith(const T &a, const T &b) {
+  return a == b;
+}
+
+template <>
+inline bool IsEqualWith<float>(const float &a, const float &b) {
+  return std::fabs(a - b) < 1e-6;
+}
+
+template <>
+inline bool IsEqualWith<double>(const double &a, const double &b) {
+  return std::fabs(a - b) < 1e-9;
+}
+
 }  // namespace ge
 #endif  // GE_COMMON_MATH_MATH_UTIL_H_

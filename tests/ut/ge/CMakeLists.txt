@@ -288,6 +288,10 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/build/profiling_task_utils.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/model_cache.cc"
     "${AIR_CODE_DIR}/compiler/graph/common/trans_op_creator.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/pattern.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/match_result.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/node_matcher.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/pattern_matcher.cc"
     "${AIR_CODE_DIR}/compiler/graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "${AIR_CODE_DIR}/compiler/graph/manager/graph_context.cc"
     "${AIR_CODE_DIR}/compiler/graph/manager/graph_manager.cc"
@@ -1121,6 +1125,9 @@ set(PASS_TEST_FILES
     "graph/passes/split_variable_into_subgraph_pass_unittest.cc"
     "graph/passes/concat_notask_pass_unittest.cc"
     "graph/passes/auto_fuse_pass_unittest.cc"
+    "fusion/pattern_unittest.cc"
+    "fusion/utils/node_matcher_unittest.cc"
+    "fusion/utils/pattern_matcher_unittest.cc"
 )
 
 set(KERNEL_TEST_FILES
@@ -1957,6 +1964,7 @@ target_link_libraries(ut_libge_common_utest
     metadef_headers
     ascendcl_stub
     -Wl,--whole-archive
+    eager_graph_builder
     ge_davinci_model gert_op_impl ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common ge_runtime_stub
     gert eager_graph_builder_lib
     -Wl,--no-whole-archive
