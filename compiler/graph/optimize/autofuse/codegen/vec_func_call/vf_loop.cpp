@@ -96,6 +96,10 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
       if (IsOps<Load>(node)) {
         int64_t index;
         auto data_node = std::dynamic_pointer_cast<ge::AscNode>(node->inputs[0].anchor.GetOwnerNode());
+        GE_CHK_BOOL_RET_STATUS(data_node != nullptr, ge::FAILED,
+            "Codegen node[%s] data_node is nullptr", node->GetNamePtr());
+        GE_CHK_BOOL_RET_STATUS(data_node->attr.ir_attr != nullptr, ge::FAILED,
+            "Codegen node[%s] data_node->attr.ir_attr is nullptr", node->GetNamePtr());
         GE_CHK_GRAPH_STATUS_RET(data_node->attr.ir_attr->GetAttrValue("index", index),
                                 "Get Data index failed, node:%s, index:%ld", data_node->GetNamePtr(), index);
         call->AddInput(vf_node->inputs[index].attr.mem.tensor_id);
@@ -114,6 +118,10 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
         int64_t index;
         auto peer_input = node->outputs[0].anchor.GetPeerInDataAnchors().at(0);
         auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+        GE_CHK_BOOL_RET_STATUS(output_node != nullptr, ge::FAILED,
+          "Codegen node[%s] output_node is nullptr", node->GetNamePtr());
+        GE_CHK_BOOL_RET_STATUS(output_node->attr.ir_attr != nullptr, ge::FAILED,
+          "Codegen node[%s] output_node->attr.ir_attr is nullptr", node->GetNamePtr());
         GE_CHK_GRAPH_STATUS_RET(output_node->attr.ir_attr->GetAttrValue("index", index),
                                 "Get Output index failed, node:%s, index:%ld", output_node->GetNamePtr(), index);
         call->AddOutput(vf_node->outputs[index].attr.mem.tensor_id);

@@ -235,9 +235,12 @@ target_include_directories(codegen PUBLIC
     ${CODEGEN_DIR}/api_call
     ${CODEGEN_DIR}/reg_api_call
     ${CODEGEN_DIR}/micro_api_call
+    ${CODEGEN_DIR}/vec_func_call
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
-    )
+    ${CODE_ROOT_DIR}/common
+    ${CODE_ROOT_DIR}/tests/depends/runtime/src
+)
 
 if (ENABLE_OPEN_SRC)
     target_link_libraries(codegen PUBLIC

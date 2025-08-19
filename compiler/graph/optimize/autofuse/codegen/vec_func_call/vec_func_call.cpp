@@ -43,8 +43,8 @@ Status VfCall::ParseSubGraph(const ascir::NodeView &vf_node, const ascir::ImplGr
   GE_ASSERT_NOTNULL(graph_name, "Get sub graph name failed, vf node:%s", vf_node->GetNamePtr());
   ge::AscGraph sub_graph("vf_sub_graph");
   GE_ASSERT_SUCCESS(graph.FindSubGraph(*graph_name, sub_graph), "Get sub_graph failed, vf node:%s, sub_graph_name:%s",
-                    vf_node->GetNamePtr(), graph_name);
-  GELOGI("VF node:%s, sub_graph_name:%s", vf_node->GetNamePtr(), graph_name);
+                    vf_node->GetNamePtr(), graph_name->c_str());
+  GELOGI("VF node:%s, sub_graph_name:%s", vf_node->GetNamePtr(), graph_name->c_str());
 
   for (auto node : sub_graph.GetAllNodes()) {
     // subgraph上的Load api直接使用Tpipe上保存的UB tensor, 因此vf子图上Data节点的输出Tensor不必保存在tensor manager中.

@@ -12,23 +12,6 @@
 #include "micro_api_call.h"
 
 namespace codegen {
-const std::unordered_map<int64_t, std::string> STORE_DIST_ENUM2STRING = {{0, "DIST_NORM_B8"},
-                                                                         {1, "DIST_NORM_B16"},
-                                                                         {2, "DIST_NORM_B32"},
-                                                                         {3, "DIST_FIRST_ELEMENT_B8"},
-                                                                         {4, "DIST_FIRST_ELEMENT_B16"},
-                                                                         {5, "DIST_FIRST_ELEMENT_B32"},
-                                                                         {6, "DIST_PACK_B16"},
-                                                                         {7, "DIST_PACK_B32"},
-                                                                         {8, "DIST_INTLV_B8"},
-                                                                         {9, "DIST_INTLV_B16"},
-                                                                         {10, "DIST_PACK_B64"},
-                                                                         {11, "DIST_INTLV_B32"},
-                                                                         {12, "DIST_PACK4_B32"},
-                                                                         {13, "DIST_MRG4CHN_B8"},
-                                                                         {14, "DIST_MRG2CHN_B8"},
-                                                                         {15, "DIST_MRG2CHN_B16"},
-                                                                         {16, "DIST_NORM"}};
 class MicroStoreApiCall final : public MicroApiCall {
  public:
   explicit MicroStoreApiCall(const std::string &api_name) : MicroApiCall(api_name) {}

@@ -19,13 +19,8 @@ class VfCall : public ApiCall {
   explicit VfCall(const std::string &api_name = "VfCall") : ApiCall(api_name), root_loop_(ge::kIdNone) {}
   ~VfCall() final;
 
-  // todo::当前不支持通过node获取owner asc graph, 暂时先通一个set方法保存
-  void SetOwerAscGraph(ge::AscGraph &asc_graph) {
-  }
-
   // 生成vf func的定义
   Status GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const;
-  Status GenerateFuncDefinition(const Tiler &tiler, std::stringstream &ss) const;
 
   // 生成vf func的调用
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,

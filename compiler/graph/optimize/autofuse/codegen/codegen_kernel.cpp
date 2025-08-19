@@ -3257,11 +3257,16 @@ Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
                    node->GetNamePtr());
     GE_ASSERT_TRUE(CollectOutputDtypes(node, output_dtypes), "Collect output dtypes failed, node = %s",
                    node->GetNamePtr());
+    // 对于动态输入和动态输出的节点，不进行类型检测
+    const auto &ir_inputs = node->GetOpDescBarePtr()->GetIrInputs();
+    const auto &ir_outputs = node->GetOpDescBarePtr()->GetIrOutputs();
+    if (ir_inputs.size() != 0 && ir_inputs[0].second == ge::IrInputType::kIrInputDynamic && ir_outputs.size() != 0 &&
+        ir_outputs[0].second == ge::IrOutputType::kIrOutputDynamic) {
+      continue;
+    }
     // 一些api暂不支持int64输入，但是有一些存量st，因此临时屏蔽这些api的int64类型检测，ascir支持后放开.
-    // VF node理论上可以支持所有类型，这里不做校验
     if ((ignore_node_type.find(node->GetType()) != ignore_node_type.end() &&
-         std::find(input_dtypes.begin(), input_dtypes.end(), ge::DT_INT64) != input_dtypes.end())
-        || node->GetType() == "VectorFunc") {
+         std::find(input_dtypes.begin(), input_dtypes.end(), ge::DT_INT64) != input_dtypes.end())) {
       continue;
     }
     if (ge::ascir::CommonInferDtype(node->GetType(), input_dtypes, output_dtypes)) {
