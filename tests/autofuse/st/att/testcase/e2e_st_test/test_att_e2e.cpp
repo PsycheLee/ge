@@ -6,10 +6,6 @@
 #include <map>
 #include "gtest/gtest.h"
 #include "tiling_code_generator.h"
-#include "api_tiling_gen/gen_api_tiling.h"
-#include "gen_model_info/stub_graph.h"
-#include "base/att_const_values.h"
-#include "gen_tiling_impl.h"
 
 using namespace att;
 namespace {

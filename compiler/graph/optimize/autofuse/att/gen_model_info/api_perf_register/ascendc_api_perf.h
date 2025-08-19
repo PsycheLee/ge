@@ -60,6 +60,8 @@ public:
   ~FuncRegister() = default;
 };
 
+// 1.用于获取AscendC API的性能函数
+// 2.默认ASCIR的性能函数也通过该接口获取
 Perf GetPerfFunc(const std::string &op_type);
 
 namespace ascendcperf {

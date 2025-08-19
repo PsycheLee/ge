@@ -18,18 +18,18 @@
 #define ATT_API_PERF_REGISTER_ASCIR_API_PERF_V1_H_
 
 #include "base/att_const_values.h"
+#include "ascir_registry.h"
 namespace att {
 // TTODO 这里定义各个ASCIR对应的AscIrAtt类
-class AscIrAttDefaultImplV1 {
+class AscIrAttDefaultImplV1 : public ge::ascir::AscIrAtt {
  public:
   AscIrAttDefaultImplV1() = default;
   ~AscIrAttDefaultImplV1() = default;
-  [[nodiscard]] void *GetApiPerf() const;
-  [[nodiscard]] void *GetMicroApiPerf() const;
-  [[nodiscard]] void *GetAscendCApiPerfTable() const;
+  [[nodiscard]] void *GetApiPerf() const override;
+  [[nodiscard]] void *GetMicroApiPerf() const override;
+  [[nodiscard]] void *GetAscendCApiPerfTable() const override;
 };
 
-#define JOIN(a, b) a##b
 #define REG_ASC_IR_ATT_V1_CLASS_DEFINE(ir_name)                      \
   class JOIN(ir_name, AscIrAttImpl) : public AscIrAttDefaultImplV1 { \
    public:                                                           \

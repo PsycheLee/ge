@@ -21,15 +21,6 @@
 #include "base_types.h"
 
 namespace att {
-const size_t kBinaryOpFirstArgIdx = 0u;
-const size_t kBinaryOpSecondArgIdx = 1u;
-const std::string kNullStr = "";
-const int32_t kMinusOne = -1;
-const int32_t kConstOne = 1;
-const int32_t kConstTwo = 2;
-const size_t kSizeNumTwo = 2u;
-const size_t kIndexOne = 1u;
-const size_t kIndexTwo = 2u;
 const int32_t kBaseTwo = 2;
 const int32_t kMinDimLength = 1;
 const auto kNd2NzStartCost = CreateExpr(210U);
@@ -54,45 +45,56 @@ const uint64_t kNumOne = 1U;
 const uint64_t kNumTwo = 2U;
 const uint64_t kNumThree = 3U;
 const uint64_t kDmaMaxLen = 2U;
-const uint64_t kAxisIndex3 = 3U;
+// 数据类型字符串定义
+inline const std::string kInt8 = "int8";
+inline const std::string kUInt8 = "uint8";
+inline const std::string kFloat16 = "float16";
+inline const std::string kBfloat16 = "bfloat16";
+inline const std::string kUInt16 = "uint16";
+inline const std::string kInt16 = "int16";
+inline const std::string kFloat32 = "float32";
+inline const std::string kUInt32 = "uint32";
+inline const std::string kInt32 = "int32";
+inline const std::string kUInt64 = "uint64";
+inline const std::string kInt64 = "int64";
 inline const std::map<std::string, Expr> kBlkEleMap = {
-    {"int8", CreateExpr(32)},
-    {"uint8", CreateExpr(32)},
-    {"float16", CreateExpr(16)},
-    {"bfloat16", CreateExpr(16)},
-    {"uint16", CreateExpr(16)},
-    {"int16", CreateExpr(16)},
-    {"float32", CreateExpr(8)},
-    {"uint32", CreateExpr(8)},
-    {"int32", CreateExpr(8)},
-    {"uint64", CreateExpr(4)},
-    {"int64", CreateExpr(4)},
+    {kInt8, CreateExpr(32)},
+    {kUInt8, CreateExpr(32)},
+    {kFloat16, CreateExpr(16)},
+    {kBfloat16, CreateExpr(16)},
+    {kUInt16, CreateExpr(16)},
+    {kInt16, CreateExpr(16)},
+    {kFloat32, CreateExpr(8)},
+    {kUInt32, CreateExpr(8)},
+    {kInt32, CreateExpr(8)},
+    {kUInt64, CreateExpr(4)},
+    {kInt64, CreateExpr(4)},
 };
 
 inline const std::map<std::string, Expr> kRptEleMap = {
-    {"int8", CreateExpr(256)},
-    {"uint8", CreateExpr(256)},
-    {"float16", CreateExpr(128)},
-    {"uint16", CreateExpr(128)},
-    {"int16", CreateExpr(128)},
-    {"float32", CreateExpr(64)},
-    {"uint32", CreateExpr(64)},
-    {"int32", CreateExpr(64)},
-    {"uint64", CreateExpr(32)},
-    {"int64", CreateExpr(32)},
+    {kInt8, CreateExpr(256)},
+    {kUInt8, CreateExpr(256)},
+    {kFloat16, CreateExpr(128)},
+    {kUInt16, CreateExpr(128)},
+    {kInt16, CreateExpr(128)},
+    {kFloat32, CreateExpr(64)},
+    {kUInt32, CreateExpr(64)},
+    {kInt32, CreateExpr(64)},
+    {kUInt64, CreateExpr(32)},
+    {kInt64, CreateExpr(32)},
 };
 
 inline const std::map<std::string, Expr> kBrcbRepeatMap = {
-    {"int8", CreateExpr(254U)},
-    {"uint8", CreateExpr(254U)},
-    {"float16", CreateExpr(254U)},
-    {"float32", CreateExpr(255U)},
-    {"uint16", CreateExpr(254U)},
-    {"int16", CreateExpr(254U)},
-    {"uint32", CreateExpr(255U)},
-    {"int32", CreateExpr(255U)},
-    {"uint64", CreateExpr(255U)},
-    {"int64", CreateExpr(255U)},
+    {kInt8, CreateExpr(254U)},
+    {kUInt8, CreateExpr(254U)},
+    {kFloat16, CreateExpr(254U)},
+    {kFloat32, CreateExpr(255U)},
+    {kUInt16, CreateExpr(254U)},
+    {kInt16, CreateExpr(254U)},
+    {kUInt32, CreateExpr(255U)},
+    {kInt32, CreateExpr(255U)},
+    {kUInt64, CreateExpr(255U)},
+    {kInt64, CreateExpr(255U)},
 };
 
 // options
@@ -124,6 +126,7 @@ const std::string kAttToolsScenario = "att_tools";
 const std::string kAutofuseScenario = "cann_autofuse";
 const std::string kGenConfigTypeDefault = "UNKNOWN";
 
+inline const std::string kVectorFunc = "VectorFunc"; // 表示VF function类型
 inline const std::string kConstant = "Constant";
 inline const std::string kFlashSoftmax = "FlashSoftmax";
 inline const std::string kDropOut = "Dropout";
@@ -180,6 +183,7 @@ inline const std::string kSigmoid = "Sigmoid";
 inline const std::string kWholeReduceMax = "WholeReduceMax";
 inline const std::string kWholeReduceMin = "WholeReduceMin";
 inline const std::string kWholeReduceSum = "WholeReduceSum";
+inline const std::string kDefaultApi = "Abs"; // 用于获取默认的AscIrAtt实现，用于获取和具体IR无关的信息
 // 下面均为ASCIR定义（已有性能评估）
 inline const std::string kGather = "Gather";
 inline const std::string kAbs = "Abs";
@@ -235,6 +239,8 @@ inline const std::string kLeakyRelu = "LeakyRelu";
 inline const std::string kBitwiseAnd = "BitwiseAnd";
 inline const std::string kFloorDiv = "FloorDiv";
 inline const std::string kGelu = "Gelu";
+
+#define JOIN(a, b) a##b
 }  // namespace att
 
 #endif  // ATT_BASE_ATT_CONST_VALUE_H_

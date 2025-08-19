@@ -1670,7 +1670,7 @@ REGISTER_EVAL_FUNC(kZerosLike, ascir::ZerosLikeApi);
 // Cube
 REGISTER_EVAL_FUNC(kFlashSoftmax, ascir::SoftmaxFlashV2);
 
-// TTODO 这里定义各个ASCIR对应的AscIrAtt类
+// 这里定义各个ASCIR对应的AscIrAtt类
 void *AscIrAttDefaultImplV1::GetApiPerf() const {
   static auto func = []([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
@@ -1683,8 +1683,10 @@ void *AscIrAttDefaultImplV1::GetApiPerf() const {
 void *AscIrAttDefaultImplV1::GetMicroApiPerf() const {
   return nullptr;
 }
+
 void *AscIrAttDefaultImplV1::GetAscendCApiPerfTable() const {
-  return ge::ValueToPtr(ge::PtrToValue(&kParamV1Info));
+  static PerfParamTableV1 perf_param_table;
+  return ge::ValueToPtr(ge::PtrToValue(&perf_param_table));
 }
 
 void *SelectAscIrAttImpl::GetApiPerf() const {

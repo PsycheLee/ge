@@ -36,10 +36,14 @@ public:
 private:
   // 把tensor信息转换为tensor shape
   ge::Status GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
-                         std::vector<TensorShapeInfo> &output_dims, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) const;
+                             std::vector<TensorShapeInfo> &output_dims, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops,
+                             bool tail_shape = false) const;
+  // 将NodeInfo转换为性能公式使用的NodePerfInfo
+  ge::Status ConvertToPerfInfo(const std::vector<NodeInfo> &node_infos, std::vector<NodePerfInfo> &node_perf_infos);
 
   // 获取node 性能计算表达式
-  ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) const;
+  ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
+                         std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) const;
 
   // 获取node loop times
   ge::Status GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, TenaryOp &cur_exe_time) const;
@@ -47,31 +51,18 @@ private:
   // 获取尾块的loop times
   ge::Status GetTailExeTime(const NodeInfo &node, const Expr &node_exe_times, Expr &tail_exe_times) const;
 
-  ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, std::map<PipeType, Expr> &pipe_costs) const;
-  ge::Status AddTailPerf(const Expr &tail_exe_time, const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, const std::map<PipeType, Expr> &node_tail_perf, std::map<PipeType, Expr> &pipe_costs) const;
-
-  // -------------- 以下为L2的建模，可以拆一个类出去管理------------------
-  // 后期L2 node性能表达式
-  ge::Status GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
-                           std::map<uint32_t, HardwareDef> &buffer_map, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) const;
-
-  // 判断node是否涉及L2， broadcast场景
-  bool CheckInputL2ApiNodes(const NodeInfo &node, const std::vector<TensorPtr> &l2_inputs,
-                            const std::map<uint32_t, uint32_t> &tensor_ids) const;
-                            ge::Status GetTensorRange(std::vector<std::unordered_map<uint32_t, TensorRange>> &input_tensor_range,
-                        const NodeInfo &node, std::vector<TensorPtr> &l2_inputs);
-
-  ge::Status GetL2PerfExpr(std::map<PipeType, Expr> &pipe_costs, const NodeInfo &node,
-                       std::vector<TensorPtr> &l2_inputs, std::map<uint32_t, uint32_t> &tensor_ids);
-                                  
-  // tensor信息打印
-  void TensorRangePrint(TensorRange &tensor_range, const string &name) const;
+  ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf,
+                     std::map<PipeType, Expr> &pipe_costs) const;
+  ge::Status AddTailPerf(const Expr &tail_exe_time, const Expr &node_exe_times,
+                         const std::map<PipeType, Expr> &node_perf, const std::map<PipeType, Expr> &node_tail_perf,
+                         std::map<PipeType, Expr> &pipe_costs) const;
 
   ge::Status UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
   TuningSpacePtr tuning_space_;
 };
 std::vector<Expr> GetTensorTailRepeat(const TensorPtr &tensor, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
-ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false);
-} // namespace att
+ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info,
+                              std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false);
+}  // namespace att
 
 #endif // EXPR_GEN_PIPE_PERF_EXPR_H_

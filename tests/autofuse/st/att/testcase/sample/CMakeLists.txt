@@ -119,11 +119,13 @@ target_include_directories(code_gen PRIVATE
         ${SAMPLE_PROJECT_PATH}/user_inc
         ${SAMPLE_PROJECT_PATH}/depends/fake
         ${SAMPLE_PROJECT_PATH}/depends/common
+        ${TOP_DIR}/ascir/meta/
         ${TOP_DIR}/
         ${TOP_DIR}/base
         ${TOP_DIR}/common
         ${TOP_DIR}/build/proto/metadef_protos
         ${TOP_DIR}/build/tests/depends/ascir_builtin_ops
+        ${METADEF_DIR}/inc/graph/utils/
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph

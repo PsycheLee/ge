@@ -66,7 +66,7 @@ private:
   ge::Status ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr);
 
   // 获取tensor的大小
-  ge::Status GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph);
+  ge::Status GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr);
 
   // 获取tensor属性信息
   ge::Status GetTensorAttrs(const ge::AscNodePtr &node, const TensorPtr &tensor,

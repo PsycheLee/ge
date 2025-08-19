@@ -25,7 +25,9 @@
 #include "att_const_values.h"
 #include "util/thread_local_context.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "base_types_printer.h"
 #include "common_utils.h"
+#include "vector_function_graph_parser.h"
 
 namespace att {
 const std::string kInputNamePrefix = "_input_";
@@ -43,27 +45,6 @@ AxisPosition ConvertAxisType(const ge::Axis::Type &type) {
     return AxisPosition::POSERR;
   }
   return kAxisTypeMap.at(type);
-}
-
-std::string DtypeToStr(ge::DataType dtype) {
-  static const std::map<ge::DataType, std::string> kTypeName = {
-      {ge::DT_FLOAT, "float32"},
-      {ge::DT_FLOAT16, "float16"},
-      {ge::DT_BF16, "bfloat16"},
-      {ge::DT_INT8, "int8"},
-      {ge::DT_UINT8, "uint8"},
-      {ge::DT_INT16, "int16"},
-      {ge::DT_UINT16, "uint16"},
-      {ge::DT_INT32, "int32"},
-      {ge::DT_UINT32, "uint32"},
-      {ge::DT_INT64, "int64"},
-      {ge::DT_UINT64, "uint64"},
-      {ge::DT_DOUBLE, "double"}
-  };
-  if (kTypeName.find(dtype) == kTypeName.end()) {
-    return "unknown";
-  }
-  return kTypeName.at(dtype);
 }
 
 // 当前所有形态的MemHardware转换关系是确定的，若未来需要按照形态区分，需要根据soc_version进行判断
@@ -443,6 +424,7 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
   std::unordered_map<int64_t, int64_t> axis_id_to_index;
   for (size_t i = 0u; i < tensor_attr.axis.size(); i++) {
     axis_id_to_index[tensor_attr.axis[i]] = i;
+    GELOGD("Got tensor axis id = %ld, axis index = %ld", tensor_attr.axis[i], i);
   }
   for (auto &axis_id : tensor_attr.vectorized_axis) {
     // vectorized轴必须要在tensor轴中，不在需要报错。
@@ -470,15 +452,13 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
   return ge::SUCCESS;
 }
 
-ge::Status AscendGraphParser::GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph) {
-  (void)graph;
+ge::Status AscendGraphParser::GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) {
   // 获取vectorized轴之外包含stride==0的repeat信息
   if (tensor_attr.vectorized_axis.empty()) {
     GELOGW("Get tensor [%s] vectorized axis num==0.", tensor->name.c_str());
     return ge::SUCCESS;
   }
-  auto res = ParseTensorDims(tensor, tensor_attr);
-  GE_ASSERT_SUCCESS(res, "Parse tensor dims failed.");
+  GE_ASSERT_SUCCESS(ParseTensorDims(tensor, tensor_attr), "Parse tensor dims failed.");
   ParseTensorOrigIdx(tensor);
   return ge::SUCCESS;
 }
@@ -576,7 +556,7 @@ std::vector<int64_t> GetNodeVectorizedAxis(const ge::AscNodePtr &ge_node, int64_
 }
 
 ge::Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
-                                                NodeInfo &node_info) {
+                                                    NodeInfo &node_info) {
   uint32_t depth = 0U;
   for (size_t out_id = 0U; out_id < ge_node->outputs().size(); out_id++) {
     // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
@@ -593,10 +573,10 @@ ge::Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_nod
     tensor->name = ge_node->GetName() + kOutputNamePrefix + std::to_string(out_id);
     auto data_type = ge_node->outputs[out_id].attr.dtype;
     GELOGD("Get node [%s] output[%zu] output datatype [%s] name[%s]", node_info.name.c_str(), out_id,
-            DtypeToStr(data_type).c_str(), tensor->name.c_str());
+           BaseTypeUtils::DtypeToStr(data_type).c_str(), tensor->name.c_str());
 
     tensor->owner_node = ge_node->GetName();
-    tensor->data_type = DtypeToStr(data_type);
+    tensor->data_type = BaseTypeUtils::DtypeToStr(data_type);
     tensor->data_type_size = ge::GetSizeByDataType(data_type);
     if (output_tensor.mem.hardware == ge::MemHardware::kMemHardwareGM) {
       tensor->loc = HardwareDef::GM;
@@ -604,10 +584,10 @@ ge::Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_nod
       tensor->loc = HardwareDef::UB;
     }
 
-    GE_ASSERT_SUCCESS(GetTensorAxes(tensor, output_tensor, graph), "Get tensor size[%s] failed.",
-                       tensor->name.c_str());
+    GE_ASSERT_SUCCESS(GetTensorAxes(tensor, output_tensor), "Get tensor size[%s] failed, graph name[%s].",
+                      tensor->name.c_str(), graph.GetName().c_str());
     GE_ASSERT_SUCCESS(GetTensorAttrs(ge_node, tensor, out_id, false), "Get node[%s] output [%zu] attrs failed.",
-                       node_info.name.c_str(), out_id);
+                      node_info.name.c_str(), out_id);
 
     if (output_tensor.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
       depth = depth > output_tensor.que.depth ? depth : output_tensor.que.depth;
@@ -632,7 +612,8 @@ void AscendGraphParser::UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_
   }
 }
 
-ge::Status AscendGraphParser::ParseInputTensor(const ge::AscNodePtr &ge_node, const NodeInfo &node_info, size_t in_id, TensorPtr &tensor) {
+ge::Status AscendGraphParser::ParseInputTensor(const ge::AscNodePtr &ge_node, const NodeInfo &node_info, size_t in_id,
+                                               TensorPtr &tensor) {
   // 只有data类型的输入 tensor才有mem信息
   auto in_anchor = ge_node->GetInDataAnchor(in_id);
   if (in_anchor != nullptr) {
@@ -649,7 +630,7 @@ ge::Status AscendGraphParser::ParseInputTensor(const ge::AscNodePtr &ge_node, co
 }
 
 ge::Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
-                                               NodeInfo &node_info) {
+                                                   NodeInfo &node_info) {
   uint32_t depth = 0U;
 
   for (size_t in_id = 0U; in_id < ge_node->inputs.Size(); in_id++) {
@@ -660,18 +641,19 @@ ge::Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node
     GE_ASSERT_NOTNULL(tensor, "Create tensor failed.");
     tensor->name = ge_node->GetName() + kInputNamePrefix + std::to_string(in_id);
     auto data_type = ge_node->inputs[in_id].attr.dtype;
-    GELOGD("Get node [%s] input[%zu] datatype [%s] name[%s]", node_info.name.c_str(), in_id,
-            DtypeToStr(data_type).c_str(), tensor->name.c_str());
-    // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
-    GE_ASSERT_SUCCESS(GetTensorAxes(tensor, ge_node->inputs[in_id].attr, graph), "Get tensor size[%s] failed.",
-                       tensor->name.c_str());
-    GE_ASSERT_SUCCESS(ParseInputTensor(ge_node, node_info, in_id, tensor));
     tensor->owner_node = ge_node->GetName();
-    tensor->data_type = DtypeToStr(data_type);
+    tensor->data_type = BaseTypeUtils::DtypeToStr(data_type);
+    tensor->data_type_size = ge::GetSizeByDataType(data_type);
+    GELOGD("Get node [%s] input[%zu] datatype [%s] name[%s]", node_info.name.c_str(), in_id,
+           BaseTypeUtils::DtypeToStr(data_type).c_str(), tensor->name.c_str());
+    // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
+    GE_ASSERT_SUCCESS(GetTensorAxes(tensor, ge_node->inputs[in_id].attr), "Get tensor size[%s] failed, graph name[%s].",
+                      tensor->name.c_str(), graph.GetName().c_str());
+    GE_ASSERT_SUCCESS(ParseInputTensor(ge_node, node_info, in_id, tensor), "Parse input tensor failed, graph name[%s].",
+                      graph.GetName().c_str());
 
     UpdateTensorLocType(ge_node, in_id, tensor);
 
-    tensor->data_type_size = ge::GetSizeByDataType(data_type);
     if (input_tensor.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
       depth = depth > input_tensor.que.depth ? depth : input_tensor.que.depth;
     }
@@ -702,7 +684,7 @@ void AscendGraphParser::UpdateContainer(ContainerPtr &container, const int32_t n
 }
 
 ge::Status AscendGraphParser::GetNodeFromData(const ge::AscNodePtr &ge_node, NodeInfo &node_info) {
-  if (node_info.node_type == "Data") {
+  if (node_info.node_type == kNodeData) {
     node_info.from_data.insert(node_info.name);
     GELOGD("[%s] is Data node.", node_info.name.c_str());
     return ge::SUCCESS;
@@ -726,7 +708,7 @@ ge::Status AscendGraphParser::GetNodeFromData(const ge::AscNodePtr &ge_node, Nod
 }
 
 ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const ScheduleAttr &attrs,
-                                           const ge::AscGraph &graph) {
+                                               const ge::AscGraph &graph) {
   static const std::map<ge::ComputeUnit, std::string> kUnitMap = {
     {ge::ComputeUnit::kUnitNone, "UnitNone"}, {ge::ComputeUnit::kUnitMTE1, "UnitMTE1"},
     {ge::ComputeUnit::kUnitMTE2, "UnitMTE2"}, {ge::ComputeUnit::kUnitMTE3, "UnitMTE3"},
@@ -756,7 +738,7 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
     auto sub_axis_iter = sub_axes_info_.find(axis_info);
     if (sub_axis_iter != sub_axes_info_.end()) {
       if (node_info.node_type == "Concat") {
-        if (ge_node->outputs().size() > 0) {
+        if (!ge_node->outputs().empty()) {
           const auto dtype = ge_node->outputs[0].attr.dtype;
           const auto data_type_size = ge::GetSizeByDataType(dtype);
           sub_axis_iter->second->data_type_size = data_type_size;
@@ -766,7 +748,13 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
     }
   }
   GE_ASSERT_SUCCESS(GetNodeFromData(ge_node, node_info));
-  tuning_space_->node_infos.emplace_back(node_info);
+  VectorFunctionGraphParser vector_function_graph_parser(ge_node, graph);
+  GE_ASSERT_SUCCESS(vector_function_graph_parser.Parse(), "Parse node infos failed, graph = %s, node = %s %s.",
+                    graph.GetName().c_str(), ge_node->GetNamePtr(), ge_node->GetTypePtr());
+  node_info.sub_nodes_infos = vector_function_graph_parser.GetNodesInfos();
+  // 解析ge_node, 设置到node_info中的sub_nodes_infos
+  tuning_space_->node_infos.push_back(node_info);
+  GELOGD("Parse %s", node_info.DebugString().c_str());
   return ge::SUCCESS;
 }
 

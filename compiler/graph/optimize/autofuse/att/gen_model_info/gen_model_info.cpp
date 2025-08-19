@@ -354,7 +354,7 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
         GELOGI(
             "Begin to gen model info for asc graph %zu, schedule result %zu, schedule group %zu, tiling_case size %zu, "
             "graph name %s.",
-            asc_graph_id, impl_graph_id, schedule_group_id, model_info_list.size(),
+            asc_graph_id, impl_graph_id, schedule_group_id, schedule_groups[schedule_group_id].size(),
             !schedule_groups[schedule_group_id].empty() ? schedule_groups[schedule_group_id][0].GetName().c_str()
                                                         : "null");
         GE_ASSERT_SUCCESS(GenerateModelInfo(schedule_groups[schedule_group_id], model_info_list, options,

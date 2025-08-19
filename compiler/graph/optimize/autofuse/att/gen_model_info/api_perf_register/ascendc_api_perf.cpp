@@ -264,7 +264,8 @@ Absapi的性能公式：
 */
 ge::Status AbsPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kAbs, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
+  GE_ASSERT_SUCCESS(GetPerf(
+      {kAbs, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -276,7 +277,8 @@ Addsapi的性能公式：
 */
 ge::Status AddsPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kAdds, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
+  GE_ASSERT_SUCCESS(GetPerf(
+      {kAdds, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -288,7 +290,8 @@ Addapi的性能公式：
 */
 ge::Status AddPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kAdd, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
+  GE_ASSERT_SUCCESS(GetPerf(
+      {kAdd, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }

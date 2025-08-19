@@ -121,6 +121,7 @@ add_library(att SHARED
 add_dependencies(att ascir_custom_ops_header)
 
 target_include_directories(att PRIVATE
+        ${ATT_DIR}/../
         ${ATT_DIR}
         ${ATT_DIR}/../common
         ${ATT_DIR}/../inc/
@@ -131,17 +132,8 @@ target_include_directories(att PRIVATE
         ${ATT_DIR}/generator/preprocess
         ${ATT_DIR}/generator/solver_pass_gen
         ${ATT_DIR}/ascir
-        ${ATT_DIR}/dtree
         ${ATT_DIR}/ascir/generator
         ${ATT_DIR}/gen_model_info
-        ${ATT_DIR}/dtree
-        # ${TOP_DIR}/base/metadef/inc/external
-        # ${TOP_DIR}/base/metadef/inc/graph
-         ${TOP_DIR}/base/metadef/inc/graph/ascendc_ir
-         ${TOP_DIR}/base/metadef/inc
-        # ${TOP_DIR}/base/metadef/inc/graph/utils
-        # ${TOP_DIR}/base/metadef/graph
-         ${TOP_DIR}/base/metadef
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
         ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops

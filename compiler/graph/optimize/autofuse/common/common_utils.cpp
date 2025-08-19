@@ -553,4 +553,4 @@ bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node) {
   return false;
 }
 
-}
+}  // namespace ascgen_utils

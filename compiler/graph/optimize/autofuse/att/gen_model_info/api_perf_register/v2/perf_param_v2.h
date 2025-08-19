@@ -18,11 +18,22 @@
 #define ATT_UTIL_PARAMS_V2_H_
 
 #include <string>
+#include "base/base_types.h"
 // TTODO V2暂时引用V1的参数依赖
 #include "api_perf_register/v1/perf_param_v1.h"
 
 namespace att {
 // TTODO 暂时使用V1的参数，待后续完成性能测试后，刷新为V2的参
-[[maybe_unused]] const std::string kParamV2Info(att::kParamV1Info);
+class PerfParamTableV2 : public PerfParamTableV1 {
+ public:
+  PerfParamTableV2();
+  ~PerfParamTableV2() = default;
+  [[nodiscard]] const std::vector<MicroApiPerf> &GetMicroApiPerfTable(
+      [[maybe_unused]] const std::string &micro_api_type) const override;
+  [[nodiscard]] Expr GetVectorFunctionHeadCost() const override;
+
+ private:
+  std::map<std::string, std::vector<MicroApiPerf>> micro_type_2_api_perf_;
+};
 }  // namespace att
 #endif  // ATT_UTIL_PARAMS_V2_H_

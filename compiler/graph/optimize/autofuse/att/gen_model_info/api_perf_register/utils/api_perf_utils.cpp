@@ -8,7 +8,9 @@
  * ===================================================================================================================*/
 
 #include "api_perf_utils.h"
-#include "api_perf_register/reg_perf_manager.h"
+#include "base/att_const_values.h"
+#include "common_utils.h"
+#include "api_perf_register/perf_param.h"
 #include "api_perf_register/v1/perf_param_v1.h"
 
 namespace att {
@@ -30,6 +32,18 @@ std::string GetDefaultDataType(const std::string dtype) {
     return it->second;
   }
   return "float16";
+}
+
+ge::Status StringToJson(const std::string &json_str, Json &json) {
+  std::stringstream ss;
+  ss << json_str;
+  try {
+    ss >> json;
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(ge::PARAM_INVALID, "Failed to init json object, err = %s, json_str = %s", e.what(), json_str.c_str());
+    return ge::PARAM_INVALID;
+  }
+  return ge::SUCCESS;
 }
 
 ge::Status LinearFunc(const std::map<std::string, float> &param_map,
@@ -73,7 +87,7 @@ ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map,
   Expr b = CreateExpr(param_map.at("b"));
   Expr hl = CreateExpr(param_map.at("hl"));
   Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
-  Expr dim_product =  accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
   Expr ub_align = CreateExpr(32);
   Expr blockdim = CreateExpr("block_dim");
   Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
@@ -116,14 +130,39 @@ const std::map<std::string, AscendCApiPerfFunc> kModelMap = {
     {"LoadStoreStrideFunc", LoadStoreStrideFunc},
     {"StoreFunc", StoreFunc},
 };
+
+const std::string *GetAscendcApiPerfTable() {
+  const auto asc_ir_att_impl = ascgen_utils::GetAscIrAttImpl(kDefaultApi);
+  // 后面AscAttImpl注册后删除
+  if ((asc_ir_att_impl == nullptr) || (asc_ir_att_impl->GetAscendCApiPerfTable() == nullptr)) {
+    return &kParamV1Info;
+  }
+  const auto param_table = static_cast<PerfParamTable *>(asc_ir_att_impl->GetAscendCApiPerfTable());
+  GE_ASSERT_NOTNULL(param_table);
+  return param_table->GetAscendCApiPerfTable();
+}
 }  // namespace
+
+PipeHeadPerfFunc GetPipeHeadPerfFunc(PipeType pipe_type) {
+  auto asc_ir_att_impl = ascgen_utils::GetAscIrAttImpl(kDefaultApi);
+  // 后面AscAttImpl注册后删除
+  if ((asc_ir_att_impl == nullptr) || (asc_ir_att_impl->GetAscendCApiPerfTable() == nullptr)) {
+    static PerfParamTableV1 default_perf;
+    return default_perf.GetPipeHeadPerfFunc(pipe_type);
+  }
+  const auto param_table = static_cast<PerfParamTable *>(asc_ir_att_impl->GetAscendCApiPerfTable());
+  GE_ASSERT_NOTNULL(param_table);
+  return param_table->GetPipeHeadPerfFunc(pipe_type);
+}
 
 ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   std::string optype = node_perf_info.optype;
   std::string input_dtype = node_perf_info.input_dtype;
   std::string output_dtype = node_perf_info.output_dtype;
-  // 当前写死为V1的参数，后续使用ASCIR提供的根据soc version获取GetAscIrAtt能力获取平台对应的性能参数
-  Json params_data = Json::parse(kParamV1Info);
+  const auto ascend_api_perf_table = GetAscendcApiPerfTable();
+  GE_ASSERT_NOTNULL(ascend_api_perf_table);
+  Json params_data;
+  GE_ASSERT_SUCCESS(StringToJson(*ascend_api_perf_table, params_data));
   const auto &opt_type_param = params_data.find(optype);
   GE_ASSERT_TRUE(opt_type_param != params_data.end(), "Optype[%s] not found!", optype.c_str());
   auto op_model = opt_type_param.value();
@@ -142,12 +181,12 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   const auto &perf_func = kModelMap.find(model_type);
   GE_ASSERT_TRUE(perf_func != kModelMap.end(), "Model type[%s] for optype[%s] not found!", model_type.c_str(),
                  optype.c_str());
-  GE_ASSERT_SUCCESS(perf_func->second(used_params.value(), node_perf_info.dims, node_perf_info.gm_stride, res), "Get Perf Func failed!");
+  GE_ASSERT_SUCCESS(perf_func->second(used_params.value(), node_perf_info.dims, node_perf_info.gm_stride, res),
+                    "Get Perf Func failed!");
   return ge::SUCCESS;
 }
 
-ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats,
-                                NodeDetail &node_info) {
+ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, NodeDetail &node_info) {
   GELOGD("strides=[%s], repeats=[%s]", GetVecString(strides).c_str(), GetVecString(repeats).c_str());
   size_t total_len = repeats.size();
   if (total_len < 2U || strides.empty()) {
@@ -204,7 +243,7 @@ ge::Status SetDims(const std::vector<Expr> &input_dims, const std::vector<Expr> 
   return ge::SUCCESS;
 }
 
-NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> dims) {
+NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> &dims) {
   NodeDetail ret;
   ret.input_dtype.emplace_back(input_dtype);
   ret.output_dtype.emplace_back(output_dtype);

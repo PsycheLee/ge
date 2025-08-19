@@ -16,8 +16,8 @@
 
 #ifndef AUTOFUSE_ASCENDC_REGBASE_PERF_H
 #define AUTOFUSE_ASCENDC_REGBASE_PERF_H
-
-// TTODO 用于注册regbase的性能模型
-namespace att {}
+#include "ascir_api_perf_v2.h"
+namespace att {
+}  // namespace att
 
 #endif  // AUTOFUSE_ASCENDC_REGBASE_PERF_H

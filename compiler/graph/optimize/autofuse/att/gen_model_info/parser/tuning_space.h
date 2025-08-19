@@ -27,7 +27,6 @@
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
 
 namespace att {
-constexpr int32_t kInvalidIndex = -1;
 const std::string kNodeData = "Data";
 const std::string kNodeWorkspace = "Workspace";
 const std::string kNodeOutput = "Output";
@@ -218,6 +217,18 @@ struct NodeInfo {
   ge::AscNodePtr node_ptr;
   std::set<std::string> from_data; // 隶属的Data节点名称
   std::vector<NodeInfo> sub_nodes_infos;
+  std::string DebugString() const {
+    std::stringstream ss;
+    ss << "NodeInfo {" << name << ", " << node_type << ", " << node_unit;
+    ss << ", input size=" << inputs.size() << ", output size=" << outputs.size();
+    ss << ", loop_axes size=" << loop_axes.size() << ", from_data=";
+    for (const auto &data : from_data) {
+      ss << data << ", ";
+    }
+    ss << "sub_nodes_infos size=" << sub_nodes_infos.size();
+    ss << " }";
+    return ss.str();
+  }
 };
 
 struct Container {

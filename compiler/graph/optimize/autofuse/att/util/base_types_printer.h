@@ -18,8 +18,6 @@
 #include "generator/preprocess/ast_optimizer.h"
 
 namespace att {
-const std::string GenCheckNull(const std::string var, const std::string indent, bool return_ptr = false);
-const std::string GenNullThrow(const std::string var, const std::string indent);
 const std::string AddAnotationBlock(std::string strs, std::string indent = "");
 const std::string AddAnotationLine(std::string strs, std::string indent = "");
 const std::string GenRelatedVars(const std::vector<Expr> &funcs, const ExprExprMap &container_expr, const std::map<Expr, std::vector<Expr>, ExprCmp> &args);
@@ -86,15 +84,11 @@ const std::map<SocVersion, std::map<std::string, uint64_t>> kHardwareDefaultSize
                              {"Hardware_unknow", 0}}},
 };
 
+
 class BaseTypeUtils {
  public:
-  static std::string DumpHardware(const HardwareDef hardware)
-  {
-    if (kHardwareNameMap.find(hardware) == kHardwareNameMap.end()) {
-      return kHardwareNameMap.at(HardwareDef::HARDWAREERR);
-    }
-    return kHardwareNameMap.at(hardware);
-  }
+  static std::string DumpHardware(HardwareDef hardware);
+  static std::string DtypeToStr(ge::DataType dtype);
 }; 
 }  // namespace att
 

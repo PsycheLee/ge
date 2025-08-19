@@ -32,29 +32,6 @@ const std::string AddAnotationLine(std::string strs, std::string indent) {
   return str;
 }
 
-const std::string GenCheckNull(const std::string var, const std::string indent, bool return_ptr) {
-  std::string general_solver = "";
-  general_solver += indent + "if (" + var + " == nullptr)\n";
-  general_solver += indent + "{\n";
-  general_solver += indent + "    OP_LOGW(OP_NAME, \"Create " + var + " failed.\");\n";
-  if (return_ptr) {
-    general_solver += indent + "    return nullptr;\n";
-  } else {
-    general_solver += indent + "    return false;\n";
-  }
-  general_solver += indent + "}\n";
-  return general_solver;
-}
-
-const std::string GenNullThrow(const std::string var, const std::string indent) {
-  std::string general_solver = "";
-  general_solver += indent + "if (" + var + " == nullptr)\n";
-  general_solver += indent + "{\n";
-  general_solver += indent + "    throw \"Create " + var + " failed.\";\n";
-  general_solver += indent + "}\n";
-  return general_solver;
-}
-
 void ScanContainer(const Expr &container, const Expr &container_expr, std::set<std::string> &arg_names, ExprExprMap &param_map) {
   for (const auto &arg : container_expr.FreeSymbols()) {
     arg_names.insert(Str(arg));
@@ -136,4 +113,25 @@ const std::string GenBufRelatedVars(const Expr &func, const ExprExprMap &contain
   ret += "    return " + func_return_expr + ";\n";
   return ret;
 }
+
+std::string BaseTypeUtils::DumpHardware(const HardwareDef hardware) {
+  const auto &hardware_name_iter = kHardwareNameMap.find(hardware);
+  if (hardware_name_iter == kHardwareNameMap.cend()) {
+    return kHardwareNameMap.at(HardwareDef::HARDWAREERR);
+  }
+  return hardware_name_iter->second;
+}
+
+std::string BaseTypeUtils::DtypeToStr(ge::DataType dtype) {
+  const std::map<ge::DataType, const ge::char_t *> kTypeName = {
+      {ge::DT_FLOAT, "float32"}, {ge::DT_FLOAT16, "float16"}, {ge::DT_BF16, "bfloat16"}, {ge::DT_INT8, "int8"},
+      {ge::DT_UINT8, "uint8"},   {ge::DT_INT16, "int16"},     {ge::DT_UINT16, "uint16"}, {ge::DT_INT32, "int32"},
+      {ge::DT_UINT32, "uint32"}, {ge::DT_INT64, "int64"},     {ge::DT_UINT64, "uint64"}, {ge::DT_DOUBLE, "double"}};
+  const auto &type_name_iter = kTypeName.find(dtype);
+  if (type_name_iter == kTypeName.end()) {
+    return "unknown";
+  }
+  return type_name_iter->second;
+}
+
 }  // namespace att

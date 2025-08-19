@@ -294,7 +294,7 @@ inline std::string GenWorkLoadBalance() {
   codes += "  TilingVariable *optimal_mc_vars = new TilingVariable[input_.pure_mc_vars_size];\n";
   codes += GenCopyVars();
   codes += "  double max_balance = std::fmod(cur_corenum_fp, 1.0);\n";
-  codes += "  OP_LOGI(OP_NAME, \"max_balance initialized: %f, current corenum is %d\", max_balance, cur_corenum);\n";
+  codes += "  OP_LOGD(OP_NAME, \"max_balance initialized: %f, current corenum is %d\", max_balance, cur_corenum);\n";
   codes += "  if (fabs(max_balance) < 0.00000001f) {\n";
   codes += "    OP_LOGI(OP_NAME, \"max_balance already satisified\");\n";
   codes += "    delete[] optimal_mc_vars;\n";

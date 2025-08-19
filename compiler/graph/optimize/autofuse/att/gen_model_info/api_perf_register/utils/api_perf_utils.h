@@ -12,34 +12,13 @@
 
 #include <nlohmann/json.hpp>
 #include <fstream>
+#include "common_utils.h"
 #include "base/model_info.h"
+#include "gen_model_info/api_perf_register/perf_param.h"
 #include "gen_model_info/parser/tuning_space.h"
 
 using Json = nlohmann::json;
 namespace att {
- struct TensorShapeInfo {
-   inline std::string GetDimExpr() const
-   {
-     std::stringstream ss;
-     for (size_t i = 0U; i < dims.size(); i++) {
-       if (i == (dims.size() - 1U)) {
-         ss << dims[i];
-       } else {
-         ss << dims[i] << ",";
-       }
-     }
-     return ss.str();
-   }
-   uint32_t data_type_size;
-   std::string data_type;
-   HardwareDef loc;
-   std::vector<Expr> dims;
-   std::vector<Expr> repeats;  // tensor的repeat
-   std::vector<Expr> strides;  // tensor的stride
-   std::vector<Expr> gm_strides;  // tensor的stride
-   std::vector<Expr> input_strides;  // tensor的input_strides
- };
-
 struct NodeDetail {
   std::string name;
   std::string optype;
@@ -68,14 +47,6 @@ struct NodeDetail {
 
 using TenaryOpMap = std::map<Expr, TenaryOp, ExprCmp>;
 
-struct NodePerfInfo {
-  std::string optype;
-  std::string input_dtype; 
-  std::string output_dtype; 
-  std::vector<Expr> dims;
-  Expr gm_stride;
- };
-
  struct PerfOutputInfo {
   std::map<PipeType, Expr> pipe_res;
   TenaryOpMap tenary_ops;
@@ -90,17 +61,18 @@ struct NodePerfInfo {
  };
 
  using Perf = ge::Status (*)(const std::vector<TensorShapeInfo> &input_shapes,
-  const std::vector<TensorShapeInfo> &output_shapes,
-  const ge::AscNodePtr &node,
-  PerfOutputInfo &res);
+                             const std::vector<TensorShapeInfo> &output_shapes, const ge::AscNodePtr &node,
+                             PerfOutputInfo &res);
 
  ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res);
  ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes, const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info);
  ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, NodeDetail &node_info);
  ge::Status SetDims(const std::vector<Expr> &dims, NodeDetail &node_info);
  ge::Status SetDims(const std::vector<Expr> &input_dims, const std::vector<Expr> &output_dims, NodeDetail &node_info);
- NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> dims);
+ NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> &dims);
  Expr GetPipeCost(const PerfOutputInfo &perf_res, const PipeType &pipe_type);
+ // 获取pipe头开销的函数
+ [[nodiscard]] PipeHeadPerfFunc GetPipeHeadPerfFunc(PipeType pipe_type);
 }
 #endif  // ATT_UTIL_TOOL_FUNC_H_
  

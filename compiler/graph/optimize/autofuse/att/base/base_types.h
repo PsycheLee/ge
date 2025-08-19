@@ -129,9 +129,32 @@ struct NodeApiTilingCode {
 };
 
 struct MicroApiPerf {
-  std::vector<ge::DataType> support_data_types;
+  std::vector<std::string> support_data_types;
   int32_t latency{0};
   int32_t throughput{0};
+};
+
+struct TensorShapeInfo {
+  inline std::string GetDimExpr() const
+  {
+    std::stringstream ss;
+    for (size_t i = 0U; i < dims.size(); i++) {
+      if (i == (dims.size() - 1U)) {
+        ss << dims[i];
+      } else {
+        ss << dims[i] << ",";
+      }
+    }
+    return ss.str();
+  }
+  uint32_t data_type_size;
+  std::string data_type;
+  HardwareDef loc;
+  std::vector<Expr> dims;
+  std::vector<Expr> repeats;  // tensor的repeat
+  std::vector<Expr> strides;  // tensor的stride
+  std::vector<Expr> gm_strides;  // tensor的stride
+  std::vector<Expr> input_strides;  // tensor的input_strides
 };
 
 inline std::string Str(const Expr& e) {

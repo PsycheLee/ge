@@ -180,5 +180,10 @@ REG_ASC_IR(LogicalNot).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcLogi
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT16, DT_INT32});
 REG_ASC_IR(Rsqrt).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcRsqrtTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+
+REG_ASC_IR(VectorFunc)
+    .DynamicInput("x", "T")
+    .DynamicOutput("y", "T")
+    .Attr<std::string>("sub_graph_name");
 }  // namespace ascir
 }

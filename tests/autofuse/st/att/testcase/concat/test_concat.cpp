@@ -20,8 +20,8 @@
 #include "gen_model_info.h"
 #include "ascir_ops.h"
 #include "tiling_code_generator.h"
-#include "api_tiling_gen/gen_api_tiling.h"
 #include "gen_tiling_impl.h"
+#include "graph/utils/graph_utils.h"
 using namespace ge::ascir_op;
 namespace ascir {
 constexpr int64_t ID_NONE = -1; //取多少？
@@ -88,7 +88,7 @@ class STestGenConcat : public ::testing::Test {
   void SetUp() override {
     // Code here will be called immediately after the constructor (right
     // before each test).
-    // dlog_setlevel(GE, 0, 1);
+//     dlog_setlevel(GE, 0, 1);
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
     ge::AutoFuseConfig::MutableAttStrategyConfig().force_template_op_name = "";
     ge::AutoFuseConfig::MutableAttStrategyConfig().force_tiling_case = "";
@@ -841,6 +841,58 @@ Status BuildConcatGroupAscendGraphND2(ge::AscGraph &graph) {
       auto output2 = Output("output2", store2);
     }
   }
+  return ge::SUCCESS;
+}
+
+Status BuildVectorFunctionSubgraph(ge::AscGraph &subgraph) {
+  auto ND = ge::Symbol("ND");
+  auto nd = subgraph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = subgraph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = subgraph.TileSplit(ndb->id);
+  auto data1 = subgraph.CreateContiguousData("input1", DT_FLOAT, {*ndbt});
+  auto load1 = Load("load1", data1);
+  auto abs1 = Abs("abs1", load1);
+  auto sub1 = Sub("sub1", abs1, abs1);
+  auto store1 = Store("store1", sub1);
+  auto output1 = Output("output1", store1);
+  return ge::SUCCESS;
+}
+
+Status BuildConcatGroupAscendGraphS0WithVectorFunc(ge::AscGraph &graph) {
+  auto S0 = ge::Symbol("S0");
+  auto z0 = graph.CreateAxis("z0", S0);
+  auto [z0B, z0b] = graph.BlockSplit(z0.id);
+  auto [z0bT, z0bt] = graph.TileSplit(z0b->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
+  LOOP(*z0B) {
+    LOOP(*z0bT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      *load1.vectorized_axis = {z0bt->id};
+      auto vector_func = ascir_op::VectorFunc("vector_func");
+      vector_func.SetAttr("sub_graph_name", "vector_func");
+      vector_func.InstanceOutputy(1);
+      vector_func.x = {load1};
+      *vector_func.y[0].axis = {z0bT->id, z0bt->id};
+      *(vector_func.y[0].repeats) = {z0bT->size, z0bt->size};
+      *(vector_func.y[0].strides) = {z0bt->size, ge::Symbol(1)};
+      *vector_func.y[0].vectorized_axis = {z0bt->id};
+      auto store1 = Store("store1", vector_func.y[0]);
+      *store1.axis = {z0bT->id, z0bt->id};
+      *store1.vectorized_axis = {z0bt->id};
+      *(store1.repeats) = {z0bT->size, z0bt->size};
+      *(store1.strides) = {z0bt->size, ge::Symbol(1)};
+      auto output1 = Output("output1", store1);
+    }
+  }
+  constexpr char_t vector_func_node_name[] = "vector_func";
+  AscGraph subgraph(vector_func_node_name);
+  GE_ASSERT_SUCCESS(BuildVectorFunctionSubgraph(subgraph));
+  graph.AddSubGraph(subgraph);
+  auto node = graph.FindNode(vector_func_node_name);
+  GE_ASSERT_NOTNULL(node);
+  node->attr.sched.axis = {z0bT->id};
+  node->attr.sched.loop_axis = z0bT->id;
+  ge::AttrUtils::SetStr(node->GetOpDescBarePtr(), "sub_graph_name", vector_func_node_name);
   return ge::SUCCESS;
 }
 
@@ -2026,5 +2078,87 @@ int main() {
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(IsFileContainsString("./info.log", "get_nd2bt_size = 1024"), true);
+}
+
+TEST_F(STestGenConcat, test_vector_function_parse)
+{
+  ascir::FusedScheduledResult fused_scheduled_result;
+  const std::string kFirstGraphName = "graph_nd";
+  {
+    ascir::ScheduleGroup schedule_group2;
+    ascir::ScheduledResult schedule_result2;
+    std::vector<ascir::ScheduledResult> schedule_results;
+    ascir::AscGraph graph_s0(kFirstGraphName.c_str());
+    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph_s0), ge::SUCCESS);
+    graph_s0.SetTilingKey(1U);
+    schedule_group2.impl_graphs.emplace_back(graph_s0);
+    schedule_result2.schedule_groups.emplace_back(schedule_group2);
+    schedule_results.emplace_back(schedule_result2);
+    fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  }
+
+  std::map<std::string, std::string> options;
+  std::string tiling_func;
+  std::string op_name = "Concat";
+  options.emplace(kGenConfigType, "AxesReorder");
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_func);
+  std::ofstream oss;
+  oss.open("Concat_tiling_func.cpp", std::ios::out);
+  oss << "#include \"Concat_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+  EXPECT_EQ(res, true);
+
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(fused_scheduled_result, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  oss.open("Concat_tiling_data.h", std::ios::out);
+  oss << tiling_res[kFirstGraphName + "TilingData"];
+  oss.close();
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/tiling ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  const std::string kRunTilingFuncMainLocal = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+void PrintResult(graph_ndTilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  std::cout << "get_nd2bt_size = " << tilingData.get_z0bt_size() << std::endl;
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  graph_ndTilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.set_S0(10);
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "addlayernorm tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+  oss << kRunTilingFuncMainLocal;
+  oss.close();
+  ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat > ./info.log");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat");
+  EXPECT_EQ(IsFileContainsString("./info.log", "get_nd2bt_size = 10"), true);
 }
 
