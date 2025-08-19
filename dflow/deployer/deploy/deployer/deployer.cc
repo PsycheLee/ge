@@ -344,8 +344,6 @@ Status RemoteDeployer::Connect() {
   deployer::DeployerRequest request;
   GE_CHK_STATUS_RET_NOLOG(InitRequest(request));
   GE_MAKE_GUARD(request, [&request]() {
-    auto token_proto = request.mutable_init_request()->mutable_token();
-    token_proto->replace(token_proto->begin(), token_proto->end(), "");
     auto sign_data = request.mutable_init_request()->mutable_sign_data();
     sign_data->replace(sign_data->begin(), sign_data->end(), "");
   });

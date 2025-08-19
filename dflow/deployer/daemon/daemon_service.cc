@@ -76,8 +76,6 @@ Status DaemonService::VerifyInitRequest(const std::string &peer_uri,
                                         deployer::DeployerResponse &response) {
   auto init_request = const_cast<deployer::DeployerRequest &>(request).mutable_init_request();
   GE_MAKE_GUARD(init_request, [&init_request]() {
-    auto token_proto = init_request->mutable_token();
-    token_proto->replace(token_proto->begin(), token_proto->end(), "");
     auto sign_data = init_request->mutable_sign_data();
     sign_data->replace(sign_data->begin(), sign_data->end(), "");
   });
