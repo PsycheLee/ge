@@ -50,7 +50,7 @@ void Cluster::MergeFrom(Cluster &from) {
   }
   meta_data_.ins_num += from.meta_data_.ins_num;
   meta_data_.max_width = std::max(from.meta_data_.max_width, meta_data_.max_width);
-  meta_data_.min_width = std::min(from.meta_data_.min_width, meta_data_.min_width);
+  meta_data_.from_width = from.meta_data_.from_width;
 
   auto connected_nodes = Cluster::FindConnectedNodes(from, *this);
   in_nodes_ = Cluster::CalculateMergedInNodes(from, *this, connected_nodes);

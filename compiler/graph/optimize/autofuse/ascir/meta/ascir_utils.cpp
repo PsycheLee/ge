@@ -356,6 +356,8 @@ static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph 
     const auto loop_axis = node->attr.sched.loop_axis;
     if ((loop_axis >= 0) && (loop_axis < static_cast<int64_t>(all_axis.size()))) {
       ss << "    .loop_axis = " << axis_id_to_name[loop_axis] << std::endl;
+    } else {
+      ss << "    .loop_axis = " << std::to_string(loop_axis) << std::endl;
     }
   }
 

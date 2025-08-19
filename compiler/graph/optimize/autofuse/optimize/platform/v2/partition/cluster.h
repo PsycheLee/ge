@@ -19,7 +19,8 @@ struct Cluster {
   struct MetaData {
     bool enable_vf{false};
     uint32_t ins_num{0U};
-    int32_t min_width{std::numeric_limits<int32_t>::max()};
+    int32_t from_width{0};
+    int32_t to_width{0};
     int32_t max_width{0};
     int64_t loop_axis{-1};
   };

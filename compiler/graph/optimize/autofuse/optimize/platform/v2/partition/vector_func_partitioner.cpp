@@ -14,8 +14,8 @@
 #include "common_utils.h"
 #include "schedule_utils.h"
 #include "common/util/mem_utils.h"
-#include "ascir_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "ascir_ops_utils.h"
 
 namespace {
 const uint32_t kMaxInsNum = 30U;
@@ -216,44 +216,55 @@ ge::Status VectorFuncPartitioner::Partition() {
   return ge::SUCCESS;
 }
 
+ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::ascir::AscIrCodegen> &codegen_impl,
+                                                  const ge::AscNodePtr &node, ClusterPtr &cluster) {
+  cluster->meta_data_.ins_num = codegen_impl->GetInstNum();
+  cluster->meta_data_.loop_axis = node->attr.sched.loop_axis;
+  cluster->out_nodes_.insert(node);
+  for (const auto &input : node->inputs()) {
+    auto in_node = std::dynamic_pointer_cast<ge::AscNode>(input->anchor.GetOwnerNode());
+    GE_ASSERT_NOTNULL(in_node);
+    cluster->in_nodes_.insert(in_node);
+  }
+
+  // set bitwidth
+  GE_ASSERT_TRUE(!node->outputs.operator()().empty());
+  if (ge::ops::IsOps<ge::ascir_op::Cast>(node)) {
+    GE_ASSERT_TRUE(!node->inputs.operator()().empty());
+    const auto in_dtype_size = ge::GetSizeByDataType(node->inputs[0].attr.dtype);
+    const auto out_dtype_size = ge::GetSizeByDataType(node->outputs[0].attr.dtype);
+    cluster->meta_data_.from_width = in_dtype_size;
+    cluster->meta_data_.to_width = out_dtype_size;
+    cluster->meta_data_.max_width = std::max(cluster->meta_data_.from_width, cluster->meta_data_.to_width);
+
+    //  单cast节点回退, 后续挪到SupportVf接口返回
+    if (std::min(cluster->meta_data_.from_width, cluster->meta_data_.to_width) * kMaxBitWidthGap <
+        cluster->meta_data_.max_width) {
+      cluster->meta_data_.enable_vf = false;
+    }
+  } else {
+    const auto dtype_size = ge::GetSizeByDataType(node->outputs[0].attr.dtype);
+    GE_ASSERT_TRUE(dtype_size > 0);
+    cluster->meta_data_.from_width = dtype_size;
+    cluster->meta_data_.to_width = dtype_size;
+    cluster->meta_data_.max_width = dtype_size;
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status VectorFuncPartitioner::InitClusters() {
   size_t rank = 0UL;
   GELOGI("InitClusters enter, graph_name[%s].", impl_graph_.GetName().c_str());
   for (const auto &node : impl_graph_.GetAllNodes()) {
-    const auto cluster = ge::MakeShared<Cluster>(node, ++rank);
+    auto cluster = ge::MakeShared<Cluster>(node, ++rank);
     GE_ASSERT_NOTNULL(cluster, "Failed to malloc memory for cluster.");
     // init metadata.
     auto codegen_impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(codegen_impl, "Cannot find impl for ir type:[%s].", node->GetTypePtr());
     cluster->meta_data_.enable_vf = codegen_impl->IsVectorFunctionSupported(*node);
+
     if (cluster->meta_data_.enable_vf) {
-      cluster->meta_data_.ins_num = codegen_impl->GetInstNum();
-      cluster->meta_data_.loop_axis = node->attr.sched.loop_axis;
-      cluster->out_nodes_.insert(node);
-
-      for (const auto &out_tensor : node->outputs()) {
-        const auto dtype_size = ge::GetSizeByDataType(out_tensor->attr.dtype);
-        GE_ASSERT_TRUE(dtype_size > 0);
-        cluster->meta_data_.min_width = std::min(cluster->meta_data_.min_width, dtype_size);
-        cluster->meta_data_.max_width = std::max(cluster->meta_data_.max_width, dtype_size);
-      }
-
-      for (const auto &input : node->inputs()) {
-        auto in_node = std::dynamic_pointer_cast<ge::AscNode>(input->anchor.GetOwnerNode());
-        cluster->in_nodes_.insert(in_node);
-        GE_ASSERT_NOTNULL(in_node);
-        if (ScheduleUtils::IsBuffer(in_node)) {
-          continue;
-        }
-        const auto dtype_size = ge::GetSizeByDataType(input->attr.dtype);
-        GE_ASSERT_TRUE(dtype_size > 0);
-        cluster->meta_data_.min_width = std::min(cluster->meta_data_.min_width, dtype_size);
-        cluster->meta_data_.max_width = std::max(cluster->meta_data_.max_width, dtype_size);
-      }
-      // 单cast节点回退,后续挪到SupportVf接口返回
-      if (cluster->meta_data_.max_width > cluster->meta_data_.min_width * kMaxBitWidthGap) {
-        cluster->meta_data_.enable_vf = false;
-      }
+      GE_ASSERT_SUCCESS(InitClusterAttr(codegen_impl, node, cluster));
     }
 
     // init input/output
@@ -292,25 +303,39 @@ void VectorFuncPartitioner::DebugMergeLog() const {
   }
 }
 
-bool VectorFuncPartitioner::CanMergeClusters(Cluster &from, Cluster &to) {
-  if (!from.meta_data_.enable_vf || !to.meta_data_.enable_vf) {
+bool VectorFuncPartitioner::CanMergeClusters(const Cluster &from, const Cluster &to) {
+  const auto &from_meta = from.meta_data_;
+  const auto &to_meta = to.meta_data_;
+
+  if (!from_meta.enable_vf || !to_meta.enable_vf) {
     return false;
   }
   // 需要在同一个循环内
-  if (from.meta_data_.loop_axis != to.meta_data_.loop_axis) {
+  if (from_meta.loop_axis != to_meta.loop_axis) {
     return false;
   }
   // 最大指令数30条
-  if (from.meta_data_.ins_num + to.meta_data_.ins_num > kMaxInsNum) {
+  if (from_meta.ins_num + to_meta.ins_num > kMaxInsNum) {
     GELOGD("the total ins num after fusion exceeds the threshold, skip to fuse [%zu] to [%zu].", from.Id(), to.Id());
     return false;
   }
+
+  // 低位宽到高位宽，不允许向前融合
+  if (to_meta.from_width < to_meta.to_width) {
+    return false;
+  }
+
+  // 高位宽到低位宽，不允许向后融合
+  if ((from_meta.from_width > from_meta.to_width) || (from_meta.max_width > from_meta.to_width)) {
+    return false;
+  }
+
   // 最大两倍位宽差距
-  auto max_bit_width = std::max(from.meta_data_.max_width, to.meta_data_.max_width);
-  auto min_bit_width = std::min(from.meta_data_.min_width, to.meta_data_.min_width);
-  if (max_bit_width > min_bit_width * kMaxBitWidthGap) {
-    GELOGD("the max bit width gap after fusion exceeds the threshold, skip to fuse [%zu] to [%zu].", from.Id(),
-           to.Id());
+  const int32_t global_max_width = std::max({from_meta.max_width, to_meta.max_width});
+  const int32_t global_min_width =
+      std::min({from_meta.from_width, from_meta.to_width, to_meta.from_width, to_meta.to_width});
+  if (global_max_width > global_min_width * kMaxBitWidthGap) {
+    GELOGD("Max bit width gap exceeds threshold, skip fuse [%zu] to [%zu].", from.Id(), to.Id());
     return false;
   }
 
@@ -624,6 +649,16 @@ ge::Status VectorFuncPartitioner::SetSubGraphAttrs(ge::AscGraph &vf_graph) {
       tensor->attr.mem.position = pos;
       auto &strides = tensor->attr.vectorized_strides;
       auto &axes = tensor->attr.vectorized_axis;
+      // set loop axis
+      node->attr.sched.loop_axis = *axes.begin();
+      bool all_zero_stride = std::all_of(strides.rbegin(), strides.rend(), [](const ge::Expression &stride) {
+        return ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
+      });
+      if (all_zero_stride) {
+        node->attr.sched.loop_axis = -1;
+        continue;
+      }
+
       auto iter = std::find_if(strides.rbegin(), strides.rend(), [](const ge::Expression &stride) {
         return ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
       });

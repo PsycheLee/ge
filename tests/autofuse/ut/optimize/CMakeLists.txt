@@ -14,6 +14,7 @@ add_executable(optimize_ut
 
 target_include_directories(optimize_ut PRIVATE
         ${CODE_ROOT_DIR}
+        ${CODE_ROOT_DIR}/tests/ut/optimize
         ${CODE_ROOT_DIR}/autofuse
 )
 

@@ -15,6 +15,7 @@
 #include "ascir_ops.h"
 #include "cluster_dict.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "ascir_register.h"
 
 namespace optimize {
 // who need to partition subgraphs
@@ -26,8 +27,10 @@ class VectorFuncPartitioner {
  private:
   void DebugMergeLog() const;
   ge::Status InitClusters();
+  static ge::Status InitClusterAttr(const std::unique_ptr<ge::ascir::AscIrCodegen> &codegen_impl,
+                                    const ge::AscNodePtr &node, ClusterPtr &cluster);
   ge::Status MergeClusters();
-  static bool CanMergeClusters(Cluster &from, Cluster &to);
+  static bool CanMergeClusters(const Cluster &from, const Cluster &to);
   ge::Status SortClustersForBuildSubgraph();
   ge::Status BuildSubgraphs();
   ge::Status ModifySubgraphAttrs(ge::AscGraph &vf_graph);

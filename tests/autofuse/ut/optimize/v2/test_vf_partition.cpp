@@ -21,6 +21,7 @@
 #include "schedule_utils.h"
 #include "platform_context.h"
 #include "platform/v2/platformv2.h"
+#include "easy_graph/easy_asc_graph.h"
 
 using namespace std;
 using namespace ascir;
@@ -311,6 +312,7 @@ TEST_F(VfPartition, can_merge) {
   *abs02.y.repeats = {s0, One, s2};
   *abs02.y.strides = {s2, Zero, One};
   *abs02.y.vectorized_axis = {z0.id, z1.id, z2.id};
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
 
   VectorFuncPartitioner partitioner(graph);
   ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
@@ -319,25 +321,28 @@ TEST_F(VfPartition, can_merge) {
 
   Cluster from1(asc_node0, 1);
   Cluster to1(asc_node1, 2);
-  from1.meta_data_ = {true, 10, 2, 2, 1};
-  to1.meta_data_ = {true, 10, 2, 2, 2};
+  from1.meta_data_ = {true, 10, 2, 2, 2, 1};
+  to1.meta_data_ = {true, 10, 2, 2, 2, 2};
   EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
-  from1.meta_data_ = {false, 10, 2, 2, 1};
-  to1.meta_data_ = {true, 10, 2, 2, 1};
-  EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
-
-  from1.meta_data_ = {true, 16, 2, 2, 1};
-  to1.meta_data_ = {true, 16, 2, 2, 1};
+  from1.meta_data_ = {false, 10, 2, 2, 2, 1};
+  to1.meta_data_ = {true, 10, 2, 2, 2, 1};
   EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
 
-  from1.meta_data_ = {true, 4, 1, 2, 1};
-  to1.meta_data_ = {true, 4, 2, 4, 1};
+  from1.meta_data_ = {true, 16, 2, 2, 2, 1};
+  to1.meta_data_ = {true, 16, 2, 2, 2, 1};
   EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
 
-  from1.meta_data_ = {true, 4, 2, 2, 1};
-  to1.meta_data_ = {true, 4, 2, 4, 1};
-  EXPECT_TRUE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
+  from1.meta_data_ = {true, 4, 1, 2, 2, 1};
+  to1.meta_data_ = {true, 4, 2, 4, 4, 1};
+  EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
 
+  from1.meta_data_ = {true, 4, 2, 2, 2, 1};
+  to1.meta_data_ = {true, 4, 2, 4, 4, 1};
+  EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
+
+  from1.meta_data_ = {true, 4, 2, 2, 4, 1};
+  to1.meta_data_ = {true, 4, 2, 1, 2, 1};
+  EXPECT_FALSE(VectorFuncPartitioner::CanMergeClusters(from1, to1));
 
   auto cluster_ptr1 = std::make_shared<Cluster>(asc_node0, 0);
   auto cluster_ptr2 = std::make_shared<Cluster>(asc_node0, 1);
@@ -582,5 +587,112 @@ TEST_F(VfPartition, cast_reverse) {
   auto cast_node = graph.FindNode("cast");
   EXPECT_NE(cast_node, nullptr);
   EXPECT_EQ(sub_graphs.size(), 2UL);
+}
+
+TEST_F(VfPartition, cast_fused) {
+  ge::AscGraph graph("brc_abs");
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load.y;
+  abs.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = abs.y;
+  abs1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Cast cast("cast");
+  cast.x = abs1.y;
+  cast.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Exp exp("exp");
+  exp.x = cast.y;
+  exp.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Exp exp1("exp1");
+  exp1.x = exp.y;
+  exp1.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Cast cast2("cast2");
+  cast2.x = exp1.y;
+  cast2.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Exp exp2("exp2");
+  exp2.x = cast2.y;
+  exp2.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store("store");
+  store.x = exp2.y;
+  store.y.dtype = ge::DT_UINT64;
+
+  ge::ascir_op::Output out("out");
+  out.x = store.y;
+  out.ir_attr.SetIndex(0);
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol("s0"), ge::Symbol("s1")});
+  eg.Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  ASSERT_EQ(sub_graphs.size(), 3UL);
+
+  auto cast_node = sub_graphs[1].FindNode("cast");
+  EXPECT_NE(cast_node, nullptr);
+  auto cast2_node = sub_graphs[1].FindNode("cast2");
+  EXPECT_NE(cast2_node, nullptr);
+  auto exp2_node = sub_graphs[2].FindNode("exp2");
+  EXPECT_NE(exp2_node, nullptr);
+}
+
+TEST_F(VfPartition, all_zero_axis_stride) {
+  ge::AscGraph graph("brc_abs");
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load.y;
+  abs.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = abs.y;
+  abs1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store("store");
+  store.x = abs1.y;
+  store.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Output out("out");
+  out.x = store.y;
+  out.ir_attr.SetIndex(0);
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(1), ge::Symbol(1)});
+  eg.Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  ASSERT_EQ(sub_graphs.size(), 1UL);
+
+  auto abs_node = sub_graphs[0].FindNode("abs");
+  ASSERT_NE(abs_node, nullptr);
+  EXPECT_EQ(abs_node->attr.sched.loop_axis, -1);
+
+  auto abs1_node = sub_graphs[0].FindNode("abs1");
+  ASSERT_NE(abs1_node, nullptr);
+  EXPECT_EQ(abs1_node->attr.sched.loop_axis, -1);
 }
 }  // namespace optimize
