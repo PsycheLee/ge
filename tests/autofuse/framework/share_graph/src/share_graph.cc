@@ -1682,4 +1682,217 @@ ge::ComputeGraphPtr ShareGraph::ContinuesBrcFusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+/**
+ *                   output
+ *                     |
+ *                   store
+ *                     |
+ *                    mul
+ *                /          \
+ *              add0        load2
+ *            /       \       |
+ *       broadcast2  load0  data2
+ *            |        |
+ *       broadcast1    |
+ *            |        |
+ *       broadcast0    |
+ *            |        |
+ *          load1    data0
+ *            |
+ *          data1
+ */
+static void CreateLoadBrcAscGraphSevenDim(ge::AscGraph& graph, size_t dims_size) {
+  const Expression s0 = graph.CreateSizeVar(20);
+  const Expression s1 = graph.CreateSizeVar(2);
+  const Expression s2 = graph.CreateSizeVar(2);
+  const Expression s3 = graph.CreateSizeVar(2);
+  const Expression s4 = graph.CreateSizeVar(2);
+  const Expression s5 = graph.CreateSizeVar(2);
+  const Expression s6 = graph.CreateSizeVar(2);
+  auto One = Symbol(1);
+  auto Zero = Symbol(0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+  auto z5 = graph.CreateAxis("z5", s5);
+  auto z6 = graph.CreateAxis("z6", s6);
+  std::vector<Expression> all_size_var = {s0, s1 ,s2, s3, s4, s5, s6};
+  Expression tmp_stride = One;
+  std::vector<bool> is_broadcast_axis = {false, true, false, true, false, true, false};
+
+  ascir_op::Data x0("x", graph);
+  x0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x0.attr.api.type = ApiType::kAPITypeBuffer;
+  x0.ir_attr.SetIndex(0);
+  x0.y.dtype = DT_FLOAT;
+
+  ascir_op::Load load0("load0");
+  load0.x = x0.y;
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.attr.api.type = ApiType::kAPITypeCompute;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *load0.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  for (auto it = all_size_var.rbegin(); it != all_size_var.rend(); ++it) {
+    load0.y.repeats->insert(load0.y.repeats->begin(), *it);
+    load0.y.strides->insert(load0.y.strides->begin(), tmp_stride);
+    tmp_stride = tmp_stride * (*it);
+  }
+  load0.y.dtype = DT_FLOAT;
+  load0.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ascir_op::Data x1("x1", graph);
+  x1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1.attr.api.type = ApiType::kAPITypeBuffer;
+  x1.y.dtype = DT_FLOAT;
+  x1.ir_attr.SetIndex(1);
+
+  ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.attr.api.type = ApiType::kAPITypeCompute;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *load1.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  tmp_stride = One;
+  for (int i = static_cast<int>(is_broadcast_axis.size()) - 1; i >= 0; --i) {
+    if (is_broadcast_axis[i]) {
+      load1.y.repeats->insert(load1.y.repeats->begin(), One);
+      load1.y.strides->insert(load1.y.strides->begin(), Zero);
+    } else {
+      load1.y.repeats->insert(load1.y.repeats->begin(), all_size_var[i]);
+      load1.y.strides->insert(load1.y.strides->begin(), tmp_stride);
+      tmp_stride = tmp_stride * all_size_var[i];
+    }
+  }
+  load1.y.dtype = DT_FLOAT;
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ascir_op::Broadcast broadcast0("broadcast0");
+  broadcast0.x = load1.y;
+  broadcast0.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  broadcast0.attr.api.type = ApiType::kAPITypeCompute;
+  broadcast0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id,};
+  *broadcast0.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *broadcast0.y.repeats = {s0, One, s2, One, s4, s5, s6};
+  *broadcast0.y.strides = {s2 * s4 * s5 * s6, Zero, s4 * s5 * s6, Zero, s5 * s6, s6, One};
+  broadcast0.y.dtype = DT_FLOAT;
+  broadcast0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ascir_op::Broadcast broadcast1("broadcast1");
+  broadcast1.x = broadcast0.y;
+  broadcast1.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  broadcast1.attr.api.type = ApiType::kAPITypeCompute;
+  broadcast1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *broadcast1.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *broadcast1.y.repeats = {s0, One, s2, s3, s4, s5, s6};
+  *broadcast1.y.strides = {s2 * s3 * s4 * s5 * s6, Zero, s3 * s4 * s5 * s6, s4 * s5 * s6, s5 * s6, s6, One};
+  broadcast1.y.dtype = DT_FLOAT;
+  broadcast1.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ascir_op::Broadcast broadcast2("broadcast2");
+  broadcast2.x = broadcast1.y;
+  broadcast2.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  broadcast2.attr.api.type = ApiType::kAPITypeCompute;
+  broadcast2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *broadcast2.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *broadcast2.y.repeats = {s0, s1, s2, s3, s4, s5, s6};
+  *broadcast2.y.strides = {s1 * s2 * s3 * s4 * s5 * s6, s2 * s3 * s4 * s5 * s6, s3 * s4 * s5 * s6, s4 * s5 * s6, s5 * s6, s6, One};
+  broadcast2.y.dtype = DT_FLOAT;
+  broadcast2.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ascir_op::Add add0("add0");
+  add0.x1 = load0.y;
+  add0.x2 = broadcast2.y;
+  add0.attr.api.compute_type = ComputeType::kComputeElewise;
+  add0.attr.api.type = ApiType::kAPITypeCompute;
+  add0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *add0.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *add0.y.repeats = {s0, s1, s2, s3, s4, s5, s6};
+  *add0.y.strides = {s1 * s2 * s3 * s4 * s5 * s6, s2 * s3 * s4 * s5 * s6, s3 * s4 * s5 * s6, s4 * s5 * s6, s5 * s6, s6, One};
+  add0.y.dtype = DT_FLOAT;
+  add0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ascir_op::Data x2("x2", graph);
+  x2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2.attr.api.type = ApiType::kAPITypeBuffer;
+  x2.y.dtype = DT_FLOAT;
+  x2.ir_attr.SetIndex(2);
+
+  ascir_op::Load load2("load2");
+  load2.x = x2.y;
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.attr.api.type = ApiType::kAPITypeCompute;
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *load2.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *load2.y.repeats = {s0, s1, s2, s3, s4, s5, s6};
+  *load2.y.strides = {s1 * s2 * s3 * s4 * s5 * s6, s2 * s3 * s4 * s5 * s6, s3 * s4 * s5 * s6, s4 * s5 * s6, s5 * s6, s6, One};
+  load2.y.dtype = DT_FLOAT;
+  load2.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ascir_op::Mul mul0("mul0");
+  mul0.x1 = load2.y;
+  mul0.x2 = add0.y;
+  mul0.attr.api.compute_type = ComputeType::kComputeElewise;
+  mul0.attr.api.type = ApiType::kAPITypeCompute;
+  mul0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *mul0.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *mul0.y.repeats = {s0, s1, s2, s3, s4, s5, s6};
+  *mul0.y.strides = {s1 * s2 * s3 * s4 * s5 * s6, s2 * s3 * s4 * s5 * s6, s3 * s4 * s5 * s6, s4 * s5 * s6, s5 * s6, s6, One};
+  mul0.y.dtype = DT_FLOAT;
+  mul0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ascir_op::Store store("store");
+  store.x = mul0.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.attr.api.type = ApiType::kAPITypeCompute;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  *store.y.repeats = {s0, s1, s2, s3, s4, s5, s6};
+  *store.y.strides = {s1 * s2 * s3 * s4 * s5 * s6, s2 * s3 * s4 * s5 * s6, s3 * s4 * s5 * s6, s4 * s5 * s6, s5 * s6, s6, One};
+  store.y.dtype = DT_FLOAT;
+  store.attr.api.unit = ComputeUnit::kUnitMTE3;
+
+  ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ApiType::kAPITypeBuffer;
+  y.y.dtype = DT_FLOAT;
+  y.ir_attr.SetIndex(0);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::LoadBrcFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("load_brc_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_brc");
+  CreateLoadBrcAscGraphSevenDim(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 }

@@ -2,6 +2,7 @@ set(ascendc_api_regbase_extend_src
         concat.h
         datacopy.h
         broadcast.h
+        datacopy_nddma.h
 )
 
 set(generated_regbase_files)

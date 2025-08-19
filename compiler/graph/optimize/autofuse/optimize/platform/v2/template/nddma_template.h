@@ -10,4 +10,27 @@
 #ifndef OPTIMIZE_PLATFORM_V2_TEMPLATE_NDDMA_TEMPLATE_H
 #define OPTIMIZE_PLATFORM_V2_TEMPLATE_NDDMA_TEMPLATE_H
 
+#include "platform/common/base_template.h"
+
+namespace optimize {
+
+class NddmaTemplate : public BaseTemplate {
+ public:
+  ~NddmaTemplate() override = default;
+  explicit NddmaTemplate() = default;
+
+  std::string GenName(const std::string &general_case_name) override;
+  static Status GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc, ge::AscGraph &new_case);
+  ge::Status Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
+                      ge::AscGraph &new_case) override;
+  bool NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
+                         const ge::AscGraph &new_case) override;
+
+  NddmaTemplate(const NddmaTemplate &) = delete;
+  NddmaTemplate &operator=(const NddmaTemplate &) = delete;
+  NddmaTemplate(NddmaTemplate &&) = delete;
+  NddmaTemplate &operator=(NddmaTemplate &&) = delete;
+};
+}  // namespace optimize
+
 #endif //OPTIMIZE_PLATFORM_V2_TEMPLATE_NDDMA_TEMPLATE_H

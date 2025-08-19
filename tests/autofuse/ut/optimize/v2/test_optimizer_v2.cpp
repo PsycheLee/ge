@@ -283,7 +283,7 @@ TEST_F(TestOptimizerV2, NotRemovePad) {
   std::vector<ge::AscGraph> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 2);
+  EXPECT_EQ(impl_graphs.size(), 3);
   EXPECT_EQ(impl_graphs[0].GetName(), "Autoschedule_autoschedule_removepad_broadcast_general_0_nil_3_nil");
   EXPECT_EQ(impl_graphs[1].GetName(), "Autoschedule_autoschedule_removepad_broadcast_general_0_nil_0_nil_inline");
 }
@@ -795,4 +795,66 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Not_Support_VF) {
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
   EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
   EXPECT_NE(compute_graph->FindNode("add"), nullptr);
+}
+
+
+/**
+ *           data0
+ *             |
+ *           load0
+ *             |
+ *         broadcast
+ *             |
+ *            store
+ *              |
+ *           output
+ */
+TEST_F(TestOptimizerV2, NddmaCaseBrcOutputWithSingleRef) {
+  AscGraph graph("gen_nddma");
+
+  auto s0 = graph.CreateSizeVar(64);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {One ,One};
+  *load0.y.repeats = {One, One};
+
+  Broadcast broadcast("broadcast");
+  broadcast.x = load0.y;
+  broadcast.attr.sched.axis = {z0.id, z1.id};
+  *broadcast.y.axis = {z0.id, z1.id};
+  broadcast.y.dtype = ge::DT_FLOAT;
+  *broadcast.y.strides = {s1, One};
+  *broadcast.y.repeats = {s0, s1};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id};
+  store_op.x = broadcast.y;
+  *store_op.y.axis = {z0.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s1, One};
+  *store_op.y.repeats = {s0, s1};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  std::vector<ge::AscGraph> impl_graphs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(impl_graphs.size(), 2);
+  EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_nil_2_nil");
+  EXPECT_EQ(impl_graphs[1].GetName(), "gen_nddma_general_0_nil_2_nil_nddma");
 }

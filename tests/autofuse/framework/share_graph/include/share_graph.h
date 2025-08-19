@@ -30,6 +30,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadLogicalNotStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AddRsqrtFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr ContinuesBrcFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadBrcFusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif

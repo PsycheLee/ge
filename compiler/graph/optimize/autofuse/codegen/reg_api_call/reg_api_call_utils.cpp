@@ -3,6 +3,7 @@
 namespace {
 constexpr size_t kDmaMaxLen = 2U;
 constexpr size_t kFourAxisNum = 4U;
+constexpr size_t kFiveAxisNum = 5U;
 }  // namespace
 
 namespace codegen {
@@ -101,4 +102,63 @@ void CreateEnhanceDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor 
   CreateBaseEnhanceDmaCall(tpipe, input, output, dma_param, loop_mode_param, ss1, copy_in);
   CreateOuterFor(tpipe, repeats, ss1, ss, 0);
 }
+
+void SetNddmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, NddmaParams &nddma_param,
+                    const int64_t &tensor_id, std::stringstream &ss) {
+  nddma_param.ss_output_dims << "const int64_t output_dims_" << tensor_id << "[5] = {";
+  nddma_param.ss_output_stride << "const int64_t output_stride_" << tensor_id << "[5] = {";
+  nddma_param.ss_input_stride << "const int64_t input_stride_" << tensor_id << "[5] = {";
+  for (size_t i = 0UL; data_copy_param.repeats.size() < kFiveAxisNum && i < kFiveAxisNum - data_copy_param.repeats.size();
+       i++) {
+    if (data_copy_param.repeats.empty() && i == kFiveAxisNum - 1) {
+      nddma_param.ss_output_dims << "1";
+      nddma_param.ss_output_stride << "1";
+      nddma_param.ss_input_stride << "1";
+      break;
+    }
+    nddma_param.ss_output_dims << "1, ";
+    nddma_param.ss_output_stride << "1, ";
+    nddma_param.ss_input_stride << "1, ";
+  }
+  size_t i = data_copy_param.repeats.size() > kFiveAxisNum ? data_copy_param.repeats.size() - kFiveAxisNum : 0UL;
+  size_t j = std::min(data_copy_param.repeats.size(), kFiveAxisNum);
+  while (j > 0UL) {
+    if (j == 1UL) {
+      nddma_param.ss_output_dims << tpipe.tiler.ActualSize(data_copy_param.repeats[i]);
+      nddma_param.ss_output_stride << tpipe.tiler.Size(data_copy_param.ub_strides[i]);
+      nddma_param.ss_input_stride << tpipe.tiler.Size(data_copy_param.gm_strides[i]);
+      break;
+    }
+    nddma_param.ss_output_dims << tpipe.tiler.ActualSize(data_copy_param.repeats[i]) << ", ";
+    nddma_param.ss_output_stride << tpipe.tiler.Size(data_copy_param.ub_strides[i]) << ", ";
+    nddma_param.ss_input_stride << tpipe.tiler.Size(data_copy_param.gm_strides[i]) << ", ";
+    i++;
+    j--;
+  }
+  nddma_param.ss_output_dims << "};" << std::endl;
+  nddma_param.ss_output_stride << "};" << std::endl;
+  nddma_param.ss_input_stride << "};" << std::endl;
+  ss << nddma_param.ss_output_dims.str() << nddma_param.ss_output_stride.str() << nddma_param.ss_input_stride.str();
+}
+
+void CreateNddmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
+                     const DataCopyParams &data_copy_param, const ascir::SizeExpr &offset, std::stringstream &ss) {
+  const std::vector<ascir::SizeExpr> gm_stride(data_copy_param.gm_strides.begin(),
+                                         data_copy_param.gm_strides.end() - kFiveAxisNum);
+  const std::vector<ascir::SizeExpr> ub_stride(data_copy_param.ub_strides.begin(),
+                                         data_copy_param.ub_strides.end() - kFiveAxisNum);
+  const std::vector<ascir::SizeExpr> repeats(data_copy_param.repeats.begin(),
+    data_copy_param.repeats.end() - kFiveAxisNum);
+  const std::string gm_inner_offset = CalcInnerOffset(tpipe, gm_stride);
+  const std::string ub_inner_offset = CalcInnerOffset(tpipe, ub_stride);
+  std::stringstream ss1;
+  NddmaParams nddma_param;
+  SetNddmaParams(tpipe, data_copy_param, nddma_param, output.id, ss);
+  ss1 << "DataCopyNddma(" << output << "[" << ub_inner_offset << "], " << input << "[" << gm_offset << " + "
+      << tpipe.tiler.Size(offset) << " + " << gm_inner_offset << "], "
+      << "output_dims_" << output.id << ", " << "output_stride_" << output.id << ", " << "input_stride_" << output.id
+      << ");" << std::endl;
+  CreateOuterFor(tpipe, repeats, ss1, ss, 0UL);
+}
+
 }  // namespace codegen

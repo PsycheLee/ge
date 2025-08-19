@@ -798,4 +798,18 @@ bool ScheduleUtils::FindContinuesBroadcastNode(const ascir::NodeView &node, std:
   return true;
 }
 
+Status ScheduleUtils::RemoveNodeDst(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
+                                    const ge::InDataAnchorPtr &next_in_anchor) {
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    GE_CHECK_NOTNULL(in_anchor);
+    auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(peer_out_anchor);
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeDst(peer_out_anchor, in_anchor, next_in_anchor));
+  }
+  ge::NodeUtils::UnlinkAll(*node);
+  GE_CHECK_NOTNULL(ge::AscGraphUtils::GetComputeGraph(impl_graph));
+  ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(impl_graph), node);
+  return ge::SUCCESS;
+}
+
 }  // namespace optimize

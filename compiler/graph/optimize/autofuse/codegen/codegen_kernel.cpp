@@ -2410,7 +2410,7 @@ static bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::s
     return false;
   }
 
-  if (IsOps<Load>(node)) {
+  if (node->attr.api.compute_type == ge::ComputeType::kComputeLoad) {
     return IsLoadNodeSplitB(node, tiler, enable_cache_with_condition, is_ar, is_link_to_brc);
   }
 
@@ -3833,6 +3833,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcDatacopyRegBaseStr = {
     #include "datacopy_reg_base.h"
   };
+  const string kAscendcDatacopyNddmaRegBaseStr = {
+    #include "datacopy_nddma_reg_base.h"
+  };
   const string kAscendcIsfiniteStr = {
     #include "isfinite_str.h"
   };
@@ -3913,6 +3916,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"concat_reg_base.h", kAscendcConcatRegBaseStr},
       {"datacopy.h", kAscendcDatacopyStr},
       {"datacopy_reg_base.h", kAscendcDatacopyRegBaseStr},
+      {"datacopy_nddma_reg_base.h", kAscendcDatacopyNddmaRegBaseStr},
       {"isfinite.h", kAscendcIsfiniteStr},
       {"isnan.h", kAscendcIsnanStr},
       {"logical_not.h", kAscendcLogical_notStr},

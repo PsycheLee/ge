@@ -580,7 +580,7 @@ void BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
 static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<int64_t> &axis_ids,
                                  std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
                                  bool is_reduce_mem_reuse) {
-  if (IsOps<Load>(node) && node->GetOutNodesSize() > 1UL &&
+  if (ScheduleUtils::IsLoad(node) && node->GetOutNodesSize() > 1UL &&
       ScheduleUtils::IsAxisStrideAllZero(node->outputs[0].attr.axis, node->outputs[0].attr.strides, axis_ids)) {
     tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
     return;

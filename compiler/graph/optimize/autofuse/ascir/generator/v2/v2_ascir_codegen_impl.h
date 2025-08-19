@@ -113,6 +113,19 @@ class LoadAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 
+class NddmaAscIrCodegenImplV2 : public AscIrCodegen {
+ public:
+  virtual std::string GetApiCallName() const {
+    return "NddmaApiCall";
+  }
+  virtual std::string GetApiName() const {
+    return "DataCopyNddma";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"datacopy_nddma_reg_base.h"};
+  }
+};
+
 class BroadcastAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {

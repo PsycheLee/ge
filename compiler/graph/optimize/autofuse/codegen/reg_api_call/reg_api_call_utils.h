@@ -23,9 +23,20 @@ struct LoopModeParams {
   std::vector<std::string> loop_dst_stride = {"0", "0"};
 };
 
+struct NddmaParams {
+  std::stringstream ss_output_dims;
+  std::stringstream ss_output_stride;
+  std::stringstream ss_input_stride;
+};
+
 void CreateEnhanceDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
                           const DataCopyParams &data_copy_param, const ascir::SizeExpr &offset, std::stringstream &ss,
                           bool copy_in);
+void CreateNddmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
+                     const DataCopyParams &data_copy_param, const ascir::SizeExpr &offset, std::stringstream &ss);
+void SetNddmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, NddmaParams &nddma_param,
+                    const int64_t &tensor_id, std::stringstream &ss);
+
 }  // namespace codegen
 
 #endif
