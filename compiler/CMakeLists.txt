@@ -11,6 +11,7 @@ add_subdirectory(graphcompiler)
 add_subdirectory(plugin/engine)
 add_subdirectory(local_engine)
 add_subdirectory(offline)
+add_subdirectory(graph/eager_style)
 
 set(GRAPHENGINE_PROTO_LIST
     "${METADEF_DIR}/proto/om.proto"

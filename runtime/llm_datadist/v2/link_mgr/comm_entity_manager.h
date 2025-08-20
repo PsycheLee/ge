@@ -20,34 +20,51 @@
 
 namespace llm {
 using EntityPtr = std::shared_ptr<CommEntity>;
+
+struct CommEntityParams {
+  uint64_t comm_id;
+  uint64_t peer_cluster_id;
+  uint32_t peer_rank_id;
+  uint64_t local_cluster_id;
+  uint32_t local_rank_id;
+  bool remote_cache_accessible;
+};
+
 class CommEntityManager {
  public:
   CommEntityManager() = default;
-  virtual ~CommEntityManager() = default;
+  ~CommEntityManager() = default;
   ge::Status Initialize(bool start_service = true);
-  virtual void Finalize();
-  ge::Status CreateEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id,
-                          uint32_t local_rank_id, HcclComm comm, EntityPtr &entity_ptr);
-  virtual EntityPtr GetEntityByRemoteClusterId(const uint64_t remote_cluster_id);
+  void Finalize();
+  ge::Status CreateEntity(const CommEntityParams &entity_params, EntityPtr &entity_ptr);
+  ge::Status CreateEntity(const CommEntityParams &entity_params,
+                          const EntityCommInfo::CommParams &comm_params,
+                          EntityPtr &entity_ptr);
+  ge::Status DestroyEntity(uint64_t peer_cluster_id);
+  EntityPtr GetEntityByRemoteClusterId(const uint64_t remote_cluster_id);
   std::vector<EntityPtr> QueryEntityByCommId(uint64_t comm_id);
-  void Dump() const;
+  void Dump();
   void DeleteEntities();
-  void SetCommMemManager(CommMemManager *comm_mem_manager);
+  void SetCommMemManager(CommMemManager *comm_mem_manager_);
+  size_t GetEntitySize();
+  ge::Status RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos);
 
  private:
   void HandleCacheRequest();
   void HandleAllEntities();
-  std::unordered_map<uint64_t, EntityPtr> entity_map_{};
   std::atomic_bool running_{true};
   bool need_handle_request_ = false;
   std::thread cache_engine_thread_;
   std::unique_ptr<LlmMemPool> host_mem_pool_{};
   std::shared_ptr<AlignedPtr> host_buffer_;
-  std::mutex mutex_;
   aclrtContext rt_context_{};
   std::atomic_uint64_t entity_id_gen_{1LU};
   CommMemManager *comm_mem_manager_{};
   std::atomic_bool mgr_high_priority_flag_{false};
+  std::mutex mutex_;
+  std::unordered_map<uint64_t, EntityPtr> entity_map_{};
+  std::map<uint64_t, uint64_t> cluster_id_to_entity_id_{};
+  bool start_service_{false};
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_ENTITY_MANAGER_H_

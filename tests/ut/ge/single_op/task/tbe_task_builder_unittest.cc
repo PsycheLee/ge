@@ -27,6 +27,10 @@
 #include "faker/space_registry_faker.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "common/global_variables/diagnose_switch.h"
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#include "base/registry/op_impl_space_registry_v2_impl.h"
+#undef private
 
 using namespace std;
 using namespace ge;
@@ -169,8 +173,8 @@ void* CompileInfoCreatorSingleopMix() {
 void TestMixL2TaskBuilder(std::function<void(MixL2OpTask &)> extend_check_func = nullptr, bool dynamic_kernel = false) {
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  space_registry->op_impl_registries_.clear();
-  space_registry->merged_types_to_impl_.clear();
+  space_registry->impl_->impl_->op_impl_registries_.clear();
+  space_registry->impl_->impl_->merged_types_to_impl_.clear();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;

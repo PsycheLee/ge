@@ -15,10 +15,7 @@
 
 namespace llm {
 namespace {
-constexpr int32_t kWaitNewRequestTimeoutInMs = 5000;
 constexpr uint64_t kDefaultMetaMemSize = 2U * 1024U * 1024U;
-constexpr uint64_t kSendBufferSize = 2U * 1024U * 1024U;
-constexpr uint32_t kMaxExchangeDescSize = 16U;
 constexpr int32_t kLinkTimeout = 3000;
 constexpr int64_t kDefaultSleepTime = 1;
 constexpr uint32_t kMaxLinkNum = 512;
@@ -26,48 +23,78 @@ constexpr const char LLM_OPTION_RDMA_TRAFFIC_CLASS[] = "llm.RdmaTrafficClass";
 constexpr const char LLM_OPTION_RDMA_SERVICE_LEVEL[] = "llm.RdmaServiceLevel";
 }  // namespace
 
-ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
-                                        uint64_t total_mem_num, bool &check_unlink_flag) {
-  auto &mem_desc_vec = entity->GetMemDescs();
-  uint32_t suc_exchange_num = 0U;
-  auto &remote_mems = entity->GetRemoteMems();
-  auto &enabled_access_mem_descs = entity->GetEnabledAccessMemDescs();
-  uint32_t remote_mem_num = 0U;
-  std::vector<HcclMemDesc> tmp_remote_descs(kMaxExchangeDescSize);
-  bool send_complete = false;
-  while (!send_complete || (remote_mem_num > 0U)) {
-    CheckUnlink(req, check_unlink_flag);
-    GE_CHK_BOOL_RET_STATUS_NOLOG(!check_unlink_flag, ge::FAILED);
-    HcclMemDescs local_descs{nullptr, 0U};
-    uint32_t exchange_num = 0U;
-    if (suc_exchange_num < total_mem_num) {
-      local_descs.array = (mem_desc_vec.data() + suc_exchange_num);
-      auto un_exchange_num = static_cast<uint32_t>(total_mem_num - suc_exchange_num);
-      exchange_num = (un_exchange_num > kMaxExchangeDescSize) ? kMaxExchangeDescSize : un_exchange_num;
-      local_descs.arrayLength = static_cast<uint32_t>(exchange_num);
-    } else {
-      send_complete = true;
-    }
-    HcclMemDescs remote_descs{tmp_remote_descs.data(), 0U};
-    GELOGI("start call HcclExchangeMemDesc, remote_rank:%u", remote_rank);
-    HcclResult ret = HcclAdapter::GetInstance().HcclExchangeMemDesc(req.comm, remote_rank, &local_descs,
-                                                                    kLinkTimeout, &remote_descs, &remote_mem_num);
-    GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED,
-                           "Call HcclExchangeMemDesc failed, ret:%d", ret);
-    GELOGI("HcclExchangeMemDesc suc, local num:%u, remote num:%u", exchange_num, remote_mem_num);
-    // enable access
-    for (uint32_t i = 0U; i < remote_mem_num; ++i) {
-      HcclMemDesc *remote_desc = remote_descs.array + i;
-      HcclMem remote_mem{};
-      ret = HcclAdapter::GetInstance().HcclEnableMemAccess(req.comm, remote_desc, &remote_mem);
-      GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED,
-                             "Call HcclEnableMemAccess failed, ret:%d", ret);
-      (void)remote_mems.emplace_back(remote_mem);
-      (void)enabled_access_mem_descs.emplace_back(*remote_desc);
-      GELOGI("HcclEnableMemAccess suc, index:%u", i);
-    }
-    suc_exchange_num += exchange_num;
+static void from_json(const nlohmann::json &j, ExchangeMemInfo &e) {
+  j.at("cache_table_addr").get_to(e.cache_table_addr);
+  j.at("cache_table_size").get_to(e.cache_table_size);
+  j.at("req_addr").get_to(e.req_addr);
+  j.at("req_size").get_to(e.req_size);
+  j.at("resp_addr").get_to(e.resp_addr);
+  j.at("resp_size").get_to(e.resp_size);
+}
+
+static void to_json(nlohmann::json &j, const ExchangeMemInfo &e) {
+  j = nlohmann::json{};
+  j["cache_table_addr"] = e.cache_table_addr;
+  j["cache_table_size"] = e.cache_table_size;
+  j["req_addr"] = e.req_addr;
+  j["req_size"] = e.req_size;
+  j["resp_addr"] = e.resp_addr;
+  j["resp_size"] = e.resp_size;
+}
+
+ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, uint32_t local_rank, uint32_t remote_rank) {
+  ExchangeMemInfo local_mem_info{};
+  const auto &buffer_and_size = cache_manager_->GetCacheTableBufferAndSize();
+  local_mem_info.cache_table_addr = PtrToValue(buffer_and_size.first);
+  local_mem_info.cache_table_size = buffer_and_size.second;
+  local_mem_info.req_addr = PtrToValue(entity->GetReq());
+  local_mem_info.req_size = kDefaultMetaMemSize;
+  local_mem_info.resp_addr = PtrToValue(entity->GetResp());
+  local_mem_info.resp_size = kDefaultMetaMemSize;
+  std::string mem_info_str;
+  try {
+    nlohmann::json j = local_mem_info;
+    mem_info_str = j.dump();
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(ge::LLM_PARAM_INVALID, "Failed to dump msg to str, exception:%s", e.what());
+    return ge::LLM_PARAM_INVALID;
   }
+  HcclMemDesc local_desc{};
+  local_desc.localRank = local_rank;
+  local_desc.remoteRank = remote_rank;
+  HcclMemDesc remote_desc{};
+  GE_ASSERT_EOK(strcpy_s(local_desc.desc, HCCL_MEM_DESC_LENGTH, mem_info_str.c_str()));
+  HcclMemDescs local_descs{&local_desc, 1U};
+  HcclMemDescs remote_descs{&remote_desc, 1U};
+  uint32_t remote_mem_num = 0U;
+  GELOGI("start call HcclExchangeMemDesc, remote_rank:%u", remote_rank);
+  HcclResult ret = HcclAdapter::GetInstance().HcclExchangeMemDesc(entity->GetComm(), remote_rank, &local_descs,
+                                                                  kLinkTimeout, &remote_descs, &remote_mem_num);
+  GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED,
+                          "Call HcclExchangeMemDesc failed, ret:%d", ret);
+  GELOGI("HcclExchangeMemDesc suc, remote num:%u", remote_mem_num);
+  ExchangeMemInfo remote_mem_info{};
+  try {
+    auto j = nlohmann::json::parse(&remote_desc.desc[0]);
+    remote_mem_info = j.get<ExchangeMemInfo>();
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(ge::LLM_PARAM_INVALID, "Failed to load exchange mem info, exception:%s", e.what());
+    return ge::LLM_PARAM_INVALID;
+  }
+  std::vector<HcclMem> &remote_mems = entity->GetRemoteMems();
+  HcclMem mem{};
+  mem.type = HcclMemType::HCCL_MEM_TYPE_DEVICE;
+  mem.addr = ValueToPtr(remote_mem_info.cache_table_addr);
+  mem.size = remote_mem_info.cache_table_size;
+  remote_mems.emplace_back(mem);
+  mem.type = HcclMemType::HCCL_MEM_TYPE_HOST;
+  mem.addr = ValueToPtr(remote_mem_info.req_addr);
+  mem.size = remote_mem_info.req_size;
+  remote_mems.emplace_back(mem);
+  mem.type = HcclMemType::HCCL_MEM_TYPE_HOST;
+  mem.addr = ValueToPtr(remote_mem_info.resp_addr);
+  mem.size = remote_mem_info.resp_size;
+  remote_mems.emplace_back(mem);
   return ge::SUCCESS;
 }
 
@@ -80,87 +107,25 @@ void CommLinkManager::CheckUnlink(PrepareMemArg &req, bool &check_unlink_flag) {
   }
 }
 
-ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
-                                              bool &check_unlink_flag) {
-  // register mem for all addrs
-  auto mem_addrs = comm_mem_manager_->GetCommMemAddrs();
-  const auto transfer_buffer_and_size = entity->GetCacheAccessTable().GetDevBufferAndSize();
-  (void) mem_addrs.insert(mem_addrs.begin(),
-                          CommAddr{transfer_buffer_and_size.first, transfer_buffer_and_size.second,
-                                   HcclMemType::HCCL_MEM_TYPE_DEVICE});
-  if (!remote_cache_accessible_) {
-    // register mem for sending req/resp
-    mem_addrs.emplace_back(CommAddr{entity->GetTransferBuffer(), kSendBufferSize, HcclMemType::HCCL_MEM_TYPE_DEVICE});
-    // register mem for receiving req/resp
-    (void)mem_addrs.insert(mem_addrs.begin(),
-                           CommAddr{entity->GetResp(), kDefaultMetaMemSize, HcclMemType::HCCL_MEM_TYPE_HOST});
-    (void)mem_addrs.insert(mem_addrs.begin(),
-                           CommAddr{entity->GetReq(), kDefaultMetaMemSize, HcclMemType::HCCL_MEM_TYPE_HOST});
-  }
-  const auto &buffer_and_size = cache_manager_->GetCacheTableBufferAndSize();
-  (void) mem_addrs.insert(mem_addrs.begin(),
-                          CommAddr{buffer_and_size.first, buffer_and_size.second, HcclMemType::HCCL_MEM_TYPE_DEVICE});
-
-  auto &mem_desc_vec = entity->GetMemDescs();
-  uint64_t total_mem_num = mem_addrs.size();
-  GELOGI("PrepareMemForRank remote_rank:%u, total mem size:%zu", remote_rank, total_mem_num);
-  for (const auto &addr : mem_addrs) {
-    CheckUnlink(req, check_unlink_flag);
-    GE_CHK_BOOL_RET_STATUS_NOLOG(!check_unlink_flag, ge::FAILED);
-    HcclMemDesc mem_desc{};
-    GELOGI("HcclRegisterMem start, size:%lu, type:%d.", addr.size, static_cast<int32_t>(addr.type));
-    HcclResult ret = HcclAdapter::GetInstance().HcclRegisterMem(req.comm, remote_rank, static_cast<int>(addr.type),
-                                                                addr.addr, addr.size, &mem_desc);
-    GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS,
-                           HcclUtils::ConvertHcclErrorCode(ret, ge::LLM_LINK_FAILED),
-                           "Call HcclRegisterMem failed, ret:%d",
-                           ret);
-    mem_desc_vec.emplace_back(mem_desc);
-    GELOGI("HcclRegisterMem suc");
-  }
-  auto ret = ExchangeMem(entity, req, remote_rank, total_mem_num, check_unlink_flag);
-  GE_CHK_BOOL_RET_STATUS_NOLOG(!check_unlink_flag, ge::FAILED);
-  GE_CHK_STATUS_RET(ret);
-  GELOGI("PrepareMemForRank suc");
-  return ge::SUCCESS;
-}
-
-ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) const {
+ge::Status CommLinkManager::DestroyRes(EntityCommInfoPtr comm_ptr, std::vector<EntityPtr> &comm_entities) const {
   GELOGI("Start call DestroyRes");
   ge::Status unlink_ret = ge::SUCCESS;
   GE_CHK_BOOL_EXEC(aclrtSetCurrentContext(rt_context_) == ACL_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
   for (const auto &entity : comm_entities) {
     std::lock_guard<std::mutex> pull_lock(entity->GetPullMutex());
     std::lock_guard<std::mutex> process_lock(entity->GetProcessMutex());
-    auto &enabled_access_mem_descs = entity->GetEnabledAccessMemDescs();
-    auto &mem_descs = entity->GetMemDescs();
-    for (auto &mem_desc : mem_descs) {
-      HcclResult ret = HcclAdapter::GetInstance().HcclDeregisterMem(comm, &mem_desc);
-      GELOGI("Call HcclDeregisterMem ret:%d", ret);
-      GE_CHK_BOOL_EXEC(ret == HcclResult::HCCL_SUCCESS, unlink_ret = ge::LLM_UNLINK_FAILED);
-    }
-    for (auto &mem_desc : enabled_access_mem_descs) {
-      HcclResult ret = HcclAdapter::GetInstance().HcclDisableMemAccess(comm, &mem_desc);
-      GELOGI("Call HcclDisableMemAccess ret:%d", ret);
-      GE_CHK_BOOL_EXEC(ret == HcclResult::HCCL_SUCCESS, unlink_ret = ge::LLM_UNLINK_FAILED);
-    }
-    if (entity->GetStream() != nullptr) {
-      aclError ret = aclrtStreamAbort(entity->GetStream());
-      GELOGI("Call aclrtStreamAbort ret:%d", ret);
-      GE_CHK_BOOL_EXEC(ret == ACL_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
-      ret = aclrtDestroyStream(entity->GetStream());
-      GELOGI("Call aclrtDestroyStream ret:%d", ret);
-      GE_CHK_BOOL_EXEC(ret == ACL_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
-    }
+    auto entity_ret = entity->Finalize();
+    unlink_ret = entity_ret != ge::SUCCESS ? ge::LLM_UNLINK_FAILED : unlink_ret;
     entity->MarkEntityDestroyed();
   }
   if (remote_cache_accessible_) {
     GELOGI("Start delete entities.");
     comm_entity_manager_->DeleteEntities();
   }
-  HcclResult ret = HcclAdapter::GetInstance().HcclCommDestroy(comm);
-  GELOGI("Call HcclCommDestroy ret:%d", ret);
-  GE_CHK_BOOL_EXEC(ret == HcclResult::HCCL_SUCCESS, unlink_ret = ge::LLM_UNLINK_FAILED);
+  if (comm_ptr != nullptr) {
+    auto comm_ret = comm_ptr->Finalize();
+    unlink_ret = comm_ret != ge::SUCCESS ? ge::LLM_UNLINK_FAILED : unlink_ret;
+  }
   return unlink_ret;
 }
 
@@ -169,6 +134,20 @@ void CommLinkManager::FreeFlagGuard(PrepareMemArg &req) {
   if (comm_to_status_.find(req.comm_id) != comm_to_status_.end()) {
     comm_to_status_[req.comm_id].prepare_mem_flag.store(false);
   }
+}
+
+ge::Status CommLinkManager::PrepareComm(uint64_t comm_id,
+                                        EntityCommInfo::CommParams &comm_params,
+                                        EntityCommInfoPtr &comm_info_ptr) {
+  comm_params.mem_handles = comm_mem_manager_->GetAllRegisterMemHandles();
+  comm_info_ptr = MakeShared<EntityCommInfo>(comm_params);
+  GE_CHECK_NOTNULL(comm_info_ptr);
+  GE_CHK_STATUS_RET(comm_info_ptr->Initialize(), "Failed to init comm info");
+  std::lock_guard<std::mutex> lock(map_mutex_);
+  if (comm_to_status_.find(comm_id) != comm_to_status_.end()) {
+    comm_to_status_[comm_id].comm_ptr = comm_info_ptr;
+  }
+  return ge::SUCCESS;
 }
 
 ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
@@ -185,36 +164,42 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
   std::vector<EntityPtr> new_entities;
   std::vector<uint64_t> cluster_ids;
   std::vector<uint32_t> rank_ids;
+  std::map<uint64_t, EntityPtr> cluster2entity;
+  GE_ASSERT_RT_OK(aclrtSetCurrentContext(rt_context_));
+
+  auto local_rank_id = req.cluster2rank[cluster_id_];
   for (auto &iter : req.cluster2rank) {
     (void)cluster_ids.emplace_back(iter.first);
     (void)rank_ids.emplace_back(iter.second);
-  }
-  GEEVENT("Begin to prepare memory for clusters[%s], ranks[%s].", ToString(cluster_ids).c_str(),
-          ToString(rank_ids).c_str());
-  GE_ASSERT_RT_OK(aclrtSetCurrentContext(rt_context_));
-  auto local_rank_id = req.cluster2rank[cluster_id_];
-  for (auto &iter : req.cluster2rank) {
     if (iter.first != cluster_id_) {
       // create comm entity
       EntityPtr entity = nullptr;
-      GE_CHK_STATUS_RET(comm_entity_manager_->CreateEntity(req.comm_id, iter.first, iter.second, cluster_id_,
-                                                           local_rank_id, req.comm, entity));
+      CommEntityParams params{};
+      params.comm_id = req.comm_id;
+      params.peer_cluster_id = iter.first;
+      params.peer_rank_id = iter.second;
+      params.local_cluster_id = cluster_id_;
+      params.local_rank_id = local_rank_id;
+      params.remote_cache_accessible = remote_cache_accessible_;
+      GE_CHK_STATUS_RET(comm_entity_manager_->CreateEntity(params, entity), "Failed to create entity");
       GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::FAILED, "CreateEntity failed.");
       GELOGI("Success to create comm entity:%s", entity->GetDesc().c_str());
       entity->SetCacheManager(cache_manager_);
-      GE_CHK_STATUS_RET(entity->Initialize(remote_cache_accessible_, false));
-      // create stream
-      aclrtStream stream = nullptr;
-      GE_ASSERT_RT_OK(
-          aclrtCreateStreamWithConfig(&stream, 0, ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
-      entity->SetStream(stream);
       entity->SetContext(rt_context_);
-      // prepare mem
-      uint32_t remote_rank = iter.second;
-      auto ret = PrepareMemForRank(entity, req, remote_rank, check_unlink_flag);
-      GE_CHK_BOOL_RET_STATUS_NOLOG(!check_unlink_flag, ge::FAILED);
-      GE_CHK_STATUS_RET(ret);
-      GE_CHK_STATUS_RET(entity->SetInfo());
+      cluster2entity[iter.first] = entity;
+    }
+  }
+  EntityCommInfoPtr comm_info_ptr = nullptr;
+  GE_CHK_STATUS_RET(PrepareComm(req.comm_id, req.comm_params, comm_info_ptr), "Failed to prepare comm info");
+  GEEVENT("Begin to prepare memory for clusters[%s], ranks[%s].", ToString(cluster_ids).c_str(),
+          ToString(rank_ids).c_str());
+  for (auto &iter : req.cluster2rank) {
+    if (iter.first != cluster_id_) {
+      CheckUnlink(req, check_unlink_flag);
+      auto entity = cluster2entity[iter.first];
+      entity->SetEntityCommInfo(comm_info_ptr);
+      GE_CHK_STATUS_RET(ExchangeMem(entity, local_rank_id, iter.second), "Failed to exchange mem");
+      GE_CHK_STATUS_RET(entity->SetInfo(), "Failed to set entity info");
       (void)new_entities.emplace_back(entity);
     }
   }
@@ -249,18 +234,14 @@ void CommLinkManager::Finalize() {
     Unlink(comm_id);
   }
   thread_pool_.Destroy();
-  if (device_id_ != -1) {
-    (void)aclrtResetDevice(device_id_);
-  }
 }
 
-ge::Status CommLinkManager::Initialize(int32_t device_id, const std::map<ge::AscendString, ge::AscendString> &options) {
-  GE_ASSERT_RT_OK(aclrtSetDevice(device_id));
-  device_id_ = device_id;
-  GE_ASSERT_RT_OK(aclrtGetCurrentContext(&rt_context_));
+ge::Status CommLinkManager::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
+  GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
   const auto it = options.find(LLM_OPTION_RDMA_TRAFFIC_CLASS);
   if (it != options.end()) {
-    GE_CHK_STATUS_RET(LLMUtils::ToNumber(it->second.GetString(), rdmaTrafficClass_), "llm.RdmaTrafficClass is invalid, value = %s",
+    GE_CHK_STATUS_RET(LLMUtils::ToNumber(it->second.GetString(), rdmaTrafficClass_),
+                      "llm.RdmaTrafficClass is invalid, value = %s",
                       it->second.GetString());
     hasTrafficClass_ = true;
   }
@@ -271,6 +252,10 @@ ge::Status CommLinkManager::Initialize(int32_t device_id, const std::map<ge::Asc
     hasServiceLevel_ = true;
   }
   return ge::SUCCESS;
+}
+
+uint64_t CommLinkManager::GenerateCommId() {
+  return comm_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
 }
 
 ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint64_t, uint32_t> &cluster2rank,
@@ -291,7 +276,6 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
   auto local_rank = cluster2rank.at(cluster_id_);
   GE_CHK_BOOL_RET_STATUS(aclrtSetCurrentContext(rt_context_) == ACL_ERROR_NONE, ge::LLM_UNLINK_FAILED,
                          "Set runtime context failed.");
-  HcclComm comm;
   HcclCommConfig config{};
   HcclAdapter::GetInstance().HcclCommConfigInit(&config);
   GE_ASSERT_EOK(strcpy_s(config.hcclCommName, COMM_NAME_MAX_LENGTH, cluster_name.data()));
@@ -303,21 +287,19 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
     GELOGI("Set rdma service level to %u.", rdmaServiceLevel_);
     config.hcclRdmaServiceLevel = rdmaServiceLevel_;
   }
-  // 1. call InitComm, sync interface
-  HcclResult ret =
-      HcclAdapter::GetInstance().HcclCommInitClusterInfoMemConfig(rank_table.c_str(), local_rank, &config, &comm);
-  GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED,
-                         "Call HcclCommInitClusterInfoMem failed, ret:%d", ret);
-  // 2. push PrepareMemArg
-  comm_id = comm_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
+  comm_id = GenerateCommId();
+  EntityCommInfo::CommParams comm_params{};
+  comm_params.rank_id = local_rank;
+  comm_params.comm_config = config;
+  comm_params.rank_table = rank_table;
+  comm_params.timeout = kLinkTimeout;
   {
     std::lock_guard<std::mutex> map_lock(map_mutex_);
     auto &comm_status = comm_to_status_[comm_id];
-    comm_status.comm = comm;
     comm_status.unlink_flag.store(false);
     comm_status.prepare_mem_flag.store(false);
     comm_status.status = RegisterMemoryStatus::PREPARING;
-    PrepareMemArg prepare_mem_arg{comm_id, comm, cluster2rank};
+    PrepareMemArg prepare_mem_arg{comm_id, comm_params, cluster2rank};
     auto fut = thread_pool_.commit(&CommLinkManager::PrepareMemTask, this, prepare_mem_arg);
     comm_status.task_fut = std::move(fut);
   }
@@ -335,7 +317,7 @@ ge::Status CommLinkManager::Unlink(uint64_t comm_id) {
     GE_CHK_BOOL_RET_STATUS(iter != comm_to_status_.end(), ge::LLM_NOT_YET_LINK, "Comm:%lu is not yet link.", comm_id);
     iter->second.unlink_flag.store(true);
   }
-  GELOGI("Start unlink");
+  GELOGI("Start unlink, comm_id:%lu", comm_id);
   while (true) {
     {
       std::lock_guard<std::mutex> map_lock(map_mutex_);
@@ -344,7 +326,7 @@ ge::Status CommLinkManager::Unlink(uint64_t comm_id) {
       if (!comm_status.prepare_mem_flag.load()) {
         GELOGI("Can unlink now.");
         std::vector<EntityPtr> entities = comm_entity_manager_->QueryEntityByCommId(comm_id);
-        ret = DestroyRes(comm_status.comm, entities);
+        ret = DestroyRes(comm_status.comm_ptr, entities);
         break;
       }
     }
@@ -374,34 +356,6 @@ ge::Status CommLinkManager::QueryRegisterMemStatus(uint64_t comm_id, RegisterMem
     ret = ge::SUCCESS;
   }
   return ret;
-}
-
-ge::Status CommLinkManager::RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos) {
-  std::lock_guard<std::mutex> map_lock(map_mutex_);
-  std::vector<HcclComm> comms;
-  for (auto &comm_to_status : comm_to_status_) {
-    comms.emplace_back(comm_to_status.second.comm);
-  }
-  GE_CHK_BOOL_RET_STATUS(!comms.empty(), ge::LLM_NOT_YET_LINK, "No comm link yet");
-
-  std::vector<HcclMem> hccl_mems;
-  for (const auto &mem_info : mem_infos) {
-    HcclMem hccl_mem = {};
-    hccl_mem.type = static_cast<HcclMemType>(mem_info.mem_type);
-    hccl_mem.addr = ValueToPtr(mem_info.addr);
-    hccl_mem.size = mem_info.size;
-    hccl_mems.emplace_back(hccl_mem);
-  }
-  const auto start = std::chrono::steady_clock::now();
-  auto ret = HcclAdapter::GetInstance().HcclRemapRegisteredMemory(&comms[0], &hccl_mems[0],
-      comms.size(), hccl_mems.size());
-  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED,
-                         "Failed to invoke HcclRemapRegisteredMemory, ret = %d",
-                         static_cast<int32_t>(ret));
-  const auto end = std::chrono::steady_clock::now();
-  const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-  GELOGI("RemapRegisteredMemory success, mem info size = %zu, cost = %ld us.", mem_infos.size(), cost);
-  return ge::SUCCESS;
 }
 
 void CommLinkManager::SetCommEntityManager(CommEntityManager *comm_entity_manager) {

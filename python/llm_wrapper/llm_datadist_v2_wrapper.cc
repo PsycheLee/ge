@@ -9,26 +9,19 @@
 
 #include "llm_datadist_v2_wrapper.h"
 #include "llm_datadist/llm_datadist.h"
-#include "llm_datadist_v3.h"
 #include "common/plugin/ge_util.h"
 #include "framework/common/util.h"
 
 namespace py = pybind11;
 
 namespace llm {
-std::unique_ptr<LLMDataDistBase> LLMDataDistV2Wrapper::llm_data_dist;
+std::unique_ptr<LLMDataDistV2> LLMDataDistV2Wrapper::llm_data_dist;
 
 namespace {}  // namespace
 
 ge::Status LLMDataDistV2Wrapper::Init(uint64_t cluster_id, const std::map<std::string, std::string> &options) {
   GE_CHK_BOOL_RET_STATUS(llm_data_dist == nullptr, ge::FAILED, "Repeat Init");
-  const auto &it = options.find(llm_datadist::OPTION_LOCAL_COMM_RES);
-  std::unique_ptr<LLMDataDistBase> instance = nullptr;
-  if (it != options.cend()) {
-    instance = ge::MakeUnique<LLMDataDistV3>(cluster_id);
-  } else {
-    instance = ge::MakeUnique<LLMDataDistV2>(cluster_id);
-  }
+  std::unique_ptr<LLMDataDistV2> instance = MakeUnique<LLMDataDistV2>(cluster_id);
   GE_CHECK_NOTNULL(instance);
 
   std::map<ge::AscendString, ge::AscendString> engine_options;

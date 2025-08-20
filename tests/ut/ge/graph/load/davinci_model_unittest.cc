@@ -3915,7 +3915,6 @@ TEST_F(UtestDavinciModel, init_with_core_num_setting) {
   DavinciModel model(0, nullptr);
 
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
-
   GeModelPtr ge_model = MakeShared<GeModel>();
   model.ge_model_ = ge_model;
   ge_model->SetGraph(graph);
@@ -3924,22 +3923,61 @@ TEST_F(UtestDavinciModel, init_with_core_num_setting) {
 
   GeTensorDesc tensor(GeShape(), FORMAT_ND, DT_INT32);
   TensorUtils::SetSize(tensor, 64);
-  OpDescPtr op_ = CreateOpDesc("ffts_plus_fun", "ssss");
 
+  OpDescPtr op_ = CreateOpDesc("ffts_plus_fun", "ssss");
   (void)ge::AttrUtils::SetStr(op_, "_op_aicore_num", "5");
   (void)ge::AttrUtils::SetStr(op_, "_op_vectorcore_num", "10");
-
   NodePtr node = graph->AddNode(op_);  // op_index = 0
+  void *platform_infos_addr_5_10_1{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr_5_10_1, node), SUCCESS);
+  void *platform_infos_addr_null_5_10_2{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr_null_5_10_2, node), SUCCESS);
 
-  // model.is_platform_infos_launched_ = false;
-  void *platform_infos_addr{nullptr};
-  model.LaunchPlatformInfos(platform_infos_addr, node);
-  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr, node), SUCCESS);
-  // EXPECT_EQ(model.is_platform_infos_launched_, true);
-  void *platform_infos_addr1{nullptr};
-  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr1, node), SUCCESS);
-  // EXPECT_EQ(model.is_platform_infos_launched_, true);
-  EXPECT_EQ(platform_infos_addr, platform_infos_addr1);
+  OpDescPtr op2_ = CreateOpDesc("ffts_plus_fun", "ssss");
+  (void)ge::AttrUtils::SetStr(op2_, "_op_aicore_num", "6");
+  (void)ge::AttrUtils::SetStr(op2_, "_op_vectorcore_num", "12");
+  NodePtr node2 = graph->AddNode(op2_);
+  void *platform_infos_addr_6_12_1{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr_6_12_1, node2), SUCCESS);
+  OpDescPtr op3_ = CreateOpDesc("ffts_plus_fun", "ssss");
+  (void)ge::AttrUtils::SetStr(op3_, "_op_aicore_num", "6");
+  (void)ge::AttrUtils::SetStr(op3_, "_op_vectorcore_num", "12");
+  NodePtr node3 = graph->AddNode(op3_);
+  void *platform_infos_addr_6_12_2{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr_6_12_2, node3), SUCCESS);
+
+  OpDescPtr op4_ = CreateOpDesc("ffts_plus_fun", "ssss");
+  NodePtr node4 = graph->AddNode(op4_);
+  void *platform_infos_global_1{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_global_1, node4), SUCCESS);
+  OpDescPtr op5_ = CreateOpDesc("ffts_plus_fun", "ssss");
+  NodePtr node5 = graph->AddNode(op5_);
+  void *platform_infos_global_2{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_global_2, node5), SUCCESS);
+
+  OpDescPtr op6_ = CreateOpDesc("ffts_plus_fun", "ssss");
+  (void)ge::AttrUtils::SetStr(op6_, "_op_vectorcore_num", "12");
+  NodePtr node6 = graph->AddNode(op6_);
+  void *platform_infos_addr_null_12_1{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr_null_12_1, node6), SUCCESS);
+  OpDescPtr op7_ = CreateOpDesc("ffts_plus_fun", "ssss");
+  (void)ge::AttrUtils::SetStr(op7_, "_op_vectorcore_num", "12");
+  NodePtr node7 = graph->AddNode(op7_);
+  void *platform_infos_addr_null_12_2{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr_null_12_2, node7), SUCCESS);
+
+  EXPECT_EQ(platform_infos_addr_5_10_1, platform_infos_addr_null_5_10_2);
+  EXPECT_EQ(platform_infos_addr_6_12_1, platform_infos_addr_6_12_2);
+  EXPECT_EQ(platform_infos_global_1, platform_infos_global_2);
+  EXPECT_EQ(platform_infos_addr_null_12_1, platform_infos_addr_null_12_2);
+
+  EXPECT_NE(platform_infos_addr_5_10_1, platform_infos_addr_6_12_1);
+  EXPECT_NE(platform_infos_addr_5_10_1, platform_infos_global_1);
+  EXPECT_NE(platform_infos_addr_5_10_1, platform_infos_addr_null_12_1);
+  EXPECT_NE(platform_infos_addr_6_12_1, platform_infos_global_1);
+  EXPECT_NE(platform_infos_addr_6_12_1, platform_infos_addr_null_12_1);
+  EXPECT_NE(platform_infos_global_1, platform_infos_addr_null_12_1);
+
   dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
 

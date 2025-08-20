@@ -9,39 +9,142 @@
 
 #include "comm_mem_manager.h"
 #include "common/def_types.h"
+#include "hccl/hccl_adapter.h"
 
 namespace llm {
+GlobalMemManager &GlobalMemManager::GetInstance() {
+  static GlobalMemManager instance;
+  return instance;
+}
+
+ge::Status GlobalMemManager::RegisterMem(void *addr, uint64_t size, HcclMemType type, void *&handle) {
+  HcclMem hccl_mem = {};
+  hccl_mem.type = type;
+  hccl_mem.addr = addr;
+  hccl_mem.size = size;
+  auto ret = HcclAdapter::GetInstance().HcclRegisterGlobalMem(&hccl_mem, &handle);
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclRegisterGlobalMem, ret = %d",
+                         static_cast<int32_t>(ret));
+  GELOGI("Register global mem success, addr:%p, size:%lu, type:%d, handle:%p",
+         addr, size, static_cast<int32_t>(type), handle);
+
+  std::lock_guard<std::mutex> lock(mutex_);
+  handles_.emplace(handle);
+  return ge::SUCCESS;
+}
+
+ge::Status GlobalMemManager::UnregisterMem(void *handle) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = handles_.find(handle);
+  if (it == handles_.end()) {
+    GELOGW("Failed to find register cache mem, handle = %p", handle);
+    return ge::SUCCESS;
+  }
+  auto ret = HcclAdapter::GetInstance().HcclDeregisterGlobalMem(handle);
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclDeregisterGlobalMem, ret = %d",
+                         static_cast<int32_t>(ret));
+  handles_.erase(handle);
+  GELOGI("Unregister global mem handle success, handle:%p", handle);
+  return ge::SUCCESS;
+}
+
+vector<void *> GlobalMemManager::GetAllRegisterMemHandles() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return vector<void *>(handles_.begin(), handles_.end());
+}
+
 void CommMemManager::Finalize() {
-  comm_mem_addrs_.clear();
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (auto handle : comm_register_mem_handles_) {
+    HcclAdapter::GetInstance().HcclDeregisterGlobalMem(handle);
+  }
+  comm_register_mem_handles_.clear();
+
+  for (const auto &it : cache_id_to_mem_handles_) {
+    for (auto handle : it.second) {
+      HcclAdapter::GetInstance().HcclDeregisterGlobalMem(handle);
+    }
+  }
+  cache_id_to_mem_handles_.clear();
   return;
 }
 
 ge::Status CommMemManager::RegisterCommMemAddr(void *addr, uint64_t size, HcclMemType type) {
-  (void)comm_mem_addrs_.emplace_back(CommAddr{addr, size, type});
+  HcclMem hccl_mem = {};
+  hccl_mem.type = type;
+  hccl_mem.addr = addr;
+  hccl_mem.size = size;
+  void *mem_handle = nullptr;
+  auto ret = HcclAdapter::GetInstance().HcclRegisterGlobalMem(&hccl_mem, &mem_handle);
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclRegisterGlobalMem, ret = %d",
+                         static_cast<int32_t>(ret));
+  GELOGI("Register global mem success, addr:%p, size:%lu, type:%d, handle:%p",
+         addr, size, static_cast<int32_t>(type), mem_handle);
+
+  std::lock_guard<std::mutex> lock(mutex_);
+  comm_register_mem_handles_.emplace_back(mem_handle);
   return ge::SUCCESS;
 }
 
-const vector<CommAddr> &CommMemManager::GetCommMemAddrs() const {
-  return comm_mem_addrs_;
-}
-
 ge::Status CommMemManager::RegisterCacheMem(int64_t cache_id,
-                                            const CacheDesc &cache_desc,
-                                            const std::vector<uintptr_t> &addrs,
-                                            int64_t tensor_size) {
-  (void)cache_id;
+                                           const CacheDesc &cache_desc,
+                                           const std::vector<uintptr_t> &addrs,
+                                           int64_t tensor_size) {
   if (!cache_desc.remote_accessible) {
     GELOGI("No need to register mem, remote_accessible is false");
     return ge::SUCCESS;
   }
 
+  std::vector<void *> mem_handles;
   for (const auto &addr : addrs) {
     GE_CHK_BOOL_RET_STATUS(addr != 0U, ge::LLM_PARAM_INVALID, "The addr of cache can not be zero.");
     void *mem_ptr = ValueToPtr(addr);
     HcclMemType mem_type = (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE))
                             ? HcclMemType::HCCL_MEM_TYPE_DEVICE : HcclMemType::HCCL_MEM_TYPE_HOST;
-    GE_CHK_STATUS_RET(RegisterCommMemAddr(mem_ptr, tensor_size, mem_type));
+    HcclMem hccl_mem = {};
+    hccl_mem.type = mem_type;
+    hccl_mem.addr = mem_ptr;
+    hccl_mem.size = tensor_size;
+    void *mem_handle = nullptr;
+    auto ret = HcclAdapter::GetInstance().HcclRegisterGlobalMem(&hccl_mem, &mem_handle);
+    GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclRegisterGlobalMem, ret = %d",
+                           static_cast<int32_t>(ret));
+    mem_handles.emplace_back(mem_handle);
+    GELOGI("Register global mem[%p] success, size:%ld, placement:%u, handle:%p, cache_id:%ld",
+           mem_ptr, tensor_size, cache_desc.placement, mem_handle, cache_id);
   }
+  std::lock_guard<std::mutex> lock(mutex_);
+  cache_id_to_mem_handles_[cache_id] = std::move(mem_handles);
   return ge::SUCCESS;
+}
+
+ge::Status CommMemManager::UnregisterCacheMem(int64_t cache_id) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = cache_id_to_mem_handles_.find(cache_id);
+  if (it == cache_id_to_mem_handles_.end()) {
+    GELOGW("Failed to find register cache mem, cache_id = %ld", cache_id);
+    return ge::SUCCESS;
+  }
+
+  for (auto handle : it->second) {
+    auto ret = HcclAdapter::GetInstance().HcclDeregisterGlobalMem(handle);
+    GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclDeregisterGlobalMem, ret = %d",
+                           static_cast<int32_t>(ret));
+    GELOGI("Unregister global mem handle success, handle:%p, cache_id:%ld",
+           handle, cache_id);
+  }
+  cache_id_to_mem_handles_.erase(it);
+  GELOGI("Unregister cache:[%ld] addrs end", cache_id);
+  return ge::SUCCESS;
+}
+
+vector<void *> CommMemManager::GetAllRegisterMemHandles() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  std::vector<void *> register_mem_handles = comm_register_mem_handles_;
+  for (const auto &it : cache_id_to_mem_handles_) {
+    register_mem_handles.insert(register_mem_handles.cend(), it.second.cbegin(), it.second.cend());
+  }
+  GELOGI("Get all registered mem handles, size:%zu", register_mem_handles.size());
+  return register_mem_handles;
 }
 }  // namespace llm

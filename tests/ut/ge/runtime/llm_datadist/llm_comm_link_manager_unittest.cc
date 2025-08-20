@@ -20,46 +20,17 @@ using namespace ge;
 
 namespace llm {
 namespace {
-HcclResult HcclRegisterMemLongTime(HcclComm comm, uint32_t remoteRank, int type, void *addr, uint64_t size,
-                            HcclMemDesc *desc) {
-  std::this_thread::sleep_for(std::chrono::milliseconds(100));
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclRegisterMemFail(HcclComm comm, uint32_t remoteRank, int type, void *addr, uint64_t size,
-                               HcclMemDesc *desc) {
+HcclResult HcclCommBindMemFail(HcclComm comm, void **memHandle) {
   return HcclResult::HCCL_E_DRV;
 }
 
 HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
                                 HcclMemDescs *remote, uint32_t *actualNum) {
+  for (uint32_t i = 0U; i < local->arrayLength; ++i) {
+    strcpy(remote->array[i].desc, local->array[i].desc);
+  }
   *actualNum = local->arrayLength;
   remote->arrayLength = local->arrayLength;
-  remote->array = local->array;
-  return HcclResult::HCCL_SUCCESS;
-}
-int times = 0;
-HcclMemDesc remote_array[16];
-HcclResult HcclExchangeMemDescMemNumNotSame(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
-                                            HcclMemDescs *remote, uint32_t *actualNum) {
-  if (times < 2) {
-    *actualNum = 16;
-    remote->arrayLength = 16;
-    remote->array = remote_array;
-  } else if (times == 2) {
-    *actualNum = 3;
-    remote->arrayLength = 3;
-    remote->array = remote_array;
-  } else {
-    *actualNum = 0;
-    remote->arrayLength = 0;
-  }
-  times++;
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem) {
-  remoteMem->addr = reinterpret_cast<void *>(0x8001);
-  remoteMem->size = 2U * 1024U * 1024U;
-  remoteMem->type = HCCL_MEM_TYPE_HOST;
   return HcclResult::HCCL_SUCCESS;
 }
 
@@ -78,11 +49,7 @@ class MockMmpa : public MmpaStubApiGe {
   void *DlSym(void *handle, const char *func_name) override {
     static const std::map<std::string, void*> func_map = {
         {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMemConfig)},
-        {"HcclRegisterMem",                  reinterpret_cast<void*>(&HcclRegisterMem)},
-        {"HcclDeregisterMem",                reinterpret_cast<void*>(&HcclDeregisterMem)},
         {"HcclExchangeMemDesc",              reinterpret_cast<void*>(&HcclExchangeMemDesc1)},
-        {"HcclEnableMemAccess",              reinterpret_cast<void*>(&HcclEnableMemAccess1)},
-        {"HcclDisableMemAccess",             reinterpret_cast<void*>(&HcclDisableMemAccess)},
         {"HcclCommDestroy",                  reinterpret_cast<void*>(&HcclCommDestroy)},
         {"HcclBatchPut",                     reinterpret_cast<void*>(&HcclBatchPut)},
         {"HcclBatchGet",                     reinterpret_cast<void*>(&HcclBatchGet1)},
@@ -106,7 +73,7 @@ class MockMmpa : public MmpaStubApiGe {
     return 0;
   }
 };
-class MockMmpaRegisterMemFail : public MmpaStubApiGe {
+class MockMmpaCommBindMemFail : public MmpaStubApiGe {
  public:
   void *DlOpen(const char *file_name, int32_t mode) override {
     return reinterpret_cast<void *>(mock_handle);
@@ -114,18 +81,14 @@ class MockMmpaRegisterMemFail : public MmpaStubApiGe {
   void *DlSym(void *handle, const char *func_name) override {
     static const std::map<std::string, void*> func_map = {
         {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMemConfig)},
-        {"HcclRegisterMem",                  reinterpret_cast<void*>(&HcclRegisterMemFail)},
-        {"HcclDeregisterMem",                reinterpret_cast<void*>(&HcclDeregisterMem)},
         {"HcclExchangeMemDesc",              reinterpret_cast<void*>(&HcclExchangeMemDesc1)},
-        {"HcclEnableMemAccess",              reinterpret_cast<void*>(&HcclEnableMemAccess1)},
-        {"HcclDisableMemAccess",             reinterpret_cast<void*>(&HcclDisableMemAccess)},
         {"HcclCommDestroy",                  reinterpret_cast<void*>(&HcclCommDestroy)},
         {"HcclBatchPut",                     reinterpret_cast<void*>(&HcclBatchPut)},
         {"HcclBatchGet",                     reinterpret_cast<void*>(&HcclBatchGet1)},
         {"HcclRemapRegistedMemory",          reinterpret_cast<void*>(&HcclRemapRegistedMemory)},
         {"HcclRegisterGlobalMem",            reinterpret_cast<void*>(&HcclRegisterGlobalMem)},
         {"HcclDeregisterGlobalMem",          reinterpret_cast<void*>(&HcclDeregisterGlobalMem)},
-        {"HcclCommBindMem",                  reinterpret_cast<void*>(&HcclCommBindMem)},
+        {"HcclCommBindMem",                  reinterpret_cast<void*>(&HcclCommBindMemFail)},
         {"HcclCommUnbindMem",                reinterpret_cast<void*>(&HcclCommUnbindMem)},
         {"HcclCommPrepare",                  reinterpret_cast<void*>(&HcclCommPrepare)},
     };
@@ -141,44 +104,7 @@ class MockMmpaRegisterMemFail : public MmpaStubApiGe {
     return 0;
   }
 };
-class MockMmpaMemNumNotSame : public MmpaStubApiGe {
- public:
-  void *DlOpen(const char *file_name, int32_t mode) override {
-    return reinterpret_cast<void *>(mock_handle);
-  }
 
-  void *DlSym(void *handle, const char *func_name) override {
-    // 静态初始化函数指针映射表
-    static const std::map<std::string, void*> func_map = {
-        {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMemConfig)},
-        {"HcclRegisterMem",                  reinterpret_cast<void*>(&HcclRegisterMem)},
-        {"HcclDeregisterMem",                reinterpret_cast<void*>(&HcclDeregisterMem)},
-        {"HcclExchangeMemDesc",              reinterpret_cast<void*>(&HcclExchangeMemDescMemNumNotSame)},
-        {"HcclEnableMemAccess",              reinterpret_cast<void*>(&HcclEnableMemAccess1)},
-        {"HcclDisableMemAccess",             reinterpret_cast<void*>(&HcclDisableMemAccess)},
-        {"HcclCommDestroy",                  reinterpret_cast<void*>(&HcclCommDestroy)},
-        {"HcclBatchPut",                     reinterpret_cast<void*>(&HcclBatchPut)},
-        {"HcclBatchGet",                     reinterpret_cast<void*>(&HcclBatchGet1)},
-        {"HcclRemapRegistedMemory",          reinterpret_cast<void*>(&HcclRemapRegistedMemory)},
-        {"HcclRegisterGlobalMem",            reinterpret_cast<void*>(&HcclRegisterGlobalMem)},
-        {"HcclDeregisterGlobalMem",          reinterpret_cast<void*>(&HcclDeregisterGlobalMem)},
-        {"HcclCommBindMem",                  reinterpret_cast<void*>(&HcclCommBindMem)},
-        {"HcclCommUnbindMem",                reinterpret_cast<void*>(&HcclCommUnbindMem)},
-        {"HcclCommPrepare",                  reinterpret_cast<void*>(&HcclCommPrepare)},
-    };
-    auto it = func_map.find(func_name);
-    if (it != func_map.end()) {
-      GELOGI("%s addr: %lu", func_name,
-              static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
-      return it->second;
-    }
-    return nullptr;
-  }
-
-  int32_t DlClose(void *handle) override {
-    return 0;
-  }
-};
 class MockMmpaLongTimeRegister : public MmpaStubApiGe {
  public:
   void *DlOpen(const char *file_name, int32_t mode) override {
@@ -188,11 +114,7 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
   void *DlSym(void *handle, const char *func_name) override {
     static const std::map<std::string, void*> func_map = {
         {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMemConfig)},
-        {"HcclRegisterMem",                  reinterpret_cast<void*>(&HcclRegisterMemLongTime)},
-        {"HcclDeregisterMem",                reinterpret_cast<void*>(&HcclDeregisterMem)},
         {"HcclExchangeMemDesc",              reinterpret_cast<void*>(&HcclExchangeMemDesc1)},
-        {"HcclEnableMemAccess",              reinterpret_cast<void*>(&HcclEnableMemAccess1)},
-        {"HcclDisableMemAccess",             reinterpret_cast<void*>(&HcclDisableMemAccess)},
         {"HcclCommDestroy",                  reinterpret_cast<void*>(&HcclCommDestroy)},
         {"HcclBatchPut",                     reinterpret_cast<void*>(&HcclBatchPut)},
         {"HcclBatchGet",                     reinterpret_cast<void*>(&HcclBatchGet1)},
@@ -227,7 +149,7 @@ class LLMCommLinkManagerUTest : public ::testing::Test {
 };
 
 TEST_F(LLMCommLinkManagerUTest, LINK_REGISTER_FAILED_AND_NOUNLINK) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRegisterMemFail>());
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaCommBindMemFail>());
   LLMDataDistV2 llm_datadist(1U);
   std::map<ge::AscendString, ge::AscendString> options{};
   options["llm.Role"] = "Decoder";
@@ -253,7 +175,7 @@ TEST_F(LLMCommLinkManagerUTest, LINK_REGISTER_FAILED_AND_NOUNLINK) {
   uint64_t comm_id;
   std::string cluster_name = "link";
   EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
-  std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
   RegisterMemoryStatus status;
   EXPECT_EQ(llm_datadist.QueryRegisterMemStatus(comm_id, status), ge::SUCCESS);
   EXPECT_EQ(status, RegisterMemoryStatus::FAILED);
@@ -281,43 +203,6 @@ TEST_F(LLMCommLinkManagerUTest, LinkAndUnlinkSuc) {
   cache_key.req_id = UINT64_MAX;
   cache_keys.emplace_back(cache_key);
   EXPECT_EQ(llm_datadist.RegisterCache(cache_desc, cache, cache_keys), ge::SUCCESS);
-
-  std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
-  std::string rank_table;
-  uint64_t comm_id;
-  std::string cluster_name = "link";
-  EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
-  std::this_thread::sleep_for(std::chrono::milliseconds(10));
-  RegisterMemoryStatus status;
-  EXPECT_EQ(llm_datadist.QueryRegisterMemStatus(comm_id, status), ge::SUCCESS);
-  EXPECT_EQ(status, RegisterMemoryStatus::OK);
-  EXPECT_EQ(llm_datadist.Unlink(comm_id), ge::SUCCESS);
-  llm_datadist.LLMDataDistFinalize();
-}
-
-TEST_F(LLMCommLinkManagerUTest, LinkWhenMemNumNotSame) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaMemNumNotSame>());
-  LLMDataDistV2 llm_datadist(1U);
-  std::map<ge::AscendString, ge::AscendString> options{};
-  options["llm.Role"] = "Decoder";
-  EXPECT_EQ(llm_datadist.LLMDataDistInitialize(options), ge::SUCCESS);
-
-  CacheDesc cache_desc{};
-  cache_desc.num_tensors = 1U;
-  cache_desc.data_type = ge::DT_FLOAT;
-  cache_desc.shape = {2, 3};
-  cache_desc.placement = 1U;
-  Cache cache{};
-  (void)cache.per_device_tensor_addrs.emplace_back(std::vector<uint64_t>{0x8001U});
-  std::vector<CacheKey> cache_keys = {};
-  CacheKey cache_key{};
-  cache_key.is_allocate_blocks = true;
-  cache_key.model_id = 0;
-  cache_key.req_id = UINT64_MAX;
-  cache_keys.emplace_back(cache_key);
-  for (int i = 0; i < 16; ++i) {
-    EXPECT_EQ(llm_datadist.RegisterCache(cache_desc, cache, cache_keys), ge::SUCCESS);
-  }
 
   std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
   std::string rank_table;
@@ -444,7 +329,7 @@ TEST_F(LLMCommLinkManagerUTest, LinkMultipleComm) {
 
   RegisterMemoryStatus status2;
   EXPECT_EQ(llm_datadist.QueryRegisterMemStatus(comm_id2, status2), ge::SUCCESS);
-  EXPECT_EQ(status, RegisterMemoryStatus::OK);
+  EXPECT_EQ(status2, RegisterMemoryStatus::OK);
 
   llm_datadist.LLMDataDistFinalize();
   dlog_setlevel(0, 3, 0);
@@ -462,6 +347,10 @@ TEST_F(LLMCommLinkManagerUTest, RemapRegisteredMemorySuc) {
   uint64_t comm_id;
   std::string cluster_name = "link";
   EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
+  std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  RegisterMemoryStatus status;
+  EXPECT_EQ(llm_datadist.QueryRegisterMemStatus(comm_id, status), ge::SUCCESS);
+  EXPECT_EQ(status, RegisterMemoryStatus::OK);
 
   LLMMemInfo mem_info{};
   EXPECT_EQ(llm_datadist.RemapRegisteredMemory({mem_info}), ge::SUCCESS);

@@ -223,6 +223,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             metadef_wrapper
                                             ut_libge_kernel_utest
                                             ut_jit_execution
+                                            ut_eager_style_builder
                                             ut_libge_common_utest
                                             graphtuner_executor
                                             st_fast_runtime2_test
@@ -245,6 +246,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         autofuse_test
                                         ut_libge_kernel_utest
                                         ut_jit_execution
+                                        ut_eager_style_builder
                                         ut_libge_common_utest
                                         graphtuner_executor)
     elseif(ENABLE_PYTHON_ST)
@@ -274,7 +276,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_llm_datadist_utest
                                             ut_fast_runtime2_test
                                             ut_parser
-                                            ut_jit_execution)
+                                            ut_jit_execution
+                                            ut_eager_style_builder)
         else()
             add_dependencies(select_targets ut_libgraph
                                             ut_libge_multiparts_utest
@@ -285,6 +288,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_libge_label_maker_utest
                                             ut_libge_common_utest
                                             ut_jit_execution
+                                            ut_eager_style_builder
                                             graphtuner_executor
                                             ut_sc_check)
         endif()
@@ -494,6 +498,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         slice
                         llm_engine
                         llm_datadist
+                        eager_style_graph_builder_base_static
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             RUNTIME DESTINATION ${ARCH_LINX_PATH}/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL

@@ -28,17 +28,8 @@ class HcclApiStub {
   virtual ~HcclApiStub() = default;
   static HcclApiStub &GetInstance();
 
-  virtual HcclResult HcclRegisterMem(HcclComm comm,
-                                     uint32_t remoteRank,
-                                     int type,
-                                     void *addr,
-                                     uint64_t size,
-                                     HcclMemDesc *desc);
-  virtual HcclResult HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc);
   virtual HcclResult HcclExchangeMemDesc(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
                                          HcclMemDescs *remote, uint32_t *actualNum);
-  virtual HcclResult HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem);
-  virtual HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc);
   virtual HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclCommConfig *config,
                                                 HcclComm *comm);
   virtual HcclResult HcclCommDestroy(HcclComm comm);
@@ -90,26 +81,9 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
   }
 
  private:
-  static HcclResult HcclRegisterMem(HcclComm comm,
-                                    uint32_t remoteRank,
-                                    int type,
-                                    void *addr,
-                                    uint64_t size,
-                                    HcclMemDesc *desc) {
-    return HcclApiStub::GetInstance().HcclRegisterMem(comm, remoteRank, type, addr, size, desc);
-  }
-  static HcclResult HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc) {
-    return HcclApiStub::GetInstance().HcclDeregisterMem(comm, desc);
-  }
   static HcclResult HcclExchangeMemDesc(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
                                         HcclMemDescs *remote, uint32_t *actualNum) {
     return HcclApiStub::GetInstance().HcclExchangeMemDesc(comm, remoteRank, local, timeout, remote, actualNum);
-  }
-  static HcclResult HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem *remoteMem) {
-    return HcclApiStub::GetInstance().HcclEnableMemAccess(comm, remoteDesc, remoteMem);
-  }
-  static HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remoteDesc) {
-    return HcclApiStub::GetInstance().HcclDisableMemAccess(comm, remoteDesc);
   }
   static HcclResult HcclCommInitClusterInfoMem(const char *cluster, uint32_t rank, HcclCommConfig *config,
                                                HcclComm *comm) {

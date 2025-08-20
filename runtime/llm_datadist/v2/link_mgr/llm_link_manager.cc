@@ -16,6 +16,7 @@ namespace llm {
 void LLMLinkManager::Finalize() {
   GELOGI("LLMLinkManager finalize start");
   msg_handler_.Finalize();
+  CommLinkManager::Finalize();
   if (device_id_ != -1) {
     (void)aclrtResetDevice(device_id_);
   }
@@ -24,6 +25,7 @@ void LLMLinkManager::Finalize() {
 ge::Status LLMLinkManager::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   GE_ASSERT_RT_OK(aclrtSetDevice(device_id_));
   GE_ASSERT_RT_OK(aclrtGetCurrentContext(&rt_context_));
+  CommLinkManager::Initialize(options);
   GE_CHK_STATUS_RET(msg_handler_.Initialize(options), "Faild to init msg handler");
   const auto &iter = options.find(kLlmOptionListenPort);
   if (iter != options.cend()) {

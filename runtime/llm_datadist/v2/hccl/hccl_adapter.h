@@ -17,13 +17,8 @@
 #include "common/common.h"
 
 namespace llm {
-using HcclRegisterMemFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, int type, void *addr, uint64_t size,
-                                           HcclMemDesc *desc);
-using HcclDeregisterMemFunc = HcclResult (*)(HcclComm comm, HcclMemDesc *desc);
 using HcclExchangeMemDescFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclMemDescs *local, int timeout,
                                                HcclMemDescs *remote, uint32_t *actual_num);
-using HcclEnableMemAccessFunc = HcclResult (*)(HcclComm comm, HcclMemDesc *remote_desc, HcclMem *remote_mem);
-using HcclDisableMemAccessFunc = HcclResult (*)(HcclComm comm, HcclMemDesc *remote_desc);
 using HcclCommConfigInitFunc = void (*)(HcclCommConfig *config);
 using HcclCommInitClusterInfoMemConfigFunc = HcclResult (*)(const char *cluster, uint32_t rank, HcclCommConfig *config,
                                                       HcclComm *comm);
@@ -47,13 +42,8 @@ class HcclAdapter {
   ~HcclAdapter();
   ge::Status Initialize();
   void Finalize();
-  HcclResult HcclRegisterMem(HcclComm comm, uint32_t remote_rank, int type, void *addr, uint64_t size,
-                             HcclMemDesc *desc);
-  HcclResult HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc);
   HcclResult HcclExchangeMemDesc(HcclComm comm, uint32_t remote_rank, HcclMemDescs *local, int timeout,
                                  HcclMemDescs *remote, uint32_t *actual_num);
-  HcclResult HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remote_desc, HcclMem *remote_mem);
-  HcclResult HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remote_desc);
   void HcclCommConfigInit(HcclCommConfig *config);
   HcclResult HcclCommInitClusterInfoMemConfig(const char *cluster, uint32_t rank, HcclCommConfig *config,
                                               HcclComm *comm);
@@ -82,11 +72,7 @@ class HcclAdapter {
   std::mutex mutex_;
   void *so_handle_ = nullptr;
   void *hetero_so_handle_ = nullptr;
-  HcclRegisterMemFunc hccl_register_mem_func_{};
-  HcclDeregisterMemFunc hccl_deregister_mem_func_{};
   HcclExchangeMemDescFunc hccl_exchange_mem_desc_func_{};
-  HcclEnableMemAccessFunc hccl_enable_mem_access_func_{};
-  HcclDisableMemAccessFunc hccl_disable_mem_access_func_{};
   HcclCommInitClusterInfoMemConfigFunc hccl_comm_init_cluster_info_mem_func_{};
   HcclCommDestroyFunc hccl_comm_destroy_func_{};
   HcclBatchPutFunc hccl_batch_put_func_{};

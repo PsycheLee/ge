@@ -34,6 +34,11 @@
 #include "engine/aicore/fe_rt2_common.h"
 #include "graph/args_format_desc.h"
 
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#include "base/registry/op_impl_space_registry_v2_impl.h"
+#undef private
+
 using namespace ge;
 extern std::string g_qos_manager_stub_mock;
 extern std::string g_qos_manager_ret;
@@ -2865,8 +2870,8 @@ void *CompileInfoCreatorFFTS() {
 TEST_F(UtestFftsPlusTaskInfo, manual_ffts_subgraph_args_init) {
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  space_registry->op_impl_registries_.clear();
-  space_registry->merged_types_to_impl_.clear();
+  space_registry->impl_->impl_->op_impl_registries_.clear();
+  space_registry->impl_->impl_->merged_types_to_impl_.clear();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;

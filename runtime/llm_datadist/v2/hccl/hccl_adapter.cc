@@ -16,11 +16,7 @@ namespace llm {
 namespace {
 constexpr const char *kHcclSoName = "libhccl.so";
 constexpr const char *kHcclHeteroSoName = "libhccl_heterog.so";
-constexpr const char *kHcclRegisterMemName = "HcclRegisterMem";
-constexpr const char *kHcclDeregisterMemName = "HcclDeregisterMem";
 constexpr const char *kHcclExchangeMemDescName = "HcclExchangeMemDesc";
-constexpr const char *kHcclEnableMemAccessName = "HcclEnableMemAccess";
-constexpr const char *kHcclDisableMemAccessName = "HcclDisableMemAccess";
 constexpr const char *kHcclCommInitClusterInfoMemName = "HcclCommInitClusterInfoMemConfig";
 constexpr const char *kHcclCommDestroyName = "HcclCommDestroy";
 constexpr const char *kHcclBatchPutName = "HcclBatchPut";
@@ -59,23 +55,10 @@ ge::Status HcclAdapter::LoadSo() {
   GE_CHECK_NOTNULL(hetero_so_handle_, ",open hccl so:%s failed.", kHcclHeteroSoName);
 
   GELOGI("Start to load funcs");
-  hccl_register_mem_func_ = reinterpret_cast<HcclRegisterMemFunc>(mmDlsym(hetero_so_handle_, kHcclRegisterMemName));
-  GE_CHECK_NOTNULL(hccl_register_mem_func_, ",failed to get function:%s.", kHcclRegisterMemName);
-
-  hccl_deregister_mem_func_ = reinterpret_cast<HcclDeregisterMemFunc>(mmDlsym(hetero_so_handle_, kHcclDeregisterMemName));
-  GE_CHECK_NOTNULL(hccl_deregister_mem_func_, ",failed to get function:%s.", kHcclDeregisterMemName);
 
   hccl_exchange_mem_desc_func_ =
       reinterpret_cast<HcclExchangeMemDescFunc>(mmDlsym(hetero_so_handle_, kHcclExchangeMemDescName));
   GE_CHECK_NOTNULL(hccl_exchange_mem_desc_func_, ",failed to get function:%s.", kHcclExchangeMemDescName);
-
-  hccl_enable_mem_access_func_ =
-      reinterpret_cast<HcclEnableMemAccessFunc>(mmDlsym(hetero_so_handle_, kHcclEnableMemAccessName));
-  GE_CHECK_NOTNULL(hccl_enable_mem_access_func_, ",failed to get function:%s.", kHcclEnableMemAccessName);
-
-  hccl_disable_mem_access_func_ =
-      reinterpret_cast<HcclDisableMemAccessFunc>(mmDlsym(hetero_so_handle_, kHcclDisableMemAccessName));
-  GE_CHECK_NOTNULL(hccl_disable_mem_access_func_, ",failed to get function:%s.", kHcclDisableMemAccessName);
 
   hccl_batch_put_func_ = reinterpret_cast<HcclBatchPutFunc>(mmDlsym(hetero_so_handle_, kHcclBatchPutName));
   GE_CHECK_NOTNULL(hccl_batch_put_func_, ",failed to get function:%s.", kHcclBatchPutName);
@@ -89,23 +72,22 @@ ge::Status HcclAdapter::LoadSo() {
 
   hccl_comm_prepare_func_ = reinterpret_cast<HcclCommPrepareFunc>(mmDlsym(hetero_so_handle_,
       kHcclCommPrepareName));
-  if (hccl_comm_prepare_func_ != nullptr) {
-    hccl_register_global_mem_func_ = reinterpret_cast<HcclRegisterGlobalMemFunc>(mmDlsym(hetero_so_handle_,
-        kHcclRegisterGlobalMemName));
-    GE_CHECK_NOTNULL(hccl_register_global_mem_func_, ",failed to get function:%s.", kHcclRegisterGlobalMemName);
 
-    hccl_deregister_global_mem_func_ = reinterpret_cast<HcclDeregisterGlobalMemFunc>(mmDlsym(hetero_so_handle_,
-        kHcclDeregisterGlobalMemName));
-    GE_CHECK_NOTNULL(hccl_deregister_global_mem_func_, ",failed to get function:%s.", kHcclDeregisterGlobalMemName);
+  hccl_register_global_mem_func_ = reinterpret_cast<HcclRegisterGlobalMemFunc>(mmDlsym(hetero_so_handle_,
+      kHcclRegisterGlobalMemName));
+  GE_CHECK_NOTNULL(hccl_register_global_mem_func_, ",failed to get function:%s.", kHcclRegisterGlobalMemName);
 
-    hccl_comm_bind_mem_func_ = reinterpret_cast<HcclCommBindMemFunc>(mmDlsym(hetero_so_handle_,
-        kHcclCommBindMemName));
-    GE_CHECK_NOTNULL(hccl_comm_bind_mem_func_, ",failed to get function:%s.", kHcclCommBindMemName);
+  hccl_deregister_global_mem_func_ = reinterpret_cast<HcclDeregisterGlobalMemFunc>(mmDlsym(hetero_so_handle_,
+      kHcclDeregisterGlobalMemName));
+  GE_CHECK_NOTNULL(hccl_deregister_global_mem_func_, ",failed to get function:%s.", kHcclDeregisterGlobalMemName);
 
-    hccl_comm_unbind_mem_func_ = reinterpret_cast<HcclCommUnbindMemFunc>(mmDlsym(hetero_so_handle_,
-        kHcclCommUnbindMemName));
-    GE_CHECK_NOTNULL(hccl_comm_unbind_mem_func_, ",failed to get function:%s.", kHcclCommUnbindMemName);
-  }
+  hccl_comm_bind_mem_func_ = reinterpret_cast<HcclCommBindMemFunc>(mmDlsym(hetero_so_handle_,
+      kHcclCommBindMemName));
+  GE_CHECK_NOTNULL(hccl_comm_bind_mem_func_, ",failed to get function:%s.", kHcclCommBindMemName);
+
+  hccl_comm_unbind_mem_func_ = reinterpret_cast<HcclCommUnbindMemFunc>(mmDlsym(hetero_so_handle_,
+      kHcclCommUnbindMemName));
+  GE_CHECK_NOTNULL(hccl_comm_unbind_mem_func_, ",failed to get function:%s.", kHcclCommUnbindMemName);
 
   hccl_comm_init_cluster_info_mem_func_ =
       reinterpret_cast<HcclCommInitClusterInfoMemConfigFunc>(mmDlsym(so_handle_, kHcclCommInitClusterInfoMemName));
@@ -121,11 +103,7 @@ ge::Status HcclAdapter::LoadSo() {
 
 ge::Status HcclAdapter::UnloadSo() {
   std::lock_guard<std::mutex> lock(mutex_);
-  hccl_register_mem_func_ = nullptr;
-  hccl_deregister_mem_func_ = nullptr;
   hccl_exchange_mem_desc_func_ = nullptr;
-  hccl_enable_mem_access_func_ = nullptr;
-  hccl_disable_mem_access_func_ = nullptr;
   hccl_comm_init_cluster_info_mem_func_ = nullptr;
   hccl_comm_destroy_func_ = nullptr;
   hccl_batch_put_func_ = nullptr;
@@ -150,49 +128,12 @@ HcclAdapter &HcclAdapter::GetInstance() {
   return manager;
 }
 
-HcclResult HcclAdapter::HcclRegisterMem(HcclComm comm, uint32_t remote_rank, int type, void *addr, uint64_t size,
-                                        HcclMemDesc *desc) {
-  const auto start = std::chrono::steady_clock::now();
-  auto ret = hccl_register_mem_func_(comm, remote_rank, type, addr, size, desc);
-  const auto end = std::chrono::steady_clock::now();
-  StatisticManager::GetInstance().AddRegisterMemCost(
-      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
-  return ret;
-}
-
-HcclResult HcclAdapter::HcclDeregisterMem(HcclComm comm, HcclMemDesc *desc) {
-  const auto start = std::chrono::steady_clock::now();
-  auto ret = hccl_deregister_mem_func_(comm, desc);
-  const auto end = std::chrono::steady_clock::now();
-  StatisticManager::GetInstance().AddDeregisterMemCost(
-      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
-  return ret;
-}
-
 HcclResult HcclAdapter::HcclExchangeMemDesc(HcclComm comm, uint32_t remote_rank, HcclMemDescs *local, int timeout,
                                             HcclMemDescs *remote, uint32_t *actual_num) {
   const auto start = std::chrono::steady_clock::now();
   auto ret = hccl_exchange_mem_desc_func_(comm, remote_rank, local, timeout, remote, actual_num);
   const auto end = std::chrono::steady_clock::now();
   StatisticManager::GetInstance().AddExchangeMemCost(
-      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
-  return ret;
-}
-
-HcclResult HcclAdapter::HcclEnableMemAccess(HcclComm comm, HcclMemDesc *remote_desc, HcclMem *remote_mem) {
-  const auto start = std::chrono::steady_clock::now();
-  auto ret = hccl_enable_mem_access_func_(comm, remote_desc, remote_mem);
-  const auto end = std::chrono::steady_clock::now();
-  StatisticManager::GetInstance().AddEnableMemCost(
-      std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
-  return ret;
-}
-
-HcclResult HcclAdapter::HcclDisableMemAccess(HcclComm comm, HcclMemDesc *remote_desc) {
-  const auto start = std::chrono::steady_clock::now();
-  auto ret = hccl_disable_mem_access_func_(comm, remote_desc);
-  const auto end = std::chrono::steady_clock::now();
-  StatisticManager::GetInstance().AddDisableMemCost(
       std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
   return ret;
 }
