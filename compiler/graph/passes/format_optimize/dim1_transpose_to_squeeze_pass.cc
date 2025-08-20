@@ -256,7 +256,8 @@ bool Dim1TransposeToSqueezePass::ShouldIgnoreOp(const NodePtr &node) {
   }
 
   // FE插入的transpose会存在output format和output origin format不一致情况，如NHWC和NCHW
-  // 该情况下transpose不直接依赖perm进行转置，而是将输入origin shape透传至输出origin shape，在运行时根据format推导出预期的shape
+  // 或者input format和input origin format不一致情况
+  // 这两种情况下transpose不直接依赖perm进行转置，而是将输入origin shape透传至输出origin shape，在运行时根据format推导出预期的shape
   // 此时若将此类transpose替换为squeeze/unsqueeze并对shape为1的维度进行增删修改会破坏此类tranpose的运行逻辑导致最终shape不符预期，
   // 存在transpose输出全-1的场景，该场景下替换为squeeze/unsqueeze会导致shape不符合预期
   // 这些场景不作处理
@@ -268,7 +269,13 @@ bool Dim1TransposeToSqueezePass::ShouldIgnoreOp(const NodePtr &node) {
         node->GetNamePtr(), node->GetTypePtr(), ge::TypeUtils::FormatToSerialString(output_tensor_desc->GetOriginFormat()).c_str(),
         ge::TypeUtils::FormatToSerialString(output_tensor_desc->GetFormat()).c_str());
   const auto dims = output_tensor_desc->GetShape().GetDims();
-  if ((output_tensor_desc->GetFormat() != output_tensor_desc->GetOriginFormat()) || IsAllMinusOne(dims)) {
+  int64_t inserted_by_fe = 0;
+  // FE插入的transpose是非标transpose，其语义不能用transpose IR解释，此类transpose跳过处理
+  if (AttrUtils::GetInt(op_desc, "_inserted_by_fe", inserted_by_fe) && (inserted_by_fe == 1)) {
+    return true;
+  }
+
+  if (IsAllMinusOne(dims)) {
     return true;
   }
 
