@@ -22,6 +22,7 @@
 #include "platform_context.h"
 #include "platform/v2/platformv2.h"
 #include "easy_graph/easy_asc_graph.h"
+#include "runtime_stub.h"
 
 using namespace std;
 using namespace ascir;
@@ -33,8 +34,14 @@ namespace optimize {
 using namespace ge;
 class VfPartition : public testing::Test {
  protected:
-  void SetUp() override {}
-  void TearDown() override {}
+  void SetUp() override {
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v2 = std::make_shared<RuntimeStubV2>();
+    RuntimeStub::SetInstance(stub_v2);
+  }
+  void TearDown() override {
+    RuntimeStub::Reset();
+  }
 };
 
 TEST_F(VfPartition, brc_abs) {

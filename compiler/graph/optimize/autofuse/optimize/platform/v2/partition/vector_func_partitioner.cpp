@@ -16,6 +16,7 @@
 #include "common/util/mem_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "ascir_ops_utils.h"
+#include "ascir_utils.h"
 
 namespace {
 const uint32_t kMaxInsNum = 30U;
@@ -80,21 +81,12 @@ Status RemoveAllZeroStrideVectorizedAxis(ascir::ImplGraph &owner_graph) {
       continue;
     }
 
-    std::vector<int64_t> valid_axis_ids;
-    const auto &original_axis_ids = node->attr.sched.axis;
-    for (size_t i = 0UL; i < original_axis_ids.size(); ++i) {
-      if (zero_stride_axis_indices.count(i) == 0UL) {
-        valid_axis_ids.push_back(original_axis_ids[i]);
-      }
-    }
-    node->attr.sched.axis = valid_axis_ids;
-
     for (const auto &output : node->outputs()) {
       std::vector<int64_t> new_axis_ids;
       std::vector<ge::Expression> new_strides;
 
       for (size_t i = 0UL; i < output->attr.vectorized_axis.size(); ++i) {
-        if (std::find(valid_axis_ids.begin(), valid_axis_ids.end(), i) != valid_axis_ids.end()) {
+        if (zero_stride_axis_indices.count(i) == 0UL) {
           new_axis_ids.push_back(output->attr.vectorized_axis[i]);
           new_strides.push_back(output->attr.vectorized_strides[i]);
         }
@@ -192,6 +184,7 @@ const std::string kNamePrefixData = "Data_";
 const std::string kNamePrefixOutput = "Output_";
 
 ge::Status VectorFuncPartitioner::Partition() {
+  ascir::utils::DumpImplGraphs({impl_graph_}, "BeforePartition");
   GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph_), "Failed to do topological sorting for graph[%s].",
                     impl_graph_.GetName().c_str());
   root_graph_ = ge::AscGraphUtils::GetComputeGraph(impl_graph_);
@@ -326,7 +319,7 @@ bool VectorFuncPartitioner::CanMergeClusters(const Cluster &from, const Cluster 
   }
 
   // 高位宽到低位宽，不允许向后融合
-  if ((from_meta.from_width > from_meta.to_width) || (from_meta.max_width > from_meta.to_width)) {
+  if (from_meta.max_width > from_meta.to_width) {
     return false;
   }
 
@@ -466,6 +459,8 @@ ge::Status VectorFuncPartitioner::InsertDataAndLoadNode(ge::AscGraph &asc_graph,
   load_node->attr.api.compute_type = ge::ComputeType::kComputeLoad;
   load_node->attr.api.type = ge::ApiType::kAPITypeCompute;
   load_node->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  GELOGD("Set Load [%s] attr from node [%s] out_anchor:[%d].", load_name.c_str(), pre_node->GetName().c_str(),
+         out_anchor->GetIdx());
   for (const auto &in_anchor : in_anchors) {
     GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(out_anchor, in_anchor));
     GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(load_node->GetOutDataAnchor(0), in_anchor));
