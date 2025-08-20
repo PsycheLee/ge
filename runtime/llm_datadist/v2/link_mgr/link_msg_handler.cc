@@ -12,7 +12,7 @@
 #include <chrono>
 #include "nlohmann/json.hpp"
 #include "llm_datadist/llm_datadist.h"
-#include "rank_table_generator.h"
+#include "common/rank_table_generator.h"
 #include "common/llm_utils.h"
 
 namespace llm {
@@ -73,6 +73,30 @@ static void to_json(nlohmann::json &j, const LLMDisconnectInfo &l) {
   j["timeout"] = l.timeout;
 }
 
+template<typename T>
+ge::Status LinkMsgHandler::Serialize(const T &msg, std::string &msg_str) {
+   try {
+    nlohmann::json j = msg;
+    msg_str = j.dump();
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(ge::LLM_PARAM_INVALID, "Failed to dump msg to str, exception:%s", e.what());
+    return ge::LLM_PARAM_INVALID;
+  }
+  return ge::SUCCESS;
+}
+
+template<typename T>
+ge::Status LinkMsgHandler::Deserialize(const std::vector<char> &msg_str, T &msg) {
+   try {
+    auto j = nlohmann::json::parse(&msg_str[0]);
+    msg = j.get<T>();
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(ge::LLM_PARAM_INVALID, "Failed to load msg, exception:%s", e.what());
+    return ge::LLM_PARAM_INVALID;
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status LinkMsgHandler::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   GE_CHECK_NOTNULL(comm_entity_manager_);
   GE_CHECK_NOTNULL(comm_mem_manager_);
@@ -130,7 +154,9 @@ void LinkMsgHandler::Finalize() {
 }
 
 ge::Status LinkMsgHandler::StartDaemon(uint32_t listen_port) {
-  handler_plugin_.RegisterConnectedProcess([this](int32_t fd) { (void) ConnectedProcess(fd); });
+  handler_plugin_.RegisterConnectedProcess([this](int32_t fd, bool &keep_fd) {
+    (void) ConnectedProcess(fd, keep_fd);
+  });
   return handler_plugin_.StartDaemon(listen_port);
 }
 
@@ -142,84 +168,22 @@ ge::Status LinkMsgHandler::StopDaemon() {
 template<typename T>
 ge::Status LinkMsgHandler::SendMsg(int32_t fd, LinkMsgType msg_type, const T &msg) {
   std::string msg_str;
-  try {
-    nlohmann::json j = msg;
-    msg_str = j.dump();
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(ge::LLM_PARAM_INVALID, "Failed to dump msg to str, exception:%s", e.what());
-    return ge::LLM_PARAM_INVALID;
-  }
-
-  uint64_t length = msg_str.size() + sizeof(msg_type);
-  auto len = MsgHandlerPlugin::Write(fd, &length, sizeof(length));
-  GE_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(sizeof(length)), ge::FAILED,
-                         "Failed to send msg len:%zu, expect write len:%zu, actually write len:%zd",
-                         length, sizeof(length), len);
-  len = MsgHandlerPlugin::Write(fd, &msg_type, sizeof(msg_type));
-  GE_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(sizeof(msg_type)),
-                         ge::FAILED, "Failed to send msg type:%d, expect write len:%zu, actually write len:%zd",
-                         static_cast<int32_t>(msg_type), sizeof(msg_type), len);
-  len = MsgHandlerPlugin::Write(fd, msg_str.c_str(), msg_str.size());
-  GE_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(msg_str.size()),
-                         ge::FAILED, "Failed to send msg:%s, expect write len:%zu, actually write len:%zd",
-                         msg_str.c_str(), msg_str.size(), len);
+  GE_CHK_STATUS_RET(LinkMsgHandler::Serialize(msg, msg_str), "Failed to serialize msg");
+  GE_CHK_STATUS_RET(MsgHandlerPlugin::SendMsg(fd, static_cast<int32_t>(msg_type), msg_str),
+                    "Failed to send msg");
   return ge::SUCCESS;
 }
 
 template<typename T>
 ge::Status LinkMsgHandler::RecvMsg(int32_t fd, LinkMsgType msg_type, T &msg) {
-  uint64_t length = 0;
-  auto n = MsgHandlerPlugin::Read(fd, &length, sizeof(length));
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(length)),
-                         ge::FAILED, "Failed to recv msg len:%zd, expect len:%zu", n, sizeof(length));
-  GE_CHK_BOOL_RET_STATUS(length >= sizeof(int32_t),
-                         ge::FAILED, "Failed to check msg len:%lu, expect >= %zu",
-                         length, sizeof(int32_t));
+  std::vector<char> msg_str;
   int32_t type = 0;
-  n = MsgHandlerPlugin::Read(fd, &type, sizeof(type));
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(type)),
-                         ge::FAILED, "Failed to recv msg type len:%zd, expect len:%zu", n, sizeof(type));
+  GE_CHK_STATUS_RET(MsgHandlerPlugin::RecvMsg(fd, type, msg_str),
+                    "Failed to recv msg");
   GE_CHK_BOOL_RET_STATUS(msg_type == static_cast<LinkMsgType>(type),
                          ge::FAILED, "Failed to check recv msg type:%d, expect type:%d",
                          type, static_cast<int32_t>(msg_type));
-  size_t msg_len = static_cast<size_t>(length) - sizeof(int32_t);
-  std::vector<char> msg_str;
-  msg_str.resize(msg_len + 1U);
-  n = MsgHandlerPlugin::Read(fd, &msg_str[0], msg_len);
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(msg_len),
-                         ge::FAILED, "Failed to check recv msg len:%zd, expect len:%zu", n, msg_len);
-  msg_str[msg_len] = '\0';
-  try {
-    auto j = nlohmann::json::parse(&msg_str[0]);
-    msg = j.get<T>();
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(ge::LLM_PARAM_INVALID, "Failed to load msg, exception:%s", e.what());
-    return ge::LLM_PARAM_INVALID;
-  }
-  return ge::SUCCESS;
-}
-
-ge::Status LinkMsgHandler::RecvMsg(int32_t fd, LinkMsgType &msg_type, std::vector<char> &msg) {
-  const static size_t kMaxLength = 1ULL << 20;
-  uint64_t length = 0;
-  auto n = MsgHandlerPlugin::Read(fd, &length, sizeof(length));
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(length)),
-                         ge::FAILED, "Failed to recv msg len:%zd, expect len:%zu", n, sizeof(length));
-  GE_CHK_BOOL_RET_STATUS(length <= kMaxLength && length > sizeof(int32_t),
-                         ge::FAILED, "Failed to check msg len:%lu, must in range: (%zu, %zu]",
-                         length, sizeof(int32_t), kMaxLength);
-  int32_t type = 0;
-  n = MsgHandlerPlugin::Read(fd, &type, sizeof(type));
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(type)),
-                         ge::FAILED, "Failed to recv msg type len:%zd, expect len:%zu", n, sizeof(type));
-  msg_type = static_cast<LinkMsgType>(type);
-  size_t msg_len = static_cast<size_t>(length) - sizeof(int32_t);
-  msg.resize(msg_len + 1U);
-  n = MsgHandlerPlugin::Read(fd, msg.data(), msg_len);
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(msg_len),
-                         ge::FAILED, "Failed to check recv msg type:%d, recv msg len:%zd, expect len:%zu",
-                         type, n, msg_len);
-  msg[msg_len] = '\0';
+  GE_CHK_STATUS_RET(LinkMsgHandler::Deserialize(msg_str, msg), "Failed to deserialize msg");
   return ge::SUCCESS;
 }
 
@@ -247,14 +211,7 @@ ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<c
   }));
 
   LLMExchangeInfo peer_exchange_info{};
-  try {
-    auto j = nlohmann::json::parse(&msg[0]);
-    peer_exchange_info = j.get<LLMExchangeInfo>();
-  } catch (const nlohmann::json::exception &e) {
-    ret = ge::LLM_PARAM_INVALID;
-    GELOGE(ge::LLM_PARAM_INVALID, "Failed to load exchange info, exception:%s", e.what());
-    return ge::LLM_PARAM_INVALID;
-  }
+  GE_CHK_STATUS_RET(LinkMsgHandler::Deserialize(msg, peer_exchange_info), "Failed to deserialize connect msg");
   GELOGI("Start to process link cluster, local cluster_id:%lu, remote cluster_id:%lu, timeout:%d ms.",
          cluster_id_, peer_exchange_info.cluster_id, peer_exchange_info.timeout);
   ret = ExchangeInfoProcess(peer_exchange_info, peer_exchange_info.timeout, peer_exchange_info.force_link,
@@ -276,14 +233,7 @@ ge::Status LinkMsgHandler::ProcessDisconnectRequest(int32_t fd, const std::vecto
   }));
 
   LLMDisconnectInfo peer_disconnect_info{};
-  try {
-    auto j = nlohmann::json::parse(&msg[0]);
-    peer_disconnect_info = j.get<LLMDisconnectInfo>();
-  } catch (const nlohmann::json::exception &e) {
-    ret = ge::LLM_PARAM_INVALID;
-    GELOGE(ge::LLM_PARAM_INVALID, "Failed to load disconnect info, exception:%s", e.what());
-    return ge::LLM_PARAM_INVALID;
-  }
+  GE_CHK_STATUS_RET(LinkMsgHandler::Deserialize(msg, peer_disconnect_info), "Failed to deserialize disconnect msg");
   GELOGI("Start to process disconnect cluster, local cluster_id:%lu, remote cluster_id:%lu.",
          cluster_id_, peer_disconnect_info.cluster_id);
   ret = DisconnectInfoProcess(peer_disconnect_info);
@@ -296,27 +246,22 @@ ge::Status LinkMsgHandler::ProcessDisconnectRequest(int32_t fd, const std::vecto
   return ret;
 }
 
-ge::Status LinkMsgHandler::ConnectedProcess(int32_t fd) {
-  LinkMsgType msg_type{};
+ge::Status LinkMsgHandler::ConnectedProcess(int32_t fd, bool &keep_fd) {
+  keep_fd = false;
+  int32_t msg_type = 0;
   std::vector<char> msg;
-  GE_CHK_STATUS_RET(RecvMsg(fd, msg_type, msg), "Failed to recv msg");
-  GE_CHK_BOOL_RET_STATUS(msg_type == LinkMsgType::kConnect || msg_type == LinkMsgType::kDisconnect,
+  GE_CHK_STATUS_RET(MsgHandlerPlugin::RecvMsg(fd, msg_type, msg), "Failed to recv msg");
+  GE_CHK_BOOL_RET_STATUS(static_cast<LinkMsgType>(msg_type) == LinkMsgType::kConnect ||
+                         static_cast<LinkMsgType>(msg_type) == LinkMsgType::kDisconnect,
                          ge::LLM_PARAM_INVALID,
-                         "Failed to check msg type:%d", static_cast<int32_t>(msg_type));
+                         "Failed to check msg type:%d", msg_type);
 
-  if (msg_type == LinkMsgType::kConnect) {
+  if (static_cast<LinkMsgType>(msg_type) == LinkMsgType::kConnect) {
     GE_CHK_STATUS_RET(ProcessConnectRequest(fd, msg), "Failed to process connect request");
   } else {
     GE_CHK_STATUS_RET(ProcessDisconnectRequest(fd, msg), "Failed to process disconnect request");
   }
   return ge::SUCCESS;
-}
-
-std::string LinkMsgHandler::GetUniqueCommName(const std::string &local_name, const std::string &peer_name) {
-  std::set<std::string> name_set;
-  name_set.emplace(local_name);
-  name_set.emplace(peer_name);
-  return "comm_" + *name_set.begin() + "_" + *name_set.rbegin();
 }
 
 ge::Status LinkMsgHandler::SetEntityMemInfo(const LLMExchangeInfo &peer_exchange_info,
@@ -353,7 +298,7 @@ ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_excha
   GE_CHK_BOOL_RET_STATUS(local_rank_id >= 0, ge::LLM_PARAM_INVALID,
                          "Failed to get local rank id, please check rank table.");
   auto peer_rank_id = rank_table_generator->GetPeerRankId();
-  auto comm_name = GetUniqueCommName(local_comm_name_, peer_exchange_info.comm_name);
+  auto comm_name = CommNameGenerator::Generate(local_comm_name_, peer_exchange_info.comm_name);
   GE_ASSERT_EOK(strcpy_s(comm_config_.hcclCommName, COMM_NAME_MAX_LENGTH, comm_name.c_str()));
 
   if (force_link) {

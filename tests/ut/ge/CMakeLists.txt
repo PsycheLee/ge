@@ -2334,11 +2334,13 @@ set(LLM_DATADIST_TEST_FILES
         "runtime/llm_datadist/llm_utils_v2_unittest.cc"
         "runtime/llm_datadist/data_cache_engine_unittest.cc"
         "runtime/llm_datadist/aligned_ptr_unittest.cc"
+        "runtime/llm_datadist/adxl_engine_api_unittest.cc"
 )
 
 file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/api/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/adxl/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/common/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/cache_mgr/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/link_mgr/*.cc"

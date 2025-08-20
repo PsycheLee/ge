@@ -20,7 +20,7 @@
 #include "common/llm_inner_types.h"
 
 namespace llm {
-using ConnectedProcess = std::function<void(int32_t conn_fd)>;
+using ConnectedProcess = std::function<void(int32_t conn_fd, bool &keep_fd)>;
 class MsgHandlerPlugin {
  public:
   MsgHandlerPlugin() = default;
@@ -33,6 +33,8 @@ class MsgHandlerPlugin {
   static ssize_t Read(int32_t fd, void *buf, size_t len);
   static ssize_t Write(int32_t fd, const void *buf, size_t len);
   static void Disconnect(int32_t conn_fd);
+  static ge::Status SendMsg(int32_t fd, int32_t msg_type, const std::string &msg_str);
+  static ge::Status RecvMsg(int32_t fd, int32_t &msg_type, std::vector<char> &msg);
 
  private:
   void ListenClose();

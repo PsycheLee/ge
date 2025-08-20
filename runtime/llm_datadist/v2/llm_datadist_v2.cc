@@ -24,7 +24,7 @@ ge::Status LLMDataDistV2::DoInitialize(const std::map<ge::AscendString, ge::Asce
                                         remote_cache_accessible),
                     "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
   int32_t device_id = 0;
-  GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
+  GE_CHK_STATUS_RET(LLMUtils::ParseDeviceId(options, device_id), "Failed to get device id");
   cache_manager_ = MakeUnique<CacheManager>();
   GE_CHECK_NOTNULL(cache_manager_);
   comm_mem_manager_ = MakeUnique<CommMemManager>();

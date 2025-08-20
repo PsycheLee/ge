@@ -9,6 +9,7 @@
 
 #include "rank_table_generator.h"
 #include <atomic>
+#include <set>
 #include <fstream>
 #include "mmpa/mmpa_api.h"
 #include "nlohmann/json.hpp"
@@ -61,6 +62,13 @@ std::unique_ptr<RankTableGenerator> RankTableGeneratorFactory::Create(const std:
 std::string CommNameGenerator::Generate() {
   static std::atomic<uint64_t> id{0};
   return std::to_string(getpid()) + "_" + std::to_string(id++);
+}
+
+std::string CommNameGenerator::Generate(const std::string &local_name, const std::string &peer_name) {
+  std::set<std::string> name_set;
+  name_set.emplace(local_name);
+  name_set.emplace(peer_name);
+  return "comm_" + *name_set.begin() + "_" + *name_set.rbegin();
 }
 
 ge::Status LocalCommResGenerator::Generate(const std::string &server_id,

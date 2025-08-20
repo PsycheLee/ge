@@ -15,7 +15,7 @@
 #include "common/common.h"
 #include "common/llm_utils.h"
 #include "common/mem_utils.h"
-#include "common/swap_impl.h"
+#include "swap_impl.h"
 #include "cache_manager.h"
 #include "data_transfer/d2h_data_transfer_job.h"
 #include "data_transfer/layer_wise_transfer_job.h"
@@ -169,7 +169,7 @@ ge::Status DataCacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const
 
 ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   int32_t device_id;
-  GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
+  GE_CHK_STATUS_RET(LLMUtils::ParseDeviceId(options, device_id), "Failed to get device id");
   GE_ASSERT_RT_OK(aclrtSetDevice(device_id));
   device_id_ = device_id;
   GE_ASSERT_RT_OK(aclrtGetCurrentContext(&rt_context_));
