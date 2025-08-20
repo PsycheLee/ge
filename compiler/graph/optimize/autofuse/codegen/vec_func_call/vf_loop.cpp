@@ -26,6 +26,7 @@ VFLoop::VFLoop(const ascir::AxisId axis) {
 /********************************** 子图图解析阶段调用 ***********************************/
 void VFLoop::AddLoop(VFLoop *loop) {
   loop->parent_ = this;
+  loop->SetMaxDtypeSize(this->max_dtype_size_);
   VFLoopBody tmp;
   tmp.type_ = LoopType::LOOP;
   tmp.loop_ = loop;
@@ -133,7 +134,11 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
   return ge::SUCCESS;
 }
 
-void VFLoop::Destruct(){
+void VFLoop::SetMaxDtypeSize(std::string dtype) {
+  this->max_dtype_size_ = dtype;
+}
+
+void VFLoop::Destruct() {
     for (auto body : this->bodys_) {
     if (body.type_ == LoopType::LOOP) {
       body.loop_->Destruct();
@@ -175,7 +180,7 @@ Status VFLoop::GenerateLoop(const TPipe &tpipe, const TensorManager& tensor_mgr,
   ss << "for (" << "uint16_t " << axis.Variable::name << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
      << "{" << std::endl;
   if (current_depth == depth) {
-    ss << "    preg_" << current_depth << " = " << "AscendC::MicroAPI::UpdateMask<" << "float" << ">(" << "sreg_" << current_depth << ");\n";
+    ss << "    preg_" << current_depth << " = " << "AscendC::MicroAPI::UpdateMask<" << this->max_dtype_size_ << ">(" << "sreg_" << current_depth << ");\n";
   }
   GE_CHK_STATUS_RET(this->GenerateBody(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss),
                       "Codegen generate body failed for normal loop");

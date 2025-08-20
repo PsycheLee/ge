@@ -46,6 +46,7 @@ Status VfCall::ParseSubGraph(const ascir::NodeView &vf_node, const ascir::ImplGr
                     vf_node->GetNamePtr(), graph_name->c_str());
   GELOGI("VF node:%s, sub_graph_name:%s", vf_node->GetNamePtr(), graph_name->c_str());
 
+  uint32_t max_dtype_size = 0;
   for (auto node : sub_graph.GetAllNodes()) {
     // subgraph上的Load api直接使用Tpipe上保存的UB tensor, 因此vf子图上Data节点的输出Tensor不必保存在tensor manager中.
     if (IsOps<Output>(node) || IsOps<Data>(node)) {
@@ -53,7 +54,6 @@ Status VfCall::ParseSubGraph(const ascir::NodeView &vf_node, const ascir::ImplGr
     }
 
     auto desc = node->GetOpDesc();
-    uint32_t max_dtype_size = 0;
     for (auto output : node->outputs()) {
       auto output_index = ge::ascir::AscTensorUtils::Index(*output);
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(output_index);
@@ -66,6 +66,7 @@ Status VfCall::ParseSubGraph(const ascir::NodeView &vf_node, const ascir::ImplGr
       dtype_size = GetSizeByDataType(output->attr.dtype);
       if (dtype_size > max_dtype_size || this->max_dtype_size_ == "") {
         this->max_dtype_size_ = dtype_name;
+        max_dtype_size = dtype_size;
       }
 
       if (IsOps<Scalar>(node)) {
@@ -80,7 +81,7 @@ Status VfCall::ParseSubGraph(const ascir::NodeView &vf_node, const ascir::ImplGr
       GE_CHK_STATUS_RET(tensor_mgr_.AddTensor(tensor), "Codegen add tensor failed");
     }
   }
-
+  root_loop_.SetMaxDtypeSize(this->max_dtype_size_);
   // Parse for loop
   return root_loop_.ConstructFromNodes(sub_graph.GetAllNodes(), vf_node);
 }

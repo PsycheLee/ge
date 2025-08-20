@@ -34,6 +34,9 @@ class VfAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiCallName() const {
     return "VfCall";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"utils_reg_base.h"};
+  }
 };
 
 /*********************************************************************************/
@@ -170,7 +173,7 @@ class CastAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetMicroApiCallName() const {
-    return "MicroApiCall";
+    return "MicroCastApiCall";
   }
 
   virtual std::string GetMicroApiName() const {

@@ -102,6 +102,15 @@ namespace ascgen_utils {
   inline bool ExpressEq(const ge::Expression &e1, const ge::Expression &e2) {
     return ge::SymbolicUtils::StaticCheckEq(e1, e2) == ge::kTrue;
   }
+
+  inline bool IsSupportDType(std::initializer_list<ge::DataType> data_types, ge::DataType target) {
+    for (ge::DataType dtype : data_types) {
+      if (dtype == target) {
+        return true;
+      }
+    }
+    return false;
+  }
 }  // ascgen_utils
 
 #endif

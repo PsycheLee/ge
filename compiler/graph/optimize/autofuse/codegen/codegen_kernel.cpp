@@ -3892,17 +3892,17 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcGatherStr = {
     #include "gather_str.h"
   };
-
   const string kAscendcSubsStr = {
     #include "subs_str.h"
   };
-
   const string kAscendcTranposeBaseTypeStr = {
     #include "transpose_base_type_str.h"
   };
-
   const string kAscendcTranposeStr = {
     #include "transpose_str.h"
+  };
+  const string kAscendcUtilsRegBaseStr = {
+    #include "utils_reg_base.h"
   };
 
   const string kAscendcBroadcastRegStr = {
@@ -3942,7 +3942,8 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"subs.h", kAscendcSubsStr},
       {"transpose_base_type.h", kAscendcTranposeBaseTypeStr},
       {"transpose.h", kAscendcTranposeStr},
-      {"broadcast_reg_base.h", kAscendcBroadcastRegStr}};
+      {"broadcast_reg_base.h", kAscendcBroadcastRegStr},
+      {"utils_reg_base.h", kAscendcUtilsRegBaseStr}};
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());

@@ -282,6 +282,86 @@ ge::ComputeGraphPtr ShareGraph::AddAbsFusedGraph(size_t dims_size) {
 }
 
 /**
+ *        data0
+ *         |
+ *        load0
+ *         |
+ *        cast0
+ *         |
+ *        abs
+ *         |
+ *        cast1
+ *         |
+ *        store0
+ *         |
+ *        output0
+ */
+static void CreateCastAbsAscGraph(ge::AscGraph &graph, size_t dims_size, ge::DataType in_dtype,
+                                  ge::DataType out_dtype) {
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.y.dtype = in_dtype;
+
+  ge::ascir_op::Load load("load");
+  load.x = data0.y;
+  load.y.dtype = in_dtype;
+
+  ge::ascir_op::Cast cast0("cast0");
+  cast0.x = load.y;
+  cast0.y.dtype = out_dtype;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = cast0.y;
+  abs.y.dtype = out_dtype;
+
+  ge::ascir_op::Cast cast1("cast1");
+  cast1.x = abs.y;
+  cast1.y.dtype = in_dtype;
+
+  ge::ascir_op::Store store("store");
+  store.x = cast1.y;
+  store.y.dtype = in_dtype;
+
+  ge::ascir_op::Output output("output");
+  output.x = store.y;
+  output.ir_attr.SetIndex(0);
+  output.y.dtype = in_dtype;
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *       data0
+ *         |
+ *       AscBc
+ *        |
+ *     NetOutput
+ */
+ge::ComputeGraphPtr ShareGraph::CastCastFusedGraph(size_t dims_size, ge::DataType in_dtype, ge::DataType out_dtype) {
+  auto builder = GraphBuilder("cast_abs_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("cast_abs");
+  CreateCastAbsAscGraph(sub_graph, dims_size, in_dtype, out_dtype);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
  *      data
  *         |
  *      AscBc

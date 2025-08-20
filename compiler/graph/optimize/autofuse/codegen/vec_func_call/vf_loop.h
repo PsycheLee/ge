@@ -34,11 +34,13 @@ class VFLoop {
 
  /* kernel生成阶段调用 */
   Status Generate(const TPipe &tpipe, const TensorManager& tensor_mgr, size_t depth, std::string &result, std::string &loop_size_result) const;
+  void SetMaxDtypeSize(std::string dtype);
 
  private:
   ascir::AxisId axis_id_;
   struct VFLoop* parent_;
   std::vector<VFLoopBody> bodys_;
+  std::string max_dtype_size_;
 
   Status GenerateLoop(const TPipe &tpipe, const TensorManager& tensor_mgr, size_t depth, std::vector<ascir::AxisId>& current_axis,
                       std::stringstream& ss, std::stringstream& loop_size_ss) const;

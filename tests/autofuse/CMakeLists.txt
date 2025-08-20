@@ -225,6 +225,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/micro_api_call/micro_api_call.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_load_api_call.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_store_api_call.cpp
+    ${CODEGEN_DIR}/micro_api_call/micro_cast_api_call.cpp
     )
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
