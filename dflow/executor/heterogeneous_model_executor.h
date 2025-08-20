@@ -110,17 +110,17 @@ class HeterogeneousModelExecutor {
   void SetOmeContext(const OmeContext &ome_context);
 
   Status FeedData(const std::vector<uint32_t> &indexes, const std::vector<GeTensor> &inputs, const DataFlowInfo &info,
-                  const int32_t timeout);
+                  int32_t timeout);
 
   Status FetchData(const std::vector<uint32_t> &indexes, std::vector<GeTensor> &outputs, DataFlowInfo &info,
-                   const int32_t timeout);
+                   int32_t timeout);
 
   Status FeedFlowMsg(const std::vector<uint32_t> &indexes, const std::vector<FlowMsgPtr> &inputs, int32_t timeout);
 
   Status FetchFlowMsg(const std::vector<uint32_t> &indexes, std::vector<FlowMsgPtr> &outputs, int32_t timeout);
 
-  Status FeedRawData(const std::vector<RawData> &raw_data_list, const uint32_t index,
-                     const DataFlowInfo &info, const int32_t timeout);
+  Status FeedRawData(const std::vector<RawData> &raw_data_list, uint32_t index,
+                     const DataFlowInfo &info, int32_t timeout);
 
   Status SynchronizeFlowModel() const;
 

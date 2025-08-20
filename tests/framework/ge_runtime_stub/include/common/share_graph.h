@@ -32,6 +32,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr IfGraph5();
   static ge::ComputeGraphPtr IfGraphWithSwitch();
   static ge::ComputeGraphPtr IfGraphRankChangedOneBranch();
+  static ge::ComputeGraphPtr IfGraphWithConstInput();
   static ge::ComputeGraphPtr GraphWithFifoWindowCache();
   static ge::ComputeGraphPtr CaseGraphWithRefData();
   static ge::ComputeGraphPtr IfWithKnownShapeSubGraph(const std::string &graph_name = "");

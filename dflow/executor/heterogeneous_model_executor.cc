@@ -2349,8 +2349,8 @@ Status HeterogeneousModelExecutor::GetRedeployStatus() {
 }
 
 Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_data_list,
-                                               const uint32_t index, const DataFlowInfo &info,
-                                               const int32_t timeout) {
+                                               uint32_t index, const DataFlowInfo &info,
+                                               int32_t timeout) {
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
                          kQueueNeverTimeout, timeout);
@@ -2380,7 +2380,7 @@ Status HeterogeneousModelExecutor::FeedRawData(const std::vector<RawData> &raw_d
 }
 
 Status HeterogeneousModelExecutor::FeedData(const std::vector<uint32_t> &indexes, const std::vector<GeTensor> &inputs,
-                                            const DataFlowInfo &info, const int32_t timeout) {
+                                            const DataFlowInfo &info, int32_t timeout) {
   GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Feed data is only support Heterogeneous.");
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
@@ -2501,7 +2501,7 @@ void HeterogeneousModelExecutor::DynamicSchedInfoClear() {
 
 Status HeterogeneousModelExecutor::FetchFlowMsg(const std::vector<uint32_t> &indexes,
                                                 std::vector<FlowMsgPtr> &outputs,
-                                                const int32_t timeout) {
+                                                int32_t timeout) {
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
   GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Fetch data is only support Heterogeneous.");
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout:%d is invalid, must be >=%d",
@@ -2550,7 +2550,7 @@ Status HeterogeneousModelExecutor::FetchFlowMsg(const std::vector<uint32_t> &ind
 }
 
 Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexes, std::vector<GeTensor> &outputs,
-                                             DataFlowInfo &info, const int32_t timeout) {
+                                             DataFlowInfo &info, int32_t timeout) {
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
   GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Fetch data is only support Heterogeneous.");
   GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout:%d is invalid, must be >=%d",
