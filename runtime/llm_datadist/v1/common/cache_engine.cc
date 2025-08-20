@@ -87,6 +87,11 @@ ge::Status CacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_key, c
                            ge::LLM_PARAM_INVALID,
                            "[cache_id:%ld][Pull] failed, dst_batch_index (%u) out of range [0, %u)",
                            cache_id, pull_cache_param.batch_index, batch_size);
+    GE_CHK_BOOL_RET_STATUS(pull_cache_param.tensor_num_per_layer >= 1 &&
+                           pull_cache_param.tensor_num_per_layer <= it->second.num_tensors,
+                           ge::LLM_PARAM_INVALID,
+                           "[cache_id:%ld][Pull] failed, tensor_num_per_layer (%lu) out of range [1, %u]", cache_id,
+                           pull_cache_param.tensor_num_per_layer, it->second.num_tensors);
     num_tensors = it->second.num_tensors;
   }
   const auto ret = llm_flow_service_->PullCache(cache_id, cache_key, pull_cache_param, num_tensors);
@@ -117,6 +122,11 @@ ge::Status CacheEngine::TransferCache(uint64_t task_id, const TransferCacheConfi
     GE_CHK_BOOL_RET_STATUS(transfer_cache_config.batch_index < batch_size, ge::LLM_PARAM_INVALID,
                            "[cache_id:%ld][Transfer] failed, batch_index (%lu) out of range [0, %u)",
                            transfer_cache_config.src_cache_id, transfer_cache_config.batch_index, batch_size);
+    GE_CHK_BOOL_RET_STATUS(transfer_cache_config.tensor_num_per_layer >= 1 &&
+                           transfer_cache_config.tensor_num_per_layer <= it->second.num_tensors,
+                           ge::LLM_PARAM_INVALID,
+                           "[cache_id:%ld][Transfer] failed, tensor_num_per_layer (%lu) out of range [1, %u]",
+                           transfer_cache_config.src_cache_id, transfer_cache_config.tensor_num_per_layer, it->second.num_tensors);
   }
   GELOGI("[Transfer] task id:%lu", task_id);
   const auto ret = llm_flow_service_->TransferCache(transfer_cache_config, transfer_block_config);

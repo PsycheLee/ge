@@ -152,7 +152,7 @@ class LlmCacheManagerSt(unittest.TestCase):
     def test_pull_blocks_2_blocks(self):
         self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
-        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_desc = CacheDesc(10, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         src_blocks_cache_key = BlocksCacheKey(2, 0)
         try:
             src_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc, src_blocks_cache_key)
@@ -170,7 +170,7 @@ class LlmCacheManagerSt(unittest.TestCase):
     def test_pull_cache_2_blocks(self):
         self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
-        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_desc = CacheDesc(10, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
         try:
             src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
@@ -196,7 +196,7 @@ class LlmCacheManagerSt(unittest.TestCase):
             with self.assertRaises(LLMException) as ex:
                 cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4, src_layer_range=range(1), dst_layer_range=range(1))
             self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
-            cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4)
+            cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4, tensor_num_per_layer=1)
             cache_mgr.deallocate_cache(dst_cache)
             cache_mgr.deallocate_cache(src_cache)
         except Exception as e:
@@ -325,7 +325,7 @@ class LlmCacheManagerSt(unittest.TestCase):
     def test_pull_cache_2_cache_with_default_range(self):
         self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
-        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_desc = CacheDesc(10, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
         try:
             src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
@@ -339,6 +339,75 @@ class LlmCacheManagerSt(unittest.TestCase):
             print(traceback.format_exc())
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
+
+    def test_pull_cache_with_tensor_number(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(10, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
+
+        src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+        dst_cache = cache_mgr.allocate_cache(cache_desc)
+
+        cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4, src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                             tensor_num_per_layer=2)
+        
+        with self.assertRaises(ValueError):
+            cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4, src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                                 tensor_num_per_layer=-1)
+
+        with self.assertRaises(LLMException):
+            cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4, src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                                 tensor_num_per_layer=0)
+
+        with self.assertRaises(LLMException):
+            cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4, src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                                 tensor_num_per_layer=11)
+
+        with self.assertRaises(TypeError):
+            cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4, src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                                 tensor_num_per_layer=1.0)
+
+        with self.assertRaises(TypeError):
+            cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4, src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                                 tensor_num_per_layer='x')
+
+        cache_mgr.deallocate_cache(dst_cache)
+        cache_mgr.deallocate_cache(src_cache)
+
+    def test_pull_block_with_tensor_number(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(10, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
+        src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+        dst_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc)
+
+        cache_mgr.pull_blocks(cache_keys[0], dst_blocks_cache, [], [0],
+                              src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=2)
+
+        with self.assertRaises(ValueError):
+            cache_mgr.pull_blocks(cache_keys[0], dst_blocks_cache, [], [0],
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=-1)
+
+        with self.assertRaises(LLMException):
+            cache_mgr.pull_blocks(cache_keys[0], dst_blocks_cache, [], [0],
+                                  src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=0)
+
+        with self.assertRaises(LLMException):
+            cache_mgr.pull_blocks(cache_keys[0], dst_blocks_cache, [], [0],
+                                  src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=11)
+
+        with self.assertRaises(TypeError):
+            cache_mgr.pull_blocks(cache_keys[0], dst_blocks_cache, [], [0],
+                                  src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=1.0)
+
+        with self.assertRaises(TypeError):
+            cache_mgr.pull_blocks(cache_keys[0], dst_blocks_cache, [], [0],
+                                  src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer='x')
+
+        cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
+        cache_mgr.deallocate_cache(src_cache)
 
 class LlmCacheManagerDecoderSt(unittest.TestCase):
 
@@ -372,7 +441,7 @@ class LlmCacheManagerDecoderSt(unittest.TestCase):
     def test_push_cache_with_default_range(self):
         self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
-        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_desc = CacheDesc(10, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
         cache_key_by_idx = CacheKeyByIdAndIndex(2, 0, 0)
         try:
@@ -391,12 +460,12 @@ class LlmCacheManagerDecoderSt(unittest.TestCase):
     def test_push_block_with_default_range(self):
         self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
-        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_desc = CacheDesc(10, [2, 4], DataType.DT_INT8, Placement.DEVICE)
         cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
         dst_cache_key = BlocksCacheKey(2, 0)
         try:
             src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
-            dst_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc)
+            dst_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc, dst_cache_key)
             cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0])
             cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
             cache_mgr.deallocate_cache(src_cache)
@@ -406,3 +475,79 @@ class LlmCacheManagerDecoderSt(unittest.TestCase):
             print(traceback.format_exc())
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
+        
+    def test_push_cache_with_tensor_number(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(10, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
+        cache_key_by_idx = CacheKeyByIdAndIndex(2, 0, 0)
+        src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+        dst_cache = cache_mgr.allocate_cache(cache_desc)
+        cache_mgr.push_cache(cache_key_by_idx, dst_cache, src_batch_index=0,
+                             src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                             size=-1, tensor_num_per_layer=2)
+
+        with self.assertRaises(ValueError):
+            cache_mgr.push_cache(cache_key_by_idx, dst_cache, src_batch_index=0,
+                             src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                             size=-1, tensor_num_per_layer=-1)
+
+        with self.assertRaises(LLMException):
+            cache_mgr.push_cache(cache_key_by_idx, dst_cache, src_batch_index=0,
+                             src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                             size=-1, tensor_num_per_layer=0)
+
+        with self.assertRaises(LLMException):
+            cache_mgr.push_cache(cache_key_by_idx, dst_cache, src_batch_index=0,
+                             src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                             size=-1, tensor_num_per_layer=11)
+
+        with self.assertRaises(TypeError):
+            cache_mgr.push_cache(cache_key_by_idx, dst_cache, src_batch_index=0,
+                             src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                             size=-1, tensor_num_per_layer=2.0)
+
+        with self.assertRaises(TypeError):
+            cache_mgr.push_cache(cache_key_by_idx, dst_cache, src_batch_index=0,
+                             src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                             size=-1, tensor_num_per_layer='x')
+
+        cache_mgr.deallocate_cache(dst_cache)
+        cache_mgr.deallocate_cache(src_cache)
+
+
+    def test_push_block_with_tensor_number(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(10, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
+        dst_cache_key = BlocksCacheKey(2, 0)
+
+        src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+        dst_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc, dst_cache_key)
+        cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0],
+                              src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=2)
+
+        with self.assertRaises(ValueError):
+            cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0],
+                              src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=-1)
+
+        with self.assertRaises(LLMException):
+            cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0],
+                              src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=0)
+
+        with self.assertRaises(LLMException):
+            cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0],
+                              src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=11)
+
+        with self.assertRaises(TypeError):
+            cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0],
+                              src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=2.0)
+
+        with self.assertRaises(TypeError):
+            cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0],
+                              src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer='x')
+
+        cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
+        cache_mgr.deallocate_cache(src_cache)

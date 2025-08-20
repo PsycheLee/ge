@@ -589,6 +589,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_BigBlock) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks.resize(32);
   pull_cache_param.decoder_blocks.resize(32);
+  pull_cache_param.tensor_num_per_layer = 1;
 
   DataCacheEngineTestRunner test_runner(100 * 1024 * 1024);
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -610,6 +611,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_MoreBlocks) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks.resize(256);
   pull_cache_param.decoder_blocks.resize(256);
+  pull_cache_param.tensor_num_per_layer = 1;
   std::iota(pull_cache_param.prompt_blocks.begin(), pull_cache_param.prompt_blocks.end(), 0);
   std::iota(pull_cache_param.decoder_blocks.begin(), pull_cache_param.decoder_blocks.end(), 0);
 
@@ -965,7 +967,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_BigBlock) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks = {0, 1};
   pull_cache_param.decoder_blocks = {1, 0};
-
+  pull_cache_param.tensor_num_per_layer = 1;
   DataCacheEngineTestRunner test_runner(100 * 1024 * 1024);
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
   ASSERT_EQ(test_runner.Run(pull_cache_param), ge::SUCCESS);
@@ -1197,6 +1199,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B_over_1024_task) {
 
   pull_cache_param.prompt_blocks = block_table;
   pull_cache_param.decoder_blocks = block_table;
+  pull_cache_param.tensor_num_per_layer = 1;
 
   DataCacheEngineTestRunner test_runner;
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);

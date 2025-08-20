@@ -237,6 +237,10 @@ class CacheManager(object):
         check_isinstance("dst_blocks", dst_blocks, [list, tuple], int)
         raise_if_false(dst_cache.is_blocks_cache, 'param check failed, dst_cache should be blocks cache.')
         raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
+        check_uint32("tensor_num_per_layer", tensor_num_per_layer)
+        raise_if_false(tensor_num_per_layer > 0 and tensor_num_per_layer <= dst_cache.cache_desc.num_tensors,
+                       '[pull_cache] param check failed, tensor_num_per_layer ({0}) is invalid, should [1, {1}]',
+                       tensor_num_per_layer, dst_cache.cache_desc.num_tensors)
         if isinstance(src_cache_key, BlocksCacheKey):
             raise_if_false(len(src_blocks) > 0, "src_blocks can not be empty.")
             packed_cache_key = pack_block_cache_key(src_cache_key)
@@ -247,9 +251,10 @@ class CacheManager(object):
                            "src_blocks should be empty when src_cache_key is not instance of BlocksCacheKey.")
             packed_cache_key = pack_cache_key(src_cache_key) if isinstance(src_cache_key, CacheKey) \
                 else pack_cache_key_by_id(src_cache_key)
+
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s, '
-                 'src_layer_range = %s, dst_layer_range = %s',
-                 dst_cache.cache_id, src_cache_key, src_layer_range, dst_layer_range)
+                 'src_layer_range = %s, dst_layer_range = %s, tensor_num_per_layer = %d',
+                 dst_cache.cache_id, src_cache_key, src_layer_range, dst_layer_range, tensor_num_per_layer)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range,
                                                                                tensor_num_per_layer)
         param = (-1, 0, src_blocks, dst_blocks, src_tensor_indices, dst_tensor_indices, -1, -1, tensor_num_per_layer)
@@ -287,14 +292,19 @@ class CacheManager(object):
         raise_if_true(cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
         raise_if_false(size == -1 or size > 0,
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
+        check_uint32("tensor_num_per_layer", tensor_num_per_layer)
+        raise_if_false(tensor_num_per_layer > 0 and tensor_num_per_layer <= cache.cache_desc.num_tensors,
+                       '[pull_cache] param check failed, tensor_num_per_layer ({0}) is invalid, should [1, {1}]',
+                       tensor_num_per_layer, cache.cache_desc.num_tensors)
         if isinstance(cache_key, CacheKey):
             CacheManager.check_cache_key(cache_key)
             packed_cache_key = pack_cache_key(cache_key)
         else:
             packed_cache_key = pack_cache_key_by_id(cache_key)
+    
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s, '
-                 'src_layer_range = %s, dst_layer_range = %s',
-                 cache.cache_id, batch_index, size, cache_key, src_layer_range, dst_layer_range)
+                 'src_layer_range = %s, dst_layer_range = %s, tensor_num_per_layer = %d',
+                 cache.cache_id, batch_index, size, cache_key, src_layer_range, dst_layer_range, tensor_num_per_layer)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range,
                                                                                tensor_num_per_layer)
         param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, -1, -1, tensor_num_per_layer)
@@ -522,8 +532,12 @@ class CacheManager(object):
         check_isinstance("dst_cache_key", dst_cache_key, [CacheKeyByIdAndIndex], allow_none=False)
         check_isinstance("src_cache", src_cache, Cache, allow_none=False)
         check_uint32("src_batch_index", src_batch_index)
-        check_uint8("tensor_num_per_layer", tensor_num_per_layer)
         raise_if_false(not src_cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
+
+        check_uint32("tensor_num_per_layer", tensor_num_per_layer)
+        raise_if_false(tensor_num_per_layer > 0 and tensor_num_per_layer <= src_cache.cache_desc.num_tensors,
+                       '[pull_cache] param check failed, tensor_num_per_layer ({0}) is invalid, should [1, {1}]',
+                       tensor_num_per_layer, src_cache.cache_desc.num_tensors)
         check_layer_range('src_layer_range', src_layer_range, True)
         check_layer_range('dst_layer_range', dst_layer_range, True)
         if src_layer_range is None :
@@ -535,9 +549,10 @@ class CacheManager(object):
         check_int64("size", size)
         raise_if_false(size == -1,
                        '[push_cache] param check failed, size ({0}) is invalid, should be = -1.', size)
+
         log.info('[push_cache] start, cache_id = %d, src_batch_index = %d, dst_cache_key = %s, '
-                 'src_layer_range = %s, dst_layer_range = %s, size = %d.',
-                 src_cache.cache_id, src_batch_index, dst_cache_key, src_layer_range, dst_layer_range, size)
+                 'src_layer_range = %s, dst_layer_range = %s, size = %d, tensor_num_per_layer = %d.',
+                 src_cache.cache_id, src_batch_index, dst_cache_key, src_layer_range, dst_layer_range, size, tensor_num_per_layer)
         for i, src_layer_index in enumerate(list(src_layer_range)):
             dst_layer_index = dst_layer_range[i]
             transfer_config = (src_cache.cache_id, src_batch_index, src_layer_index, [],
@@ -576,9 +591,13 @@ class CacheManager(object):
         check_isinstance("src_cache", src_cache, Cache)
         check_isinstance("src_blocks", src_blocks, [list, tuple], int)
         check_isinstance("dst_blocks", dst_blocks, [list, tuple], int)
-        check_uint8("tensor_num_per_layer", tensor_num_per_layer)
         raise_if_false(src_cache.is_blocks_cache, 'param check failed, cache should be blocks cache.')
         raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
+
+        check_uint32("tensor_num_per_layer", tensor_num_per_layer)
+        raise_if_false(tensor_num_per_layer > 0 and tensor_num_per_layer <= src_cache.cache_desc.num_tensors,
+                       '[pull_cache] param check failed, tensor_num_per_layer ({0}) is invalid, should [1, {1}]',
+                       tensor_num_per_layer, src_cache.cache_desc.num_tensors)
         check_layer_range('src_layer_range', src_layer_range, True)
         check_layer_range('dst_layer_range', dst_layer_range, True)
         if src_layer_range is None :
@@ -587,9 +606,10 @@ class CacheManager(object):
             dst_layer_range = range(0, src_cache.cache_desc.num_tensors // tensor_num_per_layer)
         raise_if_false(len(src_layer_range) == len(dst_layer_range),
                        "src_layer_range size should be equal to size of dst_layer_range size.")
+
         log.info('[push_blocks] start, cache_id = %d, dst_cache_key = %s, '
-                 'src_layer_range = %s, dst_layer_range = %s',
-                 src_cache.cache_id, dst_cache_key, src_layer_range, dst_layer_range)
+                 'src_layer_range = %s, dst_layer_range = %s, tensor_num_per_layer = %d',
+                 src_cache.cache_id, dst_cache_key, src_layer_range, dst_layer_range, tensor_num_per_layer)
         for i, src_layer_index in enumerate(list(src_layer_range)):
             dst_layer_index = dst_layer_range[i]
             transfer_config = (src_cache.cache_id, 0, src_layer_index, [],
