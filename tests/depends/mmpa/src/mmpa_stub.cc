@@ -14,7 +14,7 @@
 #include "external/graph/ge_error_codes.h"
 #include "register/op_impl_registry_holder_manager.h"
 #include "register/op_impl_registry_api.h"
-#include "register/op_impl_register_v2_impl.h"
+#include "register/op_impl_registry_base.h"
 #include "any_value.h"
 #include <string>
 

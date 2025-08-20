@@ -10,7 +10,7 @@
 #include <list>
 #include "framework/common/types.h"
 #include "common/util.h"
-#include "register/op_impl_register_v2_impl.h"
+#include "op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"

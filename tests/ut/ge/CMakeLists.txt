@@ -1929,6 +1929,8 @@ target_include_directories(ut_libge_symbol_infer_utest PRIVATE
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${ASCEND_INSTALL_PATH}/include
         ${ASCGEN_DIR}/inc
+        ${METADEF_DIR}/base/registry
+        ${METADEF_DIR}/register
 )
 
 target_link_libraries(ut_libge_symbol_infer_utest

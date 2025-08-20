@@ -43,6 +43,8 @@ target_include_directories(autofuse_test PRIVATE
         ${ASCGEN_DIR}/autofuse
         ${CMAKE_BINARY_DIR}/tests/depends/aihacb_autofusion/
         ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+        ${METADEF_DIR}/base/registry
+        ${METADEF_DIR}/register
 )
 
 target_link_libraries(autofuse_test PRIVATE
