@@ -73,7 +73,7 @@ Status TransNodeReshapeGenerator::AddTransNode(ge::ComputeGraph &fused_graph, Tr
       new_shape = trans_info_ptr_->dst_in_shape;
     }
     string new_shapestr = GetShapeDims(new_shape);
-    FE_LOGD("After reshape the new shape is %s.", GetShapeDims(new_shape).c_str());
+    FE_LOGD("The new shape after reshaping is %s.", GetShapeDims(new_shape).c_str());
     FE_LOGD("Source node is %s, dst node is %s.", trans_info_ptr_->src_op_desc->GetName().c_str(),
             trans_info_ptr_->dst_op_desc->GetName().c_str());
     return AddOpAndNode(fused_graph, new_shape, trans_info_ptr_->src_out_primary_format,
@@ -196,7 +196,7 @@ Status TransNodeReshapeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, co
       ge::GetFormatFromSub(trans_info_ptr_->src_out_primary_format, trans_info_ptr_->src_out_sub_format));
   if (op_desc_ptr->AddInputDesc(RESHAPE_INPUT_NAME, ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format,
                                                                      trans_info_ptr_->src_out_data_type)) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add input desc unsuccess.");
+    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add input desc unsuccessful.");
     return FAILED;
   }
   int64_t size_of_reshape = static_cast<int64_t>(shape.GetDimNum());
@@ -205,12 +205,12 @@ Status TransNodeReshapeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, co
   auto output_format = static_cast<ge::Format>(ge::GetFormatFromSub(primary_format, sub_format));
   if (op_desc_ptr->AddInputDesc(RESHAPE_SHAPE_NAME, ge::GeTensorDesc(const_shape, output_format, ge::DT_INT32)) !=
       SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add input desc unsuccess.");
+    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add input desc unsuccessful.");
     return FAILED;
   }
 
   if (op_desc_ptr->AddOutputDesc(RESHAPE_OUTPUT_NAME, ge::GeTensorDesc(shape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add output desc unsuccess.");
+    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add output desc unsuccessful.");
     return FAILED;
   }
 
@@ -230,7 +230,7 @@ Status TransNodeReshapeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, co
   // for data dump
   std::vector<std::string> original_names;
   if (!ge::AttrUtils::SetListStr(op_desc_ptr, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names)) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][AddOpAndNd] Node[%s]: fail to set attr _datadump_original_op_names.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][AddOpAndNd] Node[%s]: failed to set attr _datadump_original_op_names.",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
@@ -238,7 +238,7 @@ Status TransNodeReshapeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, co
   SetNewShapeRange(op_desc_ptr, trans_info_ptr_->src_out_range, trans_info_ptr_->dst_in_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge unsuccess!");
+    FE_LOGD("Add edge unsuccessful!");
     return FAILED;
   }
   return SUCCESS;
@@ -256,14 +256,14 @@ Status TransNodeReshapeGenerator::ReShapeReduce(ge::ComputeGraph &fused_graph, T
   bool isFz = (src_out_primary_format == ge::FORMAT_FRACTAL_Z && dst_in_primary_format == ge::FORMAT_FRACTAL_Z) ||
               (src_out_primary_format == ge::FORMAT_FRACTAL_Z_3D && dst_in_primary_format == ge::FORMAT_FRACTAL_Z_3D);
   if (src_op_pattern == OP_PATTERN_REDUCE && dst_op_pattern == OP_PATTERN_REDUCE && isFz) {
-    FE_LOGD("Previous op and next op is reduce, format is FRACTAL_Z or FRACTAL_Z_3D, don't need to reshape.");
+    FE_LOGD("Previous ops and the next op are both reduce, with formats being either FRACTAL_Z or FRACTAL_Z_3D; reshaping is not required.");
     return SUCCESS;
   }
 
   ge::GeShape new_shape;
   if ((src_op_pattern == OP_PATTERN_REDUCE || src_op_pattern == OP_PATTERN_BROADCAST ||
        src_op_pattern == OP_PATTERN_BROADCAST_ENHANCED) && (CheckOriginFormatIdentifiable(dst_in_primary_format))) {
-    FE_LOGD("Reduce or broadcast op FRACTAL_Z or FRACTAL_Z_3D to ND, need to calculate new shape 6d or 7d to 4d.");
+    FE_LOGD("Reduce or broadcast op from FRACTAL_Z or FRACTAL_Z_3D to ND requires calculating the new shape from 6D or 7D to 4D.");
     auto src_out_shape = trans_info_ptr->src_out_shape;
     size_t reshape_size;
     int64_t first_dim;

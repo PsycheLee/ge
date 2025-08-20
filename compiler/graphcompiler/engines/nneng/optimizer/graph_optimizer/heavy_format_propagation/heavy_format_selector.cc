@@ -105,12 +105,12 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
     vector<ge::DataType> kernel_data_types;
     if (format_dtype_querier_ptr_->GetSupportDataTypes(op_kernel_info_ptr, tensor_info, node,
                                                        kernel_data_types) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to get the support data_types for node %s.",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][CalFmtScore] Failed to obtain the supported data_types for node %s.",
                       op_desc_ptr->GetName().c_str());
       return FAILED;
     }
     if (kernel_format_index >= kernel_formats.size() || kernel_format_index >= kernel_data_types.size()) {
-      FE_LOGW("Node[%s, %s] Format index %u is larger than kernel format size %zu or kernel dtype size %zu.",
+      FE_LOGW("Node[%s, %s]: Format index %u is larger than the kernel format size %zu or the kernel data type size %zu.",
               op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), kernel_format_index, kernel_formats.size(),
               kernel_data_types.size());
       return FAILED;
@@ -132,7 +132,7 @@ Status HeavyFormatSelector::CalcFormatScore(const ge::OpDesc::Vistor<ge::GeTenso
     auto kernel_dst_format = kernel_formats.at(kernel_format_index);
     auto kernel_dst_dtype = kernel_data_types.at(kernel_format_index);
     if (!IsHeavyFormatConsistentWithOriFormat(tensor, kernel_dst_format, kernel_dst_dtype, op_desc_ptr)) {
-        FE_LOGW("Original format %u is not consistent with kernel dst format %u, format_index[%zu] will be erased.",
+        FE_LOGW("Original format %u is inconsistent with the kernel's dst format %u; format_index[%zu] will be erased.",
                 tensor->GetOriginFormat(), kernel_dst_format, index);
         return UNSUPPORT_FORMAT;
     }
@@ -223,7 +223,7 @@ Status HeavyFormatSelector::Match(const OpKernelInfoPtr &op_kernel_info_ptr,
   for (size_t index = 0; index < all_tensors.size(); ++index) {
     auto &tensor = all_tensors.at(index);
     if (index >= input_and_output_kernel_[in_or_out].size()) {
-      FE_LOGW("Output tensor index %zu is larger than kernel size %zu. Op %s.", index,
+      FE_LOGW("Output tensor index %zu exceeds kernel size %zu for operation %s.", index,
               input_and_output_kernel_[in_or_out].size(), op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -239,7 +239,7 @@ Status HeavyFormatSelector::Match(const OpKernelInfoPtr &op_kernel_info_ptr,
     ret =
         precise_dtype_matcher_ptr_->FindSuitableDtype(kernel_data_types, current_data_type, matched_index_, ge::DT_MAX);
     if (ret == FAILED) {
-      FE_LOGD("FindSuitableDtype for node %s unsuccess.", op_desc_ptr->GetName().c_str());
+      FE_LOGD("FindSuitableDtype for node %s unsuccessful.", op_desc_ptr->GetName().c_str());
       return FAILED;
     }
   }
@@ -251,7 +251,7 @@ Status HeavyFormatSelector::MatchDtypeForAllInputAndOutput(const OpKernelInfoPtr
   ge::OpDescPtr op_desc_ptr = current_node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
   if (input_and_output_kernel_.empty() || input_and_output_kernel_.size() < INPUT_OUTPUT_INDEX_BOTTOM) {
-    FE_LOGW("Input tensor vector of node %s is empty, its size is %zu.", current_node->GetName().c_str(),
+    FE_LOGW("Input tensor vector for node %s is empty; its size is %zu.", current_node->GetName().c_str(),
             input_and_output_kernel_.size());
     return FAILED;
   }
@@ -268,7 +268,7 @@ Status HeavyFormatSelector::MatchDtypeForAllInputAndOutput(const OpKernelInfoPtr
 
   auto all_output_tensor = op_desc_ptr->GetAllOutputsDescPtr();
   if (all_output_tensor.empty()) {
-    FE_LOGW("Output tensor vector of node %s is empty", current_node->GetName().c_str());
+    FE_LOGW("Output tensor vector for node %s is empty.", current_node->GetName().c_str());
     return FAILED;
   }
   ret = Match(op_kernel_info_ptr, current_node, all_output_tensor, OUTPUT_INDEX);
@@ -294,7 +294,7 @@ Status HeavyFormatSelector::SelectQualifiedFormat(const OpKernelInfoPtr &op_kern
   }
 
   if (input_and_output_kernel_.empty() || input_and_output_kernel_.size() < INPUT_OUTPUT_INDEX_BOTTOM) {
-    FE_LOGW("Input tensor vector of node %s is empty, its size is %zu.", current_node->GetName().c_str(),
+    FE_LOGW("Input tensor vector for node %s is empty; its size is %zu.", current_node->GetName().c_str(),
             input_and_output_kernel_.size());
     return FAILED;
   }
@@ -306,7 +306,7 @@ Status HeavyFormatSelector::SelectQualifiedFormat(const OpKernelInfoPtr &op_kern
 
   ret = MatchDtypeForAllInputAndOutput(op_kernel_info_ptr, current_node);
   if (ret != SUCCESS) {
-    FE_LOGD("MatchDtypeForAllInputAndOutput unsuccess.");
+    FE_LOGD("MatchDtypeForAllInputAndOutput failed.");
     return FAILED;
   }
   return SUCCESS;
@@ -319,14 +319,14 @@ Status HeavyFormatSelector::SearchHeavyFormatInKernel(const OpKernelInfoPtr &op_
   InputOrOutputInfoPtr input_or_output_info;
   if (heavy_format_info.is_input) {
     if (static_cast<size_t>(heavy_format_info.anchor_index) >= input_and_output_kernel_[INPUT_INDEX].size()) {
-      FE_LOGW("Input tensor idx %u is larger than kernel size %zu. Op %s.", heavy_format_info.anchor_index,
+      FE_LOGW("Input tensor at index %u exceeds kernel size %zu. Operation: %s.", heavy_format_info.anchor_index,
               input_and_output_kernel_[INPUT_INDEX].size(), op_desc_ptr->GetName().c_str());
       return FAILED;
     }
     input_or_output_info = input_and_output_kernel_[INPUT_INDEX].at(heavy_format_info.anchor_index);
   } else {
     if (static_cast<size_t>(heavy_format_info.anchor_index) >= input_and_output_kernel_[OUTPUT_INDEX].size()) {
-      FE_LOGW("Output tensor idx %u is larger than kernel size %zu. Op %s.", heavy_format_info.anchor_index,
+      FE_LOGW("Output tensor index %u exceeds kernel size %zu. Operation: %s.", heavy_format_info.anchor_index,
               input_and_output_kernel_[OUTPUT_INDEX].size(), op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -345,7 +345,7 @@ Status HeavyFormatSelector::SearchHeavyFormatInKernel(const OpKernelInfoPtr &op_
   if (format_dtype_querier_ptr_->GetSupportDataTypes(op_kernel_info_ptr, input_or_output_info, current_node,
                                                      kernel_data_types) != SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOptJdgInst][FmtPropagate][SearchHvyFmtInKernel] Fail to get the supported data_types for node %s.",
+        "[GraphOptJdgInst][FmtPropagate][SearchHvyFmtInKernel] Failed to obtain the supported data_types for node %s.",
         op_desc_ptr->GetName().c_str());
     return FAILED;
   }
@@ -357,7 +357,7 @@ Status HeavyFormatSelector::SearchHeavyFormatInKernel(const OpKernelInfoPtr &op_
     }
   }
 
-  FE_LOGD("Format index %s is qualified for node %s.",
+  FE_LOGD("Format index %s meets the requirements for node %s.",
           StringUtils::IntegerVecToString(matched_index_).c_str(), op_desc_ptr->GetName().c_str());
   return SUCCESS;
 }
@@ -389,13 +389,13 @@ bool HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(const ge::GeTenso
   }
   if (current_tensor->GetOriginFormat() == ge::FORMAT_ND) {
     if (heavy_format == ge::FORMAT_NC1HWC0 || heavy_format == ge::FORMAT_NDC1HWC0) {
-      FE_LOGD("Node[%s, %s] ori format ND is inconsistent with heavy format 5HD.",
+      FE_LOGD("Node [%s, %s] original format ND is inconsistent with heavy format 5HD.",
               op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
       return false;
     }
   }
   if (current_tensor->GetOriginFormat() == ge::FORMAT_NHWC && heavy_format == ge::FORMAT_FRACTAL_Z) {
-    FE_LOGD("Node[%s, %s] ori format NHWC is inconsistent with heavy format FZ.",
+    FE_LOGD("Node [%s, %s] original format NHWC is inconsistent with the expected format FZ.",
             op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
     return false;
   }
@@ -409,7 +409,7 @@ bool HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(const ge::GeTenso
   }
   auto cur_dtype = current_tensor->GetDataType();
   if (cur_dtype == ge::DT_INT64 && cur_dtype != dst_dtype) {
-    FE_LOGD("Node[%s, %s] dtype int64 unsupport propagation.",
+    FE_LOGD("Node [%s, %s] does not support int64 dtype propagation.",
             op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
     return false;
   }

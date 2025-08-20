@@ -38,7 +38,7 @@ Status MixAICAIVDynamicTaskBuilder::GenContextDef(const ge::NodePtr &node, domi:
   vector<uint32_t> auto_ctx_id_list;
   (void)ge::AttrUtils::GetListInt(op_desc, kAutoCtxIdList, auto_ctx_id_list);
   if (auto_ctx_id_list.size() != sub_ffts_plus_context.size()) {
-    FFTS_LOGE("Mix ctx size[%zu] not equal with %zu.", auto_ctx_id_list.size(), sub_ffts_plus_context.size());
+    FFTS_LOGE("Mix context size [%zu] does not equal %zu.", auto_ctx_id_list.size(), sub_ffts_plus_context.size());
     return FAILED;
   }
   for (size_t i = 0; i < sub_ffts_plus_context.size(); ++i) {
@@ -47,7 +47,7 @@ Status MixAICAIVDynamicTaskBuilder::GenContextDef(const ge::NodePtr &node, domi:
     ffts_plus_ctx_def->set_context_type(ctx_type);
     ffts_plus_ctx_def->set_context_id(auto_ctx_id_list[i]);
     ffts_plus_ctx_def->set_op_index(op_desc->GetId());
-    FFTS_LOGD("Gen dynamic mix context_id:%u with op_index:%ld.", auto_ctx_id_list[i], op_desc->GetId());
+    FFTS_LOGD("Generated dynamic mix for context_id:%u with op_index:%ld.", auto_ctx_id_list[i], op_desc->GetId());
     domi::FftsPlusMixAicAivCtxDef *mix_aic_aiv_ctx_def = ffts_plus_ctx_def->mutable_mix_aic_aiv_ctx();
     FFTS_CHECK_NOTNULL(mix_aic_aiv_ctx_def);
     FillContextData(aicore_ctx_def, mix_aic_aiv_ctx_def);
@@ -57,7 +57,7 @@ Status MixAICAIVDynamicTaskBuilder::GenContextDef(const ge::NodePtr &node, domi:
     mix_aic_aiv_ctx_def->set_successor_num(0);
   }
   if (AddAdditionalArgs(op_desc, ffts_plus_task_def, auto_ctx_id_list) != SUCCESS) {
-    REPORT_FFTS_ERROR("[MixAICAIVTaskBuilder] [AddAdditionalArgs] Add node[%s] additional args failed.",
+    REPORT_FFTS_ERROR("[MixAICAIVTaskBuilder] [AddAdditionalArgs] Failed to add additional args for node [%s].",
                       op_desc->GetName().c_str());
     return FAILED;
   }
@@ -73,7 +73,7 @@ Status MixAICAIVDynamicTaskBuilder::AddAdditionalArgs(ge::OpDescPtr &op_desc,
   (void) ge::AttrUtils::GetInt(op_desc, kModeInArgsFirstField, mode);
   bool inter_core_sync = false;
   (void)ge::AttrUtils::GetBool(op_desc, kAttrIntercoreSync, inter_core_sync);
-  FFTS_LOGD("Mix node[%s] mode:%u, sync flag:%d.", op_desc->GetName().c_str(), mode, inter_core_sync);
+  FFTS_LOGD("Mix node [%s] mode: %u, sync flag: %d.", op_desc->GetName().c_str(), mode, inter_core_sync);
   if (mode == 1 || inter_core_sync) {
     domi::AdditionalDataDef *additional_data_def = ffts_plus_task_def->add_additional_data();
     FFTS_CHECK_NOTNULL(additional_data_def);

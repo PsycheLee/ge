@@ -27,11 +27,12 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "graph/utils/op_type_utils.h"
-
+#include "graph_optimizer/json_parser/fatbin_info.h"
 namespace fe {
 std::mutex run_info_map_mutex;
 std::mutex graph_attr_mutex;
 std::unordered_map<std::string, RunInfoPtr> run_info_map;
+
 namespace {
 const uint32_t CHECK_WEIGHT_MAX_COUNT = 100;
 const std::unordered_set<std::string> kNonComputeNodeTypeSet {
@@ -45,6 +46,10 @@ const std::unordered_set<ge::DataType> kComplexDtypeSet = {ge::DT_COMPLEX32, ge:
 // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
 const std::map<int64_t, int32_t> kC0PowerMap = {{1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5},
                                                 {32, 6}, {64, 7}, {128, 8}, {256, 9}};
+}
+
+bool IsDynamicInputOrOutput(const InputOrOutputInfoPtr& input_output_info) {
+  return input_output_info->GetParamType() == OpParamType::DYNAMIC;
 }
 
 bool CheckInputSubString(const std::string& op_desc_input_name, const std::string& info_input_name) {
@@ -67,7 +72,7 @@ bool CheckInputSubString(const std::string& op_desc_input_name, const std::strin
         /* In other cases, we consider this input name of op_desc is illegal.
          * Digits should only appears at the end of name
          * as index. */
-        FE_LOGW("Illegal input name [%s] in opdesc during comparison with inputname [%s].", op_desc_input_name.c_str(),
+        FE_LOGW("Illegal input name [%s] in opdesc during comparison with input name [%s].", op_desc_input_name.c_str(),
                 info_input_name.c_str());
         return false;
       }
@@ -129,7 +134,8 @@ Status GetInputIndexNameMap(const ge::OpDesc &op_desc, const OpKernelInfo &op_ke
 
     for (auto const& ele : input_info) {
       std::string info_input_name = ele->GetName();
-      if (CheckInputSubString(op_desc_input_name, info_input_name)) {
+      if ((!IsDynamicInputOrOutput(ele) && op_desc_input_name == info_input_name) ||
+          (IsDynamicInputOrOutput(ele) && CheckInputSubString(op_desc_input_name, info_input_name))) {
         has_found = true;
         input_map[i] = info_input_name;
         break;
@@ -183,8 +189,8 @@ Status GetOutputIndexNameMap(const ge::OpDesc &op_desc, const OpKernelInfo &op_k
     }
     for (auto const& ele : output_info) {
       std::string info_output_name = ele->GetName();
-
-      if (CheckInputSubString(op_desc_output_name, info_output_name)) {
+      if ((!IsDynamicInputOrOutput(ele) && op_desc_output_name == info_output_name) ||
+          (IsDynamicInputOrOutput(ele) && CheckInputSubString(op_desc_output_name, info_output_name))) {
         has_found = true;
         output_map[i] = info_output_name;
         break;
@@ -473,7 +479,7 @@ bool GetOpAttrType(const ge::NodePtr &node, string &op_type, const bool use_op_t
     return true;
   }
   if (!ge::AttrUtils::GetStr(node->GetOpDesc(), kOpPattern, op_type)) {
-    FE_LOGD("Node[%s] get pattern unsuccess.", name.c_str());
+    FE_LOGD("Node[%s] get pattern unsuccessful.", name.c_str());
     return false;
   }
 
@@ -839,7 +845,7 @@ bool CheckWeightTypeQualifiedWithCount(const ge::NodePtr& weight_node, const str
                                        uint32_t& recursion_count) {
   recursion_count++;
   if (recursion_count > CHECK_WEIGHT_MAX_COUNT) {
-    FE_LOGD("The count of CheckWeightTypeQualified recursion has reached %d, now stop recursion.", recursion_count);
+    FE_LOGD("The count of CheckWeightTypeQualified recursion has reached %d, now stopping recursion.", recursion_count);
     return false;
   }
 
@@ -995,7 +1001,7 @@ void CopyWeightAttrToPlaceHolder(ge::NodePtr& node) {
 
   ge::GeTensor copy_weight = weight->Clone();
   if (!ge::AttrUtils::SetTensor(node->GetOpDesc(), ge::ATTR_NAME_WEIGHTS, copy_weight)) {
-    FE_LOGW("Fail to set weight attr value for place holder node[%s].", node->GetName().c_str());
+    FE_LOGW("Failed to set weight attr value for place holder node[%s].", node->GetName().c_str());
     return;
   }
   FE_LOGD("Clone ATTR_NAME_WEIGHTS for node:%s success.", node->GetName().c_str());
@@ -1329,7 +1335,7 @@ bool IsValidOp(const ge::NodePtr &node) {
 bool IsCustomOp(const ge::OpDesc &op_desc) {
   int64_t tmp_imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc, FE_IMPLY_TYPE, tmp_imply_type)) {
-    FE_LOGW("Node[%s]: get fe_imply_type failed.", op_desc.GetName().c_str());
+    FE_LOGW("Failed to get fe_imply_type for Node [%s].", op_desc.GetName().c_str());
     return false;
   }
   int impl_type = GetMainImplType<int>(tmp_imply_type);
@@ -1455,7 +1461,7 @@ Status TilingResultCheck(const ge::OpDescPtr &op_desc, RunInfoPtr &tiling_info) 
   RunInfoPtr tmp_tiling_info = nullptr;
   tmp_tiling_info = op_desc->TryGetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, nullptr);
   if (tmp_tiling_info != nullptr) {
-    FE_LOGD("Node[%s] has already had tiling data attr.", op_desc->GetName().c_str());
+    FE_LOGD("Node [%s] already has tiling data attr.", op_desc->GetName().c_str());
     tiling_info = tmp_tiling_info;
     return SUCCESS;
   }
@@ -1597,7 +1603,7 @@ Status TilingForOneNode(const ge::NodePtr &node) {
   OptionalInfos opti_compilation_info;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos,
       opti_compilation_info) != SUCCESS) {
-    FE_LOGE("Do tiling failed for node:%s, Get platform fail.", node->GetName().c_str());
+    FE_LOGE("Do tiling failed for node:%s, failed to get platform.", node->GetName().c_str());
     return FAILED;
   }
 
@@ -1613,7 +1619,7 @@ Status TilingForOneNode(const ge::NodePtr &node) {
   (void)ge::AttrUtils::GetBool(op_desc, kMixIsAiv, mix_is_aiv);
   if (final_core_type == kCoreTypeMixEnhance && mix_is_aiv) {
     final_core_type = kCoreTypeMixAIV;
-    FE_LOGI("Op[%s,%s]process aicore mix_aiv node", node->GetNamePtr(), node->GetTypePtr());
+    FE_LOGI("Op[%s,%s] process aicore mix_aiv node", node->GetNamePtr(), node->GetTypePtr());
   }
   platform_infos.SetCoreNumByCoreType(final_core_type);
   if (GetRunInfoFromGe(node, platform_infos, tiling_info) != SUCCESS) {
@@ -1635,6 +1641,68 @@ Status TilingForOneNode(const ge::NodePtr &node) {
   SetTilingResult(op_desc, tiling_info);
   FE_LOGD("Success do Tiling for node:%s, tiling_data size:%zu, blockdim:%u.", node->GetName().c_str(),
           tiling_info->GetAllTilingData().str().size(), tiling_info->GetBlockDim());
+  if (UpdateTileFwkKernelInfo(op_desc, tiling_info) != SUCCESS) {
+    FE_LOGE("Node[%s, %s]: failed to update tile fwk kernel info.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info) {
+  bool tile_fwk_op_flag = false;
+  (void)ge::AttrUtils::GetBool(op_desc, kAttrTileFwkOpStr, tile_fwk_op_flag);
+  if (!tile_fwk_op_flag) {
+    return SUCCESS;
+  }
+  uint64_t config_key = tiling_info->GetTilingKey();
+  FE_LOGD("Node[%s, %s]: config_key is %lu.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), config_key);
+
+  SubkernelInfo subkernel_info;
+  if (FatbinInfo::Instance().GetFatbinInfo(op_desc->GetType(), config_key, subkernel_info)) {
+    FE_LOGE("Node[%s, %s]: failed to get subkernel info by config key %lu.",
+            op_desc->GetNamePtr(), op_desc->GetTypePtr(), config_key);
+    return FAILED;
+  }
+  FE_CHECK_NOTNULL(subkernel_info.subkernel_ptr);
+
+  std::vector<int64_t> workspaces = tiling_info->GetAllWorkspaces();
+  if (!workspaces.empty()) {
+    subkernel_info.workspace_size += workspaces[0];
+  } else {
+    FE_LOGW("Node[%s, %s]: workspace list is empty.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  }
+  FE_LOGD("Node[%s, %s]: block dim is %ld, workspace size is %ld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+          subkernel_info.block_dim, subkernel_info.workspace_size);
+
+  const uint8_t* subkernel_bin = subkernel_info.subkernel_ptr->GetBinData();
+  KernelHeader kernel_header;
+  if (memcpy_s(&kernel_header, sizeof(KernelHeader), subkernel_bin, sizeof(KernelHeader)) != EOK) {
+    FE_LOGE("Node[%s, %s]: failed to get subkernel header.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    return FAILED;
+  }
+  std::vector<char> op_binary_bin(
+      subkernel_bin + kernel_header.dataOffset[static_cast<size_t>(KernelContextType::OpBinary)],
+      subkernel_bin + kernel_header.dataOffset[static_cast<size_t>(KernelContextType::OpBinary)] +
+      kernel_header.dataSize[static_cast<size_t>(KernelContextType::OpBinary)]);
+  std::vector<char> kernel_bin(
+      subkernel_bin + kernel_header.dataOffset[static_cast<size_t>(KernelContextType::Kernel)],
+      subkernel_bin + kernel_header.dataOffset[static_cast<size_t>(KernelContextType::Kernel)] +
+      kernel_header.dataSize[static_cast<size_t>(KernelContextType::Kernel)]);
+  FE_LOGD("Node[%s, %s]: op binary size is %zu, kernel size is %ld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+          op_binary_bin.size(), kernel_bin.size());
+  ge::Buffer op_binary_buffer =
+      ge::Buffer::CopyFrom(reinterpret_cast<uint8_t*>(op_binary_bin.data()), op_binary_bin.size());
+  (void)ge::AttrUtils::SetBytes(op_desc, kAttrSubkernelOpBinaryStr, op_binary_buffer);
+  std::string attr_prefix;
+  (void)ge::AttrUtils::GetStr(op_desc, kAttrPrefixStr, attr_prefix);
+  std::string kernel_name;
+  (void)ge::AttrUtils::GetStr(op_desc, attr_prefix + kKernelName, kernel_name);
+  ge::OpKernelBinPtr kernel_bin_ptr = nullptr;
+  FE_MAKE_SHARED(kernel_bin_ptr =
+      std::make_shared<ge::OpKernelBin>(kernel_name, std::move(kernel_bin)), return FAILED);
+  (void)op_desc->SetExtAttr(attr_prefix + ge::OP_EXTATTR_NAME_TBE_KERNEL, kernel_bin_ptr);
+  (void)ge::AttrUtils::SetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, subkernel_info.block_dim);
+  op_desc->SetWorkspaceBytes({subkernel_info.workspace_size});
   return SUCCESS;
 }
 

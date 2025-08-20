@@ -115,7 +115,7 @@ ge::graphStatus SetOutputShape(KernelContext *context) {
   const size_t shapebuffer_size = output_size * sizeof(uint64_t) * kShapeBufferNum;
   std::unique_ptr<uint8_t[]> host_shapebuffer(new (std::nothrow) uint8_t[shapebuffer_size]);
   if (host_shapebuffer == nullptr) {
-    KLOGE("Fail to alloc host memory for op[%s, %s].", compute_node_info->GetNodeName(),
+    KLOGE("Failed to alloc host memory for op[%s, %s].", compute_node_info->GetNodeName(),
           compute_node_info->GetNodeType());
     return ge::GRAPH_FAILED;
   }
@@ -124,7 +124,7 @@ ge::graphStatus SetOutputShape(KernelContext *context) {
   rtError_t ret = aclrtMemcpy(host_shapebuffer.get(), shapebuffer_size, shapebuffer_addr->GetAddr(),
                               shapebuffer_size, ACL_MEMCPY_DEVICE_TO_HOST);
   if (ret != ACL_SUCCESS) {
-    KLOGE("Fail to copy shape buffer data from device to host for op[%s, %s].", compute_node_info->GetNodeName(),
+    KLOGE("Failed to copy shape buffer data from device to host for op [%s, %s].", compute_node_info->GetNodeName(),
           compute_node_info->GetNodeType());
     return ge::GRAPH_FAILED;
   }

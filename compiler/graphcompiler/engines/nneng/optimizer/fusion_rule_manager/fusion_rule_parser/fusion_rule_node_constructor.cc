@@ -352,7 +352,7 @@ Status FusionRuleAnchorConstructor::AddEdge(FusionRuleAnchorPtr src, FusionRuleA
                  return ILLEGAL_RULE);
         if (rule_nodes.find(node) != rule_nodes.end()) {
           REPORT_FE_ERROR(
-              "[GraphOpt][FusionRuleInit][AddEdge] Fail to add peer anchor of node %s %d.",
+              "[GraphOpt][FusionRuleInit][AddEdge] Failed to add peer anchor of node %s %d.",
               dst->GetOwnerNode()->GetNodeName().c_str(), dst->GetAnchorIdx());
           return ILLEGAL_RULE;
         }

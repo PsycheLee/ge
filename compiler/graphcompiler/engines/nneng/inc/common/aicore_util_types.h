@@ -165,19 +165,21 @@ struct FEOpsStoreInfo {
   std::string op_impl_file_path;
   bool need_pre_compile;
   bool need_compile;
+  bool is_custom_store;
   FEOpsStoreInfo() : priority(0), fe_ops_store_name(), op_impl_type(EN_RESERVED), cfg_file_path(), op_impl_file_path(),
-                     need_pre_compile(false), need_compile(false) {}
+                     need_pre_compile(false), need_compile(false), is_custom_store(false) {}
   FEOpsStoreInfo(int32_t priority_value, const std::string &ops_store_name_value, OpImplType op_impl_type_value,
                  const std::string &cfg_file_path_value, const std::string &op_impl_file_path_value,
-                 bool need_pre_compile_value, bool need_compile_value)
+                 bool need_pre_compile_value, bool need_compile_value, bool is_custom_store_value)
                  : priority(priority_value), fe_ops_store_name(ops_store_name_value), op_impl_type(op_impl_type_value),
                    cfg_file_path(cfg_file_path_value), op_impl_file_path(op_impl_file_path_value),
-                   need_pre_compile(need_pre_compile_value), need_compile(need_compile_value) {}
+                   need_pre_compile(need_pre_compile_value), need_compile(need_compile_value),
+                   is_custom_store(is_custom_store_value) {}
   FEOpsStoreInfo(int32_t priority_value, const std::string &ops_store_name_value, OpImplType op_impl_type_value,
                  const std::string &cfg_file_path_value, const std::string &op_impl_file_path_value)
                  : priority(priority_value), fe_ops_store_name(ops_store_name_value), op_impl_type(op_impl_type_value),
                    cfg_file_path(cfg_file_path_value), op_impl_file_path(op_impl_file_path_value),
-                   need_pre_compile(false), need_compile(false) {}
+                   need_pre_compile(false), need_compile(false), is_custom_store(false) {}
 };
 
 enum class ISAArchVersion { EN_ISA_ARCH_V100 = 0, EN_ISA_ARCH_V200, EN_ISA_ARCH_V220, EN_ISA_ARCH_V300,

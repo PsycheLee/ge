@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include "common/fe_utils.h"
+#include "common/graph/fe_graph_utils.h"
 
 namespace fe {
 
@@ -42,7 +43,7 @@ Status TransNodeManager::Initialize() {
 
 Status TransNodeManager::InsertTransNodes(ge::ComputeGraph &graph, ge::NodePtr node) {
   if (trans_node_insertion_ptr_ == nullptr) {
-    FE_LOGD("trans_node_insertion_ptr_ nullptr");
+    FE_LOGD("trans_node_insertion_ptr_ is nullptr");
     return FAILED;
   }
   return trans_node_insertion_ptr_->InsertTransNodes(graph, node);
@@ -60,7 +61,7 @@ Status TransNodeManager::InsertAndMergeTransNodes(ge::ComputeGraph &graph) {
   FE_TIMECOST_START(InsertAndMergeTransNodes);
   FE_LOGD("Function InsertTransNode begins.");
   if (graph.TopologicalSorting() != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][TopoSort] Fail to do topological sorting for graph %s.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][TopoSort] Failed to perform topological sorting for graph %s.",
                     graph.GetName().c_str());
 
     return fe::SHAPE_FORMAT_TRANSFER_SORTING_FAILED;
@@ -96,7 +97,7 @@ Status TransNodeManager::InsertAndMergeTransNodes(ge::ComputeGraph &graph) {
   }
 
   // dump
-  FE_LOGD("After processed, the graph [%s] is as below:", graph.GetName().c_str());
+  FE_LOGD("After processing, the graph [%s] appears as follows:", graph.GetName().c_str());
   if (IsDebugLogLevel) {
     for (auto &node : graph.GetDirectNode()) {
       FE_LOGD("Node named [%s]", node->GetName().c_str());

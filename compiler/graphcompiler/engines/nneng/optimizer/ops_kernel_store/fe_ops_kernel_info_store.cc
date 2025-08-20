@@ -136,7 +136,7 @@ Status FEOpsKernelInfoStore::Initialize(const map<string, string> &options) {
   init_flag_ = true;
   Status status = OpsKernelManager::Instance(engine_name_).Initialize();
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SetCheck][Init] Fail to initialize ops kernel manager.");
+    REPORT_FE_ERROR("[GraphOpt][SetCheck][Init] Failed to initialize ops kernel manager.");
     return FAILED;
   }
 
@@ -168,7 +168,7 @@ Status FEOpsKernelInfoStore::Finalize() {
   }
   Status status = OpsKernelManager::Instance(engine_name_).Finalize();
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SetCheck][Finalize] Fail to finalize ops kernel manager.");
+    REPORT_FE_ERROR("[GraphOpt][SetCheck][Finalize] Failed to finalize ops kernel manager.");
     return FAILED;
   }
   init_flag_ = false;
@@ -332,6 +332,21 @@ void FEOpsKernelInfoStore::JoinNotSupportDynamicReason(const OpKernelInfoPtr &op
   }
 }
 
+void FEOpsKernelInfoStore::GetAndSetCustomOpFilePath(const ge::NodePtr &node, const FEOpsStoreInfo &ops_store) const {
+  if (ops_store.is_custom_store) {
+    if (node->GetOpDesc()->HasAttr(CUSTOM_OP_FILE_PATH)) {
+      return;
+    }
+    size_t pos = ops_store.cfg_file_path.rfind("/op_impl/");
+    if (pos == std::string::npos) {
+      return;
+    }
+    std::string custom_op_file_path = ops_store.cfg_file_path.substr(0, pos);
+    (void)ge::AttrUtils::SetStr(node->GetOpDesc(), CUSTOM_OP_FILE_PATH, custom_op_file_path);
+    FE_LOGD("Node[%s] set custom_op_file_path attribute to [%s].", node->GetName().c_str(), custom_op_file_path.c_str());
+  }
+}
+
 bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, const CheckSupportMode &check_mode,
                                                     CheckSupportParam &check_param, OpImplType &impl_type) const {
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
@@ -376,18 +391,21 @@ bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, con
     if (!CheckVirtualSoftsyncOp(check_param.op_kernel_ptr, op_desc_ptr) &&
         !Configuration::Instance(engine_name_).IsDynamicImplFirst()) {
       if (CheckIsStaticShape(sub_ops_store_ptr, node, check_mode, check_param)) {
+        GetAndSetCustomOpFilePath(node, ops_store);
         impl_type = ops_store.op_impl_type;
         return true;
       }
     }
 
     if (CheckIsDynamicShape(sub_ops_store_ptr, node, check_mode, check_param)) {
+      GetAndSetCustomOpFilePath(node, ops_store);
       impl_type = ops_store.op_impl_type;
       return true;
     }
 
     if (check_param.check_static && Configuration::Instance(engine_name_).IsDynamicImplFirst()) {
       if (CheckIsStaticShape(sub_ops_store_ptr, node, check_mode, check_param)) {
+        GetAndSetCustomOpFilePath(node, ops_store);
         impl_type = ops_store.op_impl_type;
         return true;
       }
@@ -419,7 +437,7 @@ Status FEOpsKernelInfoStore::GetNotSupportedReasonByAttr(const uint64_t &reason,
     if (reason_inter != ID_REASON_MAP.end()) {
       reason_oss << reason_inter->second << " Op information library name is " << ops_store.fe_ops_store_name << ".";
     } else {
-      FE_LOGD("Get unsupported reason in %s unsuccess.", ops_store.fe_ops_store_name.c_str());
+      FE_LOGD("Get unsupported reason in %s unsuccessful.", ops_store.fe_ops_store_name.c_str());
     }
   }
 
@@ -453,7 +471,7 @@ bool FEOpsKernelInfoStore::CheckAccuracySupported(const ge::OpDescPtr &op_desc_p
   FE_MAKE_SHARED(graph = std::make_shared<ge::ComputeGraph>("Node"), return false);
   FE_CHECK(graph == nullptr, REPORT_FE_ERROR("[GraphOpt][CheckAccuracySupported] Graph is null."), return false);
   ge::NodePtr node = graph->AddNode(op_desc_ptr);
-  FE_CHECK(node == nullptr, REPORT_FE_ERROR("[GraphOpt][CheckAccuracySupported] AddNode failed."), return false);
+  FE_CHECK(node == nullptr, REPORT_FE_ERROR("[GraphOpt][CheckAccuracySupported] Failed to add node."), return false);
   return CheckAccuracySupported(node, un_supported_reason, real_query);
 }
 
@@ -463,7 +481,7 @@ bool FEOpsKernelInfoStore::CheckSupported(const ge::NodePtr &node, std::string &
   try {
     bres = CheckSupported(node, un_supported_reason);
   } catch (const std::exception &exp) {
-    FE_LOGE("Node[%s, %s] check support fail, exception msg is [%s].",
+    FE_LOGE("Node[%s, %s] check support failed, exception message is [%s].",
             node->GetNamePtr(), node->GetTypePtr(), exp.what());
     bres = false;
   }
@@ -707,7 +725,7 @@ Status FEOpsKernelInfoStore::CompileOpGetTvmJsonInfo(ScopeNodeIdMap &fusion_node
     FE_MAKE_SHARED(parse_ptr = std::make_shared<TbeJsonFileParse>(node),
                    return fe::OP_COMPILER_MAKE_SHARED_FAILED);
     if (parse_ptr->PackageTvmJsonInfo(json_iter->second[0]) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompOpGetTvmJsInfo] Node[%s, %s]: fail to package tvm json info.",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompOpGetTvmJsInfo] Node[%s, %s]: Failed to package tvm json.",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
       return FAILED;
     }
@@ -806,7 +824,7 @@ Status FEOpsKernelInfoStore::GetAllAtomicCleanNode(ge::NodePtr &node_ptr, vector
   // add atomic clean node, and compile.
   bool atomic_node_flag = false;
   if (SetAtomicOpAttr(op_desc_ptr, atomic_node_flag) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][GetAllAtoCleanNd] op:%s, set atomic info fail",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][GetAllAtoCleanNd] op:%s, failed to set atomic info.",
                     node_ptr->GetName().c_str());
     return FAILED;
   }
@@ -859,13 +877,13 @@ Status FEOpsKernelInfoStore::SetWorkSpaceForAtomicMemSet(const MemsetWorkspaceIn
             name.c_str(), node->GetNamePtr(), memset_workspace_info.work_space.size());
     ge::ComputeGraphPtr owner_graph = node->GetOwnerComputeGraph();
     if (owner_graph == nullptr) {
-      FE_LOGW("Node[%s] can not get owner graph, memset op %s, set single op scene flag unsuccess.",
+      FE_LOGW("Node[%s] can not get owner graph, memset op %s, set single op scene flag unsuccessful.",
               node->GetName().c_str(), memset_op_desc_ptr->GetName().c_str());
       return SUCCESS;
     }
     bool is_single_flag = false;
     (void)ge::AttrUtils::GetBool(*owner_graph, kFESingleOpScene, is_single_flag);
-    FE_LOGW("Memset op %s, set single op scene flag [%d] to tmp graph %s.", memset_op_desc_ptr->GetNamePtr(),
+    FE_LOGW("Memset op %s, setting single op scene flag [%d] to temporary graph %s.", memset_op_desc_ptr->GetNamePtr(),
             is_single_flag, tmp_graph->GetName().c_str());
     (void)ge::AttrUtils::SetBool(*tmp_graph, kFESingleOpScene, is_single_flag);
   }
@@ -885,13 +903,13 @@ Status FEOpsKernelInfoStore::CompileAndSetKernelNameForMemSet(const vector<ge::N
       ge::NodePtr memset_node = nullptr;
       memset_node = op_desc_ptr->TryGetExtAttr(ATTR_NAME_MEMSET_NODE, memset_node);
       FE_CHECK(memset_node == nullptr,
-               REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSetMemsetNm] Node[%s]: fail to get attr memset_node_ptr.",
+               REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSetMemsetNm] Node[%s]: failed to get attr memset_node_ptr.",
                                op_desc_ptr->GetName().c_str()),
                return FAILED);
       ge::OpKernelBinPtr tbe_kernel_ptr = nullptr;
       tbe_kernel_ptr = memset_node->GetOpDesc()->TryGetExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL, tbe_kernel_ptr);
       FE_CHECK(tbe_kernel_ptr == nullptr,
-               REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSetMemsetNm] Node[%s]: fail to get attr tbe_kernel.",
+               REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSetMemsetNm] Node[%s]: failed to get attr tbe_kernel.",
                                memset_node->GetName().c_str()),
                return FAILED);
       op_desc_ptr->SetExtAttr(TBE_ATOMIC_KERNEL, tbe_kernel_ptr);
@@ -940,7 +958,7 @@ Status FEOpsKernelInfoStore::CompileAndSetKernelNameForMemSet(const vector<ge::N
         FE_LOGD("Set node[name:%s,type:%s]'s attribute atomic_kernelname success.", op_desc_ptr->GetNamePtr(),
                 op_desc_ptr->GetTypePtr());
       } else {
-        FE_LOGD("Get node[name:%s,type:%s]'s attribute kernelname unsuccess.", memset_node->GetName().c_str(),
+        FE_LOGD("Get node[name:%s,type:%s]'s attribute kernelname unsuccessful.", memset_node->GetName().c_str(),
                 memset_node->GetType().c_str());
       }
 
@@ -974,7 +992,7 @@ Status FEOpsKernelInfoStore::CompileMemSet(vector<ge::NodePtr> &node_vec) {
     MemsetWorkspaceInfo memset_workspace_info;
 
     if (CompileSetAtomicMemSetWorkSpace(node_ptr, memset_workspace_info) == FAILED) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompileMemSet] op:%s set work_space failed",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompileMemSet] op:%s Failed to set work_space.",
                       op_desc_ptr->GetName().c_str());
     }
 
@@ -1000,14 +1018,14 @@ Status FEOpsKernelInfoStore::PrePareCompileParameter(
   // caculate input output size
   OpStoreAdapterPtr op_store_adapter;
   if (OpStoreAdapterManager::Instance(engine_name_).GetOpStoreAdapter(impl_type, op_store_adapter) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][PrepCompParm] Fail to get op store adapter by impl type %s.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][PrepCompParm] Failed to get op store adapter by impl type %s.",
                     GetImplTypeString(impl_type).c_str());
     return FAILED;
   }
 
   FEOpsStoreInfo op_store_info;
   if (Configuration::Instance(engine_name_).GetOpStoreInfoByImplType(impl_type, op_store_info) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][PrepCompParm] Fail to get op information library info by impl type %s.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][PrepCompParm] Failed to get op information library info by impl type %s.",
                     GetImplTypeString(impl_type).c_str());
     return OP_COMPILER_CHECK_FALSE_FAILED;
   }
@@ -1026,7 +1044,7 @@ Status FEOpsKernelInfoStore::PrePareCompileParameter(
   bool ret_status = (is_custom_op && op_kernel_info_ptr != nullptr && !op_kernel_info_ptr->GetOpImpPath().empty());
   if (op_desc_ptr->HasAttr(ge::ATTR_NAME_UNREGST_OPPATH)) {
     if (!ge::AttrUtils::GetStr(op_desc_ptr, ge::ATTR_NAME_UNREGST_OPPATH, op_dsl_file_path)) {
-      FE_LOGI("Get attr:_unregst_oppath of node[%s] not success", op_desc_ptr->GetName().c_str());
+      FE_LOGI("Get attr:_unregst_oppath of node[%s] not successfully", op_desc_ptr->GetName().c_str());
       return FAILED;
     }
   } else if (ret_status) {
@@ -1088,7 +1106,7 @@ Status FEOpsKernelInfoStore::PreCompileAndCompile(
   // get tbe adapter
   OpStoreAdapterPtr op_store_adapter = nullptr;
   if (OpStoreAdapterManager::Instance(engine_name_).GetOpStoreAdapter(EN_IMPL_HW_TBE, op_store_adapter) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][PrepCompAndComp] Fail to get op store adapter by imply type %ld.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][PrepCompAndComp] Failed to get op store adapter by imply type %ld.",
                     EN_IMPL_HW_TBE);
     return FAILED;
   }
@@ -1288,12 +1306,12 @@ Status FEOpsKernelInfoStore::CompileOp(vector<ge::NodePtr> &node_vec) {
   }
   if (node_vec[0]->GetOpDesc()->HasAttr(ge::ATTR_NAME_UNREGST_OPPATH)) {
     if (CompileSingleOp(node_vec[0]) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompileOp] Fail to compile node[%s].", node_vec[0]->GetName().c_str());
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompileOp] Failed to compile node[%s].", node_vec[0]->GetName().c_str());
       return FAILED;
     }
   } else {
     if (CompileMultipleOp(node_vec) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompileOp] Fail to compile op.");
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompileOp] Failed to compile op.");
       return FAILED;
     }
   }
@@ -1444,7 +1462,7 @@ Status FEOpsKernelInfoStore::UpdateOpImplyPath(const ge::NodePtr &node_ptr, std:
   std::string op_imply_real_path;
   if (GetOpImplyRealPath(op_imply_relative_path, op_impl_type, op_store_real_path, op_imply_real_path, node_ptr) !=
       SUCCESS) {
-    FE_LOGD("Node %s get OpImplyRealPath unsuccess.", op_name.c_str());
+    FE_LOGD("Node %s get OpImplyRealPath unsuccessful.", op_name.c_str());
     return FAILED;
   }
 
@@ -1533,7 +1551,7 @@ Status FEOpsKernelInfoStore::GetDynamicCustomOpStoreInfoByNode(const ge::NodePtr
     if (sub_dyna_custom_ops_store_ptr->LoadOpJsonFile(op_store_real_path) != SUCCESS) {
       ErrorMessageDetail err_msg(EM_OPEN_FILE_FAILED, {op_store_real_path});
       ReportErrorMessage(err_msg);
-      REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] Fail to load json file[%s].", op_store_real_path.c_str());
+      REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] Failed to load json file[%s].", op_store_real_path.c_str());
       return FAILED;
     }
     json_files.push_back(op_store_real_path);
@@ -1566,12 +1584,12 @@ Status FEOpsKernelInfoStore::SetDynaCustomOpStoreToAllStore(FEOpsStoreInfo &fe_o
                                                             SubOpInfoStorePtr &sub_dyna_custom_ops_kernel_ptr) {
   Status status = sub_dyna_custom_ops_kernel_ptr->ConstructOpKernelInfo(engine_name_);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] Fail to initialize non persistent custom sub ops kernel.");
+    REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] Failed to initialize non persistent custom sub ops kernel.");
     return FAILED;
   }
   status = OpsKernelManager::Instance(engine_name_).AddSubOpsKernel(sub_dyna_custom_ops_kernel_ptr);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] Fail to add non persistent custom sub ops kernel.");
+    REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] Failed to add non persistent custom sub ops kernel.");
     return FAILED;
   }
 
@@ -1599,6 +1617,7 @@ Status FEOpsKernelInfoStore::SetDynamicCustomOpStoreInfo(ge::ComputeGraph &graph
                                  EN_IMPL_NON_PERSISTENT_CUSTOM_TBE,
                                  "",
                                  "",
+                                 true,
                                  true,
                                  true};
   FEOpsStoreInfo def_fe_ops_store;
@@ -2020,7 +2039,7 @@ Status FEOpsKernelInfoStore::FuzzGeneralAndCompileFusionOp(const ge::NodePtr &no
   ge::OpDescPtr op_desc = node_ptr->GetOpDesc();
   ge::ComputeGraphPtr graph_ptr = nullptr;
   if (!ge::AttrUtils::GetGraph(op_desc, kAttrNameOriginalFusionGraph, graph_ptr)) {
-    FE_LOGW("Op[name:%s] may has not attr _original_fusion_graph", op_desc->GetName().c_str());
+    FE_LOGW("Op[name:%s] does not have the attribute _original_fusion_graph", op_desc->GetName().c_str());
     return FAILED;
   }
 
@@ -2056,7 +2075,7 @@ out:
 
 Status FEOpsKernelInfoStore::GetOpStoreAdapter(const OpImplType &impl_type, OpStoreAdapterPtr &op_store_adapter) {
   if (OpStoreAdapterManager::Instance(engine_name_).GetOpStoreAdapter(impl_type, op_store_adapter) != SUCCESS) {
-    REPORT_FE_ERROR("Fail to get op_store_adapter by op impl type [%ld].", impl_type);
+    REPORT_FE_ERROR("Failed to get op_store_adapter by op impl type [%ld].", impl_type);
     return FAILED;
   }
   return SUCCESS;

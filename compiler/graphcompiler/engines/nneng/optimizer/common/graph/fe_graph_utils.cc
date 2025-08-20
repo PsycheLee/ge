@@ -334,7 +334,7 @@ void FeGraphUtils::ProcessPartitionedCall(const std::string &name, std::string &
       FE_CHECK(net_output_node == nullptr, FE_LOGW("GetSubgraph Failed"), return);
       int32_t parent_node_anchor_index;
       if (!ge::AttrUtils::GetInt(node->GetOpDesc(), "anchorIndex", parent_node_anchor_index)) {
-        FE_LOGW("Node[%s] anchorIndex get fail.", name.c_str());
+        FE_LOGW("Node [%s] failed to get anchorIndex.", name.c_str());
         return;
       }
       auto in_node = ge::NodeUtils::GetInDataNodeByIndex(*net_output_node, parent_node_anchor_index);
@@ -371,7 +371,7 @@ void FeGraphUtils::IsNodeSpecificType(const std::unordered_set<string> &types,
                                   ge::NodeUtils::GetInNodeCrossPartionedCallNode(parent_node, 0,
                                                                                  really_parent_node) != SUCCESS);
       if (parent_node_invalid) {
-        FE_LOGW("[SubGraphOpt][IsNodeSpecType][Op %s, type %s]: failed to getInNodeCrossPartionedCallNode.",
+        FE_LOGW("[SubGraphOpt][IsNodeSpecType][Op %s, type %s]: Failed to getInNodeCrossPartionedCallNode.",
                 name.c_str(), type.c_str());
         return;
       }

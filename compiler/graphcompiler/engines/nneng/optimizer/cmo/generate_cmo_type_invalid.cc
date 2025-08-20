@@ -257,7 +257,7 @@ bool GenerateCMOTypeInvalid::IsNeedGenerate(const ge::NodePtr &node) const {
     return false;
   }
   if (IsNoTaskOp(node)) {
-    FE_LOGD("Current Op[name=%s] is no task Op", node->GetName().c_str());
+    FE_LOGD("Current Op[name=%s] is no task op", node->GetName().c_str());
     return false;
   }
   if (node->GetType() == MEMSET_OP_TYPE || node->GetType() == ATOMIC_CLEAN_OP_TYPE) {
@@ -277,14 +277,14 @@ void GenerateCMOTypeInvalid::GenerateType(const ge::NodePtr &node,
    * input check the parent output mem reuse info
    * workspace check current node mem reuse info
    */
-  FE_LOGD("begin to generate invalid for node:[name=%s, type=%s]", node->GetName().c_str(), node->GetType().c_str());
+  FE_LOGD("Begin to generate invalid data for node: [name=%s, type=%s]", node->GetName().c_str(), node->GetType().c_str());
   if (!IsNeedGenerate(node)) {
-    FE_LOGD("no need generate invalid for node:[name=%s, type=%s]", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("No need to generate invalid data for node:[name=%s, type=%s]", node->GetName().c_str(), node->GetType().c_str());
     return;
   }
   GenerateInput(node, stream_ctrls);
   GenerateWorkSpace(node, stream_ctrls);
-  FE_LOGD("end to generate invalid for node:[name=%s, type=%s]", node->GetName().c_str(), node->GetType().c_str());
+  FE_LOGD("Ending generate invalid data for node:[name=%s, type=%s]", node->GetName().c_str(), node->GetType().c_str());
   return;
 }
 } // namespace fe

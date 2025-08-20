@@ -37,7 +37,7 @@ static Status LoadExeModel(ModelLoadParam *paramPtr) {
   paramPtr->mdlDesc->memType = paramPtr->modelData->memType;
   Status ret = MdlPartitionParse(paramPtr->modelData, paramPtr->mdlDesc);
   if (ret != SUCCESS) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "parse mdl partition failed.");
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "parse model partition failed.");
     return ret;
   }
 
@@ -112,16 +112,16 @@ Status LoadOfflineModelFromData(uint32_t *modelId, const ModelData *modelData) {
   if (GetObjRef(&mdlDescRefObj->refObj, InitModelDescRef) != NULL) {
     Status ret = AddModelDescRef(mdlDescRefObj);
     if (ret != SUCCESS) {
-      DestoryModelDesc(param.mdlDesc);
+      DestroyModelDesc(param.mdlDesc);
       mmFree(mdlDescRefObj);
       return ret;
     }
   } else {
-    DestoryModelDesc(param.mdlDesc);
+    DestroyModelDesc(param.mdlDesc);
     mmFree(mdlDescRefObj);
     return param.ret;
   }
-  GELOGD("model load success, id:%u.", *modelId);
+  GELOGD("load model[%u] success.", *modelId);
   return SUCCESS;
 }
 
@@ -130,6 +130,6 @@ Status UnloadOfflineModel(const uint32_t modelId) {
   if (ret != SUCCESS) {
     return ret;
   }
-  GELOGI("unload model success, id:%u.", modelId);
+  GELOGI("unload model[%u] success.", modelId);
   return SUCCESS;
 }

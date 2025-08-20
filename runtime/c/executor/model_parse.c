@@ -37,7 +37,7 @@ static Status ParseModelDesc(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_PRE_MODEL_DESC_PTR;
-    GELOGD("use innerModelDescPtr");
+    GELOGD("use innerModelDescPtr.");
   }
   mdlDesc->part.modelDescPtr = dstAddr;
 
@@ -62,7 +62,7 @@ static Status ParseWeightData(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_WEIGHTS_DATA_PTR;
-    GELOGD("use innerWeightPtr");
+    GELOGD("use innerWeightPtr.");
   }
   mdlDesc->part.weightPtr = dstAddr;
 
@@ -87,7 +87,7 @@ static Status ParseTbeKernels(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_TBE_KERNELS_PTR;
-    GELOGD("use innerKernelPtr");
+    GELOGD("use innerKernelPtr.");
   }
   mdlDesc->part.kernelPtr = dstAddr;
 
@@ -112,7 +112,7 @@ static Status ParseStaticTaskDesc(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_STATIC_TASK_DESC_PTR;
-    GELOGD("use innerTaskPtr");
+    GELOGD("use innerTaskPtr.");
   }
   mdlDesc->part.taskPtr = dstAddr;
   mdlDesc->part.taskSize = size;  // dump needs to use this taskSize from model file
@@ -138,7 +138,7 @@ static Status ParseDynamicTaskDesc(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_DYNAMIC_TASK_DESC_PTR;
-    GELOGD("use innerDynTaskPtr");
+    GELOGD("use innerDynTaskPtr.");
   }
   mdlDesc->part.dynTaskPtr = dstAddr;
 
@@ -163,7 +163,7 @@ static Status ParseTaskParam(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_TASK_PARAM_PTR;
-    GELOGD("use innerParamPtr");
+    GELOGD("use innerParamPtr.");
   }
   mdlDesc->part.paramPtr = dstAddr;
 
@@ -254,8 +254,8 @@ static Status GetModelInOutDesc(uint8_t *data, size_t size, bool is_input, Model
     }
     (void)memcpy_s((char *)(&base_info), sizeof(ModelTensorDescBaseInfo),
                    (char *)(data + offset), sizeof(ModelTensorDescBaseInfo));
-    GELOGD("current index is %u, fomat is %d, dt id %d, name len is %u,"
-           "dims len is %u, dimsV2 is %u, shape_range is %u.",
+    GELOGD("current index %u, format %d, dataType %d, name len %u,"
+           "dims len %u, dimsV2 %u, shapeRange %u.",
            i, base_info.format, base_info.dt, base_info.name_len,
            base_info.dims_len, base_info.dimsV2_len, base_info.shape_range_len);
     offset += sizeof(ModelTensorDescBaseInfo);
@@ -296,7 +296,7 @@ static Status GetModelInOutDesc(uint8_t *data, size_t size, bool is_input, Model
   if (ret != SUCCESS) {
     return ret;
   }
-  GELOGD("get model inout info is %d success.", is_input);
+  GELOGD("get model inOut info %d success.", is_input);
   return SUCCESS;
 }
 
@@ -346,7 +346,7 @@ Status ParseModelIoDescInfo(const ModelData *modelData, uint8_t *data, size_t si
         break;
     }
     if (ret != SUCCESS) {
-      GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get model inout info type[%d] failed.", config.type);
+      GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get model inOut info type[%d] failed.", config.type);
       return ret;
     }
     offset += len;

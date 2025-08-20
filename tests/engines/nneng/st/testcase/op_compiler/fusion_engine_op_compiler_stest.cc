@@ -140,6 +140,7 @@ protected:
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_custom_opinfo",
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_custom_opinfo",
             true,
+            true,
             true};
 
     vector<FEOpsStoreInfo> store_info;
@@ -2393,7 +2394,7 @@ TEST_F(STEST_fusion_engine_op_compiler, update_tuneformat_by_cann_kb_result_002)
   op_compiler_format_tune_ptr->engine_name_ = fe::AI_CORE_NAME;
   bool need_re_precompile = false;
   Status ret = op_compiler_format_tune_ptr->UpdateTuneFormatByCannKbResult(*graph, need_re_precompile);
-  const std::vector<std::string> nodes_type_vec = {"B", "TransposeD", "AA", "TransposeD", "B"};
+  const std::vector<std::string> nodes_type_vec = {"Const", "Const", "B", "Transpose", "AA", "Transpose", "B"};
   int index = 0;
   for (auto &node : graph->GetDirectNode()) {
     EXPECT_EQ(node->GetType(), nodes_type_vec.at(index));

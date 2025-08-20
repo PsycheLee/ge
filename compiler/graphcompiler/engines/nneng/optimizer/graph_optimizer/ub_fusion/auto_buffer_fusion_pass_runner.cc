@@ -21,7 +21,7 @@ Status AutoBufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &grap
   std::vector<ge::NodePtr> main_nodes;
   GetMainPatternNodes(pattern, graph, main_nodes);
   if (main_nodes.empty()) {
-    FE_LOGD("Matched main pattern nodes of fusion pattern[%s] is empty.", pattern.GetName().c_str());
+    FE_LOGD("Matched main pattern nodes for fusion pattern [%s] are empty.", pattern.GetName().c_str());
     return SUCCESS;
   }
   for (const ge::NodePtr &node : main_nodes) {
@@ -32,7 +32,7 @@ Status AutoBufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &grap
 
     // check min nums
     if (!VerifyMinCountForMatchedNodes(pattern, mapping)) {
-      FE_LOGD("The result of verify min repeat count is not pass.");
+      FE_LOGD("The verification of the minimum repeat count did not pass.");
       continue;
     }
 
@@ -45,13 +45,13 @@ Status AutoBufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &grap
       return status;
     }
     if (fusion_nodes.empty() || fusion_nodes.size() == 1) {
-      FE_LOGD("The size[%zu] of fusion nodes is less than 2, no need to do buffer fusion.", fusion_nodes.size());
+      FE_LOGD("The number of fusion nodes[%zu] is less than 2, so buffer fusion is not required.", fusion_nodes.size());
       continue;
     }
 
     std::string reason_not_support;
     if (!graph.IsSupportFuse(fusion_nodes, reason_not_support)) {
-      FE_LOGD("IsSupportFuse unsuccess, reason is [%s].", reason_not_support.c_str());
+      FE_LOGD("IsSupportFuse unsuccessful, reason: [%s].", reason_not_support.c_str());
       continue;
     }
 
@@ -68,7 +68,7 @@ void AutoBufferFusionPassRunner::MatchPatternFromNode(const ge::NodePtr &node, c
                                                       BufferFusionMapping &mapping,
                                                       std::vector<ge::NodePtr> &matched_nodes) {
   if (!IsNodeFusible(node)) {
-    FE_LOGD("Node[%s, %s] is not fusible.", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("Node [%s, %s] cannot be fused.", node->GetName().c_str(), node->GetType().c_str());
     return;
   }
   if (std::find(matched_nodes.begin(), matched_nodes.end(), node) != matched_nodes.end()) {
@@ -89,7 +89,7 @@ void AutoBufferFusionPassRunner::MatchPatternFromNode(const ge::NodePtr &node, c
 
   // check node relation
   if (!CheckNodeRelation(node, op_desc, mapping)) {
-    FE_LOGD("Relation verification of node[%s, %s] is not pass.", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("Relation verification for node [%s, %s] did not pass.", node->GetName().c_str(), node->GetType().c_str());
     return;
   }
 
@@ -97,7 +97,7 @@ void AutoBufferFusionPassRunner::MatchPatternFromNode(const ge::NodePtr &node, c
   matched_nodes.push_back(node);  // add node to matched nodes first
   if (!CheckLoopForMatchedNodes(node, matched_nodes)) {
     matched_nodes.pop_back(); // remove the node which may make a loop
-    FE_LOGD("Loop verification of node[%s, %s] is not pass.", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("Loop verification of node [%s, %s] did not pass.", node->GetName().c_str(), node->GetType().c_str());
     return;
   }
 
@@ -240,12 +240,12 @@ bool AutoBufferFusionPassRunner::VerifyMinCountForMatchedNodes(const BufferFusio
     }
     auto iter = mapping.find(op_desc);
     if (iter == mapping.end()) {
-      FE_LOGD("The min repeat cout of desc[%s] and pattern[%s] is [%ld], but node of this opdesc is not matched.",
+      FE_LOGD("The minimum repeat count of descriptor [%s] and pattern [%s] is [%ld], but the node for this opdesc does not match.",
               op_desc->desc_name.c_str(), pattern.GetName().c_str(), op_desc->repeate_min);
       return false;
     }
     if (static_cast<int64_t>(iter->second.size()) < op_desc->repeate_min) {
-      FE_LOGD("The matched node size[%zu] of desc[%s] and pattern[%s] is less than min repeat count[%ld].",
+      FE_LOGD("The matched node size [%zu] for desc [%s] and pattern [%s] is less than the minimum repeat count [%ld].",
               iter->second.size(), op_desc->desc_name.c_str(), pattern.GetName().c_str(), op_desc->repeate_min);
       return false;
     }

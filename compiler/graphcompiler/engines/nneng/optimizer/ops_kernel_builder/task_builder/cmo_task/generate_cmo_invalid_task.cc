@@ -23,7 +23,7 @@ Status GenerateCMOInvalidTask::GenerateTask(std::vector<domi::TaskDef> &task_def
   for (auto &cmo_attr : cmo_attrs) {
     TaskArgs task_args;
     if (InitCmoNodeAddrs(cmo_attr.node, task_args) != SUCCESS) {
-      FE_LOGW("[GenTask][GenInvalidTask] Init node[%s] addrs failed.", cmo_attr.node->GetName().c_str());
+      FE_LOGW("[GenTask][GenInvalidTask] Failed to initialize node [%s] addresses.", cmo_attr.node->GetName().c_str());
       return FAILED;
     }
     domi::TaskDef task_def;
@@ -31,7 +31,7 @@ Status GenerateCMOInvalidTask::GenerateTask(std::vector<domi::TaskDef> &task_def
     task_def.set_type(RT_MODEL_TASK_CMO);
     domi::CmoTaskDef *cmo_task_def = task_def.mutable_cmo_task();
     if (cmo_task_def == nullptr) {
-      FE_LOGW("Create cmo task def for node[%s] failed.", node_.GetName().c_str());
+      FE_LOGW("Failed to create cmo task definition for node [%s].", node_.GetName().c_str());
       return FAILED;
     }
     rtCMOType cmoType = rtCMOType::rtCMOInvalid;
@@ -45,7 +45,7 @@ Status GenerateCMOInvalidTask::GenerateTask(std::vector<domi::TaskDef> &task_def
       cmo_id = static_cast<uint32_t>(CMOIdGenStrategy::Instance().GenerateCMOId(node_));
     }
     if (cmo_id == 0) {
-      FE_LOGW("Generate cmo id for mode[%s] failed, not launch cmo task.", node_.GetName().c_str());
+      FE_LOGW("Failed to generate cmo id for mode [%s], cmo task not launched.", node_.GetName().c_str());
       return FAILED;
     }
     cmo_task_def->set_logic_id(cmo_id);
@@ -55,7 +55,7 @@ Status GenerateCMOInvalidTask::GenerateTask(std::vector<domi::TaskDef> &task_def
     int64_t complex_cmo_id = (static_cast<int64_t>(cmoType) << 32) + cmo_id;
     Status status = ParseTensorInfo(cmo_attr, task_args, data_type, complex_cmo_id, source_addr, length_inner);
     if (status != SUCCESS) {
-      FE_LOGW("Generate cmo task def for node[%s] failed.", node_.GetName().c_str());
+      FE_LOGW("Failed to generate cmo task definition for node [%s].", node_.GetName().c_str());
       return FAILED;
     }
     FE_LOGD("Generate invalid cmo task id[%u] for node[%s] success.", cmo_id, node_.GetName().c_str());

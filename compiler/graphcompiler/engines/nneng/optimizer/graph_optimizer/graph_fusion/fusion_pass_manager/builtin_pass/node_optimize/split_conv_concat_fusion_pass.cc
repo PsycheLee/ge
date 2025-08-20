@@ -207,19 +207,19 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
     (void)ge::AttrUtils::SetBool(split_node->GetOpDesc(), kSupportStridedreadOptimize, true);
     return NOT_CHANGED;
   }
-  FE_LOGD("Start to do fusion for split node[%s]", split_node->GetName().c_str());
+  FE_LOGD("Start fusion for split node [%s]", split_node->GetName().c_str());
   if (FusionSplit(vector_quant, graph, split_node) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][DoFus] quant do split failed");
+    REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][DoFus] Quantization during split operation failed");
     return FAILED;
   }
-  FE_LOGD("Start to do fusion for concat node[%s].", concat->GetName().c_str());
+  FE_LOGD("Starting fusion for concat node [%s].", concat->GetName().c_str());
   if (FusionConcat(vector_dequant, graph, concat) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][DoFus] dequant do fusion concat failed");
+    REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][DoFus] Dequant Do Fusion Concat Failed");
     return FAILED;
   }
 
   if (SetStridedReadAttr(split_node) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][DoFus] SetStridedReadAttr failed");
+    REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][DoFus] Failed to set StridedReadAttr");
     return FAILED;
   }
 
@@ -331,7 +331,7 @@ Status SplitConvConcatFusionPass::FusionSplit(vector<ge::NodePtr> &vector_quant,
     ge::NodePtr strided_read_node = nullptr;
     if (!vector_quant.empty() && i < vector_quant.size()) {
       FE_CHECK(vector_quant[i] == nullptr || vector_quant[i]->GetOpDesc()== nullptr,
-        FE_LOGD("Get quant op desc unsuccess."), return FAILED);
+        FE_LOGD("Get quant op desc unsuccessful."), return FAILED);
       quant_data_type = vector_quant[i]->GetOpDesc()->GetOutputDesc(0).GetDataType();
       std::shared_ptr<ge::OpDesc> strided_read_opdesc;
       CreateStridedRead(vector_quant[i], strided_read_opdesc);
@@ -339,7 +339,7 @@ Status SplitConvConcatFusionPass::FusionSplit(vector<ge::NodePtr> &vector_quant,
       FE_CHECK_NOTNULL(strided_read_node);
       InsertNode(split_node->GetOutDataAnchor(i), vector_quant[i]->GetInDataAnchor(0), strided_read_node);
       if (graph.RemoveNode(vector_quant[i]) != SUCCESS) {
-        REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusSplit] remove %s failed",
+        REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusSplit] failed to remove %s",
                         vector_quant[i]->GetName().c_str());
         return FAILED;
       }
@@ -361,7 +361,7 @@ Status SplitConvConcatFusionPass::FusionSplit(vector<ge::NodePtr> &vector_quant,
       continue;
     }
     if (GetNC1HWC0Shape(output_desc, quant_data_type) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusSplit] Get shape of NC1HWC0 failed.");
+      REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusSplit] Failed to get shape of NC1HWC0.");
       return FAILED;
     }
     JudgeOp(strided_read_node);
@@ -371,7 +371,7 @@ Status SplitConvConcatFusionPass::FusionSplit(vector<ge::NodePtr> &vector_quant,
     quant_data_type = vector_quant[0]->GetOpDesc()->GetOutputDesc(0).GetDataType();
   }
   if (GetNC1HWC0Shape(split_node->GetOpDesc()->MutableInputDesc(0), quant_data_type) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusSplit] Get shape of NC1HWC0 failed.");
+    REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusSplit] Failed to get shape of NC1HWC0.");
     return FAILED;
   }
   return SUCCESS;
@@ -388,14 +388,14 @@ Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequa
   ge::OpDescPtr new_move_quant_after_concat;
   if (!vector_dequant.empty() && concat_next_node->GetType() == QUANT) {
     if (graph.RemoveNode(concat_next_node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusConcat] remove %s failed",
+      REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusConcat] Failed to remove %s",
                       concat_next_node->GetName().c_str());
       return FAILED;
     }
   } else if (vector_dequant.empty() && (concat_next_node->GetType() == LEAKYRELU ||
             concat_next_node->GetType() == RELU || concat_next_node->GetType() == QUANT)) {
     if (graph.RemoveNode(concat_next_node) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusConcat] remove %s failed",
+      REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusConcat] Failed to remove %s",
                       concat_next_node->GetName().c_str());
       return FAILED;
     }
@@ -483,7 +483,7 @@ Status SplitConvConcatFusionPass::PatternConcatSplit(ge::NodePtr &concat, ge::No
     Status ret =
         CheckQuantAndConvBeforeConcat(quant_in_data_anchor_ptr, concat_prev_node, sub_graph_structure);
     if (ret != SUCCESS) {
-      FE_LOGD("Quant or conv2D located before the concat input link is not matching.");
+      FE_LOGD("The Quant or conv2D operation preceding the concat input link does not match.");
       return ret;
     }
     ret = ParseAndCheckSplitNode(quant_in_data_anchor_ptr, concat_prev_node, split, sub_graph_structure, split_name);

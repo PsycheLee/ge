@@ -30,7 +30,7 @@ TaskBuilderAdapterPtr TaskBuilderAdapterFactory::CreateTaskBuilderAdapter(const 
   if (std::find(TBE_IMPL_TYPE_VEC.begin(), TBE_IMPL_TYPE_VEC.end(), op_impl_type) != TBE_IMPL_TYPE_VEC.end()) {
     FE_MAKE_SHARED(task_builder_adapter_ptr = std::make_shared<TbeTaskBuilderAdapter>(node, context), return nullptr);
     if (task_builder_adapter_ptr == nullptr) {
-      FE_LOGW("Fail to create TbeTaskBuilderAdapter pointer for node[%s].", node.GetName().c_str());
+      FE_LOGW("Failed to create TbeTaskBuilderAdapter pointer for node[%s].", node.GetName().c_str());
     }
   }
   return task_builder_adapter_ptr;

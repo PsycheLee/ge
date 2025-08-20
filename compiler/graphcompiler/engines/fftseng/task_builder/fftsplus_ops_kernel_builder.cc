@@ -102,7 +102,7 @@ Status FFTSPlusOpsKernelBuilder::Initialize(const std::map<std::string, std::str
   string plugin_path = lib_path_ + SCHECULE_POLICY_PASS_PLUGIN;
   FFTS_MAKE_SHARED(sch_policy_pass_plugin_ = std::make_shared<PluginManager>(plugin_path), return FAILED);
   FFTS_CHECK(sch_policy_pass_plugin_ == nullptr, REPORT_FFTS_ERROR(
-      "[FFTSPlusOpsKernelBuilder][Init] [InitSchPolicyPassPlg] Create schecule policy pass plugin manager ptr failed."),
+      "[FFTSPlusOpsKernelBuilder][Init] [InitSchPolicyPassPlg] Failed to create schedule policy pass plugin manager pointer."),
   return FAILED);
   if (sch_policy_pass_plugin_->OpenPlugin(plugin_path) != SUCCESS) {
     FFTS_LOGE("Failed to open %s.", plugin_path.c_str());
@@ -205,7 +205,7 @@ Status FFTSPlusOpsKernelBuilder::InitLibPath() {
     return FAILED;
   } else {
     std::string so_path = dl_info.dli_fname;
-    FFTS_LOGD("Lib so file path is %s.", so_path.c_str());
+    FFTS_LOGD("Library SO file path is: %s.", so_path.c_str());
 
     if (so_path.empty()) {
       REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][Init][InitLibPath] So file path is empty.");
@@ -215,7 +215,7 @@ Status FFTSPlusOpsKernelBuilder::InitLibPath() {
     lib_path_ = RealPath(so_path);
     int32_t pos = lib_path_.rfind('/');
     if (pos < 0) {
-      REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][Init][InitLibPath] The path of so file does not contain /.");
+      REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][Init][InitLibPath] The path for the .so file does not contain /.");
       return FAILED;
     }
 
@@ -246,7 +246,7 @@ Status FFTSPlusOpsKernelBuilder::SetSingleCtxPolicyPri(uint32_t type, domi::Ffts
 Status FFTSPlusOpsKernelBuilder::SetCtxsPolicyPri(
     uint64_t ready_context_num, domi::TaskDef &task_def, TimeLineOptimizerContext &timeCtx) const
 {
-  FFTS_LOGD("Set policy pri to context.");
+  FFTS_LOGD("Set policy priority in context.");
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   FFTS_CHECK_NOTNULL(ffts_plus_task_def);
   auto &ctx_path_vector = timeCtx.ctx_path_vector_;
@@ -269,7 +269,7 @@ Status FFTSPlusOpsKernelBuilder::SetCtxsPolicyPri(
 
     // check precnt is 0 ctx invalid after ctx created, citx id must smaller than ready_context_num
     if (ctx_path.pre_list.empty() && ctx_path.ctx_id >= ready_context_num) {
-      FFTS_LOGW("Precnt is 0 ctx %u invalid not success, ready_context_num: %lu.", ctx_path.ctx_id, ready_context_num);
+      FFTS_LOGW("Precnt is 0 ctx %u invalid not successfully, ready_context_num: %lu.", ctx_path.ctx_id, ready_context_num);
     }
 
     if (SUPPORT_CTX_PATH_TYPE.count(type) == 0) {
@@ -287,7 +287,7 @@ inline Status SubStractPrecnt(uint32_t ctx_id, domi::FftsPlusTaskDef *ffts_plus_
   domi::FftsPlusCtxDef *ffts_plus_ctx = ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(ctx_id));
   FFTS_CHECK_NOTNULL(ffts_plus_ctx);
   uint32_t type = ffts_plus_ctx->context_type();
-  FFTS_LOGD("Current type:%u for subtract pre cnt in context %u.", type, ctx_id);
+  FFTS_LOGD("Current type: %u for subtracting pre-cnt in context %u.", type, ctx_id);
   switch (type) {
     case RT_CTX_TYPE_AICORE:
     case RT_CTX_TYPE_AIV:
@@ -318,7 +318,7 @@ inline Status SubStractPrecnt(uint32_t ctx_id, domi::FftsPlusTaskDef *ffts_plus_
     case RT_CTX_TYPE_INVALIDATE_DATA:
       return FFTSPlusTaskBuilder::UpdateDataPredCnt(ffts_plus_ctx->mutable_data_ctx(), -1);
     default:
-      FFTS_LOGI("type %u does not need to update pre_cnt.", type);
+      FFTS_LOGI("Type %u does not require an update of pre_cnt.", type);
       return FAILED;
   }
 }
@@ -328,20 +328,20 @@ inline Status SetSuccList(domi::FftsPlusTaskDef *ffts_plus_task_def, uint32_t ct
   domi::FftsPlusCtxDef *ffts_plus_ctx = ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(ctx_id));
   FFTS_CHECK_NOTNULL(ffts_plus_ctx);
   uint32_t type = ffts_plus_ctx->context_type();
-  FFTS_LOGD("Current type:%u for update succ list.", type);
+  FFTS_LOGD("Current type: %u for update success list.", type);
   switch (type) {
     case RT_CTX_TYPE_AICORE:
     case RT_CTX_TYPE_AIV:
-      FFTS_LOGD("Update succ_list for aic/aiv context:%u.", ctx_id);
+      FFTS_LOGD("Update succ_list for aic/aiv context: %u.", ctx_id);
       return FFTSPlusTaskBuilder::UpdateSuccList(ffts_plus_task_def, ffts_plus_ctx->mutable_aic_aiv_ctx(),
                                                  reserve_ctx_list, label_list);
     case RT_CTX_TYPE_MIX_AIC:
     case RT_CTX_TYPE_MIX_AIV:
-      FFTS_LOGD("Update succ_list for mix aic/aiv context:%u.", ctx_id);
+      FFTS_LOGD("Update succ_list for mixed AIC/AIV context: %u.", ctx_id);
       return FFTSPlusTaskBuilder::UpdateSuccList(ffts_plus_task_def, ffts_plus_ctx->mutable_mix_aic_aiv_ctx(),
                                                  reserve_ctx_list, label_list);
     case RT_CTX_TYPE_AICPU:
-      FFTS_LOGD("Update succ_list for aicpu context:%u.", ctx_id);
+      FFTS_LOGD("Update succ_list for aicpu context %u.", ctx_id);
       return FFTSPlusTaskBuilder::UpdateSuccList(ffts_plus_task_def, ffts_plus_ctx->mutable_aicpu_ctx(),
                                                  reserve_ctx_list, label_list);
     case RT_CTX_TYPE_SDMA:
@@ -367,7 +367,7 @@ inline Status SetSuccList(domi::FftsPlusTaskDef *ffts_plus_task_def, uint32_t ct
       return FFTSPlusTaskBuilder::UpdateSuccList(ffts_plus_task_def, ffts_plus_ctx->mutable_data_ctx(),
                                                  reserve_ctx_list, label_list);
     default:
-      FFTS_LOGI("type %u does not need to update its successor list.", type);
+      FFTS_LOGI("type %u does not require an update to its successor list.", type);
       return FAILED;
   }
 }
@@ -401,13 +401,13 @@ Status FFTSPlusOpsKernelBuilder::RemoveFromPreList(const uint32_t ctx_id, const 
     return SUCCESS;
   }
   FftsPlusContextPath &context_path = context_paths[path_index];
-  FFTS_LOGD("Before remove context %u from pre_list: %s.", ctx_id,
+  FFTS_LOGD("Before removing context %u from pre_list: %s.", ctx_id,
             fe::StringUtils::IntegerVecToString(context_path.pre_list).c_str());
   auto iter = std::find(context_path.pre_list.begin(), context_path.pre_list.end(), ctx_id);
   if (iter != context_path.pre_list.end()) {
     context_path.pre_list.erase(iter);
   }
-  FFTS_LOGD("After remove context %u from pre_list: %s.", ctx_id,
+  FFTS_LOGD("After removing context %u from pre_list: %s.", ctx_id,
             fe::StringUtils::IntegerVecToString(context_path.pre_list).c_str());
   return SUCCESS;
 }
@@ -416,12 +416,12 @@ Status FFTSPlusOpsKernelBuilder::UpdateContextForRemoveDuplicate(domi::FftsPlusT
     const ContextParam &ctx_param,
     const std::unordered_map<uint32_t, size_t> &ctx_index_map,
     TimeLineOptimizerContext &timeCtx) const {
-  FFTS_LOGD("UpdateContext ctx_id:%u, label_list size: %zu, remove_ctx_list size:%u, reserve_ctx_list size:%zu.",
+  FFTS_LOGD("UpdateContext ctx_id: %u, label_list size: %zu, remove_ctx_list size: %u, reserve_ctx_list size: %zu.",
             ctx_param.ctx_id_, ctx_param.context_path_.label_list.size(), ctx_param.remove_ctx_list_.size(),
             ctx_param.reserve_ctx_list_.size());
   domi::FftsPlusCtxDef *ffts_plus_ctx = ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(ctx_param.ctx_id_));
   FFTS_CHECK_NOTNULL(ffts_plus_ctx);
-  FFTS_LOGD("Before updateContextForRemoveDuplicate context:%s.", ffts_plus_ctx->DebugString().c_str());
+  FFTS_LOGD("Before updateContextForRemoveDuplicate, context: %s.", ffts_plus_ctx->DebugString().c_str());
 
   // update succ_list's pre_cnt
   for (size_t i = 0; i < ctx_param.remove_ctx_list_.size(); ++i) {
@@ -448,7 +448,7 @@ Status FFTSPlusOpsKernelBuilder::GenLabelForPreList(domi::FftsPlusTaskDef *ffts_
     return SUCCESS;
   }
   uint32_t pred_cnt = ffts_plus_task_builder_ptr_->GetPreCnt(ctx_id, ffts_plus_task_def);
-  FFTS_LOGD("Ctx %u precnt size: %u, prelist size %zu.", ctx_id, pred_cnt, pre_list.size());
+  FFTS_LOGD("Ctx %u, precnt size: %u, prelist size: %zu.", ctx_id, pred_cnt, pre_list.size());
   if (pred_cnt <= kUInt8Max) {
     return SUCCESS;
   }
@@ -474,7 +474,7 @@ Status FFTSPlusOpsKernelBuilder::GenLabelForPreList(domi::FftsPlusTaskDef *ffts_
         ++success_count;
       }
     }
-    FFTS_LOGD("Ctx %u success remove precnt: %d.", ctx_id, success_count);
+    FFTS_LOGD("Ctx %u successfully removed precnt: %d.", ctx_id, success_count);
     ffts_plus_task_builder_ptr_->UpdateSuccList(ctx_id, new_label_ctx_id, ffts_plus_task_def);
     new_label->set_pred_cnt(success_count);
     new_label->set_pred_cnt_init(success_count);
@@ -514,7 +514,7 @@ void FFTSPlusOpsKernelBuilder::SortContextPathByMaxPreIndex(const vector<FftsPlu
   size_t idx = 0;
   for (auto it : ctx_id_sort) {
     sort_context_paths.emplace_back(context_paths[it]);
-    FFTS_LOGD("Sort_context_paths: i %zu, ctx_id %u, max_pre_index %d.", idx,
+    FFTS_LOGD("Sort_context_paths: i=%zu, ctx_id=%u, max_pre_index=%d.", idx,
               sort_context_paths[idx].ctx_id, sort_context_paths[idx].max_pre_index);
     ++idx;
   }
@@ -538,7 +538,7 @@ inline void SaveDirectPathAndFlag(int j, const FftsPlusContextPath &i_path, cons
     if (iter != ctxid_flag_index_map.end()) {
       flag_topo[iter->second] = true;
     } else {
-      FFTS_LOGD("Find ctx_id:%u in ctxid_flag_index_map unsuccess.", j_path.pre_list[j_pre]);
+      FFTS_LOGD("Failed to find ctx_id:%u in ctxid_flag_index_map.", j_path.pre_list[j_pre]);
     }
   }
 }
@@ -596,7 +596,7 @@ Status FFTSPlusOpsKernelBuilder::GetIndexByCtxId(uint32_t ctx_id, size_t &path_i
     path_index = iter->second;
     return SUCCESS;
   }
-  FFTS_LOGI("Do not find ctx_id %u in context_paths.", ctx_id);
+  FFTS_LOGI("Cannot find ctx_id %u in context_paths.", ctx_id);
   return FAILED;
 }
 
@@ -655,9 +655,9 @@ Status FFTSPlusOpsKernelBuilder::InsertCmoCtxToSucclist(domi::FftsPlusTaskDef *f
   }
   size_t path_index = 0;
   if (GetIndexByCtxId(cmo_id, path_index, ctx_index_map) == SUCCESS) {
-    FFTS_LOGD("Invalid type data ctx %u is in context_paths.", cmo_id);
+    FFTS_LOGD("Invalid type data for ctx %u in context_paths.", cmo_id);
   } else {
-    FFTS_LOGD("Invalid type data ctx %u insert to reserve_ctx_list.", cmo_id);
+    FFTS_LOGD("Invalid type data context %u inserted into reserve_ctx_list.", cmo_id);
     ctx_param.reserve_ctx_list_.emplace_back(cmo_id);
   }
   return SUCCESS;
@@ -691,7 +691,7 @@ Status FFTSPlusOpsKernelBuilder::UpdateContexts(domi::FftsPlusTaskDef *ffts_plus
       }
     }
 
-    FFTS_LOGD("Ctx_id:%u, before cmo reserve_ctx_list size:%zu, remove_ctx_list size:%zu.",
+    FFTS_LOGD("Ctx_id: %u, before CMO reserve_ctx_list size: %zu, remove_ctx_list size: %zu.",
         ctx_param.context_path_.ctx_id, ctx_param.reserve_ctx_list_.size(), ctx_param.remove_ctx_list_.size());
     LoopPrintIntergerVec(ctx_param.remove_ctx_list_, "Ctx_id:%u, before cmo remove_ctx_list:",
                          ctx_param.context_path_.ctx_id);
@@ -705,18 +705,18 @@ Status FFTSPlusOpsKernelBuilder::UpdateContexts(domi::FftsPlusTaskDef *ffts_plus
 
     RemoveDuplicate(ctx_param.reserve_ctx_list_, ctx_param.remove_ctx_list_);
 
-    FFTS_LOGD("Ctx_id:%u, after cmo and remove same reservectxlist size:%zu, remove_ctx_list size:%zu.",
+    FFTS_LOGD("Ctx_id: %u, after CMO and removing duplicates, reservectxlist size: %zu, remove_ctx_list size: %zu.",
         ctx_param.context_path_.ctx_id, ctx_param.reserve_ctx_list_.size(), ctx_param.remove_ctx_list_.size());
     LoopPrintIntergerVec(ctx_param.remove_ctx_list_, "Ctx_id:%u, after cmo and remove same remove_ctx_list:",
                          ctx_param.context_path_.ctx_id);
     LoopPrintIntergerVec(ctx_param.reserve_ctx_list_, "Ctx_id:%u, after cmo and remove same reserve_ctx_list:",
                          ctx_param.context_path_.ctx_id);
 
-    FFTS_LOGD("Before update content ctx_id:%u succlist size:%zu.", ctx_param.context_path_.ctx_id,
+    FFTS_LOGD("Before update content ctx_id:%u, succlist size:%zu.", ctx_param.context_path_.ctx_id,
               ctx_param.context_path_.succ_list.size());
     Status status = UpdateContextForRemoveDuplicate(ffts_plus_task_def, ctx_param, ctx_index_map, timeCtx);
     if (status != SUCCESS) {
-      FFTS_LOGD("UpdateContextForRemoveDuplicate unsuccess.");
+      FFTS_LOGD("UpdateContextForRemoveDuplicate unsuccessful.");
       return status;
     }
   }
@@ -747,7 +747,7 @@ Status FFTSPlusOpsKernelBuilder::RemoveDuplicateDependencies(
     domi::TaskDef &task_def, TimeLineOptimizerContext &timeCtx) const
 {
   auto &context_paths = timeCtx.ctx_path_vector_;
-  FFTS_LOGD("Start to remove duplicate dependencies, context path size is %zu.", context_paths.size());
+  FFTS_LOGD("Start removing duplicate dependencies, context path size is %zu.", context_paths.size());
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   FFTS_CHECK_NOTNULL(ffts_plus_task_def);
 
@@ -776,27 +776,27 @@ Status FFTSPlusOpsKernelBuilder::TimelineLayoutOptimize(uint64_t ready_context_n
   Status status = schecule_policy_pass_(task_def, timeCtx.ctx_path_vector_);
   FFTS_TIMECOST_END_LOGI(schecule_policy_pass, "SGT.schecule_policy_pass");
   if (status != SUCCESS) {
-    FFTS_LOGI("ScheculePolicyPass not success, node name:%s, node type:%s.",
+    FFTS_LOGI("SchedulePolicyPass did not succeed, node name: %s, node type: %s.",
               node.GetName().c_str(), node.GetType().c_str());
     return SUCCESS; // continue to execute task run without TimelineLayoutOptimize
   }
 
   status = SetCtxsPolicyPri(ready_context_num, task_def, timeCtx);
   if (status != SUCCESS) {
-    FFTS_LOGI("SetCtxsPolicyPri not success, node name:%s, node type:%s",
+    FFTS_LOGI("SetCtxsPolicyPri not successfully, node name:%s, node type:%s",
               node.GetName().c_str(), node.GetType().c_str());
     return status;
   }
   bool is_dynamic = false;
   (void)ge::AttrUtils::GetBool(node.GetOpDesc(), kFFTSPlusInDynamic, is_dynamic);
   if (is_dynamic) {
-    FFTS_LOGD("Partition node[%s] in dynamic jump contexts optimize.", node.GetNamePtr());
+    FFTS_LOGD("Partition node [%s] optimized in dynamic jump contexts.", node.GetNamePtr());
     return SUCCESS;
   }
   // remove ctx succlist duplicate dependence
   status = RemoveDuplicateDependencies(task_def, timeCtx);
   if (status != SUCCESS) {
-    FFTS_LOGI("RemoveDuplicateDependencies not success, node name:%s, node type:%s.", node.GetName().c_str(),
+    FFTS_LOGI("RemoveDuplicateDependencies not successfully, node name: %s, node type: %s.", node.GetName().c_str(),
               node.GetType().c_str());
     return status;
   }
@@ -845,7 +845,7 @@ Status FFTSPlusOpsKernelBuilder::ReBuildCtxIdsRelation(domi::TaskDef &task_def,
     ++start_idx;
   }
   if (need_rebuild) {
-    FFTS_LOGD("We should rebuild the context relation, old ctx size:%u, new ctx size:%zu.", gen_ctx_size,
+    FFTS_LOGD("We should rebuild the context relation; old ctx size: %u, new ctx size: %zu.", gen_ctx_size,
               new_old_map.size());
     return SUCCESS;
   }
@@ -917,7 +917,7 @@ Status FFTSPlusOpsKernelBuilder::ConvertOldCtxInfoToNewCtx(domi::FftsPlusCtxDef 
   *ctx_def_new = *ctx_def_old;
   ctx_def_new->set_context_id(old_new_map[ctx_def_old->context_id()]);
   if (kCtxTypeStrMap.find(static_cast<rtFftsPlusContextType_t>(ctx_def_old->context_type())) == kCtxTypeStrMap.end()) {
-    FFTS_LOGW("type %u does not support to convert from old ctxid to new ctxid.", ctx_def_old->context_type());
+    FFTS_LOGW("Type %u does not support conversion from old ctxid to new ctxid.", ctx_def_old->context_type());
     return FAILED;
   }
   Status ret = UpdateCtxSuccList(ctx_def_old, ctx_def_new, old_new_map);
@@ -969,7 +969,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateExtTask(const ge::Node &node, ge::RunCo
   bool reg_flag = false;
   FFTS_TIMECOST_START(GenerateOpExtTask);
   if (fe::GenerateOpExtTask(node, fe::CheckTilingSink(node), task_defs, reg_flag) != SUCCESS) {
-    REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][GenerateExtTask] Op[%s][%s] failed gen extra task.",
+    REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][GenerateExtTask] Op [%s][%s] failed to generate extra task.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
@@ -981,10 +981,10 @@ Status FFTSPlusOpsKernelBuilder::GenerateExtTask(const ge::Node &node, ge::RunCo
   if (func == nullptr) {
     return SUCCESS;
   }
-  FFTS_LOGD("Node[%s] type[%s] generate extra task.", node.GetNamePtr(), node.GetTypePtr());
+  FFTS_LOGD("Node [%s] of type [%s] generated an extra task.", node.GetNamePtr(), node.GetTypePtr());
   auto ret = func(node, context, task_defs);
   if (ret != ge::SUCCESS) {
-    REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][GenerateExtTask] Op[%s][%s] failed gen extra task.",
+    REPORT_FFTS_ERROR("[FFTSPlusOpsKernelBuilder][GenerateExtTask] Op [%s][%s] failed to generate extra task.",
                       node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
@@ -1004,7 +1004,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   ge::ComputeGraphPtr sgt_graph = nullptr;
   TheadTaskBuilderPtr  base_mode_ptr = nullptr;
   if (op_desc->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME)) {
-    FFTS_LOGI("[GenerateTask][MIXL2Task] GenerateTask for node[%s].", node.GetName().c_str());
+    FFTS_LOGI("[GenerateTask][MIXL2Task] GenerateTask for node [%s].", node.GetName().c_str());
     (void)ge::AttrUtils::SetStr(op_desc, "_ge_attr_lowering_func", "ffts_mix_l2_lower_func");
     (void)ge::AttrUtils::SetStr(op_desc, "_ge_attr_calculate_func", "ffts_mix_l2_calc_func");
     ge::Node &temp_node = const_cast<ge::Node&>(node);
@@ -1039,7 +1039,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   if (status != SUCCESS) {
     return status;
   }
-  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name:%s, node type:%s, readynum:%lu, totalnumber:%lu.",
+  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask node name: %s, node type: %s, ready num: %lu, total number: %lu.",
             node.GetName().c_str(), node.GetType().c_str(), ready_context_num, total_context_number);
   status = base_mode_ptr->GenSubGraphTaskDef(memset_nodes, sub_graph_nodes, task_def);
   if (status != SUCCESS) {
@@ -1052,7 +1052,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
 
   status = TimelineLayoutOptimize(ready_context_num, node, task_def);
   if (status != SUCCESS) {
-    FFTS_LOGD("TimelineLayoutOptimize unsuccess, node name:%s, node type:%s, errno:%u.",
+    FFTS_LOGD("TimelineLayoutOptimize failed, node name: %s, node type: %s, error code: %u.",
               node.GetName().c_str(), node.GetType().c_str(), status);
     return status;
   }
@@ -1124,7 +1124,7 @@ TheadTaskBuilderPtr FFTSPlusOpsKernelBuilder::GetFftsPlusMode(const ge::Node &pa
     }
   }
   if (mode_type != ModeType::DYNAMIC_MODE_TYPE) {
-    FFTS_LOGD("Partitioncall[%s]'s graph[%s] mode_type is not dynamic_mode.", part_node.GetName().c_str(),
+    FFTS_LOGD("Partitioncall[%s]'s graph [%s] mode type is not dynamic mode.", part_node.GetName().c_str(),
               sgt_graph.GetName().c_str());
     (void)ge::AttrUtils::SetStr(part_node.GetOpDesc(), ge::kAttrLowingFunc, ge::kFFTSStaticGraphLowerFunc);
   }

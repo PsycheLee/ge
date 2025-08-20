@@ -46,7 +46,7 @@ ge::graphStatus UpdateManualCmoCtxProc(const rtFftsPlusTaskInfo_t *task_info, co
       return ge::GRAPH_FAILED;
     }
     uint64_t para_base = addr_base_vv[io_index][0U];
-    GELOGD("Update data context[%u] of io index:%d addr:%lx.", ctx_id, io_index, para_base);
+    GELOGD("Update data context [%u] for io index: %d with address: %lx.", ctx_id, io_index, para_base);
     FE_ASSERT_TRUE(para_base != 0U);
     auto data_ctx = reinterpret_cast<rtFftsPlusDataCtx_t*>(context_head + ctx_id);
     SetLow32FromSrc(data_ctx->addressBaseL, para_base);
@@ -132,12 +132,12 @@ inline void InitCtxIoAddrs(size_t index, const void *addr, size_t in_num,
   } else {
     flush_data->output_addr_vv[index - in_num][0U] = data_base;
   }
-  GELOGD("Addr base: 0x%lx, addr index: %zu.", data_base, index);
+  GELOGD("Addr_base: 0x%lx, addr_index: %zu.", data_base, index);
   args_host_data[index] = data_base;
 }
 inline void InitCtxWorkAddrs(size_t index, const void *addr, uintptr_t *args_host_data) {
   const uintptr_t data_base = ge::PtrToValue(addr);
-  GELOGD("Addr base: 0x%lx, addr index: %zu.", data_base, index);
+  GELOGD("Addr_base: 0x%lx, addr_index: %zu.", data_base, index);
   args_host_data[index] = data_base;
 }
 ge::graphStatus FFTSUpdateStaAICoreArgs(KernelContext *context) {
@@ -150,7 +150,7 @@ ge::graphStatus FFTSUpdateStaAICoreArgs(KernelContext *context) {
   auto in_num = context->GetInputValue<size_t>(static_cast<size_t>(StaArgsInKey::IN_NUM));
   auto out_num = context->GetInputValue<size_t>(static_cast<size_t>(StaArgsInKey::OUT_NUM));
   if (in_num > kMaxIndexNum || out_num > kMaxIndexNum) {
-    KLOGE("In/Out io num:%zu/%zu over max num.", in_num, out_num);
+    KLOGE("In/Out io num: %zu/%zu exceeds maximum allowed number.", in_num, out_num);
     return ge::GRAPH_FAILED;
   }
   auto flush_data = context->GetOutputPointer<AICoreSubTaskFlush>(static_cast<size_t>(StaArgsOutKey::FLUSH_DATA));
@@ -162,18 +162,18 @@ ge::graphStatus FFTSUpdateStaAICoreArgs(KernelContext *context) {
   size_t work_size = workspace->GetSize();
   size_t io_num = in_num + out_num;
   flush_data->param_ptr_offset = io_num + work_size;
-  GELOGD("Update args io:%zu, workspace:%zu.", io_num, work_size);
+  GELOGD("Update args: io=%zu, workspace=%zu.", io_num, work_size);
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
   size_t real_size = flush_data->param_ptr_offset * sizeof(uintptr_t);
   FE_ASSERT_TRUE(real_size <= rt_args->GetArgsCap(RtFFTSKernelLaunchArgs::kArgsHostAddr));
-  GELOGD("Args host real size[%zu] with max size[%zu].", real_size, args_para->size);
+  GELOGD("Host real size is [%zu], with a maximum size of [%zu].", real_size, args_para->size);
   uintptr_t *args_base_addr = static_cast<uintptr_t*>(rt_args->GetArgBase());
   FE_ASSERT_NOTNULL(args_base_addr);
   size_t args_pos = rt_args->GetArgsPos();
   uintptr_t *args_host_data = &args_base_addr[args_pos];
   size_t args_abs_pos = rt_args->GetArgsAbsPos();
   flush_data->args_base = static_cast<void*>(&(static_cast<uint8_t*>(args_para->dev_addr)[args_abs_pos]));
-  GELOGD("Args host pos[%zu], absolute pos[%zu], rtArgs base[%lx], dev args addr[%lx].", args_pos, args_abs_pos,
+  GELOGD("Args: host_pos[%zu], absolute_pos[%zu], rtArgs: base[%lx], device_args_addr[%lx].", args_pos, args_abs_pos,
          args_para->host_addr, flush_data->args_base);
   size_t arg_index = 0U;
   // input + output
@@ -260,7 +260,7 @@ ge::graphStatus StaticManualUpdateGeExceptionDumpInfo(const KernelContext *conte
     FE_ASSERT_NOTNULL(workspace_addrs_data[i]);
     uintptr_t workspace_addr = static_cast<uintptr_t>(ge::PtrToValue(workspace_addrs_data[i]->GetAddr()));
     int64_t addr_size = static_cast<int64_t>(workspace_addrs_data[i]->GetSize());
-    GELOGD("Add workspace, index:%zu, workspace_addr:%lu, addr_size:%ld, work_size:%zu.",
+    GELOGD("Add workspace, index: %zu, workspace address: %lu, address size: %ld, work size: %zu.",
            i, static_cast<uint64_t>(workspace_addr), addr_size, work_size);
     wrapper.AddWorkspace(workspace_addr, addr_size);
   }
@@ -273,7 +273,7 @@ ge::graphStatus StaticManualUpdateGeExceptionDumpInfo(const KernelContext *conte
   uintptr_t args_addr = static_cast<uintptr_t>(
       ge::PtrToValue(rt_args_host_addr->GetArgsPointer<uint8_t>(RtFFTSKernelLaunchArgs::kArgsHostAddr)));
   size_t args_size = rt_args_host_addr->GetArgsCap(RtFFTSKernelLaunchArgs::kArgsHostAddr);
-  GELOGD("Add host args, args_addr:%lu, args_size:%zu.", static_cast<uint64_t>(args_addr), args_size);
+  GELOGD("Add host arguments, args_addr: %lu, args_size: %zu.", static_cast<uint64_t>(args_addr), args_size);
   wrapper.SetHostArgs(args_addr, args_size);
 
   return ge::GRAPH_SUCCESS;
@@ -324,7 +324,7 @@ void InitAutoIoAddrs(size_t index, const void *addr, const uint64_t *offset_vec,
   const uintptr_t data_base = ge::PtrToValue(addr);
   for (uint32_t i = 0U; i < flush_data->thread_dim; ++i) {
     const size_t ctx_io_idx = (flush_data->param_ptr_offset * i) + index;
-    GELOGD("Addr base: 0x%lx, addr index: %zu, thread index: %u, thread addr offset: 0x%lx, args index: %zu",
+    GELOGD("Addr_base: 0x%lx, addr_index: %zu, thread index: %u, thread addr offset: 0x%lx, args index: %zu",
            data_base, index, i, offset_vec[index], ctx_io_idx);
     proc_arg.args_host_data[ctx_io_idx] = (data_base + (offset_vec[index] * i));
     if (index < proc_arg.in_num) {
@@ -341,7 +341,7 @@ bool InitAutoWorkAddrs(size_t index, const memory::FftsMemBlock *ffts_mem, AICor
     const size_t ctx_io_idx = (flush_data->param_ptr_offset * i) + index;
     FE_ASSERT_NOTNULL(ffts_mem->Addr(i));
     args_host_data[ctx_io_idx] = ge::PtrToValue(ffts_mem->Addr(i));
-    GELOGD("Addr base: 0x%lx, addr index: %zu, thread index: %u, args index: %zu",
+    GELOGD("Addr_base: 0x%lx, addr_index: %zu, thread index: %u, args index: %zu",
            args_host_data[ctx_io_idx], index, i, ctx_io_idx);
   }
   return true;
@@ -362,7 +362,7 @@ ge::graphStatus FFTSUpdateAutoAICoreArgs(KernelContext *context) {
   proc_arg.in_num = context->GetInputValue<size_t>(static_cast<size_t>(AutoArgsInKey::IN_NUM));
   auto out_num = context->GetInputValue<size_t>(static_cast<size_t>(AutoArgsInKey::OUT_NUM));
   if (proc_arg.in_num > kMaxIndexNum || out_num > kMaxIndexNum) {
-    KLOGE("In/Out io num:%zu/%zu over max num.", proc_arg.in_num, out_num);
+    KLOGE("In/Out io num: %zu/%zu exceeds maximum allowed number.", proc_arg.in_num, out_num);
     return ge::GRAPH_FAILED;
   }
   auto flush_data = context->GetOutputPointer<AICoreSubTaskFlush>(static_cast<size_t>(StaArgsOutKey::FLUSH_DATA));
@@ -384,14 +384,14 @@ ge::graphStatus FFTSUpdateAutoAICoreArgs(KernelContext *context) {
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
   size_t real_size = flush_data->param_ptr_offset * thread_dim * sizeof(uintptr_t);
   FE_ASSERT_TRUE(real_size <= rt_args->GetArgsCap(RtFFTSKernelLaunchArgs::kArgsHostAddr));
-  GELOGD("Args host real size[%zu] with max size[%zu].", real_size, args_para->size);
+  GELOGD("Host real size is [%zu], with a maximum size of [%zu].", real_size, args_para->size);
   uintptr_t *args_base_addr = static_cast<uintptr_t*>(rt_args->GetArgBase());
   FE_ASSERT_NOTNULL(args_base_addr);
   size_t args_pos = rt_args->GetArgsPos();
   proc_arg.args_host_data = &args_base_addr[args_pos];
   size_t args_abs_pos = rt_args->GetArgsAbsPos();
   flush_data->args_base = static_cast<void*>(&(static_cast<uint8_t*>(args_para->dev_addr)[args_abs_pos]));
-  GELOGD("Args host pos[%zu], absolute pos[%zu], rtArgs base[%lx], dev args addr[%lx].", args_pos, args_abs_pos,
+  GELOGD("Args: host_pos[%zu], absolute_pos[%zu], rtArgs: base[%lx], device_args_addr[%lx].", args_pos, args_abs_pos,
          args_para->host_addr, flush_data->args_base);
   auto offset_vec = reinterpret_cast<const uint64_t *>(offset->GetData());
   // input + output
@@ -536,7 +536,7 @@ ge::graphStatus StaticAutoUpdateGeExceptionDumpInfo(const KernelContext *context
   for (size_t i = 0U; i < work_size; ++i) {
     FE_ASSERT_NOTNULL(addrs_data[i]);
     int64_t addr_size = static_cast<int64_t>(addrs_data[i]->GetSize());
-    GELOGD("Add workspace, index:%zu, addr_size:%ld, work_size:%zu.", i, addr_size, work_size);
+    GELOGD("Add workspace, index: %zu, address size: %ld, work size: %zu.", i, addr_size, work_size);
     // worksapce addr and addr_size need to process for each thread id
     for (size_t j = 0; j < thread_dim; ++j) {
       uintptr_t workspace_addr = static_cast<uintptr_t>(ge::PtrToValue(addrs_data[i]->Addr(j)));
@@ -553,7 +553,7 @@ ge::graphStatus StaticAutoUpdateGeExceptionDumpInfo(const KernelContext *context
   uintptr_t args_addr = static_cast<uintptr_t>(
       ge::PtrToValue(rt_args->GetArgsPointer<uintptr_t>(RtFFTSKernelLaunchArgs::kArgsHostAddr)));
   size_t args_size = rt_args->GetArgsCap(RtFFTSKernelLaunchArgs::kArgsHostAddr);
-  GELOGD("Add host args, args_addr:%lu, args_size:%zu.", static_cast<uint64_t>(args_addr), args_size);
+  GELOGD("Add host arguments, args_addr: %lu, args_size: %zu.", static_cast<uint64_t>(args_addr), args_size);
   wrapper.SetHostArgs(args_addr, args_size);
 
   return ge::GRAPH_SUCCESS;
@@ -608,7 +608,7 @@ ge::graphStatus UpdateAutoCmoCtxProc(const rtFftsPlusTaskInfo_t *task_info, cons
     FE_ASSERT_TRUE(para_base != 0U);
     for (size_t i = 0U; i < static_cast<size_t>(flush_data->window_size); ++i) {
       uint32_t ctx_id = ctx_vec[j * flush_data->window_size + i];
-      GELOGD("Update data context[%u] of io index:%d addr:%lx.", ctx_id, io_index, para_base);
+      GELOGD("Update data context [%u] for io index: %d with address: %lx.", ctx_id, io_index, para_base);
       if (ctx_id >= total_num) {
         GELOGE(ge::FAILED, "Data ctx[%u] over total num[%u].", ctx_id, total_num);
         return ge::GRAPH_FAILED;

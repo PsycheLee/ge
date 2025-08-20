@@ -56,6 +56,7 @@ class UTEST_fusion_engine_op_judge_unittest_fz_group : public testing::Test {
         GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_group",
         "",
         false,
+        false,
         false};
     vector<FEOpsStoreInfo> store_info;
 
@@ -141,9 +142,9 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_fz_group, test_01){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom", OpImplType::EN_IMPL_HW_TBE);
   ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom", OpImplType::EN_IMPL_HW_TBE);
   ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
@@ -249,9 +250,9 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_fz_group, test_02){
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
   
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom", OpImplType::EN_IMPL_HW_TBE);
   ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom", OpImplType::EN_IMPL_HW_TBE);
   ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
@@ -352,9 +353,9 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_fz_group, test_03){
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
   
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom", OpImplType::EN_IMPL_HW_TBE);
   ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom", OpImplType::EN_IMPL_HW_TBE);
   ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::FAILED);
   ASSERT_EQ(ret2, fe::FAILED);
@@ -427,9 +428,9 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_fz_group, test_04){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom", OpImplType::EN_IMPL_HW_TBE);
   ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom", OpImplType::EN_IMPL_HW_TBE);
   ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);

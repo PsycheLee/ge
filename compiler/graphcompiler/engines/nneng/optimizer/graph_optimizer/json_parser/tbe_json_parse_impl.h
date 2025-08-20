@@ -19,6 +19,7 @@
 #include "common/fe_log.h"
 #include "common/util/op_info_util.h"
 #include "graph/compute_graph.h"
+#include "graph_optimizer/json_parser/fatbin_info.h"
 
 namespace fe {
 using JsonExpcetion = nlohmann::json::exception;
@@ -111,6 +112,7 @@ constexpr char kBinFile[] = "BinFile";
 constexpr char kHeadFilePath[] = "HeadFilePath";
 constexpr char kRunInfo[] = "runInfo";
 constexpr char kSupportSuperKernel[] = "supportSuperKernel";
+constexpr char kFatbinInfo[] = "fatbinInfo";
 constexpr int32_t kMaxBlockDim = 65535;
 constexpr size_t kNumTwo = 2;
 
@@ -255,6 +257,10 @@ class TbeJsonFileParseImpl {
   const std::string& GetTvmDirPath() const;
 
   Status ParseRunInfo(OpTilingInfo &run_info, bool &has_run_info) const;
+
+  Status ParseFatbin(const ge::OpKernelBinPtr &fatbin, FatbinKernelInfoMap &fatbin_kernel_info_map) const;
+
+  Status ParseFatbinJson(FatbinKernelInfoMap &fatbin_kernel_info_map) const;
 
  private:
   nlohmann::json json_handle_;

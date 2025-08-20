@@ -22,9 +22,15 @@ namespace fe {
 namespace {
 const std::vector<int64_t> kUnknownDimNum = {-2};
 const std::string kStageMrgOneNd = "[GraphOptJdgInst][ShapeTrans][MrgOneNd]";
-const std::set<std::string> kTransOpTypeSet = {TRANSDATA, CAST, TRANSPOSE, RESHAPE, REFORMAT};
+const std::set<std::string> kTransOpTypeSet = {TRANSDATA, CAST, TRANSPOSE, TRANSPOSED, RESHAPE, REFORMAT};
+const std::set<std::string> kTransposeTypeSet = {TRANSPOSE, TRANSPOSED};
+
 bool IsTransOpType(const string &op_type) {
   return kTransOpTypeSet.count(op_type) != 0;
+}
+
+bool IsTransposeType(const string &op_type) {
+  return kTransposeTypeSet.count(op_type) != 0;
 }
 
 bool CheckAxisC(ge::DataType original_data_type, int64_t multiply_result1, int64_t multiply_result2, int64_t dims1,
@@ -76,9 +82,9 @@ bool CheckTwoDimsEquivalent(const std::vector<int64_t> &dims1, const std::vector
   if (dims1 == dims2) {
     return true;
   } else if (op_type == TRANSDATA) {
-    FE_LOGD("Check two Transdata equivalent. Dims1 = %s, dims2 = %s.", StringUtils::IntegerVecToString(dims1).c_str(),
+    FE_LOGD("Check two Transdata equivalents. Dims1 = %s, dims2 = %s.", StringUtils::IntegerVecToString(dims1).c_str(),
             StringUtils::IntegerVecToString(dims2).c_str());
-    FE_LOGD("Original format = %u and original dtype = %u.", original_format, original_data_type);
+    FE_LOGD("Original format is %u and original dtype is %u.", original_format, original_data_type);
     size_t size_of_dims1 = dims1.size();
     size_t size_of_dims2 = dims2.size();
     size_t axis_c_unsigned;
@@ -102,11 +108,11 @@ bool CheckTwoDimsEquivalent(const std::vector<int64_t> &dims1, const std::vector
         return false;
       }
       if (ge::MulOverflow(multiply_result1, dims1[i], multiply_result1)) {
-        FE_LOGW("Int64 %ld and %ld mul overflow!", multiply_result1, dims1[i]);
+        FE_LOGW("Int64 %ld and %ld multiplication overflow!", multiply_result1, dims1[i]);
         return false;
       }
       if (ge::MulOverflow(multiply_result2, dims2[i], multiply_result2)) {
-        FE_LOGW("Int64 %ld and %ld mul overflow!", multiply_result2, dims2[i]);
+        FE_LOGW("Int64 %ld and %ld multiplication overflow!", multiply_result2, dims2[i]);
         return false;
       }
       if (multiply_result1 % multiply_result2 != 0 && multiply_result2 % multiply_result1 != 0) {
@@ -123,33 +129,75 @@ bool CheckTwoDimsEquivalent(const std::vector<int64_t> &dims1, const std::vector
   return false;
 }
 
-bool CheckTwoTransposePermAttrValid(const ge::OpDescPtr &src_op_desc, const ge::OpDescPtr &dst_op_desc) {
-  std::vector<int32_t> src_perm_vec;
-  (void)ge::AttrUtils::GetListInt(src_op_desc, PERM, src_perm_vec);
-  std::vector<int32_t> dst_perm_vec;
-  (void)ge::AttrUtils::GetListInt(dst_op_desc, PERM, dst_perm_vec);
+bool GetPeerConstNodeData(const ge::NodePtr &node, std::vector<int64_t>& perm_vec) {
+  if (node->GetType() == TRANSPOSED) {
+    ge::OpDescPtr trans_op_desc = node->GetOpDesc();
+    FE_CHECK_NOTNULL(trans_op_desc);
+    (void)ge::AttrUtils::GetListInt(trans_op_desc, PERM, perm_vec);
+    return true;
+  }
+  ge::InDataAnchorPtr perm_in_anchor = node->GetInDataAnchor(kTransposeInputPerm);
+  bool perm_node_nullflag = (perm_in_anchor == nullptr || perm_in_anchor->GetPeerOutAnchor() == nullptr ||
+                             perm_in_anchor->GetPeerOutAnchor()->GetOwnerNode() == nullptr);
+  if (perm_node_nullflag) {
+    FE_LOGW("InAnchor or its predecessor of Node (name [%s]) is null!", node->GetNamePtr());
+    return false;
+  }
+
+  auto const_node = perm_in_anchor->GetPeerOutAnchor()->GetOwnerNode();
+  auto weight_list = ge::OpDescUtils::GetWeights(const_node);
+  if (weight_list.empty() || weight_list[0] == nullptr) {
+    FE_LOGW("Get weight of Node (name [%s]) is empty!", node->GetNamePtr());
+    return false;
+  }
+
+  ge::ConstGeTensorPtr perm_tensor = weight_list[0];
+  const auto &tensor_desc = perm_tensor->GetTensorDesc();
+  std::size_t data_size = perm_tensor->GetData().size();
+  if (tensor_desc.GetDataType() == ge::DT_INT32) {
+    const auto *perm_data = reinterpret_cast<const int32_t *>(perm_tensor->GetData().data());
+    for (std::size_t i = 0; i * sizeof(int32_t) < data_size; ++i) {
+      perm_vec.emplace_back(static_cast<int64_t>(perm_data[i]));
+    }
+  } else if (tensor_desc.GetDataType() == ge::DT_INT64) {
+    const auto *perm_data = reinterpret_cast<const int64_t *>(perm_tensor->GetData().data());
+    for (std::size_t i = 0; i * sizeof(int64_t) < data_size; ++i) {
+      perm_vec.emplace_back(perm_data[i]);
+    }
+  }
+  return true;
+}
+
+bool CheckTwoTransposePermAttrValid(const ge::NodePtr &src_node, const ge::NodePtr &dst_node,
+                                    const ge::OpDescPtr &src_op_desc, const ge::OpDescPtr &dst_op_desc) {
+  std::vector<int64_t> src_perm_vec;
+  std::vector<int64_t> dst_perm_vec;
+  if (!GetPeerConstNodeData(src_node, src_perm_vec) || !GetPeerConstNodeData(dst_node, dst_perm_vec)) {
+    return false;
+  }
+
   if (src_perm_vec.size() != dst_perm_vec.size()) {
-    FE_LOGD("Perm attr size of transposed op[%s] and [%s] are not same.",
+    FE_LOGD("Perm attr size of transpose op[%s] and [%s] are not same.",
             src_op_desc->GetNamePtr(), dst_op_desc->GetNamePtr());
     return false;
   }
   std::vector<int32_t> merge_perm_vec;
   for (size_t i = 0; i < dst_perm_vec.size(); i++) {
     if (dst_perm_vec[i] < 0 || static_cast<size_t>(dst_perm_vec[i]) >= src_perm_vec.size()) {
-      FE_LOGD("Perm value[%d] is invalid for it is larger than perm vec size[%zu] or it is a negative integer.",
+      FE_LOGD("Perm value [%d] is invalid because it exceeds the perm vector size [%zu], or it is a negative integer.",
               dst_perm_vec[i], src_perm_vec.size());
       continue;
     }
     merge_perm_vec.push_back(src_perm_vec[static_cast<size_t>(dst_perm_vec[i])]);
   }
   if (merge_perm_vec.size() != src_perm_vec.size()) {
-    FE_LOGD("Merged perm vec size[%zu] is not same with current perm vec size[%zu].",
+    FE_LOGD("Merged perm vec size [%zu] does not match the current perm vec size [%zu].",
             merge_perm_vec.size(), src_perm_vec.size());
     return false;
   }
   for (size_t i = 0; i < merge_perm_vec.size(); i++) {
     if (merge_perm_vec[i] < 0) {
-      FE_LOGD("Merged perm vec is invalid for perm value[%d] is negative.", merge_perm_vec[i]);
+      FE_LOGD("Merged perm vec is invalid: perm value [%d] is negative.", merge_perm_vec[i]);
       return false;
     }
     if (static_cast<size_t>(merge_perm_vec[i]) != i) {
@@ -202,6 +250,31 @@ void UpdateAttrNames(ge::OpDescPtr dst_op_desc, ge::OpDescPtr old_src_op_desc, g
   dst_op_desc->SetInputName(new_input_name);
 }
 
+Status RemoveTransposePerm(const BasicInfoForRemovingNode &info, ge::ComputeGraph &fused_graph) {
+  if (info.node->GetType() == TRANSPOSE) {
+    ge::InDataAnchorPtr perm_in_anchor = info.node->GetInDataAnchor(kTransposeInputPerm);
+    if(!(perm_in_anchor == nullptr || perm_in_anchor->GetPeerOutAnchor() == nullptr ||
+                                perm_in_anchor->GetPeerOutAnchor()->GetOwnerNode() == nullptr)) {
+      auto const_node = perm_in_anchor->GetPeerOutAnchor()->GetOwnerNode();
+      ge::OutDataAnchorPtr out_anchor_of_node = const_node->GetOutDataAnchor(0);
+      FE_CHECK_NOTNULL(out_anchor_of_node);
+
+      if (out_anchor_of_node->GetPeerInDataAnchors().size() == kTransposeOutputSize) {
+        if (ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph.shared_from_this(), const_node) != ge::GRAPH_SUCCESS) {
+          REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: failed to remove node[%s, %s].",
+                          fused_graph.GetName().c_str(), const_node->GetNamePtr(), const_node->GetTypePtr());
+          return FAILED;
+        }
+      } else if (ge::GraphUtils::RemoveEdge(out_anchor_of_node, perm_in_anchor) != ge::GRAPH_SUCCESS) {
+        REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [1]:Failed to remove edge from [%s] to [%s].",
+                        const_node->GetNamePtr(), info.node->GetNamePtr());
+        return FAILED;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
 Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node_nullflag,
                           std::stack<uint32_t> &in_anchor_index_stack, ge::ComputeGraph &fused_graph) {
   (void)father_node_nullflag;
@@ -211,16 +284,20 @@ Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node
    * edge between node and it's father's father.
    */
   if (info.dst_in_anchor_size_of_node == 1) {
+    if (RemoveTransposePerm(info, fused_graph) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Failed to remove perm of transpose op[%s]",
+                      info.node->GetNamePtr());
+      return FAILED;
+    }
     if (ge::GraphUtils::IsolateNode(info.node, {0}) != ge::GRAPH_SUCCESS) {
       FE_CHECK_NOTNULL(info.src_op_desc);
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [3]:Failed to remove edge from [%s] to [%s].",
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg][3]: Failed to remove edge from [%s] to [%s].",
                       info.src_op_desc->GetNamePtr(), info.node->GetNamePtr());
       return FAILED;
     }
     FE_LOGD("[Trans][Merge] Isolate Node %s.", info.node->GetNamePtr());
-
     if (ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph.shared_from_this(), info.node) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: fail to remove node[%s, %s].",
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: failed to remove node[%s, %s].",
                       fused_graph.GetName().c_str(), info.node->GetNamePtr(), info.node->GetTypePtr());
       return FAILED;
     }
@@ -296,10 +373,12 @@ bool TransNodeMerging::CheckTwoTransOpDescMergable(const ge::NodePtr &src_node,
     return false;
   }
 
-  string src_op_desc_type = src_op_desc->GetType();
-  string dst_op_desc_type = dst_op_desc->GetType();
-  bool flag =
-      (src_op_desc_type != dst_op_desc_type || !IsTransOpType(src_op_desc_type) || !IsTransOpType(dst_op_desc_type));
+  string src_op_type = src_op_desc->GetType();
+  string dst_op_type = dst_op_desc->GetType();
+  // transposed and transpose are processed with the same logic
+  bool flag = (!(src_op_type == dst_op_type || (IsTransposeType(src_op_type) && IsTransposeType(dst_op_type))) ||
+              !IsTransOpType(src_op_type) ||
+              !IsTransOpType(dst_op_type));
   if (flag) {
     return false;
   }
@@ -317,17 +396,17 @@ bool TransNodeMerging::CheckTwoTransOpDescMergable(const ge::NodePtr &src_node,
                dst_in_tensor_desc_ptr == nullptr || dst_out_tensor_desc_ptr == nullptr,
            FE_LOGD("Tensor_desc_ptr is null."), return false);
 
-  if (dst_op_desc_type == CAST) { // can't optimize if not casting between float types and inserted by user
+  if (dst_op_type == CAST) { // can't optimize if not casting between float types and inserted by user
     if (!(IsFloatingCast(src_in_tensor_desc_ptr->GetDataType(), src_out_tensor_desc_ptr->GetDataType()) ||
         IsFloatingCast(dst_in_tensor_desc_ptr->GetDataType(), dst_out_tensor_desc_ptr->GetDataType())) &&
         (!check_list_flag || !IsOptimizableCast(src_node, origin_cast_list) ||
          !IsOptimizableCast(dst_node, origin_cast_list))) {
-      FE_LOGD("Keep node [%s] and [%s] in graph.", src_node->GetName().c_str(), dst_node->GetName().c_str());
+      FE_LOGD("Keeping nodes [%s] and [%s] in the graph.", src_node->GetName().c_str(), dst_node->GetName().c_str());
       return false;
     }
   }
-
-  if (dst_op_desc_type == TRANSPOSE && !CheckTwoTransposePermAttrValid(src_op_desc, dst_op_desc)) {
+  
+  if (IsTransposeType(dst_op_type) && !CheckTwoTransposePermAttrValid(src_node, dst_node, src_op_desc, dst_op_desc)) {
     return false;
   }
 
@@ -359,11 +438,11 @@ bool TransNodeMerging::CheckTwoTransOpDescMergable(const ge::NodePtr &src_node,
   if (src_in_primary_format == dst_out_primary_format &&
       src_in_tensor_desc_ptr->GetDataType() == dst_out_tensor_desc_ptr->GetDataType() &&
       CheckTwoDimsEquivalent(src_in_shape.GetDims(), dst_out_shape.GetDims(), dst_out_primary_format,
-                             src_in_tensor_desc_ptr->GetDataType(), src_op_desc_type) &&
+                             src_in_tensor_desc_ptr->GetDataType(), src_op_type) &&
       src_out_primary_format == dst_in_primary_format &&
       src_out_tensor_desc_ptr->GetDataType() == dst_in_tensor_desc_ptr->GetDataType() &&
       CheckTwoDimsEquivalent(src_out_shape.GetDims(), dst_in_shape.GetDims(), dst_in_primary_format,
-                             src_out_tensor_desc_ptr->GetDataType(), src_op_desc_type)) {
+                             src_out_tensor_desc_ptr->GetDataType(), src_op_type)) {
     return true;
   } else {
     return false;
@@ -391,7 +470,7 @@ Status TransNodeMerging::MergeAllTransOps(ge::ComputeGraph &fused_graph,
         Status ret = MergeTransOpBetweenTwoNormalOp(fused_graph, src_node, in_anchor, origin_cast_list,
                                                     check_list_flag);
         if (ret == FAILED) {
-          FE_LOGD("Merging not success. After merging, the graph [%s] is as below:", fused_graph.GetName().c_str());
+          FE_LOGD("Merge not successfully. After merging, the graph [%s] is as follows:", fused_graph.GetName().c_str());
           if (IsDebugLogLevel) {
             for (auto &node_tmp : fused_graph.GetDirectNode()) {
               FE_LOGD("Node named [%s]", node_tmp->GetName().c_str());
@@ -402,7 +481,7 @@ Status TransNodeMerging::MergeAllTransOps(ge::ComputeGraph &fused_graph,
       }
     }
   }
-  FE_LOGD("Merging trans op successfully for graph[%s].", fused_graph.GetName().c_str());
+  FE_LOGD("Successfully merged transaction op for graph [%s].", fused_graph.GetName().c_str());
   return SUCCESS;
 }
 
@@ -440,7 +519,7 @@ Status TransNodeMerging::MergeOneNode(ge::ComputeGraph &fused_graph, ge::NodePtr
     /* Default dst_anchor is anchor 0, we use it to get the op type */
     if (current_in_anchor_index > dst_in_anchors.size()) {
       REPORT_FE_ERROR(
-          "[GraphOptJdgInst][ShapeTrans][MrgOneNd] In anchor index %u is larger than the size of dst in anchors %zu.",
+          "[GraphOptJdgInst][ShapeTrans][MrgOneNd] Anchor index %u exceeds the size of destination anchors [%zu].",
           current_in_anchor_index, dst_in_anchors.size());
       return FAILED;
     }
@@ -448,8 +527,8 @@ Status TransNodeMerging::MergeOneNode(ge::ComputeGraph &fused_graph, ge::NodePtr
     ge::InDataAnchorPtr dst_in_anchor = dst_in_anchors.at(current_in_anchor_index);
     bool dst_anchor_null_flag = (dst_in_anchor == nullptr || dst_in_anchor->GetOwnerNode() == nullptr);
     if (dst_anchor_null_flag) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][MrgOneNd] dstAnchor or its successor node is null!");
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][MrgOneNd] Graph[%s]: fail to remove node[%s, %s]!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][MrgOneNd] The dstAnchor or its successor node is null!");
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][MrgOneNd] Failed to remove node [%s, %s] from graph [%s]!",
                       fused_graph.GetName().c_str(), node->GetNamePtr(), node->GetTypePtr());
       return FAILED;
     } else {
@@ -457,7 +536,7 @@ Status TransNodeMerging::MergeOneNode(ge::ComputeGraph &fused_graph, ge::NodePtr
       auto dst_op_desc = dst_node->GetOpDesc();
       auto dst_in_anchor_size_of_node = dst_in_anchors.size();
       if (current_in_anchor_index >= dst_in_anchor_size_of_node) {
-        REPORT_FE_ERROR("%s CurNode[%s], DstNode[%s]: index %u is larger than size of dst_in_anchors %zu.",
+        REPORT_FE_ERROR("%s CurNode[%s], DstNode[%s]: index %u exceeds the size of dst_in_anchors [%zu].",
                         kStageMrgOneNd.c_str(), node->GetNamePtr(), dst_node->GetNamePtr(),
                         current_in_anchor_index, dst_in_anchor_size_of_node);
         return FAILED;
@@ -529,11 +608,11 @@ Status TransNodeMerging::MergeTransOpBetweenTwoNormalOp(ge::ComputeGraph &fused_
       trans_node_stack.pop();
 
       if (node_before_src_node == nullptr) {
-        FE_LOGD("We merged two nodes[%s, %s] between source [nullptr] and dst node.",
+        FE_LOGD("We merged two nodes [%s, %s] between the source [nullptr] and the destination node.",
                 src_node->GetNamePtr(), node_after_src_node->GetNamePtr());
         return MERGE_TRANS_OP_NO_MORE_PREDECESSOR;
       } else {
-        FE_LOGD("We merged two nodes[%s, %s] between source [%s] and dst node.",
+        FE_LOGD("We merged two nodes [%s, %s] between the source [%s] and the destination node.",
                 src_node->GetNamePtr(), node_after_src_node->GetNamePtr(), node_before_src_node->GetNamePtr());
         src_node = node_before_src_node;
       }
@@ -570,5 +649,4 @@ bool TransNodeMerging::IsFloatingType(const ge::DataType &data_type) const {
   return data_type == ge::DT_FLOAT || data_type == ge::DT_FLOAT16 || data_type == ge::DT_DOUBLE ||
          data_type == ge::DT_BF16;
 }
-
 }  // namespace fe

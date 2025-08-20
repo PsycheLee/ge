@@ -39,8 +39,6 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
     {kCoreTypeMixVectorCore, kCoreTypeMixVectorCore},
     {kCoreTypeMixAICore, kCoreTypeMixAICore}
 };
-const std::unordered_set<std::string> kAicoreTaskOps {"MoeDistributeDispatch", "MoeDistributeCombine",
-    "MoeDistributeDispatchV2", "MoeDistributeCombineV2", "DistributeBarrier", "MoeDistributeCombineAddRmsNorm"};
 const std::string kShortSocA2 = "Ascend910B";
 constexpr char const *kMemoryCheckKey = "oom";
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
@@ -57,9 +55,8 @@ bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
     return false;
   }
   if (PlatformUtils::Instance().GetShortSocVersion() != kShortSocA2 &&
-      (kAicoreTaskOps.count(op_desc->GetType()) > 0 ||
-      OpExtGenTaskRegistry::GetInstance().GetExtTaskType(op_desc->GetType()) == ExtTaskType::kAicoreTask)) {
-    FE_LOGI("Op[%s,%s] would gen aicore taskdef instead of ffts+.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+      (OpExtGenTaskRegistry::GetInstance().GetExtTaskType(op_desc->GetType()) == ExtTaskType::kAicoreTask)) {
+    FE_LOGI("Op[%s,%s] would generate an aicore taskdef instead of ffts+.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return false;
   }
   // 这些算子自行定义了gentask方法，依赖ffts+流程，注册关键字IMPL_OP_CT
@@ -74,7 +71,7 @@ bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
   if(has_space_registry_func == false && register_func == nullptr) {
     return false;
   }
-  FE_LOGI("Op[%s,%s] is custom gen task op, space_registry[%d] register_func[%d], use ffts+", op_desc->GetNamePtr(),
+  FE_LOGI("Op[%s,%s] is a custom gen task op, space_registry[%d] register_func[%d], using ffts+", op_desc->GetNamePtr(),
           op_desc->GetTypePtr(), has_space_registry_func, register_func != nullptr);
   return true;
 }
@@ -200,7 +197,7 @@ void TbeJsonFileParse::SetRelatedNodesWorkspace(const std::vector<int64_t> &tvm_
 Status TbeJsonFileParse::ParseTvmBlockDim() {
   int32_t block_dim = 1;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyBlockDim, block_dim, block_dim) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmBlkDim] get the blockDim for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmBlkDim] Failed to get the block dimension for node[%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -224,7 +221,7 @@ Status TbeJsonFileParse::ParseSuperKernelSupportFlag() {
                     op_desc_->GetNamePtr());
     return FAILED;
   }
-  FE_LOGD("Op[%s], parse supportSuperKernel flag: %d.", op_desc_->GetNamePtr(), sk_supp);
+  FE_LOGD("Op[%s], parsing supportSuperKernel flag: %d.", op_desc_->GetNamePtr(), sk_supp);
   if (sk_supp != -1) {
     SetRelatedNodesInt(kSupportSuperKernel, sk_supp);
   }
@@ -234,12 +231,12 @@ Status TbeJsonFileParse::ParseSuperKernelSupportFlag() {
 Status TbeJsonFileParse::ParseLocalMemSize() {
   int64_t local_mem_size = 0;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyLocalMemSize, local_mem_size, local_mem_size) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseLocalMemSize] get the local mem size for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseLocalMemSize] Failed to get the local memory size for node[%s].",
                     op_desc_->GetNamePtr());
     return FAILED;
   }
   if (local_mem_size <= 0 || local_mem_size > static_cast<int64_t>(std::numeric_limits<uint32_t>::max())) {
-    FE_LOGD("Op[%s], local_mem_size[%ld] is invalid", op_desc_->GetNamePtr(), local_mem_size);
+    FE_LOGD("Op[%s], local_mem_size[%ld] is invalid.", op_desc_->GetNamePtr(), local_mem_size);
     return SUCCESS;
   }
   uint32_t real_size = static_cast<uint32_t>(local_mem_size);
@@ -252,7 +249,7 @@ Status TbeJsonFileParse::ParseScheduleMode() {
   int64_t schedule_mode = 0;
   (void)json_parser_impl_->ParseJsonAttr(false, kKeyScheduleMode, static_cast<int64_t>(0), schedule_mode);
   if (schedule_mode < 0 || schedule_mode > UINT32_MAX) {
-    REPORT_FE_ERROR("Schedule mode[%ld] from op[%s, %s]'s json is invalid.",
+    REPORT_FE_ERROR("Schedule mode [%ld] from op [%s, %s]'s json is invalid.",
                     schedule_mode, op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return FAILED;
   }
@@ -267,14 +264,14 @@ Status TbeJsonFileParse::ParseScheduleMode() {
 Status TbeJsonFileParse::ParseBatchBindOnly() {
   int32_t batch_bind_only = 0;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyBatchBindOnly, batch_bind_only, batch_bind_only) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseBtcBindOnly] get the batch_bind_only for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseBtcBindOnly] Failed to get batch_bind_only for node [%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
 
-  FE_LOGD("Op[%s], Parse batch_bind_only[%d].", op_desc_->GetName().c_str(), batch_bind_only);
+  FE_LOGD("Op[%s], Parsing batch_bind_only[%d].", op_desc_->GetName().c_str(), batch_bind_only);
   if (!SetRelatedNodesBool(ge::ATTR_N_BATCH_SPILT, batch_bind_only)) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseBtcBindOnly] Set attr _is_n_batch_split for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseBtcBindOnly] Failed to set attribute _is_n_batch_split for node [%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -284,13 +281,13 @@ Status TbeJsonFileParse::ParseBatchBindOnly() {
 Status TbeJsonFileParse::ParseTvmMagic() {
   std::string magic{"RT_DEV_BINARY_MAGIC_ELF"};
   if (json_parser_impl_->ParseJsonAttr(true, kKeyMagic, magic, magic) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmMgc] get the magic for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmMgc] Failed to get the magic value for node[%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
   auto iter = std::find(kBinaryMagicTypesVec.begin(), kBinaryMagicTypesVec.end(), magic);
   if (iter == kBinaryMagicTypesVec.end()) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmMgc] The magic value[%s] is not valid.", magic.c_str());
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmMgc] The magic value [%s] is not valid.", magic.c_str());
     REPORT_FE_ERROR("%s Only support RT_DEV_BINARY_MAGIC_(ELF_AICPU/ELF/ELF_AIVEC/ELF_AICUBE/ELF_MIX_AIC/ELF_MIX_AIV).",
                     kStageParseTvmMgc.c_str());
     return FAILED;
@@ -302,7 +299,7 @@ Status TbeJsonFileParse::ParseTvmMagic() {
 Status TbeJsonFileParse::ParseTvmOldCoreType() {
   std::string core_type;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyOldCoreType, core_type, core_type) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmOldCoreType] get the core_type for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmOldCoreType] Failed to get the core type for node[%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -321,13 +318,19 @@ Status TbeJsonFileParse::ParseTvmOldCoreType() {
 }
 
 void TbeJsonFileParse::ProcMixCoreType() {
+  bool tile_fwk_op_flag = false;
+  (void)ge::AttrUtils::GetBool(op_desc_, kAttrTileFwkOpStr, tile_fwk_op_flag);
+  if (tile_fwk_op_flag) {
+    FE_LOGI("Op[%s] is tile fwk op, use aicore.", op_desc_->GetNamePtr());
+    return;
+  }
   bool is_mix_aic = true;
   if ((cube_ratio_ == 0) || (vector_ratio_ != 0 && cube_ratio_ > vector_ratio_)) {
     (void)SetRelatedNodesBool(kMixIsAiv, true); // for mix profiling
     is_mix_aic = false;
   }
   if (PlatformUtils::Instance().GetFftsMode() != FFTS_MODE_FFTS_PLUS) {
-    FE_LOGI("Op[%s] core_type is MIX, is_mix_aic[%d], platform not support ffts+, use aicore",
+    FE_LOGI("Op[%s] has core_type as MIX, with is_mix_aic[%d]; platform does not support ffts+, using aicore instead.",
             op_desc_->GetNamePtr(), is_mix_aic);
     return;
   }
@@ -335,7 +338,7 @@ void TbeJsonFileParse::ProcMixCoreType() {
   (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
   if (!ffts_node && !IsCustomGenTaskOp(op_desc_) && !CheckTilingSink(node_)) {
     (void)SetRelatedNodesBool(kFftsplusTask, true); // for mix profiling
-    FE_LOGI("Op[%s] core_type is MIX, is_mix_aic[%d], platform support ffts+, use aicore",
+    FE_LOGI("Op[%s] has core_type as MIX, is_mix_aic[%d], platform supports ffts+, using aicore",
             op_desc_->GetNamePtr(), is_mix_aic);
     return; // return core_type=MIX
   }
@@ -351,7 +354,7 @@ void TbeJsonFileParse::ProcMixCoreType() {
   if (!ffts_node) {
     (void)SetRelatedNodesStr(ATTR_NAME_ALIAS_ENGINE_NAME, "ffts_plus");
   }
-  FE_LOGI("Op[%s] core_type is MIX, is_mix_aic[%d], platform support ffts+, use ffts+",
+  FE_LOGI("Op[%s] has core_type as MIX, is_mix_aic[%d], platform supports ffts+, using ffts+",
           op_desc_->GetNamePtr(), is_mix_aic);
   return;
 }
@@ -359,7 +362,7 @@ void TbeJsonFileParse::ProcMixCoreType() {
 Status TbeJsonFileParse::ParseTvmCoreType() {
   std::string core_type;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyCoreType, core_type, core_type) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmCoreType] get the core_type for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmCoreType] Failed to get the core_type for node [%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -381,7 +384,7 @@ Status TbeJsonFileParse::ParseTvmCoreType() {
 Status TbeJsonFileParse::ParseTvmTaskRatio() {
   bool dyn_ratio = false;
   if (json_parser_impl_->ParseTvmTaskRatio(cube_ratio_, vector_ratio_, dyn_ratio) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmTaskRatio] get task_ratio for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmTaskRatio] Failed to get task_ratio for node[%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -430,7 +433,7 @@ Status TbeJsonFileParse::ParseTvmModeInArgsFirstField() {
 
   FE_LOGD("Op[%s] Parse modeInArgsFirstField[%u].", op_desc_->GetName().c_str(), mode);
   if (!SetRelatedNodesInt(kModeInArgsFirstField, mode)) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmModeInArgs] Set attr modeInArgsFirstField for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmModeInArgs] Failed to set attribute modeInArgsFirstField for node [%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -445,7 +448,7 @@ Status TbeJsonFileParse::ParseTvmInterCoreSync() {
     return FAILED;
   }
 
-  FE_LOGD("Op[%s] Parse IntercoreSync[%d].", op_desc_->GetName().c_str(), inter_core_sync);
+  FE_LOGD("Op[%s] Parsed IntercoreSync[%d].", op_desc_->GetName().c_str(), inter_core_sync);
   if (!SetRelatedNodesBool(kAttrIntercoreSync, static_cast<bool>(inter_core_sync))) {
     return FAILED;
   }
@@ -469,7 +472,7 @@ Status TbeJsonFileParse::ParseTvmWorkSpace() {
   std::vector<int64_t> tvm_workspace_types;
   std::vector<int64_t> tvm_workspace_sizes;
   if (json_parser_impl_->ParseTvmWorkSpace(tvm_workspace_sizes, tvm_workspace_types) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmWorkSpace] get the workspace for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmWorkSpace] Failed to get workspace for node [%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -487,7 +490,7 @@ Status TbeJsonFileParse::ParseTvmParameters() {
   std::vector<int64_t> parameters_index;
   AtomicInitInfo atomic_init_info;
   if (json_parser_impl_->ParseTvmParameters(parameters_index, atomic_init_info) == FAILED) {
-  REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmParm] get the parameters for node[%s] failed.",
+  REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmParm] Failed to get parameters for node [%s].",
                   op_desc_->GetName().c_str());
   return FAILED;
   }
@@ -520,7 +523,7 @@ void TbeJsonFileParse::GetWorkspaceAtomicFlagAndOutputIndexFlag(const std::vecto
                                                                 bool &workspace_atomic_flag,
                                                                 bool &output_index_flag) const {
   bool is_third_op = IsThirdClassOp(op_desc_);
-  FE_LOGD("Op[%s] third op flag:%d.", op_desc_->GetName().c_str(), is_third_op);
+  FE_LOGD("Op[%s] third_op_flag: %d.", op_desc_->GetName().c_str(), is_third_op);
   size_t parameters_index_size = parameters_index.size();
   for (size_t i = 0; i < node_info.workspace_num; ++i) {
     size_t index = node_info.input_num + node_info.output_num + i;
@@ -575,7 +578,7 @@ Status TbeJsonFileParse::SetAtomicInfo(std::vector<int64_t> &parameters_index, A
     }
   } else {
     FE_LOGD("parameters size is larger than input&output&workspace.");
-    FE_LOGD("inputNum:%zu, output_num:%zu, workspaceSize:%zu, offset_index:%zu, para_size:%zu name:%s",
+    FE_LOGD("inputNum:%zu, outputNum:%zu, workspaceSize:%zu, offsetIndex:%zu, paraSize:%zu name:%s",
             node_base_info.input_num, node_base_info.output_num, node_base_info.workspace_num,
             node_base_info.offset_index, parameters_index.size(), op_desc_->GetName().c_str());
   }
@@ -651,7 +654,7 @@ Status TbeJsonFileParse::ParseGlobleWorkspaceStatus() {
                     op_desc_->GetName().c_str());
     return FAILED;
   }
-  FE_LOGD("[SubGraphOpt][ParseJson][ParseGlobleWorkspaceStatus] get graph[%s] successfully for node[%s].",
+  FE_LOGD("[SubGraphOpt][ParseJson][ParseGlobalWorkspaceStatus] Successfully retrieved graph [%s] for node [%s].",
           graph->GetName().c_str(), node_.GetName().c_str());
   KeyGlobalWorkspaceSpecWorkspace global_work_space = {0, 0};
   Status ret = json_parser_impl_->ParseGlobleWorkspaceStatus(global_work_space);
@@ -688,7 +691,7 @@ Status TbeJsonFileParse::ParseOptionalInputMode() {
   }
   string opt_input_mode;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyOptionalInputMode, opt_input_mode, opt_input_mode) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalInputMode] parse optionalInputMode for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalInputMode] Failed to parse optionalInputMode for node [%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -701,7 +704,7 @@ Status TbeJsonFileParse::ParseOptionalInputMode() {
   if (opt_input_mode == kGenPlaceholder) {
     int64_t imply_type = -1;
     if (!ge::AttrUtils::GetInt(op_desc_, FE_IMPLY_TYPE, imply_type)) {
-      REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalInputMode]Op[name=%s,type=%s] get op impl type failed.",
+      REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalInputMode] Op[name=%s, type=%s] failed to get op implementation type.",
                       op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
       return FAILED;
     }
@@ -715,7 +718,7 @@ Status TbeJsonFileParse::ParseOptionalInputMode() {
     }
     size_t all_input_size = op_kernel_info_ptr->GetAllInputInfo().size();
     SetRelatedNodesInt(kOpKernelAllInputSize, all_input_size);
-    FE_LOGD("Op[name=%s,type=%s]: set all in size[%zu].", op_desc_->GetName().c_str(),
+    FE_LOGD("Op[name=%s, type=%s]: set all in size[%zu].", op_desc_->GetName().c_str(),
             op_desc_->GetType().c_str(), all_input_size);
   }
   return SUCCESS;
@@ -727,7 +730,7 @@ Status TbeJsonFileParse::ParseOptionalOutputMode() {
   }
   string opt_output_mode;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyOptionalOutputMode, string(kNoPlaceholder), opt_output_mode) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Parse optionalOutputMode for op[%s:%s] failed",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Failed to parse optionalOutputMode for op[%s:%s]",
                     op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return FAILED;
   }
@@ -744,7 +747,7 @@ Status TbeJsonFileParse::ParseOptionalOutputMode() {
   SetRelatedNodesStr(kAttrOptionalOutputMode, opt_output_mode);
   int64_t imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc_, FE_IMPLY_TYPE, imply_type)) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Op[%s:%s] get op impl type failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode] Op [%s:%s] failed to get op impl type.",
                     op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return FAILED;
   }
@@ -752,7 +755,7 @@ Status TbeJsonFileParse::ParseOptionalOutputMode() {
   OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(node_.GetOpDesc()->GetOpEngineName())
       .GetOpKernelInfoByOpType(op_impl_type, node_.GetType());
   if (op_kernel_info_ptr == nullptr) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode] Op[%s:%s] get kernel info failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode] Failed to get kernel info for Op [%s:%s].",
                     op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return FAILED;
   }
@@ -768,7 +771,7 @@ Status TbeJsonFileParse::ParseDynamicParamMode() {
   }
   string dy_input_mode;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyDynamicParamMode, dy_input_mode, dy_input_mode) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseDynamicInputMode] parse dynamicInputMode for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseDynamicInputMode] Failed to parse dynamicInputMode for node [%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -796,7 +799,7 @@ Status TbeJsonFileParse::ParseOpKBHitrate() {
 
   bool kb_hit = false;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyKBHit, kb_hit, kb_hit) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOpKBHitrate] get the op_hitrate for node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOpKBHitrate] Failed to get the op_hitrate for node [%s].",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -840,7 +843,7 @@ Status TbeJsonFileParse::ParseConvCompressParameters() {
   }
 
   if (!SetRelatedNodesListInt(ATTR_NAME_COMPRESS_PARAMETERS, compress_param_vec)) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmKernNm] Fail to set attr compress_weight for node[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseTvmKernNm] Failed to set attribute compress_weight for node %s.",
                     op_desc_->GetName().c_str());
     return FAILED;
   }
@@ -860,9 +863,9 @@ Status TbeJsonFileParse::ParseWeightRepeat() {
     return SUCCESS;
   }
 
-  FE_LOGI("The weight repeat of node[%s] is %ld", op_desc_->GetName().c_str(), weight_repeat);
+  FE_LOGI("The weight repeat of node [%s] is %ld times.", op_desc_->GetName().c_str(), weight_repeat);
   if (!SetRelatedNodesInt(ATTR_NAME_WEIGHT_REPEAT, weight_repeat)) {
-    FE_LOGE("Fail to set attr weight_repeat for node[%s].", op_desc_->GetName().c_str());
+    FE_LOGE("Failed to set attribute weight_repeat for node [%s].", op_desc_->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -906,7 +909,7 @@ Status TbeJsonFileParse::ParseOpParaSize() {
   uint64_t ori_op_para_size = 0;
   (void)json_parser_impl_->ParseJsonAttr(false, kKeyOriOpParaSize, ori_op_para_size, ori_op_para_size);
   if (ori_op_para_size != 0) {
-    FE_LOGD("The ori_op_para_size of node[%s] is %lu.", op_desc_->GetNamePtr(), ori_op_para_size);
+    FE_LOGD("The ori_op_para_size of node [%s] is %lu.", op_desc_->GetNamePtr(), ori_op_para_size);
     (void)SetRelatedNodesInt(ORI_OP_PARA_SIZE, ori_op_para_size);
   }
   return SUCCESS;
@@ -973,7 +976,7 @@ Status TbeJsonFileParse::ParseOpDfxOptions() {
   std::vector<std::string> opt_list;
   int64_t buffer_size = 0;
   if (json_parser_impl_->ParseOpDfxOptions(opt_list, buffer_size) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseDfxDebOptions]Parse dfx option failed.");
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseDfxDebOptions]Failed to parse dfx option.");
     return PARAM_INVALID;
   }
   if (!opt_list.empty() && buffer_size != 0) {
@@ -1009,7 +1012,7 @@ Status TbeJsonFileParse::PackageTvmJsonInfo(const CompileResultInfo &compile_res
   Status status = json_parser_impl_->Initialize(compile_result.json_file_path,
                                                 compile_result.json_ptr, compile_result.bin_ptr);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][InitialJsonParserImpl] Initialize failed for node[%s, %s].",
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][InitialJsonParserImpl] Initialization failed for node [%s, %s].",
                     op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return status;
   }
@@ -1020,7 +1023,7 @@ Status TbeJsonFileParse::PackageTvmJsonInfo(const CompileResultInfo &compile_res
 
   for (auto &parseFunc : parse_func_map_) {
     if ((this->*(parseFunc.second))() != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][ParseJson][PkgTvmJsInfo] Parse %s failed, the json file:%s.",
+      REPORT_FE_ERROR("[SubGraphOpt][ParseJson][PkgTvmJsInfo] Failed to parse %s, the JSON file is: %s.",
                       parseFunc.first.c_str(), compile_result.json_file_path.c_str());
       return FAILED;
     }
@@ -1045,7 +1048,7 @@ void TbeJsonFileParse::HexDecode(const std::string &hex_str, std::vector<unsigne
 }
 
 bool TbeJsonFileParse::ParseAndSetTilingData(const std::string &tiling_data_str, RunInfoPtr &tiling_info) {
-  FE_LOGI("tilingDatastr in json is [%s].", tiling_data_str.c_str());
+  FE_LOGI("Tiling data string in JSON is [%s].", tiling_data_str.c_str());
   std::vector<unsigned char> byte_array;
   try {
     HexDecode(tiling_data_str, byte_array);
@@ -1080,7 +1083,7 @@ Status TbeJsonFileParse::ParseAndSetTilingInfo() {
   run_info->SetScheduleMode(tiling_info.schedule_mode);
   run_info->SetLocalMemorySize(tiling_info.local_memory_size);
   if (!ParseAndSetTilingData(tiling_info.tiling_data_str, run_info)) {
-    FE_LOGE("Node [%s, %s] parse tiling data failed.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    FE_LOGE("Node [%s, %s] failed to parse tiling data.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return FAILED;
   }
   op_desc_->SetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, run_info);
@@ -1092,6 +1095,36 @@ Status TbeJsonFileParse::ParseAndSetTilingInfo() {
           run_info->GetBlockDim(), run_info->GetScheduleMode(),
           op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
   FE_LOGI("Node [%s, %s] set tiling info success.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+  return SUCCESS;
+}
+
+Status TbeJsonFileParse::ParseFatbinInfo() {
+  bool tile_fwk_op_flag = false;
+  (void)ge::AttrUtils::GetBool(op_desc_, kAttrTileFwkOpStr, tile_fwk_op_flag);
+  if (!tile_fwk_op_flag) {
+    return SUCCESS;
+  }
+  std::string op_type = op_desc_->GetType();
+  if (FatbinInfo::Instance().CheckFatbinInfo(op_type)) {
+    FE_LOGD("Node[%s, %s]: hit fatbin info cache, no need to parse fatbin.",
+            op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return SUCCESS;
+  }
+  ge::OpKernelBinPtr fatbin = nullptr;
+  fatbin = op_desc_->TryGetExtAttr<ge::OpKernelBinPtr>(GetAttrPrefix() + ge::OP_EXTATTR_NAME_TBE_KERNEL, fatbin);
+  FE_CHECK_NOTNULL(fatbin);
+  FatbinKernelInfoMap fatbin_kernel_info_map;
+  if (json_parser_impl_->ParseFatbin(fatbin, fatbin_kernel_info_map)  == FAILED) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseFatbinInfo] parse fatbin for node[%s] failed.",
+                    op_desc_->GetName().c_str());
+    return FAILED;
+  }
+  if (json_parser_impl_->ParseFatbinJson(fatbin_kernel_info_map)  == FAILED) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseFatbinInfo] parse fatbin json for node[%s] failed.",
+                    op_desc_->GetName().c_str());
+    return FAILED;
+  }
+  FatbinInfo::Instance().SetFatbinInfo(op_type, fatbin_kernel_info_map);
   return SUCCESS;
 }
 }  // namespace fe

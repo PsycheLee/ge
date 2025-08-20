@@ -382,10 +382,6 @@ protected:
 
     static TaskBuilderContext CreateContext()
     {
-        rtStream_t stream = nullptr;
-
-        assert(rtStreamCreate(&stream, 0) == ACL_RT_SUCCESS);
-
         TaskBuilderContext context;
         context.dataMemSize = 100;
         context.dataMemBase = (uint8_t *) (intptr_t) 1000;

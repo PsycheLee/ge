@@ -1812,7 +1812,7 @@ Status GraphMemoryAssigner::GetMemType(const Node *const node, const IOType &io_
     } else if (io_type == IOType::kOut) {
       mem_type_str = ATTR_NAME_OUTPUT_MEM_TYPE_LIST;
     }
-    (void) ge::AttrUtils::GetListInt(node->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, mem_type_list);
+    (void) ge::AttrUtils::GetListInt(node->GetOpDesc(), mem_type_str, mem_type_list);
     if (index < mem_type_list.size()) {
       mem_type = mem_type_list.at(index);
     }

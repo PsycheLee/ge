@@ -396,18 +396,6 @@ rtError_t rtFreeHost(void *host_ptr) {
   return RT_ERROR_NONE;
 }
 
-rtError_t rtStreamCreate(rtStream_t *stream, int32_t priority) {
-  const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_4";
-  char record_path[MMPA_MAX_PATH] = {};
-  (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
-  if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
-    return -1;
-  }
-
-  *stream = new uint32_t;
-  return RT_ERROR_NONE;
-}
-
 rtError_t rtStreamDestroy(rtStream_t stream) {
   if (stream != nullptr) {
     delete (uint32_t *)stream;

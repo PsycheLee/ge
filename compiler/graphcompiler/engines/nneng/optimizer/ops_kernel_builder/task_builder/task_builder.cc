@@ -55,7 +55,7 @@ enum class CoreNumType {
 MixTaskPara CalcMixTaskParaByType(string &core_type, int64_t block_dim, int64_t ai_core_num,
                                   int64_t vec_core_num, int64_t all_core_num, int64_t ratio) {
   MixTaskPara para;
-  FE_LOGD("Before calc core-type[%s] blk[%ld] ai_core[%ld] vec_core[%ld] all_core[%ld].", core_type.c_str(), block_dim,
+  FE_LOGD("Before calculating core type[%s] blk[%ld] ai_core[%ld] vec_core[%ld] all_core[%ld].", core_type.c_str(), block_dim,
           ai_core_num, vec_core_num, all_core_num);
   if (core_type == kCoreTypeMixVectorCore || ratio == 1) {
     para.main_offset = 0;
@@ -71,7 +71,7 @@ MixTaskPara CalcMixTaskParaByType(string &core_type, int64_t block_dim, int64_t 
     para.sub_blk_dim = vec_core_num;
     para.kernel_type = static_cast<uint32_t>(ge::ccKernelType::MIX_AICORE);
   }
-  FE_LOGD("After calc sub_offset[%ld] main_blk_dim[%ld] sub_blk_dim[%ld] kernel_type[%u].", para.sub_offset,
+  FE_LOGD("After calculating sub_offset[%ld], main_blk_dim[%ld], sub_blk_dim[%ld], kernel_type[%u].", para.sub_offset,
           para.main_blk_dim, para.sub_blk_dim, para.kernel_type);
   return para;
 }
@@ -121,14 +121,14 @@ Status FillMixExtraTask(const ge::Node &node, string &core_type, MixTaskPara &pa
   std::vector<int32_t> notify_id_v;
   (void)ge::AttrUtils::GetListInt(node.GetOpDesc(), ge::RECV_ATTR_NOTIFY_ID, notify_id_v);
   if (notify_id_v.size() != kMixNotifyIdNum) {
-    FE_LOGW("Op[%s][%s] Get notify id size:%zu is not 2, go normal mode.",
+    FE_LOGW("Op[%s][%s] Get notify id size: %zu is not 2, switching to normal mode.",
             node.GetNamePtr(), node.GetTypePtr(), notify_id_v.size());
     return SUCCESS;
   }
   domi::TaskDef sub_task = main_task;
   sub_task.set_stream_id(sub_stream_id);
   if (UpdateMixAiCoreTask(para, main_task, sub_task) != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][FillMixExtraTask] Op[%s][%s] Update task def failed.",
+    REPORT_FE_ERROR("[GenTask][FillMixExtraTask] Op[%s][%s] Update task definition failed.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
@@ -171,7 +171,7 @@ Status GenerateStaMixTask(const ge::Node &node, string &core_type, domi::TaskDef
   OptionalInfos opti_compilation_info;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos,
                                                                        opti_compilation_info) != SUCCESS) {
-    FE_LOGE("Get platform failed.");
+    FE_LOGE("Failed to get platform.");
     return FAILED;
   }
   uint32_t all_core_num = core_num_v[static_cast<size_t>(CoreNumType::ALL_CORE)];
@@ -196,7 +196,7 @@ std::vector<uint32_t> GetPlatformCoreNum(string &mix_core_type) {
   OptionalInfos opti_compilation_info;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos,
                                                                        opti_compilation_info) != SUCCESS) {
-    FE_LOGE("Get platform failed.");
+    FE_LOGE("Failed to get platform.");
     return core_num_v;
   }
   platform_infos.SetCoreNumByCoreType(mix_core_type);
@@ -206,7 +206,7 @@ std::vector<uint32_t> GetPlatformCoreNum(string &mix_core_type) {
   platform_infos.SetCoreNumByCoreType(kCoreTypeAIV);
   uint32_t vec_core_num = platform_infos.GetCoreNum();
   if (ai_core_num == 0 || all_core_num == 0 || vec_core_num == 0) {
-    FE_LOGE("AICore/ALL/Vector num:%u/%u/%u is invalid.", ai_core_num, all_core_num, vec_core_num);
+    FE_LOGE("AICore/ALL/Vector num: %u/%u/%u is invalid.", ai_core_num, all_core_num, vec_core_num);
     return core_num_v;
   }
   core_num_v.emplace_back(all_core_num);
@@ -230,13 +230,13 @@ Status GenerateMixTask(const ge::Node &node, std::vector<domi::TaskDef> &task_de
   }
   auto &ai_task = task_defs[task_defs.size() - 1];
   if (ai_task.type() != RT_MODEL_TASK_KERNEL && ai_task.type() != RT_MODEL_TASK_ALL_KERNEL) {
-    REPORT_FE_ERROR("[GenTask][GenerateMixTask] Op[%s][%s] not find ai core task.",
+    REPORT_FE_ERROR("[GenTask][GenerateMixTask] Op[%s][%s] did not find ai core task.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
   static std::vector<uint32_t> core_num_v = GetPlatformCoreNum(core_type);
   if (core_num_v.empty()) {
-    REPORT_FE_ERROR("[GenTask][GenerateMixTask] Get core num failed.");
+    REPORT_FE_ERROR("[GenTask][GenerateMixTask] Failed to get core number.");
     return FAILED;
   }
   auto own_graph = node.GetOwnerComputeGraph();
@@ -279,7 +279,7 @@ Status TaskBuilder::GenerateKernelTask(const ge::Node &node, TaskBuilderContext 
     return FAILED;
   }
   if (GenerateMixTask(node, task_defs) != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][GenerateMixTask] Op[%s][%s] failed gen mix task.",
+    REPORT_FE_ERROR("[GenTask][GenerateMixTask] Op[%s][%s] failed to generate mix task.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
@@ -303,7 +303,7 @@ Status TaskBuilder::InitTaskContext(const ge::RunContext &context, TaskBuilderCo
   if (PlatformUtils::Instance().IsSpecifiedMemBase()) {
     task_context.dataMemBase = nullptr;
     task_context.weightMemBase = nullptr;
-    FE_LOGD("Data mem base and weight mem base has been set to null for current soc is nano.");
+    FE_LOGD("Data mem base and weight mem base have been set to null for current soc is nano.");
   }
   return SUCCESS;
 }
@@ -376,7 +376,7 @@ Status TaskBuilder::GenTaskForOneNode(const ge::Node &node, TaskBuilderContext &
 Status TaskBuilder::DoGenerateTask(const ge::Node &node, TaskBuilderContext &task_context, domi::TaskDef &task_def) {
   std::string args_format_str;
   if (GenerateOpArgsFormat(node.GetOpDesc(), args_format_str) != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][InitKernelTask]Node[%s][%s]Gen args format fail.",
+    REPORT_FE_ERROR("[GenTask][InitKernelTask] Node [%s][%s]: Generating args format failed.",
                     node.GetNamePtr(), node.GetTypePtr());
     return ACL_ERROR_RT_PARAM_INVALID;
   }
@@ -390,14 +390,14 @@ Status TaskBuilder::DoGenerateTask(const ge::Node &node, TaskBuilderContext &tas
 
   Status status = task_adapter->Run(task_def);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][DoGenerateTask][Node %s type %s] Fail to run task adapter.",
+    REPORT_FE_ERROR("[GenTask][DoGenerateTask][Node %s type %s] Failed to run task adapter.",
                     node.GetName().c_str(), node.GetType().c_str());
     return status;
   }
 
   status = FillTaskDefAfterGenTask(node.GetOpDesc(), task_def, args_format_str);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][DoGenerateTask][Node %s type %s] Fail to fill up task def.",
+    REPORT_FE_ERROR("[GenTask][DoGenerateTask][Node %s type %s] Failed to fill up task def.",
                     node.GetName().c_str(), node.GetType().c_str());
     return status;
   }
@@ -416,7 +416,7 @@ Status TaskBuilder::GenerateOpArgsFormat(const ge::OpDescPtr &op_desc, std::stri
     return FAILED;
   }
   args_format_str = args_construct.GetArgsFormatString();
-  FE_LOGD("Node[%s][%s] gen args format %s.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), args_format_str.c_str());
+  FE_LOGD("Node[%s][%s] generate args format %s.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), args_format_str.c_str());
   return SUCCESS;
 }
 
@@ -445,7 +445,7 @@ Status TaskBuilder::FillTaskDefAfterGenTask(const ge::OpDescPtr &op_desc, domi::
     if (ge::AttrUtils::GetStr(op_desc, ATTR_NAME_KERNEL_LIST_FIRST_NAME, first_kernel_name))  {
       kernel_def_with_handle->set_node_info(first_kernel_name);
       kernel_def_with_handle->set_original_kernel_key(attr_val_kernel_name);
-      FE_LOGD("Set node_info[%s] and original_kernel_key[%s] for the kernel_def_with_handle of node[%s, %s].",
+      FE_LOGD("Setting node_info[%s] and original_kernel_key[%s] for the kernel_def_with_handle of node[%s, %s].",
               first_kernel_name.c_str(), attr_val_kernel_name.c_str(),
               op_desc->GetName().c_str(), op_desc->GetType().c_str());
     } else {
@@ -486,7 +486,7 @@ TaskBuilderAdapterPtr TaskBuilder::CreateTaskAdapter(const ge::Node &node, TaskB
   FE_LOGD("Create TaskBuilderAdapter success. OpName:%s, OpType:%s.",
           op_desc->GetName().c_str(), op_desc->GetType().c_str());
   if (task_adapter->Init() != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][CreateTaskAdapter][Node %s type %s] Init TaskBuilderAdapter failed.",
+    REPORT_FE_ERROR("[GenTask][CreateTaskAdapter][Node %s, type %s] Failed to init TaskBuilderAdapter.",
                     op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return nullptr;
   }

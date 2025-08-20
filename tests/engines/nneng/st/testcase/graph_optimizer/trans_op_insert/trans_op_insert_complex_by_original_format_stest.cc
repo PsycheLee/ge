@@ -27,6 +27,7 @@
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_reshape_generator.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_transpose_generator.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_transdata_generator.h"
+#include "graph/operator_factory_impl.h"
 #undef protected
 #undef private
 
@@ -54,12 +55,28 @@ class STEST_FE_TRANSOP_INSERT_COMPLEX_BY_ORIGINAL_FORMAT : public testing::Test 
     OpsKernelManager::Instance(AI_CORE_NAME).Finalize();
 
     fe_ops_kernel_info_store_ptr_->Initialize(options);
+    RegisterOpCreator("Transpose", {"x", "perm"}, {"y"});
   }
 
   void TearDown()
   {
     fe_ops_kernel_info_store_ptr_->Finalize();
 
+  }
+  static void RegisterOpCreator(const std::string &op_type,
+                                const std::vector<std::string> &input_names,
+                                const std::vector<std::string> &output_names) {
+    auto op_creator = [op_type, input_names, output_names](const std::string &name) -> Operator {
+      auto op_desc = make_shared<OpDesc>(name, op_type);
+      for (const auto &tensor_name : input_names) {
+        op_desc->AddInputDesc(tensor_name, {});
+      }
+      for (const auto &tensor_name : output_names) {
+        op_desc->AddOutputDesc(tensor_name, {});
+      }
+      return OpDescUtils::CreateOperatorFromOpDesc(op_desc);
+    };
+    OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator);
   }
 
   shared_ptr<fe::FEOpsKernelInfoStore> fe_ops_kernel_info_store_ptr_;
@@ -195,7 +212,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX_BY_ORIGINAL_FORMAT, InsertAllTransopByOri
       }
     }
   }
-  EXPECT_EQ(count_node, 6);
+  EXPECT_EQ(count_node, 7);
 }
 
 
@@ -459,7 +476,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX_BY_ORIGINAL_FORMAT, InsertAllTransopByOri
       }
     }
   }
-  EXPECT_EQ(count_node, 6);
+  EXPECT_EQ(count_node, 7);
 }
 
 

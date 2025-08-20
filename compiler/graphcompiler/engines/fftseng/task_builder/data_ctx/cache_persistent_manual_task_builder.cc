@@ -40,7 +40,7 @@ Status CachePersistTaskBuilder::GenContextDef(const ge::Node &node, domi::FftsPl
     return FAILED;
   }
 
-  FFTS_LOGD("Graph %s need to do cache persistent with id %u.", node.GetName().c_str(), persist_id);
+  FFTS_LOGD("Graph '%s' needs to perform cache persistence with ID %u.", node.GetName().c_str(), persist_id);
 
   domi::FftsPlusCtxDef *ffts_plus_ctx_def = ffts_plus_task_def->add_ffts_plus_ctx();
   FFTS_CHECK_NOTNULL(ffts_plus_ctx_def);

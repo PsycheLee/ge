@@ -66,6 +66,10 @@ class TransNodeTransposeGenerator : public TransNodeBaseGenerator {
 
   Status AddOpAndNode(ge::ComputeGraph &fused_graph, const ge::Format &primary_format, const int32_t &sub_format,
                       const ge::DataType &dtype);
+
+  Status AddNecessaryPeerNodes(ge::ComputeGraph &fused_graph, ge::NodePtr new_node) const override;
+
+  Status SetTensorDescInfo(ge::OpDescPtr &op_desc_ptr) const override;
 };
 
 }  // namespace fe

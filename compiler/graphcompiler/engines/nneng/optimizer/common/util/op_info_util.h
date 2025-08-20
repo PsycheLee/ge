@@ -346,7 +346,8 @@ const std::string RESHAPE = "Reshape";
 const std::string VARIABLE = "Variable";
 const std::string TRANSDATA = "TransData";
 const std::string TRANSDATARNN = "TransDataRNN";
-const std::string TRANSPOSE = "TransposeD";
+const std::string TRANSPOSE = "Transpose";
+const std::string TRANSPOSED = "TransposeD";
 const std::string CAST = "Cast";
 const std::string ANN_DATA = "AnnData";
 const std::string AIPPDATA = "AippData";
@@ -410,6 +411,10 @@ constexpr char const *SOFTMAX_V2 = "SoftmaxV2";
 constexpr char const *kSend = "Send";
 constexpr char const *kRecv = "Recv";
 constexpr char const *kIntrinsicND2NZ = "Intrinsic_data_move_out2l1_nd2nz";
+
+// op tensor
+constexpr uint32_t kTransposeInputPerm = 1U;
+constexpr size_t kTransposeOutputSize = 1;
 
 const std::set<WeightCompressType> kWeightCompressTypes = {
         WeightCompressType::LOW_SPARSE_COMPRESS,

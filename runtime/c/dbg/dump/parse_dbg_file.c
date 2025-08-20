@@ -27,11 +27,11 @@
 static void UpdateTaskDumpEnable(void *taskDescBaseAddr, size_t taskDescSize, uint32_t taskId) {
   rtError_t rtRet = rtSetTaskDescDumpFlag(taskDescBaseAddr, taskDescSize, taskId);
   if (rtRet != RT_ERROR_NONE) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "rt set taskId[%d] dump flag failed taskDescSize %zu, retCode=%d.",
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "set taskId[%d]'s dump flag failed, taskDescSize %zu, ret=%d.",
            taskId, taskDescSize, rtRet);
     return;
   }
-  GELOGI("update task id is %d, taskDescSize %zu dump flag.", taskId, taskDescSize);
+  GELOGI("update dump flag of taskId %d, taskDescSize %zu.", taskId, taskDescSize);
 }
 
 static Status ProcOptTlvList(uint32_t len, uint8_t *tlvValue, void *appInfo) {
@@ -49,7 +49,7 @@ static Status ProcOptTlvList(uint32_t len, uint8_t *tlvValue, void *appInfo) {
       break;
     }
     offset += sizeof(struct DbgOpDescParamTlv1);
-    GELOGI("task_id[%d] taskNum[%u].", opDesc->task_id, modelDbgHandle->totalTaskNum);
+    GELOGI("taskId[%d] taskNum[%u].", opDesc->task_id, modelDbgHandle->totalTaskNum);
     if (opDesc->task_id >= modelDbgHandle->totalTaskNum) {
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
@@ -211,7 +211,7 @@ static char *ConcatDumpPath(char *dumpPath) {
   dumPathTemp = dumpPath;
   if (result) {
     dumPathTemp = dumpPathStr;
-    GELOGW("concat dumpPth failed.");
+    GELOGW("concat dumpPath failed.");
   }
   GELOGI("GetDumpPath [%s].", dumPathTemp);
   return dumPathTemp;

@@ -43,6 +43,7 @@ protected:
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/format_selector/fe_config/tbe_dynamic_opinfo",
             "",
             false,
+            false,
             false};
 
     vector<FEOpsStoreInfo> store_info;

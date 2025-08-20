@@ -23,7 +23,7 @@ Status PrefetchTaskBuilder::FillManualDataCtx(size_t in_anchor_index, const ge::
   auto op_desc = node->GetOpDesc();
   uint32_t context_id = 0;
   if (!ge::AttrUtils::GetInt(op_desc, kContextId, context_id)) {
-    REPORT_FFTS_ERROR("[GenTsk][PrefetchTsk][FillCtxt][node %s, type %s] Cannot get context id for this node.",
+    REPORT_FFTS_ERROR("[GenTsk][PrefetchTsk][FillCtxt][node %s, type %s] Unable to obtain context ID for this node.",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
   }

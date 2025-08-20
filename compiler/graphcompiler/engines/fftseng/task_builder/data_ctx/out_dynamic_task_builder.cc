@@ -29,7 +29,7 @@ void OutDynamicTaskBuilder::RecordNewCtxIdList(vector<uint32_t> &data_ctx_id_lis
     FFTS_CHECK(ffts_plus_ctx_def == nullptr, FFTS_LOGW("ffts_plus_ctx_def is nullptr"), return);
     ffts_plus_ctx_def->set_context_type(context_type);
     domi::FftsPlusDataCtxDef *data_ctx_def = ffts_plus_ctx_def->mutable_data_ctx();
-    FFTS_CHECK(data_ctx_def == nullptr, FFTS_LOGW("data_ctx_def is nullptr"), return);
+    FFTS_CHECK(data_ctx_def == nullptr, FFTS_LOGW("data_ctx_def is a nullptr"), return);
     data_ctx_def->set_aten(kAutoMode);
     data_ctx_def->set_atm(kAutoMode);
     data_ctx_def->set_cnt(const_cnt);
@@ -49,7 +49,7 @@ Status OutDynamicTaskBuilder::FillDynamicDataCtx(const size_t &out_anchor_index,
                                                  domi::FftsPlusTaskDef *ffts_plus_task_def,
                                                  const rtFftsPlusContextType_t &context_type,
                                                  const vector<uint32_t> &context_id_list) {
-  FFTS_LOGD("node[%s] start to fill unknown shape write_back and invalid data context.", node->GetName().c_str());
+  FFTS_LOGD("node[%s] starts to fill unknown shape write_back with invalid data context.", node->GetName().c_str());
   if (operation_ == CACHE_OPERATION::WRITE_BACK) {
     vector<vector<int64_t>> write_back_ctx_id_list(kDynamicWindowSize, vector<int64_t>(0, 0));
     (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), "_write_back_ctx_id_list", write_back_ctx_id_list);

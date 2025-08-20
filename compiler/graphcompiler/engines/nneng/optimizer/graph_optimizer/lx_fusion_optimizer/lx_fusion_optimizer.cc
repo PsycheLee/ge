@@ -45,7 +45,7 @@ Status LxFusionOptimizer::Initialize() {
   }
   // 1. open the lx fusion plugin
   std::string plugin_path = Configuration::Instance(AI_CORE_NAME).GetFeLibPath() + LX_FUSION_PLUGIN;
-  FE_LOGD("Begin to load lxfusion so[%s].", plugin_path.c_str());
+  FE_LOGD("Begin to load lxfusion so [%s].", plugin_path.c_str());
   FE_MAKE_SHARED(lx_fusion_plugin_manager_ = std::make_shared<PluginManager>(plugin_path), return FAILED);
   FE_CHECK(lx_fusion_plugin_manager_ == nullptr,
            REPORT_FE_ERROR("[GraphOpt][Init][InitLxFusPlg] Create lx fusion plugin manager ptr failed."),
@@ -70,7 +70,7 @@ Status LxFusionOptimizer::InitFunctions() {
   Status ret = lx_fusion_plugin_manager_->GetFunction<tune::Status, ge::ComputeGraph &, AOEOption>(
           L1_FUSION_OPTIMIZER_FUNC_NAME, l1_fusion_optimizer_func_);
   if (ret != SUCCESS) {
-    FE_LOGW("Failed to get the function %s in the plugin.", L1_FUSION_OPTIMIZER_FUNC_NAME);
+    FE_LOGW("Failed to retrieve the function %s from the plugin.", L1_FUSION_OPTIMIZER_FUNC_NAME);
     return FAILED;
   }
 
@@ -78,7 +78,7 @@ Status LxFusionOptimizer::InitFunctions() {
           std::vector<ge::NodePtr> *, std::vector<ge::NodePtr> *>(
           L1_RECOVERY_FUNC_NAME, l1_recovery_func_);
   if (ret != SUCCESS) {
-    FE_LOGW("Failed to get the function %s in the plugin.", L1_RECOVERY_FUNC_NAME);
+    FE_LOGW("Failed to retrieve the function %s from the plugin.", L1_RECOVERY_FUNC_NAME);
     return FAILED;
   }
 
@@ -87,7 +87,7 @@ Status LxFusionOptimizer::InitFunctions() {
           ->GetFunction<tune::Status, ge::ComputeGraph &, AOEOption, const std::vector<std::string> &,
                   std::vector<PassChangeInfo> &>(L2_FUSION_PRE_OPTIMIZER_FUNC_NAME, l2_fusion_pre_optimizer_func_);
   if (ret != SUCCESS) {
-    FE_LOGW("Failed to get the function %s in the plugin.", L2_FUSION_PRE_OPTIMIZER_FUNC_NAME);
+    FE_LOGW("Failed to retrieve the function %s from the plugin.", L2_FUSION_PRE_OPTIMIZER_FUNC_NAME);
     return FAILED;
   }
 
@@ -95,7 +95,7 @@ Status LxFusionOptimizer::InitFunctions() {
   ret = lx_fusion_plugin_manager_->GetFunction<tune::Status, ge::ComputeGraph &, AOEOption>(
           L2_FUSION_OPTIMIZER_FUNC_NAME, l2_fusion_optimizer_func_);
   if (ret != SUCCESS) {
-    FE_LOGW("Failed to get the function %s in the plugin.", L2_FUSION_OPTIMIZER_FUNC_NAME);
+    FE_LOGW("Failed to retrieve the function %s from the plugin.", L2_FUSION_OPTIMIZER_FUNC_NAME);
     return FAILED;
   }
 
@@ -103,14 +103,14 @@ Status LxFusionOptimizer::InitFunctions() {
           std::vector<ge::NodePtr> *, std::vector<ge::NodePtr> *>(
           L2_RECOVERY_FUNC_NAME, l2_recovery_func_);
   if (ret != SUCCESS) {
-    FE_LOGW("Failed to get the function %s in the plugin.", L2_RECOVERY_FUNC_NAME);
+    FE_LOGW("Failed to retrieve the function %s from the plugin.", L2_RECOVERY_FUNC_NAME);
     return FAILED;
   }
 
   ret = lx_fusion_plugin_manager_->GetFunction<tune::Status, ge::ComputeGraph &>(
           LX_FUSION_FINALIZE_FUNC_NAME, lx_fusion_finalize_func_);
   if (ret != SUCCESS) {
-    FE_LOGW("Failed to get the function %s in the plugin.", LX_FUSION_FINALIZE_FUNC_NAME);
+    FE_LOGW("Failed to retrieve the function %s from the plugin.", LX_FUSION_FINALIZE_FUNC_NAME);
     return FAILED;
   }
   return SUCCESS;
@@ -121,7 +121,7 @@ void LxFusionOptimizer::ClosePlugin() {
     return;
   }
   if (lx_fusion_plugin_manager_->CloseHandle() != SUCCESS) {
-    FE_LOGW("Failed to close the handle of the plugin [%s].", lx_fusion_plugin_manager_->GetSoName().c_str());
+    FE_LOGW("Failed to close the handle for the plugin [%s].", lx_fusion_plugin_manager_->GetSoName().c_str());
   }
 }
 
@@ -136,19 +136,19 @@ Status LxFusionOptimizer::Finalize() {
 
 Status LxFusionOptimizer::LxFusionOptimize(ge::ComputeGraph& graph, LxFusionOptimizeResult& buffer_ret) {
   if (DoLxFusionOptimize(graph, buffer_ret) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][BufFusProc][LxFusOpt] Fail to do lx fusion for graph %s.", graph.GetName().c_str());
+    REPORT_FE_ERROR("[SubGraphOpt][BufFusProc][LxFusOpt] Failed to perform lx fusion for graph %s.", graph.GetName().c_str());
     return FAILED;
   }
   bool need_re_compile = false;
   if (OptimizeConcatCAxis(graph, need_re_compile) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][BufFusProc][LxFusOpt] Fail to do concat c optimize for graph %s.",
+    REPORT_FE_ERROR("[SubGraphOpt][BufFusProc][LxFusOpt] Failed to do concat c optimize for graph %s.",
                     graph.GetName().c_str());
     return FAILED;
   }
 
   bool need_re_precompile = false;
   if (GenerateFormatTuneResult(graph, need_re_precompile) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][BufFusProc][FormatTune] Fail to update tuneFormat by cann kb result for graph %s.",
+    REPORT_FE_ERROR("[SubGraphOpt][BufFusProc][FormatTune] Failed to update tuneFormat by cann kb result for graph %s.",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -196,7 +196,7 @@ Status LxFusionOptimizer::DoLxFusionOptimize(ge::ComputeGraph& graph, LxFusionOp
   bool l2_fusion_flag = Configuration::Instance(AI_CORE_NAME).EnableL2Fusion();
   bool none_l1_and_l2_fusion_flag = !l1_fusion_flag && !l2_fusion_flag;
   if (none_l1_and_l2_fusion_flag) {
-    FE_LOGD("Both l1 fusion and l2 fusion is not enabled.");
+    FE_LOGD("Both L1 fusion and L2 fusion are not enabled.");
     return SUCCESS;
   }
 
@@ -235,7 +235,7 @@ Status LxFusionOptimizer::L2FusionOptimize(ge::ComputeGraph& graph, const Optimi
   FE_CHECK_NOTNULL(l2_fusion_pre_optimizer_func_);
   std::vector<std::string> close_pass_vec;
   fusion_priority_mgr_ptr_->GetFusionPassNameBySwitch(UB_FUSION, false, close_pass_vec);
-  FE_LOGD("The closed ub fusion passes are %s.", StringUtils::StrVecToString(close_pass_vec).c_str());
+  FE_LOGD("The closed ub fusion passes are: %s.", StringUtils::StrVecToString(close_pass_vec).c_str());
   std::vector<PassChangeInfo> pass_info_vec;
   Status l2_pre_buffer_ret = l2_fusion_pre_optimizer_func_(graph, optimize_config.aoe_option,
                                                            close_pass_vec, pass_info_vec);

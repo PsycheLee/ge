@@ -32,11 +32,11 @@ fe::Status Initialize(const std::map<string, string> &options) {
   g_engine_name_list = {fe::AI_CORE_NAME};
 
   if (fe::TraceHandleManager::Instance().Initialize() != fe::SUCCESS) {
-    FE_LOGE("Fail to initialize trace handle manager.");
+    FE_LOGE("Failed to initialize trace handle manager.");
     return fe::FAILED;
   }
   if (fe::PlatformUtils::Instance().Initialize(options) != fe::SUCCESS) {
-    FE_LOGE("Fail to platform utils instance.");
+    FE_LOGE("Failed to instantiate platform utils.");
     return fe::FAILED;
   }
 
@@ -51,7 +51,7 @@ fe::Status Initialize(const std::map<string, string> &options) {
   }
 
   for (const std::string &engine_name : g_engine_name_list) {
-    FE_LOGD("Start to initialize in engine[%s].", engine_name.c_str());
+    FE_LOGD("Start initializing in engine [%s].", engine_name.c_str());
     fe::FusionManager &fm = fe::FusionManager::Instance(engine_name);
     fe::Status ret = fm.Initialize(engine_name, options);
     if (ret != fe::SUCCESS) {
@@ -74,7 +74,7 @@ fe::Status Finalize() {
   }
   bool is_any_engine_failed_to_finalize = false;
   for (auto &engine_name : g_engine_name_list) {
-    FE_LOGD("Start to finalize in engine [%s]", engine_name.c_str());
+    FE_LOGD("Start finalizing in engine [%s]", engine_name.c_str());
     fe::Status ret = fe::FusionManager::Instance(engine_name).Finalize();
     if (ret != fe::SUCCESS) {
       /* If any of the engine fail to finalize, we will return FAILED.

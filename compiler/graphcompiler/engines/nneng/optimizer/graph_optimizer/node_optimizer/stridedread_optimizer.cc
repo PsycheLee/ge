@@ -83,7 +83,7 @@ int32_t StridedReadOptimizer::GetRealSplitDim(const ge::OpDescPtr &op_desc) cons
   size_t shape_size = input_shape.size();
   size_t out_shape_size = output_shape.size();
   if (shape_size != out_shape_size) {
-    FE_LOGW("Cur node[%s], input_shape_size[%zu] is not equal to output_shape_size[%zu]",
+    FE_LOGW("Cur node [%s], input_shape_size [%zu] does not match output_shape_size [%zu]",
             op_desc->GetName().c_str(), shape_size, out_shape_size);
     return -1;
   }
@@ -116,7 +116,7 @@ Status StridedReadOptimizer::SetStrideReadInfoForOutputs(const ge::NodePtr &spli
       FE_CHECK_NOTNULL(peer_node);
       idx = peer_in_anchor->GetIdx();
       if (FeedToOpStructInfo(peer_node, pre_offset, idx, split_in_tensor, split_dim) != fe::SUCCESS) {
-        REPORT_FE_ERROR("[SplitOptimize][FeedInfo] FeedToOpStructInfo of node[%s] failed.",
+        REPORT_FE_ERROR("[SplitOptimize][FeedInfo] FeedToOpStructInfo of node [%s] failed.",
                         peer_node->GetName().c_str());
         return fe::FAILED;
       }
@@ -131,7 +131,7 @@ void StridedReadOptimizer::CalSliceOffset(const std::vector<int64_t> &output_sha
                                           const int32_t &concat_dim) const {
   int32_t shape_size = static_cast<int32_t>(output_shape.size());
   if (shape_size < concat_dim + 1) {
-    FE_LOGE("Invalid output_shape size[%d], concat_dim[%d].", shape_size, concat_dim);
+    FE_LOGE("Invalid output_shape size [%d] for concat_dim [%d].", shape_size, concat_dim);
     return;
   }
 
@@ -140,7 +140,7 @@ void StridedReadOptimizer::CalSliceOffset(const std::vector<int64_t> &output_sha
   for (int32_t i = concat_dim; i < shape_size; ++i) {
     tmp = output_shape[i];
     if (tmp == 0) {
-      FE_LOGE("Invalid output_shape_idx[%d], val is 0.", i);
+      FE_LOGE("Invalid output_shape_idx value [%d], it is 0.", i);
       return;
     }
     element_cnt *= tmp;
@@ -176,14 +176,14 @@ Status StridedReadOptimizer::FeedToOpStructInfo(ge::OpDescPtr& op_desc, int64_t 
   std::vector<int64_t> input_i(in_size, 0);
   split_inputs_shape[idx] = in_shape;
   int64_t input_offset_buff = -1;
-  FE_LOGD("Concat input_node[%s] offset size is [%zu].", op_desc->GetName().c_str(), in_size);
+  FE_LOGD("Concat input_node %s offset size is %zu.", op_desc->GetName().c_str(), in_size);
 
   CalSliceOffset(in_shape, tensor_desc->GetDataType(), input_offset_buff, split_dim);
   if (input_offset_buff == -1) {
-    FE_LOGE("Concat input_node[%s] is unexpected.", op_desc->GetName().c_str());
+    FE_LOGE("Concat input_node %s is unexpected.", op_desc->GetName().c_str());
     return fe::FAILED;
   }
-  FE_LOGD("Op[%s] set attr input_i[%ld] successfully.", op_desc->GetName().c_str(), pre_offset);
+  FE_LOGD("Op[%s] set attribute input_i[%ld] successfully.", op_desc->GetName().c_str(), pre_offset);
 
   input_i[idx] = pre_offset;
   op_desc->SetInputOffset(input_i);
@@ -241,7 +241,7 @@ void StridedReadOptimizer::MoveQuantBeforeSplit(ge::ComputeGraph &graph, const g
 }
 
 void StridedReadOptimizer::DoOptimizeForSplit(ge::ComputeGraph &graph) const {
-  FE_LOGD("start to do StridedReadOptimizer for graph[%s].", graph.GetName().c_str());
+  FE_LOGD("Starting StridedReadOptimizer for graph [%s].", graph.GetName().c_str());
   ge::ComputeGraph::Vistor<ge::NodePtr> nodes = graph.GetAllNodes();
   for (auto &node : nodes) {
     bool support_optimize = false;
@@ -266,6 +266,6 @@ void StridedReadOptimizer::DoOptimizeForSplit(ge::ComputeGraph &graph) const {
     SetAttrForSplit(node, op_desc);
     FE_LOGD("Node:[%s] finish to optimize.", node_name.c_str());
   }
-  FE_LOGD("End to do StridedReadOptimizer for graph[%s].", graph.GetName().c_str());
+  FE_LOGD("End StridedReadOptimizer setup for graph [%s].", graph.GetName().c_str());
 }
 }  // namespace fe

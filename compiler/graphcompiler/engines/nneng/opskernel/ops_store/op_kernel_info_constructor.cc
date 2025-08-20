@@ -132,7 +132,7 @@ Status OpKernelInfoConstructor::ParseBasicParameter(const OpContent &op_content,
     }
     op_kernel_info->op_str_param_vec_[static_cast<size_t>(str_param_item.first)] = str_value;
     StringUtils::SplitWithTrim(str_value, ',', str_value_vec);
-    FE_LOGD("%s of op type[%s] is [%s], vec is [%s].",
+    FE_LOGD("%s of operation type [%s] is [%s], vector is [%s].",
             (std::get<0>(str_param_item.second)).c_str(), op_kernel_info->GetOpType().c_str(),
             str_value.c_str(), StringVecToString(str_value_vec).c_str());
     op_kernel_info->op_str_param_2_vec_[static_cast<size_t>(str_param_item.first)] = str_value_vec;
@@ -187,7 +187,7 @@ void OpKernelInfoConstructor::ParsePromoteStr(OpKernelInfoPtr op_kernel_info) co
       continue;
     }
     promote_type_val.promote_val.emplace_back(promote_item);
-    FE_LOGD("Parse promoteType val of op type[%s] is [%s], vec is [%s].",
+    FE_LOGD("Parse promoteType value of operation type [%s] is [%s], vector is [%s].",
             op_kernel_info->GetOpType().c_str(),
             promote_str.c_str(), StringVecToString(promote_item).c_str());
   }
@@ -202,11 +202,11 @@ void OpKernelInfoConstructor::ParsePromoteStr(OpKernelInfoPtr op_kernel_info) co
 Status OpKernelInfoConstructor::InitializeOpKernelInfo(const std::string &engine_name, const OpContent &op_content,
                                                        OpKernelInfoPtr op_kernel_info) {
   FE_CHECK(op_kernel_info == nullptr,
-           FE_LOGW("OpKernelInfo is null pointer in function InitializeOpKernelInfo!"),
+           FE_LOGW("OpKernelInfo is a null pointer in the InitializeOpKernelInfo function!"),
            return SUCCESS);
 
   if (op_kernel_info->init_flag_) {
-    FE_LOGD("OpKernelInfo has been initialized!");
+    FE_LOGD("OpKernelInfo has been initialized.");
     return SUCCESS;
   }
 
@@ -218,7 +218,7 @@ Status OpKernelInfoConstructor::InitializeOpKernelInfo(const std::string &engine
 
   // parse the input and output tensor_desc_info
   if (ParseInputAndOutputFromOpContent(op_content, op_kernel_info) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s init input and output failed.",
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to initialize inputs and outputs for Op %s.",
                     op_kernel_info->op_type_.c_str());
     return FAILED;
   }
@@ -234,13 +234,13 @@ Status OpKernelInfoConstructor::InitializeOpKernelInfo(const std::string &engine
 
   // parse the attr_info
   if (InitAttrValue(op_content, op_kernel_info) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s init AttrValue failed.", op_kernel_info->op_type_.c_str());
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to initialize AttrValue for Op %s.", op_kernel_info->op_type_.c_str());
     return FAILED;
   }
 
   // parse OpInfo
   if (InitOpInfo(engine_name, op_content, op_kernel_info) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s init OpInfo failed.", op_kernel_info->op_type_.c_str());
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to initialize OpInfo for Op %s.", op_kernel_info->op_type_.c_str());
     return FAILED;
   }
   if (InitFallback(op_content, op_kernel_info) != SUCCESS) {
@@ -259,7 +259,7 @@ Status OpKernelInfoConstructor::CheckFormatAgnosticOp(OpKernelInfoPtr op_kernel_
   std::vector<InputOrOutputInfoPtr> input_infos = op_kernel_info->input_infos_;
   std::vector<InputOrOutputInfoPtr> output_infos = op_kernel_info->output_infos_;
   if (input_infos.size() != 1 || output_infos.size() != 1) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Node[%s]: input_infos size %zu or output_infos size %zu is not 1.",
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Node[%s]: input_infos size %zu or output_infos size %zu is not equal to 1.",
                     op_kernel_info->op_type_.c_str(), input_infos.size(), output_infos.size());
     return FAILED;
   }
@@ -282,7 +282,7 @@ void OpKernelInfoConstructor::ParserReferTensorNameVec(OpKernelInfoPtr op_kernel
     }
   }
   if (!op_kernel_info->refer_tensor_name_vec_.empty()) {
-    FE_LOGD("Node[%s]: refer tensor is [%s].",
+    FE_LOGD("Node[%s]: referenced tensor is [%s].",
             op_kernel_info->GetOpType().c_str(), StringVecToString(op_kernel_info->refer_tensor_name_vec_).c_str());
   }
 }
@@ -299,7 +299,7 @@ Status OpKernelInfoConstructor::FinalizeOpKernelInfo(OpKernelInfoPtr op_kernel_i
    * destroy themselves. */
   for (size_t i = 0; i < op_kernel_info->input_infos_.size(); i++) {
     if (op_kernel_info->input_infos_[i] == nullptr) {
-      FE_LOGW("FinalizeOpKernelInfo pointer index %zu in input_infos_ should not be nullptr.", i);
+      FE_LOGW("The finalize_op_kernel_info pointer at index %zu in input_infos_ should not be nullptr.", i);
       continue;
     }
     FinalizeInputAndOutput(op_kernel_info->input_infos_[i]);
@@ -307,7 +307,7 @@ Status OpKernelInfoConstructor::FinalizeOpKernelInfo(OpKernelInfoPtr op_kernel_i
 
   for (size_t i = 0; i < op_kernel_info->output_infos_.size(); i++) {
     if (op_kernel_info->output_infos_[i] == nullptr) {
-      FE_LOGW("FinalizeOpKernelInfo pointer index %zu in output_infos_ should not be nullptr!", i);
+      FE_LOGW("FinalizeOpKernelInfo pointer at index %zu in output_infos_ should not be nullptr!", i);
       continue;
     }
     FinalizeInputAndOutput(op_kernel_info->output_infos_[i]);
@@ -454,7 +454,7 @@ Status OpKernelInfoConstructor::ParseInputAndOutputFromOpContent(const OpContent
   sort(output_vec.begin(), output_vec.end(), CmpOutputsNum);
 
   if (!input_found || !output_found) {
-    FE_LOGW("input[%u] or output[%u] is empty in op optype [%s]!", input_found, output_found,
+    FE_LOGW("input[%u] or output[%u] is empty in op type [%s]!", input_found, output_found,
             op_content.op_type_.c_str());
   }
   uint32_t input_idx = 0;
@@ -467,8 +467,8 @@ Status OpKernelInfoConstructor::ParseInputAndOutputFromOpContent(const OpContent
     string input_name;
     if (GetStrFromOpContent(op_content, input_index, STR_NAME, input_name) != SUCCESS) {
       REPORT_FE_ERROR(
-          "[InitOpInfoLib][InitOpKernel] Get op %s InputName %s failed, The input%u's name of op %s does not exist.",
-          op_kernel_info->op_type_.c_str(), input_index.c_str(), input_idx, op_content.op_type_.c_str());
+          "[InitOpInfoLib][InitOpKernel] Failed to get InputName %s for op %s, the name of input %u for op %s does not exist.",
+          input_index.c_str(), op_kernel_info->op_type_.c_str(), input_idx, op_content.op_type_.c_str());
       return FAILED;
     }
     InputOrOutputInfoPtr input_info_ptr = nullptr;
@@ -478,7 +478,7 @@ Status OpKernelInfoConstructor::ParseInputAndOutputFromOpContent(const OpContent
     if (InitializeInputAndOutput(op_kernel_info->GetOpPattern(), op_kernel_info->op_type_, input_pos->second,
                                  input_idx++, input_info_ptr, dtype_and_format_size_of_first_input,
                                  op_kernel_info) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s input_desc_info %s initialize failed.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Initialization of Op %s with input_desc_info %s failed.",
                       op_kernel_info->op_type_.c_str(), input_index.c_str());
       return FAILED;
     }
@@ -505,8 +505,8 @@ Status OpKernelInfoConstructor::ParseInputAndOutputFromOpContent(const OpContent
     if (InitializeInputAndOutput(op_kernel_info->GetOpPattern(), op_kernel_info->op_type_, output_pos->second,
                                  output_idx++, output_info_ptr, dtype_and_format_size_of_first_input,
                                  op_kernel_info) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s output_desc_info %s initialize failed.",
-                      op_kernel_info->op_type_.c_str(), output_index.c_str());
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to initialize output_desc_info %s for Op %s.",
+                      output_index.c_str(), op_kernel_info->op_type_.c_str());
       return FAILED;
     }
     op_kernel_info->output_infos_.push_back(output_info_ptr);
@@ -537,18 +537,18 @@ Status OpKernelInfoConstructor::InitFormatAndDtypeForSingleInputAndOutput(
   if (init_by_op_kernel) {
     if (format_stat == SUCCESS &&
         InitDtypeAndFormat(map_info, input_or_output_info, dtype_and_format_size_of_first_input) != SUCCESS) {
-      REPORT_FE_ERROR("%s Node[%s]: fail to init dtype and format. Input or output is %s.", kStageInitOpKernel.c_str(),
+      REPORT_FE_ERROR("%s Node[%s]: failed to initialize data type and format. Input or output is %s.", kStageInitOpKernel.c_str(),
                       op_type.c_str(), unique_name.c_str());
       return FAILED;
     }
     if (unknown_format_stat == SUCCESS && InitDtypeByPattern(map_info, input_or_output_info,
         dtype_and_format_size_of_first_input, op_pattren) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Node[%s]: fail to init dtypes. Input or output is %s.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Node[%s]: failed to init dtypes. Input or output is %s.",
                       op_type.c_str(), unique_name.c_str());
       return FAILED;
     }
     if (InitUnknownFormatAndDtype(map_info, input_or_output_info, dtype_and_format_size_of_first_input) != SUCCESS) {
-      REPORT_FE_ERROR("%s Node[%s]: fail to init unknown shape dtype and format. Input or output is %s.",
+      REPORT_FE_ERROR("%s Node[%s]: failed to initialize unknown shape dtype and format. The input or output is %s.",
                       kStageInitOpKernel.c_str(), op_type.c_str(), unique_name.c_str());
       return FAILED;
     }
@@ -556,19 +556,19 @@ Status OpKernelInfoConstructor::InitFormatAndDtypeForSingleInputAndOutput(
     FE_LOGD("Node[%s]: the dynamic_format.flag is true. No need to init dtype or format. Input or output is %s.",
             op_type.c_str(), unique_name.c_str());
   } else if (op_pattren == OP_PATTERN_FORMAT_AGNOSTIC) {
-    FE_LOGD("Node[%s]: the op.pattern is format_agnostic. Need to init dtype and all format. Input or output is %s.",
+    FE_LOGD("Node[%s]: The operation pattern is format-agnostic. It needs to initialize the data type and all formats. The input or output is %s.",
             op_type.c_str(), unique_name.c_str());
     if (InitDtypeAndAllFormat(map_info, input_or_output_info, dtype_and_format_size_of_first_input, op_kernel_info) !=
         SUCCESS) {
-      REPORT_FE_ERROR("%s Node[%s]: fail to init dtype and all formats. Input or output is %s.",
+      REPORT_FE_ERROR("%s Node[%s]: failed to init dtype and all formats. Input or output is %s.",
                       kStageInitOpKernel.c_str(), op_type.c_str(), unique_name.c_str());
       return FAILED;
     }
   } else {
-    FE_LOGD("Node[%s]: the op.pattern is %s. Need to init dtypes. Input or output is %s.",
+    FE_LOGD("Node[%s]: operation pattern is %s. Initialization of dtypes is required. Input or output type is %s.",
             op_type.c_str(), GetOpPatternString(op_pattren).c_str(), unique_name.c_str());
     if (InitDtype(map_info, input_or_output_info, dtype_and_format_size_of_first_input) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Node[%s]: fail to init dtypes. Input or output is %s.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Node[%s]: failed to init dtypes. Input or output is %s.",
                       op_type.c_str(), unique_name.c_str());
       return FAILED;
     }
@@ -581,7 +581,7 @@ Status OpKernelInfoConstructor::InitializeInputAndOutput(OpPattern op_pattren, c
                                                          InputOrOutputInfoPtr input_or_output_info,
                                                          uint32_t &dtype_and_format_size_of_first_input,
                                                          OpKernelInfoPtr op_kernel_info) {
-  FE_CHECK(input_or_output_info == nullptr, FE_LOGW("param input_or_output_info is null!"),
+  FE_CHECK(input_or_output_info == nullptr, FE_LOGW("Parameter input_or_output_info is null."),
            return OP_KERNEL_INFO_NULL_PTR);
 
   // 1. set unique_name
@@ -615,7 +615,7 @@ Status OpKernelInfoConstructor::InitializeInputAndOutput(OpPattern op_pattren, c
   // 5. init reshape_type
   string reshape_type_str;
   if (GetStrFromMap(map_info, STR_RESHAPE_TYPE, reshape_type_str) == SUCCESS) {
-    FE_LOGD("Node[%s], Tensor[%u, %s]: reshape type is %s. The is_input_ flag is %u.",
+    FE_LOGD("Node[%s], Tensor[%u, %s]: reshape type is %s. The is_input_ flag value is %u.",
         op_type.c_str(), index, input_or_output_info->name_.c_str(), reshape_type_str.c_str(),
         input_or_output_info->is_input_);
     input_or_output_info->reshape_type_ = reshape_type_str;
@@ -624,7 +624,7 @@ Status OpKernelInfoConstructor::InitializeInputAndOutput(OpPattern op_pattren, c
   // 6. init const_value_depend
   string const_value_depend_str;
   if (GetStrFromMap(map_info, STR_CONST_VALUE_DEPEND, const_value_depend_str) == SUCCESS) {
-    FE_LOGD("Node[%s], Tensor[%u, %s]: it has const value depend %s.",
+    FE_LOGD("Node[%s], Tensor[%u, %s]: It has a constant value dependency on %s.",
             op_type.c_str(), index, input_or_output_info->name_.c_str(), const_value_depend_str.c_str());
     // const depend param is optional
     auto const_depend_iter = kConstValueDependMap.find(StringUtils::Trim(const_value_depend_str));
@@ -639,7 +639,7 @@ Status OpKernelInfoConstructor::InitializeInputAndOutput(OpPattern op_pattren, c
 Status OpKernelInfoConstructor::FinalizeInputAndOutput(InputOrOutputInfoPtr input_or_output_info) const {
   /* null pointer means it is already finalized, so return SUCCESS here. */
   if (input_or_output_info == nullptr) {
-    FE_LOGW("InputOrOutputInfo is null pointer in function FinalizeInputAndOutput");
+    FE_LOGW("InputOrOutputInfo is a null pointer in the FinalizeInputAndOutput function.");
     return SUCCESS;
   }
   input_or_output_info->supported_dtypes_.clear();
@@ -658,13 +658,13 @@ Status ConvertStr2VecNumber(const string &attr_str, vector<T> &temp_plate_vec) {
       try {
         attr_elem = static_cast<int64_t>(stol(el));
       } catch (...) {
-        REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Int Attr %s invalid.", attr_str.c_str());
+        REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Invalid int attribute: %s.", attr_str.c_str());
         return OP_STORE_STRING_CONVERT_FAILED;
       }
     } else if (std::is_same<bool, DT>::value) {
       attr_elem = StringUtils::MatchString(kStrTrue, el);
     } else {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Attr %s invalid. Attr type is not one of int/bool.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Attribute %s is invalid. The attribute type is not one of int or bool.",
                       attr_str.c_str());
       return OP_STORE_STRING_CONVERT_FAILED;
     }
@@ -680,7 +680,7 @@ Status ConvertStr2VecNumber(const string &attr_str, vector<float> &temp_plate_ve
     try {
       attr_elem = std::stof(el);
     } catch (...) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Float Attr %s invalid.", attr_str.c_str());
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Float attribute %s is invalid.", attr_str.c_str());
       return OP_STORE_STRING_CONVERT_FAILED;
     }
     temp_plate_vec.emplace_back(attr_elem);
@@ -727,7 +727,7 @@ Status OpKernelInfoConstructor::InitDtype(const map<string, string> &map_info,
                                           uint32_t &dtype_and_format_size_of_first_input) {
   string dtype_str;
   if (GetStrFromMap(map_info, STR_DTYPE, dtype_str) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize data_type key invalid.");
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize failed due to invalid data_type key.");
     return FAILED;
   }
   vector<string> dtype_str_vec = StringUtils::Split(StringUtils::Trim(dtype_str), ',');
@@ -750,7 +750,7 @@ Status OpKernelInfoConstructor::InitDtype(const map<string, string> &map_info,
   for (uint32_t i = 0; i < dtype_size; i++) {
     ge::DataType dtype;
     if (String2DataType(StringUtils::Trim(dtype_str_vec[i]), dtype) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2DataType %s failed. dtype is illegal!",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2DataType conversion for %s failed due to illegal dtype!",
                       dtype_str_vec[i].c_str());
       return FAILED;
     }
@@ -764,7 +764,7 @@ Status OpKernelInfoConstructor::InitDtypeAndAllFormat(const map<string, string> 
                                                       uint32_t &dtype_of_first_input, OpKernelInfoPtr op_kernel_info) {
   string dtype_str;
   if (GetStrFromMap(map_info, STR_DTYPE, dtype_str) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize data_type key invalid.");
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize failed due to invalid data_type key.");
     return FAILED;
   }
   vector<string> dtype_str_vec = StringUtils::Split(StringUtils::Trim(dtype_str), ',');
@@ -776,7 +776,7 @@ Status OpKernelInfoConstructor::InitDtypeAndAllFormat(const map<string, string> 
     dtype_of_first_input = static_cast<uint32_t >(dtype_size);
   }
   if (dtype_size != dtype_of_first_input) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Tensor[%u, %s]: the dtype size %zu is not equal to %u.",
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Tensor[%u, %s]: the dtype size %zu does not match %u.",
                     input_or_output_info->GetIndex(), input_or_output_info->GetName().c_str(), dtype_size,
                     dtype_of_first_input);
     return FAILED;
@@ -787,7 +787,7 @@ Status OpKernelInfoConstructor::InitDtypeAndAllFormat(const map<string, string> 
   for (size_t i = 0; i < dtype_size; i++) {
     ge::DataType dtype;
     if (String2DataType(StringUtils::Trim(dtype_str_vec[i]), dtype) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2DataType %s failed. dtype is illegal!",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2DataType conversion for %s failed due to illegal dtype!",
                       dtype_str_vec[i].c_str());
       return FAILED;
     }
@@ -798,7 +798,7 @@ Status OpKernelInfoConstructor::InitDtypeAndAllFormat(const map<string, string> 
   vector<ge::Format> new_formats;
   vector<ge::DataType> new_data_types;
   if (GenerateUnionFormatAndDtype(old_formats, old_data_types, new_formats, new_data_types) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] fail to GenerateUnionFormatDtype");
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to GenerateUnionFormatDtype");
     return FAILED;
   }
   input_or_output_info->supported_formats_.insert(input_or_output_info->supported_formats_.cend(),
@@ -808,7 +808,7 @@ Status OpKernelInfoConstructor::InitDtypeAndAllFormat(const map<string, string> 
   input_or_output_info->supported_sub_formats_.emplace_back(SUPPORT_ALL_SUB_FORMAT);
   // unknown shape format and dtype
   if (op_kernel_info->IsSupportDynamicShape()) {
-    FE_LOGD("Node[%s]: it supports unknown shape. Set its format and dtype.", op_kernel_info->GetOpType().c_str());
+    FE_LOGD("Node [%s]: It supports an unknown shape. Set its format and data type.", op_kernel_info->GetOpType().c_str());
     input_or_output_info->supported_unknown_shape_formats_.insert(
         input_or_output_info->supported_unknown_shape_formats_.cend(), new_formats.cbegin(), new_formats.cend());
     input_or_output_info->supported_unknown_shape_dtypes_.insert(
@@ -843,7 +843,7 @@ Status OpKernelInfoConstructor::ParseFallbackFlags(const OpContent &op_content, 
   for (size_t i = 0; i < fallback_size; ++i) {
     bool fallback_flag;
     if (String2Bool(fallback_str_vec[i], fallback_flag) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2Bool %s failed. fallback_flag is illegal!",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2Bool conversion of %s failed. The fallback_flag value is invalid!",
                       fallback_str_vec[i].c_str());
       return FAILED;
     }
@@ -862,7 +862,7 @@ Status OpKernelInfoConstructor::InitDtypeAndFormat(const map<string, string> &ma
 
   string dtype_str;
   if (GetStrFromMap(map_info, STR_DTYPE, dtype_str) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize data_type key invalid.");
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize failed due to invalid data_type key.");
     return FAILED;
   }
   vector<string> dtype_str_vec = StringUtils::Split(StringUtils::Trim(dtype_str), ',');
@@ -886,7 +886,7 @@ Status OpKernelInfoConstructor::InitDtypeAndFormat(const map<string, string> &ma
     dtype_and_format_size_of_first_input = static_cast<uint32_t>(format_size);
   }
   if (format_size != dtype_and_format_size_of_first_input) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Tensor[%u, %s]: the format and dtype size %zu is not equal to %u.",
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Tensor[%u, %s]: the format and dtype size %zu does not equal %u.",
                     input_or_output_info->GetIndex(), input_or_output_info->GetName().c_str(), format_size,
                     dtype_and_format_size_of_first_input);
     return FAILED;
@@ -895,7 +895,7 @@ Status OpKernelInfoConstructor::InitDtypeAndFormat(const map<string, string> &ma
   for (size_t i = 0; i < format_size; i++) {
     ge::Format format = ge::TypeUtils::SerialStringToFormat(StringUtils::Trim(format_str_vec[i]));
     if (format == ge::FORMAT_RESERVED) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Fail to convert format %zu from string %s to enum.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to convert format %zu from string %s to enum.",
                       i, format_str_vec[i].c_str());
       return FAILED;
     }
@@ -903,7 +903,7 @@ Status OpKernelInfoConstructor::InitDtypeAndFormat(const map<string, string> &ma
 
     ge::DataType dtype;
     if (String2DataType(StringUtils::Trim(dtype_str_vec[i]), dtype) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2DataType %s failed. dtype is illegal!",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2DataType conversion for %s failed due to illegal dtype!",
                       dtype_str_vec[i].c_str());
       return FAILED;
     }
@@ -934,7 +934,7 @@ Status OpKernelInfoConstructor::InitUnknownFormatAndDtype(const map<string, stri
   string format_str;
   Status status = GetStrFromMap(map_info, STR_UNKNOWN_SHAPE_FORMAT, format_str);
   if (status != SUCCESS) {
-    FE_LOGD("Can not find unknownshape_format. Set its format and dtype!");
+    FE_LOGD("Can not find unknownshape_format. Set its format and dtype.");
     if (GetStrFromMap(map_info, STR_FORMAT, format_str) != SUCCESS) {
       FE_LOGW("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize format key invalid.");
       return SUCCESS;
@@ -944,7 +944,7 @@ Status OpKernelInfoConstructor::InitUnknownFormatAndDtype(const map<string, stri
 
   string dtype_str;
   if (GetStrFromMap(map_info, STR_DTYPE, dtype_str) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize data_type key invalid.");
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize failed due to invalid data_type key.");
     return FAILED;
   }
   vector<string> dtype_str_vec = StringUtils::Split(StringUtils::Trim(dtype_str), ',');
@@ -952,7 +952,7 @@ Status OpKernelInfoConstructor::InitUnknownFormatAndDtype(const map<string, stri
   size_t format_size = format_str_vec.size();
   size_t dtype_size = dtype_str_vec.size();
   if (dtype_size != format_size) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Inconsistent format size [%zu] and dtype size [%zu]!",
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Inconsistent format size [%zu] and data type size [%zu]!",
         format_size, dtype_size);
     return FAILED;
   }
@@ -963,7 +963,7 @@ Status OpKernelInfoConstructor::InitUnknownFormatAndDtype(const map<string, stri
     dtype_and_format_size_of_first_input = static_cast<uint32_t>(format_size);
   }
   if (format_size != dtype_and_format_size_of_first_input) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Tensor[%u, %s]: the format and dtype size %zu is not equal to %u.",
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Tensor[%u, %s]: the format and dtype size %zu does not equal %u.",
                     input_or_output_info->GetIndex(), input_or_output_info->GetName().c_str(), format_size,
                     dtype_and_format_size_of_first_input);
     return FAILED;
@@ -975,14 +975,14 @@ Status OpKernelInfoConstructor::InitUnknownFormatAndDtype(const map<string, stri
       continue;
     }
     if (format == ge::FORMAT_RESERVED) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Fail to convert format %zu from string %s to enum.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to convert format %zu from string %s to enum.",
                       i, format_str_vec[i].c_str());
       return FAILED;
     }
     input_or_output_info->supported_unknown_shape_formats_.push_back(format);
     ge::DataType dtype;
     if (String2DataType(StringUtils::Trim(dtype_str_vec[i]), dtype) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2DataType %s failed. dtype is illegal!",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] String2DataType conversion for %s failed due to illegal dtype!",
                       dtype_str_vec[i].c_str());
       return FAILED;
     }
@@ -1012,7 +1012,7 @@ Status OpKernelInfoConstructor::ConvertListListAttrValue(const OpContent &op_con
                       op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
       return FAILED;
     } else {
-      FE_LOGD("Get %s Attr [%s:%s] not success.", op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
+      FE_LOGD("Getting attribute %s for [%s:%s] was not successfully.", op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
       return NOT_CHANGED;
     }
   }
@@ -1021,8 +1021,8 @@ Status OpKernelInfoConstructor::ConvertListListAttrValue(const OpContent &op_con
     list_list_attr_vec.emplace_back(vector<vector<T>>());
     vector<vector<T>> &value_list = list_list_attr_vec.back();
     if (ConvertVecListStr2VecNumber(value_str_list, value_list) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Convert attr[%s:%s] value failed.",
-                      op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to convert attribute [%s:%s] value for operator [%s].",
+                      attr_name.c_str(), key_name.c_str(), op_content.op_type_.c_str());
       return FAILED;
     }
   }
@@ -1069,7 +1069,7 @@ Status OpKernelInfoConstructor::ConvertListAttrValue(const OpContent &op_content
                       op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
       return FAILED;
     } else {
-      FE_LOGD("Get %s Attr [%s:%s] not success.", op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
+      FE_LOGD("Getting attribute %s for [%s:%s] was not successfully.", op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
       return NOT_CHANGED;
     }
   }
@@ -1078,7 +1078,7 @@ Status OpKernelInfoConstructor::ConvertListAttrValue(const OpContent &op_content
     list_attr_vec.emplace_back(vector<T>());
     vector<T> &value_list = list_attr_vec.back();
     if (ConvertVecStr2VecNumber(value_str, value_list) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s] Convert attr[%s:%s] value failed.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to convert attribute [%s:%s] value for operator [%s].",
                       op_content.op_type_.c_str(), attr_name.c_str(), key_name.c_str());
       return FAILED;
     }
@@ -1135,12 +1135,12 @@ Status OpKernelInfoConstructor::InitAttrTemplate(const OpContent &op_content, co
           attr_info->is_default_value_defined_ = true;
         }
       } else {
-        FE_LOGW("Op %s convert DefaultValue string to int %s not success.", op_content.op_type_.c_str(),
+        FE_LOGW("Op %s failed to convert DefaultValue string to int %s.", op_content.op_type_.c_str(),
                 default_int_str.c_str());
       }
     } else {
       attr_info->is_default_value_defined_ = false;
-      FE_LOGW("Fail to get default_value of attribute %s in op %s.", attr_and_prefix.c_str(),
+      FE_LOGW("Failed to get default_value of attribute %s in op %s.", attr_and_prefix.c_str(),
               op_content.op_type_.c_str());
     }
   }
@@ -1150,12 +1150,12 @@ Status OpKernelInfoConstructor::InitAttrTemplate(const OpContent &op_content, co
   }
 
   if (GetStrFromOpContent(op_content, attr_and_prefix, STR_VALUE, template_str) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s get Int Attr %s failed.",
-                    op_content.op_type_.c_str(), attr_and_prefix.c_str());
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to get integer attribute %s for operation %s.",
+                    attr_and_prefix.c_str(), op_content.op_type_.c_str());
     return FAILED;
   }
   if (ConvertStr2VecNumber(template_str, template_vec) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s convert int %s failed.",
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to convert Op %s to int %s.",
                     op_content.op_type_.c_str(), template_str.c_str());
     return FAILED;
   }
@@ -1174,7 +1174,7 @@ Status OpKernelInfoConstructor::InitAttrListTemplate(const OpContent &op_content
   vector<vector<T>> list_attr_vec;
   vector<GeAttrValue> attr_value_vec;
   if (FillUpListAttrValue<T>(op_content, attr_and_prefix, list_attr_vec, attr_info) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s convert ListInt %s fail.",
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Failed to convert Op %s to ListInt %s.",
                     op_content.op_type_.c_str(), attr_and_prefix.c_str());
     return FAILED;
   }
@@ -1192,7 +1192,7 @@ Status OpKernelInfoConstructor::InitAttrListListTemplate(const OpContent &op_con
   vector<vector<vector<T>>> list_attr_vec;
   vector<GeAttrValue> attr_value_vec;
   if (FillUpListListAttrValue<T>(op_content, attr_and_prefix, list_attr_vec, attr_info) != SUCCESS) {
-    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s convert ListListInt %s fail.",
+    REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Conversion of Op %s to ListListInt %s failed.",
                     op_content.op_type_.c_str(), attr_and_prefix.c_str());
     return FAILED;
   }
@@ -1245,7 +1245,7 @@ Status OpKernelInfoConstructor::InitAttrValueSub(const OpContent &op_content, Op
       }
     }
     if (status != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op %s init attr %s value failed.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Op [%s]: Failed to initialize attribute %s.",
                       op_content.op_type_.c_str(), attr->attr_name_.c_str());
       return FAILED;
     }
@@ -1261,7 +1261,7 @@ Status OpKernelInfoConstructor::InitAttrValue(const OpContent &op_content, OpKer
   }
   string attr_str;
   if (GetStrFromOpContent(op_content, STR_ATTR, STR_LIST, attr_str) != SUCCESS) {
-    FE_LOGW("Op %s get attr.list not success.", op_content.op_type_.c_str());
+    FE_LOGW("Operation %s get attr.list was not successfully.", op_content.op_type_.c_str());
     return SUCCESS;
   }
   attr_vec = StringUtils::Split(attr_str, ',');
@@ -1272,12 +1272,12 @@ Status OpKernelInfoConstructor::InitAttrValue(const OpContent &op_content, OpKer
 
     string attr_name = STR_ATTR_PREFIX + StringUtils::Trim(attr);
     if (GetStrFromOpContent(op_content, attr_name, STR_TYPE, attr_type_str) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel][InitAttrValue] Node[%s]: fail to get type of attr %s.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel][InitAttrValue] Node[%s]: unable to obtain type of attribute %s.",
                       op_content.op_type_.c_str(), attr_name.c_str());
       return FAILED;
     }
     if (GetStrFromOpContent(op_content, attr_name, STR_VALUE, attr_value_str) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel][InitAttrValue] Node[%s]: fail to get value of attr %s.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel][InitAttrValue] Node[%s]: failed to get value of attr %s.",
                       op_content.op_type_.c_str(), attr_name.c_str());
       return FAILED;
     }
@@ -1289,7 +1289,7 @@ Status OpKernelInfoConstructor::InitAttrValue(const OpContent &op_content, OpKer
     std::shared_ptr<AttrInfo> new_attr_info = nullptr;
     FE_MAKE_SHARED(new_attr_info = std::make_shared<AttrInfo>(StringUtils::Trim(attr)), return FAILED);
     if (new_attr_info == nullptr) {
-      FE_LOGW("Op %s make shared ptr for new_attr_info failed", op_content.op_type_.c_str());
+      FE_LOGW("Operation %s failed to create a shared pointer for new_attr_info", op_content.op_type_.c_str());
       continue;
     }
 
@@ -1334,7 +1334,7 @@ Status OpKernelInfoConstructor::GetStrFromOpContent(const OpContent &op_content,
   auto key2_pos = key1_pos->second.find(key2);
   if (key1_pos->second.end() == key2_pos) {
     if (key1 != STR_RESHAPE_TYPE && key2 != STR_DEFAULT_VALUE) {
-      FE_LOGD("Op %s not found %s.%s in OpContent!", op_content.op_type_.c_str(), key1.c_str(), key2.c_str());
+      FE_LOGD("Operation %s not found in %s.%s of OpContent!", op_content.op_type_.c_str(), key1.c_str(), key2.c_str());
     }
     return OP_STORE_MAP_KEY_FIND_FAILED;
   }
@@ -1361,13 +1361,13 @@ Status OpKernelInfoConstructor::InitOpStrItem(const std::string &item_name, cons
   if (status == SUCCESS && !item_value_str.empty()) {
     if (!value_range.empty()) {
       if (value_range.count(item_value_str) == 0) {
-        REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] The param value[%s] of [%s] in op[%s] is invalid.",
+        REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] The parameter value [%s] for [%s] in operation [%s] is invalid.",
                         item_value_str.c_str(), item_name.c_str(), op_content.op_type_.c_str());
         return PARAM_INVALID;
       }
     }
     value = item_value_str;
-    FE_LOGD("The [%s] of op [%s] is [%s].", item_name.c_str(), op_content.op_type_.c_str(), item_value_str.c_str());
+    FE_LOGD("The [%s] for operation [%s] is [%s].", item_name.c_str(), op_content.op_type_.c_str(), item_value_str.c_str());
   }
   return SUCCESS;
 }
@@ -1383,7 +1383,7 @@ Status OpKernelInfoConstructor::InitOpItemValueByMaping(const std::string &item_
     StringUtils::ToLowerString(item_value_str);
     auto iter = str_item_map.find(item_value_str);
     if (iter == str_item_map.end()) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] The param value[%s] of [%s] in op[%s] is invalid.",
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] The parameter value [%s] for [%s] in operation [%s] is invalid.",
                       item_value_str.c_str(), item_name.c_str(), op_content.op_type_.c_str());
       return PARAM_INVALID;
     }
@@ -1426,7 +1426,7 @@ Status OpKernelInfoConstructor::InitDtypeByPattern(const map<string, string> &ma
   if (op_pattern == OP_PATTERN_BROADCAST || op_pattern == OP_PATTERN_BROADCAST_ENHANCED ||
       op_pattern == OP_PATTERN_REDUCE) {
     if (InitDtype(map_info, input_or_output_info, dtype_and_format_size_of_first_input) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Init dtypes failed by pattern!");
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Init dtypes failed by pattern.");
       return FAILED;
     }
   }

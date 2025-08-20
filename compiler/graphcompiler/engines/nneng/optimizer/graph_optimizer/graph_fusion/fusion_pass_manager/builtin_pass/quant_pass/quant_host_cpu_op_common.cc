@@ -37,7 +37,7 @@ Status CreateNewRequantHostCpuOp(const string &op_type, const ge::NodePtr &dequa
   // 1. Get the const of dequant
   vector<ge::GeTensorPtr> weights = ge::OpDescUtils::MutableWeights(dequant_node);
   if (weights.size() < 1) {
-    FE_LOGI("Get weights not success. Node name: %s", dequant_node->GetName().c_str());
+    FE_LOGI("Get weights not successfully. Node name: %s", dequant_node->GetName().c_str());
     return NOT_CHANGED;
   }
   ge::GeTensorPtr scale_output = weights[0];
@@ -72,13 +72,13 @@ Status CreateNewRequantHostCpuOp(const string &op_type, const ge::NodePtr &dequa
   auto requant_host_cpu_input_anchor = requant_node->GetInDataAnchor(DEQUANT_SCALE_INDEX_OF_REQUANT_OP);
   if (ge::GraphUtils::AddEdge(dequant_scale_peer_out_anchor, requant_host_cpu_input_anchor) != ge::GRAPH_SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOpt][Quant][CrtNewRqtHsCpuOp] Add Edge between dequant scale %s and new host cpu op %s failed.",
+        "[GraphOpt][Quant][CrtNewRqtHsCpuOp] Failed to add edge between dequant scale %s and new host cpu op %s.",
         dequant_node->GetName().c_str(), requant_node->GetName().c_str());
     return FAILED;
   }
 
   if (ge::GraphUtils::RemoveEdge(dequant_scale_peer_out_anchor, dequant_input_anchor) != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Quant][CrtNewRqtHsCpuOp] Remove Edge between dequant scale %s and its weight failed.",
+    REPORT_FE_ERROR("[GraphOpt][Quant][CrtNewRqtHsCpuOp] Failed to remove edge between dequant scale %s and its weight.",
                     dequant_node->GetName().c_str());
     return FAILED;
   }
@@ -121,7 +121,7 @@ Status PadShapeTo4Dim(const ge::Format &filter_format, const std::vector<int64_t
       } else if (filter_format == ge::FORMAT_ND) {
         filter_dims4_d.emplace_back(0);
       } else {
-        REPORT_FE_ERROR("[GraphOpt][Quant][PadShpTo4Dim] format %s can not pad shape.",
+        REPORT_FE_ERROR("[GraphOpt][Quant][PadShpTo4Dim] cannot pad shape for format %s.",
                         ge::TypeUtils::FormatToSerialString(filter_format).c_str());
         return FAILED;
       }
@@ -129,7 +129,7 @@ Status PadShapeTo4Dim(const ge::Format &filter_format, const std::vector<int64_t
   }
 
   if (!filter_dims4_d.empty() && filter_dims4_d.size() >= LAST_AXIS_INDEX) {
-    FE_LOGD("Quant bias optimize, filter_format is %s, weight shape is [%ld %ld %ld %ld].",
+    FE_LOGD("Quant bias optimize, filter_format is %s, weight shape is [%ld, %ld, %ld, %ld].",
             ge::TypeUtils::FormatToSerialString(filter_format).c_str(), filter_dims4_d[NCHW_DIM_N],
             filter_dims4_d[NCHW_DIM_C], filter_dims4_d[NCHW_DIM_H], filter_dims4_d[NCHW_DIM_W]);
   }
@@ -151,7 +151,7 @@ Status TagNodes(vector<ge::NodePtr> &quant_nodes, vector<ge::NodePtr> &dequant_n
 
   for (size_t i = 0; i < quant_nodes.size(); ++i) {
     if (!ge::AttrUtils::SetInt(quant_nodes[i]->GetOpDesc(), ATTR_REQUANTED, attr_value)) {
-      REPORT_FE_ERROR("[GraphOpt][Quant][TagNd] Set quant requanted attr failed!");
+      REPORT_FE_ERROR("[GraphOpt][Quant][TagNd] Failed to set quant requantized attribute!");
       return FAILED;
     }
   }
@@ -161,7 +161,7 @@ Status TagNodes(vector<ge::NodePtr> &quant_nodes, vector<ge::NodePtr> &dequant_n
 bool IsEnableReluOfDequant(const ge::NodePtr &dequant_node) {
   bool del_relu_flag = false;
   if (!ge::AttrUtils::GetBool(dequant_node->GetOpDesc(), ATTR_DEL_RELU, del_relu_flag)) {
-    FE_LOGD("Relu del attr is empty, node name: %s.", dequant_node->GetName().c_str());
+    FE_LOGD("Relu del attr is empty for node: %s.", dequant_node->GetName().c_str());
     return false;
   }
   return del_relu_flag;
@@ -173,7 +173,7 @@ Status SetReluFlag(const ge::NodePtr &dequant_node) {
 
   if (node_next->GetType() == RELU || node_next->GetType() == LEAKY_RELU) {
     if (!ge::AttrUtils::SetBool(dequant_node->GetOpDesc(), ATTR_RELU_FLAG, true)) {
-      REPORT_FE_ERROR("[GraphOpt][Quant][SetReluFlag] set sqrt_mode failed! node name: %s",
+      REPORT_FE_ERROR("[GraphOpt][Quant][SetReluFlag] Failed to set sqrt_mode! node name: %s",
                       dequant_node->GetName().c_str());
       return FAILED;
     }
@@ -182,13 +182,13 @@ Status SetReluFlag(const ge::NodePtr &dequant_node) {
 
   if (IsValidConcatNode(node_next)) {
     if (node_next->GetOutAllNodes().empty()) {
-      REPORT_FE_ERROR("[GraphOpt][Quant][SetReluFlag] node name: %s has no out nodes", node_next->GetName().c_str());
+      REPORT_FE_ERROR("[GraphOpt][Quant][SetReluFlag] Node name: %s has no output nodes", node_next->GetName().c_str());
       return FAILED;
     }
     node_next_next = node_next->GetOutAllNodes().at(0);
     if (node_next_next->GetType() == RELU || node_next_next->GetType() == LEAKY_RELU) {
       if (!ge::AttrUtils::SetBool(dequant_node->GetOpDesc(), ATTR_RELU_FLAG, true)) {
-        REPORT_FE_ERROR("[GraphOpt][Quant][SetReluFlag] Set relu flag failed! node name: %s",
+        REPORT_FE_ERROR("[GraphOpt][Quant][SetReluFlag] Setting relu flag failed! Node name: %s",
                         dequant_node->GetName().c_str());
         return FAILED;
       }
@@ -197,7 +197,7 @@ Status SetReluFlag(const ge::NodePtr &dequant_node) {
   }
 
   if (!ge::AttrUtils::SetBool(dequant_node->GetOpDesc(), ATTR_RELU_FLAG, false)) {
-    REPORT_FE_ERROR("[GraphOpt][Quant][SetReluFlag] Set relu flag failed! node name: %s",
+    REPORT_FE_ERROR("[GraphOpt][Quant][SetReluFlag] Setting relu flag failed! Node name: %s",
                     dequant_node->GetName().c_str());
     return FAILED;
   }
@@ -208,13 +208,13 @@ Status SetReluFlag(const ge::NodePtr &dequant_node) {
 Status SetReluFlagToDequant(ge::NodePtr &dequant_node) {
   if (IsEnableReluOfDequant(dequant_node)) {
     if (SetReluFlag(dequant_node) != SUCCESS) {
-      FE_LOGE("set relu flag failed!");
+      FE_LOGE("Setting relu flag failed!");
       return FAILED;
     }
     FE_LOGD("set relu flag=true, node name: %s.", dequant_node->GetName().c_str());
   } else {
     if (!ge::AttrUtils::SetBool(dequant_node->GetOpDesc(), ATTR_RELU_FLAG, false)) {
-      FE_LOGE("set relu flag failed!");
+      FE_LOGE("Setting relu flag failed!");
       return FAILED;
     }
   }
@@ -225,7 +225,7 @@ bool CheckReluValid(const ge::NodePtr &node) {
   if (node->GetType() != RELU && node->GetType() != LEAKY_RELU && node->GetType() != RELU6) {
     return false;
   }
-  FE_LOGD("Relu op[%s], input size: %zu, out size: %zu.", node->GetName().c_str(), node->GetInAllNodes().size(),
+  FE_LOGD("Relu op [%s], input size: %zu, output size: %zu.", node->GetName().c_str(), node->GetInAllNodes().size(),
           node->GetOutAllNodes().size());
   if ((node->GetInAllNodes().size() != 1) || (node->GetOutAllNodes().size() != 1)) {
     return false;
@@ -244,11 +244,11 @@ bool CheckNeedRemoveRelu(const ge::NodePtr &node) {
   if (node->GetType() == LEAKY_RELU) {
     float negative_slope;
     if (!ge::AttrUtils::GetFloat(node->GetOpDesc(), ATTR_NEGATIVE_SLOPE, negative_slope)) {
-      FE_LOGD("leakyRelu node[%s] does not have negative slope attr.", node->GetName().c_str());
+      FE_LOGD("leakyRelu node[%s] lacks negative slope attribute.", node->GetName().c_str());
       return false;
     }
     if (fabs(negative_slope) < kFloatEsp) {
-      FE_LOGD("Node[%s]: attr negative_slope == 0.", node->GetName().c_str());
+      FE_LOGD("Node [%s]: attribute negative_slope is equal to 0.", node->GetName().c_str());
       return true;
     }
   }
@@ -273,14 +273,14 @@ Status DealRelu(ge::ComputeGraph &graph, vector<ge::NodePtr> &relu_nodes, const 
 }
 void AippGetInt64Value(ge::NamedAttrs &aipp_attr, const std::string &key, int64_t &value) {
   if (aipp_attr.GetItem(key).GetValue<int64_t>(value) != SUCCESS) {
-     FE_LOGW("Aipp attr do not have key:%s.", key.c_str());
+     FE_LOGW("Aipp attr does not have the key: %s.", key.c_str());
   }
   return;
 }
 
 void AippGetFloatValue(ge::NamedAttrs &aipp_attr, const std::string &key, float &value) {
   if (aipp_attr.GetItem(key).GetValue<float>(value) != SUCCESS) {
-    FE_LOGW("Aipp attr do not have key:%s.", key.c_str());
+    FE_LOGW("Aipp attr does not have the key: %s.", key.c_str());
   }
   return;
 }
@@ -288,10 +288,10 @@ void AippGetFloatValue(ge::NamedAttrs &aipp_attr, const std::string &key, float 
 void AippGetFloatVecFirstValue(ge::NamedAttrs &aipp_attr, const std::string &key, float &value) {
   std::vector<float> tmp_vec;
   if (aipp_attr.GetItem(key).GetValue<std::vector<float>>(tmp_vec) != SUCCESS) {
-    FE_LOGW("Aipp attr do not have key:%s.", key.c_str());
+    FE_LOGW("Aipp attr does not have the key: %s.", key.c_str());
   }
   if (tmp_vec.empty()) {
-    FE_LOGW("Aipp key:%s attr is empty.", key.c_str());
+    FE_LOGW("AIpp key: %s attribute is empty.", key.c_str());
   } else {
     value = tmp_vec[0];
   }

@@ -63,7 +63,7 @@ void OpFormatDtypeStrategyManager::SetPrecisionMode(const fe::PrecisionMode &pre
 }
 Status OpFormatDtypeStrategyManager::Initialize() {
   if (FEContextUtils::GetPrecisionMode(precision_mode_) != SUCCESS) {
-    FE_LOGE("Fail to get precision mode from context.");
+    FE_LOGE("Failed to get precision mode from context.");
     return FAILED;
   }
   FE_LOGD("Begin to initialize OpFormatDtypeStrategyManager, precision mode is [%s].",
@@ -163,7 +163,7 @@ Status OpFormatDtypeStrategyManager::Initialize() {
     std::make_shared<OpFormatSelectionStrategyDefaultMode>(format_dtype_querier_ptr_), return FAILED);
   FE_CHECK_NOTNULL(format_selection_default_strategy_);
   if (format_selection_default_strategy_->Initialize() != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][FmtJdg][Init] Fail to initialize OpFormatSelectionStrategyDefaultMode pointer.");
+    REPORT_FE_ERROR("[GraphOptJdgInst][FmtJdg][Init] Failed to initialize OpFormatSelectionStrategyDefaultMode pointer.");
     return FAILED;
   }
 
@@ -171,7 +171,7 @@ Status OpFormatDtypeStrategyManager::Initialize() {
     std::make_shared<OpFormatSelectionStrategyFollowPredecessor>(format_dtype_querier_ptr_), return FAILED);
   FE_CHECK_NOTNULL(format_selection_prev_strategy_);
   if (format_selection_prev_strategy_->Initialize() != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][FmtJdg][Init] Fail to initialize FormatSelectionStrategyFollowPredecessor.");
+    REPORT_FE_ERROR("[GraphOptJdgInst][FmtJdg][Init] Failed to initialize FormatSelectionStrategyFollowPredecessor.");
     return FAILED;
   }
   return SUCCESS;
@@ -233,7 +233,7 @@ Status OpFormatDtypeStrategyManager::MatchByDifferentMode(FormatDtypeSelectionBa
     return dtype_selection_strategies_[static_cast<size_t>(PrecisionMode::ENUM_ALLOW_MIX_PRECISION_FP16)]->
         Run(basic_info, ForbiddenDtype::FORBIDDEN_NONE);
   } else if (force_fp32_to_fp16 && precision_mode_ == fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16) {
-    FE_LOGD("node %s has attr %s, and the follow tensors need select forcefp16.", basic_info.node->GetName().c_str(),
+    FE_LOGD("Node %s has attribute %s, and the following tensors need to select forcefp16.", basic_info.node->GetName().c_str(),
             kForceFp32ToFp16.c_str());
     return dtype_selection_strategies_[static_cast<size_t>(PrecisionMode::ENUM_FORCE_FP16)]->
         Run(basic_info, ForbiddenDtype::FORBIDDEN_NONE);
@@ -276,7 +276,7 @@ Status OpFormatDtypeStrategyManager::GetAllPossibleDtypeIndexByPrecisionMode(
     std::vector<ge::Format> format_vec;
     if (format_dtype_querier_ptr_->GetSupportFormats(op_kernel_info_ptr, tesor_kernel_info_ptr, node_ptr,
                                                      format_vec) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptFmt][Op %s,type=%s]: Fail to get the support formats.",
+      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptFmt][Op %s, type=%s]: Failed to retrieve supported formats.",
                       op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
       return FAILED;
     }

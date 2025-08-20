@@ -44,13 +44,13 @@ Status TransNodeSqueezeV2Generator::AddTransNode(ge::ComputeGraph &fused_graph, 
     /* NCHW -> 1,2,3D */
     ge::GeShape new_shape = trans_info_ptr_->dst_in_shape;
     string new_shapestr = GetShapeDims(new_shape);
-    FE_LOGD("After squeeze the new shape is %s.", new_shapestr.c_str());
+    FE_LOGD("The new shape after squeezing is %s.", new_shapestr.c_str());
     FE_LOGD("Source node is %s, dst node is %s.", trans_info_ptr_->src_op_desc->GetName().c_str(),
             trans_info_ptr_->dst_op_desc->GetName().c_str());
     return AddOpAndNode(fused_graph, new_shape, trans_info_ptr_->src_out_primary_format,
                         trans_info_ptr_->src_out_sub_format, trans_info_ptr->src_out_data_type);
   } else {
-    FE_LOGI("[GraphOpt][Trans][Squeeze] can not squeeze from node[%s] to node[%s].",
+    FE_LOGI("[GraphOpt][Trans][Squeeze] cannot perform squeeze op from node [%s] to node [%s].",
             trans_info_ptr_->src_op_desc->GetName().c_str(), trans_info_ptr_->dst_op_desc->GetName().c_str());
     return SUCCESS;
   }
@@ -86,7 +86,7 @@ Status TransNodeSqueezeV2Generator::SetAttr(ge::OpDescPtr &op_desc_ptr) const {
   }
   // 2. set attr axis info
   if (!ge::AttrUtils::SetListInt(op_desc_ptr, AXIS_ATTR_NAME, axis)) {
-    REPORT_FE_ERROR("[GraphOpt][Trans][Squeeze] Set squeeze op [%s] axis failed!", op_desc_ptr->GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][Trans][Squeeze] Failed to set squeeze op [%s] axis!", op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -106,19 +106,19 @@ Status TransNodeSqueezeV2Generator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   if (op_desc_ptr->AddInputDesc(SQUEEZE_V2_INPUT_NAME, ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format,
                                                                         trans_info_ptr_->src_out_data_type)) !=
       SUCCESS) {
-    FE_LOGD("Create squeeze op: op [SQUEEZE_V2]: add input desc unsuccess.");
+    FE_LOGD("Create squeeze op: op [SQUEEZE_V2]: add input desc unsuccessful.");
     return FAILED;
   }
 
   auto output_format = static_cast<ge::Format>(ge::GetFormatFromSub(primary_format, sub_format));
   if (op_desc_ptr->AddOutputDesc(SQUEEZE_V2_OUTPUT_NAME, ge::GeTensorDesc(shape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("Create squeeze op: op [SQUEEZE_V2]: add output desc unsuccess.");
+    FE_LOGD("Create squeeze op: op [SQUEEZE_V2]: add output desc unsuccessful.");
     return FAILED;
   }
 
   /* The output shape of squeeze depends on its attr value which name is "axis". */
   if (SetAttr(op_desc_ptr) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [SQUEEZE_V2]: set attr axis unsuccess.");
+    FE_LOGD("CreateReshapeOp: op [SQUEEZE_V2]: Set attr axis unsuccessful.");
     return FAILED;
   }
 
@@ -128,7 +128,7 @@ Status TransNodeSqueezeV2Generator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   // for data dump
   std::vector<std::string> original_names;
   if (!ge::AttrUtils::SetListStr(op_desc_ptr, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names)) {
-    REPORT_FE_ERROR("[GraphOpt][Trans][Squeeze] Set op[%s] attr ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES failed.",
+    REPORT_FE_ERROR("[GraphOpt][Trans][Squeeze] Setting op[%s] attr ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES failed.",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
@@ -136,7 +136,7 @@ Status TransNodeSqueezeV2Generator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   SetNewShapeRange(op_desc_ptr, trans_info_ptr_->src_out_range, trans_info_ptr_->dst_in_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge unsuccess!");
+    FE_LOGD("Add edge unsuccessful!");
     return FAILED;
   }
   return SUCCESS;

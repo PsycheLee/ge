@@ -29,13 +29,13 @@ Status SubDataFormatDtypeUpdate::UpdateTensorDesc(ge::NodePtr node_ptr) {
   FE_CHECK_NOTNULL(reflection_builder_ptr_);
   auto status = reflection_builder_ptr_->LookUpRefRelations(key, reflections);
   if (status != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Node[%s]: fail to look up relations of %s 0.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Node[%s]: failed to look up relations for %s 0.",
                     node_name.c_str(), STR_OUTPUT_LOWERCASE.c_str());
     return FAILED;
   }
 
   if (!FeGraphUtils::CheckRelatedEdgesOriginShape(reflections)) {
-    FE_LOGD("Graph[%s] Op[%s]: check relations for %s tensor %u unsuccess.", graph_name.c_str(), node_name.c_str(),
+    FE_LOGD("Graph[%s] Op[%s]: check relations for %s tensor %u unsuccessful.", graph_name.c_str(), node_name.c_str(),
             STR_OUTPUT_LOWERCASE.c_str(), 0);
     return SUCCESS;
   }
@@ -45,7 +45,7 @@ Status SubDataFormatDtypeUpdate::UpdateTensorDesc(ge::NodePtr node_ptr) {
 
   // 2. update the data_type
   if (UpdateDtype(node_ptr) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Graph[%s], Node[%s]: fail to update dtype.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Failed to update dtype for Graph[%s], Node[%s].",
                     graph_name.c_str(), node_name.c_str());
     return FAILED;
   }
@@ -61,7 +61,7 @@ Status SubDataFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr) {
   ge::OutDataAnchorPtr pre_out_data_anchor_ptr;
   if (FeGraphUtils::GetPreOutAnchorOfSubData(node_ptr, pre_out_data_anchor_ptr) != SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s]Data[%s]: fail to get the previous out_anchor.",
+        "[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Failed to get the previous out_anchor for Graph[%s] Data[%s].",
         graph_name.c_str(), node_name.c_str());
     return FAILED;
   }
@@ -91,7 +91,7 @@ Status SubDataFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr) {
 
   // 3. update the related edges
   if (UpdateDtypeOfRelatedEdges(output_desc, node_ptr, ge::NODE_OUT, index) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s] Data[%s]: update the related edges failed.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s] Data[%s]: Failed to update related edges.",
                     graph_name.c_str(), node_name.c_str());
     return FAILED;
   }

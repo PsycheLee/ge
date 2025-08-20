@@ -117,7 +117,7 @@ Status OpDtypeSelectionStrategyAllowMixPrecisionBase::RunForOpInWhiteList(Format
     if (format_dtype_querier_ptr_->GetSupportDataTypes(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,
                                                        basic_info.node,
                                                        input_or_output_dtype_vec) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][DtypeJdg][MixedPrecision%s][Op %s type %s] Fail to get the support data_types.",
+      REPORT_FE_ERROR("[GraphOpt][DtypeJdg][MixedPrecision%s][Op %s type %s] Failed to obtain supported data_types.",
                       mix_precision_type_.c_str(), cur_op_desc_ptr->GetName().c_str(),
                       cur_op_desc_ptr->GetType().c_str());
       return FAILED;
@@ -181,7 +181,7 @@ void OpDtypeSelectionStrategyAllowMixPrecisionBase::MatchForGray(const string &c
     FE_LOGD("The size of dtype is [%zu], the size of matched index is [%zu].", op_kernel_dtype_vec.size(),
             basic_info.matched_index_vec.size());
   } else {
-    FE_LOGD("Op[name=%s,type=%s]: no matched the dtype %u, matchedIndexVec remain the same.", cur_op_desc_name.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: No match found for dtype %u, matchedIndexVec remains unchanged.", cur_op_desc_name.c_str(),
             cur_op_desc_type.c_str(), father_output_dtype);
   }
 }
@@ -200,7 +200,7 @@ Status OpDtypeSelectionStrategyAllowMixPrecisionBase::RunForOpInGrayList(FormatD
   /* 1. If the node is Gray list does not have predecessors, we just match the
    * dtype with its original dtype. */
   if (has_no_father) {
-    FE_LOGD("Node[%s, %s]: op doesn't have a father node on input[%u] by mix_%s. Match with its original dtype.",
+    FE_LOGD("Node[%s, %s]: Operation does not have a parent node on input[%u] by mix[%s]. Matched with its original data type.",
             cur_op_desc_name.c_str(), cur_op_desc_type.c_str(), basic_info.index, mix_precision_type_.c_str());
     if (data_type_ == ge::DT_BF16) {
       AllowFp32ToBf16Selector allow_fp32_to_bf16_selector(new (std::nothrow) OpDtypeSelectionStrategyAllowFp32ToBf16(
@@ -245,7 +245,7 @@ Status OpDtypeSelectionStrategyAllowMixPrecisionBase::RunForOpInGrayList(FormatD
   vector<ge::DataType> op_kernel_dtype_vec;
   if (format_dtype_querier_ptr_->GetSupportDataTypes(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,
                                                      basic_info.node, op_kernel_dtype_vec) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][RunGrayListOp] Fail to get the support data_types, return FAILED.");
+    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][RunGrayListOp] Failed to get the support data_types, return FAILED.");
     return FAILED;
   }
   MatchForGray(cur_op_desc_type, cur_op_desc_name, op_kernel_dtype_vec, father_output_dtype, basic_info,

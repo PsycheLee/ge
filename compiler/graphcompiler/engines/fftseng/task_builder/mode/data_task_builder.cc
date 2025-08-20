@@ -24,7 +24,7 @@ static const std::map<CACHE_OPERATION, std::tuple<string, ContextType, bool, str
 Status SetDataContextId(size_t anchor_index, const ge::NodePtr &node, bool is_input,
                         std::vector<uint32_t> &ctx_id_vec) {
   ge::GeTensorDescPtr desc_ptr = nullptr;
-  FFTS_LOGD("Node[%s] set ctx id attr with size[%zu].", node->GetName().c_str(), ctx_id_vec.size());
+  FFTS_LOGD("Node [%s] set context ID attribute with size [%zu].", node->GetName().c_str(), ctx_id_vec.size());
   if (is_input) {
     desc_ptr = node->GetOpDesc()->MutableInputDesc(anchor_index);
   } else {
@@ -57,7 +57,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     return SUCCESS;
   }
   const auto &lib_name = op_desc->GetOpKernelLibName();
-  FFTS_LOGD("Node %s need %s context, lib_name:%s.", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
+  FFTS_LOGD("Node %s needs %s context, lib_name: %s.", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
   if (lib_name == kRtsFftsPlusOpStoreName) {
     return SUCCESS;
   }
@@ -70,11 +70,11 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lld and curr_bm is %llu.", bm, curr_bm);
+      FFTS_LOGD("bm is %lld and current BM is %llu.", bm, curr_bm);
       continue;
     }
 
-    FFTS_LOGD("Node %s's tensor %d need %s.", node->GetName().c_str(), index, operation_name.c_str());
+    FFTS_LOGD("Node %s's tensor %d needs %s.", node->GetName().c_str(), index, operation_name.c_str());
 
     std::vector<DataContextParam> data_ctx_params;
     Status ret = MemorySlice::GenerateManualDataCtxParam(node, index, is_input, burst_len_, data_ctx_params);
@@ -83,7 +83,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     }
 
     if (ExceedMaxCtxNum(curr_num, data_ctx_params.size())) {
-      FFTS_LOGI("Exceed the upper limit of prefetch context. Current total is %zu, pending total is %zu.",
+      FFTS_LOGI("Exceeded the upper limit of prefetch context. Current total is %zu, pending total is %zu.",
                 curr_num, data_ctx_params.size());
       continue;
     }
@@ -105,11 +105,11 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
       FFTS_CHECK_NOTNULL(data_ctx_def);
       uint32_t ctx_id = static_cast<uint32_t>(ffts_plus_task_def->ffts_plus_ctx_size() - 1);
       ctx_id_vec.emplace_back(ctx_id);
-      FFTS_LOGD("Fill one %s context[%u] for tensor %zu of node %s.", operation_name.c_str(), ctx_id,
+      FFTS_LOGD("Filling one %s context[%u] for tensor %zu in node %s.", operation_name.c_str(), ctx_id,
                 anchor_index, node->GetName().c_str());
       Status status = FillManualDataCtx(anchor_index, node, param, ffts_plus_task_def, data_ctx_def);
       if (status != SUCCESS) {
-        REPORT_FFTS_ERROR("[GenTask][InvldTsk][GenCtxDef]Fill %s context %zu failed. Op[%s, optype[%s]]",
+        REPORT_FFTS_ERROR("[GenTask][InvldTsk][GenCtxDef]Fill context %s %zu failed. Op[%s], optype[%s]",
                           operation_name.c_str(), anchor_index, op_desc->GetName().c_str(), op_desc->GetType().c_str());
         return status;
       }
@@ -136,7 +136,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
   if (!ge::AttrUtils::GetInt(op_desc, bm_name, bm) || bm == 0) {
     return SUCCESS;
   }
-  FFTS_LOGD("Node %s need %s context", node->GetName().c_str(), operation_name.c_str());
+  FFTS_LOGD("Node %s needs %s context", node->GetName().c_str(), operation_name.c_str());
   auto indices = GetIndices(node);
   size_t curr_num = 0;
   std::vector<int32_t> cmo_idx;
@@ -145,11 +145,11 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lld and curr_bm is %llu.", bm, curr_bm);
+      FFTS_LOGD("bm is %lld and current BM is %llu.", bm, curr_bm);
       continue;
     }
 
-    FFTS_LOGD("Node %s's tensor %d need %s", node->GetName().c_str(), index, operation_name.c_str());
+    FFTS_LOGD("Node %s's tensor %d needs %s.", node->GetName().c_str(), index, operation_name.c_str());
 
     // one context has nontail and tail params
     std::vector<DataContextParam> param_nontail_tail;
@@ -159,7 +159,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
     }
 
     if (ExceedMaxCtxNum(curr_num, param_nontail_tail.size())) {
-      FFTS_LOGI("Exceed the upper limit of prefetch context. Current total is %zu, pending total is %zu.",
+      FFTS_LOGI("Exceeded the upper limit of prefetch context. Current total is %zu, pending total is %zu.",
                 curr_num, param_nontail_tail.size());
       continue;
     }
@@ -190,11 +190,11 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
 
       domi::FftsPlusDataCtxDef *data_ctx_def = ffts_plus_ctx_def->mutable_data_ctx();
       FFTS_CHECK_NOTNULL(data_ctx_def);
-      FFTS_LOGD("Fill one %s context for tensor %zu of node %s, window_id: %zu.", operation_name.c_str(),
+      FFTS_LOGD("Filling one %s context for tensor %zu of node %s, window_id: %zu.", operation_name.c_str(),
                 anchor_index, node->GetName().c_str(), i);
       Status status = FillAutoDataCtx(anchor_index, node, data_ctx_params[i], ffts_plus_task_def, data_ctx_def, i);
       if (status != SUCCESS) {
-        REPORT_FFTS_ERROR("[GenTask][InvldTsk][GenCtxDef]Fill %s context %zu failed. Op[%s, optype[%s]]",
+        REPORT_FFTS_ERROR("[GenTask][InvldTsk][GenCtxDef]Fill context %s %zu failed. Op[%s], optype[%s]",
                           operation_name.c_str(), anchor_index, op_desc->GetName().c_str(), op_desc->GetType().c_str());
         return status;
       }
@@ -219,7 +219,7 @@ Status DataTaskBuilder::GenDynamicDataCtxDef(const ge::NodePtr &node, domi::Ffts
   if (!ge::AttrUtils::GetInt(op_desc, bm_name, bm) || bm == 0) {
     return SUCCESS;
   }
-  FFTS_LOGD("Node %s need %s context", node->GetName().c_str(), operation_name.c_str());
+  FFTS_LOGD("Node %s needs %s context", node->GetName().c_str(), operation_name.c_str());
   auto indices = GetIndices(node);
 
   vector<uint32_t> context_id_list;
@@ -230,10 +230,10 @@ Status DataTaskBuilder::GenDynamicDataCtxDef(const ge::NodePtr &node, domi::Ffts
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lld and curr_bm is %llu.", bm, curr_bm);
+      FFTS_LOGD("bm is %lld and current BM is %llu.", bm, curr_bm);
       continue;
     }
-    FFTS_LOGD("Node %s's tensor %d need %s", node->GetName().c_str(), index, operation_name.c_str());
+    FFTS_LOGD("Node %s's tensor %d needs %s.", node->GetName().c_str(), index, operation_name.c_str());
     cmo_idx.emplace_back(index);
     Status ret = FillDynamicDataCtx(static_cast<size_t>(index), node, ffts_plus_task_def, context_type,
                                     context_id_list);
@@ -246,7 +246,7 @@ Status DataTaskBuilder::GenDynamicDataCtxDef(const ge::NodePtr &node, domi::Ffts
     }
   }
   (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), operation_name + "_idx", cmo_idx);
-  FFTS_LOGD("Gen dynamic data ctx size: %zu", cmo_idx.size());
+  FFTS_LOGD("Generated dynamic data context size: %zu bytes", cmo_idx.size());
   return SUCCESS;
 }
 
@@ -263,7 +263,7 @@ std::vector<int> DataTaskBuilder::GetIndices(const ge::NodePtr &node) const {
         continue;
       }
       if (desc_ptr->GetShape().IsScalar()) {
-        FFTS_LOGD("Node[%s] in tensor:%u is scalar.", node->GetName().c_str(), idx);
+        FFTS_LOGD("Node [%s] in tensor %u is a scalar.", node->GetName().c_str(), idx);
         continue;
       }
       if (idx < kMaxIdx) {
@@ -278,7 +278,7 @@ std::vector<int> DataTaskBuilder::GetIndices(const ge::NodePtr &node) const {
         continue;
       }
       if (desc_ptr->GetShape().IsScalar()) {
-        FFTS_LOGD("Node[%s] out tensor:%zu is scalar.", node->GetName().c_str(), i);
+        FFTS_LOGD("Node[%s] output tensor at index %zu is a scalar.", node->GetName().c_str(), i);
         continue;
       }
       if (IsMemoryEmpty(*desc_ptr.get())) {
@@ -357,13 +357,13 @@ void DataTaskBuilder::FillAutoThreadingParam(const vector<DataContextParam> &par
 Status DataTaskBuilder::GetAddrBase(size_t in_anchor_index, const ge::NodePtr &node, uint64_t &addr_base) const {
   vector<int64_t> input_addrs;
   if (!ge::AttrUtils::GetListInt(node->GetOpDesc(), "input_addrs", input_addrs)) {
-    FFTS_LOGW("[GenTsk][PrefetchTsk][FillCtxt][node %s, type %s]Attr input_addrs is empty.",
+    FFTS_LOGW("[GenTsk][PrefetchTsk][FillCtxt][Node %s, Type %s] Attribute input_addrs is empty.",
               node->GetName().c_str(), node->GetType().c_str());
     return SUCCESS;
   }
 
   if (in_anchor_index >= input_addrs.size()) {
-    FFTS_LOGW("[GenTsk][PrefetchTsk][FillCtxt][node %s, type %s]in anchor %zu is >= the size of input_addrs %zu.",
+    FFTS_LOGW("[GenTsk][PrefetchTsk][FillCtxt][node %s, type %s] In anchor %zu, the value is greater than or equal to the size of input_addrs %zu.",
               node->GetName().c_str(), node->GetType().c_str(), in_anchor_index, input_addrs.size());
     return SUCCESS;
   }
@@ -386,7 +386,7 @@ Status DataTaskBuilder::UpdateSrcSlotAndPfBm(domi::FftsPlusTaskDef *ffts_plus_ta
     auto mix_aic_aiv_ctx = ctx->mutable_mix_aic_aiv_ctx();
     return AddSrcSlotAndBmToCtx(prefetch_ctx_id, mix_aic_aiv_ctx);
   } else {
-    REPORT_FFTS_ERROR("[DataTaskBuilder][UpdateSrcSlotAndPfBm] This context type %u, id %u, does not need prefetch.",
+    REPORT_FFTS_ERROR("[DataTaskBuilder][UpdateSrcSlotAndPfBm] Context type %u, with ID %u, does not require prefetching.",
                       context_type, context_id);
     return FAILED;
   }
@@ -444,7 +444,7 @@ Status DataTaskBuilder::GetSuccessorContextId(uint32_t out_anchor_index, const g
         vector<uint32_t> peer_in_context_id_list;
         (void)ge::AttrUtils::GetListInt(peer_op_of_pc, kAutoCtxIdList, peer_in_context_id_list);
         if (peer_in_context_id_list.empty()) {
-          FFTS_LOGI("PhonyConcat %s peer op %s needs successor list but it do not have a context id.",
+          FFTS_LOGI("PhonyConcat [%s]: peer operation [%s] needs successor list but it does not have a context ID.",
                     peer_op->GetName().c_str(), peer_op_of_pc->GetName().c_str());
           continue;
         }
@@ -549,7 +549,7 @@ Status DataTaskBuilder::UpdateSuccListWithMemReuse(const ge::NodePtr &node,
     }
     // check is in the same ffts+ sub graph or not
     if (ai_graph != sub_graph) {
-      FFTS_LOGD("[GenTsk][DataTsk][FillCtxt][node %s, type %s] and [node %s, type %s] in different compute graph.",
+      FFTS_LOGD("[GenTsk][DataTsk][FillCtxt] nodes [%s, %s] and [%s, %s] are in different compute graphs.",
                 node->GetName().c_str(), node->GetType().c_str(), reuse_info.node->GetName().c_str(),
                 reuse_info.node->GetType().c_str());
       continue;
@@ -571,7 +571,7 @@ Status DataTaskBuilder::UpdateSuccListWithMemReuse(const ge::NodePtr &node,
 Status DataTaskBuilder::GenInvalidSuccListWithMemReuse(const ge::NodePtr &node, size_t out_anchor_index,
                                                        domi::FftsPlusTaskDef *ffts_plus_task_def,
                                                        int &data_ctx_id, const size_t &window_id) {
-  FFTS_LOGD("[GenTsk][DataTsk][MemReuse][node %s, type %s] ready to get out_anchor_index: %zu mem reuse info.",
+  FFTS_LOGD("[GenTsk][DataTsk][MemReuse] Node %s of type %s is ready to get out_anchor_index: %zu mem reuse info.",
             node->GetName().c_str(), node->GetType().c_str(), out_anchor_index);
 
   auto op_desc = node->GetOpDesc();
@@ -592,7 +592,7 @@ Status DataTaskBuilder::GenInvalidSuccListWithMemReuse(const ge::NodePtr &node, 
   }
 
   auto output_anchor = anchors.at(out_anchor_index);
-  FFTS_CHECK(output_anchor == nullptr, FFTS_LOGD("output_anchor is nullptr."), return SUCCESS);
+  FFTS_CHECK(output_anchor == nullptr, FFTS_LOGD("The output_anchor is a nullptr."), return SUCCESS);
   bool is_exist_successor = false;
   for (const auto &peer_in_anchor : output_anchor->GetPeerInDataAnchors()) {
     if (peer_in_anchor == nullptr) {
@@ -607,7 +607,7 @@ Status DataTaskBuilder::GenInvalidSuccListWithMemReuse(const ge::NodePtr &node, 
   }
 
   if (is_exist_successor != true) {
-    FFTS_LOGD("[GenTsk][DataTsk][MemReuse][node %s, type %s] 's out anchor index: %zu has no successor.",
+    FFTS_LOGD("[GenTsk][DataTsk][MemReuse][node %s, type %s]'s out anchor index: %zu has no successor.",
               node->GetName().c_str(), node->GetType().c_str(), out_anchor_index);
     return SUCCESS;
   }
@@ -616,7 +616,7 @@ Status DataTaskBuilder::GenInvalidSuccListWithMemReuse(const ge::NodePtr &node, 
   mem_info_key.append(std::to_string(out_anchor_index));
 
   if (mem_reuse_infos.find(mem_info_key) == mem_reuse_infos.end() || mem_reuse_infos[mem_info_key].empty()) {
-    FFTS_LOGD("[GenTsk][DataTsk][MemReuse][node %s, type %s] 's out anchor index: %zu has no reuse info.",
+    FFTS_LOGD("[GenTsk][DataTsk][MemReuse] Node %s, type %s, has no reuse info for out anchor index: %zu.",
               node->GetName().c_str(), node->GetType().c_str(), out_anchor_index);
     return SUCCESS;
   }

@@ -70,16 +70,16 @@ std::vector<ge::ComputeGraphPtr> InputNodeGeneralize::GetSubgraphsByCurNode(cons
   const auto op_desc = node_ptr->GetOpDesc();
   const auto sub_graph_names = op_desc->GetSubgraphInstanceNames();
   if (sub_graph_names.empty()) {
-    FE_LOGW("[GraphOpt][Prepare][GetSubgraphsByCurNode] node[%s] do not contains subgraph name.", op_name.c_str());
+    FE_LOGW("[GraphOpt][Prepare][GetSubgraphsByCurNode] node[%s] does not contain subgraph name.", op_name.c_str());
     return cur_node_subgraph;
   }
 
   const auto root_graph = ge::GraphUtils::FindRootGraph(node_ptr->GetOwnerComputeGraph());
   FE_CHECK(root_graph == nullptr, FE_LOGW("[GraphOpt][Prepare][GetSubgraphsByCurNode]"
-                                          "node[%s] can not find root graph"), return cur_node_subgraph);
+                                          "node[%s] cannot find the root graph"), return cur_node_subgraph);
   for (const auto &name : sub_graph_names) {
     if (name.empty()) {
-      FE_LOGW("[GraphOpt][Prepare][GetSubgraphsByCurNode] node[%s] contains empty subgraph instance name.",
+      FE_LOGW("[GraphOpt][Prepare][GetSubgraphsByCurNode] Node [%s] contains an empty subgraph instance name.",
               op_name.c_str());
       continue;
     }
@@ -97,7 +97,7 @@ std::vector<ge::ComputeGraphPtr> InputNodeGeneralize::GetSubgraphsByCurNode(cons
 
 void UpdateTensorDesc(const ge::GeTensorDescPtr &src, ge::GeTensorDescPtr &dst) {
   if (src == nullptr || dst == nullptr) {
-    FE_LOGW("[GraphOpt][Prepare][UpdateTensorDesc] Null pointer is unexpected, please check the params.");
+    FE_LOGW("[GraphOpt][Prepare][UpdateTensorDesc] Unexpected null pointer, please check the parameters.");
     return;
   }
   std::vector<int64_t> ori_shape = src->GetOriginShape().GetDims();
@@ -111,7 +111,7 @@ void UpdateTensorDesc(const ge::GeTensorDescPtr &src, ge::GeTensorDescPtr &dst) 
   std::vector<std::pair<int64_t, int64_t>> value_range;
   src->GetValueRange(value_range);
   dst->SetValueRange(value_range);
-  FE_LOGD("[GraphOpt][Prepare][UpdateTensorDesc] Ori shape is %s, shape is %s, range is %s, value_range is %s.",
+  FE_LOGD("[GraphOpt][Prepare][UpdateTensorDesc] Original shape is %s, current shape is %s, range is %s, and value_range is %s.",
           ShapeToString(ori_shape).c_str(), ShapeToString(shape).c_str(),
           RangeToString(src_shape_range).c_str(), RangeToString(value_range).c_str());
 }
@@ -120,12 +120,12 @@ Status InputNodeGeneralize::MergeRangeWithUpperLimitMax(
     const std::pair<int64_t, int64_t> &upper_limit_max_range, const std::pair<int64_t, int64_t> &range,
     const size_t &dim_index, std::vector<std::pair<int64_t, int64_t>> &dst_shape_range) const {
   if (range.second != -1 && upper_limit_max_range.first > range.second) {
-    FE_LOGW("[GraphOpt][Prepare][MgRangeWtUpperLmtMax] Range[%ld, %ld] of dim %zu has no intersect with [%ld, %ld].",
+    FE_LOGW("[GraphOpt][Prepare][MgRangeWtUpperLmtMax] Range[%ld, %ld] of dim %zu does not intersect with [%ld, %ld].",
             upper_limit_max_range.first, upper_limit_max_range.second, dim_index, range.first, range.second);
     return FAILED;
   }
   if (dim_index >= dst_shape_range.size()) {
-    FE_LOGW("[GraphOpt][Prepare][MergeRangeWithUpperLimitMax] Dim_idx[%zu] is larger than ShapeRange size[%zu].",
+    FE_LOGW("[GraphOpt][Prepare][MergeRangeWithUpperLimitMax] Dim_idx[%zu] exceeds the size[%zu] of ShapeRange.",
             dim_index, dst_shape_range.size());
     return FAILED;
   }
@@ -144,7 +144,7 @@ Status InputNodeGeneralize::MergeRange(const std::vector<std::pair<int64_t, int6
   }
 
   if (dst_range.size() != src_range.size()) {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] dst range size[%zu] not equal src range size[%zu].",
+    FE_LOGW("[GraphOpt][Prepare][Generalize] dst range size[%zu] does not equal src range size[%zu].",
             dst_range.size(), src_range.size());
     return FAILED;
   }
@@ -154,7 +154,7 @@ Status InputNodeGeneralize::MergeRange(const std::vector<std::pair<int64_t, int6
     if (src_range[i].second == -1) {
       ret = MergeRangeWithUpperLimitMax(src_range[i], dst_range[i], i, dst_range);
       if (ret != SUCCESS) {
-        FE_LOGW("[GraphOpt][Prepare][Generalize] Merge dim[%zu] range with upper limit max failed.", i);
+        FE_LOGW("[GraphOpt][Prepare][Generalize] Failed to merge dimension [%zu] range with upper limit max.", i);
         return FAILED;
       }
       continue;
@@ -163,7 +163,7 @@ Status InputNodeGeneralize::MergeRange(const std::vector<std::pair<int64_t, int6
     if (dst_range[i].second == -1) {
       ret = MergeRangeWithUpperLimitMax(dst_range[i], src_range[i], i, dst_range);
       if (ret != SUCCESS) {
-        FE_LOGW("[GraphOpt][Prepare][Generalize] Merge dim[%zu] range with upper limit max failed.", i);
+        FE_LOGW("[GraphOpt][Prepare][Generalize] Failed to merge dimension [%zu] range with upper limit max.", i);
         return FAILED;
       }
       continue;
@@ -249,7 +249,7 @@ Status InputNodeGeneralize::GetParentNodeBySubGraphNode(const ge::NodePtr &sub_n
   FE_CHECK_NOTNULL(out_data_anchor);
 
   parent_node = out_data_anchor->GetOwnerNode();
-  FE_LOGD("Finish to get parent_tensor_desc by sub graph. Parent_node[%s], parent_graph[%s].",
+  FE_LOGD("Finish getting parent_tensor_desc from sub graph. Parent_node[%s], parent_graph[%s].",
           parent_node->GetName().c_str(), owner_graph->GetName().c_str());
   return SUCCESS;
 }
@@ -260,7 +260,7 @@ Status InputNodeGeneralize::LimitedNodeGeneralize(const ge::NodePtr &limited_nod
   (void)ge::AttrUtils::SetBool(limited_node->GetOpDesc(), kIsLimitedGraph, graph_type_.is_limited_graph);
   Status ret = op_store_adapter_->GeneralizeNode(limited_node, *(node_info_ptr->op_info), te::REGISTER_FUNC);
   if (ret != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] limited node[%s] generalize failed.", op_name.c_str());
+    FE_LOGW("[GraphOpt][Prepare][Generalize] Failed to generalize limited node[%s].", op_name.c_str());
     return FAILED;
   }
 
@@ -278,7 +278,7 @@ Status InputNodeGeneralize::UnlimitedNodeGeneralize(const ge::NodePtr &unlimited
     ret = op_store_adapter_->GeneralizeNode(unlimited_node, *(node_info_ptr->op_info),
                                             te::DEFAULT_LIMITED_TBE_OP_INFO);
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][UnlimitedNodeGeneralize] node[%s] generalize with default rule failed.",
+      FE_LOGW("[GraphOpt][Prepare][UnlimitedNodeGeneralize] Node [%s] generalization with the default rule failed.",
               op_name.c_str());
       return FAILED;
     }
@@ -287,7 +287,7 @@ Status InputNodeGeneralize::UnlimitedNodeGeneralize(const ge::NodePtr &unlimited
             op_name.c_str(), te::DEFAULT_NODE);
     ret = op_store_adapter_->GeneralizeNode(unlimited_node, *(node_info_ptr->op_info), te::DEFAULT_NODE);
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][UnlimitedNodeGeneralize] node[%s] generalize failed.", op_name.c_str());
+      FE_LOGW("[GraphOpt][Prepare][UnlimitedNodeGeneralize] Node [%s] generalize failed.", op_name.c_str());
       return FAILED;
     }
   }
@@ -303,7 +303,7 @@ Status InputNodeGeneralize::UpdateSubGraphInputToRootGraph(const std::unordered_
     FE_LOGD("[GraphOpt][Prepare][UpdateSubGraphInputToRootGraph] Begin to update subgraph[%s] node[%s].",
             sub_graph->GetName().c_str(), sub_graph_input_node->GetName().c_str());
     if (GetParentNodeBySubGraphNode(sub_graph_input_node, parent_node) != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][UpdateSubGraphInputToRootGraph] Subgraph[%s], Node[%s]: fail to get parent_node.",
+      FE_LOGW("[GraphOpt][Prepare][UpdateSubGraphInputToRootGraph] Failed to get parent_node for Subgraph [%s], Node [%s].",
               sub_graph->GetName().c_str(), sub_graph_input_node->GetName().c_str());
       return FAILED;
     }
@@ -321,7 +321,7 @@ Status InputNodeGeneralize::UpdateSubGraphInputToRootGraph(const std::unordered_
     (void)ge::AttrUtils::GetBool(sub_graph_input_node->GetOpDesc(), ge::ATTR_NAME_VALUE_DEPEND, is_value_depend);
     if (is_value_depend) {
       if (!ge::AttrUtils::SetBool(parent_node->GetOpDesc(), ge::ATTR_NAME_VALUE_DEPEND, is_value_depend)) {
-        FE_LOGW("[GraphOpt][Prepare][UpdateSubGraphInputToRootGraph] Node[%s] set is_value_depend failed.",
+        FE_LOGW("[GraphOpt][Prepare][UpdateSubGraphInputToRootGraph] Failed to set is_value_depend for Node[%s].",
                 parent_node->GetName().c_str());
         return FAILED;
       }
@@ -348,7 +348,7 @@ Status InputNodeGeneralize::GeneralizeSubGraphs(const ge::NodePtr &root_graph_fi
                                                    op_store_adapter_, fusion_attr_mgr_);
     ret = sub_graph_fuzzy_generalize.GeneralizeAllInputNodesInGraph();
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][Generalize] sub graph[%s] generalize failed.", sub_graph->GetName().c_str());
+      FE_LOGW("[GraphOpt][Prepare][Generalize] Subgraph [%s] generalization failed.", sub_graph->GetName().c_str());
       return FAILED;
     }
 
@@ -400,7 +400,7 @@ Status InputNodeGeneralize::UpdateFirstNodeTensorDescToInputNodes(const ge::Node
       if (fusion_attr_mgr_ != nullptr &&
           fusion_attr_mgr_->IsAlwaysGeneralize(first_node->GetType(), graph_type_.is_single_op_graph)) {
         in_tensor_desc->DelAttr(ge::ATTR_NAME_VALUE);
-        FE_LOGD("[GraphOpt][Prepare][UpdateDataNodes] first node[%s] optype is %s always needs generalization.",
+        FE_LOGD("[GraphOpt][Prepare][UpdateDataNodes] first node [%s] has optype %s, which always requires generalization.",
                 first_node->GetName().c_str(), first_node->GetType().c_str());
       } else {
         FE_LOGD("[GraphOpt][Prepare][UpdateDataNodes] Peer node[%s] optype is %s, has ATTR_NAME_VALUE.",
@@ -413,7 +413,7 @@ Status InputNodeGeneralize::UpdateFirstNodeTensorDescToInputNodes(const ge::Node
         first_node->GetName().c_str(), in_index, input_node->GetName().c_str(), out_index);
     if (MergeTensorDesc(in_tensor_desc, peer_output_desc) != SUCCESS) {
       FE_LOGW(
-          "[GraphOpt][Prepare][UpdateDataNodes] node[%s, index:%d] and node[%s, index:%d] mergeTensorDesc unsuccess.",
+          "[GraphOpt][Prepare][UpdateDataNodes] Merging tensor descriptions for nodes [%s, index: %d] and [%s, index: %d] was unsuccessful.",
           first_node->GetName().c_str(), in_index, input_node->GetName().c_str(), out_index);
       return FAILED;
     }
@@ -443,7 +443,7 @@ Status InputNodeGeneralize::SetValueDependFlagToInputNodes(const ge::NodePtr &fi
     const std::string input_name = first_node->GetOpDesc()->GetInputNameByIndex(in_anchor->GetIdx());
     InputOrOutputInfoPtr input_info_ptr = nullptr;
     if ((op_kernel_ptr->GetInputInfoByName(input_name, input_info_ptr) != SUCCESS) || input_info_ptr == nullptr) {
-      FE_LOGW("[GraphOpt][Prepare][SetValueDependFlagToInputNodes] input_info_ptr of node[%s:%s] get failed.",
+      FE_LOGW("[GraphOpt][Prepare][SetValueDependFlagToInputNodes] Failed to get input_info_ptr of node[%s:%s].",
               first_node->GetName().c_str(), input_name.c_str());
       continue;
     }
@@ -467,7 +467,7 @@ Status InputNodeGeneralize::SetValueDependFlagToInputNodes(const ge::NodePtr &fi
     }
 
     if (!ge::AttrUtils::SetBool(peer_anchor_opdesc, ge::ATTR_NAME_VALUE_DEPEND, true)) {
-      FE_LOGW("[GraphOpt][Prepare][SetValueDependFlagToInputNodes] Node[%s] set is_value_depend failed.",
+      FE_LOGW("[GraphOpt][Prepare][SetValueDependFlagToInputNodes] Failed to set is_value_depend for node [%s].",
               first_node->GetName().c_str());
     }
   }
@@ -485,7 +485,7 @@ Status InputNodeGeneralize::GeneralizeFirstNodeOfGraph(ge::NodePtr &first_node) 
   }
   std::map<ge::NodePtr, NodeGeneralInfoPtr>::const_iterator iter = node_info_map_.find(first_node);
   if (iter == node_info_map_.end()) {
-    FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] not find op info for node[%s], generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] Failed to find op info for node [%s], generalization failed.",
             op_name.c_str());
     return FAILED;
   }
@@ -508,14 +508,14 @@ Status InputNodeGeneralize::GeneralizeFirstNodeOfGraph(ge::NodePtr &first_node) 
 
   ret = UpdateFirstNodeTensorDescToInputNodes(first_node);
   if (ret != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] update tensor desc of node[%s] to inpeer node failed.",
+    FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] Failed to update tensor desc of node [%s] to inpeer node.",
             op_name.c_str());
     return FAILED;
   }
 
   ret = SetValueDependFlagToInputNodes(first_node, node_info_ptr);
   if (ret != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] set valuedepend flag of node[%s] to inpeer node failed.",
+    FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] Failed to set valuedepend flag of node[%s] to inpeer node.",
             op_name.c_str());
     return FAILED;
   }
@@ -529,13 +529,13 @@ Status InputNodeGeneralize::GeneralizeAllInputNodesInGraph() {
   for (const auto &input_node : input_nodes_) {
     FE_LOGD("[GraphOpt][Prepare][GeneralizeAllInputNodesInGraph] Input node is %s.", input_node->GetName().c_str());
     for (auto &out_node : input_node->GetOutDataNodes()) {
-      FE_LOGD("[GraphOpt][Prepare][GeneralizeAllInputNodesInGraph] Output node is %s.", out_node->GetName().c_str());
+      FE_LOGD("[GraphOpt][Prepare][GeneralizeAllInputNodesInGraph] The output node is %s.", out_node->GetName().c_str());
       if (prime_nodes_.count(out_node) != 0) {
         continue;
       }
       ret = GeneralizeFirstNodeOfGraph(out_node);
       if (ret != SUCCESS) {
-        FE_LOGW("[GraphOpt][Prepare][GeneralizeAllInputNodesInGraph] node[%s] generalize failed.",
+        FE_LOGW("[GraphOpt][Prepare][GeneralizeAllInputNodesInGraph] Node [%s] generalization failed.",
                 out_node->GetName().c_str());
         return FAILED;
       }
@@ -554,14 +554,14 @@ Status InputNodeGeneralize::GeneralizeOneNode(const ge::NodePtr &node_ptr,
   if (!node_info_ptr->is_limited_range) {
     ret = UnlimitedNodeGeneralize(node_ptr, node_info_ptr);
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] unlimited node[%s] generalize failed.",
+      FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] Failed to generalize the unlimited node [%s].",
               node_ptr->GetName().c_str());
       return FAILED;
     }
   } else {
     ret = LimitedNodeGeneralize(node_ptr, node_info_ptr);
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] limited node[%s] generalize failed.",
+      FE_LOGW("[GraphOpt][Prepare][GeneralizeFirstNodeOfGraph] Failed to generalize the limited node [%s].",
               node_ptr->GetName().c_str());
       return FAILED;
     }

@@ -35,13 +35,13 @@ Status SubNetOutputFormatDtypeUpdate::UpdateTensorDesc(ge::NodePtr node_ptr) {
     std::unordered_set<ge::RefCell, ge::RefCellHash> reflections;
     auto status = reflection_builder_ptr_->LookUpRefRelations(key, reflections);
     if (status != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Node[%s]: fail to look up relations of %s %d.",
+      REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Failed to look up relations for Node [%s]: %s %d.",
                       node_name.c_str(), STR_INPUT_LOWERCASE.c_str(), index);
       continue;
     }
 
     if (!FeGraphUtils::CheckRelatedEdgesOriginShape(reflections)) {
-      FE_LOGD("Graph[%s] Op[%s]: check relations for %s tensor %u unsuccess.", graph_name.c_str(), node_name.c_str(),
+      FE_LOGD("Graph[%s] Op[%s]: check relations for %s tensor %u unsuccessful.", graph_name.c_str(), node_name.c_str(),
               STR_INPUT_LOWERCASE.c_str(), 0);
       continue;
     }
@@ -50,7 +50,7 @@ Status SubNetOutputFormatDtypeUpdate::UpdateTensorDesc(ge::NodePtr node_ptr) {
 
     // 2. update the dtype and the related edges
     if (UpdateDtype(node_ptr, in_data_anchor_ptr) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Node[%s]: fail to update dtype of input %d.",
+      REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Node[%s]: Failed to update dtype of input %d.",
                       node_name.c_str(), index);
       return FAILED;
     }
@@ -100,8 +100,8 @@ Status SubNetOutputFormatDtypeUpdate::UpdateDtype(ge::NodePtr node_ptr, const ge
   // 4. update the related edges
   if (UpdateDtypeOfRelatedEdges(input_desc, node_ptr, ge::NODE_IN, index) != SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s] NetOutput[%s]: update the related edges of the "
-        "input %d failed.",
+        "[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s] NetOutput[%s]: Failed to update the related edges of the "
+        "input %d.",
         graph_name.c_str(), node_name.c_str(), index);
     return FAILED;
   }

@@ -56,7 +56,7 @@ bool NeedDisableVector(const ge::NodePtr node_ptr) {
     return true;
   }
   if (ge::AttrUtils::HasAttr(node_ptr->GetOpDesc(), ge::ATTR_NAME_DISABLE_ATTACHED_RESOURCE)) {
-    FE_LOGD("Node[%s] set disable vector.", node_ptr->GetNamePtr());
+    FE_LOGD("Node [%s] has been set to disabled.", node_ptr->GetNamePtr());
     return true;
   }
   return false;
@@ -171,7 +171,7 @@ Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
   optimize_utility_ = optimize_utility;
   FE_LOGD("Begin to init FEGraphOptimizer in engine[%s].", graph_optimizer_attr_.engineName.c_str());
   // initialize op compiler
-  FE_CHECK(ops_kernel_info_store_ptr_ == nullptr, FE_LOGE("[GraphOpt][Init] opsKernelInfoStorePtr_ is null."),
+  FE_CHECK(ops_kernel_info_store_ptr_ == nullptr, FE_LOGE("[GraphOpt][Init] opsKernelInfoStorePtr_ is NULL."),
            return FAILED);
   ops_kernel_info_store_ptr_->SetGeneralizeRelatedParam(optimize_utility, fusion_priority_mgr_ptr_);
 
@@ -198,7 +198,7 @@ Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
   FE_MAKE_SHARED(fusion_pass_mgr_ptr_ = std::make_shared<FusionPassManager>(),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (fusion_pass_mgr_ptr_->Initialize(graph_optimizer_attr_.engineName) != SUCCESS) {
-    FE_LOGE("[GraphOpt][Init] PassMngr initialize Fail.");
+    FE_LOGE("[GraphOpt][Init] PassMngr initialize failed.");
     return FAILED;
   }
 
@@ -206,7 +206,7 @@ Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
   FE_MAKE_SHARED(fusion_rule_mgr_ptr_ = std::make_shared<FusionRuleManager>(ops_kernel_info_store_ptr_),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (fusion_rule_mgr_ptr_->Initialize(graph_optimizer_attr_.engineName) != SUCCESS) {
-    FE_LOGE("[GraphOpt][Init] RuleMngr initialize fail.");
+    FE_LOGE("[GraphOpt][Init] RuleMngr initialize failed.");
     return FAILED;
   }
 
@@ -215,7 +215,7 @@ Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
                      graph_optimizer_attr_.engineName, fusion_rule_mgr_ptr_),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (fusion_priority_mgr_ptr_->Initialize() != SUCCESS) {
-    FE_LOGE("[GraphOpt][Init] FusionPriorityMgr initialize Fail.");
+    FE_LOGE("[GraphOpt][Init] FusionPriorityMgr initialize failed.");
     return FAILED;
   }
 
@@ -224,7 +224,7 @@ Status FEGraphOptimizer::Initialize(const std::map<string, string>& options,
                                                                                 ops_kernel_info_store_ptr_),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (lx_fusion_optimizer_ptr_->Initialize() != SUCCESS) {
-    FE_LOGE("[GraphOpt][Init] LxFusionOptimizer initialize Fail.");
+    FE_LOGE("[GraphOpt][Init] LxFusionOptimizer initialize failed.");
     return FAILED;
   }
 
@@ -284,7 +284,7 @@ Status FEGraphOptimizer::Finalize() {
   }
 
   if ((ret1 != SUCCESS) || (ret2 != SUCCESS) || (ret3 != SUCCESS)) {
-    FE_LOGW("FE graph optimizer finalize not success!");
+    FE_LOGW("FE graph optimizer finalization failed!");
     return FAILED;
   }
 
@@ -309,13 +309,13 @@ Status FEGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
     op_setter_ptr_->SetOpImplMode(graph);
   }
   FE_TIMECOST_START(OptimizeOriginalGraph);
-  FE_LOGD("Begin to optimize original graph[%s], in engine[%s], node_size:%zu.", graph.GetName().c_str(),
+  FE_LOGD("Begin to optimize the original graph [%s] in engine [%s], with node size: %zu.", graph.GetName().c_str(),
           graph_optimizer_attr_.engineName.c_str(), graph.GetAllNodesSize());
 
   FE_TIMECOST_START(PruningPassFusion);
   Status ret = graph_fusion_ptr_->FusionPruningPass(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Pruning] Failed to run pruning pass fusion for graph[%s].", graph.GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][Pruning] Failed to execute pruning pass fusion for graph [%s].", graph.GetName().c_str());
     return ret;
   }
   FE_TIMECOST_END(PruningPassFusion, "FEGraphOptimizer::PruningPassFusion");
@@ -324,7 +324,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   ret = graph_fusion_ptr_->RunGraphFusionPassByType(kStageBeforeQuant, graph,
                                                     BUILT_IN_BEFORE_QUANT_OPTIMIZATION_GRAPH_PASS);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][BeforeQuant] Failed to run before-quant-opt-graph-fusion for graph[%s].",
+    REPORT_FE_ERROR("[GraphOpt][BeforeQuant] Failed to execute before-quant-opt-graph-fusion for graph [%s].",
                     graph.GetName().c_str());
     return ret;
   }
@@ -333,7 +333,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   FE_TIMECOST_START(OptimizeQuantGraph);
   ret = graph_fusion_ptr_->FusionQuantOp(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][OptQuant] Quant optimize failed, graph[%s]", graph.GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][OptQuant] Quant optimization failed for graph [%s]", graph.GetName().c_str());
     return ret;
   }
 
@@ -345,12 +345,12 @@ Status FEGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   }
   FeGraphUtils::DumpGraphAndOnnx(graph, "OptimizeQuantGraph_FeGraphFusionAfter");
 
-  FE_LOGI("Quant optimize successfully, graph[%s].", graph.GetName().c_str());
+  FE_LOGI("Quant optimization successful, graph [%s].", graph.GetName().c_str());
   FE_TIMECOST_END(OptimizeQuantGraph, "FEGraphOptimizer::OptimizeQuantGraph");
 
   ret = ops_kernel_info_store_ptr_->SetDynamicCustomOpStoreInfo(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][BeforeFusion]Failed to set dynamic custom op store info for graph %s. ErrNo is %u.",
+    REPORT_FE_ERROR("[GraphOpt][BeforeFusion] Failed to set dynamic custom op store info for graph %s. ErrNo: %u.",
                     graph.GetName().c_str(), ret);
     return ret;
   }
@@ -360,7 +360,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   ret = graph_fusion_ptr_->Fusion(graph);
 
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][AfterFusion]Failed to do graph fusion for graph %s. ErrNo is %u.",
+    REPORT_FE_ERROR("[GraphOpt][AfterFusion]Failed to perform graph fusion for graph %s. ErrNo: %u.",
                     graph.GetName().c_str(), ret);
     return ret;
   }
@@ -372,7 +372,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   ret = graph.TopologicalSorting();
 
   if (ret != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][AfterFusion]Failed to do topological sorting after graph fusion for graph %s.",
+    REPORT_FE_ERROR("[GraphOpt][AfterFusion] Failed to perform topological sorting after graph fusion for graph %s.",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -416,20 +416,20 @@ Status FEGraphOptimizer::InsertTransNodesForAllGraph(ge::ComputeGraph& graph,
   FE_MAKE_SHARED(trans_node_mgr_ptr = std::make_shared<TransNodeManager>(ops_kernel_info_store_ptr_),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (trans_node_mgr_ptr->Initialize() != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Trans][Init] Failed to init transNodeMgrPtr for graph %s.", graph.GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][Trans][Init] Failed to initialize transNodeMgrPtr for graph %s.", graph.GetName().c_str());
     return FAILED;
   }
 
   ret = trans_node_mgr_ptr->InsertAndMergeTransNodes(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Trans][Insert] Failed to insert format and dtype transfer op for graph %s.",
+    REPORT_FE_ERROR("[GraphOpt][Trans][Insert] Failed to insert format and dtype transformation operation for graph %s.",
                     graph.GetName().c_str());
     return ret;
   }
 
   FeGraphUtils::DumpGraphAndOnnx(graph, "OptimizeOriginalGraph_FeInsertTransNodeAfter");
 
-  FE_LOGI("Insert format and dtype transfer op to original graph successfully, graph[%s].", graph.GetName().c_str());
+  FE_LOGI("Successfully inserted format and dtype transfer operation into the original graph, graph[%s].", graph.GetName().c_str());
 
   for (auto& subgraph : graph.GetAllSubgraphs()) {
     ret = trans_node_mgr_ptr->InsertAndMergeTransNodes(*(subgraph.get()));
@@ -439,14 +439,14 @@ Status FEGraphOptimizer::InsertTransNodesForAllGraph(ge::ComputeGraph& graph,
       return ret;
     }
     FeGraphUtils::DumpGraphAndOnnx(*(subgraph.get()), "OptimizeOriginalGraph_FeInsertTransNodeAfter_Subgraph");
-    FE_LOGI("Insert format and dtype transfer op to subgraph successfully, subgraph[%s].", subgraph->GetName().c_str());
+    FE_LOGI("Successfully inserted format and dtype transfer operation into subgraph, subgraph[%s].", subgraph->GetName().c_str());
   }
   return SUCCESS;
 }
 
 Status FEGraphOptimizer::GraphFusionBeforeTransnodesInsertion(ge::ComputeGraph& graph) const {
   if (graph_fusion_ptr_->SetContinuousDtypeForOutput(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][GraphFusion][SetContinuousDtype] Failed to set continuous dtype for graph:%s.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][GraphFusion][SetContinuousDtype] Failed to set continuous dtype for graph: %s.",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -454,7 +454,7 @@ Status FEGraphOptimizer::GraphFusionBeforeTransnodesInsertion(ge::ComputeGraph& 
   for (const auto& sub_graph : graph.GetAllSubgraphs()) {
     if (graph_fusion_ptr_->SetContinuousDtypeForOutput(*sub_graph) != SUCCESS) {
       REPORT_FE_ERROR(
-          "[GraphOptJdgInst][GraphFusion][SetContinuousDtype] Failed to set continuous dtype for sub graph:%s.",
+          "[GraphOptJdgInst][GraphFusion][SetContinuousDtype] Failed to set continuous dtype for sub-graph: %s.",
           sub_graph->GetName().c_str());
       return FAILED;
     }
@@ -474,7 +474,7 @@ Status FEGraphOptimizer::GraphFusionBeforeTransnodesInsertion(ge::ComputeGraph& 
 #define FGO_RUN_AND_DUMP_WITH_EVENT(need_dump, name, func, ...)                                              \
   do {                                                                                                       \
     if (IsProcessBlockedByFusionSwitchCfg(name)) {                                                           \
-      FE_LOGI("Process[%s] has been blocked by fusionSwitchCfg.", name);                                     \
+      FE_LOGI("Process [%s] has been blocked by FusionSwitchCfg.", name);                                     \
     } else {                                                                                                 \
       if (need_dump) {                                                                                       \
         FE_RUN_AND_DUMP(FEGraphOptimizer, "OptimizeOriginalGraph_" name "After", func, __VA_ARGS__);         \
@@ -489,7 +489,7 @@ bool FEGraphOptimizer::IsProcessBlockedByFusionSwitchCfg(const std::string &proc
   std::string build_inner_model = kStrTrue;
   ge::graphStatus status = ge::GetContext().GetOption("ge.build_inner_model", build_inner_model);
   if (status != ge::GRAPH_SUCCESS || build_inner_model == kStrTrue) {
-    FE_LOGD("Get build_inner_model is %s, status is %u.", build_inner_model.c_str(), status);
+    FE_LOGD("Get build_inner_model value is %s, status: %u.", build_inner_model.c_str(), status);
     return false;
   }
 
@@ -520,7 +520,7 @@ Status FEGraphOptimizer::HeavyFormatPropagate(ge::ComputeGraph &graph,
         break;
       }
     }
-    FE_LOGI("O1 level quant scene flag is [%d].", is_quant_scene);
+    FE_LOGI("The O1 level quantization scene flag is [%d].", is_quant_scene);
     if (!is_quant_scene) {
       return SUCCESS;
     }
@@ -538,14 +538,14 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
   FE_MAKE_SHARED(reflection_builder_ptr = std::make_shared<ge::RefRelations>(),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   ops_kernel_info_store_ptr_->SetCheckSupportedStaticFlag(false);
-  FE_LOGD("Begin to judge insert graph[%s], in engine[%s].", graph.GetName().c_str(),
+  FE_LOGD("Begin to judge the insertion of graph [%s] in engine [%s].", graph.GetName().c_str(),
           graph_optimizer_attr_.engineName.c_str());
 
   FE_MAKE_SHARED(op_format_dtype_judge_ptr = std::make_shared<OpFormatDtypeJudge>(
                      graph_optimizer_attr_.engineName, reflection_builder_ptr),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (op_format_dtype_judge_ptr->Initialize() != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][Init] Failed to initialize op_format_dtype_judge_ptr for graph[%s].",
+    REPORT_FE_ERROR("[GraphOptJdgInst][Init] Failed to initialize op_format_dtype_judge_ptr for graph [%s].",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -563,7 +563,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
   (void)reflection_builder_ptr->Clear();
   auto status = reflection_builder_ptr->BuildRefRelations(graph);
   if (status != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][BuildRef] Build reflection relations failed for main and subgraph %s.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][BuildRef] Failed to build reflection relations for main and subgraph %s.",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -618,7 +618,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph
 
   ret = graph_fusion_ptr_->RunGraphFusionPassByType(kStageJudgeInsert, graph, SECOND_ROUND_BUILT_IN_GRAPH_PASS);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgFmtInst][Run] Failed to run second round fusion for graph[%s].",
+    REPORT_FE_ERROR("[GraphOptJdgFmtInst][Run] Failed to execute the second round of fusion for graph [%s].",
                    graph.GetName().c_str());
     return ret;
   }
@@ -645,7 +645,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph
   // calculate the input and output size of op.
   ret = space_size_calculator_ptr_->CalculateAICoreRunningParams(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgFmtInst][Calculate] Calculate running parameters failed, graph [%s]",
+    REPORT_FE_ERROR("[GraphOptJdgFmtInst][Calculate] Failed to calculate running parameters for graph [%s]",
                     graph.GetName().c_str());
     return ret;
   }
@@ -659,11 +659,11 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph
     (void)InsertClipByValue(*sub_graph);
   }
   FE_CHECK(ConvertPartitionCalledOp(graph) != SUCCESS,
-           REPORT_FE_ERROR("[GraphOptJdgFmtInst][TrsFuncOp] trans fixpipe to func op failed, graph [%s]",
+           REPORT_FE_ERROR("[GraphOptJdgFmtInst][TrsFuncOp] Failed to convert fixpipe to func op in graph [%s]",
                            graph.GetName().c_str()), return FAILED);
 
   ClearUnknowShapeAttr(graph);
-  FE_LOGI("%s Graph[%s]: judging format and data type of op and inserting trans op successfully. The node size is %zu.",
+  FE_LOGI("%s Graph[%s]: Successfully judged the format and data type of the operation and inserted the transformation operation. The node size is %zu.",
           kStageJudgeInsert.c_str(), graph.GetName().c_str(), graph.GetAllNodesSize());
   FE_TIMECOST_END(OriginalGraphJudgeFormatInsert, "FEGraphOptimizer::OriginalGraphJudgeFormatInsert");
   ops_kernel_info_store_ptr_->SetCheckSupportedStaticFlag(true);
@@ -674,7 +674,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph
 }
 
 Status FEGraphOptimizer::OptimizeAfterStage1(ge::ComputeGraph &graph) {
-  FE_LOGD("Begin to optimize graph[%s] after stage1.", graph.GetName().c_str());
+  FE_LOGD("Begin optimizing graph [%s] after stage 1.", graph.GetName().c_str());
   FE_CHECK_NOTNULL(graph_fusion_ptr_);
   Status status = graph_fusion_ptr_->RunGraphFusionPassByType(kStageAfterOptimizeStage1, graph,
                                                               BUILT_IN_AFTER_OPTIMIZE_STAGE1);
@@ -688,7 +688,7 @@ Status FEGraphOptimizer::OptimizeAfterStage1(ge::ComputeGraph &graph) {
 
 Status FEGraphOptimizer::ShapeAndValueGeneralize(ge::ComputeGraph &graph) const {
   if (!IsFuzzBuild() && !IsShapeGeneralizedMode()) {
-    FE_LOGD("[GraphOpt][Prepare][Generalize] No Need to generalize the current graph[%s].", graph.GetName().c_str());
+    FE_LOGD("[GraphOpt][Prepare][Generalize] No need to generalize the current graph [%s].", graph.GetName().c_str());
     return SUCCESS;
   }
   FE_LOGI("[GraphOpt][Prepare][Generalize] Begin to generalize graph[%s].", graph.GetName().c_str());
@@ -720,7 +720,7 @@ Status FEGraphOptimizer::OptimizeAfterGraphNormalization(const ge::ComputeGraphP
   }
   Status ret = optimize_utility_->MultiDimsProcess(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Prepare] Failed to run multi-dims-process for graph[%s].", graph->GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][Prepare] Failed to run multi-dimension process for graph [%s].", graph->GetName().c_str());
     return ret;
   }
   FE_LOGI("Optimize graph[%s] after multi dims successfully.", graph->GetName().c_str());
@@ -731,7 +731,7 @@ Status FEGraphOptimizer::OptimizeAfterGraphNormalization(const ge::ComputeGraphP
     return ret;
   }
 
-  FE_LOGI("Optimize graph[%s] after change const successfully.", graph->GetName().c_str());
+  FE_LOGI("Optimize graph [%s] successfully after changing constant.", graph->GetName().c_str());
   return SUCCESS;
 }
 
@@ -779,7 +779,7 @@ Status FEGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph& graph) {
   OpSetter::SetOpDebugAttr(graph);
   OpSetter::SetQuantDumpableAttr(graph);
   if (ShapeAndValueGeneralize(graph) != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare] Graph[%s]: fail to generalize the graph.", graph.GetName().c_str());
+    FE_LOGW("[GraphOpt][Prepare] Graph[%s]: failed to generalize the graph.", graph.GetName().c_str());
   }
 
   FE_TIMECOST_START(OptimizeTagNoConstFoldingGraph);
@@ -787,7 +787,7 @@ Status FEGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph& graph) {
   Status ret = graph_fusion_ptr_->RunGraphFusionPassByType(kStagePrepare, graph,
                                                            BUILT_IN_TF_TAG_NO_CONST_FODING_GRAPH_PASS);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Prepare] Failed to tag no const folding for graph %s", graph.GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][Prepare] Failed to apply no constant folding tag to graph %s", graph.GetName().c_str());
     return ret;
   }
 
@@ -801,16 +801,16 @@ Status FEGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph& graph) {
   FE_TIMECOST_END(OptimizeTagNoConstFoldingGraph, "FEGraphOptimizer::OptimizeTagNoConstFoldingGraph");
   FeGraphUtils::DumpGraphAndOnnx(graph, "OptimizeGraph_TagNoConstFoldingAfter");
   FeGraphUtils::DumpSubGraphAndOnnx(graph, "OptimizeGraph_TagNoConstFoldingAfter_Subgraph");
-  FE_LOGI("Optimize tag no const folding graph[%s] success.", graph.GetName().c_str());
+  FE_LOGI("Optimize tag: no const folding for graph [%s] succeeded.", graph.GetName().c_str());
   return SUCCESS;
 }
 
 Status FEGraphOptimizer::ConvertPartitionCalledOp(ge::ComputeGraph& graph) {
   std::shared_ptr<fe::GraphComm> graph_comm_ptr = nullptr;
   FE_MAKE_SHARED(graph_comm_ptr = std::make_shared<fe::GraphComm>(AI_CORE_NAME, fe_lock_ptr_), return FAILED);
-  FE_CHECK(graph_comm_ptr == nullptr, FE_LOGE("graphCommPtr is nullptr."), return FAILED);
+  FE_CHECK(graph_comm_ptr == nullptr, FE_LOGE("graphCommPtr is null."), return FAILED);
   if (graph_comm_ptr->ConvertFixpipePartitionCalledOp(graph, PlatformUtils::Instance().GetFftsMode()) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][ConvertPartitionCalledOp] trans fixpipe to func op failed, graph [%s].",
+    REPORT_FE_ERROR("[GraphOptJdgInst][ConvertPartitionCalledOp] Failed to transform fixpipe to func op, graph [%s].",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -833,7 +833,7 @@ Status FEGraphOptimizer::CheckAndSetAtomicAttr(const ge::OpDescPtr &op_desc, boo
       (void)ge::AttrUtils::SetListInt(op_desc, ge::ATOMIC_ATTR_OUTPUT_INDEX, output_index);
       atomic_node_flag = true;
     }
-    FE_LOGD("Finish set tbe op [%s] output_index atomic info.", op_desc->GetName().c_str());
+    FE_LOGD("Finish setting tbe op [%s] output_index atomic info.", op_desc->GetName().c_str());
   }
   // process with workspace info
   std::vector<int64_t> tmp_workspace_index;
@@ -855,14 +855,14 @@ Status FEGraphOptimizer::CheckAndSetAtomicAttr(const ge::OpDescPtr &op_desc, boo
       }
       sub_node_workspace_info.insert(std::make_pair(op_desc->GetName(), workspace_info));
       if (!op_desc->SetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, sub_node_workspace_info)) {
-        REPORT_FE_ERROR("[GraphOpt][SetAttr][SetExtAttr] Set op [%s] workspace atomic info failed!",
+        REPORT_FE_ERROR("[GraphOpt][SetAttr][SetExtAttr] Failed to set op [%s] workspace atomic info!",
                         op_desc->GetName().c_str());
         return fe::FAILED;
       }
-      FE_LOGD("Finish set tbe op [%s] workspace atomic info.", op_desc->GetName().c_str());
+      FE_LOGD("Finish setting tbe op [%s] workspace atomic info.", op_desc->GetName().c_str());
       atomic_node_flag = true;
     } else {
-      FE_LOGD("Op [%s] has no workspace atomic info.", op_desc->GetName().c_str());
+      FE_LOGD("Operation [%s] has no associated workspace atomic information.", op_desc->GetName().c_str());
     }
   }
   return fe::SUCCESS;
@@ -870,17 +870,17 @@ Status FEGraphOptimizer::CheckAndSetAtomicAttr(const ge::OpDescPtr &op_desc, boo
 
 Status FEGraphOptimizer::HandleCompressOp(const ge::ComputeGraph &graph) const {
   WEIGHCOMPRESSINNERFLAG enable_sparsity = JudgeIsSparsityFlag();
-  FE_LOGD("Handle compress before compile, enable sparsity is [%d].", static_cast<int32_t>(enable_sparsity));
+  FE_LOGD("Handle compression before compile. Enable sparsity: [%d]", static_cast<int32_t>(enable_sparsity));
   for (const ge::NodePtr &node : graph.GetDirectNode()) {
     if (kCubeCompressOpList.count(node->GetType()) == 0) {
       continue;
     }
-    FE_LOGD("Try to link anchor for compress index input of node[%s, %s].",
+    FE_LOGD("Trying to link anchor for compress index input of node [%s, %s].",
             node->GetName().c_str(), node->GetType().c_str());
     ge::InDataAnchorPtr compress_index_in_anchor = node->GetInDataAnchor(TENSOR_INDEX_COMPRESS_INDEX);
     FE_CHECK_NOTNULL(compress_index_in_anchor);
     if (compress_index_in_anchor->GetPeerOutAnchor() != nullptr) {
-      FE_LOGD("Compress index input has already been linked.");
+      FE_LOGD("Compress index input is already linked.");
       continue;
     }
 
@@ -889,17 +889,17 @@ Status FEGraphOptimizer::HandleCompressOp(const ge::ComputeGraph &graph) const {
     ge::OutDataAnchorPtr weight_peer_out_anchor = weight_in_anchor->GetPeerOutAnchor();
     if (weight_peer_out_anchor != nullptr) {
       if (ge::GraphUtils::AddEdge(weight_peer_out_anchor, compress_index_in_anchor) != ge::GRAPH_SUCCESS) {
-        REPORT_FE_ERROR("[SubGraphOpt][CmprsOp][AddEdge] Fail to add edge for node[%s, %s]'s compress index input.",
+        REPORT_FE_ERROR("[SubGraphOpt][CmprsOp][AddEdge] Failed to add edge for node [%s, %s]'s compress index input.",
                         node->GetName().c_str(), node->GetType().c_str());
         return FAILED;
       }
-      FE_LOGD("Compress index input of node[%s, %s] has been linked to weight node.",
+      FE_LOGD("Input compression for node [%s, %s] has been linked to the weight node.",
               node->GetName().c_str(), node->GetType().c_str());
     }
 
     if (enable_sparsity == WEIGHCOMPRESSINNERFLAG::FOUR_TO_TWO_FLAG) {
       if (RefreshConvShapeForSpasity(node->GetOpDesc()) != SUCCESS) {
-        REPORT_FE_ERROR("[SubGraphOpt][CmprsOp][AddEdge] Fail to refresh shape for node[%s, %s].",
+        REPORT_FE_ERROR("[SubGraphOpt][CmprsOp][AddEdge] Failed to refresh shape for node [%s, %s].",
                         node->GetName().c_str(), node->GetType().c_str());
         return FAILED;
       }
@@ -910,7 +910,7 @@ Status FEGraphOptimizer::HandleCompressOp(const ge::ComputeGraph &graph) const {
 
 Status FEGraphOptimizer::HandleAclnnOp(ge::ComputeGraph &graph) const {
   if (!FeGraphCommon::IsUnknownGraph(graph.shared_from_this())) {
-    FE_LOGD("Graph [%s] is not dynamic, no need proc.", graph.GetName().c_str());
+    FE_LOGD("Graph [%s] is not dynamic; no processing needed.", graph.GetName().c_str());
     return SUCCESS;
   }
   fe::PrecisionMode precision_mode = fe::PrecisionMode::ENUM_UNDEFINED;
@@ -960,11 +960,11 @@ Status FEGraphOptimizer::SplitOptimizer(ge::ComputeGraph& graph,
     FE_LOGD("split_optimizer to set FusionVirtualOp.");
     ret = split_n_optimizer_ptr_->SetFusionVirtualOp(graph);
     if (ret != SUCCESS) {
-      FE_LOGD("OptimizeOriginalGraphJudgeInsertSplit set fusion_virtual_op unsuccess, graph [%s].",
+      FE_LOGD("OptimizeOriginalGraphJudgeInsertSplit failed to set fusion_virtual_op, graph [%s].",
               graph.GetName().c_str());
       return ret;
     }
-    FE_LOGD("split_c_to_n_optimizer to set FusionVirtualOp.");
+    FE_LOGD("Using split_c_to_n_optimizer to configure FusionVirtualOp.");
     (void)split_c_to_n_optimizer_ptr_->SetFusionVirtualOp(graph);
   } else {
     FE_LOGD("Fusion virtual op set switch is off for graph %s, is_memory_discontinuous:%d.",
@@ -1091,7 +1091,7 @@ ge::NodePtr FEGraphOptimizer::CreateSalcarConst(ge::ComputeGraph& graph, const s
   const int32_t origin_element_num = 1;
   // this attr is used for constant_folding_pass, which set to fuse constant
   ge::AttrUtils::SetInt(tensor.MutableTensorDesc(), "origin_element_num", origin_element_num);
-  if (node == nullptr) { FE_LOGE("node is nullptr."); return nullptr; }
+  if (node == nullptr) { FE_LOGE("Node is a nullptr."); return nullptr; }
   ge::AttrUtils::SetTensor(node->GetOpDesc(), "value", tensor);
   return node;
 }
@@ -1116,7 +1116,7 @@ Status FEGraphOptimizer::CompileMemSetOp(ge::ComputeGraph& graph) const {
   ClearSameMemSet(graph);
   vector<ge::NodePtr> memset_node_vec;
   if (GetAndPreProcessForAtomicNodes(graph, memset_node_vec, memset_policy_str) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompileMemSetOp] Get memset node for graph[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompileMemSetOp] Failed to get memset node for graph [%s].",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -1138,7 +1138,7 @@ void FEGraphOptimizer::ClearSameMemSet(ge::ComputeGraph &graph) const {
       continue;
     }
     auto same_memset_nodes = slice_info_ptr->same_atomic_clean_nodes;
-    FE_LOGD("same_memset_nodes:%s, node:%s.", StringUtils::StrVecToString(same_memset_nodes).c_str(),
+    FE_LOGD("same_memset_nodes: %s, node: %s.", StringUtils::StrVecToString(same_memset_nodes).c_str(),
             node->GetName().c_str());
     if (same_memset_nodes_map.find(same_memset_nodes) == same_memset_nodes_map.end()) {
       same_memset_nodes_map[same_memset_nodes] = {node};
@@ -1174,7 +1174,7 @@ Status FEGraphOptimizer::GetAndPreProcessForAtomicNodes(ge::ComputeGraph& graph,
       FE_LOGD("[SubGraphOpt][PostProcess][CompileAtomic] Start to set atomic attr for op[%s].",
           node->GetName().c_str());
       if (CheckAndSetAtomicAttr(op_desc, atomic_node_flag) != fe::SUCCESS) {
-        FE_LOGW("[SubGraphOpt][PostProcess][CompileAtomic] Set tbe op[%s] atomic info not success.",
+        FE_LOGW("[SubGraphOpt][PostProcess][CompileAtomic] Setting TBE op [%s] atomic info failed.",
                 op_desc->GetName().c_str());
         return FAILED;
       }
@@ -1184,7 +1184,7 @@ Status FEGraphOptimizer::GetAndPreProcessForAtomicNodes(ge::ComputeGraph& graph,
 
     if (!UnknownShapeUtils::IsUnknownShapeOp(*(op_desc.get())) &&
         (memset_policy.compare(kAtomicCleanTogetherMode) == 0)) {
-      FE_LOGD("[SubGraphOpt][PostProcess][CompileAtomic] Op:%s is not unknown shape, turn to next one.",
+      FE_LOGD("[SubGraphOpt][PostProcess][CompileAtomic] Op:%s is not of unknown shape, moving to the next one.",
           node->GetName().c_str());
       continue;
     }
@@ -1210,7 +1210,7 @@ void FEGraphOptimizer::AllocMixResource(ge::ComputeGraph& graph) const {
       (void)ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_DISABLE_MIX_VECTOR_CORE, true);
       continue;
     }
-    FE_LOGD("%s Node[%s] is in %s graph flag.", core_type.c_str(), node->GetNamePtr(),
+    FE_LOGD("%s Node [%s] is in the %s graph flag state.", core_type.c_str(), node->GetNamePtr(),
             is_in_dyn_graph ? "dynamic" : "static");
     ge::AttrUtils::SetStr(node->GetOpDesc(), kGroupPolicy, kVectorGroup);
     ge::GeAttrValue::NAMED_ATTRS stream_attrs;
@@ -1229,14 +1229,14 @@ void FEGraphOptimizer::AllocMixResource(ge::ComputeGraph& graph) const {
 Status FEGraphOptimizer::PostProcessAfterCompilingOp(ge::ComputeGraph& graph,
                                                      const BufferFusionPtr& buffer_fusion_ptr) {
   if (WeightPrefetchUtils::HandleWeightPrefetch(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][WeightPrefetch]Handle weight prefetch failed.");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][WeightPrefetch] Failed to handle weight prefetch.");
     return FAILED;
   }
 
   FE_TIMECOST_START(FusionGraph);
   // create fused Graph, and merge matched sub-graphs into fusion ops
   if (buffer_fusion_ptr->BuildFusionGraph(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][BuildFusion] Build fusion graph failed, graph[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][BuildFusion] Failed to build fusion graph, graph[%s].",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -1244,23 +1244,23 @@ Status FEGraphOptimizer::PostProcessAfterCompilingOp(ge::ComputeGraph& graph,
 
   // calculate the input and output size of op.
   FE_CHECK(space_size_calculator_ptr_ == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][PostProcess][CalcuRunPara] The spaceSizeCalculatorPtr is null."),
+           REPORT_FE_ERROR("[GraphOpt][PostProcess][CalcuRunPara] The spaceSizeCalculatorPtr is null. Please check the initialization process."),
            return FAILED);
   Status ret = space_size_calculator_ptr_->CalculateRunningParams(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CalcuRunPara] Calculate running parameters failed, graph [%s]",
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CalcuRunPara] Failed to calculate running parameters for graph [%s]",
                     graph.GetName().c_str());
     return ret;
   }
   AllocMixResource(graph);
   if (OptimizeGraphForTiling(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][OptimizeGraphForTiling] Tiling failed, graph[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][OptimizeGraphForTiling] Tiling failed for graph [%s].",
                     graph.GetName().c_str());
     return FAILED;
   }
   // set atomic info to op
   if (CompileMemSetOp(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CompileMemSetOp] Compile atomic op failed, graph[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CompileMemSetOp] Compilation of atomic operation failed for graph [%s].",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -1312,7 +1312,7 @@ void FEGraphOptimizer::SetSkpScopeAttr(const std::vector<ge::NodePtr> &match_nod
       }
       (void)ScopeAllocator::SetSkpScopeAttr(match_node->GetOpDesc(), scope_id);
     }
-    FE_LOGD("Set skp scope id[%ld] for nodes[%s], and set no task flag for matched nodes except the first one.",
+    FE_LOGD("Set skp scope id [%ld] for nodes [%s], and set no task flag for all matched nodes except the first one.",
             scope_id, GetFusionNodesDescStr(match_nodes).c_str());
   }
 }
@@ -1350,7 +1350,7 @@ Status FEGraphOptimizer::GetOpCompiler(OpCompilerPtr& op_compiler) const {
     } else if (step_mode_value.empty()) {
       op_compiler = op_compiler_ptr_[static_cast<uint32_t>(OpCompilerIndex::BASELINE)];
     } else {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][GetCompiler] Step %s is invalid. Build mode is %s.",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][GetCompiler] Step %s is invalid in build mode %s.",
                       step_mode_value.c_str(), build_mode_value.c_str());
       return FAILED;
     }
@@ -1367,7 +1367,7 @@ Status FEGraphOptimizer::OptimizeFusedCompileOpAndCalcTensorSize(const OpCompile
   // compile tbe op
   Status ret = op_compiler->CompileOp(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][SubGraphOptAfterSlice][Compile] CompileOp failed, graph name = %s.",
+    REPORT_FE_ERROR("[SubGraphOpt][SubGraphOptAfterSlice][Compile] CompileOp failed for graph with name: %s.",
                     graph.GetName().c_str());
     return ret;
   }
@@ -1382,7 +1382,7 @@ Status FEGraphOptimizer::BufferFusionMatch(ge::ComputeGraph& graph,
   FE_TIMECOST_START(FusionMatch);
   // find sub-graphs that match UB fusion pattern
   if (buffer_fusion_ptr->MatchFusionPatternFromGraph(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionMatch] Fusion pattern match failed, graph[%s].", graph.GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][FusionMatch] Fusion pattern match failed for graph [%s].", graph.GetName().c_str());
     return FAILED;
   }
   FE_TIMECOST_END(FusionMatch, "FEGraphOptimizer::OptimizeFusedGraph.MatchFusionPattern");
@@ -1397,7 +1397,7 @@ Status FEGraphOptimizer::BufferFusionMatch(ge::ComputeGraph& graph,
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (fusion_priority_mgr_ptr_->GetFusionSwitchByName("AutomaticUbFusion", UB_FUSION)) {
     if (auto_buffer_fusion_ptr->Run(graph) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FusionMatch] Failed to do automatic buffer fusion for graph[%s].",
+      REPORT_FE_ERROR("[GraphOpt][FusionMatch] Failed to perform automatic buffer fusion for graph [%s].",
                       graph.GetName().c_str());
       return FAILED;
     }
@@ -1420,7 +1420,7 @@ Status FEGraphOptimizer::SubGraphCompile(ge::ComputeGraph& graph, const OpCompil
   if (!op_compiler->IsNeedPostProcess()) {
     std::string build_mode_value = FEContextUtils::GetBuildMode();
     std::string step_mode_value = FEContextUtils::GetBuildStep();
-    FE_LOGD("In build mode %s and build step %s, we do not need post process.", build_mode_value.c_str(),
+    FE_LOGD("In build mode %s and at build step %s, post processing is not required.", build_mode_value.c_str(),
             step_mode_value.c_str());
     return SUCCESS;
   }
@@ -1469,7 +1469,7 @@ Status FEGraphOptimizer::PrecompileAndUbMatch(ge::ComputeGraph& graph, GraphComm
 bool FEGraphOptimizer::CheckNeedSetSliceInfo(ge::ComputeGraph& graph) const {
   bool sgt_sliced = false;
   for (const auto &node : graph.GetDirectNode()) {
-    FE_CHECK(node == nullptr, FE_LOGE("node is nullptr."), return false);
+    FE_CHECK(node == nullptr, FE_LOGE("Node is a nullptr."), return false);
     if (!IsValidOp(node)) {
       continue;
     }
@@ -1477,7 +1477,7 @@ bool FEGraphOptimizer::CheckNeedSetSliceInfo(ge::ComputeGraph& graph) const {
     uint32_t thread_scope_id = 0xFFFFFFFF;
     (void)ge::AttrUtils::GetInt(op_desc_ptr, kThreadScopeId, thread_scope_id);
     if (thread_scope_id != 0xFFFFFFFF) {
-      FE_LOGD("Find op %s belongs to ffts-subgraph, no need to set slice info for current graph %s.",
+      FE_LOGD("Operation %s belongs to the ffts-subgraph; there is no need to set slice information for the current graph %s.",
               node->GetName().c_str(), graph.GetName().c_str());
       sgt_sliced = true;
     }
@@ -1487,16 +1487,16 @@ bool FEGraphOptimizer::CheckNeedSetSliceInfo(ge::ComputeGraph& graph) const {
                      PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS) && FEContextUtils::IsTrainMode();
   bool bres = !sgt_sliced && !no_need_lx;
   (void)ge::AttrUtils::SetBool(graph, kNeedSetSliceInfo, bres);
-  FE_LOGD("Set attr need_set_slice_info [%d] for current graph %s.",
+  FE_LOGD("Set attribute need_set_slice_info [%d] for current graph %s.",
           bres, graph.GetName().c_str());
   return bres;
 }
 
 Status FEGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
-  FE_LOGD("Begin to optimizing fused graph in engine[%s].", graph_optimizer_attr_.engineName.c_str());
+  FE_LOGD("Begin optimizing fused graph in engine [%s].", graph_optimizer_attr_.engineName.c_str());
   ge::TraceOwnerGuard guard(FE_MODULE_NAME, kStageFused, graph.GetName());
   if (!init_flag_) {
-    FE_LOGW("OptimizeFusedGraph is not allowed, initialize firstly.");
+    FE_LOGW("OptimizeFusedGraph is not allowed; initialize first.");
     return FAILED;
   }
   FE_TIMECOST_START(OptimizeFusedGraph);
@@ -1525,7 +1525,7 @@ Status FEGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
   if (ret != SUCCESS) {
     return ret;
   }
-  FE_LOGI("Optimizing fused graph:%s judge op successfully.", graph.GetName().c_str());
+  FE_LOGI("Optimizing fused graph: %s judge op succeeded.", graph.GetName().c_str());
 
   // set the op information
   FE_TIMECOST_START(SetOpInfo);
@@ -1543,7 +1543,7 @@ Status FEGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
   // handle compress op
   ret = HandleCompressOp(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusedGraph][InsCmprsOP] Fail to insert compress op for graph[%s].",
+    REPORT_FE_ERROR("[GraphOpt][FusedGraph][InsCmprsOP] Failed to insert compression operation for graph [%s].",
                     graph.GetName().c_str());
     return ret;
   }
@@ -1551,7 +1551,7 @@ Status FEGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
   // handle aclnn op
   ret = HandleAclnnOp(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusedGraph][InsCmprsOP] Fail to proc aclnn op for graph[%s].",
+    REPORT_FE_ERROR("[GraphOpt][FusedGraph][InsCmprsOP] Failed to process aclnn op for graph [%s].",
                     graph.GetName().c_str());
     return ret;
   }
@@ -1588,24 +1588,24 @@ Status FEGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
  *  @return  SUCCESS or FAILED
  */
 Status FEGraphOptimizer::OptimizeFusedGraphAfterGraphSlice(ge::ComputeGraph& graph) {
-  FE_LOGD("Begin to optimizing fused graph for second stage in engine [%s].", graph_optimizer_attr_.engineName.c_str());
+  FE_LOGD("Begin optimizing the fused graph for the second stage in engine [%s].", graph_optimizer_attr_.engineName.c_str());
   ge::TraceOwnerGuard guard(FE_MODULE_NAME, kStageAftFmtSlct, graph.GetName());
   FE_TIMECOST_START(OptimizeFusedGraphAfterGraphSlice);
   if (!init_flag_) {
-    FE_LOGW("OptimizeFusedGraphAfterGraphSlice is not allowed, initialize firstly.");
+    FE_LOGW("OptimizeFusedGraphAfterGraphSlice is not permitted; please initialize first.");
     return FAILED;
   }
   TraceHandleManager::Instance().AddSubGraphTraceHandle();
 
   std::string build_mode_value = FEContextUtils::GetBuildMode();
   std::string step_mode_value = FEContextUtils::GetBuildStep();
-  FE_LOGD("Optimizing fused graph second stage, build_mode is [%s] build_step is [%s].",
+  FE_LOGD("Optimizing fused graph in the second stage, build_mode is [%s], and build_step is [%s].",
           build_mode_value.c_str(), step_mode_value.c_str());
   Status ret;
   // handle compress op
   ret = HandleCompressOp(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][CompileAfterSlice][InsCmprss] Fail to insert compress op for graph[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][CompileAfterSlice][InsCmprss] Failed to insert compress op for graph [%s].",
                     graph.GetName().c_str());
     return ret;
   }
@@ -1621,7 +1621,7 @@ Status FEGraphOptimizer::OptimizeFusedGraphAfterGraphSlice(ge::ComputeGraph& gra
   FE_CHECK_NOTNULL(op_compiler_format_tune_ptr);
   ret = op_compiler_format_tune_ptr->UpdateTuneFormatByNodeAttr(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][CompileAfterSlice][FormatTune] Fail to update tuneformat by node attr for graph %s.",
+    REPORT_FE_ERROR("[SubGraphOpt][CompileAfterSlice][FormatTune] Failed to update tuneformat using node attributes for graph %s.",
                     graph.GetName().c_str());
     return ret;
   }
@@ -1659,7 +1659,7 @@ Status FEGraphOptimizer::OptimizeFusedGraphAfterGraphSlice(ge::ComputeGraph& gra
   ret = OptimizeFusedCompileOpAndCalcTensorSize(op_compiler, buffer_fusion_ptr, graph);
   if (ret != SUCCESS) {
     REPORT_FE_ERROR(
-        "[SubGraphOpt][CompileAfterSlice][FusComp] Fail to optimize fused-graph after UB match for graph[%s].",
+        "[SubGraphOpt][CompileAfterSlice][FusComp] Failed to optimize the fused graph after UB match for graph [%s].",
         graph.GetName().c_str());
     return ret;
   }
@@ -1682,10 +1682,10 @@ Status FEGraphOptimizer::OptimizeStreamGraph(ge::ComputeGraph& stream_graph, con
   // write fusion info to file
   string context_graph_id = "";
   FeGraphUtils::GetGraphIdFromAttr(stream_graph, context_graph_id);
-  FE_LOGD("Stream sessionId %lu graph_id %s.", context.sessionId, context_graph_id.c_str());
+  FE_LOGD("Stream session id %lu graph id %s.", context.sessionId, context_graph_id.c_str());
 
   if (!init_flag_) {
-    FE_LOGW("OptimizeStreamGraph is not allowed, initialize first is necessary.");
+    FE_LOGW("OptimizeStreamGraph is not allowed. Initialization must be performed first.");
     return FAILED;
   }
   int64_t stream_id = kInvalidStreamId;
@@ -1694,7 +1694,7 @@ Status FEGraphOptimizer::OptimizeStreamGraph(ge::ComputeGraph& stream_graph, con
     bool unknown_shape = true;
     if (ge::NodeUtils::GetNodeUnknownShapeStatus(*(node_ptr.get()), unknown_shape) == ge::GRAPH_SUCCESS) {
       if (unknown_shape) {
-        FE_LOGI("Optimize stream graph get unknown_shape node. name:%s", stream_graph.GetName().c_str());
+        FE_LOGI("Optimize stream graph encountered unknown_shape node: %s", stream_graph.GetName().c_str());
         return SUCCESS;
       }
     }
@@ -1709,7 +1709,7 @@ Status FEGraphOptimizer::OptimizeStreamGraph(ge::ComputeGraph& stream_graph, con
                                                 static_cast<uint64_t>(reinterpret_cast<uintptr_t>(context.dataMemBase)),
                                                 stream_id);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][OptStream][GetL2DataAlloc] GetL2DataAlloc failed, graph[%s].",
+    REPORT_FE_ERROR("[GraphOpt][OptStream][GetL2DataAlloc] GetL2DataAlloc failed for graph [%s].",
                     stream_graph.GetName().c_str());
     return ret;
   }
@@ -1761,13 +1761,13 @@ void FEGraphOptimizer::GenerateStreamCtrlMap(ge::ComputeGraph &graph, StreamCtrl
 
 Status FEGraphOptimizer::OptimizeStreamedWholeGraph(ge::ComputeGraph &graph) {
   if (!PlatformUtils::Instance().IsEnableL2CacheCmo()) {
-    FE_LOGI("FEGraphOptimizer not use cmo mode.");
+    FE_LOGI("FEGraphOptimizer does not use CMO mode.");
     return SUCCESS;
   }
 
   FE_LOGI("FEGraphOptimizer start optimize streamed whole graph.");
   if (!init_flag_) {
-    FE_LOGW("OptimizeStreamedWholeGraph is not allowed, initialize first is necessary.");
+    FE_LOGW("Initializing first is necessary as OptimizeStreamedWholeGraph is not allowed without it.");
     return FAILED;
   }
 
@@ -1791,7 +1791,7 @@ Status FEGraphOptimizer::GetAttributes(ge::GraphOptimizerAttribute& attrs) const
 Status FEGraphOptimizer::OptimizeWholeGraph(ge::ComputeGraph& graph) {
   std::string build_mode = FEContextUtils::GetBuildMode();
   if (build_mode != ge::BUILD_MODE_TUNING) {
-    FE_LOGD("Get build mode:%s, no need to restore ext_attr sub_node_workspace_info.",
+    FE_LOGD("Got build mode: %s, no need to restore ext_attr and sub_node_workspace_info.",
             build_mode.c_str());
     return SUCCESS;
   }
@@ -1815,7 +1815,7 @@ Status FEGraphOptimizer::OptimizeGraphForTiling(ge::ComputeGraph& graph) const {
   FE_TIMECOST_END(OptimizeGraphForTiling, "RecoverIrDefinitions");
   for (auto &node : graph.GetAllNodes()) {
     if (!IsStaticOrAutoFuseReuseBinaryOp(node)) {
-      FE_LOGD("Node:%s is not reuse op.", node->GetName().c_str());
+      FE_LOGD("Node %s is not a reusable operation.", node->GetName().c_str());
       continue;
     }
     if (TilingForOneNode(node) != SUCCESS) {
@@ -1842,7 +1842,7 @@ bool FEGraphOptimizer::CheckExportFusionResCond(ge::ComputeGraph &graph) const {
 Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
   if (PlatformUtils::Instance().IsEnableL2CacheCmo()) {
     ge::AttrUtils::SetBool(graph, "_op_need_multi_task", true);
-    FE_LOGI("[GraphOpt][Optimize] platform support cmo, set attr _op_need_multi_task to graph[%s].",
+    FE_LOGI("[GraphOpt][Optimize] Platform support CMO, set attribute _op_need_multi_task for graph[%s].",
             graph.GetName().c_str());
   }
 
@@ -1850,7 +1850,7 @@ Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
   bool need_set_virtual_op =
           fusion_priority_mgr_ptr_->GetFusionSwitchByName(kFusionVirtualOpSetSwitch, UB_FUSION);
   if (SplitOptimizer(graph, need_set_virtual_op) != SUCCESS) {
-    FE_LOGD("SplitOptimizer unsuccess, graph [%s].", graph.GetName().c_str());
+    FE_LOGD("SplitOptimizer unsuccessful, graph [%s].", graph.GetName().c_str());
     return FAILED;
   }
 
@@ -1919,7 +1919,7 @@ void FEGraphOptimizer::ConvertExtAttr2Json(const ge::ComputeGraph& graph, bool n
       }
     }
   } catch (const std::exception &e) {
-    FE_LOGW("Parse json str failed, message is %s, please check ExtAttr.", e.what());
+    FE_LOGW("Parsing JSON string failed, message is: %s, please check ExtAttr.", e.what());
   }
 }
 
@@ -1957,7 +1957,7 @@ void FEGraphOptimizer::ConvertJson2ExtAttr(const ge::ComputeGraph& graph) const 
       (void)op_desc_ptr->SetExtAttr(ge::ATTR_NAME_ORIGIN_OP_ATTRS_MAP, origin_op_attrs_map);
     }
   } catch (const std::exception &e) {
-    FE_LOGW("Parse json str failed, message is %s, please check ExtAttr.", e.what());
+    FE_LOGW("Parsing JSON string failed, message is: %s, please check ExtAttr.", e.what());
   }
 }
 
@@ -1971,7 +1971,7 @@ Status FEGraphOptimizer::OptimizeSubgraphOfPrecompiledOp(ge::ComputeGraph &graph
   FE_MAKE_SHARED(model_binary_compiler_ptr = std::make_shared<ModelBinaryCompiler>(),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (model_binary_compiler_ptr->UpdateNodeInfoInOmSubGraph(graph, lookup) != SUCCESS) {
-    REPORT_FE_ERROR("[OptimizeWholeGraph][ModelBinary] Failed to recover node info in om sub graph[%s].",
+    REPORT_FE_ERROR("[OptimizeWholeGraph][ModelBinary] Failed to recover node information in OM sub-graph [%s].",
                     graph.GetName().c_str());
     return FAILED;
   }

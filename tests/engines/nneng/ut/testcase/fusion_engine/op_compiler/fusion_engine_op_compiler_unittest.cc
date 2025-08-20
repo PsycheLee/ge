@@ -39,6 +39,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/op_desc/op_desc_cfg_box.h"
 #include "ge_graph_dsl/op_desc/op_desc_node_builder.h"
+#include "graph/operator_factory_impl.h"
 
 using namespace testing;
 using namespace fe;
@@ -167,6 +168,7 @@ protected:
               GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_custom_opinfo",
               GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_custom_opinfo",
               true,
+              true,
               true};
 
       vector<FEOpsStoreInfo> store_info;
@@ -186,11 +188,28 @@ protected:
       graph_ = CreateTestGraph();
       graph_cce_ = CreateCceGraph();
       graph_mix_ = CreateMixGraph();
+      RegisterOpCreator("Transpose", {"x", "perm"}, {"y"});
     }
 
     void TearDown()
     {
       te_task_map.clear();
+    }
+
+    static void RegisterOpCreator(const std::string &op_type,
+                                const std::vector<std::string> &input_names,
+                                const std::vector<std::string> &output_names) {
+      auto op_creator = [op_type, input_names, output_names](const std::string &name) -> Operator {
+        auto op_desc = make_shared<OpDesc>(name, op_type);
+        for (const auto &tensor_name : input_names) {
+          op_desc->AddInputDesc(tensor_name, {});
+        }
+        for (const auto &tensor_name : output_names) {
+          op_desc->AddOutputDesc(tensor_name, {});
+        }
+        return OpDescUtils::CreateOperatorFromOpDesc(op_desc);
+      };
+      OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator);
     }
 
     static NodePtr CreateCceNode(string name, GeTensorDescPtr tensor_desc_ptr, ComputeGraphPtr graph)
@@ -2879,7 +2898,7 @@ TEST_F(UTEST_fusion_engine_op_compiler, update_tuneformat_by_cann_kb_result_002)
   op_compiler_format_tune_ptr->engine_name_ = fe::AI_CORE_NAME;
   bool need_re_precompile = false;
   Status ret = op_compiler_format_tune_ptr->UpdateTuneFormatByCannKbResult(*graph, need_re_precompile);
-  const std::vector<std::string> nodes_type_vec = {"B", "TransposeD", "AA", "TransposeD", "B"};
+  const std::vector<std::string> nodes_type_vec = {"Const", "Const", "B", "Transpose", "AA", "Transpose", "B"};
   int index = 0;
   for (auto &node : graph->GetDirectNode()) {
     EXPECT_EQ(node->GetType(), nodes_type_vec.at(index));

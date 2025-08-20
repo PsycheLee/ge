@@ -319,7 +319,5 @@ const int32_t DHWNC_DIM_C = 4;
 
 const uint32_t NCHW_DIMENSION_NUM = 4;
 constexpr const char* kLocalMemorySize = "local_memory_size";
-
-const std::string kAscendCppOpType = "AscendCppBackend";
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_AICORE_UTIL_CONSTANTS_H_

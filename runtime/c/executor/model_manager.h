@@ -46,7 +46,7 @@ uint32_t GenerateModelId(void);
 void InitGeModelDescManager(void);
 void DeInitGeModelDescManager(void);
 Status AddModelDescRef(ModelDescRefObj *mdlDescRef);
-void DestoryModelDesc(GeModelDesc *modelDesc);
+void DestroyModelDesc(GeModelDesc *modelDesc);
 GeModelDesc *GetModelDescRef(uint32_t modelId);
 Status DelModelDescRef(uint32_t modelId);
 void ReleaseModelDescRef(GeModelDesc *modelDesc);

@@ -71,10 +71,10 @@ static void *ModelGetIoAddr(uint32_t in_nums, uint32_t out_nums,
 
 static Status ModelExecute(ExecHandleDesc *execDesc, bool sync, const InputData *input_data, OutputData *output_data,
                            GeModelDesc *mdlDesc) {
-  uint32_t sqid;
-  Status rtRet = (Status)rtStreamGetSqid((rtStream_t)execDesc->stream, &sqid);
+  uint32_t sqId;
+  Status rtRet = (Status)rtStreamGetSqid((rtStream_t)execDesc->stream, &sqId);
   if (rtRet != SUCCESS) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get sqid failed retCode=%d.", rtRet);
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get sqId failed ret[%d].", rtRet);
     return rtRet;
   }
 
@@ -91,7 +91,7 @@ static Status ModelExecute(ExecHandleDesc *execDesc, bool sync, const InputData 
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
   rtMdlExecute_t rtMdlExec = {0};
-  rtMdlExec.sqid = sqid;
+  rtMdlExec.sqid = sqId;
   rtMdlExec.vld = 1;
   rtMdlExec.taskProf = GetProfEnable();
   rtMdlExec.ioaSrcAddr = ioa_src_addr;

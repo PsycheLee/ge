@@ -108,7 +108,7 @@ bool JudgeUserQualified(int index, ge::NodePtr &first_trans, const ge::NodePtr &
    * And the perfect condition would be:
    * TransData(5HD->NCHW) ->TransData(NCHW->5HD) -> Cast(fp16->fp32, 5HD) */
   if (IsSuccessorTwoContinuousReformat(user)) {
-    FE_LOGD("User %d %s meet the TransData-Reformat-Reformat-TransData case.", index, user->GetName().c_str());
+    FE_LOGD("User %d %s encountered the TransData-Reformat-Reformat-TransData case.", index, user->GetName().c_str());
     return false;
   }
 
@@ -159,7 +159,7 @@ Status MergeTransData(ge::ComputeGraph &graph, const vector<ge::NodePtr> &trans_
   for (size_t i = 0; i < trans_list.size(); i++) {
     auto trans_node = trans_list[i];
     FE_CHECK_NOTNULL(trans_node);
-    FE_LOGD("Try to merge the first transdata node %s.", trans_node->GetName().c_str());
+    FE_LOGD("Attempting to merge the first transdata node: %s.", trans_node->GetName().c_str());
 
     auto trans_out_anchor = trans_list[i]->GetOutDataAnchor(0);
     FE_CHECK_NOTNULL(trans_out_anchor);
@@ -183,7 +183,7 @@ Status MergeTransData(ge::ComputeGraph &graph, const vector<ge::NodePtr> &trans_
     all_peer_in_anchors.emplace_back(peer_in_anchor);
     /* 2. unlink edge */
     if (ge::GraphUtils::RemoveEdge(trans_out_anchor, peer_in_anchor) != SUCCESS) {
-      FE_LOGW("Failed to remove edge from %s to its successor.", trans_node->GetName().c_str());
+      FE_LOGW("Failed to remove edge from %s to its successor node.", trans_node->GetName().c_str());
       return FAILED;
     }
     /* 3. Remove redundant TransData(only keep the first one). */
@@ -422,7 +422,7 @@ Status RelinkControlEdge(const ge::NodePtr &node_front,
  * If there is a out control edge on node1, after switching,
  * the out control edge should emit from node2. */
 Status SwitchTwoNode(ge::NodePtr node1, ge::NodePtr node2) {
-  FE_LOGD("Switch %s and %s.", node1->GetName().c_str(), node2->GetName().c_str());
+  FE_LOGD("Switch %s with %s.", node1->GetName().c_str(), node2->GetName().c_str());
   auto in_anchor_of_node1 = node1->GetInDataAnchor(0);
   FE_CHECK_NOTNULL(in_anchor_of_node1);
   auto peer_out_anchor_of_node1 = in_anchor_of_node1->GetPeerOutAnchor();
@@ -799,7 +799,7 @@ Status GraphFusion::FusionPruningPass(ge::ComputeGraph &graph) {
   for (const auto &sub_graph : graph.GetAllSubgraphs()) {
     Status in_ret = FusionEachPruningPass(*(sub_graph.get()));
     if (in_ret != SUCCESS) {
-      FE_LOGE("SubGraph[%s]: FusionPruningPass not success.", sub_graph->GetName().c_str());
+      FE_LOGE("SubGraph[%s]: FusionPruningPass did not succeed.", sub_graph->GetName().c_str());
       return in_ret;
     }
     FE_LOGI("SubGraph[%s]: FusionPruningPass success.", sub_graph->GetName().c_str());
@@ -824,7 +824,7 @@ Status GraphFusion::RunGraphFusionPassByType(const string &stage, ge::ComputeGra
   for (const auto &sub_graph : graph.GetAllSubgraphs()) {
     Status in_ret = RunBuiltInFusionByType(*(sub_graph.get()), type);
     if (in_ret != SUCCESS) {
-      REPORT_FE_ERROR("[%s][RunGraphFusion] SubGraph[%s]: Run graph fusion pass by type %s not success.",
+      REPORT_FE_ERROR("[%s][RunGraphFusion] SubGraph[%s]: Running graph fusion pass of type %s was unsuccessful.",
                       stage.c_str(), sub_graph->GetName().c_str(), pass_type_str.c_str());
       return in_ret;
     }
@@ -919,7 +919,7 @@ Status GraphFusion::FusionEachPruningPass(ge::ComputeGraph &graph) {
     string out_s = "GraphFusion::FusionEachPruningPass pass_name: " + pass_or_rule.name;
     FE_TIMECOST_END_LOGI(RunOnePassFusion, out_s.c_str());
     if (ret != SUCCESS) {
-      FE_LOGE("Pruning passs fusion run:%s for graph %s failed.", pass_or_rule.name.c_str(), graph.GetName().c_str());
+      FE_LOGE("Pruning passes fusion run: %s for graph %s failed.", pass_or_rule.name.c_str(), graph.GetName().c_str());
       return FAILED;
     }
   }
@@ -943,12 +943,12 @@ Status GraphFusion::SwitchTransDataAndCast(ge::ComputeGraph &graph,
         (void)FuseCastWhenTransDataInFront(graph, cast);
         /* 3.0 Switch cast and transdata pattern 0. */
         if (HandleTransDataInFront(transdata, cast) != SUCCESS) {
-          FE_LOGD("Switch %s and %s where transdata is in the front unsuccess.", transdata->GetName().c_str(),
+          FE_LOGD("Switch %s and %s where transdata is at the front was unsuccessful.", transdata->GetName().c_str(),
                   cast->GetName().c_str());
         } else {
           Status ret = ComputeTensorSize(cast, transdata);
           if (ret != SUCCESS) {
-            REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Fail to compute tensor size.");
+            REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Failed to compute tensor size.");
             return ret;
           }
         }
@@ -957,12 +957,12 @@ Status GraphFusion::SwitchTransDataAndCast(ge::ComputeGraph &graph,
         (void)FuseCastWhenTransDataAtTail(graph, cast);
         /* 3.1 Switch cast and transdata pattern 0. */
         if (HandleTransDataAtTail(transdata, cast) != SUCCESS) {
-          FE_LOGD("Switch %s and %s where transdata is at tail unsuccess.", transdata->GetName().c_str(),
+          FE_LOGD("Switch %s with %s. where transdata is at tail unsuccessful.", transdata->GetName().c_str(),
                   cast->GetName().c_str());
         } else {
           Status ret = ComputeTensorSize(cast, transdata);
           if (ret != SUCCESS) {
-            REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Fail to compute tensor size.");
+            REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Failed to compute tensor size.");
             return ret;
           }
         }
@@ -980,7 +980,7 @@ Status GraphFusion::ComputeTensorSize(ge::NodePtr &cast, ge::NodePtr &transdata)
     FE_CHECK_NOTNULL(op_desc_ptr);
     status = TensorSizeCalculator::CalculateOpTensorSize(cast);
     if (status != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Fail to calculate tensor size of op [%s, %s].",
+      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Failed to calculate the tensor size for operation [%s, %s].",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
       return status;
     }
@@ -990,7 +990,7 @@ Status GraphFusion::ComputeTensorSize(ge::NodePtr &cast, ge::NodePtr &transdata)
     FE_CHECK_NOTNULL(op_desc_ptr);
     status = TensorSizeCalculator::CalculateOpTensorSize(transdata);
     if (status != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Fail to calculate tensor size of op [%s, %s].",
+      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcRunPara] Failed to calculate the tensor size for operation [%s, %s].",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
       return status;
     }
@@ -1098,11 +1098,11 @@ Status GraphFusion::FusionQuantOpOfEachGraph(ge::ComputeGraph &graph) {
 void GraphFusion::ReportAfterCheckGraphCycle(const ge::ComputeGraph &graph,
                                              const FusionPassOrRule &pass_or_rule) const {
   if (pass_or_rule.method == RULE_METHOD) {
-    REPORT_FE_ERROR("[GraphOpt] Graph[%s] is cyclic. Fail to do topological sorting after graph fusion by relu %s.",
+    REPORT_FE_ERROR("[GraphOpt] Graph [%s] is cyclic; topological sorting failed after graph fusion with ReLU %s.",
                     graph.GetName().c_str(), pass_or_rule.name.c_str());
     FeGraphUtils::DumpGraphAndOnnx(graph, "RunOneRuleFusion_Graph_Cyclic");
   } else if (pass_or_rule.method == PASS_METHOD) {
-    REPORT_FE_ERROR("[GraphOpt] Graph %s is cyclic. Fail to do topological sorting after graph fusion by pass %s.",
+    REPORT_FE_ERROR("[GraphOpt] Graph %s is cyclic. Failed to do topological sorting after graph fusion by pass %s.",
                     graph.GetName().c_str(), pass_or_rule.name.c_str());
     FeGraphUtils::DumpGraphAndOnnx(graph, "RunOnePassFusion_Graph_Cyclic");
   } else {
@@ -1124,7 +1124,7 @@ Status GraphFusion::RunOneRuleFusion(ge::ComputeGraph &graph, const FusionPassOr
   }
   Status ret = fusion_rule_mgr_ptr_->RunGraphFusionRuleByType(graph, rule_type, pass_or_rule.name);
   if (ret != SUCCESS && ret != NOT_CHANGED) {
-    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] Run graph fusion rule failed, rule name:%s",
+    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] Failed to run graph fusion rule: %s",
                     pass_or_rule.name.c_str());
     return ret;
   }
@@ -1172,7 +1172,7 @@ Status GraphFusion::RunOnePassFusion(ge::ComputeGraph &graph, const FusionPassOr
   if (ret != SUCCESS && ret != NOT_CHANGED && ret != GRAPH_FUSION_CYCLE) {
     ErrorMessageDetail err_msg(EM_RUN_PASS_FAILED, {pass_or_rule.name, GetPassTypeString(pass_type)});
     ReportErrorMessage(err_msg);
-    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] Fail to run graph fusion pass[%s, %s]. Return value is %u.",
+    REPORT_FE_ERROR("[GraphOpt][FirstRoundFusion] Failed to run graph fusion pass [%s, %s]. Return value is %u.",
                     pass_or_rule.name.c_str(), GetPassTypeString(pass_type).c_str(), ret);
     return ret;
   } else if (ret == GRAPH_FUSION_CYCLE) {
@@ -1236,7 +1236,7 @@ Status GraphFusion::RunBuiltInFusionByType(ge::ComputeGraph &graph, GraphFusionP
         ErrorMessageDetail err_msg(EM_RUN_PASS_FAILED, {pass_or_rule.name, GetPassTypeString(pass_type)});
         ReportErrorMessage(err_msg);
         REPORT_FE_ERROR(
-            "[GraphOptJdgInst][RunGraphFusion][RunBuiltInFusion] Fail to run graph fusion pass[%s, %s].",
+            "[GraphOptJdgInst][RunGraphFusion][RunBuiltInFusion] Failed to run graph fusion pass [%s, %s].",
             pass_or_rule.name.c_str(), GetPassTypeString(pass_type).c_str());
         return ret;
       }

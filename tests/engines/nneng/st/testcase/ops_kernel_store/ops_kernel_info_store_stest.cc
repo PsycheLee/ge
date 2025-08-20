@@ -115,6 +115,12 @@ bool GetOpSpecificInfoStub(const TbeOpInfo &tbeOpInfo, std::string &opSpecificIn
   opSpecificInfo = json_str;
   return true;
 }
+
+bool GetOpSpecificInfoStub2(const TbeOpInfo &tbeOpInfo, std::string &opSpecificInfo) {
+  std::string json_str = R"({"_sgt_cube_vector_core_type": "AiCore", "promoteType": "x1,x2", "tileFwkOp": "true"})";
+  opSpecificInfo = json_str;
+  return true;
+}
 }
 
 class OptimizeUtilityStubST: public ge::OptimizeUtility {
@@ -1147,6 +1153,20 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, feed_promote_info){
   std::string promote_str;
   tbe_adapter_ptr_->GetDynamicPromoteType(test_node_2, op_kernel_info_ptr, promote_str);
   EXPECT_EQ(promote_str, "x1,x2");
+  EXPECT_EQ(tbe_adapter_ptr_->IsNeedSkipOpJudge(test_node_2, op_kernel_info_ptr), false);
+
+  ge::OpDescPtr op_desc_ptr_3 = make_shared<ge::OpDesc>("mul_3", "Mul_Dynamic");
+  op_desc_ptr_3->AddInputDesc("x1", tensor_desc);
+  op_desc_ptr_3->AddInputDesc("x2", tensor_desc1);
+  op_desc_ptr_3->AddOutputDesc("y", tensor_desc);
+  ge::NodePtr test_node_3 = graph->AddNode(op_desc_ptr_3);
+  tbe_adapter_ptr_->GetOpSpecificInfo = GetOpSpecificInfoStub2;
+  OpKernelInfoPtr op_kernel_info_ptr_3=
+      OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType("tbe-custom", "Mul_Dynamic");
+  SupportedFormatAndDtype info_3(op_kernel_info_ptr_3, "");
+  EXPECT_EQ(tbe_adapter_ptr_->IsNeedSkipOpJudge(test_node_3, op_kernel_info_ptr), true);
+  tbe_adapter_ptr_->GetOpSpecificInfo = GetOpSpecificInfoStub;
+  EXPECT_EQ(tbe_adapter_ptr_->IsNeedSkipOpJudge(test_node_3, op_kernel_info_ptr), true);
 }
 
 TEST_F(STEST_OP_KERNEL_INFO_STORE, finalize_succ){
@@ -3197,4 +3217,75 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, test_set_op_impl_switch)
   t.SetOpImplSwitch(node->GetOpDesc(), info);
   (void)ge::AttrUtils::GetStr(op_desc_ptr_t, kAttrOpImplSwitchValue, op_impl_switch);
   EXPECT_EQ(op_impl_switch, "has_set");
+}
+
+TEST_F(STEST_OP_KERNEL_INFO_STORE, test_set_op_custom_op_file_path)
+{
+  shared_ptr<ge::OpDesc> op_desc_ptr_t = make_shared<ge::OpDesc>("test", "AscBackend");
+  shared_ptr<ge::GeTensorDesc> input0_desc_ptr = make_shared<ge::GeTensorDesc>();
+  shared_ptr<ge::GeTensorDesc> output0_desc_ptr = make_shared<ge::GeTensorDesc>();
+
+  ge::DataType set_dtype = ge::DT_BOOL;
+  ge::Format set_format = ge::FORMAT_NCHW;
+  std::vector<int64_t> shape_vec{4, 16, 100, 100};
+  ge::GeShape shape_desc = GeShape(shape_vec);
+
+  input0_desc_ptr->SetDataType(set_dtype);
+  input0_desc_ptr->SetFormat(set_format);
+  input0_desc_ptr->SetShape(shape_desc);
+  input0_desc_ptr->SetOriginDataType(set_dtype);
+  input0_desc_ptr->SetOriginFormat(set_format);
+  input0_desc_ptr->SetOriginShape(shape_desc);
+  op_desc_ptr_t->AddInputDesc("x", input0_desc_ptr->Clone());
+
+  output0_desc_ptr->SetDataType(set_dtype);
+  output0_desc_ptr->SetFormat(set_format);
+  output0_desc_ptr->SetShape(shape_desc);
+  output0_desc_ptr->SetOriginDataType(set_dtype);
+  output0_desc_ptr->SetOriginFormat(set_format);
+  output0_desc_ptr->SetOriginShape(shape_desc);
+  op_desc_ptr_t->AddOutputDesc("y", output0_desc_ptr->Clone());
+
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
+  auto node = graph->AddNode(op_desc_ptr_t);
+  FEOpsStoreInfo ops_store;
+  ops_store.fe_ops_store_name = "tbe-custom";
+  ops_store.is_custom_store = true;
+  ops_store.cfg_file_path = "/home/jenkins/Ascend/ascend-toolkit/latest/opp_vendors/customize/op_impl/ai_core/tbe/config/ascend910";
+  shared_ptr<FEOpsKernelInfoStore> fe_ops_kernel_info_store_ptr = make_shared<FEOpsKernelInfoStore>();
+  fe_ops_kernel_info_store_ptr->GetAndSetCustomOpFilePath(node, ops_store);
+  std::string custom_op_file_path;
+  (void)ge::AttrUtils::GetStr(node->GetOpDesc(), CUSTOM_OP_FILE_PATH, custom_op_file_path);
+  EXPECT_EQ(custom_op_file_path, "/home/jenkins/Ascend/ascend-toolkit/latest/opp_vendors/customize");
+  fe_ops_kernel_info_store_ptr->GetAndSetCustomOpFilePath(node, ops_store);
+
+  (void)node->GetOpDesc()->DelAttr(CUSTOM_OP_FILE_PATH);
+  FEOpsStoreInfo ops_store1;
+  ops_store1.fe_ops_store_name = "tbe-custom1";
+  ops_store1.is_custom_store = true;
+  ops_store1.cfg_file_path = "/home/jenkins/Ascend/ascend-toolkit/latest/opp_vendors/customize";
+  fe_ops_kernel_info_store_ptr->GetAndSetCustomOpFilePath(node, ops_store1);
+  std::string custom_op_file_path1;
+  (void)ge::AttrUtils::GetStr(node->GetOpDesc(), CUSTOM_OP_FILE_PATH, custom_op_file_path1);
+  EXPECT_EQ(custom_op_file_path1, "");
+
+  (void)node->GetOpDesc()->DelAttr(CUSTOM_OP_FILE_PATH);
+  FEOpsStoreInfo ops_store2;
+  ops_store2.fe_ops_store_name = "tbe-custom1";
+  ops_store2.is_custom_store = true;
+  ops_store2.cfg_file_path = "/home/jenkins/Ascend/ascend-toolkit/latest/opp_vendors/customize/op_impl/ai_core/tbe/config/ascend910";
+  fe_ops_kernel_info_store_ptr->GetAndSetCustomOpFilePath(node, ops_store2);
+  std::string custom_op_file_path2;
+  (void)ge::AttrUtils::GetStr(node->GetOpDesc(), CUSTOM_OP_FILE_PATH, custom_op_file_path2);
+  EXPECT_EQ(custom_op_file_path2, "/home/jenkins/Ascend/ascend-toolkit/latest/opp_vendors/customize");
+
+  (void)node->GetOpDesc()->DelAttr(CUSTOM_OP_FILE_PATH);
+  FEOpsStoreInfo ops_store3;
+  ops_store3.fe_ops_store_name = "tbe-builtin";
+  ops_store3.is_custom_store = false;
+  ops_store3.cfg_file_path = "/home/jenkins/Ascend/ascend-toolkit/latest/opp_vendors/customize/op_impl/ai_core/tbe/config/ascend910";
+  fe_ops_kernel_info_store_ptr->GetAndSetCustomOpFilePath(node, ops_store3);
+  std::string custom_op_file_path3;
+  (void)ge::AttrUtils::GetStr(node->GetOpDesc(), CUSTOM_OP_FILE_PATH, custom_op_file_path3);
+  EXPECT_EQ(custom_op_file_path3, "");
 }

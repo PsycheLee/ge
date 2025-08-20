@@ -262,8 +262,6 @@ const std::string TRANSDATA = "TransData";
 
 const std::string TRANSDATARNN = "TransDataRNN";
 
-const std::string TRANSPOSE = "TransposeD";
-
 const std::string CAST = "Cast";
 
 const std::string ANN_DATA = "AnnData";

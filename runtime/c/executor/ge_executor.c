@@ -33,7 +33,7 @@ Status GeInitialize(void) {
   }
   InitGeModelDescManager();
   mmValueStore(&g_isInited, INIT_STATUS_INITIALIZED);
-  GELOGI("init ge executor over.");
+  GELOGI("init ge executor over");
   return SUCCESS;
 }
 
@@ -45,7 +45,7 @@ Status GeFinalize(void) {
   }
   DeInitGeModelDescManager();
   mmValueStore(&g_isInited, INIT_STATUS_UNINITIALIZED);
-  GELOGI("deinit ge executor over.");
+  GELOGI("deinit ge executor over");
   return SUCCESS;
 }
 
@@ -72,7 +72,7 @@ Status GeLoadModelFromData(uint32_t *modelId, const ModelData *data) {
   }
   const Status ret = LoadOfflineModelFromData(modelId, data);
   if (ret != SUCCESS) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[load][model] from data failed, modelId = %d", *modelId);
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[load][model] from data failed, modelId[%d]", *modelId);
     return ret;
   }
   return SUCCESS;
@@ -86,12 +86,12 @@ Status GetMemAndWeightSize(const char *fileName, size_t *workSize, size_t *weigh
   ModelData model = {0};
   Status ret = LoadDataFromFile(fileName, &model);
   if ((ret != SUCCESS) || (model.modelData == NULL)) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[load][data] from file failed. ret = %d", ret);
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[load][data] from file failed ret[%d]", ret);
     return ret;
   }
   ret = GetModelMemAndWeightSize(&model, workSize, weightSize);
   if (ret != SUCCESS) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get workspace and weight size failed. ret = %d", ret);
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get workspace and weight size failed ret[%d]", ret);
   }
   FreeModelData(&model);
   return ret;
@@ -104,12 +104,12 @@ Status GetPartitionSize(const char *fileName, GePartitionSize *mdlPartitionSize)
   ModelData modelData = {0};
   Status ret = LoadDataFromFile(fileName, &modelData);
   if (ret != SUCCESS) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "Load file[%s] failed, ret = [%u]", fileName, ret);
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "Load file[%s] failed ret[%u]", fileName, ret);
     return ret;
   }
   ret = GetModelPartitionSize(&modelData, mdlPartitionSize);
   if (ret != SUCCESS) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get workSize and partition sizes failed. ret = %u", ret);
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get workSize and partition sizes failed ret[%u]", ret);
   }
   FreeModelData(&modelData);
   return ret;
@@ -129,11 +129,11 @@ Status ExecModel(uint32_t modelId, ExecHandleDesc *execDesc, bool sync,
   }
   Status ret = ModelExecuteInner(modelId, execDesc, sync, inputData, outputData);
   if (ret != SUCCESS) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[model] exec failed, model_id:%u.", modelId);
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[model] exec failed, modelId[%u].", modelId);
     return ret;
   }
 
-  GELOGI("[model] exec success, sync is %d modelId:%u", sync, modelId);
+  GELOGI("[model] exec success, sync[%d], modelId[%u]", sync, modelId);
   return SUCCESS;
 }
 
@@ -153,7 +153,7 @@ Status GetModelDescInfoFromMem(const ModelData *modelData, ModelInOutInfo *info)
   }
   if (ret != SUCCESS) {
     DeInitModelInOutInfo(info);
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "parse model io partitoin failed.");
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "parse model io partition failed.");
     return ret;
   }
   return SUCCESS;
@@ -179,7 +179,7 @@ static Status ModelDescInfoDepthCopy(GeModelDesc *mdlDesc, bool isInput, ModelIn
     desc->size = innerDesc->size;
     desc->dataType = innerDesc->dataType;
     desc->format = innerDesc->format;
-    GELOGI("desc size[%zu] type[%d] format[%d].", desc->size, desc->dataType, desc->format);
+    GELOGI("desc size[%zu] type[%d] format[%d]", desc->size, desc->dataType, desc->format);
     if (innerDesc->name != NULL) {
       uint32_t len = (uint32_t)strlen(innerDesc->name) + 1;
       desc->name = (char *)mmMalloc(len);
@@ -202,7 +202,7 @@ static Status ModelDescInfoDepthCopy(GeModelDesc *mdlDesc, bool isInput, ModelIn
   if (ret != SUCCESS) {
     return ret;
   }
-  GELOGI("copy type[%d] Info success.", isInput);
+  GELOGI("copy type[%d] info success", isInput);
   return SUCCESS;
 }
 
@@ -212,11 +212,11 @@ Status GetModelDescInfo(uint32_t modelId, ModelInOutInfo *info) {
   }
   GeModelDesc *mdlDesc = GetModelDescRef(modelId);
   if (mdlDesc == NULL) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get model desc failed modeId[%u].", modelId);
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get modelDesc failed, modelId[%u]", modelId);
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   InitModelInOutInfo(info);
-  // process inoutInfo deep copy prevents unload model.
+  // process inOutInfo deep copy prevents unload model.
   Status ret = ModelDescInfoDepthCopy(mdlDesc, true, info);
   if (ret != SUCCESS) {
     DeInitModelInOutInfo(info);
@@ -231,11 +231,11 @@ Status GetModelDescInfo(uint32_t modelId, ModelInOutInfo *info) {
     return ret;
   }
   ReleaseModelDescRef(mdlDesc);
-  GELOGI("get model info success modeId[%u].", modelId);
+  GELOGI("get model info success, modelId[%u]", modelId);
   return SUCCESS;
 }
 
-void DestoryModelInOutInfo(ModelInOutInfo *info) {
+void DestroyModelInOutInfo(ModelInOutInfo *info) {
   DeInitVector(&info->input_desc);
   DeInitVector(&info->output_desc);
 }

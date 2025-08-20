@@ -13,7 +13,7 @@
 namespace ffts {
 Status RescopeUtils::SplitStaicFFTSSubGraphs(const ge::ComputeGraphPtr &graph,
                                              std::vector<std::vector<ge::NodePtr>> &static_groups) {
-  FFTS_CHECK(graph == nullptr, FFTS_LOGE("Static graph is nullptr"), return FAILED);
+  FFTS_CHECK(graph == nullptr, FFTS_LOGE("Static graph pointer is nullptr"), return FAILED);
   SubGraphUnion SubGraphUnion(graph);
   return SubGraphUnion.GetNodeGroups(static_groups);
 }

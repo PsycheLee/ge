@@ -84,6 +84,7 @@ FEOpsStoreInfo taskBuilderUnitTbeOpinfoAdapter  {
         GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
         "",
         false,
+        false,
         false
 };
 
@@ -278,12 +279,7 @@ protected:
 
     static RunContext CreateContext()
     {
-        rtStream_t stream = nullptr;
-
-        assert(rtStreamCreate(&stream, 0) == ACL_RT_SUCCESS);
-
         RunContext context;
-        context.stream = stream;
         context.dataMemSize = 100;
         context.dataMemBase = (uint8_t *) (intptr_t) 1000;
         context.weightMemSize = 200;

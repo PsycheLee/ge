@@ -62,7 +62,8 @@ class OpFormatDtypeJudge : public OpJudgeBase {
    * @param imply_type_str imply type
    * @return SUCCESS or FAIL
    */
-  Status SetDtypeByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str);
+  Status SetDtypeByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str,
+                                 const OpImplType &op_imply_type);
   Status SetFormatByJudgeResult(ge::NodePtr node_ptr, const std::string &imply_type_str);
 
   /**

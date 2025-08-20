@@ -23,6 +23,11 @@ class OpDtypeSelectionStrategyAllowFp32ToBf16 : public OpDtypeSeletionStrategyBa
       OpDtypeRiseMatcherPtr op_dtype_rise_matcher_ptr, OpDtypeReduceMatcherPtr op_dtype_reduce_matcher_ptr);
   ~OpDtypeSelectionStrategyAllowFp32ToBf16() override;
 
+  void ProcessReduceMatch(const vector<ge::DataType> &op_kernel_dtype_vec,
+                          const ge::DataType &origin_dtype,
+                          const SelectionBasicInfo &basic_info,
+                          ForbiddenDtype forbidden_dtype,
+                          Status &match_origin_dtype_res);
   /* In this mode we will match the dtype bf16 first. If the */
   Status Run(SelectionBasicInfo& basic_info, ForbiddenDtype forbidden_dtype) override;
 

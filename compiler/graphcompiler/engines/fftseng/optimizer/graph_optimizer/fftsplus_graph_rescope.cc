@@ -48,7 +48,7 @@ size_t FFTSGraphPartition::GetSizeNeglectUselessNodes(const std::vector<ge::Node
 }
 
 Status FFTSGraphPartition::StaticSplit(ge::ComputeGraphPtr &graph) {
-  FFTS_CHECK(graph == nullptr, FFTS_LOGW("Static graph is nullptr"), return FAILED);
+  FFTS_CHECK(graph == nullptr, FFTS_LOGW("Static graph pointer is nullptr"), return FAILED);
   std::string graph_name = graph->GetName();
   ge::ComputeGraphPtr clone_graph_ptr = RemoveUselessInputNodes(graph, graph_name);
   if (clone_graph_ptr == nullptr) {
@@ -78,7 +78,7 @@ Status FFTSGraphPartition::StaticSplit(ge::ComputeGraphPtr &graph) {
   for (const auto &iter : nodeMap_) {
     for (const auto &node : iter.second) {
       if (SetThreadInfo(node, iter.first) != SUCCESS) {
-        FFTS_LOGW("Node %s set thread slice map failed", node->GetName().c_str());
+        FFTS_LOGW("Setting thread slice map for node %s failed", node->GetName().c_str());
         return FAILED;
       }
     }
@@ -93,10 +93,10 @@ Status FFTSGraphPartition::ConstructNodeMap(const ge::ComputeGraphPtr &graph, co
   for (const auto &node : nodes) {
     auto oriNode = graph->FindNode(node->GetName());
     if (oriNode == nullptr) {
-      FFTS_LOGW("Node [%s] hasn't founded in graph [%s]", node->GetName().c_str(), graph->GetName().c_str());
+      FFTS_LOGW("Node [%s] has not been found in graph [%s].", node->GetName().c_str(), graph->GetName().c_str());
       return FAILED;
     }
-    FFTS_CHECK(oriNode->GetOpDesc() == nullptr, FFTS_LOGW("Node desc is nullptr"), return FAILED);
+    FFTS_CHECK(oriNode->GetOpDesc() == nullptr, FFTS_LOGW("Node description is nullptr"), return FAILED);
     const auto &depends = oriNode->GetOpDesc()->GetOpInferDepends();
     if (idx != 0 && !depends.empty()) {
       FFTS_LOGD("It is a second class op:%s", oriNode->GetName().c_str());
@@ -121,7 +121,7 @@ Status FFTSGraphPartition::SetThreadInfo(const ge::NodePtr &node, uint32_t threa
   FFTS_MAKE_SHARED(slice_info_ptr = std::make_shared<ThreadSliceMap>(fftsInfo), return FAILED);
   (void)op_desc_ptr->SetExtAttr(kAttrSgtStructInfo, slice_info_ptr);
 
-  FFTS_LOGD("Set node %s to FFTS+ subgraph id:%u.", node->GetName().c_str(), thread_id);
+  FFTS_LOGD("Set node '%s' to FFTS+ subgraph with id: %u.", node->GetName().c_str(), thread_id);
   (void)ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_THREAD_SCOPE_ID, thread_id);
   (void)ge::AttrUtils::SetBool(op_desc_ptr, kTypeFFTSPlus, true);
   (void)ge::AttrUtils::SetInt(op_desc_ptr, kThreadMode, false);
@@ -133,7 +133,7 @@ Status FFTSGraphPartition::SetThreadInfo(const ge::NodePtr &node, uint32_t threa
 
 ge::ComputeGraphPtr FFTSGraphPartition::RemoveUselessInputNodes(const ge::ComputeGraphPtr &graph,
                                                                 const std::string &graph_name) const {
-  FFTS_CHECK(graph == nullptr, FFTS_LOGW("Static graph is nullptr"), return nullptr);
+  FFTS_CHECK(graph == nullptr, FFTS_LOGW("Static graph pointer is nullptr"), return nullptr);
   ge::ComputeGraphPtr clone_graph_ptr;
 
    // clone graph
@@ -142,7 +142,7 @@ ge::ComputeGraphPtr FFTSGraphPartition::RemoveUselessInputNodes(const ge::Comput
   std::vector<ge::NodePtr> output_nodes;
   clone_graph_ptr = ge::GraphUtils::CloneGraph(graph, "", input_nodes, output_nodes);
   if (clone_graph_ptr == nullptr) {
-    FFTS_LOGW("Clone original compute graph %s failed!", graph_name.c_str());
+    FFTS_LOGW("Cloning the original compute graph %s failed!", graph_name.c_str());
     return nullptr;
   }
 

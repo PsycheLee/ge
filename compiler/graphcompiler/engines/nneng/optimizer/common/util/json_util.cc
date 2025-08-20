@@ -37,7 +37,7 @@ std::string RealPath(const std::string &path) {
   // pclint check，one param in stack can not exceed 1K bytes
   char *resoved_path = new(std::nothrow) char[PATH_MAX];
   if (resoved_path == nullptr) {
-    FE_LOGI("New resoved_path not success.");
+    FE_LOGI("New resoved_path not successfully.");
     return "";
   }
   (void)memset_s(resoved_path, PATH_MAX, 0, PATH_MAX);
@@ -91,7 +91,7 @@ Status ReadJsonFile(const std::string &file, nlohmann::json &json_obj) {
   std::ifstream if_stream(path);
   try {
     if (!if_stream.is_open()) {
-      FE_LOGW("Open %s failed, file is already open", file.c_str());
+      FE_LOGW("Failed to open %s, file is already opened.", file.c_str());
 
       LogOpenFileErrMsg(file);
       return FAILED;
@@ -100,7 +100,7 @@ Status ReadJsonFile(const std::string &file, nlohmann::json &json_obj) {
     if_stream >> json_obj;
     if_stream.close();
   } catch (const std::exception &e) {
-    FE_LOGW("Fail to convert file[%s] to Json. Exception message is %s", path.c_str(), e.what());
+    FE_LOGW("Failed to convert file[%s] to Json. Exception message is %s", path.c_str(), e.what());
     if_stream.close();
     return ILLEGAL_JSON;
   }
@@ -119,7 +119,7 @@ Status ReadJsonFileByLock(const std::string &file, nlohmann::json &json_obj) {
   std::ifstream if_stream(path);
   try {
     if (!if_stream.is_open()) {
-      FE_LOGW("Open %s failed, file is already open", file.c_str());
+      FE_LOGW("Failed to open %s, file is already opened.", file.c_str());
 
       LogOpenFileErrMsg(file);
       return FAILED;
@@ -148,7 +148,7 @@ Status ReadJsonFileByLock(const std::string &file, nlohmann::json &json_obj) {
     FE_LOGD("Release lock file(%s).", file.c_str());
     if_stream.close();
   } catch (const std::exception &e) {
-    FE_LOGW("Fail to convert file[%s] to Json. Message is %s", path.c_str(), e.what());
+    FE_LOGW("Failed to convert file [%s] to json. Message is %s", path.c_str(), e.what());
     if_stream.close();
 
     LogOpenFileErrMsg(file);

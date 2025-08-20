@@ -44,7 +44,7 @@ Status ConvDequantS16SliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusi
   // 2. set dequant(trible input) input split info
   InputSplitInfo dequant_x1_input_split_info;
   if (!dequant_x1_input_split_info.Initialize()) {
-    REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][MdfSliceInfo] dequant_x1_input_split_info initialize failed");
+    REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][MdfSliceInfo] dequant_x1_input_split_info initialization failed");
     return FAILED;
   }
   dequant_x1_input_split_info.SetIndex(input_size - FIRST_INDEX);

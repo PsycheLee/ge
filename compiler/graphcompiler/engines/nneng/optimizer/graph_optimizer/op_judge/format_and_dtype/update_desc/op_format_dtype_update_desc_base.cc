@@ -67,7 +67,7 @@ Status OpFormatDtypeUpdateDescBase::GetAndCheckSupportedDtype(const UpdateInfo& 
   if (format_dtype_querier_ptr_->GetSupportDataTypes(update_info.op_kernel_info_ptr,
                                                      update_info.input_or_output_info_ptr, update_info.node_ptr,
                                                      op_kernel_data_type_vec) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][GetChkSptDtype] Fail to get the support data_types for %s.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][GetChkSptDtype] Failed to get the support data_types for %s.",
                     op_name.c_str());
     return FAILED;
   }
@@ -117,13 +117,13 @@ Status OpFormatDtypeUpdateDescBase::GetFormatAndDtypeVec(const OpKernelInfoPtr& 
                                                          std::vector<ge::DataType>& op_kernel_data_type_vec) const {
   if (format_dtype_querier_ptr_->GetSupportFormats(op_kernel_info_ptr, input_or_output_info_ptr, node,
                                                    op_kernel_format_vec) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][GetFmtDtypeVec] Fail to get the support formats.");
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][GetFmtDtypeVec] Failed to get the support formats.");
     return FAILED;
   }
 
   if (format_dtype_querier_ptr_->GetSupportDataTypes(op_kernel_info_ptr, input_or_output_info_ptr, node,
                                                      op_kernel_data_type_vec) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][GetFmtDtypeVec] Fail to get the support data_types.");
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][GetFmtDtypeVec] Failed to get the support data_types.");
     return FAILED;
   }
   return SUCCESS;
@@ -140,7 +140,7 @@ Status OpFormatDtypeUpdateDescBase::UpdateFormat(const UpdateInfo& update_info) 
   Status ret = GetFormatAndDtypeVec(update_info.op_kernel_info_ptr, update_info.input_or_output_info_ptr,
                                     update_info.node_ptr, op_kernel_format_vec, op_kernel_data_type_vec);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdFmt] Node[%s]: fail to get supported formats of %s %u",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdFmt] Node[%s]: failed to obtain supported formats for %s %u",
                     op_name.c_str(), IS_INPUT_TO_STRING(update_info.is_input), update_info.index);
     return ret;
   }

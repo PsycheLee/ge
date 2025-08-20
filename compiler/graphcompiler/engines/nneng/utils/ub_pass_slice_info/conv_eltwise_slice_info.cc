@@ -27,7 +27,7 @@ Status ConvEltwiseSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_
     return FAILED;
   }
   elemwise_input_split_info.SetIndex(input_size - 1);
-  FE_LOGI("input size is %zu", input_size);
+  FE_LOGI("input size is %zu bytes", input_size);
   // elemwise(double input) can only split 0 axis
   std::vector<int64_t> axis = {0};
   elemwise_input_split_info.SetAxis(axis);
@@ -57,7 +57,7 @@ Status ConvEltwiseSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_
     }
   }
   if (fusion_node->GetInDataNodes().size() == 1 || has_placeholder_input || has_scalar_input) {
-    FE_LOGD("Node[%s] has single input or placeholder input, not need to modify slice info.",
+    FE_LOGD("Node [%s] has a single input or placeholder input; no need to modify slice info.",
             fusion_node->GetName().c_str());
   } else {
     for (auto &axis_split_map : axis_split_maps) {

@@ -34,7 +34,7 @@ FFTSMode GetPlatformFFTSMode() {
   auto ret = fe::PlatformInfoManager::Instance().GetPlatformInfos(soc_version, platform_infos,
                                                                   opti_compilation_infos);
   if (ret != SUCCESS) {
-    FFTS_LOGW("Fail to get platform info by soc version[%s].", soc_version.c_str());
+    FFTS_LOGW("Failed to retrieve platform information using SOC version [%s].", soc_version.c_str());
     return FFTSMode::FFTS_MODE_NO_FFTS;
   }
   string ffts_mode = "";
@@ -74,7 +74,7 @@ void LogErrorMessage(std::string error_code, const std::map<std::string, std::st
 
 std::string RealPath(const std::string &path) {
   if (path.empty()) {
-    FFTS_LOGI("path string is nullptr.");
+    FFTS_LOGI("The path string is a nullptr.");
     return "";
   }
   if (path.size() >= PATH_MAX) {
@@ -93,7 +93,7 @@ std::string RealPath(const std::string &path) {
   if (realpath(path.c_str(), resoved_path) != nullptr) {
     res = resoved_path;
   } else {
-    FFTS_LOGI("path %s is not exist.", path.c_str());
+    FFTS_LOGI("Path '%s' does not exist.", path.c_str());
   }
   return res;
 }
@@ -116,11 +116,11 @@ void DumpGraphAndOnnx(const ge::ComputeGraph &graph, const std::string &suffix) 
 
 bool HasPeerOutNode(const ge::NodePtr &node, const int &anchor_index, ge::NodePtr &peer_out_node) {
   auto in_anchor = node->GetInDataAnchor(anchor_index);
-  FFTS_CHECK(in_anchor == nullptr, FFTS_LOGD("In anchor is nullptr"), return false);
+  FFTS_CHECK(in_anchor == nullptr, FFTS_LOGD("The anchor is a nullptr"), return false);
   auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
-  FFTS_CHECK(peer_out_anchor == nullptr, FFTS_LOGD("In anchor peer out anchor is nullptr"), return false);
+  FFTS_CHECK(peer_out_anchor == nullptr, FFTS_LOGD("In anchor peer, out anchor is nullptr"), return false);
   peer_out_node = peer_out_anchor->GetOwnerNode();
-  FFTS_CHECK(peer_out_node == nullptr, FFTS_LOGD("Peer out anchor's out node is nullptr"), return false);
+  FFTS_CHECK(peer_out_node == nullptr, FFTS_LOGD("Peer's outgoing anchor node is null"), return false);
   return true;
 }
 
@@ -139,7 +139,7 @@ bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr) {
 
 bool IsSubGraphDataWithControlEdge(const ge::NodePtr &node, uint32_t recurise_cnt) {
   if (recurise_cnt == 0) {
-    FFTS_LOGI("Recurise cnt reduce to 0, not continue to process.");
+    FFTS_LOGI("Recursive count reduced to 0, will not continue processing.");
     return false;
   }
 
@@ -150,16 +150,16 @@ bool IsSubGraphDataWithControlEdge(const ge::NodePtr &node, uint32_t recurise_cn
 
   if (IsPhonyOp(op_desc_ptr) || op_desc_ptr->GetType() == CONSTANTOP || op_desc_ptr->GetType() == CONSTANT ||
       op_desc_ptr->GetType() == REFDATA) {
-    FFTS_LOGD("Op type:%s, name:%s, recurise_cnt is %u.", op_desc_ptr->GetType().c_str(),
+    FFTS_LOGD("Op type: %s, name: %s, recursive_cnt is %u.", op_desc_ptr->GetType().c_str(),
               op_desc_ptr->GetName().c_str(), recurise_cnt);
 
     for (const auto &in_node : node->GetInAllNodes()) {
-      FFTS_CHECK(in_node == nullptr, FFTS_LOGW("in_node is nullptr"), return false);
+      FFTS_CHECK(in_node == nullptr, FFTS_LOGW("in_node is null"), return false);
       auto in_node_desc = in_node->GetOpDesc();
       if (in_node_desc == nullptr) {
         return false;
       }
-      FFTS_LOGD("Get node type:%s, name:%s, in node type:%s, name:%s.", op_desc_ptr->GetType().c_str(),
+      FFTS_LOGD("Get node type: %s, name: %s, from node type: %s, name: %s.", op_desc_ptr->GetType().c_str(),
                 op_desc_ptr->GetName().c_str(), in_node_desc->GetType().c_str(), in_node_desc->GetName().c_str());
 
       bool res = IsSubGraphDataWithControlEdge(in_node, recurise_cnt - 1);
@@ -189,7 +189,7 @@ bool IsPhonyOp(const ge::OpDescPtr &op_desc_ptr) {
 Status IsNoEdge(const ge::NodePtr &parant_node, const ge::NodePtr &child_node) {
   for (auto &out_node : parant_node->GetOutAllNodes()) {
     if (out_node == child_node) {
-       FFTS_LOGD("out_node %s, child_node:%s.",
+       FFTS_LOGD("out_node: %s, child_node: %s.",
                  out_node->GetOpDesc()->GetName().c_str(), child_node->GetOpDesc()->GetName().c_str());
       return false;
     }
@@ -235,7 +235,7 @@ void IsNodeSpecificType(const std::unordered_set<string> &types,
     if (parent_node != nullptr) {
       node = parent_node;
       type = parent_node->GetType();
-      FFTS_LOGD("The parent node of place holder[%s] is [%s, %s].", name.c_str(),
+      FFTS_LOGD("The parent node of placeholder [%s] is [%s, %s].", name.c_str(),
                 parent_node->GetName().c_str(), parent_node->GetType().c_str());
       ge::NodePtr really_parent_node = parent_node;
       bool parent_node_invalid = (types.find(type) == types.end() &&
@@ -270,7 +270,7 @@ bool IsPeerOutWeight(ge::NodePtr &node, const int &anchor_index,
   std::string peer_out_node_type;
   bool has_other_node = HasPeerOutNode(node, anchor_index, peer_out_node);
   if (has_other_node) {
-    FFTS_LOGD("[IsPeerOutWeight]peer out node is %s.", peer_out_node->GetName().c_str());
+    FFTS_LOGD("[IsPeerOutWeight] Peer out node is %s.", peer_out_node->GetName().c_str());
        bool matched = false;
     IsNodeSpecificType(kWeightTypes, peer_out_node, matched);
     return matched;
@@ -295,7 +295,7 @@ void GenerateSameAtomicNodesMap(std::vector<ge::NodePtr> &graph_nodes,
                                 SameAtomicNodeMap &same_memset_nodes_map) {
   for (auto &node : graph_nodes) {
     ThreadSliceMapPtr slice_info_ptr = nullptr;
-    FFTS_CHECK(node == nullptr, FFTS_LOGW("node is nullptr"), return);
+    FFTS_CHECK(node == nullptr, FFTS_LOGW("node is null"), return);
     slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
     if (slice_info_ptr == nullptr) {
       continue;
@@ -314,7 +314,7 @@ void GenerateSameAtomicNodesMap(std::vector<ge::NodePtr> &graph_nodes,
 
 void SetBitOne(const uint32_t pos, uint32_t &bm) {
   if (pos > sizeof(uint32_t) * kOneByteBitNum) {
-    FFTS_LOGW("Set bit to position %u over uint32_t range.", pos);
+    FFTS_LOGW("Set bit at position %u within the uint32_t range.", pos);
   }
   bm |= static_cast<uint32_t>(0x1U << pos);
 }
@@ -383,7 +383,7 @@ void PrintNodeAttrExtNodes(const ge::NodePtr &node, std::string attrname) {
       PrintNode(attr_node);
     }
   } else {
-     FFTS_LOGD("Node has not dst attr nodes");
+     FFTS_LOGD("Node does not have dst attr nodes");
   }
   FFTS_LOGD("===============================printnodeattrext end=================================");
 }
@@ -431,7 +431,7 @@ bool IsRootGraphData(const std::string &op_node_type) {
 }
 
 void CalcAllTensorSize(const ge::NodePtr &node, int64_t &cache_size) {
-  FFTS_CHECK(node == nullptr || node->GetOpDesc() == nullptr, FFTS_LOGE("Node is nullptr!"), return);
+  FFTS_CHECK(node == nullptr || node->GetOpDesc() == nullptr, FFTS_LOGE("Node is null!"), return);
   ge::OpDescPtr node_desc = node->GetOpDesc();
 
   for (size_t i = 0; i < node_desc->GetAllInputsSize(); ++i) {

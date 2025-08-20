@@ -45,7 +45,7 @@ std::vector<uint32_t> ConstructMemoryTypes(const ge::NodePtr &node) {
       GELOGD("Peer node[%s] has no kFtfsMemoryPoolType attr, as first memory pool.", peer_node->GetName().c_str());
       input_mem_pool_types.emplace_back(0);
     }
-    GELOGD("Node[%s]'s input index[%zu] memory type[%u].",
+    GELOGD("Node[%s]'s input at index [%zu] with memory type [%u].",
            node->GetName().c_str(), input_mem_pool_types.size() - 1, *(input_mem_pool_types.rbegin()));
   }
   return input_mem_pool_types;
@@ -87,7 +87,7 @@ ge::Status CreateMemoryGuard(FFTSAllMemPara &all_mem_para) {
 
 bg::ValueHolderPtr CreateNodeMemParam(const ge::NodePtr &node, FFTSAllMemPara &all_mem_para, std::string key) {
   if (IsNoNeedCalcSize(node)) {
-    GELOGD("Node[%s] no need calculate size.", node->GetName().c_str());
+    GELOGD("Node[%s] does not need to calculate size.", node->GetName().c_str());
     return nullptr;
   }
   std::string para_key = key.empty() ? node->GetName() : key;
@@ -108,7 +108,7 @@ bg::ValueHolderPtr CreateNodeMemParam(const ge::NodePtr &node, FFTSAllMemPara &a
   CHECK_HOLDERS_ALL_OK_RET(ret, static_cast<size_t>(MemParaOutKey::kNUM), return nullptr);
   bg::ValueHolder::AddDependency(all_mem_para.mem_guarder, ret[static_cast<size_t>(MemParaOutKey::MEM_GUARD)]);
   ret[static_cast<size_t>(MemParaOutKey::MEM_GUARD)]->RefFrom(all_mem_para.mem_guarder);
-  GELOGD("Node[%s] create node mem param success.", node->GetNamePtr());
+  GELOGD("Node [%s] successfully created with memory parameters.", node->GetNamePtr());
   return ret[static_cast<size_t>(MemParaOutKey::NODE_PARA)];
 }
 
@@ -164,12 +164,12 @@ ge::Status LoweringGraphPostProc(const LowerResult *graph_result, const std::vec
   graph_res->order_holders.clear();
   graph_res->order_holders.emplace_back(task_ret[static_cast<size_t>(TaskProcKey::TASK_LAUNCH)]);
   for (const auto &free_ptr : free_vec) {
-    GELOGD("Free node:%s after launch.", bg::ValueHolderUtils::GetNodeNameBarePtr(free_ptr));
+    GELOGD("Available free nodes: %s after launch.", bg::ValueHolderUtils::GetNodeNameBarePtr(free_ptr));
     FE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(task_ret[static_cast<size_t>(TaskProcKey::TASK_LAUNCH)],
                                                            free_ptr));
   }
   for (const auto &alloc_ptr : alloc_vec) {
-    GELOGD("Alloc node:%s after launch.", bg::ValueHolderUtils::GetNodeNameBarePtr(alloc_ptr));
+    GELOGD("Alloc node %s after launch.", bg::ValueHolderUtils::GetNodeNameBarePtr(alloc_ptr));
     alloc_ptr->ReleaseAfter(task_ret[static_cast<size_t>(TaskProcKey::TASK_LAUNCH)]);
   }
   return ge::SUCCESS;
@@ -238,7 +238,7 @@ HyperStatus LoweringFFTSNode(const ge::NodePtr &node, const FFTSLowerInput &inpu
                              const FFTSNodeConverterRegistry::NodeConverter &func) {
   const auto *const_lower_result = node->GetOpDesc()->GetExtAttr<PlacedLoweringResult>(kLoweringResult);
   if (const_lower_result != nullptr) {
-    GELOGD("%s has lowering result, skip lowering.", node->GetName().c_str());
+    GELOGD("%s has a lowering result, skipping lowering.", node->GetName().c_str());
     return HyperStatus::Success();
   }
 
@@ -273,7 +273,7 @@ ge::Status LowingNodePostProc(const ge::NodePtr &sub_node, std::vector<bg::Value
   if (free_vec_ptr != nullptr) {
     for (const auto& free_ptr : *free_vec_ptr) {
       FE_ASSERT_NOTNULL(free_ptr);
-      GELOGD("Free node name:%s.", bg::ValueHolderUtils::GetNodeNameBarePtr(free_ptr));
+      GELOGD("Free node name: %s.", bg::ValueHolderUtils::GetNodeNameBarePtr(free_ptr));
       free_vec.emplace_back(free_ptr);
     }
   }
@@ -281,7 +281,7 @@ ge::Status LowingNodePostProc(const ge::NodePtr &sub_node, std::vector<bg::Value
   if (alloc_vec_ptr != nullptr) {
     for (const auto& alloc_ptr : *alloc_vec_ptr) {
       FE_ASSERT_NOTNULL(alloc_ptr);
-      GELOGD("Free node name:%s.", bg::ValueHolderUtils::GetNodeNameBarePtr(alloc_ptr));
+      GELOGD("Free node name: %s.", bg::ValueHolderUtils::GetNodeNameBarePtr(alloc_ptr));
       alloc_vec.emplace_back(alloc_ptr);
     }
   }

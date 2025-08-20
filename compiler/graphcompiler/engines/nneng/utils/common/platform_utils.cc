@@ -102,7 +102,7 @@ Status PlatformUtils::Initialize(const std::map<string, string> &options) {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
         {soc_version_, ge::SOC_VERSION, "soc_version is not initialized or empty"});
     ReportErrorMessage(err_msg);
-    FE_LOGE("The parameter ge.soc_version is not found in options or the value of ge.soc_version is empty.");
+    FE_LOGE("Parameter ge.soc_version is not present in options or has an empty value.");
     return FAILED;
   }
 
@@ -167,7 +167,7 @@ Status PlatformUtils::InitOptionalInfo(const std::map<std::string, std::string> 
                                        OptionalInfo &optional_info, OptionalInfos &optional_infos) const {
   optional_info.soc_version = soc_version_;
   optional_infos.SetSocVersion(soc_version_);
-  FE_LOGD("Soc version for platform's optional info is [%s].", soc_version_.c_str());
+  FE_LOGD("Soc version for platform's optional information is [%s].", soc_version_.c_str());
 
   // core type
   auto iter = options.find(ge::CORE_TYPE);
@@ -178,20 +178,20 @@ Status PlatformUtils::InitOptionalInfo(const std::map<std::string, std::string> 
       ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
           {iter->second, ge::CORE_TYPE, "Only support AiCore or VectorCore"});
       ReportErrorMessage(err_msg);
-      FE_LOGE("[PlatformUtils][Init] Param value[%s] of [%s] is invalid.",
+      FE_LOGE("[PlatformUtils][Init] Invalid param value [%s] for [%s].",
               iter->second.c_str(), ge::CORE_TYPE.c_str());
       return FAILED;
     }
     core_type = iter->second;
   }
-  FE_LOGD("Core type for platform's optional info is [%s].", core_type.c_str());
+  FE_LOGD("Core type for platform's optional info is set to [%s].", core_type.c_str());
   optional_info.core_type = core_type;
   optional_infos.SetCoreType(core_type);
 
   // l1_fusion_flag
   iter = options.find(ge::BUFFER_OPTIMIZE);
   std::string l1_flag_str = (iter != options.cend() && iter->second == L1_OPTIMIZE) ? kStrTrue : kStrFalse;
-  FE_LOGD("L1 fusion flag for platform's optional info is [%s].", l1_flag_str.c_str());
+  FE_LOGD("L1 fusion flag for platform's optional info is set to [%s].", l1_flag_str.c_str());
   optional_info.l1_fusion_flag = l1_flag_str;
   optional_infos.SetL1FusionFlag(l1_flag_str);
 
@@ -199,10 +199,10 @@ Status PlatformUtils::InitOptionalInfo(const std::map<std::string, std::string> 
   int32_t ai_core_cnt = 1;
   std::string ai_core_cnt_str;
   if (platform_infos.GetPlatformRes("SoCInfo", "ai_core_cnt", ai_core_cnt_str)) {
-    FE_LOGD("Ai core cnt in SoCInfo from platform is [%s].", ai_core_cnt_str.c_str());
+    FE_LOGD("Ai core count in SoCInfo from platform is [%s].", ai_core_cnt_str.c_str());
     ai_core_cnt = static_cast<int32_t>(std::atoi(ai_core_cnt_str.c_str()));
     if (ai_core_cnt <= 0) {
-      REPORT_FE_ERROR("Ai core cnt[%d] of soc version[%s] is invalid.", ai_core_cnt, soc_version_.c_str());
+      REPORT_FE_ERROR("Ai core count [%d] for soc version [%s] is invalid.", ai_core_cnt, soc_version_.c_str());
       return FAILED;
     }
   }
@@ -234,7 +234,7 @@ Status PlatformUtils::InitOptionalInfo(const std::map<std::string, std::string> 
                     ai_core_cnt);
     return FAILED;
   }
-  FE_LOGD("Ai core num for platform's optional info is [%d].", aicore_num);
+  FE_LOGD("AI core number for platform's optional info is [%d].", aicore_num);
   optional_info.ai_core_num = static_cast<uint32_t>(aicore_num);
   optional_infos.SetAICoreNum(static_cast<uint32_t>(aicore_num));
 
@@ -256,7 +256,7 @@ Status PlatformUtils::InitVirTypeList(PlatFormInfos &platform_infos) {
       return FAILED;
     }
     if (core_num <= 0) {
-      FE_LOGE("core_num[%d] from platform is invalid.", core_num);
+      FE_LOGE("core_num [%d] from the platform is invalid.", core_num);
       return FAILED;
     }
     vir_type_list_.push_back(static_cast<uint32_t>(core_num));
@@ -268,7 +268,7 @@ Status PlatformUtils::InitPlatformInfoParameters() {
   PlatFormInfos platform_infos;
   OptionalInfos optional_infos;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_infos) != SUCCESS) {
-    FE_LOGE("Platform of soc version[%s] is not found.", soc_version_.c_str());
+    FE_LOGE("SOC version [%s] platform not found.", soc_version_.c_str());
     return FAILED;
   }
 
@@ -282,7 +282,7 @@ Status PlatformUtils::InitPlatformInfoParameters() {
 
   // aic num
   ai_core_num_ = optional_infos.GetAICoreNum();
-  FE_LOGD("Ai core num of [%s] is [%u].", soc_version_.c_str(), ai_core_num_);
+  FE_LOGD("AI core count for [%s] is [%u].", soc_version_.c_str(), ai_core_num_);
 
   // init cfg item from platform
   for (const auto &item_pair : kPmItemParseFuncMap) {
@@ -308,7 +308,7 @@ int64_t PlatformUtils::ParseIsaArchVersion(PlatFormInfos &platform_infos) {
   FE_LOGD("Aic version is [%s].", aic_version_str.c_str());
   std::vector<string> aic_version_vec = StringUtils::Split(aic_version_str, "-");
   if (aic_version_vec.size() < kAicVersionSize) {
-    FE_LOGW("The aic version[%s] is invalid.", aic_version_str.c_str());
+    FE_LOGW("The AIC version [%s] is invalid.", aic_version_str.c_str());
     return static_cast<int64_t>(isa_arch_version);
   }
   int32_t aic_version = atoi(aic_version_vec[2].c_str());
@@ -316,7 +316,7 @@ int64_t PlatformUtils::ParseIsaArchVersion(PlatFormInfos &platform_infos) {
   if (iter_aic != kAicIsaArchVersionMap.end()) {
     isa_arch_version = iter_aic->second;
   }
-  FE_LOGI("Isa arch version is [%s].", GetIsaArchVersionStr(isa_arch_version).c_str());
+  FE_LOGI("ISA arch version is [%s].", GetIsaArchVersionStr(isa_arch_version).c_str());
   return static_cast<int64_t>(isa_arch_version);
 }
 
@@ -325,10 +325,10 @@ int64_t PlatformUtils::ParseSupportFixpipe(PlatFormInfos &platform_infos) {
   // is support fixpipe
   std::string is_support_fixpipe_str;
   if (platform_infos.GetPlatformRes("AICoreSpec", "support_fixpipe", is_support_fixpipe_str)) {
-    FE_LOGD("Parameter[support_fixpipe] of AICoreSpec from platform is [%s].", is_support_fixpipe_str.c_str());
+    FE_LOGD("Parameter [support_fixpipe] of AICoreSpec from the platform is [%s].", is_support_fixpipe_str.c_str());
     is_support_fixpipe = static_cast<bool>(std::atoi(is_support_fixpipe_str.c_str()));
   }
-  FE_LOGI("Is support fixpipe is [%d]", is_support_fixpipe);
+  FE_LOGI("Is support fixpipe: [%d]", is_support_fixpipe);
   return static_cast<int64_t>(is_support_fixpipe);
 }
 
@@ -344,7 +344,7 @@ int64_t PlatformUtils::ParseFixpipeSupportMultiOutput(PlatFormInfos &platform_in
       is_fixpipe_support_multi_output = false;
     }
   }
-  FE_LOGI("The flag of is_fixpipe_support_multi_output is [%d]", is_fixpipe_support_multi_output);
+  FE_LOGI("The flag for is_fixpipe_support_multi_output is set to [%d]", is_fixpipe_support_multi_output);
   return static_cast<int64_t>(is_fixpipe_support_multi_output);
 }
 
@@ -353,10 +353,10 @@ int64_t PlatformUtils::ParseContextSwitch(PlatFormInfos &platform_infos) {
   // is support context switch
   std::string context_switch_str;
   if (platform_infos.GetPlatformRes("SoCInfo", "context_switch", context_switch_str)) {
-    FE_LOGD("Context switch of AICoreSpec from platform is [%s].", context_switch_str.c_str());
+    FE_LOGD("Context switch of AICoreSpec from platform: %s.", context_switch_str.c_str());
     is_context_switch = static_cast<bool>(std::atoi(context_switch_str.c_str()));
   }
-  FE_LOGI("Is support context switch is [%d]", is_context_switch);
+  FE_LOGI("Is support context switch: [%d]", is_context_switch);
   return static_cast<int64_t>(is_context_switch);
 }
 
@@ -365,7 +365,7 @@ int64_t PlatformUtils::ParseDsaWorkspaceSize(PlatFormInfos &platform_infos) {
   // dsa workspace size
   std::string dsa_workspace_size_str;
   if (platform_infos.GetPlatformRes("DSARandom", "CounterWorkspaceSize", dsa_workspace_size_str)) {
-    FE_LOGD("Parameter[CounterWorkspaceSize] of DSARandom from platform is [%s].", dsa_workspace_size_str.c_str());
+    FE_LOGD("Parameter [CounterWorkspaceSize] of DSARandom from the platform is [%s].", dsa_workspace_size_str.c_str());
     dsa_workspace_size = std::strtoll(dsa_workspace_size_str.c_str(), nullptr, kDecimal);
   }
   FE_LOGI("Dsa workspace size is [%ld]", dsa_workspace_size);
@@ -393,7 +393,7 @@ int64_t PlatformUtils::ParseCubeVecState(PlatFormInfos &platform_infos) {
   // init cube vec state
   std::string cube_vec_state_str;
   if (platform_infos.GetPlatformRes(kCfgSocInfo, kCubeVecCombine, cube_vec_state_str)) {
-    FE_LOGD("Parameter[cube_vector_combine] is [%s]", cube_vec_state_str.c_str());
+    FE_LOGD("Parameter [cube_vector_combine] is set to [%s]", cube_vec_state_str.c_str());
     std::vector<std::string> cube_vec_states = StringUtils::Split(cube_vec_state_str, ',');
     if (!cube_vec_states.empty()) {
       if (std::find(cube_vec_states.begin(), cube_vec_states.end(), kCubeVecFuse) != cube_vec_states.end()) {
@@ -420,7 +420,7 @@ int64_t PlatformUtils::ParseCubeHighPrecison(PlatFormInfos &platform_infos) {
       enable_cube_high_precison = true;
     }
   }
-  FE_LOGI("Enable cube high precision is [%d].", enable_cube_high_precison);
+  FE_LOGI("Enable cube high precision is set to [%d].", enable_cube_high_precison);
   return static_cast<int64_t>(enable_cube_high_precison);
 }
 
@@ -437,7 +437,7 @@ int64_t PlatformUtils::ParseAllowHf32(PlatFormInfos &platform_infos) {
       allow_hf32 = true;
     }
   }
-  FE_LOGI("Enable allow hf32 is [%d].", allow_hf32);
+  FE_LOGI("Enable allow hf32 is set to [%d].", allow_hf32);
   return static_cast<int64_t>(allow_hf32);
 }
 
@@ -445,12 +445,12 @@ int64_t PlatformUtils::ParseL2Type(PlatFormInfos &platform_infos) {
   L2Type l2_type = L2Type::Cache;
   std::string l2_type_str;
   if (platform_infos.GetPlatformRes("SoCInfo", "l2_type", l2_type_str)) {
-    FE_LOGD("L2 type from platform is [%s].", l2_type_str.c_str());
+    FE_LOGD("L2 type from platform: %s.", l2_type_str.c_str());
     if (l2_type_str == "1") {
       l2_type = L2Type::Buff;
     }
   }
-  FE_LOGI("L2 type is [%ld].", static_cast<int64_t>(l2_type));
+  FE_LOGI("L2 type is %ld.", static_cast<int64_t>(l2_type));
   return static_cast<int64_t>(l2_type);
 }
 
@@ -458,14 +458,14 @@ int64_t PlatformUtils::ParseL2CacheMode(PlatFormInfos &platform_infos) {
   L2CacheMode l2_cache_mode = L2CacheMode::DEFAULT;
   std::string l2_cache_mode_str;
   if (platform_infos.GetPlatformRes("SoCInfo", "l2_cache_mode", l2_cache_mode_str)) {
-    FE_LOGD("L2 cache mode from platform is [%s].", l2_cache_mode_str.c_str());
+    FE_LOGD("L2 cache mode received from platform: [%s].", l2_cache_mode_str.c_str());
     if (l2_cache_mode_str == "cmo") {
       l2_cache_mode = L2CacheMode::CMO;
     } else if (l2_cache_mode_str == "rc") {
       l2_cache_mode = L2CacheMode::RC;
     }
   }
-  FE_LOGI("L2 cache mode is [%ld].", static_cast<int64_t>(l2_cache_mode));
+  FE_LOGI("L2 cache mode is %ld.", static_cast<int64_t>(l2_cache_mode));
   return static_cast<int64_t>(l2_cache_mode);
 }
 
@@ -474,10 +474,10 @@ int64_t PlatformUtils::ParseSupportVectorEngine(PlatFormInfos &platform_infos) {
   // is support vector engine
   std::string is_support_vector_engine_str;
   if (platform_infos.GetPlatformRes("SoCInfo", "support_vector_engine", is_support_vector_engine_str)) {
-    FE_LOGD("Parameter[support_vector_engine] from platform is [%s].", is_support_vector_engine_str.c_str());
+    FE_LOGD("Parameter [support_vector_engine] received from platform: %s.", is_support_vector_engine_str.c_str());
     is_support_vector_engine = static_cast<bool>(std::atoi(is_support_vector_engine_str.c_str()));
   }
-  FE_LOGI("Parameter[support_vector_engine] is [%d]", is_support_vector_engine);
+  FE_LOGI("Parameter [support_vector_engine] value is [%d]", is_support_vector_engine);
   return static_cast<int64_t>(is_support_vector_engine);
 }
 
@@ -486,10 +486,10 @@ int64_t PlatformUtils::ParseSpecifiedMemBase(PlatFormInfos &platform_infos) {
   // is support specified mem base
   std::string is_specified_mem_base_str;
   if (platform_infos.GetPlatformRes("SoCInfo", "specified_mem_base", is_specified_mem_base_str)) {
-    FE_LOGD("Parameter[specified_mem_base] from platform is [%s].", is_specified_mem_base_str.c_str());
+    FE_LOGD("Parameter [specified_mem_base] from the platform is [%s].", is_specified_mem_base_str.c_str());
     is_specified_mem_base = static_cast<bool>(std::atoi(is_specified_mem_base_str.c_str()));
   }
-  FE_LOGI("Parameter[specified_mem_base] is [%d]", is_specified_mem_base);
+  FE_LOGI("Parameter [specified_mem_base] is set to %d", is_specified_mem_base);
   return static_cast<int64_t>(is_specified_mem_base);
 }
 
@@ -502,7 +502,7 @@ int64_t PlatformUtils::ParseHardwareCoreSync(PlatFormInfos &platform_infos) {
       is_core_sync = true;
     }
   }
-  FE_LOGI("Is hardware support core sync is [%d]", is_core_sync);
+  FE_LOGI("Hardware support status for core sync is [%d]", is_core_sync);
   return static_cast<int64_t>(is_core_sync);
 }
 

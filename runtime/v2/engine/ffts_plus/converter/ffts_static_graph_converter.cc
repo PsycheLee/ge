@@ -75,7 +75,7 @@ LowerResult LoweringFFTSPlusStaticGraph(const ge::NodePtr &node, const LowerInpu
   auto sub_graph = root_graph->GetSubgraph(node->GetOpDesc()->GetSubgraphInstanceName(0U));
   LOWER_REQUIRE_NOTNULL(sub_graph, "Root graph %s has no subgraph named %s", root_graph->GetName().c_str(),
                         node->GetOpDesc()->GetSubgraphInstanceName(0U).c_str());
-  GELOGD("Start lowering FFTSPlus static graph %s.", sub_graph->GetName().c_str());
+  GELOGD("Starting to lower FFTSPlus static graph %s.", sub_graph->GetName().c_str());
   auto net_output = sub_graph->FindFirstNodeMatchType(ge::NETOUTPUT);
   LOWER_REQUIRE_NOTNULL(net_output, "Graph %s has no net-output node", sub_graph->GetName().c_str());
   ge::AttrUtils::SetStr(net_output->GetOpDesc(), ge::kAttrLowingFunc, kLowerFFTSPlusGraphOutput);

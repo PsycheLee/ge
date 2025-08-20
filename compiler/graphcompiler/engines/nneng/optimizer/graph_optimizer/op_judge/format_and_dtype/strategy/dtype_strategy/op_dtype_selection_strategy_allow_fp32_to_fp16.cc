@@ -59,7 +59,7 @@ Status OpDtypeSelectionStrategyAllowFp32ToFp16::Run(SelectionBasicInfo &basic_in
   vector<ge::DataType> input_or_output_dtype_vec;
   if (format_dtype_querier_ptr_->GetSupportDataTypes(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,
                                                      basic_info.node, input_or_output_dtype_vec) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][AllowFp32ToFp16][Op %s type %s] Fail to get the support data_types.",
+    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][AllowFp32ToFp16] Failed to get the supported data_types for Op %s with type %s.",
                     cur_op_desc_name.c_str(), cur_op_desc_type.c_str());
     return FAILED;
   }

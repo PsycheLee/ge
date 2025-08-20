@@ -31,7 +31,7 @@ Status WeightCompressJudge::CompressTypeJudge(ge::OptimizeUtility *const optimiz
   if (!Configuration::Instance(AI_CORE_NAME).IsEnableCompressWeight()) {
     return SUCCESS;
   }
-  FE_LOGD("Begin to judge the weight compress type.");
+  FE_LOGD("Starting judgment of weight compression type.");
   for (auto &node : graph.GetDirectNode()) {
     if (kCubeCompressOpList.count(node->GetType()) == 0) {
       continue;
@@ -53,7 +53,7 @@ Status WeightCompressJudge::CompressTypeJudge(ge::OptimizeUtility *const optimiz
     WeightCompressType weight_compress_type = WeightCompressType::DISABLE_COMPRESS;
     bool is_support_two_compress_types = (IsSupportTwoCompressTypes(node->GetType()));
     weight_compress_type = CompareCompressType(weight_node, is_support_two_compress_types);
-    FE_LOGD("Node[%s, %s]: the weight compress type is %ld.", node->GetNamePtr(), node->GetTypePtr(),
+    FE_LOGD("Node [%s, %s]: The weight compression type is %ld.", node->GetNamePtr(), node->GetTypePtr(),
             static_cast<int64_t>(weight_compress_type));
 
     // 3. set attr to cube_compress node and host node
@@ -65,9 +65,9 @@ Status WeightCompressJudge::CompressTypeJudge(ge::OptimizeUtility *const optimiz
     }
 #ifndef ONLY_COMPILE_BLUE
     // 4. do const folding for host node
-    FE_LOGD("Node[%s, %s]: begin to do const folding.", host_node->GetName().c_str(), host_node->GetType().c_str());
+    FE_LOGD("Node [%s, %s]: begins to perform constant folding.", host_node->GetName().c_str(), host_node->GetType().c_str());
     if (optimize_utility->ConstantFolding(host_node) != ge::SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][CpmsTypeJudge] Fail to do const folding for node[%s, %s].",
+      REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][CpmsTypeJudge] Failed to perform constant folding for node [%s, %s].",
                       host_node->GetName().c_str(), host_node->GetType().c_str());
       return FAILED;
     }
@@ -79,7 +79,7 @@ Status WeightCompressJudge::CompressTypeJudge(ge::OptimizeUtility *const optimiz
 
 Status WeightCompressJudge::PreConstFolding(ge::OptimizeUtility *const optimize_utility, const ge::NodePtr &host_node) {
   if (host_node->GetInNodes().empty()) {
-    REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][PreConstFolding] Fail to get in nodes of node[%s, %s].",
+    REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][PreConstFolding] Failed to get input nodes for node [%s, %s].",
                     host_node->GetName().c_str(), host_node->GetType().c_str());
     return FAILED;
   }
@@ -93,16 +93,16 @@ Status WeightCompressJudge::PreConstFolding(ge::OptimizeUtility *const optimize_
   std::vector<ge::NodePtr> const_folding_nodes = {};
   kRecursiveCnt = 0;
   if (!GetConstFoldingNodes(host_in_node, const_folding_nodes)) {
-    REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][PreConstFolding] Fail to get const folding nodes between weight node"
+    REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][PreConstFolding] Failed to obtain constant folding nodes between weight node"
                     " and node[%s, %s].", host_node->GetName().c_str(), host_node->GetType().c_str());
     return FAILED;
   }
 #ifndef ONLY_COMPILE_BLUE
   for (auto iter = const_folding_nodes.rbegin(); iter != const_folding_nodes.rend(); ++iter) {
     ge::NodePtr node = *iter;
-    FE_LOGD("Node[%s, %s]: begin to do const folding.", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("Node [%s, %s]: begins to perform constant folding.", node->GetName().c_str(), node->GetType().c_str());
     if (optimize_utility->ConstantFolding(node) != ge::SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][PreConstFolding] Fail to do const folding for node[%s, %s].",
+      REPORT_FE_ERROR("[GraphOpt][WtCmpsJudge][PreConstFolding] Failed to perform constant folding for node [%s, %s].",
                       node->GetName().c_str(), node->GetType().c_str());
       return FAILED;
     }
@@ -131,7 +131,7 @@ ge::NodePtr WeightCompressJudge::GetSpecificNode(const ge::NodePtr &node, const 
 bool WeightCompressJudge::GetConstFoldingNodes(const ge::NodePtr &node,
                                                std::vector<ge::NodePtr> &const_folding_nodes) {
   if (kRecursiveCnt == kRecursiveMax) {
-    FE_LOGD("Recursive calls reach max num %lu.", kRecursiveMax);
+    FE_LOGD("Recursive calls have reached the maximum number of %lu.", kRecursiveMax);
     return false;
   }
   kRecursiveCnt++;
@@ -139,7 +139,7 @@ bool WeightCompressJudge::GetConstFoldingNodes(const ge::NodePtr &node,
     return true;
   }
   if (kConstFoldingOpType.count(node->GetType()) == 0) {
-    FE_LOGD("Node[%s, %s]: it can not be fold.", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("Node [%s, %s]: It cannot be folded.", node->GetName().c_str(), node->GetType().c_str());
     return false;
   }
   const_folding_nodes.emplace_back(node);
@@ -155,7 +155,7 @@ bool WeightCompressJudge::IsSupportTwoCompressTypes(const std::string &op_type) 
   if (kSupportTwoCompressTypesOpType.count(op_type) == 0) {
     return false;
   }
-  FE_LOGD("Node[%s]: it supports two compress types.", op_type.c_str());
+  FE_LOGD("Node [%s]: It supports two compression types.", op_type.c_str());
   return true;
 }
 
@@ -163,7 +163,7 @@ WeightCompressType WeightCompressJudge::CompareCompressType(const ge::NodePtr &w
                                                             const bool &is_support_two_compress_types) {
   std::vector<ge::GeTensorPtr> weights = ge::OpDescUtils::MutableWeights(weight_node);
   if (weights.empty()) {
-    FE_LOGW("Node[%s, %s]: the weight tensor vector is empty.", weight_node->GetName().c_str(),
+    FE_LOGW("Node [%s, %s]: the weight tensor vector is empty.", weight_node->GetName().c_str(),
             weight_node->GetType().c_str());
     return WeightCompressType::DISABLE_COMPRESS;
   }
@@ -174,14 +174,14 @@ WeightCompressType WeightCompressJudge::CompareCompressType(const ge::NodePtr &w
   }
   char *weight_data = const_cast<char *>(reinterpret_cast<const char *>((weight_tensor->GetData().data())));
   if (weight_data == nullptr) {
-    FE_LOGW("Node[%s, %s]: the weight data is nullptr.", weight_node->GetNamePtr(), weight_node->GetTypePtr());
+    FE_LOGW("Node[%s, %s]: the weight data pointer is nullptr.", weight_node->GetNamePtr(), weight_node->GetTypePtr());
     return WeightCompressType::DISABLE_COMPRESS;
   }
 
   size_t weight_size = weight_tensor->GetData().size();
-  FE_LOGD("Node[%s, %s]: the weight size is %zu.", weight_node->GetNamePtr(), weight_node->GetTypePtr(), weight_size);
+  FE_LOGD("Node [%s, %s]: the weight size is %zu.", weight_node->GetNamePtr(), weight_node->GetTypePtr(), weight_size);
   if (weight_size == 0 || weight_size % FRACTAL_SIZE_MIN != 0) {
-    FE_LOGW("Node[%s, %s]: the weight data is empty or is not multiple of 512.", weight_node->GetNamePtr(),
+    FE_LOGW("Node [%s, %s]: The weight data is either empty or not a multiple of 512.", weight_node->GetNamePtr(),
             weight_node->GetTypePtr());
     return WeightCompressType::DISABLE_COMPRESS;
   }
@@ -211,7 +211,7 @@ WeightCompressType WeightCompressJudge::CompareCompressType(const ge::NodePtr &w
       low_sparse_compress_ratio = vector_future[0].get();
       high_sparse_compress_ratio = vector_future[1].get();
     } catch (const std::exception &exp) {
-      FE_LOGE("Node[%s, %s]: exception happened when runing DoCompressWeights, err msg is [%s].",
+      FE_LOGE("Node[%s, %s]: An exception occurred while running DoCompressWeights, with the error message: [%s].",
               weight_node->GetNamePtr(), weight_node->GetTypePtr(), exp.what());
       return WeightCompressType::DISABLE_COMPRESS;
     }
@@ -240,7 +240,7 @@ float WeightCompressJudge::DoCompressWeights(char* input, const size_t &input_si
   if (output.get() == nullptr) {
     return compress_ratio;
   }
-  FE_LOGD("The fractal size is %zu.", compress_config.fractalSize);
+  FE_LOGD("The fractal size is %zu bytes.", compress_config.fractalSize);
 
   size_t compress_size = 0;
   if (CompressWeights(input, compress_config, indexs.get(), output.get(), compress_size) != RET_SUCCESS) {
@@ -263,7 +263,7 @@ size_t WeightCompressJudge::ComputeFractalSize(const size_t &weight_size) {
 
 WeightCompressType WeightCompressJudge::GetFinalCompressType(const float &low_sparse_compress_ratio,
                                                              const float &high_sparse_compress_ratio) {
-  FE_LOGD("The low sparse compress ratio is %f, and the high sparse compress ratio is %f.",
+  FE_LOGD("The low sparse compression ratio is %f, and the high sparse compression ratio is %f.",
           low_sparse_compress_ratio, high_sparse_compress_ratio);
 
   bool is_low_sparse_compress_ratio_smaller = (low_sparse_compress_ratio < high_sparse_compress_ratio ||
@@ -289,7 +289,7 @@ bool WeightCompressJudge::IsMeetCompressRatioThreshold(const float &compress_rat
   bool res = compress_ratio > FLT_EPSILON &&
              (compress_ratio < compress_ratio_threshold || FloatEqual(compress_ratio - compress_ratio_threshold, 0));
   if (!res) {
-    FE_LOGD("The compress ratio %f does not meet the threshold %f.", compress_ratio, compress_ratio_threshold);
+    FE_LOGD("The compression ratio %f does not meet the threshold %f.", compress_ratio, compress_ratio_threshold);
   }
   return res;
 }

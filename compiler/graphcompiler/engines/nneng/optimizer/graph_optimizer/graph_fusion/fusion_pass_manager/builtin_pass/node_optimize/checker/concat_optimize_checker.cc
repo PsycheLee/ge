@@ -51,7 +51,7 @@ bool ConcatOptimizeChecker::IsInputFromSameNode(const ge::NodePtr &node_ptr) con
   ge::NodePtr pre_node_ptr0;
   Status status = NodeOptimizeUtils::GetPreNode(node_ptr, 0, pre_node_ptr0);
   if (status != SUCCESS) {
-    FE_LOGD("Node[%s]: get the previous node of the input0 not success.", node_name.c_str());
+    FE_LOGD("Node[%s]: unable to obtain the previous node of input0.", node_name.c_str());
     return false;
   }
   ge::OpDescPtr pre_op_desc_ptr0 = pre_node_ptr0->GetOpDesc();
@@ -61,14 +61,14 @@ bool ConcatOptimizeChecker::IsInputFromSameNode(const ge::NodePtr &node_ptr) con
     ge::NodePtr pre_node;
     status = NodeOptimizeUtils::GetPreNode(node_ptr, i, pre_node);
     if (status != SUCCESS) {
-      FE_LOGD("Node[%s]: get the previous node of the input [%zu] not success.", node_name.c_str(), i);
+      FE_LOGD("Node[%s]: get the previous node of the input [%zu] not successfully.", node_name.c_str(), i);
       return false;
     }
     if (pre_node->GetOpDesc() != pre_op_desc_ptr0) {
       return false;
     }
   }
-  FE_LOGD("Node[%s]: all inputs are from the same node, check unsuccess.", node_name.c_str());
+  FE_LOGD("Node[%s]: all inputs are from the same node, check unsuccessful.", node_name.c_str());
   return true;
 }
 
@@ -87,7 +87,7 @@ bool ConcatOptimizeChecker::IsDimCAligned(const ge::NodePtr &node_ptr) const {
     int dim_c = 0;
     Status status = GetDimC(tensor_desc, dim_c);
     if (status != SUCCESS) {
-      FE_LOGD("Node[%s]: get the dim C of the input [%zu] not success, check unsuccess.",
+      FE_LOGD("Node[%s]: get the dim C of the input [%zu] not successfully, check unsuccessful.",
           node_name.c_str(), i);
       return false;
     }
@@ -95,7 +95,7 @@ bool ConcatOptimizeChecker::IsDimCAligned(const ge::NodePtr &node_ptr) const {
     // 3. check the dim_c
     auto quant_data_type = tensor_desc.GetOriginDataType();
     if (!IsDimCOfInputAligned(tensor_desc, dim_c, quant_data_type)) {
-      FE_LOGD("Node[%s]: the dim C of the input [%zu] is not aligned, check unsuccess.", node_name.c_str(), i);
+      FE_LOGD("Node[%s]: The dimension C of the input [%zu] is not aligned; check unsuccessful.", node_name.c_str(), i);
       return false;
     }
   }
@@ -117,7 +117,7 @@ bool ConcatOptimizeChecker::IsDimCAlignedWithQuant(const ge::NodePtr &node_ptr) 
     int dim_c = 0;
     Status status = GetDimC(tensor_desc, dim_c);
     if (status != SUCCESS) {
-      FE_LOGD("Node[%s]: get the dim C of the input [%zu] not success, check unsuccess.",
+      FE_LOGD("Node[%s]: get the dim C of the input [%zu] not successfully, check unsuccessful.",
           node_name.c_str(), i);
       return false;
     }
@@ -134,13 +134,13 @@ bool ConcatOptimizeChecker::IsDimCAlignedWithQuant(const ge::NodePtr &node_ptr) 
           in_data_anchor_ptr->GetOwnerNode()->GetType() == QUANT) {
         auto quant_node = in_data_anchor_ptr->GetOwnerNode();
         FE_CHECK(quant_node == nullptr || quant_node->GetOpDesc()== nullptr,
-          FE_LOGD("Get quant op desc unsuccess."), return FAILED);
+          FE_LOGD("Get quant op desc unsuccessful."), return FAILED);
         quant_data_type = quant_node->GetOpDesc()->GetOutputDesc(0).GetDataType();
       }
     }
 
     if (!IsDimCOfInputAligned(tensor_desc, dim_c, quant_data_type)) {
-      FE_LOGD("Node[%s]: the dim C of the input [%zu] is not aligned, check unsuccess.", node_name.c_str(), i);
+      FE_LOGD("Node[%s]: The dimension C of the input [%zu] is not aligned; check unsuccessful.", node_name.c_str(), i);
       return false;
     }
   }
@@ -155,7 +155,7 @@ bool ConcatOptimizeChecker::is_pre_node_valid(const ge::NodePtr &node_ptr) const
     ge::NodePtr pre_node_ptr;
     Status status = NodeOptimizeUtils::GetPreNode(node_ptr, i, pre_node_ptr);
     if (status != SUCCESS) {
-      FE_LOGD("Node[%s]: get the previous node of the input [%zu] not success, check unsuccess.",
+      FE_LOGD("Node[%s]: get the previous node of the input [%zu] not successfully, check unsuccessful.",
               node_ptr->GetName().c_str(), i);
       return false;
     }
@@ -178,7 +178,7 @@ bool ConcatOptimizeChecker::is_pre_node_valid(const ge::NodePtr &node_ptr) const
                                  no_padding_continuous_output);
     if (is_continous_input || is_continous_output || is_ref || no_task || output_reuse_input ||
         no_padding_continuous_input || no_padding_continuous_output) {
-      FE_LOGD("Node[%s]: the previous node [%s] is not supported, check unsuccess.", node_name.c_str(),
+      FE_LOGD("Node [%s]: The previous node [%s] is not supported; check unsuccessful.", node_name.c_str(),
               pre_node_ptr->GetName().c_str());
       return false;
     }
@@ -212,7 +212,7 @@ bool ConcatOptimizeChecker::is_next_node_valid(ge::NodePtr concat_node, uint32_t
                               (ge::GetPrimaryFormat(geTensorDescPtr->GetFormat()) == ge::FORMAT_NC1HWC0 ||
                                storage_format == ge::FORMAT_NC1HWC0);
       if (no_need_optimize) {
-        FE_LOGD("Next node %s is netoutput, %s can not optimize.", next_node_name.c_str(),
+        FE_LOGD("Next node %s is netoutput; %s cannot be optimized.", next_node_name.c_str(),
                 concat_node->GetName().c_str());
         return false;
       }

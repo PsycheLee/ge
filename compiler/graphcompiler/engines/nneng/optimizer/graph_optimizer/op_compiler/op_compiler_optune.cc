@@ -24,7 +24,7 @@ OpCompilerOpTune::~OpCompilerOpTune() {}
 Status OpCompilerOpTune::RunCompileProcess(ge::ComputeGraph& graph) {
   /* Some nodes needs to be re-pre-compiled after Ub fusion matching.
    * Because there format or data type. */
-  FE_LOGD("Run compile process graph %s for OpTune.", graph.GetName().c_str());
+  FE_LOGD("Running compile process graph %s for OpTune.", graph.GetName().c_str());
   Status ret;
   OpCompilerFormatTunePtr op_compiler_format_tune_ptr = nullptr;
   FE_MAKE_SHARED(op_compiler_format_tune_ptr = std::make_shared<OpCompilerFormatTune>(engine_name_,
@@ -36,7 +36,7 @@ Status OpCompilerOpTune::RunCompileProcess(ge::ComputeGraph& graph) {
   if (need_re_precompile_graph) {
     ret = PreCompileOp(graph);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][Optune] PreCompileOp failed after buffer fusion for graph %s.",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][Optune] PreCompileOp failed after buffer fusion for graph [%s].",
                       graph.GetName().c_str());
       return ret;
     }
@@ -80,7 +80,7 @@ Status OpCompilerOpTune::RunCompileProcess(ge::ComputeGraph& graph) {
   if (buffer_ret != LxFusionOptimizeResult::NO_FUSION_STRATEGY) {
     ret = PreCompileOp(graph);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][Optune] Re-precompile failed after lx fusion for graph %s.",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][Optune] Re-precompile failed after LX fusion for graph [%s].",
                       graph.GetName().c_str());
       return ret;
     }
@@ -117,12 +117,12 @@ Status OpCompilerOpTune::UpdateNodeCompileParams(const ge::NodePtr &node,
   (void)ge::AttrUtils::GetBool(op_desc_ptr, ATTR_NAME_IS_OP_DYNAMIC_IMPL, is_dynamic_impl);
   if (op_kernel_info_ptr->GetDynamicCompileStatic() == DynamicCompileStatic::TUNE) {
     (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrDynamicCompileStatic, is_dynamic_impl);
-    FE_LOGD("Attr[%s][%d] has been set to node.", kAttrDynamicCompileStatic.c_str(), is_dynamic_impl);
+    FE_LOGD("Attribute [%s][%d] has been assigned to the node.", kAttrDynamicCompileStatic.c_str(), is_dynamic_impl);
   }
   const std::string &op_impl_switch = op_kernel_info_ptr->GetOpImplSwitch();
   if (!op_impl_switch.empty()) {
     (void)ge::AttrUtils::SetStr(op_desc_ptr, kAttrOpImplSwitch, op_impl_switch);
-    FE_LOGD("Attr[%s][%s] has been set to node.", kAttrOpImplSwitch.c_str(), op_impl_switch.c_str());
+    FE_LOGD("Attribute [%s][%s] has been assigned to the node.", kAttrOpImplSwitch.c_str(), op_impl_switch.c_str());
   }
   return SUCCESS;
 }

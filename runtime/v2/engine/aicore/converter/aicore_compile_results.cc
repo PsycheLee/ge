@@ -115,19 +115,19 @@ bg::ValueHolderPtr BuildBinData(const ge::NodePtr &node, const domi::TaskDef &ta
   } else {
     (void)ge::AttrUtils::GetStr(node->GetOpDesc(), kAttrKernelBinId, kernel_bin_id);
   }
-  GELOGD("Kernel bin id of node %s is %s with magic[%s].", node->GetNamePtr(), kernel_bin_id.c_str(),
+  GELOGD("Kernel bin id of node %s is %s with magic [%s].", node->GetNamePtr(), kernel_bin_id.c_str(),
          keys.tvm_magic_key.c_str());
   bg::ValueHolderPtr bin_data = nullptr;
   if (!kernel_bin_id.empty()) {
     std::unique_lock<std::mutex> lk(g_process_bin_data_holders_lk);
     auto emplace_result = g_process_bin_data_holders.emplace(kernel_bin_id, std::move(bin_data_holder));
     void *bin_data_ptr = emplace_result.first->second.get();
-    GELOGI("%s kernel bin id %s size %zu, node %s.", (emplace_result.second ? "Build" : "Reuse"),
+    GELOGI("%s kernel bin id: %s, size: %zu, node: %s.", (emplace_result.second ? "Build" : "Reuse"),
            kernel_bin_id.c_str(), bin_size, node->GetNamePtr());
 
     bin_data = bg::ValueHolder::CreateConst(&bin_data_ptr, sizeof(void *));
   } else {
-    GELOGD("Build kernel data with empty bin id size %zu, node %s.", bin_size, node->GetName().c_str());
+    GELOGD("Build kernel data with empty bin id size %zu for node %s.", bin_size, node->GetName().c_str());
     bin_data = bg::ValueHolder::CreateConst(bin_data_holder.get(), bin_size);
   }
   // todo AiCoreOpTask::InitWithKernelDef中，有计算launch使用args最大值的逻辑
@@ -147,12 +147,12 @@ bg::ValueHolderPtr BuildBinData(const ge::NodePtr &node, const domi::TaskDef &ta
     auto stub_name = bg::ValueHolder::CreateConst(kernel_bin_id.c_str(), kernel_bin_id.size() + 1, true);
     std::string metadata_str;
     if (!ge::AttrUtils::GetStr(node->GetOpDesc(), keys.meta_data_key, metadata_str)) {
-      GELOGD("get metadata from node is empty for node: %s.", node->GetName().c_str());
+      GELOGD("metadata retrieval from node resulted in empty for node: %s.", node->GetName().c_str());
     }
     auto metadata = bg::ValueHolder::CreateConst(metadata_str.c_str(), metadata_str.size() + 1, true);
     std::string kernel_name_str;
     if (!ge::AttrUtils::GetStr(node->GetOpDesc(), keys.kernel_name_key, keys.raw_kernel_name_key, kernel_name_str)) {
-      GELOGD("Unable to get kernel name is empty for node: %s.", node->GetName().c_str());
+      GELOGD("Kernel name is empty for node: %s, unable to retrieve.", node->GetName().c_str());
     }
     auto kernel_name = bg::ValueHolder::CreateConst(kernel_name_str.c_str(), kernel_name_str.size() + 1, true);
     // todo SinkNodeBinWithoutHandle的实现参考AiCoreOpTask::RegisterTbeHandle
@@ -184,7 +184,7 @@ bg::ValueHolderPtr SinkFFTSStaManualNodeBin(const ge::NodePtr &node, const bg::V
   sink_inputs.emplace_back(stub_name);
   std::string metadata;
   (void)ge::AttrUtils::GetStr(node->GetOpDesc(), keys.meta_data_key, metadata);
-  GELOGD("Metadata for node:%s is[%s].", node->GetNamePtr(), metadata.c_str());
+  GELOGD("Metadata for node %s is [%s].", node->GetNamePtr(), metadata.c_str());
   auto metadata_h = bg::ValueHolder::CreateConst(metadata.c_str(), metadata.size() + 1, true);
   sink_inputs.emplace_back(metadata_h);
   sink_inputs.emplace_back(bin_data);
@@ -247,7 +247,7 @@ bg::ValueHolderPtr SinkBinForFFTS(const ge::NodePtr &node, std::vector<bg::Value
   }
   auto bin_data = bg::ValueHolder::CreateConst(bin_data_holder.get(), bin_size);
   if (node->GetOpDesc()->HasAttr("_kernel_list_first_name") && (!tiling_ret.empty())) {
-    GELOGD("Sink FFTSPlus node bin for node: %s.", node->GetNamePtr());
+    GELOGD("Sink fftsplus bin for node: %s.", node->GetNamePtr());
     auto bin_handle = bg::ValueHolder::CreateSingleDataOutput("SinkFFTSAICoreNodeBin", {bin_data});
     if (bin_handle == nullptr) {
       GELOGE(ge::FAILED, "Sink bin failed.");
@@ -293,13 +293,13 @@ bg::ValueHolderPtr CreateMixBinData(const ge::NodePtr &node, const std::string &
     std::unique_lock<std::mutex> lk(g_process_bin_data_holders_lk);
     auto emplace_result = g_process_bin_data_holders.emplace(bin_id, std::move(bin_data_holder));
     void *ret_data_ptr = emplace_result.first->second.get();
-    GELOGI("%s Mix kernel bin id %s size %zu, node %s.", (emplace_result.second ? "Build" : "Reuse"),
+    GELOGI("%s Mix kernel bin id: %s, size: %zu, node: %s.", (emplace_result.second ? "Build" : "Reuse"),
            bin_id.c_str(), bin_size, node->GetNamePtr());
     bin_data = bg::ValueHolder::CreateConst(&ret_data_ptr, sizeof(void *));
   } else {
     bin_data = bg::ValueHolder::CreateConst(bin_data_holder.get(), bin_size);
   }
-  GELOGD("Start to register kernel for node:[%s], kernel key[%s], prefix is [%s].", node->GetNamePtr(),
+  GELOGD("Start registering kernel for node: [%s], with kernel key: [%s], and prefix: [%s].", node->GetNamePtr(),
          kernel_key.c_str(), prefix.c_str());
   return bin_data;
 }
@@ -333,7 +333,7 @@ ge::Status SinkStaticMixNode(const ge::NodePtr &node, std::vector<bg::ValueHolde
 ge::Status SinkDynamicMixNode(const ge::NodePtr &node, std::vector<bg::ValueHolderPtr> &sink_inputs,
                               std::vector<std::string> &names_prefix) {
   for (const auto &prefix : names_prefix) {
-    GELOGD("start sink dynamic mix node for prefix %s node: %s.", prefix.c_str(), node->GetNamePtr());
+    GELOGD("Starting sink dynamic mix node for prefix %s on node: '%s'.", prefix.c_str(), node->GetNamePtr());
     std::string kernel_bin_id;
     (void)ge::AttrUtils::GetStr(node->GetOpDesc(), kAttrKernelBinId, kernel_bin_id);
     kernel_bin_id += prefix;
@@ -357,7 +357,7 @@ gert::kernel::MIX_KERNEL_REQ_TYPE GetMixAiCoreKernelType(const ge::OpDescPtr &op
   bool is_enhanced_kernel = false;
   (void)ge::AttrUtils::GetBool(op_desc, kEnhancedMixKernle, is_enhanced_kernel);
   bool is_dynamic = (IsAllKernelTask(op_desc) && (!tiling_ret.empty() || is_static_and_reuse_binary));
-  GELOGD("op %s:%s shaped is %u enhanced is %u.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), is_dynamic,
+  GELOGD("op %s:%s is_dynamic flag is %u and is_enhanced_kernel flag is %u.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), is_dynamic,
          is_enhanced_kernel);
   if (is_enhanced_kernel) {
     return is_dynamic ? gert::kernel::MIX_KERNEL_REQ_TYPE::ENHANCED_MIX_DYNAMIC
@@ -421,7 +421,7 @@ bg::ValueHolderPtr SinkFFTSStaAutoNodeBin(const ge::NodePtr &node) {
     sink_inputs.emplace_back(kernel_name_h);
     sink_inputs.emplace_back(stub_name);
     auto &metadata = meta_data_vec[i];
-    GELOGD("Metadata for node:%s is[%s].", node->GetName().c_str(), metadata.c_str());
+    GELOGD("Metadata for node %s is [%s].", node->GetName().c_str(), metadata.c_str());
     auto metadata_h = bg::ValueHolder::CreateConst(metadata.c_str(), metadata.size() + 1, true);
     sink_inputs.emplace_back(metadata_h);
     sink_inputs.emplace_back(bin_vec[i]);

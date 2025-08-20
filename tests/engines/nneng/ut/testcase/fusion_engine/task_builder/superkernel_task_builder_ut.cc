@@ -165,7 +165,6 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case1) {
   ge::RunContext context;
   context.dataMemBase = &base;
   context.weightMemBase = &base;
-  context.stream = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   FillGraphNodeParaType(graph_ptr);
   ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(1);
@@ -188,7 +187,6 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case2) {
   ge::RunContext context;
   context.dataMemBase = &base;
   context.weightMemBase = &base;
-  context.stream = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   FillGraphNodeParaType(graph_ptr);
   ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
@@ -214,7 +212,6 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case3) {
   ge::RunContext context;
   context.dataMemBase = &base;
   context.weightMemBase = &base;
-  context.stream = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   FillGraphNodeParaType(graph_ptr);
   ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
@@ -272,5 +269,43 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case3) {
   tasks.clear();
   std::shared_ptr<AICoreOpsKernelBuilder> ops_kernel_builder = make_shared<AICoreOpsKernelBuilder>();
   ops_kernel_builder->GenerateTask(*sk_node, context, tasks);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_reuse_binary_not_tiling_sink_failed) {
+  auto options_bk = ge::GetThreadLocalContext().GetAllGraphOptions();
+  std::map<std::string, std::string> option_tmp;
+  option_tmp["ge.buildMode"] = "tuning";
+  ge::GetThreadLocalContext().SetGraphOption(option_tmp);
+  ge::ComputeGraphPtr graph_ptr = CreateGraphWithType(2);
+  shared_ptr<SuperkernelTaskBuilder> super_kernel_builder = make_shared<SuperkernelTaskBuilder>();
+  uint8_t base = 128;
+  ge::RunContext context;
+  context.dataMemBase = &base;
+  context.weightMemBase = &base;
+  std::vector<domi::TaskDef> tasks;
+  FillGraphNodeParaType(graph_ptr);
+  ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
+  FillGraphNodeParaType(sub_graph_ptr);
+  for (const ge::NodePtr &node : sub_graph_ptr->GetDirectNode()) {
+    if (node->GetType() == "PlaceHolder" || node->GetType() == "Const") {
+      continue;
+    }
+    ge::AttrUtils::SetInt(node->GetOpDesc(), "_op_dfx_buffer_size", 10086);
+    ge::AttrUtils::SetBool(node->GetOpDesc(), "super_kernel_reuse_binary", true);
+    if (node->GetType() == "SoftmaxV2") {
+      std::vector<int64_t> workspace = {10086};
+      node->GetOpDesc()->SetWorkspaceBytes(workspace);
+      node->GetOpDesc()->SetWorkspace(workspace);
+    }
+  }
+  OpExtGenTaskRegistry::GetInstance().RegisterSKFunc("Conv2D", StubFunc);
+  for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
+    if (node->GetOpDesc()->GetType() == "Conv2D") {
+      node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_ptr);
+      Status ret = super_kernel_builder->GenerateSuperKernelTask(*node, context, tasks);
+      EXPECT_EQ(ret, FAILED);
+    }
+  }
+  ge::GetThreadLocalContext().SetGraphOption(options_bk);
 }
 }

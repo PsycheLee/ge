@@ -28,12 +28,12 @@ Status DSAOpStoreAdapter::Initialize(const std::map<std::string, std::string> &o
   (void)options;
   // return SUCCESS if graph optimizer has been initialized.
   if (init_flag) {
-    FE_LOGW("DSAOpStoreAdapter has been initialized.");
+    FE_LOGW("DSAOpStoreAdapter has been initialized");
     return SUCCESS;
   }
 
   init_flag = true;
-  FE_LOGI("Initialize dsa op store adapter success");
+  FE_LOGI("Initialize dsa op store adapter success.");
   return SUCCESS;
 }
 
@@ -46,12 +46,12 @@ Status DSAOpStoreAdapter::Initialize(const std::map<std::string, std::string> &o
 Status DSAOpStoreAdapter::Finalize() {
   // return SUCCESS if graph optimizer has been initialized.
   if (!init_flag) {
-    REPORT_FE_ERROR("[GraphOpt][Finalize] DSAOpStoreAdapter not allowed to finalize before initialized.");
+    REPORT_FE_ERROR("[GraphOpt][Finalize] DSAOpStoreAdapter not allowed to finalize before initialized");
     return FAILED;
   }
 
   init_flag = false;
-  FE_LOGI("Finalize dsa op store adapter success");
+  FE_LOGI("Finalize dsa op store adapter success.");
   return SUCCESS;
 }
 }  // namespace fe

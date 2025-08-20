@@ -41,7 +41,7 @@ Status DSAGraphOptimizer::Initialize(const std::map<string, string>& options,
   }
 
   init_flag_ = true;
-  FE_LOGD("Begin to init DSAGraphOptimizer in engine[%s]", graph_optimizer_attr_.engineName.c_str());
+  FE_LOGD("Begin initializing DSAGraphOptimizer in engine [%s]", graph_optimizer_attr_.engineName.c_str());
   // initialize op compiler
   FE_CHECK(ops_kernel_info_store_ptr_ == nullptr, FE_LOGE("[GraphOpt][Init] opsKernelInfoStorePtr_ is null."),
            return FAILED);
@@ -83,7 +83,7 @@ Status DSAGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   FE_MAKE_SHARED(reflection_builder_ptr = std::make_shared<ge::RefRelations>(),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   ops_kernel_info_store_ptr_->SetCheckSupportedStaticFlag(false);
-  FE_LOGD("Begin to optimize original graph to judge insert graph[%s], in engine[%s]", graph.GetName().c_str(),
+  FE_LOGD("Beginning optimization of the original graph to judge insert graph[%s], in engine[%s]", graph.GetName().c_str(),
           graph_optimizer_attr_.engineName.c_str());
 
   FE_MAKE_SHARED(op_format_dtype_judge_ptr = std::make_shared<OpFormatDtypeJudge>(
@@ -97,13 +97,13 @@ Status DSAGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
 
   Status ret = OptimizeOriginalGraphOpJudgeAndFormatDtypeSetter(graph);
   if (ret != SUCCESS) {
-    FE_LOGE("[GraphOptJdgInst][JudgeAndFormat] Fail to judge op impl or set support format and dtype for graph[%s]!",
+    FE_LOGE("[GraphOptJdgInst][JudgeAndFormat] Failed to judge operation implementation or set supported format and data type for graph [%s]!",
             graph.GetName().c_str());
     return ret;
   }
   ret = op_format_dtype_judge_ptr->Judge(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][Judge] Judge the format and data type failed, graph [%s].",
+    REPORT_FE_ERROR("[GraphOptJdgInst][Judge] Failed to judge the format and data type of the graph [%s].",
                     graph.GetName().c_str());
     FeGraphUtils::DumpGraphAndOnnx(graph, "OptimizeOriginalGraph_DSAFeOpJudgeAfter_Failed");
     FeGraphUtils::DumpSubGraphAndOnnx(graph, "OptimizeOriginalGraph_DSAFeOpJudgeAfter_Failed_Subgraph");
@@ -111,7 +111,7 @@ Status DSAGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   }
   FeGraphUtils::DumpGraphAndOnnx(graph, "OptimizeOriginalGraph_DSAFeOpJudgeAfter");
   FeGraphUtils::DumpSubGraphAndOnnx(graph, "OptimizeOriginalGraph_DSAFeOpJudgeAfter_Subgraph");
-  FE_LOGI("Optimizing original graph[%s] judge the format and data type of input and output desc of op successfully.",
+  FE_LOGI("Optimized original graph [%s]: Successfully determined the format and data type of input and output descriptors for the operation.",
           graph.GetName().c_str());
 
   ops_kernel_info_store_ptr_->SetCheckSupportedStaticFlag(true);
@@ -123,14 +123,14 @@ Status DSAGraphOptimizer::OptimizeOriginalGraphOpJudgeAndFormatDtypeSetter(ge::C
   // set the highest prior imply type for op
   ret = op_impl_type_judge_ptr_->Judge(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][Judge] Judge the op implementation failed, graph[%s].", graph.GetName().c_str());
+    REPORT_FE_ERROR("[GraphOptJdgInst][Judge] Failed to judge the op implementation, graph[%s].", graph.GetName().c_str());
     return ret;
   }
   FE_LOGI("Optimizing original graph[%s] judge op implementation successfully.", graph.GetName().c_str());
 
   ret = format_dtype_setter_ptr_->SetSupportFormatDtype(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][SetFormat] Set the support format and dtype information failed, graph[%s].",
+    REPORT_FE_ERROR("[GraphOptJdgInst][SetFormat] Failed to set the supported format and dtype information for graph [%s].",
                     graph.GetName().c_str());
     return ret;
   }
@@ -143,7 +143,7 @@ void DSAGraphOptimizer::SetInputSplitInfo(AxisSplitMap& axis_split_map, const in
                                           const int8_t& input_axis) const {
   InputSplitInfo input_split_info;
   if (!input_split_info.Initialize()) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][SetOpInfo][SetInSplitInfo] input_split_info initialize failed");
+    REPORT_FE_ERROR("[GraphOptJdgInst][SetOpInfo][SetInSplitInfo] Failed to initialize input_split_info.");
     return;
   }
   input_split_info.SetIndex(input_index);
@@ -156,7 +156,7 @@ void DSAGraphOptimizer::SetOutputSplitInfo(AxisSplitMap& axis_split_map, const i
                                            const int8_t& output_axis) const {
   OutputSplitInfo output_split_info;
   if (!output_split_info.Initialize()) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][SetOpInfo][SetOutSplitInfo] output_split_info initialize failed");
+    REPORT_FE_ERROR("[GraphOptJdgInst][SetOpInfo][SetOutSplitInfo] Failed to initialize output_split_info");
     return;
   }
   output_split_info.SetIndex(output_index);
@@ -204,7 +204,7 @@ Status DSAGraphOptimizer::SetDSAOpSliceInfo(const ge::ComputeGraph &graph) const
 }
 
 Status DSAGraphOptimizer::OptimizeWholeGraph(ge::ComputeGraph& graph) {
-  FE_LOGD("Begin to optimizing whole graph in engine[%s].", graph_optimizer_attr_.engineName.c_str());
+  FE_LOGD("Begin optimizing the entire graph in engine [%s].", graph_optimizer_attr_.engineName.c_str());
   auto nodes = graph.GetAllNodes();
   for (const auto &node : nodes) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
@@ -245,10 +245,10 @@ Status DSAGraphOptimizer::SetDSAOpWorkspaces(const ge::ComputeGraph &graph) cons
 }
 
 Status DSAGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
-  FE_LOGD("Begin to optimizing fused graph in engine[%s].", graph_optimizer_attr_.engineName.c_str());
+  FE_LOGD("Begin optimizing fused graph in engine [%s].", graph_optimizer_attr_.engineName.c_str());
 
   if (!init_flag_) {
-    FE_LOGW("OptimizeFusedGraph is not allowed, initialize firstly.");
+    FE_LOGW("OptimizeFusedGraph is not permitted; initialization must be performed first.");
     return FAILED;
   }
   FE_TIMECOST_START(OptimizeFusedGraph);
@@ -258,7 +258,7 @@ Status DSAGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
            return FAILED);
   Status ret = space_size_calculator_ptr_->CalculateRunningParams(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CalcuRunPara] Calculate running parameters failed, graph [%s]",
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CalcuRunPara] Failed to calculate running parameters for graph [%s]",
                     graph.GetName().c_str());
     return ret;
   }

@@ -64,7 +64,7 @@ void SubstituteNDWithOriginalFormat(TransInfoPtr &trans_info_ptr) {
 Status TransNodeInsertion::AddTransNodeType(TransNodeBaseGenerator *trans_node_type) {
   FE_CHECK(
       trans_node_type == nullptr,
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][AddTransNdType] transNodeType is null, AddTransNodeType failed"),
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][AddTransNdType] transNodeType is null, resulting in AddTransNodeType failure"),
       return PARAM_INVALID);
   whole_trans_nodes_vector_.push_back(trans_node_type);
   return SUCCESS;
@@ -199,9 +199,9 @@ void TransNodeInsertion::FillTransInfo(const ge::InDataAnchorPtr &dst_anchor, co
   global_trans_info_ptr_->dst_in_shape = global_trans_info_ptr_->dst_in_tensor_desc_ptr->GetShape();
   global_trans_info_ptr_->dst_in_range = GetShapeRange(*global_trans_info_ptr_->dst_in_tensor_desc_ptr);
 
-  FE_LOGD("Dst node name %s type %s, Dtype1 = %s dst_anchor_index %u.", dst_node->GetName().c_str(),
+  FE_LOGD("Dst node name: %s, Type: %s, Dtype1: %s, dst_anchor_index: %u.", dst_node->GetName().c_str(),
           dst_node->GetType().c_str(), DTypeToStr(global_trans_info_ptr_->dst_in_data_type).c_str(), dst_anchor_index);
-  FE_LOGD("Src node name %s type %s, Dtype1 = %s src_anchor_index %u.", src_node->GetName().c_str(),
+  FE_LOGD("Src node name: %s, type: %s, Dtype1: %s, src_anchor_index: %u.", src_node->GetName().c_str(),
           src_node->GetType().c_str(), DTypeToStr(global_trans_info_ptr_->src_out_data_type).c_str(), src_anchor_index);
 
   global_trans_info_ptr_->src_op_desc_type = global_trans_info_ptr_->src_op_desc->GetType();
@@ -478,19 +478,19 @@ Status TransNodeInsertion::InsertCastGeneralCase(const TransInfoPtr trans_info_p
                                                  const uint32_t end_strategy_vector_index,
                                                  std::vector<std::vector<uint32_t>> &strategy_vector_combination) {
   if (strategy_vector_combination.empty()) {
-    FE_LOGW("Combination of strategy is empty.");
+    FE_LOGW("Strategy combination is empty.");
     return FAILED;
   }
 
   if (end_strategy_vector_index >= strategy_vector_combination.size() ||
       front_strategy_vector_index >= strategy_vector_combination.size()) {
-    FE_LOGW("End index %u or front index %u is invalid. Size is %zu", end_strategy_vector_index,
+    FE_LOGW("End index %u or front index %u is invalid. The size is %zu.", end_strategy_vector_index,
             front_strategy_vector_index, strategy_vector_combination.size());
     return FAILED;
   }
 
   if (IsInsertCastFirst(trans_info_ptr)) {
-    FE_LOGD("Insert Cast at the beginning.");
+    FE_LOGD("Insert Cast at the beginning of the process.");
     strategy_vector_combination[end_strategy_vector_index].insert(
         strategy_vector_combination[end_strategy_vector_index].begin(), CAST_INDEX);
   } else {
@@ -504,7 +504,7 @@ Status TransNodeInsertion::CombineAllStrategy(TransInfoPtr trans_info_ptr, uint6
                                               std::vector<std::vector<uint32_t>> &strategy_vector_combination) {
   (void) global_strategy_id;
   if (strategy_vector_combination.empty()) {
-    FE_LOGW("Combination of strategy is empty.");
+    FE_LOGW("Strategy combination is empty.");
     return FAILED;
   }
 
@@ -542,7 +542,7 @@ Status TransNodeInsertion::GenerateStrategy(std::vector<std::vector<uint32_t>> &
 Status TransNodeInsertion::InsertTransOpByConcecutiveStrategy(ge::ComputeGraph &fused_graph) {
   if (global_trans_info_ptr_->src_out_primary_format == global_trans_info_ptr_->dst_in_primary_format &&
       global_trans_info_ptr_->src_out_data_type == global_trans_info_ptr_->dst_in_data_type) {
-    FE_LOGD("Format and data type of source node %s and dst node %s is same.",
+    FE_LOGD("The format and data type of the source node %s and the destination node %s are the same.",
             global_trans_info_ptr_->src_op_desc_type.c_str(), global_trans_info_ptr_->dst_op_desc_type.c_str());
     return SUCCESS;
   }
@@ -556,7 +556,7 @@ Status TransNodeInsertion::InsertTransOpByConcecutiveStrategy(ge::ComputeGraph &
   Status ret_value;
   for (auto transnode_idx : strategy_vector_combination[0]) {
     if (transnode_idx >= FORBIDDEN_INDEX) {
-      REPORT_FE_ERROR("[GraphOpt][Trans][InsertTransByConcec] We do not support trans from %s to %s between %s and %s.",
+      REPORT_FE_ERROR("[GraphOpt][Trans][InsertTransByConcec] We do not support transactions from %s to %s between %s and %s.",
                       FormatToStr(global_trans_info_ptr_->src_out_primary_format).c_str(),
                       FormatToStr(global_trans_info_ptr_->dst_in_primary_format).c_str(),
                       global_trans_info_ptr_->src_op_desc->GetName().c_str(),
@@ -623,7 +623,7 @@ Status TransNodeInsertion::InsertTransOpByOriginalFormat(ge::ComputeGraph &fused
             FormatToStr(trans_info_front_and_end_[strategy_index]->dst_in_primary_format).c_str());
     for (auto transnode_idx : strategy_vector) {
       if (transnode_idx >= FORBIDDEN_INDEX) {
-        REPORT_FE_ERROR("[GraphOpt][Trans][InsertTransByOri] We do not support trans from %s to %s between %s and %s.",
+        REPORT_FE_ERROR("[GraphOpt][Trans][InsertTransByOri] We do not support transactions from %s to %s between %s and %s.",
                         FormatToStr(global_trans_info_ptr_->src_out_primary_format).c_str(),
                         FormatToStr(global_trans_info_ptr_->dst_in_primary_format).c_str(),
                         global_trans_info_ptr_->src_op_desc->GetName().c_str(),
@@ -651,7 +651,7 @@ Status TransNodeInsertion::GenerateStrategyByOrignalFormat(
     std::vector<std::vector<uint32_t>> &strategy_vector_combination) {
   for (size_t i = 0; i < strategy_vector_combination.size(); i++) {
     if (i >= trans_info_front_and_end_.size()) {
-      FE_LOGW("Index %zu is larger than the size of trans-info %zu.", i, trans_info_front_and_end_.size());
+      FE_LOGW("Index %zu exceeds the size of trans-info %zu.", i, trans_info_front_and_end_.size());
       return FAILED;
     }
     uint64_t strategy_ext_val = CalcStrategyIdExtraVal(trans_info_front_and_end_[i]);

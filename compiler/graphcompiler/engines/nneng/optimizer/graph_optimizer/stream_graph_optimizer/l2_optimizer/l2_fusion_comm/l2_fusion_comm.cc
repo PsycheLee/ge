@@ -32,17 +32,17 @@ void L2FusionComm::GetL2HardwareSet(L2BufferInfo &l2) {
 Status L2FusionComm::CalcTensorSize(const ge::GeTensorDesc &tensor_desc, int64_t &tensor_size) {
   // verify the tensor
   FE_CHECK(TensorComputeUtil::VerifyTensor(tensor_desc) != SUCCESS,
-           REPORT_FE_ERROR("[StreamOpt][L2Opt][CaclTensorSize] Fail to verify this tensor."),
+           REPORT_FE_ERROR("[StreamOpt][L2Opt][CaclTensorSize] Failed to verify this tensor."),
            return FAILED);
 
   int64_t element_cnt;
   FE_CHECK(TensorComputeUtil::GetElementCountByMultiply(tensor_desc, element_cnt) != SUCCESS,
-           REPORT_FE_ERROR("[StreamOpt][L2Opt][CaclTensorSize] Fail to get element count."), return FAILED);
+           REPORT_FE_ERROR("[StreamOpt][L2Opt][CalcTensorSize] Failed to obtain element count."), return FAILED);
   ge::DataType data_type = tensor_desc.GetDataType();
   int32_t output_real_calc_flag = 0;
   FE_CHECK(
       TensorComputeUtil::GetTensorSizeByDataType(element_cnt, data_type, tensor_size, output_real_calc_flag) != SUCCESS,
-      REPORT_FE_ERROR("[StreamOpt][L2Opt][CaclTensorSize] Fail to get tensor size by element count and datatype."),
+      REPORT_FE_ERROR("[StreamOpt][L2Opt][CalcTensorSize] Failed to calculate tensor size using element count and data type."),
       return FAILED);
   return SUCCESS;
 }
@@ -92,25 +92,25 @@ Status L2FusionComm::GetGraphDataSize(const ge::NodePtr &node, const size_t &ten
 
       if (is_dual_output) {
         FE_CHECK(GetGraphDataSize(peer_out_op_desc, output_tensor, OUTPUT_DATA, data_size) != SUCCESS,
-                 REPORT_FE_ERROR("[StreamOpt][L2Opt][GetGphDataSize] GetGraphDataSize failed!"), return FAILED);
+                 REPORT_FE_ERROR("[StreamOpt][L2Opt][GetGphDataSize] GetGraphDataSize operation failed."), return FAILED);
         return SUCCESS;
       }
     }
 
     ge::GeTensorDesc tensor = node->GetOpDesc()->GetInputDesc(tensor_index);
     FE_CHECK(GetGraphDataSize(node->GetOpDesc(), tensor, INPUT_DATA, data_size) != SUCCESS,
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetGphDataSize] GetGraphDataSize failed!"), return FAILED);
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetGphDataSize] GetGraphDataSize operation failed."), return FAILED);
   } else {
     ge::GeTensorDesc tensor = node->GetOpDesc()->GetOutputDesc(tensor_index);
     FE_CHECK(GetGraphDataSize(node->GetOpDesc(), tensor, OUTPUT_DATA, data_size) != SUCCESS,
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetGphDataSize] GetGraphDataSize failed!"), return FAILED);
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetGphDataSize] GetGraphDataSize operation failed."), return FAILED);
   }
 
   return SUCCESS;
 }
 
 void L2FusionComm::DisplayOpL2DataInfo(const std::vector<OpL2DataInfo> &l2_data_vec) {
-  FE_LOGD("Size of l2 data is %zu.", l2_data_vec.size());
+  FE_LOGD("Size of L2 data is %zu.", l2_data_vec.size());
   for (const OpL2DataInfo &l2_data_info : l2_data_vec) {
     FE_LOGD("Node id[%u], node name[%s], node task size[%u], input size[%zu], output size[%zu].", l2_data_info.node_id,
             l2_data_info.node_name.c_str(), l2_data_info.node_task_num, l2_data_info.input.size(),
@@ -137,7 +137,7 @@ void L2FusionComm::DisplayTensorL2AllocInfo(const TensorL2AllocMap &input, rtL2C
     FE_LOGD("l2PageN = %lu, l2_addr0 = %lu, l2Addr=%lu, ddr_addr_key = %lu, ddr_addr = %lu.", it->second.l2PageNum,
             it->second.data_in_l2_addr - (l2ctrl.data[it->second.data_in_l2_id].L2_page_offset_base) * page_size,
             it->second.data_in_l2_addr, it->first, l2ctrl.data[it->second.data_in_l2_id].L2_mirror_addr);
-    FE_LOGD("offset = %2u, prev_offset = %2d", (uint32_t)l2ctrl.data[it->second.data_in_l2_id].L2_page_offset_base,
+    FE_LOGD("offset = %2u, previous_offset = %2d", (uint32_t)l2ctrl.data[it->second.data_in_l2_id].L2_page_offset_base,
             (int32_t)l2ctrl.data[it->second.data_in_l2_id].prev_L2_page_offset_base);
   }
 }
@@ -151,11 +151,11 @@ void L2FusionComm::DisplayOpL2AllocInfo(const OpL2AllocMap &l2_alloc_map) {
     FE_LOGD("Input size[%zu], output size[%zu], converge size[%zu], standing size[%zu].",
             l2_info.input.size(), l2_info.output.size(), l2_info.converge.size(), l2_info.standing_data.size());
 
-    FE_LOGD("Following is standing alloc info.");
+    FE_LOGD("The following is the standing allocation information.");
     DisplayTensorL2AllocInfo(l2_info.input, l2ctrl, l2_info.standing_data);
     FE_LOGD("Following is input alloc info.");
     DisplayTensorL2AllocInfo(l2_info.input, l2ctrl, l2_info.output);
-    FE_LOGD("Following is converge alloc info.");
+    FE_LOGD("The following is the converge allocation information.");
     DisplayTensorL2AllocInfo(l2_info.input, l2ctrl, l2_info.converge);
   }
 }

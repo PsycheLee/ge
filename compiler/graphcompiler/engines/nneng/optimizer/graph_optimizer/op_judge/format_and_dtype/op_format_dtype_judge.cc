@@ -32,6 +32,7 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "graph/ge_local_context.h"
 #include "external/op_common/data_type_utils.h"
+#include "adapter/common/op_store_adapter_manager.h"
 
 namespace fe {
 static const std::string kStageSetDtypeFmtByPrecisMode = "[GraphOptJdgInst][UpdFmtAndDtype][SetDtypeFmtByPrecisMode]";
@@ -66,7 +67,7 @@ Status OpFormatDtypeJudge::Initialize() {
   FE_CHECK_NOTNULL(op_format_dtype_strategy_manager_ptr_);
   Status ret = op_format_dtype_strategy_manager_ptr_->Initialize();
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][Init] Failed to initialized OpFormatDtypeStrategyManager!");
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][Init] Failed to initialize OpFormatDtypeStrategyManager!");
     return ret;
   }
 
@@ -75,7 +76,7 @@ Status OpFormatDtypeJudge::Initialize() {
   FE_CHECK_NOTNULL(op_format_dtype_update_desc_ptr_);
   ret = op_format_dtype_update_desc_ptr_->Initialize();
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][Init] Failed to initialized OpFormatDtypeUpdateDesc!");
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][Init] Failed to initialize OpFormatDtypeUpdateDesc!");
     return ret;
   }
 
@@ -122,7 +123,7 @@ Status OpFormatDtypeJudge::SetFormat(ge::ComputeGraph &graph) {
     OpImplType op_imply_type = static_cast<OpImplType>(imply_type);
     FEOpsStoreInfo op_store_info;
     if (Configuration::Instance(engine_name_).GetOpStoreInfoByImplType(op_imply_type, op_store_info) != SUCCESS) {
-      FE_LOGW("Engine[%s] Op[name=%s,type=%s]: get the op store info by imply_type %ld failed.", engine_name_.c_str(),
+      FE_LOGW("Engine[%s] Op[name=%s, type=%s]: Failed to get the op store info by imply_type %ld.", engine_name_.c_str(),
       op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), op_imply_type);
       continue;
     }
@@ -130,7 +131,7 @@ Status OpFormatDtypeJudge::SetFormat(ge::ComputeGraph &graph) {
 
     Status ret = SetFormatByJudgeResult(node_ptr, imply_type_str);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[SetFormat][UpdFmt] Node[%s, %s]: fail to set format.",
+      REPORT_FE_ERROR("[SetFormat][UpdFmt] Node [%s, %s]: failed to set format.",
                       op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
       return ret;
     }
@@ -152,14 +153,14 @@ Status OpFormatDtypeJudge::JudgeByNode(ge::NodePtr node_ptr) {
 
   // 1. subgraph data
   if (FeGraphUtils::IsSubGraphData(op_desc_ptr)) {
-    FE_LOGD("Graph[%s]Op[name=%s,type=%s]: the node is the data of the subgraph.", graph_name.c_str(), op_name.c_str(),
+    FE_LOGD("Graph[%s] Op [name=%s, type=%s]: This node is the data of the subgraph.", graph_name.c_str(), op_name.c_str(),
             op_type.c_str());
     (void)sub_data_format_dtype_update_ptr_->UpdateTensorDesc(node_ptr);
   }
 
   // 2. subgraph netoutput
   if (FeGraphUtils::IsSubGraphNetOutput(op_desc_ptr)) {
-    FE_LOGD("Graph[%s]Op[name=%s,type=%s]: the node is the netoutput of the subgraph.", graph_name.c_str(),
+    FE_LOGD("Graph[%s] Op[name=%s, type=%s]: This node is the netoutput of the subgraph.", graph_name.c_str(),
             op_name.c_str(), op_type.c_str());
     (void)sub_net_output_format_dtype_update_ptr_->UpdateTensorDesc(node_ptr);
   }
@@ -176,16 +177,16 @@ Status OpFormatDtypeJudge::JudgeByNode(ge::NodePtr node_ptr) {
   OpImplType op_imply_type = static_cast<OpImplType>(imply_type);
   FEOpsStoreInfo op_store_info;
   if (Configuration::Instance(engine_name_).GetOpStoreInfoByImplType(op_imply_type, op_store_info) != SUCCESS) {
-    FE_LOGW("Engine[%s] Op[name=%s,type=%s]: get the op store info by imply_type %ld failed.", engine_name_.c_str(),
+    FE_LOGW("Engine[%s] Op[name=%s, type=%s]: Failed to get the op store info by imply_type %ld.", engine_name_.c_str(),
             op_name.c_str(), op_type.c_str(), op_imply_type);
     return SUCCESS;
   }
   string imply_type_str = op_store_info.fe_ops_store_name;
 
   // 6. set input and output data type and format
-  Status ret = SetDtypeByPrecisionMode(node_ptr, imply_type_str);
+  Status ret = SetDtypeByPrecisionMode(node_ptr, imply_type_str, op_imply_type);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdDtype][JdgByNd] Graph[%s], Node[%s, %s]: fail to set dtype.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdDtype][JdgByNd] Failed to set dtype for Graph[%s], Node[%s, %s].",
                     graph_name.c_str(), op_name.c_str(), op_type.c_str());
     return ret;
   }
@@ -220,7 +221,7 @@ bool OpFormatDtypeJudge::IsNodeSupport16In32out(ge::NodePtr node_ptr, const OpKe
   InputOrOutputInfoPtr input_tensor_kernel_info_ptr = nullptr;
   InputOrOutputInfoPtr output_tensor_kernel_info_ptr = nullptr;
   if ((input_index_map.find(0) == input_index_map.end()) || (output_index_map.find(0) == output_index_map.end())) {
-    FE_LOGW("Node[type=%s,name=%s]: not found the input or output index 0 in index_map.",
+    FE_LOGW("Node[type=%s, name=%s]: Could not find input or output index 0 in index_map.",
             op_desc_ptr->GetType().c_str(), op_desc_ptr->GetName().c_str());
     return false;
   }
@@ -250,7 +251,7 @@ bool OpFormatDtypeJudge::IsNodeSupport16In32out(ge::NodePtr node_ptr, const OpKe
                                                      node_ptr, output_dtype_vec) != SUCCESS) {
     return false;
   }
-  FE_CHECK((input_dtype_vec.size() > output_dtype_vec.size()), FE_LOGW("Input type size over output."), return false);
+  FE_CHECK((input_dtype_vec.size() > output_dtype_vec.size()), FE_LOGW("Input type size exceeds output."), return false);
   // check whether support fp16 in and fp32 out
   for (size_t i = 0; i < input_dtype_vec.size(); i++) {
     if ((input_dtype_vec[i] == ge::DT_FLOAT16) && (output_dtype_vec[i] == ge::DT_FLOAT)) {
@@ -317,7 +318,7 @@ Status OpFormatDtypeJudge::MatchForPromoteInput(const OpJudgeParam &op_judge_par
     vector<ge::DataType> input_dtype_vec;
     if (format_dtype_querier_ptr_->GetSupportDataTypes(op_judge_param.op_kernel_info_ptr,
         tensor_kernel_info_ptr, op_judge_param.node_ptr, input_dtype_vec) != SUCCESS) {
-      FE_LOGW("[GraphOpt][DtypeJdg][MatPromote] Fail to get the support data_types.");
+      FE_LOGW("[GraphOpt][DtypeJdg][MatPromote] Failed to get the support data_types.");
       return FAILED;
     }
     if (matched_index_vec.empty()) {
@@ -408,7 +409,7 @@ Status OpFormatDtypeJudge::PromoteTypeMatch(const OpJudgeParam &op_judge_param,
     }
     Status res = MatchForPromoteInput(op_judge_param, promote_index, target_dtype, matched_index_vec);
     if (res != SUCCESS || matched_index_vec.empty()) {
-      FE_LOGW("Node[%s, %s] match promote type for input unsuccess or matched_index_vec is null.",
+      FE_LOGW("Node [%s, %s] failed to match promote type for input or matched_index_vec is null.",
               op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
       return FAILED;
     }
@@ -428,7 +429,7 @@ void OpFormatDtypeJudge::DoPromoteMatch(const OpJudgeParam &op_judge_param, bool
     }
     Status ret = PromoteTypeMatch(op_judge_param, promote_info, matched_index_vec);
     if (ret != SUCCESS || matched_index_vec.empty()) {
-      FE_LOGW("[GraphOptJdgInst][DoPromoteMatch] Node[%s, %s]: fail to promote type match.",
+      FE_LOGW("[GraphOptJdgInst][DoPromoteMatch] Node[%s, %s]: failed to promote type match.",
               op_judge_param.node_ptr->GetNamePtr(), op_judge_param.node_ptr->GetTypePtr());
       return;
     }
@@ -436,7 +437,7 @@ void OpFormatDtypeJudge::DoPromoteMatch(const OpJudgeParam &op_judge_param, bool
             op_judge_param.node_ptr->GetTypePtr());
     ret = GetInputAndOutputFormatIndex(op_judge_param, matched_index_vec);
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOptJdgInst][UpdFmtAndDtype][DoPromoteMatch] Node[%s, %s]: fail to get index of format and dtype.",
+      FE_LOGW("[GraphOptJdgInst][UpdFmtAndDtype][DoPromoteMatch] Node[%s, %s]: failed to retrieve the index for format and data type.",
               op_judge_param.node_ptr->GetNamePtr(), op_judge_param.node_ptr->GetTypePtr());
       return;
     }
@@ -465,30 +466,39 @@ Status OpFormatDtypeJudge::JudgeByPrecisionMode(const OpJudgeParam &op_judge_par
   /* 2. get supported format index by original format then */
   ret = GetInputAndOutputFormatIndex(op_judge_param, matched_index_vec);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("%s Node[%s, %s]: Fail to get index of format and dtype.", kStageSetDtypeFmtByPrecisMode.c_str(),
+    REPORT_FE_ERROR("%s Node[%s, %s]: Failed to obtain the index for format and dtype.", kStageSetDtypeFmtByPrecisMode.c_str(),
                     op_judge_param.node_ptr->GetNamePtr(), op_judge_param.node_ptr->GetTypePtr());
     return ret;
   }
   return SUCCESS;
 }
 
-Status OpFormatDtypeJudge::SetDtypeByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str) {
+Status OpFormatDtypeJudge::SetDtypeByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str,
+                                                   const OpImplType &op_imply_type) {
   FE_CHECK_NOTNULL(node_ptr);
   ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
 
   // 1. get the op_kernel_info_ptr
+  OpKernelInfoPtr op_kernel_info_ptr =
+      OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(imply_type_str, op_desc_ptr->GetType());
+  FE_CHECK_NOTNULL(op_kernel_info_ptr);
+  OpStoreAdapterPtr op_store_adapter =
+      OpStoreAdapterManager::Instance(engine_name_).GetOpStoreAdapter(op_imply_type);
+  FE_CHECK_NOTNULL(op_store_adapter);
   const string &op_name = op_desc_ptr->GetName();
   const string &op_type = op_desc_ptr->GetType();
 
-  OpKernelInfoPtr op_kernel_info_ptr =
-          OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(imply_type_str, op_desc_ptr->GetType());
-  FE_CHECK_NOTNULL(op_kernel_info_ptr);
+  if (op_store_adapter->IsNeedSkipOpJudge(node_ptr, op_kernel_info_ptr)) {
+    FE_LOGI("Node[%s, %s]: need to skip judge format and dtype.", op_name.c_str(), op_type.c_str());
+    return SUCCESS;
+  }
+
   OpJudgeParam op_judge_param(node_ptr, op_kernel_info_ptr);
   // 2. get input index name map
   Status ret = GetInputIndexNameMap(*(op_desc_ptr.get()), *op_kernel_info_ptr, op_judge_param.input_index_map);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("%s Node[%s, %s]: fail to get input index name map.", kStageSetDtypeFmtByPrecisMode.c_str(),
+    REPORT_FE_ERROR("%s Node[%s, %s]: failed to get input index name map.", kStageSetDtypeFmtByPrecisMode.c_str(),
                     op_name.c_str(), op_type.c_str());
     return ret;
   }
@@ -496,7 +506,7 @@ Status OpFormatDtypeJudge::SetDtypeByPrecisionMode(ge::NodePtr node_ptr, const s
   // 3. get output index name map
   ret = GetOutputIndexNameMap(*(op_desc_ptr.get()), *op_kernel_info_ptr, op_judge_param.output_index_map);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("%s Node[%s, %s]: fail to get output index name map.", kStageSetDtypeFmtByPrecisMode.c_str(),
+    REPORT_FE_ERROR("%s Node[%s, %s]: failed to obtain output index name map.", kStageSetDtypeFmtByPrecisMode.c_str(),
                     op_name.c_str(), op_type.c_str());
     return ret;
   }
@@ -570,7 +580,7 @@ Status OpFormatDtypeJudge::SetFormatByJudgeResult(ge::NodePtr node_ptr, const st
   // 2. get input index name map
   Status ret = GetInputIndexNameMap(*(op_desc_ptr.get()), *op_kernel_info_ptr, input_index_map);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("GetInputIndexNameMap Node[%s, %s]: fail to get input index name map.",
+    REPORT_FE_ERROR("GetInputIndexNameMap Node[%s, %s]: failed to retrieve input index name map.",
                     op_name.c_str(), op_type.c_str());
     return ret;
   }
@@ -578,7 +588,7 @@ Status OpFormatDtypeJudge::SetFormatByJudgeResult(ge::NodePtr node_ptr, const st
   // 3. get output index name map
   ret = GetOutputIndexNameMap(*(op_desc_ptr.get()), *op_kernel_info_ptr, output_index_map);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("GetOutputIndexNameMap Node[%s, %s]: fail to get output index name map.",
+    REPORT_FE_ERROR("GetOutputIndexNameMap Node[%s, %s]: failed to retrieve output index name map.",
                     op_name.c_str(), op_type.c_str());
     return ret;
   }
@@ -618,7 +628,7 @@ Status OpFormatDtypeJudge::InitMatchedIndexByCustomDtype(const ge::NodePtr &node
     }
   }
   if (matched_index_vec.empty()) {
-    FE_LOGE("After filter dtypes by customize dtypes, the supported dtypes of op[%s, %s] is empty.",
+    FE_LOGE("After filtering dtypes by custom dtypes, the supported dtypes for op [%s, %s] are empty.",
             op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return FAILED;
   }
@@ -834,7 +844,7 @@ void OpFormatDtypeJudge::RecordNDNZFormatIndex(const InputOrOutputInfoPtr &tenso
     return;
   }
   RecordFormatFilterIndex(matched_index_vec, kernel_format_vec, filter_format_type, false, filter_index);
-  FE_LOGD("After filter tensor %s format index for ndnz index is %s.",
+  FE_LOGD("After filtering tensor %s format index for ndnz index, it is %s.",
           tensor_info->GetUniqueName().c_str(), StringUtils::IntegerVecToString(filter_index).c_str());
   return;
 }
@@ -882,7 +892,7 @@ Status OpFormatDtypeJudge::FilterFormatIndexByFormatMode(const ge::NodePtr &node
     vector<ge::Format> input_or_output_format;
     if (format_dtype_querier_ptr_->GetSupportFormats(op_kernel_info_ptr, tensor_info, node_ptr,
                                                      input_or_output_format) != SUCCESS) {
-      FE_LOGW("[GraphOptJdgInst][GetSupportFormats] node [%s:%s] Fail to get the support formats, return FAILED.",
+      FE_LOGW("[GraphOptJdgInst][GetSupportFormats] Node [%s:%s] failed to retrieve supported formats, return FAILED.",
               node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
       return FAILED;
     }
@@ -934,7 +944,7 @@ void OpFormatDtypeJudge::FilterByFormatMode(const ge::NodePtr &node_ptr, const O
   FormatModeType cfg_type = Configuration::Instance(engine_name_).GetFormatModeCfg();
   Status ret = FilterFormatIndexByFormatMode(node_ptr, op_kernel_info_ptr, input_map, cfg_type, matched_index_vec);
   if (ret != SUCCESS && cfg_type == FormatModeType::FORMAT_MODE_NDNZ) {
-    FE_LOGD("Node [%s:%s] retry to filter format index.", node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
+    FE_LOGD("Node [%s:%s] retries to filter format index.", node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
     (void)FilterFormatIndexByFormatMode(node_ptr, op_kernel_info_ptr, input_map, FormatModeType::FORMAT_MODE_NZNZ,
                                         matched_index_vec);
   }
@@ -952,7 +962,7 @@ void OpFormatDtypeJudge::FilterDiffFormatIndex(const ge::NodePtr &node_ptr,
   vector<ge::Format> input_or_output_format;
   if (format_dtype_querier_ptr_->GetSupportFormats(op_kernel_info_ptr, tensor_info, node_ptr,
                                                    input_or_output_format) != SUCCESS) {
-    FE_LOGW("[FormatJudge][FilterDiffFormatIndex] node [%s:%s] Fail to get the support formats, deal next tensor.",
+    FE_LOGW("[FormatJudge][FilterDiffFormatIndex] node [%s:%s] Failed to get the support formats, deal next tensor.",
             node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
     return;
   }
@@ -1069,7 +1079,7 @@ Status OpFormatDtypeJudge::GetInputFormatIndex(const ge::NodePtr &node_ptr, cons
   const string &op_name = op_desc_ptr->GetName();
   const string &op_type = op_desc_ptr->GetType();
   uint32_t input_size = op_desc_ptr->GetInputsSize();
-  FE_LOGD("Op[name=%s,type=%s]: match origin format for input, input size is %u.", op_name.c_str(), op_type.c_str(),
+  FE_LOGD("Op[name=%s, type=%s]: matches the original format for input; input size is %u.", op_name.c_str(), op_type.c_str(),
           input_size);
   Status ret = op_format_dtype_strategy_manager_ptr_->GetAllPossibleFormatIndexByDefaultMode(
       prio_index_map, input_map, node_ptr, op_kernel_info_ptr, true, matched_index_vec);

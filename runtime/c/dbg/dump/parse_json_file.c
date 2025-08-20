@@ -58,12 +58,12 @@ static void LayersDestroy(void *base) {
 static bool CheckDumpPath(char *dumpPath) {
   char trustPath[PATH_MAX] = {};
   if (mmRealPath(dumpPath, trustPath, PATH_MAX) != EN_OK) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "the realpath is invalid.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "realPath is invalid.");
     return false;
   }
   const uint32_t accessMode = (uint32_t)MM_R_OK | (uint32_t)MM_W_OK;
   if (mmAccess(trustPath, (int32_t)accessMode) != EN_OK) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "the accessMode is invalid.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "accessMode is invalid.");
     return false;
   }
   return true;
@@ -89,7 +89,7 @@ static bool DumpDataCheck(DumpConfig *config) {
 
 static bool DumpOtherSceneCheck(DumpConfig *config) {
   if (config->dumpOpSwitch == DUMP_OP_SWITCH_ON) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dump_op_switch is on when overflow or exception dump is unsupport.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dump_op_switch is on when overflow or exception dump is unsupported.");
     return false;
   }
   return true;
@@ -155,21 +155,21 @@ static bool DumpListCheck(DumpConfig *config) {
 
 static bool IsValidDumpConfig(DumpConfig *config) {
   if (!DumpSceneCheck(config)) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "the current dump scene is invalid.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dump scene is invalid.");
     return false;
   }
   // if dump_path is not exist, can't send dump config
   if (!DumpPathCheck(config)) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "the current dump path is invalid.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dump path is invalid.");
     return false;
   }
   if (!DumpModeCheck(config)) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "the current dump mode is invalid.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dump mode is invalid.");
     return false;
   }
 
   if (!DumpDataCheck(config)) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "the current dump data is invalid.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dump data is invalid.");
     return false;
   }
   if ((config->dumpStatus == DUMP_EXCEPTION_ENABLE) || (config->dumpStatus == DUMP_DEBUG_ENABLE)) {
@@ -179,7 +179,7 @@ static bool IsValidDumpConfig(DumpConfig *config) {
     return true;
   }
   if (!DumpListCheck(config)) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "the current dump list is invalid.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dump list is invalid.");
     return false;
   }
   return true;
@@ -409,7 +409,7 @@ static Status ConvertDumpListCfgOtherScene(CJsonObj *json) {
   }
   size_t dumpListSize = GetCJsonArraySize(dumpListJson);
   if (dumpListSize != 0UL) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "unsupport when open overflow or exception dump.");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "unsupported when open overflow or exception dump.");
     return ACL_GE_INVALID_DUMP_CONFIG;
   }
   return SUCCESS;
