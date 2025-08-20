@@ -29,6 +29,7 @@ class RankTableGenerator {
 class CommNameGenerator {
  public:
   static std::string Generate();
+  static std::string Generate(const std::string &local_name, const std::string &peer_name);
 };
 
 class LocalCommResGenerator {

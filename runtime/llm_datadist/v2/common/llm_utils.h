@@ -46,7 +46,7 @@ class LLMUtils {
     return ge::SUCCESS;
   }
 
-  static ge::Status ParserDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id);
+  static ge::Status ParseDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id);
 
   static ge::Status ParseDeviceId(const std::map<ge::AscendString, ge::AscendString> &options,
                                   std::vector<int32_t> &device_ids, const char *option);

@@ -17,7 +17,7 @@
 #include "comm_entity_manager.h"
 #include "cache_mgr/comm_mem_manager.h"
 #include "cache_mgr/cache_manager.h"
-#include "msg_handler_plugin.h"
+#include "common/msg_handler_plugin.h"
 
 namespace llm {
 enum class LinkMsgType : int32_t {
@@ -78,18 +78,20 @@ class LinkMsgHandler {
   static ge::Status SendMsg(int32_t fd, LinkMsgType msg_type, const T &msg);
   template<typename T>
   static ge::Status RecvMsg(int32_t fd, LinkMsgType msg_type, T &msg);
-  static ge::Status RecvMsg(int32_t fd, LinkMsgType &msg_type, std::vector<char> &msg);
-  ge::Status ConnectedProcess(int32_t fd);
+  ge::Status ConnectedProcess(int32_t fd, bool &keep_fd);
   ge::Status ExchangeInfoProcess(const LLMExchangeInfo &peer_exchange_info, int32_t timeout, bool force_link,
                                  EntityMemInfoPtr &mem_info_ptr);
   ge::Status DisconnectInfoProcess(const LLMDisconnectInfo &peer_disconnect_info);
   ge::Status ProcessDisconnectRequest(int32_t fd, const std::vector<char> &msg);
   ge::Status ProcessConnectRequest(int32_t fd, const std::vector<char> &msg);
-  static std::string GetUniqueCommName(const std::string &local_name, const std::string &peer_name);
   ge::Status GenerateLocalCommRes(const ClusterInfo &cluster);
   ge::Status CreateEntityMemInfo(EntityMemInfoPtr &mem_info_ptr);
   ge::Status SetEntityMemInfo(const LLMExchangeInfo &peer_exchange_info,
                               EntityPtr entity, EntityMemInfoPtr &mem_info_ptr);
+  template<typename T>
+  static ge::Status Serialize(const T &msg, std::string &msg_str);
+  template<typename T>
+  static ge::Status Deserialize(const std::vector<char> &msg_str, T &msg);
 
   uint64_t cluster_id_;
   int32_t device_id_;

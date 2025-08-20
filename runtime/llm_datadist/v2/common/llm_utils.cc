@@ -106,7 +106,7 @@ ge::Status LLMUtils::ParseFlag(const std::string &option_name,
   return ge::SUCCESS;
 }
 
-ge::Status LLMUtils::ParserDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id) {
+ge::Status LLMUtils::ParseDeviceId(const std::map<ge::AscendString, ge::AscendString> &options, int32_t &device_id) {
   const auto it = options.find(ge::OPTION_EXEC_DEVICE_ID);
   if (it != options.cend()) {
     GE_CHK_STATUS_RET(LLMUtils::ToNumber(it->second.GetString(), device_id), "%s is invalid, value = %s",

@@ -142,7 +142,7 @@ void MsgHandlerPlugin::RegisterConnectedProcess(ConnectedProcess proc) {
 }
 
 ge::Status MsgHandlerPlugin::DoConnectedProcess(int32_t conn_fd) {
-  GE_MAKE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
+  GE_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
   GE_CHK_BOOL_RET_STATUS(aclrtSetCurrentContext(rt_context_) == ACL_ERROR_NONE, ge::LLM_PARAM_INVALID,
                          "Set runtime context failed.");
   constexpr int32_t kTimeInSec = 60;
@@ -153,7 +153,12 @@ ge::Status MsgHandlerPlugin::DoConnectedProcess(int32_t conn_fd) {
   GE_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
                          "Failed to setsockopt(SO_RCVTIMEO), socket_ret:%d, error msg:%s, errno:%d",
                          socket_ret, strerror(errno), errno);
-  connected_process_(conn_fd);
+  bool keep_fd = false;
+  connected_process_(conn_fd, keep_fd);
+  if (keep_fd) {
+    GE_DISMISS_GUARD(close_fd);
+    return ge::SUCCESS;
+  }
   socket_ret = shutdown(conn_fd, SHUT_RDWR);
   GE_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
                          "Failed to shutdown conn_fd, connection may be incomplete, "
@@ -234,6 +239,47 @@ ge::Status MsgHandlerPlugin::StartDaemon(uint32_t listen_port) {
   });
 
   GE_DISMISS_GUARD(fail_guard);
+  return ge::SUCCESS;
+}
+
+ge::Status MsgHandlerPlugin::SendMsg(int32_t fd, int32_t msg_type, const std::string &msg_str) {
+  uint64_t length = msg_str.size() + sizeof(msg_type);
+  auto len = Write(fd, &length, sizeof(length));
+  GE_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(sizeof(length)), ge::FAILED,
+                         "Failed to send msg len:%zu, expect write len:%zu, actually write len:%zd",
+                         length, sizeof(length), len);
+  len = Write(fd, &msg_type, sizeof(msg_type));
+  GE_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(sizeof(msg_type)),
+                         ge::FAILED, "Failed to send msg type:%d, expect write len:%zu, actually write len:%zd",
+                         msg_type, sizeof(msg_type), len);
+  len = Write(fd, msg_str.c_str(), msg_str.size());
+  GE_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(msg_str.size()),
+                         ge::FAILED, "Failed to send msg:%s, expect write len:%zu, actually write len:%zd",
+                         msg_str.c_str(), msg_str.size(), len);
+  return ge::SUCCESS;
+}
+
+ge::Status MsgHandlerPlugin::RecvMsg(int32_t fd, int32_t &msg_type, std::vector<char> &msg) {
+  const static size_t kMaxLength = 1ULL << 20;
+  uint64_t length = 0;
+  auto n = Read(fd, &length, sizeof(length));
+  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(length)),
+                         ge::FAILED, "Failed to recv msg len:%zd, expect len:%zu", n, sizeof(length));
+  GE_CHK_BOOL_RET_STATUS(length <= kMaxLength && length > sizeof(int32_t),
+                         ge::FAILED, "Failed to check msg len:%lu, must in range: (%zu, %zu]",
+                         length, sizeof(int32_t), kMaxLength);
+  int32_t type = 0;
+  n = Read(fd, &type, sizeof(type));
+  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(type)),
+                         ge::FAILED, "Failed to recv msg type len:%zd, expect len:%zu", n, sizeof(type));
+  msg_type = type;
+  size_t msg_len = static_cast<size_t>(length) - sizeof(int32_t);
+  msg.resize(msg_len + 1U);
+  n = Read(fd, msg.data(), msg_len);
+  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(msg_len),
+                         ge::FAILED, "Failed to check recv msg type:%d, recv msg len:%zd, expect len:%zu",
+                         type, n, msg_len);
+  msg[msg_len] = '\0';
   return ge::SUCCESS;
 }
 
