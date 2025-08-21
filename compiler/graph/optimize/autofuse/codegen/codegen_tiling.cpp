@@ -334,7 +334,7 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
   ss << " const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
   ss << tiling_set_shape_dim.str();
   ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
-  ss << "  tiling->set_ub_size(1024*192);" << std::endl;
+  ss << "  tiling->set_ub_size(1024*192 - 256);" << std::endl;
   ss << "  if (!PGOGetTilingKey(config_file, *tiling)) {" << std::endl;
   ss << "    if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
   ss << "      return ge::GRAPH_FAILED;" << std::endl;
@@ -390,7 +390,7 @@ std::string TilingLib::GenPgoTilingSearchByCoreNum(const ascir::FusedScheduledRe
   ss << "  double best_perf = DBL_MAX;" << std::endl;
   ss << "  uint32_t max_block_dim = limit->aiv_num;" << std::endl;
   ss << GenGetMaxBlockDimFromInput();
-  ss << "    tiling->set_ub_size(1024*192);" << std::endl;
+  ss << "    tiling->set_ub_size(1024*192 - 256);" << std::endl;
   ss << "    using namespace optiling;" << std::endl;
   ss << "    *workspaceSize =  GetWorkspaceSize(*tiling);" << std::endl;
   ss << "    std::vector<AutofuseTilingData> tiling_data_list;" << std::endl;
@@ -490,7 +490,7 @@ std::string TilingLib::GenPgoTilingSearchPGO(const ascir::FusedScheduledResult& 
   ss << "  double best_perf = DBL_MAX;" << std::endl;
   ss << "  uint32_t max_block_dim = limit->aiv_num;" << std::endl;
   ss << GenGetMaxBlockDimFromInput();
-  ss << "  tiling->set_ub_size(1024*192);" << std::endl;
+  ss << "  tiling->set_ub_size(1024*192 - 256);" << std::endl;
   ss << "  AutofuseTiling(";
   ss << shape_dim_use.str();
   ss << "tiling, workspaceSize, blockDim, res_limit);" << std::endl;
@@ -565,7 +565,7 @@ std::string TilingLib::GenTilingFuncForInductor(const ascir::FusedScheduledResul
   // Use first input shape pass all size variable value
   ss << tiling_set_shape_dim.str();
   ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
-  ss << "  tiling->set_ub_size(1024*192);" << std::endl;
+  ss << "  tiling->set_ub_size(1024*192 - 256);" << std::endl;
   ss << "  if (!optiling::GetTiling(*tiling, -1)) {return -1;}" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl;  // Only consider 48 for now
   ss << "  using namespace optiling;" << std::endl;

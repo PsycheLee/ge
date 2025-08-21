@@ -124,7 +124,7 @@ def process_tiling_file(tiling_file):
         
         # 替换 ub_size 的设置
         if re.search(r'tiling->set_ub_size\((ub_size)\)', line):
-            new_line = line.replace("tiling->set_ub_size(ub_size)", "tiling->set_ub_size(1024*192)")
+            new_line = line.replace("tiling->set_ub_size(ub_size)", "tiling->set_ub_size(1024*192 - 256)")
             print("old ub_size : ", lines[i])
             print("new ub_size : ", new_line)
             lines[i] = new_line
