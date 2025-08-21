@@ -385,7 +385,7 @@ TEST_F(DataCacheEngineSTest, PullCache_D2H_B2B_BigBlock) {
   pull_cache_param.size = -1;
   pull_cache_param.prompt_blocks.resize(32);
   pull_cache_param.decoder_blocks.resize(32);
-  pull_cache_param.tensor_num_per_layer = 1;
+
   llm::MockMmpaForHcclApi::Install();
   // override mock aclrtQueryEventStatus
   ge::AclRuntimeStub::SetInstance(std::make_shared<llm::DataCacheEngineRuntimeMock>());

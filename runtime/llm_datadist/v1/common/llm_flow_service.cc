@@ -686,11 +686,11 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   const auto &tp_end = is_spmd_ ? per_device_task_context.front().time_points.back() :
                                 std::chrono::steady_clock::now();
   GELOGI("[LlmPerf] Request[%lu] [Pull] ended, %s, cache_id = %ld, "
-      "num_tensors = %u, size = %ld, dst_tensor_indices = %s, src_tensor_indices = %s, tensor_num_per_layer=%lu, "
+      "num_tensors = %u, size = %ld, dst_tensor_indices = %s, src_tensor_indices = %s, "
       "feed_elapsed_us = %ld, total_elapsed_us = %ld",
       cache_key.req_id, LLMUtils::DebugString(cache_key).c_str(), cache_id,
       num_tensors, pull_cache_param.size, ge::ToString(pull_cache_param.dst_tensor_indices).c_str(),
-      ge::ToString(pull_cache_param.src_tensor_indices).c_str(), pull_cache_param.tensor_num_per_layer,
+      ge::ToString(pull_cache_param.src_tensor_indices).c_str(),
       std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
       std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
   return ge::SUCCESS;
