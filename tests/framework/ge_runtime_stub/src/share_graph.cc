@@ -186,6 +186,17 @@ void SetOffsetForDataNetoutput(ge::ComputeGraphPtr &graph) {
     }
   }
 }
+GeTensor CreateVecTorGeTensor(std::vector<int64_t> shape, DataType type) {
+  uint32_t shape_size = 1;
+  for (auto dim : shape) {
+    shape_size *= dim;
+  }
+  const auto data_size = ge::GetSizeInBytes(shape_size, type);
+  return GeTensor(GeTensorDesc(GeShape(shape), FORMAT_ND, type), reinterpret_cast<uint8_t *>(shape.data()), data_size);
+}
+GeTensor CreateScalarGeTensor(int32_t v) {
+  return GeTensor(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32), reinterpret_cast<uint8_t *>(&v), sizeof(v));
+}
 }  // namespace
 void SetGraphOutShapeRange(const ge::ComputeGraphPtr graph) {
   for (const auto &node : graph->GetDirectNode()) {
@@ -4192,7 +4203,80 @@ ComputeGraphPtr ShareGraph::IfGraph() {
 
   return main_graph;
 }
+/*
+ *                          +-----------+  +-----------+
+ *                          |Then Graph |  |Else Graph |
+ *                          |           |  |           |
+ *                          | NetOutput |  | NetOutput |
+ *       NetOutput          |   |       |  |   |       |
+ *           |              |  Shape    |  |  Shape    |
+ *          if  <---------> |   |       |  |   |       |
+ *        /    \            | Data(1)   |  | Data(1)   |
+ * pred(Data)  input(Const) +-----------+  +-----------+
+ */
+ComputeGraphPtr ShareGraph::IfGraphWithConstInput() {
+  auto main_graph = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("pred", "Data")->NODE("if", "If")->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("input", "Const")->EDGE(0, 1)->NODE("if", "If"));
+    };
+    return ToComputeGraph(g);
+  }();
+  main_graph->SetName("main");
+  ge::AttrUtils::SetInt(main_graph->FindNode("pred")->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetTensor(main_graph->FindNode("input")->GetOpDesc(), "value", CreateScalarGeTensor(0));
 
+
+  auto then_graph = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("data", "Data")->NODE("shape", "Shape")->NODE("NetOutput", "NetOutput"));
+    };
+    return ToComputeGraph(g);
+  }();
+  then_graph->SetName("then");
+  ge::AttrUtils::SetInt(then_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(then_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+
+  auto else_graph = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("data", "Data")->NODE("shape", "Shape")->NODE("NetOutput", "NetOutput"));
+    };
+    return ToComputeGraph(g);
+  }();
+  else_graph->SetName("else");
+  ge::AttrUtils::SetInt(else_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(else_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+
+  auto if_node = main_graph->FindFirstNodeMatchType("If");
+  then_graph->SetParentGraph(main_graph);
+  then_graph->SetParentNode(if_node);
+  else_graph->SetParentGraph(main_graph);
+  else_graph->SetParentNode(if_node);
+
+  main_graph->AddSubgraph(then_graph);
+  main_graph->AddSubgraph(else_graph);
+  if_node->GetOpDesc()->AddSubgraphName("then");
+  if_node->GetOpDesc()->AddSubgraphName("else");
+  if_node->GetOpDesc()->SetSubgraphInstanceName(0, "then");
+  if_node->GetOpDesc()->SetSubgraphInstanceName(1, "else");
+  if_node->GetOpDesc()->AppendIrInput("cond", kIrInputRequired);
+  if_node->GetOpDesc()->AppendIrInput("input", kIrInputDynamic);
+  auto &names_indexes = if_node->GetOpDesc()->MutableAllInputName();
+  names_indexes.clear();
+  names_indexes["cond"] = 0;
+  names_indexes["input0"] = 1;
+  auto net_output = main_graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"if"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  main_graph->TopologicalSorting();
+
+  main_graph->SetGraphUnknownFlag(true);
+  for (auto &sub_graph : main_graph->GetAllSubgraphs()) {
+    sub_graph->SetGraphUnknownFlag(true);
+  }
+
+  return main_graph;
+}
   /*
  *                          +-----------+
  *                          |Then Graph |
@@ -4399,20 +4483,6 @@ ComputeGraphPtr ShareGraph::IfOneBranchGraph() {
 
   return main_graph;
 }
-
-namespace {
-GeTensor CreateVecTorGeTensor(std::vector<int64_t> shape, DataType type) {
-  uint32_t shape_size = 1;
-  for (auto dim : shape) {
-    shape_size *= dim;
-  }
-  const auto data_size = ge::GetSizeInBytes(shape_size, type);
-  return GeTensor(GeTensorDesc(GeShape(shape), FORMAT_ND, type), reinterpret_cast<uint8_t *>(shape.data()), data_size);
-}
-GeTensor CreateScalarGeTensor(int32_t v) {
-  return GeTensor(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32), reinterpret_cast<uint8_t *>(&v), sizeof(v));
-}
-}  // namespace
 
 /*
  *                                          +---------------------------+   +------------------------------------+

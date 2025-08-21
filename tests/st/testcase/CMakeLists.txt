@@ -308,6 +308,7 @@ target_link_libraries(llm_engine_test
 set(LLM_DATADIST_TEST_FILES
         llm_datadist/test_data_cache_engine.cc
         llm_datadist/test_llm_datadist_v2_api.cc
+        llm_datadist/test_adxl_engine_api.cc
 )
 set(LLM_DATADIST_STUB_SRC_FILES
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/data_cache_engine_test_helper.cc"
@@ -316,6 +317,7 @@ set(LLM_DATADIST_STUB_SRC_FILES
 file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/api/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/adxl/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/common/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/cache_mgr/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/link_mgr/*.cc"

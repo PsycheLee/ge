@@ -170,6 +170,7 @@ HcclResult HcclApiStub::HcclRemapRegistedMemory(HcclComm *comm,
 
 
 HcclResult HcclApiStub::HcclRegisterGlobalMem(HcclMem *mem, void **memHandle) {
+  *memHandle = mem;
   return HcclResult::HCCL_SUCCESS;
 }
 
