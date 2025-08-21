@@ -16,42 +16,6 @@
 #include "exe_graph/lowering/value_holder_utils.h"
 #include "engine/aicore/converter/aicore_node_converter.h"
 namespace gert {
-namespace {
-HyperStatus AddDependencyForFFTSOrder(const std::vector<bg::ValueHolderPtr> &ordered_inputs,
-                                      const LowerResult &node_lower_result) {
-  if ((ordered_inputs.empty()) || (node_lower_result.order_holders.empty())) {
-    return HyperStatus::Success();
-  }
-  for (const auto &src : ordered_inputs) {
-    for (const auto &dst : node_lower_result.order_holders) {
-      bg::ValueHolder::AddDependency(src, dst);
-    }
-  }
-  return HyperStatus::Success();
-}
-
-std::vector<uint32_t> ConstructMemoryTypes(const ge::NodePtr &node) {
-  std::vector<uint32_t> input_mem_pool_types;
-  for (const auto &peer_node_and_anchor : node->GetInDataNodesAndAnchors()) {
-    const auto &peer_node = peer_node_and_anchor.first;
-    auto out_index = peer_node_and_anchor.second->GetIdx();
-
-    const auto *mem_pool_types =
-        peer_node->GetOpDesc()->GetExtAttr<std::vector<uint32_t>>(kFtfsMemoryPoolType);
-    if (mem_pool_types != nullptr && mem_pool_types->size() == peer_node->GetAllOutDataAnchorsSize()) {
-      input_mem_pool_types.emplace_back((*mem_pool_types)[out_index]);
-    } else {
-      // only pre node is data, it will be level 1 mem pool, others should have this attr
-      GELOGD("Peer node[%s] has no kFtfsMemoryPoolType attr, as first memory pool.", peer_node->GetName().c_str());
-      input_mem_pool_types.emplace_back(0);
-    }
-    GELOGD("Node[%s]'s input at index [%zu] with memory type [%u].",
-           node->GetName().c_str(), input_mem_pool_types.size() - 1, *(input_mem_pool_types.rbegin()));
-  }
-  return input_mem_pool_types;
-}
-}  // namespace
-
 FFTSNodeCalculaterRegistry::NodeCalculater GetNodeCalculater(const ge::NodePtr &node) {
   auto calc_func = ge::AttrUtils::GetStr(node->GetOpDesc(), ge::kAttrCalcArgsSizeFunc);
   if (calc_func != nullptr) {
@@ -110,15 +74,6 @@ bg::ValueHolderPtr CreateNodeMemParam(const ge::NodePtr &node, FFTSAllMemPara &a
   ret[static_cast<size_t>(MemParaOutKey::MEM_GUARD)]->RefFrom(all_mem_para.mem_guarder);
   GELOGD("Node [%s] successfully created with memory parameters.", node->GetNamePtr());
   return ret[static_cast<size_t>(MemParaOutKey::NODE_PARA)];
-}
-
-std::vector<bg::ValueHolderPtr> FFTSTaskInfoPreProc(const ge::NodePtr &node, FFTSAllMemPara &all_mem_para) {
-  auto task_para = CreateNodeMemParam(node, all_mem_para);
-  if (task_para == nullptr) {
-    return {};
-  }
-  auto task_info = bg::ValueHolder::CreateSingleDataOutput("FftsTaskInfoPreProc", {all_mem_para.task_data, task_para});
-  return {task_para, task_info};
 }
 
 std::vector<bg::ValueHolderPtr> FFTSTaskAndArgsLaunch(FFTSLuanchArg launch_arg, FFTSAllMemPara &all_mem_para,
@@ -182,124 +137,5 @@ std::vector<bg::ValueHolderPtr> RedirectLaunchArgs(const bg::ValueHolderPtr args
   auto launch_arg = bg::ValueHolder::CreateDataOutput("RedirectLaunchArgs", {args_para},
                                                       static_cast<size_t>(AllocFFTSArgOutputs::kNum));
   return launch_arg;
-}
-
-const FFTSNodeConverterRegistry::ConverterRegisterData *GetFFTSNodeConvertData(const ge::NodePtr &node) {
-  auto lowering_func = ge::AttrUtils::GetStr(node->GetOpDesc(), ge::kAttrLowingFunc);
-  if (lowering_func != nullptr) {
-    auto data = FFTSNodeConverterRegistry::GetInstance().FindRegisterData(*lowering_func);
-    FE_ASSERT_NOTNULL(data);
-    return data;
-  }
-  std::string type;
-  if (ge::GetOriginalType(node, type) != ge::SUCCESS) {
-    GELOGE(ge::FAILED, "Failed to get original type from %s(%s).", node->GetName().c_str(), node->GetType().c_str());
-    return nullptr;
-  }
-  auto data = FFTSNodeConverterRegistry::GetInstance().FindRegisterData(type);
-  if (data != nullptr) {
-    return data;
-  }
-
-  data = FFTSNodeConverterRegistry::GetInstance().FindRegisterData(node->GetOpDesc()->GetOpKernelLibName());
-  if (data != nullptr) {
-    return data;
-  }
-  GELOGE(ge::FAILED, "Failed to find the converter for node %s type %s", node->GetName().c_str(),
-         node->GetType().c_str());
-  return nullptr;
-}
-
-ge::Status ConstructFFTSInputs(const ge::NodePtr &node, int32_t inputs_placement, OrderInputs &order_inputs,
-                               FFTSLowerInput &ffts_input, FFTSAllMemPara &all_mem_para) {
-  LowerInput lower_input{{}, {}, ffts_input.global_data};
-  auto ret =  ConstructInputs(node, inputs_placement, lower_input, order_inputs);
-  if (!ret.IsSuccess()) {
-    return ge::FAILED;
-  }
-  ffts_input.input_shapes.clear();
-  ffts_input.input_addrs.clear();
-  ffts_input.input_shapes.insert(ffts_input.input_shapes.cbegin(), lower_input.input_shapes.cbegin(),
-                                 lower_input.input_shapes.cend());
-  ffts_input.input_addrs.insert(ffts_input.input_addrs.cbegin(), lower_input.input_addrs.cbegin(),
-                                lower_input.input_addrs.cend());
-
-  ffts_input.mem_pool_types.clear();
-  auto mem_pool_types = ConstructMemoryTypes(node);
-  ffts_input.mem_pool_types.insert(ffts_input.mem_pool_types.cbegin(),
-                                   mem_pool_types.cbegin(), mem_pool_types.cend());
-
-  ffts_input.args_para = CreateNodeMemParam(node, all_mem_para);
-  return ge::SUCCESS;
-}
-
-HyperStatus LoweringFFTSNode(const ge::NodePtr &node, const FFTSLowerInput &input,
-                             const std::vector<bg::ValueHolderPtr> &ordered_inputs,
-                             const FFTSNodeConverterRegistry::NodeConverter &func) {
-  const auto *const_lower_result = node->GetOpDesc()->GetExtAttr<PlacedLoweringResult>(kLoweringResult);
-  if (const_lower_result != nullptr) {
-    GELOGD("%s has a lowering result, skipping lowering.", node->GetName().c_str());
-    return HyperStatus::Success();
-  }
-
-  LowerInputInfo lower_input_info;
-  lower_input_info.input_shapes = input.input_shapes;
-  lower_input_info.input_addrs = input.input_addrs;
-  (void)node->GetOpDescBarePtr()->SetExtAttr(kLoweringInputInfo, lower_input_info);
-
-  bg::ValueHolder::SetCurrentComputeNode(node);
-  auto lowering_result = func(node, input);
-  if (!lowering_result.result.IsSuccess()) {
-    return lowering_result.result;
-  }
-  if (lowering_result.order_holders.empty()) {
-    lowering_result.order_holders = ordered_inputs;
-  } else {
-    auto ret = AddDependencyForFFTSOrder(ordered_inputs, lowering_result);
-    if (!ret.IsSuccess()) {
-      return ret;
-    }
-  }
-  if (!node->GetOpDesc()->SetExtAttr(kLoweringResult, PlacedLoweringResult(node, std::move(lowering_result)))) {
-    return HyperStatus::ErrorStatus("Failed to add lowering result to node %s", node->GetName().c_str());
-  }
-  return HyperStatus::Success();
-}
-
-ge::Status LowingNodePostProc(const ge::NodePtr &sub_node, std::vector<bg::ValueHolderPtr> &free_vec,
-                              std::vector<bg::ValueHolderPtr> &alloc_vec, HistoryMemInfoPtr *&history_mem_info_ptr_ptr,
-                              const LowerResult **graph_result) {
-  auto *free_vec_ptr = sub_node->GetOpDesc()->GetExtAttr<std::vector<bg::ValueHolderPtr>>(kFftsFreeVecHolder);
-  if (free_vec_ptr != nullptr) {
-    for (const auto& free_ptr : *free_vec_ptr) {
-      FE_ASSERT_NOTNULL(free_ptr);
-      GELOGD("Free node name: %s.", bg::ValueHolderUtils::GetNodeNameBarePtr(free_ptr));
-      free_vec.emplace_back(free_ptr);
-    }
-  }
-  auto *alloc_vec_ptr = sub_node->GetOpDesc()->GetExtAttr<std::vector<bg::ValueHolderPtr>>(kFftsAllocVecHolder);
-  if (alloc_vec_ptr != nullptr) {
-    for (const auto& alloc_ptr : *alloc_vec_ptr) {
-      FE_ASSERT_NOTNULL(alloc_ptr);
-      GELOGD("Free node name: %s.", bg::ValueHolderUtils::GetNodeNameBarePtr(alloc_ptr));
-      alloc_vec.emplace_back(alloc_ptr);
-    }
-  }
-  history_mem_info_ptr_ptr = sub_node->GetOpDesc()->GetExtAttr<HistoryMemInfoPtr>(kFftsMemAllocVecHolder);
-
-  if (sub_node->GetType() == ge::NETOUTPUT) {
-    auto place_ret = sub_node->GetOpDesc()->GetExtAttr<PlacedLoweringResult>(kLoweringResult);
-    if (place_ret == nullptr) {
-      GELOGE(ge::FAILED, "Node[%s] not find lowering result.", sub_node->GetName().c_str());
-      return ge::FAILED;
-    }
-    auto result = place_ret->GetResult();
-    if (result == nullptr) {
-      GELOGE(ge::FAILED, "Node[%s] not get result.", sub_node->GetName().c_str());
-      return ge::FAILED;
-    }
-    *graph_result = result;
-  }
-  return ge::SUCCESS;
 }
 } // namespace gert

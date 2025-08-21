@@ -86,8 +86,6 @@ extern const uint32_t kAutoMode;
 
 extern const uint32_t kRecuriseCntMax;
 
-extern const size_t kMaxCacheOperationSize;
-
 extern const std::string kFFTSPlusEngineName;
 
 extern const std::string EM_PARAM;
@@ -96,15 +94,7 @@ extern const std::string STR_SOC_VERSION;
 
 extern const std::string EM_INPUT_PARAM_EMPTY;
 
-extern const std::string kThreadMode;
-
 extern const std::string kThreadId;
-
-extern const std::string kPartitionScopeId;
-
-extern const std::string kSliceInstanceNum;
-
-extern const std::string kOriginalNode;
 
 extern const std::string kTypeFFTSPlus;
 
@@ -116,17 +106,11 @@ extern const std::string kDnnVmAICpuAscend;
 
 extern const std::string kDnnVmGeLocal;
 
-extern const std::string kDnnHccl;
-
 extern const std::string kDnnVmRts;
 
 extern const std::string kAIcoreEngineName;
 
 extern const std::string kDsaCoreEngineName;
-
-extern const std::string kNoMemReuse;
-
-extern const std::string kNoStreamSplit;
 
 extern const std::string kHcclSubTasks;
 
@@ -136,10 +120,6 @@ extern const std::string kCachePersistSize;
 
 extern const std::string kCachePersist;
 
-extern const std::string kCachePersistScopeIds;
-
-extern const std::string kLxNoReuseMemFlag;
-
 extern const std::string kFFTSMode;
 
 extern const std::string kFFTSPlus;
@@ -147,10 +127,6 @@ extern const std::string kFFTSPlus;
 extern const std::string kFFTS;
 
 extern const std::string kSocInfo;
-
-extern const std::string kAttrCompositeEngineName;
-
-extern const std::string kAttrCompositeKernelLibName;
 
 extern const std::string ATTR_NAME_PARENT_NODE;
 
@@ -165,8 +141,6 @@ extern const std::string kNonEdgeSuccList;
 extern const std::string kNonEdgePreNodes;
 
 extern const std::string kHcclOutDegree0Num;
-
-extern const std::string kDefaultContextId;
 
 extern const std::string kPrefetchEnableBm;
 
@@ -185,8 +159,6 @@ extern const std::string kAutoOutlabelCtxId;
 extern const std::string kAutoAtEndCtxIdList;
 
 extern const std::string kAutoAtEndPreCnt;
-
-extern const std::string FE_IMPLY_TYPE;
 
 extern const std::string kTypePhonyConcat;
 
@@ -210,8 +182,6 @@ extern const char *kCoreTypeMixAIC;
 
 extern const char *kCoreTypeMixAIV;
 
-extern const char *kCMOUpdateType;
-
 extern const char *kTensorCtxId;
 
 extern const std::string kAttrThreadCoreType;
@@ -227,8 +197,6 @@ extern const std::string kRtsFftsPlusOpStoreName;
 extern const std::string kFFTSPlusInDynamic;
 
 extern const std::string ATTR_NAME_ALIAS_ENGINE_NAME;
-
-extern const size_t kMaxOpNmaLen;
 
 extern const uint32_t kDefaultWindowSize;
 
@@ -273,9 +241,7 @@ extern const std::string kCoreTypeHcomGatherAllToAllV;
 extern const std::unordered_set<std::string> kHCCLOpType;
 
 extern const std::unordered_set<std::string> CONTROL_OP_V2_TYPE;
-extern const std::unordered_set<std::string> LABEL_TASK_OP_TYPE;
 extern const std::unordered_set<std::string> NO_NEED_GEN_TASK_OP_TYPE;
-extern const std::unordered_set<std::string> kWeightTypes;
 extern const std::unordered_set<std::string> kPhonyTypes;
 extern const std::unordered_set<std::string> COND_SWITCH_NODE_TYPE;
 extern const std::unordered_set<std::string> CASE_SWITCH_NODE_TYPE;
@@ -346,8 +312,6 @@ extern const std::string LESS;
 
 extern const std::string LESSOREQUAL;
 
-extern const std::string ATTR_NAME_KERNEL_LIST_FIRST_NAME;
-
 extern const std::string ATTR_NAME_INPUT_IS_VAR;
 
 extern const std::string ATTR_NAME_LABEL_JUMP_NODE_INDEX;
@@ -363,18 +327,12 @@ extern const std::string ATTR_NAME_LABEL_SWITCH_LIST;
 extern const std::string ATTR_NAME_HAS_PARTITION;
 extern const std::string kRuntimeContentx;
 
-extern const std::unordered_set<std::string> NEED_SPECIAL_RTSCONTROL_DEAL;
 extern const std::unordered_set<std::string> COND_SWITCH_NODE_TYPE;
 extern const std::unordered_set<std::string> CASE_SWITCH_NODE_TYPE;
 extern const std::unordered_set<std::string> SDMA_NODE_TYPE;
 extern const std::unordered_set<std::string> LABEL_NODE_TYPE;
-extern const std::unordered_set<std::string> kFFTSUselessNodeTypes;
 
-extern const std::string kPrefetchCtxIdList;
-extern const std::string kInvalidCtxIdList;
-extern const std::string kWritebackCtxIdList;
 extern const std::string kFftsFirstOpName;
-extern const std::string kFftsUpdateName;
 extern const int64_t kMaxCacheSize;
 extern const std::string PARTITIONEDCALL;
 
@@ -387,6 +345,5 @@ extern const std::string kFFTSThreadDim;
 extern const std::string kFFTSWindowSize;
 extern const std::string kFftsFlagDefault;
 extern const std::string kFftsFlagAllSubgraph;
-extern const std::string kAicpuUnknownShapeType;
 }
 #endif // FFTS_ENGINE_INC_FFTS_TYPE_H

@@ -20,13 +20,11 @@
 #include "common/graph_comm.h"
 #include "graph/compute_graph.h"
 #include "graph_optimizer/json_parser/tbe_json_parse.h"
-#include "graph_optimizer/json_parser/tbe_sgt_json_parse.h"
 #include "graph_optimizer/lx_fusion_optimizer/lx_fusion_optimizer.h"
 #include "graph_tuner/graph_tuner_errorcode.h"
 
 namespace fe {
 using ScopeJsonMap = std::map<int64_t, std::string>;
-using TbeSgtJsonFileParsePtr = std::shared_ptr<TbeSgtJsonFileParse>;
 using BufferFusionFunc = std::function<Status(ge::ComputeGraph&, LxFusionOptimizeResult&)>;
 
 class OpCompiler;
@@ -233,9 +231,6 @@ class OpCompiler {
 
   Status ParseTvmJsonToSetAttr(const ge::NodePtr& node, const ge::OpDescPtr op_desc_ptr,
                                const CompileResultInfo &compile_result) const;
-
-  Status ParseSgtTvmJsonToSetAttr(const ge::NodePtr& node, const ge::OpDescPtr op_desc_ptr,
-                                  const std::vector<CompileResultInfo> &compile_results) const;
 
   bool CheckCompiledFusionGraph(const ge::ComputeGraph& graph) const;
 

@@ -46,14 +46,3 @@ TEST_F(PluginManagerUTEST, Close_Handle_Fail_2) {
 	pm.handle = h;
   Status ret = pm.CloseHandle();
 }
-
-TEST_F(PluginManagerUTEST, converage_01) {
-  std::unordered_set<string> types = {CONSTANT};
-  bool matched = false;
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
-  ge::OpDescPtr op = std::make_shared<ge::OpDesc>("test_op", DATA);
-  ge::AttrUtils::SetInt(op, "_parent_node_index", 0);
-  auto node = graph->AddNode(op);
-  IsNodeSpecificType(types, node, matched);
-  EXPECT_EQ(matched, false);
-}

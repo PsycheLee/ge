@@ -42,7 +42,6 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "subscriber/profiler/cann_profiler_v2.h"
-#include "engine/ffts_plus/converter/sgt_plugin_manager.h"
 #include "common/sgt_slice_type.h"
 #include "lowering/exe_graph_serializer.h"
 #include "macro_utils/dt_public_unscope.h"
@@ -50,11 +49,6 @@
 namespace gert {
 class CannProfilerST : public bg::BgTest {
   void SetUp() override {
-    SgtPluginManager::GetInstance().Initialize();
-    SgtPluginManager::GetInstance().GetSgtFunctions();
-    SgtPluginManager::GetInstance().ffts_pre_thread_func_ = tune::FFTSGraphPreThreadV2New;
-    SgtPluginManager::GetInstance().ffts_thread_func_ = tune::FFTSNodeThreadV2;
-    SgtPluginManager::GetInstance().init_flag_ = true;
   }
  public:
   static void BuildExecutorInner(std::unique_ptr<ModelV2Executor> &model_executor, const LoweringOption &option) {
@@ -1146,13 +1140,6 @@ TEST_F(CannProfilerST, CannProfiling_test_mix_vectorcore) {
   ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixVector, 1, 0, 0, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
   ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestMixVector, 1, 1, 0, 1);
-}
-
-TEST_F(CannProfilerST, CannProfiling_test_launch) {
-  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
-  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestLaunchInfoProfiling, 1, 4, 0, 0);
-  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
-  ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestLaunchInfoProfiling, 1, 8, 0, 4);
 }
 
 TEST_F(CannProfilerST, CannProfiling_test_l2mix_blockdim) {

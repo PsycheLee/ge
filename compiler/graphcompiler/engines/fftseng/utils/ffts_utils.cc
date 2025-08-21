@@ -22,6 +22,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "runtime/rt.h"
 #include "framework/common/types.h"
+#include "common/sgt_slice_type.h"
 
 
 namespace ffts {
@@ -103,27 +104,6 @@ void DumpGraph(const ge::ComputeGraph &graph, const std::string &suffix) {
   ge::GraphUtils::DumpGEGraph(compute_graph_ptr, suffix);
 }
 
-void DumpSubGraphAndOnnx(const ge::ComputeGraph &graph, const std::string &suffix) {
-  for (auto subgraph : graph.GetAllSubgraphs()) {
-    DumpGraphAndOnnx(*subgraph, suffix);
-  }
-}
-
-void DumpGraphAndOnnx(const ge::ComputeGraph &graph, const std::string &suffix) {
-  DumpGraph(graph, suffix);
-  ge::GraphUtils::DumpGEGraphToOnnx(graph, suffix);
-}
-
-bool HasPeerOutNode(const ge::NodePtr &node, const int &anchor_index, ge::NodePtr &peer_out_node) {
-  auto in_anchor = node->GetInDataAnchor(anchor_index);
-  FFTS_CHECK(in_anchor == nullptr, FFTS_LOGD("The anchor is a nullptr"), return false);
-  auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
-  FFTS_CHECK(peer_out_anchor == nullptr, FFTS_LOGD("In anchor peer, out anchor is nullptr"), return false);
-  peer_out_node = peer_out_anchor->GetOwnerNode();
-  FFTS_CHECK(peer_out_node == nullptr, FFTS_LOGD("Peer's outgoing anchor node is null"), return false);
-  return true;
-}
-
 bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr) {
   if (op_desc_ptr == nullptr) {
     return false;
@@ -195,88 +175,6 @@ Status IsNoEdge(const ge::NodePtr &parant_node, const ge::NodePtr &child_node) {
     }
   }
   return true;
-}
-
-bool CheckTypeOnRootGraph(const std::unordered_set<string> &types, ge::NodePtr &parent_node) {
-  ge::NodePtr really_parent_node = nullptr;
-  if (ge::NodeUtils::GetInNodeCrossPartionedCallNode(parent_node, 0, really_parent_node) != SUCCESS) {
-    FFTS_LOGW("[Op %s, type %s]: failed to getInNodeCrossPartionCallNode.",
-              parent_node->GetName().c_str(), parent_node->GetType().c_str());
-    return false;
-  }
-  if (really_parent_node != nullptr) {
-    std::string node_type = really_parent_node->GetType();
-    FFTS_LOGD("Parent_node:%s type:%s really_parent_node:%s type:%s", parent_node->GetName().c_str(),
-              parent_node->GetType().c_str(), really_parent_node->GetName().c_str(),
-              really_parent_node->GetType().c_str());
-    parent_node = really_parent_node;
-    return types.count(node_type);
-  } else {
-    FFTS_LOGD("real parent node for %s is null.", parent_node->GetName().c_str());
-  }
-  return false;
-}
-
-void IsNodeSpecificType(const std::unordered_set<string> &types,
-                        ge::NodePtr &node, bool &matched) {
-  if (node == nullptr) {
-    return;
-  }
-  auto type = node->GetType();
-  auto name = node->GetName();
-  matched = types.count(type);
-  if (matched) {
-    return;
-  }
-  // if it is placeholder, get its parent node
-  if (type == PLACEHOLDER) {
-    ge::NodePtr parent_node = nullptr;
-    parent_node = node->GetOpDesc()->TryGetExtAttr(ATTR_NAME_PARENT_NODE, parent_node);
-    if (parent_node != nullptr) {
-      node = parent_node;
-      type = parent_node->GetType();
-      FFTS_LOGD("The parent node of placeholder [%s] is [%s, %s].", name.c_str(),
-                parent_node->GetName().c_str(), parent_node->GetType().c_str());
-      ge::NodePtr really_parent_node = parent_node;
-      bool parent_node_invalid = (types.find(type) == types.end() &&
-          ge::NodeUtils::GetInNodeCrossPartionedCallNode(parent_node, 0, really_parent_node) != SUCCESS);
-      if (parent_node_invalid) {
-        FFTS_LOGW("[SubGraphOpt][IsNodeSpecType][Op %s, type %s]: failed to getInNodeCrossPartionCallNode.",
-                  node->GetName().c_str(), type.c_str());
-        return;
-      }
-      if (really_parent_node != nullptr) {
-        node = really_parent_node;
-        type = really_parent_node->GetType();
-        FFTS_LOGD("Parent node:%s type:%s really parent node:%s type:%s", parent_node->GetName().c_str(),
-                  parent_node->GetType().c_str(), really_parent_node->GetName().c_str(),
-                  type.c_str());
-      }
-      matched = types.count(type);
-    }
-  } else if (IsSubGraphData(node->GetOpDesc())) {
-    matched = CheckTypeOnRootGraph(types, node);
-  } else {
-    FFTS_LOGD("Cannot match any types for node %s and type %s.", node->GetName().c_str(), type.c_str());
-  }
-}
-
-bool IsPeerOutWeight(ge::NodePtr &node, const int &anchor_index,
-                     ge::NodePtr &peer_out_node) {
-  if (node == nullptr) {
-    return false;
-  }
-  auto op_desc = node->GetOpDesc();
-  std::string peer_out_node_type;
-  bool has_other_node = HasPeerOutNode(node, anchor_index, peer_out_node);
-  if (has_other_node) {
-    FFTS_LOGD("[IsPeerOutWeight] Peer out node is %s.", peer_out_node->GetName().c_str());
-       bool matched = false;
-    IsNodeSpecificType(kWeightTypes, peer_out_node, matched);
-    return matched;
-  } else {
-    return false;
-  }
 }
 
 bool IsSubGraphNetOutput(const ge::OpDescPtr &op_desc_ptr) {
@@ -419,54 +317,5 @@ bool IsMemoryEmpty(const ge::GeTensorDesc &tensor_desc) {
   auto memory_size_calc_type = static_cast<int64_t>(ge::MemorySizeCalcType::NORMAL);
   (void)ge::AttrUtils::GetInt(tensor_desc, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE, memory_size_calc_type);
   return memory_size_calc_type == static_cast<int64_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY);
-}
-
-const std::vector<std::string> kRootGraphDataOpSet = {"Data", "RefData"};
-bool IsRootGraphData(const std::string &op_node_type) {
-  auto iter = std::find(kRootGraphDataOpSet.begin(), kRootGraphDataOpSet.end(), op_node_type);
-  if (iter != kRootGraphDataOpSet.end()) {
-    return true;
-  }
-  return false;
-}
-
-void CalcAllTensorSize(const ge::NodePtr &node, int64_t &cache_size) {
-  FFTS_CHECK(node == nullptr || node->GetOpDesc() == nullptr, FFTS_LOGE("Node is null!"), return);
-  ge::OpDescPtr node_desc = node->GetOpDesc();
-
-  for (size_t i = 0; i < node_desc->GetAllInputsSize(); ++i) {
-    ge::GeTensorDesc tensor = node_desc->GetInputDesc(static_cast<uint32_t>(i));
-    if (tensor.GetShape().IsUnknownShape()) {
-      continue;
-    }
-    std::vector<int64_t> dims = tensor.GetShape().GetDims();
-    if (dims.empty()) {
-      continue;
-    }
-    int64_t data_size = std::accumulate(dims.cbegin(), dims.cend(), 1L, std::multiplies<int64_t>());
-    if (data_size < 0) {
-      FFTS_LOGW("Node %s inputIdx %zu get size failed", node->GetName().c_str(), i);
-      return;
-    }
-    cache_size += data_size;
-  }
-  for (size_t i = 0; i < node_desc->GetOutputsSize(); ++i) {
-    ge::GeTensorDesc tensor = node_desc->GetOutputDesc(static_cast<uint32_t>(i));
-    if (tensor.GetShape().IsUnknownShape()) {
-      continue;
-    }
-    std::vector<int64_t> dims = tensor.GetShape().GetDims();
-    if (dims.empty()) {
-      continue;
-    }
-    int64_t data_size = std::accumulate(dims.cbegin(), dims.cend(), 1L, std::multiplies<int64_t>());
-    if (data_size < 0) {
-      FFTS_LOGW("Node %s inputIdx %zu get size failed", node->GetName().c_str(), i);
-      return;
-    }
-    cache_size += data_size;
-  }
-  FFTS_LOGD("Tensor size of Node %s is %ld", node->GetName().c_str(), cache_size);
-  return;
 }
 }  // namespace ffts

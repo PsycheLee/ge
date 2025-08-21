@@ -153,7 +153,6 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/ops_kernel_store/fe_ops_kernel_info_store.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_store/sub_ops_store.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/json_parser/tbe_json_parse_impl.cc
-        ${FE_ROOT_PATH}/optimizer/graph_optimizer/json_parser/tbe_sgt_json_parse.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/json_parser/tbe_json_parse.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/json_parser/fatbin_info.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/fusion_common/fusion_pass_manager.cc
@@ -297,12 +296,6 @@ set(FFTS_SRC_CC_LIST
         ${FFTS_ROOT_PATH}/engine/engine_manager.cc
         ${FFTS_ROOT_PATH}/utils/ffts_utils.cc
         ${FFTS_ROOT_PATH}/utils/param_calculate/ffts_param_calculator.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/fftsplus_graph_optimizer.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/cluster_union.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/fftsplus_graph_rescope.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/rescope_utils.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/subgraph_union.cc
-        ${FFTS_ROOT_PATH}/optimizer/cache_optimizer/cache_manager.cc
         ${FFTS_ROOT_PATH}/task_builder/fftsplus_ops_kernel_builder.cc
         ${FFTS_ROOT_PATH}/task_builder/fftsplus_task_builder.cc
         ${FFTS_ROOT_PATH}/task_builder/mode/data_task_builder.cc

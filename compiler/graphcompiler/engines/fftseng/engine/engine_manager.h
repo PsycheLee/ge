@@ -14,11 +14,10 @@
 #include <memory>
 #include <string>
 #include "platform/platform_info.h"
-#include "optimizer/graph_optimizer/fftsplus_graph_optimizer.h"
+#include "common/optimizer/graph_optimizer.h"
 #include "inc/ffts_error_codes.h"
 
 namespace ffts {
-using FFTSPlusGraphOptimizerPtr = std::shared_ptr<FFTSPlusGraphOptimizer>;
 using GraphOptimizerPtr = std::shared_ptr<ge::GraphOptimizer>;
 
 class EngineManager {
@@ -40,7 +39,6 @@ public:
 private:
   EngineManager();
   ~EngineManager();
-  FFTSPlusGraphOptimizerPtr ffts_plus_graph_opt_;
   std::string soc_version_;
   bool inited_;
 };

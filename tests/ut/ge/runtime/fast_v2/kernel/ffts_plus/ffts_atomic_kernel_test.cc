@@ -164,13 +164,6 @@ TEST_F(FFTSAtomicKernelTestUT, test_ffts_atomic_update_args) {
   level_2_allocator->Free(out_data1);
   level_2_allocator->Recycle();
   level_1_allocator->Finalize();
-
-  uint32_t over_thread_dim = 128;
-  run_context.value_holder[static_cast<size_t>(AtomArgsInKey::THREAD_DIM)].Set(reinterpret_cast<void *>(over_thread_dim), nullptr);
-  ASSERT_EQ(registry.FindKernelFuncs("FFTSUpdateAICoreArgs")->outputs_creator(nullptr, run_context),
-  ge::GRAPH_SUCCESS);
-  ASSERT_NE(registry.FindKernelFuncs("FFTSUpdateAICoreArgs")->run_func(run_context),
-    ge::GRAPH_SUCCESS);
   delete[] mem_2;
 }
 

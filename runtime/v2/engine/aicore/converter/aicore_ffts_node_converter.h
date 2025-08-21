@@ -14,27 +14,6 @@
 #include "register/ffts_node_converter_registry.h"
 #include "register/ffts_node_calculater_registry.h"
 namespace gert {
-enum class FFTSInput {
-  kTaskInfo,
-  kThreadDim,
-  kWindowSize,
-  kEnd
-};
-
-enum class NodeConstVal {
-  CTX_TYPE = 0,
-  CTX_ID,
-  ATOMIC_CTX_ID,
-  PREFETCH_CTX_ID,
-  INVALID_CTX_ID,
-  WRITEBACK_CTX_ID = 5,
-  ORI_WINDOW_SIZE,
-  PREFETCH_IDX,
-  INVALID_IDX,
-  WRITEBACK_IDX,
-  kNUM
-};
-
 struct AtomicFFTSLowerArg {
   std::vector<bg::ValueHolderPtr> &tiling_ret;
   bg::DevMemValueHolderPtr &workspaces_addrs;
@@ -46,11 +25,7 @@ struct AtomicFFTSLowerArg {
   bg::ValueHolderPtr thread_para;
 };
 
-LowerResult LoweringFFTSAiCoreNode(const ge::NodePtr &node, const FFTSLowerInput &lower_input);
-ge::graphStatus CalcAICoreArgsMem(const ge::NodePtr &node, LoweringGlobalData *global_data, size_t &total_size,
-                                  std::unique_ptr<uint8_t[]> &pre_data_ptr);
 bg::ValueHolderPtr LaunchFFTSAtomicClean(const ge::NodePtr &node, const FFTSLowerInput &lower_input,
                                          const AtomicFFTSLowerArg &lower_args);
-LowerResult LoweringFFTSAiCoreStaNode(const ge::NodePtr &node, const FFTSLowerInput &lower_input);
 }
 #endif  // AIR_CXX_RUNTIME_V2_NODE_CONVERTER_AICORE_FFTS_NODE_CONVERTER_H_

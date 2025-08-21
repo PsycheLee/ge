@@ -40,6 +40,7 @@
 #include "engine/aicore/kernel/mixl2_update_kernel.h"  //todo: to be deleted
 #include "engine/aicpu/kernel/ffts_plus/aicpu_update_kernel.h" // todo: to be deleted
 #include "depends/profiler/src/dump_stub.h"
+#include "exe_graph/lowering/lowering_definitions.h"
 
 namespace gert {
 namespace {

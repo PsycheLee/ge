@@ -42,7 +42,6 @@ set(FE_NORMAL_ST_SRC_CC_LIST
         ${CMAKE_CURRENT_LIST_DIR}/testcase/common/axis_name_util_stest.cc
         #${CMAKE_CURRENT_LIST_DIR}/testcase/common/op_info_common_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/ffts/ffts_task_builder_adapter_stest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/ffts/tbe_sgt_json_parser_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/format_selector/format_dtype_selector_manager_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/fusion_manager/st_fusion_manager.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/fusion_manager/st_platform_utils.cc
@@ -211,6 +210,7 @@ target_link_libraries(fe_st PRIVATE
         exe_graph
         lowering
         graph
+        metadef
 #        graph_base
         $<BUILD_INTERFACE:atrace_headers>
         atrace_stub

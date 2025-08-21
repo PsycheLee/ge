@@ -343,8 +343,8 @@ Status ArgsFormatConstructor::ConstructOutArgsDescByOps(const std::vector<std::p
 }
 
 inline bool NeedConstructByIR(const ge::OpDescPtr op_desc, bool is_dy_folded, bool is_gen_place) {
-  bool ret = !op_desc->GetIrInputs().empty() && !op_desc->GetIrOutputs().empty() &&
-             !ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp);
+  bool ret = (!op_desc->GetIrInputs().empty() || !op_desc->GetIrOutputs().empty()) &&
+             (!ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp));
   ret &= (is_dy_folded || is_gen_place);
   FE_LOGD("Need by ir[%d].", ret);
   return ret;

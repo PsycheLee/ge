@@ -67,6 +67,7 @@ namespace gert {
 namespace kernel {
 }
 using namespace kernel;
+const std::string kAtomicCtxIdList = "_atomic_context_id_list";
 namespace {
 ge::graphStatus TilingTestSuccess(TilingContext *tiling_context) {
   tiling_context->SetTilingKey(0);

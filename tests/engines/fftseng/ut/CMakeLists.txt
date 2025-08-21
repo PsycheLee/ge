@@ -46,12 +46,12 @@ add_executable(ffts_ut
         ${FFTS_ROOT_PATH}/common/ffts_constants.cc
         ${FFTS_ROOT_PATH}/engine/engine_manager.cc
         ${FFTS_ROOT_PATH}/engine/fftsplus_engine.cc
-        ${FFTS_ROOT_PATH}/optimizer/cache_optimizer/cache_manager.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/fftsplus_graph_optimizer.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/fftsplus_graph_rescope.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/cluster_union.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/rescope_utils.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/subgraph_union.cc
+        # ${FFTS_ROOT_PATH}/optimizer/cache_optimizer/cache_manager.cc
+        # ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/fftsplus_graph_optimizer.cc
+        # ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/fftsplus_graph_rescope.cc
+        # ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/cluster_union.cc
+        # ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/rescope_utils.cc
+        # ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/subgraph_union.cc
         ${FFTS_ROOT_PATH}/task_builder/data_ctx/cache_persistent_manual_task_builder.cc
         ${FFTS_ROOT_PATH}/task_builder/data_ctx/out_auto_task_builder.cc
         ${FFTS_ROOT_PATH}/task_builder/data_ctx/out_dynamic_task_builder.cc
@@ -88,12 +88,9 @@ add_executable(ffts_ut
         ${CMAKE_CURRENT_LIST_DIR}/../stub/qos_stub.cc
         ${CMAKE_CURRENT_LIST_DIR}/../stub/runtime_stub.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/aic_aiv_task_builder_unittest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/cache_persistent_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/data_context_unittest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/data_context_new_alg_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/data_task_builder_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/dsa_manual_task_builder_unittest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/function_op_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/memory_slice_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/mix_aic_aiv_auto_task_builder_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/aicpu_auto_task_builder_unittest.cc
@@ -104,7 +101,6 @@ add_executable(ffts_ut
         ${CMAKE_CURRENT_LIST_DIR}/testcase/common/ffts_configuration_utest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/engine/engine_manager_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/engine/fftsplus_engine_unittest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/fftsplus_graph_optimizer_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/main.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/param_calculator/ffts_param_calculator_unittest.cc
         )
