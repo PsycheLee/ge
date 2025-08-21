@@ -227,6 +227,7 @@ target_link_libraries(fe_ut PRIVATE
         exe_graph
         lowering
         graph
+        metadef
 #        graph_base
         register
         op_tiling_rt2_stub

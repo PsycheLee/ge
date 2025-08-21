@@ -211,6 +211,7 @@ target_link_libraries(fe_st PRIVATE
         exe_graph
         lowering
         graph
+        metadef
 #        graph_base
         $<BUILD_INTERFACE:atrace_headers>
         atrace_stub
