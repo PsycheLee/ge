@@ -90,17 +90,19 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
       }
 
       auto in_call = tensor_calls.find(in->attr.mem.tensor_id);
-      GE_CHK_BOOL_RET_STATUS(in_call != tensor_calls.end(), ge::FAILED,
+      GE_CHK_BOOL_RET_STATUS(
+          in_call != tensor_calls.end(), ge::FAILED,
           "Codegen node[%s] no API call found for input tensor id[%ld], it may be a topological order error",
           node->GetNamePtr(), in->attr.mem.tensor_id);
-      // Load和Store api需要使用UB tensor信息，所以这里需要保存vf_node上的tensor_id，在LoadApiCall中通过Tpipe获取对应Tensor.
+      // Load和Store api需要使用UB
+      // tensor信息，所以这里需要保存vf_node上的tensor_id，在LoadApiCall中通过Tpipe获取对应Tensor.
       if (IsOps<Load>(node)) {
         int64_t index;
         auto data_node = std::dynamic_pointer_cast<ge::AscNode>(node->inputs[0].anchor.GetOwnerNode());
-        GE_CHK_BOOL_RET_STATUS(data_node != nullptr, ge::FAILED,
-            "Codegen node[%s] data_node is nullptr", node->GetNamePtr());
+        GE_CHK_BOOL_RET_STATUS(data_node != nullptr, ge::FAILED, "Codegen node[%s] data_node is nullptr",
+                               node->GetNamePtr());
         GE_CHK_BOOL_RET_STATUS(data_node->attr.ir_attr != nullptr, ge::FAILED,
-            "Codegen node[%s] data_node->attr.ir_attr is nullptr", node->GetNamePtr());
+                               "Codegen node[%s] data_node->attr.ir_attr is nullptr", node->GetNamePtr());
         GE_CHK_GRAPH_STATUS_RET(data_node->attr.ir_attr->GetAttrValue("index", index),
                                 "Get Data index failed, node:%s, index:%ld", data_node->GetNamePtr(), index);
         call->AddInput(vf_node->inputs[index].attr.mem.tensor_id);
@@ -119,10 +121,10 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
         int64_t index;
         auto peer_input = node->outputs[0].anchor.GetPeerInDataAnchors().at(0);
         auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-        GE_CHK_BOOL_RET_STATUS(output_node != nullptr, ge::FAILED,
-          "Codegen node[%s] output_node is nullptr", node->GetNamePtr());
+        GE_CHK_BOOL_RET_STATUS(output_node != nullptr, ge::FAILED, "Codegen node[%s] output_node is nullptr",
+                               node->GetNamePtr());
         GE_CHK_BOOL_RET_STATUS(output_node->attr.ir_attr != nullptr, ge::FAILED,
-          "Codegen node[%s] output_node->attr.ir_attr is nullptr", node->GetNamePtr());
+                               "Codegen node[%s] output_node->attr.ir_attr is nullptr", node->GetNamePtr());
         GE_CHK_GRAPH_STATUS_RET(output_node->attr.ir_attr->GetAttrValue("index", index),
                                 "Get Output index failed, node:%s, index:%ld", output_node->GetNamePtr(), index);
         call->AddOutput(vf_node->outputs[index].attr.mem.tensor_id);
@@ -139,7 +141,7 @@ void VFLoop::SetMaxDtypeSize(std::string dtype) {
 }
 
 void VFLoop::Destruct() {
-    for (auto body : this->bodys_) {
+  for (auto body : this->bodys_) {
     if (body.type_ == LoopType::LOOP) {
       body.loop_->Destruct();
       delete body.loop_;
@@ -150,17 +152,21 @@ void VFLoop::Destruct() {
 }
 
 /********************************** 生成阶段调用 ***********************************/
-Status VFLoop::Generate(const TPipe &tpipe, const TensorManager& tensor_mgr, size_t depth, std::string &result, std::string &loop_size_result) const {
+Status VFLoop::Generate(const TPipe &tpipe, const TensorManager &tensor_mgr, int32_t depth, std::string &result,
+                        std::string &loop_size_result) const {
   std::vector<ascir::AxisId> current_axis;
   std::stringstream ss;
   std::stringstream loop_size_ss;
-  GE_CHK_STATUS_RET(this->GenerateLoop(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss), "Generate loop failed");
+  GE_CHK_STATUS_RET(this->GenerateLoop(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss),
+                    "Generate loop failed");
   result = ss.str();
   loop_size_result = loop_size_ss.str();
   return ge::SUCCESS;
 }
 
-Status VFLoop::GenerateLoop(const TPipe &tpipe, const TensorManager& tensor_mgr, size_t depth, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss, std::stringstream& loop_size_ss) const {
+Status VFLoop::GenerateLoop(const TPipe &tpipe, const TensorManager &tensor_mgr, int32_t depth,
+                            std::vector<ascir::AxisId> &current_axis, std::stringstream &ss,
+                            std::stringstream &loop_size_ss) const {
   if (this->axis_id_ == ge::kIdNone) {
     GE_CHK_STATUS_RET(this->GenerateBody(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss),
                       "Codegen generate body failed when axis id is none");
@@ -183,25 +189,27 @@ Status VFLoop::GenerateLoop(const TPipe &tpipe, const TensorManager& tensor_mgr,
     ss << "    preg_" << current_depth << " = " << "AscendC::MicroAPI::UpdateMask<" << this->max_dtype_size_ << ">(" << "sreg_" << current_depth << ");\n";
   }
   GE_CHK_STATUS_RET(this->GenerateBody(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss),
-                      "Codegen generate body failed for normal loop");
+                    "Codegen generate body failed for normal loop");
   ss << "}" << std::endl;
 
   current_axis.pop_back();
   return ge::SUCCESS;
 }
-Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager& tensor_mgr, size_t depth, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss, std::stringstream& loop_size_ss) const {
+Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr, int32_t depth,
+                            std::vector<ascir::AxisId> &current_axis, std::stringstream &ss,
+                            std::stringstream &loop_size_ss) const {
   for (const auto &body : this->bodys_) {
     if (body.type_ == LoopType::LOOP) {
       GE_CHK_STATUS_RET(body.loop_->GenerateLoop(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss), "Generate loop for body failed");
     } else if (body.type_ == LoopType::CALL) {
-      std::string preg_name = "preg_" + std::to_string(depth);
+      std::string preg_name = (depth < 0) ? "preg_main" : "preg_" + std::to_string(depth);
       if (body.call_->GetMicroApiName() == "Load") {
         std::stringstream offset_expr;
         offset_expr << "0";
         ascir::TensorId out_tensor_id = body.call_->GetOutputTensorIdByIndex(0);
-        const MicroApiTensor* out_tensor_ptr = tensor_mgr.GetTensor(out_tensor_id);
+        const MicroApiTensor *out_tensor_ptr = tensor_mgr.GetTensor(out_tensor_id);
         ascir::TensorId in_tensor_id = body.call_->GetInputTensorIdByIndex(0);
-        const Tensor* in_tensor_ptr = tpipe.GetTensor(in_tensor_id);
+        const Tensor *in_tensor_ptr = tpipe.GetTensor(in_tensor_id);
 
         for (size_t i = 0; i < out_tensor_ptr->vectorized_strides_.size(); i++) {
           auto current_stride = out_tensor_ptr->vectorized_strides_[i];
@@ -209,7 +217,7 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager& tensor_mgr,
           const auto &axis = tpipe.tiler.GetAxis(current_axis_id);
           if (current_stride == ascir::SizeExpr::Parse("1")) {
             offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
-          } else {
+          } else if (current_stride != ascir::SizeExpr::Parse("0")) {
             offset_expr << " + " << axis.Variable::name << " * " << in_tensor_ptr->name << "_stride_" << i;
           }
         }
@@ -223,9 +231,9 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager& tensor_mgr,
         std::stringstream offset_expr;
         offset_expr << "0";
         ascir::TensorId out_tensor_id = body.call_->GetOutputTensorIdByIndex(0);
-        const Tensor* out_tensor_ptr = tpipe.GetTensor(out_tensor_id);
+        const Tensor *out_tensor_ptr = tpipe.GetTensor(out_tensor_id);
         ascir::TensorId in_tensor_id = body.call_->GetInputTensorIdByIndex(0);
-        const MicroApiTensor* in_tensor_ptr = tensor_mgr.GetTensor(in_tensor_id);
+        const MicroApiTensor *in_tensor_ptr = tensor_mgr.GetTensor(in_tensor_id);
 
         for (size_t i = 0; i < in_tensor_ptr->vectorized_strides_.size(); i++) {
           auto current_stride = in_tensor_ptr->vectorized_strides_[i];
@@ -233,7 +241,7 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager& tensor_mgr,
           const auto &axis = tpipe.tiler.GetAxis(current_axis_id);
           if (current_stride == ascir::SizeExpr::Parse("1")) {
             offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
-          } else {
+          } else if (current_stride != ascir::SizeExpr::Parse("0")) {
             offset_expr << " + " << axis.Variable::name << " * " << out_tensor_ptr->name << "_stride_" << i;
           }
         }
@@ -253,7 +261,6 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager& tensor_mgr,
   }
   return ge::SUCCESS;
 }
-
 
 bool VFLoop::IsBodyContainLoop() const{
   for (auto &body : bodys_) {

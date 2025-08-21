@@ -33,7 +33,7 @@ Status VfCall::ParseAttr(const ascir::NodeView &node) {
   vf_call_name_ = "VFCall" + node->GetName();
   ge::AscGraph sub_graph("sub_graph");
   GE_ASSERT_SUCCESS(ge::AscGraphUtils::FromComputeGraph(node->GetOwnerComputeGraph(), sub_graph),
-                   "Get sub_graph failed, node:%s", node->GetNamePtr());
+                    "Get sub_graph failed, node:%s", node->GetNamePtr());
   return ParseSubGraph(node, sub_graph);
 }
 
@@ -285,33 +285,38 @@ Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, st
   std::stringstream params;
   std::stringstream vf_body;
   params << "  // Prepare parameters\n";
-  size_t stride_depth = merge_info.outputs_strides[0].size() - 1;
+  int32_t stride_depth = static_cast<int32_t>(merge_info.outputs_strides[0].size()) - 1;
   params << "  constexpr static uint32_t VECTOR_LENGTH = AscendC::GetVecLen();\n";
   params << "  constexpr static uint32_t SIZE_OF_DTYPE = sizeof(" << max_dtype_size_ << ");\n";
   params << "  constexpr static uint32_t ELEMENT_PER_VECTOR_LENGTH = VECTOR_LENGTH / SIZE_OF_DTYPE;\n";
-  params << "  uint32_t element_count = static_cast<uint32_t>(" << "output_dims_" << stride_depth << ");\n";
-  params << "  uint16_t loop_times = static_cast<uint16_t>((element_count + ELEMENT_PER_VECTOR_LENGTH - 1) / ELEMENT_PER_VECTOR_LENGTH);\n";
+  if (stride_depth < 0) {
+    params << "  uint32_t element_count = 1;\n";
+  } else {
+    params << "  uint32_t element_count = static_cast<uint32_t>(" << "output_dims_" << stride_depth << ");\n";
+  }
+  params << "  uint16_t loop_times = static_cast<uint16_t>((element_count + ELEMENT_PER_VECTOR_LENGTH - 1) / "
+            "ELEMENT_PER_VECTOR_LENGTH);\n";
 
   vf_body << "    // VF Body\n";
   for (size_t i = 0; i < ub_outputs.size(); i++) {
     std::string dtype_name;
     Tensor::DtypeName(ub_outputs[i].dtype, dtype_name);
-    vf_body << "    " << "__local_mem__ " << dtype_name << " *"
-	    << ub_outputs[i] << " = "
-	    << "(__local_mem__ " << dtype_name << " *)"
-	    << ub_outputs[i] << "_addr" << ";\n";
+    vf_body << "    " << "__local_mem__ " << dtype_name << " *" << ub_outputs[i] << " = "
+            << "(__local_mem__ " << dtype_name << " *)" << ub_outputs[i] << "_addr" << ";\n";
   }
   for (size_t i = 0; i < ub_inputs.size(); i++) {
     std::string dtype_name;
     Tensor::DtypeName(ub_inputs[i].dtype, dtype_name);
-    vf_body << "    " << "__local_mem__ " << dtype_name << " *"
-	    << ub_inputs[i] << " = "
-	    << "(__local_mem__ " << dtype_name << " *)"
-	    << ub_inputs[i] << "_addr" << ";\n";
+    vf_body << "    " << "__local_mem__ " << dtype_name << " *" << ub_inputs[i] << " = "
+            << "(__local_mem__ " << dtype_name << " *)" << ub_inputs[i] << "_addr" << ";\n";
   }
   std::string reg_tensor_def;
   tensor_mgr_.GenerateVreg(reg_tensor_def);
   vf_body << reg_tensor_def;
+
+  // define preg_main
+  vf_body << "\nAscendC::MicroAPI::MaskReg preg_main = AscendC::MicroAPI::CreateMask<" << max_dtype_size_
+          << ", AscendC::MicroAPI::MaskPattern::ALL>();\n";
 
   std::string loop_body;
   std::string loop_size;

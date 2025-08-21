@@ -45,10 +45,10 @@ TEST(CodegenKernel, VfCall_TwoDimLoad) {
   ge::AscGraph vf_sub_graph(sub_graph_name.c_str());
   VectorFunc vf_op("vf");
   vf_op.SetAttr("sub_graph_name", sub_graph_name);
-  
+
   Data sub_x_op("sub_x", vf_sub_graph);
   sub_x_op.ir_attr.SetIndex(0);
-  
+
   Load sub_load_op("sub_load");
   Abs abs_op("abs");
   Store sub_store_op("sub_store");
@@ -96,7 +96,7 @@ TEST(CodegenKernel, VfCall_TwoDimLoad) {
   *sub_store_op.y.axis = {z0.id, z1.id};
   *sub_store_op.y.repeats = {s0, s1};
   *sub_store_op.y.strides = {s1, One};
-  
+
   sub_output_op.x = sub_store_op.y;
 
   auto load = graph.FindNode("load");
@@ -108,28 +108,28 @@ TEST(CodegenKernel, VfCall_TwoDimLoad) {
   load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   load->outputs[0].attr.que.id = 1;
   load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-  
+
   auto sub_load = vf_sub_graph.FindNode("sub_load");
   sub_load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
   sub_load->outputs[0].attr.vectorized_strides = {s1, One};
   sub_load->outputs[0].attr.dtype = ge::DT_FLOAT;
   sub_load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
   sub_load->outputs[0].attr.mem.tensor_id = 0;
-  
+
   auto abs = vf_sub_graph.FindNode("abs");
   abs->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
   abs->outputs[0].attr.vectorized_strides = {s1, One};
   abs->outputs[0].attr.dtype = ge::DT_FLOAT;
   abs->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
   abs->outputs[0].attr.mem.tensor_id = 1;
-  
+
   auto sub_store = vf_sub_graph.FindNode("sub_store");
   sub_store->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
   sub_store->outputs[0].attr.vectorized_strides = {s1, One};
   sub_store->outputs[0].attr.dtype = ge::DT_FLOAT;
   sub_store->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
   sub_store->outputs[0].attr.mem.tensor_id = 2;
-  
+
   auto vf = graph.FindNode("vf");
   vf->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
   vf->outputs[0].attr.vectorized_strides = {s1, One};
@@ -164,10 +164,10 @@ TEST(CodegenKernel, VfCall_TwoDimLoad) {
   tiler.AddSizeVar(ge::SizeVar(s1));
 
   vector<ge::AxisId> current_axis;
-  current_axis.push_back(z0.id);            
+  current_axis.push_back(z0.id);
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
- 
+
   codegen::VfCall call;
   EXPECT_EQ(call.Init(vf), 0);
   call.inputs.push_back(&x1);
@@ -177,4 +177,170 @@ TEST(CodegenKernel, VfCall_TwoDimLoad) {
   EXPECT_EQ(result, std::string{
     "VFCallvf((__local_mem__ float *)local_1[0].GetPhyAddr(), (__local_mem__ float *)local_0[0].GetPhyAddr(), t.s0 * t.s1);\n"
   });
+
+  std::stringstream func_def;
+  EXPECT_EQ(call.GenerateFuncDefinition(tpipe, tiler, func_def), 0);
+}
+
+TEST(CodegenKernel, VfCall_TwoDimLoad_VFLoop) {
+  ge::SetupRuntimeStub();
+  ge::AscGraph graph("test_graph");
+
+  ge::Expression Two = ge::Symbol(2);
+  ge::Expression Three = ge::Symbol(3);
+  ge::Expression Four = ge::Symbol(4);
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+
+  std::string sub_graph_name = "vf_sub_graph1";
+  // 创建VectorFunc的子图
+  ge::AscGraph vf_sub_graph(sub_graph_name.c_str());
+  VectorFunc vf_op("vf");
+  vf_op.SetAttr("sub_graph_name", sub_graph_name);
+
+  Data sub_x_op("sub_x", vf_sub_graph);
+  sub_x_op.ir_attr.SetIndex(0);
+
+  Load sub_load_op("sub_load");
+  Abs abs_op("abs");
+  Store sub_store_op("sub_store");
+  Output sub_output_op("sub_output");
+  sub_output_op.ir_attr.SetIndex(0);
+
+  Store store_op("store");
+  graph.AddNode(load_op);
+  graph.AddSubGraph(vf_sub_graph);
+  graph.AddNode(store_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, s1};
+  *load_op.y.strides = {s1, Zero};
+
+  vf_op.InstanceOutputy(1);
+  vf_op.x = {load_op.y};
+  vf_op.attr.sched.axis = {z0.id, z1.id};
+  *vf_op.y[0].axis = {z0.id, z1.id};
+  *vf_op.y[0].repeats = {s0, s1};
+  *vf_op.y[0].strides = {s1, Zero};
+
+  store_op.x = vf_op.y[0];
+  store_op.ir_attr.SetOffset(ge::Symbol(0));
+  *store_op.y.axis = {z0.id, z1.id};
+  *store_op.y.repeats = {s0, s1};
+  *store_op.y.strides = {s1, Zero};
+
+  sub_load_op.x = sub_x_op.y;
+  sub_load_op.attr.sched.axis = {z0.id, z1.id};
+  *sub_load_op.y.axis = {z0.id, z1.id};
+  *sub_load_op.y.repeats = {s0, s1};
+  *sub_load_op.y.strides = {s1, Zero};
+
+  abs_op.x = sub_load_op.y;
+  abs_op.attr.sched.axis = {z0.id, z1.id};
+  *abs_op.y.axis = {z0.id, z1.id};
+  *abs_op.y.repeats = {s0, s1};
+  *abs_op.y.strides = {s1, Zero};
+
+  sub_store_op.x = abs_op.y;
+  sub_store_op.attr.sched.axis = {z0.id, z1.id};
+  *sub_store_op.y.axis = {z0.id, z1.id};
+  *sub_store_op.y.repeats = {s0, s1};
+  *sub_store_op.y.strides = {s1, Zero};
+
+  sub_output_op.x = sub_store_op.y;
+
+  auto load = graph.FindNode("load");
+  load->attr.sched.loop_axis = -1;
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.vectorized_strides = {Zero, Zero};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto sub_load = vf_sub_graph.FindNode("sub_load");
+  sub_load->attr.sched.loop_axis = -1;
+  sub_load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  sub_load->outputs[0].attr.vectorized_strides = {Zero, Zero};
+  sub_load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  sub_load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  sub_load->outputs[0].attr.mem.tensor_id = 0;
+
+  auto abs = vf_sub_graph.FindNode("abs");
+  abs->attr.sched.loop_axis = -1;
+  abs->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  abs->outputs[0].attr.vectorized_strides = {Zero, Zero};
+  abs->outputs[0].attr.dtype = ge::DT_FLOAT;
+  abs->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  abs->outputs[0].attr.mem.tensor_id = 1;
+
+  auto sub_store = vf_sub_graph.FindNode("sub_store");
+  sub_store->attr.sched.loop_axis = -1;
+  sub_store->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  sub_store->outputs[0].attr.vectorized_strides = {Zero, Zero};
+  sub_store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  sub_store->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  sub_store->outputs[0].attr.mem.tensor_id = 2;
+
+  auto vf = graph.FindNode("vf");
+  vf->attr.sched.loop_axis = -1;
+  vf->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  vf->outputs[0].attr.vectorized_strides = {Zero, Zero};
+  vf->outputs[0].attr.dtype = ge::DT_FLOAT;
+  vf->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  vf->outputs[0].attr.mem.tensor_id = 1;
+  vf->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  vf->outputs[0].attr.que.id = 1;
+  vf->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto store = graph.FindNode("store");
+  store->attr.sched.loop_axis = -1;
+  store->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  store->outputs[0].attr.vectorized_strides = {Zero, Zero};
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  store->outputs[0].attr.que.id = 2;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Kernel kernel("test_kernel");
+  EXPECT_EQ(kernel.IsDataTypeSupported(graph), 0);
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(vf->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  vector<ge::AxisId> current_axis;
+  current_axis.push_back(z0.id);
+  codegen::ApiTensor x1;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+
+  codegen::VfCall call;
+  EXPECT_EQ(call.Init(vf), 0);
+  call.inputs.push_back(&x1);
+
+  std::stringstream func_def;
+  EXPECT_EQ(call.GenerateFuncDefinition(tpipe, tiler, func_def), 0);
+
+  std::string result = func_def.str();
+  EXPECT_TRUE(result.find("AscendC::MicroAPI::MaskReg preg_main = AscendC::MicroAPI::CreateMask") != std::string::npos);
+  EXPECT_TRUE(result.find("uint32_t element_count") != std::string::npos);
+  EXPECT_TRUE(result.find("uint16_t loop_times") != std::string::npos);
 }
