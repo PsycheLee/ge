@@ -20,8 +20,6 @@ const uint32_t kAutoMode = 1U;
 
 const uint32_t kRecuriseCntMax = 100U;
 
-const size_t kMaxCacheOperationSize = 64U;
-
 const std::string kFFTSPlusEngineName = "ffts_plus";
 
 const std::string EM_PARAM = "parameter";
@@ -30,17 +28,9 @@ const std::string STR_SOC_VERSION = "soc_version";
 
 const std::string EM_INPUT_PARAM_EMPTY = "E10004";
 
-const std::string kThreadMode = "_thread_mode";
-
 const std::string kTypeFFTSPlus = "_ffts_plus";
 
 const std::string kThreadId = "_thread_id";
-
-const std::string kPartitionScopeId = "_partition_thread_id";
-
-const std::string kSliceInstanceNum = "_slice_instance_num";
-
-const std::string kOriginalNode = "_original_node";
 
 const std::string kDnnVmAICpu = "DNN_VM_AICPU";
 
@@ -48,17 +38,11 @@ const std::string kDnnVmAICpuAscend = "DNN_VM_AICPU_ASCEND";
 
 const std::string kDnnVmGeLocal = "DNN_VM_GE_LOCAL";
 
-const std::string kDnnHccl = "DNN_HCCL";
-
 const std::string kDnnVmRts = "DNN_VM_RTS_FFTS_PLUS";
 
 const std::string kDsaCoreEngineName = "DSAEngine";
 
 const std::string kAIcoreEngineName = "AIcoreEngine";
-
-const std::string kNoMemReuse = "_no_mem_reuse";
-
-const std::string kNoStreamSplit = "_no_stream_split";
 
 const std::string kHcclSubTasks = "hccl_sub_tasks";
 
@@ -68,10 +52,6 @@ const std::string kCachePersistSize = "_cache_persist_size";
 
 const std::string kCachePersist = "_cache_persist";
 
-const std::string kCachePersistScopeIds = "_cache_persist_scope_ids";
-
-const std::string kLxNoReuseMemFlag = "no_reuse_mem_flag";
-
 const std::string kFFTSMode = "ffts_mode";
 
 const std::string kFFTSPlus = "ffts-plus";
@@ -79,10 +59,6 @@ const std::string kFFTSPlus = "ffts-plus";
 const std::string kFFTS = "ffts";
 
 const std::string kSocInfo = "SoCInfo";
-
-const std::string kAttrCompositeEngineName = "_composite_engine_name";
-
-const std::string kAttrCompositeKernelLibName = "_composite_engine_kernel_lib_name";
 
 const std::string ATTR_NAME_PARENT_NODE = "parentNode";
 
@@ -97,8 +73,6 @@ const std::string kNonEdgeSuccList = "_non_edge_succ_list";
 const std::string kNonEdgePreNodes = "_non_edge_pre_nodes";
 
 const std::string kHcclOutDegree0Num = "_hccl_list_out_degree_0_num";
-
-const std::string kDefaultContextId = "_default_context_id";
 
 const std::string kPrefetchEnableBm = "_prefetch_enable_bm";
 
@@ -119,8 +93,6 @@ const std::string kAutoOutlabelCtxId = "_out_label_ctx_id";
 const std::string kAutoAtEndCtxIdList = "_at_end_ctx_id_list";
 
 const std::string kAutoAtEndPreCnt = "_at_end_pre_cnt";
-
-const std::string FE_IMPLY_TYPE = "_fe_imply_type";
 
 const std::string kTypePhonyConcat = "PhonyConcat";
 
@@ -144,8 +116,6 @@ const char *kCoreTypeMixAIC = "MIX_AIC";
 
 const char *kCoreTypeMixAIV = "MIX_AIV";
 
-const char *kCMOUpdateType = "_k_cmo_update";
-
 const char *kTensorCtxId = "_tensor_ctx_id";
 
 const std::string kAttrThreadCoreType = "_thread_cube_vector_core_type";
@@ -156,22 +126,13 @@ const std::string kModeInArgsFirstField = "_mode_in_args_first_field";
 
 const std::string kAttrIntercoreSync = "_inter_core_sync";
 
-const std::string kAttrFftsPlusAutoThreadInputSize = "_attr_ffts_plus_auto_thread_input_size";
-
-const std::string kAttrFftsPlusAutoThreadOutputSize = "_attr_ffts_plus_auto_thread_output_size";
-
 const std::string  ATTR_NAME_ALIAS_ENGINE_NAME = "_alias_engine_name";
-
-// config key in ffts.ini, runmode=no_ffts indicates close ffts
-const std::string kRunMode = "runmode";
 
 const std::string kRtsFftsPlusOpStoreName = "DNN_VM_RTS_FFTS_PLUS_OP_STORE";
 
 const std::string kAttrRefPortIndex = "ref_port_index";
 
 const std::string kFFTSPlusInDynamic = "_ffts_plus_in_dynamic";
-
-const size_t kMaxOpNmaLen = 512U;
 
 const uint32_t kGetFirstAvailableLabel = 1000U;
 
@@ -235,12 +196,10 @@ const std::unordered_set<std::string> kHCCLOpType = {kCoreTypeHcomReduce, kCoreT
                                                      kCoreTypeHcomGatherAllToAllV};
 
 const std::unordered_set<std::string> CONTROL_OP_V2_TYPE = {"If", "While", "Case"};
-const std::unordered_set<std::string> LABEL_TASK_OP_TYPE = {"LableSwitchByIndex", "LabelSet",
-                                                            "LabelGoto", "LabelGotoEx"};
+
 const std::unordered_set<std::string> NO_NEED_GEN_TASK_OP_TYPE = {"Data", "NetOutput", "Variable",
                                                                   "Const", "Constant", "PhonyConcat",
                                                                   "StreamActive"};
-const std::unordered_set<std::string> kWeightTypes = {"Const", "Constant", "Variable"};
 
 const std::unordered_set<std::string> kPhonyTypes = {kTypePhonyConcat, kTypePhonyReduce};
 
@@ -314,16 +273,7 @@ const std::string ATTR_NAME_PARENT_OUTPUTS_OUTPUT_NODE = "_label_parent_out_out_
 const std::string ATTR_NAME_PARENT_PRE_NODES = "_label_firstnode_pre_nodes";
 const std::string ATTR_NAME_LABEL_SWITCH_INDEX = "_label_switch_index";
 const std::string ATTR_NAME_LABEL_SWITCH_LIST = "_label_switch_list";
-const std::string ATTR_NAME_PARTITION_GRAPH_NAME = "_control_op_subpartion_graph";
 const std::string ATTR_NAME_HAS_PARTITION = "_has_partion_with";
-const std::unordered_set<std::string> NEED_SPECIAL_RTSCONTROL_DEAL =
-                                                    {"LabelSet", "LabelSwitchByIndex",
-                                                     "LabelGotoEx", "LabelGoto",
-                                                     "PartitionedCall", "Data",
-                                                     "Const", "Constant",
-                                                     "Variable", "NetOutput",
-                                                     "StreamActive", "StreamActive",
-                                                     "If", "While", "Case"};
 const std::unordered_set<std::string> COND_SWITCH_NODE_TYPE = {"Less", "LessEqual",
                                                                "Greater", "GreaterEqual",
                                                                "Equal", "NotEqual"};
@@ -332,18 +282,8 @@ const std::unordered_set<std::string> SDMA_NODE_TYPE = {"MemcpyAsync", "Enter", 
                                                         "LoopCond", "NextIteration", "RefNextIteration",
                                                         "Exit", "RefExit", "Identity", "ReadVariableOp"};
 const std::unordered_set<std::string> LABEL_NODE_TYPE = {"LabelSet", "LabelGotoEx", "LabelGoto"};
-const std::unordered_set<std::string> kFFTSUselessNodeTypes = {
-    PLACEHOLDER, DATA, AIPPDATA, REFDATA, VARIABLE, CONSTANT, CONSTANTOP, END
-};
-
 const std::string kRuntimeContentx = "_ffts_runtime_context";
-const std::string ATTR_NAME_KERNEL_LIST_FIRST_NAME = "_kernel_list_first_name";
-const std::string kAllCtxIdList = "_all_ctx_id_list";
-const std::string kPrefetchCtxIdList = "_data_prefetch_ctx_id_list";
-const std::string kInvalidCtxIdList = "_invalid_ctx_id_list";
-const std::string kWritebackCtxIdList = "_write_back_ctx_id_list";
 const std::string kFftsFirstOpName = "_ffts_first_op_name";
-const std::string kFftsUpdateName = "FFTS_PLUS";
 const char *kOnlyAddContext = "OnlyAddContextID";
 const std::string kFftsFirstSliceFlag = "_ffts_first_slice_flag";
 
@@ -351,5 +291,4 @@ const std::string kFFTSThreadDim = "_ffts_thread_dim";
 const std::string kFFTSWindowSize = "_ffts_window_size";
 const std::string kFftsFlagDefault = "default";
 const std::string kFftsFlagAllSubgraph = "ffts";
-const std::string kAicpuUnknownShapeType = "_aicpu_unknown_shape_type";
 }  // namespace ffts

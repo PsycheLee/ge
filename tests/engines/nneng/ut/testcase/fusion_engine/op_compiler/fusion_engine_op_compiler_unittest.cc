@@ -1025,33 +1025,6 @@ TEST_F(UTEST_fusion_engine_op_compiler, case_parse_tvm_json_to_set_attr_fail)
     EXPECT_EQ(fe::FAILED, status);
 }
 
-TEST_F(UTEST_fusion_engine_op_compiler, parse_sgt_tvm_json_to_set_attr)
-{
-    auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
-    string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/cce_reductionLayer_1_10_float16__1_SUMSQ_1_with_so.json";
-    vector<int64_t> dim(4, 2);
-    GeShape shape1(dim);
-    GeTensorDesc tensor_desc1(shape1);
-    tensor_desc1.SetOriginDataType(DT_INT8);
-    tensor_desc1.SetDataType(DT_INT8);
-    tensor_desc1.SetFormat(FORMAT_NCHW);
-    tensor_desc1.SetOriginFormat(FORMAT_NCHW);
-    tensor_desc1.SetOriginShape(shape1);
-
-    OpDescPtr op_desc = std::make_shared<OpDesc>("relu", "Relu");
-    op_desc->AddInputDesc("input", tensor_desc1);
-    op_desc->AddOutputDesc("out", tensor_desc1);
-
-    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
-    NodePtr node = graph->AddNode(op_desc);
-
-    OpDescPtr op_desc_ptr = node->GetOpDesc();
-    CompileResultInfo com_ret(json_file_path);
-    std::vector<CompileResultInfo> compile_results = {com_ret};
-    Status status = op_compiler_ptr->ParseSgtTvmJsonToSetAttr(node, op_desc_ptr, compile_results);
-    EXPECT_EQ(fe::FAILED, status);
-}
-
 TEST_F(UTEST_fusion_engine_op_compiler, parse_json_and_update_op_fail1)
 {
     auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
@@ -3081,7 +3054,4 @@ TEST_F(UTEST_fusion_engine_op_compiler, op_compiler_coverage) {
   buff_fus_compile_failed_nodes.emplace_back(Node2);
   CompileInfoParam compile_info(buff_fus_compile_failed_nodes);
   EXPECT_EQ(op_compiler_ptr->ReCompileL1FusionFailedNodes(*graph, compile_info), fe::SUCCESS);
-
-  std::vector<CompileResultInfo> compile_results;
-  op_compiler_ptr->ParseSgtTvmJsonToSetAttr(Node1, weight_op_desc1, compile_results);
 }

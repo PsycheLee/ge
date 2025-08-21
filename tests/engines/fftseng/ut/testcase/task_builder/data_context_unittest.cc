@@ -23,7 +23,6 @@
 #include "task_builder/data_ctx/prefetch_manual_task_builder.h"
 #include "task_builder/data_ctx/out_manual_task_builder.h"
 #include "task_builder/fftsplus_ops_kernel_builder.h"
-#include "optimizer/cache_optimizer/cache_manager.h"
 #include "inc/ffts_configuration.h"
 #include "graph/node.h"
 #include "graph/utils/tensor_utils.h"
@@ -2110,36 +2109,14 @@ TEST_F(FftsPlusDataContextUT, write_back_01) {
 
   write_back_.burst_len_ = 250000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = write_back_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-  for (size_t i = 2; i <= 2; i++) {
-    EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[i].context_type(), RT_HW_CTX_TYPE_WRITEBACK_DATA);
-    auto writeback_context = ffts_plus_task_def->ffts_plus_ctx_[i].data_ctx();
-    EXPECT_EQ(writeback_context.thread_id(), 0);
-    EXPECT_EQ(writeback_context.addr_base(), 30000);
-    EXPECT_EQ(writeback_context.addr_offset(), 250000 * (i - 2));
-    EXPECT_EQ(writeback_context.non_tail_len_inner(), 250000);
-    EXPECT_EQ(writeback_context.non_tail_num_inner(), 1);
-    EXPECT_EQ(writeback_context.non_tail_num_outter(), 1);
-    EXPECT_EQ(writeback_context.non_tail_stride_inner(), 912384);
-    EXPECT_EQ(writeback_context.non_tail_stride_outter(), 912384);
-
-    EXPECT_EQ(writeback_context.tail_len_inner(), 250000);
-    EXPECT_EQ(writeback_context.tail_num_inner(), 1);
-    EXPECT_EQ(writeback_context.tail_num_outter(), 1);
-    EXPECT_EQ(writeback_context.tail_stride_inner(), 912384);
-    EXPECT_EQ(writeback_context.tail_stride_outter(), 912384);
-  }
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 2);
 
   a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(a_aic_aiv->successor_num(), 2);
+  EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
-  EXPECT_EQ(a_aic_aiv->successor_list(1), 2);
-
 }
 
 /* A -----> C
@@ -2169,34 +2146,14 @@ TEST_F(FftsPlusDataContextUT, write_back_01_2) {
 
   write_back_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = write_back_.GenManualDataCtxDef(a, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[2].context_type(), RT_HW_CTX_TYPE_WRITEBACK_DATA);
-  auto writeback_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
-  EXPECT_EQ(writeback_context.thread_id(), 0);
-  EXPECT_EQ(writeback_context.addr_base(), 30000);
-  EXPECT_EQ(writeback_context.addr_offset(), 0);
-  EXPECT_EQ(writeback_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.non_tail_stride_inner(), 912384);
-  EXPECT_EQ(writeback_context.non_tail_stride_outter(), 912384);
-
-  EXPECT_EQ(writeback_context.tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.tail_stride_inner(), 912384);
-  EXPECT_EQ(writeback_context.tail_stride_outter(), 912384);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 2);
 
   a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(a_aic_aiv->successor_num(), 2);
+  EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
-  EXPECT_EQ(a_aic_aiv->successor_list(1), 2);
 }
 
 /* A -----> C
@@ -2218,11 +2175,9 @@ TEST_F(FftsPlusDataContextUT, auto_threading_write_back_01_2) {
 
   write_back_auto_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = write_back_auto_.GenAutoDataCtxDef(a, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 22);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 18);
 
 
   // check a's succ_list has data
@@ -2233,47 +2188,12 @@ TEST_F(FftsPlusDataContextUT, auto_threading_write_back_01_2) {
       has_data_ctx = true;
     }
   }
-  EXPECT_EQ(has_data_ctx, true);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[18].context_type(), RT_HW_CTX_TYPE_WRITEBACK_DATA);
-  auto writeback_context = ffts_plus_task_def->ffts_plus_ctx_[18].data_ctx();
-  EXPECT_EQ(writeback_context.thread_id(), 0);
-  EXPECT_EQ(writeback_context.addr_base(), 20000);
-  EXPECT_EQ(writeback_context.addr_offset(), 912384);
-  EXPECT_EQ(writeback_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.non_tail_stride_inner(), 3649536);
-  EXPECT_EQ(writeback_context.non_tail_stride_outter(), 3649536);
-
-  EXPECT_EQ(writeback_context.tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.tail_stride_inner(), 3649536);
-  EXPECT_EQ(writeback_context.tail_stride_outter(), 3649536);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[19].context_type(), RT_HW_CTX_TYPE_WRITEBACK_DATA);
-  writeback_context = ffts_plus_task_def->ffts_plus_ctx_[19].data_ctx();
-  EXPECT_EQ(writeback_context.thread_id(), 1);
-  EXPECT_EQ(writeback_context.addr_base(), 20000);
-  EXPECT_EQ(writeback_context.addr_offset(), 912384);  // no_tail thread offset
-  EXPECT_EQ(writeback_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.non_tail_stride_inner(), 3649536);
-  EXPECT_EQ(writeback_context.non_tail_stride_outter(), 3649536);
-
-  EXPECT_EQ(writeback_context.tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.tail_stride_inner(), 3649536);
-  EXPECT_EQ(writeback_context.tail_stride_outter(), 3649536);
+  EXPECT_EQ(has_data_ctx, false);
 
   auto a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[5].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(a_aic_aiv->successor_num(), 2);
+  EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 9);
-  EXPECT_EQ(a_aic_aiv->successor_list(1), 18);
 }
 
 /* A -----> C
@@ -2293,8 +2213,6 @@ TEST_F(FftsPlusDataContextUT, dynamic_threading_write_back_01_2) {
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   GenerateABAutoThreadingTaskDef(ffts_plus_task_def);
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = write_back_dyn_.GenDynamicDataCtxDef(a, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
 }
@@ -2328,35 +2246,14 @@ TEST_F(FftsPlusDataContextUT, write_back_01_3) {
 
   write_back_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = write_back_.GenManualDataCtxDef(a, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[2].context_type(), RT_HW_CTX_TYPE_WRITEBACK_DATA);
-  auto writeback_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
-  EXPECT_EQ(writeback_context.thread_id(), 0);
-  EXPECT_EQ(writeback_context.addr_base(), 20000);
-  EXPECT_EQ(writeback_context.addr_offset(), 0);
-  EXPECT_EQ(writeback_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.non_tail_stride_inner(), 912384);
-  EXPECT_EQ(writeback_context.non_tail_stride_outter(), 912384);
-
-  EXPECT_EQ(writeback_context.tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.tail_stride_inner(), 912384);
-  EXPECT_EQ(writeback_context.tail_stride_outter(), 912384);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 2);
 
   a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(a_aic_aiv->successor_num(), 2);
+  EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
-  EXPECT_EQ(a_aic_aiv->successor_list(1), 2);
-
 }
 
 /* A -----> PhonyConcat ---->C
@@ -2389,35 +2286,16 @@ TEST_F(FftsPlusDataContextUT, write_back_01_4) {
 
   write_back_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = write_back_.GenManualDataCtxDef(a, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[2].context_type(), RT_HW_CTX_TYPE_WRITEBACK_DATA);
-  auto writeback_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
-  EXPECT_EQ(writeback_context.thread_id(), 0);
-  EXPECT_EQ(writeback_context.addr_base(), 20000);
-  EXPECT_EQ(writeback_context.addr_offset(), 0);
-  EXPECT_EQ(writeback_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.non_tail_stride_inner(), 912384);
-  EXPECT_EQ(writeback_context.non_tail_stride_outter(), 912384);
-
-  EXPECT_EQ(writeback_context.tail_len_inner(), 912384);
-  EXPECT_EQ(writeback_context.tail_num_inner(), 1);
-  EXPECT_EQ(writeback_context.tail_num_outter(), 1);
-  EXPECT_EQ(writeback_context.tail_stride_inner(), 912384);
-  EXPECT_EQ(writeback_context.tail_stride_outter(), 912384);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 2);
 
   a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(a_aic_aiv->successor_num(), 2);
+  EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
-  EXPECT_EQ(a_aic_aiv->successor_list(1), 2);
 }
+
 TEST_F(FftsPlusDataContextUT, write_back_01_5) {
   ge::NodePtr a;
   vector<uint32_t> axes = {0};
@@ -2436,8 +2314,6 @@ TEST_F(FftsPlusDataContextUT, write_back_01_5) {
 
   write_back_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   ge::AttrUtils::SetBool(a->GetOpDesc(), kFftsFirstSliceFlag, true);
   std::vector<std::vector<int64_t>> ori_output_tensor_shape = {{1, 1, 1, 1}};
   ge::AttrUtils::SetListListInt(a->GetOpDesc(), "ori_output_tensor_shape", ori_output_tensor_shape);
@@ -2478,29 +2354,8 @@ TEST_F(FftsPlusDataContextUT, invalidate_01) {
 
   invalidate_.burst_len_ = 250000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = invalidate_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 4);
-  for (size_t i = 3; i <= 3; i++) {
-    EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[i].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-    auto invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[i].data_ctx();
-    EXPECT_EQ(invalidate_context.thread_id(), 0);
-    EXPECT_EQ(invalidate_context.addr_base(), 20000);
-    EXPECT_EQ(invalidate_context.addr_offset(), 250000 * (i - 3));
-    EXPECT_EQ(invalidate_context.non_tail_len_inner(), 250000);
-    EXPECT_EQ(invalidate_context.non_tail_num_inner(), 1);
-    EXPECT_EQ(invalidate_context.non_tail_num_outter(), 1);
-    EXPECT_EQ(invalidate_context.non_tail_stride_inner(), 912384);
-    EXPECT_EQ(invalidate_context.non_tail_stride_outter(), 912384);
-
-    EXPECT_EQ(invalidate_context.tail_len_inner(), 250000);
-    EXPECT_EQ(invalidate_context.tail_num_inner(), 1);
-    EXPECT_EQ(invalidate_context.tail_num_outter(), 1);
-    EXPECT_EQ(invalidate_context.tail_stride_inner(), 912384);
-    EXPECT_EQ(invalidate_context.tail_stride_outter(), 912384);
-  }
 
   a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
@@ -2510,13 +2365,11 @@ TEST_F(FftsPlusDataContextUT, invalidate_01) {
 
   b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(b_aic_aiv->successor_num(), 1);
-  EXPECT_EQ(b_aic_aiv->successor_list(0), 3);
+  EXPECT_EQ(b_aic_aiv->successor_num(), 0);
 
   c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(c_aic_aiv->successor_num(), 1);
-  EXPECT_EQ(c_aic_aiv->successor_list(0), 3);
+  EXPECT_EQ(c_aic_aiv->successor_num(), 0);
 }
 
 /* A -----> C
@@ -2552,28 +2405,9 @@ TEST_F(FftsPlusDataContextUT, invalidate_01_2) {
 
   invalidate_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = invalidate_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 4);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[3].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  auto invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[3].data_ctx();
-  EXPECT_EQ(invalidate_context.thread_id(), 0);
-  EXPECT_EQ(invalidate_context.addr_base(), 20000);
-  EXPECT_EQ(invalidate_context.addr_offset(), 0);
-  EXPECT_EQ(invalidate_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_stride_inner(), 912384);
-  EXPECT_EQ(invalidate_context.non_tail_stride_outter(), 912384);
-
-  EXPECT_EQ(invalidate_context.tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.tail_stride_inner(), 912384);
-  EXPECT_EQ(invalidate_context.tail_stride_outter(), 912384);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
 
   a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
@@ -2583,13 +2417,11 @@ TEST_F(FftsPlusDataContextUT, invalidate_01_2) {
 
   b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(b_aic_aiv->successor_num(), 1);
-  EXPECT_EQ(b_aic_aiv->successor_list(0), 3);
+  EXPECT_EQ(b_aic_aiv->successor_num(), 0);
 
   c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(c_aic_aiv->successor_num(), 1);
-  EXPECT_EQ(c_aic_aiv->successor_list(0), 3);
+  EXPECT_EQ(c_aic_aiv->successor_num(), 0);
 }
 
 /* A -----> C
@@ -2612,47 +2444,9 @@ TEST_F(FftsPlusDataContextUT, auto_threading_invalidate_01_2) {
 
   invalidate_auto_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = invalidate_auto_.GenAutoDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 26);
-
-  // window_num 0, invalid
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[22].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  auto invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[22].data_ctx();
-  EXPECT_EQ(invalidate_context.thread_id(), 0);
-  EXPECT_EQ(invalidate_context.addr_base(), 20000);
-  EXPECT_EQ(invalidate_context.addr_offset(), 912384);
-  EXPECT_EQ(invalidate_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_stride_inner(), 3649536);
-  EXPECT_EQ(invalidate_context.non_tail_stride_outter(), 3649536);
-
-  EXPECT_EQ(invalidate_context.tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.tail_stride_inner(), 3649536);
-  EXPECT_EQ(invalidate_context.tail_stride_outter(), 3649536);
-
-  // window_num 1, invalid
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[23].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[23].data_ctx();
-  EXPECT_EQ(invalidate_context.thread_id(), 1);
-  EXPECT_EQ(invalidate_context.addr_base(), 20000);
-  EXPECT_EQ(invalidate_context.addr_offset(), 912384);  // no_tail thread offset
-  EXPECT_EQ(invalidate_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_stride_inner(), 3649536);
-  EXPECT_EQ(invalidate_context.non_tail_stride_outter(), 3649536);
-
-  EXPECT_EQ(invalidate_context.tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.tail_stride_inner(), 3649536);
-  EXPECT_EQ(invalidate_context.tail_stride_outter(), 3649536);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 22);
 
   auto a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[5].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
@@ -2662,15 +2456,13 @@ TEST_F(FftsPlusDataContextUT, auto_threading_invalidate_01_2) {
 
   auto b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[9].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(b_aic_aiv->successor_num(), 2);
+  EXPECT_EQ(b_aic_aiv->successor_num(), 1);
   EXPECT_EQ(b_aic_aiv->successor_list(0), 17);
-  EXPECT_EQ(b_aic_aiv->successor_list(1), 22);
 
   auto c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[13].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(c_aic_aiv->successor_num(), 2);
+  EXPECT_EQ(c_aic_aiv->successor_num(), 1);
   EXPECT_EQ(c_aic_aiv->successor_list(0), 17);
-  EXPECT_EQ(c_aic_aiv->successor_list(1), 22);
 }
 
 /* A -----> C
@@ -2691,8 +2483,6 @@ TEST_F(FftsPlusDataContextUT, dynamic_threading_invalidate_01_2) {
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   GenerateABCAutoThreadingTaskDef(ffts_plus_task_def);
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = invalidate_dyn_.GenDynamicDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
 }
@@ -2731,44 +2521,17 @@ TEST_F(FftsPlusDataContextUT, invalidate_01_3) {
 
   invalidate_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   Status ret = invalidate_.GenManualDataCtxDef(a, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 4);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[3].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  auto invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[3].data_ctx();
-  EXPECT_EQ(invalidate_context.thread_id(), 0);
-  EXPECT_EQ(invalidate_context.addr_base(), 20000);
-  EXPECT_EQ(invalidate_context.addr_offset(), 0);
-  EXPECT_EQ(invalidate_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_stride_inner(), 912384);
-  EXPECT_EQ(invalidate_context.non_tail_stride_outter(), 912384);
-
-  EXPECT_EQ(invalidate_context.tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.tail_stride_inner(), 912384);
-  EXPECT_EQ(invalidate_context.tail_stride_outter(), 912384);
-
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
-  EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(a_aic_aiv->successor_num(), 2);
-  EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
-  EXPECT_EQ(a_aic_aiv->successor_list(1), 2);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
 
   b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(b_aic_aiv->successor_num(), 1);
-  EXPECT_EQ(b_aic_aiv->successor_list(0), 3);
+  EXPECT_EQ(b_aic_aiv->successor_num(), 0);
 
   c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
-  EXPECT_EQ(c_aic_aiv->successor_num(), 1);
-  EXPECT_EQ(c_aic_aiv->successor_list(0), 3);
+  EXPECT_EQ(c_aic_aiv->successor_num(), 0);
 }
 
 TEST_F(FftsPlusDataContextUT, invalidate_01_4) {
@@ -2788,26 +2551,10 @@ TEST_F(FftsPlusDataContextUT, invalidate_01_4) {
   c_context->set_context_type(RT_HW_CTX_TYPE_AIV);
 
   invalidate_.burst_len_ = 1000000;
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
+
   Status ret = invalidate_.GenManualDataCtxDef(a, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 5);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[3].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-
-  auto invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[3].data_ctx();
-  EXPECT_EQ(invalidate_context.non_tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.non_tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.non_tail_stride_inner(), 912384);
-  EXPECT_EQ(invalidate_context.non_tail_stride_outter(), 912384);
-
-  EXPECT_EQ(invalidate_context.tail_len_inner(), 912384);
-  EXPECT_EQ(invalidate_context.tail_num_inner(), 1);
-  EXPECT_EQ(invalidate_context.tail_num_outter(), 1);
-  EXPECT_EQ(invalidate_context.tail_stride_inner(), 912384);
-  EXPECT_EQ(invalidate_context.tail_stride_outter(), 912384);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
 }
 
 /* A -----> B ----> C -----> D -----> E
@@ -2829,41 +2576,12 @@ TEST_F(FftsPlusDataContextUT, AUTO_THREADING_INVALID_NO_MEM_REUSE) {
 
   invalidate_auto_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
-    for (auto &node : nodes) {
+  for (auto &node : nodes) {
     Status ret = invalidate_auto_.GenAutoDataCtxDef(node, ffts_plus_task_def);
     ASSERT_EQ(ffts::SUCCESS, ret);
   }
 
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 46);
-
-  // window_num 0, invalid
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[30].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  auto invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[30].data_ctx();
-  EXPECT_EQ(invalidate_context.thread_id(), 0);
-
-  // window_num 1, invalid
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[31].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[31].data_ctx();
-  EXPECT_EQ(invalidate_context.thread_id(), 1);
-
-  auto a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[5].mutable_aic_aiv_ctx();
-  EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(a_aic_aiv->successor_num(), 1);
-  EXPECT_EQ(a_aic_aiv->successor_list(0), 9);
-
-  auto b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[9].mutable_aic_aiv_ctx();
-  EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(b_aic_aiv->successor_num(), 2);
-  EXPECT_EQ(b_aic_aiv->successor_list(0), 13);
-  EXPECT_EQ(b_aic_aiv->successor_list(1), 30);
-
-  auto c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[13].mutable_aic_aiv_ctx();
-  EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(c_aic_aiv->successor_num(), 2);
-  EXPECT_EQ(c_aic_aiv->successor_list(0), 17);
-  EXPECT_EQ(c_aic_aiv->successor_list(1), 34);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 30);
 }
 
 /* A -----> B ----> C -----> D -----> E
@@ -2884,35 +2602,12 @@ TEST_F(FftsPlusDataContextUT, AUTO_THREADING_INVALID_WITH_MEM_REUSE) {
 
   invalidate_auto_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
-    for (auto &node : nodes) {
+  for (auto &node : nodes) {
     Status ret = invalidate_auto_.GenAutoDataCtxDef(node, ffts_plus_task_def);
     ASSERT_EQ(ffts::SUCCESS, ret);
   }
 
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 46);
-
-  // window_num 0, invalid node a's invalid on node b
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[30].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  auto invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[30].data_ctx();
-  EXPECT_EQ(invalidate_context.thread_id(), 0);
-  EXPECT_EQ(invalidate_context.successor_num(), 1);
-  EXPECT_EQ(invalidate_context.successor_list(0), 13);
-
-  // window_num 1, invalid node a's invalid on node b
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[31].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[31].data_ctx();
-  EXPECT_EQ(invalidate_context.thread_id(), 1);
-  EXPECT_EQ(invalidate_context.successor_num(), 1);
-  EXPECT_EQ(invalidate_context.successor_list(0), 14);
-
-  // window_num 0, invalid node b's invalid on node c
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[34].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  invalidate_context = ffts_plus_task_def->ffts_plus_ctx_[34].data_ctx();
-  EXPECT_EQ(invalidate_context.thread_id(), 0);
-  EXPECT_EQ(invalidate_context.successor_num(), 1);
-  EXPECT_EQ(invalidate_context.successor_list(0), 17);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 30);
 
   auto a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[6].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
@@ -2921,21 +2616,18 @@ TEST_F(FftsPlusDataContextUT, AUTO_THREADING_INVALID_WITH_MEM_REUSE) {
 
   auto b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[10].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(b_aic_aiv->successor_num(), 2);
+  ASSERT_EQ(b_aic_aiv->successor_num(), 1);
   EXPECT_EQ(b_aic_aiv->successor_list(0), 14);
-  EXPECT_EQ(b_aic_aiv->successor_list(1), 31);
 
   auto c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[14].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(c_aic_aiv->successor_num(), 2);
+  ASSERT_EQ(c_aic_aiv->successor_num(), 1);
   EXPECT_EQ(c_aic_aiv->successor_list(0), 18);
-  EXPECT_EQ(c_aic_aiv->successor_list(1), 35);
 
   auto d_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[18].mutable_aic_aiv_ctx();
   EXPECT_EQ(d_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(d_aic_aiv->successor_num(), 2);
+  ASSERT_EQ(d_aic_aiv->successor_num(), 1);
   EXPECT_EQ(d_aic_aiv->successor_list(0), 22);
-  EXPECT_EQ(d_aic_aiv->successor_list(1), 39);
 }
 
 /* A -----> B ----> C -----> D ----> E
@@ -2986,16 +2678,12 @@ TEST_F(FftsPlusDataContextUT, MUANUAL_THREADING_INVALID_NO_MEM_REUSE) {
 
   invalidate_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   for (auto &node : nodes) {
     Status ret = invalidate_.GenManualDataCtxDef(node, ffts_plus_task_def);
     ASSERT_EQ(ffts::SUCCESS, ret);
   }
 
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 9);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[5].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 5);
 
   a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
@@ -3004,21 +2692,18 @@ TEST_F(FftsPlusDataContextUT, MUANUAL_THREADING_INVALID_NO_MEM_REUSE) {
 
   b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(b_aic_aiv->successor_num(), 2);
+  ASSERT_EQ(b_aic_aiv->successor_num(), 1);
   EXPECT_EQ(b_aic_aiv->successor_list(0), 2);
-  EXPECT_EQ(b_aic_aiv->successor_list(1), 5);
 
   c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(c_aic_aiv->successor_num(), 2);
+  ASSERT_EQ(c_aic_aiv->successor_num(), 1);
   EXPECT_EQ(c_aic_aiv->successor_list(0), 3);
-  EXPECT_EQ(c_aic_aiv->successor_list(1), 6);
 
   d_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[3].mutable_aic_aiv_ctx();
   EXPECT_EQ(d_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(d_aic_aiv->successor_num(), 2);
+  ASSERT_EQ(d_aic_aiv->successor_num(), 1);
   EXPECT_EQ(d_aic_aiv->successor_list(0), 4);
-  EXPECT_EQ(d_aic_aiv->successor_list(1), 7);
 }
 
 /*
@@ -3078,22 +2763,12 @@ TEST_F(FftsPlusDataContextUT, MUANUAL_THREADING_INVALID_WITH_MEM_REUSE) {
 
   invalidate_.burst_len_ = 1000000;
 
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   for (auto &node : nodes) {
     Status ret = invalidate_.GenManualDataCtxDef(node, ffts_plus_task_def);
     ASSERT_EQ(ffts::SUCCESS, ret);
   }
 
-  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 9);
-
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[7].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[5].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-  EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_[6].context_type(), RT_HW_CTX_TYPE_INVALIDATE_DATA);
-
-  auto invalid_ctx = ffts_plus_task_def->ffts_plus_ctx_[5].mutable_data_ctx();
-  ASSERT_EQ(invalid_ctx->successor_num(), 1);
-  EXPECT_EQ(invalid_ctx->successor_list(0), 2);
+  ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 5);
 
   a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
@@ -3102,21 +2777,18 @@ TEST_F(FftsPlusDataContextUT, MUANUAL_THREADING_INVALID_WITH_MEM_REUSE) {
 
   b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(b_aic_aiv->successor_num(), 2);
+  ASSERT_EQ(b_aic_aiv->successor_num(), 1);
   EXPECT_EQ(b_aic_aiv->successor_list(0), 2);
-  EXPECT_EQ(b_aic_aiv->successor_list(1), 5);
 
   c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(c_aic_aiv->successor_num(), 2);
+  ASSERT_EQ(c_aic_aiv->successor_num(), 1);
   EXPECT_EQ(c_aic_aiv->successor_list(0), 3);
-  EXPECT_EQ(c_aic_aiv->successor_list(1), 6);
 
   d_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[3].mutable_aic_aiv_ctx();
   EXPECT_EQ(d_aic_aiv->src_slot_size(), 0);
-  ASSERT_EQ(d_aic_aiv->successor_num(), 2);
+  ASSERT_EQ(d_aic_aiv->successor_num(), 1);
   EXPECT_EQ(d_aic_aiv->successor_list(0), 4);
-  EXPECT_EQ(d_aic_aiv->successor_list(1), 7);
 
   ge::MemReuseInfo reuse_info;
   reuse_info.node = nullptr;
@@ -3202,8 +2874,6 @@ TEST_F(FftsPlusDataContextUT, test_fill_dynamic_data_ctx) {
   domi::TaskDef task_def;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   GenerateABCAutoThreadingTaskDef(ffts_plus_task_def);
-  CacheManager cm;
-  cm.SetCacheOperation(*graph);
   size_t out_anchor_index = 10;
   rtFftsPlusContextType_t context_type;
   vector<uint32_t> context_id_list = {1, 1, 1};

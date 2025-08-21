@@ -43,12 +43,6 @@ add_executable(ffts_st
         ${FFTS_ROOT_PATH}/common/ffts_configuration.cc
         ${FFTS_ROOT_PATH}/engine/engine_manager.cc
         ${FFTS_ROOT_PATH}/engine/fftsplus_engine.cc
-        ${FFTS_ROOT_PATH}/optimizer/cache_optimizer/cache_manager.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/fftsplus_graph_optimizer.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/fftsplus_graph_rescope.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/cluster_union.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/rescope_utils.cc
-        ${FFTS_ROOT_PATH}/optimizer/graph_optimizer/subgraph_union.cc
         ${FFTS_ROOT_PATH}/task_builder/data_ctx/cache_persistent_manual_task_builder.cc
         ${FFTS_ROOT_PATH}/task_builder/data_ctx/out_auto_task_builder.cc
         ${FFTS_ROOT_PATH}/task_builder/data_ctx/out_dynamic_task_builder.cc
@@ -85,20 +79,15 @@ add_executable(ffts_st
         ${CMAKE_CURRENT_LIST_DIR}/../stub/qos_stub.cc
         ${CMAKE_CURRENT_LIST_DIR}/../stub/runtime_stub.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/engine/engine_manager_stest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/cache_persistent_stest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/fftsplus_graph_optimizer_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/main.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/aic_aiv_task_builder_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/aicpu_auto_task_builder_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/data_context_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/dsa_manual_task_builder_stest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/data_context_new_alg_stest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/function_op_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/mix_aic_aiv_auto_task_builder_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/fftsplus_ops_kernel_builder_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/fftsplus_task_builder_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/fftsplus_dynamic_task_builder_stest.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/common/common_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/common/ffts_configuration_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/param_calculator/ffts_param_calculator_stest.cc
         )

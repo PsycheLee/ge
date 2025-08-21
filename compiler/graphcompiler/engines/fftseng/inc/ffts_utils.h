@@ -42,35 +42,17 @@ int64_t GetMicroSecondTime();
 
 FFTSMode GetPlatformFFTSMode();
 
-void DumpSubGraphAndOnnx(const ge::ComputeGraph &graph, const std::string &suffix);
-
-void DumpGraphAndOnnx(const ge::ComputeGraph &graph, const std::string &suffix);
-
 void DumpGraph(const ge::ComputeGraph &graph, const std::string &suffix);
 
 std::string RealPath(const std::string &path);
 
-bool CheckTypeOnRootGraph(const std::unordered_set<string> &types, ge::NodePtr &parent_node);
-
-void IsNodeSpecificType(const std::unordered_set<string> &types,
-                        ge::NodePtr &node, bool &matched);
-
-bool IsPeerOutWeight(ge::NodePtr &node, const int &anchor_index,
-                     ge::NodePtr &peer_out_node);
-
 bool IsSubGraphData(const ge::OpDescPtr &op_desc_ptr);
-
-bool HasPeerOutNode(const ge::NodePtr &node, const int &anchor_index, ge::NodePtr &peer_out_node);
 
 bool IsSubGraphDataWithControlEdge(const ge::NodePtr &node, uint32_t recurise_cnt);
 
 bool IsSubGraphNetOutput(const ge::OpDescPtr &op_desc_ptr);
 
 bool IsMemoryEmpty(const ge::GeTensorDesc &tensor_desc);
-
-bool IsRootGraphData(const std::string &op_node_type);
-
-void CalcAllTensorSize(const ge::NodePtr &node, int64_t &cache_size);
 
 bool IsPhonyOp(const ge::OpDescPtr &op_desc_ptr);
 Status IsNoEdge(const ge::NodePtr &parant_node, const ge::NodePtr &child_node);

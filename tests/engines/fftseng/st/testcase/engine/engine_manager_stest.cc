@@ -18,6 +18,8 @@
 #include "engine/fftsplus_engine.h"
 #include "engine/engine_manager.h"
 #include "inc/ffts_configuration.h"
+#include "inc/ffts_utils.h"
+#include "inc/ffts_type.h"
 #undef private
 #undef protected
 
@@ -57,7 +59,7 @@ TEST_F(FFTSPlusEngineSTEST, Finalize_success) {
 TEST_F(FFTSPlusEngineSTEST, GetOpsKernelInfoStores_success) {
   map<string, GraphOptimizerPtr> graph_optimizers;
   GetGraphOptimizerObjs(graph_optimizers);
-  EXPECT_EQ(1, graph_optimizers.size());
+  EXPECT_EQ(0, graph_optimizers.size());
 }
 
 TEST_F(FFTSPlusEngineSTEST, GetCompositeEngines_success1) {
@@ -70,7 +72,7 @@ TEST_F(FFTSPlusEngineSTEST, GetCompositeEngines_success1) {
 TEST_F(FFTSPlusEngineSTEST, GetCompositeEngines_success2) {
   std::map<string, std::set<std::string>> compound_engine_contains;
   std::map<std::string, std::string> compound_engine_2_kernel_lib_name;
-
+  std::string kFFTSPlusCoreName = "ffts_plus";
   string pre_soc_version = EngineManager::Instance(kFFTSPlusCoreName).GetSocVersion();
   EngineManager::Instance(kFFTSPlusCoreName).soc_version_ = "ascend910b2";
 
@@ -104,6 +106,7 @@ TEST_F(FFTSPlusEngineSTEST, GetCompositeEngines_success2) {
   fe::PlatformInfoManager::Instance().platform_infos_map_.clear();
   EXPECT_EQ(1, compound_engine_2_kernel_lib_name.size());
 }
+
 TEST_F(FFTSPlusEngineSTEST, GetFFTSPlusSwitch_1) {
   bool ffts_flag = false;
   ffts::Configuration::Instance().SetFftsOptimizeEnable();

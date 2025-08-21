@@ -74,12 +74,3 @@ TEST_F(EngineManagerUTEST, GetGraphOptimizerObjs_success1) {
   em.GetGraphOptimizerObjs(graph_optimizers, engine_name);
   EXPECT_EQ(0, graph_optimizers.size());
 }
-
-TEST_F(EngineManagerUTEST, GetGraphOptimizerObjs_success2) {
-  EngineManager em;
-  map<string, GraphOptimizerPtr> graph_optimizers;
-  std::string engine_name;
-  em.ffts_plus_graph_opt_ = make_shared<FFTSPlusGraphOptimizer>();
-  em.GetGraphOptimizerObjs(graph_optimizers, engine_name);
-  EXPECT_EQ(1, graph_optimizers.size());
-}

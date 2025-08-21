@@ -21,7 +21,7 @@ using std::map;
 using std::string;
 
 namespace ffts {
-EngineManager::EngineManager() : ffts_plus_graph_opt_(nullptr), inited_(false) {}
+EngineManager::EngineManager() : inited_(false) {}
 
 EngineManager::~EngineManager() {}
 
@@ -40,17 +40,8 @@ Status EngineManager::Initialize(const map<string, string> &options, const std::
     return SUCCESS;
   }
   soc_version_ = soc_version;
-  FFTS_MAKE_SHARED(
-          ffts_plus_graph_opt_ = std::make_shared<FFTSPlusGraphOptimizer>(),
-          return FAILED);
-  FFTS_CHECK_NOTNULL(ffts_plus_graph_opt_);
-  Status ret = ffts_plus_graph_opt_->Initialize(options, nullptr);
-  if (ret != SUCCESS) {
-    REPORT_FFTS_ERROR("[EngineMngr][Init] FFTSPlusGraphOptimizer init failed.");
-    return GRAPH_OPTIMIZER_INIT_FAILED;
-  }
   Configuration &config = Configuration::Instance();
-  ret = config.Initialize();
+  Status ret = config.Initialize();
   if (ret != SUCCESS) {
     FFTS_LOGW("[EngineMngr][Init] Configuration init failed");
   }
@@ -66,14 +57,6 @@ Status EngineManager::Finalize() {
     FFTS_LOGD("Finalize begin.");
 
     Status ret = SUCCESS;
-    if (ffts_plus_graph_opt_ != nullptr) {
-      ret = ffts_plus_graph_opt_->Finalize();
-      FFTS_LOGE_IF(ret != SUCCESS, "Finalize GraphOptimizer failed!");
-    }
-    if (ret != SUCCESS) {
-      FFTS_LOGW("EngineManager finalize not successfully!");
-      return FAILED;
-    }
     Configuration &config = Configuration::Instance();
     ret = config.Finalize();
     if (ret != SUCCESS) {
@@ -96,12 +79,6 @@ Status EngineManager::Finalize() {
  */
 void EngineManager::GetGraphOptimizerObjs(map<string, GraphOptimizerPtr> &graph_optimizers,
                                           const std::string &engine_name) {
-  FFTS_LOGD("Get GraphOptimizer start.");
-  if (ffts_plus_graph_opt_ == nullptr) {
-    FFTS_LOGD("Engine named %s is not initialized.", engine_name.c_str());
-    return;
-  }
-  graph_optimizers[kFFTSPlusCoreName] = ffts_plus_graph_opt_;
   FFTS_LOGD("Get GraphOptimizer success.");
 }
 
