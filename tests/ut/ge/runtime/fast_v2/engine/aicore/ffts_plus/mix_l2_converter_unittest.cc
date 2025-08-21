@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "engine/aicore/converter/aicore_ffts_node_converter.h"
-#include "engine/ffts_plus/converter/ffts_subgraph_converter.h"
 #include "lowering/graph_converter.h"
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
@@ -37,6 +36,7 @@
 using namespace ge;
 using namespace gert::bg;
 
+const std::string kAtomicCtxIdList = "_atomic_context_id_list";
 namespace gert {
 class MixL2LoweringUT : public testing::Test {
  public:

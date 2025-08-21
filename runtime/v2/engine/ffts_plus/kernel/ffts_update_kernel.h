@@ -29,15 +29,6 @@ enum class H2DInKey {
   LAUNCH_FLAG = 4,
   RESERVED
 };
-
-enum class SkipCtxKey {
-  SKIP_HOLDER = 0,
-  TASK_INFO = 1,
-  THREAD_DIM = 2,
-  CTX_IDS = 3,
-  RESERVED
-};
-
 }
 }
 #endif  // AIR_CXX_RUNTIME_V2_KERNEL_FFTS_PLUS_UPDATE_KERNEL_H_

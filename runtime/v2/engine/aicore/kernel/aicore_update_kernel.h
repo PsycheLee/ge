@@ -408,31 +408,6 @@ inline void UpdateStaAicAivCtx(rtFftsPlusAicAivCtx_t *ctx, const AICoreSubTaskFl
   ctx->taskParamPtrOffset = flush_data->param_ptr_offset * sizeof(uintptr_t);
   return;
 }
-
-inline void UpdateDyMixAicAivCtx(rtFftsPlusMixAicAivCtx_t *ctx, const AICoreSubTaskFlush *flush_data,
-                                 uint64_t paraBase) {
-  ctx->nonTailBlockdim = flush_data->blk_dim;
-  ctx->tailBlockdim = flush_data->tail_blk_dim;
-  ctx->threadDim = flush_data->thread_dim;
-  ctx->schem = flush_data->schedule_mode;
-  SetLow32FromSrc(ctx->aicTaskParamPtrL, paraBase);
-  SetHigh16FromSrc(ctx->aicTaskParamPtrH, paraBase);
-  ctx->aicTaskParamPtrOffset = flush_data->param_ptr_offset * sizeof(uintptr_t);
-  ctx->aivTaskParamPtrL = ctx->aicTaskParamPtrL;
-  ctx->aivTaskParamPtrH = ctx->aicTaskParamPtrH;
-  ctx->aivTaskParamPtrOffset = ctx->aicTaskParamPtrOffset;
-  SetLow32FromSrc(ctx->nonTailAicTaskStartPcL, flush_data->aic_non_tail_task_start_pc);
-  SetHigh16FromSrc(ctx->nonTailAicTaskStartPcH, flush_data->aic_non_tail_task_start_pc);
-  SetLow32FromSrc(ctx->tailAicTaskStartPcL, flush_data->aic_tail_task_start_pc);
-  SetHigh16FromSrc(ctx->tailAicTaskStartPcH, flush_data->aic_tail_task_start_pc);
-  SetLow32FromSrc(ctx->nonTailAivTaskStartPcL, flush_data->aiv_non_tail_task_start_pc);
-  SetHigh16FromSrc(ctx->nonTailAivTaskStartPcH, flush_data->aiv_non_tail_task_start_pc);
-  SetLow32FromSrc(ctx->tailAivTaskStartPcL, flush_data->aiv_tail_task_start_pc);
-  SetHigh16FromSrc(ctx->tailAivTaskStartPcH, flush_data->aiv_tail_task_start_pc);
-  ctx->aicIcachePrefetchCnt = flush_data->aic_icache_prefetch_cnt;
-  ctx->aicIcachePrefetchCnt = flush_data->aiv_icache_prefetch_cnt;
-  return;
-}
 }
 }
 #endif  // AIR_CXX_RUNTIME_V2_KERNEL_FFTS_PLUS_AICORE_UPDATE_KERNEL_H_
