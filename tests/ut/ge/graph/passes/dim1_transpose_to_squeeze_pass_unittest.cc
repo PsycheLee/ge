@@ -285,12 +285,15 @@ class UtestDim1TransposeToSqueezePass : public Test {
   }
 
   template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type>
-  void EXPECT_TestTransposeDifferentFormatNotTrigger(std::vector<int64_t> &data_vec,
+  void EXPECT_TestTransposeInsertedByFeNotTrigger(std::vector<int64_t> &data_vec,
                                                 std::vector<inner_dim_type> &dim_value_vec,
                                                 std::vector<int64_t> &result_vec) {
     ComputeGraphPtr graph = BuildGraphForDifferentFormat<inner_data_type, data_type, inner_dim_type, dim_type>(
         data_vec, dim_value_vec, result_vec, TRANSPOSE, true);
     auto op_node = graph->FindNode("Transpose");
+    auto op_desc = op_node->GetOpDesc();
+    op_desc->AppendIrAttrName("_inserted_by_fe");
+    AttrUtils::SetInt(op_desc, "_inserted_by_fe", 1);
     std::shared_ptr<Dim1TransposeToSqueezePass> pass = std::make_shared<Dim1TransposeToSqueezePass>();
     EXPECT_EQ(4, graph->GetDirectNodesSize());
     Status ret = pass->Run(op_node);
@@ -361,9 +364,9 @@ TEST_F(UtestDim1TransposeToSqueezePass, replace_transpse_symbol_trigger1) {
   std::vector<int64_t> result_vec = {32, 16, 1, 64};
   EXPECT_TestTransposeSymbolReplaceTrigger<uint64_t, DT_UINT64, int64_t, DT_INT64>(data_vec, dim_value_vec, result_vec);
 }
-TEST_F(UtestDim1TransposeToSqueezePass, replace_transpse_different_format_not_trigger1) {
+TEST_F(UtestDim1TransposeToSqueezePass, replace_transpse_inserted_by_fe_not_trigger1) {
   std::vector<int64_t> data_vec = {1, 16, 32, 64};
   std::vector<int32_t> dim_value_vec = {2, 1, 0, 3};
   std::vector<int64_t> result_vec = {32, 16, 1, 64};
-  EXPECT_TestTransposeDifferentFormatNotTrigger<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
+  EXPECT_TestTransposeInsertedByFeNotTrigger<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
 }
