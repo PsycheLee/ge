@@ -137,13 +137,15 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
     const std::string op_name = op_desc->GetName();
     const std::string op_type = op_desc->GetType();
     if (dump_properties_.IsOutputInOpNameBlacklist(dump_model_name, op_name, i) ||
-      dump_properties_.IsOutputInOpNameBlacklist(dump_om_name, op_name, i)) {
+      dump_properties_.IsOutputInOpNameBlacklist(dump_om_name, op_name, i) ||
+      dump_properties_.IsOutputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, op_name, i)) {
       GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in opname-blacklist, skip to dump this output.",
          op_name.c_str(), op_type.c_str(), i);
       continue;
     }
     if (dump_properties_.IsOutputInOpTypeBlacklist(dump_model_name, op_type, i) ||
-      dump_properties_.IsOutputInOpTypeBlacklist(dump_om_name, op_type, i)) {
+      dump_properties_.IsOutputInOpTypeBlacklist(dump_om_name, op_type, i) ||
+      dump_properties_.IsOutputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, op_type, i)) {
       GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in optype-blacklist, skip to dump this output.",
          op_name.c_str(), op_type.c_str(), i);
       continue;
@@ -195,13 +197,15 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
     const std::string op_type = op_desc->GetType();
     GELOGI("[Dumper] Node name %s, node type %s input_descs idx %zu", op_name.c_str(), op_type.c_str(), i);
     if (dump_properties_.IsInputInOpNameBlacklist(dump_model_name, op_name, i) ||
-      dump_properties_.IsInputInOpNameBlacklist(dump_om_name, op_name, i)) {
+      dump_properties_.IsInputInOpNameBlacklist(dump_om_name, op_name, i) ||
+      dump_properties_.IsInputInOpNameBlacklist(DUMP_LAYER_OP_MODEL, op_name, i)) {
       GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in opname-blacklist, skip to dump this input.",
          op_name.c_str(), op_type.c_str(), i);
       continue;
     }
     if (dump_properties_.IsInputInOpTypeBlacklist(dump_model_name, op_type, i) ||
-      dump_properties_.IsInputInOpTypeBlacklist(dump_om_name, op_type, i)) {
+      dump_properties_.IsInputInOpTypeBlacklist(dump_om_name, op_type, i) ||
+      dump_properties_.IsInputInOpTypeBlacklist(DUMP_LAYER_OP_MODEL, op_type, i)) {
       GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in optype-blacklist, skip to dump this input.",
          op_name.c_str(), op_type.c_str(), i);
       continue;

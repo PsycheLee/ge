@@ -434,8 +434,82 @@ void DumpProperties::SetModelDumpBlacklistMap(const std::map<std::string, ModelO
 }
 
 void DumpProperties::SetModelBlacklist(const std::string& model_name,
-                      const ModelOpBlacklist& blacklist) {
-    model_dump_blacklist_map_[model_name] = blacklist;
+                                      const ModelOpBlacklist& blacklist) {
+    // 如果model_name不存在，直接插入新的blacklist
+    if (model_dump_blacklist_map_.find(model_name) == model_dump_blacklist_map_.end()) {
+        model_dump_blacklist_map_[model_name] = blacklist;
+        GELOGI("Set blacklist for new model[%s].", model_name.c_str());
+        return;
+    }
+
+    // 如果已存在，合并新的blacklist到现有的
+    ModelOpBlacklist& existing_blacklist = model_dump_blacklist_map_[model_name];
+
+    // 统计新增的blacklist数量
+    size_t new_optype_count = 0;
+    size_t new_opname_count = 0;
+    size_t merged_optype_count = 0;
+    size_t merged_opname_count = 0;
+
+    // 合并dump_optype_blacklist
+    for (auto it = blacklist.dump_optype_blacklist.begin(); it != blacklist.dump_optype_blacklist.end(); ++it) {
+        const std::string& op_type = it->first;
+        const OpBlacklist& new_op_blacklist = it->second;
+
+        if (existing_blacklist.dump_optype_blacklist.find(op_type) == existing_blacklist.dump_optype_blacklist.end()) {
+            existing_blacklist.dump_optype_blacklist[op_type] = new_op_blacklist;
+            new_optype_count++;
+            GELOGI("Add new op_type blacklist for model[%s]: op_type[%s] with %zu input indices and %zu output indices.",
+                   model_name.c_str(), op_type.c_str(),
+                   new_op_blacklist.input_indices.size(),
+                   new_op_blacklist.output_indices.size());
+        } else {
+            OpBlacklist& existing_op_blacklist = existing_blacklist.dump_optype_blacklist[op_type];
+            size_t old_input_size = existing_op_blacklist.input_indices.size();
+            size_t old_output_size = existing_op_blacklist.output_indices.size();
+
+            existing_op_blacklist.input_indices.insert(new_op_blacklist.input_indices.begin(), new_op_blacklist.input_indices.end());
+            existing_op_blacklist.output_indices.insert(new_op_blacklist.output_indices.begin(), new_op_blacklist.output_indices.end());
+
+            merged_optype_count++;
+            GELOGI("Merge op_type blacklist for model[%s]: op_type[%s], input indices: %zu -> %zu, output indices: %zu -> %zu.",
+                   model_name.c_str(), op_type.c_str(),
+                   old_input_size, existing_op_blacklist.input_indices.size(),
+                   old_output_size, existing_op_blacklist.output_indices.size());
+        }
+    }
+
+    // 合并dump_opname_blacklist
+    for (auto it = blacklist.dump_opname_blacklist.begin(); it != blacklist.dump_opname_blacklist.end(); ++it) {
+        const std::string& op_name = it->first;
+        const OpBlacklist& new_op_blacklist = it->second;
+
+        if (existing_blacklist.dump_opname_blacklist.find(op_name) == existing_blacklist.dump_opname_blacklist.end()) {
+            existing_blacklist.dump_opname_blacklist[op_name] = new_op_blacklist;
+            new_opname_count++;
+            GELOGI("Add new op_name blacklist for model[%s]: op_name[%s] with %zu input indices and %zu output indices.",
+                   model_name.c_str(), op_name.c_str(),
+                   new_op_blacklist.input_indices.size(),
+                   new_op_blacklist.output_indices.size());
+        } else {
+            OpBlacklist& existing_op_blacklist = existing_blacklist.dump_opname_blacklist[op_name];
+            size_t old_input_size = existing_op_blacklist.input_indices.size();
+            size_t old_output_size = existing_op_blacklist.output_indices.size();
+
+            existing_op_blacklist.input_indices.insert(new_op_blacklist.input_indices.begin(), new_op_blacklist.input_indices.end());
+            existing_op_blacklist.output_indices.insert(new_op_blacklist.output_indices.begin(), new_op_blacklist.output_indices.end());
+
+            merged_opname_count++;
+            GELOGI("Merge op_name blacklist for model[%s]: op_name[%s], input indices: %zu -> %zu, output indices: %zu -> %zu.",
+                   model_name.c_str(), op_name.c_str(),
+                   old_input_size, existing_op_blacklist.input_indices.size(),
+                   old_output_size, existing_op_blacklist.output_indices.size());
+        }
+    }
+
+    // 打印总体统计信息
+    GELOGI("Set blacklist for model[%s] completed: %zu new op_types, %zu merged op_types, %zu new op_names, %zu merged op_names.",
+           model_name.c_str(), new_optype_count, merged_optype_count, new_opname_count, merged_opname_count);
 }
 
 bool DumpProperties::IsInputInOpNameBlacklist(const std::string &model_name,
