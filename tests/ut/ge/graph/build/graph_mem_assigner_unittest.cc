@@ -1410,21 +1410,6 @@ TEST_F(UtestGraphMemAssigner, GetMemoryAssignmentStatus) {
   EXPECT_EQ(graph_mem_assigner.GetMemoryAssignmentStatus(node, output_index, is_mem_assigned), SUCCESS);
 }
 
-TEST_F(UtestGraphMemAssigner, GetNodeListMemoryType) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
-  auto node = UtAddNode(graph, "data", DATA, 1, 1);
-  auto node2 = UtAddNode(graph, "data2", DATA, 1, 1);
-  std::vector<NodePtr> nodes;
-  nodes.push_back(node);
-  nodes.push_back(node2);
-  int32_t mem_reuse_model = 0;
-  int64_t memory_type = 0;
-  GraphMemoryAssigner graph_mem_assigner(graph);
-  EXPECT_NE(graph_mem_assigner.GetNodeListMemoryType(nodes, mem_reuse_model, memory_type), SUCCESS);
-  mem_reuse_model = 1;
-  EXPECT_NE(graph_mem_assigner.GetNodeListMemoryType(nodes, mem_reuse_model, memory_type), SUCCESS);
-}
-
 TEST_F(UtestGraphMemAssigner, CheckContinuousMemTypeAll) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph");
   std::vector<int64_t> mem_type_list;
@@ -1567,7 +1552,7 @@ TEST_F(UtestGraphMemAssigner, CalculateScaleTensorRealSize) {
 
 TEST_F(UtestGraphMemAssigner, UpdateOpInputOffset_with_cut_const) {
   ge::ComputeGraphPtr root_graph = std::make_shared<ge::ComputeGraph>("root_graph");
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("ffts_graph");
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("sub_graph");
   root_graph->AddSubgraph(graph);
 
   auto const_0 = UtAddNode(root_graph, "const_0", CONSTANT , 0, 1);

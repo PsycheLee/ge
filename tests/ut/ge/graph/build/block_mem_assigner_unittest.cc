@@ -376,47 +376,6 @@ TEST_F(UtestBlockMemAssigner, IsZeroCopyBlockWithSubgraph)
   EXPECT_EQ(p1->IsZeroCopyBlock(partitioncall_0_a, 0, false), false);
 }
 
-TEST_F(UtestBlockMemAssigner, ffts_memory_inner_subgraph_reuse) {
-  std::string memory_optimization_policy = "MemoryPriority";
-  const auto old_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  auto new_options = old_options;
-  new_options.insert(std::make_pair(MEMORY_OPTIMIZATION_POLICY, memory_optimization_policy));
-  ge::GetThreadLocalContext().SetGlobalOption(new_options);
-
-  VarManager::Instance(0)->Init(0, 0, 0, 0);
-  const std::map<string, string> options{ {GRAPH_MEMORY_MAX_SIZE, "2609152"}, {VARIABLE_MEMORY_MAX_SIZE, "2207744"} };
-  VarManager::Instance(0)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
-  ComputeGraphPtr compute_graph = BuildFftsGraphPartitionCall(false, true);
-  MemoryAssigner memory_assigner(compute_graph);
-  map<uint64_t, size_t> mem_offset;
-  size_t zero_memory_size = 0;
-  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
-  size_t offset = 0;
-  auto it = mem_offset.find(RT_MEMORY_HBM);
-  if (it != mem_offset.end()) {
-    offset = it->second;
-  }
-  EXPECT_EQ(offset, 2614272);
-  ge::GetThreadLocalContext().SetGlobalOption(old_options);
-}
-
-TEST_F(UtestBlockMemAssigner, ffts_memory_auto_thread) {
-  VarManager::Instance(0)->Init(0, 0, 0, 0);
-  const std::map<string, string> options{ {GRAPH_MEMORY_MAX_SIZE, "2609152"}, {VARIABLE_MEMORY_MAX_SIZE, "2207744"} };
-  VarManager::Instance(0)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
-  ComputeGraphPtr compute_graph = BuildFftsGraphPartitionCall(true);
-  MemoryAssigner memory_assigner(compute_graph);
-  map<uint64_t, size_t> mem_offset;
-  size_t zero_memory_size = 0;
-  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
-  size_t offset = 0;
-  auto it = mem_offset.find(RT_MEMORY_HBM);
-  if (it != mem_offset.end()) {
-    offset = it->second;
-  }
-  EXPECT_EQ(offset, 2614272);
-}
-
 TEST_F(UtestBlockMemAssigner, GetLifeEnd) {
   size_t block_size = 512;
   int64_t stream_id = 0;
@@ -1182,7 +1141,7 @@ TEST_F(UtestBlockMemAssigner, BlockContinueFlagCheck) {
   bool is_reuse_mem = false;
   OpMemoryType memory_type = kOutput;
   MemoryBlock parent(reuse_strategy_, block_size, stream_id, is_reuse_mem, memory_type);
-  NodeTypeIndex node_type_index{b.get(), memory_type, 0, false, 0, 0,stream_id};
+  NodeTypeIndex node_type_index{b.get(), memory_type, 0, false, 0, stream_id};
   node_type_index.SetFirstContinuousNode(true);
   node_type_index.SetLastContinuousNode(true);
   node_type_index.SetContinuousNode(true);
@@ -1201,7 +1160,7 @@ TEST_F(UtestBlockMemAssigner, BlockContinueFlagCheck) {
 
 TEST_F(UtestBlockMemAssigner, MemoryBlockAddField) {
   // 如果MemoryBlock里添加了成员变量，需要在MemoryBlock::Clone()里添加处理
-  EXPECT_EQ(sizeof(ge::MemoryBlock), 392);
+  EXPECT_EQ(sizeof(ge::MemoryBlock), 384);
 }
 
 TEST_F(UtestBlockMemAssigner, AssignOutputMemoryWithMemoryScopeReuse) {
@@ -1591,26 +1550,26 @@ TEST_F(UtestBlockMemAssigner, GetDiffStreamEdgeLife_Success_CheckAllEdge) {
   assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
   
   ASSERT_EQ(assigner.GetMemoryRanges(ranges), SUCCESS);
-  ASSERT_EQ(assigner.in_stream_edges_[-1][1][0].size(), 1U);
-  ASSERT_EQ(assigner.in_stream_edges_[-1][2][0].size(), 1U);
-  ASSERT_EQ(assigner.in_stream_edges_[-1][2][1].size(), 1U);
-  ASSERT_EQ(assigner.out_stream_edges_[-1][0][1].size(), 1U);
-  ASSERT_EQ(assigner.out_stream_edges_[-1][0][2].size(), 1U);
-  ASSERT_EQ(assigner.out_stream_edges_[-1][1][2].size(), 1U);
+  ASSERT_EQ(assigner.in_stream_edges_[1][0].size(), 1U);
+  ASSERT_EQ(assigner.in_stream_edges_[2][0].size(), 1U);
+  ASSERT_EQ(assigner.in_stream_edges_[2][1].size(), 1U);
+  ASSERT_EQ(assigner.out_stream_edges_[0][1].size(), 1U);
+  ASSERT_EQ(assigner.out_stream_edges_[0][2].size(), 1U);
+  ASSERT_EQ(assigner.out_stream_edges_[1][2].size(), 1U);
 
-  EXPECT_EQ(assigner.in_stream_edges_[-1][1][0].begin()->node_id, 2);
-  EXPECT_EQ(assigner.in_stream_edges_[-1][1][0].begin()->peer_node_id, 1);
-  EXPECT_EQ(assigner.in_stream_edges_[-1][2][0].begin()->node_id, 4);
-  EXPECT_EQ(assigner.in_stream_edges_[-1][2][0].begin()->peer_node_id, 1);
-  EXPECT_EQ(assigner.in_stream_edges_[-1][2][1].begin()->node_id, 4);
-  EXPECT_EQ(assigner.in_stream_edges_[-1][2][1].begin()->peer_node_id, 3);
+  EXPECT_EQ(assigner.in_stream_edges_[1][0].begin()->node_id, 2);
+  EXPECT_EQ(assigner.in_stream_edges_[1][0].begin()->peer_node_id, 1);
+  EXPECT_EQ(assigner.in_stream_edges_[2][0].begin()->node_id, 4);
+  EXPECT_EQ(assigner.in_stream_edges_[2][0].begin()->peer_node_id, 1);
+  EXPECT_EQ(assigner.in_stream_edges_[2][1].begin()->node_id, 4);
+  EXPECT_EQ(assigner.in_stream_edges_[2][1].begin()->peer_node_id, 3);
 
-  EXPECT_EQ(assigner.out_stream_edges_[-1][0][1].begin()->node_id, 1);
-  EXPECT_EQ(assigner.out_stream_edges_[-1][0][1].begin()->peer_node_id, 2);
-  EXPECT_EQ(assigner.out_stream_edges_[-1][0][2].begin()->node_id, 1);
-  EXPECT_EQ(assigner.out_stream_edges_[-1][0][2].begin()->peer_node_id, 4);
-  EXPECT_EQ(assigner.out_stream_edges_[-1][1][2].begin()->node_id, 3);
-  EXPECT_EQ(assigner.out_stream_edges_[-1][1][2].begin()->peer_node_id, 4);
+  EXPECT_EQ(assigner.out_stream_edges_[0][1].begin()->node_id, 1);
+  EXPECT_EQ(assigner.out_stream_edges_[0][1].begin()->peer_node_id, 2);
+  EXPECT_EQ(assigner.out_stream_edges_[0][2].begin()->node_id, 1);
+  EXPECT_EQ(assigner.out_stream_edges_[0][2].begin()->peer_node_id, 4);
+  EXPECT_EQ(assigner.out_stream_edges_[1][2].begin()->node_id, 3);
+  EXPECT_EQ(assigner.out_stream_edges_[1][2].begin()->peer_node_id, 4);
 }
 
 /*
@@ -1656,7 +1615,7 @@ TEST_F(UtestBlockMemAssigner, GetDiffStreamEdgeLife_Success_EraseIntersectedEdge
   assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
 
   ASSERT_EQ(assigner.GetMemoryRanges(ranges), SUCCESS);
-  auto edge_set = assigner.in_stream_edges_[-1][2][0];
+  auto edge_set = assigner.in_stream_edges_[2][0];
   ASSERT_EQ(edge_set.size(), 1U);
   ASSERT_EQ(edge_set.begin()->node_id, 3);
   ASSERT_EQ(edge_set.begin()->peer_node_id, 1);
@@ -1710,8 +1669,8 @@ TEST_F(UtestBlockMemAssigner, GetDiffStreamEdgeLife_Success_CheckOutEdge) {
   assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
 
   ASSERT_EQ(assigner.GetMemoryRanges(ranges), SUCCESS);
-  ASSERT_EQ(assigner.in_stream_edges_[-1][1][0].size(), 2U);
-  ASSERT_EQ(assigner.out_stream_edges_[-1][0][1].size(), 2U);
+  ASSERT_EQ(assigner.in_stream_edges_[1][0].size(), 2U);
+  ASSERT_EQ(assigner.out_stream_edges_[0][1].size(), 2U);
 }
 
 /*

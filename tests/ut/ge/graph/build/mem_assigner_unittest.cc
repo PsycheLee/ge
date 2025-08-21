@@ -1364,54 +1364,6 @@ class UtestMemoryAssignerTest : public testing::Test {
     return graph;
   }
 
-  void MakeFftsReuseGraph(ge::ComputeGraphPtr graph, int32_t thread_scope_id_1 = kInvalidThreadScopeId,
-                            int32_t thread_scope_id_2 = kInvalidThreadScopeId) {
-    ge::ComputeGraphPtr sub_graph = std::make_shared<ge::ComputeGraph>("sub_graph");
-    const auto &partitioncall_op_desc = CreateOpWithWsSize("partitioncall", 0, PARTITIONEDCALL);
-    const auto partitioncall_node = graph->AddNode(partitioncall_op_desc);
-    sub_graph->SetParentNode(partitioncall_node);
-    sub_graph->SetParentGraph(graph);
-    partitioncall_node->GetOpDesc()->AddSubgraphName("sub_graph");
-    partitioncall_node->GetOpDesc()->SetSubgraphInstanceName(0, "sub_graph");
-    AttrUtils::SetStr(partitioncall_node->GetOpDesc(), ge::ATTR_NAME_FFTS_PLUS_SUB_GRAPH, "sub_graph");
-    graph->AddSubGraph(sub_graph);
-
-    ge::OpDescPtr op_def_a = CreateOpWithWsSize("A", 0);
-    ge::OpDescPtr op_def_b = CreateOpWithWsSize("B", 0);
-    ge::OpDescPtr op_def_c = CreateOpWithWsSize("C", 512);
-    ge::OpDescPtr op_def_d = CreateOpWithWsSize("D", 512);
-    ge::OpDescPtr op_def_e = CreateOpWithWsSize("E", 0);
-    ge::OpDescPtr op_def_f = CreateOpWithWsSize("F", 512, "some", 2048UL);
-    ge::OpDescPtr op_def_g = CreateOpWithWsSize("G", 0);
-
-    if (thread_scope_id_1 != kInvalidThreadScopeId) {
-      (void)ge::AttrUtils::SetInt(op_def_a, ATTR_NAME_THREAD_SCOPE_ID, thread_scope_id_1);
-      (void)ge::AttrUtils::SetInt(op_def_b, ATTR_NAME_THREAD_SCOPE_ID, thread_scope_id_1);
-      (void)ge::AttrUtils::SetInt(op_def_c, ATTR_NAME_THREAD_SCOPE_ID, thread_scope_id_1);
-    }
-
-    if (thread_scope_id_2 != kInvalidThreadScopeId) {
-      (void)ge::AttrUtils::SetInt(op_def_e, ATTR_NAME_THREAD_SCOPE_ID, thread_scope_id_2);
-      (void)ge::AttrUtils::SetInt(op_def_f, ATTR_NAME_THREAD_SCOPE_ID, thread_scope_id_2);
-    }
-
-    ge::NodePtr node_a = sub_graph->AddNode(op_def_a);
-    ge::NodePtr node_b = sub_graph->AddNode(op_def_b);
-    ge::NodePtr node_c = sub_graph->AddNode(op_def_c);
-    ge::NodePtr node_d = sub_graph->AddNode(op_def_d);
-    ge::NodePtr node_e = sub_graph->AddNode(op_def_e);
-    ge::NodePtr node_f = sub_graph->AddNode(op_def_f);
-    ge::NodePtr node_g = sub_graph->AddNode(op_def_g);
-
-    ge::GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_b->GetInDataAnchor(0));
-    ge::GraphUtils::AddEdge(node_b->GetOutDataAnchor(0), node_c->GetInDataAnchor(0));
-    ge::GraphUtils::AddEdge(node_c->GetOutDataAnchor(0), node_d->GetInDataAnchor(0));
-    ge::GraphUtils::AddEdge(node_d->GetOutDataAnchor(0), node_e->GetInDataAnchor(0));
-    ge::GraphUtils::AddEdge(node_e->GetOutDataAnchor(0), node_f->GetInDataAnchor(0));
-    ge::GraphUtils::AddEdge(node_f->GetOutDataAnchor(0), node_g->GetInDataAnchor(0));
-    graph->TopologicalSorting();
-  }
-
   void MakeSessionScopeReuseGraph(ge::ComputeGraphPtr graph) {
     ge::OpDescPtr op_def_a = CreateOpWithWsSize("A", 512);
     ge::OpDescPtr op_def_b = CreateOpWithWsSize("B", 0);

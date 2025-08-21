@@ -13,33 +13,12 @@
 #include "graph/utils/op_type_utils.h"
 
 namespace ge {
-namespace {
-bool IsInFftsSubGraph(const NodePtr &node) {
-  if ((node->GetOwnerComputeGraph() != nullptr) && (node->GetOwnerComputeGraph()->GetParentNode() != nullptr)) {
-    const auto parent_node = node->GetOwnerComputeGraph()->GetParentNode();
-    if ((parent_node->GetType() == ge::PARTITIONEDCALL) && (parent_node->GetOpDesc() != nullptr)) {
-      if (parent_node->GetOpDesc()->HasAttr(ge::ATTR_NAME_FFTS_SUB_GRAPH)
-          || parent_node->GetOpDesc()->HasAttr(ge::ATTR_NAME_FFTS_PLUS_SUB_GRAPH)) {
-        GELOGI("[MemConflict] graph %s is ffts+ subgraph, parent node: %s.",
-               node->GetOwnerComputeGraph()->GetName().c_str(), node->GetName().c_str());
-        return true;
-      }
-    }
-  }
-  return false;
-}
-}
 Status ImmutableOutputAndNoPaddingContinuousInputChecker(CheckFuncContext &context) {
   auto immutable_node_index_io = context.node_a;
   auto continuous_node = context.node_b;
   if (MemLayoutConflictUtil::IsContainTargetType(context.type_b, ANCHOR_ATTR_IMMUTABLE_ADDRESS_OUTPUT)) {
     immutable_node_index_io = context.node_b;
     continuous_node = context.node_a;
-  }
-  if (IsInFftsSubGraph(continuous_node.node_)) {
-    GELOGI("[MemConflict] continuous_node %s is in ffts+ subgraph, skip insert identity. immutable_node: %s, ",
-           continuous_node.ToString().c_str(), immutable_node_index_io.ToString().c_str());
-    return SUCCESS;
   }
 
   context.result.insert(continuous_node.node_->GetInDataAnchor(continuous_node.index_));
