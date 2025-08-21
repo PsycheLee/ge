@@ -394,6 +394,130 @@ ge::ComputeGraphPtr ShareGraph::LoadToStoreAndAbsFusedGraph(size_t dims_size) {
 }
 
 /**
+ *              output
+ *                |
+ *              store
+ *                |
+ *              add0
+ *              /   \
+ *            load1  load0
+ *             /      \
+ *           data1   data0
+ */
+static void CreateLoadLoopModeFusedGraph(ge::AscGraph& graph, size_t dims_size) { // 4, 8, 16, 64, 32
+  const Expression s0 = graph.CreateSizeVar(4);
+  const Expression s1 = graph.CreateSizeVar(8);
+  const Expression s2 = graph.CreateSizeVar(16);
+
+  auto Three = Symbol(3);
+  auto Two = Symbol(2);
+  auto One = Symbol(1);
+  auto Zero = Symbol(0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data x0("x0", graph);
+  x0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x0.ir_attr.SetIndex(0);
+  x0.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = x0.y;
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  *load0.y.repeats = {s0, s1, s2};
+  *load0.y.strides = {s1 * s2 * Three, s2 * Two, One};
+  load0.y.dtype = ge::DataType::DT_FLOAT;
+  load0.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Data x1("x1", graph);
+  x1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x1.y.dtype = ge::DataType::DT_FLOAT;
+  x1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  *load1.y.repeats = {s0, s1, s2};
+  *load1.y.strides = {s1 * s2, s2, One};
+  load1.y.dtype = ge::DataType::DT_FLOAT;
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = load0.y;
+  add0.x2 = load1.y;
+  add0.attr.api.compute_type = ComputeType::kComputeElewise;
+  add0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  add0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *add0.y.axis = {z0.id, z1.id, z2.id};
+  *add0.y.repeats = {s0, s1, s2};
+  *add0.y.strides = {s1 * s2, s2, One};
+  add0.y.dtype = ge::DataType::DT_FLOAT;
+  add0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Store store("store");
+  store.x = add0.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s2, One};
+  store.y.dtype = ge::DataType::DT_FLOAT;
+  store.attr.api.unit = ComputeUnit::kUnitMTE3;
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DataType::DT_FLOAT;
+  y.ir_attr.SetIndex(0);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::LoadNeedLoopModeFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("load_loop_mode_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_need_loop_mode");
+  CreateLoadLoopModeFusedGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+
+/**
  *      data
  *         |
  *      AscBc

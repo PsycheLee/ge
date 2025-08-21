@@ -99,7 +99,7 @@ class WorkspaceAscIrCodegenImplV2 : public AscIrCodegen {
 class LoadAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "LoadApiCall";
+    return "LoadRegApiCall";
   }
   virtual std::string GetApiName() const {
     return "Load";
@@ -1019,7 +1019,7 @@ class ClipByValueAscIrCodegenImplV2 : public AscIrCodegen {
 class StoreAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "StoreApiCall";
+    return "StoreRegApiCall";
   }
   virtual std::string GetApiName() const {
     return "Store";

@@ -32,10 +32,12 @@ void SetLoopModeParams(const TPipe &tpipe, const DataCopyParams &data_copy_param
 std::string GenLoopModeParams(const LoopModeParams &loop_mode_param, int64_t input_dtype_size,
                               int64_t output_dtype_size) {
   std::stringstream ss;
-  ss << "{" << loop_mode_param.loop_size[0] << ", " << loop_mode_param.loop_size[1] << ", "
-     << loop_mode_param.loop_src_stride[0] << " * " << input_dtype_size << ", " << loop_mode_param.loop_dst_stride[0]
-     << " * " << output_dtype_size << ", " << loop_mode_param.loop_src_stride[1] << " * " << input_dtype_size << ", "
-     << loop_mode_param.loop_dst_stride[1] << " * " << output_dtype_size << "}";
+  ss << "{static_cast<uint32_t>(" << loop_mode_param.loop_size[0] << "), static_cast<uint32_t>("
+     << loop_mode_param.loop_size[1] << "), static_cast<uint64_t>(" << loop_mode_param.loop_src_stride[0] << " * "
+     << input_dtype_size << "), static_cast<uint64_t>(" << loop_mode_param.loop_dst_stride[0] << " * "
+     << output_dtype_size << "), static_cast<uint64_t>(" << loop_mode_param.loop_src_stride[1] << " * "
+     << input_dtype_size << "), static_cast<uint64_t>(" << loop_mode_param.loop_dst_stride[1] << " * "
+     << output_dtype_size << ")}";
   return ss.str();
 }
 

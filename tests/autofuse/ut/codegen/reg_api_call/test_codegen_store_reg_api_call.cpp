@@ -326,7 +326,9 @@ TEST(CodegenKernel, StoreRegApiCall_ThreeDimStore) {
   EXPECT_EQ(
       result,
       std::string{
-          "DataCopyPadExtend(local_1[0 + 0], local_0[0], 4, 2, 2 - 2, 2, {8, 1, 8 * 4, 24 * 2, 0 * 4, 0 * 2});\n"});
+          "DataCopyPadExtend(local_1[0 + 0], local_0[0], 4, 2, 2 - 2, 2, "
+          "{static_cast<uint32_t>(8), static_cast<uint32_t>(1), static_cast<uint64_t>(8 * 4), static_cast<uint64_t>(24 "
+          "* 2), static_cast<uint64_t>(0 * 4), static_cast<uint64_t>(0 * 2)});\n"});
 }
 
 TEST(CodegenKernel, StoreRegApiCall_FiveDimStore) {
@@ -427,6 +429,8 @@ TEST(CodegenKernel, StoreRegApiCall_FiveDimStore) {
   call_0.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result,
             std::string{"for(int outer_for_0 = 0; outer_for_0 < 8; outer_for_0++) {\nDataCopyPadExtend(local_1[0 + 0 + "
-                        "outer_for_0 * 160], local_0[outer_for_0 * 32], 2, 2, 2 - 2, 2, {2, 4, 4 * 4, 12 * 2, 8 * 4, "
-                        "32 * 2});\n\n}\n"});
+                        "outer_for_0 * 160], local_0[outer_for_0 * 32], 2, 2, 2 - 2, 2, {static_cast<uint32_t>(2), "
+                        "static_cast<uint32_t>(4), static_cast<uint64_t>(4 * 4), static_cast<uint64_t>(12 * 2), "
+                        "static_cast<uint64_t>(8 * 4), "
+                        "static_cast<uint64_t>(32 * 2)});\n\n}\n"});
 }

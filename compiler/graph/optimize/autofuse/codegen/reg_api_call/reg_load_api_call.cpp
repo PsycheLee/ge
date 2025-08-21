@@ -7,6 +7,7 @@
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
 #include "reg_api_call_utils.h"
+#include "api_call_factory.h"
 
 using namespace ge::ops;
 using namespace ge::ascir_op;
@@ -74,5 +75,5 @@ Status LoadRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axi
   result = ss.str();
   return ge::SUCCESS;
 }
-
+static ApiCallRegister<LoadRegApiCall> register_load_reg_api_call("LoadRegApiCall");
 }  // namespace codegen
