@@ -1166,11 +1166,9 @@ Status TPipe::MergeScopeSizeCalc(std::string &result) const {
 
   for (auto &[id, merge_scope] : this->merge_scopes) {
     stringstream tensor_size_sum;
-    stringstream tensor_depth_max;
     stringstream tensor_bufnum_max;
 
     tensor_size_sum << KernelUtils::Sum() << "(";
-    tensor_depth_max << KernelUtils::Max() << "(";
     tensor_bufnum_max << KernelUtils::Max() << "(";
 
     bool first = true;
@@ -1192,7 +1190,6 @@ Status TPipe::MergeScopeSizeCalc(std::string &result) const {
       } else {
         tensor_size_sum << ", ";
         if (tensor->second.alloc_type == ge::AllocType::kAllocTypeQueue) {
-          tensor_depth_max << ", ";
           tensor_bufnum_max << ", ";
         }
       }
@@ -1202,13 +1199,11 @@ Status TPipe::MergeScopeSizeCalc(std::string &result) const {
                         static_cast<int32_t>(tensor->second.dtype));
       tensor_size_sum << tensor->second.size << " * " << "sizeof(" << dtype_name << ")";
       if (tensor->second.alloc_type == ge::AllocType::kAllocTypeQueue) {
-        tensor_depth_max << tensor->second.que_depth;
         tensor_bufnum_max << tensor->second.que_buf_num;
       }
     }
 
     tensor_size_sum << ")";
-    tensor_depth_max << ")";
     tensor_bufnum_max << ")";
 
     ss << merge_scope.size.DefineConst(tensor_size_sum.str()) << std::endl;
@@ -1224,11 +1219,9 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
 
   for (auto &[id, que] : this->ques) {
     stringstream tensor_size_max;
-    stringstream tensor_depth_max;
     stringstream tensor_bufnum_max;
 
     tensor_size_max << KernelUtils::Max() << "(";
-    tensor_depth_max << KernelUtils::Max() << "(";
     tensor_bufnum_max << KernelUtils::Max() << "(";
 
     bool is_first = true;
@@ -1244,15 +1237,14 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
         is_first = false;
       } else {
         tensor_size_max << ", ";
-        tensor_depth_max << ", ";
         tensor_bufnum_max << ", ";
       }
 
       tensor_size_max << merge_scope->second.size;
-      tensor_depth_max << merge_scope->second.depth;
       tensor_bufnum_max << merge_scope->second.buf_num;
     }
 
+    uint32_t tensor_buf_num_max_val = 0;
     for (auto tid : que.not_merge_tensors) {
       auto tensor = this->tensors.find(tid);
       if (tensor == this->tensors.end()) {
@@ -1264,18 +1256,15 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
         is_first = false;
       } else {
         tensor_size_max << ", ";
-        tensor_depth_max << ", ";
-        tensor_bufnum_max << ", ";
       }
 
       std::string dtype_name;
       GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
                         static_cast<int32_t>(tensor->second.dtype));
       tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
-      tensor_depth_max << tensor->second.que_depth;
-      tensor_bufnum_max << tensor->second.que_buf_num;
+      tensor_buf_num_max_val = std::max(tensor_buf_num_max_val, tensor->second.que_buf_num_value);
     }
-
+    tensor_bufnum_max << (que.merge_scopes.empty() ? "" : ", ") << tensor_buf_num_max_val;
     for (auto share_tensors : que.share_group) {
       if (share_tensors.second.size() <= 1) {  // 仅有1个tensor 不需要合并计算
         continue;
@@ -1300,7 +1289,6 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
     }
 
     tensor_size_max << ")";
-    tensor_depth_max << ")";
     tensor_bufnum_max << ")";
 
     if (using_att_calc_qbt_size_) {

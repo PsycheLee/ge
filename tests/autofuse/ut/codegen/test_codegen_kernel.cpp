@@ -1206,13 +1206,14 @@ TEST(CodegenKernel, TPipe_LocalTQueAlloc) {
   tensor.attr.que.id = 1;
   tensor.attr.mem.reuse_id = 2;
   tensor.attr.opt.merge_scope = ge::kIdNone;
+  tensor.attr.que.buf_num = 2;
   tpipe.AddTensor(tensor);
 
   std::string result;
   tpipe.LocalTQueAlloc(result);
   EXPECT_EQ(result, std::string{
     "// const uint32_t q1_size = KernelUtils::Max(m1_size, local_1_size * sizeof(float));\n"
-    "const uint32_t q1_buf_num = KernelUtils::Max(m1_que_buf_num, local_1_que_buf_num);\n"
+    "const uint32_t q1_buf_num = KernelUtils::Max(m1_que_buf_num, 2);\n"
     "TQue<TPosition::VECIN, 1> q1;\n"
     "// tpipe.InitBuffer(q1, q1_buf_num, KernelUtils::BlkAlign<uint8_t>(q1_size));\n"
     "tpipe.InitBuffer(q1, q1_buf_num, t.q1_size);\n"
@@ -3805,7 +3806,7 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
     "const uint32_t local_1_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
     "const uint32_t local_1_que_buf_num = 2;\n\n\n"
     "// const uint32_t q0_size = KernelUtils::Max(local_1_size * sizeof(half));\n"
-    "const uint32_t q0_buf_num = KernelUtils::Max(local_1_que_buf_num);\n"
+    "const uint32_t q0_buf_num = KernelUtils::Max(2);\n"
     "TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> q0;\n"
     "// tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n"
     "tpipe.InitBuffer(q0, q0_buf_num, t.q0_size);\n\n\n"
@@ -3944,7 +3945,7 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
     "const uint32_t local_5_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
     "const uint32_t local_5_que_buf_num = 2;\n\n\n"
     "// const uint32_t q0_size = KernelUtils::Max(local_3_size * sizeof(half), local_4_size * sizeof(half), local_5_size * sizeof(half), local_3_size * sizeof(half) + local_4_size * sizeof(half));\n"
-    "const uint32_t q0_buf_num = KernelUtils::Max(local_3_que_buf_num, local_4_que_buf_num, local_5_que_buf_num);\n"
+    "const uint32_t q0_buf_num = KernelUtils::Max(2);\n"
     "TQue<TPosition::VECIN, 1> q0;\n"
     "// tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n"
     "tpipe.InitBuffer(q0, q0_buf_num, t.q0_size);\n\n\n"
@@ -5193,7 +5194,7 @@ TEST(CodegenKernel, GenerateTQueBind) {
       "const uint32_t local_1_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
       "const uint32_t local_1_que_buf_num = 2;\n\n\n"
       "// const uint32_t q0_size = KernelUtils::Max(local_1_size * sizeof(half));\n"
-      "const uint32_t q0_buf_num = KernelUtils::Max(local_1_que_buf_num);\n"
+      "const uint32_t q0_buf_num = KernelUtils::Max(2);\n"
       "TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> q0;\n"
       "// tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n"
       "tpipe.InitBuffer(q0, q0_buf_num, t.q0_size);\n\n\n"
