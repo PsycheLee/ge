@@ -1807,7 +1807,6 @@ Status GraphPrepare::FormatAndShapeProcess() {
 
   GE_TRACE_START(InferShapeForPreprocess);
   ret = InferShapeForPreprocess(compute_graph_, graph_rebuild_state_ctrl_, resource_context_mgr_);
-  compute_graph_->TopologicalSorting();
   GE_DUMP(compute_graph_, "after_infershape");
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_INFERSHAPE_FAILED, "[Call][InferShapeForPreprocess] Prepare Graph infershape failed");
@@ -2429,9 +2428,6 @@ Status GraphPrepare::PrepareOptimize() {
     GELOGE(ret, "[Run][GraphPasses] optimize for preprocess failed, ret:%u.", ret);
     return ret;
   }
-  compute_graph_->TopologicalSorting();
-  GE_DUMP(compute_graph_, "PrepareOptimize1");
-
   // New pass
   GEPass ge_passes(compute_graph_);
   NamesToPass names_to_passes;
@@ -2481,8 +2477,6 @@ Status GraphPrepare::PrepareOptimize() {
     GELOGE(ret, "[Run][GePasses] optimize for preprocess failed, ret:%u.", ret);
     return ret;
   }
-  compute_graph_->TopologicalSorting();
-  GE_DUMP(compute_graph_, "PrepareOptimize2");
 
   PassManager graph_pass;
   try {
