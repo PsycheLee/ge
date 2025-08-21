@@ -849,12 +849,12 @@ TEST_F(LlmDataDistUTest, TestPushWithRangeAndTensorNumV1) {
   EXPECT_EQ(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
 
   ext_param.tensor_num_per_layer = 87;
-  EXPECT_NE(llm_datadist.PushKvBlocks(cached_tensors,
+  EXPECT_EQ(llm_datadist.PushKvBlocks(cached_tensors,
                                       dst_cache_index,
                                       {0U, 1U},
                                       {0U, 1U},
                                       ext_param), ge::SUCCESS);
-  EXPECT_NE(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
 
   // test invalid range and tensor num
   ext_param.tensor_num_per_layer = 2;
@@ -930,8 +930,8 @@ TEST_F(LlmDataDistUTest, TestPullWithRangeAndTensorNumV1) {
   EXPECT_EQ(llm_datadist.PullKvBlocks(cache_index, dst_cache, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
 
   ext_param.tensor_num_per_layer = 87;
-  EXPECT_NE(llm_datadist.PullKvCache(cache_index, dst_cache, 0, -1, ext_param), ge::SUCCESS);
-  EXPECT_NE(llm_datadist.PullKvBlocks(cache_index, dst_cache, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.PullKvCache(cache_index, dst_cache, 0, -1, ext_param), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.PullKvBlocks(cache_index, dst_cache, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
 
   ext_param.tensor_num_per_layer = 2;
   ext_param.src_layer_range = std::make_pair(0, 1);

@@ -113,7 +113,7 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   GE_CHK_BOOL_RET_STATUS(cache_manager_->GetCacheEntry(cache_id, cache_entry), ge::LLM_KV_CACHE_NOT_EXIST,
                          "cache id:%ld not found", cache_id);
   GE_CHK_STATUS_RET(CheckParam(cache_entry, pull_cache_param), "[cache_id:%ld] check param failed", cache_id);
-  GELOGI("pull cache with tensor num per layer:%lu.", pull_cache_param.tensor_num_per_layer);
+
   const auto entity = comm_entity_manager_->GetEntityByRemoteClusterId(cache_key.prompt_cluster_id);
   GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::LLM_NOT_YET_LINK,
                          "current cluster is not linked with remote cluster:%lu", cache_key.prompt_cluster_id);
@@ -359,10 +359,6 @@ ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const Pull
                            pull_cache_param.decoder_blocks.size());
   }
   GE_CHK_STATUS_RET(CheckTensorIndices(cache_entry, pull_cache_param), "tensor_indices is invalid");
-  GE_CHK_BOOL_RET_STATUS(pull_cache_param.tensor_num_per_layer >= 1 &&
-                          pull_cache_param.tensor_num_per_layer <= cache_entry.cache_addrs.size(),
-                          ge::LLM_PARAM_INVALID,
-                          "check failed, tensor_num_per_layer expect [1, %lu]", cache_entry.cache_addrs.size());
   return ge::SUCCESS;
 }
 
@@ -392,7 +388,7 @@ ge::Status DataCacheEngine::CheckTensorIndices(const CacheEntry &cache_entry, co
   }
   if ((!pull_cache_param.src_tensor_indices.empty()) && (!pull_cache_param.dst_tensor_indices.empty())) {
     GE_CHK_BOOL_RET_STATUS(pull_cache_param.src_tensor_indices.size() == pull_cache_param.dst_tensor_indices.size(),
-                           ge::LLM_PARAM_INVALID, "src_tensor_indices size[%zu] is not match src_tensor_indices size[%zu]",
+                           ge::LLM_PARAM_INVALID, "src_layer_range size[%zu] is not match dst_layer_range size[%zu]",
                            pull_cache_param.src_tensor_indices.size(), pull_cache_param.dst_tensor_indices.size());
   } else if (!pull_cache_param.src_tensor_indices.empty()) {
     GE_CHK_BOOL_RET_STATUS(pull_cache_param.src_tensor_indices.size() == cache_entry.cache_addrs.size(),
@@ -420,11 +416,6 @@ ge::Status DataCacheEngine::TransferCache(const uint64_t task_id, const Transfer
                          "current cluster is not linked with remote cluster:%lu", transfer_cache_config.cluster_id);
   GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,
                          "transfer cache must wait until the query_register_mem_status return ok");
-  GE_CHK_BOOL_RET_STATUS(transfer_cache_config.tensor_num_per_layer >= 1 &&
-                         transfer_cache_config.tensor_num_per_layer <= cache_entry.cache_addrs.size(),
-                         ge::LLM_PARAM_INVALID,
-                         "check failed, tensor_num_per_layer expect [1, %lu]", cache_entry.cache_addrs.size());
-  GELOGI("Transfer cache with tensor num per layer:%lu.", transfer_cache_config.tensor_num_per_layer);
   TemporaryRtContext with_context(rt_context_);
   aclError ret = ACL_ERROR_NONE;
   std::call_once(create_stream_once_flag_, [&ret, this]() {
