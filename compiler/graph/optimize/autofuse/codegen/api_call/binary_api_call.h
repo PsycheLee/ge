@@ -11,29 +11,23 @@
 #include "../codegen_kernel.h"
 
 namespace codegen {
-class BinaryApicall : public ApiCall {
+class BinaryApicall final : public ApiCall {
 public:
+  using ApiCall::Generate;
   explicit BinaryApicall(const std::string &api_name) : ApiCall(api_name) {}
-  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-      std::string &result) const override;
+  Status Generate(const TPipe &tpipe,
+                  const std::vector<ascir::AxisId> &current_axis,
+                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
   Status Init(const ascir::NodeView &node) override;
   ~BinaryApicall() final = default;
 private:
-  Status Generate(const TPipe &tpipe,
-    const std::vector<ascir::AxisId> &current_axis,
-    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-    const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
-
   Status BrcInlineGenerate(const TPipe &tpipe,
     const std::vector<ascir::AxisId> &current_axis,
     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
 
-  static std::string GetAscendApiName(const std::string &api_name) ;
-    static bool IsUbScalar(const Tensor &tensor);
-    static bool IsConstScalar(const Tensor &tensor);
-    static bool IsAnyScalar(const Tensor &tensor);
-    static std::string GetScalarValue(const Tensor &tensor);
+  static std::string GetAscendApiName(const std::string &api_name);
 private:
   bool generalized_brc_inline_scene = false;
   std::vector<uint8_t> input_idx_2_brc_inline;

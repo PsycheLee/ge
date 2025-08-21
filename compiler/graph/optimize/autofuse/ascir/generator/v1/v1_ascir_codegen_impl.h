@@ -139,7 +139,7 @@ class CastAscIrCodegenImpl : public AscIrCodegen {
 class AbsAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryApiCall";
   }
   virtual std::string GetApiName() const {
     return "Abs";
@@ -149,7 +149,7 @@ class AbsAscIrCodegenImpl : public AscIrCodegen {
 class ExpAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryApiCall";
   }
   virtual std::string GetApiName() const {
     return "Exp";
@@ -159,7 +159,7 @@ class ExpAscIrCodegenImpl : public AscIrCodegen {
 class RemovePadAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "RemovePadApiCall";
   }
   virtual std::string GetApiName() const {
     return "RemovePad";
@@ -190,7 +190,7 @@ class PadAscIrCodegenImpl : public AscIrCodegen {
 class LnAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryApiCall";
   }
   virtual std::string GetApiName() const {
     return "Ln";
@@ -200,7 +200,7 @@ class LnAscIrCodegenImpl : public AscIrCodegen {
 class SqrtAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryApiCall";
   }
   virtual std::string GetApiName() const {
     return "Sqrt";
@@ -227,7 +227,7 @@ class RsqrtAscIrCodegenImpl : public AscIrCodegen {
 class NegAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "NegApiCall";
   }
   virtual std::string GetApiName() const {
     return "Neg";
@@ -237,7 +237,7 @@ class NegAscIrCodegenImpl : public AscIrCodegen {
 class ReluAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryApiCall";
   }
   virtual std::string GetApiName() const {
     return "Relu";
@@ -251,7 +251,7 @@ class ReciprocalAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryTmpApiCall";
   }
   virtual std::string GetApiName() const {
     return "ReciprocalExtend";
@@ -268,7 +268,7 @@ class SignAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryTmpApiCall";
   }
   virtual std::string GetApiName() const {
     return "SignExtend";
@@ -585,7 +585,7 @@ class SigmoidAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryTmpApiCall";
   }
   virtual std::string GetApiName() const {
     return "SigmoidExtend";
@@ -598,7 +598,7 @@ class SigmoidAscIrCodegenImpl : public AscIrCodegen {
 class Ub2ubAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryApiCall";
   }
   virtual std::string GetApiName() const {
     return "DataCopy";

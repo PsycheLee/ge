@@ -372,10 +372,12 @@ class ApiCall {
                             const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                             std::string &result) const;
   virtual Status GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, std::stringstream &ss) const;
+  virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                          const std::vector<std::reference_wrapper<const Tensor>> &input,
+                          const std::vector<std::reference_wrapper<const Tensor>> &output, std::string &result) const;
   Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                      const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
-  virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                          std::string &result) const;
+  virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
 
   bool FreeInputs(const TPipe &tpipe, std::stringstream &ss) const;
   bool FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;

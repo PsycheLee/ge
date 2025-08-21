@@ -14,8 +14,9 @@
 #include "vf_loop.h"
 #include "common_utils.h"
 namespace codegen {
-class VfCall : public ApiCall {
+class VfCall final : public ApiCall {
  public:
+  using ApiCall::Generate;
   explicit VfCall(const std::string &api_name = "VfCall") : ApiCall(api_name), root_loop_(ge::kIdNone) {}
   ~VfCall() final;
 
@@ -24,11 +25,8 @@ class VfCall : public ApiCall {
 
   // 生成vf func的调用
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                  std::string &result) const override;
-
-  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
 
   Status ParseAttr(const ascir::NodeView &node) override;
   Status ParseSubGraph(const ascir::NodeView &node, const ascir::ImplGraph &graph);

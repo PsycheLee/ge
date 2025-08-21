@@ -1,16 +1,13 @@
 #include "gtest/gtest.h"
 #include "ascir_ops.h"
 #include "codegen_kernel.h"
+#include "remove_pad_api_call.h"
 
 using namespace ge::ops;
 using namespace codegen;
 using namespace ge::ascir_op;
 using namespace testing;
 
-extern Status RemovePadApiCall(const std::string& api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
-                        const ApiAttr &api_attr, std::string &result);
 class RemovePadApiCallTest : public ::testing::Test {
 protected:
     void SetUp() override {}
@@ -82,8 +79,8 @@ TEST_F(RemovePadApiCallTest, RemovePadApiCall_01) {
     output_tensor.vectorized_axis_pos = {1, 2};
     output_tensor.axis_size = {s0.expr, s1.expr, s2.expr};
     outputs.push_back(std::ref(output_tensor));
-
-    Status status = RemovePadApiCall(binaryname, tpipe, current_axis, inputs, outputs, api_attr, result);
+    codegen::RemovePadApiCall call(binaryname);
+    Status status = call.Generate(tpipe, current_axis, inputs, outputs, result);;
     EXPECT_EQ(status, ge::SUCCESS);
 }
 
@@ -149,6 +146,7 @@ TEST_F(RemovePadApiCallTest, RemovePadApiCall_02) {
     output_tensor.axis_size = {s0.expr, s1.expr};
     outputs.push_back(std::ref(output_tensor));
 
-    Status status = RemovePadApiCall(binaryname, tpipe, current_axis, inputs, outputs, api_attr, result);
+    codegen::RemovePadApiCall call(binaryname);
+    Status status = call.Generate(tpipe, current_axis, inputs, outputs, result);;
     EXPECT_EQ(status, ge::SUCCESS);
 }

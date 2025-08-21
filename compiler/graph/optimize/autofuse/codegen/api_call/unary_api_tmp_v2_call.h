@@ -13,15 +13,12 @@
 namespace codegen {
 class UnaryApiTmpV2Call : public ApiCall {
 public:
+  using ApiCall::Generate;
   explicit UnaryApiTmpV2Call(const std::string &api_name) : ApiCall(api_name) {}
-  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-      std::string &result) const override;
   ~UnaryApiTmpV2Call() final = default;
-private:
-  Status Generate(const TPipe &tpipe,
-    const std::vector<ascir::AxisId> &current_axis,
-    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-    const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
 };
 }
 #endif // __AUTOFUSE_UNARY_API_TMP_V2_CALL_H__

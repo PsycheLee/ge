@@ -86,43 +86,6 @@ Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir
   result = ss.str();
   return ge::SUCCESS;
 }
-Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const vector<ascir::AxisId> &current_axis,
-                                     string &result) const {
-  std::vector<reference_wrapper<const Tensor>> input_tensors;
-  for (const auto &input : this->inputs) {
-    auto tensor_ptr = tpipe.GetTensor(input->id);
-    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-    input_tensors.emplace_back(*tensor_ptr);
-  }
-
-  std::vector<reference_wrapper<const Tensor>> output_tensors;
-  for (const auto &output : this->outputs) {
-    auto tensor_ptr = tpipe.GetTensor(output.id);
-    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-    output_tensors.emplace_back(*tensor_ptr);
-  }
-
-  stringstream ss;
-  // apicall pre process
-  std::string pre_result;
-  GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
-                    "Codegen generate API call pre_p failed");
-  ss << pre_result;
-
-  std::string local_result;
-  GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
-                    "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
-  ss << local_result;
-
-  // apicall post process
-  std::string post_result;
-  GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
-                    "Codegen generate API call post_p failed");
-  ss << post_result;
-
-  result = ss.str();
-  return ge::SUCCESS;
-}
 
 static ApiCallRegister<BroadcastRegApiCall> register_broadcast_reg_api_call("BroadcastRegApiCall");
 }  // namespace codegen

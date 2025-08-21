@@ -11,15 +11,14 @@
 #include "../codegen_kernel.h"
 
 namespace codegen {
-class BinaryTmpApiCall : public ApiCall {
+class BinaryTmpApiCall final : public ApiCall {
 public:
-  explicit BinaryTmpApiCall(const std::string &api_name) : ApiCall(api_name) {}
-  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const override;
-  ~BinaryTmpApiCall() final = default;
-private:
-  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+ using ApiCall::Generate;
+ explicit BinaryTmpApiCall(const std::string &api_name) : ApiCall(api_name) {}
+ ~BinaryTmpApiCall() final = default;
+ Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                 const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
 };
 }
 #endif // __AUTOFUSE_BINARY_TMP_API_CALL_H__

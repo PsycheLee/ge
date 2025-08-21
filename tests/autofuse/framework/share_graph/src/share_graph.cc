@@ -1087,7 +1087,7 @@ ge::ComputeGraphPtr ShareGraph::AddNegFusedGraph(size_t dims_size) {
   }
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("add_neg");
-  CreateAddAbsAscGraph(sub_graph, dims_size);
+  CreateAddNegAscGraph(sub_graph, dims_size);
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
   ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);

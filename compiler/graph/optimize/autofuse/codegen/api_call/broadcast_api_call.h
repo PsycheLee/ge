@@ -11,17 +11,14 @@
 #include "../codegen_kernel.h"
 
 namespace codegen {
-class BroadcastApiCall : public ApiCall {
+class BroadcastApiCall final : public ApiCall {
  public:
+  using ApiCall::Generate;
   explicit BroadcastApiCall(const std::string &api_name) : ApiCall(api_name) {}
-  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                  std::string &result) const override;
   ~BroadcastApiCall() final = default;
-
- public:
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
 };
 
 bool IsBroadcastConstantTensor(const Tensor &tensor);

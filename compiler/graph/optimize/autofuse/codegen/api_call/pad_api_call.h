@@ -11,17 +11,16 @@
 #include "../codegen_kernel.h"
 
 namespace codegen {
-class PadApiCall : public ApiCall {
+class PadApiCall final : public ApiCall {
 public:
+  using ApiCall::Generate;
   explicit PadApiCall(const std::string &api_name) : ApiCall(api_name) {}
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                  std::string &result) const override;
+                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
   Status ParseAttr(const ascir::NodeView &node) override;
   ~PadApiCall() final = default;
 private:
-  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
   std::string api_tiling_data_field; // = GetApiTilingFieldName(); // "pad0_tiling_data";
 };
 }

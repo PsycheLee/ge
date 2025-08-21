@@ -1641,140 +1641,6 @@ Status ApiCall::ParseAttr(const ascir::NodeView &node) {
   return ge::SUCCESS;
 }
 
-static Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                         std::string &result) {
-  (void)func;
-  (void)tpipe;
-  (void)current_axis;
-  (void)inputs;
-  (void)outputs;
-  (void)api_attr;
-  result = "";
-  return ge::SUCCESS;
-}
-
-static void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss) {
-  auto axis_pos = tensor.vectorized_axis_pos[idx];
-  ascir::AxisId axis_id = tensor.axis[axis_pos];
-  if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner ||
-      tensor.vectorized_axis[0] == axis_id) {
-    ss << tpipe.tiler.ActualSize(tensor.axis_size[axis_pos]);
-    return;
-  }
-  ss << tpipe.tiler.Size(tensor.axis_size[axis_pos]);
-}
-
-Status UnaryApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                    const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                    std::string &result) {
-  (void)api_attr;
-  auto x = inputs[0].get();
-  auto y = outputs[0].get();
-  stringstream ss;
-  string blk_align;
-  GE_CHK_STATUS_RET(KernelUtils::BlkAlign(x.dtype, blk_align), "Codegen blk align failed");
-  ss << unaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-     << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << blk_align << "(" << x.actual_size << "));"
-     << std::endl;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-Status UnaryApiTmpCall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                       const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                       const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                       std::string &result) {
-  (void)api_attr;
-  auto x = inputs[0].get();
-  auto y = outputs[0].get();
-  stringstream ss;
-  ss << unaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-     << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << x.actual_size << "," << tpipe.tmp_buf << ");"
-     << std::endl;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                  std::string &result) {
-  (void)binaryname;
-  (void)api_attr;
-  auto x = inputs[0].get();
-  auto y = outputs[0].get();
-  stringstream ss;
-  std::string dtype_name;
-  GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, dtype_name), "Codegen get data type:%d failed",
-                    static_cast<int32_t>(x.dtype));
-  ss << "Muls(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-     << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-     << "(" << dtype_name << ")(-1), " << x.actual_size << ");" << std::endl;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-static std::string GetNonLastAxisMergeSize(const TPipe &tpipe, const Tensor &tensor, bool is_last_axis_align) {
-  if (tensor.vectorized_axis.size() == 1UL && !is_last_axis_align) {
-    return "1";
-  }
-
-  std::stringstream ss;
-  const size_t non_last_axis_index =
-      is_last_axis_align ? tensor.vectorized_axis.size() : tensor.vectorized_axis.size() - 1;
-  for (size_t i = 0; i < non_last_axis_index; ++i) {
-    GetOneAxisSize(tpipe, tensor, i, ss);
-    if (i != non_last_axis_index - 1) {
-      ss << " * ";
-    }
-  }
-
-  return ss.str();
-}
-
-static std::string GetLastAxisSize(const TPipe &tpipe, const Tensor &tensor, bool is_last_axis_align) {
-  if (is_last_axis_align) {
-    const size_t vectorized_axis_size = tensor.vectorized_axis.size();
-    return tpipe.tiler.Size(tensor.vectorized_strides[vectorized_axis_size - 1]);
-  }
-  auto axis_pos = tensor.vectorized_axis_pos[tensor.vectorized_axis_pos.size() - 1];
-  ascir::AxisId axis_id = tensor.vectorized_axis[tensor.vectorized_axis.size() - 1];
-  if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner ||
-      tensor.vectorized_axis[0] == axis_id) {
-    return tpipe.tiler.ActualSize(tensor.axis_size[axis_pos]);
-  }
-  return tpipe.tiler.Size(tensor.axis_size[axis_pos]);
-}
-
-Status RemovePadApiCall(const std::string &api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                        std::string &result) {
-  (void)api_name;
-  (void)api_attr;
-  auto x = inputs[0].get();
-  auto y = outputs[0].get();
-  stringstream ss;
-  std::string dtype_name;
-  Tensor::DtypeName(y.dtype, dtype_name);
-  const auto tail_axis_stride = x.vectorized_strides.back();
-  bool is_last_axis_align = tail_axis_stride != ge::sym::kSymbolOne && tail_axis_stride != ge::sym::kSymbolZero;
-  std::string x_last_axis_size = GetLastAxisSize(tpipe, x, is_last_axis_align);
-  std::string y_last_axis_size = GetLastAxisSize(tpipe, y, is_last_axis_align);
-  std::string non_last_axis_size = GetNonLastAxisMergeSize(tpipe, x, is_last_axis_align);
-
-  ss << "RemovePadExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-     << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << y_last_axis_size << ", "
-     << KernelUtils::SizeAlign() << "(" << x_last_axis_size << ", 32 / sizeof(" << dtype_name << "))"
-     << ", " << non_last_axis_size << ");" << std::endl;
-
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
 Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
@@ -1860,25 +1726,6 @@ Status ApiCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, s
 
 Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          std::string &result) const {
-  using Funcptr = std::function<int32_t(std::string, const TPipe &, const std::vector<ascir::AxisId> &,
-                                        const std::vector<std::reference_wrapper<const Tensor>> &,
-                                        const std::vector<std::reference_wrapper<const Tensor>> &,
-                                        const ApiAttr &api_attr, std::string &result)>;
-  map<std::string, pair<std::string, Funcptr>> type2apicall = {
-      {Nop::Type, {"Nop", NopApicall}},
-      {Abs::Type, {"Abs", UnaryApicall}},
-      {Exp::Type, {"Exp", UnaryApicall}},
-      {Ln::Type, {"Ln", UnaryApicall}},
-      {Sqrt::Type, {"Sqrt", UnaryApicall}},
-      {Neg::Type, {"Neg", NegApicall}},
-      {Relu::Type, {"Relu", UnaryApicall}},
-      {Reciprocal::Type, {"ReciprocalExtend", UnaryApiTmpCall}},
-      {Sign::Type, {"SignExtend", UnaryApiTmpCall}},
-      {RemovePad::Type, {"RemovePad", RemovePadApiCall}},
-      {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
-      {Ub2ub::Type, {"DataCopy", UnaryApicall}},
-  };
-
   std::vector<reference_wrapper<const Tensor>> input_tensors;
   for (const auto &in : this->inputs) {
     auto tensor_ptr = tpipe.GetTensor(in->id);
@@ -1894,20 +1741,14 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
   }
 
   stringstream ss;
-  auto it = type2apicall.find(this->type);
-  GE_CHK_BOOL_RET_STATUS(it != type2apicall.end(), ge::FAILED, "Codegen unsupported API call:%s",
-                         type.c_str());
-
   // apicall pre process
   std::string pre_result;
   GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
                     "Codegen generate API call pre_p failed");
   ss << pre_result;
-
-  auto &[api_name, func] = it->second;
   std::string local_result;
-  GE_CHK_STATUS_RET(func(api_name, tpipe, current_axis, input_tensors, output_tensors, this->api_attr, local_result),
-                    "Codegen generate API call failed, api_name: %s", api_name.c_str());
+  GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
+                    "Codegen generate API call failed, api_name: %s", api_name_.c_str());
   ss << local_result;
 
   // apicall post precess
@@ -2308,6 +2149,11 @@ bool ApiCall::FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const
     }
   }
   return true;
+}
+Status ApiCall::Generate(const TPipe &tpipe, const vector<ascir::AxisId> &current_axis,
+                         const vector<std::reference_wrapper<const Tensor>> &input,
+                         const vector<std::reference_wrapper<const Tensor>> &output, string &result) const {
+  return ge::SUCCESS;
 }
 
 Loop::Loop(const ascir::AxisId axis) : axis_id(axis), parent(nullptr) {}

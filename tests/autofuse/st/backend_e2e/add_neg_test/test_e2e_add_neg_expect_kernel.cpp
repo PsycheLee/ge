@@ -40,10 +40,10 @@ TEST_P(E2E_BackendAddAbs_Code, CalculateCorrect) {
   // Prepare test and expect data
   srand(1);
   for (int i = 0; i < test_size; i++) {
-    input1[i] = -100;
+    input1[i] = 99;
     input2[i] = 1;
 
-    expect[i] = 99;
+    expect[i] = -100;
   }
 
   // Launch

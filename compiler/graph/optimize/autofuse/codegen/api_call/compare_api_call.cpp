@@ -30,8 +30,7 @@ static bool EnableCompareMaskModeOptimize(const std::string &input_dtype, const 
   return candidates.count(input_dtype) || (input_dtype == "int64_t" && dtype_supports.count(compare_mode));
 }
 
-Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
-                                const std::vector<ascir::AxisId> &current_axis,
+Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                 const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                 std::string &result) const {
@@ -63,7 +62,7 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
     if (param.outer_repeats.size() == 0U) {
       ss << "CompareScalarExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2_scalar << ", "
-         << "CMPMODE::" << compare_mode << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+         << "CMPMODE::" << this->api_name_ << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
     } else {
       std::string input_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
       std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
@@ -71,7 +70,7 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
       ss1 << "CompareExtend" << "(" << y << "[" << output_inner_offset << "], "
           << x1 << "[" << input_inner_offset << "], "
           << scalar_local_blk_tensor_name_x2 << "[0], "
-          << "CMPMODE::" << compare_mode << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf
+          << "CMPMODE::" << this->api_name_ << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf
           << ");" << std::endl;
       CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
     }
@@ -87,9 +86,9 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
       ss << "CompareExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x1
          << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2 << "["
          << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-         << "CMPMODE::" << compare_mode << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+         << "CMPMODE::" << this->api_name_ << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
     } else {
-      if (EnableCompareMaskModeOptimize(dtype_name, compare_mode)) {
+      if (EnableCompareMaskModeOptimize(dtype_name, this->api_name_)) {
         // 目前只会对float32和float16相互转换的case做mask模式下的性能优化
         size_t input0_strides_size = param.inputs_strides[0].size();
         std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[0].begin(),
@@ -108,7 +107,7 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
 
         std::string dtype_size = "4";
         std::stringstream ss1;
-        ss1 << "CompareExtend<" << dtype_name << ", CMPMODE::" << compare_mode << ">(" << y << "["
+        ss1 << "CompareExtend<" << dtype_name << ", CMPMODE::" << this->api_name_ << ">(" << y << "["
             << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], " << x2 << "["
             << input1_inner_offset << "], " << param.outer_repeats[outer_repeats_size - 1] << ", "
             << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tiler.Size(param.input_second_to_last_stride)
@@ -128,50 +127,12 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
         std::stringstream ss1;
         ss1 << "CompareExtend" << "(" << y << "[" << output_inner_offset << "], " << x1 << "[" << x1_inner_offset
             << "], " << x2 << "[" << x2_inner_offset << "], "
-            << "CMPMODE::" << compare_mode << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf
+            << "CMPMODE::" << this->api_name_ << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf
             << ");" << std::endl;
         CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
       }
     }
   }
-
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                                std::string &result) const {
-  std::vector<reference_wrapper<const Tensor>> input_tensors;
-  for (const auto &in : this->inputs) {
-    auto tensor_ptr = tpipe.GetTensor(in->id);
-    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-    input_tensors.emplace_back(*tensor_ptr);
-  }
-
-  std::vector<reference_wrapper<const Tensor>> output_tensors;
-  for (const auto &out : this->outputs) {
-    auto tensor_ptr = tpipe.GetTensor(out.id);
-    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-    output_tensors.emplace_back(*tensor_ptr);
-  }
-
-  stringstream ss;
-  // apicall pre process
-  std::string pre_result;
-  GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
-                    "Codegen generate API call pre_p failed");
-  ss << pre_result;
-
-  std::string local_result;
-  GE_CHK_STATUS_RET(Generate(this->api_name_, tpipe, current_axis, input_tensors, output_tensors, local_result),
-                    "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
-  ss << local_result;
-
-  // apicall post precess
-  std::string post_result;
-  GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
-                    "Codegen generate API call post_p failed");
-  ss << post_result;
 
   result = ss.str();
   return ge::SUCCESS;

@@ -16,15 +16,16 @@
 namespace codegen {
 class ConcatRegApiCall : public ConcatApiCall {
  public:
+  using ApiCall::Generate;
   explicit ConcatRegApiCall(const std::string &api_name) : ConcatApiCall(api_name) {}
   ~ConcatRegApiCall() override = default;
+  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                  std::string &result) const override;
 
  protected:
   Status ParseAttr(const ascir::NodeView &node) override;
-  Status GenConcatApiCall(const TPipe &tpipe,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                          std::string &result) const override;
   static ge::Status GenerateDefault(const vector<std::reference_wrapper<const Tensor>> &inputs,
                                     const Tensor &y,
                                     const ConcatApiCall::ConcatTiling &tiling,

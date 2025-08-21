@@ -11,16 +11,14 @@
 #include "../codegen_kernel.h"
 
 namespace codegen {
-class CompareApiCall : public ApiCall {
+class CompareApiCall final : public ApiCall {
 public:
+  using ApiCall::Generate;
   explicit CompareApiCall(const std::string &api_name) : ApiCall(api_name) {}
-  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-      std::string &result) const override;
   ~CompareApiCall() final = default;
-private:
-  Status Generate(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-    const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
 };
 }
 #endif // __AUTOFUSE_COMPARE_API_CALL_H__

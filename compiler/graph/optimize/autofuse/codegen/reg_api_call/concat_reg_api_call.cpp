@@ -16,10 +16,11 @@ Status ConcatRegApiCall::ParseAttr(const ascir::NodeView &node) {
   return ge::SUCCESS;
 }
 
-Status ConcatRegApiCall::GenConcatApiCall(const TPipe &tpipe,
-                                          const vector<std::reference_wrapper<const Tensor>> &inputs,
-                                          const vector<std::reference_wrapper<const Tensor>> &outputs,
-                                          string &result) const {
+Status ConcatRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                                  const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                  const vector<std::reference_wrapper<const Tensor>> &outputs,
+                                  string &result) const {
+  (void) current_axis;
   GE_CHK_BOOL_RET_STATUS((!inputs.empty()) && (!outputs.empty()), ge::FAILED,
                          "Codegen input or output tensor is empty");
   const auto &x0 = inputs[0].get();

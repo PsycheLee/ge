@@ -12,6 +12,9 @@
 #include "api_call_factory.h"
 #include "compare_api_call.h"
 #include "unary_bitwidth_change_api_call.h"
+#include "unary_tmp_api_call.h"
+#include "neg_api_call.h"
+#include "unary_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -1218,7 +1221,11 @@ TEST(CodegenKernel, TPipe_LocalTQueAlloc) {
 }
 
 TEST(CodegenKernel, ApiCall_Generate) {
-  GTEST_SKIP();
+  codegen::ApiCall call("call");
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  std::string result;
+  EXPECT_EQ(call.Generate(tpipe, {}, {}, {}, result), SUCCESS);
 }
 
 TEST(CodegenKernel, Stage_AddCall_WillCollectInputOutputQues) {
@@ -3054,7 +3061,7 @@ TEST(CodegenKernel, UnaryApiTmpCall) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("SignExtend");
+  codegen::UnaryTmpApiCall call("SignExtend");
   EXPECT_EQ(call.Init(sign_node), 0);
   call.inputs.push_back(&x1);
 
@@ -3142,7 +3149,7 @@ TEST(CodegenKernel, NegApicall) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("Neg");
+  codegen::NegApiCall call("Neg");
   EXPECT_EQ(call.Init(neg_node), 0);
   call.inputs.push_back(&x1);
 
@@ -3211,7 +3218,7 @@ TEST(CodegenKernel, Ub2ubApiCall) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("DataCopy");
+  codegen::UnaryApiCall call("DataCopy");
   EXPECT_EQ(call.Init(ub2ub), 0);
   call.inputs.push_back(&x1);
 

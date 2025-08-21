@@ -15,9 +15,13 @@
 namespace codegen {
 class ConcatApiCall : public ApiCall {
  public:
+  using ApiCall::Generate;
   explicit ConcatApiCall(const std::string &api_name) : ApiCall(api_name) {}
   ~ConcatApiCall() override = default;
-  Status Generate(const TPipe &tpipe, const vector<ascir::AxisId> &current_axis, string &result) const override;
+  Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                  std::string &result) const override;
  protected:
   struct ConcatTiling {
     uint32_t gcd = 1U;
@@ -60,11 +64,6 @@ class ConcatApiCall : public ApiCall {
                                       const ConcatApiCall::ConcatTiling &tiling,
                                       const Tiler &tiler,
                                       std::stringstream &ss);
-
-  virtual Status GenConcatApiCall(const TPipe &tpipe,
-                                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                                  std::string &result) const;
 
  private:
   static void GenConcatParams(const vector<std::reference_wrapper<const Tensor>> &inputs,

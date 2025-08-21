@@ -167,7 +167,7 @@ static void reduce_mean_generate(std::string &dtype_name, const TPipe &tpipe, co
   return;
 }
 
-Status ReduceApiCall::Generate(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+Status ReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                std::string &result) const {
@@ -176,8 +176,8 @@ Status ReduceApiCall::Generate(std::string api_name, const TPipe &tpipe, const s
       {"Any", {ReduceOpType::kAny, "Max"}},  {"All", {ReduceOpType::kAll, "Min"}},
       {"Sum", {ReduceOpType::kSum, "Add"}},  {"Prod", {ReduceOpType::kProd, "Mul"}},
       {"Mean", {ReduceOpType::kMean, "Add"}}};
-  auto iter = reduce_map.find(api_name);
-  GE_CHK_BOOL_RET_STATUS(iter != reduce_map.end(), ge::FAILED, "Codegen unsupported reduce api::%s", api_name.c_str());
+  auto iter = reduce_map.find(this->api_name_);
+  GE_CHK_BOOL_RET_STATUS(iter != reduce_map.end(), ge::FAILED, "Codegen unsupported reduce api::%s", this->api_name_.c_str());
   auto &[type_value, instr_type] = iter->second;
   auto x = inputs[0].get();
   auto y = outputs[0].get();
@@ -194,7 +194,7 @@ Status ReduceApiCall::Generate(std::string api_name, const TPipe &tpipe, const s
   GELOGI("Tensor::DtypeName(y.dtype) == %s", dtype_name.c_str());
   std::string reduce_dim_a = "reduce_dim_a";
   if (x.isAr) {
-    if (api_name == "Mean") {
+    if (this->api_name_ == "Mean") {
       ss << reduce_dim_a << " = first_actual;" << std::endl;
     }
     std::string is_last_axis_str = is_last_axis ? "true" : "false";
@@ -205,14 +205,14 @@ Status ReduceApiCall::Generate(std::string api_name, const TPipe &tpipe, const s
     ss << "AscendC::PipeBarrier<PIPE_V>();";
     ss << std::endl;
   } else {
-    if (api_name == "Mean") {
+    if (this->api_name_ == "Mean") {
       ss << reduce_dim_a << " = last_actual;" << std::endl;
     }
   }
   ss << "uint32_t tmp_reduce_shape[] = {first_actual, last};" << std::endl;
   bool need_multi_reduce = IsNeedMultiReduce(tpipe.tiler, y, current_axis.back());
+  std::string new_api_name = this->api_name_ == "Mean" ? "Sum" : this->api_name_;
   if (!need_multi_reduce) {
-    std::string new_api_name = api_name == "Mean" ? "Sum" : api_name;
     if (new_api_name == "Sum" && dtype_name == "int32_t") {
       ss << "ReduceSumInt32<" << dtype_name << ", " << reduce_pattern << ", false>"
          << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "],"
@@ -226,21 +226,20 @@ Status ReduceApiCall::Generate(std::string api_name, const TPipe &tpipe, const s
          << "], " << tpipe.tmp_buf <<",tmp_reduce_shape, true);";
       ss << std::endl;
     }
-    if (api_name == "Mean") {
+    if (this->api_name_== "Mean") {
       reduce_mean_generate(dtype_name, tpipe, y, reduce_dim_a, ss);
     }
     ss << "}" << std::endl;
   } else {
     ss << "LocalTensor<" << dtype_name << "> tmp_reduce;" << std::endl;
     ss << "tmp_reduce = " << tpipe.tmp_buf << "_0" << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
-    api_name = api_name == "Mean" ? "Sum" : api_name;
-    if (api_name == "Sum" && dtype_name == "int32_t") {
+    if (new_api_name == "Sum" && dtype_name == "int32_t") {
       ss << "ReduceSumInt32<" << dtype_name << ", " << reduce_pattern << ", false>"
          << "(tmp_reduce[0], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
          << tpipe.tmp_buf << ",tmp_reduce_shape, true);";
       ss << std::endl;
     } else {
-      ss << "Reduce" << api_name << "<" << dtype_name << "," << reduce_pattern << ", false>"
+      ss << "Reduce" << new_api_name << "<" << dtype_name << "," << reduce_pattern << ", false>"
          << "(tmp_reduce[0], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
          << tpipe.tmp_buf << ",tmp_reduce_shape, true);";
       ss << std::endl;
@@ -257,44 +256,6 @@ Status ReduceApiCall::Generate(std::string api_name, const TPipe &tpipe, const s
     ss << "}";
     ss << std::endl;
   }
-
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-Status ReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                               std::string &result) const {
-  std::vector<reference_wrapper<const Tensor>> input_tensors;
-  for (const auto &in : this->inputs) {
-    auto tensor_ptr = tpipe.GetTensor(in->id);
-    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-    input_tensors.emplace_back(*tensor_ptr);
-  }
-
-  std::vector<reference_wrapper<const Tensor>> output_tensors;
-  for (const auto &out : this->outputs) {
-    auto tensor_ptr = tpipe.GetTensor(out.id);
-    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-    output_tensors.emplace_back(*tensor_ptr);
-  }
-
-  stringstream ss;
-  // apicall pre process
-  std::string pre_result;
-  GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
-                    "Codegen generate API call pre_p failed");
-  ss << pre_result;
-
-  std::string local_result;
-  GE_CHK_STATUS_RET(Generate(this->api_name_, tpipe, current_axis, input_tensors, output_tensors, local_result),
-                    "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
-  ss << local_result;
-
-  // apicall post precess
-  std::string post_result;
-  GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
-                    "Codegen generate API call post_p failed");
-  ss << post_result;
 
   result = ss.str();
   return ge::SUCCESS;

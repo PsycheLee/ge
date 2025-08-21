@@ -220,6 +220,10 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/cast_api_call.cpp
     ${CODEGEN_DIR}/api_call/unary_bitwidth_change_api_call.cpp
     ${CODEGEN_DIR}/api_call/compare_api_call.cpp
+    ${CODEGEN_DIR}/api_call/neg_api_call.cpp
+    ${CODEGEN_DIR}/api_call/remove_pad_api_call.cpp
+    ${CODEGEN_DIR}/api_call/unary_api_call.cpp
+    ${CODEGEN_DIR}/api_call/unary_tmp_api_call.cpp
     ${CODEGEN_DIR}/vec_func_call/vec_func_call.cpp
     ${CODEGEN_DIR}/vec_func_call/vf_loop.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_api_call.cpp
