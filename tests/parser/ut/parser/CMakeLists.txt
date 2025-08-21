@@ -74,6 +74,7 @@ file(GLOB_RECURSE TO_EXCLUDE
     ${METADEF_DIR}/graph/hcom/*.*
     ${METADEF_DIR}/graph/parallelism/*.*
     ${METADEF_DIR}/graph/stub/*.*
+    ${METADEF_DIR}/base/context_builder/*.*
 )
 
 list(REMOVE_ITEM METADEF_BASE_FILES ${TO_EXCLUDE})
