@@ -97,6 +97,7 @@ graphengine:
       - base/common/option_register.cc
       - parser/parser/common/parser_types.cc
       - dflow/flow_graph/data_flow_attr_define.cc
+      - compiler/graph/eager_style/eager_style_generator/main.cc
   llt:
     ut_check:true
     st_check:true
