@@ -462,13 +462,16 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
   std::vector<ge::AscGraph> subgraphs;
   (void)graph.GetAllSubGraphs(subgraphs);
   for (auto &subgraph : subgraphs) {
-    DumpGraph(subgraph, "_Subgraph_", graph_id, true);
+    AlwaysDumpGraph(subgraph, "_Subgraph_", graph_id, verbose, false);
   }
 }
 
-void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t graph_id, const bool verbose) {
-  const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  DumpComputeGraph(compute_graph, suffix, true);
+void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t graph_id, const bool verbose,
+                     bool dump_onnx) {
+  if (dump_onnx) {
+    const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+    DumpComputeGraph(compute_graph, suffix, true);
+  }
 
   static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
   std::stringstream ss;

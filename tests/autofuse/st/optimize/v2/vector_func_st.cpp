@@ -37,11 +37,13 @@ class VectorFuncSt : public ::testing::Test {
  protected:
   void SetUp() override {
     setenv("AUTOFUSE_ENABLE_VF", "1", 1);
+    setenv("DUMP_GE_GRAPH", "2", 1);
     ge::PlatformContext::GetInstance().Reset();
     auto stub_v2 = std::make_shared<RuntimeStubV2>();
     RuntimeStub::SetInstance(stub_v2);
   }
   void TearDown() override {
+    setenv("DUMP_GE_GRAPH", "0", 1);
     RuntimeStub::Reset();
   }
 

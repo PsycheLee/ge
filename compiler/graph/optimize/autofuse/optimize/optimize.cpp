@@ -403,7 +403,7 @@ Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph
       GE_ASSERT_NOTNULL(fuse_attr, "Node %s has no AutoFuseAttrs", node->GetName().c_str());
       auto fuse_asc_graph = fuse_attr->GetAscGraph();
       GE_ASSERT_NOTNULL(fuse_asc_graph, "Cannot get ascgraph from ascbc node:[%s].", node->GetNamePtr());
-      ::ascir::utils::DumpGraph(*fuse_asc_graph, "BeforeOptimize");
+      ::ascir::utils::DumpGraph(*fuse_asc_graph, "AutoFuseBeforeOptimize");
       AscGraphInfoComplete::AppendOriginalSizeVar(*fuse_asc_graph, original_var_set);
       asc_backend_to_ascgraph.emplace(node, *fuse_asc_graph);
     }
@@ -434,7 +434,7 @@ Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph
                         "Change starting output to workspace failed.");
     }
   }
-  ascir::utils::DumpScheduleResult(fused_scheduled_result, "AfterOptimize");
+  ascir::utils::DumpScheduleResult(fused_scheduled_result, "AutoFuseAfterOptimize");
   return ge::SUCCESS;
 }
 

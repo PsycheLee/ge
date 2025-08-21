@@ -46,8 +46,8 @@ class VectorFuncPartitioner {
       const ge::NodePtr &node,
       std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> &out_data_to_peer_in_anchors);
 
-  ge::Status AddOutputDataAnchors(
-      const ClusterPtr &cluster, const ge::NodePtr &node,
+  static ge::Status AddOutputDataAnchors(
+      const ge::NodePtr &node,
       std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> &out_data_to_peer_in_anchors);
 
   ge::AscGraph &impl_graph_;

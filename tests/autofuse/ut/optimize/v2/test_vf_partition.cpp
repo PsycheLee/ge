@@ -35,11 +35,13 @@ using namespace ge;
 class VfPartition : public testing::Test {
  protected:
   void SetUp() override {
+    setenv("DUMP_GE_GRAPH", "2", 1);
     ge::PlatformContext::GetInstance().Reset();
     auto stub_v2 = std::make_shared<RuntimeStubV2>();
     RuntimeStub::SetInstance(stub_v2);
   }
   void TearDown() override {
+    setenv("DUMP_GE_GRAPH", "0", 1);
     RuntimeStub::Reset();
   }
 };
@@ -657,6 +659,54 @@ TEST_F(VfPartition, cast_fused) {
   EXPECT_NE(cast2_node, nullptr);
   auto exp2_node = sub_graphs[2].FindNode("exp2");
   EXPECT_NE(exp2_node, nullptr);
+}
+
+TEST_F(VfPartition, vf_cascade) {
+  ge::AscGraph graph("brc_abs");
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load.y;
+  abs.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Exp exp("exp");
+  exp.x = abs.y;
+  exp.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = load.y;
+  abs1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Exp exp1("exp1");
+  exp1.x = abs1.y;
+  exp1.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Div div("div");
+  div.x1 = exp.y;
+  div.x2 = exp1.y;
+  div.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store("store");
+  store.x = div.y;
+  store.y.dtype = ge::DT_UINT64;
+
+  ge::ascir_op::Output out("out");
+  out.x = store.y;
+  out.ir_attr.SetIndex(0);
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol("s0"), ge::Symbol("s1")});
+  eg.Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  ::ascir::utils::DumpGraph(graph, "AfterPart");
 }
 
 TEST_F(VfPartition, all_zero_axis_stride) {

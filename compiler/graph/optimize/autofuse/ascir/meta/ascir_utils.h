@@ -26,8 +26,8 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
  * @param graph_id
  * @param verbose
  */
-void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t graph_id = 0U,
-                     const bool verbose = false);
+void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t graph_id = 0U, const bool verbose = false,
+                     bool dump_onnx = true);
 
 void DumpComputeGraph(const ge::ComputeGraphPtr &compute_graph, const std::string &suffix, bool always_dump = false);
 

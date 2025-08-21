@@ -184,7 +184,7 @@ const std::string kNamePrefixData = "Data_";
 const std::string kNamePrefixOutput = "Output_";
 
 ge::Status VectorFuncPartitioner::Partition() {
-  ascir::utils::DumpImplGraphs({impl_graph_}, "BeforePartition");
+  ascir::utils::DumpGraph(impl_graph_, "BeforePartition");
   GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph_), "Failed to do topological sorting for graph[%s].",
                     impl_graph_.GetName().c_str());
   root_graph_ = ge::AscGraphUtils::GetComputeGraph(impl_graph_);
@@ -414,8 +414,9 @@ ge::Status VectorFuncPartitioner::AddInputDataAnchors(
 }
 
 ge::Status VectorFuncPartitioner::AddOutputDataAnchors(
-    const ClusterPtr &cluster, const ge::NodePtr &node,
+    const ge::NodePtr &node,
     std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> &out_data_to_peer_in_anchors) {
+  const auto &src_graph = node->GetOwnerComputeGraph();
   for (const auto &anchor : node->GetAllOutDataAnchors()) {
     GE_ASSERT_NOTNULL(anchor);
     const auto &peer_in_anchors = anchor->GetPeerInDataAnchors();
@@ -423,9 +424,8 @@ ge::Status VectorFuncPartitioner::AddOutputDataAnchors(
       GE_ASSERT_NOTNULL(peer_in_anchor);
       auto peer_out_node = peer_in_anchor->GetOwnerNode();
       GE_ASSERT_NOTNULL(peer_out_node);
-      ClusterPtr dst_cluster = cluster_dict_.GetNodeCluster(peer_out_node);
-      GE_ASSERT_NOTNULL(dst_cluster, "Cannot find cluster for node [%s]", peer_out_node->GetNamePtr());
-      if (dst_cluster->Id() != cluster->Id()) {
+      const auto &dst_graph = peer_out_node->GetOwnerComputeGraph();
+      if (src_graph != dst_graph) {
         out_data_to_peer_in_anchors[anchor].push_back(peer_in_anchor);
       }
     }
@@ -453,7 +453,8 @@ ge::Status VectorFuncPartitioner::InsertDataAndLoadNode(ge::AscGraph &asc_graph,
   ge::ascir_op::Load load(load_name.c_str());
   auto load_node = asc_graph.AddNode(load);
   GE_ASSERT_NOTNULL(load_node);
-  load_node->attr = pre_node->attr;
+  load_node->attr.sched = pre_node->attr.sched;
+  load_node->attr.api = {ge::ApiType::kAPITypeCompute, ge::ComputeType::kComputeLoad, ge::ComputeUnit::kUnitMTE2};
   load_node->outputs[0].attr = pre_node->outputs[out_anchor->GetIdx()].attr;
   load.x = data.y;
   load_node->attr.api.compute_type = ge::ComputeType::kComputeLoad;
@@ -474,7 +475,8 @@ ge::Status VectorFuncPartitioner::InsertStoreAndOutputNode(ge::AscGraph &asc_gra
   ge::ascir_op::Store store(store_name.c_str());
   auto store_node = asc_graph.AddNode(store);
   GE_ASSERT_NOTNULL(store_node);
-  store_node->attr = pre_node.attr;
+  store_node->attr.sched = pre_node.attr.sched;
+  store_node->attr.api = {ge::ApiType::kAPITypeCompute, ge::ComputeType::kComputeLoad, ge::ComputeUnit::kUnitMTE2};
   store_node->outputs[0].attr = pre_node.outputs[out_anchor_index].attr;
   store_node->attr.api.compute_type = ge::ComputeType::kComputeStore;
   store_node->attr.api.type = ge::ApiType::kAPITypeCompute;
@@ -518,7 +520,7 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
   for (const auto &node : cluster->Nodes()) {
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_SUCCESS(AddInputDataAnchors(node, load_to_peer_in_anchors));
-    GE_ASSERT_SUCCESS(AddOutputDataAnchors(cluster, node, store_to_peed_in_anchors));
+    GE_ASSERT_SUCCESS(AddOutputDataAnchors(node, store_to_peed_in_anchors));
   }
 
   vf_op.InstanceOutputy(store_to_peed_in_anchors.size());
@@ -551,7 +553,8 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
     GE_ASSERT_NOTNULL(out_anchor);
     auto pre_node = std::dynamic_pointer_cast<ge::AscNode>(out_anchor->GetOwnerNode());
     GE_ASSERT_NOTNULL(pre_node);
-    vf_node->attr = pre_node->attr;
+    vf_node->attr.sched = pre_node->attr.sched;
+    vf_node->attr.api = {ge::ApiType::kAPITypeCompute, ge::ComputeType::kComputeElewise, ge::ComputeUnit::kUnitVector};
     vf_node->outputs[parent_out_idx].attr = pre_node->outputs[out_anchor->GetIdx()].attr;
     for (const auto &in_anchor : iter.second) {
       GE_ASSERT_NOTNULL(in_anchor);
