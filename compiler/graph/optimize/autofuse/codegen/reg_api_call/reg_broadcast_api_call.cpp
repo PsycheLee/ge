@@ -9,29 +9,48 @@
 #include "reg_broadcast_api_call.h"
 #include <sstream>
 #include "ascir_ops.h"
-#include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "api_call_utils.h"
 #include "api_call_factory.h"
+#include "../api_call/broadcast_api_call.h"
 
 namespace codegen {
 using namespace std;
 using namespace ascgen_utils;
 
+static void GenParams(const TPipe &tpipe, const Tensor &tensor, std::stringstream &ss, const std::string &shape_name) {
+  ss << "const uint32_t " << shape_name << "[" << tensor.vectorized_axis.size() << "] = " << "{";
+  for (size_t pos = 0UL; pos < tensor.vectorized_axis.size(); pos++) {
+    ss << "static_cast<uint32_t>(";
+    GetOneAxisSize(tpipe, tensor, pos, ss);
+    ss << ")";
+    if (pos != tensor.vectorized_axis.size() - 1) {
+      ss << ", ";
+    }
+  }
+  ss << "};\n";
+}
+
 Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                      const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                      const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                      std::string &result) const {
+  const auto &x = inputs[0].get();
+  const auto &y = outputs[0].get();
+
+  if (IsBroadcastConstantTensor(x)) {
+    BroadcastScalar(tpipe, current_axis, x, y, result);
+    return ge::SUCCESS;
+  }
+
   size_t min_vectorized_axis_size = 1UL;
   size_t max_vectorized_axis_size = 9UL;
-  const auto &x = inputs[0].get();
   if (x.vectorized_axis.size() < min_vectorized_axis_size || x.vectorized_axis.size() > max_vectorized_axis_size) {
     GELOGE(ge::FAILED, "Codegen broadcast input vec axis size[%zu] is either 0 or greater than 9",
            x.vectorized_axis.size());
     return ge::FAILED;
   }
 
-  const auto &y = outputs[0].get();
   if (y.vectorized_axis.size() < min_vectorized_axis_size || y.vectorized_axis.size() > max_vectorized_axis_size) {
     GELOGE(ge::FAILED, "Codegen broadcast output vec axis size[%zu] is either 0 or greater than 9",
            y.vectorized_axis.size());
@@ -46,28 +65,13 @@ Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir
 
   std::stringstream ss;
   // 生成参数 const uint32_t *dst_shape;
-  ss << "const uint32_t dst_shape_" << x.id << "_brc_to_" << y.id << "[" << y.vectorized_axis.size() << "] = " << "{";
-  for (size_t pos = 0UL; pos < y.vectorized_axis.size(); pos++) {
-    ss << "static_cast<uint32_t>(";
-    GetOneAxisSize(tpipe, y, pos, ss);
-    ss << ")";
-    if (pos != y.vectorized_axis.size() - 1) {
-      ss << ", ";
-    }
-  }
-  ss << "};\n";
-
+  std::stringstream params_name;
+  params_name << "dst_shape_" << x.id << "_brc_to_" << y.id;
+  GenParams(tpipe, y, ss, params_name.str());
   // 生成参数 const uint32_t *src_shape;
-  ss << "const uint32_t src_shape_" << x.id << "_brc_to_" << y.id << "[" << x.vectorized_axis.size() << "] = " << "{";
-  for (size_t pos = 0UL; pos < x.vectorized_axis.size(); pos++) {
-    ss << "static_cast<uint32_t>(";
-    GetOneAxisSize(tpipe, x, pos, ss);
-    ss << ")";
-    if (pos != x.vectorized_axis.size() - 1) {
-      ss << ", ";
-    }
-  }
-  ss << "};\n";
+  params_name.str("");
+  params_name << "src_shape_" << x.id << "_brc_to_" << y.id;
+  GenParams(tpipe, x, ss, params_name.str());
 
   std::string dtype_name;
   Tensor::DtypeName(x.dtype, dtype_name);

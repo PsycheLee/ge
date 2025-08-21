@@ -221,7 +221,7 @@ static void BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId
   result = ss.str();
 }
 
-static bool IsBroadcastConstantTensor(const Tensor &tensor) {
+bool IsBroadcastConstantTensor(const Tensor &tensor) {
   if (tensor.is_constant) {
     return true;
   }
@@ -236,7 +236,7 @@ static bool IsBroadcastConstantTensor(const Tensor &tensor) {
   return tensor_constant;
 }
 
-static void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &in,
+void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &in,
                             const Tensor &out, std::string &result) {
   std::stringstream ss;
   std::string int64_tmp_buf;

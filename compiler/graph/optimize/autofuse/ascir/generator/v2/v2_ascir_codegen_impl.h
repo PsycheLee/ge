@@ -142,7 +142,7 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegen {
     return "BroadcastExtend";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {std::string("broadcast") + std::string("_reg_base.h")};
+    return {std::string("broadcast") + std::string("_reg_base.h"), "duplicate.h"};
   }
 };
 

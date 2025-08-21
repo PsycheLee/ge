@@ -27,7 +27,6 @@ class E2E_ContinuesBrc_Code : public testing::Test, public testing::WithParamInt
 
 TEST_P(E2E_ContinuesBrc_Code, CalculateCorrect){
   auto test_shape = GetParam();
-
   uint64_t block_dim = 48;
 
   // BABAB
