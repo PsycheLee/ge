@@ -733,6 +733,18 @@ ge::Status OrPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
 }
 
 /*
+PairReduceSumapi的性能公式：
+  float16: (0.0547 * data_size + 37.159) * 调用次数 + 37.37(PIPE头开销)
+  float32: (0.1094 * data_size + 36.964) * 调用次数 + 37.37(PIPE头开销)
+*/
+ge::Status PairReduceSumPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
+  Expr res;
+  GE_ASSERT_SUCCESS(GetPerf({kPairReduceSum, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
+  perf.pipe_res[PipeType::AIV_VEC] = res;
+  return ge::SUCCESS;
+}
+
+/*
 Reciprocalapi的性能公式：
   float16: (0.0078 * data_size + 21.0076) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0146 * data_size + 21.0639) * 调用次数 + 37.37(PIPE头开销)
@@ -1059,6 +1071,15 @@ ge::Status PowerApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
   return ge::SUCCESS;
 }
 
+ge::Status PairReduceSumApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  NodeDetail node_info;
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(ascendcperf::PairReduceSumPerf(node_info, perf_res));
+  return ge::SUCCESS;
+}
+
 ge::Status DuplicateApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                         [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
                         [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
@@ -1272,6 +1293,7 @@ REGISTER_EVAL_FUNC(kCompareScalarLE, ascendcperf::CompareScalarLEApi);
 REGISTER_EVAL_FUNC(kCompareScalarNE, ascendcperf::CompareScalarNEApi);
 REGISTER_EVAL_FUNC(kCompareScalarLT, ascendcperf::CompareScalarLTApi);
 REGISTER_EVAL_FUNC(kPower, ascendcperf::PowerApi);
+REGISTER_EVAL_FUNC(kPairReduceSum, ascendcperf::PairReduceSumApi);
 REGISTER_EVAL_FUNC(kDuplicate, ascendcperf::DuplicateApi);
 REGISTER_EVAL_FUNC(kGatherMask, ascendcperf::GatherMaskApi);
 REGISTER_EVAL_FUNC(kMaxs, ascendcperf::MaxsApi);

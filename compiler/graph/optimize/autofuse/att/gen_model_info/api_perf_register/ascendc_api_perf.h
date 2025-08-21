@@ -105,6 +105,7 @@ ge::Status MinPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status MulsPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status MulPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status OrPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status PairReduceSumPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status ReciprocalPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status ReluPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status RsqrtPerf(const NodeDetail &node_info, PerfOutputInfo &perf);

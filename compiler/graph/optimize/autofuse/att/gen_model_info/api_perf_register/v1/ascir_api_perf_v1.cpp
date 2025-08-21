@@ -1357,7 +1357,6 @@ ge::Status WhereExtendPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr last_axis = input_dims_size == 1U ? node_info.input_dims[kNumZero] : node_info.input_dims[kNumOne];
   Expr one_rpt_size = kRptSizeFloat;
   Expr element_extent = ge::sym::Div(last_axis, one_rpt_size);
-  Expr element_reminder = ge::sym::Mod(last_axis, one_rpt_size);
   Expr max_buf_size = ge::sym::Div(kTempBufSize, kSymEight);
   Expr max_buf_rpt_num = ge::sym::Div(max_buf_size, one_rpt_size);
   Expr max_do_rpt_num = ge::sym::Min(kMaxRepeatTime, max_buf_rpt_num);
@@ -1414,15 +1413,207 @@ inline ge::Status CompareSpecificPerf(const NodeDetail &node_info, const std::st
   return ge::SUCCESS;
 }
 
-inline Expr CalculateBranchACost(const NodeDetail &node_info, const std::string &mode,
-                          Expr repeat_times, Expr last_axis, Expr one_rpt_size, TenaryOpMap &tenary_ops_map) {
+inline ge::Status CompareScalarEqNePerf(const NodeDetail &node_info, const std::string &mode, PerfOutputInfo &perf) {
+  GE_ASSERT_TRUE(mode == kEq || mode == kNe);
+  if (mode == kEq) {
+    ascendcperf::CompareScalarEQPerf(node_info, perf);
+  } else {
+    ascendcperf::CompareScalarNEPerf(node_info, perf);
+  }
+  return ge::SUCCESS;
+}
+
+inline Expr CompareInt64EqNeBranchA(const std::string &mode, Expr repeat_times) {
+  PerfOutputInfo sub_perf;
+  ascendcperf::SubPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), sub_perf);
+  Expr sub_cost = GetPipeCost(sub_perf, PipeType::AIV_VEC);
+  PerfOutputInfo cast_perf;
+  ascendcperf::CastPerf(GenNodeDetail("int64", "int32", {repeat_times * kRptSizeInt64}), cast_perf);
+  Expr cast_cost = GetPipeCost(cast_perf, PipeType::AIV_VEC);
+  PerfOutputInfo compare_scalar_perf;
+  CompareScalarEqNePerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), mode, compare_scalar_perf);
+  Expr compare_scalar_cost = GetPipeCost(compare_scalar_perf, PipeType::AIV_VEC);
+  PerfOutputInfo select_perf;
+  ascendcperf::SelectPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), select_perf);
+  Expr select_cost = GetPipeCost(select_perf, PipeType::AIV_VEC);
+  PerfOutputInfo cast_perf2;
+  ascendcperf::CastPerf(GenNodeDetail("float16", "uint8", {repeat_times * kRptSizeHalf}), cast_perf2);
+  Expr cast_cost2 = GetPipeCost(cast_perf2, PipeType::AIV_VEC);
+  return sub_cost + cast_cost + compare_scalar_cost + select_cost + cast_cost2;
+}
+
+inline Expr CompareInt64EqNeBranchB1(const std::string &mode, Expr repeat_times, Expr element_extent) {
+  PerfOutputInfo sub_perf;
+  ascendcperf::SubPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), sub_perf);
+  Expr sub_cost = GetPipeCost(sub_perf, PipeType::AIV_VEC);
+  PerfOutputInfo cast_perf;
+  ascendcperf::CastPerf(GenNodeDetail("int64", "int32", {repeat_times * kRptSizeInt64}), cast_perf);
+  Expr cast_cost = GetPipeCost(cast_perf, PipeType::AIV_VEC);
+  PerfOutputInfo compare_scalar_perf;
+  CompareScalarEqNePerf(GenNodeDetail("float32", "float32",
+                                          {ge::sym::Ceiling(repeat_times / kSymTwo) * kRptSizeFloat}), mode, compare_scalar_perf);
+  Expr compare_scalar_cost = GetPipeCost(compare_scalar_perf, PipeType::AIV_VEC);
+  PerfOutputInfo select_perf;
+  ascendcperf::SelectPerf(GenNodeDetail("float16", "float16",
+                                        {ge::sym::Ceiling(repeat_times / kSymFour) * kRptSizeHalf}), select_perf);
+  Expr select_cost = GetPipeCost(select_perf, PipeType::AIV_VEC);
+  PerfOutputInfo cast_perf2;
+  ascendcperf::CastPerf(GenNodeDetail("float16", "uint8", {repeat_times * kRptSizeHalf}), cast_perf2);
+  Expr cast_cost2 = GetPipeCost(cast_perf2, PipeType::AIV_VEC);
+  return element_extent * (sub_cost + cast_cost + compare_scalar_cost + select_cost + cast_cost2);
+}
+
+inline Expr CompareInt64EqNeBranchB2(const std::string &mode, Expr repeat_times, Expr element_extent) {
+  PerfOutputInfo sub_perf;
+  ascendcperf::SubPerf(GenNodeDetail("float32", "float32", {element_extent * kRptSizeFloat}), sub_perf);
+  Expr sub_cost = GetPipeCost(sub_perf, PipeType::AIV_VEC);
+  PerfOutputInfo cast_perf;
+  ascendcperf::CastPerf(GenNodeDetail("int64", "int32", {element_extent * kRptSizeInt64}), cast_perf);
+  Expr cast_cost = GetPipeCost(cast_perf, PipeType::AIV_VEC);
+  PerfOutputInfo compare_scalar_perf;
+  CompareScalarEqNePerf(GenNodeDetail("float32", "float32",
+                                          {ge::sym::Ceiling(element_extent / kSymTwo) * kRptSizeFloat}), mode, compare_scalar_perf);
+  Expr compare_scalar_cost = GetPipeCost(compare_scalar_perf, PipeType::AIV_VEC);
+  PerfOutputInfo select_perf;
+  ascendcperf::SelectPerf(GenNodeDetail("float16", "float16",
+                                        {ge::sym::Ceiling(element_extent / kSymFour) * kRptSizeHalf}), select_perf);
+  Expr select_cost = GetPipeCost(select_perf, PipeType::AIV_VEC);
+  PerfOutputInfo cast_perf2;
+  ascendcperf::CastPerf(GenNodeDetail("float16", "uint8", {element_extent * kRptSizeHalf}), cast_perf2);
+  Expr cast_cost2 = GetPipeCost(cast_perf2, PipeType::AIV_VEC);
+  return repeat_times * (sub_cost + cast_cost + compare_scalar_cost + select_cost + cast_cost2);
+}
+
+inline ge::Status CompareInt64EqNePerf(const std::string &mode, Expr repeat_times, Expr element_extent,
+                                       Expr one_rpt_size, Expr last_axis, PerfOutputInfo &perf) {
+  PerfOutputInfo duplicate_perf;
+  ascendcperf::DuplicatePerf(GenNodeDetail("float16", "float16", {kRptSizeHalf}), duplicate_perf);
+  Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC);
+  Expr branch_a_pipe_cost = CompareInt64EqNeBranchA(mode, repeat_times) + duplicate_cost;
+  GELOGD("CompareInt64EqNe branch_a: [%s]", ge::SymbolicUtils::ToString(branch_a_pipe_cost).c_str());
+  Expr branch_b1_pipe_cost = CompareInt64EqNeBranchB1(mode, repeat_times, element_extent) + duplicate_cost;
+  GELOGD("CompareInt64EqNe branch_b1: [%s]", ge::SymbolicUtils::ToString(branch_b1_pipe_cost).c_str());
+  Expr branch_b2_pipe_cost = CompareInt64EqNeBranchB2(mode, repeat_times, element_extent) + duplicate_cost;
+  GELOGD("CompareInt64EqNe branch_b2: [%s]", ge::SymbolicUtils::ToString(branch_b2_pipe_cost).c_str());
+  Expr res = CreateExpr("compare_node");
+  std::shared_ptr<IfCase> branch_a = std::make_shared<IfCase>(branch_a_pipe_cost);
+  GE_ASSERT_NOTNULL(branch_a);
+  std::shared_ptr<IfCase> branch_b1 = std::make_shared<IfCase>(branch_b1_pipe_cost);
+  std::shared_ptr<IfCase> branch_b2 = std::make_shared<IfCase>(branch_b2_pipe_cost);
+  GE_ASSERT_NOTNULL(branch_b1);
+  GE_ASSERT_NOTNULL(branch_b2);
+  std::shared_ptr<IfCase> branch_b = std::make_shared<IfCase>(CondType::K_GT, element_extent, repeat_times, std::move(branch_b2), std::move(branch_b1));
+  GE_ASSERT_NOTNULL(branch_b);
+  TenaryOp tenary_op = TenaryOp(CondType::K_LT, last_axis, one_rpt_size, std::move(branch_a), std::move(branch_b));
+  tenary_op.SetVariable(res);
+  perf.tenary_ops[res] = tenary_op;
+  GELOGD("CompareInt64EqNe's adjustment factor is [%lf]", kCompareInt64EqNeAdjustmentFactor);
+  perf.pipe_res[PipeType::AIV_VEC] = res  * CreateExpr(kCompareInt64EqNeAdjustmentFactor); // verify得到的修正系数
+  return ge::SUCCESS;
+}
+
+inline Expr GetSignBitTensorNormalCost(Expr double_cal_cnt, Expr repeat_times) {
+  PerfOutputInfo duplicate_perf;
+  ascendcperf::DuplicatePerf(GenNodeDetail("float32", "float32", {double_cal_cnt}), duplicate_perf);
+  Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC) * kSymTwo;
+  PerfOutputInfo and_perf;
+  ascendcperf::AndPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), and_perf);
+  Expr and_cost = GetPipeCost(and_perf, PipeType::AIV_VEC) * kSymTwo;
+  PerfOutputInfo maxs_perf;
+  ascendcperf::MaxsPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), maxs_perf);
+  Expr maxs_cost = GetPipeCost(maxs_perf, PipeType::AIV_VEC);
+  PerfOutputInfo duplicate_perf2;
+  ascendcperf::DuplicatePerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), duplicate_perf2);
+  Expr duplicate_cost2 = GetPipeCost(duplicate_perf2, PipeType::AIV_VEC);
+  return duplicate_cost + and_cost + maxs_cost + duplicate_cost2;
+}
+
+inline Expr CastTensorToHalfNormalCost(Expr double_cal_cnt, Expr repeat_times) {
+  PerfOutputInfo duplicate_perf;
+  ascendcperf::DuplicatePerf(GenNodeDetail("float32", "float32", {double_cal_cnt}), duplicate_perf);
+  Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC) * kSymThree;
+  PerfOutputInfo and_perf;
+  ascendcperf::AndPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), and_perf);
+  Expr and_cost = GetPipeCost(and_perf, PipeType::AIV_VEC) * kSymTwo;
+  PerfOutputInfo sub_perf;
+  ascendcperf::SubPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), sub_perf);
+  Expr sub_cost = GetPipeCost(sub_perf, PipeType::AIV_VEC);
+  PerfOutputInfo or_perf;
+  ascendcperf::OrPerf(GenNodeDetail("uint16", "uint16", {repeat_times * kRptSizeHalf}), or_perf);
+  Expr or_cost = GetPipeCost(or_perf, PipeType::AIV_VEC);
+  PerfOutputInfo pairreducesum_perf;
+  ascendcperf::PairReduceSumPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), pairreducesum_perf);
+  Expr pairreducesum_cost = GetPipeCost(pairreducesum_perf, PipeType::AIV_VEC);
+  return duplicate_cost + and_cost + sub_cost + or_cost + pairreducesum_cost;
+}
+
+inline Expr CalcWeightedTensorNormalCost(Expr double_cal_cnt, Expr repeat_times) {
+  PerfOutputInfo duplicate_perf;
+  ascendcperf::DuplicatePerf(GenNodeDetail("float16", "float16", {double_cal_cnt * kSymTwo}), duplicate_perf);
+  Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC);
+  PerfOutputInfo duplicate_perf2;
+  ascendcperf::DuplicatePerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), duplicate_perf2);
+  Expr duplicate_cost2 = GetPipeCost(duplicate_perf2, PipeType::AIV_VEC);
+  PerfOutputInfo mul_perf;
+  ascendcperf::MulPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), mul_perf);
+  Expr mul_cost = GetPipeCost(mul_perf, PipeType::AIV_VEC);
+  PerfOutputInfo pairreducesum_perf;
+  ascendcperf::PairReduceSumPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), pairreducesum_perf);
+  Expr pairreducesum_cost = GetPipeCost(pairreducesum_perf, PipeType::AIV_VEC);
+  return duplicate_cost + duplicate_cost2 + mul_cost + pairreducesum_cost;
+}
+
+inline ge::Status CompareInt64GtGeLePerf(const std::string &mode, Expr repeat_times, Expr element_extent,
+                                         Expr one_rpt_size, Expr last_axis, PerfOutputInfo &perf) {
+  Expr double_cal_cnt = kSymTwo * repeat_times * ge::sym::Max(last_axis, one_rpt_size);
+  GELOGD("CompareInt64GtGeLe double_cal_cnt: [%s]", ge::SymbolicUtils::ToString(double_cal_cnt).c_str());
+  Expr get_sign_bit_tensor_normal_cost = GetSignBitTensorNormalCost(double_cal_cnt, repeat_times) * kSymTwo;
+  PerfOutputInfo sub_perf;
+  ascendcperf::SubPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), sub_perf);
+  Expr sub_cost = GetPipeCost(sub_perf, PipeType::AIV_VEC) * kSymTwo;
+  Expr cast_tensor_to_half_normal_cost = CastTensorToHalfNormalCost(double_cal_cnt, repeat_times) * kSymTwo;
+  Expr calc_weighted_tensor_normal_cost = CalcWeightedTensorNormalCost(double_cal_cnt, repeat_times) * kSymTwo;
+  PerfOutputInfo duplicate_perf;
+  ascendcperf::DuplicatePerf(GenNodeDetail("float32", "float32", {double_cal_cnt}), duplicate_perf);
+  Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC);
+  PerfOutputInfo and_perf;
+  ascendcperf::AndPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), and_perf);
+  Expr and_cost = GetPipeCost(and_perf, PipeType::AIV_VEC) * kSymTwo;
+  PerfOutputInfo maxs_perf;
+  ascendcperf::MaxsPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), maxs_perf);
+  Expr maxs_cost = GetPipeCost(maxs_perf, PipeType::AIV_VEC);
+  PerfOutputInfo mins_perf;
+  ascendcperf::MinsPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), mins_perf);
+  Expr mins_cost = GetPipeCost(mins_perf, PipeType::AIV_VEC);
+  PerfOutputInfo add_perf;
+  ascendcperf::AddPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), add_perf);
+  Expr add_cost = GetPipeCost(add_perf, PipeType::AIV_VEC);
+  PerfOutputInfo maxs_perf2;
+  ascendcperf::MaxsPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), maxs_perf2);
+  Expr maxs_cost2 = GetPipeCost(maxs_perf2, PipeType::AIV_VEC);
+  PerfOutputInfo mins_perf2;
+  ascendcperf::MinsPerf(GenNodeDetail("float16", "float16", {repeat_times * kRptSizeHalf}), mins_perf2);
+  Expr mins_cost2 = GetPipeCost(mins_perf2, PipeType::AIV_VEC);
+  PerfOutputInfo cast_perf;
+  ascendcperf::CastPerf(GenNodeDetail("float16", "uint8", {repeat_times * kRptSizeHalf}), cast_perf);
+  Expr cast_cost = GetPipeCost(cast_perf, PipeType::AIV_VEC);
+  Expr one_rpt_cost = get_sign_bit_tensor_normal_cost + sub_cost + cast_tensor_to_half_normal_cost + calc_weighted_tensor_normal_cost +
+      duplicate_cost + and_cost + maxs_cost + mins_cost + add_cost + maxs_cost2 + mins_cost2 + cast_cost;
+  GELOGD("CompareInt64GtGeLe one_rpt_cost: [%s], adjustment factor is [%lf]", ge::SymbolicUtils::ToString(one_rpt_cost).c_str(),
+         kCompareInt64GtGeLeAdjustmentFactor);
+  perf.pipe_res[PipeType::AIV_VEC] = element_extent * one_rpt_cost * CreateExpr(kCompareInt64GtGeLeAdjustmentFactor); // verify得到的修正系数
+  return ge::SUCCESS;
+}
+
+inline Expr CompareBranchInputRepeatTimeCost(const NodeDetail &node_info, const std::string &mode,
+                           Expr repeat_times, Expr one_rpt_size, Expr element_extent, TenaryOpMap &tenary_ops_map) {
   PerfOutputInfo compare_perf;
   CompareSpecificPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                    {repeat_times * last_axis}), mode, compare_perf, tenary_ops_map);
+                                    {repeat_times * one_rpt_size}), mode, compare_perf, tenary_ops_map);
   Expr compare_cost = GetPipeCost(compare_perf, PipeType::AIV_VEC);
   PerfOutputInfo duplicate_perf;
   ascendcperf::DuplicatePerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                           {repeat_times * kSymOneRepeatByteSize / kSymTwo}), duplicate_perf);
+                                           {repeat_times * one_rpt_size}), duplicate_perf);
   Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC);
   PerfOutputInfo select_perf;
   ascendcperf::SelectPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
@@ -1430,52 +1621,13 @@ inline Expr CalculateBranchACost(const NodeDetail &node_info, const std::string 
   Expr select_cost = GetPipeCost(select_perf, PipeType::AIV_VEC);
   PerfOutputInfo cast_perf;
   ascendcperf::CastPerf(GenNodeDetail(node_info.input_dtype[0], node_info.output_dtype[0],
-                                      {repeat_times * last_axis}), cast_perf);
+                                      {repeat_times * one_rpt_size}), cast_perf);
   Expr cast_cost = GetPipeCost(cast_perf, PipeType::AIV_VEC);
-  return compare_cost + duplicate_cost + select_cost + cast_cost;
+  Expr one_cycle_total = compare_cost + duplicate_cost + select_cost + cast_cost;
+  return element_extent * one_cycle_total;
 }
 
-inline Expr CalculateBranchB1Cost(const NodeDetail &node_info, const std::string &mode,
-                           Expr repeat_times, Expr one_rpt_size,
-                           Expr element_extent, Expr element_reminder, TenaryOpMap &tenary_ops_map) {
-  PerfOutputInfo compare_perf_main;
-  CompareSpecificPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                    {repeat_times * one_rpt_size}), mode, compare_perf_main, tenary_ops_map);
-  Expr compare_main_cost = GetPipeCost(compare_perf_main, PipeType::AIV_VEC);
-  PerfOutputInfo duplicate_perf_main;
-  ascendcperf::DuplicatePerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                           {repeat_times * one_rpt_size}), duplicate_perf_main);
-  Expr duplicate_main_cost = GetPipeCost(duplicate_perf_main, PipeType::AIV_VEC);
-  PerfOutputInfo select_perf_main;
-  ascendcperf::SelectPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                        {repeat_times * one_rpt_size}), select_perf_main);
-  Expr select_main_cost = GetPipeCost(select_perf_main, PipeType::AIV_VEC);
-  PerfOutputInfo cast_perf_main;
-  ascendcperf::CastPerf(GenNodeDetail(node_info.input_dtype[0], node_info.output_dtype[0],
-                                      {repeat_times * one_rpt_size}), cast_perf_main);
-  Expr cast_main_cost = GetPipeCost(cast_perf_main, PipeType::AIV_VEC);
-  PerfOutputInfo compare_perf_rem;
-  CompareSpecificPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                    {repeat_times * element_reminder}), mode, compare_perf_rem, tenary_ops_map);
-  Expr compare_rem_cost = GetPipeCost(compare_perf_rem, PipeType::AIV_VEC);
-  PerfOutputInfo duplicate_perf_rem;
-  ascendcperf::DuplicatePerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                           {repeat_times * element_reminder}), duplicate_perf_rem);
-  Expr duplicate_rem_cost = GetPipeCost(duplicate_perf_rem, PipeType::AIV_VEC);
-  PerfOutputInfo select_perf_rem;
-  ascendcperf::SelectPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                        {repeat_times * element_reminder}), select_perf_rem);
-  Expr select_rem_cost = GetPipeCost(select_perf_rem, PipeType::AIV_VEC);
-  PerfOutputInfo cast_perf_rem;
-  ascendcperf::CastPerf(GenNodeDetail(node_info.input_dtype[0], node_info.output_dtype[0],
-                                      {repeat_times * element_reminder}), cast_perf_rem);
-  Expr cast_rem_cost = GetPipeCost(cast_perf_rem, PipeType::AIV_VEC);
-  Expr main_total = compare_main_cost + duplicate_main_cost + select_main_cost + cast_main_cost;
-  Expr rem_total = compare_rem_cost + duplicate_rem_cost + select_rem_cost + cast_rem_cost;
-  return element_extent * main_total + rem_total;
-}
-
-inline Expr CalculateBranchB2Cost(const NodeDetail &node_info, const std::string &mode,
+inline Expr CompareBranchInputLastAxisCost(const NodeDetail &node_info, const std::string &mode,
                            Expr repeat_times, Expr last_axis, TenaryOpMap &tenary_ops_map) {
   PerfOutputInfo compare_perf;
   CompareSpecificPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0], {last_axis}),
@@ -1496,8 +1648,27 @@ inline Expr CalculateBranchB2Cost(const NodeDetail &node_info, const std::string
   return repeat_times * (compare_cost + duplicate_cost + select_cost + cast_cost);
 }
 
+inline ge::Status CompareNormalPerf(const NodeDetail &node_info, const std::string &mode, Expr repeat_times, Expr element_extent,
+                                         Expr one_rpt_size, Expr last_axis, PerfOutputInfo &perf) {
+  Expr branch_input_repeat_time_cost = CompareBranchInputRepeatTimeCost(node_info, mode, repeat_times, one_rpt_size,
+                                                                        element_extent,perf.tenary_ops);
+  GELOGD("CompareNormal branch_1: [%s]", ge::SymbolicUtils::ToString(branch_input_repeat_time_cost).c_str());
+  Expr branch_input_last_axis_cost = CompareBranchInputLastAxisCost(node_info, mode, repeat_times, last_axis,
+                                                                    perf.tenary_ops);
+  GELOGD("CompareNormal branch_2: [%s]", ge::SymbolicUtils::ToString(branch_input_last_axis_cost).c_str());
+  Expr res = CreateExpr("compare_node");
+  TenaryOp tenary_op = TenaryOp(CondType::K_GT, element_extent, repeat_times, branch_input_last_axis_cost,
+                                branch_input_repeat_time_cost);
+  tenary_op.SetVariable(res);
+  perf.tenary_ops[res] = tenary_op;
+  GELOGD("CompareNormal's adjustment factor is [%lf]", kCompareNormalAdjustmentFactor);
+  perf.pipe_res[PipeType::AIV_VEC] = res * CreateExpr(kCompareNormalAdjustmentFactor); // verify得到的修正系数
+  return ge::SUCCESS;
+}
+
 ge::Status CompareExtendPerf(const NodeDetail &node_info, const std::string &mode, PerfOutputInfo &perf) {
   auto input_dims_size = node_info.input_dims.size();
+  GELOGD("CompareExtend input_dims_size is {%u}.", input_dims_size);
   Expr first_axis = input_dims_size == 1U ? ge::sym::kSymbolOne : node_info.input_dims[kNumZero];
   Expr last_axis = input_dims_size == 1U ? node_info.input_dims[kNumZero] : node_info.input_dims[kNumOne];
   Expr one_rpt_size = kRptSizeFloat;
@@ -1506,28 +1677,20 @@ ge::Status CompareExtendPerf(const NodeDetail &node_info, const std::string &mod
     one_rpt_size = it->second;
   }
   GE_ASSERT_TRUE(one_rpt_size != ge::sym::kSymbolZero);
-  Expr element_extent = ge::sym::Div(last_axis, one_rpt_size);
-  Expr element_reminder = ge::sym::Mod(last_axis, one_rpt_size);
+  Expr element_extent = ge::sym::Ceiling(last_axis / one_rpt_size);
   Expr repeat_times = first_axis;
-
-  Expr branch_a_pipe_cost = CalculateBranchACost(node_info, mode, repeat_times, last_axis, one_rpt_size,
-                                                 perf.tenary_ops);
-  Expr branch_b1_pipe_cost = CalculateBranchB1Cost(node_info, mode, repeat_times, one_rpt_size, element_extent,
-                                                   element_reminder, perf.tenary_ops);
-  Expr branch_b2_pipe_cost = CalculateBranchB2Cost(node_info, mode, repeat_times, last_axis, perf.tenary_ops);
-  Expr res = CreateExpr("compare_node");
-  std::shared_ptr<IfCase> branch_a = std::make_shared<IfCase>(branch_a_pipe_cost);
-  GE_ASSERT_NOTNULL(branch_a);
-  std::shared_ptr<IfCase> branch_b1 = std::make_shared<IfCase>(branch_b1_pipe_cost);
-  std::shared_ptr<IfCase> branch_b2 = std::make_shared<IfCase>(branch_b2_pipe_cost);
-  GE_ASSERT_NOTNULL(branch_b1);
-  GE_ASSERT_NOTNULL(branch_b2);
-  std::shared_ptr<IfCase> branch_b = std::make_shared<IfCase>(CondType::K_GT, element_extent, repeat_times, std::move(branch_b2), std::move(branch_b1));
-  GE_ASSERT_NOTNULL(branch_b);
-  TenaryOp tenary_op = TenaryOp(CondType::K_LT, last_axis, one_rpt_size, std::move(branch_a), std::move(branch_b));
-  tenary_op.SetVariable(res);
-  perf.tenary_ops[res] = tenary_op;
-  perf.pipe_res[PipeType::AIV_VEC] = res;
+  GELOGD("CompareExtend input_dtype is {%s}, compare mode is {%s}, element_extent is [%s], repeat_times is [%s].",
+         node_info.input_dtype[0], mode, ge::SymbolicUtils::ToString(element_extent).c_str(),
+         ge::SymbolicUtils::ToString(repeat_times).c_str());
+  if (node_info.input_dtype[0] == "int64") {
+    if (mode == kEq || mode == kNe) {
+      return CompareInt64EqNePerf(mode, repeat_times, element_extent, one_rpt_size, last_axis, perf);
+    } else {
+      return CompareInt64GtGeLePerf(mode, repeat_times, element_extent, one_rpt_size, last_axis, perf);
+    }
+  } else {
+    return CompareNormalPerf(node_info, mode, repeat_times, element_extent, one_rpt_size, last_axis, perf);
+  }
   return ge::SUCCESS;
 }
 

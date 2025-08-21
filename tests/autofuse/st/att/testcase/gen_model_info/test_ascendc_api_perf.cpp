@@ -977,6 +977,51 @@ TEST_F(TestAscendcApiPerf, TestCompareAscir) {
   EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
 }
 
+TEST_F(TestAscendcApiPerf, TestCompareInt64Ascir) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type = "int64";
+  input.dims = {CreateExpr(256), CreateExpr(512)};
+  input.repeats = {CreateExpr(256), CreateExpr(512)};
+  input.strides = {CreateExpr(512), CreateExpr(1)};
+  input_shapes.push_back(input);
+  input_shapes.push_back(input);
+  att::TensorShapeInfo output;
+  output.data_type = "int64";
+  output.dims = {CreateExpr(256), CreateExpr(512)};
+  output.repeats = {CreateExpr(256), CreateExpr(512)};
+  output.strides = {CreateExpr(512), CreateExpr(1)};
+  output_shapes.push_back(output);
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = kGe;
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "1336224.05372559");
+  op_type = kEq;
+  perf = GetPerfFunc(op_type);
+  result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  op_type = kNe;
+  perf = GetPerfFunc(op_type);
+  result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  op_type = kGt;
+  perf = GetPerfFunc(op_type);
+  result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "1336224.05372559");
+  op_type = kLe;
+  perf = GetPerfFunc(op_type);
+  result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(perf_res.pipe_res[PipeType::AIV_VEC]), "1336224.05372559");
+}
+
 // 测试边界情况 - 空输入
 TEST_F(TestAscendcApiPerf, TestCompareScalarEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
@@ -1781,7 +1826,7 @@ TEST_F(TestAscendcApiPerf, TestSelectCase1) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "4264.16596564165");
+  EXPECT_EQ(Str(res), "6528.07641657702");
 }
 
 // 测试 Select API
@@ -1818,7 +1863,7 @@ TEST_F(TestAscendcApiPerf, TestSelectCase2) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "168803.313311422");
+  EXPECT_EQ(Str(res), "241248.447741353");
 }
 
 // 测试 SetVectorMask API
@@ -2221,7 +2266,7 @@ TEST_F(TestAscendcApiPerf, TestWhere) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "5275.10354098192");
+  EXPECT_EQ(Str(res), "7539.01399191729");
 }
 
 // 测试 Constant API
@@ -4005,7 +4050,7 @@ TEST_F(TestAscendcApiPerf, TestSelectFloat32) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "4669.55351136444");
+  EXPECT_EQ(Str(res), "10706.6480471921");
 }
 
 // 测试 WholeReduceMax API - float32类型

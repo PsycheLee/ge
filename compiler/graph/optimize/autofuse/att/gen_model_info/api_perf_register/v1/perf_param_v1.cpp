@@ -129,6 +129,7 @@ const std::string kParamV1Info = R"(
             "float16tofloat32": {"k": 0.0147, "b": 20.1204},
             "float32tofloat16": {"k": 0.0087, "b": 20.4393},
             "float16touint8": {"k": 0.0083, "b": 19.9408},
+            "uint8tofloat16": {"k": 0.0102, "b": 46.512},
             "int64toint32": {"k": 0.0332, "b": 18.8690}
         }
     },
@@ -375,6 +376,13 @@ const std::string kParamV1Info = R"(
         "model_type": "SimpleLinear",
         "model_params": {
             "uint16touint16": {"k": 0.0132, "b": 12.4018}
+        }
+    },
+    "PairReduceSum": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0547, "b": 37.159},
+            "float32tofloat32": {"k": 0.1094, "b": 36.964}
         }
     },
     "Reciprocal": {
