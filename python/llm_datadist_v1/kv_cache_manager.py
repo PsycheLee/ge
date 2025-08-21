@@ -235,9 +235,14 @@ class KvCacheManager(object):
         raise_if_false(len(decoder_blocks) > 0, "decoder_blocks can not be empty.")
         raise_if_false(len(prompt_blocks) == len(decoder_blocks),
                        "Param prompt_blocks and decoder_blocks size should be same.")
+        check_uint32("tensor_num_per_layer", tensor_num_per_layer)
+        raise_if_false(tensor_num_per_layer > 0,
+                       '[pull_blocks] param check failed, tensor_num_per_layer ({0}) is invalid, should [1, {1}]',
+                       tensor_num_per_layer, decoder_kv_cache.cache_desc.num_tensors)
+
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s, '
-                 'src_layer_range = %s, dst_layer_range = %s',
-                 decoder_kv_cache.cache_id, prompt_cache_key, src_layer_range, dst_layer_range)
+                 'src_layer_range = %s, dst_layer_range = %s, tensor_num_per_layer = %d',
+                 decoder_kv_cache.cache_id, prompt_cache_key, src_layer_range, dst_layer_range, tensor_num_per_layer)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range, tensor_num_per_layer)
         param = (-1, 0, prompt_blocks, decoder_blocks, src_tensor_indices, dst_tensor_indices, -1, -1, tensor_num_per_layer)
         ret = self._llm_engine.pull_cache(decoder_kv_cache.cache_id, pack_block_cache_key(prompt_cache_key),
@@ -302,11 +307,15 @@ class KvCacheManager(object):
             packed_cache_key = pack_cache_key(cache_key)
         else:
             packed_cache_key = pack_cache_key_by_id(cache_key)
+        check_uint32("tensor_num_per_layer", tensor_num_per_layer)
+        raise_if_false(tensor_num_per_layer > 0,
+                       '[pull_cache] param check failed, tensor_num_per_layer ({0}) is invalid, should [1, {1}]',
+                       tensor_num_per_layer, kv_cache.cache_desc.num_tensors)
 
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s, '
-                 'src_layer_range = %s, dst_layer_range = %s, src_cache_offset = %d, dst_cache_offset = %d',
+                 'src_layer_range = %s, dst_layer_range = %s, src_cache_offset = %d, dst_cache_offset = %d, tensor_num_per_layer = %d',
                  kv_cache.cache_id, batch_index, size, cache_key, src_layer_range, dst_layer_range,
-                 src_cache_offset, dst_cache_offset)
+                 src_cache_offset, dst_cache_offset, tensor_num_per_layer)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range, tensor_num_per_layer)
 
         param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, src_cache_offset,

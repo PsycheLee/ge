@@ -883,3 +883,78 @@ class LlmEngineV2St(unittest.TestCase):
         print("generated numpy:", tensor.numpy())
         self.assertEqual(tensor.numpy().dtype, np.float32)
         self.assertEqual(int(tensor.numpy()[0]), 1)
+
+    def test_pull_cache_with_tensor_number(self):
+        cluster_id = 0
+        llm_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
+        llm_engine.init(LlmEngineV2St._engine_options(False, cluster_id))
+        kv_cache_manager = llm_engine.kv_cache_manager
+        cache_desc = CacheDesc(80, [2, 8], DataType.DT_FLOAT16)
+        cache_key = CacheKey(0, 1, 1)
+
+        # mock prompt allocate kv
+        kv_cache_manager._role = LLMRole.PROMPT
+        kv_cache = kv_cache_manager.allocate_cache(cache_desc, [cache_key])
+        kv_cache_manager._role = LLMRole.DECODER
+        dst_kv_cache = kv_cache_manager.allocate_cache(cache_desc)
+
+        print(f'kv_cache: {kv_cache}')
+        kv_cache_manager.pull_cache(cache_key, dst_kv_cache, 0, -1,
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=2)
+
+        with self.assertRaises(ValueError):
+            kv_cache_manager.pull_cache(cache_key, dst_kv_cache, 0, -1,
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=-1)
+
+        with self.assertRaises(LLMException):
+            kv_cache_manager.pull_cache(cache_key, dst_kv_cache, 0, -1,
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=0)
+
+        with self.assertRaises(TypeError):
+            kv_cache_manager.pull_cache(cache_key, dst_kv_cache, 0, -1,
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=2.0)
+
+        with self.assertRaises(TypeError):
+            kv_cache_manager.pull_cache(cache_key, dst_kv_cache, 0, -1,
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer='x')
+
+        kv_cache_manager.deallocate_cache(kv_cache)
+        llm_engine.finalize()
+
+    def test_pull_block_with_tensor_number(self):
+        cluster_id = 0
+        llm_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
+        llm_engine.init(LlmEngineV2St._engine_options(False, cluster_id))
+        kv_cache_manager = llm_engine.kv_cache_manager
+        cache_desc = CacheDesc(80, [2, 8], DataType.DT_FLOAT16)
+        cache_key = CacheKey(0, 1, 1)
+
+        # mock prompt allocate kv
+        kv_cache_manager._role = LLMRole.PROMPT
+        kv_cache = kv_cache_manager.allocate_cache(cache_desc, [cache_key])
+        kv_cache_manager._role = LLMRole.DECODER
+        dst_kv_cache = kv_cache_manager.allocate_cache(cache_desc)
+        print(f'kv_cache: {kv_cache}')
+
+        block_cache_key = BlocksCacheKey(cluster_id=1, model_id = 0)
+        kv_cache_manager.pull_blocks(block_cache_key, dst_kv_cache, prompt_blocks=[0], decoder_blocks=[0],
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=2)
+
+        with self.assertRaises(ValueError):
+            kv_cache_manager.pull_blocks(block_cache_key, dst_kv_cache, prompt_blocks=[0], decoder_blocks=[0],
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=-1)
+
+        with self.assertRaises(LLMException):
+            kv_cache_manager.pull_blocks(block_cache_key, dst_kv_cache, prompt_blocks=[0], decoder_blocks=[0],
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=0)
+
+        with self.assertRaises(TypeError):
+            kv_cache_manager.pull_blocks(block_cache_key, dst_kv_cache, prompt_blocks=[0], decoder_blocks=[0],
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=2.0)
+
+        with self.assertRaises(TypeError):
+            kv_cache_manager.pull_blocks(block_cache_key, dst_kv_cache, prompt_blocks=[0], decoder_blocks=[0],
+                                    src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer='x')
+
+        kv_cache_manager.deallocate_cache(kv_cache)
+        llm_engine.finalize()
