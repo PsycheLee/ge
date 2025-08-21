@@ -284,8 +284,7 @@ TEST_F(TestOptimizerV2, NotRemovePad) {
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 3);
-  EXPECT_EQ(impl_graphs[0].GetName(), "Autoschedule_autoschedule_removepad_broadcast_general_0_nil_3_nil");
-  EXPECT_EQ(impl_graphs[1].GetName(), "Autoschedule_autoschedule_removepad_broadcast_general_0_nil_0_nil_inline");
+  EXPECT_EQ(impl_graphs[0].GetName(), "Autoschedule_autoschedule_removepad_broadcast_general_0_nil_0_nil");
 }
 
 /**

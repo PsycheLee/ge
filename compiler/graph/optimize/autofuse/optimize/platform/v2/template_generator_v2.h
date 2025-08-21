@@ -19,7 +19,6 @@ class TemplateGeneratorV2 : public BaseTemplateGenerator {
  public:
   ~TemplateGeneratorV2() override = default;
   explicit TemplateGeneratorV2() {
-    strategies_.push_back(ge::ComGraphMakeUnique<BrcInlineTemplate>());
     strategies_.push_back(ge::ComGraphMakeUnique<NddmaTemplate>());
   };
 
