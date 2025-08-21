@@ -1051,26 +1051,6 @@ Status OpCompiler::ParseTvmJsonToSetAttr(const ge::NodePtr& node, const ge::OpDe
   return SUCCESS;
 }
 
-Status OpCompiler::ParseSgtTvmJsonToSetAttr(const ge::NodePtr &node, const ge::OpDescPtr op_desc_ptr,
-                                            const std::vector<CompileResultInfo> &compile_results) const {
-  // package tvm json info
-  FE_LOGI("Parsing SGT JSON file for node %s.",  op_desc_ptr->GetName().c_str());
-  TbeSgtJsonFileParsePtr parse_ptr = nullptr;
-  FE_MAKE_SHARED(parse_ptr = std::make_shared<TbeSgtJsonFileParse>(*node), return fe::OP_COMPILER_MAKE_SHARED_FAILED);
-  FE_CHECK(parse_ptr == nullptr, FE_LOGE("parsePtr is nullptr."), return FAILED);
-
-  std::vector<CompileResultInfo> compile_result_vec = compile_results;
-  if (compile_result_vec.size() == 1) { // auto thread mode, but slice num is 1
-    compile_result_vec.emplace_back(compile_result_vec[0]);
-  }
-  if (parse_ptr->PackageTvmJsonInfo(compile_result_vec) != SUCCESS) {
-    FE_LOGE("PackageTvmJsonInfo failed, op[%s, optype [%s]].", op_desc_ptr->GetName().c_str(),
-            op_desc_ptr->GetType().c_str());
-    return FAILED;
-  }
-  return SUCCESS;
-}
-
 Status OpCompiler::ParseJsonAndUpdateOp(const ge::NodePtr &node, const ge::OpDescPtr op_desc_ptr,
                                         const std::vector<CompileResultInfo> &compile_results) const {
   if (FEContextUtils::IsOpTuneMode()) {
@@ -1096,10 +1076,6 @@ Status OpCompiler::ParseJsonAndUpdateOp(const ge::NodePtr &node, const ge::OpDes
 
     if (SetCompressWeightAttr(node) != SUCCESS) {
       FE_LOGW("Failed to set compress weight attribute on node[%s].", node->GetName().c_str());
-    }
-  } else {
-    if (ParseSgtTvmJsonToSetAttr(node, op_desc_ptr, compile_results) == FAILED) {
-      return FAILED;
     }
   }
   return SUCCESS;

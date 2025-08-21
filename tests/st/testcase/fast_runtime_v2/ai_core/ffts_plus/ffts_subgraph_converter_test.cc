@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "engine/aicore/converter/aicore_ffts_node_converter.h"
-#include "engine/ffts_plus/converter/ffts_subgraph_converter.h"
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
 #include "engine/gelocal/inputs_converter.h"
@@ -30,7 +29,6 @@
 #include "graph_builder/bg_tiling.h"
 
 #include "macro_utils/dt_public_scope.h"
-#include "engine/ffts_plus/converter/sgt_plugin_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "graph_tuner/rt2_src/graph_tunner_rt2_stub.h"
@@ -137,9 +135,6 @@ static void BuildFftsPlusSingleOpGraph(ComputeGraphPtr &root_graph, ComputeGraph
 }
 
 TEST_F(FFTSGraphLoweringST, ffts_plus_proto_trans_test) {
-  SgtPluginManager::GetInstance().ffts_pre_thread_func_ = tune::FFTSGraphPreThreadV2New;
-  SgtPluginManager::GetInstance().ffts_thread_func_ = tune::FFTSNodeThreadV2;
-  SgtPluginManager::GetInstance().init_flag_ = true;
   ComputeGraphPtr ffts_plus_graph = nullptr;
   ComputeGraphPtr root_graph = nullptr;
   TBEKernelStore tbe_kernel_store;
@@ -479,212 +474,5 @@ TEST_F(FFTSGraphLoweringST, ffts_plus_proto_trans_aicpu_test) {
   size_t total_size = 0;
   auto trans_task_info = ffts_proto_transfer.Transfer(conv_desc, ffts_plus_task_def, total_size);
   ASSERT_NE(trans_task_info, nullptr);
-}
-extern ge::Status LowingNodePostProc(const ge::NodePtr &sub_node, std::vector<bg::ValueHolderPtr> &free_vec,
-    std::vector<bg::ValueHolderPtr> &alloc_vec, HistoryMemInfoPtr *&history_mem_info_ptr_ptr,
-    const LowerResult **graph_result);
-
-TEST_F(FFTSGraphLoweringST, LowingNodePostProc_test) {
-  ComputeGraphPtr ffts_plus_graph = nullptr;
-  ComputeGraphPtr root_graph = nullptr;
-  TBEKernelStore tbe_kernel_store;
-  BuildFftsPlusSingleOpGraph(root_graph, ffts_plus_graph, &tbe_kernel_store);
-  auto conv_node = ffts_plus_graph->FindNode("sgt_graph/Conv2D");
-  auto conv_desc = conv_node->GetOpDesc();
-  ge::OpDescUtilsEx::SetType(conv_desc, ge::NETOUTPUT);
-  std::vector<bg::ValueHolderPtr> free_vec;
-  std::vector<bg::ValueHolderPtr> alloc_vec;
-  HistoryMemInfoPtr *history_mem_info_ptr_ptr;
-  const LowerResult *graph_result = nullptr;
-  std::vector<bg::ValueHolderPtr> holder_vec;
-  holder_vec.resize(4);
-  bg::ValueHolder::PushGraphFrame();
-  size_t num = 4;
-  bg::ValueHolderPtr test = bg::ValueHolder::CreateConst(&num, sizeof(num));
-  for (size_t i = 0; i < 4; ++i) {
-    holder_vec[i] = test;
-  }
-  (void)conv_desc->SetExtAttr(kFftsFreeVecHolder, holder_vec);
-  (void)conv_desc->SetExtAttr(kFftsAllocVecHolder, holder_vec);
-  auto ret = LowingNodePostProc(conv_node, free_vec, alloc_vec, history_mem_info_ptr_ptr, &graph_result);
-  ASSERT_EQ(ret, ge::FAILED);
-  ASSERT_EQ(free_vec.size(), 4);
-  ASSERT_EQ(alloc_vec.size(), 4);
-  bg::ValueHolder::PopGraphFrame();
-}
-
-static void BuildFftsPlusStaticGraph1(ComputeGraphPtr &root_graph, ComputeGraphPtr &ffts_plus_graph, bool is_auto) {
-  uint32_t mem_offset = 0U;
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("_arg_0", DATA)->NODE("PartitionedCall_0", PARTITIONEDCALL)->NODE("Node_Output", NETOUTPUT));
-    CHAIN(NODE("_arg_1", DATA)->NODE("PartitionedCall_0"));
-  };
-  root_graph = ToComputeGraph(g1);
-  root_graph->SetGraphUnknownFlag(true);
-  SetUnknownOpKernel(root_graph, mem_offset, true);
-
-  AttrUtils::SetStr(root_graph->FindNode("PartitionedCall_0")->GetOpDesc(), ge::ATTR_NAME_FFTS_PLUS_SUB_GRAPH, "ffts_plus");
-  auto data_0_desc = root_graph->FindNode("_arg_0")->GetOpDesc();
-  AttrUtils::SetInt(data_0_desc, "index", 0);
-  AttrUtils::SetInt(root_graph->FindNode("_arg_1")->GetOpDesc(), "index", 1);
-
-  DEF_GRAPH(g2) {
-    auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);
-    auto data_1 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 1);
-    auto conv_0 = OP_CFG("CONV2D_T")
-        .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
-        .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIC")
-        .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-    auto relu_0 = OP_CFG("RELU_T").Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM));
-    CHAIN(NODE("sgt_graph/_arg_0", data_0)
-              ->EDGE(0, 0)
-              ->NODE("sgt_graph/Conv2D", conv_0)
-              ->EDGE(0, 0)
-              ->NODE("sgt_graph/Relu", relu_0)
-              ->EDGE(0, 0)
-              ->NODE("sgt_graph/Node_Output", NETOUTPUT));
-    CHAIN(NODE("sgt_graph/_arg_1", data_1)->EDGE(0, 1)->NODE("sgt_graph/Conv2D", conv_0));
-  };
-  ffts_plus_graph = ToComputeGraph(g2);
-  auto conv2d_desc = ffts_plus_graph->FindNode("sgt_graph/Conv2D")->GetOpDesc();
-  auto relu_desc = ffts_plus_graph->FindNode("sgt_graph/Relu")->GetOpDesc();
-  auto data0_desc = ffts_plus_graph->FindNode("sgt_graph/_arg_0")->GetOpDesc();
-  auto data1_desc = ffts_plus_graph->FindNode("sgt_graph/_arg_1")->GetOpDesc();
-  AttrUtils::SetInt(data0_desc, "index", 0);
-  AttrUtils::SetInt(data1_desc, "index", 1);
-  conv2d_desc->SetOpKernelLibName("AIcoreEngine");
-  relu_desc->SetOpKernelLibName("AIcoreEngine");
-
-  std::vector<char> test_bin(64, '\0');
-  ge::OpKernelBinPtr test_kernel = MakeShared<ge::OpKernelBin>("sgt/test", std::move(test_bin));
-  if (is_auto) {
-    uint32_t thread_dim = 2;
-    uint32_t window_size = 2;
-    (void)ge::AttrUtils::SetInt(conv2d_desc, kFFTSThreadDim, thread_dim);
-    (void)ge::AttrUtils::SetInt(conv2d_desc, kFFTSWindowSize, window_size);
-    (void)ge::AttrUtils::SetInt(relu_desc, kFFTSThreadDim, thread_dim);
-    (void)ge::AttrUtils::SetInt(relu_desc, kFFTSWindowSize, window_size);
-    std::vector<std::string> c_magic_vec = {"RT_DEV_BINARY_MAGIC_ELF_AICUBE", "RT_DEV_BINARY_MAGIC_ELF_AICUBE"};
-    (void)ge::AttrUtils::SetListStr(conv2d_desc, ge::TVM_ATTR_NAME_THREAD_MAGIC, c_magic_vec);
-    (void)ge::AttrUtils::SetListStr(relu_desc, ge::TVM_ATTR_NAME_THREAD_MAGIC, c_magic_vec);
-    std::vector<ge::OpKernelBinPtr> kernel_bin_ptr_vec = {test_kernel, test_kernel};
-    conv2d_desc->SetExtAttr(ge::OP_EXTATTR_NAME_THREAD_TBE_KERNEL, kernel_bin_ptr_vec);
-    relu_desc->SetExtAttr(ge::OP_EXTATTR_NAME_THREAD_TBE_KERNEL, kernel_bin_ptr_vec);
-    std::vector<std::string> tbe_kernel_name_vec = {"kernel", "kernel"};
-    std::vector<std::string> meta_data_vec = {"magic", "magic"};
-    (void)ge::AttrUtils::SetListStr(conv2d_desc, ge::ATTR_NAME_THREAD_TBE_KERNEL_NAME, tbe_kernel_name_vec);
-    (void)ge::AttrUtils::SetListStr(conv2d_desc, ge::TVM_ATTR_NAME_THREAD_METADATA, meta_data_vec);
-    (void)ge::AttrUtils::SetListStr(relu_desc, ge::ATTR_NAME_THREAD_TBE_KERNEL_NAME, tbe_kernel_name_vec);
-    (void)ge::AttrUtils::SetListStr(relu_desc, ge::TVM_ATTR_NAME_THREAD_METADATA, meta_data_vec);
-    std::vector<int64_t> conv_offset = {5, 10, 20};
-    (void)ge::AttrUtils::SetListInt(conv2d_desc, kThreadAddrOffset, conv_offset);
-    std::vector<int64_t> relu_offset = {10, 20};
-    (void)ge::AttrUtils::SetListInt(relu_desc, kThreadAddrOffset, relu_offset);
-    std::vector<uint32_t> ctx_id_c = {0, 1};
-    (void)ge::AttrUtils::SetListInt(conv2d_desc, kContextIdList, ctx_id_c);
-    std::vector<uint32_t> ctx_id_v = {2, 3};
-    (void)ge::AttrUtils::SetListInt(relu_desc, kContextIdList, ctx_id_v);
-  } else {
-    string compile_info_key = "compile_info_key";
-    string compile_info_json = "{\"_workspace_size_list\":[]}";
-    (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_KEY, compile_info_key);
-    (void)ge::AttrUtils::SetStr(conv2d_desc, optiling::COMPILE_INFO_JSON, compile_info_json);
-    conv2d_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, test_kernel);
-    (void)ge::AttrUtils::SetStr(conv2d_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AICUBE");
-    uint32_t context_id_c = 0;
-    (void)ge::AttrUtils::SetInt(conv2d_desc, kContextId, context_id_c);
-    uint32_t context_id_v = 1;
-    (void)ge::AttrUtils::SetInt(relu_desc, kContextId, context_id_v);
-    (void)ge::AttrUtils::SetStr(relu_desc, optiling::COMPILE_INFO_KEY, compile_info_key);
-    (void)ge::AttrUtils::SetStr(relu_desc, optiling::COMPILE_INFO_JSON, compile_info_json);
-    relu_desc->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, test_kernel);
-    (void)ge::AttrUtils::SetStr(relu_desc, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF_AIVEC");
-  }
-
-  SetUnknownOpKernel(ffts_plus_graph, mem_offset);
-  ffts_plus_graph->SetGraphUnknownFlag(false);
-  auto out_desc = data0_desc->MutableOutputDesc(0);
-  ASSERT_NE(out_desc, nullptr);
-  out_desc->SetShape(GeShape({6, 4, 4, 4}));
-  out_desc = data1_desc->MutableOutputDesc(0);
-  ASSERT_NE(out_desc, nullptr);
-  out_desc->SetShape(GeShape({3, 2, 4, 4}));
-  out_desc = conv2d_desc->MutableOutputDesc(0);
-  ASSERT_NE(out_desc, nullptr);
-  out_desc->SetShape(GeShape({3, 4, 4, 4}));
-  out_desc = relu_desc->MutableOutputDesc(0);
-  ASSERT_NE(out_desc, nullptr);
-  out_desc->SetShape(GeShape({3, 4, 4, 4}));
-  AddPartitionedCall(root_graph, "PartitionedCall_0", ffts_plus_graph);
-}
-
-TEST_F(FFTSGraphLoweringST, ffts_plus_static_lowering_success) {
-  ASSERT_EQ(SgtPluginManager::GetInstance().Initialize(), ge::SUCCESS);
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(
-      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
-  ComputeGraphPtr root_graph;
-  ComputeGraphPtr ffts_plus_graph;
-  BuildFftsPlusStaticGraph1(root_graph, ffts_plus_graph, false);
-  // Build FftsTaskDef.
-  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
-  auto &task_def = *model_task_def->add_task();
-  InitFftsplusTaskDef(ffts_plus_graph, task_def);
-  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
-  auto &aic_ctx_def = *ffts_plus_task_def.add_ffts_plus_ctx();
-  InitFftsPlusAicCtxDef(ffts_plus_graph, aic_ctx_def, "sgt_graph/Conv2D");
-  auto &aic2_ctx_def = *ffts_plus_task_def.add_ffts_plus_ctx();
-  InitFftsPlusAicCtxDef(ffts_plus_graph, aic2_ctx_def, "sgt_graph/Relu");
-  auto part_node = root_graph->FindNode("PartitionedCall_0");
-  (void)ge::AttrUtils::SetStr(part_node->GetOpDesc(), ge::kAttrLowingFunc, ge::kFFTSStaticGraphLowerFunc);
-  LoweringGlobalData global_data;
-  root_graph->TopologicalSorting();
-  (void)bg::ValueHolder::PopGraphFrame();
-  global_data.AddCompiledResult(part_node, {{task_def}});
-  global_data.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
-  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(SpaceRegistryFaker().Build());
-  auto exe_graph = GraphConverter()
-      .SetModelDescHolder(&model_desc_holder)
-      .ConvertComputeGraphToExecuteGraph(root_graph, global_data);
-  ASSERT_NE(exe_graph, nullptr);
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
-}
-
-TEST_F(FFTSGraphLoweringST, ffts_plus_auto_static_lowering_success) {
-  ComputeGraphPtr root_graph;
-  ComputeGraphPtr ffts_plus_graph;
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(
-      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
-  BuildFftsPlusStaticGraph1(root_graph, ffts_plus_graph, true);
-  // Build FftsTaskDef.
-  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
-  auto &task_def = *model_task_def->add_task();
-  InitFftsplusTaskDef(ffts_plus_graph, task_def);
-  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
-  domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def.mutable_ffts_plus_sqe();
-  ffts_plus_sqe->set_ready_context_num(1);
-  ffts_plus_sqe->set_total_context_num(4);
-  auto &aic_ctx_def = *ffts_plus_task_def.add_ffts_plus_ctx();
-  InitFftsPlusAicCtxDef(ffts_plus_graph, aic_ctx_def, "sgt_graph/Conv2D");
-  auto &aic_ctx_def1 = *ffts_plus_task_def.add_ffts_plus_ctx();
-  InitFftsPlusAicCtxDef(ffts_plus_graph, aic_ctx_def1, "sgt_graph/Conv2D");
-  auto &aiv_ctx_def = *ffts_plus_task_def.add_ffts_plus_ctx();
-  InitFftsPlusAicCtxDef(ffts_plus_graph, aiv_ctx_def, "sgt_graph/Relu");
-  auto &aiv_ctx_def1 = *ffts_plus_task_def.add_ffts_plus_ctx();
-  InitFftsPlusAicCtxDef(ffts_plus_graph, aiv_ctx_def1, "sgt_graph/Relu");
-  auto part_node = root_graph->FindNode("PartitionedCall_0");
-  (void)ge::AttrUtils::SetStr(part_node->GetOpDesc(), ge::kAttrLowingFunc, ge::kFFTSStaticGraphLowerFunc);
-  LoweringGlobalData global_data;
-  root_graph->TopologicalSorting();
-  (void)bg::ValueHolder::PopGraphFrame();
-  global_data.AddCompiledResult(part_node, {{task_def}});
-  global_data.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
-  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(SpaceRegistryFaker().Build());
-  auto exe_graph = GraphConverter()
-      .SetModelDescHolder(&model_desc_holder)
-      .ConvertComputeGraphToExecuteGraph(root_graph, global_data);
-  ASSERT_NE(exe_graph, nullptr);
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
 }
 }  // namespace gert

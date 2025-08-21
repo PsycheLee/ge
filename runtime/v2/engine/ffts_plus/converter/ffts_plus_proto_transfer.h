@@ -20,7 +20,6 @@
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "lib_qos_manager.h"
-#include "ffts_subgraph_converter.h"
 namespace gert {
 void CleanRtFftsPlusTask(rtFftsPlusTaskInfo_t &ffts_plus_task_info);
 using FftsRunAddrHandle = std::function<ge::Status(const uintptr_t logic_addr, uint8_t *&addr)>;
@@ -150,7 +149,5 @@ struct TransTaskInfo {
   rtFftsPlusTaskInfo_t rt_task_info{};
   uint8_t args[1];
 };
-ge::graphStatus InitStaticFFTSInputs(const ge::ComputeGraphPtr &sub_graph, FFTSLowerInput &inputs,
-                                     const LowerInput &lower_input, const bg::ValueHolderPtr task_info);
 }  // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_ENGINE_FFTS_PLUS_FFTS_PLUS_PROTO_TRANSFER_H_

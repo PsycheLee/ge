@@ -43,8 +43,6 @@ inline bool IsNoNeedCalcSize(const ge::NodePtr &node) {
 }
 
 constexpr const char *kAtomicCtxIdList = "_atomic_context_id_list";
-constexpr const char *kLowerFFTSPlusGraphOutput = "_lower_ffts_plus_graph_output";
-constexpr const char *kLowerFFTSPlusGraphInput = "_lower_ffts_plus_graph_input";
 
 struct MemPrePara {
   size_t offset{0};
@@ -122,20 +120,10 @@ struct FFTSLuanchArg {
   bg::ValueHolderPtr need_launch;
   bg::ValueHolderPtr workspaces_addr;
 };
-std::vector<bg::ValueHolderPtr> FFTSTaskInfoPreProc(const ge::NodePtr &node, FFTSAllMemPara &all_mem_para);
 std::vector<bg::ValueHolderPtr> FFTSTaskAndArgsLaunch(FFTSLuanchArg launch_arg, FFTSAllMemPara &all_mem_para,
                                                       std::vector<bg::ValueHolderPtr> &task_info_vec);
 ge::Status LoweringGraphPostProc(const LowerResult *graph_result, const std::vector<bg::ValueHolderPtr> &task_ret,
     const std::vector<bg::ValueHolderPtr> &free_vec, const std::vector<bg::ValueHolderPtr> &alloc_vec);
 std::vector<bg::ValueHolderPtr> RedirectLaunchArgs(const bg::ValueHolderPtr args_para);
-const FFTSNodeConverterRegistry::ConverterRegisterData *GetFFTSNodeConvertData(const ge::NodePtr &node);
-ge::Status ConstructFFTSInputs(const ge::NodePtr &node, int32_t inputs_placement, OrderInputs &order_inputs,
-                               FFTSLowerInput &ffts_input, FFTSAllMemPara &all_mem_para);
-HyperStatus LoweringFFTSNode(const ge::NodePtr &node, const FFTSLowerInput &input,
-                             const std::vector<bg::ValueHolderPtr> &ordered_inputs,
-                             const FFTSNodeConverterRegistry::NodeConverter &func);
-ge::Status LowingNodePostProc(const ge::NodePtr &sub_node, std::vector<bg::ValueHolderPtr> &free_vec,
-                              std::vector<bg::ValueHolderPtr> &alloc_vec, HistoryMemInfoPtr *&history_mem_info_ptr_ptr,
-                              const LowerResult **graph_result);
 }
 #endif  // AIR_CXX_RUNTIME_V2_ENGINE_FFTS_PLUS_FFTS_PLUS_COMMON_H_
