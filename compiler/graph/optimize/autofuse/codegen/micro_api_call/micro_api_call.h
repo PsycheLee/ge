@@ -99,7 +99,7 @@ class MicroApiCall {
     return api_name_;
   }
 
- private:
+ protected:
   std::string api_name_;
   std::vector<ascir::TensorId> inputs_;
   std::vector<ascir::TensorId> outputs_;

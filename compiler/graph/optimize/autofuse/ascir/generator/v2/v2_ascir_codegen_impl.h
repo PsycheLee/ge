@@ -982,7 +982,7 @@ class LeakyReluAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetMicroApiCallName() const {
-    return "MicroApiCall";
+    return "MicroLeakyReluApiCall";
   }
 
   virtual std::string GetMicroApiName() const {
