@@ -434,6 +434,28 @@ ge::NamedAttrs CreateResourceInfo(const int64_t &group_id = 0, const int64_t &re
   return named_attr;
 }
 
+Graph BuildGraphWithMultiAttachedStreamAndHugeNodesAndHugeNodes(size_t node_num,
+                                                                const std::vector<int64_t> &attached_streams) {
+  std::vector<NamedAttrs> named_attrs;
+  for (auto attached_stream_id : attached_streams) {
+    named_attrs.emplace_back(CreateResourceInfo(0, attached_stream_id));
+  }
+
+  DEF_GRAPH(g1) {
+    const auto data_0 = OP_CFG(DATA);
+    auto mc2 = OP_CFG(MATMUL).Attr(ATTR_NAME_ATTACHED_STREAM_INFO_LIST, named_attrs);
+    auto new_mc2 = OP_CFG(MATMUL).Attr(ATTR_NAME_ATTACHED_STREAM_INFO_LIST, named_attrs);
+    CHAIN(NODE("data0", data_0)->EDGE(0, 0)->NODE("mc2_0", mc2));
+    for (size_t i = 0U; i < node_num; i++) {
+      new_mc2 = OP_CFG(MATMUL).Attr(ATTR_NAME_ATTACHED_STREAM_INFO_LIST, named_attrs);
+      CHAIN(NODE("mc2_" + std::to_string(i), mc2)->EDGE(0, 0)->NODE("mc2_" + std::to_string(i + 1), new_mc2));
+      mc2 = new_mc2;
+    }
+    CHAIN(NODE("mc2_" + std::to_string(node_num), new_mc2)->EDGE(0, 0)->NODE("output0", NETOUTPUT));
+  };
+  return ToGeGraph(g1);
+}
+
 Graph BuildGraphWithAttachedResourcesWithOpenSource() {
   std::vector<NamedAttrs> named_attrs_gp_0_stream0 = {CreateResourceInfo(0, 0)};  // gp0 stream0
   std::vector<NamedAttrs> named_attrs_gp_0_stream1 = {CreateResourceInfo(0, 1)};  // gp0 stream1
@@ -756,9 +778,12 @@ void MockGenerateTask() {
       tasks.emplace_back(task_def);
     }
     if (node.GetOpDesc()->HasValidAttachedStreamId()) {
-      auto attached_stream_id = node.GetOpDesc()->GetAttachedStreamIds()[0];
-      task_def.set_stream_id(attached_stream_id);
-      tasks.emplace_back(task_def);
+      for (auto attached_stream_id : node.GetOpDesc()->GetAttachedStreamIds()) {
+        for (int32_t i = 0; i < 3; i++) {
+          task_def.set_stream_id(attached_stream_id);
+          tasks.emplace_back(task_def);
+        }
+      }
     }
     return SUCCESS;
   };
@@ -1453,6 +1478,47 @@ TEST_F(STEST_stream_allocator, AttachedResourceAssign3) {
     EXPECT_FALSE(relu1->GetOpDescBarePtr()->HasAttr("_attached_sync_res_info"));
   };
   ge_env.InstallDefault();
+}
+
+TEST_F(STEST_stream_allocator, MultiAttachedStreamWithHugeNodeSuccess) {
+  std::vector<int64_t> attached_streams = {1, 2};
+  auto graph = BuildGraphWithMultiAttachedStreamAndHugeNodesAndHugeNodes(345, attached_streams);
+  // new session & add graph
+  map<string, string> options;
+  Session session(options);
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto mc2 = graph->FindNode("mc2_345");
+    EXPECT_NE(mc2, nullptr);
+
+    ASSERT_EQ(mc2->GetOpDescBarePtr()->GetAttachedStreamIds().size(), 2);
+
+    // 每个附属流的last节点都跟模型的输出节点建立了同步关系
+    ASSERT_EQ(mc2->GetOutControlNodes().size(), 2U);
+    const auto mc2_out_0 = mc2->GetOutControlNodes().at(0U);
+    const auto mc2_out_1 = mc2->GetOutControlNodes().at(1U);
+    EXPECT_EQ(mc2_out_0->GetType(), SEND);
+    EXPECT_EQ(mc2_out_1->GetType(), SEND);
+    // send节点跟mc2的附属流同流
+    EXPECT_EQ(mc2->GetOpDesc()->GetAttachedStreamIds()[0], mc2_out_1->GetOpDesc()->GetStreamId());
+    EXPECT_EQ(mc2->GetOpDesc()->GetAttachedStreamIds()[1], mc2_out_0->GetOpDesc()->GetStreamId());
+    // recv节点跟netoutput同流
+    auto output_node = graph->FindNode("output0");
+    EXPECT_NE(output_node, nullptr);
+    EXPECT_EQ(output_node->GetInControlNodesSize(), 2U);
+    EXPECT_EQ(output_node->GetInControlNodes().at(0U)->GetType(), RECV);
+    EXPECT_EQ(output_node->GetInControlNodes().at(0U)->GetOpDesc()->GetStreamId(),
+              output_node->GetOpDesc()->GetStreamId());
+    EXPECT_EQ(output_node->GetInControlNodes().at(1U)->GetType(), RECV);
+    EXPECT_EQ(output_node->GetInControlNodes().at(1U)->GetOpDesc()->GetStreamId(),
+              output_node->GetOpDesc()->GetStreamId());
+  };
 }
 
 TEST_F(STEST_stream_allocator, AttachedResourceAssignWithOpenSource) {

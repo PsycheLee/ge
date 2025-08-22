@@ -575,7 +575,7 @@ ComputeGraphPtr CreateGraph6_V2() {
 
 /**
  * 适配V2场景，属性名字发生变化，采用V2版本表示新的属性方式;
- * 继承现有实现，当前不支持一个op_desc多attached stream(适配V2之前也不支持)
+ * 继承现有实现，reuse_key必须是不同的，附属流才会分配新的stream id
  * @return
  */
 ComputeGraphPtr CreateGraph7_V2() {
@@ -590,7 +590,11 @@ ComputeGraphPtr CreateGraph7_V2() {
 
   std::vector<ge::NamedAttrs> attached_stream_list;
   attached_stream_list.emplace_back(attached_stream);
-  attached_stream_list.emplace_back(attached_stream);
+
+  ge::GeAttrValue::NAMED_ATTRS attached_stream1;
+  (void)ge::AttrUtils::SetStr(attached_stream1, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group0");
+  (void)ge::AttrUtils::SetStr(attached_stream1, ge::ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "as1");
+  attached_stream_list.emplace_back(attached_stream1);
 
   (void)ge::AttrUtils::SetListNamedAttrs(relu1->GetOpDesc(), ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST,
                                          attached_stream_list);
@@ -1077,30 +1081,16 @@ TEST_F(UtestAssignAttachedStreamPass, Mix_V1_V2) {
   EXPECT_EQ(context.next_stream, 2);
 }
 
-/*
- * 不支持多attached stream
- * */
-TEST_F(UtestAssignAttachedStreamPass, MutliAttachedStreamNotSupportV2) {
+TEST_F(UtestAssignAttachedStreamPass, SupportMutliAttachedStream) {
+  dlog_setlevel(0,0,0);
   const auto graph = CreateGraph7_V2();
   const auto &assign_attached_stream_pass = MakeShared<AssignAttachedStreamPass>();
   EXPECT_NE(assign_attached_stream_pass, nullptr);
   LogicalStreamPass::Context context;
-  EXPECT_NE((assign_attached_stream_pass->Run(graph, {}, context)), SUCCESS);
+  EXPECT_EQ((assign_attached_stream_pass->Run(graph, {}, context)), SUCCESS);
 
-  auto op_desc = MakeShared<OpDesc>();
-  ge::NamedAttrs attr;
-  EXPECT_TRUE(ge::AttrUtils::SetStr(attr, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "reuse"));
-  EXPECT_TRUE(ge::AttrUtils::SetStr(attr, ATTR_NAME_ATTACHED_RESOURCE_NAME, "name"));
-  EXPECT_TRUE(ge::AttrUtils::SetBool(attr, ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true));
-  EXPECT_TRUE(ge::AttrUtils::SetInt(attr, ATTR_NAME_ATTACHED_STREAM_ID, 1));
-  std::vector<ge::NamedAttrs> attrs;
-  attrs.emplace_back(attr);
-  EXPECT_TRUE(ge::AttrUtils::SetInt(attr, ATTR_NAME_ATTACHED_STREAM_ID, 2));
-  attrs.emplace_back(attr);
-  EXPECT_TRUE(ge::AttrUtils::SetListNamedAttrs(op_desc, ATTR_NAME_ATTACHED_STREAM_INFO_LIST, attrs));
-
-  // 获取失败，返回-1
-  EXPECT_EQ(StreamUtils::GetStreamId(op_desc, true), -1);
+  auto relu1 = graph->FindNode("relu1");
+  EXPECT_EQ(relu1->GetOpDesc()->GetAttachedStreamIds().size(), 2);
 }
 
 /*

@@ -157,26 +157,22 @@ bool StreamUtils::IsDynamicSubGraph(const ComputeGraphPtr &graph) {
   return graph->GetGraphUnknownFlag();
 }
 
-int64_t StreamUtils::GetStreamId(const OpDescPtr &op_desc, const bool is_attached_stream) {
+void StreamUtils::SetStreamId(const OpDescPtr &op_desc, const int64_t new_stream_id, const bool is_attached_stream,
+                              const int64_t origin_stream_id) {
   // 外部保证op_desc非空
   if (is_attached_stream) {
-    const auto attached_stream_ids = op_desc->GetAttachedStreamIds();
-    // 当前拆流时不支持多attached_stream，只支持一条attach stream
-    if (attached_stream_ids.size() > 1U) {
-      GELOGE(FAILED, "Only support attached stream <= 1 but got %zu", attached_stream_ids.size());
-      return -1;
+    const auto origin_attached_streams = op_desc->GetAttachedStreamIds();
+    std::vector<int64_t> new_attached_streams;
+    for (const auto stream_id : origin_attached_streams) {
+      if (stream_id == origin_stream_id) {
+        new_attached_streams.emplace_back(new_stream_id);
+      } else {
+        new_attached_streams.emplace_back(stream_id);
+      }
     }
-    return attached_stream_ids.empty() ? -1 : attached_stream_ids[0U];
+    return op_desc->SetAttachedStreamIds(new_attached_streams);
   } else {
-    return op_desc->GetStreamId();
-  }
-}
-void StreamUtils::SetStreamId(const OpDescPtr &op_desc, const int64_t stream_id, const bool is_attached_stream) {
-  // 外部保证op_desc非空
-  if (is_attached_stream) {
-    return op_desc->SetAttachedStreamIds({stream_id});
-  } else {
-    return op_desc->SetStreamId(stream_id);
+    return op_desc->SetStreamId(new_stream_id);
   }
 }
 

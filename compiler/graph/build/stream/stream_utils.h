@@ -49,8 +49,8 @@ class StreamUtils {
   static const std::map<std::string, PriorityEnum> &GetEnginePriority();
 
   static bool IsDynamicSubGraph(const ComputeGraphPtr &graph);
-  static int64_t GetStreamId(const OpDescPtr &op_desc, const bool is_attached_stream);
-  static void SetStreamId(const OpDescPtr &op_desc, const int64_t stream_id, const bool is_attached_stream);
+  static void SetStreamId(const OpDescPtr &op_desc, const int64_t new_stream_id, const bool is_attached_stream,
+                          const int64_t origin_stream_id);
   static int64_t GetAssignedTaskNum(const NodePtr &node);
   static bool IsHcclOp(const ge::OpDesc *const op_desc);
 
