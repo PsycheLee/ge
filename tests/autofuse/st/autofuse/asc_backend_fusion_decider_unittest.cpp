@@ -3819,4 +3819,45 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_Update_Subgraph_Outp
   ASSERT_EQ(decider.CanFuseHorizontal(node2, node1), false);
 }
 
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_Node_Get_Ascgraph_Axis_Group_Failed2) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data3");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("B");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(3).OutCnt(1).OutNames({"y"})
+                    .Build("Concat");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(concat)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput1", kNetOutputType));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(data3)->EDGE(0, 2)->NODE(concat));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  const auto node1 = graph->FindNode("A");
+  ASSERT_NE(node1, nullptr);
+  const auto node2 = graph->FindNode("Concat");
+  ASSERT_NE(node2, nullptr);
+  const auto node3 = graph->FindNode("B");
+  ASSERT_NE(node3, nullptr);
+
+  AscBackendFusionDecider decider;
+  auto fused_node = decider.Fuse(node1, node2, nullptr);
+  ASSERT_NE(fused_node, nullptr);
+  auto attr = BackendUtils::GetNodeAutoFuseAttr(fused_node);
+  ASSERT_NE(attr, nullptr);
+  GetInterAttrs(attr).axis_group = optimize::autoschedule::AxisGroup();
+  // 这里将fusetype设置为Pointwise是为了不走自定义融合策略
+  attr->SetFuseType(loop::FuseType::kPointwise);
+  ASSERT_EQ(decider.CanFuseHorizontal(fused_node, node3), false);
+}
+
 }  // namespace ge

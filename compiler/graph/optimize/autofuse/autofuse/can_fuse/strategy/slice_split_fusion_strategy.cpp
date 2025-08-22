@@ -10,6 +10,7 @@
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
+#include "utils/not_fuse_reason_code.h"
 #include "slice_split_fusion_strategy.h"
 
 namespace ge {
@@ -24,10 +25,12 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
       ((attr1->HasFuseType(loop::FuseType::kSliceSplit)) && (attr1->HasFuseType(loop::FuseType::kSliceSplit)))) {
         if (BackendUtils::IsVertical(node1, node2)) {
           GELOGI("node1 %s(%s), node2 %s(%s), can fuse, the reason is [node1 and node2 has vertical link].", 
-                 node1->GetNamePtr(), node1->GetType(), node2->GetNamePtr(), node2->GetType());
+                 node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
         } else {
-          GELOGI("node1 %s(%s), node2 %s(%s), can not fuse, the reason is [node1 and node2 is horizontal,but has no vertical link].", 
-                 node1->GetNamePtr(), node1->GetType(), node2->GetNamePtr(), node2->GetType());
+          GELOGI(
+              "node1 %s(%s), node2 %s(%s), can not fuse, the reason is [%s][node1 and node2 is horizontal,but has no "
+              "vertical link]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+              node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kSliceHasOnlyHorizontalLink));
           return false;
         }
   } 

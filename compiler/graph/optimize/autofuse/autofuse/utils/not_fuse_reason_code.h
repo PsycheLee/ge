@@ -1,0 +1,95 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+* This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AUTOFUSE_CAN_NOT_FUSE_REASON_CODE_H
+#define AUTOFUSE_CAN_NOT_FUSE_REASON_CODE_H
+
+#include <cstdint>
+
+namespace ge {
+enum class NotFuseReason : uint32_t {
+  kNoSharedData = 1,
+  kWillCreateCycle,
+  kIncreasePeakMemory,
+  kGetSubgraphFailed,
+  kUpdateSubgraphOutputAttrFailed,
+  kUnifySubgraphAxisFailed,
+  kInputNumsExceedThreshold,
+  kGetAscgraphAxisGroupFailed,
+  kMergeAxisGroupFailed,
+  kMaxFusionNodesSizeExceedThreshold,
+  kConcatCanNotFuseBackward,
+  kConcatCanNotFuseWithReduce,
+  kConcatCanNotFuseWithConcat,
+  kConcatNodeSchedAxisNotEqual,
+  kConcatNodeSchedAxisSizeNotEqual,
+  kGatherCanNotFuseForward,
+  kGatherCanNotFuseWithReduce,
+  kGatherCanNotFuseWithConcat,
+  kGatherNodeAxisSizeNotEqual,
+  kGatherNextNodeIsPointWiseAndInputHasViewOp,
+  kReduceCanNotFuseHorizontal,
+  kTransposeCanNotFuseWithNotPointWise,
+  kSliceHasOnlyHorizontalLink
+};
+
+inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
+  switch (reason) {
+    case NotFuseReason::kNoSharedData:
+      return "NF1001";
+    case NotFuseReason::kWillCreateCycle:
+      return "NF1002";
+    case NotFuseReason::kIncreasePeakMemory:
+      return "NF1003";
+    case NotFuseReason::kGetSubgraphFailed:
+      return "NF1004";
+    case NotFuseReason::kUpdateSubgraphOutputAttrFailed:
+      return "NF1005";
+    case NotFuseReason::kUnifySubgraphAxisFailed:
+      return "NF1006";
+    case NotFuseReason::kInputNumsExceedThreshold:
+      return "NF1007";
+    case NotFuseReason::kGetAscgraphAxisGroupFailed:
+      return "NF1008";
+    case NotFuseReason::kMergeAxisGroupFailed:
+      return "NF1009";
+    case NotFuseReason::kMaxFusionNodesSizeExceedThreshold:
+      return "NF1010";
+    case NotFuseReason::kConcatCanNotFuseBackward:
+      return "NF1011";
+    case NotFuseReason::kConcatCanNotFuseWithReduce:
+      return "NF1012";
+    case NotFuseReason::kConcatCanNotFuseWithConcat:
+      return "NF1013";
+    case NotFuseReason::kConcatNodeSchedAxisNotEqual:
+      return "NF1014";
+    case NotFuseReason::kConcatNodeSchedAxisSizeNotEqual:
+      return "NF1015";
+    case NotFuseReason::kGatherCanNotFuseForward:
+      return "NF1016";
+    case NotFuseReason::kGatherCanNotFuseWithReduce:
+      return "NF1017";
+    case NotFuseReason::kGatherCanNotFuseWithConcat:
+      return "NF1018";
+    case NotFuseReason::kGatherNodeAxisSizeNotEqual:
+      return "NF1019";
+    case NotFuseReason::kGatherNextNodeIsPointWiseAndInputHasViewOp:
+      return "NF1020";
+    case NotFuseReason::kReduceCanNotFuseHorizontal:
+      return "NF1021";
+    case NotFuseReason::kTransposeCanNotFuseWithNotPointWise:
+      return "NF1022";
+    case NotFuseReason::kSliceHasOnlyHorizontalLink:
+      return "NF1023";
+  }
+  return "NF9999";  // unknown
+}
+}  // namespace ge
+
+#endif  // AUTOFUSE_CAN_NOT_FUSE_REASON_CODE_H

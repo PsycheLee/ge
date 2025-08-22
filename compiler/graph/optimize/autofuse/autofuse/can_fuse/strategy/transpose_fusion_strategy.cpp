@@ -10,6 +10,7 @@
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
+#include "utils/not_fuse_reason_code.h"
 #include "transpose_fusion_strategy.h"
 
 namespace ge {
@@ -28,9 +29,9 @@ bool TransposeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2
     return true;
   }
   GELOGI(
-      "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [one node is Transpose and another node is not "
-      "Pointwise, Transpose can only fuse with Pointwise].", node1->GetName().c_str(), node1->GetType().c_str(),
-      node2->GetName().c_str(), node2->GetType().c_str());
+      "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][one node is Transpose and another node is not "
+      "Pointwise, Transpose can only fuse with Pointwise]", node1->GetName().c_str(), node1->GetType().c_str(),
+      node2->GetName().c_str(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kTransposeCanNotFuseWithNotPointWise));
   return false;
 }
 REGISTER_FUSION_STRATEGY(TransposeFusionStrategy, loop::FuseType::kTranspose);

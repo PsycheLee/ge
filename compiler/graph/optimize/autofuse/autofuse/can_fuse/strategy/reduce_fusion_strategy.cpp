@@ -11,15 +11,16 @@
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
+#include "utils/not_fuse_reason_code.h"
 
 namespace ge {
 bool ReduceFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   // reduce不支持水平融合
   if (BackendUtils::IsHorizontal(node1, node2)) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 have horizontal link, and one "
-        "node is Reduce].", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
-        node2->GetType().c_str());
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 have horizontal link, and one "
+        "node is Reduce]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+        node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kReduceCanNotFuseHorizontal));
     return false;
   }
   return true;

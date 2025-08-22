@@ -13,6 +13,7 @@
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "utils/auto_fuse_config.h"
 #include "utils/autofuse_utils.h"
+#include "utils/not_fuse_reason_code.h"
 
 namespace ge {
 
@@ -22,9 +23,9 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   if ((attr != nullptr) && (attr->GetFuseType() == loop::FuseType::kConcat)) {
     if (BackendUtils::IsVertical(node1, node2)) {
       GELOGI(
-          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 are vertical fuse, and node1 "
-          "is Concat type, concat can not fuse backward].", node1->GetNamePtr(), node1->GetType().c_str(),
-          node2->GetNamePtr(), node2->GetType().c_str());
+          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, and node1 "
+          "is Concat type, concat can not fuse backward]", node1->GetNamePtr(), node1->GetType().c_str(),
+          node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatCanNotFuseBackward));
       return false;
     }
   }
@@ -36,18 +37,18 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   GE_ASSERT_NOTNULL(attr2);
   if (BackendUtils::IsVertical(node1, node2) && !attr2->HasFuseType(loop::FuseType::kConcat)) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 are vertical fuse, and node1 "
-        "is Concat type, concat can not fuse backward].", node1->GetNamePtr(), node1->GetType().c_str(),
-        node2->GetNamePtr(), node2->GetType().c_str());
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, and node1 "
+        "is Concat type, concat can not fuse backward]", node1->GetNamePtr(), node1->GetType().c_str(),
+        node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatCanNotFuseBackward));
     return false;
   }
 
   // 3.concat不能和reduce融，不区分垂直融合还是水平融合
   if (attr2->HasFuseType(loop::FuseType::kConcat) && attr1->HasFuseType(loop::FuseType::kReduction)){
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Concat can not fuse with Reduce, regardless of "
-        "whether it is vertical fuse or horizontal fuse].", node1->GetNamePtr(), node1->GetType().c_str(),
-        node2->GetNamePtr(), node2->GetType().c_str());
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Concat can not fuse with Reduce, regardless of "
+        "whether it is vertical fuse or horizontal fuse]", node1->GetNamePtr(), node1->GetType().c_str(),
+        node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatCanNotFuseWithReduce));
     return false;
   }
 
@@ -59,9 +60,10 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   // 4.concat不能和concat融合，不区分垂直融合还是水平融合
   if (attr1->HasFuseType(loop::FuseType::kConcat) && attr2->HasFuseType(loop::FuseType::kConcat)){
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 are both Concat type, Concat can "
-        "not fuse with Concat, regardless of whether it is vertical fuse or horizontal fuse].", node1->GetNamePtr(),
-        node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are both Concat type, Concat "
+        "can not fuse with Concat, regardless of whether it is vertical fuse or horizontal fuse]",
+        node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+        ge::NotFuseReasonCode(ge::NotFuseReason::kConcatCanNotFuseWithConcat));
     return false;
   }
 
@@ -76,16 +78,18 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   GE_ASSERT_NOTNULL(graph_attr2);
   if (attr1->HasFuseType(loop::FuseType::kConcat) && graph_attr1->axis.size() < graph_attr2->axis.size()) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 sched axis size(%zu) less than node2 sched "
-        "axis size(%zu)].", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
-        node2->GetType().c_str(), graph_attr1->axis.size(), graph_attr2->axis.size());
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 sched axis size(%zu) less than node2 "
+        "sched axis size(%zu)]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+        node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatNodeSchedAxisSizeNotEqual),
+        graph_attr1->axis.size(), graph_attr2->axis.size());
     return false;
   }
   if (attr2->HasFuseType(loop::FuseType::kConcat) && graph_attr2->axis.size() < graph_attr1->axis.size()) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 sched axis size(%zu) more than node2 sched "
-        "axis size(%zu)].", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
-        node2->GetType().c_str(), graph_attr1->axis.size(), graph_attr2->axis.size());
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 sched axis size(%zu) more than node2 "
+        "sched axis size(%zu)]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+        node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatNodeSchedAxisSizeNotEqual),
+        graph_attr1->axis.size(), graph_attr2->axis.size());
     return false;
   }
   return true;

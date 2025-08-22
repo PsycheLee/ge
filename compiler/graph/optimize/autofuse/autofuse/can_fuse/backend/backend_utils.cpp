@@ -29,6 +29,7 @@
 #include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"
 #include "asc_graph_axis_mapping.h"
 #include "can_fuse/graph_manager.h"
+#include "utils/not_fuse_reason_code.h"
 
 namespace ge {
 namespace {
@@ -2013,10 +2014,11 @@ bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2,
   // 融合后节点数超过总数限制不做融合
   if ((attr1->GetFusionNodesSize() + attr2->GetFusionNodesSize()) > max_fusion_nodes_size) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 size(%" PRIu64 ") plus node2 size(%"
-        PRIu64 ") exceeds max fusion nodes size(%" PRIu64 ")].", node1->GetNamePtr(), node1->GetType().c_str(),
-        node2->GetNamePtr(), node2->GetType().c_str(), attr1->GetFusionNodesSize(), attr2->GetFusionNodesSize(),
-        max_fusion_nodes_size);
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 size(%" PRIu64 ") plus node2 size(%" PRIu64 ")"
+        " exceeds max fusion nodes size(%" PRIu64 ")]", node1->GetNamePtr(), node1->GetType().c_str(),
+        node2->GetNamePtr(), node2->GetType().c_str(),
+        ge::NotFuseReasonCode(ge::NotFuseReason::kMaxFusionNodesSizeExceedThreshold), attr1->GetFusionNodesSize(),
+        attr2->GetFusionNodesSize(), max_fusion_nodes_size);
     return false;
   }
   return true;
@@ -2067,7 +2069,7 @@ Status BackendUtils::ResetFusedSubgraphOutputsAttr(const NodePtr &node) {
   asc_adapt::RemoveDuplicates(output_nodes);  // output_nodes去重
   const auto node_out_data_size = node->GetAllOutDataAnchorsSize();
   std::vector<ge::NodePtr> new_outputs;
-  GE_ASSERT_TRUE(static_cast<size_t>(node_out_data_size) <= output_nodes.size(), "size %zu VS size %zu.",
+  GE_ASSERT_TRUE(static_cast<size_t>(node_out_data_size) <= output_nodes.size(), "size %zu VS size %zu",
                  static_cast<size_t>(node_out_data_size), output_nodes.size());
   for (auto node_output = 0U; node_output < node_out_data_size; node_output++) {
     const auto node_out_anchor = node->GetOutDataAnchor(static_cast<int32_t>(node_output));

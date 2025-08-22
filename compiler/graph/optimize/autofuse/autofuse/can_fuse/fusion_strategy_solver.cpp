@@ -24,6 +24,7 @@
 #include "graph/symbolizer/symbolic_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "post_process/post_process_util.h"
+#include "utils/not_fuse_reason_code.h"
 
 namespace {
 const ge::Expression kSymbolZero = ge::Symbol(0);
@@ -336,11 +337,9 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
 
   // 原图融合
   TRACING_DURATION_START(FusedAscBackendGraphLoopMergeCanFuse);
-  auto start = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(FuseGraph(graph, config.max_fuse_rounds, ""));
 
   // 融合后的fusedAscBc graph再次尝试loop融合
-  start = std::chrono::high_resolution_clock::now();
   for (const auto &fused_ascbc_node : graph->GetAllNodesPtr()) {
     GE_ASSERT_NOTNULL(fused_ascbc_node);
     const auto op_desc = fused_ascbc_node->GetOpDescBarePtr();
@@ -472,9 +471,10 @@ Status FusionStrategySolver::FuseNodesOnce(const uint32_t round, const ComputeGr
     }
 
     if (WillFusionCreateCycle(cycle_detector, fused_node1, fused_node2)) {
-      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [it will create cycle after fuse].",
-             fused_node1->GetNamePtr(), fused_node1->GetOrgNode()->GetType().c_str(), fused_node2->GetNamePtr(),
-             fused_node2->GetOrgNode()->GetType().c_str());
+      GELOGI(
+          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][it will create cycle after fuse]",
+          fused_node1->GetNamePtr(), fused_node1->GetOrgNode()->GetType().c_str(), fused_node2->GetNamePtr(),
+          fused_node2->GetOrgNode()->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kWillCreateCycle));
       continue;
     }
 
@@ -596,9 +596,10 @@ bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNod
 
   // 融合后节省的内存读写大小为0不做融合
   if (ScoreFusion::ScoreFusionMemory(*node1, *node2) == kSymbolZero) {
-    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 have no shared data].",
-           node1->GetNamePtr(), node1->GetOrgNode()->GetType().c_str(), node2->GetNamePtr(),
-           node2->GetOrgNode()->GetType().c_str());
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 have no shared data]",
+        node1->GetNamePtr(), node1->GetOrgNode()->GetType().c_str(), node2->GetNamePtr(),
+        node2->GetOrgNode()->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kNoSharedData));
     can_not_fuse_nodes.insert({node1.get(), node2.get()});
     return false;
   }
@@ -613,9 +614,10 @@ bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNod
   } else {
     // 横向融合导致内存峰值增加的不做融合
     if (CanFusionIncreasePeakMemory(node1, node2) || CheckWriteMemoryAfterFusion(node1, node2)) {
-      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [it will increase peak memory after fuse].",
-             node1->GetNamePtr(), node1->GetOrgNode()->GetType().c_str(), node2->GetNamePtr(),
-             node2->GetOrgNode()->GetType().c_str());
+      GELOGI(
+          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][it will increase peak memory after fuse]",
+          node1->GetNamePtr(), node1->GetOrgNode()->GetType().c_str(), node2->GetNamePtr(),
+          node2->GetOrgNode()->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kIncreasePeakMemory));
       return false;
     }
     if (!GetBackEnd(graph)->CanFuseHorizontal(node1->GetOrgNode(), node2->GetOrgNode())) {
@@ -731,11 +733,11 @@ Status FusionStrategySolver::PrintAndSetOriginInputAndOutput(const ComputeGraphP
     uint32_t index = 0U;
     const auto output_desc = node->GetOpDesc()->GetAllOutputsDescPtr();
     GE_ASSERT_TRUE(output_desc.size() == origin_output_infos.size(), "node %s(%s) output desc size:%zu not equal to "
-                   "origin output info size:%zu.", node->GetNamePtr(), node->GetType().c_str(), output_desc.size(),
+                   "origin output info size:%zu", node->GetNamePtr(), node->GetType().c_str(), output_desc.size(),
                    origin_output_infos.size());
     for (const auto& origin_info : origin_output_infos) {
       GE_ASSERT_TRUE(static_cast<size_t>(index) < origin_output_infos.size(), "node %s(%s) output index:%zu >= origin "
-                     "output info size:%zu.", node->GetNamePtr(), node->GetType().c_str(), static_cast<size_t>(index),
+                     "output info size:%zu", node->GetNamePtr(), node->GetType().c_str(), static_cast<size_t>(index),
                      origin_output_infos.size());
       GELOGD("ascbc_dfx_log(can_fuse), %s, output_idx: %u, origin_ge_node: %s, output_idx: %d", node->GetNamePtr(),
              index, origin_info.first.c_str(), origin_info.second);
@@ -766,7 +768,7 @@ bool FusionStrategySolver::CheckWriteMemoryAfterFusion(const FusingNodePtr &node
   int64_t const_value1 = 0;
   int64_t const_value2 = 0;
   if (output_memory.GetConstValue<int64_t>(const_value1) && max_output_memory_size.GetConstValue<int64_t>(const_value2)) {
-    GELOGD("after node1 %s(%s) and node2 %s(%s) fusion, output memory size(%" PRId64 ") exceed threshold(%" PRId64 ")",
+    GELOGD("after node1 %s(%s) and node2 %s(%s) fusion, output memory size(%" PRId64 ") VS threshold(%" PRId64 ")",
            node1->GetNamePtr(), node1->GetOrgNode()->GetType().c_str(), node2->GetNamePtr(),
            node2->GetOrgNode()->GetType().c_str(), const_value1, const_value2);
     return const_value1 > const_value2;
