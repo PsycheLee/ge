@@ -1379,50 +1379,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNoPaddingContinuousIn
   SetNoPaddingContinuousInput(graph, "phony_concat");
   return graph;
 }
-
-/*
- *       var          ffts+ subgraph
- *       /\           +------------------------------+
- *  partitioned_call  |  data1        data2          |
- *        |           |    |            |            |
- *        |           |apply_monetum1  apply_monetum2|
- *        |           |           \       /          |
- *        |           |           phonyconcat        |
- *        |           |               |              |
- *        |           |               c              |
- *        |           |               |              |
- *        |           |            netoutput1        |
- *      netoutput     +------------------------------+
- *
- * assign1 assign2输出引用输入
- */
-ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNoPaddingContinuousInputInFftsSubgraph() {
-  const auto data1 = OP_CFG(DATA).ParentNodeIndex(0);
-  const auto data2 = OP_CFG(DATA).ParentNodeIndex(1);
-  const auto apply_monetum1 = OP_CFG(APPLYMOMENTUM).Attr(ATTR_NAME_REFERENCE, true).InNames({"var"}).OutNames({"var"});
-  const auto apply_monetum2 = OP_CFG(APPLYMOMENTUM).Attr(ATTR_NAME_REFERENCE, true).InNames({"var"}).OutNames({"var"});
-
-  DEF_GRAPH(partitioned_call) {
-                                CHAIN(NODE("data1", data1)->NODE("apply_monetum1", apply_monetum1)->NODE("phonyconcat", PHONYCONCAT)
-                                          ->NODE("c", RELU)->NODE("netoutput1", NETOUTPUT));
-                                CHAIN(NODE("data2", data2)->NODE("apply_monetum2", apply_monetum2)->NODE("phonyconcat", PHONYCONCAT));
-                              };
-
-  DEF_GRAPH(g1) {
-                  CHAIN(NODE("var", VARIABLE)->NODE("partitioned_call", PARTITIONEDCALL, partitioned_call));
-                  CHAIN(NODE("var", VARIABLE)->EDGE(0, 1)->NODE("partitioned_call", PARTITIONEDCALL, partitioned_call)
-                            ->NODE("netoutput", NETOUTPUT));
-                };
-  auto graph = ToComputeGraph(g1);
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  SetNoPaddingContinuousInput(graph, "phonyconcat");
-  AddParentIndexForSubGraphNetoutput(graph);
-
-  auto parent_node = graph->FindNode("partitioned_call");
-  AttrUtils::SetStr(parent_node->GetOpDesc(), ATTR_NAME_FFTS_SUB_GRAPH, "ffts_graph");
-  return graph;
-}
 /*
  *  const
  *    |

@@ -48,22 +48,22 @@ ge::Status EntityMemInfo::Initialize() {
   buffer_size_ = kTransferBufferSize;
   LLM_CHK_ACL_RET(aclrtMallocHost(&req_, msg_size_));
   LLM_CHK_ACL_RET(aclrtMallocHost(&resp_, msg_size_));
-  GE_CHK_STATUS_RET(GlobalMemManager::GetInstance().RegisterMem(req_, msg_size_, HcclMemType::HCCL_MEM_TYPE_HOST,
-                                                                req_handle_),
+  GE_CHK_STATUS_RET(CommMemManager::RegisterMem(req_, msg_size_, HcclMemType::HCCL_MEM_TYPE_HOST,
+                                                req_handle_),
                     "Failed to register req addr");
-  GE_CHK_STATUS_RET(GlobalMemManager::GetInstance().RegisterMem(resp_, msg_size_, HcclMemType::HCCL_MEM_TYPE_HOST,
-                                                                resp_handle_),
+  GE_CHK_STATUS_RET(CommMemManager::RegisterMem(resp_, msg_size_, HcclMemType::HCCL_MEM_TYPE_HOST,
+                                                resp_handle_),
                     "Failed to register req addr");
   if (!remote_cache_accessible_) {
     LLM_CHK_ACL_RET(aclrtMalloc(&transfer_buffer_, buffer_size_, ACL_MEM_MALLOC_HUGE_FIRST));
     LLM_CHK_ACL_RET(aclrtMallocHost(&host_transfer_buffer_, buffer_size_));
-    GE_CHK_STATUS_RET(GlobalMemManager::GetInstance().RegisterMem(transfer_buffer_, buffer_size_,
-                                                                  HcclMemType::HCCL_MEM_TYPE_DEVICE,
-                                                                  transfer_buffer_handle_),
+    GE_CHK_STATUS_RET(CommMemManager::RegisterMem(transfer_buffer_, buffer_size_,
+                                                  HcclMemType::HCCL_MEM_TYPE_DEVICE,
+                                                  transfer_buffer_handle_),
                       "Failed to register transfer_buffer addr");
-    GE_CHK_STATUS_RET(GlobalMemManager::GetInstance().RegisterMem(host_transfer_buffer_, buffer_size_,
-                                                                  HcclMemType::HCCL_MEM_TYPE_HOST,
-                                                                  host_transfer_buffer_handle_),
+    GE_CHK_STATUS_RET(CommMemManager::RegisterMem(host_transfer_buffer_, buffer_size_,
+                                                  HcclMemType::HCCL_MEM_TYPE_HOST,
+                                                  host_transfer_buffer_handle_),
                       "Failed to register host_transfer_buffer addr");
   }
   GELOGI("Mem info init success, remote_cache_accessible:%d", static_cast<int32_t>(remote_cache_accessible_));
@@ -72,21 +72,32 @@ ge::Status EntityMemInfo::Initialize() {
 
 EntityMemInfo::~EntityMemInfo() {
   if (req_ != nullptr) {
-    (void) GlobalMemManager::GetInstance().UnregisterMem(req_handle_);
+    (void) CommMemManager::UnregisterMem(req_handle_);
     LLM_CHK_ACL(aclrtFreeHost(req_));
   }
   if (resp_ != nullptr) {
-    (void) GlobalMemManager::GetInstance().UnregisterMem(resp_handle_);
+    (void) CommMemManager::UnregisterMem(resp_handle_);
     LLM_CHK_ACL(aclrtFreeHost(resp_));
   }
   if (host_transfer_buffer_ != nullptr) {
-    (void) GlobalMemManager::GetInstance().UnregisterMem(host_transfer_buffer_handle_);
+    (void) CommMemManager::UnregisterMem(host_transfer_buffer_handle_);
     LLM_CHK_ACL(aclrtFreeHost(host_transfer_buffer_));
   }
   if (transfer_buffer_ != nullptr) {
-    (void) GlobalMemManager::GetInstance().UnregisterMem(transfer_buffer_handle_);
+    (void) CommMemManager::UnregisterMem(transfer_buffer_handle_);
     LLM_CHK_ACL(aclrtFree(transfer_buffer_));
   }
+}
+
+std::vector<void *> EntityMemInfo::GetAllRegisterMemHandles() const {
+  std::vector<void *> handles;
+  handles.emplace_back(req_handle_);
+  handles.emplace_back(resp_handle_);
+  if (!remote_cache_accessible_) {
+    handles.emplace_back(transfer_buffer_handle_);
+    handles.emplace_back(host_transfer_buffer_handle_);
+  }
+  return handles;
 }
 
 EntityCommInfo::EntityCommInfo(const CommParams &params)
@@ -176,9 +187,6 @@ CommEntity::CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id,
 }
 
 ge::Status CommEntity::Initialize(bool remote_cache_accessible) {
-  mem_info_ptr_ = MakeUnique<EntityMemInfo>(remote_cache_accessible);
-  GE_CHECK_NOTNULL(mem_info_ptr_);
-  GE_CHK_STATUS_RET(mem_info_ptr_->Initialize(), "Failed to init mem info");
   GE_CHK_STATUS_RET(cache_access_table_.Initialize(remote_cache_accessible));
   GE_ASSERT_RT_OK(aclrtCreateStreamWithConfig(&stream_, 0, ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
   GELOGI("Entity:%s initialize success, stream:%p, remote_cache_accessible:%d",

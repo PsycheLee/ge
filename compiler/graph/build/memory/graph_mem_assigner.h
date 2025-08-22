@@ -312,8 +312,6 @@ class GraphMemoryAssigner {
   NodePtr GetKnownInputNode(const NodePtr &node) const;
 
   Status GetNodeMemoryType(const NodePtr &node, int64_t &memory_type, std::string input_or_output) const;
-  Status GetNodeListMemoryType(const std::vector<NodePtr> &nodes, int32_t mem_reuse_model,
-                               int64_t &memory_type) const;
 
   bool CheckContinuousMemType(std::vector<int64_t> mem_type_list) const;
 

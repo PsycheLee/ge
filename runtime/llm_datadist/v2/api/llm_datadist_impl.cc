@@ -390,7 +390,7 @@ Status LlmDataDist::LlmDataDistImpl::PushKvCache(const Cache &src_cache,
   GE_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param));
   GE_CHK_BOOL_RET_STATUS(((ext_param.src_layer_range.first >= 0) ||
                         (ext_param.src_layer_range.first == -1 && src_cache.cache_desc.num_tensors > 0)), LLM_PARAM_INVALID,
-                        "Invalid src layer:%d, layer need >= 0, or -1 with valid num_tensors.", ext_param.src_layer_range.first);
+                        "Invalid src layer:%d, layer need >= 0 or -1 with valid num_tensors.", ext_param.src_layer_range.first);
 
   constexpr uint64_t kCacheKeyByIdType = 2UL;
   llm::TransferCacheConfig transfer_cache_config{};

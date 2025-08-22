@@ -61,12 +61,6 @@ struct ContinuousType {
   static const uint32_t kTypeOutputNoPadding = 8U;
 };
 
-struct MemsetDataTypeValList {
-  std::vector<int32_t> data_type_list;
-  std::vector<int64_t> int_list;
-  std::vector<float32_t> float_list;
-};
-
 inline std::string GraphNameId(const ge::ComputeGraph *const graph) {
   return ge::MemReuseUtils::GetGraphNameId(graph);
 }
@@ -159,16 +153,6 @@ void SetMemoryReuseInfoToNodeAttr(std::vector<ge::MemReuseInfo> &mem_reuse_info,
                info.index, info.node->GetOpDesc()->GetId());
       }
     }
-  }
-}
-
-void UpdateSubOffsets(const ge::NodePtr &src_node, const ge::NodePtr &dest_node,
-                      const ge::ConstGeTensorDescPtr &src_tensor, ge::GeTensorDescPtr &dest_tensor) {
-  std::vector<int64_t> sub_offsets;
-  if (ge::AttrUtils::GetListInt(src_tensor, ge::ATTR_NAME_FFTS_SUB_TASK_TENSOR_OFFSETS, sub_offsets)
-      && !sub_offsets.empty()) {
-    (void) ge::AttrUtils::SetListInt(dest_tensor, ge::ATTR_NAME_FFTS_SUB_TASK_TENSOR_OFFSETS, sub_offsets);
-    GELOGI("Update op[%s] sub offsets by peer node[%s].", dest_node->GetName().c_str(), src_node->GetName().c_str());
   }
 }
 
@@ -861,28 +845,6 @@ void AlignMemOffset(int64_t &mem_align_size) {
     return;
   }
   mem_align_size = (mem_align_size + MEM_ALIGN_SIZE - 1) / MEM_ALIGN_SIZE * MEM_ALIGN_SIZE;
-}
-
-bool IsInputFromSameNode(const ge::NodePtr &node, uint32_t &input_size) {
-  NodePtr first_node_ptr = nullptr;
-  NodePtr follow_node_ptr = nullptr;
-  input_size = 0U;
-  for (const auto &in_data_anchor : node->GetAllInDataAnchorsPtr()) {
-    GE_IF_BOOL_EXEC(in_data_anchor == nullptr, continue);
-    auto peer_out_data_anchor = in_data_anchor->GetPeerOutAnchor();
-    GE_IF_BOOL_EXEC(peer_out_data_anchor == nullptr, continue);
-    if (first_node_ptr == nullptr) {
-      first_node_ptr = peer_out_data_anchor->GetOwnerNode();
-    }
-    follow_node_ptr = peer_out_data_anchor->GetOwnerNode();
-    if (follow_node_ptr != nullptr) {
-      input_size++;
-    }
-    if (first_node_ptr != follow_node_ptr) {
-      return false;
-    }
-  }
-  return true;
 }
 
 /// op1 -> node -> op2
@@ -2672,7 +2634,6 @@ ge::Status GraphMemoryAssigner::UpdateOpInputDescOffset(const NodePtr &node) con
       GELOGD("Set data node[%s] output desc memory offset[%ld] by parent node[%s] input tensor[%d]",
              op_desc->GetName().c_str(), mem_offset, parent_node->GetName().c_str(), parent_index);
     }
-    UpdateSubOffsets(parent_node, node, input_tensor, data_tensor);
     return SUCCESS;
   }
   for (const auto &anchor : node->GetAllInDataAnchors()) {
@@ -2706,7 +2667,6 @@ ge::Status GraphMemoryAssigner::UpdateOpInputDescOffset(const NodePtr &node) con
       GELOGD("Set node[%s] tensor[%d] desc memory offset[%ld] by peer node[%s] tensor[%d]",
              op_desc->GetName().c_str(), anchor->GetIdx(), mem_offset, peer_op_desc->GetName().c_str(), out_index);
     }
-    UpdateSubOffsets(peer_node, node, out_tensor_desc, in_tensor_desc);
   }
   return SUCCESS;
 }
@@ -2902,26 +2862,6 @@ void GraphMemoryAssigner::AlignMemOffset(const int64_t &mem_align_size, int64_t 
   }
   iter->second.mem_offset_ =
       (iter->second.mem_offset_ + mem_align_size - 1) / mem_align_size * mem_align_size;
-}
-
-ge::Status GraphMemoryAssigner::GetNodeListMemoryType(const std::vector<NodePtr> &nodes, int32_t mem_reuse_model,
-                                                      int64_t &memory_type) const {
-  memory_type = RT_MEMORY_HBM;
-  // In the dynamic batch scenario, the memory attributes of nodes are the same.
-  for (auto &n : nodes) {
-    if (mem_reuse_model == kVirtualInputNodeMemoryReuse) {
-      GE_CHK_STATUS_RET(GetNodeMemoryType(n, memory_type, "input"),
-                        "[Get][MemType:input]fail for node:%s", n->GetName().c_str());
-      break;
-    }
-
-    if (mem_reuse_model == kVirtualOutputNodeMemoryReuse) {
-      GE_CHK_STATUS_RET(GetNodeMemoryType(n, memory_type, "output"),
-                        "[Get][MemType:output]fail for node:%s", n->GetName().c_str());
-      break;
-    }
-  }
-  return SUCCESS;
 }
 
  ge::Status GraphMemoryAssigner::GetNodeMemoryType(

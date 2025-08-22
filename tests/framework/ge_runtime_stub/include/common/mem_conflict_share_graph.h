@@ -89,7 +89,6 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildVarAndNoPaddingContinuousOutputWithMultiReference();
   static ComputeGraphPtr BuildImmutableOutAndContinuousInput();
   static ComputeGraphPtr BuildImmutableOutAndNoPaddingContinuousInput();
-  static ComputeGraphPtr BuildImmutableOutAndNoPaddingContinuousInputInFftsSubgraph();
   static ComputeGraphPtr BuildImmutableOutAndContinuousOutput();
   static ComputeGraphPtr BuildImmutableOutAndContinuousByAssignOutput();
   static ComputeGraphPtr BuildImmutableOutAndNoPaddingContinuousInByAssignOutput();

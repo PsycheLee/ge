@@ -501,6 +501,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         llm_engine
                         llm_datadist
                         eager_style_graph_builder_base_static
+                        gen_esb
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             RUNTIME DESTINATION ${ARCH_LINX_PATH}/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
