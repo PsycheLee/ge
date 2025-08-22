@@ -82,22 +82,18 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
     }
     int64_t support = 0;
     (void)AttrUtils::GetInt(op_desc, "supportSuperKernel", support);
-    std::string super_kernel_options;
-    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_SUPER_KERNEL_OPTIONS, super_kernel_options);
-    GE_ASSERT_SUCCESS(ParseSuperKernelOptions(super_scope_name, super_kernel_options));
-    const bool no_support_sk_fusion = (support != 1) && !IsHcomOpSupportSk(op_desc);
-    // can not delete _super_kernel_scope attr when strict-scope-check is not empty,
-    // because strict-scope-check logic need this attr to verify
-    const bool need_del_attr = no_support_sk_fusion && super_kernel_options.empty();
-    if (need_del_attr) {
+    if ((support != 1) && !IsHcomOpSupportSk(op_desc)) {
       op_desc->DelAttr(super_scope_key);
       GEEVENT("find super kernel sub op %s(%s) which does not support sk, super_scope_name %s, stream_id %ld, so delete attr",
           op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id);
       continue;
     }
+    std::string super_kernel_options;
+    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_SUPER_KERNEL_OPTIONS, super_kernel_options);
     GELOGI("find super kernel sub op %s(%s), super_scope_name %s, stream_id %ld, cur_pos %zu, super_kernel_options %s",
            op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id,
            cur_pos, super_kernel_options.c_str());
+    GE_ASSERT_SUCCESS(ParseSuperKernelOptions(super_scope_name, super_kernel_options));
     ori_super_nodes_[super_scope_name].emplace_back(node);
     ori_super_nodes_id_[super_scope_name][stream_id].emplace_back(cur_pos);
   }

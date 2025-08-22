@@ -164,6 +164,7 @@ TEST_F(SuperKernelPassTest, super_kernel_verify_abort) {
   auto rcv2 = compute_graph->FindNode("rcv2");
   BatchMatMul1->GetOpDesc()->SetStreamId(1);
   Dequantize1->GetOpDesc()->SetStreamId(1);
+  Dequantize1->GetOpDesc()->DelAttr("_super_kernel_scope");
   cast1->GetOpDesc()->SetStreamId(1);
   send1->GetOpDesc()->SetStreamId(1);
 
@@ -179,26 +180,8 @@ TEST_F(SuperKernelPassTest, super_kernel_verify_abort) {
   AttrUtils::SetStr(cast1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=");
   ret = super_kernel_pass.Run(compute_graph);
   EXPECT_NE(ret, SUCCESS);
-
   AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=abort");
-  AttrUtils::SetStr(Dequantize1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=abort");
   AttrUtils::SetStr(cast1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=abort");
-  BatchMatMul1->GetOpDesc()->DelAttr("supportSuperKernel");
-  ret = super_kernel_pass.Run(compute_graph);
-  EXPECT_NE(ret, SUCCESS);
-  AttrUtils::SetInt(BatchMatMul1->GetOpDesc(), "supportSuperKernel", 1);
-
-  Dequantize1->GetOpDesc()->DelAttr("supportSuperKernel");
-  ret = super_kernel_pass.Run(compute_graph);
-  EXPECT_NE(ret, SUCCESS);
-  AttrUtils::SetInt(Dequantize1->GetOpDesc(), "supportSuperKernel", 1);
-
-  cast1->GetOpDesc()->DelAttr("supportSuperKernel");
-  ret = super_kernel_pass.Run(compute_graph);
-  EXPECT_NE(ret, SUCCESS);
-  AttrUtils::SetInt(cast1->GetOpDesc(), "supportSuperKernel", 1);
-
-  AttrUtils::SetStr(Dequantize1->GetOpDesc(), "_super_kernel_scope", "scope_another");
   ret = super_kernel_pass.Run(compute_graph);
   EXPECT_NE(ret, SUCCESS);
 }
@@ -208,12 +191,11 @@ TEST_F(SuperKernelPassTest, super_kernel_verify_bypass) {
     const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
     const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
     const auto cast1= OP_CFG(CAST).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
-    const auto cast2= OP_CFG(CAST).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
     const auto send1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 1);
     const auto rcv2 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 1);
     CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("BatchMatMul1", BatchMatMul1)->EDGE(0, 0)->
         EDGE(0, 0)->NODE("Dequantize1", Dequantize1)->EDGE(0, 0)->
-        NODE("cast1", cast1)->EDGE(0, 0)->NODE("cast2", cast2)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
+        NODE("cast1", cast1)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
     CHAIN(NODE("data2", DATA)->EDGE(0, 0)->NODE("Cmo2", CMO)->EDGE(0, 1)->NODE("net_output", NETOUTPUT));
     CHAIN(NODE("BatchMatMul1")->CTRL_EDGE()->NODE("Cmo2"));
     CHAIN(NODE("BatchMatMul1")->CTRL_EDGE()->NODE("send1", send1));
@@ -224,14 +206,13 @@ TEST_F(SuperKernelPassTest, super_kernel_verify_bypass) {
   auto BatchMatMul1 = compute_graph->FindNode("BatchMatMul1");
   auto Dequantize1 = compute_graph->FindNode("Dequantize1");
   auto cast1 = compute_graph->FindNode("cast1");
-  auto cast2 = compute_graph->FindNode("cast2");
   auto Cmo2 = compute_graph->FindNode("Cmo2");
   auto send1 = compute_graph->FindNode("send1");
   auto rcv2 = compute_graph->FindNode("rcv2");
   BatchMatMul1->GetOpDesc()->SetStreamId(1);
   Dequantize1->GetOpDesc()->SetStreamId(1);
+  Dequantize1->GetOpDesc()->DelAttr("_super_kernel_scope");
   cast1->GetOpDesc()->SetStreamId(1);
-  cast2->GetOpDesc()->SetStreamId(1);
   send1->GetOpDesc()->SetStreamId(1);
 
   Cmo2->GetOpDesc()->SetStreamId(2);
@@ -239,50 +220,16 @@ TEST_F(SuperKernelPassTest, super_kernel_verify_bypass) {
   SuperKernelPass super_kernel_pass;
 
   AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
-  AttrUtils::SetStr(Dequantize1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
   AttrUtils::SetStr(cast1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
-  AttrUtils::SetStr(cast2->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
+  auto ret = super_kernel_pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
   NodePtr sk_node;
-  BatchMatMul1->GetOpDesc()->DelAttr("supportSuperKernel");
-  EXPECT_EQ(super_kernel_pass.Run(compute_graph), SUCCESS);
   for (auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == "SuperKernel") {
       sk_node = node;
     }
   }
   EXPECT_EQ(sk_node, nullptr);
-  AttrUtils::SetInt(BatchMatMul1->GetOpDesc(), "supportSuperKernel", 1);
-
-  Dequantize1->GetOpDesc()->DelAttr("supportSuperKernel");
-  EXPECT_EQ(super_kernel_pass.Run(compute_graph), SUCCESS);
-  for (auto &node : compute_graph->GetDirectNode()) {
-    if (node->GetType() == "SuperKernel") {
-      sk_node = node;
-    }
-  }
-  EXPECT_EQ(sk_node, nullptr);
-  AttrUtils::SetInt(Dequantize1->GetOpDesc(), "supportSuperKernel", 1);
-
-  cast1->GetOpDesc()->DelAttr("supportSuperKernel");
-  EXPECT_EQ(super_kernel_pass.Run(compute_graph), SUCCESS);
-  for (auto &node : compute_graph->GetDirectNode()) {
-    if (node->GetType() == "SuperKernel") {
-      sk_node = node;
-    }
-  }
-  EXPECT_EQ(sk_node, nullptr);
-  AttrUtils::SetInt(cast1->GetOpDesc(), "supportSuperKernel", 1);
-
-  AttrUtils::SetStr(Dequantize1->GetOpDesc(), "_super_kernel_scope", "scope_another");
-  AttrUtils::SetStr(cast2->GetOpDesc(), "_super_kernel_scope", "scope_another");
-  EXPECT_EQ(super_kernel_pass.Run(compute_graph), SUCCESS);
-  for (auto &node : compute_graph->GetDirectNode()) {
-    if (node->GetType() == "SuperKernel") {
-      sk_node = node;
-    }
-  }
-  EXPECT_EQ(sk_node, nullptr);
-
 }
 
 TEST_F(SuperKernelPassTest, super_kernel_verify_single_stream_not_match) {
