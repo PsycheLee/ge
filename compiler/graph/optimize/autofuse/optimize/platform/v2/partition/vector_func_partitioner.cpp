@@ -184,6 +184,11 @@ const std::string kNamePrefixData = "Data_";
 const std::string kNamePrefixOutput = "Output_";
 
 ge::Status VectorFuncPartitioner::Partition() {
+  if (!CheckSupported()) {
+    GELOGD("The graph [%s] does not support vf, will skip do partition.", impl_graph_.GetName().c_str());
+    return ge::SUCCESS;
+  }
+
   ascir::utils::DumpGraph(impl_graph_, "BeforePartition");
   GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph_), "Failed to do topological sorting for graph[%s].",
                     impl_graph_.GetName().c_str());
@@ -207,6 +212,24 @@ ge::Status VectorFuncPartitioner::Partition() {
   GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph_), "Failed to do topological sorting for graph[%s].",
                     impl_graph_.GetName().c_str());
   return ge::SUCCESS;
+}
+
+bool VectorFuncPartitioner::CheckSupported() {
+  for (const auto &node : impl_graph_.GetAllNodes()) {
+    if (!ScheduleUtils::IsLoad(node)) {
+      continue;
+    }
+
+    const auto &vectorized_stride = node->outputs[0].attr.vectorized_strides;
+    auto it = std::find_if(vectorized_stride.rbegin(), vectorized_stride.rend(), [](const ge::Expression &val) {
+      return ge::SymbolicUtils::StaticCheckNe(val, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
+    });
+    if ((it != vectorized_stride.rend()) &&
+        (ge::SymbolicUtils::StaticCheckNe(*it, ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::ascir::AscIrCodegen> &codegen_impl,
