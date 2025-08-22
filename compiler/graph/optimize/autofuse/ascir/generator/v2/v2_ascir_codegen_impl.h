@@ -181,7 +181,24 @@ class CastAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
-    (void)node;
+    std::map<ge::DataType, std::set<ge::DataType>> unsopport_map = {
+      {DT_UINT8, {DT_FLOAT}}
+    };
+    AscNodeInputs node_inputs = node.inputs;
+    AscNodeOutputs node_outputs = node.outputs;
+    uint32_t input_dtype_size = GetSizeByDataType(node_inputs[0].attr.dtype);
+    uint32_t output_dtype_size = GetSizeByDataType(node_outputs[0].attr.dtype);
+    // Cast只能处理2倍及以内位宽变化的场景
+    if ((input_dtype_size > output_dtype_size * 2U) || (output_dtype_size > input_dtype_size * 2U)) {
+      return false;
+    }
+
+    auto iter = unsopport_map.find(node_inputs[0].attr.dtype);
+    if (iter != unsopport_map.end()) {
+      if (iter->second.find(node_outputs[0].attr.dtype) != iter->second.end()) {
+        return false;
+      }
+    }
     return true;
   }
 };
@@ -485,7 +502,7 @@ class SumAscIrCodegenImplV2 : public AscIrCodegen {
     return "Sum";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"reduce_init.h"};
+    return {"reduce_init.h", "reduce_reg_base.h"};
   }
 };
 

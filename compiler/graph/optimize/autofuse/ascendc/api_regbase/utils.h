@@ -12,6 +12,8 @@
 
 #include "kernel_operator.h"
 
+namespace {
+
 constexpr static AscendC::MicroAPI::CastTrait cast_trait_none = {
   AscendC::MicroAPI::RegLayout::ZERO,
   AscendC::MicroAPI::SatMode::UNKNOWN,
@@ -33,4 +35,26 @@ constexpr static AscendC::MicroAPI::CastTrait cast_trait_float_2_int64 = {
   AscendC::RoundMode::CAST_TRUNC,
 };
 
+constexpr static AscendC::MicroAPI::CastTrait cast_trait_float_2_int32 = {
+  AscendC::MicroAPI::RegLayout::UNKNOWN,
+  AscendC::MicroAPI::SatMode::SAT,
+  AscendC::MicroAPI::MaskMergeMode::ZEROING,
+  AscendC::RoundMode::CAST_TRUNC,
+};
+
+constexpr static AscendC::MicroAPI::CastTrait cast_trait_int32_2_float = {
+  AscendC::MicroAPI::RegLayout::UNKNOWN,
+  AscendC::MicroAPI::SatMode::UNKNOWN,
+  AscendC::MicroAPI::MaskMergeMode::ZEROING,
+  AscendC::RoundMode::CAST_RINT,
+};
+
+constexpr static AscendC::MicroAPI::CastTrait cast_trait_int32_2_int16 = {
+  AscendC::MicroAPI::RegLayout::ZERO,
+  AscendC::MicroAPI::SatMode::SAT,
+  AscendC::MicroAPI::MaskMergeMode::ZEROING,
+  AscendC::RoundMode::CAST_NONE,
+};
+
+}
 #endif  // __ASCENDC_REGBASE_API_UTILS_H__

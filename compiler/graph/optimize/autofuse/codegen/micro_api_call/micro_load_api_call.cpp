@@ -16,6 +16,7 @@ namespace {
 constexpr int DTYPE_SIZE_1BYTE = 1;
 constexpr int DTYPE_SIZE_2BYTE = 2;
 constexpr int DTYPE_SIZE_4BYTE = 4;
+constexpr int DTYPE_SIZE_8BYTE = 8;
 }  // namespace
 
 namespace codegen {
@@ -52,6 +53,8 @@ Status MicroLoadApiCall::Init(const ascir::NodeView &node) {
         this->dist_ = "DIST_UNPACK_B16";
       } else if (in_dtype_size == DTYPE_SIZE_1BYTE && out_dtype_size == DTYPE_SIZE_4BYTE) {
         this->dist_ = "DIST_UNPACK4_B8";
+      } else if (in_dtype_size == DTYPE_SIZE_4BYTE && out_dtype_size == DTYPE_SIZE_8BYTE) {
+        this->dist_ = "DIST_UNPACK_B32";
       }
     }
   }

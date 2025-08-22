@@ -13,6 +13,19 @@
 
 using namespace ascgen_utils;
 
+namespace {
+  const std::map<std::pair<ge::DataType, ge::DataType>, std::string> trait_map = {
+    {{ge::DT_FLOAT, ge::DT_FLOAT16}, "cast_trait_float_2_half"},
+    {{ge::DT_FLOAT, ge::DT_INT64}, "cast_trait_float_2_int64"},
+    {{ge::DT_FLOAT, ge::DT_INT16}, "cast_trait_float_2_int64"},
+    {{ge::DT_FLOAT, ge::DT_INT32}, "cast_trait_float_2_int32"},
+    {{ge::DT_FLOAT16, ge::DT_UINT8}, "cast_trait_float_2_int64"},
+    {{ge::DT_INT32, ge::DT_FLOAT}, "cast_trait_int32_2_float"},
+    {{ge::DT_INT32, ge::DT_INT16}, "cast_trait_int32_2_int16"},
+    {{ge::DT_INT64, ge::DT_INT32}, "cast_trait_int32_2_int16"},
+  };
+}
+
 namespace codegen {
 Status MicroCastApiCall::Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
                                   string &result) {
@@ -41,19 +54,13 @@ Status MicroCastApiCall::Generate(const TensorManager &tensor_mng, const TPipe &
 }
 
 Status MicroCastApiCall::Init(const ascir::NodeView &node) {
-  auto input_dtype = node->inputs[0].attr.dtype;
-  auto output_dtype = node->outputs[0].attr.dtype;
-  if (input_dtype == ge::DT_FLOAT) {
-    if (output_dtype == ge::DT_FLOAT16) {
-      cast_trait_ = "cast_trait_float_2_half";
-      return ge::SUCCESS;
-    }
-    if (IsSupportDType({ge::DT_INT64, ge::DT_INT16}, output_dtype)) {
-      cast_trait_ = "cast_trait_float_2_int64";
-      return ge::SUCCESS;
-    }
+  std::pair<ge::DataType, ge::DataType> dtype_pair = {node->inputs[0].attr.dtype, node->outputs[0].attr.dtype};
+  auto iter = trait_map.find(dtype_pair);
+  if (iter != trait_map.end()) {
+    cast_trait_ = iter->second;
+  } else {
+    cast_trait_ = "cast_trait_none";
   }
-  cast_trait_ = "cast_trait_none";
   return ge::SUCCESS;
 }
 
