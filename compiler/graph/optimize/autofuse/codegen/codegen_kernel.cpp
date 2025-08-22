@@ -208,8 +208,13 @@ Status Tensor::GenDuplicateValueOfUbScalar(std::string &result) const {
 
   std::string event_id = this->name + "_event_id";
   ss << "AscendC::PipeBarrier<PIPE_ALL>();" << std::endl;
-  ss << "Duplicate(" <<  this->name << "[0], " << ub_scalar_name << ", "
-     << "32/sizeof(" << dtype_name <<"));" << std::endl;
+  if (this->need_alloc_local_blk_tensor_from_tbuf) {
+    ss << "Duplicate(" <<  this->name << "_1" << "[0], "
+       << ub_scalar_name << ", " << "32/sizeof(" << dtype_name <<"));" << std::endl;
+  } else {
+    ss << "Duplicate(" <<  this->name << "[0], "
+       << ub_scalar_name << ", " << "32/sizeof(" << dtype_name <<"));" << std::endl;
+  }
   ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
   result = ss.str();
   return ge::SUCCESS;
@@ -970,6 +975,7 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id
         auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
         t.need_duplicate_value_of_ub_scalar = IsSupportBlkTensorInput(next_node) ?
           true : t.need_duplicate_value_of_ub_scalar;
+        t.need_alloc_local_blk_tensor_from_tbuf = IsOps<Load>(node) ? true : t.need_alloc_local_blk_tensor_from_tbuf;
         bool is_ub_scalar;
         GE_CHK_STATUS_RET(OutputTensorIsUbScalar(next_node, is_ub_scalar));
         if (!is_ub_scalar) {
@@ -981,6 +987,9 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id
         this->ub_scalar_tensors.emplace_back(id);
         break;
       }
+    }
+    if (t.need_alloc_local_blk_tensor_from_tbuf) {
+      this->tpipe.need_alloc_local_blk_tensor_tensors.emplace_back(id);
     }
     t.need_gen_get_value_of_ub_scalar = a_tenor_of_next_node_is_not_ub_scalar;
     GELOGD("node:%s, tensor_id:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d", node->GetNamePtr(),
@@ -1103,7 +1112,7 @@ Status TPipe::InitTQueBuffers(const TQue &que, std::string &result) const {
     ss << this->name << "."
        << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));";
   } else {
-    ss << "// ";  
+    ss << "// ";
     ss << this->name << "."
        << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));" << std::endl;
     ss << this->name << "."
@@ -1310,7 +1319,7 @@ Status TPipe::BlkTensorAllocAndInit(std::string &result) const {
   stringstream ss;
   for (auto &id : this->need_gen_blk_tensors) {
     auto tensor_ptr = this->GetTensor(id);
-    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "BlkTensorAllocAndInit failed");
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "BlkTensorAllocAndInit need_gen_blk_tensors failed");
     std::string scalar_t_buf_name = tensor_ptr->name + "_tbuf";
     std::string scalar_local_blk_tensor_name = "local_blk_tensor_of_" + tensor_ptr->name;
     ss << "TBuf<TPosition::VECCALC> " << scalar_t_buf_name << ";" << std::endl;
@@ -1321,6 +1330,19 @@ Status TPipe::BlkTensorAllocAndInit(std::string &result) const {
        << ">(" << tensor_ptr->const_value << "), static_cast<uint64_t>(32/"
        << "sizeof(" << tensor_ptr->type << ")));" << std::endl;
     ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
+  }
+  // 新增 tbuf:xx_tbuf_1，覆盖 load + ubscalar 场景，作为 duplicate 的入参
+  for (auto &id : this->need_alloc_local_blk_tensor_tensors) {
+    auto tensor_ptr = this->GetTensor(id);
+    std::string dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_ptr->dtype, dtype_name), "Codegen get data type:%d failed",
+                      static_cast<int32_t>(tensor_ptr->dtype));
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "BlkTensorAllocAndInit need_alloc_local_blk_tensor_tensors failed");
+    std::string ubscalar_load_tbuf_name = tensor_ptr->name + "_tbuf_1";
+    std::string scalar_local_blk_tensor_name =  tensor_ptr->name + "_1";
+    ss << "TBuf<TPosition::VECCALC> " << ubscalar_load_tbuf_name << ";" << std::endl;
+    ss << "tpipe.InitBuffer(" << ubscalar_load_tbuf_name << ", 32);" << std::endl;
+    ss << tensor_ptr->type << scalar_local_blk_tensor_name << " = " << ubscalar_load_tbuf_name << ".Get<" << dtype_name << ">();" << std::endl;
   }
   result = ss.str();
   return ge::SUCCESS;
@@ -2497,7 +2519,6 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       if (!IsFindInUsedCalls(body.call)) {
         GE_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
       }
-
       std::string call;
 
       if (this->axis_id != ge::kIdNone) {
@@ -2511,7 +2532,6 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
           ss << "if (" << kEnCache << ") {" << std::endl;
         }
       }
-
       GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
       ss << call;
 
@@ -2621,7 +2641,6 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
 
   const auto &axis = tiler.GetAxis(this->axis_id);
   current_axis.push_back(this->axis_id);
-
   if (axis.type == Axis::Type::kAxisTypeBlockOuter) {
     CreateInnerLoopSizeAndActualSize(tpipe, tiler, axis, ss);
     GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss),
@@ -2631,7 +2650,6 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
     if (GetReduceType() == "Mean") {
       ss << "uint32_t " << reduce_dim_a << ";" << std::endl;
     }
-
     if (axis.type != Axis::Type::kAxisTypeBlockInner && this->is_graph_has_reduce_node) {
       ss << "bool control_dis_enable_cache_a = true;" << std::endl;
       ss << "if ( " << axis.loop_size.Str() << " == 1) {" << std::endl;
@@ -2646,7 +2664,6 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
        << "{" << std::endl;
     ss << tiler.CalcFromAxis(axis.id);
     GenerateEnCacheCondition(tiler, tpipe, axis, ss, false);
-
     std::set<ascir::AxisId> vectorized_axis;
     for (const auto &tensor : tpipe.tensors) {
       for (auto axis_id : tensor.second.vectorized_axis) {
@@ -2656,7 +2673,6 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         }
       }
     }
-
     GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss),
                       "Codegen generate body failed for normal loop");
     ss << "}" << std::endl;
@@ -2698,7 +2714,6 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
          << KernelUtils::SizeAlign() << "(" << reduce_dim_a << ", 32 / sizeof(" << dtype_name << ")));" << std::endl;
     }
   }
-
   current_axis.pop_back();
   return ge::SUCCESS;
 }

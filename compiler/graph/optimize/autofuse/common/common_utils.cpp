@@ -485,6 +485,9 @@ void GetApiExtractDupSet(const ascir::ImplGraph &graph,
     if (ge::ops::IsOps<ge::ascir_op::Scalar>(node) && IsScalarNextNodeSupportBlkTensor(node)) {
       total_blk_num++;
     }
+    if (IsUbScalarLoad(node) && IsScalarNextNodeSupportBlkTensor(node)) {
+      total_blk_num++;
+    }
     auto iter = type2api.find(node->GetType());
     if (iter == type2api.end()) {
       continue;
@@ -551,6 +554,9 @@ bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node) {
     }
   }
   return false;
+}
+bool IsUbScalarLoad(const ge::AscNodePtr &node) {
+  return (ge::ops::IsOps<ge::ascir_op::Load>(node)) && (node->outputs().size() == 1);
 }
 
 }  // namespace ascgen_utils

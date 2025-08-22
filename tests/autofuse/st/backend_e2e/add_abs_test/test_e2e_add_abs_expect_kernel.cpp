@@ -62,7 +62,7 @@ TEST_P(E2E_BackendAddAbs_Code, CalculateCorrect) {
     }
   }
 
-  // EXPECT_EQ(diff_count, 0) << " of " << test_size;
+  EXPECT_EQ(diff_count, 0) << " of " << test_size;
 
   AscendC::GmFree(input1);
   AscendC::GmFree(input2);

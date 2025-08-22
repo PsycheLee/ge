@@ -70,7 +70,7 @@ TEST_P(E2E_LoadWhereUint8x2x3IsUbscalarStore_Code, CalculateCorrect) {
       diff_count++;
     }
   }
-  // EXPECT_EQ(diff_count, 0) << " of " << test_size;
+  EXPECT_EQ(diff_count, 0) << " of " << test_size;
 
   AscendC::GmFree(x1);
   AscendC::GmFree(x2);

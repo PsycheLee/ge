@@ -63,6 +63,7 @@ namespace ascgen_utils {
                          std::set<std::pair<std::string, std::string>> &pre_api_extract_dup,
                          uint32_t& total_blk_num);
   bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node);
+  bool IsUbScalarLoad(const ge::AscNodePtr &node);
   bool IsStaticSchedResult(const ascir::FusedScheduledResult& fused_schedule_result);
   ge::Status ScalarValuePreProcess(const std::string& ori_value,
                                  const std::string& dtype,

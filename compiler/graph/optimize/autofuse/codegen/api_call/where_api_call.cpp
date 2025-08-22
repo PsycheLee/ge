@@ -95,6 +95,8 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
     if (x2_is_scalar_scene && x3_is_scalar_scene) {
       std::string scalar_local_blk_tensor_name_x2 = x2.IsConstScalar() ? "local_blk_tensor_of_" + x2.name : x2.name;
       std::string scalar_local_blk_tensor_name_x3 = x3.IsConstScalar() ? "local_blk_tensor_of_" + x3.name : x3.name;
+      scalar_local_blk_tensor_name_x2 = x2.need_alloc_local_blk_tensor_from_tbuf ? scalar_local_blk_tensor_name_x2 + "_1" : scalar_local_blk_tensor_name_x2;
+      scalar_local_blk_tensor_name_x3 = x3.need_alloc_local_blk_tensor_from_tbuf ? scalar_local_blk_tensor_name_x3 + "_1" : scalar_local_blk_tensor_name_x3;
      // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
@@ -106,7 +108,6 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[index].begin(),
                                                       param.inputs_strides[index].begin() + input0_strides_size - 1);
       std::string input0_inner_offset = input0_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner0_input_strides);
-
       ss1 << this->api_name_ << "<true, true>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
           << scalar_local_blk_tensor_name_x2 << "[0], "
           << scalar_local_blk_tensor_name_x3 << "[0], "
@@ -125,6 +126,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       }
     } else if (x2_is_scalar_scene) {
       std::string scalar_local_blk_tensor_name_x2 = x2.IsConstScalar() ? "local_blk_tensor_of_" + x2.name : x2.name;
+      scalar_local_blk_tensor_name_x2 = x2.need_alloc_local_blk_tensor_from_tbuf ? scalar_local_blk_tensor_name_x2 + "_1" : scalar_local_blk_tensor_name_x2;
       // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
@@ -161,6 +163,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       }
     } else if (x3_is_scalar_scene) {
       std::string scalar_local_blk_tensor_name_x3 = x3.IsConstScalar() ? "local_blk_tensor_of_" + x3.name : x3.name;
+      scalar_local_blk_tensor_name_x3 = x3.need_alloc_local_blk_tensor_from_tbuf ? scalar_local_blk_tensor_name_x3 + "_1" : scalar_local_blk_tensor_name_x3;
       // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),

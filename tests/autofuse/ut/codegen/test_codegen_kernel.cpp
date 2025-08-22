@@ -486,6 +486,7 @@ TEST(CodegenKernel, OutputTensorIsScalarDuplicate_test) {
   kernel.tpipe.need_gen_blk_tensors.push_back(t.id);
   bool is_ub_scalar = true;
 
+  kernel.tpipe.need_alloc_local_blk_tensor_tensors.push_back(t.id);
   std::string result;
   Status ans = kernel.tpipe.BlkTensorAllocAndInit(result);
 
@@ -495,6 +496,9 @@ TEST(CodegenKernel, OutputTensorIsScalarDuplicate_test) {
     "LocalTensor<GlobalTensor<float>> local_blk_tensor_of_global_1 = global_1_tbuf.Get<GlobalTensor<float>>();\n"
     "Duplicate(local_blk_tensor_of_global_1[0], static_cast<GlobalTensor<float>>(), static_cast<uint64_t>(32/sizeof(GlobalTensor<float>)));\n"
     "AscendC::PipeBarrier<PIPE_V>();\n"
+    "TBuf<TPosition::VECCALC> global_1_tbuf_1;\n"
+    "tpipe.InitBuffer(global_1_tbuf_1, 32);\n"
+    "GlobalTensor<float>global_1_1 = global_1_tbuf_1.Get<float>();\n"
   });
 }
 
@@ -670,6 +674,72 @@ TEST(CodegenKernel, ApiCallPreProcessUbScalarTest) {
     "global_1_ub_scalar = global_1.GetValue(0);\n"
     "AscendC::PipeBarrier<PIPE_ALL>();\n"
     "Duplicate(global_1[0], global_1_ub_scalar, 32/sizeof(float));\n"
+    "AscendC::PipeBarrier<PIPE_V>();\n"
+    "}\n"});
+}
+
+TEST(CodegenKernel, ApiCallPreProcessLoadUbScalarTest) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+  ge::SizeVar s2(ge::Symbol("s2"));
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+
+  codegen::Tiler tiler;
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(ge::SizeVar(s2));
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+
+  ge::AscGraph graph("test");
+  //ge::ascir_op::Load x("load", graph);
+  Load load("load");
+  graph.AddNode(load);
+  auto node = graph.FindNode("load");
+  ge::AscTensor tensor = node->outputs[0];
+  tensor.attr.axis = {z0.id, z1.id, z2.id};
+  tensor.attr.repeats = {One, One, One};
+  tensor.attr.strides = {One, One, One};
+  tensor.attr.vectorized_axis = {z1.id, z2.id};
+  tensor.attr.mem.tensor_id = 1;
+
+  vector<ge::Expression> vectorized_strides{One, One};
+  tensor.attr.vectorized_strides = vectorized_strides;
+
+  std::string dtype_name;
+  codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
+  codegen::Tensor t(tensor, dtype_name, "t");
+  EXPECT_EQ(t.Init(), 0);
+
+  // 定义api all
+  codegen::ApiCall call("Load");
+  EXPECT_EQ(call.Init(node), 0);
+  //1
+  std::string result1, result2;
+  //2
+  std::vector<std::reference_wrapper<const codegen::Tensor>> output_tensors;
+  t.need_gen_get_value_of_ub_scalar = true;
+  t.need_duplicate_value_of_ub_scalar = true;
+  t.need_alloc_local_blk_tensor_from_tbuf = true;
+  output_tensors.emplace_back(t);
+  //3
+  std::vector<::ascir::AxisId> current_axis = {z0.id};
+  //4
+  codegen::TPipe tpipe("tpipe", tiler);
+
+  EXPECT_EQ(call.PostProcess(tpipe, current_axis, output_tensors, result2), 0);
+  EXPECT_EQ(result2, std::string{
+    "event_t eventID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_S));\n"
+    "SetFlag<HardEvent::MTE2_S>(eventID);\n"
+    "WaitFlag<HardEvent::MTE2_S>(eventID);\n"
+    "global_1_ub_scalar = global_1.GetValue(0);\n"
+    "AscendC::PipeBarrier<PIPE_ALL>();\n"
+    "Duplicate(global_1_1[0], global_1_ub_scalar, 32/sizeof(float));\n"
     "AscendC::PipeBarrier<PIPE_V>();\n"
     "}\n"});
 }
