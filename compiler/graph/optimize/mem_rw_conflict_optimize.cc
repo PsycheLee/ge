@@ -781,6 +781,7 @@ Status SplitIdentity(const NodePtr &node) {
 
 bool IsLastLinkCanSkipIdentity(const NodePtr &node, InputRWType rw_type, NodePtr &last_node) {
   if (last_node == nullptr) {
+
     last_node = node;
   }
   // if in anchor in different node, can't skip
@@ -828,6 +829,13 @@ Status InsertIdentityAsNeeded(const NodePtr &node) {
       GE_CHECK_NOTNULL(peer_in_data_anchor);
       auto peer_in_node = peer_in_data_anchor->GetOwnerNode();
       GE_CHECK_NOTNULL(peer_in_node);
+      bool need_skip_rw_confilct = false;
+      (void)AttrUtils::GetBool(peer_in_node->GetOpDesc(), "_skip_rw_conflict", need_skip_rw_confilct);
+      if (need_skip_rw_confilct) {
+        GELOGI("Node [%s] [%s] has checked rw conflict on hccl_memcpy_pass, skip here", peer_in_node->GetNamePtr(),
+               peer_in_node->GetTypePtr());
+        continue;
+      }
       auto input_rw_type = GetInputRWTypeByIndex(peer_in_node, peer_in_data_anchor->GetIdx(), true);
       GELOGD("Node %s:%d output rw type is %s, Node %s:%d input rw type is %s", node->GetName().c_str(),
              out_data_anchor->GetIdx(), OutputRWTypeToSerialString(output_rw_type).c_str(),
