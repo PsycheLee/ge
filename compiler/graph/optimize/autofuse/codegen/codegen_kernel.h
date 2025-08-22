@@ -502,7 +502,7 @@ class Kernel {
   static std::string IncludeAndDefines(const std::string &kernel_task_type, bool use_tensor_desc = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
-                                uint32_t index, bool need_sync_all = false) const;
+                                uint32_t index, bool enable_group_parallel = false, bool need_sync_all = false) const;
   static std::string KernelFuncDeclare(const std::string& graph_name,
                                        const ascir::FusedScheduledResult& fused_schedule_result,
                                        bool use_list_tensor = false, bool is_inductor = false);

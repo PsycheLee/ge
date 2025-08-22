@@ -731,15 +731,12 @@ std::string codegen::Tiler::BlockOutterAxisDefine() {
   if (enable_group_parallel_) {
     code << "const uint32_t block_offset = " << tiling_data.name << ".ub_size;  // resue as block_offset"
          << std::endl;
-    code << "if (block_offset != 0U) {" << std::endl
-         << "  if (" << this->block_dim.name << " < block_offset) {" << std::endl
-         << "    return;" << std::endl
-         << "  }" << std::endl
-         << "  " << this->block_dim.name << " -= block_offset;" << std::endl
-         << "}" << std::endl;
+    code << this->block_dim.name << " -= block_offset;" << std::endl;
+    // block_dim范围在调用前校验了，此处不需要重复校验
+  } else {
+    code << "if (" << this->block_dim.name << " >= " << tiling_data.name << ".block_dim) { " << std::endl
+         << "  return;" << std::endl << "}" << std::endl;
   }
-  code << "if (" << this->block_dim.name << " >= " << tiling_data.name << ".block_dim) { " << std::endl
-       << "  return;" << std::endl << "}" << std::endl;
   for (auto &[id, axis] : this->axis_map) {
     (void)id;
     if (axis.type != ascir::Axis::Type::kAxisTypeBlockOuter) {
@@ -3403,10 +3400,15 @@ std::string Kernel::KernelFuncDeclare(const std::string &graph_name,
 }
 
 std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data,
-                                      uint32_t index, bool need_sync_all) const {
+                                      uint32_t index, bool enable_group_parallel, bool need_sync_all) const {
   std::stringstream ss;
-  ss << (index == 0 ? "    if (" : " else if (") << CamelToLowerSneak(tiling_data)
-     << ".tiling_key == " << std::to_string(index) << ") {" << std::endl;
+  ss << (index == 0 ? "    if (" : " else if (");
+  if (enable_group_parallel) {
+    ss << "MatchTilingKeyAndBlockDim(" << CamelToLowerSneak(tiling_data) << ", " << index << ")";
+  } else {
+    ss << CamelToLowerSneak(tiling_data) << ".tiling_key == " << std::to_string(index);
+  }
+  ss << ") {" << std::endl;
   ss << "      " << CamelToLowerSneak(impl_graph_name) << "(";
   for (auto &input : this->inputs) {
     ss << GetInvokeArgName(input, true) << ", ";
@@ -3473,6 +3475,7 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
       uint32_t function_id = kFuncIdBegin;
       for (uint32_t i = 0; i < scheduled_results.size(); i++) {
         auto schedule_groups = scheduled_results[i].schedule_groups;
+        auto enable_group_parallel = scheduled_results[i].enable_group_parallel;
         ss1 << (i == 0 ? "  if" : " else if ") << "(t." << "graph" << std::to_string(graph_id)
             << "_tiling_key == " << std::to_string(i) << ") {" << std::endl;
         std::vector<std::vector<std::string>> per_group_func_calls;
@@ -3486,7 +3489,7 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
             kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
             kernel.SetUseListTensor(use_list_tensor);
             kernel.tiler.SetTilingCaseId(k);
-            kernel.tiler.EnableGroupParallel(scheduled_results[i].enable_group_parallel);
+            kernel.tiler.EnableGroupParallel(enable_group_parallel);
             GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                               "Codegen parse graph failed");
             GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
@@ -3497,8 +3500,8 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
             std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
                                      std::to_string(j) + "_tiling_data";
             bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
-            func_calls.emplace_back(
-                kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k, need_sync_all));
+            func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k,
+                                                             enable_group_parallel, need_sync_all));
           }
           per_group_func_calls.emplace_back(std::move(func_calls));
         }

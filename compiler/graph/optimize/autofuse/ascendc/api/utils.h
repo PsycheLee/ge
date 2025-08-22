@@ -85,6 +85,13 @@ constexpr inline __aicore__ T2 Mod(T1 a, T2 b) {
     return static_cast<T1>(mod_num);
   }
 }
+
+template<typename TilingData>
+inline __aicore__ bool MatchTilingKeyAndBlockDim(TilingData &t, uint32_t tiling_key) {
+  auto block_dim = GetBlockIdx();
+  // reuse ub_size as block_offset
+  return (t.tiling_key == tiling_key) && (block_dim >= t.ub_size) && ((block_dim - t.ub_size) < t.block_dim);
+}
 }  // namespace
 namespace KernelUtils {
 static constexpr uint64_t CONST1 = 1;
