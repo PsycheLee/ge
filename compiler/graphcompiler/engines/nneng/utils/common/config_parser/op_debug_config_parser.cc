@@ -43,7 +43,7 @@ Status OpDebugConfigParser::InitializeFromOptions(const std::map<std::string, st
   string file_path = iter->second;
   std::string real_path = GetRealPath(file_path);
   if (real_path.empty()) {
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {real_path, kOpDebugConfig, "real_path is null"});
+    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, kOpDebugConfig, "real_path is not existed"});
     ReportErrorMessage(err_msg);
     FE_LOGE("op_debug_configs real_path is null.");
     return FAILED;

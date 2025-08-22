@@ -1034,6 +1034,23 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_mc2_aicore_task) {
   PlatformUtils::Instance().short_soc_version_ = soc;
 }
 
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_mix_task) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("MoeDistributeDispatch", "MoeDistributeDispatch");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  ge::AttrUtils::SetStr(op_desc_ptr, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_mix_ratio.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  string soc = PlatformUtils::Instance().short_soc_version_;
+  PlatformUtils::Instance().short_soc_version_ = "Ascend910_95";
+  json_file_parse.ProcMixCoreType();
+  bool task_type = false;
+  ge::AttrUtils::GetBool(op_desc_ptr, kFftsplusTask, task_type);
+  PlatformUtils::Instance().short_soc_version_ = soc;
+  EXPECT_EQ(task_type, true);
+}
+
 TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_suc) {
   OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
