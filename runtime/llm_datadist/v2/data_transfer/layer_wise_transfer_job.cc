@@ -124,6 +124,10 @@ ge::Status LayerWiseTransferJob::Prepare(const CacheEntry &cache_entry,
   const uint64_t layer_num = src_cache_addrs.size() / transfer_cache_config.tensor_num_per_layer;
   GE_CHK_BOOL_RET_STATUS(layer_index < layer_num, ge::LLM_PARAM_INVALID, "layer index[%lu] is out of range[0, %lu)",
                          layer_index, layer_num);
+  const size_t remainder = src_cache_addrs.size() % transfer_cache_config.tensor_num_per_layer;
+  GE_CHK_BOOL_RET_STATUS(remainder == 0U, ge::LLM_PARAM_INVALID,
+                         "When using layer wise transfer, the tensor_num [%zu] of caches must be a multiple of tensor_num_per_layer[%lu].",
+                         src_cache_addrs.size(), transfer_cache_config.tensor_num_per_layer);
   const std::vector<std::shared_ptr<void>> src_layer_addrs(
       src_cache_addrs.begin() + layer_index * transfer_cache_config.tensor_num_per_layer,
       src_cache_addrs.begin() + layer_index * transfer_cache_config.tensor_num_per_layer +
