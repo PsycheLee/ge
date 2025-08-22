@@ -468,6 +468,8 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
+    ${METADEF_DIR}/base/registry
+    ${METADEF_DIR}/register
 )
 
 target_link_options(ge_compiler PRIVATE
