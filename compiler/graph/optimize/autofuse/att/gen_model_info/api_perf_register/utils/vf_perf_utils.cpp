@@ -54,7 +54,7 @@ ge::Status GetRegBasePerf(const NodePerfInfo &node_info, const uint32_t micro_ap
   // 简化计算，后续进一步考虑每个op的latency和throughput的掩盖
   Expr shape_size = dim_product * GetDataTypeSize(node_info.input_dtype);
   uint64_t shape_size_value = 0U;
-  Expr api_count = (dim_product * shape_size + CreateExpr(micro_api_len)) / CreateExpr(micro_api_len);
+  Expr api_count = (shape_size + CreateExpr(micro_api_len)) / CreateExpr(micro_api_len);
   api_count = api_count.Simplify();
   throughput = throughput * api_count;
   throughput = throughput.Simplify();
