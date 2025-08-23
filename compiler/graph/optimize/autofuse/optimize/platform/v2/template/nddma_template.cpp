@@ -33,10 +33,8 @@ Status NddmaTemplate::GenNddmaNode(const ge::AscNodePtr &node_load, const ge::As
   auto nddma_node = new_case.AddNode(nddma_op);
   GE_CHECK_NOTNULL(nddma_node);
   GE_CHECK_NOTNULL(nddma_node->GetOpDesc());
-  nddma_node->GetOpDesc()->AddInputDesc(0U, node_load->GetOpDesc()->GetInputDesc(0U));
   const auto &nddma_in_anchor = nddma_node->GetInDataAnchor(0);
   const auto &nddma_out_anchor = nddma_node->GetOutDataAnchor(0);
-  const auto load_input_attr = node_load->inputs[0].attr;
   const auto load_output_attr = node_load->outputs[0].attr;
   const auto brc_output_attr = node_brc->outputs[0].attr;
   nddma_node->attr.sched = node_load->attr.sched;
@@ -46,7 +44,6 @@ Status NddmaTemplate::GenNddmaNode(const ge::AscNodePtr &node_load, const ge::As
   GE_ASSERT_SUCCESS(ScheduleUtils::RemoveNode(new_case, std::dynamic_pointer_cast<ge::AscNode>(node_brc),
                                               nddma_out_anchor));
   GE_CHECK_GE(nddma_node->GetAllInDataAnchorsSize(), 1U);
-  nddma_node->inputs[0].attr = load_input_attr;
   nddma_node->outputs[0].attr = brc_output_attr;
   nddma_node->outputs[0].attr.strides = load_output_attr.strides;
   return ge::SUCCESS;
