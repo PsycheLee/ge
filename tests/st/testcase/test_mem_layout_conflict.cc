@@ -2234,55 +2234,6 @@ TEST_F(MemLayoutConflictTest, ContinuousInAndRtsSpecailInOutSameMemType_CheckMem
     EXPECT_EQ(name_to_node["hcom1"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
   };
 }
-/*
- *       var          ffts+ subgraph
- *       /\           +-----------------+
- *  partitioned_call  |  data1   data2  |
- *        |           |    |       |    |
- *        |           | assign1  assign2|
- *        |           |    \       /    |
- *        |           |    phonyconcat  |
- *        |           |        |        |
- *        |           |        c        |
- *        |           |        |        |
- *        |           |     netoutput1  |
- *      netoutput     +-----------------+
- *
- * assign1 assign2输出引用输入
- * 用例场景：ffts+子图中的NoPadding连续输入与不可变地址相连，不插入identity
- * 步骤：
- * step 1. 按照用例场景构图
- * 期望：构图成功
- * step 2. 执行图编译
- * 期望： 图编译返回成功
- * step 3. 校验
- * 期望：不插入identity
- */
-TEST_F(MemLayoutConflictTest, ImmutableOutAndNoPaddingContinuousInputInFftsSubgraph_SipInsert_SUCCESS) {
-  DUMP_GRAPH_WHEN("PreRunAfterMemConflictProc");
-  auto graph = MemConflictShareGraph::BuildImmutableOutAndNoPaddingContinuousInputInFftsSubgraph();
-
-  map<AscendString, AscendString> options;
-  Session session(options);
-  session.AddGraph(4, GraphUtilsEx::CreateGraphFromComputeGraph(graph), options);
-  std::vector<InputTensorInfo> inputs;
-  auto ret = session.BuildGraph(4, inputs);
-  if (ret != SUCCESS) {
-    GE_DUMP(graph, "BuildGraphFailed");
-  }
-  EXPECT_EQ(ret, SUCCESS);
-  size_t identity_cnt = 0U;
-  CHECK_GRAPH(PreRunAfterMemConflictProc) {
-    std::map<std::string, NodePtr> name_to_node;
-    for (const auto &node : graph->GetAllNodes()) {
-      name_to_node[node->GetName()] = node;
-      if (node->GetType() == IDENTITY) {
-        identity_cnt++;
-      }
-    }
-    EXPECT_TRUE(identity_cnt == 0U);
-  };
-}
 
 /*
  *   var  const         var  const

@@ -29,6 +29,44 @@ set(COMPILE_DEFINITIONS
         FUNC_VISIBILITY
         )
 
+set(CMD_FLAG_SRC_LIST "cmd_flag_info.cc"
+		)
+add_library(cmd_flag_info_static ${CMD_FLAG_SRC_LIST})
+
+target_compile_options(cmd_flag_info_static PRIVATE ${COMPILE_OPTIONS})
+target_compile_definitions(cmd_flag_info_static PRIVATE ${COMPILE_DEFINITIONS})
+
+
+target_include_directories(cmd_flag_info_static PUBLIC
+		${CMAKE_CURRENT_LIST_DIR}
+		${AIR_CODE_DIR}
+		${AIR_CODE_DIR}/base
+		${AIR_CODE_DIR}/compiler
+		${AIR_CODE_DIR}/inc
+		${AIR_CODE_DIR}/inc/external
+		${AIR_CODE_DIR}/inc/framework
+		${AIR_CODE_DIR}/parser
+		${AIR_CODE_DIR}/inc/parser
+		${AIR_CODE_DIR}/inc/parser/external/
+		${CMAKE_BINARY_DIR}
+		)
+
+target_link_options(cmd_flag_info_static PRIVATE
+		-Wl,-Bsymbolic
+		-Wl,-rpath-link,${ASCEND_COMPILER_DIR}/stub
+		-Wl,-rpath-link,${ASCEND_RUNTIME_DIR}/stub
+		)
+
+target_link_libraries(cmd_flag_info_static PRIVATE
+		intf_pub
+		c_sec
+		error_manager
+		slog
+		mmpa_headers
+		static_mmpa
+		-lrt
+		-ldl
+		)
 ############ atc_static ############
 add_library(atc_static ${SRC_LIST})
 

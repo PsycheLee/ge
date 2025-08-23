@@ -306,7 +306,6 @@ void DumpManager::SetDumpList(const DumpConfig &dump_config, DumpProperties &dum
 
     const std::vector<DumpBlacklist> optype_config = model_dump.optype_blacklist;
     const std::vector<DumpBlacklist> opname_config = model_dump.opname_blacklist;
-    GELOGI("opblacklist extract start");
     ModelOpBlacklist model_blacklist;
     SetModelDumpBlacklist(model_blacklist, optype_config, opname_config);
     dump_properties.SetModelBlacklist(model_name, model_blacklist);

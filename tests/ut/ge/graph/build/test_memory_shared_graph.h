@@ -45,16 +45,7 @@ class GraphBuilder {
 };
 ComputeGraphPtr BuildPartitionedCallSuspendOut();
 ComputeGraphPtr BuildNodeWithMemoSizeCalcTypeAndMemoryTypeL1();
-ComputeGraphPtr BuildFftsGraphPartitionCall(bool auto_thread = false, bool inner_subgrah_reuse = false);
-ComputeGraphPtr BuildFftsGraphForFftsDataCannotBeChild();
-ComputeGraphPtr BuildFftsGraphForReuseDataNetoutput();
-ComputeGraphPtr BuildFftsGraphForFftsNetoutputConnectToMultiFftsData();
-ComputeGraphPtr BuildFftsGraphForFftsNetoutputReuseFftsData();
-ComputeGraphPtr BuildFftsGraphForFftsNetoutputNotReuseFftsData();
-ComputeGraphPtr BuildFftsGraphForFftsNetoutputReuseFftsNetoutput();
-ComputeGraphPtr BuildFftsGraphWithPreReuseFalseNode();
-ComputeGraphPtr BuildGraphWithTwoFftsSubGraphsWithPhonyConcat();
-ComputeGraphPtr BuildGraphWithTwoFftsSubGraphs();
+ComputeGraphPtr BuildGraphForNetoutputNotReuseData();
 ComputeGraphPtr BuildSubGraphWithDiffStream();
 ComputeGraphPtr BuildKnownSubGraph();
 ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode();

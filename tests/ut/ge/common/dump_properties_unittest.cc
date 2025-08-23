@@ -160,6 +160,116 @@ TEST_F(UTEST_dump_properties, init_by_options_success_3) {
   EXPECT_EQ(st, SUCCESS);
 }
 
+TEST_F(UTEST_dump_properties, check_SetModelBlacklist) {
+  DumpProperties dp;
+  std::string model = "model1";
+  ModelOpBlacklist blacklist;
+
+  // 设置op_type blacklist
+  OpBlacklist conv_blacklist;
+  conv_blacklist.input_indices = {0, 1};
+  conv_blacklist.output_indices = {0};
+  blacklist.dump_optype_blacklist["Conv2D"] = conv_blacklist;
+
+  // 设置op_name blacklist
+  OpBlacklist specific_op_blacklist;
+  specific_op_blacklist.input_indices = {2};
+  specific_op_blacklist.output_indices = {1, 2};
+  blacklist.dump_opname_blacklist["conv1"] = specific_op_blacklist;
+
+  dp.SetModelBlacklist(model, blacklist);
+
+  // 验证结果
+  const auto& blacklist_map = dp.GetModelDumpBlacklistMap();
+  ASSERT_EQ(blacklist_map.size(), 1);
+  ASSERT_TRUE(blacklist_map.find("model1") != blacklist_map.end());
+
+  const auto& model_blacklist = blacklist_map.at("model1");
+  ASSERT_EQ(model_blacklist.dump_optype_blacklist.size(), 1);
+  ASSERT_EQ(model_blacklist.dump_opname_blacklist.size(), 1);
+
+  // 验证op_type blacklist
+  const auto& conv_blacklist_result = model_blacklist.dump_optype_blacklist.at("Conv2D");
+  EXPECT_EQ(conv_blacklist_result.input_indices, std::set<uint32_t>({0, 1}));
+  EXPECT_EQ(conv_blacklist_result.output_indices, std::set<uint32_t>({0}));
+
+  // 验证op_name blacklist
+  const auto& specific_blacklist_result = model_blacklist.dump_opname_blacklist.at("conv1");
+  EXPECT_EQ(specific_blacklist_result.input_indices, std::set<uint32_t>({2}));
+  EXPECT_EQ(specific_blacklist_result.output_indices, std::set<uint32_t>({1, 2}));
+}
+
+// 测试合并现有模型的blacklist
+TEST_F(UTEST_dump_properties, check_MergeExistingModelBlacklist) {
+    DumpProperties dp;
+    // 第一次设置
+    ModelOpBlacklist first_blacklist;
+    OpBlacklist first_conv_blacklist;
+    first_conv_blacklist.input_indices = {0, 1};
+    first_conv_blacklist.output_indices = {0};
+    first_blacklist.dump_optype_blacklist["Conv2D"] = first_conv_blacklist;
+
+    OpBlacklist first_specific_blacklist;
+    first_specific_blacklist.input_indices = {2};
+    first_specific_blacklist.output_indices = {1};
+    first_blacklist.dump_opname_blacklist["conv1"] = first_specific_blacklist;
+
+    dp.SetModelBlacklist("model1", first_blacklist);
+
+    // 第二次设置（合并）
+    ModelOpBlacklist second_blacklist;
+    OpBlacklist second_conv_blacklist;
+    second_conv_blacklist.input_indices = {2}; // 新增input index
+    second_conv_blacklist.output_indices = {1}; // 新增output index
+    second_blacklist.dump_optype_blacklist["Conv2D"] = second_conv_blacklist;
+
+    OpBlacklist second_specific_blacklist;
+    second_specific_blacklist.input_indices = {3}; // 新增input index
+    second_specific_blacklist.output_indices = {2}; // 新增output index
+    second_blacklist.dump_opname_blacklist["conv1"] = second_specific_blacklist;
+
+    // 添加新的op_type和op_name
+    OpBlacklist new_optype_blacklist;
+    new_optype_blacklist.input_indices = {0};
+    new_optype_blacklist.output_indices = {0};
+    second_blacklist.dump_optype_blacklist["MatMul"] = new_optype_blacklist;
+
+    OpBlacklist new_opname_blacklist;
+    new_opname_blacklist.input_indices = {1};
+    new_opname_blacklist.output_indices = {1};
+    second_blacklist.dump_opname_blacklist["fc1"] = new_opname_blacklist;
+
+    dp.SetModelBlacklist("model1", second_blacklist);
+
+    // 验证合并结果
+    const auto& blacklist_map = dp.GetModelDumpBlacklistMap();
+    ASSERT_EQ(blacklist_map.size(), 1);
+
+    const auto& model_blacklist = blacklist_map.at("model1");
+    ASSERT_EQ(model_blacklist.dump_optype_blacklist.size(), 2);
+    ASSERT_EQ(model_blacklist.dump_opname_blacklist.size(), 2);
+
+    // 验证合并后的Conv2D op_type
+    const auto& merged_conv_blacklist = model_blacklist.dump_optype_blacklist.at("Conv2D");
+    EXPECT_EQ(merged_conv_blacklist.input_indices, std::set<uint32_t>({0, 1, 2}));
+    EXPECT_EQ(merged_conv_blacklist.output_indices, std::set<uint32_t>({0, 1}));
+
+    // 验证合并后的conv1 op_name
+    const auto& merged_specific_blacklist = model_blacklist.dump_opname_blacklist.at("conv1");
+    EXPECT_EQ(merged_specific_blacklist.input_indices, std::set<uint32_t>({2, 3}));
+    EXPECT_EQ(merged_specific_blacklist.output_indices, std::set<uint32_t>({1, 2}));
+
+    // 验证新添加的op_type
+    const auto& new_optype_result = model_blacklist.dump_optype_blacklist.at("MatMul");
+    EXPECT_EQ(new_optype_result.input_indices, std::set<uint32_t>({0}));
+    EXPECT_EQ(new_optype_result.output_indices, std::set<uint32_t>({0}));
+
+    // 验证新添加的op_name
+    const auto& new_opname_result = model_blacklist.dump_opname_blacklist.at("fc1");
+    EXPECT_EQ(new_opname_result.input_indices, std::set<uint32_t>({1}));
+    EXPECT_EQ(new_opname_result.output_indices, std::set<uint32_t>({1}));
+}
+
 TEST_F(UTEST_dump_properties, check_SetOpDumpRange) {
   DumpProperties dp;
   std::string model = "model_test";

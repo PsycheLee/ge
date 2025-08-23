@@ -24,30 +24,30 @@ namespace ge {
 namespace {
 const static std::unordered_set<std::string> kDeprecatedFlags = {"shape_generalized_build_mode"};
 const static std::map<std::string, std::set<std::string>> kStrValueRange = {
-  {"dump_mode", {"0", "1"}},
-  {"virtual_type", {"0", "1"}},
-  {"status_check", {"0", "1"}},
-  {"deterministic", {"0", "1"}},
-  {"external_weight", {"0", "1"}},
-  {"display_model_info", {"0", "1"}},
-  {"atomic_clean_policy", {"0", "1"}},
-  {"disable_reuse_memory", {"0", "1"}},
-  {"framework", {"0", "1", "3", "5"}},
-  {"op_debug_level", {"0", "1", "2", "3", "4"}},
-  {"mode", {"0", "1", "3", "5", "6", "30"}},
-  {"core_type", {"AiCore", "VectorCore"}},
-  {"log", {"debug", "info", "warning", "error", "null"}},
-  {"op_compiler_cache_mode", {"enable", "disable", "force"}},
-  {"buffer_optimize", {"l1_optimize", "l2_optimize", "off_optimize"}},
-  {"shape_generalized_build_mode", {"shape_generalized", "shape_precise"}},
-  {"op_select_implmode",
-   {"high_precision", "high_performance", "high_precision_for_all", "high_performance_for_all"}},
-  {"precision_mode",
-   {"force_fp16", "force_fp32", "cube_fp16in_fp32out", "allow_mix_precision", "allow_fp32_to_fp16",
-    "must_keep_origin_dtype", "allow_mix_precision_fp16", "allow_mix_precision_bf16", "allow_fp32_to_bf16"}},
-  {"precision_mode_v2",
-   {"fp16", "origin", "cube_fp16in_fp32out", "mixed_float16", "mixed_bfloat16",
-    "cube_hif8", "mixed_hif8"}},
+    {"sparsity", {"0", "1"}},
+    {"dump_mode", {"0", "1"}},
+    {"virtual_type", {"0", "1"}},
+    {"status_check", {"0", "1"}},
+    {"deterministic", {"0", "1"}},
+    {"external_weight", {"0", "1"}},
+    {"display_model_info", {"0", "1"}},
+    {"atomic_clean_policy", {"0", "1"}},
+    {"disable_reuse_memory", {"0", "1"}},
+    {"framework", {"0", "1", "3", "5"}},
+    {"op_debug_level", {"0", "1", "2", "3", "4"}},
+    {"mode", {"0", "1", "3", "5", "6", "30"}},
+    {"core_type", {"AiCore", "VectorCore"}},
+    {"log", {"debug", "info", "warning", "error", "null"}},
+    {"op_compiler_cache_mode", {"enable", "disable", "force"}},
+    {"buffer_optimize", {"l1_optimize", "l2_optimize", "off_optimize"}},
+    {"shape_generalized_build_mode", {"shape_generalized", "shape_precise"}},
+    {"op_select_implmode",
+     {"high_precision", "high_performance", "high_precision_for_all", "high_performance_for_all"}},
+    {"precision_mode",
+     {"force_fp16", "force_fp32", "cube_fp16in_fp32out", "allow_mix_precision", "allow_fp32_to_fp16",
+      "must_keep_origin_dtype", "allow_mix_precision_fp16", "allow_mix_precision_bf16", "allow_fp32_to_bf16"}},
+    {"precision_mode_v2",
+     {"fp16", "origin", "cube_fp16in_fp32out", "mixed_float16", "mixed_bfloat16", "cube_hif8", "mixed_hif8"}},
 };
 }  // namespace
 namespace flgs {
@@ -165,7 +165,7 @@ std::string CmdFlagInfo::PrintValueRange() {
 void CmdFlagInfo::PrintValueError() {
   if ((flag_name_ == "status_check") || (flag_name_ == "deterministic") || (flag_name_ == "external_weight") ||
       (flag_name_ == "display_model_info") || (flag_name_ == "atomic_clean_policy") || (flag_name_ == "dump_mode") ||
-      (flag_name_ == "disable_reuse_memory")) {
+      (flag_name_ == "disable_reuse_memory") || flag_name_ == "sparsity") {
     ErrorManager::GetInstance().ATCReportErrMessage("E10006", {"value", "parameter"},
                                                     {value_string_, flag_name_});
   } else if (flag_name_ == "log") {

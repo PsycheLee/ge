@@ -55,7 +55,7 @@ struct CompareEdgeLife {
   }
 };
 
-using DiffStreamEdgeLife = std::map<int32_t, std::map<int64_t, std::map<int64_t, std::set<EdgeLife, CompareEdgeLife>>>>;
+using DiffStreamEdgeLife = std::map<int64_t, std::map<int64_t, std::set<EdgeLife, CompareEdgeLife>>>;
 
 enum OpMemoryType { kOutput, kWorkspace, kOutputDesc, kInput };
 
@@ -103,8 +103,7 @@ struct TAttr {
 
 struct NodeTypeIndex {
   NodeTypeIndex(const ge::Node *node, OpMemoryType mem_type, uint32_t index, bool ref_input = false, size_t begin = 0,
-                int32_t thread_scope_id = kInvalidThreadScopeId, int64_t stream_id = kInvalidStreamId,
-                bool is_subgraph_workspace = false,
+                int64_t stream_id = kInvalidStreamId, bool is_subgraph_workspace = false,
                 size_t symbol_end_time = kDefaultLifeTime)
       : node_(node),
         mem_type_(mem_type),
@@ -113,7 +112,6 @@ struct NodeTypeIndex {
         is_subgraph_workspace_(is_subgraph_workspace),
         life_time_begin_(begin),
         symbol_max_life_time_end_(symbol_end_time),
-        thread_scope_id_(thread_scope_id),
         stream_id_(stream_id) {
     if ((node_ != nullptr) && (node_->GetOpDesc() != nullptr)) {
       is_subgraph_out_ = (node_->GetOpDesc()->GetType() == ge::PARTITIONEDCALL) && (mem_type_ == kOutput);
@@ -225,7 +223,6 @@ struct NodeTypeIndex {
   size_t life_time_begin_ = 0;
   size_t life_time_end_ = kDefaultLifeTime;
   size_t symbol_max_life_time_end_ = kDefaultLifeTime;
-  int32_t thread_scope_id_ = kInvalidThreadScopeId;
   int64_t stream_id_ = kInvalidStreamId;
   size_t node_id_ = 0U;
   std::map<int64_t, size_t> diff_stream_life_time_;
@@ -259,7 +256,6 @@ class MemoryBlock {
         memory_type_logic_base_(0),
         need_same_offset_in_batch_(false),
         max_real_size_(0),
-        sub_graph_id_(-1),
         max_block_size_(0),
         window_size_(1U),
         thread_dim_(1U),
@@ -496,7 +492,6 @@ class MemoryBlock {
   std::string batch_label_;
   bool need_same_offset_in_batch_;
   size_t max_real_size_;
-  int32_t sub_graph_id_;
   size_t max_block_size_;
   uint32_t window_size_;
   uint32_t thread_dim_;
@@ -522,15 +517,7 @@ class MemoryBlock {
 };
 
 using StreamIdToBlocks = std::unordered_map<int64_t, std::vector<MemoryBlock *>>;
-using SubGraphIdToStreamBlocks = std::unordered_map<int32_t, StreamIdToBlocks>;
-using MemoryTypeToSubGraphIdBlocks = std::unordered_map<int64_t, SubGraphIdToStreamBlocks>;
-
-struct SubgraphInfo {
-  int32_t sub_graph_id = kInvalidThreadScopeId;
-  size_t sub_graph_max_id = 0U;
-  std::vector<ge::MemoryBlock *> sub_graph_blocks;
-  ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
-};
+using MemoryTypeToSubGraphIdBlocks = std::unordered_map<int64_t, StreamIdToBlocks>;
 
 struct ApplyMemoryParam {
   size_t block_size;           // block_size applied memory block size
@@ -810,8 +797,8 @@ class BlockMemAssigner : public MemAssigner {
   /// @param [in] reusable_memory reusable list
   /// @return void
   /// @author
-  void ReleaseMemorys(SubGraphIdToStreamBlocks &to_releases,
-                      SubGraphIdToStreamBlocks &reusable_memory);
+  void ReleaseMemorys(StreamIdToBlocks &to_releases,
+                      StreamIdToBlocks &reusable_memory);
 
   /// @ingroup GE
   /// @brief Release memory block to reusable list
@@ -849,8 +836,6 @@ class BlockMemAssigner : public MemAssigner {
   /// @author
   void ReuseBlocksByLifeTime();
 
-  void ReuseSubGraphBlocksByLifeTime(std::vector<MemoryBlock *> &memory_blocks);
-
   uint64_t GetWorkSpaceMemoryType(const size_t no_reuse_scope_size, const size_t index, const bool is_p2p_memory,
                                   const bool session_scope_memory, std::vector<bool> &workspace_reuse_flag) const;
 
@@ -870,8 +855,7 @@ class BlockMemAssigner : public MemAssigner {
   void GetDiffStreamEdgeLife(const NodePtr &node, const std::set<int64_t> &exclude_merge_streams);
   void AddInStreamEdge(const ge::OpDesc *const node_desc, const ge::OpDesc *const in_node_desc);
   void InsertStreamOutEdge();
-  void InsertStreamInEdge(const int32_t thread_scope_id, const EdgeLife &new_in_edge,
-                          const int64_t src_stream_id, const int64_t dst_stream_id,
+  void InsertStreamInEdge(const EdgeLife &new_in_edge, const int64_t src_stream_id, const int64_t dst_stream_id,
                           const char *src_name = nullptr, const char *dst_name = nullptr);
       /// @ingroup GE
   /// @brief Cascade memory scenarios to obtain the actual life time begin of continuous input memory
@@ -891,14 +875,10 @@ class BlockMemAssigner : public MemAssigner {
 
   void SetBlockOpMemOffset(const MemoryBlock *const block, int32_t child_block_level, bool &is_fixed_addr_prior) const;
 
-  MemoryBlock *CreateSubGraphBlock(const SubgraphInfo &subgraph_info, const ge::ComputeGraphPtr &compute_graph,
-                                   std::vector<MemoryBlock *> &root_graph_blocks);
-
   void ParseGraphIoAllocMode();
   void ParseIoReuseMemOption();
   Status InitIoReuseFlag();
-  void AddMemoryStat(uint64_t memory_type, size_t real_size, size_t no_align_size, bool is_reuse_memory,
-                     const ge::Node *const node);
+  void AddMemoryStat(uint64_t memory_type, size_t real_size, bool is_reuse_memory);
   void MarkReuseZeroCopyBlockFlag(const NodePtr &n, MemoryBlock *const block, const uint32_t index) const;
 
   void InitDiffStreamSameOutTable();

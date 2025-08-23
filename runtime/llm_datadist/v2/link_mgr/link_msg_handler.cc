@@ -318,6 +318,8 @@ ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_excha
   comm_params.comm_config = comm_config_;
   comm_params.rank_table = rank_table;
   comm_params.mem_handles = comm_mem_manager_->GetAllRegisterMemHandles();
+  auto handles = mem_info_ptr->GetAllRegisterMemHandles();
+  comm_params.mem_handles.insert(comm_params.mem_handles.end(), handles.begin(), handles.end());
   constexpr uint32_t kTimeInSec = 1000;
   auto left_time = timeout % kTimeInSec == 0 ? 0 : 1;
   comm_params.timeout = timeout / kTimeInSec + left_time;

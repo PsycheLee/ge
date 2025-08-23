@@ -58,6 +58,7 @@ class EntityMemInfo {
   explicit EntityMemInfo(bool remote_cache_accessible);
   ~EntityMemInfo();
   ge::Status Initialize();
+  std::vector<void *> GetAllRegisterMemHandles() const;
 
  private:
   friend class CommEntity;

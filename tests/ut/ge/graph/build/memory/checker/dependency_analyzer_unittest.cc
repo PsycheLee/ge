@@ -1575,7 +1575,7 @@ TEST_F(UtestDependencyAnalyzer, NestingSubgraph_KnownSubgraph) {
  *  b能达到partitioned_call，也就是被partitioned_call复用，但是b和c是并行的, 不能被c复用，也就不能被partitioned-call复用
  */
 TEST_F(UtestDependencyAnalyzer, CheckReusable_Success_NoOutputNodeNotBeReused) {
-  auto graph = block_mem_ut::BuildFftsGraphForFftsNetoutputNotReuseFftsData();
+  auto graph = block_mem_ut::BuildGraphForNetoutputNotReuseData();
   graph->TopologicalSorting();
   SetAllNodesDiffStream(graph);
   std::vector<NodeNameIndex> nodes_group0 = {{"data1"}};
@@ -1637,7 +1637,7 @@ TEST_F(UtestDependencyAnalyzer, StreamMergeHasTwoOutDataAnchorButOnlyHasOneOutpu
  *  b能达到partitioned_call，也就是被partitioned_call复用，但是b和c是并行的, 不能被c复用，也就不能被partitioned-call复用
  */
 TEST_F(UtestDependencyAnalyzer, Debug_ReRunInitReachTable) {
-  auto graph = block_mem_ut::BuildFftsGraphForFftsNetoutputNotReuseFftsData();
+  auto graph = block_mem_ut::BuildGraphForNetoutputNotReuseData();
   graph->TopologicalSorting();
 
   SymbolToAnchors symbol_to_anchors;

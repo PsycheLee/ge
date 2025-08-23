@@ -486,6 +486,44 @@ TEST_F(DumpTest, DataDump_dumpinput_opblacklist_success) {
   EXPECT_EQ(data_dumper.DumpInput(inner_dump_info, task), SUCCESS);
 }
 
+TEST_F(DumpTest, DataDump_DataType_ModelInputNode_optypeblacklist_success) {
+  RuntimeParam rts_param;
+  rts_param.mem_size = 1024;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetOmName("test1");
+  data_dumper.SetModelId(2333);
+  data_dumper.dump_properties_.SetDumpMode(std::string("output"));
+  std::map<std::string, ModelOpBlacklist> new_blacklist_map;
+  ModelOpBlacklist model1_bl;
+  model1_bl.dump_opname_blacklist["data"].output_indices = {1};
+  model1_bl.dump_optype_blacklist["data"].output_indices = {0};
+  new_blacklist_map["test1"] = model1_bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(new_blacklist_map);
+
+  Status retStatus;
+  toolkit::aicpu::dump::Task task;
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  auto op_desc = std::make_shared<ge::OpDesc>("data", "data");
+  op_desc->SetStreamId(0);
+  op_desc->SetId(0);
+  op_desc->SetWorkspace({});
+  op_desc->SetWorkspaceBytes({});
+  op_desc->SetInputOffset({100, 200});
+  op_desc->SetOutputOffset({100, 200});
+
+  DataDumper::InnerDumpInfo inner_dump_info;
+  op_desc->AddOutputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);
+  inner_dump_info.op = op_desc;
+  inner_dump_info.is_task = false;
+  inner_dump_info.input_anchor_index = 1;
+  inner_dump_info.output_anchor_index = 0;
+  inner_dump_info.cust_to_relevant_offset_ = {{0, 1}, {1, 2}};
+  retStatus = data_dumper.DumpOutput(inner_dump_info, task);
+  EXPECT_EQ(retStatus, SUCCESS);
+}
+
 TEST_F(DumpTest, DataDump_dump_op_opblacklist_success) {
   DumpOp dump_op;
   DumpProperties dump_properties;

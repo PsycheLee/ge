@@ -49,6 +49,9 @@ class CommMemManager {
   ge::Status UnregisterCacheMem(int64_t cache_id);
   vector<void *> GetAllRegisterMemHandles();
 
+  static ge::Status RegisterMem(void *addr, uint64_t size, HcclMemType type, void *&handle);
+  static ge::Status UnregisterMem(void *handle);
+
  private:
   std::mutex mutex_;
   std::vector<void *> comm_register_mem_handles_;

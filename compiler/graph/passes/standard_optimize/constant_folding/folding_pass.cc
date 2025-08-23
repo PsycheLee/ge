@@ -86,7 +86,7 @@ IndexsToAnchors GetIndexAndPeerInDataAnchors(NodePtr &node) {
   return indexes_to_anchors;
 }
 
-NodePtr AddConstNodeToGraph(GeTensorPtr &tensor, ComputeGraphPtr &graph) {
+NodePtr AddConstNodeToGraph(const NodePtr &origin_node, GeTensorPtr &tensor, ComputeGraphPtr &graph) {
   auto const_desc = OpDescUtils::CreateConstOpZeroCopy(tensor);
   if (const_desc == nullptr) {
     REPORT_CALL_ERROR("E19999", "Create Const op failed");
@@ -96,7 +96,9 @@ NodePtr AddConstNodeToGraph(GeTensorPtr &tensor, ComputeGraphPtr &graph) {
 
   GE_IF_BOOL_EXEC(graph == nullptr, GELOGW("input param graph is null"); return nullptr);
   (void) AttrUtils::SetListStr(const_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::move(std::vector<std::string>()));
-  return graph->AddNodeFront(const_desc);
+  const auto const_nodes = graph->FuseNodeKeepTopo({origin_node}, {const_desc});
+  GE_ASSERT_TRUE(const_nodes.size() == 1U);
+  return const_nodes[0];
 }
 
 NodePtr AddIdentityNodeToGraph(const std::string &name, const GeTensorDesc &tensor, ComputeGraphPtr &graph,
@@ -266,7 +268,7 @@ Status FoldingPass::AddConstNode(const NodePtr &node, IndexsToAnchors indexes_to
       return INTERNAL_ERROR;
     }
 
-    auto const_node = AddConstNodeToGraph(weight, graph);
+    auto const_node = AddConstNodeToGraph(node, weight, graph);
     if (const_node == nullptr) {
       GELOGE(INTERNAL_ERROR, "[Add][ConstNode] To Graph failed, node name:%s, index:%zu.",
              node->GetName().c_str(), index);

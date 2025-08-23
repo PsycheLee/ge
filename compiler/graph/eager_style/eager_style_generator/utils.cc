@@ -1,0 +1,175 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include "utils.h"
+#include "graph/utils/attr_utils.h"
+#include "graph/utils/type_utils.h"
+namespace ge {
+namespace es {
+namespace {
+const char *kNetOutput = "NETOUTPUT";
+const std::string kHeaderGuardNormalPrefix = "AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER";
+std::unordered_map<std::string, TypeInfo> kAvToTypesInfo{
+    {"VT_INT", {false, "VT_INT", "int64_t ", "int64_t "}},
+    {"VT_FLOAT", {false, "VT_FLOAT", "float ", "float "}},
+    {"VT_STRING", {false, "VT_STRING", "const char *", "const char *"}},
+    {"VT_BOOL", {false, "VT_BOOL", "bool ", "bool "}},
+    {"VT_DATA_TYPE", {false, "VT_DATA_TYPE", "ge::DataType ", "ge::DataType "}},
+
+    {"VT_LIST_INT", {true, "VT_LIST_INT", "const int64_t *", "const std::vector<int64_t> &"}},
+    {"VT_LIST_FLOAT", {true, "VT_LIST_FLOAT", "const float *", "const std::vector<float> &"}},
+    {"VT_LIST_BOOL", {true, "VT_LIST_BOOL", "const bool *", "const std::vector<uint8_t> &"}},
+};
+template <typename T>
+struct IsVectorHelper : std::false_type {};
+template <typename T, typename Alloc>
+struct IsVectorHelper<std::vector<T, Alloc>> : std::true_type {};
+
+class DefaultAttrString {
+ public:
+  static std::string GetDefaultValueString(const OpDescPtr &op_desc, const std::string &attr_name,
+                                           const std::string &av_type) {
+    std::unordered_map<std::string, std::function<std::string(const OpDescPtr &, const std::string &)>>
+        av_types_to_default{
+            {"VT_INT", GetInt},  //
+            {"VT_FLOAT", GetFloat},
+            {"VT_STRING", GetStr},
+            {"VT_BOOL", GetBool},
+            {"VT_DATA_TYPE", GetDataType},
+
+            {"VT_LIST_INT", GetListInt},
+            {"VT_LIST_FLOAT", GetListFloat},
+            {"VT_LIST_BOOL", GetListBool},
+        };
+    const auto iter = av_types_to_default.find(av_type);
+    if (iter == av_types_to_default.end()) {
+      throw std::runtime_error("Unsupported attr type: " + av_type);
+    }
+    return iter->second(op_desc, attr_name);
+  }
+
+ private:
+  template <typename T>
+  static std::string ToString(const T &value) {
+    if constexpr (IsVectorHelper<std::decay_t<T>>::value) {
+      std::stringstream ss;
+      ss << "{";
+      bool first = true;
+      for (const auto &v : value) {
+        if (first) {
+          first = false;
+        } else {
+          ss << ", ";
+        }
+        ss << ToString(v);
+      }
+      ss << "}";
+      return ss.str();
+    } else {
+      if constexpr (std::is_same_v<std::decay_t<T>, std::string>) {
+        return "\"" + value + "\"";
+      } else if constexpr (std::is_same_v<std::decay_t<T>, bool>) {
+        return value != 0U ? "true" : "false";
+      } else if constexpr (std::is_same_v<std::decay_t<T>, ge::DataType>) {
+        auto dt_str = TypeUtils::DataTypeToSerialString(value);
+        if (dt_str == "UNDEFINED") {
+          throw std::runtime_error("Unexpected data type: " + std::to_string(static_cast<int>(value)));
+        }
+        return "ge::" + dt_str;
+      } else {
+        return std::to_string(value);
+      }
+    }
+  }
+
+#define GetFunc(AttrUtilType, CppType)                                                           \
+  static std::string Get##AttrUtilType(const OpDescPtr &op_desc, const std::string &attr_name) { \
+    CppType default_value;                                                                       \
+    if (!AttrUtils::Get##AttrUtilType(op_desc, attr_name, default_value)) {                      \
+      throw std::runtime_error("Failed to get default value of attr: " + attr_name);             \
+    }                                                                                            \
+    return ToString(default_value);                                                              \
+  }
+  GetFunc(Int, int64_t);
+  GetFunc(Float, float);
+  GetFunc(Str, std::string);
+  GetFunc(Bool, bool);
+  GetFunc(DataType, ge::DataType);
+  GetFunc(ListInt, std::vector<int64_t>);
+  GetFunc(ListFloat, std::vector<float>);
+  GetFunc(ListBool, std::vector<bool>);
+};
+}  // namespace
+const TypeInfo &GetTypeInfoByAvType(const std::string &av_type) {
+  const auto iter = kAvToTypesInfo.find(av_type);
+  if (iter == kAvToTypesInfo.end()) {
+    throw NotSupportException("Unsupported attr type: " + av_type);
+  }
+  return iter->second;
+}
+std::string GetDefaultValueString(const OpDescPtr &op_desc, const std::string &attr_name, const std::string &av_type) {
+  return DefaultAttrString::GetDefaultValueString(op_desc, attr_name, av_type);
+}
+bool IsOpSkip(const string &op_type) {
+  if (OpTypeUtils::IsDataNode(op_type)) {
+    return true;
+  }
+  if (op_type == kNetOutput) {
+    return true;
+  }
+  return false;
+}
+bool IsOpSupport(const OpDescPtr &op, const char **reason) {
+  for (const auto &out : op->GetIrOutputs()) {
+    if (out.second == kIrOutputDynamic) {
+      *reason = "Does not support op with dynamic output";
+      return false;
+    }
+  }
+  std::unordered_set<std::string> names;
+  for (const auto &ir_in : op->GetIrInputs()) {
+    (void)names.insert(ir_in.first);  // 输入不可能有重名，注册的时候已经保证重名会编译失败
+  }
+  for (const auto &ir_attr : op->GetIrAttrNames()) {
+    if (!names.insert(ir_attr).second) {
+      *reason = "Does not support op with duplicate input/attr names";
+      return false;
+    }
+  }
+  return true;
+}
+void WriteOut(const char *file_path, std::stringstream &ss) {
+  if (file_path == nullptr) {
+    std::cout << "File content: " << std::endl;
+    std::cout << ss.str() << std::endl;
+    std::cout << "=========================================================================" << std::endl;
+  } else {
+    std::cout << "Write to file: " << file_path << std::endl;
+    std::ofstream file(file_path);
+    file << ss.str();
+    file.close();
+  }
+}
+std::string MakeGuardFromString(const string &input, const string &prefix, const string &suffix) {
+  std::string guard = input;
+  for (auto &ch : guard) {
+    if (!(ch >= 'A' && ch <= 'Z') && !(ch >= 'a' && ch <= 'z') && !(ch >= '0' && ch <= '9')) {
+      ch = '_';
+    }
+  }
+  return prefix + guard + suffix;
+}
+std::string MakeGuardFromOp(const string &op_type, const std::string &external_defined_prefix, const string &suffix) {
+  return MakeGuardFromString(op_type, kHeaderGuardNormalPrefix + external_defined_prefix + "_OP_", suffix);
+}
+std::string MakeGuardFromModule(const string &module_name, const std::string &external_defined_prefix,
+                                const string &suffix) {
+  return MakeGuardFromString(module_name, kHeaderGuardNormalPrefix + external_defined_prefix + "_", suffix);
+}
+}  // namespace es
+}  // namespace ge

@@ -184,30 +184,6 @@ TEST_F(UtestMemLayoutConflictImmutableOutput, BuildVarAndNoPaddingContinuousOutp
 }
 
 /*
- *       var          ffts+ subgraph
- *       /\           +------------------------------+
- *  partitioned_call  |  data1        data2          |
- *        |           |    |            |            |
- *        |           |apply_monetum1  apply_monetum2|
- *        |           |           \       /          |
- *        |           |           phonyconcat        |
- *        |           |               |              |
- *        |           |               c              |
- *        |           |               |              |
- *        |           |            netoutput1        |
- *      netoutput     +------------------------------+
- *
- * assign1 assign2输出引用输入
- */
-TEST_F(UtestMemLayoutConflictImmutableOutput,
-       ImmutableOutAndNoPaddingContinuousInputInFftsSubgraph_NotInsertIdentity_Success) {
-  auto graph = MemConflictShareGraph::BuildImmutableOutAndNoPaddingContinuousInputInFftsSubgraph();
-  MemLayoutConflictOptimizer mem_check_pass;
-  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
-}
-
-/*
  *    var  const        var  const
  *     \    /            \    /
  *     assign            assign

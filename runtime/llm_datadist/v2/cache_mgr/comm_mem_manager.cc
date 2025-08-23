@@ -69,6 +69,27 @@ void CommMemManager::Finalize() {
   return;
 }
 
+ge::Status CommMemManager::RegisterMem(void *addr, uint64_t size, HcclMemType type, void *&handle) {
+  HcclMem hccl_mem = {};
+  hccl_mem.type = type;
+  hccl_mem.addr = addr;
+  hccl_mem.size = size;
+  auto ret = HcclAdapter::GetInstance().HcclRegisterGlobalMem(&hccl_mem, &handle);
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclRegisterGlobalMem, ret = %d",
+                         static_cast<int32_t>(ret));
+  GELOGI("Register tmp mem success, addr:%p, size:%lu, type:%d, handle:%p",
+         addr, size, static_cast<int32_t>(type), handle);
+  return ge::SUCCESS;
+}
+
+ge::Status CommMemManager::UnregisterMem(void *handle) {
+  auto ret = HcclAdapter::GetInstance().HcclDeregisterGlobalMem(handle);
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclDeregisterGlobalMem, ret = %d",
+                         static_cast<int32_t>(ret));
+  GELOGI("Unregister tmp mem handle success, handle:%p", handle);
+  return ge::SUCCESS;
+}
+
 ge::Status CommMemManager::RegisterCommMemAddr(void *addr, uint64_t size, HcclMemType type) {
   HcclMem hccl_mem = {};
   hccl_mem.type = type;

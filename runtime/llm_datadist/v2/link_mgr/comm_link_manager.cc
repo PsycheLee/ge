@@ -139,7 +139,6 @@ void CommLinkManager::FreeFlagGuard(PrepareMemArg &req) {
 ge::Status CommLinkManager::PrepareComm(uint64_t comm_id,
                                         EntityCommInfo::CommParams &comm_params,
                                         EntityCommInfoPtr &comm_info_ptr) {
-  comm_params.mem_handles = comm_mem_manager_->GetAllRegisterMemHandles();
   comm_info_ptr = MakeShared<EntityCommInfo>(comm_params);
   GE_CHECK_NOTNULL(comm_info_ptr);
   GE_CHK_STATUS_RET(comm_info_ptr->Initialize(), "Failed to init comm info");
@@ -184,6 +183,12 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
       GE_CHK_STATUS_RET(comm_entity_manager_->CreateEntity(params, entity), "Failed to create entity");
       GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::FAILED, "CreateEntity failed.");
       GELOGI("Success to create comm entity:%s", entity->GetDesc().c_str());
+      auto mem_info_ptr = MakeUnique<EntityMemInfo>(remote_cache_accessible_);
+      GE_CHECK_NOTNULL(mem_info_ptr);
+      GE_CHK_STATUS_RET(mem_info_ptr->Initialize(), "Failed to init mem info");
+      auto handles = mem_info_ptr->GetAllRegisterMemHandles();
+      req.comm_params.mem_handles.insert(req.comm_params.mem_handles.end(), handles.begin(), handles.end());
+      entity->SetEntityMemInfo(mem_info_ptr);
       entity->SetCacheManager(cache_manager_);
       entity->SetContext(rt_context_);
       cluster2entity[iter.first] = entity;
@@ -293,6 +298,7 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
   comm_params.comm_config = config;
   comm_params.rank_table = rank_table;
   comm_params.timeout = kLinkTimeout;
+  comm_params.mem_handles = comm_mem_manager_->GetAllRegisterMemHandles();
   {
     std::lock_guard<std::mutex> map_lock(map_mutex_);
     auto &comm_status = comm_to_status_[comm_id];
