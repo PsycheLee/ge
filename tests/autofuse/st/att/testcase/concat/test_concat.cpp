@@ -20,7 +20,7 @@
 #include "gen_model_info.h"
 #include "ascir_ops.h"
 #include "tiling_code_generator.h"
-#include "att_test_util.h"
+#include "tests/ut/att/utils/graph_construct_utils.h"
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "gen_tiling_impl.h"
 #include "graph/utils/graph_utils.h"
@@ -170,30 +170,20 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   *biasLocal.y.repeats = {A, R, ONE};
   *biasLocal.y.strides = {R, ONE, ZERO};
 
-  CalcMean mean("mean");
+  Concat mean("mean");
   mean.attr.api.unit = ge::ComputeUnit::kUnitVector;
-  mean.x1 = x1Local.y;
-  mean.x2 = x2Local.y;
-  mean.x3 = biasLocal.y;
+  mean.x = {x1Local.y, x2Local.y, biasLocal.y};
   mean.attr.sched.exec_order = exec_order++;
   mean.attr.sched.axis = {a.id, r.id, bl.id};
-  mean.y1.dtype = ge::DT_FLOAT;        // mean
-  *mean.y1.axis = {a.id, r.id, bl.id};
-  *mean.y1.repeats = {A, ONE, ONE};
-  *mean.y1.strides = {ONE, ZERO, ZERO};
-  mean.y2.dtype = ge::DT_FLOAT16;        // x out
-  *mean.y2.axis = {a.id, r.id, bl.id};
-  *mean.y2.repeats = {A, R, ONE};
-  *mean.y2.strides = {R, ONE, ZERO};
-  mean.y3.dtype = ge::DT_FLOAT;        // x fp32
-  *mean.y3.axis = {a.id, r.id, bl.id};
-  *mean.y3.repeats = {A, R, ONE};
-  *mean.y3.strides = {R, ONE, ZERO};
+  mean.y.dtype = ge::DT_FLOAT;        // mean
+  *mean.y.axis = {a.id, r.id, bl.id};
+  *mean.y.repeats = {A, ONE, ONE};
+  *mean.y.strides = {ONE, ZERO, ZERO};
 
   Store x_out("x_out");
   x_out.attr.sched.exec_order = exec_order++;
   x_out.attr.sched.axis = {a.id, r.id, bl.id};
-  x_out.x = mean.y2;
+  x_out.x = mean.y;
   x_out.y.dtype = ge::DT_FLOAT16;
   *x_out.y.axis = {a.id, r.id, bl.id};
   *x_out.y.repeats = {A, R, ONE};
@@ -202,13 +192,13 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   Store mean_out("mean_out");
   mean_out.attr.sched.exec_order = exec_order++;
   mean_out.attr.sched.axis = {a.id, r.id, bl.id};
-  mean_out.x = mean.y1;
+  mean_out.x = mean.y;
   mean_out.y.dtype = ge::DT_FLOAT;
   *mean_out.y.axis = {a.id, r.id, bl.id};
   *mean_out.y.repeats = {A, ONE, ONE};
   *mean_out.y.strides = {ONE, ZERO, ZERO};
 
-  TbufData one("one", graph);
+  Data one("one", graph);
   one.attr.sched.exec_order = exec_order++;
   one.attr.sched.axis = {a.id, r.id, bl.id};
   one.y.dtype = ge::DT_FLOAT;
@@ -216,26 +206,20 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   *one.y.repeats = {ONE, ONE, BL};
   *one.y.strides = {ZERO, ZERO, ONE};
 
-  CalcRstd rstd("rstd");
+  Concat rstd("rstd");
   rstd.attr.api.unit = ge::ComputeUnit::kUnitVector;
   rstd.attr.sched.exec_order = exec_order++;
   rstd.attr.sched.axis = {a.id, r.id, bl.id};
-  rstd.x1 = mean.y3;
-  rstd.x2 = mean.y1;
-  rstd.x3 = one.y;
-  rstd.y1.dtype = ge::DT_FLOAT;      // x-mean
-  *rstd.y1.axis = {a.id, r.id, bl.id};
-  *rstd.y1.repeats = {A, R, ONE};
-  *rstd.y1.strides = {R, ONE, ZERO};
-  rstd.y2.dtype = ge::DT_FLOAT;     // rstd
-  *rstd.y2.axis = {a.id, r.id, bl.id};
-  *rstd.y2.repeats = {A, ONE, ONE};
-  *rstd.y2.strides = {ONE, ZERO, ZERO};
+  rstd.x = {mean.y, mean.y, one.y};
+  rstd.y.dtype = ge::DT_FLOAT;      // x-mean
+  *rstd.y.axis = {a.id, r.id, bl.id};
+  *rstd.y.repeats = {A, R, ONE};
+  *rstd.y.strides = {R, ONE, ZERO};
 
   Store rstd_out("rstd_out");
   rstd_out.attr.sched.exec_order = exec_order++;
   rstd_out.attr.sched.axis = {a.id, r.id, bl.id};
-  rstd_out.x = rstd.y2;
+  rstd_out.x = rstd.y;
   rstd_out.y.dtype = ge::DT_FLOAT;
   *rstd_out.y.axis = {a.id, r.id, bl.id};
   *rstd_out.y.repeats = {A, ONE, ONE};
@@ -275,18 +259,15 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   *gammaLocal.y.repeats = {ONE, R, ONE};
   *gammaLocal.y.strides = {ZERO, ONE, ZERO};
 
-  CalcY y("y");
+  Concat y("y");
   y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id, bl.id};
-  y.x1 = rstd.y1;                 // x-mean
-  y.x2 = betaLocal.y;
-  y.x3 = gammaLocal.y;
-  y.x4 = rstd.y2;                 // rstd
-  y.y1.dtype = ge::DT_FLOAT16;
-  *y.y1.axis = {a.id, r.id, bl.id};
-  *y.y1.repeats = {A, R, ONE};
-  *y.y1.strides = {R, ONE, ZERO};
+  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};                 // x-mean
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {a.id, r.id, bl.id};
+  *y.y.repeats = {A, R, ONE};
+  *y.y.strides = {R, ONE, ZERO};
 
   Concat concat("concat");
   y.attr.api.unit = ge::ComputeUnit::kUnitVector;
@@ -300,7 +281,7 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   Store concat_out("cat_out");
   concat_out.attr.sched.exec_order = exec_order++;
   concat_out.attr.sched.axis = {a.id, r.id, bl.id};
-  concat_out.x = y.y1;
+  concat_out.x = y.y;
   concat_out.y.dtype = ge::DT_FLOAT16;
   *concat_out.y.axis = {a.id, r.id, bl.id};
   *concat_out.y.repeats = {A, R, ONE};
@@ -309,7 +290,7 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   Store y_out("y_out");
   y_out.attr.sched.exec_order = exec_order++;
   y_out.attr.sched.axis = {a.id, r.id, bl.id};
-  y_out.x = y.y1;
+  y_out.x = y.y;
   y_out.y.dtype = ge::DT_FLOAT16;
   *y_out.y.axis = {a.id, r.id, bl.id};
   *y_out.y.repeats = {A, R, ONE};
@@ -426,8 +407,6 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   graph.ApplySplit(mean,aBIO->id, aBII->id);
   mean->attr.sched.loop_axis = aBIO->id;
   mean->outputs[0].attr.vectorized_axis = {aBII->id, r};
-  mean->outputs[1].attr.vectorized_axis = {aBII->id, r};
-  mean->outputs[2].attr.vectorized_axis = {aBII->id, r};
 
   auto x_out = graph.FindNode("x_out");
   graph.ApplySplit(x_out, aBO->id, aBI->id);
@@ -446,7 +425,6 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   graph.ApplySplit(rstd,aBIO->id, aBII->id);
   rstd->attr.sched.loop_axis = aBIO->id;
   rstd->outputs[0].attr.vectorized_axis = {aBII->id, r};
-  rstd->outputs[1].attr.vectorized_axis = {aBII->id, r};
 
   auto rstd_out = graph.FindNode("rstd_out");
   graph.ApplySplit(rstd_out,aBO->id, aBI->id);
@@ -568,26 +546,6 @@ void Concat_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   mean->outputs[0].attr.que.depth = 1;
   mean->outputs[0].attr.que.buf_num = 1;
   mean->outputs[0].attr.opt.ref_tensor = ascir::ID_NONE;
-  mean->outputs[1].attr.mem.tensor_id = tensorID++;
-  mean->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  mean->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  mean->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
-  mean->outputs[1].attr.buf.id = ascir::ID_NONE;
-  mean->outputs[1].attr.que.id = xQue;
-  mean->outputs[1].attr.que.depth = 1;
-  mean->outputs[1].attr.que.buf_num = 1;
-  mean->outputs[1].attr.opt.ref_tensor = ascir::ID_NONE;
-  mean->outputs[2].attr.mem.tensor_id = tensorID++;
-  mean->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  mean->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  mean->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[2].attr.mem.reuse_id = ascir::ID_NONE;
-  mean->outputs[2].attr.buf.id = ascir::ID_NONE;
-  mean->outputs[2].attr.que.id = x32Queue;
-  mean->outputs[2].attr.que.depth = 1;
-  mean->outputs[2].attr.que.buf_num = 1;
-  mean->outputs[2].attr.opt.ref_tensor = ascir::ID_NONE;
 
   auto x_out = graph.FindNode("x_out");
   x_out->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -620,16 +578,6 @@ void Concat_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   rstd->outputs[0].attr.que.depth = 1;
   rstd->outputs[0].attr.que.buf_num = 1;
   rstd->outputs[0].attr.opt.ref_tensor = ascir::ID_NONE;
-  rstd->outputs[1].attr.mem.tensor_id = tensorID++;
-  rstd->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  rstd->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  rstd->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  rstd->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
-  rstd->outputs[1].attr.buf.id = ascir::ID_NONE;
-  rstd->outputs[1].attr.que.id = rstdQue;
-  rstd->outputs[1].attr.que.depth = 1;
-  rstd->outputs[1].attr.que.buf_num = 1;
-  rstd->outputs[1].attr.opt.ref_tensor = ascir::ID_NONE;
 
   auto rstd_out = graph.FindNode("rstd_out");
   rstd_out->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -724,6 +672,8 @@ Status BuildConcatGroupAscendGraphND(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -754,6 +704,8 @@ Status BuildConcatGroupAscendGraphS0S1_Reorder(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -784,6 +736,8 @@ Status BuildConcatGroupAscendGraphS1S0_Reorder(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -812,6 +766,8 @@ Status BuildConcatGroupAscendGraphS0(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0B, *z0bT, *z0b, *z0bt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -839,6 +795,8 @@ Status BuildConcatGroupAscendGraphND2(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -856,6 +814,8 @@ Status BuildVectorFunctionSubgraph(ge::AscGraph &subgraph) {
   auto abs1 = Abs("abs1", load1);
   auto sub1 = Sub("sub1", abs1, abs1);
   auto store1 = Store("store1", sub1);
+  GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                {load1, sub1, store1}, 2));
   auto output1 = Output("output1", store1);
   return ge::SUCCESS;
 }
@@ -869,20 +829,14 @@ Status BuildConcatGroupAscendGraphS0WithVectorFunc(ge::AscGraph &graph) {
   LOOP(*z0B) {
     LOOP(*z0bT) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-      *load1.vectorized_axis = {z0bt->id};
       auto vector_func = ascir_op::VectorFunc("vector_func");
       vector_func.SetAttr("sub_graph_name", "vector_func");
       vector_func.InstanceOutputy(1);
       vector_func.x = {load1};
-      *vector_func.y[0].axis = {z0bT->id, z0bt->id};
-      *(vector_func.y[0].repeats) = {z0bT->size, z0bt->size};
-      *(vector_func.y[0].strides) = {z0bt->size, ge::Symbol(1)};
-      *vector_func.y[0].vectorized_axis = {z0bt->id};
       auto store1 = Store("store1", vector_func.y[0]);
       *store1.axis = {z0bT->id, z0bt->id};
-      *store1.vectorized_axis = {z0bt->id};
-      *(store1.repeats) = {z0bT->size, z0bt->size};
-      *(store1.strides) = {z0bt->size, ge::Symbol(1)};
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0B, *z0bT, *z0b, *z0bt},
+                                                                    {load1, vector_func.y[0], store1}, 2));
       auto output1 = Output("output1", store1);
     }
   }
@@ -919,6 +873,8 @@ Status BuildConcatGroupAscendGraphStatic(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -946,6 +902,8 @@ Status BuildTqueTbufAscendGraph_single_case(ge::AscGraph &graph) {
       auto load2 = Load("load2", data2).TBuf(Position::kPositionVecOut);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -981,6 +939,9 @@ Status BuildTqueTbufAscendGraph_multi_case_g0(ge::AscGraph &graph) {
       auto store2 = Store("store2", load_tbuf0);
       auto store3 = Store("store2", load_tbuf1);
       auto store4 = Store("store2", load_tbuf2);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*ndB, *ndbT, *ndb, *ndbt}, {load_tque0, load_tbuf0, load_tbuf1, load_tbuf2, store1, store2, store3, store4},
+          2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
       auto output3 = Output("output2", store3);
@@ -1021,6 +982,9 @@ Status BuildTqueTbufAscendGraph_multi_case_g1(ge::AscGraph &graph) {
       auto store2 = Store("store2", load_tque1);
       auto store3 = Store("store2", load_tque2);
       auto store4 = Store("store2", load_tbuf0);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*z0B, *z0bT, *z0b, *z0bt}, {load_tque0, load_tque1, load_tque2, load_tbuf0, store1, store2, store3, store4},
+          2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
       auto output3 = Output("output2", store3);
@@ -1053,7 +1017,7 @@ TEST_F(STestGenConcat, tque_tbuf_case0)
   ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_single_case(tque_tbuf_case0), ge::SUCCESS);
   tque_tbuf_case0.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(tque_tbuf_case0);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
 
@@ -1142,8 +1106,8 @@ TEST_F(STestGenConcat, tque_tbuf_case1)
   schedule_group1.impl_graphs.emplace_back(graph_0);
   schedule_group2.impl_graphs.emplace_back(graph_1);
 
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =
       ("int32_t CalcScore(" + kFirstGraphName + "TilingData &tiling_data) { return 1;}").c_str();
@@ -1258,7 +1222,7 @@ ge::Status ConstructConcatTwoTilingCaseS0S1() {
   graph_s0.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_nd);
   schedule_group1.impl_graphs.emplace_back(graph_s0);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
@@ -1347,8 +1311,8 @@ ge::Status ConstructTwoScheduleResultS0S1() {
   graph_s0.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_nd);
   schedule_group2.impl_graphs.emplace_back(graph_s0);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =
@@ -1443,7 +1407,7 @@ TEST_F(STestGenConcat, case_axes_reorder)
   Concat_Normal_AfterScheduler(graph_normal);
   Concat_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1479,7 +1443,7 @@ TEST_F(STestGenConcat, case_axes_reorder_got_static_shape)
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphStatic(graph_static), ge::SUCCESS);
   graph_static.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(graph_static);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
 
@@ -1555,7 +1519,7 @@ TEST_F(STestGenConcat, case_axes_reorder_got_dynamic_shape)
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_dynamic), ge::SUCCESS);
   graph_dynamic.SetTilingKey(0U);
   schedule_group1.impl_graphs.emplace_back(graph_dynamic);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
 
@@ -1635,8 +1599,8 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
   graph_s0.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_nd);
   schedule_group2.impl_graphs.emplace_back(graph_s0);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =
@@ -1709,8 +1673,8 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_search_axis_name)
   graph_s0.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_nd);
   schedule_group2.impl_graphs.emplace_back(graph_s0);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func =
@@ -1922,8 +1886,8 @@ TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
     graph_s0.SetTilingKey(1U);
     schedule_group1.impl_graphs.emplace_back(graph_nd);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
-    UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-    UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
 
     schedule_result1.schedule_groups.emplace_back(schedule_group1);
     schedule_result1.score_func =
@@ -1951,8 +1915,8 @@ TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
     graph_s0.SetTilingKey(3U);
     schedule_group1.impl_graphs.emplace_back(graph_nd);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
-    UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-    UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
 
     schedule_result1.schedule_groups.emplace_back(schedule_group1);
     schedule_result1.score_func =
@@ -2050,7 +2014,7 @@ TEST_F(STestGenConcat, fused_schedule_result_prompt_aligned)
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND2(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(1U);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
-    UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+    GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
     schedule_result2.schedule_groups.emplace_back(schedule_group2);
     schedule_results.emplace_back(schedule_result2);
     fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
@@ -2135,7 +2099,7 @@ TEST_F(STestGenConcat, test_vector_function_parse)
     ascir::AscGraph graph_s0(kFirstGraphName.c_str());
     ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph_s0), ge::SUCCESS);
     graph_s0.SetTilingKey(1U);
-    UpdateGraphVectorizedStirde(graph_s0);
+    GraphConstructUtils::UpdateGraphVectorizedStride(graph_s0);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
     schedule_result2.schedule_groups.emplace_back(schedule_group2);
     schedule_results.emplace_back(schedule_result2);

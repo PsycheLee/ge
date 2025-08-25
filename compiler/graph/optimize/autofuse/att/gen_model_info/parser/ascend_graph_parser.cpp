@@ -444,8 +444,8 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
   for (auto &axis_id : tensor_attr.vectorized_axis) {
     // vectorized轴必须要在tensor轴中，不在需要报错。
     auto axis_index_iter = axis_id_to_index.find(axis_id);
-    GE_ASSERT_TRUE(vec_cur_idx < tensor_attr.vectorized_strides.size(), "%s(%s) vec_cur_idx %d is over limit",
-                   tensor->name.c_str(), tensor->node_type.c_str(), vec_cur_idx);
+    GE_ASSERT_TRUE(vec_cur_idx < tensor_attr.vectorized_strides.size(), "%s(%s) vec_cur_idx %d is over limit size %zu",
+                   tensor->name.c_str(), tensor->node_type.c_str(), vec_cur_idx, tensor_attr.vectorized_strides.size());
     GE_ASSERT_TRUE(axis_index_iter != axis_id_to_index.end(),
                    "Vectorized axis[%ld] not in tensor axis, tensor info is %s.", axis_id, tensor->ToString().c_str());
     auto axis_index = axis_index_iter->second;

@@ -272,9 +272,10 @@ bool EquivalentGraphRecognizer::IsTensorViewEquivalent(const ge::AscTensorAttr &
 
 bool EquivalentGraphRecognizer::IsAscTensorEquivalent(const ge::AscTensorAttr &tensor1,
                                                       const ge::AscTensorAttr &tensor2) {
-  if (tensor1.dtype != tensor2.dtype) {
-    GELOGD("Tensor has different dtype [%d vs %d]", tensor1.dtype.operator ge::DataType(),
-           tensor2.dtype.operator ge::DataType());
+  if ((tensor1.axis.size() != tensor2.axis.size()) || (tensor1.dtype != tensor2.dtype)) {
+    GELOGD("Tensor has different dtype [%d vs %d] or different axis size [%zu vs %zu]",
+           tensor1.dtype.operator ge::DataType(), tensor2.dtype.operator ge::DataType(), tensor1.axis.size(),
+           tensor2.axis.size());
     return false;
   }
   for (size_t i = 0; i < tensor1.axis.size(); ++i) {

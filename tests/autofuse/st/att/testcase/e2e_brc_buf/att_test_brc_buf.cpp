@@ -3,7 +3,7 @@
 #include "gen_tiling_impl.h"
 #include "tiling_code_generator.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "att_test_util.h"
+#include "graph_construct_utils.h"
 
 using namespace att;
 using namespace ge::ascir_op;
@@ -521,7 +521,7 @@ TEST_F(TestBrcBuf, case_01) {
   BrcBufAfterScheduler2(graph2);
   BrcBufAfterQueBufAlloc2(graph2);
   graphs.emplace_back(graph2);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";

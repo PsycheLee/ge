@@ -13,15 +13,12 @@
  * See the License for the specific language governing permissions and limitations under the License.
  */
 #include <gtest/gtest.h>
-#include <fstream>
-#include <sstream>
-#include <iostream>
 #include <string>
 #include "util/duration.h"
 #include "gen_model_info/test_fa_ascir_graph.h"
 #include "gen_tiling_impl.h"
 #include "base/att_const_values.h"
-#include "att_test_util.h"
+#include "graph_construct_utils.h"
 
 namespace att {
 class DurationUnitTest : public testing::Test {
@@ -39,7 +36,7 @@ TEST_F(DurationUnitTest, Ok) {
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
   options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
@@ -58,7 +55,7 @@ TEST_F(DurationUnitTest, with_tiling_ctx) {
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
   options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");

@@ -25,7 +25,7 @@
 #include "expr_gen/arg_list_manager.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascir_ops.h"
-#include "att_test_util.h"
+#include "graph_construct_utils.h"
 
 namespace ge {
 namespace ascir {
@@ -43,20 +43,14 @@ Status BuildEqAscendGraphND(ge::AscGraph &graph) {
   LOOP(*z0TB) {
     LOOP(*z0T) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-      *load1.vectorized_axis = {z0t->id, z2.id, z3.id};
       auto eq = Eq("eq", load1, load1);
-      *eq.vectorized_axis = {z0t->id, z2.id, z3.id};
-      auto store1 = Store("store1", load1);
+      auto store1 = Store("store1", eq);
+      GE_ASSERT_SUCCESS(
+          att::GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, *z0T, *z0t, z2, z3}, {load1, eq, store1}, 2));
       auto output1 = Output("output1", store1);
     }
   }
-  auto eq = graph.FindNode("eq");
-  GE_ASSERT_NOTNULL(eq);
-  UpdateGraphVectorizedStirde(graph);
-  eq->outputs[0].attr.vectorized_strides.resize(3);
-  eq->outputs[0].attr.vectorized_strides[0] = ge::Symbol(32);
-  eq->outputs[0].attr.vectorized_strides[1] = ge::Symbol(16);
-  eq->outputs[0].attr.vectorized_strides[2] = ge::Symbol(1);
+  att::GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   return ge::SUCCESS;
 }
 
@@ -83,7 +77,6 @@ Status BuildConcatGroupAscendGraphS0WithVectorFunc(ge::AscGraph &graph) {
   LOOP(*z0B) {
     LOOP(*z0bT) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-      *load1.vectorized_axis = {z0bt->id};
       auto vector_func = ascir_op::VectorFunc("vector_func");
       vector_func.SetAttr("sub_graph_name", "vector_func");
       vector_func.InstanceOutputy(1);
@@ -93,10 +86,7 @@ Status BuildConcatGroupAscendGraphS0WithVectorFunc(ge::AscGraph &graph) {
       *(vector_func.y[0].strides) = {z0bt->size, ge::Symbol(1)};
       *vector_func.y[0].vectorized_axis = {z0bt->id};
       auto store1 = Store("store1", vector_func.y[0]);
-      *store1.axis = {z0bT->id, z0bt->id};
-      *store1.vectorized_axis = {z0bt->id};
-      *(store1.repeats) = {z0bT->size, z0bt->size};
-      *(store1.strides) = {z0bt->size, ge::Symbol(1)};
+      GE_ASSERT_SUCCESS(att::GraphConstructUtils::UpdateOutputTensorAxes({*z0B, *z0bT, *z0bt}, {load1, store1}, 1));
       auto output1 = Output("output1", store1);
     }
   }
@@ -140,7 +130,7 @@ TEST_F(TestPipePerfExpr, case0)
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
 
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
@@ -193,7 +183,7 @@ TEST_F(TestPipePerfExpr, case1)
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
 
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
@@ -466,7 +456,7 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop_with_vf)
   dlog_setlevel(GE, 0, 1);
   ge::AscGraph graph("graph");
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph), ge::SUCCESS);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   TuningSpacePtr ts = std::make_shared<TuningSpace>();
   ASSERT_NE(ts, nullptr);
   att::AscendGraphParser ascend_graph_parser(ts);

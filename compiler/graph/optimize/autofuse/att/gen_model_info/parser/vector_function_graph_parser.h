@@ -27,7 +27,7 @@ class VectorFunctionGraphParser {
       : asc_node_(asc_node), graph_(graph) {}
   ~VectorFunctionGraphParser() = default;
   ge::Status Parse();
-  std::vector<NodeInfo> &GetNodesInfos() { return nodes_infos_; }
+  [[nodiscard]] const std::vector<NodeInfo> &GetNodesInfos() const { return nodes_infos_; }
 
  private:
   ge::Status ParseNodeInfos(NodeInfo &node_info);

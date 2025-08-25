@@ -25,7 +25,7 @@
 #include "utils/gen_exec_tiling_utils.h"
 #include "user_input_parser.h"
 #include "common/checker.h"
-#include "att_test_util.h"
+#include "../utils/graph_construct_utils.h"
 using namespace att;
 namespace {
 constexpr int32_t kMaxArgsSize = 5;
@@ -148,7 +148,7 @@ int main(int32_t argc, char *argv[]) {
       size++;
     }
   }
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
   GE_ASSERT_TRUE(size != 0,
                  "Please implement the Ascend graph construction first, then proceed with the gen code compilation.");
   // gen tiling code

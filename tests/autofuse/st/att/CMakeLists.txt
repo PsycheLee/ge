@@ -15,33 +15,34 @@ add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_compile_definitions(ST_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
 
 file(GLOB SOURCES
-testcase/matmul/*.cpp
-testcase/ffn/*.cpp
-testcase/dtree/*.cpp
-testcase/att_st_test/att_test.cpp
-testcase/test_expr/*.cpp
-testcase/dtree/*.cpp
-testcase/solver_pass_gen/axes_reorder_solver_gen/*.cpp
-testcase/solver_pass_gen/general_solver_gen/*.cpp
-testcase/solver_pass_gen/l2_solver_gen/*.cpp
-testcase/solver_pass_gen/l0_solver_gen/*.cpp
-testcase/solver_pass/l0_solver/*.cpp
-testcase/solver_pass/l2_solver/*.cpp
-testcase/solver_pass/general_solver/*.cpp
-testcase/solver_pass_manager/*.cpp
-testcase/select_model/*.cpp
-testcase/stub/*.cpp
-testcase/utils_test/*.cpp
-testcase/gen_model_info/*.cpp
-testcase/gen_model_info/api_tiling_gen/*.cpp
-testcase/gen_model_info/api_tiling_gen/api/*.cpp
-testcase/test_log/*.cpp
-testcase/add_layer_norm/test_add_layer_norm.cpp
-testcase/add_layer_norm/add_layer_norm.cpp
-testcase/concat/*.cpp
-testcase/e2e_st_test/*.cpp
-testcase/profiler_e2e/*.cpp
-testcase/e2e_brc_buf/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/matmul/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/ffn/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/dtree/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/att_st_test/att_test.cpp
+        ${TOP_DIR}/tests/st/att/testcase/test_expr/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/dtree/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/solver_pass_gen/axes_reorder_solver_gen/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/solver_pass_gen/l0_solver_gen/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/solver_pass/l0_solver/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/solver_pass/l2_solver/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/solver_pass/general_solver/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/solver_pass_manager/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/select_model/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/stub/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/utils_test/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/gen_model_info/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/gen_model_info/api_tiling_gen/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/gen_model_info/api_tiling_gen/api/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/test_log/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/add_layer_norm/test_add_layer_norm.cpp
+        ${TOP_DIR}/tests/st/att/testcase/add_layer_norm/add_layer_norm.cpp
+        ${TOP_DIR}/tests/st/att/testcase/concat/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/e2e_st_test/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/profiler_e2e/*.cpp
+        ${TOP_DIR}/tests/st/att/testcase/e2e_brc_buf/*.cpp
+        ${TOP_DIR}/tests/st/att/utils/*.cpp
 )
 
 file(GLOB DEPENDS
@@ -51,15 +52,16 @@ file(GLOB DEPENDS
 add_executable(att_st
         ${DEPENDS}
         ${SOURCES}
-        testcase/lib/transpose/confusion_transpose_tilingdata.h
-        testcase/kernel_tiling/kernel_tiling.h
+        ${TOP_DIR}/tests/st/att/testcase/lib/transpose/confusion_transpose_tilingdata.h
+        ${TOP_DIR}/tests/st/att/testcase/kernel_tiling/kernel_tiling.h
 )
 target_link_directories(att_st PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 target_include_directories(att_st PRIVATE
-        testcase
+        ${TOP_DIR}/tests/st/att/testcase
         ${TOP_DIR}
         ${TOP_DIR}/common
         ${TOP_DIR}/base
+        ${TOP_DIR}/tests/st/att/utils
         ${ATT_DIR}/dtree
         ${ATT_DIR}/util
         ${ATT_DIR}/common_utils
@@ -70,8 +72,7 @@ target_include_directories(att_st PRIVATE
         ${ATT_DIR}/sample/depends/fake
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
-        ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
-        ${TOP_DIR}/tests/ut/att/testcase
+        ${CMAKE_BINARY_DIR}/ascir_builtin_ops/ascir_ops.h
 )
 
 target_compile_options(att_st PRIVATE
@@ -101,7 +102,6 @@ target_link_libraries(att_st
         slog
         aihac_ir
         aihac_symbolizer
-        ascir_custom_ops_headers
         ascir_ops_headers
         aihac_ir_register
         register
@@ -115,4 +115,4 @@ target_link_libraries(att_st
         json
         ascend_protobuf
         )
-add_dependencies(att_st ascir_custom_ops)
+add_dependencies(att_st ascir_builtin_ops)

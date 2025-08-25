@@ -72,7 +72,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   *key.y.repeats = {B, N, G, ONE, S2, D, ONE};
   *key.y.strides = {N*S1*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
 
-  MatMul bmm1("bmm1");
+  Add bmm1("bmm1");
   bmm1.x1 = query.y;
   bmm1.x2 = key.y;
   bmm1.attr.sched.exec_order = exec_order++;
@@ -130,7 +130,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   scaleValue.attr.sched.exec_order = exec_order++;
   scaleValue.y.dtype = ge::DT_FLOAT;
 
-  ge::ascir_op::Muls mul1("mul1");
+  ge::ascir_op::Add mul1("mul1");
   mul1.x1 = add1.y;
   mul1.x2 = scaleValue.y;
   mul1.attr.sched.exec_order = exec_order++;
@@ -166,7 +166,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   *select.y.repeats = vec1ResRepeat;
   *select.y.strides = vec1ResStride;
 
-  TbufData softmaxExp("softmaxExp", graph);
+  Data softmaxExp("softmaxExp", graph);
   softmaxExp.attr.sched.exec_order = exec_order++;
   softmaxExp.attr.sched.axis = bmm1ResAxis;
   softmaxExp.y.dtype = ge::DT_FLOAT;
@@ -174,7 +174,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   *softmaxExp.y.repeats = reduceResRepeat;
   *softmaxExp.y.strides = reduceResStride;
 
-  TbufData softmaxApiTmpBuf("softmaxApiTmpBuf", graph);
+  Data softmaxApiTmpBuf("softmaxApiTmpBuf", graph);
   softmaxApiTmpBuf.attr.sched.exec_order = exec_order++;
   softmaxApiTmpBuf.attr.sched.axis = bmm1ResAxis;
   softmaxApiTmpBuf.y.dtype = ge::DT_FLOAT;
@@ -232,7 +232,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   *loadDropMask.y.repeats = vec1ResRepeat;
   *loadDropMask.y.strides = vec1ResStride;
 
-  Dropout dropout("dropout");
+  Add dropout("dropout");
   dropout.x1 = flashSoftmax.y1;
   dropout.x2 = loadDropMask.y;
   dropout.attr.sched.exec_order = exec_order++;
@@ -268,7 +268,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   *value.y.repeats = {B, N, G, ONE, S2, D, ONE};
   *value.y.strides = {N*S2*D, S2*D, S2*D, ZERO, D, ONE, ZERO};
 
-  MatMul bmm2("bmm2");
+  Add bmm2("bmm2");
   bmm2.x1 = storeVec1Res.y;
   bmm2.x2 = value.y;
   bmm2.attr.sched.exec_order = exec_order++;
@@ -287,9 +287,10 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   *load2.y.repeats = vec2ResRepeat;
   *load2.y.strides = vec2ResStride;
 
-  Workspace addResOut("addResOut", graph);
+  Workspace addResOut("addResOut");
   addResOut.attr.sched.exec_order = exec_order++;
   addResOut.attr.sched.axis = bmm2ResAxis;
+  addResOut.x = load2.y;
   addResOut.y.dtype = ge::DT_FLOAT;
   *addResOut.y.axis = bmm2ResAxis;
   *addResOut.y.repeats = vec2ResRepeat;

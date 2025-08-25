@@ -22,7 +22,7 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "gen_tiling_impl.h"
-#include "att_test_util.h"
+#include "graph_construct_utils.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -141,29 +141,19 @@ void Add_Layer_Norm_Normal_BeforeAutofuseConstInput(ascir::HintGraph &graph) {
   *biasLocal.y.repeats = {A, R, ONE};
   *biasLocal.y.strides = {R, ONE, ZERO};
 
-  CalcMean mean("mean");
-  mean.x1 = x1Local.y;
-  mean.x2 = x2Local.y;
-  mean.x3 = biasLocal.y;
+  Concat mean("mean");
+  mean.x = {x1Local.y, x2Local.y, biasLocal.y};
   mean.attr.sched.exec_order = exec_order++;
   mean.attr.sched.axis = {a.id, r.id, bl.id};
-  mean.y1.dtype = ge::DT_FLOAT;        // mean
-  *mean.y1.axis = {a.id, r.id, bl.id};
-  *mean.y1.repeats = {A, ONE, ONE};
-  *mean.y1.strides = {ONE, ZERO, ZERO};
-  mean.y2.dtype = ge::DT_FLOAT16;        // x out
-  *mean.y2.axis = {a.id, r.id, bl.id};
-  *mean.y2.repeats = {A, R, ONE};
-  *mean.y2.strides = {R, ONE, ZERO};
-  mean.y3.dtype = ge::DT_FLOAT;        // x fp32
-  *mean.y3.axis = {a.id, r.id, bl.id};
-  *mean.y3.repeats = {A, R, ONE};
-  *mean.y3.strides = {R, ONE, ZERO};
+  mean.y.dtype = ge::DT_FLOAT;        // x fp32
+  *mean.y.axis = {a.id, r.id, bl.id};
+  *mean.y.repeats = {A, R, ONE};
+  *mean.y.strides = {R, ONE, ZERO};
 
   Store x_out("x_out");
   x_out.attr.sched.exec_order = exec_order++;
   x_out.attr.sched.axis = {a.id, r.id, bl.id};
-  x_out.x = mean.y2;
+  x_out.x = mean.y;
   x_out.y.dtype = ge::DT_FLOAT16;
   *x_out.y.axis = {a.id, r.id, bl.id};
   *x_out.y.repeats = {A, R, ONE};
@@ -172,13 +162,13 @@ void Add_Layer_Norm_Normal_BeforeAutofuseConstInput(ascir::HintGraph &graph) {
   Store mean_out("mean_out");
   mean_out.attr.sched.exec_order = exec_order++;
   mean_out.attr.sched.axis = {a.id, r.id, bl.id};
-  mean_out.x = mean.y1;
+  mean_out.x = mean.y;
   mean_out.y.dtype = ge::DT_FLOAT;
   *mean_out.y.axis = {a.id, r.id, bl.id};
   *mean_out.y.repeats = {A, ONE, ONE};
   *mean_out.y.strides = {ONE, ZERO, ZERO};
 
-  TbufData one("one", graph);
+  Data one("one", graph);
   one.attr.sched.exec_order = exec_order++;
   one.attr.sched.axis = {a.id, r.id, bl.id};
   one.y.dtype = ge::DT_FLOAT;
@@ -186,25 +176,19 @@ void Add_Layer_Norm_Normal_BeforeAutofuseConstInput(ascir::HintGraph &graph) {
   *one.y.repeats = {ONE, ONE, BL};
   *one.y.strides = {ZERO, ZERO, ONE};
 
-  CalcRstd rstd("rstd");
+  Concat rstd("rstd");
   rstd.attr.sched.exec_order = exec_order++;
   rstd.attr.sched.axis = {a.id, r.id, bl.id};
-  rstd.x1 = mean.y3;
-  rstd.x2 = mean.y1;
-  rstd.x3 = one.y;
-  rstd.y1.dtype = ge::DT_FLOAT;      // x-mean
-  *rstd.y1.axis = {a.id, r.id, bl.id};
-  *rstd.y1.repeats = {A, R, ONE};
-  *rstd.y1.strides = {R, ONE, ZERO};
-  rstd.y2.dtype = ge::DT_FLOAT;     // rstd
-  *rstd.y2.axis = {a.id, r.id, bl.id};
-  *rstd.y2.repeats = {A, ONE, ONE};
-  *rstd.y2.strides = {ONE, ZERO, ZERO};
+  rstd.x = {mean.y, mean.y, one.y};
+  rstd.y.dtype = ge::DT_FLOAT;      // x-mean
+  *rstd.y.axis = {a.id, r.id, bl.id};
+  *rstd.y.repeats = {A, R, ONE};
+  *rstd.y.strides = {R, ONE, ZERO};
 
   Store rstd_out("rstd_out");
   rstd_out.attr.sched.exec_order = exec_order++;
   rstd_out.attr.sched.axis = {a.id, r.id, bl.id};
-  rstd_out.x = rstd.y2;
+  rstd_out.x = rstd.y;
   rstd_out.y.dtype = ge::DT_FLOAT;
   *rstd_out.y.axis = {a.id, r.id, bl.id};
   *rstd_out.y.repeats = {A, ONE, ONE};
@@ -244,23 +228,20 @@ void Add_Layer_Norm_Normal_BeforeAutofuseConstInput(ascir::HintGraph &graph) {
   *gammaLocal.y.repeats = {ONE, R, ONE};
   *gammaLocal.y.strides = {ZERO, ONE, ZERO};
 
-  CalcY y("y");
+  Concat y("y");
   y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id, bl.id};
-  y.x1 = rstd.y1;                 // x-mean
-  y.x2 = betaLocal.y;
-  y.x3 = gammaLocal.y;
-  y.x4 = rstd.y2;                 // rstd
-  y.y1.dtype = ge::DT_FLOAT16;
-  *y.y1.axis = {a.id, r.id, bl.id};
-  *y.y1.repeats = {A, R, ONE};
-  *y.y1.strides = {R, ONE, ZERO};
+  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};                 // x-mean
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {a.id, r.id, bl.id};
+  *y.y.repeats = {A, R, ONE};
+  *y.y.strides = {R, ONE, ZERO};
 
   Store y_out("y_out");
   y_out.attr.sched.exec_order = exec_order++;
   y_out.attr.sched.axis = {a.id, r.id, bl.id};
-  y_out.x = y.y1;
+  y_out.x = y.y;
   y_out.y.dtype = ge::DT_FLOAT16;
   *y_out.y.axis = {a.id, r.id, bl.id};
   *y_out.y.repeats = {A, R, ONE};
@@ -372,29 +353,19 @@ void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph, const std::st
   *biasLocal.y.repeats = {A, R, ONE};
   *biasLocal.y.strides = {R, ONE, ZERO};
 
-  CalcMean mean("mean");
-  mean.x1 = x1Local.y;
-  mean.x2 = x2Local.y;
-  mean.x3 = biasLocal.y;
+  Concat mean("mean");
+  mean.x = {x1Local.y, x2Local.y, biasLocal.y};
   mean.attr.sched.exec_order = exec_order++;
   mean.attr.sched.axis = {a.id, r.id, bl.id};
-  mean.y1.dtype = ge::DT_FLOAT;        // mean
-  *mean.y1.axis = {a.id, r.id, bl.id};
-  *mean.y1.repeats = {A, ONE, ONE};
-  *mean.y1.strides = {ONE, ZERO, ZERO};
-  mean.y2.dtype = ge::DT_FLOAT16;        // x out
-  *mean.y2.axis = {a.id, r.id, bl.id};
-  *mean.y2.repeats = {A, R, ONE};
-  *mean.y2.strides = {R, ONE, ZERO};
-  mean.y3.dtype = ge::DT_FLOAT;        // x fp32
-  *mean.y3.axis = {a.id, r.id, bl.id};
-  *mean.y3.repeats = {A, R, ONE};
-  *mean.y3.strides = {R, ONE, ZERO};
+  mean.y.dtype = ge::DT_FLOAT;        // mean
+  *mean.y.axis = {a.id, r.id, bl.id};
+  *mean.y.repeats = {A, ONE, ONE};
+  *mean.y.strides = {ONE, ZERO, ZERO};
 
   Store x_out("x_out");
   x_out.attr.sched.exec_order = exec_order++;
   x_out.attr.sched.axis = {a.id, r.id, bl.id};
-  x_out.x = mean.y2;
+  x_out.x = mean.y;
   x_out.y.dtype = ge::DT_FLOAT16;
   *x_out.y.axis = {a.id, r.id, bl.id};
   *x_out.y.repeats = {A, R, ONE};
@@ -403,13 +374,13 @@ void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph, const std::st
   Store mean_out("mean_out");
   mean_out.attr.sched.exec_order = exec_order++;
   mean_out.attr.sched.axis = {a.id, r.id, bl.id};
-  mean_out.x = mean.y1;
+  mean_out.x = mean.y;
   mean_out.y.dtype = ge::DT_FLOAT;
   *mean_out.y.axis = {a.id, r.id, bl.id};
   *mean_out.y.repeats = {A, ONE, ONE};
   *mean_out.y.strides = {ONE, ZERO, ZERO};
 
-  TbufData one("one", graph);
+  Data one("one", graph);
   one.attr.sched.exec_order = exec_order++;
   one.attr.sched.axis = {a.id, r.id, bl.id};
   one.y.dtype = ge::DT_FLOAT;
@@ -417,25 +388,19 @@ void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph, const std::st
   *one.y.repeats = {ONE, ONE, BL};
   *one.y.strides = {ZERO, ZERO, ONE};
 
-  CalcRstd rstd("rstd");
+  Concat rstd("rstd");
   rstd.attr.sched.exec_order = exec_order++;
   rstd.attr.sched.axis = {a.id, r.id, bl.id};
-  rstd.x1 = mean.y3;
-  rstd.x2 = mean.y1;
-  rstd.x3 = one.y;
-  rstd.y1.dtype = ge::DT_FLOAT;      // x-mean
-  *rstd.y1.axis = {a.id, r.id, bl.id};
-  *rstd.y1.repeats = {A, R, ONE};
-  *rstd.y1.strides = {R, ONE, ZERO};
-  rstd.y2.dtype = ge::DT_FLOAT;     // rstd
-  *rstd.y2.axis = {a.id, r.id, bl.id};
-  *rstd.y2.repeats = {A, ONE, ONE};
-  *rstd.y2.strides = {ONE, ZERO, ZERO};
+  rstd.x = {mean.y, mean.y, one.y};
+  rstd.y.dtype = ge::DT_FLOAT;      // x-mean
+  *rstd.y.axis = {a.id, r.id, bl.id};
+  *rstd.y.repeats = {A, R, ONE};
+  *rstd.y.strides = {R, ONE, ZERO};
 
   Store rstd_out("rstd_out");
   rstd_out.attr.sched.exec_order = exec_order++;
   rstd_out.attr.sched.axis = {a.id, r.id, bl.id};
-  rstd_out.x = rstd.y2;
+  rstd_out.x = rstd.y;
   rstd_out.y.dtype = ge::DT_FLOAT;
   *rstd_out.y.axis = {a.id, r.id, bl.id};
   *rstd_out.y.repeats = {A, ONE, ONE};
@@ -475,23 +440,20 @@ void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph, const std::st
   *gammaLocal.y.repeats = {ONE, R, ONE};
   *gammaLocal.y.strides = {ZERO, ONE, ZERO};
 
-  CalcY y("y");
+  Concat y("y");
   y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id, bl.id};
-  y.x1 = rstd.y1;                 // x-mean
-  y.x2 = betaLocal.y;
-  y.x3 = gammaLocal.y;
-  y.x4 = rstd.y2;                 // rstd
-  y.y1.dtype = ge::DT_FLOAT16;
-  *y.y1.axis = {a.id, r.id, bl.id};
-  *y.y1.repeats = {A, R, ONE};
-  *y.y1.strides = {R, ONE, ZERO};
+  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};                 // x-mean, beta, gamma, rstd
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {a.id, r.id, bl.id};
+  *y.y.repeats = {A, R, ONE};
+  *y.y.strides = {R, ONE, ZERO};
 
   Store y_out("y_out");
   y_out.attr.sched.exec_order = exec_order++;
   y_out.attr.sched.axis = {a.id, r.id, bl.id};
-  y_out.x = y.y1;
+  y_out.x = y.y;
   y_out.y.dtype = ge::DT_FLOAT16;
   *y_out.y.axis = {a.id, r.id, bl.id};
   *y_out.y.repeats = {A, R, ONE};
@@ -601,8 +563,6 @@ void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph, const std::st
   graph.ApplySplit(mean,aBIO->id, aBII->id);
   mean->attr.sched.loop_axis = aBIO->id;
   mean->outputs[0].attr.vectorized_axis = {aBII->id, r};
-  mean->outputs[1].attr.vectorized_axis = {aBII->id, r};
-  mean->outputs[2].attr.vectorized_axis = {aBII->id, r};
 
   auto x_out = graph.FindNode("x_out");
   graph.ApplySplit(x_out, aBO->id, aBI->id);
@@ -622,7 +582,6 @@ void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph, const std::st
   graph.ApplySplit(rstd,aBIO->id, aBII->id);
   rstd->attr.sched.loop_axis = aBIO->id;
   rstd->outputs[0].attr.vectorized_axis = {aBII->id, r};
-  rstd->outputs[1].attr.vectorized_axis = {aBII->id, r};
 
   auto rstd_out = graph.FindNode("rstd_out");
   rstd_out->attr.api.unit = ge::ComputeUnit::kUnitVector;
@@ -731,26 +690,6 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   mean->outputs[0].attr.que.depth = 1;
   mean->outputs[0].attr.que.buf_num = 1;
   mean->outputs[0].attr.opt.ref_tensor = ascir::ID_NONE;
-  mean->outputs[1].attr.mem.tensor_id = tensorID++;
-  mean->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  mean->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  mean->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
-  mean->outputs[1].attr.buf.id = ascir::ID_NONE;
-  mean->outputs[1].attr.que.id = xQue;
-  mean->outputs[1].attr.que.depth = 1;
-  mean->outputs[1].attr.que.buf_num = 1;
-  mean->outputs[1].attr.opt.ref_tensor = ascir::ID_NONE;
-  mean->outputs[2].attr.mem.tensor_id = tensorID++;
-  mean->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  mean->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  mean->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[2].attr.mem.reuse_id = ascir::ID_NONE;
-  mean->outputs[2].attr.buf.id = ascir::ID_NONE;
-  mean->outputs[2].attr.que.id = x32Queue;
-  mean->outputs[2].attr.que.depth = 1;
-  mean->outputs[2].attr.que.buf_num = 1;
-  mean->outputs[2].attr.opt.ref_tensor = ascir::ID_NONE;
 
   auto x_out = graph.FindNode("x_out");
   x_out->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -783,16 +722,6 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   rstd->outputs[0].attr.que.depth = 1;
   rstd->outputs[0].attr.que.buf_num = 1;
   rstd->outputs[0].attr.opt.ref_tensor = ascir::ID_NONE;
-  rstd->outputs[1].attr.mem.tensor_id = tensorID++;
-  rstd->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  rstd->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  rstd->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  rstd->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
-  rstd->outputs[1].attr.buf.id = ascir::ID_NONE;
-  rstd->outputs[1].attr.que.id = rstdQue;
-  rstd->outputs[1].attr.que.depth = 1;
-  rstd->outputs[1].attr.que.buf_num = 1;
-  rstd->outputs[1].attr.opt.ref_tensor = ascir::ID_NONE;
 
   auto rstd_out = graph.FindNode("rstd_out");
   rstd_out->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -911,54 +840,39 @@ void Add_Layer_Norm_Slice_BeforeAutofuse(ascir::HintGraph &graph) {
   *biasLocal.y.repeats = {A, R};
   *biasLocal.y.strides = {R, ONE};
 
-  CalcMeanSlice mean("mean");
+  Concat mean("mean");
   mean.attr.api.unit = ge::ComputeUnit::kUnitVector;
-  mean.x1 = x1Local.y;
-  mean.x2 = x2Local.y;
-  mean.x3 = biasLocal.y;
+  mean.x = {x1Local.y, x2Local.y, biasLocal.y};
   mean.attr.sched.exec_order = exec_order++;
   mean.attr.sched.axis = {a.id, r.id};
-  mean.y1.dtype = ge::DT_FLOAT;        // mean
-  *mean.y1.axis = {a.id, r.id};
-  *mean.y1.repeats = {A, ONE};
-  *mean.y1.strides = {ONE, ONE};
-  mean.y2.dtype = ge::DT_FLOAT16;        // x out
-  *mean.y2.axis = {a.id, r.id};
-  *mean.y2.repeats = {A, R};
-  *mean.y2.strides = {R, ONE};
-  mean.y3.dtype = ge::DT_FLOAT;        // x fp32
-  *mean.y3.axis = {a.id, r.id};
-  *mean.y3.repeats = {A, R};
-  *mean.y3.strides = {R, ONE};
+  mean.y.dtype = ge::DT_FLOAT;        // mean
+  *mean.y.axis = {a.id, r.id};
+  *mean.y.repeats = {A, ONE};
+  *mean.y.strides = {ONE, ONE};
 
   Store x_out("x_out");
   x_out.attr.sched.exec_order = exec_order++;
   x_out.attr.sched.axis = {a.id, r.id};
-  x_out.x = mean.y2;
+  x_out.x = mean.y;
   x_out.y.dtype = ge::DT_FLOAT16;
   *x_out.y.axis = {a.id, r.id};
   *x_out.y.repeats = {A, R};
   *x_out.y.strides = {R, ONE};
 
-  CalcRstdSlice rstd("rstd");
+  Concat rstd("rstd");
   rstd.attr.api.unit = ge::ComputeUnit::kUnitVector;
   rstd.attr.sched.exec_order = exec_order++;
   rstd.attr.sched.axis = {a.id, r.id};
-  rstd.x1 = mean.y3;
-  rstd.x2 = mean.y1;
-  rstd.y1.dtype = ge::DT_FLOAT;      // x-mean
-  *rstd.y1.axis = {a.id, r.id};
-  *rstd.y1.repeats = {A, R};
-  *rstd.y1.strides = {R, ONE};
-  rstd.y2.dtype = ge::DT_FLOAT;     // rstd
-  *rstd.y2.axis = {a.id, r.id};
-  *rstd.y2.repeats = {A, ONE};
-  *rstd.y2.strides = {ONE, ONE};
+  rstd.x = {mean.y, mean.y};
+  rstd.y.dtype = ge::DT_FLOAT;      // x-mean
+  *rstd.y.axis = {a.id, r.id};
+  *rstd.y.repeats = {A, R};
+  *rstd.y.strides = {R, ONE};
 
   Store mean_out("mean_out");
   mean_out.attr.sched.exec_order = exec_order++;
   mean_out.attr.sched.axis = {a.id, r.id};
-  mean_out.x = mean.y1;
+  mean_out.x = mean.y;
   mean_out.y.dtype = ge::DT_FLOAT;
   *mean_out.y.axis = {a.id, r.id};
   *mean_out.y.repeats = {A, ONE};
@@ -967,7 +881,7 @@ void Add_Layer_Norm_Slice_BeforeAutofuse(ascir::HintGraph &graph) {
   Store rstd_out("rstd_out");
   rstd_out.attr.sched.exec_order = exec_order++;
   rstd_out.attr.sched.axis = {a.id, r.id};
-  rstd_out.x = rstd.y2;
+  rstd_out.x = rstd.y;
   rstd_out.y.dtype = ge::DT_FLOAT;
   *rstd_out.y.axis = {a.id, r.id};
   *rstd_out.y.repeats = {A, ONE};
@@ -1007,23 +921,20 @@ void Add_Layer_Norm_Slice_BeforeAutofuse(ascir::HintGraph &graph) {
   *gammaLocal.y.repeats = {ONE, R};
   *gammaLocal.y.strides = {ZERO, ONE};
 
-  CalcY y("y");
+  Concat y("y");
   y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id};
-  y.x1 = rstd.y1;                 // x-mean
-  y.x2 = betaLocal.y;
-  y.x3 = gammaLocal.y;
-  y.x4 = rstd.y2;                 // rstd
-  y.y1.dtype = ge::DT_FLOAT16;
-  *y.y1.axis = {a.id, r.id};
-  *y.y1.repeats = {A, R};
-  *y.y1.strides = {R, ONE};
+  y.x = {rstd.y, betaLocal.y, gammaLocal.y, rstd.y};                 // x-mean
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {a.id, r.id};
+  *y.y.repeats = {A, R};
+  *y.y.strides = {R, ONE};
 
   Store y_out("y_out");
   y_out.attr.sched.exec_order = exec_order++;
   y_out.attr.sched.axis = {a.id, r.id};
-  y_out.x = y.y1;
+  y_out.x = y.y;
   y_out.y.dtype = ge::DT_FLOAT16;
   *y_out.y.axis = {a.id, r.id};
   *y_out.y.repeats = {A, R};
@@ -1131,8 +1042,6 @@ void Add_Layer_Norm_Slice_AfterScheduler(ascir::HintGraph &graph) {
   graph.ApplySplit(mean, rO->id, rI->id);
   mean->attr.sched.loop_axis = rO->id;
   mean->outputs[0].attr.vectorized_axis = {rI->id};
-  mean->outputs[1].attr.vectorized_axis = {rI->id};
-  mean->outputs[2].attr.vectorized_axis = {rO->id, rI->id};
 
   auto x_out = graph.FindNode("x_out");
   graph.ApplySplit(x_out,aBO->id, aBI->id);
@@ -1151,7 +1060,6 @@ void Add_Layer_Norm_Slice_AfterScheduler(ascir::HintGraph &graph) {
   graph.ApplySplit(rstd, rO->id, rI->id);
   rstd->attr.sched.loop_axis = rO->id;
   rstd->outputs[0].attr.vectorized_axis = {rO->id, rI->id};
-  rstd->outputs[1].attr.vectorized_axis = {rI->id};
 
   auto rstd_out = graph.FindNode("rstd_out");
   graph.ApplySplit(rstd_out,aBO->id, aBI->id);
@@ -1257,26 +1165,6 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   mean->outputs[0].attr.que.depth = 1;
   mean->outputs[0].attr.que.buf_num = 1;
   mean->outputs[0].attr.opt.ref_tensor = ascir::ID_NONE;
-  mean->outputs[1].attr.mem.tensor_id = tensorID++;
-  mean->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  mean->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  mean->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
-  mean->outputs[1].attr.buf.id = ascir::ID_NONE;
-  mean->outputs[1].attr.que.id = xQue;
-  mean->outputs[1].attr.que.depth = 1;
-  mean->outputs[1].attr.que.buf_num = 1;
-  mean->outputs[1].attr.opt.ref_tensor = ascir::ID_NONE;
-  mean->outputs[2].attr.mem.tensor_id = tensorID++;
-  mean->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  mean->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  mean->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[2].attr.mem.reuse_id = ascir::ID_NONE;
-  mean->outputs[2].attr.buf.id = ascir::ID_NONE;
-  mean->outputs[2].attr.que.id = yQue;
-  mean->outputs[2].attr.que.depth = 1;
-  mean->outputs[2].attr.que.buf_num = 1;
-  mean->outputs[2].attr.opt.ref_tensor = ascir::ID_NONE;
 
   auto x_out = graph.FindNode("x_out");
   x_out->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -1297,16 +1185,6 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   rstd->outputs[0].attr.que.depth = 1;
   rstd->outputs[0].attr.que.buf_num = 1;
   rstd->outputs[0].attr.opt.ref_tensor = ascir::ID_NONE;
-  rstd->outputs[1].attr.mem.tensor_id = tensorID++;
-  rstd->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  rstd->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  rstd->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  rstd->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
-  rstd->outputs[1].attr.buf.id = ascir::ID_NONE;
-  rstd->outputs[1].attr.que.id = rstdQue;
-  rstd->outputs[1].attr.que.depth = 1;
-  rstd->outputs[1].attr.que.buf_num = 1;
-  rstd->outputs[1].attr.opt.ref_tensor = ascir::ID_NONE;
 
   auto rstd_out = graph.FindNode("rstd_out");
   rstd_out->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -1425,34 +1303,20 @@ void Add_Layer_Norm_Welford_BeforeAutofuse(ascir::HintGraph &graph) {
   *biasLocal.y.repeats = {A, R};
   *biasLocal.y.strides = {R, ONE};
 
-  VFWelfordPart1Update part1("part1");
+  Concat part1("part1");
   part1.attr.api.unit = ge::ComputeUnit::kUnitVector;
-  part1.x1 = x1Local.y;
-  part1.x2 = x2Local.y;
-  part1.x3 = biasLocal.y;
+  part1.x = {x1Local.y, x2Local.y, biasLocal.y};
   part1.attr.sched.exec_order = exec_order++;
   part1.attr.sched.axis = {a.id, r.id};
-  part1.y1.dtype = ge::DT_FLOAT16;        // x out
-  *part1.y1.axis = {a.id, r.id};
-  *part1.y1.repeats = {A, R};
-  *part1.y1.strides = {R, ONE};
-  part1.y2.dtype = ge::DT_FLOAT;        // x fp32
-  *part1.y2.axis = {a.id, r.id};
-  *part1.y2.repeats = {A, R};
-  *part1.y2.strides = {R, ONE};
-  part1.y3.dtype = ge::DT_FLOAT;        // m
-  *part1.y3.axis = {a.id, r.id};
-  *part1.y3.repeats = {A, R};
-  *part1.y3.strides = {R, ONE};
-  part1.y4.dtype = ge::DT_FLOAT;        // v
-  *part1.y4.axis = {a.id, r.id};
-  *part1.y4.repeats = {A, R};
-  *part1.y4.strides = {R, ONE};
+  part1.y.dtype = ge::DT_FLOAT16;        // x out
+  *part1.y.axis = {a.id, r.id};
+  *part1.y.repeats = {A, R};
+  *part1.y.strides = {R, ONE};
 
   Store x_out("x_out");
   x_out.attr.sched.exec_order = exec_order++;
   x_out.attr.sched.axis = {a.id, r.id};
-  x_out.x = part1.y1;
+  x_out.x = part1.y;
   x_out.y.dtype = ge::DT_FLOAT16;
   *x_out.y.axis = {a.id, r.id};
   *x_out.y.repeats = {A, R};
@@ -1461,31 +1325,26 @@ void Add_Layer_Norm_Welford_BeforeAutofuse(ascir::HintGraph &graph) {
   Store x_fp32_out("x_fp32_out");
   x_fp32_out.attr.sched.exec_order = exec_order++;
   x_fp32_out.attr.sched.axis = {a.id, r.id};
-  x_fp32_out.x = part1.y2;
+  x_fp32_out.x = part1.y;
   x_fp32_out.y.dtype = ge::DT_FLOAT;
   *x_fp32_out.y.axis = {a.id, r.id};
   *x_fp32_out.y.repeats = {A, R};
   *x_fp32_out.y.strides = {R, ONE};
 
-  VFWelfordPart1Finalize part1Final("part1Final");
+  Concat part1Final("part1Final");
   part1Final.attr.api.unit = ge::ComputeUnit::kUnitVector;
   part1Final.attr.sched.exec_order = exec_order++;
   part1Final.attr.sched.axis = {a.id, r.id};
-  part1Final.x1 = part1.y3;
-  part1Final.x2 = part1.y4;
-  part1Final.y1.dtype = ge::DT_FLOAT;      // mean
-  *part1Final.y1.axis = {a.id, r.id};
-  *part1Final.y1.repeats = {A, ONE};
-  *part1Final.y1.strides = {ONE, ONE};
-  part1Final.y2.dtype = ge::DT_FLOAT;     // rstd
-  *part1Final.y2.axis = {a.id, r.id};
-  *part1Final.y2.repeats = {A, ONE};
-  *part1Final.y2.strides = {ONE, ONE};
+  part1Final.x = {part1.y, part1.y};
+  part1Final.y.dtype = ge::DT_FLOAT;      // mean
+  *part1Final.y.axis = {a.id, r.id};
+  *part1Final.y.repeats = {A, ONE};
+  *part1Final.y.strides = {ONE, ONE};
 
   Store mean_out("mean_out");
   mean_out.attr.sched.exec_order = exec_order++;
   mean_out.attr.sched.axis = {a.id, r.id};
-  mean_out.x = part1Final.y1;
+  mean_out.x = part1Final.y;
   mean_out.y.dtype = ge::DT_FLOAT;
   *mean_out.y.axis = {a.id, r.id};
   *mean_out.y.repeats = {A, ONE};
@@ -1494,7 +1353,7 @@ void Add_Layer_Norm_Welford_BeforeAutofuse(ascir::HintGraph &graph) {
   Store rstd_out("rstd_out");
   rstd_out.attr.sched.exec_order = exec_order++;
   rstd_out.attr.sched.axis = {a.id, r.id};
-  rstd_out.x = part1Final.y2;
+  rstd_out.x = part1Final.y;
   rstd_out.y.dtype = ge::DT_FLOAT;
   *rstd_out.y.axis = {a.id, r.id};
   *rstd_out.y.repeats = {A, ONE};
@@ -1543,22 +1402,20 @@ void Add_Layer_Norm_Welford_BeforeAutofuse(ascir::HintGraph &graph) {
   *gammaLocal.y.repeats = {ONE, R};
   *gammaLocal.y.strides = {ZERO, ONE};
 
-  VFCalcYWelford y("y");
+  Concat y("y");
   y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id};
-  y.x1 = x32.y;                 // x32
-  y.x2 = betaLocal.y;
-  y.x3 = gammaLocal.y;
-  y.y1.dtype = ge::DT_FLOAT16;
-  *y.y1.axis = {a.id, r.id};
-  *y.y1.repeats = {A, R};
-  *y.y1.strides = {R, ONE};
+  y.x = {x32.y, betaLocal.y, gammaLocal.y, x32.y};
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {a.id, r.id};
+  *y.y.repeats = {A, R};
+  *y.y.strides = {R, ONE};
 
   Store y_out("y_out");
   y_out.attr.sched.exec_order = exec_order++;
   y_out.attr.sched.axis = {a.id, r.id};
-  y_out.x = y.y1;
+  y_out.x = y.y;
   y_out.y.dtype = ge::DT_FLOAT16;
   *y_out.y.axis = {a.id, r.id};
   *y_out.y.repeats = {A, R};
@@ -1645,8 +1502,6 @@ void Add_Layer_Norm_Welford_AfterScheduler(ascir::HintGraph &graph) {
   graph.ApplySplit(part1, rO->id, rI->id);
   part1->attr.sched.loop_axis = rO->id;
   part1->outputs[0].attr.vectorized_axis = {rI->id};
-  part1->outputs[1].attr.vectorized_axis = {rI->id};
-  part1->outputs[2].attr.vectorized_axis = {rI->id};
 
   auto x_out = graph.FindNode("x_out");
   graph.ApplySplit(x_out,aBO->id, aBI->id);
@@ -1671,7 +1526,6 @@ void Add_Layer_Norm_Welford_AfterScheduler(ascir::HintGraph &graph) {
   graph.ApplySplit(part1Final, rO->id, rI->id);
   part1Final->attr.sched.loop_axis = rO->id;
   part1Final->outputs[0].attr.vectorized_axis = {rI->id};
-  part1Final->outputs[1].attr.vectorized_axis = {rI->id};
 
   auto rstd_out = graph.FindNode("rstd_out");
   graph.ApplySplit(rstd_out,aBO->id, aBI->id);
@@ -1783,36 +1637,6 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   part1->outputs[0].attr.que.depth = 1;
   part1->outputs[0].attr.que.buf_num = 1;
   part1->outputs[0].attr.opt.ref_tensor = ascir::ID_NONE;
-  part1->outputs[1].attr.mem.tensor_id = tensorID++;
-  part1->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  part1->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  part1->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  part1->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
-  part1->outputs[1].attr.buf.id = ascir::ID_NONE;
-  part1->outputs[1].attr.que.id = x32Que;
-  part1->outputs[1].attr.que.depth = 1;
-  part1->outputs[1].attr.que.buf_num = 1;
-  part1->outputs[1].attr.opt.ref_tensor = ascir::ID_NONE;
-  part1->outputs[2].attr.mem.tensor_id = tensorID++;
-  part1->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  part1->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  part1->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
-  part1->outputs[2].attr.mem.reuse_id = ascir::ID_NONE;
-  part1->outputs[2].attr.buf.id = ascir::ID_NONE;
-  part1->outputs[2].attr.que.id = yQue;
-  part1->outputs[2].attr.que.depth = 1;
-  part1->outputs[2].attr.que.buf_num = 1;
-  part1->outputs[2].attr.opt.ref_tensor = ascir::ID_NONE;
-  part1->outputs[3].attr.mem.tensor_id = tensorID++;
-  part1->outputs[3].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  part1->outputs[3].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  part1->outputs[3].attr.mem.position = ge::Position::kPositionVecOut;
-  part1->outputs[3].attr.mem.reuse_id = ascir::ID_NONE;
-  part1->outputs[3].attr.buf.id = ascir::ID_NONE;
-  part1->outputs[3].attr.que.id = vQue;
-  part1->outputs[3].attr.que.depth = 1;
-  part1->outputs[3].attr.que.buf_num = 1;
-  part1->outputs[3].attr.opt.ref_tensor = ascir::ID_NONE;
 
   auto x_out = graph.FindNode("x_out");
   x_out->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -1833,16 +1657,6 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   part1Final->outputs[0].attr.que.depth = 1;
   part1Final->outputs[0].attr.que.buf_num = 1;
   part1Final->outputs[0].attr.opt.ref_tensor = ascir::ID_NONE;
-  part1Final->outputs[1].attr.mem.tensor_id = tensorID++;
-  part1Final->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  part1Final->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  part1Final->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  part1Final->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
-  part1Final->outputs[1].attr.buf.id = ascir::ID_NONE;
-  part1Final->outputs[1].attr.que.id = rstdQue;
-  part1Final->outputs[1].attr.que.depth = 1;
-  part1Final->outputs[1].attr.que.buf_num = 1;
-  part1Final->outputs[1].attr.opt.ref_tensor = ascir::ID_NONE;
 
   auto mean_out = graph.FindNode("mean_out");
   mean_out->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -1947,7 +1761,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -2004,7 +1818,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -2060,7 +1874,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_replace)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -2105,7 +1919,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_golden)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -2168,9 +1982,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -2314,9 +2128,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_enable_grou
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
@@ -2405,7 +2219,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group1.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1};
@@ -2482,8 +2296,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
   Add_Layer_Norm_Normal_AfterScheduler(graph_slice, "_slice");
   Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_slice);
   schedule_group2.impl_graphs.emplace_back(graph_slice);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
@@ -2575,9 +2389,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
@@ -2661,8 +2475,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
@@ -2759,9 +2573,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -2850,9 +2664,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_second_
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group3);
@@ -2935,9 +2749,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_set_log_debug)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -2995,9 +2809,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
@@ -3079,9 +2893,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_by_env)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -3143,9 +2957,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   schedule_group3.impl_graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(schedule_group1.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group2.impl_graphs);
-  UpdateGraphsVectorizedStirde(schedule_group3.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group1.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group2.impl_graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(schedule_group3.impl_graphs);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
@@ -3205,7 +3019,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
   Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
   Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
   graphs.emplace_back(graph_welford);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";

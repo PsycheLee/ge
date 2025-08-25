@@ -18,7 +18,7 @@
 #include "test_fa_ascir_graph.h"
 #include "parser/ascend_graph_parser.h"
 #include "expr_gen/arg_list_manager.h"
-#include "att_test_util.h"
+#include "graph_construct_utils.h"
 #define private public
 #include "expr_gen/generate_tiling_expr.h"
 #undef private
@@ -41,7 +41,7 @@ class TestGenerateTilingExpr : public ::testing::Test {
     att::FaBeforeAutoFuse(graph);
     att::FaAfterScheduler(graph);
     att::FaAfterQueBufAlloc(graph);
-    UpdateGraphVectorizedStirde(graph);
+    GraphConstructUtils::UpdateGraphVectorizedStride(graph);
 
     EXPECT_NE(tuning_space, nullptr);
     att::AscendGraphParser ascend_graph_parser(tuning_space);

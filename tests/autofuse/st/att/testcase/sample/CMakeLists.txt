@@ -90,6 +90,7 @@ file(GLOB SAMPLE_PROJECT_COMMON_SOURCE
 file(GLOB SAMPLE_PROJECT_CODE_GEN_SOURCES
         ${SAMPLE_PROJECT_PATH}/gen_code_st/*.cpp
         ${SAMPLE_PROJECT_PATH}/gen_code_st/utils/*.cpp
+        ${TOP_DIR}/tests/st/att/utils/*.cpp
         ${SAMPLE_PROJECT_COMMON_SOURCE}
         )
 
@@ -124,7 +125,7 @@ target_include_directories(code_gen PRIVATE
         ${TOP_DIR}/base
         ${TOP_DIR}/common
         ${TOP_DIR}/build/proto/metadef_protos
-        ${TOP_DIR}/build/tests/depends/ascir_builtin_ops
+        ${TOP_DIR}/build/ascir_builtin_ops
         ${METADEF_DIR}/inc/graph/utils/
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
@@ -135,6 +136,7 @@ target_include_directories(code_gen PRIVATE
         ${METADEF_DIR}/graph/debug
         ${METADEF_DIR}/graph/ascendc_ir
         ${ATT_PROJECT_PATH}
+        ${ATT_PROJECT_PATH}/gen_model_info
         ${ATT_PROJECT_PATH}/gen_model_info/api_perf_register/
         ${ASCEND_INSTALL_PATH}/include
         ${ASCEND_INSTALL_PATH}/include/experiment/runtime

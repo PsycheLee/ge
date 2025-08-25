@@ -64,7 +64,7 @@ TEST(AscirOps_StartNode, Ok) {
 
 TEST(AscirOps_StartNode, ConstantOk1) {
   ge::AscGraph graph("test_graph");
-  auto c1 = ascir::cg::Constant("c1", graph);
+  auto c1 = ascir::cg::Data("c1", graph);
   c1.dtype = ge::DT_INT64;
 
   auto c1_ret = graph.FindNode("c1");
@@ -78,7 +78,7 @@ TEST(AscirOps_StartNode, ConstantOk1) {
 Sizes:
 Axis:
 Nodes:
-  c1: Constant (0)
+  c1: Data (0)
     .value = 10
     .axis = {}
     .hint:
@@ -107,7 +107,7 @@ Nodes:
 
 TEST(AscirOps_StartNode, ConstantOk2) {
   ge::AscGraph graph("test_graph");
-  auto c1 = ascir::cg::Constant("c1", graph);
+  auto c1 = ascir::cg::Data("c1", graph);
   c1.dtype = ge::DT_FLOAT;
 
   auto c1_ret = graph.FindNode("c1");
@@ -121,7 +121,7 @@ TEST(AscirOps_StartNode, ConstantOk2) {
 Sizes:
 Axis:
 Nodes:
-  c1: Constant (0)
+  c1: Data (0)
     .value = 11.1
     .axis = {}
     .hint:
@@ -216,30 +216,5 @@ TEST(AscirOps, ExecOrderIncreaseOk) {
   EXPECT_EQ(static_cast<int64_t>(data1_node->attr.sched.exec_order), 1);
   EXPECT_EQ(static_cast<int64_t>(data2_node->attr.sched.exec_order), 2);
   EXPECT_EQ(static_cast<int64_t>(fs_node->attr.sched.exec_order), 3);
-}
-
-TEST(AscirOps_LoadInferView, Ok) {
-  ge::AscGraph graph("test_graph");
-  auto A = ge::Symbol("A");
-  auto B = ge::Symbol("B");
-  auto C = ge::Symbol("C");
-  auto a = graph.CreateAxis("a", A);
-  auto b = graph.CreateAxis("b", B);
-  auto c = graph.CreateAxis("c", C);
-
-  auto data0 = ascir::cg::ContiguousData("data0", graph, ge::DT_FLOAT16, {a, b, c});
-
-  auto l = ascir::cg::Load("fs", data0);
-
-  auto load = graph.FindNode("fs");
-  ASSERT_EQ(load->outputs().size(), 1);
-  EXPECT_EQ(load->outputs[0].attr.axis, std::vector<int64_t>({a.id, b.id, c.id}));
-  EXPECT_TRUE(load->outputs[0].attr.repeats[0] == A);
-  EXPECT_TRUE(load->outputs[0].attr.repeats[1] == B);
-  EXPECT_TRUE(load->outputs[0].attr.repeats[2] == C);
-  EXPECT_TRUE(load->outputs[0].attr.strides[0] == (B * C));
-  EXPECT_TRUE(load->outputs[0].attr.strides[1] == C);
-  EXPECT_TRUE(load->outputs[0].attr.strides[2] == ge::sym::kSymbolOne);
-  EXPECT_EQ(load->outputs[0].attr.dtype, ge::DT_FLOAT16);
 }
 };

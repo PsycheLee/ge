@@ -18,7 +18,7 @@
 #include "parser/ascend_graph_parser.h"
 #include "expr_gen/buf_occupy_expr.h"
 #include "expr_gen/arg_list_manager.h"
-#include "att_test_util.h"
+#include "graph_construct_utils.h"
 
 namespace att {
 static TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
@@ -38,7 +38,7 @@ class TestBufOccupyExpr : public ::testing::Test {
     att::FaBeforeAutoFuse(graph);
     att::FaAfterScheduler(graph);
     att::FaAfterQueBufAlloc(graph);
-    UpdateGraphVectorizedStirde(graph);
+    GraphConstructUtils::UpdateGraphVectorizedStride(graph);
 
     EXPECT_NE(tuning_space, nullptr);
     att::AscendGraphParser ascend_graph_parser(tuning_space);

@@ -60,7 +60,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   *load1.y.strides = elementwise_stride;
   load1.x = input.y;
 
-  TbufData mul_tmp_value("mul_tmp_value", graph);
+  Data mul_tmp_value("mul_tmp_value", graph);
   mul_tmp_value.attr.sched.exec_order = exec_order++;
   mul_tmp_value.attr.sched.axis = elementwise_axis;
   mul_tmp_value.y.dtype = ge::DT_FLOAT;
@@ -68,7 +68,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   *mul_tmp_value.y.repeats = elementwise_repeat;
   *mul_tmp_value.y.strides = elementwise_stride;
 
-  TbufData div_tmp_value("div_tmp_value", graph);
+  Data div_tmp_value("div_tmp_value", graph);
   div_tmp_value.attr.sched.exec_order = exec_order++;
   div_tmp_value.attr.sched.axis = elementwise_axis;
   div_tmp_value.y.dtype = ge::DT_FLOAT;
@@ -76,7 +76,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   *div_tmp_value.y.repeats = elementwise_repeat;
   *div_tmp_value.y.strides = elementwise_stride;
 
-  TbufData exp_tmp_value("exp_tmp_value", graph);
+  Data exp_tmp_value("exp_tmp_value", graph);
   exp_tmp_value.attr.sched.exec_order = exec_order++;
   exp_tmp_value.attr.sched.axis = elementwise_axis;
   exp_tmp_value.y.dtype = ge::DT_FLOAT;

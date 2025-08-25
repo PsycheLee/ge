@@ -25,7 +25,7 @@
 #include "gen_tiling_impl.h"
 #include "ascendc_ir_dump_utils.h"
 #include "common_utils.h"
-#include "att_test_util.h"
+#include "graph_construct_utils.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -108,6 +108,7 @@ Status BuildTransposeAscendGraph(
     LOOP(*z0Tb) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
       auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, z0, z1, z2}, {load1, load2}, 1));
 
       auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
 
@@ -132,6 +133,8 @@ Status BuildTransposeAscendGraph(
       *(transpose.strides) = {stride0, stride1, One};
 
       auto store = Store("store", transpose);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, *z0t, z1, z2}, {store}, 1));
+      
       auto output = Output("output", store);
 
       // 内存重用ID分配
@@ -179,6 +182,7 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
     LOOP(*z0Tb) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
       auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, z0, z1, z2}, {load1, load2}, 1));
 
       auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
 
@@ -197,6 +201,7 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
       *(transpose.vectorized_axis) =                      {   z0t->id,    z2.id,  z1.id};
 
       auto store = Store("store", transpose);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, *z0t, z1, z2}, {store}, 1));
       auto output = Output("output", store);
 
       // 内存重用ID分配
@@ -251,6 +256,7 @@ Status Build4DTransposeAscendGraph(
   LOOP(*z0TB) {
     LOOP(*z0Tb) {
       auto load = Load("load", data).TQue(Position::kPositionVecIn, 1, 2);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, z0, z1, z2}, {load}, 1));
 
       // 动态计算转置属性
       auto transpose = Transpose("transpose", load).TQue(Position::kPositionVecOut, 1, 2);
@@ -269,6 +275,7 @@ Status Build4DTransposeAscendGraph(
       *(transpose.strides) = {stride0, stride1, stride2, One};
 
       auto store = Store("store", transpose);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*z0TB, *z0Tb, *z0t, z1, z2}, {store}, 1));
       auto output = Output("output", store);
 
       // 内存重用ID分配
@@ -299,6 +306,9 @@ Status BuildFlashSoftmaxAscendGraph(ge::AscGraph &graph) {
       auto store1 = Store("store1", softmax_out1);
       auto store2 = Store("store2", softmax_out2);
       auto store3 = Store("store3", softmax_out3);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes(
+          {*ndB, *ndbT, *ndbt},
+          {load1, load2, broadcast, softmax_out1, softmax_out2, softmax_out3, store1, store2, store3}, 1));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
       auto output3 = Output("output2", store3);
@@ -310,7 +320,7 @@ Status BuildFlashSoftmaxAscendGraph(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-Status BuildTilingRudeceAscendGraph(ge::AscGraph &graph) {
+Status BuildTilingReduceAscendGraph(ge::AscGraph &graph) {
   auto R = ge::Symbol("R");
   auto A = ge::Symbol("A");
   auto r = graph.CreateAxis("r", R);
@@ -325,6 +335,8 @@ Status BuildTilingRudeceAscendGraph(ge::AscGraph &graph) {
         LOOP(*aT) {
           auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
           auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
+          GE_ASSERT_SUCCESS(
+              GraphConstructUtils::UpdateOutputTensorAxes({*rTB, *rTb, *aT, *rt, *at}, {load1, broadcast}, 2));
           (*broadcast.repeats)[2] = ge::Symbol(100);  // rTb
           (*broadcast.strides)[2] = ge::Symbol(100);
           (*broadcast.repeats)[3] = ge::Symbol(1);  // rt
@@ -332,6 +344,8 @@ Status BuildTilingRudeceAscendGraph(ge::AscGraph &graph) {
           (*broadcast.repeats)[4] = ge::Symbol(200);  // at
           (*broadcast.strides)[4] = ge::Symbol(200);
           auto store1 = Store("store1", broadcast);
+          GE_ASSERT_SUCCESS(
+              GraphConstructUtils::UpdateOutputTensorAxes({*rTB, *rTb, *aT, *rt, *at}, {store1}, 2));
           auto output1 = Output("output1", store1);
         }
       }
@@ -355,8 +369,10 @@ Status BuildMatMulDemoAscendGraph(ge::AscGraph &graph) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
       auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
-      auto mat_mul_out = MatMul("mat_mul", broadcast, load2);
+      auto mat_mul_out = Add("mat_mul", broadcast, load2);
       auto store1 = Store("store1", mat_mul_out);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt},
+                                                                    {load1, load2, broadcast, mat_mul_out, store1}, 1));
       auto output1 = Output("output1", store1);
     }
   }
@@ -426,7 +442,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeSplitAscendGraph(graph_normal), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -525,7 +541,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeSplitAscendGraph(graph_normal), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -554,7 +570,7 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {1, 0, 2}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -653,7 +669,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {0, 2, 1}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -752,7 +768,7 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph_normal, {2, 1, 0}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -851,7 +867,7 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 2, 1, 3}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -950,7 +966,7 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {2, 1, 0, 3}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1049,7 +1065,7 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 3, 2, 1}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1148,7 +1164,7 @@ TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
   ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph_normal, {0, 1, 2, 3}), ge::SUCCESS);
   ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1174,7 +1190,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1246,7 +1262,7 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1276,9 +1292,9 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
   std::vector<att::ModelInfo> model_info_list;
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
-  ASSERT_EQ(ge::ascir::cg::BuildTilingRudeceAscendGraph(graph_normal), ge::SUCCESS);
+  ASSERT_EQ(ge::ascir::cg::BuildTilingReduceAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1346,7 +1362,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
@@ -1416,7 +1432,7 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   graph_normal.SetTilingKey(1101u);
   ASSERT_EQ(ge::ascir::cg::BuildMatMulDemoAscendGraph(graph_normal), ge::SUCCESS);
   graphs.emplace_back(graph_normal);
-  UpdateGraphsVectorizedStirde(graphs);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";

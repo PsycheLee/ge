@@ -18,6 +18,7 @@
 #include "gtest/gtest.h"
 #include "ascir_ops.h"
 #include "gen_tiling_impl.h"
+#include "graph_construct_utils.h"
 #define private public
 #include "reuse_group_utils/equivalent_graph_recognizer.h"
 #undef private
@@ -63,6 +64,8 @@ Status BuildAscendGraphTest1(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -85,6 +88,8 @@ Status BuildAscendGraphTest2(ge::AscGraph &graph) {
       auto abs = Abs("abs", load2_perm).TQue(Position::kPositionVecCalc, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", abs);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, abs, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -107,6 +112,8 @@ Status BuildAscendGraphTest3(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -129,6 +136,8 @@ Status BuildAscendGraphTest4(ge::AscGraph &graph) {
       auto exp = Exp("exp", load2_perm).TQue(Position::kPositionVecCalc, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", exp);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, exp, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -149,6 +158,8 @@ Status BuildAscendGraphTest5(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -177,6 +188,8 @@ Status BuildAscendGraphTest6(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndTB, *ndT, *ndTb, *ndt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -200,6 +213,8 @@ Status BuildAscendGraphTest1_Equal(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -222,6 +237,8 @@ Status BuildAscendGraphTest7_AddDefaultInput(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto add = Add("add", load1, load2_perm).TQue(Position::kPositionVecCalc, 1, 2);
       auto store1 = Store("store1", load1);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt},
+                                                                     {load1, load2_perm, add, store1}, 1));
       auto output1 = Output("output1", store1);
     }
   }
@@ -245,6 +262,8 @@ Status BuildAscendGraphTest7_AddSwapInput(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto add = Add("add", load2_perm, load1).TQue(Position::kPositionVecCalc, 1, 2);
       auto store1 = Store("store1", load1);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt},
+                                                                     {load1, load2_perm, add, store1}, 1));
       auto output1 = Output("output1", store1);
     }
   }
@@ -267,6 +286,8 @@ Status BuildAscendGraphTest1_ConstND(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt},
+                                                                     {load1, load2_perm, store1, store2}, 1));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -290,6 +311,8 @@ Status BuildAscendGraphTest1_EqualValue(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndb, *ndbt},
+                                                                    {load1, load2_perm, store1, store2}, 2));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -313,6 +336,8 @@ Status BuildAscendGraphTest1_NotEqualValue(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(
+          GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt}, {load1, load2_perm, store1, store2}, 1));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -356,6 +381,8 @@ Status BuildAscendGraphTest1_InputAxes1(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(
+          GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt}, {load1, load2_perm, store1, store2}, 1));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }
@@ -381,6 +408,8 @@ Status BuildAscendGraphTest1_InputAxes2(ge::AscGraph &graph) {
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto store1 = Store("store1", load1);
       auto store2 = Store("store2", load2_perm);
+      GE_ASSERT_SUCCESS(
+          GraphConstructUtils::UpdateOutputTensorAxes({*ndB, *ndbT, *ndbt}, {load1, load2_perm, store1, store2}, 1));
       auto output1 = Output("output1", store1);
       auto output2 = Output("output2", store2);
     }

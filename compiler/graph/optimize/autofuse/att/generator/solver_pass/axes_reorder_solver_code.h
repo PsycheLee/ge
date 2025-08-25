@@ -318,7 +318,7 @@ inline std::string GenWorkLoadBalance() {
   codes += "      if ((fabs(balance) < 0.00000001f) || (balance > max_balance)) {\n";
   codes += "        max_balance = balance;\n";
   codes += GenCopyVars();
-  codes += "        OP_LOGI(OP_NAME, \"max_balance updated: %f, corenum updated: %d\", max_balance, corenum);\n";
+  codes += "        OP_LOGD(OP_NAME, \"max_balance updated: %f, corenum updated: %d\", max_balance, corenum);\n";
   codes += "      }\n";
   codes += "    }\n";
   codes += "  }\n";

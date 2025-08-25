@@ -18,7 +18,7 @@
 #include "parser/ascend_graph_parser.h"
 #include "expr_gen/arg_list_manager.h"
 #include "expr_gen/exe_time_pass.h"
-#include "att_test_util.h"
+#include "graph_construct_utils.h"
 
 namespace att {
 class TestExeTimePass : public ::testing::Test {
@@ -61,7 +61,7 @@ TEST_F(TestExeTimePass, case1)
   att::BrcBufBeforeAutoFuse1(graph);
   att::BrcBufAfterScheduler1(graph);
   att::BrcBufAfterQueBufAlloc1(graph);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   auto ret = ascend_graph_parser.GraphParser(graph);
@@ -78,7 +78,7 @@ TEST_F(TestExeTimePass, case2)
   att::BrcBufBeforeAutoFuse2(graph);
   att::BrcBufAfterScheduler1(graph);
   att::BrcBufAfterQueBufAlloc1(graph);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   auto ret = ascend_graph_parser.GraphParser(graph);
@@ -95,7 +95,7 @@ TEST_F(TestExeTimePass, case3)
   att::BrcBufBeforeAutoFuse3(graph);
   att::BrcBufAfterScheduler3(graph);
   att::BrcBufAfterQueBufAlloc3(graph);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   auto ret = ascend_graph_parser.GraphParser(graph);
@@ -112,7 +112,7 @@ TEST_F(TestExeTimePass, case4)
   att::BrcBufBeforeAutoFuse4(graph);
   att::BrcBufAfterScheduler4(graph);
   att::BrcBufAfterQueBufAlloc4(graph);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   auto ret = ascend_graph_parser.GraphParser(graph);

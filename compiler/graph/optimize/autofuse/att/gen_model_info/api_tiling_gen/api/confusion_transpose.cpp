@@ -291,7 +291,9 @@ AutoFuseTransposeType ConvertPermuteToTransposeType(ge::AscTensorAttr &input_ten
   std::vector<uint32_t> output_vectorized_axis;
   const auto &input_axes = input_tensor_attr.vectorized_axis;
   const auto &output_axes = output_tensor_attr.vectorized_axis;
-
+  GELOGD("Got input vectorized_axis=[%s], output vectorized_axis=[%s]",
+         DebugString(input_tensor_attr.vectorized_axis).c_str(),
+         DebugString(output_tensor_attr.vectorized_axis).c_str());
   /* 建立输入到输出的轴映射关系 */
   for (auto output_axis : output_axes) {
     auto pos = std::find(input_axes.begin(), input_axes.end(), output_axis);
@@ -309,7 +311,7 @@ AutoFuseTransposeType ConvertPermuteToTransposeType(ge::AscTensorAttr &input_ten
       if (i != 0) oss << ", ";
       oss << output_vectorized_axis[i];
     }
-    GELOGI("Unsupported transpose pattern. Axes count: %zu, pattern: [%s]",
+    GELOGE(ge::FAILED, "Unsupported transpose pattern. Axes count: %zu, pattern: [%s]",
            output_vectorized_axis.size(), oss.str().c_str());
     return AutoFuseTransposeType::TRANSPOSE_INVALID;
   }
@@ -388,11 +390,11 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
   /* 计算TransposeType */
   ge::AscTensorAttr input_tensor_attr = node->inputs[0].attr;
   ge::AscTensorAttr output_tensor_attr = node->outputs[0].attr;
-  PermuteParam permuteParam;
-  AutoFuseTransposeType transpose_type = ConvertPermuteToTransposeType(input_tensor_attr, output_tensor_attr, permuteParam);
-  if (transpose_type == AutoFuseTransposeType::TRANSPOSE_INVALID) {
-    return ge::FAILED;
-  }
+  PermuteParam permute_param;
+  AutoFuseTransposeType transpose_type =
+      ConvertPermuteToTransposeType(input_tensor_attr, output_tensor_attr, permute_param);
+  GE_ASSERT_TRUE(transpose_type != AutoFuseTransposeType::TRANSPOSE_INVALID, "node=%s, graph=%s",
+                 node->GetName().c_str(), graph.GetName().c_str());
 
   const std::vector<std::string> kTransTypeValue = {
       "AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY", "AutoFuseTransposeType::TRANSPOSE_ND2ND_102",
@@ -404,7 +406,7 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
   oss << "AutoFuseTransposeType transpose_type = " << kTransTypeValue[static_cast<uint8_t>(transpose_type)] << ";\n";
 
   std::string shape_code;
-  GE_ASSERT_SUCCESS(GenSrcShapeCode(input_tensor_attr, graph, shape_code, permuteParam),
+  GE_ASSERT_SUCCESS(GenSrcShapeCode(input_tensor_attr, graph, shape_code, permute_param),
                     "GenSrcShapeCode failed, graph[%s], node[%s] tiling data type[%s]",
                     graph.GetName().c_str(), node->GetName().c_str(), tiling_data_type.c_str());
   oss << shape_code;

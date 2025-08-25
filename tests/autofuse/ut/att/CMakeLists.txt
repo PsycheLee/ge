@@ -13,28 +13,28 @@ add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_compile_definitions(UT_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
 
 file(GLOB SOURCES
-    testcase/dtree/*.cpp
-    testcase/test_expr/*.cpp
-    testcase/solver_pass_gen/axes_reorder_gen/*.cpp
-    testcase/solver_pass_gen/general_solver_gen/*.cpp
-    testcase/solver_pass_gen/l2_solver_gen/*.cpp
-    testcase/solver_pass_gen/l0_solver_gen/*.cpp
-    testcase/solver_pass/l0_solver/*.cpp
-    testcase/solver_pass/l2_solver/*.cpp
-    testcase/solver_pass/general_solver/*.cpp
-    testcase/solver_pass_manager/*.cpp
-    testcase/util/*.cpp
-    testcase/generator/att_generator_unittest.cpp
-    testcase/gen_model_info/api_perf_register/*.cpp
-    testcase/gen_model_info/expr_gen/*.cpp
-    testcase/gen_model_info/parser/*.cpp
-    testcase/gen_model_info/pass/*.cpp
-    testcase/gen_model_info/*.cpp
-    testcase/gen_model_info/equivalent_graph_recongnizer/*.cpp
-    testcase/ascir/*.cpp
-    testcase/check_input/*.cpp
-    testcase/matmul/*.cpp
-    testcase/concat/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/test_expr/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_gen/axes_reorder_gen/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_gen/l0_solver_gen/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/solver_pass/l0_solver/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/solver_pass/l2_solver/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/solver_pass/general_solver/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_manager/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/util/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/generator/att_generator_unittest.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/api_perf_register/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/expr_gen/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/parser/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/pass/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/equivalent_graph_recongnizer/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/ascir/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/check_input/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/matmul/*.cpp
+    ${TOP_DIR}/tests/ut/att/testcase/concat/*.cpp
+    ${TOP_DIR}/tests/ut/att/utils/*.cpp
     )
 
 add_executable(att_ut
@@ -44,8 +44,9 @@ add_executable(att_ut
 target_link_directories(att_ut PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 
 target_include_directories(att_ut PRIVATE
-        testcase
-        testcase/gen_model_info
+        ${TOP_DIR}/tests/ut/att/testcase
+        ${TOP_DIR}/tests/ut/att/utils
+        ${TOP_DIR}/tests/ut/att/testcase/gen_model_info
         ${TOP_DIR}/common
         ${TOP_DIR}/base
         ${TOP_DIR}/base/metadef
@@ -65,8 +66,9 @@ target_include_directories(att_ut PRIVATE
         ${ATT_DIR}/gen_model_info
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
-        ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
+        ${CMAKE_BINARY_DIR}/ascir_builtin_ops/ascir_ops.h
         ${TOP_DIR}/tests/ut/att/testcase/ascir
+        ${TOP_DIR}/tests/ut/att/utils
         )
 
 target_compile_options(att_ut PRIVATE
@@ -94,7 +96,6 @@ target_link_libraries(att_ut PRIVATE
         aihac_ir
         aihac_symbolizer
         aihac_ir_register
-        ascir_custom_ops_headers
         ascir_ops_headers
         symengine
         Boost::boost
@@ -108,4 +109,4 @@ target_link_libraries(att_ut PRIVATE
         json
         ascend_protobuf
         )
-add_dependencies(att_ut ascir_custom_ops)
+add_dependencies(att_ut ascir_builtin_ops)

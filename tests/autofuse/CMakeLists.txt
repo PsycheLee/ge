@@ -118,8 +118,7 @@ add_library(att SHARED
         ${SOURCES}
 )
 
-add_dependencies(att ascir_custom_ops_header)
-
+add_dependencies(att ascir_builtin_ops_header)
 target_include_directories(att PRIVATE
         ${ATT_DIR}/../
         ${ATT_DIR}
@@ -171,8 +170,6 @@ target_link_libraries(att PRIVATE
         ascir_builtin_ops
         runtime_stub
 )
-
-add_subdirectory(depends/ascir)
 
 if (DEFINED ENABLE_OPEN_SRC)
     target_link_libraries(att PUBLIC

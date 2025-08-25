@@ -214,6 +214,17 @@ inline std::string GetVecString(const std::vector<Expr> &dims) {
   return output;
 }
 
+template <typename T>
+inline std::string DebugString(const std::vector<T> &strs) {
+  std::string s = "[";
+  for (auto &str : strs) {
+    s += str;
+    s += ",";
+  }
+  s += "]";
+  return s;
+}
+
 using ExprExprMap = std::map<Expr, Expr, ExprCmp>;
 using ExprUintMap = std::map<Expr, uint32_t, ExprCmp>;
 

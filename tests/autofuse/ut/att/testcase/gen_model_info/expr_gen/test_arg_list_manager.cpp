@@ -18,7 +18,7 @@
 #include "test_fa_ascir_graph.h"
 #include "parser/ascend_graph_parser.h"
 #include "expr_gen/arg_list_manager.h"
-#include "att_test_util.h"
+#include "graph_construct_utils.h"
 
 namespace att {
 class TestArgListManager : public ::testing::Test {
@@ -45,7 +45,7 @@ TEST_F(TestArgListManager, case0)
   att::FaBeforeAutoFuse(graph);
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
-  UpdateGraphVectorizedStirde(graph);
+  GraphConstructUtils::UpdateGraphVectorizedStride(graph);
 
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
