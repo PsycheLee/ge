@@ -329,6 +329,25 @@ Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, i
   }
   return ge::SUCCESS;
 }
+
+ge::Status CopyAndReNameImplGraphs(const std::vector<ge::AscGraph> &impl_graphs,
+                                   std::vector<ascir::ScheduledResult> &scheduled_results_cur) {
+  for (size_t i = 0UL; i < scheduled_results_cur.size(); ++i) {
+    auto &cur_result = scheduled_results_cur[i];
+    ScheduleGroup cur_group;
+    cur_group.impl_graphs.reserve(impl_graphs.size());
+    for (const auto &ig : impl_graphs) {
+      ascir::ImplGraph copied_graph(ig.GetName().c_str());
+      GE_ASSERT_TRUE(copied_graph.CopyFrom(ig));
+      auto cur_owner = ge::AscGraphUtils::GetComputeGraph(copied_graph);
+      GE_ASSERT_NOTNULL(cur_owner);
+      cur_owner->SetName(ig.GetName() + "_" + std::to_string(i));
+      cur_group.impl_graphs.push_back(std::move(copied_graph));
+    }
+    cur_result.schedule_groups.emplace_back(std::move(cur_group));
+  }
+  return ge::SUCCESS;
+}
 }  // namespace
 
 Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
@@ -853,9 +872,14 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
       }
       scheduled_results_tmp.swap(scheduled_results_cur);
     } else {
-      ScheduleGroup schedule_group{impl_graphs};
-      std::for_each(scheduled_results_cur.begin(), scheduled_results_cur.end(),
-          [&schedule_group](ascir::ScheduledResult &res) { res.schedule_groups.emplace_back(schedule_group); });
+      if (schedule_task.reduce_type == ReduceTemplateType::kRCore) {
+        GE_ASSERT_SUCCESS(CopyAndReNameImplGraphs(impl_graphs, scheduled_results_cur));
+      } else {
+        ScheduleGroup schedule_group{impl_graphs};
+        std::for_each(
+            scheduled_results_cur.begin(), scheduled_results_cur.end(),
+            [&schedule_group](ascir::ScheduledResult &res) { res.schedule_groups.emplace_back(schedule_group); });
+      }
     }
     index++;
   }

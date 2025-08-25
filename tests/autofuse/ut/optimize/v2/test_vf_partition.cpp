@@ -44,6 +44,7 @@ class VfPartition : public testing::Test {
   void TearDown() override {
     setenv("DUMP_GE_GRAPH", "0", 1);
     RuntimeStub::Reset();
+    ge::PlatformContext::GetInstance().Reset();
   }
 };
 

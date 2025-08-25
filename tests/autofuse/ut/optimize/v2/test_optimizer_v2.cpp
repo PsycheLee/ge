@@ -104,6 +104,7 @@ class TestOptimizerV2 : public ::testing::Test {
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     RuntimeStub::Reset();
+    ge::PlatformContext::GetInstance().Reset();
   }
 
   static std::stringstream &SizeExprListStr(std::stringstream &ss, const ge::AscGraph &graph,

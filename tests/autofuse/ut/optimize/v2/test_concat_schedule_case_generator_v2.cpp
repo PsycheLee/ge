@@ -33,6 +33,8 @@ class ConcatScheduleCaseGeneratorV2Test : public ::testing::Test {
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    RuntimeStub::Reset();
+    ge::PlatformContext::GetInstance().Reset();
   }
 
   static void CreateConcatAscGraph(ge::AscGraph &graph, const std::string &head_dim,

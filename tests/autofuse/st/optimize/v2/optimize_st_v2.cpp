@@ -58,6 +58,7 @@ class OptimizerStV2 : public ::testing::Test {
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     RuntimeStub::Reset();
+    ge::PlatformContext::GetInstance().Reset();
   }
 
   optimize::Optimizer optimizer;
@@ -765,10 +766,7 @@ TEST_F(OptimizerStV2, NddmaCaseBrcOutputWithMultiRef) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Nddma");
     }
     if (node->GetOpDesc()->GetId() == 2) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
-    }
-    if (node->GetOpDesc()->GetId() == 3) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Exp");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "VectorFunc");
     }
   }
 }

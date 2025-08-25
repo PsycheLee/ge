@@ -16,7 +16,7 @@
 namespace optimize {
 ge::Status PlatformV2::PartitionSubFunctions(ge::AscGraph &impl_graph) {
   // 待codegen上库之后使能
-  if (getenv("AUTOFUSE_ENABLE_VF") != nullptr) {
+  if (getenv("AUTOFUSE_DISABLE_VF") == nullptr) {
     VectorFuncPartitioner partitioner(impl_graph);
     GE_ASSERT_SUCCESS(partitioner.Partition(), "Failed to partition sub funcs for graph [%s].",
                       impl_graph.GetName().c_str());

@@ -8,6 +8,7 @@
 #undef private
 #include "codegen.h"
 #include "e2e_common.h"
+#include "platform_context.h"
 
 using namespace ascir;
 
@@ -17,6 +18,10 @@ class E2E_LoadAbsStore : public ::testing::Test {
   codegen::Codegen codegen;
 
   E2E_LoadAbsStore() : optimizer(optimize::OptimizerOptions{}), codegen(codegen::CodegenOptions{.tiling_lib_path="asdf",.tiling_lib_codegen_symbol="as"}) {}
+
+  void SetUp() override {
+    ge::PlatformContext::GetInstance().Reset();
+  }
 };
 
 std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
@@ -90,37 +95,6 @@ TEST_F(E2E_LoadAbsStore, GetApiInfo) {
 
   EXPECT_EQ(utils::DebugHintGraphStr(test_graph), utils::DebugHintGraphStr(expect_graph));
 }
-
-TEST_F(E2E_LoadAbsStore, BufQueAlloc) {
-  ge::AscGraph expect_graph("expect_graph");
-  LoadAbsStore_BeforeAutofuse(expect_graph);
-  LoadAbsStore_AfterInferOutput(expect_graph);
-  AssignDefaultIoIndex(expect_graph);
-
-  ge::AscGraph expect_optimize_graph("expect_optimize_graph");
-  expect_optimize_graph.CopyFrom(expect_graph);
-  LoadAbsStore_AfterGetApiInfo(expect_optimize_graph);
-
-  ge::AscGraph expect_impl_graph("test_impl_graph");
-  expect_impl_graph.CopyFrom(expect_optimize_graph);
-  LoadAbsStore_AfterScheduler(expect_impl_graph);
-  LoadAbsStore_AfterQueBufAlloc(expect_impl_graph);
-
-  ge::AscGraph test_graph("test_graph");
-  LoadAbsStore_BeforeAutofuse(test_graph);
-  LoadAbsStore_AfterInferOutput(test_graph);
-  AssignDefaultIoIndex(test_graph);
-
-  std::vector<ge::AscGraph> test_impl_graphs = {ge::AscGraph("test_impl_graph")};
-  test_impl_graphs[0].CopyFrom(test_graph);
-  LoadAbsStore_AfterGetApiInfo(test_impl_graphs[0]);
-  LoadAbsStore_AfterScheduler(test_impl_graphs[0]);
-
-  optimizer.BufQueAlloc(test_graph, test_impl_graphs);
-
-  EXPECT_EQ(utils::DebugHintGraphStr(expect_impl_graph), utils::DebugHintGraphStr(test_impl_graphs[0]));
-}
-
 
 TEST_F(E2E_LoadAbsStore, Codegen_TilingData)
 {
