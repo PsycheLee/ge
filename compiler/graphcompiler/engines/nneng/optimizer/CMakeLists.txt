@@ -177,6 +177,7 @@ add_custom_target(
 add_custom_command(
         OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/fe.ini
         COMMAND cp ${CMAKE_CURRENT_LIST_DIR}/fe_config/fe.ini ${CMAKE_CURRENT_BINARY_DIR}/
+        COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/libfusion_pass.so
 )
 
 install(TARGETS fe OPTIONAL
@@ -186,5 +187,6 @@ install(TARGETS fe OPTIONAL
 
 install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/fe.ini
+        ${CMAKE_CURRENT_BINARY_DIR}/libfusion_pass.so
         DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL
 )
