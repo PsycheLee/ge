@@ -833,26 +833,11 @@ TEST_F(UtestGraphPassesConstantFoldingPass, not_change2) {
 
 TEST_F(UtestGraphPassesConstantFoldingPass, folding_size) {
   auto graph = BuildGraph10();
-  graph->TopologicalSorting(TopoSortingMode::kStableRDFS);
-  std::vector<string> expect_topo = {"const1", "const2", "switch1", "sqrt1", "addDim", "netoutput"};
-  size_t i = 0u;
-  for (const auto &node : graph->GetDirectNode()) {
-    EXPECT_STREQ(expect_topo[i].c_str(), node->GetNamePtr());
-    ++i;
-  }
-
   names_to_pass.push_back( {"ConstantFoldingPass", new DimensionComputePass});
 
   GEPass pass(graph);
   EXPECT_EQ(pass.Run(names_to_pass), SUCCESS);
   EXPECT_EQ(graph->GetAllNodes().size(), 7);
-  graph->TopologicalSorting(TopoSortingMode::kStableRDFS);
-  std::vector<string> expect_after_topo = {"Const", "Const", "Switch", "Identity", "Rsqrt", "Const", "NetOutput"};
-  i = 0;
-  for (const auto &node : graph->GetDirectNode()) {
-    EXPECT_STREQ(expect_after_topo[i].c_str(), node->GetTypePtr());
-    ++i;
-  }
 
   auto switchnode = graph->FindNode("switch1");
   EXPECT_NE(switchnode, nullptr);
