@@ -135,8 +135,8 @@ InnerSession::InnerSession(uint64_t session_id, const std::map<std::string, std:
     : is_initialized_(false), session_id_(session_id), options_(options) {}
 
 Status InnerSession::InitializeVarManager() {
-  const int32_t version = static_cast<int32_t>(SessionVersion::ClOUD_VERSION);
-  constexpr int32_t DEFAULT_JOB_ID = 0;
+  constexpr uint32_t version = static_cast<uint32_t>(SessionVersion::ClOUD_VERSION);
+  constexpr uint32_t DEFAULT_JOB_ID = 0;
   GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
   const Status ret =
       VarManager::Instance(session_id_)->Init(version, session_id_, GetContext().DeviceId(), DEFAULT_JOB_ID);
@@ -156,7 +156,7 @@ Status InnerSession::Initialize() {
   GE_CHK_STATUS_RET(PlatformInfoUtil::parseAicoreNumOption(options_));
 
   const std::map<std::string, std::string>::const_iterator it = options_.find(ge::SOC_VERSION);
-  if (it == options_.end()) {
+  if (it == options_.cend()) {
     char version[kSocVersionLen] = {0};
     rtError_t rt_ret = rtGetSocVersion(version, kSocVersionLen);
     GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
@@ -666,7 +666,7 @@ Status InnerSession::RemoveGraph(uint32_t graph_id) {
   GELOGD("Remove device id %u", device_id);
   (void)ProfilingInit::Instance().UnsetDeviceIdByModelId(graph_id, device_id);
   UpdateThreadContext(graph_id);
-  Status ret = graph_manager_.RemoveGraph(graph_id);
+  const Status ret = graph_manager_.RemoveGraph(graph_id);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Remove][Graph] failed, InnerSession:%lu, graph_id=%u.", session_id_, graph_id);
     REPORT_CALL_ERROR("E19999",
