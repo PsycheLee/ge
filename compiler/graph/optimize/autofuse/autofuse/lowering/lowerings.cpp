@@ -711,8 +711,8 @@ graphStatus LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &att
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
   }
   std::string dump_graph_name = GetConstructDumpGraphName(node);
-  AutofuseUtils::DumpGEGraphLevel1(graph, kLoweringDir, dump_graph_name + "_original_graph");
-  AutofuseUtils::DumpGraphToOnnxLevel1(*graph, kLoweringDir, dump_graph_name + "_original_graph");
+  AutofuseUtils::DumpGEGraph(graph, kLoweringDir, dump_graph_name + "_original_graph");
+  AutofuseUtils::DumpGraphToOnnx(*graph, kLoweringDir, dump_graph_name + "_original_graph");
   return GRAPH_SUCCESS;
 }
 
