@@ -49,9 +49,8 @@ bool AicpuKernelInfo::ReadOpInfoFromJsonFile() {
       real_aicpu_ops_file_path = file_path + kAicpuOpsFileRelativePathOld;
     }
   }
-
+  SetJsonPath(real_aicpu_ops_file_path);
   AICPUE_LOGI("AicpuKernelInfo real_aicpu_ops_file_path is %s.", real_aicpu_ops_file_path.c_str());
-
   return OpsJsonFile::Instance().ParseUnderPath(real_aicpu_ops_file_path,
       op_info_json_file_).state == ge::SUCCESS;
 }

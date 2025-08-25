@@ -16,6 +16,7 @@
 #include "common/config/config_file.h"
 #include "tf_kernel_builder/tf_ops_kernel_builder.h"
 #include "graph/utils/op_desc_utils_ex.h"
+#include "tf_kernel_info/tf_kernel_info.h"
 
 namespace aicpu {
 REGISTER_OPS_KERNEL_BUILDER(kTfOpsKernelInfo, AicpuTfOpsKernelBuilder);
@@ -80,6 +81,13 @@ ge::Status AicpuTfOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunCo
         return ErrorCode::GET_ORIGINAL_TYPE_FAILED);
     op_type = *original_type;
   }
+  string ops_json_path = TfKernelInfo::Instance()->GetJsonPath();
+  AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetStr(op_desc_ptr, kAttrJsonPath, ops_json_path),
+      AICPU_REPORT_CALL_ERROR(
+          "Call ge::AttrUtils::SetStr Failed to set attr[%s], op[%s].",
+          kAttrJsonPath.c_str(), node.GetName().c_str());
+      return ErrorCode::ADD_ATTR_FAILED)
+  AICPUE_LOGI("Node[%s] attr ops_json_path is [%s].", node.GetName().c_str(), ops_json_path.c_str());
   const KernelBuilderPtr &kernel_builder = kernel_builder_map_["TFBuilder"];
   AICPU_CHECK_NOTNULL_ERRCODE(kernel_builder, ErrorCode::NONE_KERNEL_BUILDER);
   return kernel_builder->GenerateTask(node, context, tasks);
