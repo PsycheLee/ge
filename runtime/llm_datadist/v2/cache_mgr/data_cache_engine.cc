@@ -369,10 +369,9 @@ ge::Status DataCacheEngine::CheckTensorIndices(const CacheEntry &cache_entry, co
   // 此处cache_entry是pull的dst
   const size_t remainder = cache_entry.cache_addrs.size() % pull_cache_param.tensor_num_per_layer;
   if ((!pull_cache_param.src_tensor_indices.empty()) || (!pull_cache_param.dst_tensor_indices.empty())) {
-    GE_CHK_BOOL_RET_STATUS(
-        remainder == 0U, ge::LLM_PARAM_INVALID,
-        "When using layer wise transfer, the number of cache tensors[%zu] must be a multiple of %lu.",
-        cache_entry.cache_addrs.size(), pull_cache_param.tensor_num_per_layer);
+    GE_CHK_BOOL_RET_STATUS(remainder == 0U, ge::LLM_PARAM_INVALID,
+                           "When using layer wise transfer, the tensor_num [%zu] of caches must be a multiple of tensor_num_per_layer[%lu].",
+                           cache_entry.cache_addrs.size(), pull_cache_param.tensor_num_per_layer);
   }
   GE_CHK_STATUS_RET(CheckTensorIndicesContinuous(pull_cache_param.src_tensor_indices),
                     "src_tensor_indices is not continuous");
@@ -393,7 +392,7 @@ ge::Status DataCacheEngine::CheckTensorIndices(const CacheEntry &cache_entry, co
   if ((!pull_cache_param.src_tensor_indices.empty()) && (!pull_cache_param.dst_tensor_indices.empty())) {
     GE_CHK_BOOL_RET_STATUS(pull_cache_param.src_tensor_indices.size() == pull_cache_param.dst_tensor_indices.size(),
                            ge::LLM_PARAM_INVALID,
-                           "src_tensor_indices size[%zu] is not match src_tensor_indices size[%zu]",
+                           "src_tensor_indices size[%zu] is not match dst_tensor_indices size[%zu]",
                            pull_cache_param.src_tensor_indices.size(), pull_cache_param.dst_tensor_indices.size());
   } else if (!pull_cache_param.src_tensor_indices.empty()) {
     GE_CHK_BOOL_RET_STATUS(pull_cache_param.src_tensor_indices.size() == cache_entry.cache_addrs.size(),
