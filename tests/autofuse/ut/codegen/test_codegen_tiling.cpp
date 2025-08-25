@@ -60,8 +60,8 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
   }
   void TearDown() override {
   }
-  std::string GenTilingCode(const std::vector<ge::Expression> &origin_vars = {},
-                            const std::map<std::string, std::string> &shape_info = {}) {
+  std::map<std::string, std::string> GenTilingCode(const std::vector<ge::Expression> &origin_vars = {},
+                                                   const std::map<std::string, std::string> &shape_info = {}) {
     ge::AscGraph graph("test_graph");
     auto s0 = graph.CreateSizeVar("s0");
     auto z0 = graph.CreateAxis("z0", ge::ops::Zero);
@@ -130,6 +130,7 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
     fused_schedule_result.origin_vars = origin_vars;
     return this->Generate(fused_schedule_result, shape_info);
   }
+
   protected:
   TestCodegenTiling() : codegen::TilingLib("test", "test") {}
 };
@@ -519,9 +520,9 @@ TEST_F(TestCodegenTiling, EmptyTensorKernel) {
   const std::map<std::string, std::string> shape_info;
   auto res = this->Generate(fused_schedule_result, shape_info);
   std::string tiling_func_declare {"TilingFunc(gert::TilingSymbolEvalContext *context)\n{\n"};
-  auto pos = res.find(tiling_func_declare) + tiling_func_declare.size();
+  auto pos = res["tiling_def_and_tiling_const"].find(tiling_func_declare) + tiling_func_declare.size();
   std::string expect_str {"  context->SetBlockDim(1);\n  *context->GetWorkspaceSizes(1) = 0;\n  return ge::GRAPH_SUCCESS;\n"};
-  std::string tiling_func_content = res.substr(pos, expect_str.size());
+  std::string tiling_func_content = res["tiling_def_and_tiling_const"].substr(pos, expect_str.size());
   EXPECT_EQ(expect_str, tiling_func_content);
 }
 

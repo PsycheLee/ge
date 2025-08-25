@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include <iostream>
 #include "gtest/gtest.h"
 #include "base/att_const_values.h"
@@ -1964,7 +1963,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case0)
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
+  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm");
@@ -2021,7 +2020,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder)
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
+  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm");
@@ -2122,7 +2121,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_golden)
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
+  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm");
@@ -2179,16 +2178,25 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   schedule_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_func);
-  std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
-  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
+  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs);
+  for (auto & [key, value] : tiling_funcs) {
+    if (key == "TilingHead") {
+      std::ofstream oss_head;
+      oss_head.open("autofuse_tiling_func_common.h", std::ios::out);
+      oss_head << "#include \"AddLayerNorm_tiling_data.h\"\n";
+      oss_head << value;
+      oss_head.close();
+    } else {
+      std::ofstream oss;
+      oss.open("add_layer_norm_autofuse_tiling_func_" + key + "_3.cpp", std::ios::out);
+      oss << value;
+      oss.close();
+    }
+  }
   EXPECT_EQ(res, true);
 
   TilingCodeGenerator generator;
@@ -2201,9 +2209,10 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
   EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
+  std::ofstream oss1;
+  oss1.open("AddLayerNorm_tiling_data.h", std::ios::out);
+  oss1 << tiling_res["graph_normalTilingData"];
+  oss1.close();
 
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_add_layer_norm_sche.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
@@ -2211,13 +2220,59 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
+  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func_*_3.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse");
   EXPECT_EQ(ret, 0);
 }
+std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
+  std::istringstream iss(input);
+  std::ostringstream oss;
+  std::string line;
+  const std::string guard_token = "__AUTOFUSE_TILING_FUNC_COMMON_H__";
 
+  while (std::getline(iss, line)) {
+    // 如果当前行不包含 guard_token，则保留
+    if (line.find(guard_token) == std::string::npos) {
+      oss << line << "\n";
+    }
+  }
+
+  return oss.str();
+}
+
+void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result) {
+  const std::string tiling_head = "TilingHead";  // TilingHead作为开头拼接其他文件
+  const std::string tiling_data = "TilingData";  // 要排除的 TilingData 子串
+  result += RemoveAutoFuseTilingHeadGuards(tilings.at(tiling_head));  // 删除头文件的宏保护，cpp文件不需要
+  const std::string include_str = "#include \"autofuse_tiling_func_common.h\"";
+
+  // 遍历所有非 TilingHead 和 TilingData 的条目，去掉第一行后拼接
+  for (const auto &[key, value] : tilings) {
+    if (key == tiling_head || key.find(tiling_data) != std::string::npos) {
+      continue;
+    }
+
+    // 查找并跳过第一行头文件行
+    size_t include_pos = value.find(include_str);
+    if (include_pos != std::string::npos) {
+      // 找到 include 行，跳过它，并去掉后面的换行符
+      size_t content_start = include_pos + include_str.length();
+      while (content_start < value.size() && (value[content_start] == '\n' || value[content_start] == '\r')) {
+        content_start++;
+      }
+      result += value.substr(content_start);
+    } else {
+      // 如果没有 include 行，直接拼接整个内容
+      result += value;
+    }
+
+    if (!result.empty() && result.back() != '\n') {
+      result += '\n';
+    }
+  }
+}
 TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_enable_group_parallel)
 {
   setenv("OPEN_COMPILE_STATS", "open", 1);
@@ -2271,13 +2326,15 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_enable_grou
   schedule_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -2305,7 +2362,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_enable_grou
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
+  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse");
@@ -2355,13 +2412,15 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -2387,7 +2446,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp add_layer_norm_autofuse_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
+  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
@@ -2435,14 +2494,16 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -2468,7 +2529,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ -g -O0 tiling_func_main_add_layer_norm_reuse_solver.cpp add_layer_norm_autofuse_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
+  ret = std::system("g++ -g -O0 tiling_func_main_add_layer_norm_reuse_solver.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
@@ -2528,13 +2589,15 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("ScheduleResult0::CalcScore"), std::string::npos);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -2560,7 +2623,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
+  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
@@ -2610,14 +2673,16 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -2647,7 +2712,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func.cpp -o "
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
       "tiling_func_main_add_layer_norm_autofuse -I ./");
   EXPECT_EQ(ret, 0);
 
@@ -2705,13 +2770,15 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string>tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -2737,7 +2804,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
+  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
@@ -2795,13 +2862,15 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_second_
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string>tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -2827,7 +2896,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_second_
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
+  ret = std::system("g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
@@ -2876,10 +2945,12 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_set_log_debug)
   std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string>tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find(R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"), std::string::npos);
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
@@ -2936,13 +3007,15 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string>tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "Golden");
   options.emplace(kDurationLevelName, "1");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -2966,7 +3039,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(
-      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_tiling_func.cpp -o "
+      "g++ tiling_func_main_add_layer_norm_sche.cpp add_layer_norm_autofuse_*_tiling_func.cpp -o "
       "tiling_func_main_add_layer_norm_autofuse -I ./");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse");
@@ -3016,12 +3089,14 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_by_env)
   std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string>tiling_funcs;
   std::string op_name = "AddLayerNorm";
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("axes reorder solver"), std::string::npos);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -3078,11 +3153,13 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
   std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
   std::map<std::string, std::string> options;
-  std::string tiling_func;
+  std::map<std::string, std::string>tiling_funcs;
   std::string op_name = "AddLayerNorm";
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  std::string tiling_func;
+  CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
-  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss.open("add_layer_norm_autofuse_*_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
@@ -3144,7 +3221,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
+  ret = std::system("g++ tiling_func_main_add_layer_norm.cpp AddLayerNorm_*_tiling_func.cpp -o tiling_func_main_add_layer_norm -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm");

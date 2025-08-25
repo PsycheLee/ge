@@ -364,7 +364,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs_origin) {
       std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./tiling_func/include/ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("cp ./AddLayerNorm_tiling_func.cpp ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_*_tiling_func.cpp ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("cp ./AddLayerNorm_tiling_data.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);
@@ -435,7 +435,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs_decision_tree) {
       std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./tiling_func/include/ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("cp ./AddLayerNorm_tiling_func.cpp ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_*_tiling_func.cpp ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("cp ./AddLayerNorm_decision_tree.h ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
@@ -501,7 +501,7 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, case_axes_reorder) {
       std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./tiling_func/include/ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("cp ./AddLayerNorm_tiling_func.cpp ./tiling_func/src/ -f");
+  ret = std::system("cp ./AddLayerNorm_*_tiling_func.cpp ./tiling_func/src/ -f");
   EXPECT_EQ(ret, 0);
   ret = std::system("cp ./AddLayerNorm_tiling_data.h ./tiling_func/include/ -f");
   EXPECT_EQ(ret, 0);

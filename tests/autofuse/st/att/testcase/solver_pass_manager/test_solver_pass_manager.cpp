@@ -38,10 +38,12 @@ TEST_F(TestSolverPassManager, case0)
   std::vector<att::ArgsManager> args_managers;
   args_manager.Process(false);
   args_managers.emplace_back(args_manager);
-  std::string base_class = manager.GenCommonBaseClasses(args_managers);
+  std::string base_class_head = manager.GenCommonBaseClassesHead(args_managers);
+  std::string base_class_func = manager.GenCommonBaseClassesFunc(args_managers);
   std::string impl_code = res.first;
   std::string invoke_code = res.second;
-  EXPECT_NE(base_class, "");
+  EXPECT_NE(base_class_head, "");
+  EXPECT_NE(base_class_func, "");
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
 }
@@ -61,7 +63,7 @@ TEST_F(TestSolverPassManager, NormalStaticUint32Shape) {
   std::map<std::string, std::string> tiling_res;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("OpTest", model_infos, config, tiling_res), ge::SUCCESS);
-  ASSERT_EQ(tiling_res.size(), 1);
+  ASSERT_EQ(tiling_res.size(), 4);
 }
 
 TEST_F(TestSolverPassManager, NormalStaticRationShape) {
@@ -79,5 +81,5 @@ TEST_F(TestSolverPassManager, NormalStaticRationShape) {
   std::map<std::string, std::string> tiling_res;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("OpTest", model_infos, config, tiling_res), ge::SUCCESS);
-  ASSERT_EQ(tiling_res.size(), 1);
+  ASSERT_EQ(tiling_res.size(), 4);
 }

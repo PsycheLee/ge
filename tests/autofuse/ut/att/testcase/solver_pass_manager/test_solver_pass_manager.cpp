@@ -91,8 +91,10 @@ TEST_F(TestSolverPassManager, case0)
   std::vector<att::ArgsManager> args_managers;
   args_manager.Process(false);
   args_managers.emplace_back(args_manager);
-  std::string base_class = manager.GenCommonBaseClasses(args_managers);
-  EXPECT_NE(base_class, "");
+  std::string base_class_head = manager.GenCommonBaseClassesHead(args_managers);
+  std::string base_class_func = manager.GenCommonBaseClassesFunc(args_managers);
+  EXPECT_NE(base_class_head, "");
+  EXPECT_NE(base_class_func, "");
   std::string impl_code = res.first;
   std::string invoke_code = res.second;
   EXPECT_NE(impl_code, "");

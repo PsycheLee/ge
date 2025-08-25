@@ -13,6 +13,7 @@
 
 using namespace att;
 
+extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 class TestSelectModel : public ::testing::Test {
  public:
   static void TearDownTestCase() {
@@ -25,6 +26,27 @@ class TestSelectModel : public ::testing::Test {
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
     std::cout << "Test begin." << std::endl;
   }
+// void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name) {
+//     std::string content;
+//     std::ifstream in_file(file_name);
+//     if (in_file.is_open()) {
+//         std::string line;
+//         while (std::getline(in_file, line)) {
+//             content += line + "\n";
+//         }
+//         in_file.close();
+//     }
+
+//     std::ofstream out_file;
+//     out_file.open(file_name, std::ios::out);
+//     out_file << "#ifndef " << macro_name << "\n";
+//     out_file << "#define " << macro_name << "\n";
+//     out_file << "\n";
+//     out_file << content;
+//     out_file << "\n";
+//     out_file << "#endif // " << macro_name << "\n";
+//     out_file.close();
+// }
 
   void SetUp() override {
     TilingModelInfo modelInfos;
@@ -32,7 +54,7 @@ class TestSelectModel : public ::testing::Test {
     TilingCodeGenerator generator;
     model_info_ = CreateModelInfo();
     auto model_info = GetMatmulL2TileInfo();
-    auto op_name = "OpTest";
+    auto op_name = "OpTest3";
     modelInfos.emplace_back(model_info);
     modelInfos.emplace_back(model_info_);
     config.path = "./";
@@ -42,11 +64,12 @@ class TestSelectModel : public ::testing::Test {
     config.scenario_type = TilingScenarioType::ATT_TOOLS;
     (void)ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos);
     generator.GenTilingCode(op_name, modelInfos, config);
+    AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_select_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
-    std::system("g++ -DDEBUG tiling_func_select_main.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_select_main");
+    std::system("g++ -DDEBUG tiling_func_select_main.cpp OpTest3_*_tiling_func.cpp -I ./ -o tiling_func_select_main");
   }
 
   void TearDown() override {

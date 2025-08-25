@@ -5,7 +5,7 @@
 
 extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
                               std::map<std::string, std::string> &options,
-                              std::string &tiling_func) {
+                              std::map<std::string, std::string> &tiling_func) {
   std::stringstream ss;
 
   ss << OptilingStub() << std::endl;
@@ -13,8 +13,8 @@ extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::
   ss << "  tiling_data.set_block_dim(20);" << std::endl;
   ss << "  tiling_data.set_z1z2Tb_size(200);" << std::endl;
   ss << "  tiling_data.set_z1z2t_size(200);" << std::endl;
-  ss << "}";
+  ss << "}" << std::endl;
 
-  tiling_func = ss.str();
+  tiling_func["TilingHead"] += ss.str();
   return true;
 }

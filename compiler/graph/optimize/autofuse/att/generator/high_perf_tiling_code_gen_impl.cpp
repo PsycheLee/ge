@@ -62,18 +62,25 @@ ge::Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
     GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
     total_models.emplace_back(args_manager);
   }
-  std::string basic_solvers;
+  std::string basic_solvers_head;
+  std::string basic_solvers_func;
   if (config_.open_dt && !config_.training_phase) {
-    basic_solvers = SolverPassManager::GenCommonBaseClasses(total_models, true);
+    basic_solvers_head = SolverPassManager::GenCommonBaseClassesHead(total_models, true);
+    basic_solvers_func = SolverPassManager::GenCommonBaseClassesFunc(total_models, true);
   } else {
-    basic_solvers = SolverPassManager::GenCommonBaseClasses(total_models);
+    basic_solvers_head = SolverPassManager::GenCommonBaseClassesHead(total_models);
+    basic_solvers_func = SolverPassManager::GenCommonBaseClassesFunc(total_models);
   }
-  // 这里不应该使用单例，而是应该使用配置文件，需要对代码进行重构后根据配置文件生成代码，这里先简单处理
+
   std::regex pattern(std::string(kDefaultConfigMaxIterHeader) + std::string(kDefaultConfigMaxIterValue));
-  std::string result = std::regex_replace(
-      basic_solvers, pattern,
+  std::string result_head = std::regex_replace(
+      basic_solvers_head, pattern,
       kDefaultConfigMaxIterHeader + std::to_string(ge::AutoFuseConfig::GetAttStrategyConfig().max_iter_num));
-  tiling_func_.AddLine(result);
+  std::string result_func = std::regex_replace(
+      basic_solvers_func, pattern,
+      kDefaultConfigMaxIterHeader + std::to_string(ge::AutoFuseConfig::GetAttStrategyConfig().max_iter_num));
+  tiling_head_.AddLine(result_head);
+  tiling_func_.AddLine(result_func);
   return ge::SUCCESS;
 }
 

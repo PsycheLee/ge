@@ -47,37 +47,45 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   this->codegen_func_ = reinterpret_cast<TilingLibCodegenFunc>(func);
 }
 
-std::string TilingLib::GenerateForInductor(const ascir::FusedScheduledResult &fused_schedule_result) const {
+std::map<std::string, std::string> TilingLib::GenerateForInductor(
+    const ascir::FusedScheduledResult &fused_schedule_result) const {
+  std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result);
+  for (const auto &[key, value] : tiling_file_name_to_content) {
+    GE_CHK_BOOL_RET_STATUS_NOLOG(key != INVALID_TILING, tiling_file_name_to_content);
+  }
   std::stringstream ss;
-  string tiling_headers = GetTilingHeaders(fused_schedule_result);
-  GE_CHK_BOOL_RET_STATUS_NOLOG(tiling_headers != INVALID_TILING, tiling_headers);
-  ss << tiling_headers;
-  ss << TilingFuncDefForInductor(fused_schedule_result);
-  ss << std::endl;
-
+  ss << kTilingHeadInclude << std::endl;
+  ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
   // 生成GenConstTilingData方法
-  ss << TilingData("Autofuse").GenerateConst(fused_schedule_result);
-  return ss.str();
+  ss << TilingData("Autofuse").GenerateConst(fused_schedule_result) << std::endl;
+  tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
+
+  return tiling_file_name_to_content;
 }
 
-std::string TilingLib::Generate(const ascir::FusedScheduledResult &fused_schedule_result,
-                                const std::map<std::string, std::string> &shape_info) const {
+std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                       const std::map<std::string, std::string> &shape_info) const {
+  std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result);
+  for (const auto &[key, value] : tiling_file_name_to_content) {
+    GE_CHK_BOOL_RET_STATUS_NOLOG(key != INVALID_TILING, tiling_file_name_to_content);
+  }
   std::stringstream ss;
-  string tiling_headers = GetTilingHeaders(fused_schedule_result);
-  GE_CHK_BOOL_RET_STATUS_NOLOG(tiling_headers != INVALID_TILING, tiling_headers);
-  ss << tiling_headers;
-  ss << TilingFuncDef(fused_schedule_result, shape_info);
-  ss << std::endl;
-
+  ss << kTilingHeadInclude << std::endl;
+  ss << TilingFuncDef(fused_schedule_result, shape_info) << std::endl;
   // 生成GenConstTilingData方法
-  ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false);
-  return ss.str();
+  ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false) << std::endl;
+  tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
+
+  return tiling_file_name_to_content;
 }
 
-std::string TilingLib::GetTilingHeaders(const ascir::FusedScheduledResult &fused_schedule_result) const {
+std::map<std::string, std::string> TilingLib::GetTilingHeaders(
+    const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
   std::string graph_name = GenValidName(fused_schedule_result.fused_graph_name.GetString());
 
+  ss << "#ifndef __AUTOFUSE_TILING_FUNC_COMMON_H__" << std::endl;
+  ss << "#define __AUTOFUSE_TILING_FUNC_COMMON_H__" << std::endl;
   ss << "#include <stdexcept>" << std::endl;
   ss << "#include <sstream>" << std::endl;
   ss << "#include <cmath>" << std::endl;
@@ -93,18 +101,18 @@ std::string TilingLib::GetTilingHeaders(const ascir::FusedScheduledResult &fused
   ss << "#endif" << std::endl;
   ss << std::endl;
 
+  std::map<std::string, std::string> tiling_file_name_to_content;
   if (this->codegen_func_ != nullptr && !IsEmptyTensorSence(fused_schedule_result)) {
     std::map<std::string, std::string> options;
-    std::string tiling_func;
     std::string tiling_name = "AutofuseTilingData";
     ss << PGOProfilingCallbackDef(fused_schedule_result, tiling_name);
+    tiling_file_name_to_content[kTilingHeadIdentify] += ss.str();
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "AxesReorder");
     GE_CHK_BOOL_EXEC(this->codegen_func_(fused_schedule_result.fused_graph_name.GetString(), fused_schedule_result,
-                                         options, tiling_func),
-                     return INVALID_TILING, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
-
-    ss << tiling_func;
+                                         options, tiling_file_name_to_content),
+                     return tiling_file_name_to_content, "Codegen Gen tiling func failed, graph:%s",
+                     graph_name.c_str());
   } else {
     ss << "#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))" << std::endl;
     ss << "#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))" << std::endl;
@@ -118,10 +126,14 @@ std::string TilingLib::GetTilingHeaders(const ascir::FusedScheduledResult &fused
     ss << "  return true;" << std::endl;
     ss << "}" << std::endl;
     ss << "}" << std::endl;
+    ss << std::endl;
+    tiling_file_name_to_content[kTilingHeadIdentify] += ss.str();
   }
-  ss << std::endl;
+  std::stringstream ss_end;
+  ss_end << "#endif // __AUTOFUSE_TILING_FUNC_COMMON_H__" << std::endl;
+  tiling_file_name_to_content[kTilingHeadIdentify] += ss_end.str();
 
-  return ss.str();
+  return tiling_file_name_to_content;
 }
 
 std::string TilingLib::TilingFuncDefForInductor(const ascir::FusedScheduledResult &fused_schedule_result) const {
@@ -1075,7 +1087,7 @@ std::string TilingLib::PGOSearchFuncInputOutputCall(const ascir::FusedScheduledR
   return ss.str();
 }
 
-std::string TilingLib::InferShapeDef(const HintGraph &graph) const {
+std::string TilingLib::InferShapeDef(const ascir::HintGraph &graph) const {
   (void)graph;
   std::stringstream ss;
 

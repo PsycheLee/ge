@@ -19,6 +19,54 @@ class E2E_LoadAbsStore : public ::testing::Test {
   E2E_LoadAbsStore() : optimizer(optimize::OptimizerOptions{}), codegen(codegen::CodegenOptions{.tiling_lib_path="asdf",.tiling_lib_codegen_symbol="as"}) {}
 };
 
+std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
+  std::istringstream iss(input);
+  std::ostringstream oss;
+  std::string line;
+  const std::string guard_token = "__AUTOFUSE_TILING_FUNC_COMMON_H__";
+
+  while (std::getline(iss, line)) {
+    // 如果当前行不包含 guard_token，则保留
+    if (line.find(guard_token) == std::string::npos) {
+      oss << line << "\n";
+    }
+  }
+
+  return oss.str();
+}
+
+void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result) {
+  const std::string tiling_head = "TilingHead";  // TilingHead作为开头拼接其他文件
+  const std::string tiling_data = "TilingData";  // 要排除的 TilingData 子串
+  result += RemoveAutoFuseTilingHeadGuards(tilings.at(tiling_head));  // 删除头文件的宏保护，cpp文件不需要
+  const std::string include_str = "#include \"autofuse_tiling_func_common.h\"";
+
+  // 遍历所有非 TilingHead 和 TilingData 的条目，去掉第一行后拼接
+  for (const auto &[key, value] : tilings) {
+    if (key == tiling_head || key.find(tiling_data) != std::string::npos) {
+      continue;
+    }
+
+    // 查找并跳过第一行头文件行
+    size_t include_pos = value.find(include_str);
+    if (include_pos != std::string::npos) {
+      // 找到 include 行，跳过它，并去掉后面的换行符
+      size_t content_start = include_pos + include_str.length();
+      while (content_start < value.size() && (value[content_start] == '\n' || value[content_start] == '\r')) {
+        content_start++;
+      }
+      result += value.substr(content_start);
+    } else {
+      // 如果没有 include 行，直接拼接整个内容
+      result += value;
+    }
+
+    if (!result.empty() && result.back() != '\n') {
+      result += '\n';
+    }
+  }
+}
+
 TEST_F(E2E_LoadAbsStore, ConstructGraphWithAscir) {
   ge::AscGraph test_graph("test_load_abs_store");
   LoadAbsStore_BeforeAutofuse(test_graph);
@@ -161,7 +209,13 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
   fused_schedule_result.fused_graph_name = ge::AscendString(test_graph.GetName().c_str());
   std::vector<ScheduledResult> schedule_results;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  auto tiling_code = codegen.GenerateTiling(fused_schedule_result, shape_info);
+  auto tiling_codes = codegen.GenerateTiling(fused_schedule_result, shape_info);
+  for (const auto&[key,value] : tiling_codes) {
+    std::cout << key <<std::endl;
+    std::cout << value <<std::endl;
+  }
+  std::string tiling_code;
+  CombineTilings(tiling_codes, tiling_code);
   std::string expect_code = R"rawliteral(#include <stdexcept>
 #include <sstream>
 #include <cmath>
@@ -423,6 +477,7 @@ struct AutofuseTilingDataPerf {
 
   return tiling_data_const_gen_result.c_str();
 }
+
 
 )rawliteral";
   EXPECT_EQ(tiling_code, expect_code);

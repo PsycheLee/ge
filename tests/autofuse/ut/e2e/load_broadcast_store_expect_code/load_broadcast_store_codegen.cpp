@@ -35,9 +35,13 @@ int main(int argc, char *argv[]) {
   codegen::CodegenResult result;
   c.Generate(fused_schedule_result, result);
 
+  std::cout << "***************************************20250822***0*****" << std::endl;
   std::fstream kernel_file("load_broadcast_store_kernel.cpp", std::ios::out);
+  std::cout << "***************************************20250822****1****" << std::endl;
   std::fstream tiling_file("load_broadcast_store_tiling.cpp", std::ios::out);
+  std::cout << "***************************************20250822*****2***" << std::endl;
   std::fstream tiling_data_file("autofuse_tiling_data.h", std::ios::out);
+  std::cout << "***************************************20250822*****3***" << std::endl;
 
   kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
@@ -89,6 +93,7 @@ int main(int argc, char *argv[]) {
   LoadBroadcastStore_AfterAutofuse(impl_graph_uint8, 0, ge::DT_UINT8);
 
   std::cout << utils::DebugImplGraphStr(impl_graph_uint8) << std::endl;
+  std::cout << "***************************************20250822*****5***" << std::endl;
 
   codegen::Codegen c_uint8(codegen::CodegenOptions{
       .tiling_lib_path = "./libtest_load_broadcast_store_codegen_tiling_gen.so",
@@ -111,5 +116,6 @@ int main(int argc, char *argv[]) {
   kernel_file_uint8 << tilig_stub_uint8 << result.kernel;
   tiling_data_file_uint8 << result.tiling_data;
 
+  std::cout << "***************************************20250822*****6***" << std::endl;
   return 0;
 }

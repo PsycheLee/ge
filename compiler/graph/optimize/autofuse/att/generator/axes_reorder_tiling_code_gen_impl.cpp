@@ -21,8 +21,10 @@
 
 namespace att {
 ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
-  std::string basic_solvers = SolverPassManager::GenAxesReorderBaseClasses();
-  tiling_func_.AddLine(basic_solvers);
+  std::string basic_solvers_head = SolverPassManager::GenAxesReorderBaseClassesHead();
+  tiling_head_.AddLine(basic_solvers_head);
+  std::string basic_solvers_func = SolverPassManager::GenAxesReorderBaseClassesFunc();
+  tiling_func_.AddLine(basic_solvers_func);
   return ge::SUCCESS;
 }
 

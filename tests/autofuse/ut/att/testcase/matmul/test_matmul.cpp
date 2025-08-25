@@ -45,7 +45,7 @@ class TestGenMatmulModelInfoE2E : public ::testing::Test {
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
 };
-
+extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 TEST_F(TestGenMatmulModelInfoE2E, case1) {
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = GenMatmulModelInfo();
@@ -58,6 +58,7 @@ TEST_F(TestGenMatmulModelInfoE2E, case1) {
   TilingCodeGenerator generator;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), ge::SUCCESS);
+  AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
 
   auto ret = std::system(std::string("cp ").append(UT_DIR).append("/testcase/tiling_func_matmul_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(UT_DIR).append("/testcase/op_log.h ./ -f").c_str());
@@ -65,7 +66,7 @@ TEST_F(TestGenMatmulModelInfoE2E, case1) {
   ret = std::system(std::string("cp -r ").append(UT_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_matmul_main.cpp Matmul_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
+  ret = std::system("g++ tiling_func_matmul_main.cpp Matmul_*_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main");

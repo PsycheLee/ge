@@ -712,8 +712,8 @@ inline std::string GenAxesReorderRun() {
   return codes;
 }
 
-inline std::string GetAxesSolverSolver() {
-  std::string general_solver = "";
+inline string GetAxesSolverSolverHead() {
+  string general_solver = "";
   general_solver += GenConstraintType();
   general_solver += GenStructDef();
   general_solver += GenVariable();
@@ -721,6 +721,11 @@ inline std::string GetAxesSolverSolver() {
   general_solver += GenTilingVariable();
   general_solver += GenAxesReorderSolverInput();
   general_solver += GenAxesReorderSolver();
+  return general_solver;
+}
+
+inline string GetAxesSolverSolverFunc() {
+  string general_solver = "";
   general_solver += GenInitAllVars();
   general_solver += GenSatisfyCons();
   general_solver += GenTuneNoTailVar();
@@ -734,6 +739,7 @@ inline std::string GetAxesSolverSolver() {
   return general_solver;
 }
 
-static const std::string AXES_SOLVER_CODE = GetAxesSolverSolver();
+inline const std::string AXES_SOLVER_CODE_HEAD = GetAxesSolverSolverHead();
+inline const std::string AXES_SOLVER_CODE_FUNC = GetAxesSolverSolverFunc();
 }
 #endif

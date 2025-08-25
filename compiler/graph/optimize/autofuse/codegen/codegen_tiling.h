@@ -6,23 +6,30 @@
 
 
 namespace codegen {
+const std::string kTilingHeadIdentify = "TilingHead";
+const std::string kTilingDataIdentify = "TilingData";
+const std::string kTilingHeadGuard = "__AUTOFUSE_TILING_FUNC_COMMON_H__";
+const std::string kTilingHeadInclude = "#include \"autofuse_tiling_func_common.h\"";
+const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
+
   using TilingLibCodegenFunc = bool (*)(const std::string &op_name,
                                         const ascir::FusedScheduledResult& fused_schedule_result,
                                         std::map<std::string, std::string> &options,
-                                        std::string &tiling_func);
+                                        std::map<std::string, std::string> &tiling_file_name_to_content);
 
   class TilingLib {
    public:
     TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name);
-    std::string Generate(const ascir::FusedScheduledResult& fused_schedule_result,
-                         const std::map<std::string, std::string> &shape_info) const;
-    std::string GenerateForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const;
+    std::map<std::string, std::string> Generate(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                const std::map<std::string, std::string> &shape_info) const;
+    std::map<std::string, std::string> GenerateForInductor(
+        const ascir::FusedScheduledResult &fused_schedule_result) const;
 
    protected:
     std::string TilingFuncDef(const ascir::FusedScheduledResult& fused_schedule_result, 
                               const std::map<std::string, std::string> &shape_info) const;
     std::string TilingFuncDefForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const;
-    std::string GetTilingHeaders(const ascir::FusedScheduledResult& fused_schedule_result) const;
+    std::map<std::string, std::string> GetTilingHeaders(const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::string InferShapeDef(const ascir::HintGraph &graph) const;
     std::string OpDef(const ascir::HintGraph &graph) const;
 

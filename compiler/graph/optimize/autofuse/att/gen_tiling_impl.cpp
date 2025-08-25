@@ -167,7 +167,8 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
 }
 
 bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
-                             std::map<std::string, std::string> &options, std::string &tiling_func) {
+                             std::map<std::string, std::string> &options,
+                             std::map<std::string, std::string> &tiling_func) {
   TRACING_PERF_SCOPE(ge::TracingModule::kModelCompile, "GenTilingImpl", op_name);
   GE_ASSERT_TRUE(!fused_schedule_result.node_idx_to_scheduled_results.empty(), "fused schedule results of %s empty.",
                  op_name.c_str());
@@ -186,7 +187,7 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
   if (options.find(kTilingDataTypeName) == options.cend()) {
     GE_ASSERT_SUCCESS(GetAllSubImplGraphs(fused_schedule_result, all_graphs_lists),
                       "Get all sub impl graphs failed of op %s", op_name.c_str());
-    options[kTilingDataTypeName] = all_graphs_lists[0][0][0][0].GetName() + "TilingData";
+    options[kTilingDataTypeName] = all_graphs_lists[0][0][0][0].GetName() + kDefaultTilingDataTypeName;
     GELOGD("Set tiling data type name %s", options[kTilingDataTypeName].c_str());
   }
   TilingCodeGenConfig generator_config;
@@ -197,13 +198,11 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
   generator_config.gen_extra_infos = false;
   generator_config.is_autofuse = true;
   InitializeConfigByEnvOrIni(generator_config);
-  std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
   FusedParsedScheduleResult fused_parsed_schedule_result;
   GE_ASSERT_SUCCESS(GetModelInfoMap(fused_schedule_result, options, fused_parsed_schedule_result));
-  GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, fused_parsed_schedule_result, generator_config, tiling_res));
-  GE_ASSERT_TRUE(tiling_res.find(kTilingFuncIdentify) != tiling_res.cend(), "Get tiling func failed.");
-  tiling_func = tiling_res[kTilingFuncIdentify];
+  GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, fused_parsed_schedule_result, generator_config, tiling_func));
+  GE_ASSERT_TRUE(tiling_func.find(kTilingHeadIdentify) != tiling_func.cend(), "Get tiling func failed.");
   return true;
 }
 }  // namespace att

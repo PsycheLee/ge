@@ -121,6 +121,11 @@ struct ScheduleGroupIdent {
     return "AscGraph" + std::to_string(asc_graph_id) + "ScheduleResult" + std::to_string(impl_graph_id) + "G" +
            std::to_string(group_id);
   }
+  // 小写加短下划线风格：snake_case
+  [[nodiscard]] std::string GetGroupPrefixSnakeCase() const {
+    return "asc_graph" + std::to_string(asc_graph_id) + "_schedule_result" + std::to_string(impl_graph_id) + "_g" +
+           std::to_string(group_id);
+  }
   [[nodiscard]] std::string GetItemPrefix() const {
     return "graph" + std::to_string(asc_graph_id) + "_result" + std::to_string(impl_graph_id) + "_g" +
            std::to_string(group_id);

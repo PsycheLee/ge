@@ -365,10 +365,58 @@ Status BuildMatMulDemoAscendGraph(ge::AscGraph &graph) {
   mat_mul->attr.api.unit = ComputeUnit::kUnitVector;
   return ge::SUCCESS;
 }
+std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
+  std::istringstream iss(input);
+  std::ostringstream oss;
+  std::string line;
+  const std::string guard_token = "__AUTOFUSE_TILING_FUNC_COMMON_H__";
+
+  while (std::getline(iss, line)) {
+    // 如果当前行不包含 guard_token，则保留
+    if (line.find(guard_token) == std::string::npos) {
+      oss << line << "\n";
+    }
+  }
+
+  return oss.str();
+}
+
+void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result) {
+  const std::string tiling_head = "TilingHead";  // TilingHead作为开头拼接其他文件
+  const std::string tiling_data = "TilingData";  // 要排除的 TilingData 子串
+  result += RemoveAutoFuseTilingHeadGuards(tilings.at(tiling_head));  // 删除头文件的宏保护，cpp文件不需要
+  const std::string include_str = "#include \"autofuse_tiling_func_common.h\"";
+
+  // 遍历所有非 TilingHead 和 TilingData 的条目，去掉第一行后拼接
+  for (const auto &[key, value] : tilings) {
+    if (key == tiling_head || key.find(tiling_data) != std::string::npos) {
+      continue;
+    }
+
+    // 查找并跳过第一行头文件行
+    size_t include_pos = value.find(include_str);
+    if (include_pos != std::string::npos) {
+      // 找到 include 行，跳过它，并去掉后面的换行符
+      size_t content_start = include_pos + include_str.length();
+      while (content_start < value.size() && (value[content_start] == '\n' || value[content_start] == '\r')) {
+        content_start++;
+      }
+      result += value.substr(content_start);
+    } else {
+      // 如果没有 include 行，直接拼接整个内容
+      result += value;
+    }
+
+    if (!result.empty() && result.back() != '\n') {
+      result += '\n';
+    }
+  }
+}
 }  // namespace cg
 }  // namespace ascir
 }  // namespace ge
-
+// extern std::string RemoveAutoFuseTilingHeadGuards(const std::string &input);
+// extern void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result);
 TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
@@ -389,10 +437,12 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   schedule_group1.impl_graphs.emplace_back(graph_normal);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
   /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
    */
@@ -486,10 +536,12 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
   schedule_group1.impl_graphs.emplace_back(graph_normal);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_EQ(ascgen_utils::FormatExpression("(s2 * s3)"), "static_cast<int64_t>(tiling_data.get_s2() * tiling_data.get_s3())");
 }
 
@@ -513,10 +565,12 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   schedule_group1.impl_graphs.emplace_back(graph_normal);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
   /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
    */
@@ -610,10 +664,12 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
   schedule_group1.impl_graphs.emplace_back(graph_normal);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
   /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
    */
@@ -707,10 +763,12 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
   schedule_group1.impl_graphs.emplace_back(graph_normal);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
   /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
    */
@@ -804,10 +862,12 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
   schedule_group1.impl_graphs.emplace_back(graph_normal);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
   /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
    */
@@ -901,10 +961,12 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
   schedule_group1.impl_graphs.emplace_back(graph_normal);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
   /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
    */
@@ -998,10 +1060,12 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   schedule_group1.impl_graphs.emplace_back(graph_normal);
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_results.emplace_back(schedule_result1);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
   /* ATT框架当前TilingData不支持生成ApiTiling结构体和字段，此部分需要手动打桩，测试模式建议先是能开关生成其他字段，再打桩ApiTiling结构体，后续直接读取生成的文件
    */
@@ -1097,8 +1161,8 @@ TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
   schedule_results.emplace_back(schedule_result1);
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  std::string tiling_func;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_func), false);
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), false);
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
@@ -1126,10 +1190,12 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   schedule_result2.schedule_groups.emplace_back(schedule_group2);
   schedule_results.emplace_back(schedule_result1);
   schedule_results.emplace_back(schedule_result2);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
   oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
   oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
@@ -1196,8 +1262,10 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
     scheduled_results.emplace_back(scheduled_result);
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs), true);
   std::string tiling_func;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_func), true);
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   // TTODO 当前仅检查是否有生成使能cache后的字符串，后续需要增加端到端验证用例
   EXPECT_NE(tiling_func.find("SaveCache(input_shapes, tmp_tiling, *cache)"), std::string::npos);
 }
@@ -1226,8 +1294,10 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
     scheduled_results.emplace_back(scheduled_result);
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs), true);
   std::string tiling_func;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_func), true);
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("tilingCaseImplPtr = &caseR1101"), std::string::npos);
   std::ofstream oss;
   oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
@@ -1292,10 +1362,12 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
     scheduled_result.schedule_groups.emplace_back(schedule_group);
     schedule_results.emplace_back(scheduled_result);
   }
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("graph0_result0_g1_tiling_data.set_ND(static_cast<double>(graph0_result0_g0_tiling_data.get_ND()))"), std::string::npos);
   std::ofstream oss;
   oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
@@ -1360,10 +1432,12 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   schedule_result2.schedule_groups.emplace_back(schedule_group2);
   schedule_results.emplace_back(schedule_result1);
   schedule_results.emplace_back(schedule_result2);
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("MatMul", fused_scheduled_results, options, tiling_func), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("MatMul", fused_scheduled_results, options, tiling_funcs), true);
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
   oss.open("mat_mul_tiling_func.cpp", std::ios::out);
   oss << "#include \"MatMul_tiling_data.h\"\n";

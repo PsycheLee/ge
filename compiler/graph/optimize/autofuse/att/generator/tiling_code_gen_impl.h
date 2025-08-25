@@ -207,6 +207,7 @@ class TilingCodeGenImpl {
 
   ge::CodePrinter tiling_data_;
   ge::CodePrinter tiling_func_;
+  ge::CodePrinter tiling_head_;
   std::string op_name_;
   TilingCodeGenConfig config_;
   ExtraInfoConfig extra_info_config_;
@@ -282,6 +283,15 @@ class TilingCodeGenImpl {
   ge::Status GenGetPerf();
   // 由tilingkey获取对应的日志信息
   ge::Status GenGetSummary();
+  ge::Status GenReuseGroupTilingWrapperGetTiling(
+      const std::string &cur_prefix, const std::string &reuse_prefix, const ReuseScheduleGroupInfo &reuse_info,
+      std::map<ScheduleGroupIdent, ReuseScheduleGroupInfo>::const_iterator iter);
+  ge::Status GenReuseGroupTilingWrapperGetPerf(
+      const std::string &cur_prefix, const std::string &reuse_prefix, const ReuseScheduleGroupInfo &reuse_info,
+      std::map<ScheduleGroupIdent, ReuseScheduleGroupInfo>::const_iterator iter);
+  ge::Status GenReuseGroupTilingWrapperGetSummary(
+      const std::string &cur_prefix, const std::string &reuse_prefix, const ReuseScheduleGroupInfo &reuse_info,
+      std::map<ScheduleGroupIdent, ReuseScheduleGroupInfo>::const_iterator iter);
   ge::Status GenReuseGroupTilingWrapper(std::map<std::string, std::string> &tiling_res);
   ge::Status GenPGOReuseGroupTilingWrapper();
 

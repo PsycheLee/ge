@@ -41,12 +41,14 @@ namespace att
                     bool open_dt = false, bool training = false)
         : args_manager_(args_manager), case_id_(case_id_info.case_id), tiling_data_type_(type_name),
           open_dt_(open_dt), training_(training), sub_case_tag_(case_id_info.sub_case_tag) {}
-    static std::string GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt=false);
+    static std::string GenCommonBaseClassesHead(std::vector<ArgsManager> args_managers, bool open_dt=false);
+    static std::string GenCommonBaseClassesFunc(std::vector<ArgsManager> args_managers, bool open_dt=false);
     std::string GenClassPass();
     std::pair<std::string, std::string> GenFuncPass(bool force_search = false);
     std::pair<std::string, std::string> GenDtPass();
     
-    static std::string GenAxesReorderBaseClasses();
+    static std::string GenAxesReorderBaseClassesHead();
+    static std::string GenAxesReorderBaseClassesFunc();
     std::string GenAxesReorderClass();
     std::pair<std::string, std::string> GenAxesReorderFunc();
     void SetUBThreshold(double &ub_threshold) {

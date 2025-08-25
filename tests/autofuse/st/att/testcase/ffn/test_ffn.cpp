@@ -46,6 +46,8 @@ class TestGenFFNModelInfoE2E : public ::testing::Test {
   }
 };
 
+extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
+
 TEST_F(TestGenFFNModelInfoE2E, case1) {
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = GenFFNModelInfo();
@@ -58,13 +60,14 @@ TEST_F(TestGenFFNModelInfoE2E, case1) {
   TilingCodeGenerator generator;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), ge::SUCCESS);
+  AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ffn_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ tiling_func_ffn_main.cpp FFN_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
+  ret = std::system("g++ tiling_func_ffn_main.cpp FFN_*tiling_func.cpp -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main");
   EXPECT_EQ(ret, 0);
@@ -82,13 +85,14 @@ TEST_F(TestGenFFNModelInfoE2E, axes_reorder) {
   TilingCodeGenerator generator;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), ge::SUCCESS);
+  AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ffn_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
-  ret = std::system("g++ tiling_func_ffn_main.cpp FFN_tiling_func.cpp -I ./ -o tiling_func_main -Werror -DSTUB_LOG");
+  ret = std::system("g++ tiling_func_ffn_main.cpp FFN_*tiling_func.cpp -I ./ -o tiling_func_main -Werror -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main");
   EXPECT_EQ(ret, 0);

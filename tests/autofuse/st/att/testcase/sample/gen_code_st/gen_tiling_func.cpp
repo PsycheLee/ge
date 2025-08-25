@@ -79,7 +79,53 @@ int ParseInputArgs(int32_t argc, char *argv[], InputArgs &input_args, std::map<s
                  argv[4], ValidRangeStr(kValidScence).c_str());
   return 0;
 }
+std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
+  std::istringstream iss(input);
+  std::ostringstream oss;
+  std::string line;
+  const std::string guard_token = "__AUTOFUSE_TILING_FUNC_COMMON_H__";
 
+  while (std::getline(iss, line)) {
+    // 如果当前行不包含 guard_token，则保留
+    if (line.find(guard_token) == std::string::npos) {
+      oss << line << "\n";
+    }
+  }
+
+  return oss.str();
+}
+
+void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result) {
+  const std::string tiling_head = "TilingHead";  // TilingHead作为开头拼接其他文件
+  const std::string tiling_data = "TilingData";  // 要排除的 TilingData 子串
+  result += RemoveAutoFuseTilingHeadGuards(tilings.at(tiling_head));  // 删除头文件的宏保护，cpp文件不需要
+  const std::string include_str = "#include \"autofuse_tiling_func_common.h\"";
+
+  // 遍历所有非 TilingHead 和 TilingData 的条目，去掉第一行后拼接
+  for (const auto &[key, value] : tilings) {
+    if (key == tiling_head || key.find(tiling_data) != std::string::npos) {
+      continue;
+    }
+
+    // 查找并跳过第一行头文件行
+    size_t include_pos = value.find(include_str);
+    if (include_pos != std::string::npos) {
+      // 找到 include 行，跳过它，并去掉后面的换行符
+      size_t content_start = include_pos + include_str.length();
+      while (content_start < value.size() && (value[content_start] == '\n' || value[content_start] == '\r')) {
+        content_start++;
+      }
+      result += value.substr(content_start);
+    } else {
+      // 如果没有 include 行，直接拼接整个内容
+      result += value;
+    }
+
+    if (!result.empty() && result.back() != '\n') {
+      result += '\n';
+    }
+  }
+}
 // arg1: tiling mode:[tiling_data, tiling_context]
 // arg2: output_path: default is "./"
 // arg3: op_name: default is "OpTest"
@@ -125,14 +171,25 @@ int main(int32_t argc, char *argv[]) {
       scheduled_results.emplace_back(scheduled_result);
     }
     fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
-    std::ofstream oss;
-    std::string tiling_func;
-    GE_ASSERT_TRUE(GenTilingImplAutoFuseV3(input_args.op_name, fused_schedule_result, options, tiling_func),
+    std::map<std::string, std::string> tiling_funcs;
+    GE_ASSERT_TRUE(GenTilingImplAutoFuseV3(input_args.op_name, fused_schedule_result, options, tiling_funcs),
                    "Gen tiling implement for autofuse failed.");
-    oss.open(input_args.op_name + "_tiling_func.cpp", std::ios::out);
-    oss << "#include \"" << input_args.op_name << "_tiling_data.h\"\n";
-    oss << tiling_func;
-    oss.close();
+    for (const auto &[key, value] : tiling_funcs) {
+      if (key == "TilingHead") {
+        std::ofstream oss;
+        oss.open("autofuse_tiling_func_common.h", std::ios::out);
+        oss << "#include \"" << input_args.op_name << "_tiling_data.h\"\n";
+        oss << value;
+        oss.close();
+      } else if ((key == "TilingData") || (key.find("TilingData") != std::string::npos)) {
+        // doning nothing,在上面做过处理了
+      } else {
+        std::ofstream oss;
+        oss.open(input_args.op_name + "_" + key + "_" + "tiling_func.cpp", std::ios::out);
+        oss << value;
+        oss.close();
+      }
+    }
   }
   GELOGI("Gen tiling implement successfully.\n");
   GE_ASSERT_SUCCESS(GenExecTilingUtils::GenExecFunc(graphs, input_args));

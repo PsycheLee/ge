@@ -24,6 +24,54 @@ std::string GetKernelTaskType(const ascir::FusedScheduledResult &schedule_result
   return schedule_results.workspace_nodes.size() != 0 ? kKernelTaskTypeMixAIVOneZero : kKernelTaskTypeAIVOnly;
 }
 
+std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
+  std::istringstream iss(input);
+  std::ostringstream oss;
+  std::string line;
+
+  while (std::getline(iss, line)) {
+    // 如果当前行不包含 guard_token，则保留
+    if (line.find(kTilingHeadGuard) == std::string::npos) {
+      oss << line << "\n";
+    }
+  }
+
+  return oss.str();
+}
+
+Status CombineTilings(const std::map<std::string, std::string> &tiling_file_name_to_content, std::string &result) {
+  GE_CHK_BOOL_RET_STATUS(tiling_file_name_to_content.find(kTilingHeadIdentify) != tiling_file_name_to_content.end(), ge::FAILED,
+                         "tiling_file_name_to_content has no tiling head");
+  result += RemoveAutoFuseTilingHeadGuards(tiling_file_name_to_content.at(kTilingHeadIdentify));  // 删除头文件的宏保护，cpp文件不需要
+
+  // 遍历所有非 TilingHead 和 TilingData 的条目，去掉第一行后拼接
+  for (const auto &[key, value] : tiling_file_name_to_content) {
+    if (key == kTilingHeadIdentify || key.find(kTilingDataIdentify) != std::string::npos) {
+      continue;
+    }
+
+    // 查找并跳过第一行头文件行
+    size_t include_pos = value.find(kTilingHeadInclude);
+    if (include_pos != std::string::npos) {
+      // 找到 include 行，跳过它，并去掉后面的换行符
+      size_t content_start = include_pos + kTilingHeadInclude.length();
+      while (content_start < value.size() && (value[content_start] == '\n' || value[content_start] == '\r')) {
+        content_start++;
+      }
+      result += value.substr(content_start);
+    } else {
+      // 如果没有 include 行，直接拼接整个内容
+      result += value;
+    }
+
+    if (!result.empty() && result.back() != '\n') {
+      result += '\n';
+    }
+  }
+
+  return ge::SUCCESS;
+}
+
 }  // namespace
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol),
@@ -35,13 +83,17 @@ Status Codegen::Generate(const ascir::FusedScheduledResult &fused_schedule_resul
   return this->Generate(shape_info, fused_schedule_result, result);
 }
 
+// inductor路径不做tiling func文件拆分,把拆分的文件合一
 Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
                                     CodegenResult &result) const {
   GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, true), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
-  result.tiling = GenerateTilingForInductor(fused_schedule_result);
-  GE_CHK_BOOL_RET_STATUS(result.tiling != ascgen_utils::INVALID_TILING, ge::FAILED, "result.tiling(%s) is invalid",
-                         result.tiling.c_str());
+  auto tiling_file_name_to_content = GenerateTilingForInductor(fused_schedule_result);
+  for (const auto &[key, value] : tiling_file_name_to_content) {
+    GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
+                           value.c_str());
+  }
+  GE_CHK_STATUS_RET(CombineTilings(tiling_file_name_to_content, result.tiling));
   return ge::SUCCESS;
 }
 
@@ -49,9 +101,12 @@ Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
                          const ascir::FusedScheduledResult &fused_schedule_result, CodegenResult &result) const {
   GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, false), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
-  result.tiling = GenerateTiling(fused_schedule_result, shape_info);
-  GE_CHK_BOOL_RET_STATUS(result.tiling != ascgen_utils::INVALID_TILING, ge::FAILED, "result.tiling(%s) is invalid",
-                         result.tiling.c_str());
+  auto tiling_file_name_to_content = GenerateTiling(fused_schedule_result, shape_info);
+  for (const auto &[key, value] : tiling_file_name_to_content) {
+    GE_CHK_BOOL_RET_STATUS(value != ascgen_utils::INVALID_TILING, ge::FAILED, "tilings(%s) is invalid",
+                           value.c_str());
+  }
+  GE_CHK_STATUS_RET(CombineTilings(tiling_file_name_to_content, result.tiling));
   return ge::SUCCESS;
 }
 
@@ -61,12 +116,14 @@ std::string Codegen::GenerateTilingData(const ascir::FusedScheduledResult &fused
   return ss.str();
 }
 
-std::string Codegen::GenerateTilingForInductor(const ascir::FusedScheduledResult &fused_schedule_result) const {
+std::map<std::string, std::string> Codegen::GenerateTilingForInductor(
+    const ascir::FusedScheduledResult &fused_schedule_result) const {
   return this->tiling_lib_.GenerateForInductor(fused_schedule_result);
 }
 
-std::string Codegen::GenerateTiling(const ascir::FusedScheduledResult &fused_schedule_result,
-                                    const std::map<std::string, std::string> &shape_info) const {
+std::map<std::string, std::string> Codegen::GenerateTiling(
+    const ascir::FusedScheduledResult &fused_schedule_result,
+    const std::map<std::string, std::string> &shape_info) const {
   return this->tiling_lib_.Generate(fused_schedule_result, shape_info);
 }
 

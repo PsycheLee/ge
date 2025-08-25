@@ -30,7 +30,7 @@ ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
 timestamp_list = []
 
 
-def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_compile):
+def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape):
     source = f"################ {kernel_name}.so ################\n"
 
     machine = platform.machine()
@@ -38,16 +38,22 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir, is_last_co
     source += f"link_directories({ASCEND_PATH}/{machine}-linux/lib64/\n"
     source += f")\n\n"
 
-    source += f"add_library({kernel_name} SHARED\n"
-    source += f"    {asc_graph_name}_tiling_func.cpp\n"
-    source += f"    {asc_graph_name}_infershape.cpp\n"
+    source += f"file(GLOB ALL_CPP_SRCS\n"
+    source += f"    *tiling_func*.cpp\n"
+    source += f"    *infershape*.cpp\n"
     if is_last_compile:
-        source += f"    {asc_graph_name}_get_kernel.cpp\n"
+        source += f"    *get_kernel*.cpp\n"
     source += ")\n\n"
+    source += f"add_library({kernel_name} SHARED ${{ALL_CPP_SRCS}})\n\n"
 
     source += f"target_compile_options({kernel_name} PRIVATE\n"
-    source += ("    -O2 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default -DLOG_CPP"
-               " -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n")
+    if is_static_shape:
+        source += ("    -O0 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default -DLOG_CPP"
+                   " -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n")
+    else:
+        source += ("    -O2 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default -DLOG_CPP"
+                   " -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n")
+
     source += ")\n\n"
     source += f"message(STATUS \"Using environment variable ASCEND_INSTALL_PATH: {ASCEND_PATH}\")\n"
     source += (f"target_link_libraries({kernel_name} PRIVATE  c_sec ascendalog platform"
@@ -70,8 +76,8 @@ def generate_file(dst_dir, file_name, text):
         file.write(text)
 
 
-def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile):
-    generate_cmake_lists(graph_name, kernel_name, host_build_dir, is_last_compile)
+def ascbc_host_compile(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape):
+    generate_cmake_lists(graph_name, kernel_name, host_build_dir, is_last_compile, is_static_shape)
     ori_directory = os.getcwd()
     # 切换到临时工作目录
     os.chdir(host_build_dir)
@@ -233,7 +239,7 @@ def static_shape_kernel_proc(kernel_src, temp_dir):
 def static_shape_compile(kernel_name, temp_dir, graph_name):
     ori_directory = os.getcwd()
     host_build_dir = os.path.join(temp_dir, "host")
-    ascbc_host_compile(graph_name, kernel_name, host_build_dir, False)
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, False, True)
 
     kernel_src = graph_name + "_op_kernel.cpp"
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
@@ -259,7 +265,7 @@ def static_shape_compile(kernel_name, temp_dir, graph_name):
         file.write(const_tiling_data)
 
 
-def is_static_compile(params, tiling_func_src):
+def is_static_compile(params, tiling_func_srcs):
     import re
     force_unknown = params.get('force_unknown')
     if force_unknown:
@@ -267,11 +273,11 @@ def is_static_compile(params, tiling_func_src):
 
     static_shape = False;
     pattern = r'AutofuseIsStaticShape\s*\(\s*\)\s*\{[^{}]*return\s+(true|false)\s*;'
-    match = re.search(pattern, tiling_func_src, re.IGNORECASE)
-    if match:
-        return_value = match.group(1).lower()
-        static_shape = (return_value == "true")
-    
+    for tiling_func_src in tiling_func_srcs.values():
+        match = re.search(pattern, tiling_func_src, re.IGNORECASE)
+        if match:
+            return_value = match.group(1).lower()
+            static_shape = (return_value == "true")
     return static_shape
 
 
@@ -295,14 +301,19 @@ def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
     timestamp_set(True, graph_name, "GenHost")
     shape_info = params.get('symbol_source_info')
     output_symbol = json.loads(params.get('output_symbol_shape'))
-    tiling_func_src, infershape_src = code_gen.host_code_generator(schedule_results, shape_info, output_symbol)
+    tiling_func_srcs, infershape_src = code_gen.host_code_generator(schedule_results, shape_info, output_symbol)
     host_build_dir = os.path.join(temp_dir, "host")
     generate_file(host_build_dir, "autofuse_tiling_data.h", tiling_data_src)
-    generate_file(host_build_dir, graph_name + "_tiling_func.cpp", tiling_func_src)
+
+    for key, value in tiling_func_srcs.items():
+        if key == "TilingHead":
+            generate_file(host_build_dir, "autofuse_tiling_func_common.h", value)
+        elif "TilingData" not in key:
+            generate_file(host_build_dir, graph_name + "_tiling_func_" + key + ".cpp", value)
     generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
     timestamp_set(False, graph_name, "GenHost")
 
-    return op_kernel_src, tiling_func_src
+    return op_kernel_src, tiling_func_srcs
 
 
 def asc_graph_compile(*args, temp_dir, params):
@@ -324,9 +335,9 @@ def asc_graph_compile(*args, temp_dir, params):
     os.makedirs(host_build_dir, exist_ok=True)
 
     #生成device和host代码
-    op_kernel_src, tiling_func_src = generate_device_and_host_code(graph_name=graph_name, temp_dir=temp_dir,
+    op_kernel_src, tiling_func_srcs = generate_device_and_host_code(graph_name=graph_name, temp_dir=temp_dir,
         params=params, code_gen=code_gen)
-    static_compile_flag = is_static_compile(params, tiling_func_src)
+    static_compile_flag = is_static_compile(params, tiling_func_srcs)
 
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
@@ -351,7 +362,7 @@ def asc_graph_compile(*args, temp_dir, params):
     timestamp_set(True, graph_name, "GenGetKernel")
 
     #重新编译host so
-    ascbc_host_compile(graph_name, kernel_name, host_build_dir, True)
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, static_compile_flag)
 
     #拷贝so和json
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")

@@ -17,23 +17,37 @@
 #include "solver.h"
 
 namespace att {
-std::string GetSolver(SolverType type, bool open_dt) {
+std::string GetSolverHead(SolverType type, bool open_dt) {
   if (type == SolverType::L0_TILE) {
-    return L0_SOLVER_CODE;
+    return L0_SOLVER_CODE_HEAD;
   }
   if (type == SolverType::L2_TILE) {
-    return L2_SOLVER_CODE;
+    return L2_SOLVER_CODE_HEAD;
   }
   if (type == SolverType::SEARCH_TILE) {
     if (open_dt) {
-      return GENERAL_SOLVER_CODE_DT;
+      return GENERAL_SOLVER_CODE_DT; // 全是inline,放在头文件
     }
-    return GENERAL_SOLVER_CODE;
+    return GENERAL_SOLVER_CODE; // 全是inline,放在头文件
   }
   return "";
 }
 
-std::string GetAxesReorderSolver() {
-  return AXES_SOLVER_CODE;
+std::string GetSolverFunc(SolverType type, bool open_dt) {
+  if (type == SolverType::L0_TILE) {
+    return L0_SOLVER_CODE_FUNC;
+  }
+  if (type == SolverType::L2_TILE) {
+    return L2_SOLVER_CODE_FUNC;
+  }
+  return "";
+}
+
+std::string GetAxesReorderSolverHead() {
+  return AXES_SOLVER_CODE_HEAD;
+}
+
+std::string GetAxesReorderSolverFunc() {
+  return AXES_SOLVER_CODE_FUNC;
 }
 }  // namespace att

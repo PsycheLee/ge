@@ -52,10 +52,20 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const 
       tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + kDefaultTilingDataFileName);
     }
   }
-  tiling_dumper.Reset();
-  tiling_dumper.AddLine(tiling_res.at(kTilingFuncIdentify));
   if (!config.path.empty()) {
-    tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + kDefaultTilingFuncFileName);
+    for (const auto &[key, value] : tiling_res) {
+      tiling_dumper.Reset();
+      if (key == kTilingHeadIdentify) {
+        tiling_dumper.AddLine(value);
+        tiling_dumper.SaveToFile(kDefaultTilingHeadFileName);
+      } else if ((key == config.tiling_data_type_name) || (key.find(kDefaultTilingDataTypeName) != std::string::npos)) {
+        // doning nothing,在上面做过处理了
+      } else {
+        tiling_dumper.AddLine(value);
+        tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + key + "_" +
+                                 kDefaultTilingFuncFileName);
+      }
+    }
   }
   return ge::SUCCESS;
 }
@@ -72,7 +82,7 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const 
                     static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTilingTail(tiling_res), "Gen tiling tail impl failed, type[%d].",
                     static_cast<int32_t>(config.type));
-  GE_ASSERT_TRUE(tiling_res.find(kTilingFuncIdentify) != tiling_res.cend(), "Generate tiling func failed.");
+  GE_ASSERT_TRUE(tiling_res.find(kTilingHeadIdentify) != tiling_res.cend(), "Generate tiling func failed.");
   return ge::SUCCESS;
 }
 
@@ -154,9 +164,9 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
   for (auto &asc_graph_models : fused_parsed_schedule_result) {
     for (auto &graph_groups : asc_graph_models.second) {
       for (auto &group_graphs : graph_groups.second.groups_tiling_model_info) {
-      cur_config.tiling_data_type_name = group_graphs.second[0].schedule_group_ident.GetGroupPrefix() + "TilingData";
-      GenTilingParams params = {op_type, group_graphs.second, cur_config, cache_reuse_info};
-      GE_ASSERT_SUCCESS(GenTilingBody(params, tiling_res, is_uniq_group, cache_capacity));
+        cur_config.tiling_data_type_name = group_graphs.second[0].schedule_group_ident.GetGroupPrefix() + kDefaultTilingDataTypeName;
+        GenTilingParams params = {op_type, group_graphs.second, cur_config, cache_reuse_info};
+        GE_ASSERT_SUCCESS(GenTilingBody(params, tiling_res, is_uniq_group, cache_capacity));
         tiling_res[config.tiling_data_type_name] += tiling_res[cur_config.tiling_data_type_name];
       }
     }

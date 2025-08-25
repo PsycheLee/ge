@@ -535,7 +535,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   PyObject *list_result_result = nullptr;
   PyObject *shape_info_obj = nullptr;
   PyObject *output_shape_obj = nullptr;
-  std::string tiling;
+  std::map<std::string, std::string> tiling_file_name_to_content;
   std::string infer_shape;
   if (PyArg_ParseTuple(args, "OOO", &list_result_result, &shape_info_obj, &output_shape_obj) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
@@ -559,7 +559,8 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
     if (shape_info_obj != Py_None) {
       symbol_source_info = (reinterpret_cast<pyascir::ShapeInfo::Object *>(shape_info_obj))->shape_info;
     }
-    tiling = self->codegen->GenerateTiling(fused_schedule_result->fused_schedule_result, symbol_source_info);
+    tiling_file_name_to_content =
+        self->codegen->GenerateTiling(fused_schedule_result->fused_schedule_result, symbol_source_info);
     infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
     ret = ge::SUCCESS;
   } catch (const std::runtime_error &e) {
@@ -568,7 +569,16 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   GE_CHK_BOOL_RET_SPECIAL_STATUS(ret != ge::SUCCESS, PyErr_Format(PyExc_ValueError, "codegen generate host fail"),
                                  "codegen generate host fail");
 
-  return Py_BuildValue("ss", tiling.c_str(), infer_shape.c_str());
+  // 构建返回的Python对象 - 现在返回一个元组，包含tilings列表和infer_shape
+  PyObject *py_tilings = PyDict_New();  // 创建 Python 字典
+  for (const auto &[key, value] : tiling_file_name_to_content) {
+    PyDict_SetItem(py_tilings,
+                   PyUnicode_FromString(key.c_str()),
+                   PyUnicode_FromString(value.c_str())
+    );
+  }
+
+  return Py_BuildValue("(NO)", py_tilings, PyUnicode_FromString(infer_shape.c_str()));
 }
 
 PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {

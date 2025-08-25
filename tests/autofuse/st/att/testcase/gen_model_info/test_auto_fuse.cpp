@@ -245,15 +245,25 @@ TEST_F(TestAutoFuse, casev2)
   options.emplace(kOutputFilePath, kDefaultFilePath);
   options.emplace(kDurationLevelName, "1");
   options.emplace(kGenConfigType, "HighPerf");
-  std::string tiling_func;
-  std::string op_name = "OpTest";
+  std::map<std::string, std::string> tiling_funcs;
+  std::string op_name = "OpTest4";
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_func);
-  std::ofstream oss;
-  oss.open("autofuse_tiling_func.cpp", std::ios::out);
-  oss << tiling_func;
-  oss.close();
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs);
+  for (auto & [key, value] : tiling_funcs) {
+    if (key == "TilingHead") {
+      std::ofstream oss_head;
+      oss_head.open("autofuse_tiling_func_common.h", std::ios::out);
+      oss_head << "#include \"AddLayerNorm_tiling_data.h\"\n";
+      oss_head << value;
+      oss_head.close();
+    } else {
+      std::ofstream oss;
+      oss.open("autofuse_tiling_func_" + key + "_1.cpp", std::ios::out);
+      oss << value;
+      oss.close();
+    }
+  }
   EXPECT_EQ(res, true);
   options.emplace(kGenTilingDataDef, "1");
   res = GenTilingImpl(op_name, {graph}, options);
@@ -264,7 +274,9 @@ TEST_F(TestAutoFuse, casev2)
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_auto_fuse.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_autofuse -g");
+  ret = std::system(
+      "g++ tiling_func_main_auto_fuse.cpp OpTest4_*_tiling_func.cpp -I ./ "
+      "-o tiling_func_main_autofuse -g");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_autofuse");
@@ -291,14 +303,24 @@ TEST_F(TestAutoFuse, casev3)
   options.emplace(kOutputFilePath, kDefaultFilePath);
   options.emplace(kDurationLevelName, "1");
   options.emplace(kGenConfigType, "HighPerf");
-  std::string tiling_func;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "OpTest";
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_func);
-  std::ofstream oss;
-  oss.open("autofuse_tiling_func.cpp", std::ios::out);
-  oss << tiling_func;
-  oss.close();
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs);
+  for (auto & [key, value] : tiling_funcs) {
+    if (key == "TilingHead") {
+      std::ofstream oss_head;
+      oss_head.open("autofuse_tiling_func_common.h", std::ios::out);
+      oss_head << "#include \"AddLayerNorm_tiling_data.h\"\n";
+      oss_head << value;
+      oss_head.close();
+    } else {
+      std::ofstream oss;
+      oss.open("autofuse_tiling_func_" + key + "_2.cpp", std::ios::out);
+      oss << value;
+      oss.close();
+    }
+  }
   EXPECT_EQ(res, true);
 }

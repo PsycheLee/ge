@@ -5,8 +5,8 @@
 
 extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
                               std::map<std::string, std::string> &options,
-                              std::string &tiling_func) {
+                              std::map<std::string, std::string> &tiling_func) {
   // stub no need tiling
-  tiling_func = OptilingStub();
+  tiling_func["TilingHead"] += OptilingStub();
   return true;
 }

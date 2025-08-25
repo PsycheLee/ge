@@ -23,7 +23,7 @@ inline std::string GenCeilDivision() {
   std::string strs;
   strs += "// L2的占用经验值大小\n";
   strs += "const uint32_t EMPIRIC_L2_SIZE = 128 * 1024 * 1024u;\n";
-  strs += "uint32_t CeilDivision(uint32_t a, uint32_t b) {\n";
+  strs += "inline uint32_t CeilDivision(uint32_t a, uint32_t b) {\n";
   strs += "  if (b == 0) {\n";
   strs += "    return 0;\n";
   strs += "  }\n";
@@ -358,12 +358,17 @@ inline std::string GetL2Run() {
   return strs;
 }
 
-inline std::string GetL2Solver() {
+inline std::string GetL2SolverHead() {
   std::string strs;
   strs += GenCeilDivision();
   strs += GenL2Var();
   strs += L2TileInput();
   strs += GenL2TileSolver();
+  return strs;
+}
+
+inline std::string GetL2SolverFunc() {
+  std::string strs;
   strs += GenL2CheckInput();
   strs += GenL2CheckSolvable();
   strs += GetL2InitInput();
@@ -372,6 +377,7 @@ inline std::string GetL2Solver() {
   return strs;
 }
 
-inline const std::string L2_SOLVER_CODE = GetL2Solver();
+inline const std::string L2_SOLVER_CODE_HEAD = GetL2SolverHead();
+inline const std::string L2_SOLVER_CODE_FUNC = GetL2SolverFunc();
 } // namespace att
 #endif

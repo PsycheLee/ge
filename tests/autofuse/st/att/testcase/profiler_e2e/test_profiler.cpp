@@ -10,6 +10,7 @@
 
 using namespace att;
 
+extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 class TestProfiler : public ::testing::Test {
  public:
   static void TearDownTestCase() {
@@ -28,7 +29,7 @@ class TestProfiler : public ::testing::Test {
     TilingCodeGenConfig config;
     TilingCodeGenerator generator;
     model_info_ = CreateModelInfo();
-    auto op_name = "OpTest";
+    auto op_name = "OpTest6";
     modelInfos.emplace_back(model_info_);
     config.path = "./";
     config.type = TilingImplType::HIGH_PERF;
@@ -37,12 +38,13 @@ class TestProfiler : public ::testing::Test {
     config.tiling_data_type_name = "MMTilingData";
     EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
     generator.GenTilingCode(op_name, modelInfos, config);
+    AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_attlog_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
     std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/profiler/profiler.py ./ -f").c_str());
-    std::system("g++ -DDEBUG tiling_func_attlog_main.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_log_main");
+    std::system("g++ -DDEBUG tiling_func_attlog_main.cpp OpTest6_*tiling_func.cpp -I ./ -o tiling_func_log_main");
   }
 
   void TearDown() override {

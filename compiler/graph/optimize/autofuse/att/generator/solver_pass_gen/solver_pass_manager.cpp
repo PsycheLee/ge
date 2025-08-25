@@ -428,19 +428,34 @@ ExprUintMap SolverPassManager::GetInputsAlign(bool do_replace) {
   return input_align;
 }
 
-std::string SolverPassManager::GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt) {
+std::string SolverPassManager::GenCommonBaseClassesHead(std::vector<ArgsManager> args_managers, bool open_dt) {
   std::string base_classes = "";
   for (uint32_t i = 0; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
     SolverType type = static_cast<SolverType>(i);
     if (IsNeedSolver(args_managers, type)) {
-      base_classes += GetSolver(type, open_dt);
+      base_classes += GetSolverHead(type, open_dt);
     }
   }
   return base_classes;
 }
 
-std::string SolverPassManager::GenAxesReorderBaseClasses() {
-  return GetAxesReorderSolver();
+std::string SolverPassManager::GenCommonBaseClassesFunc(std::vector<ArgsManager> args_managers, bool open_dt) {
+  std::string base_classes = "";
+  for (uint32_t i = 0U; i < static_cast<std::uint32_t>(SolverType::ERROR); i++) {
+    SolverType type = static_cast<SolverType>(i);
+    if (IsNeedSolver(args_managers, type)) {
+      base_classes += GetSolverFunc(type, open_dt);
+    }
+  }
+  return base_classes;
+}
+
+std::string SolverPassManager::GenAxesReorderBaseClassesHead() {
+  return GetAxesReorderSolverHead();
+}
+
+std::string SolverPassManager::GenAxesReorderBaseClassesFunc() {
+  return GetAxesReorderSolverFunc();
 }
 
 void SolverPassManager::AddConcatInnerDims(const Expr &arg, std::vector<Expr> &concat_inner_dims) {

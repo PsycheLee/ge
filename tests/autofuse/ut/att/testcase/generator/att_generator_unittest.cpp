@@ -89,7 +89,7 @@ TEST(GeneratorUT, NormalStaticUint32Shape) {
   std::map<std::string, std::string> tiling_res;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config, tiling_res), ge::SUCCESS);
-  ASSERT_EQ(tiling_res.size(), 1);
+  ASSERT_EQ(tiling_res.size(), 4);
 }
 
 TEST(GeneratorUT, NormalStaticRationShape) {
@@ -107,7 +107,7 @@ TEST(GeneratorUT, NormalStaticRationShape) {
   std::map<std::string, std::string> tiling_res;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config, tiling_res), ge::SUCCESS);
-  ASSERT_EQ(tiling_res.size(), 1);
+  ASSERT_EQ(tiling_res.size(), 4);
 }
 
 TEST(GeneratorUT, Golden) {
@@ -324,7 +324,13 @@ TEST(GeneratorUT, TestSchedGroupEnableGroupParallel) {
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, fused_schedule_result, config, tiling_res), ge::SUCCESS);
-  EXPECT_TRUE(tiling_res["TilingFunc"].find("  ArrangeBlockOffsetsAscGraph0Result0(") != std::string::npos);
+  bool flag = false;
+  for (const auto &[key, value] : tiling_res) {
+    if (value.find("  ArrangeBlockOffsetsAscGraph0Result0(") != std::string::npos) {
+      flag = true;
+    }
+  }
+  EXPECT_EQ(flag, true);
 }
 
 TEST(GeneratorUT, CreateAxesReorderTilingCodeGenImplSuccess) {

@@ -68,7 +68,7 @@ namespace {
   ss << "  (void)tilingCaseId;" << std::endl;
   ss << "  return true;" << std::endl;
   ss << "}" << std::endl;
-  ss << "}";
+  ss << "}" << std::endl;
 
   return ss.str();
 }

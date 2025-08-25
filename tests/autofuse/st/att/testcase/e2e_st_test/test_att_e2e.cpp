@@ -49,15 +49,16 @@ std::map<std::string, std::string> ParseKeyValuePairs(const std::string &log, co
 
 bool FileExists(const std::string &directory, const std::string &filename_suffix) {
   // 遍历 tmp 目录下的所有文件
+  bool ret = false;
   for (const auto &entry : std::filesystem::directory_iterator(directory)) {
     std::string filename = entry.path().filename().string();
     if (filename.size() >= sizeof(filename_suffix) &&
         (filename.find(filename_suffix) != std::string::npos)) {
       std::cout << "Found file: " << filename << std::endl;
-      return true;
+      ret = true;
     }
   }
-  return false;
+  return ret;
 }
 
 std::string GetGenCodeCmd(const std::string &op_type, const std::string &scence = "tool") {
@@ -139,7 +140,8 @@ class TestAttE2e : public ::testing::Test {
   void SetUp() override {
     (void)std::system((std::string("rm ") + kGenDataFile).c_str());
     (void)std::system((std::string("rm ") + kGenDataFile).c_str());
-    (void)std::system((std::string(kSampleDir) + "./build.sh --build_type=clean").c_str());
+    // (void)std::system((std::string(kSampleDir) + "./build.sh --build_type=clean").c_str());
+    (void)std::system((std::string(kSampleDir) + "build.sh --build_type=clean").c_str());
     (void)system(("rm -rf " + std::string(kSampleDir)).c_str());
     // Code here will be called immediately after the constructor (right
     // before each test).

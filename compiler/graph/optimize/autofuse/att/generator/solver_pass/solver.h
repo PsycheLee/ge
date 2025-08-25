@@ -21,7 +21,9 @@
 #include "base/base_types.h"
 
 namespace att {
-std::string GetSolver(SolverType type, bool open_dt);
-std::string GetAxesReorderSolver();
+std::string GetSolverHead(SolverType type, bool open_dt);
+std::string GetSolverFunc(SolverType type, bool open_dt);
+std::string GetAxesReorderSolverHead();
+std::string GetAxesReorderSolverFunc();
 }
 #endif

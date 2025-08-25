@@ -12,10 +12,10 @@
 #define OP_LOGW(...)
 #define OP_EVENT(...)
 #else
-const char *g_open_log = std::getenv("ASCEND_SLOG_PRINT_TO_STDOUT");
-const char *g_log_level = std::getenv("ASCEND_GLOBAL_LOG_LEVEL");
-const char *g_event_enable = std::getenv("ASCEND_GLOBAL_EVENT_ENABLE");
-void OP_LOGD(const std::string &op_name, const std::string &log, ...) {
+static const char *g_open_log = std::getenv("ASCEND_SLOG_PRINT_TO_STDOUT");
+static const char *g_log_level = std::getenv("ASCEND_GLOBAL_LOG_LEVEL");
+static const char *g_event_enable = std::getenv("ASCEND_GLOBAL_EVENT_ENABLE");
+inline void OP_LOGD(const std::string &op_name, const std::string &log, ...) {
   if (g_open_log == nullptr) {
     return;
   }
@@ -31,7 +31,7 @@ void OP_LOGD(const std::string &op_name, const std::string &log, ...) {
 }
 
 
-void OP_LOGI(const std::string &op_name, const std::string &log, ...) {
+inline void OP_LOGI(const std::string &op_name, const std::string &log, ...) {
   if (g_open_log == nullptr) {
     return;
   }
@@ -47,7 +47,7 @@ void OP_LOGI(const std::string &op_name, const std::string &log, ...) {
 }
 
 
-void OP_LOGW(const std::string &op_name, const std::string &log, ...) {
+inline void OP_LOGW(const std::string &op_name, const std::string &log, ...) {
   if (g_open_log == nullptr) {
     return;
   }
@@ -63,7 +63,7 @@ void OP_LOGW(const std::string &op_name, const std::string &log, ...) {
 }
 
 
-void OP_LOGE(const std::string &op_name, const std::string &log, ...) {
+inline void OP_LOGE(const std::string &op_name, const std::string &log, ...) {
   if (g_open_log == nullptr) {
     return;
   }
@@ -78,7 +78,7 @@ void OP_LOGE(const std::string &op_name, const std::string &log, ...) {
   }
 }
 
-void OP_EVENT(const std::string &op_name, const std::string &log, ...) {
+inline void OP_EVENT(const std::string &op_name, const std::string &log, ...) {
   if (g_open_log == nullptr) {
     return;
   }

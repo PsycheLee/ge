@@ -15,7 +15,7 @@
  */
 
 #include <iostream>
-#include "OpTest_tiling_data.h"
+#include "OpTest2_tiling_data.h"
 using namespace optiling;
 
 template<typename T>

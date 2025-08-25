@@ -197,6 +197,7 @@ void MemoryReduceScalar(ge::AscGraph &graph) {
   reduce_sum->outputs[0].attr.buf.id = reudeBuf;
 }
 
+extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 TEST_F(TestSchedule, case0) {
   std::vector<ge::AscGraph> graphs;
   std::vector<att::ModelInfo> model_info_list;
@@ -219,17 +220,18 @@ TEST_F(TestSchedule, case0) {
   options.emplace(kOutputFilePath, kDefaultFilePath);
   options.emplace(kDumpDebugInfo, kDefaultFilePath);
   options.emplace(kGenConfigType, "HighPerf");
-  std::string op_name = "OpTest";
+  std::string op_name = "OpTest5";
   options.emplace(kGenTilingDataDef, "1");
   auto res = GenTilingImpl(op_name, graphs, options);
   EXPECT_EQ(res, true);
+  AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_special.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_special.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_special -g");
+  ret = std::system("g++ tiling_func_main_special.cpp OpTest5_*tiling_func.cpp -I ./ -o tiling_func_main_special -g");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_special");

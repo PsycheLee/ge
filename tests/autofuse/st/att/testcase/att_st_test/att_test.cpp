@@ -31,11 +31,12 @@ class TestAtt : public ::testing::Test {
   ModelInfo model_info_;
 };
 
+extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 TEST_F(TestAtt, test_generator)
 {
   TilingModelInfo modelInfos;
   auto model_info = GetMatmulL2TileInfo();
-  auto op_name = "OpTest";
+  auto op_name = "OpTest0";
   modelInfos.emplace_back(model_info);
   modelInfos.emplace_back(model_info_);
   TilingCodeGenConfig config;
@@ -46,6 +47,7 @@ TEST_F(TestAtt, test_generator)
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
+  AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
@@ -53,7 +55,7 @@ TEST_F(TestAtt, test_generator)
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
+  ret = std::system("g++ tiling_func_main.cpp OpTest0_*_tiling_func.cpp -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main");
@@ -64,7 +66,7 @@ TEST_F(TestAtt, test_generator_with_tiling_ctx)
 {
   TilingModelInfo modelInfos;
   auto model_info = GetMatmulL2TileInfo();
-  auto op_name = "OpTest";
+  auto op_name = "OpTest1";
   modelInfos.emplace_back(model_info);
   modelInfos.emplace_back(model_info_);
   TilingCodeGenConfig config;
@@ -76,13 +78,14 @@ TEST_F(TestAtt, test_generator_with_tiling_ctx)
   TilingCodeGenerator generator;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
+  AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
 }
 
 TEST_F(TestAtt, test_ceiling_generator)
 {
   TilingModelInfo modelInfos;
   auto model_info = CreateCeilingModel();
-  auto op_name = "OpTest";
+  auto op_name = "OpTest2";
   modelInfos.emplace_back(model_info);
   TilingCodeGenConfig config;
   config.path = "./";
@@ -92,13 +95,14 @@ TEST_F(TestAtt, test_ceiling_generator)
   TilingCodeGenerator generator;
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
+  AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ceiling.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_ceiling.cpp OpTest_tiling_func.cpp  -I ./ -o tiling_func_main -Werror");
+  ret = std::system("g++ tiling_func_ceiling.cpp OpTest2_*_tiling_func.cpp  -I ./ -o tiling_func_main -Werror");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main");

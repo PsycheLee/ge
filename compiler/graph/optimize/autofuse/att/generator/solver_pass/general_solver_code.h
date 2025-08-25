@@ -544,7 +544,7 @@ inline std::string GenToolFunc() {
 
 inline std::string GenCmp() {
   std::string general_solver = "";
-  general_solver += "int32_t VisitedNode::Cmp(uint64_t idx, uint64_t *vars) {\n";
+  general_solver += "inline int32_t VisitedNode::Cmp(uint64_t idx, uint64_t *vars) {\n";
   general_solver += "    uint64_t* cur_var = head + idx * var_num;\n";
   general_solver += "    for (uint32_t i = 0u; i < var_num; i++) {\n";
   general_solver += "        if (cur_var[i] > vars[i]) {\n";
@@ -631,7 +631,7 @@ inline std::string GenAddVarVal() {
 
 inline std::string GenGetResult() {
   std::string general_solver = "";
-  general_solver += "bool Result::GetResult(int32_t &solution_num, uint64_t *solution)\n";
+  general_solver += "inline bool Result::GetResult(int32_t &solution_num, uint64_t *solution)\n";
   general_solver += "{\n";
   general_solver += "    for (uint32_t i = 0u; i < solution_num_; i++)\n";
   general_solver += "    {\n";
@@ -648,11 +648,11 @@ inline std::string GenGetResult() {
 
 inline std::string GenGetVarPointer() {
   std::string general_solver = "";
-  general_solver += "VarVal *Result::GetTemp(size_t idx) {\n";
+  general_solver += "inline VarVal *Result::GetTemp(size_t idx) {\n";
   general_solver += "    return (VarVal*)(temp_ + idx * (sizeof(VarVal) + (sizeof(uint64_t) * var_num_)));\n";
   general_solver += "}\n";
   general_solver += "\n";
-  general_solver += "VarVal *Result::GetSolution(size_t idx) {\n";
+  general_solver += "inline VarVal *Result::GetSolution(size_t idx) {\n";
   general_solver += "    return (VarVal*)(solution_ + idx * (sizeof(VarVal) + (sizeof(uint64_t) * var_num_)));\n";
   general_solver += "}\n";
   general_solver += "\n";

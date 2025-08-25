@@ -815,13 +815,18 @@ inline std::string GenRunFunc() {
   return strs;
 }
 
-inline std::string GetL0Solver() {
+inline std::string GetL0SolverHead() {
   std::string strs = "";
   strs += GenVarDef();
   strs += GenL0VarDef();
   strs += GenL0Input();
   strs += GenL0VarCmp();
   strs += GenL0TileSolver();
+  return strs;
+}
+
+inline std::string GetL0SolverFunc() {
+  std::string strs = "";
   strs += GenGetBestAlignFunc();
   strs += GenMaxCoreNumFunc();
   strs += GenGetMacUseFunc();
@@ -834,6 +839,7 @@ inline std::string GetL0Solver() {
   return strs;
 }
 
-inline const std::string L0_SOLVER_CODE = GetL0Solver();
+inline const std::string L0_SOLVER_CODE_HEAD = GetL0SolverHead();
+inline const std::string L0_SOLVER_CODE_FUNC = GetL0SolverFunc();
 }  // namespace att
 #endif

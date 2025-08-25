@@ -505,6 +505,7 @@ class TestBrcBuf : public ::testing::Test {
   }
 };
 
+extern void AddHeaderGuardToFile(const std::string& file_name, const std::string& macro_name);
 TEST_F(TestBrcBuf, case_01) {
   std::vector<ge::AscGraph> graphs;
   ge::AscGraph graph1("graph1");
@@ -528,13 +529,14 @@ TEST_F(TestBrcBuf, case_01) {
   options["duration_level"] = "1";
   options["solver_type"] = "AxesReorder";
   EXPECT_EQ(GenTilingImpl("BrcBuf", graphs, options), true);
+  AddHeaderGuardToFile("autofuse_tiling_func_common.h", "__AUTOFUSE_TILING_FUNC_COMMON_H__");
   auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/st/att/testcase/tiling_func_main_brc.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/st/att/testcase/op_log.h ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/tiling ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
-  ret = std::system("g++ tiling_func_main_brc.cpp BrcBuf_tiling_func.cpp -o tiling_func_main_brc -I ./ -DSTUB_LOG");
+  ret = std::system("g++ tiling_func_main_brc.cpp BrcBuf_*_tiling_func.cpp -o tiling_func_main_brc -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_brc");
