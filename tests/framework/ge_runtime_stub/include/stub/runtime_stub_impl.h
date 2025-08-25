@@ -204,7 +204,12 @@ class RuntimeStubImpl : public ge::RuntimeStub {
   rtError_t rtStreamDestroy(rtStream_t stream) override;
   rtError_t rtEventCreateWithFlag(rtEvent_t *event, uint32_t flag) override;
   rtError_t rtStreamTaskClean(rtStream_t stm) override;
-
+  rtError_t rtsBinaryLoadFromFile(const char * const binPath, const rtLoadBinaryConfig_t *const optionalCfg,
+                                  rtBinHandle *binHandle) override;
+  rtError_t rtsFuncGetByName(const rtBinHandle binHandle, const char *kernelName,
+                             rtFuncHandle *funcHandle) override;
+  rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
+                               const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo) override; 
  public:
   rtError_t rtSetTaskTag(const char *taskTag) override;
   rtError_t rtGetAvailStreamNum(uint32_t streamType, uint32_t *const streamCount) override;

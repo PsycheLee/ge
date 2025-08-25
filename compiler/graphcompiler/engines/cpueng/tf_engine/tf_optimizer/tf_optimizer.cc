@@ -40,7 +40,8 @@ constexpr uint64_t kTfDebugModeOn = 1;
 constexpr uint32_t kVariableOpCounts = 2;
 constexpr size_t kVariableSplitCounts = 4;
 const std::set<std::string> kBlackList = {"TensorListPushBack", "TensorListPopBack",
-                                          "EmbeddingFeatureMappingTableSize", "EmbeddingFeatureMappingFind"};
+                                          "EmbeddingFeatureMappingTableSize", "EmbeddingFeatureMappingFind",
+                                          "ParseSingleExample"};
 }
 
 namespace aicpu {
@@ -743,6 +744,14 @@ ge::Status TfOptimizer::FuseNodesForGraph(ge::ComputeGraph &graph, std::vector<g
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetBool(fused_op_desc, kAsyncFlag, false),
       AICPU_REPORT_CALL_ERROR("Set attr kAsyncFlag failed to set tf node def, op[%s].", node_cluster_name.c_str());
       return ErrorCode::FUSE_NODES_FAILED)
+
+  // set attr ops_json_path for fused Function op
+  std::string ops_json_path = TfKernelInfo::Instance()->GetJsonPath();
+  AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetStr(fused_op_desc, kAttrJsonPath, ops_json_path),
+      AICPU_REPORT_CALL_ERROR(
+          "Set attr [%s] failed for tf node def [%s].",
+          kAttrJsonPath.c_str(), node_cluster_name.c_str());
+      return ErrorCode::ADD_ATTR_FAILED)
 
   AICPUE_LOGI("Create node def for node cluster[%s] success.", node_cluster_name.c_str());
 

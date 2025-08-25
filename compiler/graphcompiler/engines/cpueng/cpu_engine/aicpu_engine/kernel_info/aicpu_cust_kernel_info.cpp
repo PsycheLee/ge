@@ -61,7 +61,7 @@ bool AicpuCustKernelInfo::ReadOpInfoFromJsonFile() {
       real_cust_aicpu_ops_file_path = file_path + kAicpuCustOpsFileRelativePathOld;
     }
   }
-
+  SetJsonPath(real_cust_aicpu_ops_file_path);
   AICPUE_LOGI("AicpuCustKernelInfo real_cust_aicpu_ops_file_path is %s",
               real_cust_aicpu_ops_file_path.c_str());
   std::ifstream ifs(real_cust_aicpu_ops_file_path);

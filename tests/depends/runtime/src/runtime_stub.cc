@@ -1977,6 +1977,22 @@ rtError_t rtStreamTaskClean(rtStream_t stm) {
   return ge::RuntimeStub::GetInstance()->rtStreamTaskClean(stm);
 }
 
+rtError_t rtsBinaryLoadFromFile(const char * const binPath, const rtLoadBinaryConfig_t *const optionalCfg,
+                                rtBinHandle *binHandle)
+{
+  return ge::RuntimeStub::GetInstance()->rtsBinaryLoadFromFile(binPath, optionalCfg, binHandle);
+}
+rtError_t rtsFuncGetByName(const rtBinHandle binHandle, const char *kernelName,
+                           rtFuncHandle *funcHandle)
+{
+  return ge::RuntimeStub::GetInstance()->rtsFuncGetByName(binHandle, kernelName, funcHandle);
+}
+rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
+                             const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo)
+{
+  return ge::RuntimeStub::GetInstance()->rtsLaunchCpuKernel(funcHandle, blockDim, st, cfg, argsInfo);
+}
+
 #ifdef __cplusplus
 }
 #endif

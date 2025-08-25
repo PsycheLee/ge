@@ -65,6 +65,9 @@ class KernelInfo {
 
   bool has_cust_op_ = false;
 
+  void SetJsonPath(const std::string &json_path);
+
+  const std::string GetJsonPath();
  protected:
   /**
    * Read json file
@@ -90,6 +93,7 @@ class KernelInfo {
   ge::Status FillOpInfos(OpInfoDescs &info_desc);
   ge::Status GetCustOpInfo();
   ge::Status FillCustOpInfos(string user_name, OpInfoDescs &info_desc);
+  std::string json_path_ = "";
 };
 
 #define FACTORY_KERNELINFO Factory<KernelInfo>

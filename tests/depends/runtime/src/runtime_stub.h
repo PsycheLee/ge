@@ -15,6 +15,8 @@
 #include <mutex>
 #include "mmpa/mmpa_api.h"
 #include "runtime/rt.h"
+#include "rts_stub.h"
+
 namespace ge {
 class RuntimeStub {
  public:
@@ -289,7 +291,22 @@ class RuntimeStub {
     (void)stm;
     return RT_ERROR_NONE;
   }
-
+  virtual rtError_t rtsBinaryLoadFromFile(const char * const binPath, const rtLoadBinaryConfig_t *const optionalCfg,
+                                          rtBinHandle *binHandle) {
+    rtBinHandle tmp_binHandle = nullptr;
+    *binHandle = &tmp_binHandle;                         
+    return RT_ERROR_NONE;
+  }
+  virtual rtError_t rtsFuncGetByName(const rtBinHandle binHandle, const char *kernelName,
+                                     rtFuncHandle *funcHandle) {
+    rtFuncHandle tmp_funcHandle = nullptr;
+    *funcHandle = &tmp_funcHandle;  
+    return RT_ERROR_NONE;
+  }
+  virtual rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
+                                       const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo) {
+    return RT_ERROR_NONE;
+  }
  private:
   static std::mutex mutex_;
   static std::shared_ptr<RuntimeStub> instance_;

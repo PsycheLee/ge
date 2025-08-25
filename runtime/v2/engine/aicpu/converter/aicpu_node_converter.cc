@@ -126,6 +126,9 @@ LowerResult LoweringAiCpuTfNode(const ge::NodePtr &node, const LowerInput &lower
   auto &kernel_ex_def = task_def->kernel_ex();
   auto session_id = bg::GetSessionId(*lower_input.global_data);
 
+  // gen function handle
+  auto rts_args = bg::BuildTfArgsFunctionHandle(node);
+
   // alloc args
   auto step_id = GetStepId(*lower_input.global_data);
   auto io_num = node->GetInDataNodesAndAnchors().size() + node->GetAllOutDataAnchorsSize();
@@ -137,7 +140,7 @@ LowerResult LoweringAiCpuTfNode(const ge::NodePtr &node, const LowerInput &lower
   auto node_output = UpdateOutputShapeAndAddr(node, lower_input, aicpu_args, update_holder, workspace_addr_holder);
 
   // launch
-  auto launch_holder = bg::AicpuTfLaunchKernel(aicpu_args.args_handler, lower_input.global_data->GetStream());
+  auto launch_holder = bg::AicpuTfLaunchKernel(aicpu_args.args_handler, lower_input.global_data->GetStream(), rts_args.function_handle);
   bg::ValueHolder::AddDependency(update_holder, launch_holder);
 
   SetReleaseAfter(lower_input.input_addrs, launch_holder);
@@ -175,6 +178,9 @@ LowerResult LoweringAiCpuCCNode(const ge::NodePtr &node, const LowerInput &lower
   const auto &stream = lower_input.global_data->GetStream();
   auto session_id = bg::GetSessionId(*lower_input.global_data);
 
+  // gen function handle
+  auto rts_args = bg::BuildCCArgsFunctionHandle(node);
+
   // alloc args
   auto io_num = node->GetInDataNodesAndAnchors().size() + node->GetAllOutDataAnchorsSize();
   auto aicpu_args = bg::BuildCCAicpuArg(node, kernel_def, io_num, session_id, false);
@@ -187,7 +193,7 @@ LowerResult LoweringAiCpuCCNode(const ge::NodePtr &node, const LowerInput &lower
   // launch
   auto block_dim = bg::CalcBlockDim(op_desc, lower_input.input_shapes);
   auto launch_holder = bg::AicpuCCLaunchKernel(aicpu_args.args_handler, stream, block_dim, kernel_def, op_desc,
-                                               aicpu_args.ext_info_handler);
+                                               aicpu_args.ext_info_handler, rts_args.function_handle);
 
   bg::ValueHolder::AddDependency(update_holder, launch_holder);
   SetReleaseAfter(lower_input.input_addrs, launch_holder);

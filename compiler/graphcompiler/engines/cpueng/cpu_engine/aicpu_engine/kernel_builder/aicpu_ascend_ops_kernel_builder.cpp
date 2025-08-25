@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "aicpu_ascend_ops_kernel_builder.h"
+#include "../kernel_info/aicpu_kernel_info.h"
 #include <memory>
 #include <vector>
 #include "common/config/config_file.h"
@@ -83,6 +84,18 @@ ge::Status AicpuAscendOpsKernelBuilder::GenerateTask(
             kOriginalType.c_str(), op_desc_ptr->GetName().c_str());
         return ErrorCode::GET_ORIGINAL_TYPE_FAILED)
     op_type = *original_type;
+  }
+  const std::string *kernel_lib_name = ge::AttrUtils::GetStr(op_desc_ptr, "opKernelLib");
+  AICPU_CHECK_NOTNULL(kernel_lib_name);
+  AICPUE_LOGI("Node[%s]'s kernel_lib_name is [%s].",  node.GetName().c_str(), (*kernel_lib_name).c_str());
+  if (*kernel_lib_name == kAicpuKernelInfoChoice) {
+    std::string ops_json_path = AicpuKernelInfo::Instance()->GetJsonPath();
+    AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetStr(op_desc_ptr, kAttrJsonPath, ops_json_path),
+    AICPU_REPORT_CALL_ERROR(
+        "Call ge::AttrUtils::SetStr Failed to set attr[%s], op[%s].",
+        kAttrJsonPath.c_str(), node.GetName().c_str());
+    return ErrorCode::ADD_ATTR_FAILED)
+    AICPUE_LOGI("Node[%s] set attr ops_json_path is [%s]",  node.GetName().c_str(), ops_json_path.c_str());
   }
   const KernelBuilderPtr &kernel_builder = kernel_builder_map_["AICPUBuilder"];
   AICPU_CHECK_NOTNULL_ERRCODE(kernel_builder, ErrorCode::NONE_KERNEL_BUILDER)

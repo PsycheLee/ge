@@ -71,7 +71,7 @@ bool TfKernelInfo::ReadOpInfoFromJsonFile() {
       real_tf_ops_file_path = file_path + kTfOpsFileRelativePathOld;
     }
   }
-
+  SetJsonPath(real_tf_ops_file_path);
   AICPUE_LOGI("TfKernelInfo real_tf_ops_file_path is [%s].", real_tf_ops_file_path.c_str());
   aicpu::State ret = OpsJsonFile::Instance().ParseUnderPath(real_tf_ops_file_path, op_info_json_file_);
   if (ret.state != ge::SUCCESS) {
