@@ -23,6 +23,6 @@ class BroadcastApiCall final : public ApiCall {
 
 bool IsBroadcastConstantTensor(const Tensor &tensor);
 void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &in,
-                            const Tensor &out, std::string &result);
+                     const Tensor &out, std::string &result);
 }  // namespace codegen
 #endif  // __AUTOFUSE_BROADCAST_API_CALL_H__

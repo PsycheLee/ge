@@ -76,7 +76,7 @@ Status DimensionCollapse(const Tensor &input, const Tensor &output,
     }
     auto &cur_input_repeat = input.axis_size[input.vectorized_axis_pos[pos]];
     auto &cur_output_repeat = output.axis_size[output.vectorized_axis_pos[pos]];
-    bool cur_status = ge::SymbolicUtils::StaticCheckEq(cur_input_repeat, cur_output_repeat) != ge::TriBool::kTrue ;
+    bool cur_status = ge::SymbolicUtils::StaticCheckEq(cur_input_repeat, cur_output_repeat) != ge::TriBool::kTrue;
     if (cur_status != prev_status) {
       broadcast_num = prev_status ? broadcast_num + 1 : broadcast_num;
       result.push_back({prev_status, tmp});
@@ -228,7 +228,7 @@ bool IsBroadcastConstantTensor(const Tensor &tensor) {
   bool tensor_constant = true;
   for (size_t i = 0; i < tensor.vectorized_axis.size(); i++) {
     auto &src_repeat = tensor.axis_size[tensor.vectorized_axis_pos[i]];
-    if (ge::SymbolicUtils::StaticCheckEq(src_repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue ) {
+    if (ge::SymbolicUtils::StaticCheckEq(src_repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
       tensor_constant = false;
       break;
     }
@@ -237,7 +237,7 @@ bool IsBroadcastConstantTensor(const Tensor &tensor) {
 }
 
 void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &in,
-                            const Tensor &out, std::string &result) {
+                     const Tensor &out, std::string &result) {
   std::stringstream ss;
   std::string int64_tmp_buf;
   if (in.dtype == ge::DT_INT64 || in.dtype == ge::DT_UINT64) {

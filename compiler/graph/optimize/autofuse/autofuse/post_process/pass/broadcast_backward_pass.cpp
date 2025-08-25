@@ -12,6 +12,7 @@
 #include "post_process/post_process_util.h"
 #include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
+#include "common_utils.h"
 
 namespace ge {
 namespace {
@@ -515,8 +516,12 @@ Status CollectBackwardStartNodes(const AscGraph &graph, std::vector<NodePtr> &pr
       // 循环经过单输出单引用的Brc节点链
       GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(cur_node, cur_node, 0));
     }
-    if ((cur_node != node) && (cur_node->GetType() != kScalarType)) {
-      // 至少存在单输出的Brc节点就把前驱节点当作输出(Scalar无法判断后续计算节点是否支持暂时不做后移)
+    // 当前节点输出为UbScalar时，broadcast节点不做后移
+    AscTensorAttr *output_tensor_attr;
+    GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(cur_node, output_tensor_attr));
+    bool is_ub_scalar = ascgen_utils::IsScalarInput(output_tensor_attr->repeats);
+    if ((cur_node != node) && (cur_node->GetType() != kScalarType) && !is_ub_scalar) {
+      // 至少存在单输出的Brc节点就把前驱节点当作输出(Scalar和UbScalar无法判断后续计算节点是否支持暂时不做后移)
       pre_brc_nodes.push_back(cur_node);
     }
   }
