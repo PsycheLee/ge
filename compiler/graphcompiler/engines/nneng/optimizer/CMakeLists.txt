@@ -122,6 +122,7 @@ target_include_directories(fe PRIVATE
         ${ENG_DIR}/fftseng/inc
         ${ENG_DIR}/fftseng
         ${TOP_DIR}/inc
+        ${TOP_DIR}/metadef/inc/common/util
         ${CMAKE_BINARY_DIR}/proto/fe_proto)
 
 target_compile_options(fe PRIVATE
