@@ -213,12 +213,19 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
 
         for (size_t i = 0; i < out_tensor_ptr->vectorized_strides_.size(); i++) {
           auto current_stride = out_tensor_ptr->vectorized_strides_[i];
+          current_stride = current_stride.Simplify();
           auto current_axis_id = out_tensor_ptr->vectorized_axis_[i];
           const auto &axis = tpipe.tiler.GetAxis(current_axis_id);
-          if (current_stride == ascir::SizeExpr::Parse("1")) {
+          bool current_stride_is_one = (ge::SymbolicUtils::StaticCheckEq(current_stride,
+                                        ge::sym::kSymbolOne) == ge::TriBool::kTrue);
+          bool current_stride_is_zero = (ge::SymbolicUtils::StaticCheckEq(current_stride,
+                                         ge::sym::kSymbolZero) == ge::TriBool::kTrue);
+          if (current_stride_is_one) {
             offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
-          } else if (current_stride != ascir::SizeExpr::Parse("0")) {
+          } else if (!current_stride_is_zero) {
             offset_expr << " + " << axis.Variable::name << " * " << in_tensor_ptr->name << "_stride_" << i;
+          } else {
+            // do nothing
           }
         }
 
@@ -237,13 +244,34 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
 
         for (size_t i = 0; i < in_tensor_ptr->vectorized_strides_.size(); i++) {
           auto current_stride = in_tensor_ptr->vectorized_strides_[i];
+          current_stride = current_stride.Simplify();
           auto current_axis_id = in_tensor_ptr->vectorized_axis_[i];
           const auto &axis = tpipe.tiler.GetAxis(current_axis_id);
-          if (current_stride == ascir::SizeExpr::Parse("1")) {
+          bool current_stride_is_one = (ge::SymbolicUtils::StaticCheckEq(current_stride,
+                                        ge::sym::kSymbolOne) == ge::TriBool::kTrue);
+          bool current_stride_is_zero = (ge::SymbolicUtils::StaticCheckEq(current_stride,
+                                         ge::sym::kSymbolZero) == ge::TriBool::kTrue);
+          if (current_stride_is_one) {
             offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
-          } else if (current_stride != ascir::SizeExpr::Parse("0")) {
+          } else if (!current_stride_is_zero) {
             offset_expr << " + " << axis.Variable::name << " * " << out_tensor_ptr->name << "_stride_" << i;
+          } else {
+            // do nothing
           }
+        }
+
+        // 判断out_tensor_ptr->vectorized_strides如果全都是0，就把preg_name赋值为"preg_vl1"
+        bool all_zero = true;
+        for (size_t i = 0; i < out_tensor_ptr->vectorized_strides.size(); i++) {
+          bool stride_is_zero = (ge::SymbolicUtils::StaticCheckEq(out_tensor_ptr->vectorized_strides[i],
+                                 ge::sym::kSymbolZero) == ge::TriBool::kTrue);
+          if (!stride_is_zero) {
+            all_zero = false;
+            break;
+          }
+        }
+        if (all_zero) {
+          preg_name = "preg_vl1";
         }
 
         std::string offset = offset_expr.str();

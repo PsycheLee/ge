@@ -125,7 +125,12 @@ static void CreateSingleStridesInfo(const TPipe &tpipe, const std::vector<ascir:
   size_t start_idx = stride_size <= kVFMaxLoop ? 0 : stride_size - kVFMaxLoop;
   for (; start_idx < stride_size; start_idx++) {
     // 在生成函数体时,能从图上判断出来0和1的stride，这些轴对应的stride信息可以在代码生成时，直接生成到代码中，不需要额外进行传递
-    if (strides[start_idx].Simplify() == One || strides[start_idx].Simplify() == Zero) {
+    auto current_stride = strides[start_idx].Simplify();
+    bool current_stride_is_one = (ge::SymbolicUtils::StaticCheckEq(current_stride,
+                                  ge::sym::kSymbolOne) == ge::TriBool::kTrue);
+    bool current_stride_is_zero = (ge::SymbolicUtils::StaticCheckEq(current_stride,
+                                   ge::sym::kSymbolZero) == ge::TriBool::kTrue);
+    if (current_stride_is_one || current_stride_is_zero) {
       continue;
     }
     ss << tpipe.tiler.Size(strides[start_idx]) << ", ";
@@ -314,9 +319,11 @@ Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, st
   tensor_mgr_.GenerateVreg(reg_tensor_def);
   vf_body << reg_tensor_def;
 
-  // define preg_main
+  // define preg_main and preg_vl1
   vf_body << "\nAscendC::MicroAPI::MaskReg preg_main = AscendC::MicroAPI::CreateMask<" << max_dtype_size_
           << ", AscendC::MicroAPI::MaskPattern::ALL>();\n";
+  vf_body << "AscendC::MicroAPI::MaskReg preg_vl1 = AscendC::MicroAPI::CreateMask<" << max_dtype_size_
+          << ", AscendC::MicroAPI::MaskPattern::VL1>();\n";
 
   std::string loop_body;
   std::string loop_size;
