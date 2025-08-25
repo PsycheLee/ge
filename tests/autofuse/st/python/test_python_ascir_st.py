@@ -107,7 +107,8 @@ class TestComputeGraphInput():
         ])
 
         output_shape = [["s0","s1"]]
-        tiling, infer_shape = codegen.host_code_generator(schedule_results, shape_info, output_shape)
+        vector_core_num = "0"
+        tiling, infer_shape = codegen.host_code_generator(schedule_results, shape_info, output_shape, vector_core_num)
         get_kernel = codegen.get_kernel_and_json_generator(kernel_path, json_path)
 
         os.remove(kernel_path)
@@ -126,13 +127,17 @@ class TestComputeGraphInput():
 
         try:
             output_shape = ["s0"]
-            tiling, infer_shape = codegen.host_code_generator(schedule_results, shape_info, output_shape)
+            vector_core_num = "0"
+            tiling, infer_shape = codegen.host_code_generator(schedule_results, shape_info,
+                                                              output_shape, vector_core_num)
         except ValueError as e:
             pass
 
         try:
             output_shape = output_shape = [["s0",1]]
-            tiling, infer_shape = codegen.host_code_generator(schedule_results, shape_info, output_shape)
+            vector_core_num = "0"
+            tiling, infer_shape = codegen.host_code_generator(schedule_results, shape_info,
+                                                              output_shape, vector_core_num)
         except ValueError as e:
             pass
 

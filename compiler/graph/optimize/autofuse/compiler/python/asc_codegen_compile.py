@@ -285,6 +285,7 @@ def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
     #生成device代码
     timestamp_set(True, graph_name, "GenDevice")
     schedule_results = params['schedule_results']
+    vector_core_num = "0" if params['vector_core_num'] is None else str(params['vector_core_num'])
     tiling_data_src, op_kernel_src = code_gen.device_code_generator(schedule_results)
     kernel_build_dir = os.path.join(temp_dir, "device")
     generate_file(kernel_build_dir, "autofuse_tiling_data.h", tiling_data_src)
@@ -301,7 +302,8 @@ def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
     timestamp_set(True, graph_name, "GenHost")
     shape_info = params.get('symbol_source_info')
     output_symbol = json.loads(params.get('output_symbol_shape'))
-    tiling_func_srcs, infershape_src = code_gen.host_code_generator(schedule_results, shape_info, output_symbol)
+    tiling_func_srcs, infershape_src =\
+        code_gen.host_code_generator(schedule_results, shape_info, output_symbol, vector_core_num)
     host_build_dir = os.path.join(temp_dir, "host")
     generate_file(host_build_dir, "autofuse_tiling_data.h", tiling_data_src)
 
@@ -324,7 +326,10 @@ def asc_graph_compile(*args, temp_dir, params):
     input_num = schedule_results.get_input_num()
     output_num = schedule_results.get_output_num()
     kernel_name = args[-1]
-    msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
+    vector_core_num = params['vector_core_num']
+    msg =\
+        f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}," \
+        f"kernel_name:{kernel_name}, vector_core_num:{vector_core_num}"
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
     graph_name = camel_to_snake(graph_name)
     code_gen = CodeGen()
@@ -373,7 +378,7 @@ def asc_graph_compile(*args, temp_dir, params):
         os.remove(kernel_file)
 
 
-def compute_graph_compile(*args, temp_dir, params):
+def compute_graph_compile(*args, temp_dir, params, vector_core_num):
     """入口为compute graph场景"""
     timestamp_set(True, "start", "Schedule")
     compute_graph = ascir.utils.deserialize("compute_graph", params['compute_graph'])
@@ -397,6 +402,7 @@ def compute_graph_compile(*args, temp_dir, params):
     asc_param['schedule_results'] = schedule_results
     asc_param['symbol_source_info'] = symbol_source_info
     asc_param['output_symbol_shape'] = params.get('output_symbol_shape', "[]")
+    asc_param['vector_core_num'] = vector_core_num
     asc_graph_compile(*args, temp_dir=temp_dir, params=asc_param)
 
 
@@ -419,6 +425,7 @@ def asc_codegen_compile(*args, **kwargs):
         context = op_context.get_context()
         op_info = context.get_op_info()
         extra_params = op_info[0].extra_params
+        vector_core_num = op_context.get_context().get_addition("_op_vectorcore_num")
         CommonUtility.print_compile_log("", f"params type: {type(extra_params)}, params: {extra_params}",
                                             AscendCLogLevel.LOG_DEBUG)
         #反序列化graph和symbol_source_info
@@ -426,7 +433,7 @@ def asc_codegen_compile(*args, **kwargs):
             CommonUtility.print_compile_log("", f"compute_graph and symbol_source_info do not exist",
                                             AscendCLogLevel.LOG_ERROR)
             raise Exception("An error occurred autofuse compile for check extra_params")
-        compute_graph_compile(*args, temp_dir=temp_dir, params=extra_params)
+        compute_graph_compile(*args, temp_dir=temp_dir, params=extra_params, vector_core_num=vector_core_num)
 
 
     kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")

@@ -21,13 +21,15 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
    public:
     TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name);
     std::map<std::string, std::string> Generate(const ascir::FusedScheduledResult &fused_schedule_result,
-                                                const std::map<std::string, std::string> &shape_info) const;
+                                                const std::map<std::string, std::string> &shape_info,
+                                                const std::string &core_num) const;
     std::map<std::string, std::string> GenerateForInductor(
         const ascir::FusedScheduledResult &fused_schedule_result) const;
 
    protected:
     std::string TilingFuncDef(const ascir::FusedScheduledResult& fused_schedule_result, 
-                              const std::map<std::string, std::string> &shape_info) const;
+                              const std::map<std::string, std::string> &shape_info,
+                              const std::string &core_num) const;
     std::string TilingFuncDefForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::map<std::string, std::string> GetTilingHeaders(const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::string InferShapeDef(const ascir::HintGraph &graph) const;
@@ -87,7 +89,8 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                        std::stringstream &ss) const;
     std::string GenExternTilingFunc(const ascir::FusedScheduledResult& fused_schedule_result,
                                     const std::map<std::string, std::string> &shape_info,
-                                    const std::string func, const std::string tiling) const;
+                                    const std::string func, const std::string tiling,
+                                    const std::string &core_num) const;
     void TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const std::string& var_define, 
                            const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::string GenTilingCacheFunc(const ascir::FusedScheduledResult& fused_schedule_result,

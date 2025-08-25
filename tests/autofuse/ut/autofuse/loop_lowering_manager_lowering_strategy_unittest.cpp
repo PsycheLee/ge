@@ -536,6 +536,34 @@ TEST_F(LoopGraphLoweringStrategyUT, OriginComputeGraphIsCorrect) {
 
 }
 
+
+TEST_F(LoopGraphLoweringStrategyUT, DifferentScope) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1"});
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({"s0", "s1"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"s0", "s1"});
+    auto cast = es::Cast(abs1, DT_UINT8);
+    cast.SetSymbolShape({"s0", "s1"});
+    auto logicalnot = es::LogicalNot(cast);
+    logicalnot.SetSymbolShape({"s0", "s1"});
+    auto logicalnot1 = es::LogicalNot(logicalnot);
+    logicalnot1.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(logicalnot1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto cast = cg->FindNode("Abs_0");
+  ASSERT_NE(cast, nullptr);
+  (void)ge::AttrUtils::SetStr(cast->GetOpDesc(), "_op_vectorcore_num", "20");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+}
+
 TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsDifferentStreamLabel) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

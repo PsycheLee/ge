@@ -209,7 +209,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
   fused_schedule_result.fused_graph_name = ge::AscendString(test_graph.GetName().c_str());
   std::vector<ScheduledResult> schedule_results;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  auto tiling_codes = codegen.GenerateTiling(fused_schedule_result, shape_info);
+  auto tiling_codes = codegen.GenerateTiling(fused_schedule_result, shape_info, "0");
   for (const auto&[key,value] : tiling_codes) {
     std::cout << key <<std::endl;
     std::cout << value <<std::endl;
@@ -293,41 +293,36 @@ namespace gert {
       }
   };
 }
-
 struct AfTilingParseData{
-  uint32_t aiv_num;
-  uint64_t ub_size;
+ uint32_t aiv_num;
+ uint64_t ub_size;
 };
-
 extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) {
-  auto platform = context->GetPlatFormInfos();
-  if (platform == nullptr) {
-    return ge::GRAPH_FAILED;
-  }
-  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
-
-  uint32_t aiv_num = 0;
-  uint64_t ub_size = (184 * 1024);
-
-  aiv_num = ascendc_platform.GetCoreNumAiv();
-  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
-
-  auto extend_context = reinterpret_cast<gert::KernelContext *>(context);
-  auto tiling_parse_data_av = extend_context->GetOutput(0);
-  if (tiling_parse_data_av == nullptr) {
-    return ge::GRAPH_FAILED;
-  }
-  auto tiling_parse_data_ptr = new (std::nothrow) uint8_t[sizeof(AfTilingParseData)];
-  if (tiling_parse_data_ptr == nullptr) {
-    return ge::GRAPH_FAILED;
-  }
-  tiling_parse_data_av->SetWithDefaultDeleter<uint8_t[]>(tiling_parse_data_ptr);
-
-  auto tiling_parse_data = extend_context->GetOutputPointer<AfTilingParseData *>(0);
-  (*tiling_parse_data)->aiv_num = aiv_num;
-  (*tiling_parse_data)->ub_size = ub_size;
-  return ge::GRAPH_SUCCESS;
+ auto platform = context->GetPlatFormInfos();
+ if (platform == nullptr) {
+ return ge::GRAPH_FAILED;
+ }
+ auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
+ uint32_t aiv_num = 0;
+ uint64_t ub_size = (184 * 1024);
+ aiv_num = ascendc_platform.GetCoreNumAiv();
+ ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+ auto extend_context = reinterpret_cast<gert::KernelContext *>(context);
+ auto tiling_parse_data_av = extend_context->GetOutput(0);
+ if (tiling_parse_data_av == nullptr) {
+ return ge::GRAPH_FAILED;
+ }
+ auto tiling_parse_data_ptr = new (std::nothrow) uint8_t[sizeof(AfTilingParseData)];
+ if (tiling_parse_data_ptr == nullptr) {
+ return ge::GRAPH_FAILED;
+ }
+ tiling_parse_data_av->SetWithDefaultDeleter<uint8_t[]>(tiling_parse_data_ptr);
+ auto tiling_parse_data = extend_context->GetOutputPointer<AfTilingParseData *>(0);
+ (*tiling_parse_data)->aiv_num = aiv_num;
+ (*tiling_parse_data)->ub_size = ub_size;
+ return ge::GRAPH_SUCCESS;
 }
+
 extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
 {
   auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);

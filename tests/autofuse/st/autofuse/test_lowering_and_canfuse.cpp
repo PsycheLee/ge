@@ -140,6 +140,7 @@ TEST_F(LoweringAndCanfuseST, EleAndEleLoweringCanfuse) {
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   for (auto &node : graph->GetAllNodes()) {
     NodePtr ori_node = NodeAdapter::GNode2Node(node);
+    (void)ge::AttrUtils::SetStr(ori_node->GetOpDesc(), "_op_vectorcore_num", "20");
     std::string type = ori_node->GetType();
     std::vector<string> origin_op_types = {ori_node->GetType()};
     std::vector<string> origin_op_names = {ori_node->GetName()};

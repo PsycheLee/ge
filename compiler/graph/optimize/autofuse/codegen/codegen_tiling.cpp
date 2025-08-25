@@ -1,6 +1,7 @@
 #include "codegen_tiling.h"
 
 #include <string>
+#include <cstdlib>
 
 #include "dlfcn.h"
 
@@ -64,14 +65,15 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
 }
 
 std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedScheduledResult &fused_schedule_result,
-                                                       const std::map<std::string, std::string> &shape_info) const {
+                                                       const std::map<std::string, std::string> &shape_info,
+                                                       const std::string &core_num) const {
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result);
   for (const auto &[key, value] : tiling_file_name_to_content) {
     GE_CHK_BOOL_RET_STATUS_NOLOG(key != INVALID_TILING, tiling_file_name_to_content);
   }
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
-  ss << TilingFuncDef(fused_schedule_result, shape_info) << std::endl;
+  ss << TilingFuncDef(fused_schedule_result, shape_info, core_num) << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false) << std::endl;
   tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
@@ -153,7 +155,8 @@ std::string TilingLib::TilingFuncDefForInductor(const ascir::FusedScheduledResul
 }
 
 std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_schedule_result,
-                                     const std::map<std::string, std::string> &shape_info) const {
+                                     const std::map<std::string, std::string> &shape_info,
+                                     const std::string &core_num) const {
   std::stringstream ss;
   std::string graph_name = ascgen_utils::GenValidName(fused_schedule_result.fused_graph_name.GetString());
   std::string tiling_func_name = "AutofuseTiling";
@@ -163,7 +166,7 @@ std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_sc
   ss << this->GenGetWorkspaceSizeFunc(tiling_data_name, fused_schedule_result) << std::endl;
   ss << this->GenTilingFunc(shape_info, fused_schedule_result, tiling_func_name, tiling_data_name) << std::endl;
   ss << "#ifndef __CCE_KT_TEST__" << std::endl;
-  ss << this->GenExternTilingFunc(fused_schedule_result, shape_info, tiling_func_name, tiling_data_name) << std::endl;
+  ss << this->GenExternTilingFunc(fused_schedule_result, shape_info, tiling_func_name, tiling_data_name, core_num) << std::endl;
   ss << this->GenTilingCacheFunc(fused_schedule_result, shape_info);
   // 生成判断是否为静态shape的接口
   bool is_static = IsStaticSchedResult(fused_schedule_result);
@@ -849,47 +852,53 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
   return ss.str();
 }
 
-static void GetTilingParse(std::string &tiling_parse) {
-  tiling_parse = R"(
-struct AfTilingParseData{
-  uint32_t aiv_num;
-  uint64_t ub_size;
-};
+static void GetTilingParse(std::string &tiling_parse, int &vector_core_num) {
+  std::stringstream ss;
+  ss << "struct AfTilingParseData{" << std::endl;
+  ss << " uint32_t aiv_num;" << std::endl;
+  ss << " uint64_t ub_size;" << std::endl;
+  ss << "};" << std::endl;
 
-extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) {
-  auto platform = context->GetPlatFormInfos();
-  if (platform == nullptr) {
-    return ge::GRAPH_FAILED;
+  ss << "extern \"C\" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) {" << std::endl;
+  ss << " auto platform = context->GetPlatFormInfos();" << std::endl;
+  ss << " if (platform == nullptr) {" << std::endl;
+  ss << " return ge::GRAPH_FAILED;" << std::endl;
+  ss << " }" << std::endl;
+  ss << " auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
+
+  ss << " uint32_t aiv_num = 0;" << std::endl;
+  ss << " uint64_t ub_size = (184 * 1024);" << std::endl;
+  if (vector_core_num == 0) {
+    ss << " aiv_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
+  } else {
+    ss << " aiv_num = "<< vector_core_num << ";" << std::endl;
   }
-  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
 
-  uint32_t aiv_num = 0;
-  uint64_t ub_size = (184 * 1024);
+  ss << " ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);" << std::endl;
 
-  aiv_num = ascendc_platform.GetCoreNumAiv();
-  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+  ss << " auto extend_context = reinterpret_cast<gert::KernelContext *>(context);" << std::endl;
+  ss << " auto tiling_parse_data_av = extend_context->GetOutput(0);" << std::endl;
+  ss << " if (tiling_parse_data_av == nullptr) {" << std::endl;
+  ss << " return ge::GRAPH_FAILED;" << std::endl;
+  ss << " }" << std::endl;
+  ss << " auto tiling_parse_data_ptr = new (std::nothrow) uint8_t[sizeof(AfTilingParseData)];" << std::endl;
+  ss << " if (tiling_parse_data_ptr == nullptr) {" << std::endl;
+  ss << " return ge::GRAPH_FAILED;" << std::endl;
+  ss << " }" << std::endl;
+  ss << " tiling_parse_data_av->SetWithDefaultDeleter<uint8_t[]>(tiling_parse_data_ptr);" << std::endl;
 
-  auto extend_context = reinterpret_cast<gert::KernelContext *>(context);
-  auto tiling_parse_data_av = extend_context->GetOutput(0);
-  if (tiling_parse_data_av == nullptr) {
-    return ge::GRAPH_FAILED;
-  }
-  auto tiling_parse_data_ptr = new (std::nothrow) uint8_t[sizeof(AfTilingParseData)];
-  if (tiling_parse_data_ptr == nullptr) {
-    return ge::GRAPH_FAILED;
-  }
-  tiling_parse_data_av->SetWithDefaultDeleter<uint8_t[]>(tiling_parse_data_ptr);
-
-  auto tiling_parse_data = extend_context->GetOutputPointer<AfTilingParseData *>(0);
-  (*tiling_parse_data)->aiv_num = aiv_num;
-  (*tiling_parse_data)->ub_size = ub_size;
-  return ge::GRAPH_SUCCESS;
-})";
+  ss << " auto tiling_parse_data = extend_context->GetOutputPointer<AfTilingParseData *>(0);" << std::endl;
+  ss << " (*tiling_parse_data)->aiv_num = aiv_num;" << std::endl;
+  ss << " (*tiling_parse_data)->ub_size = ub_size;" << std::endl;
+  ss << " return ge::GRAPH_SUCCESS;" << std::endl;
+  ss << "}" << std::endl;
+  tiling_parse = ss.str();
 }
 
 std::string TilingLib::GenExternTilingFunc(const ascir::FusedScheduledResult &fused_schedule_result,
                                            const std::map<std::string, std::string> &shape_info, const std::string func,
-                                           const std::string tiling) const {
+                                           const std::string tiling,
+                                           const std::string &core_num) const {
   std::stringstream ss;
   std::stringstream shape_dim_def;
   std::stringstream shape_dim_param;
@@ -931,7 +940,8 @@ namespace gert {
   }
   ss << tiling_context << std::endl;
   std::string tiling_parse_def;
-  GetTilingParse(tiling_parse_def);
+  int vector_core_num = std::atoi(core_num.c_str());
+  GetTilingParse(tiling_parse_def, vector_core_num);
   ss << tiling_parse_def << std::endl;
   ss << extern_c << " ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)" << std::endl;
   ss << "{" << std::endl;

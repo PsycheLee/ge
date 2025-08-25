@@ -2011,6 +2011,14 @@ bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2,
   auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
 
+  if (attr1->GetVectorCoreNum() != attr2->GetVectorCoreNum()) {
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse,"
+           "the reason is [it has different vector core num scope,"
+           "node1 vector core num is %d, node2 vector core num is %d].",
+           node1->GetNamePtr(), node2->GetNamePtr(),
+           attr1->GetVectorCoreNum(), attr2->GetVectorCoreNum());
+    return false;
+  }
   // 融合后节点数超过总数限制不做融合
   if ((attr1->GetFusionNodesSize() + attr2->GetFusionNodesSize()) > max_fusion_nodes_size) {
     GELOGI(

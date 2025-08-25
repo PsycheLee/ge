@@ -537,7 +537,9 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   PyObject *output_shape_obj = nullptr;
   std::map<std::string, std::string> tiling_file_name_to_content;
   std::string infer_shape;
-  if (PyArg_ParseTuple(args, "OOO", &list_result_result, &shape_info_obj, &output_shape_obj) == kPythonFail) {
+  const char *vector_core_num = "";
+  if (PyArg_ParseTuple(
+          args, "OOOs", &list_result_result, &shape_info_obj, &output_shape_obj, &vector_core_num) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
   }
 
@@ -560,7 +562,8 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
       symbol_source_info = (reinterpret_cast<pyascir::ShapeInfo::Object *>(shape_info_obj))->shape_info;
     }
     tiling_file_name_to_content =
-        self->codegen->GenerateTiling(fused_schedule_result->fused_schedule_result, symbol_source_info);
+        self->codegen->GenerateTiling(fused_schedule_result->fused_schedule_result,
+                                      symbol_source_info, vector_core_num);
     infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
     ret = ge::SUCCESS;
   } catch (const std::runtime_error &e) {

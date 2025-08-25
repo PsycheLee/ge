@@ -35,6 +35,7 @@ struct AutofuseInnerAttrs {
   size_t fusion_nodes_size_;                        // 被融合的节点数
   std::vector<std::pair<std::string, int32_t>> origin_output_names_;  // 融合节点与原始ge节点的输出映射关系
   std::vector<std::pair<std::string, int32_t>> origin_input_names_;   // 融合节点与原始ge节点的输入映射关系
+  int32_t vector_core_num;  // user set vector vore num scope
 
   bool IsReduction() const {
     return HasFuseType(loop::FuseType::kReduction);
@@ -78,6 +79,14 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
 
   void SetOriginNodes(const std::vector<const ge::Node *> &nodes) {
     inner_attrs_.origin_nodes = nodes;
+  }
+
+  void SetVectorCoreNum(const int32_t vector_core_num) {
+    inner_attrs_.vector_core_num = vector_core_num;
+  }
+
+  int32_t GetVectorCoreNum() {
+    return inner_attrs_.vector_core_num;
   }
 
   void AddConcreteEdges(const size_t index, const ge::InDataAnchor *dst) {

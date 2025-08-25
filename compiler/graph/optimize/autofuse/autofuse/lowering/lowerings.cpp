@@ -28,6 +28,10 @@
 #include "ascir_ops_utils.h"
 
 namespace ge {
+const std::string aiv_cnt_key = "_op_vectorcore_num";
+const std::string CONST_TYPE = "Const";
+const std::string CONSTANT_TYPE = "Constant";
+const std::string DATA_TYPE = "Data";
 namespace {
 graphStatus FallbackLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
@@ -104,6 +108,16 @@ std::vector<const ge::Node *> GetComputeOps(const std::vector<const ge::Node *> 
     }
   }
   return compute_ops;
+}
+
+graphStatus TransCoreNumToInt(std::string core_num_ori, int &core_num) {
+  try {
+    core_num = stoi(core_num_ori);
+  } catch (...) {
+    GELOGW("Attr core num Value %s is not integer.", core_num_ori.c_str());
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
 }
 
 bool IsInputAnchorEmptyTensor(const ge::InDataAnchorPtr& in_anchor) {
@@ -373,6 +387,20 @@ graphStatus BuildOpForKernelBox(loop::KernelBox &kernel_box, CounterPtr counter,
   return GRAPH_SUCCESS;
 }
 
+graphStatus SetAttrCoreNum(OpDescPtr &asc_desc, loop::KernelBox &kernel_box) {
+  auto fuse_attrs = asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(fuse_attrs);
+  auto one_ge_node = kernel_box.GetAscendIrNodes().at(0);
+  int32_t cur_node_aiv_cnt = 0;
+  if (ge::AttrUtils::HasAttr(one_ge_node->GetOpDesc(), aiv_cnt_key)) {
+    std::string aiv_cnt_value;
+    (void)ge::AttrUtils::GetStr(one_ge_node->GetOpDesc(), aiv_cnt_key, aiv_cnt_value);
+    GE_ASSERT_GRAPH_SUCCESS(TransCoreNumToInt(aiv_cnt_value, cur_node_aiv_cnt));
+  }
+  fuse_attrs->SetVectorCoreNum(cur_node_aiv_cnt);
+  return GRAPH_SUCCESS;
+}
+
 OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs,
                                   CounterPtr counter) {
   auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
@@ -412,6 +440,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   fuse_attrs->SetOriginNodes(kernel_box.GetAscendIrNodes());
   fuse_attrs->SetOptimizedInputBuffers(kernel_box.GetOptimizedInputAscendBuffers());
   GE_ASSERT_SUCCESS(fuse_attrs->SetAndPrintOriginNames(asc_desc, graph_name, origin_inputs, anchor));
+  GE_ASSERT_SUCCESS(SetAttrCoreNum(asc_desc, kernel_box));
   auto buffer_desc = loop::GetBufferDesc(anchor);
   GE_ASSERT_NOTNULL(buffer_desc);
   GE_ASSERT_GRAPH_SUCCESS(asc_desc->UpdateOutputDesc(0, *buffer_desc));
@@ -617,6 +646,83 @@ std::string GetConstructDumpGraphName(const NodePtr &node) {
   }
   return node_name_fragment;
 }
+
+bool IsNodeCoreNumDif(const NodePtr &node) {
+  int32_t cur_node_aiv_cnt = -1;
+  if (ge::AttrUtils::HasAttr(node->GetOpDesc(), aiv_cnt_key)) {
+    std::string aiv_cnt_value;
+    (void)ge::AttrUtils::GetStr(node->GetOpDesc(), aiv_cnt_key, aiv_cnt_value);
+    GE_ASSERT_GRAPH_SUCCESS(TransCoreNumToInt(aiv_cnt_value, cur_node_aiv_cnt));
+  }
+  int32_t front_node_aiv_cnt = -1;
+  for (auto &anchor : node->GetAllInDataAnchors()) {
+    if ((anchor != nullptr) && (anchor->GetPeerOutAnchor() != nullptr)) {
+      OutDataAnchorPtr peer_out_anchor = anchor->GetPeerOutAnchor();
+      NodePtr input_node = peer_out_anchor->GetOwnerNode();
+      GE_CHECK_NOTNULL(input_node);
+      if ((input_node->GetType() == CONST_TYPE) || (input_node->GetType() == CONSTANT_TYPE) ||
+          (input_node->GetType() == DATA_TYPE)) {
+        continue;
+      }
+
+      if (ge::AttrUtils::HasAttr(input_node->GetOpDesc(), aiv_cnt_key)) {
+        std::string front_aiv_cnt_value;
+        (void)ge::AttrUtils::GetStr(input_node->GetOpDesc(), aiv_cnt_key, front_aiv_cnt_value);
+        GE_ASSERT_GRAPH_SUCCESS(TransCoreNumToInt(front_aiv_cnt_value, front_node_aiv_cnt));
+      }
+      if (front_node_aiv_cnt != cur_node_aiv_cnt) {
+        GELOGD("Check core num scope dif, front node core num value is %d, cur node core num value is %d",
+               front_node_aiv_cnt, cur_node_aiv_cnt);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+graphStatus PostPrecessAfterLoweringNode(const NodePtr &node, const LoweringConfig &config) {
+  std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
+  // Fallback just like realize all output kernel box persistent if any kernel box is invalid
+  if (IsAnyKernelBoxIsExtern(kernel_boxes)) {
+    GELOGI("Fallback lowering for node %s, type %s as has external kernel box", node->GetName().c_str(),
+           node->GetType().c_str());
+    FallbackLowering(node);  // Run origin ascend ir kernel
+    return GRAPH_SUCCESS;
+  }
+
+  if (!IsAllKernelBoxIsSupport(kernel_boxes)) {
+    GELOGI("Fallback lowering for node %s, type %s as has dtype unsupported kernel box", node->GetName().c_str(),
+           node->GetType().c_str());
+    FallbackLowering(node);
+    return GRAPH_SUCCESS;
+  }
+
+  if (IsAnyKernelBoxOversize(kernel_boxes, config) || IsNodeCoreNumDif(node)) {
+    GELOGI("Try re-lowering for node %s, type %s after realize inputs as kernel box is oversize, or this node"
+           "different core num scope with after nodes.",
+           node->GetName().c_str(), node->GetType().c_str());
+    if (RealizeInputsAndLowering(node) != GRAPH_SUCCESS) {
+      GELOGI("Fallback lowering for node %s, type %s as lowered failed after realize inputs", node->GetName().c_str(),
+             node->GetType().c_str());
+      (void)FallbackLowering(node);
+      return GRAPH_SUCCESS;
+    }
+    kernel_boxes = GetNodeKernelBoxes(node);
+    if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
+      GELOGI("Fallback lowering for node %s, type %s as kernel box oversize after realize inputs",
+             node->GetName().c_str(), node->GetType().c_str());
+      (void)FallbackLowering(node);
+      return GRAPH_SUCCESS;
+    }
+  }
+  for (auto &kernel_box : kernel_boxes) {
+    RealizeUnusedBuffers(kernel_box);  // Realize unused buffers, such as input buffer of zero_like
+  }
+  RealizeKernelBoxesByCategory(node, kernel_boxes, config);
+  return GRAPH_SUCCESS;
+}
+
+
 }  // namespace
 
 graphStatus LoweringManager::Lowering(const NodePtr &node) {
@@ -841,7 +947,7 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
         GELOGD("Skip lifting node %s as it optimize buffer loads %s", node->GetName().c_str(),
                loop::BufferName(*fuse_attrs->GetOptimizedInputBuffers().begin()).c_str());
         return true;
-          }
+      }
     }
   }
 
@@ -947,46 +1053,7 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
       (void)FallbackLowering(node);
       continue;
     }
-    std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
-    // Fallback just like realize all output kernel box persistent if any kernel box is invalid
-    if (IsAnyKernelBoxIsExtern(kernel_boxes)) {
-      GELOGI("Fallback lowering for node %s, type %s, as: This node has external kernel box",
-             node->GetName().c_str(), node->GetType().c_str());
-      FallbackLowering(node);  // Run origin ascend ir kernel
-      continue;
-    }
-
-    if (!IsAllKernelBoxIsSupport(kernel_boxes)) {
-      GELOGI("Fallback lowering for node %s, type %s, as: kernel box has unsupported dtype.",
-             node->GetName().c_str(), node->GetType().c_str());
-      FallbackLowering(node);
-      continue;
-    }
-    if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
-      GELOGI("Try re-lowering for node %s, type %s after realize inputs as kernel box is oversize",
-             node->GetName().c_str(), node->GetType().c_str());
-      if (RealizeInputsAndLowering(node) != GRAPH_SUCCESS) {
-        GELOGI("Fallback lowering for node %s, type %s,"
-               "as: Kernel box is oversize, unable to lowering after realize its inputs",
-               node->GetName().c_str(), node->GetType().c_str());
-        (void)FallbackLowering(node);
-        continue;
-      }
-      kernel_boxes = GetNodeKernelBoxes(node);
-      if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
-        GELOGI("Fallback lowering for node %s, type %s,"
-               "as: Kernel box is still oversize, after realize its inputs and re-lowering this node",
-               node->GetName().c_str(), node->GetType().c_str());
-        (void)FallbackLowering(node);
-        continue;
-      }
-    }
-
-    for (auto &kernel_box : kernel_boxes) {
-      RealizeUnusedBuffers(kernel_box);  // Realize unused buffers, such as input buffer of zero_like
-    }
-
-    RealizeKernelBoxesByCategory(node, kernel_boxes, config);
+    GE_ASSERT_GRAPH_SUCCESS(PostPrecessAfterLoweringNode(node, config));
   }
   return GRAPH_SUCCESS;
 }

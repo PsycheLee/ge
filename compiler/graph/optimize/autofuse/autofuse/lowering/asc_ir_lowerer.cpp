@@ -15,6 +15,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
+#include "graph/ascendc_ir/utils//asc_graph_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "lower_concat_helper.h"
 #include "common/scope_tracing_recorder.h"
@@ -218,6 +219,7 @@ graphStatus AscIrLowerer::PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr
 
 graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const {
   GE_ASSERT_NOTNULL(graph);
+  const std::string aiv_cnt_key = "_op_vectorcore_num";
   for (auto &node : graph->GetAllNodes()) {
     if (!IsAscBackendOpNode(node) && (node->GetType() != "FusedAscBackend")) {
       continue;
@@ -231,6 +233,12 @@ graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const
     GE_ASSERT_GRAPH_SUCCESS(LoweringManager::GetFusedOriginComputeGraph(*fuse_attrs, node));
     // set data dump attr for ascbackend node
     GE_ASSERT_SUCCESS(SetDataDumpAttrForAscBackend(node));
+
+    int32_t vector_core_num = GetInterAttrs(fuse_attrs).vector_core_num;
+    GE_CHECK_GE(vector_core_num, 0);
+    if (vector_core_num > 0){
+      (void)ge::AttrUtils::SetStr(node->GetOpDesc(), aiv_cnt_key, std::to_string(vector_core_num));
+    }
   }
   return GRAPH_SUCCESS;
 }
