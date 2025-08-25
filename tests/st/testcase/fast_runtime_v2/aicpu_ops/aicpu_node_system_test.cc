@@ -127,17 +127,19 @@ class AicpuTfLaunchStub : public RuntimeStub {
   }
 };
 
-// TEST_F(AicpuE2ESt, SingleNodeAiCpuTf_ExecuteSuccess) {
-//   auto aicpu_launch_stub = std::make_shared<AicpuTfLaunchStub>();
-//   RuntimeStub::Install(aicpu_launch_stub.get());
+TEST_F(AicpuE2ESt, SingleNodeAiCpuTf_ExecuteSuccess) {
+   auto aicpu_launch_stub = std::make_shared<AicpuTfLaunchStub>();
+   RuntimeStub::Install(aicpu_launch_stub.get());
 
-//   auto graph = ShareGraph::BuildSingleNodeGraph();
-//   graph->FindNode("add1")->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCpuTf.c_str());
-//   AiCpuTfTaskDefFaker aicpu_task_def_faker;
-//   CheckAndExecute(graph, aicpu_task_def_faker);
+   auto graph = ShareGraph::BuildSingleNodeGraph();
+   auto add_desc = graph->FindNode("add1")->GetOpDesc();
+   ge::AttrUtils::SetStr(add_desc, "ops_json_path", "tf_kernel.json");
+   graph->FindNode("add1")->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCpuTf.c_str());
+   AiCpuTfTaskDefFaker aicpu_task_def_faker;
+   CheckAndExecute(graph, aicpu_task_def_faker);
 
-//   RuntimeStub::UnInstall(nullptr);
-// }
+   RuntimeStub::UnInstall(nullptr);
+ }
 
 class AicpuCCLaunchStub : public RuntimeStub {
  public:
@@ -158,6 +160,8 @@ TEST_F(AicpuE2ESt, SingleNodeAiCpuCC_ExecuteSuccess) {
   RuntimeStub::Install(aicpu_launch_stub.get());
 
   auto graph = ShareGraph::BuildSingleNodeGraph();
+  auto add_desc = graph->FindNode("add1")->GetOpDesc();
+  ge::AttrUtils::SetStr(add_desc, "ops_json_path", "aicpu_kernel.json");
   graph->FindNode("add1")->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCpu.c_str());
   AiCpuCCTaskDefFaker aicpu_task_def_faker;
   CheckAndExecute(graph, aicpu_task_def_faker);

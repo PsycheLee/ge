@@ -28,12 +28,18 @@
 #include "core/debug/kernel_tracing.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "external/graph/types.h"
+#include "aicpu_json_load_manager.h"
 
 using namespace ge;
 
 namespace gert {
 namespace {
 constexpr size_t kMaxTotalHostLen = 128U;
+
+enum class CommonBinArgsInfo {
+ kJsonPath,
+ kNodeType
+};
 
 enum class CommonArgsInfo {
   kIoNum,
@@ -351,4 +357,47 @@ ge::graphStatus BuildTfArgs(KernelContext *context) {
   return args_handler->BuildTfArgs(arg_info, task_info, ext_size, *session_id, step_id);
 }
 REGISTER_KERNEL(BuildTfArgs).RunFunc(BuildTfArgs).OutputsCreator(CreateOutputsForAicpuArgs);
+
+ge::graphStatus BuildCCArgsFunctionHandle(KernelContext *context) {
+  auto json_path = context->GetInputValue<char_t *>(static_cast<size_t>(CommonBinArgsInfo::kJsonPath));
+  auto node_type = context->GetInputValue<char_t *>(static_cast<size_t>(CommonBinArgsInfo::kNodeType));
+  auto func_handle = context->GetOutputPointer<rtFuncHandle>(0U);
+  GE_ASSERT_NOTNULL(json_path);
+  GE_ASSERT_NOTNULL(node_type);
+  GE_ASSERT_NOTNULL(func_handle);
+  std::string ops_json_path = json_path;
+  if (ops_json_path == "") {
+    *func_handle = nullptr;
+    GELOGI("Node[%s] attr ops_json_path is empty, can not get function handle.", node_type);
+    return ge::GRAPH_SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(JsonLoadManger::LoadAicpuBinaryFromJson(ops_json_path));
+  rtBinHandle aicpu_bin_handle = JsonLoadManger::GetAicpuBinaryHandle();
+  GE_ASSERT_NOTNULL(aicpu_bin_handle);
+  GE_ASSERT_SUCCESS(rtsFuncGetByName(aicpu_bin_handle, node_type, func_handle));
+  return ge::GRAPH_SUCCESS;
+}
+REGISTER_KERNEL(BuildCCArgsFunctionHandle).RunFunc(BuildCCArgsFunctionHandle);
+
+ge::graphStatus BuildTfArgsFunctionHandle(KernelContext *context) {
+  auto json_path = context->GetInputValue<char_t *>(static_cast<size_t>(CommonBinArgsInfo::kJsonPath));
+  auto node_type = context->GetInputValue<char_t *>(static_cast<size_t>(CommonBinArgsInfo::kNodeType));
+  auto func_handle = context->GetOutputPointer<rtFuncHandle>(0U);
+  GE_ASSERT_NOTNULL(json_path);
+  GE_ASSERT_NOTNULL(node_type);
+  GE_ASSERT_NOTNULL(func_handle);
+  std::string ops_json_path = json_path;
+  if (ops_json_path == "") {
+    *func_handle = nullptr;
+    GELOGI("Node[%s] attr ops_json_path is empty, can not get function handle.", node_type);
+    return ge::GRAPH_SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(JsonLoadManger::LoadTfBinaryFromJson(ops_json_path));
+  rtBinHandle tf_bin_handle = JsonLoadManger::GetTfBinaryHandle();
+  GE_ASSERT_NOTNULL(tf_bin_handle);
+  GE_ASSERT_SUCCESS(rtsFuncGetByName(tf_bin_handle, node_type, func_handle));
+  return ge::GRAPH_SUCCESS;
+}
+REGISTER_KERNEL(BuildTfArgsFunctionHandle).RunFunc(BuildTfArgsFunctionHandle);
+
 }  // namespace gert

@@ -92,16 +92,20 @@ ValueHolderPtr UpdateAicpuIoAddr(const ValueHolderPtr &args_handler,
   return ValueHolder::CreateSingleDataOutput("UpdateAicpuIoAddr", inputs);
 }
 
-ValueHolderPtr AicpuTfLaunchKernel(const ValueHolderPtr &args_handler, const ValueHolderPtr &stream) {
+ValueHolderPtr AicpuTfLaunchKernel(const ValueHolderPtr &args_handler,
+                                   const ValueHolderPtr &stream,
+                                   const ValueHolderPtr &function_handler) {
   std::vector<ValueHolderPtr> inputs;
   inputs.emplace_back(args_handler);
   inputs.emplace_back(stream);
+  inputs.emplace_back(function_handler);
   return ValueHolder::CreateSingleDataOutput("AicpuLaunchTfKernel", inputs);
 }
 
 ValueHolderPtr AicpuCCLaunchKernel(const ValueHolderPtr &args_handler, const ValueHolderPtr &stream,
                                    const ValueHolderPtr &block_dim, const domi::KernelDef &kernel_def,
-                                   const ge::OpDescPtr &op_desc, const ValueHolderPtr &ext_info_handler) {
+                                   const ge::OpDescPtr &op_desc, const ValueHolderPtr &ext_info_handler,
+                                   const ValueHolderPtr &function_handle) {
   const uint32_t kernel_type = kernel_def.context().kernel_type();
   // for cust aicpu task
   if (static_cast<ge::ccKernelType>(kernel_type) == ge::ccKernelType::CUST_AI_CPU) {
@@ -133,6 +137,7 @@ ValueHolderPtr AicpuCCLaunchKernel(const ValueHolderPtr &args_handler, const Val
   inputs.emplace_back(ValueHolder::CreateConst(&kernel_type, sizeof(kernel_type)));
   // This is for GE dump log
   inputs.emplace_back(ext_info_handler);
+  inputs.emplace_back(function_handle);
   auto launch_cc =  ValueHolder::CreateSingleDataOutput("AicpuLaunchCCKernel", inputs);
   return launch_cc;
 }

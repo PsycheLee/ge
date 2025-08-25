@@ -42,10 +42,12 @@ void TestAicpuConvert(std::string node_type, LowerResult &add_ret) {
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   if (node_type == "tf") {
     add_op_desc->SetOpKernelLibName(ge::kEngineNameAiCpuTf.c_str());
+    AttrUtils::SetStr(add_op_desc, "ops_json_path", "tf_kernel.json");
     AiCpuTfTaskDefFaker aicpu_task_def_faker;
     global_data = GlobalDataFaker(root_model).AddTaskDef("Add", aicpu_task_def_faker.SetNeedMemcpy(true)).Build();
   } else if (node_type == "cc") {
     add_op_desc->SetOpKernelLibName(ge::kEngineNameAiCpu.c_str());
+    AttrUtils::SetStr(add_op_desc, "ops_json_path", "aicpu_kernel.json");
     AiCpuCCTaskDefFaker aicpu_task_def_faker;
     global_data = GlobalDataFaker(root_model).AddTaskDef("Add", aicpu_task_def_faker.SetNeedMemcpy(true)).Build();
   }
@@ -96,9 +98,11 @@ TEST_F(AicpuNodeConverterUT, TestAicpTfInitNode) {
   ASSERT_NE(init_node, nullptr);
 
   auto init_graph = ge::FastNodeUtils::GetSubgraphFromNode(init_node, 0);
+  auto rts_args = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "BuildTfArgsFunctionHandle");
   auto build_tf_args = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "BuildTfArgs");
   auto create_session = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "EnsureCreateTfSession");
   auto build_ext = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "BuildExtInfoHandle");
+  ASSERT_NE(rts_args, nullptr);
   ASSERT_NE(build_tf_args, nullptr);
   ASSERT_NE(create_session, nullptr);
   ASSERT_NE(build_ext, nullptr);
@@ -155,8 +159,10 @@ TEST_F(AicpuNodeConverterUT, TestAicpCCInitNode) {
   ASSERT_NE(init_node, nullptr);
 
   auto init_graph = ge::FastNodeUtils::GetSubgraphFromNode(init_node, 0);
+  auto rts_args = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "BuildCCArgsFunctionHandle");
   auto build_cc_args = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "BuildCCArgs");
   auto build_ext = ge::ExecuteGraphUtils::FindFirstNodeMatchType(init_graph, "BuildExtInfoHandle");
+  ASSERT_NE(rts_args, nullptr);
   ASSERT_NE(build_cc_args, nullptr);
   ASSERT_NE(build_ext, nullptr);
 }
