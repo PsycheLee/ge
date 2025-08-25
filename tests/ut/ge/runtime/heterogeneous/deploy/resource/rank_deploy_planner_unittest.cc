@@ -96,32 +96,6 @@ TEST_F(RankDeployPlannerTest, TestBuildPlan) {
 
   auto rank_table = deploy_state.GetHcomRankTable();
   ASSERT_TRUE(rank_table.empty());
-  rank_table = deploy_plan.GetHcomRankTable("hcom_desc_0");
-  ASSERT_FALSE(rank_table.empty());
-}
-
-TEST_F(RankDeployPlannerTest, GenerateRankTables) {
-  RankDeployPlanner rank_deploy_planner;
-  HcomClusterDesc hcom_cluster_desc;
-  hcom_cluster_desc.name = "hcom_desc_0";
-  hcom_cluster_desc.device_to_rank_ids["0:0:0:0"].emplace_back(0);
-  hcom_cluster_desc.device_to_rank_ids["0:0:0:1"].emplace_back(1);
-  hcom_cluster_desc.device_to_rank_ids["0:0:0:2"].emplace_back(2);
-
-  auto device0 = DeviceInfo(0, NPU, 0);
-  device0.SetNodeMeshIndex(std::vector<int32_t>{0, 0, 0});
-  device0.SetAvailablePorts("61000~65535");
-  auto device1 = DeviceInfo(0, NPU, 1);
-  device1.SetAvailablePorts("61000~65535");
-  device1.SetNodeMeshIndex(std::vector<int32_t>{0, 0, 0});
-  auto device2 = DeviceInfo(0, NPU, 2);
-  device2.SetNodeMeshIndex(std::vector<int32_t>{0, 0, 0});
-  device2.SetAvailablePorts("61000~65535");
-  std::vector<DeviceInfo> device_list {device0, device1, device2};
-
-  std::string rank_table;
-  EXPECT_EQ(rank_deploy_planner.GenerateRankTable(hcom_cluster_desc, device_list, rank_table), SUCCESS);
-  EXPECT_FALSE(rank_table.empty());
 }
 
 TEST_F(RankDeployPlannerTest, GenerateRankTables_AlreadyHasRankTable) {
@@ -172,24 +146,8 @@ TEST_F(RankDeployPlannerTest, SetHcomClusterInfo) {
   EXPECT_TRUE(deploy_plan.MutableSubmodels()["submodel_1"].rank_info.deploy_with_rank);
 }
 
-TEST_F(RankDeployPlannerTest, TestAddRankToDevices) {
-    Configurations::GetInstance().information_.has_cluster_define = true;
-    auto flow_model = MakeShared<FlowModel>();
-    std::map<std::string, std::vector<uint32_t>> device_to_rank_ids;
-    device_to_rank_ids["0:0:0"] = {1};
-    flow_model->SetDeviceToRankIds(device_to_rank_ids);
-
-    DeviceInfo device_info(0, NPU, 0);
-    device_info.SetNodeMeshIndex({0, 0, 0});
-    const auto model = flow_model.get();
-    std::vector<DeviceInfo> devices = {device_info};
-    ASSERT_EQ(RankDeployPlanner::AddRankToDevices(*model, devices), SUCCESS);
-}
 TEST_F(RankDeployPlannerTest, TestCheckWithRank) {
   FlowModel model;
   EXPECT_FALSE(RankDeployPlanner::CheckWithRank(model));
-  setenv("HELP_CLUSTER", "{}", 1);
-  EXPECT_TRUE(RankDeployPlanner::CheckWithRank(model));
-  unsetenv("HELP_CLUSTER");
 }
 }  // namespace ge

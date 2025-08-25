@@ -12,7 +12,6 @@
 
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "deploy/deployer/deploy_state.h"
-#include "deploy/hcom/comm_domain_manager.h"
 #include "dflow/inc/data_flow/model/flow_model.h"
 
 namespace ge {
@@ -23,15 +22,7 @@ class RankDeployPlanner {
  private:
   static bool CheckWithRank(const FlowModel &flow_model);
   static Status SetHcomClusterInfo(const FlowModel &flow_model, DeployPlan &deploy_plan);
-  static Status AddRankToDevices(const FlowModel &flow_model, std::vector<DeviceInfo> &device_list);
   static Status GenerateRankTables(const FlowModel &flow_model, DeployPlan &deploy_plan);
-  static Status GenerateRankTable(const HcomClusterDesc &hcom_cluster_desc,
-                                  std::vector<DeviceInfo> &device_list,
-                                  std::string &rank_table);
-  static Status GetDeviceUsed(const DeployPlan &deploy_plan, std::vector<DeviceInfo> &device_list);
-  static Status SyncClusterDevices(std::vector<DeviceInfo> &device_list, DeployPlan &deploy_plan);
-  static Status UpdateRankInfo(std::vector<DeviceInfo> &device_list, DeployPlan &deploy_plan);
-  static Status SetHcomRankTable(DeployPlan &deploy_plan, const std::string &rank_table);
   static Status SetHcomRoleTable(DeployState &deploy_state, const std::string &role_table);
 };
 }  // namespace ge
