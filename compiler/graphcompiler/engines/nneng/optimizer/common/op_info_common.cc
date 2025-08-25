@@ -1503,10 +1503,11 @@ void SetTilingResult(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info
   }
   (void)ge::AttrUtils::SetStr(op_desc, kAttrTilingDataStr, tiling_info->GetAllTilingData().str());
   (void)ge::AttrUtils::SetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, tiling_info->GetBlockDim());
+  (void)ge::AttrUtils::SetInt(op_desc, kAicpuBlockDim, tiling_info->GetAicpuBlockDim());
   (void)ge::AttrUtils::SetInt(op_desc, kAttrScheduleMode, tiling_info->GetScheduleMode());
   (void)ge::AttrUtils::SetInt(op_desc, kLocalMemorySize, tiling_info->GetLocalMemorySize());
-  FE_LOGD("Set attr block dim[%u] and schedule mode[%u] for op[%s, %s].",
-          tiling_info->GetBlockDim(), tiling_info->GetScheduleMode(),
+  FE_LOGD("Set attr block dim[%u], aicpu blockdim[%u] and schedule mode[%u] for op[%s, %s].",
+          tiling_info->GetBlockDim(), tiling_info->GetAicpuBlockDim(), tiling_info->GetScheduleMode(),
           op_desc->GetNamePtr(), op_desc->GetTypePtr());
 
   if (IsStcToDynSoftSyncOp(op_desc)) {

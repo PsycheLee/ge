@@ -11,6 +11,7 @@
   "supportSuperKernel":"9223372036854775809",
   "runInfo":{
     "block_dim":4,
+    "aicpu_block_dim": "abc",
     "local_memory_size": 4294967296,
     "schedule_mode": 0,
     "tiling_key": 1,
