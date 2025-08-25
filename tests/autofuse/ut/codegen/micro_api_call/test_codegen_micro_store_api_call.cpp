@@ -670,3 +670,327 @@ TEST(CodegenKernel, LoadMicroApiCall_Store_Cast_in32_out8) {
     "vreg_0, p_reg);\n"
   });
 }
+
+TEST(CodegenKernel, LoadMicroApiCall_Store_Out_Int8) {
+  ge::AscGraph graph("test_graph");
+
+  auto z0 = graph.CreateAxis("z0", One);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  Abs abs_op("abs");
+  ge::ascir_op::Store store_op("store");
+  graph.AddNode(load_op);
+  graph.AddNode(abs_op);
+  graph.AddNode(store_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id};
+  *load_op.y.axis = {z0.id};
+  *load_op.y.repeats = {One};
+  *load_op.y.strides = {Zero};
+
+  abs_op.x = load_op.y;
+  abs_op.attr.sched.axis = {z0.id};
+  *abs_op.y.axis = {z0.id};
+  *abs_op.y.repeats = {One};
+  *abs_op.y.strides = {Zero};
+
+  store_op.x = abs_op.y;
+  store_op.ir_attr.SetOffset(ge::Symbol(0));
+  *store_op.y.axis = {z0.id};
+  *store_op.y.repeats = {One};
+  *store_op.y.strides = {Zero};
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {Zero};
+  load->outputs[0].attr.dtype = ge::DT_INT8;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto abs = graph.FindNode("abs");
+  abs->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs->attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  abs->attr.sched.loop_axis = z0.id;
+  abs->outputs[0].attr.vectorized_axis = {z0.id};
+  abs->outputs[0].attr.vectorized_strides = {Zero};
+  abs->outputs[0].attr.dtype = ge::DT_INT8;
+  abs->outputs[0].attr.mem.position = ge::Position::kPositionVecCalc;
+  abs->outputs[0].attr.mem.tensor_id = 1;
+  abs->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  abs->outputs[0].attr.que.id = 2;
+  abs->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store->attr.api.type = ge::ApiType::kAPITypeCompute;
+  store->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  store->attr.sched.loop_axis = z0.id;
+  store->outputs[0].attr.vectorized_axis = {z0.id};
+  store->outputs[0].attr.vectorized_strides = {Zero};
+  store->outputs[0].attr.dtype = ge::DT_INT8;
+  store->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  store->outputs[0].attr.que.id = 3;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->inputs[0]);
+  tpipe.AddTensor(store->outputs[0]);
+
+  tiler.AddAxis(z0);
+  std::vector<ge::AxisId> current_axis;
+
+  codegen::ApiTensor x1;
+  x1.id = abs->outputs[0].attr.mem.tensor_id;
+  codegen::ApiTensor y1;
+  y1.id = store->outputs[0].attr.mem.tensor_id;
+
+  codegen::CallParam cp = {"p_reg", "offset"};
+  auto tensor_load = load->GetName() + "_" + load->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor tensor(load->outputs[0], tensor_load, "");
+  auto tensor_abs = abs->GetName() + "_" + abs->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor tensor1(abs->outputs[0], tensor_abs, "");
+
+  TensorManager tensor_mng;
+  tensor_mng.AddTensor(tensor);
+  tensor_mng.AddTensor(tensor1);
+  codegen::MicroStoreApiCall call_0("Store");
+  EXPECT_EQ(call_0.Init(store), 0);
+  call_0.AddInput(x1.id);
+  call_0.AddOutput(y1.id);
+
+  std::string result;
+  call_0.Generate(tensor_mng, tpipe, cp, result);
+  EXPECT_EQ(result, std::string{
+    "AscendC::MicroAPI::DataCopy<int8_t, AscendC::MicroAPI::StoreDist::DIST_FIRST_ELEMENT_B8>(local_2 + offset, vreg_1,"
+    " p_reg);\n"
+  });
+}
+
+TEST(CodegenKernel, LoadMicroApiCall_Store_Out_Half) {
+  ge::AscGraph graph("test_graph");
+
+  auto z0 = graph.CreateAxis("z0", One);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  Abs abs_op("abs");
+  ge::ascir_op::Store store_op("store");
+  graph.AddNode(load_op);
+  graph.AddNode(abs_op);
+  graph.AddNode(store_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id};
+  *load_op.y.axis = {z0.id};
+  *load_op.y.repeats = {One};
+  *load_op.y.strides = {Zero};
+
+  abs_op.x = load_op.y;
+  abs_op.attr.sched.axis = {z0.id};
+  *abs_op.y.axis = {z0.id};
+  *abs_op.y.repeats = {One};
+  *abs_op.y.strides = {Zero};
+
+  store_op.x = abs_op.y;
+  store_op.ir_attr.SetOffset(ge::Symbol(0));
+  *store_op.y.axis = {z0.id};
+  *store_op.y.repeats = {One};
+  *store_op.y.strides = {Zero};
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {Zero};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto abs = graph.FindNode("abs");
+  abs->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs->attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  abs->attr.sched.loop_axis = z0.id;
+  abs->outputs[0].attr.vectorized_axis = {z0.id};
+  abs->outputs[0].attr.vectorized_strides = {Zero};
+  abs->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  abs->outputs[0].attr.mem.position = ge::Position::kPositionVecCalc;
+  abs->outputs[0].attr.mem.tensor_id = 1;
+  abs->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  abs->outputs[0].attr.que.id = 2;
+  abs->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store->attr.api.type = ge::ApiType::kAPITypeCompute;
+  store->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  store->attr.sched.loop_axis = z0.id;
+  store->outputs[0].attr.vectorized_axis = {z0.id};
+  store->outputs[0].attr.vectorized_strides = {Zero};
+  store->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  store->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  store->outputs[0].attr.que.id = 3;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->inputs[0]);
+  tpipe.AddTensor(store->outputs[0]);
+
+  tiler.AddAxis(z0);
+  std::vector<ge::AxisId> current_axis;
+
+  codegen::ApiTensor x1;
+  x1.id = abs->outputs[0].attr.mem.tensor_id;
+  codegen::ApiTensor y1;
+  y1.id = store->outputs[0].attr.mem.tensor_id;
+
+  codegen::CallParam cp = {"p_reg", "offset"};
+  auto tensor_load = load->GetName() + "_" + load->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor tensor(load->outputs[0], tensor_load, "");
+  auto tensor_abs = abs->GetName() + "_" + abs->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor tensor1(abs->outputs[0], tensor_abs, "");
+
+  TensorManager tensor_mng;
+  tensor_mng.AddTensor(tensor);
+  tensor_mng.AddTensor(tensor1);
+  codegen::MicroStoreApiCall call_0("Store");
+  EXPECT_EQ(call_0.Init(store), 0);
+  call_0.AddInput(x1.id);
+  call_0.AddOutput(y1.id);
+
+  std::string result;
+  call_0.Generate(tensor_mng, tpipe, cp, result);
+  EXPECT_EQ(result, std::string{
+    "AscendC::MicroAPI::DataCopy<half, AscendC::MicroAPI::StoreDist::DIST_FIRST_ELEMENT_B16>(local_2 + offset, vreg_1,"
+    " p_reg);\n"
+  });
+}
+
+TEST(CodegenKernel, LoadMicroApiCall_Store_Out_Float) {
+  ge::AscGraph graph("test_graph");
+
+  auto z0 = graph.CreateAxis("z0", One);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  Abs abs_op("abs");
+  ge::ascir_op::Store store_op("store");
+  graph.AddNode(load_op);
+  graph.AddNode(abs_op);
+  graph.AddNode(store_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id};
+  *load_op.y.axis = {z0.id};
+  *load_op.y.repeats = {One};
+  *load_op.y.strides = {Zero};
+
+  abs_op.x = load_op.y;
+  abs_op.attr.sched.axis = {z0.id};
+  *abs_op.y.axis = {z0.id};
+  *abs_op.y.repeats = {One};
+  *abs_op.y.strides = {Zero};
+
+  store_op.x = abs_op.y;
+  store_op.ir_attr.SetOffset(ge::Symbol(0));
+  *store_op.y.axis = {z0.id};
+  *store_op.y.repeats = {One};
+  *store_op.y.strides = {Zero};
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {Zero};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto abs = graph.FindNode("abs");
+  abs->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs->attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  abs->attr.sched.loop_axis = z0.id;
+  abs->outputs[0].attr.vectorized_axis = {z0.id};
+  abs->outputs[0].attr.vectorized_strides = {Zero};
+  abs->outputs[0].attr.dtype = ge::DT_FLOAT;
+  abs->outputs[0].attr.mem.position = ge::Position::kPositionVecCalc;
+  abs->outputs[0].attr.mem.tensor_id = 1;
+  abs->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  abs->outputs[0].attr.que.id = 2;
+  abs->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store->attr.api.type = ge::ApiType::kAPITypeCompute;
+  store->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  store->attr.sched.loop_axis = z0.id;
+  store->outputs[0].attr.vectorized_axis = {z0.id};
+  store->outputs[0].attr.vectorized_strides = {Zero};
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  store->outputs[0].attr.mem.tensor_id = 2;
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  store->outputs[0].attr.que.id = 3;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->inputs[0]);
+  tpipe.AddTensor(store->outputs[0]);
+
+  tiler.AddAxis(z0);
+  std::vector<ge::AxisId> current_axis;
+
+  codegen::ApiTensor x1;
+  x1.id = abs->outputs[0].attr.mem.tensor_id;
+  codegen::ApiTensor y1;
+  y1.id = store->outputs[0].attr.mem.tensor_id;
+
+  codegen::CallParam cp = {"p_reg", "offset"};
+  auto tensor_load = load->GetName() + "_" + load->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor tensor(load->outputs[0], tensor_load, "");
+  auto tensor_abs = abs->GetName() + "_" + abs->GetOpDesc()->GetOutputNameByIndex(0);
+  MicroApiTensor tensor1(abs->outputs[0], tensor_abs, "");
+
+  TensorManager tensor_mng;
+  tensor_mng.AddTensor(tensor);
+  tensor_mng.AddTensor(tensor1);
+  codegen::MicroStoreApiCall call_0("Store");
+  EXPECT_EQ(call_0.Init(store), 0);
+  call_0.AddInput(x1.id);
+  call_0.AddOutput(y1.id);
+
+  std::string result;
+  call_0.Generate(tensor_mng, tpipe, cp, result);
+  EXPECT_EQ(result, std::string{
+    "AscendC::MicroAPI::DataCopy<float, AscendC::MicroAPI::StoreDist::DIST_FIRST_ELEMENT_B32>(local_2 + offset, vreg_1,"
+    " p_reg);\n"
+  });
+}

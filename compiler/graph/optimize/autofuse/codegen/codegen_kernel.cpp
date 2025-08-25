@@ -3097,12 +3097,6 @@ Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
   std::set<string> ignore_node_type = {"Ge", "Eq", "Ne", "Gt", "Le", "Broadcast", "Nop", "Sign", "LogicalNot",
                                        "LogicalOr", "LogicalAnd", "Concat", "Select", "Where", "Ub2ub", "BitwiseAnd"};
   for (const auto &node : graph.GetAllNodes()) {
-    std::vector<ge::DataType> input_dtypes;
-    std::vector<ge::DataType> output_dtypes;
-    GE_ASSERT_TRUE(CollectInputDtypes(node, input_dtypes), "Collect input dtypes failed, node = %s",
-                   node->GetNamePtr());
-    GE_ASSERT_TRUE(CollectOutputDtypes(node, output_dtypes), "Collect output dtypes failed, node = %s",
-                   node->GetNamePtr());
     // 对于动态输入和动态输出的节点，不进行类型检测
     const auto &ir_inputs = node->GetOpDescBarePtr()->GetIrInputs();
     const auto &ir_outputs = node->GetOpDescBarePtr()->GetIrOutputs();
@@ -3110,6 +3104,12 @@ Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
         ir_outputs[0].second == ge::IrOutputType::kIrOutputDynamic) {
       continue;
     }
+    std::vector<ge::DataType> input_dtypes;
+    std::vector<ge::DataType> output_dtypes;
+    GE_ASSERT_TRUE(CollectInputDtypes(node, input_dtypes), "Collect input dtypes failed, node = %s",
+                   node->GetNamePtr());
+    GE_ASSERT_TRUE(CollectOutputDtypes(node, output_dtypes), "Collect output dtypes failed, node = %s",
+                   node->GetNamePtr());
     // 一些api暂不支持int64输入，但是有一些存量st，因此临时屏蔽这些api的int64类型检测，ascir支持后放开.
     if ((ignore_node_type.find(node->GetType()) != ignore_node_type.end() &&
          std::find(input_dtypes.begin(), input_dtypes.end(), ge::DT_INT64) != input_dtypes.end())) {

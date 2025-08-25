@@ -42,9 +42,19 @@ Status MicroStoreApiCall::Generate(const codegen::TensorManager &tensor_mng, con
 Status MicroStoreApiCall::Init(const ascir::NodeView &node) {
   this->dist_ = "";
   auto in_node = std::dynamic_pointer_cast<ge::AscNode>(node->inputs[0].anchor.GetOwnerNode());
-  if (ge::ops::IsOps<ge::ascir_op::Cast>(in_node)) {
-    auto in_dtype_size = ge::GetSizeByDataType(in_node->inputs[0].attr.dtype);
-    auto out_dtype_size = ge::GetSizeByDataType(in_node->outputs[0].attr.dtype);
+  auto in_dtype_size = ge::GetSizeByDataType(in_node->inputs[0].attr.dtype);
+  auto out_dtype_size = ge::GetSizeByDataType(in_node->outputs[0].attr.dtype);
+  if ((node->inputs[0].attr.vectorized_strides.size() == 1) &&
+      ge::SymbolicUtils::StaticCheckEq(node->inputs[0].attr.vectorized_strides[0], ge::ops::Zero) ==
+      ge::TriBool::kTrue) {
+    if (in_dtype_size == DTYPE_SIZE_1BYTE) {
+      this->dist_ = "DIST_FIRST_ELEMENT_B8";
+    } else if (in_dtype_size == DTYPE_SIZE_2BYTE) {
+      this->dist_ = "DIST_FIRST_ELEMENT_B16";
+    } else if (in_dtype_size == DTYPE_SIZE_4BYTE) {
+      this->dist_ = "DIST_FIRST_ELEMENT_B32";
+    }
+  } else if (ge::ops::IsOps<ge::ascir_op::Cast>(in_node)) {
     if (in_dtype_size == DTYPE_SIZE_2BYTE && out_dtype_size == DTYPE_SIZE_1BYTE) {
       this->dist_ = "DIST_PACK_B16";
     } else if (in_dtype_size == DTYPE_SIZE_4BYTE && out_dtype_size == DTYPE_SIZE_2BYTE) {
