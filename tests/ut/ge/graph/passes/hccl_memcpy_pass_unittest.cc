@@ -17,6 +17,7 @@
 #include "inc/pass_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph_builder_utils.h"
+#include "graph/optimize/graph_optimize.h"
 
 namespace ge {
 class UtestGraphPassesHcclMemcpyPass : public testing::Test {
@@ -164,8 +165,8 @@ ComputeGraphPtr BuildGraph_Allreduce_Noneed_Insert_Shape_Sibling(){
 
   (void)ge::AttrUtils::SetBool(allreduce1->GetOpDesc(), "_input_mutable", true);
 
-  builder.AddDataEdge(data, 0, allreduce1, 0);
   builder.AddDataEdge(data, 0, reshape, 0);
+  builder.AddDataEdge(data, 0, allreduce1, 0);
   builder.AddDataEdge(allreduce1, 0, netoutput1, 0);
   builder.AddDataEdge(reshape, 0, shape, 0);
   builder.AddDataEdge(shape, 0, netoutput1, 1);
@@ -379,5 +380,11 @@ TEST_F(UtestGraphPassesHcclMemcpyPass, Noneed_insert_identity_ShapeComputingSibl
 
   EXPECT_EQ(hcclMemcpyPass.Run(graph), SUCCESS);
   EXPECT_EQ(graph->GetDirectNodesSize(), 5);
+
+  GraphOptimize graph_optimizer;
+  auto ret = graph_optimizer.HandleMemoryRWConflict(graph);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 5);
+  GE_DUMP(graph, "mem_rw");
 }
 }  // namespace ge

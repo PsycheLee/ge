@@ -103,6 +103,10 @@ class StreamAllocator {
     return notify_types_;
   }
 
+  std::map<int64_t, int64_t> GetSplitStreamToLogicStream() {
+    return split_stream_id_to_logic_stream_id_;
+  }
+
  private:
   Status PreProcessOfInsertSyncNodes();
   Status InsertSyncNodesWithNotify();
@@ -198,6 +202,9 @@ class StreamAllocator {
 
   Status AddEventPair(const NodePtr &send_node, const NodePtr &recv_node, Nodes2SyncInfos &nodes_2_send_sync_infos,
                       Nodes2SyncInfos &nodes_2_recv_sync_infos);
+  Status AddEventPairBetweenAttachedAndMain(const NodePtr &send_node, const NodePtr &recv_node, int64_t pre_stream_id,
+                                            Node2AttachedStreamId2EventId &nodes_2_send_event,
+                                            Nodes2SyncInfos &nodes_2_recv_event);
   Status AddAttachedStreamEventPair(const NodePtr &send_node, const NodePtr &recv_node, int64_t pre_stream_id,
                                     int64_t next_stream_id, Node2AttachedStreamId2EventId &nodes_2_send_event,
                                     Node2AttachedStreamId2EventId &nodes_2_recv_event);
@@ -242,7 +249,7 @@ class StreamAllocator {
   std::map<int64_t, std::set<NodePtr>> specific_activated_streams_nodes_map_;
 
   std::map<NodePtr, int64_t> node_split_stream_map_;
-  std::map<int64_t, int64_t> split_ori_stream_map_;
+  std::map<int64_t, int64_t> split_stream_id_to_logic_stream_id_;
   std::map<ComputeGraphPtr, NodePtr> subgraph_first_active_node_map_;
   StreamSplitHelper helper_;
 
@@ -261,7 +268,7 @@ class StreamAllocator {
   // recv notify corresponding to the node
   Nodes2SyncInfos node_to_recv_notifies_;
 
-  // send events and recv events for node with attached stream, logical stream use
+  // send events and recv events for node with one attached stream, logical stream use
   Nodes2SyncInfos attached_node_to_send_events_;
   Nodes2SyncInfos attached_node_to_recv_events_;
 

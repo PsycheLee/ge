@@ -60,16 +60,13 @@ inline ge::graphStatus CheckModelOutputsNum(const void *void_ed, size_t num) {
 inline ge::graphStatus CheckModelInputsNum(const void *void_ed, size_t tensor_num, size_t append_num) {
   auto ed = static_cast<const SequentialExecutionData *>(void_ed);
   size_t total_num;
-  if (ge::AddOverflow(tensor_num, append_num, total_num)) {
-    GELOGE(ge::PARAM_INVALID, "Failed to execute, invalid input num %zu(%zu + %zu)", tensor_num + append_num,
-           tensor_num, append_num);
-    return ge::PARAM_INVALID;
-  }
-  if (total_num != ed->input_num) {
-    GELOGE(ge::PARAM_INVALID, "Failed to execute, inputs num %zu(%zu + %zu), expect num %zu", total_num, tensor_num,
-           append_num, ed->input_num);
-    return ge::PARAM_INVALID;
-  }
+  GE_ASSERT_TRUE(!ge::AddOverflow(tensor_num, append_num, total_num),
+                 "Check model input num failed, add overflow, input tensor num(%zu), append input num(%zu)",
+                 tensor_num, append_num);
+  GE_ASSERT_TRUE((total_num == ed->input_num),
+                 "Check model input num failed, input num not match, expect input num(%zu), "
+                 "current total inputs num(%zu) = input tensor num(%zu) + append input num(%zu)",
+                 ed->input_num, total_num, tensor_num, append_num);
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace

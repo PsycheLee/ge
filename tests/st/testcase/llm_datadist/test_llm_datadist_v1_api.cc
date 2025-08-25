@@ -400,6 +400,15 @@ TEST_F(LlmDataDistSTest, TestPushWithRangeAndTensorNumV1) {
 
   EXPECT_EQ(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
 
+  ext_param.tensor_num_per_layer = 3;
+  EXPECT_NE(llm_datadist.PushKvBlocks(cached_tensors,
+                                      dst_cache_index,
+                                      {0U, 1U},
+                                      {0U, 1U},
+                                      ext_param), ge::SUCCESS);
+
+  EXPECT_NE(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+
   EXPECT_EQ(llm_datadist.DeallocateCache(dst_cached_tensors.cache_id), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
   llm_datadist.Finalize();
@@ -456,6 +465,10 @@ TEST_F(LlmDataDistSTest, TestPullWithRangeAndTensorNumV1) {
   ext_param.tensor_num_per_layer = 2;
   EXPECT_EQ(llm_datadist.PullKvBlocks(src_cache_index, dst_cached_tensors, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.PullKvCache(src_cache_index, dst_cached_tensors, 0, -1, ext_param), ge::SUCCESS);
+
+  ext_param.tensor_num_per_layer = 3;
+  EXPECT_NE(llm_datadist.PullKvBlocks(src_cache_index, dst_cached_tensors, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
+  EXPECT_NE(llm_datadist.PullKvCache(src_cache_index, dst_cached_tensors, 0, -1, ext_param), ge::SUCCESS);
 
   EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.DeallocateCache(dst_cached_tensors.cache_id), ge::SUCCESS);

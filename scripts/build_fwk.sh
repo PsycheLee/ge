@@ -356,7 +356,6 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       echo "----------ut start----------"
       ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests
       echo "wait for 5 seconds and v1 ut will start..."
-      sleep 5
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/
       echo "----------v1 ut start----------"
       ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/v1
@@ -486,7 +485,6 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       echo "----------st start----------"
       ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/st
       echo "wait for 5 seconds and v1 st will start..."
-      sleep 5
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/
       echo "----------v1 st start----------"
       ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/v1/st

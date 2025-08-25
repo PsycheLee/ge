@@ -1472,6 +1472,7 @@ class DavinciModel {
   std::mutex hccl_task_stream_set_mutex_;
   std::unordered_set<uint64_t> hccl_task_stream_set_; // hccl task所在的流
   std::map<uint64_t, std::vector<size_t>> stream_to_task_index_list_;
+  std::map<int64_t, int64_t> split_logic_stream_2_origin_logic_stream_;
 
   std::vector<rtLabel_t> label_list_;
   std::set<uint32_t> label_id_indication_;

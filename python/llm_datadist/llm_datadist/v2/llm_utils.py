@@ -19,7 +19,7 @@ from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false, cod
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
     CacheTask, TransferConfig, LayerSynchronizer, Cache, TransferWithCacheKeyConfig, PushType, MemInfo
-from llm_datadist import llm_datadist_wrapper as llm_wrapper
+from llm_datadist import llm_datadist_wrapper
 
 # UINT64_MAX
 _INVALID_ID = 2 ** 64 - 1
@@ -62,7 +62,7 @@ def is_valid_id(req_id_or_prefix_id: int) -> bool:
 
 def calc_tensor_size(shape: List[int], data_type: DataType) -> int:
     ge_data_type = python_dtype_2_dwrapper_dtype.get(data_type)
-    tensor_size = llm_wrapper.calc_tensor_size(shape, ge_data_type)
+    tensor_size = llm_datadist_wrapper.calc_tensor_size(shape, ge_data_type)
     raise_if_false(tensor_size >= 0,
                    'Failed to calc tensor size, shape = {0}, data_type = {1}', shape, data_type)
     return tensor_size
@@ -302,6 +302,16 @@ def transfer_cache_async(params: TransferCacheParameters,
         raise_if_false(len(params.src_block_indices) == len(params.dst_block_indices),
                        "num_block_indices mismatches, src_num = {0}, dst_num = {1}",
                        len(params.src_block_indices), len(params.dst_block_indices))
+    else:  # src is cache
+        try:
+            from llm_datadist_v1 import llm_wrapper
+            raise_if_true((transfer_cache_func == llm_wrapper.transfer_cache) and (params.dst_block_indices is not None),
+                      "transfer from cache to blocks is not supported")
+        except ModuleNotFoundError:
+            pass
+        if params.dst_block_indices:
+            raise_if_false(params.dst_block_memory_size is not None,
+                           "dst_block_memory_size must be set when transfer from cache to blocks")
     check_isinstance("layer_synchronizer", layer_synchronizer, LayerSynchronizer, allow_none=False)
     if not enable_remote_cache:
         check_isinstance("transfer_configs", params.transfer_configs, [list, tuple], TransferConfig, allow_none=False)
