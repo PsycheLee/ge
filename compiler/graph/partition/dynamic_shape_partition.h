@@ -87,7 +87,7 @@ class DynamicShapePartitioner : public BasePartitioner {
   Status CtrlEdgeTransfer() const;
   std::string GetSubgraphName(const BaseCluster &cluster) const override;
   bool IsNeedBuildPartitionFrame(const BaseCluster &cluster) const override;
-  bool IsNodeSupportNoTiling(const ConstNodePtr &node) const;
+  bool IsNodeSupportNoTiling(const ConstNodePtr &node);
   Status MarkOpNoTiling(const NodePtr &node, bool no_tiling) const;
   void RevertOpNoTilingAttr(const NodePtr &node) const;
   Status ReDynamicShapePartitioner();
@@ -108,6 +108,7 @@ class DynamicShapePartitioner : public BasePartitioner {
   Status Initialize();
   Status GetMultiBatchIndependCompileGraphs(const ComputeGraphPtr &compute_graph,
       std::vector<ComputeGraphPtr> &independ_graphs);
+  bool IsSubgraphMultiDims() const;
   // Nodes of root_graph_ that satisfy the knowshape rules
   std::unordered_set<NodePtr> known_shape_nodes_;
   // Nodes of root_graph_ that satisfy the unknowshape rules
@@ -118,6 +119,7 @@ class DynamicShapePartitioner : public BasePartitioner {
   int64_t static_model_ops_lower_limit_ = 4L;
   bool merge_known_first_{false};
   bool has_special_node_{false};
+  bool has_no_tiling_{false};
 };
 
 class PartitionerPass {

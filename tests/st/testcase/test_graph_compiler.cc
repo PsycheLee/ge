@@ -1839,6 +1839,7 @@ TEST_F(GraphCompilerTest, test_graph_with_transdata) {
   VarManagerPool::Instance().RemoveVarManager(0);
 }
 
+// merge为动态，会被识别为no tiling节点，走静态图
 TEST_F(GraphCompilerTest, test_build_no_tiling_01) {
   vector<std::string> engine_list = {"AIcoreEngine"};
   auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_INT32, {}).Attr(ATTR_NAME_OP_TILING_INLINE_ENGINE, engine_list);
@@ -1896,7 +1897,73 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_01) {
 
   std::vector<InputTensorInfo> inputs;
   auto ret = session.BuildGraph(1, inputs);
+  auto summary = session.GetCompiledGraphSummary(1);
+  ASSERT_NE(summary, nullptr);
+  EXPECT_EQ(summary->IsStatic(), true);
+  EXPECT_EQ(ret, SUCCESS);
+}
 
+// merge为静态图走静态
+TEST_F(GraphCompilerTest, test_build_no_tiling_02) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_INT32, {}).Attr(ATTR_NAME_OP_TILING_INLINE_ENGINE, engine_list);
+  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_INT32, {}).Attr(ATTR_NAME_OP_TILING_INLINE_ENGINE, engine_list);
+  auto less = OP_CFG(LESS).TensorDesc(FORMAT_NCHW, DT_BOOL, {}).Attr(ATTR_NAME_OP_TILING_INLINE_ENGINE, engine_list);
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto switch1 = OP_CFG(SWITCH);
+  auto switch2 = OP_CFG(SWITCH);
+  auto switch3 = OP_CFG(SWITCH);
+  auto identity1 = OP_CFG(IDENTITY).TensorDesc(FORMAT_NCHW, DT_BOOL, {}).InCnt(1).OutCnt(1);
+  auto identity2 = OP_CFG(IDENTITY).TensorDesc(FORMAT_NCHW, DT_BOOL, {}).InCnt(1).OutCnt(1);
+  GeTensor weight;
+  std::vector<uint8_t> data = {1};
+  weight.SetData(data);
+  GeTensorDesc weight_desc;
+  weight_desc.SetShape(GeShape(std::vector<int64_t>({})));
+  weight.SetTensorDesc(weight_desc);
+  auto constant1 = OP_CFG(CONSTANT).TensorDesc(FORMAT_NCHW, DT_INT32, {}).Attr<GeTensor>(ATTR_NAME_WEIGHTS, weight);
+  auto constant2 = OP_CFG(CONSTANT).TensorDesc(FORMAT_NCHW, DT_INT32, {}).Attr<GeTensor>(ATTR_NAME_WEIGHTS, weight);
+
+  auto merge = OP_CFG(MERGE).TensorDesc(FORMAT_NCHW, DT_INT32, {1});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", data1)->EDGE(0, 0)->NODE("less", less));
+    CHAIN(NODE("data2", data2)->EDGE(0, 1)->NODE("less", less));
+    CHAIN(NODE("data2", data2)->EDGE(0, 0)->NODE("switch1", switch1));
+    CHAIN(NODE("less", less)->EDGE(0, 1)->NODE("switch1", switch1));
+    CHAIN(NODE("data1", data1)->EDGE(0, 0)->NODE("switch2", switch2));
+    CHAIN(NODE("less", less)->EDGE(0, 1)->NODE("switch2", switch2));
+    CHAIN(NODE("less", less)->EDGE(0, 0)->NODE("switch3", switch3));
+    CHAIN(NODE("less", less)->EDGE(0, 1)->NODE("switch3", switch3));
+    CHAIN(NODE("switch3", switch3)->EDGE(0, 0)->NODE("identity1", identity1));
+    CHAIN(NODE("switch3", switch3)->EDGE(1, 0)->NODE("identity2", identity2));
+    CHAIN(NODE("identity1", identity1)->CTRL_EDGE()->NODE("constant1", constant1));
+    CHAIN(NODE("identity2", identity2)->CTRL_EDGE()->NODE("constant2", constant2));
+    CHAIN(NODE("switch1", switch1)->EDGE(0, 0)->NODE("add1", add1));
+    CHAIN(NODE("constant1", constant1)->EDGE(0, 1)->NODE("add1", add1));
+    CHAIN(NODE("switch2", switch2)->EDGE(0, 0)->NODE("add2", add2));
+    CHAIN(NODE("constant2", constant2)->EDGE(0, 1)->NODE("add2", add2));
+    CHAIN(NODE("add1", add1)->EDGE(0, 0)->NODE("merge", merge));
+    CHAIN(NODE("add2", add2)->EDGE(0, 1)->NODE("merge", merge));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto merge_node = compute_graph->FindNode("merge");
+  auto merge_node_out_td = merge_node->GetOpDesc()->MutableOutputDesc(0);
+  std::vector<std::vector<int64_t>> shape_range{{1, 100}};
+  const std::string TENSOR_UTILS_SHAPE_RANGE = "shape_range";
+  (void)AttrUtils::SetListListInt(merge_node_out_td, TENSOR_UTILS_SHAPE_RANGE, shape_range);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  auto summary = session.GetCompiledGraphSummary(1);
+  ASSERT_NE(summary, nullptr);
+  EXPECT_EQ(summary->IsStatic(), true);
   EXPECT_EQ(ret, SUCCESS);
 }
 
