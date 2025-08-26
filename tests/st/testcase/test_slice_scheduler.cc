@@ -31,7 +31,7 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 
 #include "dflow/compiler/pne/npu/npu_process_node_engine.h"
-#include "compiler/offline/main_impl.h"
+#include "api/atc/main_impl.h"
 
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"

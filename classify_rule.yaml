@@ -31,7 +31,7 @@ graphengine:
       - compiler/api/gelib/
       - compiler/api/aclgrph/
       - compiler/engines/local_engine/
-      - compiler/offline/
+      - api/atc/
       - compiler/engines/manager/opskernel_manager/
       - compiler/opt_info/
       - compiler/plugin/

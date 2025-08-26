@@ -91,7 +91,7 @@ file(GLOB_RECURSE NN_ENGINE_SRC CONFIGURE_DEPENDS
 )
 
 file(GLOB_RECURSE OFFLINE_SRC CONFIGURE_DEPENDS
-    "${AIR_CODE_DIR}/compiler/offline/*.cc"
+    "${AIR_CODE_DIR}/api/atc/*.cc"
 )
 
 file(GLOB_RECURSE EAGER_STYLE_GRAPH_BUILDER_BASE_SRCS CONFIGURE_DEPENDS
@@ -118,7 +118,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/inc/*.cc"
     "${AIR_CODE_DIR}/compiler/api/gelib/*.cc"
     "${AIR_CODE_DIR}/compiler/api/aclgrph/*.cc"
-    "${AIR_CODE_DIR}/compiler/offline/*.cc"
+    "${AIR_CODE_DIR}/api/atc/*.cc"
     "${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/*.cc"
     "${AIR_CODE_DIR}/compiler/plugin/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/*.cc"
@@ -141,7 +141,7 @@ file(GLOB_RECURSE GE_SUB_ENGINE_SRCS CONFIGURE_DEPENDS
 list(REMOVE_ITEM GE_SRCS
     ${NN_ENGINE_SRC}
     ${EAGER_STYLE_GRAPH_BUILDER_BASE_SRCS}
-    ${AIR_CODE_DIR}/compiler/offline/main.cc
+    ${AIR_CODE_DIR}/api/atc/main.cc
 )
 
 list(APPEND GE_SRCS ${GE_SUB_ENGINE_SRCS})

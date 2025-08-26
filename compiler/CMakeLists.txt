@@ -19,7 +19,6 @@ if (BUILD_METADEF)
     add_subdirectory(graph/optimize/autofuse)
 endif()
 add_subdirectory(graphcompiler)
-add_subdirectory(offline)
 
 set(GRAPHENGINE_PROTO_LIST
     "${METADEF_PROTO_DIR}/om.proto"

@@ -9,7 +9,7 @@
 
 #include "graph/model_serialize.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "offline/main_impl.h"
+#include "api/atc/main_impl.h"
 #include "framework/omg/parser/parser_factory.h"
 #include "framework/omg/parser/model_parser.h"
 #include "framework/omg/parser/weights_parser.h"

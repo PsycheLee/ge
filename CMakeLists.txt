@@ -246,6 +246,7 @@ if ((BUILD_METADEF) AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
 endif()
 
 add_subdirectory(base)
+add_subdirectory(api)
 add_subdirectory(runtime)
 add_subdirectory(compiler)
 add_subdirectory(runner)
