@@ -109,4 +109,12 @@ GeFakeLaunchArgs::GeFakeLaunchArgs(const rtKernelLaunchNames_t *launch_names,
   Init(args, smDesc);
 }
 
+GeFakeLaunchArgs::GeFakeLaunchArgs(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
+                                   const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo,
+                                   std::unique_ptr<std::string> tag)
+    : blockDim_(blockDim), stream_(st), arg_size_(argsInfo->baseArgs.argsSize), tag_name_(std::move(tag)) {
+  (void)cfg;
+  (void)funcHandle;
+}
+
 }  // namespace ge

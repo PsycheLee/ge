@@ -4250,6 +4250,7 @@ TEST_F(UtestDavinciModel, TestAicpuModelShapeConfig) {
 }
 
 TEST_F(UtestDavinciModel, save_profile_task_info) {
+  dlog_setlevel(0,0,0);
   DavinciModel model(0, nullptr);
   model.SetId(1);
   domi::ModelTaskDef model_task_def;
@@ -4297,7 +4298,19 @@ TEST_F(UtestDavinciModel, save_profile_task_info) {
   model.SaveProfilingTaskDescInfo(op_desc, *task_info, *task);
   task->set_type(RT_MODEL_TASK_KERNEL_EX);
   model.SaveProfilingTaskDescInfo(op_desc, *task_info, *task);
-  EXPECT_EQ(model.task_desc_info_.size(), 4);
+  model.split_logic_stream_2_origin_logic_stream_ = {{3, 1}, {4, 2}};
+  task->set_type(RT_MODEL_TASK_KERNEL);
+  OpDescPtr attached_stream_op_desc = CreateOpDesc("attached_stream", PARTITIONEDCALL);
+  attached_stream_op_desc->SetStreamId(0);
+  ge::AttrUtils::SetListInt(attached_stream_op_desc, "_logic_attached_stream_ids", {1, 2});
+  task->set_stream_id(3);
+  model.SaveProfilingTaskDescInfo(attached_stream_op_desc, *task_info, *task);
+  task->set_stream_id(4);
+  model.SaveProfilingTaskDescInfo(attached_stream_op_desc, *task_info, *task);
+  const auto &logic_stream_ids_to_physic_stream_ids = model.logic_stream_ids_to_physic_stream_ids_;
+  EXPECT_TRUE(logic_stream_ids_to_physic_stream_ids.find(1) !=  logic_stream_ids_to_physic_stream_ids.end());
+  EXPECT_TRUE(logic_stream_ids_to_physic_stream_ids.find(2) !=  logic_stream_ids_to_physic_stream_ids.end());
+  EXPECT_EQ(model.task_desc_info_.size(), 6);
   EXPECT_FALSE(model.context_id_infos_.empty());
   EXPECT_FALSE(model.node_basic_infos_.empty());
   for (auto &ele : model.context_id_infos_) {

@@ -254,5 +254,5 @@ const uint32_t kDefaultAicpuBlockDim = 1;
 
 // auto cast mode
 const std::string kAutoCastMode = "AutoCastMode";
-
+const std::string kAttrJsonPath = "ops_json_path";
 #endif  // AICPU_CONSTANT_H_

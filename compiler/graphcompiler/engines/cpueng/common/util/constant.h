@@ -291,6 +291,7 @@ const std::string kAttrNameFftsPlusCtxDef = "_ffts_plus_aicpu_ctx_def";
 const std::string kAttrName64BytesFlag = "_align_64_bytes_flag";
 const std::string kCustomizedTailOpDef = "sgt_tail_customized_op_def";
 const uint32_t kDefaultAicpuBlockDim = 1;
+const std::string kAttrJsonPath = "ops_json_path";
 }  // namespace aicpu
 
 #endif  // AICPU_CONSTANT_H_

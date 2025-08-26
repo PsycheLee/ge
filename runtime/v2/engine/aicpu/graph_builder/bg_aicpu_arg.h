@@ -29,6 +29,10 @@ struct TfArgsInfo {
   ValueHolderPtr step_id;
 };
 
+struct RtsArgs {
+  ValueHolderPtr function_handle;
+};
+
 AicpuArgs BuildHostCCAicpuArg(const ge::NodePtr node, const domi::KernelDef &kernel_def, const size_t io_num,
                               ValueHolderPtr& session_id);
 AicpuArgs BuildCCAicpuArg(const ge::NodePtr node, const domi::KernelDef &kernel_def, const size_t io_num,
@@ -51,6 +55,12 @@ inline bool IsAicpuOutputUnknownShape(const ge::NodePtr &node) {
   (void)ge::AttrUtils::GetBool(node->GetOpDescBarePtr(), ge::ATTR_NAME_FORCE_UNKNOWN_SHAPE, forced_unknown);
   return forced_unknown || IsOutputUnkownShape(node->GetOpDesc());
 }
+
+
+RtsArgs BuildTfArgsFunctionHandle(const ge::NodePtr node);
+
+
+RtsArgs BuildCCArgsFunctionHandle(const ge::NodePtr node);
 } // bg
 } // gert
 #endif // AIR_CXX_RUNTIME_V2_GRAPH_BUILDER_BG_AICPU_ARG_H_

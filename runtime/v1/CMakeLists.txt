@@ -465,6 +465,7 @@ target_link_libraries(hybrid_executor
     -Wl,--no-as-needed
     graph
     register
+    opp_registry
     ge_common
     ge_common_base
     runtime

@@ -69,10 +69,12 @@ TEST_F(AicpuKernelLaunchUT, test_run_launch_tf_kernel) {
   ASSERT_EQ(registry.FindKernelFuncs("UpdateAicpuIoAddr")->run_func(run_context), ge::GRAPH_SUCCESS);
   EXPECT_NE(io_addrs[0], 0);
 
-  auto run_context2 = BuildKernelRunContext(2, 0);
+  auto run_context2 = BuildKernelRunContext(3, 0);
   run_context2.value_holder[0].Set(&args_handler, nullptr);
   rtStream_t stream = nullptr;
   run_context2.value_holder[1].Set(stream, nullptr);
+  rtFuncHandle function_handle = nullptr;
+  run_context2.value_holder[2].Set(&function_handle, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("AicpuLaunchTfKernel")->run_func(run_context2), ge::GRAPH_SUCCESS);
 
   auto ret = registry.FindKernelFuncs("AicpuLaunchTfKernel")->trace_printer(run_context2);
@@ -225,6 +227,7 @@ TEST_F(AicpuKernelLaunchUT, test_build_aicpu_args) {
 }
 
 TEST_F(AicpuKernelLaunchUT, test_run_launch_cc_kernel_with_block) {
+  rtFuncHandle function_handle = nullptr;
   AicpuCCArgsHandler args_handler("temp", 1, false);
   std::string arg_data = "111";
   std::string so_name = "libcpu_kernels.so";
@@ -238,12 +241,12 @@ TEST_F(AicpuKernelLaunchUT, test_run_launch_cc_kernel_with_block) {
   rtStream_t stream = nullptr;
   uint32_t kernel_type = 6;
 
-  auto run_context2 = BuildKernelRunContext(5, 0);
+  auto run_context2 = BuildKernelRunContext(6, 0);
   run_context2.value_holder[0].Set(&args_handler, nullptr);
   run_context2.value_holder[1].Set(stream, nullptr);
   run_context2.value_holder[2].Set(reinterpret_cast<void *>(1), nullptr);
   run_context2.value_holder[3].Set(reinterpret_cast<void *>(kernel_type), nullptr);
-
+  run_context2.value_holder[5].Set(&function_handle, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("AicpuLaunchCCKernel")->run_func(run_context2), ge::GRAPH_SUCCESS);
   auto ret = registry.FindKernelFuncs("AicpuLaunchCCKernel")->trace_printer(run_context2);
   EXPECT_FALSE(ret.empty());
@@ -287,5 +290,68 @@ TEST_F(AicpuKernelLaunchUT, test_creat_event) {
   auto run_context2 = BuildKernelRunContext(1, 0);
   run_context2.value_holder[0].Set(*event, nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("DestroyEvent")->run_func(run_context2), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(AicpuKernelLaunchUT, test_run_new_launch_cc_kernel) {
+  rtFuncHandle tmp_function_handle = nullptr;
+  rtFuncHandle function_handle = &tmp_function_handle;
+  AicpuCCArgsHandler args_handler("temp", 1, false);
+  std::string arg_data = "111";
+  std::string so_name = "libcpu_kernels.so";
+  std::string kernel_name = "RunCpuKernel";
+  size_t ext_info_size = 200;
+  args_handler.BuildCCArgs(arg_data , kernel_name, so_name, ext_info_size);
+  args_handler.SetBlockOp(true);
+  rtEvent_t rt_event = reinterpret_cast<void *>(0x01);
+  args_handler.SetRtEvent(rt_event);
+
+  rtStream_t stream = nullptr;
+  uint32_t kernel_type = 6;
+
+  auto run_context2 = BuildKernelRunContext(6, 0);
+  run_context2.value_holder[0].Set(&args_handler, nullptr);
+  run_context2.value_holder[1].Set(stream, nullptr);
+  run_context2.value_holder[2].Set(reinterpret_cast<void *>(1), nullptr);
+  run_context2.value_holder[3].Set(reinterpret_cast<void *>(kernel_type), nullptr);
+  run_context2.value_holder[5].Set(&function_handle, nullptr);
+  ASSERT_EQ(registry.FindKernelFuncs("AicpuLaunchCCKernel")->run_func(run_context2), ge::GRAPH_SUCCESS);
+  auto ret = registry.FindKernelFuncs("AicpuLaunchCCKernel")->trace_printer(run_context2);
+  EXPECT_FALSE(ret.empty());
+}
+
+TEST_F(AicpuKernelLaunchUT, test_run_new_launch_tf_kernel) {
+  auto run_context = BuildKernelRunContext(2, 0);
+  AicpuTfArgsHandler args_handler("temp", 1, false);
+  std::string arg_data = "111";
+  std::string task_info = "222";
+  size_t ext_info_size = 20;
+  args_handler.SetAsyncTimeout(0);
+  args_handler.SetBlockOp(true);
+  rtEvent_t rtEvent = reinterpret_cast<void *>(1);
+  args_handler.SetRtEvent(rtEvent);
+  args_handler.BuildTfArgs(arg_data , task_info, ext_info_size, 0, 0);
+  run_context.value_holder[0].Set(&args_handler, nullptr);
+
+  auto temp_addr = std::unique_ptr<uint8_t[]>(new (std::nothrow) uint8_t[20]);
+  GertTensorData temp_buffer = {temp_addr.get(), 20, kOnHost, -1};
+  run_context.value_holder[1].Set(&temp_buffer, nullptr);
+  ASSERT_EQ(registry.FindKernelFuncs("UpdateAicpuIoAddr")->run_func(run_context), ge::GRAPH_SUCCESS);
+  uint64_t *io_addrs = reinterpret_cast<uint64_t *>(args_handler.GetIoAddr());
+  EXPECT_EQ(io_addrs[0], 0);
+  temp_buffer.SetPlacement(kTensorPlacementEnd);
+  ASSERT_EQ(registry.FindKernelFuncs("UpdateAicpuIoAddr")->run_func(run_context), ge::GRAPH_SUCCESS);
+  EXPECT_NE(io_addrs[0], 0);
+
+  auto run_context2 = BuildKernelRunContext(3, 0);
+  run_context2.value_holder[0].Set(&args_handler, nullptr);
+  rtStream_t stream = nullptr;
+  run_context2.value_holder[1].Set(stream, nullptr);
+  rtFuncHandle tmp_function_handle = nullptr;
+  rtFuncHandle function_handle = &tmp_function_handle;
+  run_context2.value_holder[2].Set(&function_handle, nullptr);
+  ASSERT_EQ(registry.FindKernelFuncs("AicpuLaunchTfKernel")->run_func(run_context2), ge::GRAPH_SUCCESS);
+
+  auto ret = registry.FindKernelFuncs("AicpuLaunchTfKernel")->trace_printer(run_context2);
+  EXPECT_FALSE(ret.empty());
 }
 }  // namespace gert

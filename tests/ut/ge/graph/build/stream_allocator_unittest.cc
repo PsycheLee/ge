@@ -25,6 +25,7 @@
 #include "graph/ir_definitions_recover.h"
 #include "init/gelib.h"
 #include "graph/build/task_generator_utils.h"
+#include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
 
 extern std::string g_runtime_stub_mock;
 
@@ -34,6 +35,26 @@ void AddTaskDefWithStreamId(std::vector<domi::TaskDef> &task_defs, uint32_t stre
   auto task = domi::TaskDef();
   task.set_stream_id(stream_id);
   task_defs.emplace_back(task);
+}
+
+ComputeGraphPtr BuildGraphWithMultiAttachedStream() {
+  std::vector<NamedAttrs> named_attrs;
+  NamedAttrs named_attr;
+  AttrUtils::SetStr(named_attr, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group");
+  AttrUtils::SetInt(named_attr, ATTR_NAME_ATTACHED_RESOURCE_ID, 1);
+  AttrUtils::SetStr(named_attr, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "as0");
+  AttrUtils::SetBool(named_attr, ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
+  named_attrs.emplace_back(named_attr);
+  AttrUtils::SetInt(named_attr, ATTR_NAME_ATTACHED_RESOURCE_ID, 2);
+  AttrUtils::SetStr(named_attr, ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "as1");
+  named_attrs.emplace_back(named_attr);
+
+  DEF_GRAPH(g1) {
+                  const auto data_0 = OP_CFG(DATA);
+                  auto mc2 = OP_CFG(MATMUL).Attr(ATTR_NAME_ATTACHED_STREAM_INFO_LIST, named_attrs);
+                  CHAIN(NODE("data0", data_0)->EDGE(0, 0)->NODE("mc2", mc2)->EDGE(0, 0)->NODE("output0", NETOUTPUT));
+                };
+  return ToComputeGraph(g1);
 }
 }
 class UtestStreamAllocator : public testing::Test {
@@ -302,7 +323,8 @@ void MakeContinuousStreameLableGraph(const ge::ComputeGraphPtr &graph, int node_
   }
 }
 
-void MakLargeGraphWithAttachedStream(const ge::ComputeGraphPtr &graph, int node_num) {
+void MakLargeGraphWithAttachedStream(const ge::ComputeGraphPtr &graph, int node_num,
+                                     const std::vector<int64_t> &attached_streams) {
   auto desc_temp_ptr = make_shared<ge::GeTensorDesc>();
   auto desc_temp = *desc_temp_ptr;
 
@@ -322,9 +344,19 @@ void MakLargeGraphWithAttachedStream(const ge::ComputeGraphPtr &graph, int node_
   for (int i = 0; i <= (node_num - 2); i++) {
     ge::GraphUtils::AddEdge(node_list[i]->GetOutDataAnchor(0), node_list[i + 1]->GetInDataAnchor(0));
   }
+  std::vector<ge::NamedAttrs> attached_stream_list;
+  for (size_t i = 0U; i < attached_streams.size(); i++) {
+    ge::GeAttrValue::NAMED_ATTRS attached_stream;
+    (void)ge::AttrUtils::SetStr(attached_stream, ATTR_NAME_ATTACHED_RESOURCE_NAME, "group0");
+    (void)ge::AttrUtils::SetStr(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, "as0");
+    attached_stream_list.emplace_back(attached_stream);
+  }
+
   for (int i = 0; i < node_num - 1; i++) {
     node_list[i]->GetOpDesc()->SetStreamId(0);
-    node_list[i]->GetOpDesc()->SetAttachedStreamId(1);
+    (void)ge::AttrUtils::SetListNamedAttrs(node_list[i]->GetOpDesc(), ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST,
+                                           attached_stream_list);
+    node_list[i]->GetOpDesc()->SetAttachedStreamIds(attached_streams);
   }
   node_list[node_num - 1]->GetOpDesc()->SetStreamId(0);
 
@@ -529,7 +561,7 @@ void CheckTaskDefStreamId(const std::unordered_map<int64_t , std::vector<domi::T
       ASSERT_NE(node, nullptr);
       bool is_equall = (node->GetOpDescBarePtr()->GetStreamId() == task.stream_id());
       if (node->GetOpDescBarePtr()->HasValidAttachedStreamId()) {
-        is_equall |= (node->GetOpDescBarePtr()->GetAttachedStreamId() == task.stream_id());
+        is_equall |= (node->GetOpDescBarePtr()->GetAttachedStreamIds()[0] == task.stream_id());
       }
       EXPECT_EQ(is_equall, true);
     }
@@ -801,7 +833,7 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_attached_stream_success) {
   std::shared_ptr<ge::StreamAllocator> stream_allocator = make_shared<ge::StreamAllocator>(graph, subgraphs);
 
   // graph with 345 nodes, two streams
-  MakLargeGraphWithAttachedStream(graph, 345);
+  MakLargeGraphWithAttachedStream(graph, 345, {1});
   // one main stream, one attached stream
   stream_allocator->stream_num_ = 1 + 1;
 
@@ -809,10 +841,10 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_attached_stream_success) {
   EXPECT_EQ(ret, GRAPH_SUCCESS);
   // 附属流的last node跟模型输出节点之间同步, 所以event资源变成2+1
   EXPECT_EQ(stream_allocator->event_num_, 1U);
-  EXPECT_EQ(stream_allocator->attached_node_to_send_events_.size(),1U);
+  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.size(),1U);
   EXPECT_EQ(stream_allocator->node_to_recv_events_.size(), 1U);
-  EXPECT_NE(stream_allocator->attached_node_to_send_events_.find(graph->FindNode("A_344")),
-            stream_allocator->attached_node_to_send_events_.end());
+  EXPECT_NE(stream_allocator->attached_node_to_stream_id_to_send_event_id_.find(graph->FindNode("A_344")),
+            stream_allocator->attached_node_to_stream_id_to_send_event_id_.end());
   EXPECT_NE(stream_allocator->node_to_recv_events_.find(graph->FindNode("out")),
             stream_allocator->node_to_recv_events_.end());
 
@@ -829,7 +861,7 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_attached_stream_success) {
       continue;
     }
     int64_t stream_id = cur_node->GetOpDesc()->GetStreamId();
-    int64_t attached_stream_id = cur_node->GetOpDesc()->GetAttachedStreamId();
+    int64_t attached_stream_id = cur_node->GetOpDesc()->GetAttachedStreamIds()[0];
     if (i < 332) {
       EXPECT_EQ(stream_id, 0);
       EXPECT_EQ(attached_stream_id, 1);
@@ -856,7 +888,7 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_attached_stream_success) {
   // 主流和附属流都拆分了，各自需要独立的event资源，所以event资源是2
   EXPECT_EQ(stream_allocator->event_num_, 1U + 2U);
   EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.size(), 1U);
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.size(), 1U);
+  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.size(), 2U);
   EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.begin()->first->GetName(), "A_332");
   EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.begin()->first->GetName(), "A_331");
   EXPECT_EQ(stream_allocator->node_to_recv_events_.size(), 1U+1U);
@@ -875,24 +907,24 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_multi_attached_stream_success) {
   std::shared_ptr<ge::StreamAllocator> stream_allocator = make_shared<ge::StreamAllocator>(graph, subgraphs);
 
   // graph with 345 nodes, two streams
-  MakLargeGraphWithAttachedStream(graph, 345);
+  MakLargeGraphWithAttachedStream(graph, 345, {1, 2});
   // one main stream, two attached stream
   stream_allocator->stream_num_ = 1 + 2;
 
   ret = stream_allocator->CoverAllStreamByNetoutput();
   EXPECT_EQ(ret, GRAPH_SUCCESS);
-  // 附属流的last node跟模型输出节点之间同步, 所以event资源变成1
-  EXPECT_EQ(stream_allocator->event_num_, 1U);
-  EXPECT_EQ(stream_allocator->attached_node_to_send_events_.size(), 1U);
+  // 2个附属流的last node跟模型输出节点之间同步, 所以event资源变成2
+  EXPECT_EQ(stream_allocator->event_num_, 2U);
+  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.size(), 1U);
   EXPECT_EQ(stream_allocator->node_to_recv_events_.size(), 1U);
-  auto last_node_iter = stream_allocator->attached_node_to_send_events_.find(graph->FindNode("A_344"));
-  EXPECT_NE(last_node_iter, stream_allocator->attached_node_to_send_events_.end());
+  auto last_node_iter = stream_allocator->attached_node_to_stream_id_to_send_event_id_.find(graph->FindNode("A_344"));
+  EXPECT_NE(last_node_iter, stream_allocator->attached_node_to_stream_id_to_send_event_id_.end());
   // attached stream有两个, 都和output之间插了event
-  EXPECT_EQ(last_node_iter->second.size(), 1U);
+  EXPECT_EQ(last_node_iter->second.size(), 2U);
   auto out_iter = stream_allocator->node_to_recv_events_.find(graph->FindNode("out"));
   EXPECT_NE(out_iter, stream_allocator->node_to_recv_events_.end());
   // output前面有两个event
-  EXPECT_EQ(out_iter->second.size(), 1U);
+  EXPECT_EQ(out_iter->second.size(), 2U);
 
   std::vector<std::set<int64_t>> split_streams(stream_allocator->stream_num_);
   // each node has 3 task for main stream, 3 task for attached stream
@@ -907,13 +939,15 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_multi_attached_stream_success) {
       continue;
     }
     int64_t stream_id = cur_node->GetOpDesc()->GetStreamId();
-    int64_t attached_stream_id = cur_node->GetOpDesc()->GetAttachedStreamId();
+    auto attached_stream_ids = cur_node->GetOpDesc()->GetAttachedStreamIds();
     if (i < 332) {
       EXPECT_EQ(stream_id, 0);
-      EXPECT_EQ(attached_stream_id, 1);
+      std::vector<int64_t> expect_attached_streams = {1, 2};
+      EXPECT_EQ(attached_stream_ids, expect_attached_streams);
     } else {
       EXPECT_EQ(stream_id, 3);
-      EXPECT_EQ(attached_stream_id, 5);
+      std::vector<int64_t> expect_attached_streams = {4, 5};
+      EXPECT_EQ(attached_stream_ids, expect_attached_streams);
     }
     i++;
   }
@@ -936,11 +970,11 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_multi_attached_stream_success) {
   EXPECT_EQ(*stream_allocator->helper_.attached_stream_.end(), 2);
 
   // 主流和附属流都拆分了，各自需要独立的event资源，所以event资源是2+3
-  EXPECT_EQ(stream_allocator->event_num_, 1U + 3U);
+  EXPECT_EQ(stream_allocator->event_num_, 2U + 3U);
   EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.size(), 1U);
   // attached stream有两个，都发生了拆流
   EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.begin()->second.size(), 2U);
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.size(), 1U);
+  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.size(), 2U);
   EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.begin()->second.size(), 2U);
   EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.begin()->first->GetName(), "A_332");
   EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.begin()->first->GetName(), "A_331");
@@ -1001,6 +1035,21 @@ TEST_F(UtestStreamAllocator, FindSwitchNodeBeforeLoopActiveNode_fpbp_loop) {
   stream_allocator->stream_num_ = 2;
   auto ret = stream_allocator->SetActiveStreamsForLoop();
   EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestStreamAllocator, MultiAttachedStreamAssignLogicStreamSuccess) {
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().SetLevelInfo();
+  auto graph = BuildGraphWithMultiAttachedStream();
+  Graph2SubGraphInfoList sub_graphs;
+  std::shared_ptr<ge::StreamAllocator> stream_allocator = make_shared<ge::StreamAllocator>(graph, sub_graphs);
+  stream_allocator->stream_num_ = 3U;
+  int64_t stream_num;
+  int64_t notify_num;
+  int64_t event_num;
+  ASSERT_EQ(stream_allocator->InsertSyncNodesByLogicStream(stream_num, event_num, notify_num), SUCCESS);
+  EXPECT_EQ(event_num, 2U);
+  runtime_stub.Clear();
 }
 
 TEST_F(UtestStreamAllocator, UpdateActiveStreamsForSwitchNodes_success) {
@@ -1282,8 +1331,8 @@ TEST_F(UtestStreamAllocator, test_update_active_streams_for_subgraph) {
   allocator.node_split_stream_map_[active_node2] = 3;
   allocator.node_split_stream_map_[active_node3] = 4;
   allocator.node_split_stream_map_[relu_node] = 5;
-  allocator.split_ori_stream_map_[2] = 0;
-  allocator.split_ori_stream_map_[5] = 1;
+  allocator.split_stream_id_to_logic_stream_id_[2] = 0;
+  allocator.split_stream_id_to_logic_stream_id_[5] = 1;
   allocator.subgraph_first_active_node_map_[sub_graph1] = active_node1;
   allocator.subgraph_first_active_node_map_[sub_graph2] = active_node2;
   allocator.subgraph_first_active_node_map_[sub_graph3] = active_node3;
@@ -1442,6 +1491,10 @@ TEST_F(UtestStreamAllocator, SplitStream_OneNodeFiveTask) {
   // stream: 400 * 5(mullti task) = 2000
   // 3 + 2000/1048 -> 5
   EXPECT_EQ(allocator.stream_num_, 5);
+  auto stream_id_to_logic_stream_id = allocator.GetSplitStreamToLogicStream();
+  EXPECT_EQ(stream_id_to_logic_stream_id[2], 2);
+  EXPECT_EQ(stream_id_to_logic_stream_id[3], 2);
+  EXPECT_EQ(stream_id_to_logic_stream_id[4], 2);
 }
 
 TEST_F(UtestStreamAllocator, SplitStream_OneTaskFiveSqeNum) {

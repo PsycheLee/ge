@@ -490,6 +490,11 @@ class LlmCacheManagerDecoderSt(unittest.TestCase):
                              src_layer_range=range(0,1), dst_layer_range=range(0,1),
                              size=-1, tensor_num_per_layer=0)
 
+        with self.assertRaises(LLMException):
+            cache_mgr.push_cache(cache_key_by_idx, dst_cache, src_batch_index=0,
+                             src_layer_range=range(0,1), dst_layer_range=range(0,1),
+                             size=-1, tensor_num_per_layer=3)
+
         with self.assertRaises(TypeError):
             cache_mgr.push_cache(cache_key_by_idx, dst_cache, src_batch_index=0,
                              src_layer_range=range(0,1), dst_layer_range=range(0,1),
@@ -523,6 +528,10 @@ class LlmCacheManagerDecoderSt(unittest.TestCase):
         with self.assertRaises(LLMException):
             cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0],
                               src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=0)
+        
+        with self.assertRaises(LLMException):
+            cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0],
+                              src_layer_range=range(0,1), dst_layer_range=range(0,1), tensor_num_per_layer=3)
 
         with self.assertRaises(TypeError):
             cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0],

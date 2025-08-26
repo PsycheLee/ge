@@ -94,6 +94,7 @@ target_link_libraries(gert PRIVATE
         slog
         graph
         register
+        opp_registry
         qos_manager
         error_manager
         ascend_protobuf

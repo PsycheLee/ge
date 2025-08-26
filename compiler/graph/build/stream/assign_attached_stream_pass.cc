@@ -128,8 +128,6 @@ Status AssignAttachedStreamPass::CheckAndGetAttachedStreamInfoV2(
                                     attached_stream_info_list_from_attr)) {
     return SUCCESS;
   }
-  GE_ASSERT_TRUE(attached_stream_info_list_from_attr.size() <= 1U,
-                 "multi attached streams is currently not supported, only support 0 and 1.");
 
   for (auto &attr : attached_stream_info_list_from_attr) {
     AttachedStreamInfoV2 cur_attached_stream_info;
@@ -158,8 +156,6 @@ Status AssignAttachedStreamPass::SetAttachedStreamV2(const OpDescPtr &op_desc, c
                                     attached_stream_info_list_from_attr)) {
     return ge::SUCCESS;
   }
-  GE_ASSERT_TRUE(attached_stream_info_list_from_attr.size() <= 1U,
-                 "multi attached streams is currently not supported.");
 
   for (auto &attr : attached_stream_info_list_from_attr) {
     std::string attr_name;

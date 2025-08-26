@@ -492,6 +492,7 @@ target_link_libraries(ge_compiler
         ascend_protobuf
         aihac_autofusion
         register
+        opp_registry
         c_sec
         error_manager
         slog

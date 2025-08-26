@@ -202,4 +202,12 @@ Status KernelInfo::CompileOp(ge::NodePtr &node) {
   }
   return SUCCESS;
 }
+
+void KernelInfo::SetJsonPath(const std::string &json_path) {
+  json_path_ = json_path;
+}
+
+const std::string KernelInfo::GetJsonPath() {
+  return json_path_;
+}
 }  // namespace aicpu

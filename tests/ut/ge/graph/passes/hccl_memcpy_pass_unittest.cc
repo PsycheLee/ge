@@ -145,34 +145,6 @@ ComputeGraphPtr BuildGraph_Allreduce_Noneed_Insert(){
 }
 
 /*
- *        Data
- *        |  \
- *        |   reshape
- *        |      |
- *  allreduce1  shape
- *        |      |
- *        |     /
- *       netoutput
- */
-ComputeGraphPtr BuildGraph_Allreduce_Noneed_Insert_Shape_Sibling(){
-  auto builder = ut::GraphBuilder("test");
-  auto data = builder.AddNode("data", DATA, 0, 1);
-  auto allreduce1 = builder.AddNode("allreduce1", HCOMALLREDUCE, 1, 1);
-  auto reshape = builder.AddNode("reshape", RESHAPE, 1, 1);
-  auto shape = builder.AddNode("shape", SHAPE, 1, 1);
-  auto netoutput1 = builder.AddNode("netoutput", NETOUTPUT, 2, 0);
-
-  (void)ge::AttrUtils::SetBool(allreduce1->GetOpDesc(), "_input_mutable", true);
-
-  builder.AddDataEdge(data, 0, allreduce1, 0);
-  builder.AddDataEdge(data, 0, reshape, 0);
-  builder.AddDataEdge(allreduce1, 0, netoutput1, 0);
-  builder.AddDataEdge(reshape, 0, shape, 0);
-  builder.AddDataEdge(shape, 0, netoutput1, 1);
-  return builder.GetGraph();
-}
-
-/*
  *       var                              var
  *        |  \                             |   \
  *        |   assign                       |   assign
@@ -369,15 +341,5 @@ TEST_F(UtestGraphPassesHcclMemcpyPass, Noneed_insert_identity)
 
   EXPECT_EQ(hcclMemcpyPass.Run(graph), SUCCESS);
   EXPECT_EQ(graph->GetDirectNodesSize(), 4);
-}
-
-TEST_F(UtestGraphPassesHcclMemcpyPass, Noneed_insert_identity_ShapeComputingSibling)
-{
-  HcclMemcpyPass hcclMemcpyPass;
-  ComputeGraphPtr graph = BuildGraph_Allreduce_Noneed_Insert_Shape_Sibling();
-  EXPECT_EQ(graph->GetDirectNodesSize(), 5);
-
-  EXPECT_EQ(hcclMemcpyPass.Run(graph), SUCCESS);
-  EXPECT_EQ(graph->GetDirectNodesSize(), 5);
 }
 }  // namespace ge

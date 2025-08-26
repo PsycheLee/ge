@@ -72,6 +72,7 @@ target_link_libraries(ge_runner
         ge_common
         ge_common_base
         register
+        opp_registry
         runtime
         error_manager
         ascend_hal_stub

@@ -393,4 +393,33 @@ rtError_t RuntimeStubImpl::rtStreamTaskClean(rtStream_t stm) {
   stream_to_task_id_.erase(last_stream_);
   return RT_ERROR_NONE;
 }
+
+rtError_t RuntimeStubImpl::rtsBinaryLoadFromFile(const char * const binPath, const rtLoadBinaryConfig_t *const optionalCfg,
+                                                 rtBinHandle *binHandle)
+{
+  rtBinHandle tmp_binHandle = nullptr;
+  *binHandle = &tmp_binHandle;  
+  return RT_ERROR_NONE;
+}
+rtError_t RuntimeStubImpl::rtsFuncGetByName(const rtBinHandle binHandle, const char *kernelName,
+                                            rtFuncHandle *funcHandle)
+{
+  rtFuncHandle tmp_funcHandle = nullptr;
+  *funcHandle = &tmp_funcHandle;  
+  return RT_ERROR_NONE;
+}
+rtError_t RuntimeStubImpl::rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
+                                              const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo)
+{
+  const std::lock_guard<std::mutex> lk(mtx_);
+  all_launch_args_.emplace_back(funcHandle, blockDim, st, cfg, argsInfo, std::move(last_tag_));
+  cpu_launch_args_["cpu_new_args_launch"].emplace_back(&all_launch_args_.back());
+  last_stream_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(st));
+  if (stream_to_task_id_.find(last_stream_) != stream_to_task_id_.end()) {
+    stream_to_task_id_[last_stream_]++;
+  } else {
+    stream_to_task_id_[last_stream_] = 0;
+  }
+  return RT_ERROR_NONE;
+}
 }

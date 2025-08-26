@@ -1307,6 +1307,10 @@ Status DavinciModel::InitRuntimeResource() {
   GE_CHK_RT_RET(rtModelGetId(rt_model_handle_, &runtime_model_id_));
   std::vector<int64_t> huge_stream_list;
   (void)AttrUtils::GetListInt(ge_model_, ATTR_MODEL_HUGE_STREAM_LIST, huge_stream_list);
+  const auto graph = ge_model_->GetGraph();
+  GE_ASSERT_NOTNULL(graph);
+  std::map<int64_t, int64_t> stream_id_to_logic_stream_id;
+  split_logic_stream_2_origin_logic_stream_ = graph->TryGetExtAttr("_split_logic_stream_2_origin_logic_stream", stream_id_to_logic_stream_id);
   const std::set<int64_t> huge_streams(huge_stream_list.begin(), huge_stream_list.end());
 
   const bool isOverflowDetectionOpen = GetContext().IsOverflowDetectionOpen();
@@ -5271,7 +5275,7 @@ void DavinciModel::SaveProfilingTaskDescInfo(const OpDescPtr &op_desc, const Tas
     GELOGW("Node %s No api info in this task and do not save profiling task info.", op_desc->GetName().c_str());
     return;
   }
-  uint32_t stream_id = task_def.stream_id();
+  int64_t stream_id = static_cast<int64_t>(task_def.stream_id());
   int64_t logic_stream_id = -1;
   if (stream_id == op_desc->GetStreamId()) {
     // 主流上的task
@@ -5280,7 +5284,15 @@ void DavinciModel::SaveProfilingTaskDescInfo(const OpDescPtr &op_desc, const Tas
     }
   } else {
     // 从流上的task
-    if (AttrUtils::GetInt(op_desc, "_logic_attached_stream_id", logic_stream_id) && (logic_stream_id >= 0)) {
+    std::vector<int64_t> attached_stream_ids;
+    if (!AttrUtils::GetInt(op_desc, "_logic_attached_stream_id", logic_stream_id) &&
+        AttrUtils::GetListInt(op_desc, "_logic_attached_stream_ids", attached_stream_ids)) {
+      const auto &iter = split_logic_stream_2_origin_logic_stream_.find(stream_id);
+      if ((iter != split_logic_stream_2_origin_logic_stream_.end()) && (iter->second >= 0)) {
+        logic_stream_id = iter->second;
+      }
+    }
+    if (logic_stream_id >= 0) {
       logic_stream_ids_to_physic_stream_ids_[static_cast<uint32_t>(logic_stream_id)].insert(prof_api.stream_id);
     }
   }

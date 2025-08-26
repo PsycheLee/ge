@@ -21,7 +21,13 @@ enum class AicpuLaunchCommon {
 
 enum class AicpuCCLaunch {
   kBlockDim = static_cast<int32_t>(AicpuLaunchCommon::kNum),
-  kKernelType
+  kKernelType,
+  kExternHandle,
+  kFunctionHandler
+};
+
+enum class AicpuTfLaunch {
+  kFunctionHandler = static_cast<int32_t>(AicpuLaunchCommon::kNum)
 };
 }  // namespace kernel
 }  // namespace gert

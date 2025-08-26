@@ -27,39 +27,12 @@ const int32_t kAnchorSize = 1;
 const int32_t kAnchorAssignRefIndex = 0;
 const int32_t kAnchorAssignValueIndex = 1;
 const int32_t kAnchorIdentityIndex = 0;
-const std::set<std::string> kShapeComputingOp = {"Shape", "Rank"};
-
-bool IsShapeComputingOp(const std::string &op_type) {
-  return kShapeComputingOp.count(op_type) > 0;
-}
 
 /*
-      op                    op
-    /   \         or       /  \
-  hccl shape            hccl  reshape
-                                 \
-                                 shape
- 左图中shape，右图中reshape及其下游均为shape计算的分支
-*/
-bool IsShapeComputingBranch(const ge::NodePtr &sibling_node) {
-  if (IsShapeComputingOp(sibling_node->GetType())) {
-    return true;
-  } else if (sibling_node->GetType() == ge::RESHAPE) {
-    for (const auto &out_node : sibling_node->GetOutDataNodes()) {
-      if (!IsShapeComputingOp(out_node->GetType())) {
-        return false;
-      }
-    }
-  }
-  return false;
-};
-/*
- * 1、如果一个输出同时给到局部写算子和读算子，这是一个读写冲突场景。
-      若先读后写，不插入identity，也可以保证精度
-      若先写后读，需要插入identity，避免读算子读取的数据是错误的。
-      该函数判断兄弟节点的拓扑序是否在hccl算子前面
-   2、如果一个输出同时给到局部写算子和shape计算算子，因shape计算不受内存被改写的影响
-      此时可以不插入identity
+ * 如果一个输出同时给到局部写算子和读算子，这是一个读写冲突场景。
+  若先读后写，不插入identity，也可以保证精度
+  若先写后读，需要插入identity，避免读算子读取的数据是错误的。
+  该函数判断兄弟节点的拓扑序是否在hccl算子前面
 */
 bool NeedInsertIdentity(const ge::OutDataAnchorPtr &src_out_anchor, const ge::InDataAnchorPtr &hccl_in_anchor,
                         int64_t origin_max_node_id) {
@@ -73,11 +46,6 @@ bool NeedInsertIdentity(const ge::OutDataAnchorPtr &src_out_anchor, const ge::In
     GE_ASSERT_NOTNULL(sibling_node);
     // 若sibling为新插入算子，其id最大。表示其兄弟也为写算子，并先于自己执行，并且已经作了保护。此时自己不保护也可以
     if (sibling_node->GetOpDescBarePtr()->GetId() > origin_max_node_id) {
-      continue;
-    }
-    if (IsShapeComputingBranch(sibling_node->shared_from_this())) {
-      GELOGD("Scope write node [%s][%s] has sibling node [%s][%s] with shape computing branch.",
-             hccl_node->GetNamePtr(), hccl_node->GetTypePtr(), sibling_node->GetNamePtr(), sibling_node->GetTypePtr());
       continue;
     }
     if (sibling_node->GetOpDescBarePtr()->GetId() > hccl_node->GetOpDescBarePtr()->GetId()) {
