@@ -235,10 +235,6 @@ Status ExecutorContext::SyncSharedVarManager(const deployer::ExecutorRequest &re
   auto &var_mem_manager = SharedMemoryManager::GetInstance();
   GE_CHK_STATUS_RET(var_mem_manager.Initialize(mem_type),
                     "[Init][MemManager] MemoryAllocatorManager initialize failed.");
-  auto var_mem_base = PtrToPtr<void, uint8_t>(ValueToPtr(sync_var_manager_request.var_mem_base()));
-  if (!var_manager->IsVarMemAutoMalloc()) {
-    var_mem_manager.AddSharedMemory(std::to_string(session_id), var_mem_base);
-  }
   var_manager->SetMemManager(&var_mem_manager);
   int32_t device_id = -1;
   GE_CHK_RT_RET(rtGetDevice(&device_id));
@@ -262,12 +258,6 @@ Status ExecutorContext::LoadVarManager(const deployer::ExecutorRequest &request)
   GE_CHECK_NOTNULL(var_manager);
   GE_CHK_STATUS_RET(var_manager->VarManagerToDeserial(session_id, var_manager_info),
                     "Failed to init var manager, session id is %zu.", session_id);
-  if (message.file_constant_descs_size() != 0) {
-    GE_CHK_STATUS_RET_NOLOG(InitVarManager(session_id));
-    for (const auto &file_constant_desc : message.file_constant_descs()) {
-      GE_CHK_STATUS_RET_NOLOG(LoadFileConstant(file_constant_desc));
-    }
-  }
   return SUCCESS;
 }
 
@@ -398,89 +388,6 @@ Status ExecutorContext::DestroyRankTable() {
   GE_CHK_BOOL_RET_STATUS(hccl_ret == HCCL_SUCCESS,
                          FAILED, "Failed to invoke HcomDestroy, ret = %d", static_cast<int32_t>(hccl_ret));
   GELOGI("Destroy rank table success.");
-  return SUCCESS;
-}
-
-Status ExecutorContext::LoadFileConstant(const deployer::FileConstantDesc &file_constant_desc) {
-  GeTensorDesc tensor_desc;
-  GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&file_constant_desc.tensor_desc(), tensor_desc);
-  GE_CHECK_NOTNULL(var_manager_);
-  int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
-  if (var_manager_->IsVarReady(file_constant_desc.name(), tensor_desc, static_cast<uint32_t>(device_id))) {
-    return SUCCESS;
-  }
-  GELOGI("Begin to copy shared content to memory, var is %s.", file_constant_desc.name().c_str());
-  uint64_t current_offset = file_constant_desc.offset();
-  GE_CHK_BOOL_RET_STATUS(current_offset < var_mem_size_,
-                         FAILED,
-                         "File constant offset[%lu] is invaid, must < %lu",
-                         current_offset, var_mem_size_);
-
-  auto input_stream = CreateInputStream(file_constant_desc.path());
-  GE_CHECK_NOTNULL(input_stream);
-  constexpr uint64_t kBlockSize = 1024U * 1024U * 10U;
-  std::vector<char_t> buffer(kBlockSize);
-  while (!input_stream->fail()) {
-    input_stream->read(buffer.data(), static_cast<std::streamsize>(kBlockSize));
-    GE_CHK_BOOL_RET_STATUS(input_stream->eof() || !input_stream->fail(), FAILED, "Failed to read from file");
-    auto read_size = static_cast<size_t>(input_stream->gcount());
-    if (read_size > 0) {
-      void *var_dev_addr = nullptr;
-      uint64_t dst_max = 0;
-      if (var_manager_->IsVarMemAutoMalloc()) {
-        uint8_t *var_logic = nullptr;
-        GE_CHK_STATUS_RET(var_manager_->GetVarAddr(file_constant_desc.name(), tensor_desc, var_logic),
-            "Get logic addr failed.");
-        var_dev_addr = var_manager_->GetVarMemoryAddr(var_logic, RT_MEMORY_HBM, device_id);
-        GE_CHECK_NOTNULL(var_dev_addr);
-        dst_max = read_size;
-      } else {
-        dst_max = std::min(var_mem_size_ - current_offset, SECUREC_MEM_MAX_LEN);
-        var_dev_addr = var_mem_base_ + current_offset;
-      }
-      GE_CHK_BOOL_RET_STATUS(memcpy_s(var_dev_addr, dst_max, buffer.data(), read_size) == EOK,
-                             FAILED, "Failed to copy shared content [%s], dst_max = %lu, size = %zu",
-                             file_constant_desc.name().c_str(), dst_max, read_size);
-      GE_CHECK_LE(current_offset, UINT64_MAX - read_size);
-      current_offset += read_size;
-    }
-  }
-  GELOGD("Load [%s] successfully, offset = %lu, size = %lu",
-         file_constant_desc.name().c_str(),
-         file_constant_desc.offset(),
-         current_offset - file_constant_desc.offset());
-  var_manager_->SetVarIsReady(file_constant_desc.name(), tensor_desc, static_cast<uint32_t>(device_id));
-  return SUCCESS;
-}
-
-Status ExecutorContext::InitVarManager(uint64_t session_id) {
-  var_manager_ = VarManager::Instance(session_id);
-  GE_CHECK_NOTNULL(var_manager_);
-  if (var_manager_->IsVarMemAutoMalloc()) {
-    return SUCCESS;
-  }
-
-  if (var_mem_base_ != nullptr) {
-    return SUCCESS;
-  }
-  const std::vector<rtMemType_t> mem_type{RT_MEMORY_HBM, RT_MEMORY_P2P_DDR};
-  Status status = MemManager::Instance().Initialize(mem_type);
-  if (status != SUCCESS) {
-    GELOGE(status, "[Init][MemManager] MemoryAllocatorManager initialize failed.");
-    REPORT_INNER_ERROR("E19999", "MemManager initialize failed.");
-    return status;
-  }
-  var_manager_->SetMemManager(&MemManager::Instance());
-  int32_t device_id = -1;
-  GE_CHK_RT_RET(rtGetDevice(&device_id));
-  GELOGD("Success to get device id = %u", device_id);
-  auto dev_id = static_cast<uint32_t>(device_id);
-  GE_CHK_STATUS_RET_NOLOG(var_manager_->MallocVarMemory(var_manager_->GetVarMemMaxSize(), dev_id));
-  GELOGI("Success to malloc hbm memory, size is %zu, session is %lu.", var_manager_->GetVarMemMaxSize(), session_id);
-  var_mem_base_ = var_manager_->GetVarMemoryBase(RT_MEMORY_HBM, dev_id);
-  GE_CHECK_NOTNULL(var_mem_base_);
-  var_mem_size_ = static_cast<uint64_t>(var_manager_->GetVarMemMaxSize());
   return SUCCESS;
 }
 

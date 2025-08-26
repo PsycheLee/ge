@@ -399,23 +399,19 @@ Status DeployContext::VarManagersPreAlloc(DeployState &deploy_state) {
 
 Status DeployContext::VarManagerPreAlloc(bool is_device_soc, DeployerVarManager &var_manager) const {
   auto &var_manager_info = var_manager.MutableVarManagerInfo();
-  if (var_manager.IsVarMemAutoMalloc()) {
-    auto var_resource = var_manager_info.mutable_var_resource();
-    auto var_addr_mgr_map = var_resource->mutable_var_dev_addr_mgr_map();
-    for (auto &var_addr_mgr : *var_addr_mgr_map) {
-      GeTensorDesc tensor_desc;
-      GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&var_addr_mgr.second.desc(), tensor_desc);
-      int64_t total_size = 0L;
-      (void)TensorUtils::GetSize(tensor_desc, total_size);
-      GE_CHK_BOOL_RET_STATUS(total_size > 0, PARAM_INVALID, "Tensor size is empty");
-      void *dev_addr = nullptr;
-      GE_CHK_STATUS_RET(var_manager.GetVarMemAddr(var_addr_mgr.first,
-          static_cast<uint64_t>(total_size), &dev_addr, is_device_soc),
-          "[GetVarMemAddr]Get or Malloc shared memory failed");
-      var_addr_mgr.second.set_dev_addr(PtrToValue(dev_addr));
-    }
-  } else {
-    (void) var_manager.GetVarMemBase();
+  auto var_resource = var_manager_info.mutable_var_resource();
+  auto var_addr_mgr_map = var_resource->mutable_var_dev_addr_mgr_map();
+  for (auto &var_addr_mgr : *var_addr_mgr_map) {
+    GeTensorDesc tensor_desc;
+    GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&var_addr_mgr.second.desc(), tensor_desc);
+    int64_t total_size = 0L;
+    (void)TensorUtils::GetSize(tensor_desc, total_size);
+    GE_CHK_BOOL_RET_STATUS(total_size > 0, PARAM_INVALID, "Tensor size is empty");
+    void *dev_addr = nullptr;
+    GE_CHK_STATUS_RET(var_manager.GetVarMemAddr(var_addr_mgr.first,
+        static_cast<uint64_t>(total_size), &dev_addr, is_device_soc),
+        "[GetVarMemAddr]Get or Malloc shared memory failed");
+    var_addr_mgr.second.set_dev_addr(PtrToValue(dev_addr));
   }
   return SUCCESS;
 }
@@ -828,9 +824,6 @@ void DeployContext::SetVarMemoryInfo(int32_t device_id,
   }
   if (!var_manager->IsShareVarMem()) {
     *request.mutable_var_manager_info() = var_manager->GetVarManagerInfo();
-    for (auto &it : var_manager->GetFileConstantDescs()) {
-      *request.add_file_constant_descs() = it.second;
-    }
   }
 }
 
@@ -1264,10 +1257,6 @@ Status DeployContext::SyncVarManagers(PneExecutorClient &executor_client, const 
 
   deployer::ExecutorRequest_SyncVarManageRequest sync_var_manage_request;
   auto var_manager_info = var_manager->GetVarManagerInfo();
-  if (!var_manager->IsVarMemAutoMalloc()) {
-    sync_var_manage_request.set_var_mem_base(PtrToValue(var_manager->GetVarMemBase()));
-    sync_var_manage_request.set_var_mem_size(var_manager->GetVarMemSize());
-  }
   *sync_var_manage_request.mutable_var_manager_info() = std::move(var_manager_info);
   for (const auto &name_and_shared_content_desc : var_manager->GetSharedContentDescs()) {
     *sync_var_manage_request.add_shared_content_descs() = name_and_shared_content_desc.second;

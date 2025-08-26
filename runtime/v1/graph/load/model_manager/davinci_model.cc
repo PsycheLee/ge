@@ -592,37 +592,13 @@ Status DavinciModel::InitFeatureMapAndP2PMem(const uintptr_t mem_ptr, const size
 
 Status DavinciModel::InitVariableMem() {
   GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
-  if (VarManager::Instance(session_id_)->IsVarMemAutoMalloc()) {
-    GELOGI("[Init][Var] Variable max size do not set, no need to malloc max size mem.");
-    runtime_param_.var_base = 0U;
-    if (!ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
-      const auto page_size = VarManager::IsVariableUse1gHugePage() ? kDrv1GPageSize : kDrvPageSize;
-      auto allocator =
-          SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_,
-          GetDeviceId(), RT_MEMORY_HBM, page_size);
-      (void) VarManager::Instance(session_id_)->InitExpandableMemoryAllocator(allocator);
-    }
-    return SUCCESS;
-  }
-  // malloc variable memory base
-  var_mem_base_ = static_cast<uintptr_t>(
-      PtrToValue(VarManager::Instance(session_id_)->GetVarMemoryBase(RT_MEMORY_HBM, GetDeviceId())));
-  GELOGI("var_mem_base_:0x%" PRIx64 " TotalVarMemSize():%zu", var_mem_base_, TotalVarMemSize());
-  if ((TotalVarMemSize() != 0U) && (var_mem_base_ == 0U) && VarManager::Instance(session_id_)->IsVarResourceInited()) {
-    const Status ret = VarManager::Instance(session_id_)->MallocVarMemory(TotalVarMemSize(), GetDeviceId());
-    if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "MallocVarMemory fail, var_size:%zu, model_id:%u, check invalid",
-                        TotalVarMemSize(), model_id_);
-      GELOGE(ret, "[Malloc][VarMemory] failed, var_size:%zu, model_id:%u", TotalVarMemSize(), model_id_);
-      return ret;
-    }
-    var_mem_base_ = static_cast<uintptr_t>(
-        PtrToValue(VarManager::Instance(session_id_)->GetVarMemoryBase(RT_MEMORY_HBM, GetDeviceId())));
-    GEEVENT("[IMAS]InitVariableMem graph_%u MallocMemory type[V] memaddr[0x%" PRIx64 "] mem_size[%zu]Bytes",
-            runtime_param_.graph_id, var_mem_base_, TotalVarMemSize());
-  }
-  runtime_param_.var_base = var_mem_base_;
-  GELOGI("runtime_param_.var_base:0x%" PRIx64, runtime_param_.var_base);
+  GELOGI("[Init][Var] Variable max size do not set, no need to malloc max size mem.");
+  runtime_param_.var_base = 0U;
+  const auto page_size = VarManager::IsVariableUse1gHugePage() ? kDrv1GPageSize : kDrvPageSize;
+  auto allocator =
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(session_id_,
+      GetDeviceId(), RT_MEMORY_HBM, page_size);
+  (void) VarManager::Instance(session_id_)->InitExpandableMemoryAllocator(allocator);
   return SUCCESS;
 }
 

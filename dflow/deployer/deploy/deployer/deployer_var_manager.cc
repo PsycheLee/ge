@@ -35,7 +35,6 @@ DeployerVarManager::~DeployerVarManager() {
 }
 
 Status DeployerVarManager::Initialize(deployer::VarManagerInfo var_manager_info) {
-  is_var_auto_malloc_ = var_manager_info.var_mem_auto_malloc();
   var_mem_size_ = var_manager_info.use_max_mem_size();
   var_manager_info_ = std::move(var_manager_info);
   GELOGI("VarManager initialized, session_id = %lu, device_id = %d, size = %lu",
@@ -69,20 +68,12 @@ Status DeployerVarManager::ProcessSharedContent(const deployer::SharedContentDes
 
   uint64_t dst_max = std::min(var_mem_size_ - current_offset, SECUREC_MEM_MAX_LEN);
   void *var_dev_addr = nullptr;
-  if (IsVarMemAutoMalloc()) {
-    GE_CHECK_LE(shared_content_desc.current_offset(), UINT64_MAX - var_manager_info_.var_mem_logic_base());
-    uint64_t logic_addr = shared_content_desc.current_offset() + var_manager_info_.var_mem_logic_base();
-    GE_CHK_STATUS_RET(GetVarMemAddr(logic_addr, total_length, &var_dev_addr),
-        "[GetVarMemAddr]Get or Malloc shared memory failed");
-    var_dev_addr = static_cast<void *>(static_cast<uint8_t *>(var_dev_addr) + offset + kAlignSize);
-    dst_max = std::min(total_length - offset, SECUREC_MEM_MAX_LEN);
-  } else {
-    GE_CHK_BOOL_RET_STATUS(current_offset < var_mem_size_, FAILED, "Shared offset[%lu] is invalid, must < %lu",
-                           current_offset, var_mem_size_);
-    auto var_mem_base = GetVarMemBase();
-    GE_CHECK_NOTNULL(var_mem_base);
-    var_dev_addr = var_mem_base + current_offset;
-  }
+  GE_CHECK_LE(shared_content_desc.current_offset(), UINT64_MAX - var_manager_info_.var_mem_logic_base());
+  uint64_t logic_addr = shared_content_desc.current_offset() + var_manager_info_.var_mem_logic_base();
+  GE_CHK_STATUS_RET(GetVarMemAddr(logic_addr, total_length, &var_dev_addr),
+      "[GetVarMemAddr]Get or Malloc shared memory failed");
+  var_dev_addr = static_cast<void *>(static_cast<uint8_t *>(var_dev_addr) + offset + kAlignSize);
+  dst_max = std::min(total_length - offset, SECUREC_MEM_MAX_LEN);
   GELOGD("copy from queue id[%d] to device[%d]", queue_id, var_manager_info_.device_id());
   if (Configurations::GetInstance().GetHostInformation().node_config.is_device_soc) {
     GE_CHK_BOOL_RET_STATUS(memcpy_s(var_dev_addr, dst_max, data, size) == EOK,
@@ -195,19 +186,11 @@ void DeployerVarManager::SetBasePath(const std::string &base_path) {
   base_path_ = base_path;
 }
 
-const std::map<std::string, deployer::FileConstantDesc> &DeployerVarManager::GetFileConstantDescs() const {
-  return file_constant_descs_;
-}
-
 bool DeployerVarManager::IsShareVarMem() const {
   return share_var_mem_;
 }
 
 void DeployerVarManager::SetShareVarMem(bool share_var_mem) {
   share_var_mem_ = share_var_mem;
-}
-
-bool DeployerVarManager::IsVarMemAutoMalloc() const {
-  return is_var_auto_malloc_;
 }
 }  // namespace ge

@@ -320,7 +320,6 @@ TEST_F(EventHandlerTest, TestSharedVariables) {
   var_manager_info->set_device_id(0);
   var_manager_info->set_graph_mem_max_size(1024);
   var_manager_info->set_var_mem_max_size(1024);
-  var_manager_info->set_var_mem_auto_malloc(true);
 
   auto shared_content_desc = sync_var_manager_message->add_shared_content_descs();
   shared_content_desc->set_om_content("hello world");
@@ -358,7 +357,6 @@ TEST_F(EventHandlerTest, TestEventHandler) {
   var_manager_info->set_session_id(1);
   var_manager_info->set_graph_mem_max_size(1024);
   var_manager_info->set_var_mem_max_size(1024);
-  var_manager_info->set_var_mem_auto_malloc(true);
 
   auto options = batch_load_model_request->mutable_options();
   options->mutable_global_options()->insert({"TestGlobalOption", "TestGlobalOptionValue"});
@@ -569,14 +567,6 @@ TEST_F(EventHandlerTest, TestInitVarManager) {
   var_manager_info->set_device_id(0);
   var_manager_info->set_var_mem_max_size(1024 * 1024 * 20);
   var_manager_info->set_session_id(1);
-  var_manager_info->set_var_mem_auto_malloc(false);
-  auto file_constant_desc = batch_load_model_request->add_file_constant_descs();
-  file_constant_desc->set_name("node");
-  auto tensor_desc = file_constant_desc->mutable_tensor_desc();
-  tensor_desc->set_layout("NCHW");
-  tensor_desc->set_dtype(proto::DT_FLOAT);
-  file_constant_desc->set_path("test");
-
 
   std::vector<char> buffer(1024 * 1024 * 20);
   auto mock_create_input_stream = [&buffer](const std::string &path) -> std::unique_ptr<istream> {
@@ -591,10 +581,6 @@ TEST_F(EventHandlerTest, TestInitVarManager) {
   auto &mock_context = *reinterpret_cast<ExecutionContextMock *>(handler.context_.get());
   EXPECT_CALL(mock_context, CreateInputStream).WillRepeatedly(testing::Invoke(mock_create_input_stream));
 
-  file_constant_desc->set_offset(1);
-  EXPECT_EQ(handler.context_->LoadVarManager(request), FAILED);
-
-  file_constant_desc->set_offset(0);
   EXPECT_EQ(handler.context_->LoadVarManager(request), SUCCESS);
   VarManagerPool::Instance().RemoveVarManager(1);
 }
@@ -606,13 +592,6 @@ TEST_F(EventHandlerTest, TestInitVarManagerInfo) {
   auto var_manager_info = batch_load_model_request->mutable_var_manager_info();
   var_manager_info->set_device_id(0);
   var_manager_info->set_session_id(1);
-  auto file_constant_desc = batch_load_model_request->add_file_constant_descs();
-  file_constant_desc->set_name("node");
-  auto tensor_desc = file_constant_desc->mutable_tensor_desc();
-  tensor_desc->set_layout("NCHW");
-  tensor_desc->set_dtype(proto::DT_FLOAT);
-  file_constant_desc->set_path("test");
-
 
   std::vector<char> buffer(1024 * 1024 * 20);
   auto mock_create_input_stream = [&buffer](const std::string &path) -> std::unique_ptr<istream> {
@@ -627,9 +606,7 @@ TEST_F(EventHandlerTest, TestInitVarManagerInfo) {
   auto &mock_context = *reinterpret_cast<ExecutionContextMock *>(handler.context_.get());
   EXPECT_CALL(mock_context, CreateInputStream).WillRepeatedly(testing::Invoke(mock_create_input_stream));
 
-  file_constant_desc->set_offset(0);
-  VarManager::Instance(1)->SetVarMemAutoMalloc(true);
-  EXPECT_NE(handler.context_->LoadVarManager(request), SUCCESS);
+  EXPECT_EQ(handler.context_->LoadVarManager(request), SUCCESS);
   VarManagerPool::Instance().RemoveVarManager(1);
 }
 

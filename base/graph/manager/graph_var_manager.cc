@@ -698,29 +698,6 @@ Status HbmMemResource::AssignVarMem(const std::string &var_name, const uint64_t 
   uint64_t align_size = (size + kSessionMemAlignSize - 1U) / kSessionMemAlignSize * kSessionMemAlignSize;
   const uint64_t real_size = align_size;
   GE_CHECK_NOTNULL(VarManager::Instance(session_id));
-  if (!VarManager::Instance(session_id)->IsVarMemAutoMalloc()) {
-    total_size_ = VarManager::Instance(session_id)->GetVarMemMaxSize(true);
-    if (total_size_ < var_mem_size_) {
-      REPORT_INNER_ERROR("E19999", "VarMemMaxSize:%" PRIu64 " < var_mem_size_:%" PRIu64 ", var_size:"
-                        "%" PRIu64 ", var_name:%s, check invalid"
-                        "", total_size_, var_mem_size_, align_size, var_name.c_str());
-      GELOGE(PARAM_INVALID, "[Check][Param] total_size_:%" PRIu64 " is smaller than var_mem_size_:"
-            "%" PRIu64 ", var_name:%s", total_size_, var_mem_size_, var_name.c_str());
-      return PARAM_INVALID;
-    }
-    const uint64_t free_size = total_size_ - var_mem_size_;
-    FMK_UINT64_ADDCHECK(align_size, (kSessionMemAlignSize * kSessionMemAlignUnit));
-    if (free_size < (align_size + (kSessionMemAlignSize * kSessionMemAlignUnit))) {
-      REPORT_INNER_ERROR("E19999", "VarMemMaxSize:%" PRIu64" free_size:%" PRIu64 " not enough, var_align_size:"
-          "%" PRIu64 ", var_name:%s, check invalid", total_size_, free_size,
-          align_size + (kSessionMemAlignSize * kSessionMemAlignUnit), var_name.c_str());
-      GELOGE(PARAM_INVALID, "[Check][Param] Out of memory: current var size["
-            "%" PRIu64 "] exceeds total var size[%" PRIu64 "]",
-            align_size + (kSessionMemAlignSize * kSessionMemAlignUnit) + var_mem_size_, total_size_);
-      return PARAM_INVALID;
-    }
-  }
-
   mem_offset = var_mem_size_;
 
   // offset for next, align 512 BYTE
@@ -1140,7 +1117,6 @@ ge::Status VarManager::VarManagerToSerial(const uint64_t session_id, deployer::V
   info.set_var_mem_max_size(var_mem_max_size_);
   info.set_var_mem_logic_base(var_mem_logic_base_);
   info.set_use_max_mem_size(use_max_mem_size_);
-  info.set_var_mem_auto_malloc(IsVarMemAutoMalloc());
   deployer::VarResourceInfo *const var_resource_info = info.mutable_var_resource();
   (void)var_resource_->VarResourceToSerial(var_resource_info);
 
@@ -1173,7 +1149,7 @@ ge::Status VarManager::VarManagerToDeserial(const uint64_t session_id, const dep
     session_id_ = info.session_id();
     job_id_ = info.job_id();
     UpdateMemoryConfig(info.graph_mem_max_size(), info.var_mem_max_size(), info.var_mem_logic_base(),
-                       info.use_max_mem_size(), info.var_mem_auto_malloc());
+                       info.use_max_mem_size());
     var_resource_ = MakeShared<VarResource>(session_id_);
     if (var_resource_ == nullptr) {
       GELOGE(ge::INTERNAL_ERROR, "VarManager init failed session id = %" PRIu64 ".", session_id);
@@ -1328,45 +1304,6 @@ Status VarManager::InitExpandableMemoryAllocator(ExpandableMemoryAllocatorPtr va
   return SUCCESS;
 }
 
-ge::Status VarManager::MallocVarMemory(const uint64_t memory_size, const uint32_t device_id) {
-  const std::lock_guard<std::recursive_mutex> lock(mutex_);
-  if (mem_manager_ == nullptr) {
-    GELOGE(FAILED, "[Check][Param] MemManager has not been init.");
-    REPORT_INNER_ERROR("E19999", "MemManager has not been init, session_id: %" PRIu64 "", session_id_);
-    return FAILED;
-  }
-  uint8_t *var_mem_base = nullptr;
-  const std::string memory_key = std::to_string(session_id_);
-
-  // malloc variable memory
-  size_t var_memory_size = memory_size;
-
-  // align 512 BYTE
-  FMK_SIZET_ADDCHECK(var_memory_size, kSessionMemAlignSize);
-  var_memory_size = (var_memory_size + kSessionMemAlignSize - 1U) / kSessionMemAlignSize * kSessionMemAlignSize;
-  const std::string purpose("variables and constant op memory in training network");
-  device_id_ = device_id;
-  GELOGI("Start malloc var mem on device %u.", device_id_);
-  var_mem_base = mem_manager_->MallocMemory(RT_MEMORY_HBM, purpose, memory_key, var_memory_size, device_id_);
-  if (var_mem_base == nullptr) {
-    GELOGE(ge::INTERNAL_ERROR, "[Malloc][VarMemory] failed, size:%zu, session_id:%s",
-           var_memory_size, memory_key.c_str());
-    return ge::INTERNAL_ERROR;
-  }
-  return SUCCESS;
-}
-
-uint8_t *VarManager::GetVarMemoryBase(const rtMemType_t memory_type, const uint32_t device_id) {
-  const std::lock_guard<std::recursive_mutex> lock(mutex_);
-  if (mem_manager_ == nullptr) {
-    GELOGE(FAILED, "[Check][Param] MemManager has not been init.");
-    REPORT_INNER_ERROR("E19999", "MemManager has not been init, session_id: %" PRIu64 "", session_id_);
-    return nullptr;
-  }
-  const std::string memory_key = std::to_string(session_id_);
-  return mem_manager_->GetMemoryBase(memory_type, memory_key, device_id);
-}
-
 uint8_t *VarManager::GetVarMemoryAddr(const uint8_t *const logic_addr, const rtMemType_t memory_type,
                                       const uint32_t device_id) {
   std::string graph_name;
@@ -1388,18 +1325,7 @@ uint8_t *VarManager::GetVarMemoryAddr(const std::string &graph_name,
     return const_cast<uint8_t *>(logic_addr);
   }
 
-  if (IsVarMemAutoMalloc()) {
-    return GetAutoMallocVarAddr(graph_name, logic_addr, memory_type, device_id);
-  }
-
-  const std::string mem_key = std::to_string(session_id_);
-  uint8_t *const mem_base = mem_manager_->GetMemoryAddr(memory_type, mem_key, device_id);
-  if (mem_base == nullptr) {
-    return nullptr;
-  }
-  const uint64_t mem_addr =
-      PtrToValue(logic_addr) + (PtrToValue(mem_base) - VarManager::Instance(session_id_)->GetVarMemLogicBase());
-  return PtrToPtr<void, uint8_t>(ValueToPtr(mem_addr));
+  return GetAutoMallocVarAddr(graph_name, logic_addr, memory_type, device_id);
 }
 
 ge::Status VarManager::GetVarMallocSize(const ge::GeTensorDesc &var_desc, int64_t &malloc_size) {
@@ -1512,34 +1438,29 @@ ge::Status VarManager::FreeVarMemory() {
     return FAILED;
   }
 
-  if (IsVarMemAutoMalloc()) {
-    if (var_memory_allocator_ != nullptr) {
-      (void)var_memory_allocator_->FreeMemory();
-    }
-    if (var_resource_ == nullptr) {
-      GELOGD("VarResource is nullptr no need to free var manager.");
-      return SUCCESS;
-    }
-    for (const auto &dev_and_infos : var_resource_->GetAllDevVarMgrInfo()) {
-      const uint32_t device_id = dev_and_infos.first;
-      const auto &infos = dev_and_infos.second;
-      for (const auto &info : infos) {
-        if (info.second.dev_addr == nullptr || info.second.is_extern_mem) {
-          continue;
-        }
-        if (var_memory_allocator_ == nullptr) {
-          (void) mem_manager_->FreeMemory(RT_MEMORY_HBM, PtrToPtr<uint8_t, void>(info.second.dev_addr), device_id);
-        }
-        (void)var_resource_->SetVarMgrDevAddr(device_id, static_cast<int64_t>(info.first), nullptr);
-      }
-    }
-    var_malloc_mem_size_ = 0L;
-    var_memory_allocator_ = nullptr;
+  if (var_memory_allocator_ != nullptr) {
+    (void)var_memory_allocator_->FreeMemory();
+  }
+  if (var_resource_ == nullptr) {
+    GELOGD("VarResource is nullptr no need to free var manager.");
     return SUCCESS;
   }
-
-  const std::string memory_key = std::to_string(SessionId());
-  return mem_manager_->FreeMemory(RT_MEMORY_HBM, memory_key, device_id_);
+  for (const auto &dev_and_infos : var_resource_->GetAllDevVarMgrInfo()) {
+    const uint32_t device_id = dev_and_infos.first;
+    const auto &infos = dev_and_infos.second;
+    for (const auto &info : infos) {
+      if (info.second.dev_addr == nullptr || info.second.is_extern_mem) {
+        continue;
+      }
+      if (var_memory_allocator_ == nullptr) {
+        (void) mem_manager_->FreeMemory(RT_MEMORY_HBM, PtrToPtr<uint8_t, void>(info.second.dev_addr), device_id);
+      }
+      (void)var_resource_->SetVarMgrDevAddr(device_id, static_cast<int64_t>(info.first), nullptr);
+    }
+  }
+  var_malloc_mem_size_ = 0L;
+  var_memory_allocator_ = nullptr;
+  return SUCCESS;
 }
 
 uint8_t *VarManager::GetRdmaPoolMemory(const rtMemType_t memory_type, const size_t mem_size) {
@@ -1610,13 +1531,11 @@ std::set<std::string> VarManager::GetChangedVarNames(const uint32_t graph_id) co
 }
 
 void VarManager::UpdateMemoryConfig(const size_t graph_mem_max_size, const size_t var_mem_max_size,
-                                    const size_t var_mem_logic_base, const size_t use_max_mem_size,
-                                    const bool var_mem_auto_malloc) {
+                                    const size_t var_mem_logic_base, const size_t use_max_mem_size) {
   graph_mem_max_size_ = graph_mem_max_size;
   var_mem_max_size_ = var_mem_max_size;
   var_mem_logic_base_ = var_mem_logic_base;
   use_max_mem_size_ = use_max_mem_size;
-  var_mem_auto_malloc_ = var_mem_auto_malloc;
 }
 
 Status VarManager::SetAllMemoryMaxValue(const std::map<std::string, std::string> &options) {

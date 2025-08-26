@@ -252,19 +252,14 @@ class ExternalAllocatorUtStub : public Allocator {
 class UtestHybridRt2Executor : public testing::Test {
  protected:
   void SetUp() {
-    setenv("ENABLE_RUNTIME_V2", "1", 0);
-    is_var_mem_auto_malloc_ = VarManager::Instance(0)->IsVarMemAutoMalloc();
-    VarManager::Instance(0)->SetVarMemAutoMalloc(true);
     RTS_STUB_SETUP();
     dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   }
   void TearDown() {
     unsetenv("ENABLE_RUNTIME_V2");
-    VarManager::Instance(0)->SetVarMemAutoMalloc(is_var_mem_auto_malloc_);
     RTS_STUB_TEARDOWN();
     dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   }
-  bool is_var_mem_auto_malloc_;
  public:
   static void TestRunCtxInitWithTwoFileConstants(const std::vector<std::string> &location_config,
                                                  const bool is_exec_on_host, const uint64_t session_id = 0U,

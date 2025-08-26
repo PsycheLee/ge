@@ -46,14 +46,9 @@ TEST_F(UtestModelUtils, get_var_addr_hbm) {
   EXPECT_EQ(VarManager::Instance(runtime_param.session_id)->Init(0, 0, 0, 0), SUCCESS);
   EXPECT_NE(VarManager::Instance(runtime_param.session_id)->var_resource_, nullptr);
   VarManager::Instance(runtime_param.session_id)->var_resource_->var_offset_map_[offset] = RT_MEMORY_HBM;
-  std::shared_ptr<OpDesc> op_desc = std::make_shared<OpDesc>("test", "test");
   void *var_addr = nullptr;
-  VarManager::Instance(runtime_param.session_id)->SetVarMemAutoMalloc(true);
-  EXPECT_NE(ModelUtils::GetVarAddr(runtime_param, op_desc, offset, 0, var_addr), SUCCESS);
+  EXPECT_NE(ModelUtils::GetVarAddr(runtime_param, offset, var_addr), SUCCESS);
   EXPECT_NE(ModelUtils::GetRtAddress(runtime_param, 0, pf), SUCCESS);
-  VarManager::Instance(runtime_param.session_id)->SetVarMemAutoMalloc(false);
-  EXPECT_EQ(ModelUtils::GetVarAddr(runtime_param, op_desc, offset, 0, var_addr), SUCCESS);
-  EXPECT_EQ(runtime_param.var_base + offset - runtime_param.logic_var_base, reinterpret_cast<uintptr_t>(var_addr));
   VarManager::Instance(runtime_param.session_id)->FreeVarMemory();
   VarManager::Instance(runtime_param.session_id)->Destory();
 }
@@ -89,11 +84,8 @@ TEST_F(UtestModelUtils, get_rt_address_and_mem_type) {
   runtime_param.fileconstant_addr_mapping[0x20002] = 0x20002;
 
   EXPECT_EQ(VarManager::Instance(runtime_param.session_id)->Init(0, 0, 0, 0), SUCCESS);
-  VarManager::Instance(runtime_param.session_id)->SetVarMemAutoMalloc(false);
 
   uint64_t mem_type = 0ULL;
-  EXPECT_EQ(ModelUtils::GetRtAddress(runtime_param, 0x20001, pf, mem_type), SUCCESS);
-  EXPECT_EQ(mem_type, kVarMemType);
   EXPECT_EQ(ModelUtils::GetRtAddress(runtime_param, 0x20002, pf, mem_type), SUCCESS);
   EXPECT_EQ(mem_type, kConstantMemType);
   EXPECT_EQ(ModelUtils::GetRtAddress(runtime_param, 0x900000001, pf, mem_type), SUCCESS);
@@ -116,13 +108,12 @@ TEST_F(UtestModelUtils, get_var_addr_rdma_hbm) {
 
   int64_t offset = 8;
   EXPECT_EQ(VarManager::Instance(runtime_param.session_id)->Init(0, 0, 0, 0), SUCCESS);
-  VarManager::Instance(runtime_param.session_id)->SetVarMemAutoMalloc(false);
+  
   EXPECT_NE(VarManager::Instance(runtime_param.session_id)->var_resource_, nullptr);
   VarManager::Instance(runtime_param.session_id)->var_resource_->var_offset_map_[offset] = RT_MEMORY_RDMA_HBM;
 
-  std::shared_ptr<OpDesc> op_desc = std::make_shared<OpDesc>("test", "test");
   void *var_addr = nullptr;
-  EXPECT_EQ(ModelUtils::GetVarAddr(runtime_param, op_desc, offset, 0, var_addr), SUCCESS);
+  EXPECT_EQ(ModelUtils::GetVarAddr(runtime_param, offset, var_addr), SUCCESS);
   EXPECT_EQ(reinterpret_cast<uint8_t *>(offset), var_addr);
 }
 
@@ -136,12 +127,11 @@ TEST_F(UtestModelUtils, get_var_addr_rdma_hbm_negative_offset) {
 
   int64_t offset = -1;
   EXPECT_EQ(VarManager::Instance(runtime_param.session_id)->Init(0, 0, 0, 0), SUCCESS);
-  VarManager::Instance(runtime_param.session_id)->SetVarMemAutoMalloc(false);
+  
   EXPECT_NE(VarManager::Instance(runtime_param.session_id)->var_resource_, nullptr);
   VarManager::Instance(runtime_param.session_id)->var_resource_->var_offset_map_[offset] = RT_MEMORY_RDMA_HBM;
-  std::shared_ptr<OpDesc> op_desc = std::make_shared<OpDesc>("test", "test");
   void *var_addr = nullptr;
-  EXPECT_NE(ModelUtils::GetVarAddr(runtime_param, op_desc, offset, 0, var_addr), SUCCESS);
+  EXPECT_NE(ModelUtils::GetVarAddr(runtime_param, offset, var_addr), SUCCESS);
   VarManager::Instance(runtime_param.session_id)->Destory();
 }
 
@@ -155,12 +145,11 @@ TEST_F(UtestModelUtils, get_var_addr_with_invalid_mem_type) {
 
   int64_t offset = -1;
   EXPECT_EQ(VarManager::Instance(runtime_param.session_id)->Init(0, 0, 0, 0), SUCCESS);
-  VarManager::Instance(runtime_param.session_id)->SetVarMemAutoMalloc(false);
+  
   EXPECT_NE(VarManager::Instance(runtime_param.session_id)->var_resource_, nullptr);
   VarManager::Instance(runtime_param.session_id)->var_resource_->var_offset_map_[offset] = INT32_MAX;
-  std::shared_ptr<OpDesc> op_desc = std::make_shared<OpDesc>("test", "test");
   void *var_addr = nullptr;
-  EXPECT_NE(ModelUtils::GetVarAddr(runtime_param, op_desc, offset, 0, var_addr), SUCCESS);
+  EXPECT_NE(ModelUtils::GetVarAddr(runtime_param, offset, var_addr), SUCCESS);
   VarManager::Instance(runtime_param.session_id)->Destory();
 }
 
