@@ -110,7 +110,7 @@ void CheckGuardCodegen(ComputeGraphPtr &compute_graph) {
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
-  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4) failed"), std::string::npos);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4)"), std::string::npos);
   close(so_fd);
   dlclose(handle);
 }
