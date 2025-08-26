@@ -30,6 +30,18 @@ static bool EnableCompareMaskModeOptimize(const std::string &input_dtype, const 
   return candidates.count(input_dtype) || (input_dtype == "int64_t" && dtype_supports.count(compare_mode));
 }
 
+void CreateComputeNodeOuterForIfRequired(size_t outer_repeats_size, ApiLoopParams param,
+                                         const std::stringstream &ss1, std::stringstream &ss)
+{
+  if (outer_repeats_size == 1UL) {
+    ss << ss1.str();
+  } else {
+    CreateComputeNodeOuterFor({param.outer_repeats.begin(), param.outer_repeats.begin() + outer_repeats_size - 1},
+                               ss1, ss, 0);
+  }
+  return;
+}
+
 Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                 const std::vector<std::reference_wrapper<const Tensor>> &outputs,
@@ -60,20 +72,39 @@ Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axi
     SaveApiLoopAxisParams(merge_info, param);
     std::string scalar_local_blk_tensor_name_x2 = x2.IsConstScalar() ? "local_blk_tensor_of_" + x2.name : x2.name;
     scalar_local_blk_tensor_name_x2 = x2.need_alloc_local_blk_tensor_from_tbuf ? scalar_local_blk_tensor_name_x2 + "_1" : scalar_local_blk_tensor_name_x2;
-    if (param.outer_repeats.size() == 0U) {
+    size_t outer_repeats_size = param.outer_repeats.size();
+    if (outer_repeats_size == 0U) {
       ss << "CompareScalarExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2_scalar << ", "
          << "CMPMODE::" << this->api_name_ << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
     } else {
-      std::string input_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
-      std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
       std::stringstream ss1;
-      ss1 << "CompareExtend" << "(" << y << "[" << output_inner_offset << "], "
-          << x1 << "[" << input_inner_offset << "], "
-          << scalar_local_blk_tensor_name_x2 << "[0], "
-          << "CMPMODE::" << this->api_name_ << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf
-          << ");" << std::endl;
-      CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
+      if (EnableCompareMaskModeOptimize(dtype_name, this->api_name_)) {
+        // 目前只会对float32和float16相互转换的case做mask模式下的性能优化
+        size_t input0_strides_size = param.inputs_strides[0].size();
+        std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[0].begin(),
+                                                          param.inputs_strides[0].begin() + input0_strides_size - 1);
+        std::string input0_inner_offset = input0_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner0_input_strides);
+
+        size_t output_strides_size = param.outputs_strides[0].size();
+        std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
+                                                          param.outputs_strides[0].begin() + output_strides_size - 1);
+        std::string output_inner_offset = output_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner_output_strides);
+
+        std::string dtype_size = "4";
+        ss1 << "CompareExtend<" << dtype_name << ", CMPMODE::" << this->api_name_ << ">(" << y << "["
+            << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], " <<
+            scalar_local_blk_tensor_name_x2 << "[0], " << param.outer_repeats[outer_repeats_size - 1] << ", "
+            << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tiler.Size(param.input_second_to_last_stride)
+            << ", " << tpipe.tiler.Size(param.output_second_to_last_stride) << ", " << tpipe.tmp_buf << ");"
+            << std::endl;
+        CreateComputeNodeOuterForIfRequired(outer_repeats_size, param, ss1, ss);
+      } else {
+        ss1 << "CompareScalarExtend" << "(" << y << "[" << CalcInnerOffset(tpipe, param.outputs_strides[0]) << "], " << x1 << "[" << CalcInnerOffset(tpipe, param.inputs_strides[0]) << "], "
+            << x2_scalar << ", "
+            << "CMPMODE::" << this->api_name_ << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf << ");" << std::endl;
+        CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
+      }
     }
   } else {
     ub_inputs.push_back(x1);
@@ -114,13 +145,7 @@ Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axi
             << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tiler.Size(param.input_second_to_last_stride)
             << ", " << tpipe.tiler.Size(param.output_second_to_last_stride) << ", " << tpipe.tmp_buf << ");"
             << std::endl;
-        if (outer_repeats_size == 1) {
-          ss << ss1.str();
-        } else {
-          std::vector<std::string> inner_outer_repeats(param.outer_repeats.begin(),
-                                                       param.outer_repeats.begin() + outer_repeats_size - 1);
-          CreateComputeNodeOuterFor(inner_outer_repeats, ss1, ss, 0);
-        }
+        CreateComputeNodeOuterForIfRequired(outer_repeats_size, param, ss1, ss);
       } else {
         std::string x1_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
         std::string x2_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[1]);

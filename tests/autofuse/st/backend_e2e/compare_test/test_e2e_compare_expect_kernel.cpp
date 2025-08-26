@@ -76,5 +76,5 @@ TEST_P(E2E_BackendCompare_Code, CalculateCorrect) {
 }
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendCompare_Code,
-    ::testing::Values(std::vector<int>{32, 7} // 用例输入的维度需要与构图接口的dims_size匹配
+    ::testing::Values(std::vector<int>{128, 7} // 用例输入的维度需要与构图接口的dims_size匹配
                       ));
