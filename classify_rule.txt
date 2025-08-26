@@ -36,7 +36,7 @@ base/
 compiler/CMakeLists.txt
 compiler/analyzer/
 compiler/engines/manager/engine_manager/
-compiler/generator/
+compiler/api/generator/
 compiler/graph/
 compiler/host_kernels/
 compiler/inc/

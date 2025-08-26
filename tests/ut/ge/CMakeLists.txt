@@ -237,7 +237,7 @@ file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_SRCS CONFIGURE_DEPENDS
 set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/analyzer/analyzer.cc"
     "${AIR_CODE_DIR}/compiler/engines/manager/engine_manager/dnnengine_manager.cc"
-    "${AIR_CODE_DIR}/compiler/generator/ge_generator.cc"
+    "${AIR_CODE_DIR}/compiler/api/generator/ge_generator.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/graph_builder.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/label_allocator.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream/assign_attached_stream_pass.cc"

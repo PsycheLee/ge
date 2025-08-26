@@ -110,7 +110,7 @@ set(COMPILER_SRC_LIST
     "analyzer/analyzer.cc"
     "engines/manager/engine_manager/dnnengine_manager.cc"
     "opt_info/ge_opt_info.cc"
-    "generator/ge_generator.cc"
+    "api/generator/ge_generator.cc"
     "graph/build/graph_builder.cc"
     "graph/build/label_allocator.cc"
     "graph/build/stream/assign_attached_stream_pass.cc"

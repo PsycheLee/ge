@@ -13,7 +13,7 @@ graphengine:
       - base/metadef
       - compiler/analyzer/
       - compiler/engines/manager/engine_manager/
-      - compiler/generator/
+      - compiler/api/generator/
       - compiler/graph/build/
       - compiler/graph/common/
       - compiler/graph/eager_style_graph_builder/

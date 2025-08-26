@@ -112,7 +112,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/engines/manager/engine_manager/*.cc"
     "${AIR_CODE_DIR}/compiler/engines/local_engine/*.cc"
     "${AIR_CODE_DIR}/compiler/opt_info/*.cc"
-    "${AIR_CODE_DIR}/compiler/generator/*.cc"
+    "${AIR_CODE_DIR}/compiler/api/generator/*.cc"
     "${AIR_CODE_DIR}/compiler/graph/*.cc"
     "${AIR_CODE_DIR}/compiler/host_kernels/*.cc"
     "${AIR_CODE_DIR}/compiler/inc/*.cc"
