@@ -21,7 +21,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_type_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "base/err_msg.h"
 
 namespace {

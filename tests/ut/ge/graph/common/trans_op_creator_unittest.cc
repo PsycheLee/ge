@@ -19,7 +19,7 @@
 #include "framework/common/types.h"
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 namespace ge {
 class UtestGraphCreateTransOp : public testing::Test {

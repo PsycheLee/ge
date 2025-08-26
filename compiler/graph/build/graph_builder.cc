@@ -23,7 +23,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/type_utils_inner.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "common/model/ge_model.h"
 #include "common/math/math_util.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"

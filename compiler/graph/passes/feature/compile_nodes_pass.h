@@ -16,7 +16,7 @@
 #include <unordered_map>
 
 #include "inc/graph_pass.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 namespace ge {
 ///

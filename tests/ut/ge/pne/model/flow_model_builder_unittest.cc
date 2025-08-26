@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "ge_graph_dsl/graph_dsl.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "common/util/mem_utils.h"
 #include "common/share_graph.h"
 #include "macro_utils/dt_public_scope.h"

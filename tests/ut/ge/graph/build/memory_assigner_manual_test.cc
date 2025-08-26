@@ -17,7 +17,7 @@
 #include "graph/ge_local_context.h"
 #include "common/share_graph.h"
 #include "graph/utils/graph_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/build/graph_builder.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "graph/build/memory/block_mem_assigner.h"

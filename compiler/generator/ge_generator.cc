@@ -42,7 +42,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "common/ge_inner_attrs.h"
 #include "ge/ge_api_types.h"
 #include "common/checker.h"

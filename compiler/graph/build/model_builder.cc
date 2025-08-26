@@ -27,7 +27,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "framework/memory/memory_assigner.h"
 #include "framework/omg/version.h"
 #include "framework/common/types.h"

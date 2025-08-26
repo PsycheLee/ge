@@ -21,7 +21,7 @@
 #include "graph/passes/shape_optimize/mark_graph_unknown_status_pass.h"
 #include "graph/utils/op_desc_utils.h"
 #include "inc/pass_manager.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 

@@ -30,7 +30,7 @@
 #include "lowering/graph_converter.h"
 #include "runtime/model_v2_executor.h"
 #include "stub/gert_runtime_stub.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/build/stream/stream_utils.h"
 #include "macro_utils/dt_public_unscope.h"
 

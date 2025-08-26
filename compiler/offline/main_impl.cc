@@ -28,7 +28,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/type_utils_inner.h"
 #include "graph/utils/tensor_adapter.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "ir_build/option_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "common/single_op_parser.h"

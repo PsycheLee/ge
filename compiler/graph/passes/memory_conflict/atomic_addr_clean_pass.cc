@@ -23,7 +23,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_type_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/ge_context.h"
 #include "graph/common/trans_op_creator.h"
 #include "checker.h"

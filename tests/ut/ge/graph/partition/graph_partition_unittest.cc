@@ -28,7 +28,7 @@
 #include "graph/node.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "common/share_graph.h"
 #include "ge/ge_api.h"
 #include "macro_utils/dt_public_unscope.h"

@@ -44,7 +44,7 @@ const string kOpMaster = "libopmaster_rt2.0.so";
 const string kInner = "built-in";
 const string kOpsProtoPath = "/op_proto/lib/linux/x86_64/";
 const string kOpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "framework/omg/ge_init.h"
 
 using namespace ge;

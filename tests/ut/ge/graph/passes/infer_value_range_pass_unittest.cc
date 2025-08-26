@@ -22,7 +22,7 @@
 #include "inc/kernel.h"
 #include "inc/kernel_factory.h"
 #include "common/ge_types.h"
-#include "compiler/init/gelib.h"
+#include "compiler/api/gelib/gelib.h"
 
 using namespace std;
 using namespace testing;

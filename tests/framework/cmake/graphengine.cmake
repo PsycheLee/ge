@@ -116,7 +116,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/graph/*.cc"
     "${AIR_CODE_DIR}/compiler/host_kernels/*.cc"
     "${AIR_CODE_DIR}/compiler/inc/*.cc"
-    "${AIR_CODE_DIR}/compiler/init/*.cc"
+    "${AIR_CODE_DIR}/compiler/api/gelib/*.cc"
     "${AIR_CODE_DIR}/compiler/ir_build/*.cc"
     "${AIR_CODE_DIR}/compiler/offline/*.cc"
     "${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/*.cc"

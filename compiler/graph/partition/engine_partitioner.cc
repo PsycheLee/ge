@@ -26,7 +26,7 @@
 #include "graph/build/stream/stream_utils.h"
 #include "common/checker.h"
 #include "graph/ge_context.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/attribute_group/attr_group_shape_env.h"
 #include "common/ge_common/util.h"
 

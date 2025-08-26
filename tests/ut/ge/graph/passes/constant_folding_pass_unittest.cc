@@ -23,7 +23,7 @@
 #include "inc/kernel.h"
 #include "inc/kernel_factory.h"
 #include "graph/utils/constant_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "macro_utils/dt_public_unscope.h"
 
 namespace ge {

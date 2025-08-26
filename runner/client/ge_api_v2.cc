@@ -37,7 +37,7 @@
 #include "register/opp_so_manager.h"
 #include "register/op_lib_register_impl.h"
 #include "graph/utils/type_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "ir_build/option_utils.h"
 #include "proto/ge_api.pb.h"
 #include "register/op_registry.h"

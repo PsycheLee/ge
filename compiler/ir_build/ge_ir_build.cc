@@ -38,7 +38,7 @@
 #include "graph/utils/type_utils_inner.h"
 #include "graph/utils/tensor_adapter.h"
 #include "inc/pass_manager.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "ir_build/attr_options/attr_options.h"
 #include "ir_build/option_utils.h"
 #include "common/single_op_parser.h"

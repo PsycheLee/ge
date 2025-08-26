@@ -17,7 +17,7 @@
 #include "graph/passes/standard_optimize/same_transdata_breadth_fusion_pass.h"
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "ge_graph_dsl/graph_dsl.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "graph/operator_reg.h"
 
 using namespace ge;

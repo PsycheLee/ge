@@ -20,7 +20,7 @@
 #include "graph/passes/graph_builder_utils.h"
 #include "graph/manager/graph_manager.h"
 #include "all_ops.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"

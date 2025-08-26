@@ -364,7 +364,7 @@ set(COMPILER_SRC_LIST
     "host_kernels/transformation_ops/permute_kernel.cc"
     "host_kernels/transformation_ops/transdata_kernel.cc"
     "host_kernels/transformation_ops/transpose_kernel.cc"
-    "init/gelib.cc"
+    "api/gelib/gelib.cc"
     "ir_build/attr_options/keep_dtype_option.cc"
     "ir_build/attr_options/utils.cc"
     "ir_build/attr_options/weight_compress_option.cc"

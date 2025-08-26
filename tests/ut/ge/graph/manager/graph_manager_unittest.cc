@@ -22,7 +22,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/manager/graph_manager.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "engines/manager/engine/engine_manager.h"
 
 #include "graph/graph.h"

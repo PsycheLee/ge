@@ -14,7 +14,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/constant_utils.h"
 #include "host_cpu_engine/host_cpu_engine.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "register/op_kernel_registry.h"
 #include "graph/ge_context.h"
 

@@ -20,7 +20,7 @@
 #include "graph/common/trans_op_creator.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "formats/utils/formats_trans_utils.h"
 
 namespace ge {

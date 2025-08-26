@@ -41,7 +41,7 @@
 #include "common/model/ge_model.h"
 #include "generator/ge_generator.h"
 
-#include <init/gelib.h>
+#include <api/gelib/gelib.h>
 
 namespace ge {
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,

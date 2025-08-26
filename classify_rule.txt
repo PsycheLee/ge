@@ -40,7 +40,7 @@ compiler/generator/
 compiler/graph/
 compiler/host_kernels/
 compiler/inc/
-compiler/init/
+compiler/api/gelib/
 compiler/ir_build/
 compiler/engines/local_engine/
 compiler/offline/

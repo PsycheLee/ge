@@ -51,7 +51,7 @@
 #include "faker/space_registry_faker.h"
 #include "init_ge.h"
 #include "framework/common/host_resource_center/tiling_resource_manager.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "utils/mock_ops_kernel_builder.h"
 #include "framework/common/taskdown_common.h"
 #include "common/opskernel/ops_kernel_info_types.h"

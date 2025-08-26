@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 
 #include <cstdlib>
 #include <mutex>

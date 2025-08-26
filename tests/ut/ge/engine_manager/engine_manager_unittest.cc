@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "framework/omg/ge_init.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "engines/manager/engine_manager/dnnengine_manager.h"

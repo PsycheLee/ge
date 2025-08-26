@@ -51,7 +51,7 @@
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_info_store.h"
-#include "init/gelib.h"
+#include "api/gelib/gelib.h"
 #include "ut/ge/test_tools_task_info.h"
 #include "macro_utils/dt_public_unscope.h"
 

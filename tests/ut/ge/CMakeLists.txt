@@ -315,7 +315,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/partition/stage_partitioner.cc"
     "${AIR_CODE_DIR}/compiler/graph/partition/optimizer/hostcpu_engine_update_pass.cc"
     "${AIR_CODE_DIR}/compiler/graph/preprocess/multi_batch_copy_graph.cc"
-    "${AIR_CODE_DIR}/compiler/init/gelib.cc"
+    "${AIR_CODE_DIR}/compiler/api/gelib/gelib.cc"
     "${AIR_CODE_DIR}/compiler/ir_build/attr_options/keep_dtype_option.cc"
     "${AIR_CODE_DIR}/compiler/ir_build/attr_options/utils.cc"
     "${AIR_CODE_DIR}/compiler/ir_build/attr_options/weight_compress_option.cc"
