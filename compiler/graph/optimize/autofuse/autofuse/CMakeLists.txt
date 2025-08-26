@@ -22,12 +22,10 @@ target_compile_definitions(aihac_autofusion PRIVATE
 if (ENABLE_OPEN_SRC)
         target_include_directories(aihac_autofusion PUBLIC
                ${CMAKE_CURRENT_SOURCE_DIR}
-               ${CMAKE_SOURCE_DIR}/common
         )
 else ()
         target_include_directories(aihac_autofusion PRIVATE
                ${CMAKE_CURRENT_SOURCE_DIR}
-               ${CMAKE_SOURCE_DIR}/common
         )
 endif ()
 
