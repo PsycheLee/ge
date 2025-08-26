@@ -473,6 +473,10 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
             DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel/fe_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
+        install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/libfusion_pass.so
+            DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        )
+
         install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/ffts.ini
             DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel/ffts_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )

@@ -122,6 +122,7 @@ target_include_directories(fe PRIVATE
         ${ENG_DIR}/fftseng/inc
         ${ENG_DIR}/fftseng
         ${TOP_DIR}/inc
+        ${TOP_DIR}/metadef/inc/common/util
         ${CMAKE_BINARY_DIR}/proto/fe_proto)
 
 target_compile_options(fe PRIVATE
@@ -176,6 +177,7 @@ add_custom_target(
 add_custom_command(
         OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/fe.ini
         COMMAND cp ${CMAKE_CURRENT_LIST_DIR}/fe_config/fe.ini ${CMAKE_CURRENT_BINARY_DIR}/
+        COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/libfusion_pass.so
 )
 
 install(TARGETS fe OPTIONAL
@@ -185,5 +187,6 @@ install(TARGETS fe OPTIONAL
 
 install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/fe.ini
+        ${CMAKE_CURRENT_BINARY_DIR}/libfusion_pass.so
         DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL
 )
