@@ -383,8 +383,8 @@ target_link_libraries(graphengine PUBLIC
 
 # ---- Target : librt2_registry_static.a ----
 add_library(rt2_registry_static STATIC
-        "${METADEF_DIR}/register/op_impl_registry.cc"
-        "${METADEF_DIR}/register/op_ct_impl_registry.cc"
+        "${METADEF_DIR}/base/registry/op_impl_registry.cc"
+        "${METADEF_DIR}/base/registry/op_ct_impl_registry.cc"
         )
 
 target_compile_definitions(rt2_registry_static PRIVATE
