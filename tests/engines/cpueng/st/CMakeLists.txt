@@ -251,6 +251,7 @@ target_link_libraries(tf_engine_stest PRIVATE
     error_manager
     register
     ascend_protobuf
+    platform_headers
     json
     runtime_aicpu_stub
     -Wl,--no-as-needed
@@ -292,6 +293,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         register
         GTest::gtest
         ascend_protobuf
+        platform_headers
         c_sec
         json
         runtime_aicpu_stub
@@ -317,6 +319,7 @@ else ()
         register
         GTest::gtest
         ascend_protobuf
+        platform_headers
         c_sec
         json
         runtime_aicpu_stub
@@ -357,6 +360,7 @@ target_link_libraries(host_engine_stest PRIVATE
     register
     GTest::gtest
     ascend_protobuf
+    platform_headers
     c_sec
     json
     runtime_aicpu_stub
