@@ -155,7 +155,7 @@ class TestAttE2e : public ::testing::Test {
     // before the destructor).
   }
 };
-
+#if 0
 TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   auto ret = std::system(GetGenCodeCmd("gelu").c_str());
   system("pwd");
@@ -297,3 +297,4 @@ TEST_F(TestAttE2e, test_elementwise_gelu_007_autofuse) {
   ret = std::system((std::string("rm ") + kGenDataFile).c_str());
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
+#endif

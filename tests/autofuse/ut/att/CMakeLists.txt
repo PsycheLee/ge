@@ -108,5 +108,6 @@ target_link_libraries(att_ut PRIVATE
         c_sec
         json
         ascend_protobuf
+        opp_registry
         )
 add_dependencies(att_ut ascir_builtin_ops)
