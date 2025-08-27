@@ -216,6 +216,19 @@ Status DynamicShapePartitioner::IsSingleOpGraph(bool &is_single_op) const {
   return SUCCESS;
 }
 
+bool DynamicShapePartitioner::IsSubgraphMultiDims() const {
+  for (const auto &subgraph : GetRootGraph()->GetAllSubgraphs()) {
+    for (const auto &node : subgraph->GetDirectNode()) {
+      if ((node->GetType() == DATA) && AttrUtils::HasAttr(node->GetOpDesc(), ATTR_NAME_OP_MULTI_DIMS_INPUT_DIMS)) {
+        GELOGD("Subgraph %s is multi dims in root graph %s.", subgraph->GetName().c_str(),
+               GetRootGraph()->GetName().c_str());
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 Status DynamicShapePartitioner::IsGraphNeedUnknownShapePartition(bool &need_unknown_shape_partition) {
   bool no_need_dsp = false;
   if (AttrUtils::GetBool(GetRootGraph(), ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, no_need_dsp) && no_need_dsp) {
@@ -226,9 +239,13 @@ Status DynamicShapePartitioner::IsGraphNeedUnknownShapePartition(bool &need_unkn
 
   GE_CHK_STATUS_RET(MarkUnknownShapeNodes(), "[Call][MarkUnknownShapeNodes] failed, root grah name:%s.",
                     GetRootGraph()->GetName().c_str());
-  if (unknown_shape_nodes_.empty()) {
-    GELOGD("Skip dynamic shape partition of graph %s as all nodes are known shape.",
-           GetRootGraph()->GetName().c_str());
+  // 动态节点支持no tiling时:
+  // 1. 若是子图分档场景，则必须要走静态图；
+  // 2. 若存在动态节点，且动态节点支持no tiling，则走静态图(不包括Data及NetOutput)
+  // 3. 若非上述场景，存在动态节点就应该走动态图拆分，比如Data(-1)->NetOutput(-1)，必须走动态图拆分，否则加载会出错
+  if ((IsSubgraphMultiDims() || has_no_tiling_ || unknown_shape_no_tiling_nodes_.empty()) &&
+      unknown_shape_nodes_.empty()) {
+    GELOGD("Skip dynamic shape partition of graph %s as all nodes are known shape.", GetRootGraph()->GetName().c_str());
     GE_ASSERT_TRUE(AttrUtils::SetBool(*GetRootGraph(), ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, false),
                    "[Set][Attr] dynamic shape partitioned flag on root graph %s failed.",
                    GetRootGraph()->GetName().c_str());
@@ -593,7 +610,7 @@ Status DynamicShapePartitioner::MarkUnknownShapeNodes() {
     GELOGW("Graph cannot support no tiling, cause [%zu] no tiling nodes and [%zu] unknown shape nodes coexist.",
            unknown_shape_no_tiling_nodes_.size(), unknown_shape_nodes_.size());
     // cannot support mixed scene now, move no tiling nodes to unknown set
-    for (auto no_tiling_node : unknown_shape_no_tiling_nodes_) {
+    for (const auto &no_tiling_node : unknown_shape_no_tiling_nodes_) {
       RevertOpNoTilingAttr(no_tiling_node);
       unknown_shape_nodes_.insert(no_tiling_node);
     }
@@ -990,12 +1007,13 @@ bool NoTilingCheckInputNodeUpdateShape(const ConstNodePtr &node) {
 }
 } // namespace
 
-bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) const {
+bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) {
   auto op_desc = node->GetOpDesc();
   GE_RT_FALSE_CHECK_NOTNULL(op_desc);
   if (kNotilingOps.find(op_desc->GetType()) != kNotilingOps.end()) {
     GELOGD("System opType[%s] opName[%s] default support no tiling.", op_desc->GetType().c_str(),
            op_desc->GetName().c_str());
+    has_no_tiling_ = true;
     return true;
   }
   bool no_tiling = false;
@@ -1003,6 +1021,7 @@ bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) co
   if (no_tiling) {
     GELOGD("System opType[%s] opName[%s] marked as support no tiling.", op_desc->GetType().c_str(),
            op_desc->GetName().c_str());
+    has_no_tiling_ = true;
     return true;
   }
 
@@ -1027,6 +1046,9 @@ bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) co
              op_desc->GetName().c_str(), op_engine_name.c_str());
       return false;
     }
+  } else {
+    // Data/NetOutput节点不需要后续判断
+    return true;
   }
 
   // judge shape range
@@ -1060,6 +1082,7 @@ bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) co
     return false;
   }
 
+  has_no_tiling_ = true;
   GELOGD("Op[%s] check no tiling ok.", op_desc->GetName().c_str());
   return true;
 }

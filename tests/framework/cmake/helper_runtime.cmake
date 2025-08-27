@@ -61,12 +61,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/tsd_client.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/model_recv/flow_model_receiver.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/model_send/flow_model_sender.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_client.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_data.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_manager.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_parser.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_service_impl.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/rank_parser.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/deployer_port_distributor.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/device_info.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/node_info.cc
@@ -94,7 +88,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model_configurator.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/proxy_dynamic_model_executor.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/comm_domain_manager.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/dgw_client_st_stub.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/tsd_client_stub.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/caas_dataflow_auth_stub.cc
@@ -106,14 +99,10 @@ set(HELPER_RUNTIME_SRC
 set(GRPC_RELATED_SRC
         ${AIR_CODE_DIR}/dflow/deployer/deploy/rpc/deployer_client.cc
         ${AIR_CODE_DIR}/dflow/deployer/deploy/rpc/deployer_server.cc
-        ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_server.cc
-        ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_grpc_client.cc
         )
 
 set(GRPC_STUB_SRC
         ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/deployer_client_stub.cc
-        ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/cluster_grpc_client_stub.cc
-        ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/cluster_server_stub.cc
         )
 
 list(APPEND STUB_LIBS
@@ -132,7 +121,6 @@ list(APPEND STUB_LIBS
 # ---- Target : helper runtime ----
 set(GRPC_PROTO_LIST
     "${AIR_CODE_DIR}/dflow/deployer/proto/deployer.proto"
-    "${AIR_CODE_DIR}/dflow/deployer/proto/cluster.proto"
 )
 
 protobuf_generate_grpc(deployer GRPC_PROTO_SRCS GRPC_PROTO_HDRS ${GRPC_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
@@ -207,7 +195,6 @@ set_target_properties(helper_runtime PROPERTIES CXX_STANDARD 11)
 # ---- Target : helper runtime no_grpc ----
 set(PROTO_LIST
         "${AIR_CODE_DIR}/runtime/proto/deployer.proto"
-        "${AIR_CODE_DIR}/runtime/proto/cluster.proto"
         )
 
 protobuf_generate(deployer PROTO_SRCS PROTO_HDRS ${GRPC_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")

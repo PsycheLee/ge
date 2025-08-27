@@ -160,8 +160,7 @@ target_link_libraries(graph_engine_test
 add_executable(helper_runtime_test
     test_main.cc
     test_helper_runtime.cc
-    test_helper_cluster.cc
-    test_helper_planner.cc
+        test_helper_planner.cc
     test_deployer_daemon.cc
     test_memory_statistic.cc
     data_flow_graph/data_flow_graph_test.cc

@@ -33,7 +33,6 @@ set(PROTO_LIST
 
 set(DEPLOYER_PROTO_LIST
     "${AIR_CODE_DIR}/dflow/deployer/proto/deployer.proto"
-    "${AIR_CODE_DIR}/dflow/deployer/proto/cluster.proto"
 )
 
 set (UDF_PROTO_LIST
@@ -875,15 +874,6 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/heterogeneous_exchange_deployer.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/network_manager.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/tsd_client.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_client.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_grpc_client.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_server.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_data.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_manager.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_parser.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_service_impl.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/comm_domain_manager.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/rank_parser.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/model_send/flow_model_sender.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/model_recv/flow_model_receiver.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/resource/deployer_port_distributor.cc"
@@ -1434,12 +1424,6 @@ SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/deploy/flowrm/flow_route_planner_unittest.cc
         runtime/heterogeneous/deploy/flowrm/heterogeneous_exchange_deployer_unittest.cc
         runtime/heterogeneous/deploy/model_send/flow_model_sender_unittest.cc
-        runtime/heterogeneous/deploy/hcom/cluster/cluster_client_unittest.cc
-        runtime/heterogeneous/deploy/hcom/cluster/cluster_data_unittest.cc
-        runtime/heterogeneous/deploy/hcom/cluster/cluster_manager_unittest.cc
-        runtime/heterogeneous/deploy/hcom/cluster/cluster_parser_unittest.cc
-        runtime/heterogeneous/deploy/hcom/comm_domain_manager_unittest.cc
-        runtime/heterogeneous/deploy/hcom/rank_parser_unittest.cc
         runtime/heterogeneous/deploy/resource/deployer_port_distributor_unittest.cc
         runtime/heterogeneous/deploy/resource/heterogeneous_deploy_planner_unittest.cc
         runtime/heterogeneous/deploy/resource/spmd_deploy_planner_unittest.cc

@@ -3085,9 +3085,9 @@ Status ModelManager::FreeWeightsMem(const std::string &weights_mem_id, const uin
     if (shared_num == 1UL) {
       GE_ASSERT_SUCCESS(mem_instance.FreeMemory(PtrToPtr<uint8_t, void>(weights_mem_base), device_id),
                         "failed to free Weight.");
-      weights_mem_ids_to_addr_info_.erase(weights_mem_id);
       GELOGI("[WeightsMem][Free] weights mem id[%s] free memory addr[0x%" PRIx64 "] as shared num is %" PRIu64,
              weights_mem_id.c_str(), weights_mem_base, shared_num);
+      weights_mem_ids_to_addr_info_.erase(weights_mem_id);
     } else {
       GELOGI("[WeightsMem][NotFree] weights mem id[%s] no need free memory addr[0x%" PRIx64 "] as shared num is %" PRIu64,
              weights_mem_id.c_str(), weights_mem_base, shared_num);

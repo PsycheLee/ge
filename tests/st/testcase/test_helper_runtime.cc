@@ -38,7 +38,6 @@
 #include "common/subprocess/subprocess_manager.h"
 #include "deploy/flowrm/flowgw_client.h"
 #include "deploy/flowrm/network_manager.h"
-#include "deploy/hcom/comm_domain_manager.h"
 #include "deploy/model_send/flow_model_sender.h"
 #include "deploy/model_recv/flow_model_receiver.h"
 #include "deploy/resource/resource_manager.h"
@@ -2213,38 +2212,6 @@ Graph BuildUdfGraph(const std::string &name, const std::string &udf_config_file)
 }
 
 /*
- *   assign1
- *    /  \
- * var1  data1
- */
-Graph BuildInitGraph() {
-  std::vector<int64_t> shape = {16};
-  DEF_GRAPH(var_init) {
-    auto var1 = OP_CFG(VARIABLE)
-        .TensorDesc(FORMAT_ND, DT_INT32, shape)
-        .InCnt(1)
-        .OutCnt(1)
-        .Build("var1");
-    auto assign1 = OP_CFG(ASSIGN)
-        .TensorDesc(FORMAT_ND, DT_INT32, shape)
-        .InNames({"ref", "value"})
-        .OutNames({"ref"})
-        .Build("assign1");
-    auto data1 = OP_CFG(DATA)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_INT32, shape)
-        .InCnt(1)
-        .OutCnt(1)
-        .Build("data1");
-
-    CHAIN(NODE(var1)->NODE(assign1));
-    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(assign1));
-  };
-  auto graph = ToGeGraph(var_init);
-  return graph;
-}
-
-/*
  * netoutput
  *     |
  *    add
@@ -2427,129 +2394,6 @@ TEST_F(STEST_helper_runtime, UpdateProfInfo_Succ) {
   context.submodel_devices_[2].emplace(executor_key);
   DeployerServiceImpl::UpdateProfilingInfoProcess(context, request, response);
   EXPECT_EQ(response.error_code(), FAILED);
-}
-
-TEST_F(STEST_helper_runtime, TestDeployHeterogeneousInitModel) {
-  std::string help_clu = "{\"chief\":\"127.0.0.1:2222\"}";
-  setenv("HELP_CLUSTER", help_clu.c_str(), 1);
-  setenv("RANK_ID", "1", 1);
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
-  RuntimeStub::SetInstance(std::make_shared<MockRuntimeForClient>());
-
-  // 1. start server
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
-  EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
-  ge::GrpcServer grpc_server;
-  std::thread server_thread = std::thread([&]() {
-    StartServer(grpc_server);
-  });
-  std::this_thread::sleep_for(std::chrono::seconds(1));
-  DeployerProxy::GetInstance().deployers_.clear();
-  ResourceManager::GetInstance().Finalize();
-
-  // 2. Init master
-  real_path = st_dir_path + "st_run_data/json/helper_runtime/host";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
-  GEFinalize();
-  std::map<AscendString, AscendString> options;
-  options[OPTION_EXEC_PROFILING_MODE] = "1";
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
-  GeRunningEnvFaker ge_env;
-  ge_env.InstallDefault();
-
-  // 3. BuildAndExecuteGraph
-  auto graph = BuildInitGraph();
-  Session session(options);
-  uint32_t graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
-
-  Shape shape(std::vector<int64_t>({16}));
-  TensorDesc tensor_desc(shape, FORMAT_ND, DT_INT32);
-  Tensor tensor(tensor_desc);
-  uint8_t buffer[16 * 4];
-  tensor.SetData(buffer, sizeof(buffer));
-
-  std::vector<Tensor> input{tensor};
-  mock_handle = nullptr;
-  EXPECT_EQ(session.BuildGraph(graph_id, input), FAILED);
-  std::vector<Tensor> inputs{tensor};
-  mock_handle = (void *) 0x12345678;
-  EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
-  mock_handle = nullptr;
-  GEFinalize();
-
-  // 4. Cleanup
-  grpc_server.Finalize();
-  if (server_thread.joinable()) {
-    server_thread.join();
-  }
-  ExecutionRuntime::FinalizeExecutionRuntime();
-  MmpaStub::GetInstance().Reset();
-  RuntimeStub::Reset();
-  unsetenv("HELP_CLUSTER");
-  unsetenv("RANK_ID");
-}
-
-TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModel) {
-  std::string help_clu = "{\"chief\":\"127.0.0.1:2222\"}";
-  setenv("HELP_CLUSTER", help_clu.c_str(), 1);
-  setenv("RANK_ID", "1", 1);
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
-  RuntimeStub::SetInstance(std::make_shared<MockRuntimeForClient>());
-
-  // 1. start server
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
-  EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
-  ge::GrpcServer grpc_server;
-  std::thread server_thread = std::thread([&]() {
-    StartServer(grpc_server);
-  });
-  std::this_thread::sleep_for(std::chrono::seconds(1));
-  DeployerProxy::GetInstance().deployers_.clear();
-  ResourceManager::GetInstance().Finalize();
-
-  // 2. Init master
-  real_path = st_dir_path + "st_run_data/json/helper_runtime/host";
-  setenv("HELPER_RES_FILE_PATH", real_path.c_str(), 1);
-  GEFinalize();
-  std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
-  GeRunningEnvFaker ge_env;
-  ge_env.InstallDefault();
-  Session session0(options);
-  // 3. BuildAndExecuteGraph
-  auto graph = BuildGraph();
-  Session session(options);
-  uint32_t graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
-
-  Shape shape(std::vector<int64_t>({16}));
-  TensorDesc tensor_desc(shape, FORMAT_ND, DT_INT32);
-  Tensor tensor(tensor_desc);
-  uint8_t buffer[16 * 4];
-  tensor.SetData(buffer, sizeof(buffer));
-
-  std::vector<Tensor> input{tensor};
-  mock_handle = nullptr;
-  EXPECT_EQ(session.BuildGraph(graph_id, input), FAILED);
-  std::vector<Tensor> inputs{tensor};
-  mock_handle = (void *) 0x12345678;
-  EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
-  mock_handle = nullptr;
-  GEFinalize();
-
-  // 4. Cleanup
-  grpc_server.Finalize();
-  if (server_thread.joinable()) {
-    server_thread.join();
-  }
-  ExecutionRuntime::FinalizeExecutionRuntime();
-  MmpaStub::GetInstance().Reset();
-  RuntimeStub::Reset();
-  unsetenv("HELP_CLUSTER");
-  unsetenv("RANK_ID");
 }
 
 TEST_F(STEST_helper_runtime, TestDeployOpenClientJsonFailed) {
@@ -3772,9 +3616,6 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
 }
 
 TEST_F(STEST_helper_runtime, TestBuildFakeDev) {
-  std::string help_clu = "{\"chief\":\"127.0.0.1:2222\"}";
-  setenv("HELP_CLUSTER", help_clu.c_str(), 1);
-  setenv("RANK_ID", "1", 1);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
 
@@ -3811,8 +3652,6 @@ TEST_F(STEST_helper_runtime, TestBuildFakeDev) {
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
-  unsetenv("HELP_CLUSTER");
-  unsetenv("RANK_ID");
 }
 
 TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelFusionInput) {
@@ -4952,9 +4791,6 @@ TEST_F(STEST_helper_runtime, TestProcManager) {
 }
 
 TEST_F(STEST_helper_runtime, TestHeterogeneousResFilePathNotSeted) {
-  std::string help_clu = "{\"chief\":\"127.0.0.1:2222\"}";
-  setenv("HELP_CLUSTER", help_clu.c_str(), 1);
-  setenv("RANK_ID", "1", 1);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
 
@@ -4987,8 +4823,6 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousResFilePathNotSeted) {
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
-  unsetenv("HELP_CLUSTER");
-  unsetenv("RANK_ID");
   DeployLocation::is_npu_ = false;
 }
 

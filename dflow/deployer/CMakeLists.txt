@@ -30,13 +30,6 @@ protobuf_generate(deployer_proto DEPLOYER_PROTO_SRCS DEPLOYER_PROTO_HDRS ${DEPLO
 protobuf_generate_grpc(deployer GRPC_PROTO_SRCS GRPC_PROTO_HDRS  ${GRPC_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
 protobuf_generate_grpc(deployer GRPC_SERVER_PROTO_SRCS GRPC_SERVER_PROTO_HDRS  ${GRPC_SERVER_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
 
-set(CLUSTER_PROTO_LIST
-        "${AIR_CODE_DIR}/dflow/deployer/proto/cluster.proto"
-)
-
-protobuf_generate_grpc(cluster CLUSTER_PROTO_SRCS CLUSTER_PROTO_HDRS ${CLUSTER_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
-
-
 ########################################## libnpu_sched_model_loader #################################
 set(NPU_SCHED_MODEL_LOADER_SRC_LIST
         executor/sched_task_info.cc
@@ -109,17 +102,6 @@ set(HELPER_COMMON_SRC_LIST
         common/utils/heterogeneous_profiler.cc
         common/utils/memory_statistic_manager.cc)
 
-set(HELPER_COMMUNICATION_SRC_LIST
-        deploy/hcom/cluster/cluster_manager.cc
-        deploy/hcom/cluster/cluster_parser.cc
-        deploy/hcom/cluster/cluster_server.cc
-        deploy/hcom/cluster/cluster_data.cc
-        deploy/hcom/cluster/cluster_client.cc
-        deploy/hcom/cluster/cluster_grpc_client.cc
-        deploy/hcom/cluster/cluster_service_impl.cc
-        deploy/hcom/rank_parser.cc
-        deploy/hcom/comm_domain_manager.cc
-        )
 
 set(HELPER_FLOW_RM_SRC_LIST
         deploy/flowrm/flowgw_client.cc
@@ -187,7 +169,6 @@ set(HELPER_EXECUTOR_SRC_LIST
 
 set(LIB_MODEL_DEPLOYER_SRC_LIST
         ${HELPER_COMMON_SRC_LIST}
-        ${HELPER_COMMUNICATION_SRC_LIST}
         ${HELPER_DEPLOYER_SRC_LIST}
         ${HELPER_EXEC_FWK_SRC_LIST}
         ${HELPER_FLOW_RM_SRC_LIST}
@@ -202,8 +183,6 @@ add_library(model_deployer SHARED
         ${LIB_MODEL_DEPLOYER_SRC_LIST}
         ${GRPC_PROTO_HDRS}
         ${GRPC_PROTO_SRCS}
-        ${CLUSTER_PROTO_HDRS}
-        ${CLUSTER_PROTO_SRCS}
         )
 
 target_include_directories(model_deployer PRIVATE
@@ -217,7 +196,6 @@ target_include_directories(model_deployer PRIVATE
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto
         ${CMAKE_BINARY_DIR}/proto/data_flow_base_proto
         ${CMAKE_BINARY_DIR}/proto_grpc/deployer
-        ${CMAKE_BINARY_DIR}/proto_grpc/cluster
         .
         )
 
