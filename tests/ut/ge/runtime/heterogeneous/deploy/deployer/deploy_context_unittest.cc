@@ -218,7 +218,6 @@ TEST_F(DeployContextTest, TestProcessVarManagerOfAIServer) {
   var_manager_info->set_device_id(device_id);
   var_manager_info->set_session_id(1);
   var_manager_info->set_use_max_mem_size(128);
-  var_manager_info->set_var_mem_auto_malloc(true);
   var_manager_info->set_var_mem_logic_base(0);
   deployer::VarDevAddrMgr var_dev_addr_mgr;
   GeTensorDesc tensor_desc(GeShape({1}), FORMAT_ND, DT_INT32);
@@ -340,7 +339,6 @@ TEST_F(DeployContextTest, TestProcessVarManagerAndSharedInfo) {
   var_manager_info->set_device_id(device_id);
   var_manager_info->set_session_id(1);
   var_manager_info->set_use_max_mem_size(128);
-  var_manager_info->set_var_mem_auto_malloc(true);
   var_manager_info->set_var_mem_logic_base(0);
   deployer::VarDevAddrMgr var_dev_addr_mgr;
   GeTensorDesc tensor_desc(GeShape({1}), FORMAT_ND, DT_INT32);
@@ -391,7 +389,6 @@ TEST_F(DeployContextTest, TestProcessVarManagerAndSharedInfo) {
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(context.tansfer_routes_.size(), 1);
   deployer::VarManagerInfo var_info;
-  var_info.set_var_mem_auto_malloc(false);
   var_info.set_use_max_mem_size(12800);
   var_info.set_session_id(1);
   auto mock_var = std::make_unique<MockDeployerVarManager>(*context.var_managers_[device_id][1]);
@@ -437,7 +434,6 @@ TEST_F(DeployContextTest, TestProcessVarManagerAndSharedInfoAndSyncMem) {
   var_manager_info->set_device_id(device_id);
   var_manager_info->set_session_id(1);
   var_manager_info->set_use_max_mem_size(128);
-  var_manager_info->set_var_mem_auto_malloc(true);
   var_manager_info->set_var_mem_logic_base(0);
   deployer::VarDevAddrMgr var_dev_addr_mgr;
   GeTensorDesc tensor_desc(GeShape({1}), FORMAT_ND, DT_INT32);
@@ -1069,7 +1065,6 @@ TEST_F(DeployContextTest, VarManagerPreAllocSuccess) {
   var_manager_info.set_device_id(0);
   var_manager_info.set_session_id(1);
   var_manager_info.set_use_max_mem_size(128);
-  var_manager_info.set_var_mem_auto_malloc(true);
   var_manager_info.set_var_mem_logic_base(0);
   deployer::VarDevAddrMgr var_dev_addr_mgr;
   GeTensorDesc tensor_desc(GeShape({1}), FORMAT_ND, DT_INT32);

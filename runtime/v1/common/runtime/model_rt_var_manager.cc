@@ -45,21 +45,11 @@ ge::Status ModelRtVarManager::Init(const uint64_t device_id, const uint64_t logi
   if (!var_manager->HasMemoryManager()) {
     var_manager->SetMemManager(&ge::MemManager::Instance());
   }
-  if (var_manager->IsVarMemAutoMalloc()) {
-    GELOGI("[Init] Variable mem auto malloc, no need to malloc var max size mem.");
-    if (!ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
-      const auto page_size = ge::VarManager::IsVariableUse1gHugePage() ? ge::kDrv1GPageSize : ge::kDrvPageSize;
-      auto allocator = ge::SessionMemAllocator<ge::ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(
-          session_id_, device_id, RT_MEMORY_HBM, page_size);
-      (void)var_manager->InitExpandableMemoryAllocator(allocator);
-    }
-    return ge::SUCCESS;
-  }
-  auto var_mem_base = ge::PtrToValue(var_manager->GetVarMemoryBase(RT_MEMORY_HBM, device_id));
-  if ((total_var_size > 0) && (var_mem_base == 0UL)) {
-    GE_ASSERT_SUCCESS(var_manager->MallocVarMemory(static_cast<uint64_t>(total_var_size), device_id),
-                      "[Malloc][VarMemory] failed, total_size:%" PRId64, total_var_size);
-  }
+  GELOGI("[Init] Variable mem auto malloc, no need to malloc var max size mem.");
+  const auto page_size = ge::VarManager::IsVariableUse1gHugePage() ? ge::kDrv1GPageSize : ge::kDrvPageSize;
+  auto allocator = ge::SessionMemAllocator<ge::ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(
+      session_id_, device_id, RT_MEMORY_HBM, page_size);
+  (void)var_manager->InitExpandableMemoryAllocator(allocator);
   return ge::SUCCESS;
 }
 

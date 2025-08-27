@@ -183,7 +183,6 @@ TEST_F(IteratorOpPassTest, iterator_op_pass_run_success2) {
 
   Status ret = iterator_op_pass.Run(graph);
   EXPECT_EQ(ret, SUCCESS);
-  VarManager::Instance(0)->SetVarMemAutoMalloc(false);
   ret = iterator_op_pass.Run(graph);
   EXPECT_EQ(ret, SUCCESS);
 }

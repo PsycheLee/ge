@@ -19,6 +19,7 @@
 #include "symbolic_infer_util.h"
 #include "symbolic_shape_symbolizer.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
+#include "graph/symbolizer/guard_dfx_context.h"
 
 namespace ge {
 namespace {
@@ -234,6 +235,7 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
     auto &origin_symbol_shape = symbolic_desc_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims();
     origin_symbol_shape.clear();
     for (size_t i = 0UL; i < ge_shape.GetDimNum(); ++i) {
+      GuardDfxContext dfx_context("node name:" + op_desc->GetName() + " index:" + to_string(i));
       auto dim_value = ge_shape.GetDim(i);
       if (dim_value >= 0) {
         origin_symbol_shape.push_back(Symbol(dim_value));

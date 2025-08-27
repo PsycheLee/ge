@@ -439,7 +439,6 @@ Status SetModelVarSize(Session &session, uint32_t graph_id) {
   EXPECT_NE(ge_model, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 7));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  VarManager::Instance(session.sessionId_)->SetVarMemAutoMalloc(false);
   return SUCCESS;
 }
 
@@ -6235,12 +6234,11 @@ TEST_F(FmMemoryRefreshTest, staticMemoryPolicy4_UserSetFixedFeatureMemory) {
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_1_id, nullptr, inputs, outputs));
   std::string reg = "create session allocator, typeid.* session_id: " + std::to_string(session.GetSessionId());
   auto find_log = runtime_stub.GetSlogStub().FindInfoLogRegex(reg.c_str());
-  EXPECT_FALSE(find_log > 0);
+  EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:no need to malloc fixed_feature_memory base. type: RT_MEMORY_HBM");
   EXPECT_TRUE(find_log > 0);
   find_log = runtime_stub.GetSlogStub().FindInfoLogRegex("MallocFixedFeatureMemOnInitRootIfNeed:no need to malloc fixed_feature_memory base. type: RT_MEMORY_P2P_DDR");
   EXPECT_TRUE(find_log > 0);
-
   // run graph2
   Session session2(options);
   auto graph2 = BuildHcomGraphWithP2pAndHbmFixedMemory();
@@ -6275,7 +6273,6 @@ TEST_F(FmMemoryRefreshTest, staticMemoryPolicy4_UserSetFixedFeatureMemory) {
   // graph2 unload
   EXPECT_EQ(session2.RemoveGraph(graph_2_id), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
-
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
   OpsKernelBuilderRegistry::GetInstance().Unregister("aicpu_ascend_kernel");
   runtime_stub.Clear();
@@ -6492,7 +6489,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserNotSetFixedFeatureMemory_GeMallocHbm
   EXPECT_NE(ge_model, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 7));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  VarManager::Instance(session.sessionId_)->SetVarMemAutoMalloc(false);
+  
 
   // get graph summary
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
@@ -6611,7 +6608,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserOnlySetHbmFixedFeatureMemory_GeMallo
   EXPECT_NE(ge_model, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 7));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  VarManager::Instance(session.sessionId_)->SetVarMemAutoMalloc(false);
+  
 
   // get graph summary
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
@@ -6733,7 +6730,7 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserSetHbmFixedFeatureMemoryNullptr_GeMa
   EXPECT_NE(ge_model, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 7));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  VarManager::Instance(session.sessionId_)->SetVarMemAutoMalloc(false);
+  
 
   // get graph summary
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
@@ -8184,7 +8181,7 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_dynamic_0001) {
   EXPECT_NE(ge_model, nullptr);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 5));
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 1536));
-  VarManager::Instance(session.sessionId_)->SetVarMemAutoMalloc(false);
+  
 
   // get graph summary
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);

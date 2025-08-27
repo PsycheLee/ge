@@ -27,15 +27,40 @@ const int32_t kAnchorSize = 1;
 const int32_t kAnchorAssignRefIndex = 0;
 const int32_t kAnchorAssignValueIndex = 1;
 const int32_t kAnchorIdentityIndex = 0;
+const std::set<std::string> kShapeComputingOp = {"Shape", "Rank"};
+
+bool IsShapeComputingOp(const std::string &op_type) {
+  return kShapeComputingOp.count(op_type) > 0;
+}
 
 /*
- * 如果一个输出同时给到局部写算子和读算子，这是一个读写冲突场景。
-  若先读后写，不插入identity，也可以保证精度
-  若先写后读，需要插入identity，避免读算子读取的数据是错误的。
-  该函数判断兄弟节点的拓扑序是否在hccl算子前面
+      op                    op
+    /   \         or       /  \
+  hccl shape            hccl  reshape
+                                 \
+                                 shape
+ 左图中shape，右图中reshape及其下游均为shape计算的分支
 */
-bool NeedInsertIdentity(const ge::OutDataAnchorPtr &src_out_anchor, const ge::InDataAnchorPtr &hccl_in_anchor,
-                        int64_t origin_max_node_id) {
+bool IsShapeComputingBranch(const ge::NodePtr &sibling_node) {
+  if (IsShapeComputingOp(sibling_node->GetType())) {
+    return true;
+  } else if (sibling_node->GetType() == ge::RESHAPE) {
+    const auto out_data_nodes = sibling_node->GetOutDataNodes();
+    return std::all_of(out_data_nodes.begin(), out_data_nodes.end(), [](const ge::NodePtr &node) -> bool {
+      return IsShapeComputingOp(node->GetType());
+    });
+  }
+  return false;
+};
+/*
+ * 1、如果一个输出同时给到局部写算子和读算子，这是一个读写冲突场景。
+      若先读后写，不插入identity，也可以保证精度
+      若先写后读，需要插入identity，避免读算子读取的数据是错误的。
+      该函数判断兄弟节点的拓扑序是否在hccl算子前面
+   2、如果一个输出同时给到局部写算子和shape计算算子，因shape计算不受内存被改写的影响
+      此时可以不插入identity
+*/
+bool NeedInsertIdentity(const ge::OutDataAnchorPtr &src_out_anchor, const ge::InDataAnchorPtr &hccl_in_anchor) {
   const auto hccl_node = hccl_in_anchor->GetOwnerNodeBarePtr();
   GE_ASSERT_NOTNULL(hccl_node);
   for (const auto &sibling_in_anchor : src_out_anchor->GetPeerInDataAnchors()) {
@@ -44,14 +69,22 @@ bool NeedInsertIdentity(const ge::OutDataAnchorPtr &src_out_anchor, const ge::In
     }
     const auto sibling_node = sibling_in_anchor->GetOwnerNodeBarePtr();
     GE_ASSERT_NOTNULL(sibling_node);
-    // 若sibling为新插入算子，其id最大。表示其兄弟也为写算子，并先于自己执行，并且已经作了保护。此时自己不保护也可以
-    if (sibling_node->GetOpDescBarePtr()->GetId() > origin_max_node_id) {
+    // 若sibling为新插入算子，其id和src_out_anchor对应节点一样。表示sibling先于hccl执行，并且已经作了保护。此时自己不保护也可以
+    if (sibling_node->GetOpDescBarePtr()->GetId() == src_out_anchor->GetOwnerNode()->GetOpDesc()->GetId()) {
+      continue;
+    }
+    if (IsShapeComputingBranch(sibling_node->shared_from_this())) {
+      GELOGD("Scope write node [%s][%s] has sibling node [%s][%s] with shape computing branch.",
+             hccl_node->GetNamePtr(), hccl_node->GetTypePtr(), sibling_node->GetNamePtr(), sibling_node->GetTypePtr());
       continue;
     }
     if (sibling_node->GetOpDescBarePtr()->GetId() > hccl_node->GetOpDescBarePtr()->GetId()) {
       return true;
     }
   }
+  // 临时方案： 此处已经处理过hccl算子的读写冲突，后续读写冲突可以跳过处理
+  // 正式方案：将hccl memcpy pass收编到mem rw confilct中
+  ge::AttrUtils::SetBool(hccl_in_anchor->GetOwnerNode()->GetOpDesc(), "_skip_rw_conflict", true);
   return false;
 }
 } // namespace
@@ -63,7 +96,6 @@ Status HcclMemcpyPass::Run(ge::ComputeGraphPtr graph) {
   if (graph->GetDirectNodesSize() < 2u) {
     return ge::GRAPH_SUCCESS;
   }
-  int64_t origin_max_node_id = static_cast<int64_t>(graph->GetDirectNodesSize() - 1u);
   for (const auto &node : graph->GetDirectNode()) {
     auto op_desc = node->GetOpDesc();
     if (op_desc == nullptr) {
@@ -84,7 +116,7 @@ Status HcclMemcpyPass::Run(ge::ComputeGraphPtr graph) {
       is_topo_sorted = true;
     }
 
-    Status ret = MutableInputProcess(graph, node, origin_max_node_id);
+    Status ret = MutableInputProcess(graph, node);
     if (ret != SUCCESS) {
       GELOGE(INTERNAL_ERROR, "[Call][MutableInputProcess] failed, node_name:%s.", node->GetName().c_str());
       return ret;
@@ -97,8 +129,7 @@ Status HcclMemcpyPass::Run(ge::ComputeGraphPtr graph) {
 // In order to avoid to affect another op execute with same input when data modified,
 // need to inset memcpy node between.
 // also works on situation that input is variable or const.
-Status HcclMemcpyPass::MutableInputProcess(const ComputeGraphPtr &graph, const NodePtr node,
-                                           int64_t origin_max_node_id) const {
+Status HcclMemcpyPass::MutableInputProcess(const ComputeGraphPtr &graph, const NodePtr node) const {
   GELOGI("input mutable hcom op is:%s.", node->GetName().c_str());
   for (auto &hccl_in_anchor : node->GetAllInDataAnchors()) {
     if (hccl_in_anchor == nullptr) {
@@ -119,7 +150,7 @@ Status HcclMemcpyPass::MutableInputProcess(const ComputeGraphPtr &graph, const N
       if (src_out_anchor_size == kAnchorSize) {
         continue;
       }
-      if (!NeedInsertIdentity(src_out_anchor, hccl_in_anchor, origin_max_node_id)) {
+      if (!NeedInsertIdentity(src_out_anchor, hccl_in_anchor)) {
         continue;
       }
       GE_ASSERT_GRAPH_SUCCESS(ModifyEdgeConnection(graph, src_out_anchor, hccl_in_anchor),

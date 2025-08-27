@@ -28,6 +28,7 @@
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "symbolic_shape_inference.h"
+#include "graph/symbolizer/guard_dfx_context.h"
 
 namespace ge {
 namespace {
@@ -391,6 +392,7 @@ Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
   ShapeEnvGuarder guarder(root_graph->GetAttrsGroup<ShapeEnvAttr>());
   for (auto &node : graph->GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
+    GuardDfxContext dfx_context("node name:" + node->GetName() + " node type:" + node->GetType());
     // 每个算子不管能不能推导都需要更新对端的符号shape，这里不允许添加continue语句
     const auto ret = InferOneNode(node);
     GE_ASSERT_TRUE((ret == SUCCESS) || (ret == UNSUPPORTED), "[InferOneNode] failed,name[%s]", node->GetName().c_str());

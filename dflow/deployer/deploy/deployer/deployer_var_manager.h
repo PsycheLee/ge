@@ -51,13 +51,9 @@ class DeployerVarManager {
 
   void SetBasePath(const std::string &base_path);
 
-  const std::map<std::string, deployer::FileConstantDesc> &GetFileConstantDescs() const;
-
   void SetShareVarMem(bool share_var_mem);
 
   bool IsShareVarMem() const;
-
-  bool IsVarMemAutoMalloc() const;
 
   Status MallocVarMem(const uint64_t var_size, const uint32_t device_id, void **dev_addr);
 
@@ -68,13 +64,11 @@ class DeployerVarManager {
   uint8_t *var_mem_base_ = nullptr;
   uint64_t var_mem_size_ = 0;
   bool share_var_mem_ = true;
-  bool is_var_auto_malloc_ = true;
   std::map<std::string, deployer::SharedContentDescription> shared_content_descs_;
   deployer::VarManagerInfo var_manager_info_;
   std::vector<rtMbufPtr_t> var_mbuf_vec_;
   std::map<uint64_t, void *> offset_and_var_map_;
   std::string base_path_;
-  std::map<std::string, deployer::FileConstantDesc> file_constant_descs_;
   std::string receiving_node_name_;
   std::unique_ptr<std::ostream> output_stream_;
   std::unique_ptr<BuiltinExecutorClient> executor_client_;

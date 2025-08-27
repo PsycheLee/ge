@@ -38,7 +38,7 @@ class HcclMemcpyPass : public GraphPass {
                                           const OutDataAnchorPtr &var_out_anchor,
                                           const InDataAnchorPtr &hccl_in_anchor) const;
 
-  Status MutableInputProcess(const ComputeGraphPtr &graph, const NodePtr node, int64_t origin_max_node_id) const;
+  Status MutableInputProcess(const ComputeGraphPtr &graph, const NodePtr node) const;
 
   bool NotAllowedModifyMem(const std::string& node_type) const;
 };

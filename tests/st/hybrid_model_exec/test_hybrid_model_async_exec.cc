@@ -1585,7 +1585,7 @@ TEST_F(StestHybridRt2Executor, run_graph_with_ref_variable_success) {
 
   auto var_manager = VarManager::Instance(hybrid_model.GetSessionId());
   ASSERT_EQ(var_manager->Init(0, hybrid_model.GetSessionId(), 0, 0), SUCCESS);
-  var_manager->SetVarMemAutoMalloc(false);
+  
   ge::ScopeGuard guarder([&var_manager]() { var_manager->FreeVarMemory(); });
 
   EXPECT_EQ(executor.Init(), SUCCESS);
@@ -1682,7 +1682,7 @@ TEST_F(StestHybridRt2Executor, run_graph_with_host_ref_variable_success) {
 
   auto var_manager = VarManager::Instance(hybrid_model.GetSessionId());
   ASSERT_EQ(var_manager->Init(0, hybrid_model.GetSessionId(), 0, 0), SUCCESS);
-  var_manager->SetVarMemAutoMalloc(false);
+  
   ge::ScopeGuard guarder([&var_manager]() { var_manager->FreeVarMemory(); });
 
   EXPECT_EQ(executor.Init(), SUCCESS);
@@ -1969,7 +1969,7 @@ TEST_F(StestHybridRt2Executor, run_graph_with_iterations_loop_success) {
 
   auto var_manager = VarManager::Instance(hybrid_model.GetSessionId());
   ASSERT_EQ(var_manager->Init(0, hybrid_model.GetSessionId(), 0, 0), SUCCESS);
-  var_manager->SetVarMemAutoMalloc(false);
+  
   ge::ScopeGuard guarder([&var_manager]() { var_manager->FreeVarMemory(); });
 
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
@@ -2077,7 +2077,7 @@ TEST_F(StestHybridRt2Executor, test_hybrid_v2_execute_with_rtStreamSync_timeout)
 
   auto var_manager = VarManager::Instance(hybrid_model.GetSessionId());
   ASSERT_EQ(var_manager->Init(0, hybrid_model.GetSessionId(), 0, 0), SUCCESS);
-  var_manager->SetVarMemAutoMalloc(false);
+  
   ge::ScopeGuard guarder([&var_manager]() { var_manager->FreeVarMemory(); });
 
   EXPECT_EQ(executor.Init(), SUCCESS);
@@ -2179,7 +2179,7 @@ TEST_F(StestHybridRt2Executor, run_graph_with_ref_fileconstant_success) {
   auto var_manager = VarManager::Instance(hybrid_model.GetSessionId());
   auto weight_manager = ExternalWeightManagerPool::Instance().GetManager(hybrid_model.GetSessionId());
   ASSERT_EQ(var_manager->Init(0, hybrid_model.GetSessionId(), 0, 0), SUCCESS);
-  var_manager->SetVarMemAutoMalloc(false);
+  
   ge::ScopeGuard guarder([&var_manager, &weight_manager]() {
     var_manager->FreeVarMemory();
     weight_manager->Finalize();

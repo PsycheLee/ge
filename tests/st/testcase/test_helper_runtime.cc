@@ -1461,8 +1461,6 @@ TEST_F(STEST_helper_runtime, test_var_manager_serial_deserial) {
   EXPECT_EQ(VarManager::Instance(1)->var_resource_->cur_var_tensor_desc_map_.size(), 1);
 
   EXPECT_EQ(VarManager::Instance(1)->var_resource_->IsVarExist(str, tensor_desc), true);
-  uintptr_t ptr = reinterpret_cast<uintptr_t>(VarManager::Instance(1)->GetVarMemoryBase(RT_MEMORY_HBM, 0));
-  EXPECT_EQ(ptr, 0);
   EXPECT_EQ(VarManager::Instance(1)->mem_resource_map_.size(), 1);
   auto resource_src = VarManager::Instance(1)->mem_resource_map_[RT_MEMORY_HBM];
   auto resource = VarManager::Instance(1)->mem_resource_map_[RT_MEMORY_HBM];
@@ -1484,8 +1482,6 @@ TEST_F(STEST_helper_runtime, test_var_manager_serial_deserial) {
   FileConstantUtils::SetFileConstantPath(file_const2, file_path1, offset, length);
   EXPECT_EQ(VarManager::Instance(1)->AssignVarMem("file_const2", file_const2, tensor_desc, RT_MEMORY_HBM), SUCCESS);
 
-  EXPECT_EQ(resource->total_size_, resource_src->total_size_);
-  EXPECT_NE(resource->total_size_, var_mem_max_size);
   FlowModelSender flow_model_sender;
   EXPECT_EQ(flow_model_sender.DeployDevCfg(0, DeviceDebugConfig::ConfigType::kConfigTypeEnd), SUCCESS);
 }
@@ -2277,7 +2273,6 @@ TEST_F(STEST_helper_runtime, TestProcessSharedConstant) {
   auto var_manager_info = info.mutable_multi_var_manager_info()->add_var_manager_info();
   var_manager_info->set_session_id(1);
   var_manager_info->set_use_max_mem_size(128);
-  var_manager_info->set_var_mem_auto_malloc(true);
   var_manager_info->set_var_mem_logic_base(0);
   context.ProcessMultiVarManager(info);
 
@@ -2286,7 +2281,6 @@ TEST_F(STEST_helper_runtime, TestProcessSharedConstant) {
   auto var_manager_info2 = info2.mutable_multi_var_manager_info()->add_var_manager_info();
   var_manager_info2->set_session_id(1);
   var_manager_info2->set_use_max_mem_size(128);
-  var_manager_info2->set_var_mem_auto_malloc(true);
   var_manager_info2->set_var_mem_logic_base(0);
   context.ProcessMultiVarManager(info2);
 

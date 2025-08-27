@@ -157,7 +157,8 @@ private:
 Status GenErrorInfos(CodePrinter &printer, const std::vector<SymbolCheckInfo> &symbol_check_infos) {
   for (const auto &iter : symbol_check_infos) {
     printer.AddLine(k2Space + "err_msgs.emplace_back(\"[" + iter.file + ":" + std::to_string(iter.line) +
-                    "] Check Symbol Check Expression: " + std::string(iter.expr.Serialize().get()) + " failed.\");");
+                    "] Check Symbol Check Expression: " + std::string(iter.expr.Serialize().get()) + 
+                    " Context Info: " + iter.dfx_info + " failed.\");");
   }
   return SUCCESS;
 }

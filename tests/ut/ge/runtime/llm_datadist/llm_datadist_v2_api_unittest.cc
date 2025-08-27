@@ -764,17 +764,38 @@ TEST_F(LlmDataDistUTest, TestPushWithRangeAndTensorNumV2) {
 
   // test invalid range and tensor num
   ext_param.tensor_num_per_layer = 2;
-  ext_param.src_layer_range = std::make_pair(0, 1);
-  ext_param.dst_layer_range = std::make_pair(0, 2);
-  EXPECT_EQ(llm_datadist_p.PushKvBlocks(src_cache,
+  ext_param.dst_layer_range = std::make_pair(0, 1);
+  ext_param.src_layer_range = std::make_pair(-2, 0);
+  EXPECT_NE(llm_datadist_p.PushKvBlocks(src_cache,
                                       dst_cache_index,
                                       {0U, 1U},
                                       {0U, 1U},
                                       ext_param), ge::SUCCESS);
-  EXPECT_EQ(llm_datadist_p.PushKvCache(src_cache, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+  EXPECT_NE(llm_datadist_p.PushKvCache(src_cache, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
 
+  // the range not same
+  ext_param.src_layer_range = std::make_pair(0, 1);
+  ext_param.dst_layer_range = std::make_pair(0, 3);
+  EXPECT_NE(llm_datadist_p.PushKvBlocks(src_cache,
+                                      dst_cache_index,
+                                      {0U, 1U},
+                                      {0U, 1U},
+                                      ext_param), ge::SUCCESS);
+  EXPECT_NE(llm_datadist_p.PushKvCache(src_cache, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+
+  // the src range over range
+  ext_param.src_layer_range = std::make_pair(4, 5);
   ext_param.dst_layer_range = std::make_pair(0, 1);
-  ext_param.src_layer_range = std::make_pair(-2, 0);
+  EXPECT_NE(llm_datadist_p.PushKvBlocks(src_cache,
+                                      dst_cache_index,
+                                      {0U, 1U},
+                                      {0U, 1U},
+                                      ext_param), ge::SUCCESS);
+  EXPECT_NE(llm_datadist_p.PushKvCache(src_cache, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+
+  // the dst range over range
+  ext_param.src_layer_range = std::make_pair(0, 1);
+  ext_param.dst_layer_range = std::make_pair(4, 5);
   EXPECT_NE(llm_datadist_p.PushKvBlocks(src_cache,
                                       dst_cache_index,
                                       {0U, 1U},

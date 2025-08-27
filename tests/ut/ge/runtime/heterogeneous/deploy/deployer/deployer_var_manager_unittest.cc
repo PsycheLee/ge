@@ -29,7 +29,6 @@ class DeployerVarManagerTest : public testing::Test {
 TEST_F(DeployerVarManagerTest, TestInitilizeFinalize) {
   DeployerVarManager deployer_var_manager;
   deployer::VarManagerInfo var_info;
-  var_info.set_var_mem_auto_malloc(false);
   var_info.set_use_max_mem_size(12800);
   var_info.set_session_id(1);
   ASSERT_EQ(deployer_var_manager.Initialize(var_info), SUCCESS);
@@ -45,7 +44,6 @@ TEST_F(DeployerVarManagerTest, TestInitilizeFinalize) {
 TEST_F(DeployerVarManagerTest, TestInitilizeFinalizeRemoteDevice) {
   DeployerVarManager deployer_var_manager;
   deployer::VarManagerInfo var_info;
-  var_info.set_var_mem_auto_malloc(false);
   var_info.set_use_max_mem_size(12800);
   var_info.set_session_id(1);
   ASSERT_EQ(deployer_var_manager.Initialize(var_info), SUCCESS);
@@ -63,7 +61,6 @@ TEST_F(DeployerVarManagerTest, TestInitilizeFinalizeRemoteDevice) {
 TEST_F(DeployerVarManagerTest, TestProcessVarManager) {
   DeployerVarManager deployer_var_manager;
   deployer::VarManagerInfo var_info;
-  var_info.set_var_mem_auto_malloc(false);
   var_info.set_use_max_mem_size(12800);
   var_info.set_session_id(1);
   ASSERT_EQ(deployer_var_manager.Initialize(var_info), SUCCESS);
@@ -76,7 +73,7 @@ TEST_F(DeployerVarManagerTest, TestProcessVarManager) {
   shared_content_desc.set_total_length(4);
   shared_content_desc.set_current_offset(0);
   std::string data = "data";
-  ASSERT_EQ(deployer_var_manager.ProcessSharedContent(shared_content_desc, &data, 4, 0, 0), PARAM_INVALID);
+  ASSERT_EQ(deployer_var_manager.ProcessSharedContent(shared_content_desc, &data, 4, 0, 0), SUCCESS);
 
   deployer_var_manager.Finalize();
   Configurations::GetInstance().information_.node_config.is_device_soc = true;

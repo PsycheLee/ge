@@ -105,10 +105,11 @@ ge::Status CacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_key, c
 ge::Status CacheEngine::TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
                                       const TransferBlockConfig &transfer_block_config) {
   if (transfer_cache_config.type == 0U) {
-    GE_CHK_BOOL_RET_STATUS(transfer_cache_config.dst_addrs.size() == kValidCacheSizePerLayer, ge::PARAM_INVALID,
+    GE_CHK_BOOL_RET_STATUS(transfer_cache_config.dst_addrs.size() == transfer_cache_config.tensor_num_per_layer,
+                           ge::PARAM_INVALID,
                            "[cache_id:%ld][Transfer] failed, addr size is not valid:%zu, expected:%zu.",
                            transfer_cache_config.src_cache_id, transfer_cache_config.dst_addrs.size(),
-                           kValidCacheSizePerLayer);
+                           transfer_cache_config.tensor_num_per_layer);
   }
   GE_CHK_BOOL_RET_STATUS(transfer_block_config.src_blocks.size() == transfer_block_config.dst_blocks.size(),
                          ge::LLM_PARAM_INVALID, "Param src_blocks and dst_blocks size should be same.");
@@ -125,6 +126,15 @@ ge::Status CacheEngine::TransferCache(uint64_t task_id, const TransferCacheConfi
                            ge::LLM_PARAM_INVALID,
                            "[cache_id:%ld][Transfer] failed, tensor_num_per_layer (%lu) out of range [1, %u]",
                            transfer_cache_config.src_cache_id, transfer_cache_config.tensor_num_per_layer, it->second.num_tensors);
+
+    uint64_t max_layer_index = it->second.num_tensors >= transfer_cache_config.tensor_num_per_layer ?
+                               it->second.num_tensors / transfer_cache_config.tensor_num_per_layer : 1;
+    GE_CHK_BOOL_RET_STATUS(transfer_cache_config.layer_index < max_layer_index, ge::LLM_PARAM_INVALID,
+                           "[cache_id:%ld][Transfer], the layer_index [%zu] must be of range [0, %lu).",
+                           transfer_cache_config.src_cache_id, transfer_cache_config.layer_index, max_layer_index);
+    GE_CHK_BOOL_RET_STATUS(transfer_cache_config.dst_layer_index < max_layer_index, ge::LLM_PARAM_INVALID,
+                           "[cache_id:%ld][Transfer], the dst_layer_index [%zu] must be of range [0, %lu).",
+                           transfer_cache_config.src_cache_id, transfer_cache_config.dst_layer_index, max_layer_index);
   }
   GELOGI("[Transfer] task id:%lu", task_id);
   const auto ret = llm_flow_service_->TransferCache(transfer_cache_config, transfer_block_config);

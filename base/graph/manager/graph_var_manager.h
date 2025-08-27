@@ -251,7 +251,6 @@ class MemResource {
   MemResource &operator=(MemResource const &) & = delete;
 
  protected:
-  uint64_t total_size_ = 0U;
   uint64_t var_mem_size_ = 0U;
   uint64_t const_place_holder_mem_size_ = 0U;
 };
@@ -320,9 +319,6 @@ class VarManager {
   Status RenewCurVarDesc(const std::string &var_name, OpDescPtr op_desc);
 
   Status RenewCurVarDesc(const std::string &var_name, const GeTensorDesc &tensor_desc);
-
-  Status MallocVarMemory(const uint64_t memory_size = kMemoryVarManagerMallocSize,
-                         const uint32_t device_id = kDefaultDeviceId);
 
   Status InitExpandableMemoryAllocator(ExpandableMemoryAllocatorPtr var_memory_allocator);
 
@@ -460,8 +456,6 @@ class VarManager {
 
   rtMemType_t GetVarMemType(const int64_t offset);
 
-  uint8_t *GetVarMemoryBase(const rtMemType_t memory_type, const uint32_t device_id = kDefaultDeviceId);
-
   uint8_t *GetVarMemoryAddr(const uint8_t *const logic_addr, const rtMemType_t memory_type,
                             const uint32_t device_id = kDefaultDeviceId);
 
@@ -491,8 +485,7 @@ class VarManager {
   Status VarManagerToDeserial(const uint64_t session_id, const deployer::VarManagerInfo &info);
 
   void UpdateMemoryConfig(const size_t graph_mem_max_size, const size_t var_mem_max_size,
-                          const size_t var_mem_logic_base, const size_t use_max_mem_size,
-                          const bool var_mem_auto_malloc);
+                          const size_t var_mem_logic_base, const size_t use_max_mem_size);
 
   void SetBatchVariablesKeyName(const std::string &batch_var_name, const std::string &key_name);
 
@@ -501,12 +494,6 @@ class VarManager {
   bool HasMemoryManager() const;
 
   bool IsVarResourceInited() const { return (var_resource_ != nullptr); }
-
-  void SetVarMemAutoMalloc(const bool is_set_flag) {
-    var_mem_auto_malloc_ = is_set_flag;
-  }
-
-  bool IsVarMemAutoMalloc() const { return var_mem_auto_malloc_; }
 
   int64_t GetVarMallocMemSize() const { return var_malloc_mem_size_; }
 
@@ -517,7 +504,6 @@ class VarManager {
  private:
   std::shared_ptr<MemResource> GetOrCreateMemoryResourceByType(rtMemType_t memory_type);
   int64_t var_malloc_mem_size_ = 0L;
-  bool var_mem_auto_malloc_ = true;
   SessionVersion version_ = SessionVersion::OTHER_VERSION;
   uint64_t session_id_;
   uint32_t device_id_ = kDefaultDeviceId;
