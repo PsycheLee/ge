@@ -27,6 +27,7 @@
 
 namespace ge {
 constexpr int AUTOFUSE_FLAGS_ENV_VALUES = 2;
+constexpr int AUTOFUSE_DFX_FLAGS_ENV_VALUES = 2;
 inline bool ReadBoolEnv(const char *env_name, const bool default_value) {
   const char *env_value = std::getenv(env_name);
   if (env_value == nullptr) {
@@ -55,6 +56,22 @@ inline void ReadAutoFuseEnv(std::unordered_map<std::string, std::string> &all_fl
   for (const auto &part : flag_parts) {
     auto kv = Split(part, '=');
     if (kv.size() == AUTOFUSE_FLAGS_ENV_VALUES) {
+      all_flags[kv[0]] = kv[1];
+    }
+  }
+  return;
+}
+
+inline void ReadAutoFuseDfxEnv(std::unordered_map<std::string, std::string> &all_flags) {
+  const char_t *autofuse_dfx_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_AUTOFUSE_DFX_FLAGS, autofuse_dfx_env);
+  if ((autofuse_dfx_env == nullptr) || (strlen(autofuse_dfx_env) == 0U)) {
+    return;
+  }
+  auto flag_parts = Split(autofuse_dfx_env, ';');
+  for (const auto &part : flag_parts) {
+    auto kv = Split(part, '=');
+    if (kv.size() == AUTOFUSE_DFX_FLAGS_ENV_VALUES) {
       all_flags[kv[0]] = kv[1];
     }
   }
@@ -136,6 +153,7 @@ class AutoFuseConfig {
     bool experimental_lowering_slice{false};
     bool experimental_lowering_transpose{false};
     bool experimental_lowering_gather{false};
+    bool experimental_disable_lifting{false};
   };
 
  public:
@@ -166,6 +184,7 @@ class AutoFuseConfig {
  private:
   AutoFuseConfig() {
     (void)UpdateAutoFuseConfigByEnv();
+    (void)UpdateAutoFuseDfxConfigByEnv();
   }
   static AutoFuseConfig &Instance();
 
@@ -232,6 +251,13 @@ class AutoFuseConfig {
     return;
   }
 
+  void UpdateAutoFuseDfxConfigByEnv() {
+    std::unordered_map<std::string, std::string> all_flags;
+    (void)ReadAutoFuseDfxEnv(all_flags);
+    bool disable_lifting = all_flags.find("--disable_lifting") != all_flags.end();
+    this->lowering_strategy_config_.experimental_disable_lifting = disable_lifting;
+    return;
+  }
   LoweringStrategyConfig lowering_strategy_config_;
   FusionStrategySolverConfig fusion_strategy_solver_;
 };

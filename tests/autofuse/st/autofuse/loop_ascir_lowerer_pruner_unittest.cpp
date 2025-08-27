@@ -743,4 +743,29 @@ ununsed nodes: []
 )");
   delete counter;
 }
+
+TEST_F(LoopAscIrLowerPrunerUT, SimpleSkipLifting) {
+  AutoFuseConfig::MutableLoweringConfig().experimental_disable_lifting = true;
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(x);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(x, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+ununsed nodes: []
+)");
+  AutoFuseConfig::MutableLoweringConfig().experimental_disable_lifting = false;
+}
 }  // namespace ge
