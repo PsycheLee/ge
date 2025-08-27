@@ -123,13 +123,16 @@ TEST(CodegenKernel, StoreRegApiCall_TwoStoreOneOutput) {
 
   std::string result;
   call_0.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, std::string{"DataCopyPadExtend(local_1[0 + 0], local_0, 1, 1, 16 - 1, 0);\n"});
+  EXPECT_EQ(result,
+            std::string{
+                "DataCopyPadExtend<float, AscendC::PaddingMode::Normal>(local_1[0 + 0], local_0, 1, 1, 16 - 1, 0);\n"});
 
   codegen::StoreRegApiCall call_1("Store");
   EXPECT_EQ(call_1.Init(store_1), 0);
   call_1.inputs.push_back(&x1);
   call_1.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, std::string{"DataCopyPadExtend(local_1[0 + 1], local_0, z0_t_size, 1, 16 - 1, 0);\n"});
+  EXPECT_EQ(result, std::string{"DataCopyPadExtend<float, AscendC::PaddingMode::Normal>(local_1[0 + 1], local_0, "
+                                "z0_t_size, 1, 16 - 1, 0);\n"});
 }
 
 TEST(CodegenKernel, StoreRegApiCall_NeetMte3SyncMte2) {
@@ -234,12 +237,14 @@ TEST(CodegenKernel, StoreRegApiCall_NeetMte3SyncMte2) {
   EXPECT_EQ(call_1.Init(store), 0);
   call_1.inputs.push_back(&x1);
   call_1.Generate(kernel.tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, std::string{"DataCopyPadExtend(local_1[0 + 0], local_0, 1, 1, 16 - 1, 0);\n"
-                                "auto local_0_e_mte3_2_mte2_t_0 = tpipe.AllocEventID<HardEvent::MTE3_MTE2>();\n"
-                                "TQueSync<PIPE_MTE3, PIPE_MTE2> local_0_s_mte3_2_mte2_t_0;\n"
-                                "local_0_s_mte3_2_mte2_t_0.SetFlag(local_0_e_mte3_2_mte2_t_0);\n"
-                                "local_0_s_mte3_2_mte2_t_0.WaitFlag(local_0_e_mte3_2_mte2_t_0);\n"
-                                "tpipe.ReleaseEventID<HardEvent::MTE3_MTE2>(local_0_e_mte3_2_mte2_t_0);\n"});
+  EXPECT_EQ(
+      result,
+      std::string{"DataCopyPadExtend<float, AscendC::PaddingMode::Normal>(local_1[0 + 0], local_0, 1, 1, 16 - 1, 0);\n"
+                  "auto local_0_e_mte3_2_mte2_t_0 = tpipe.AllocEventID<HardEvent::MTE3_MTE2>();\n"
+                  "TQueSync<PIPE_MTE3, PIPE_MTE2> local_0_s_mte3_2_mte2_t_0;\n"
+                  "local_0_s_mte3_2_mte2_t_0.SetFlag(local_0_e_mte3_2_mte2_t_0);\n"
+                  "local_0_s_mte3_2_mte2_t_0.WaitFlag(local_0_e_mte3_2_mte2_t_0);\n"
+                  "tpipe.ReleaseEventID<HardEvent::MTE3_MTE2>(local_0_e_mte3_2_mte2_t_0);\n"});
 }
 
 TEST(CodegenKernel, StoreRegApiCall_ThreeDimStore) {
@@ -330,7 +335,7 @@ TEST(CodegenKernel, StoreRegApiCall_ThreeDimStore) {
   EXPECT_EQ(
       result,
       std::string{
-          "DataCopyPadExtend(local_1[0 + 0], local_0[0], 4, 2, 2 - 2, 2, "
+          "DataCopyPadExtend<float, AscendC::PaddingMode::Compact>(local_1[0 + 0], local_0[0], 4, 2, 2 - 2, 2, "
           "{static_cast<uint32_t>(8), static_cast<uint32_t>(1), static_cast<uint64_t>(8 * 4), static_cast<uint64_t>(24 "
           "* 2), static_cast<uint64_t>(0 * 4), static_cast<uint64_t>(0 * 2)});\n"});
 }
@@ -432,7 +437,8 @@ TEST(CodegenKernel, StoreRegApiCall_FiveDimStore) {
   std::string result;
   call_0.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result,
-            std::string{"for(int outer_for_0 = 0; outer_for_0 < 8; outer_for_0++) {\nDataCopyPadExtend(local_1[0 + 0 + "
+            std::string{"for(int outer_for_0 = 0; outer_for_0 < 8; outer_for_0++) {\nDataCopyPadExtend<float, "
+                        "AscendC::PaddingMode::Compact>(local_1[0 + 0 + "
                         "outer_for_0 * 160], local_0[outer_for_0 * 32], 2, 2, 2 - 2, 2, {static_cast<uint32_t>(2), "
                         "static_cast<uint32_t>(4), static_cast<uint64_t>(4 * 4), static_cast<uint64_t>(12 * 2), "
                         "static_cast<uint64_t>(8 * 4), "

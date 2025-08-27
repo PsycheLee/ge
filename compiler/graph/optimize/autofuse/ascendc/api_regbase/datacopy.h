@@ -12,7 +12,7 @@
 
 #include "kernel_operator.h"
 
-template <typename T>
+template <typename T, AscendC::PaddingMode mode = PaddingMode::Normal>
 inline __aicore__ void DataCopyPadExtend(const AscendC::LocalTensor<T> &dst, const AscendC::GlobalTensor<T> &src,
                                          uint32_t block_count, uint32_t block_len, uint32_t src_stride,
                                          uint32_t dst_stride) {
@@ -24,13 +24,13 @@ inline __aicore__ void DataCopyPadExtend(const AscendC::LocalTensor<T> &dst, con
   param.dstStride = dst_stride / align_num;
 
   AscendC::DataCopyPadExtParams<T> pad_params = {true, 0, 0, 0};
-  AscendC::DataCopyPad(dst, src, param, pad_params);
+  AscendC::DataCopyPad<T, mode>(dst, src, param, pad_params);
 }
 
-template <typename T>
+template <typename T, AscendC::PaddingMode mode = PaddingMode::Normal>
 inline __aicore__ void DataCopyPadExtend(const AscendC::LocalTensor<T> &dst, const AscendC::GlobalTensor<T> &src,
                                          uint32_t block_count, uint32_t block_len, uint32_t src_stride,
-                                         uint32_t dst_stride, const LoopModeParams &loop_params) {
+                                         uint32_t dst_stride, const AscendC::LoopModeParams &loop_params) {
   uint32_t align_num = ONE_BLK_SIZE / sizeof(T);
   AscendC::DataCopyExtParams param;
   param.blockCount = block_count;
@@ -39,28 +39,12 @@ inline __aicore__ void DataCopyPadExtend(const AscendC::LocalTensor<T> &dst, con
   param.dstStride = dst_stride / align_num;
 
   AscendC::DataCopyPadExtParams<T> pad_params = {true, 0, 0, 0};
-  SetLoopModePara(loop_params, DataCopyMVType::OUT_TO_UB);
-  AscendC::DataCopyPad(dst, src, param, pad_params);
-  ResetLoopModePara(DataCopyMVType::OUT_TO_UB); 
+  AscendC::SetLoopModePara(loop_params, DataCopyMVType::OUT_TO_UB);
+  AscendC::DataCopyPad<T, mode>(dst, src, param, pad_params);
+  AscendC::ResetLoopModePara(DataCopyMVType::OUT_TO_UB);
 }
 
-template <typename T>
-inline __aicore__ void DataCopyPadExtend(const AscendC::GlobalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
-                                         uint32_t block_count, uint32_t block_len, uint32_t src_stride,
-                                         uint32_t dst_stride, const LoopModeParams &loop_params) {
-  uint32_t align_num = ONE_BLK_SIZE / sizeof(T);
-  AscendC::DataCopyExtParams param;
-  param.blockCount = block_count;
-  param.blockLen = block_len * sizeof(T);
-  param.srcStride = src_stride / align_num;
-  param.dstStride = dst_stride * sizeof(T);
-
-  SetLoopModePara(loop_params, DataCopyMVType::UB_TO_OUT);
-  AscendC::DataCopyPad(dst, src, param);
-  ResetLoopModePara(DataCopyMVType::UB_TO_OUT); 
-}
-
-template <typename T>
+template <typename T, AscendC::PaddingMode mode = PaddingMode::Normal>
 inline __aicore__ void DataCopyPadExtend(const AscendC::GlobalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
                                          uint32_t block_count, uint32_t block_len, uint32_t src_stride,
                                          uint32_t dst_stride) {
@@ -71,7 +55,23 @@ inline __aicore__ void DataCopyPadExtend(const AscendC::GlobalTensor<T> &dst, co
   param.srcStride = src_stride / align_num;
   param.dstStride = dst_stride * sizeof(T);
 
-  AscendC::DataCopyPad(dst, src, param);
+  AscendC::DataCopyPad<T, mode>(dst, src, param);
+}
+
+template <typename T, AscendC::PaddingMode mode = PaddingMode::Normal>
+inline __aicore__ void DataCopyPadExtend(const AscendC::GlobalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
+                                         uint32_t block_count, uint32_t block_len, uint32_t src_stride,
+                                         uint32_t dst_stride, const AscendC::LoopModeParams &loop_params) {
+  uint32_t align_num = ONE_BLK_SIZE / sizeof(T);
+  AscendC::DataCopyExtParams param;
+  param.blockCount = block_count;
+  param.blockLen = block_len * sizeof(T);
+  param.srcStride = src_stride / align_num;
+  param.dstStride = dst_stride * sizeof(T);
+
+  AscendC::SetLoopModePara(loop_params, DataCopyMVType::UB_TO_OUT);
+  AscendC::DataCopyPad<T, mode>(dst, src, param);
+  AscendC::ResetLoopModePara(DataCopyMVType::UB_TO_OUT);
 }
 
 template <typename T>
