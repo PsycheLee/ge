@@ -823,17 +823,19 @@ Status GeGenerator::CheckForSingleOp(const OpDescPtr &op_desc, const std::vector
                                      const std::vector<GeTensor> &outputs) {
   GE_CHECK_NOTNULL_EXEC(op_desc, return PARAM_INVALID);
   if (!inputs.empty() && (inputs.size() != op_desc->GetAllInputsSize())) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E14001", {"opname", "optype", "value", "reason"},
-        {op_desc->GetName(), op_desc->GetType(), "inputs size" + FmtToStr(op_desc->GetAllInputsSize()),
-        "tensor size is " + FmtToStr(inputs.size())});
+    REPORT_PREDEFINED_ERR_MSG("E14001", std::vector<const char *>({"opname", "optype", "value", "reason"}),
+        std::vector<const char *>({op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+        ("inputs size" + FmtToStr(op_desc->GetAllInputsSize())).c_str(),
+        ("tensor size is " + FmtToStr(inputs.size())).c_str()}));
     GELOGE(PARAM_INVALID, "[Check][Param] Tensor size: %zu, op:%s(%s) Inputs size: %zu, not equal",
            inputs.size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), op_desc->GetAllInputsSize());
     return PARAM_INVALID;
   }
   if (!outputs.empty() && (outputs.size() != op_desc->GetOutputsSize())) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E14001", {"opname", "optype", "value", "reason"},
-        {op_desc->GetName(), op_desc->GetType(), "outputs size" + FmtToStr(op_desc->GetOutputsSize()),
-        "tensor size is " + FmtToStr(outputs.size())});
+    REPORT_PREDEFINED_ERR_MSG("E14001", std::vector<const char *>({"opname", "optype", "value", "reason"}),
+        std::vector<const char *>({op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+        ("outputs size" + FmtToStr(op_desc->GetOutputsSize())).c_str(),
+        ("tensor size is " + FmtToStr(outputs.size())).c_str()}));
     GELOGE(PARAM_INVALID, "[Check][Param] Tensor size: %zu, op:%s(%s) Outputs size: %zu, not equal",
            outputs.size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), op_desc->GetOutputsSize());
     return PARAM_INVALID;
@@ -1382,9 +1384,10 @@ Status GeGenerator::CheckEngineTypeSupport(const NodePtr &node, OpEngineType eng
     op_engine_name = iter->second;
     GELOGI("CheckEngineType: engine type: %d", static_cast<int32_t>(engine_type));
   } else {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E14001", {"opname", "optype", "value", "reason"},
-        {op_desc->GetName(), op_desc->GetType(), "engine type", "it only support default/AIcoreEngine/VectorEngine"});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E14001", std::vector<const char *>({"opname", "optype", "value", "reason"}),
+        std::vector<const char *>({op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+        "engine type", "it only support default/AIcoreEngine/VectorEngine"}));
     GELOGE(FAILED,
            "[Check][Param] value:%d not support, "
            "only support default/AIcoreEngine/VectorEngine now",
@@ -1407,9 +1410,9 @@ Status GeGenerator::CheckEngineTypeSupport(const NodePtr &node, OpEngineType eng
   auto &ops_kernel_manager = instance_ptr->OpsKernelManagerObj();
   const auto &op_infos = ops_kernel_manager.GetOpsKernelInfo(op_desc->GetType());
   if (op_infos.empty()) {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E14001", {"opname", "optype", "value", "reason"},
-        {op_desc->GetName(), op_desc->GetType(), "optype", "it can not find"});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E14001", std::vector<const char *>({"opname", "optype", "value", "reason"}),
+        std::vector<const char *>({op_desc->GetName().c_str(), op_desc->GetType().c_str(), "optype", "it can not find"}));
     GELOGE(FAILED, "[Get][OpInfo] by op type %s failed.", op_desc->GetType().c_str());
     return FAILED;
   }
@@ -1421,9 +1424,10 @@ Status GeGenerator::CheckEngineTypeSupport(const NodePtr &node, OpEngineType eng
     }
   }
   if (kernel_name.empty()) {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E14001", {"opname", "optype", "value", "reason"},
-        {op_desc->GetName(), op_desc->GetType(), "engine name" + FmtToStr(op_engine_name), "it can not find"});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E14001", std::vector<const char *>({"opname", "optype", "value", "reason"}),
+        std::vector<const char *>({op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+        ("engine name" + FmtToStr(op_engine_name)).c_str(), "it can not find"}));
     GELOGE(FAILED, "[Check][Param] Can not find ops kernel, engine name:%s. op:%s(%s)", op_engine_name.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
@@ -1439,15 +1443,17 @@ Status GeGenerator::CheckEngineTypeSupport(const NodePtr &node, OpEngineType eng
              op_engine_name.c_str(), op_desc->GetName().c_str());
       return SUCCESS;
     } else {
-      ErrorManager::GetInstance().ATCReportErrMessage("EZ3002", {"optype", "opskernel", "reason"},
-                                                      {op_desc->GetType(), kernel_name, unsupported_reason});
+      REPORT_PREDEFINED_ERR_MSG(
+          "EZ3002", std::vector<const char *>({"optype", "opskernel", "reason"}),
+          std::vector<const char *>({op_desc->GetType().c_str(), kernel_name.c_str(), unsupported_reason.c_str()}));
       GELOGE(FAILED, "[Call][CheckSupported] failed, Op type %s of ops kernel %s is unsupported, reason:%s",
              op_desc->GetType().c_str(), kernel_name.c_str(), unsupported_reason.c_str());
       return FAILED;
     }
   } else {
-    ErrorManager::GetInstance().ATCReportErrMessage("EZ3003", {"opname", "optype"},
-                                                    {op_desc->GetName(), op_desc->GetType()});
+    REPORT_PREDEFINED_ERR_MSG(
+        "EZ3003", std::vector<const char *>({"opname", "optype"}),
+        std::vector<const char *>({op_desc->GetName().c_str(), op_desc->GetType().c_str()}));
     GELOGE(FAILED,
            "[Check][Param] Can not find any supported ops kernel info store by kernel_name %s,"
            "op type is %s, op name is %s",

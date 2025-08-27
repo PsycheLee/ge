@@ -24,6 +24,7 @@
 #include "omg/parser/parser_factory.h"
 #include "onnx_op_parser.h"
 #include "onnx_util.h"
+#include "base/err_msg.h"
 #include "parser/common/op_parser_factory.h"
 #include "parser/common/acl_graph_parser_util.h"
 #include "parser/common/model_saver.h"
@@ -437,8 +438,8 @@ Status OnnxModelParser::ConstructOriType(const ge::onnx::NodeProto *node_proto, 
     } else {
       GELOGE(PARAM_INVALID, "[Check][Param]The size of domain_version[%zu] should be equal to one.",
              domain_version_size);
-      ErrorManager::GetInstance().ATCReportErrMessage("E16005", {"domain_version_size"},
-                                                      {to_string(domain_version_size)});
+      REPORT_PREDEFINED_ERR_MSG("E16005", std::vector<const char *>({"domain_version_size"}),
+                                std::vector<const char *>({to_string(domain_version_size).c_str()}));
       return PARAM_INVALID;
     }
   }
@@ -470,7 +471,8 @@ Status OnnxModelParser::AdapterOpType(const ge::onnx::NodeProto *node_proto, std
   }
 
   if (!domi::OpRegistry::Instance()->GetOmTypeByOriOpType(ori_type, op_type)) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E16002", {"optype"}, {ori_type});
+    REPORT_PREDEFINED_ERR_MSG("E16002", std::vector<const char *>({"optype"}),
+                              std::vector<const char *>({ori_type.c_str()}));
     GELOGE(PARAM_INVALID, "[Get][OmType] according ori_type : %s failed.", ori_type.c_str());
     return PARAM_INVALID;
   }
@@ -622,7 +624,8 @@ Status OnnxModelParser::ParseOpParam(const ge::onnx::NodeProto *node_proto, ge::
   }
 
   if (status != SUCCESS) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E11010", {"opname", "optype"}, {node_proto->name(), op_type});
+    REPORT_PREDEFINED_ERR_MSG("E11010", std::vector<const char *>({"opname", "optype"}),
+                              std::vector<const char *>({node_proto->name().c_str(), op_type.c_str()}));
     GELOGE(status, "[Parse][Params] for op [%s] fail, optype [%s]", node_proto->name().c_str(), op_type.c_str());
     return status;
   }
@@ -890,7 +893,7 @@ Status OnnxModelParser::AdaptAndFindAllOnnxGraph(
 
 Status OnnxModelParser::ModelParseToGraph(const ge::onnx::ModelProto &onnx_model, ge::Graph &root_graph) {
   if (!onnx_model.has_graph()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E16004");
+    REPORT_PREDEFINED_ERR_MSG("E16004", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(PARAM_INVALID, "Onnx model do not has graph.");
     return FAILED;
   }

@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 
 #include "parser/caffe/caffe_op_parser.h"
+
+#include "base/err_msg.h"
+
 #include <memory>
 #include "parser/common/op_parser_factory.h"
 #include "common/util/error_manager/error_manager.h"
@@ -89,9 +92,9 @@ Status CaffeOpParser::CheckSizeInvalid(const string &lay_name, const int32_t blo
   if (blob_size == size) {
     return SUCCESS;
   }
-  ErrorManager::GetInstance().ATCReportErrMessage("E11033", {"opname", "blobsize", "reason"},
-                                                  {lay_name, std::to_string(blob_size),
-                                                  "it does not match shape size[" + std::to_string(size) + "]"});
+  REPORT_PREDEFINED_ERR_MSG("E11033", std::vector<const char *>({"opname", "blobsize", "reason"}),
+                            std::vector<const char *>({lay_name.c_str(), std::to_string(blob_size).c_str(),
+                                                      ("it does not match shape size[" + std::to_string(size) + "]").c_str()}));
   GELOGE(FAILED, "[Check][Param]Convert weight fail, Blob size does not match shape size, "
          "shape size:%d, blob size:%d, layer name:%s", size, blob_size, lay_name.c_str());
   return FAILED;

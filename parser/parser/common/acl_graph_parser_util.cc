@@ -33,6 +33,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "parser/common/op_registration_tbe.h"
 #include "tbe_plugin_loader.h"
+#include "base/err_msg.h"
 #include "mmpa/mmpa_api.h"
 #include "register/opp_so_manager.h"
 #include "register/op_lib_register_impl.h"
@@ -150,7 +151,8 @@ static bool CheckInputTrueOrFalse(const std::string &s, const std::string &atc_p
   if ((s == "true") || (s == "false")) {
     return true;
   } else {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10005", {"parameter", "value"}, {atc_param, s});
+    REPORT_PREDEFINED_ERR_MSG("E10005", std::vector<const char *>({"parameter", "value"}),
+                              std::vector<const char *>({atc_param.c_str(), s.c_str()}));
     GELOGE(PARAM_INVALID, "[Check][Param] Input parameter[%s]'s value[%s] must be true or false.",
            atc_param.c_str(), s.c_str());
     return false;
@@ -164,8 +166,9 @@ static Status CheckOutNode(ge::OpDescPtr op_desc, int32_t index) {
            "than node output size:%d and can not be negative!", op_desc->GetName().c_str(), index, out_size);
     std::string fail_reason = "output index:" + to_string(index) +
                               " must be smaller than output size:" + to_string(out_size) + " and can not be negative";
-    ErrorManager::GetInstance().ATCReportErrMessage("E10003", {"parameter", "value", "reason"},
-                                                    {"out_nodes", op_desc->GetName(), fail_reason});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10003", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({"out_nodes", op_desc->GetName().c_str(), fail_reason.c_str()}));
     return domi::FAILED;
   }
   return domi::SUCCESS;
@@ -286,9 +289,10 @@ domi::Status AclGraphParserUtil::ParseAclOutputNodes(const string &out_nodes) co
             ge::GetParserContext().user_out_tensors.push_back(node);
             continue;
           }
-          ErrorManager::GetInstance().ATCReportErrMessage(
-              "E10001", {"parameter", "value", "reason"},
-              {"out_nodes", node, "the correct format is \"node_name1:0; node_name1:1; node_name2:0\""});
+          REPORT_PREDEFINED_ERR_MSG(
+              "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+              std::vector<const char *>({"out_nodes", node.c_str(),
+                                        "the correct format is \"node_name1:0; node_name1:1; node_name2:0\""}));
           GELOGE(PARAM_INVALID, "[Check][Param] The input format of out_nodes is invalid, the correct format is "
                  "\"node_name1:0; node_name1:1; node_name2:0\", while the actual input is %s.",
                  node.c_str());
@@ -300,8 +304,9 @@ domi::Status AclGraphParserUtil::ParseAclOutputNodes(const string &out_nodes) co
         }
         // stoi: The method may throw an exception: invalid_argument/out_of_range
         if (!CheckDigitStr(key_value_v[1])) {
-          ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                          {"out_nodes", out_nodes, "is not positive integer"});
+          REPORT_PREDEFINED_ERR_MSG(
+              "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+              std::vector<const char *>({"out_nodes", out_nodes.c_str(), "is not positive integer"}));
           GELOGE(PARAM_INVALID, "[Check][Param] This str:%s must be digit string, while the actual input is %s",
                  key_value_v[1].c_str(), out_nodes.c_str());
           return PARAM_INVALID;
@@ -320,8 +325,9 @@ domi::Status AclGraphParserUtil::ParseAclOutputNodes(const string &out_nodes) co
         ge::GetParserContext().user_out_nodes.emplace_back(key_value_v[0], index);
       }
       if (set_output_mode == kSetOutputModeMixed) {
-        ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                        {"--out_nodes", out_nodes, "is not all index or top_name"});
+        REPORT_PREDEFINED_ERR_MSG(
+            "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+            std::vector<const char *>({"--out_nodes", out_nodes.c_str(), "is not all index or top_name"}));
         GELOGE(PARAM_INVALID, "[Parse][Param]This out_nodes str must be all index or tensor_name, "
                               "while the actual input is %s", out_nodes.c_str());
         return PARAM_INVALID;
@@ -329,11 +335,13 @@ domi::Status AclGraphParserUtil::ParseAclOutputNodes(const string &out_nodes) co
     }
   } catch (std::invalid_argument &) {
     GELOGE(PARAM_INVALID, "[Check][Param] Invalid of out_nodes: %s ", out_nodes.c_str());
-    ErrorManager::GetInstance().ATCReportErrMessage("E10014", {"parameter", "value"}, {"out_nodes", out_nodes});
+    REPORT_PREDEFINED_ERR_MSG("E10014", std::vector<const char *>({"parameter", "value"}),
+                              std::vector<const char *>({"out_nodes", out_nodes.c_str()}));
     return PARAM_INVALID;
   } catch (std::out_of_range &) {
     GELOGE(PARAM_INVALID, "[Check][Param] Invalid of out_nodes: %s ", out_nodes.c_str());
-    ErrorManager::GetInstance().ATCReportErrMessage("E10013", {"parameter", "value"}, {"out_nodes", out_nodes});
+    REPORT_PREDEFINED_ERR_MSG("E10013", std::vector<const char *>({"parameter", "value"}),
+                              std::vector<const char *>({"out_nodes", out_nodes.c_str()}));
     return PARAM_INVALID;
   }
   return SUCCESS;
@@ -407,8 +415,8 @@ domi::Status AclGraphParserUtil::ParseAclInputFp16Nodes(const ComputeGraphPtr &g
   for (size_t i = 0; i < input_fp16_nodes_vec.size(); ++i) {
     ge::NodePtr node = graph->FindNode(input_fp16_nodes_vec[i]);
     if (node == nullptr) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
-                                                      {"input_fp16_nodes", input_fp16_nodes_vec[i]});
+      REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"input_fp16_nodes", input_fp16_nodes_vec[i].c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param] Input parameter[input_fp16_nodes]'s opname[%s] does not exist in model",
              input_fp16_nodes_vec[i].c_str());
       return PARAM_INVALID;
@@ -416,8 +424,8 @@ domi::Status AclGraphParserUtil::ParseAclInputFp16Nodes(const ComputeGraphPtr &g
     auto op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
     if (op_desc->GetType() != ge::parser::DATA) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10017", {"parameter", "opname"},
-                                                      {"input_fp16_nodes", input_fp16_nodes_vec[i]});
+      REPORT_PREDEFINED_ERR_MSG("E10017", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"input_fp16_nodes", input_fp16_nodes_vec[i].c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param] Input parameter[input_fp16_nodes]'s opname[%s] is not a input opname",
              input_fp16_nodes_vec[i].c_str());
       return PARAM_INVALID;
@@ -562,8 +570,8 @@ domi::Status AclGraphParserUtil::SetOutputNodeInfo(ge::Graph &graph,
   for (uint32_t i = 0; i < user_out_nodes.size(); ++i) {
     ge::NodePtr out_node = compute_graph->FindNode(user_out_nodes[i].first);
     if (out_node == nullptr) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
-                                                      {"out_nodes", user_out_nodes[i].first});
+      REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"out_nodes", user_out_nodes[i].first.c_str()}));
       GELOGE(domi::FAILED, "[Check][Param] Can not find out_nodes(%d) (%s) in graph.",
              i, user_out_nodes[i].first.c_str());
       return domi::FAILED;
@@ -608,8 +616,8 @@ domi::Status AclGraphParserUtil::CheckOptions(const std::map<AscendString, Ascen
   for (auto &ele : parser_params) {
     const char *key_ascend = ele.first.GetString();
     if (key_ascend == nullptr) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
-                                                      {"parser_params", "null AscendString"});
+      REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"parser_params", "null AscendString"}));
       GELOGE(PARAM_INVALID, "[Check][Param] Input options key is null, Please check!");
       return PARAM_INVALID;
     }
@@ -617,7 +625,8 @@ domi::Status AclGraphParserUtil::CheckOptions(const std::map<AscendString, Ascen
     string key_str = key_ascend;
     std::set<std::string>::const_iterator it = ge::ir_option::ir_parser_suppported_options.find(key_str);
     if (it == ge::ir_option::ir_parser_suppported_options.cend()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"}, {"parser_params", key_str});
+      REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"parser_params", key_str.c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param] Input options include unsupported option(%s).Please check!", key_ascend);
       return PARAM_INVALID;
     }
@@ -725,15 +734,15 @@ domi::Status AclGraphParserUtil::ParseAclInputShape(const string &input_shape) c
   for (const auto &shape : shape_vec) {
     std::vector<std::string> shape_pair_vec = SplitInputShape(shape);
     if (shape_pair_vec.size() != kInputShapePairSize) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10002", {"shape", "reason", "sample"},
-                                                      {shape, kSplitError1, kInputShapeSample1});
+      REPORT_PREDEFINED_ERR_MSG("E10002", std::vector<const char *>({"shape", "reason", "sample"}),
+                                std::vector<const char *>({shape.c_str(), kSplitError1, kInputShapeSample1}));
       GELOGE(FAILED, "the parameter [--input_shape] Parse failed, value: \"%s\", reason: %s correct sample is %s.",
              shape.c_str(), kSplitError1, kInputShapeSample1);
       return FAILED;
     }
     if (shape_pair_vec[1].empty()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10002", {"shape", "reason", "sample"},
-                                                      {shape, kEmptyError, kInputShapeSample1});
+      REPORT_PREDEFINED_ERR_MSG("E10002", std::vector<const char *>({"shape", "reason", "sample"}),
+                                std::vector<const char *>({shape.c_str(), kEmptyError, kInputShapeSample1}));
       GELOGE(FAILED, "Parse input parameter [--input_shape]'s shape[%s] failed, reason: %s correct sample is %s.",
              shape.c_str(), kEmptyError, kInputShapeSample1);
       return FAILED;
@@ -759,7 +768,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY std::string RealPath(const char
     return "";
   }
   if (strlen(path) >= PATH_MAX) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E19002", {"filepath", "size"}, {path, std::to_string(PATH_MAX)});
+    REPORT_PREDEFINED_ERR_MSG("E19002", std::vector<const char *>({"filepath", "size"}),
+                              std::vector<const char *>({path, std::to_string(PATH_MAX).c_str()}));
     GELOGE(ge::FAILED, "[Check][Param] Path[%s] len is too long, it must be less than %d", path, PATH_MAX);
     return "";
   }
@@ -793,7 +803,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY long GetFileLength(const std::s
   }
   unsigned long long file_length = 0;
   if (mmGetFileSize(input_file.c_str(), &file_length) != EN_OK) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E19001", {"file", "errmsg"}, {input_file, err_msg});
+    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({input_file.c_str(), err_msg}));
     GELOGE(FAILED, "[Open][File] [%s] failed. %s", input_file.c_str(), err_msg);
     return -1;
   }
@@ -838,7 +849,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromBinaryFile(co
 
   std::ifstream fs(real_path, std::ifstream::in | std::ifstream::binary);
   if (!fs.is_open()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E19001", {"file", "errmsg"}, {file, "ifstream is_open failed"});
+    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({file, "ifstream is_open failed"}));
     GELOGE(ge::FAILED, "[Open][RealPath][%s] failed.", file);
     return false;
   }
@@ -846,7 +858,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromBinaryFile(co
   bool ret = proto->ParseFromBoundedZeroCopyStream(&istream, len);
   fs.close();
   if (!ret) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E19005", {"file"}, {file});
+    REPORT_PREDEFINED_ERR_MSG("E19005", std::vector<const char *>({"file"}),
+                              std::vector<const char *>({file}));
     GELOGE(ge::FAILED, "[Read][Proto] Parse file[%s] failed.", file);
     return ret;
   }
@@ -874,7 +887,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromText(const ch
   char_t err_buf[kMaxErrStrLen + 1U] = {};
   const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
   if (real_path.empty()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E19000", {"path", "errmsg"}, {file, err_msg});
+    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"path", "errmsg"}),
+                              std::vector<const char *>({file, err_msg}));
     GELOGE(FAILED, "[Check][Param]Path[%s]'s realpath is empty, errmsg[%s]", file, err_msg);
     return false;
   }
@@ -895,7 +909,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromText(const ch
 
   google::protobuf::io::IstreamInputStream input(&fs);
   bool ret = google::protobuf::TextFormat::Parse(&input, message);
-  GE_IF_BOOL_EXEC(!ret, ErrorManager::GetInstance().ATCReportErrMessage("E19018", {"protofile"}, {file});
+  GE_IF_BOOL_EXEC(!ret, REPORT_PREDEFINED_ERR_MSG("E19018", std::vector<const char *>({"protofile"}),
+                                                  std::vector<const char *>({file}));
                   GELOGE(ret, "[Parse][File] [%s] through [google::protobuf::TextFormat::Parse] failed, "
                          "please check whether the file is a valid protobuf format file.", file));
   fs.close();

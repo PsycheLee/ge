@@ -392,10 +392,10 @@ Status TensorFlowModelParser::DefunToPartitionedCall(const domi::tensorflow::Nod
   const string op_name = node_def->name();
   domi::tensorflow::AttrValue attr_call_inference;
   if (!ge::TensorFlowUtil::FindAttrValue(node_def, "_disable_call_shape_inference", attr_call_inference)) {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E19014", {"opname", "value", "reason"},
-        {node_def->name(), "attr [_disable_call_shape_inference]",
-         "may has no ir definition, if it is not a common decorate function operator"});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+        std::vector<const char *>({node_def->name().c_str(), "attr [_disable_call_shape_inference]",
+         "may has no ir definition, if it is not a common decorate function operator"}));
     GELOGE(FAILED,
            "Op %s has no ir definition, or has no attr [_disable_call_shape_inference] "
            "if it is a common decorate function operator.",
@@ -450,7 +450,8 @@ Status TensorFlowModelParser::TransNodeToOpDesc(const domi::tensorflow::NodeDef 
       GE_RETURN_IF_ERROR(DefunToPartitionedCall(node_def, op));
       GE_CHECK_NOTNULL(op);
     } else {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10501", {"opname", "optype"}, {node_name, op_type});
+      REPORT_PREDEFINED_ERR_MSG("E10501", std::vector<const char *>({"opname", "optype"}),
+                                std::vector<const char *>({node_name.c_str(), op_type.c_str()}));
       GELOGE(INTERNAL_ERROR, "IR for op[%s] optype[%s] is not registered.", node_name.c_str(), op_type.c_str());
       return FAILED;
     }
@@ -685,10 +686,12 @@ Status TensorFlowModelParser::CheckoutInputNum(ge::OpDescPtr &op_desc, const dom
   // get input and output tensor number from op desc
   size_t factory_input_size = op_desc->GetInputsSize();
   if (input_tensor_num != factory_input_size) {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E19014", {"opname", "value", "reason"},
-        {op_desc->GetName(), "input number of tensorflow[" + std::to_string(input_tensor_num) + "]",
-         "should be equal to factory size[" + std::to_string(factory_input_size) + "]"});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+        std::vector<const char *>(
+            {op_desc->GetName().c_str(),
+             ("input number of tensorflow[" + std::to_string(input_tensor_num) + "]").c_str(),
+             ("should be equal to factory size[" + std::to_string(factory_input_size) + "]").c_str()}));
     GELOGE(FAILED, "op [%s], type[%s], The input number of tensorflow[%zu] should be equal to factory size[%zu]",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), input_tensor_num, factory_input_size);
     return FAILED;
@@ -1377,7 +1380,7 @@ Status TensorFlowModelParser::GetFunctionProto(const string &file,
            "Get subgraph library failed. "
            "The model contains function operators. "
            "Need to use the script func2graph.py in the atc package to save the subgraphs to graph_def_library.pbtxt");
-    ErrorManager::GetInstance().ATCReportErrMessage("E12029");
+    REPORT_PREDEFINED_ERR_MSG("E12029", std::vector<const char *>({}), std::vector<const char *>({}));
     return FAILED;
   }
 
@@ -1453,7 +1456,8 @@ Status TensorFlowModelParser::Parse(const char *model_path, ge::ComputeGraphPtr 
       const std::map<std::string, domi::tensorflow::GraphDef>::const_iterator
           iter = function_name_to_graphdef.find(arg.function_name);
       if (iter == function_name_to_graphdef.end()) {
-        ErrorManager::GetInstance().ATCReportErrMessage("E12013", {"functionname"}, {arg.function_name});
+        REPORT_PREDEFINED_ERR_MSG("E12013", std::vector<const char *>({"functionname"}),
+                                  std::vector<const char *>({arg.function_name.c_str()}));
         GELOGE(FAILED, "Failed to get subgraph by function name %s", arg.function_name.c_str());
         return FAILED;
       }
@@ -1686,20 +1690,23 @@ Status TensorFlowModelParser::GeStoi(const string &input_node_name, const string
     int32_t tmp_index = static_cast<int32_t>(std::stoi(index_str.c_str(), nullptr, 10));
     *index = tmp_index;
   } catch (std::invalid_argument &) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10014", {"parameter", "value"},
-                                                    {"input_node_name(" + input_node_name + ")", index_str});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10014", std::vector<const char *>({"parameter", "value"}),
+        std::vector<const char *>({("input_node_name(" + input_node_name + ")").c_str(), index_str.c_str()}));
     GELOGE(INTERNAL_ERROR, "stl[stoi] input_node_name[%s] indexstr[%s] is invalid argument!", input_node_name.c_str(),
            index_str.c_str());
     return INTERNAL_ERROR;
   } catch (std::out_of_range &) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10013", {"parameter", "value"},
-                                                    {"input_node_name(" + input_node_name + ")", index_str});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10013", std::vector<const char *>({"parameter", "value"}),
+        std::vector<const char *>({("input_node_name(" + input_node_name + ")").c_str(), index_str.c_str()}));
     GELOGE(INTERNAL_ERROR, "stl[stoi] input_node_name[%s] indexstr[%s] is out of range!", input_node_name.c_str(),
            index_str.c_str());
     return INTERNAL_ERROR;
   } catch (...) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10015", {"parameter", "value"},
-                                                    {"input_node_name(" + input_node_name + ")", index_str});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10015", std::vector<const char *>({"parameter", "value"}),
+        std::vector<const char *>({("input_node_name(" + input_node_name + ")").c_str(), index_str.c_str()}));
     GELOGE(INTERNAL_ERROR, "stl[stoi] input_node_name[%s] indexstr[%s] is bad argument!", input_node_name.c_str(),
            index_str.c_str());
     return INTERNAL_ERROR;
@@ -3149,8 +3156,8 @@ Status TensorFlowModelParser::TrimGraphByInput(const domi::tensorflow::GraphDef 
     for (const string &current_input : current_inputs) {
       delete_nodes.insert(current_input);
       GE_CHK_BOOL_EXEC(node_lookup.count(current_input) > 0U,
-                       ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
-                                                                       {"input_shape", current_input});
+                       REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                                 std::vector<const char *>({"input_shape", current_input.c_str()}));
                        return FAILED, "Input op[%s] not found in graph.", current_input.c_str());
       const NodeDef *current_node = node_lookup[current_input];
       GE_CHECK_NOTNULL(current_node);
@@ -3225,8 +3232,8 @@ Status TensorFlowModelParser::TrimGraphByOutput(const domi::tensorflow::GraphDef
       required_nodes.insert(current_input);
       GE_IF_BOOL_EXEC(static_cast<bool>(input_nodes.count(current_input)), continue);
       GE_CHK_BOOL_EXEC(node_lookup.count(current_input) > 0U,
-                       ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
-                                                                       {"out_nodes", current_input});
+                       REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                                 std::vector<const char *>({"out_nodes", current_input.c_str()}));
                        return FAILED, "op[%s] not found in graph.", current_input.c_str());
       const NodeDef *current_node = node_lookup[current_input];
       GE_CHECK_NOTNULL(current_node);
@@ -3404,9 +3411,10 @@ Status TensorFlowModelParser::OptimizeConstNodes4CustomOp(domi::tensorflow::Grap
       } else {
         GE_IF_BOOL_EXEC(
             -it.inputIdx > current_node->input_size(),
-            ErrorManager::GetInstance().ATCReportErrMessage(
-                "E12004", {"opname", "inputIdx", "inputsize"},
-                {current_op_name, std::to_string(-it.inputIdx), std::to_string(current_node->input_size())});
+            REPORT_PREDEFINED_ERR_MSG(
+                "E12004", std::vector<const char *>({"opname", "inputIdx", "inputsize"}),
+                std::vector<const char *>({current_op_name.c_str(), std::to_string(-it.inputIdx).c_str(),
+                                           std::to_string(current_node->input_size()).c_str()}));
             GELOGE(INTERNAL_ERROR,
                    "Op[%s] register failed, inputIdx[-%d] should be greater than inputsize[%d] when inputIdx < 0.",
                    current_op_name.c_str(), it.inputIdx, current_node->input_size());

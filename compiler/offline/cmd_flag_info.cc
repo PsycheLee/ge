@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 
 #include "cmd_flag_info.h"
+
+#include "base/err_msg.h"
+
 #include <iostream>
 #include <algorithm>
 #include <memory>
@@ -145,8 +148,8 @@ CmdFlagInfo::CmdFlagInfo(int32_t has_arg, int32_t index, const std::string &flag
 
 void CmdFlagInfo::PrintTypeError(const char *type) {
   std::string reason = "The value type must be [" + std::string(type) + "]";
-  ErrorManager::GetInstance().ATCReportErrMessage("E10003", {"value", "parameter", "reason"},
-                                                    {value_string_, flag_name_, reason});
+  REPORT_PREDEFINED_ERR_MSG("E10003", std::vector<const char *>({"value", "parameter", "reason"}),
+                            std::vector<const char *>({value_string_.c_str(), flag_name_.c_str(), reason.c_str()}));
 }
 
 std::string CmdFlagInfo::PrintValueRange() {
@@ -166,19 +169,20 @@ void CmdFlagInfo::PrintValueError() {
   if ((flag_name_ == "status_check") || (flag_name_ == "deterministic") || (flag_name_ == "external_weight") ||
       (flag_name_ == "display_model_info") || (flag_name_ == "atomic_clean_policy") || (flag_name_ == "dump_mode") ||
       (flag_name_ == "disable_reuse_memory") || flag_name_ == "sparsity") {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10006", {"value", "parameter"},
-                                                    {value_string_, flag_name_});
+    REPORT_PREDEFINED_ERR_MSG("E10006", std::vector<const char *>({"value", "parameter"}),
+                              std::vector<const char *>({value_string_.c_str(), flag_name_.c_str()}));
   } else if (flag_name_ == "log") {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10010", {"loglevel"}, {value_string_});
+    REPORT_PREDEFINED_ERR_MSG("E10010", std::vector<const char *>({"loglevel"}),
+                              std::vector<const char *>({value_string_.c_str()}));
   } else if (flag_name_ == "framework") {
     const std::string support = "0(Caffe) or 1(MindSpore) or 3(TensorFlow) or 5(Onnx)";
-    ErrorManager::GetInstance().ATCReportErrMessage("E10007", {"parameter", "support"},
-                                                     {"framework", support});
+    REPORT_PREDEFINED_ERR_MSG("E10007", std::vector<const char *>({"parameter", "support"}),
+                              std::vector<const char *>({"framework", support.c_str()}));
   } else {
     std::string parameter = "--" + flag_name_;
     const std::string reason = "The value is not within the range of values: " + PrintValueRange();
-    ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"value", "parameter", "reason"},
-                                                              {value_string_, parameter, reason});
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"value", "parameter", "reason"}),
+                              std::vector<const char *>({value_string_.c_str(), parameter.c_str(), reason.c_str()}));
   }
 }
 

@@ -22,6 +22,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "init/gelib.h"
+#include "base/err_msg.h"
 
 namespace {
 const char *const kSchedulerUnits = "schedule_units";
@@ -376,8 +377,9 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
       return it.engine;
     } else {
       if (flag == CheckSupportFlag::kNotSupportDynamicShape) {
-        ErrorManager::GetInstance().ATCReportErrMessage(
-            "EZ3002", {"optype", "opskernel", "reason"}, {op_desc->GetType(), kernel_name, kNoSupportReason});
+        REPORT_PREDEFINED_ERR_MSG(
+            "EZ3002", std::vector<const char *>({"optype", "opskernel", "reason"}),
+            std::vector<const char *>({op_desc->GetType().c_str(), kernel_name.c_str(), kNoSupportReason}));
         GELOGE(GE_GRAPH_ASSIGN_ENGINE_FAILED, "[Check][OpSupported]Op type %s of kernel %s is unsupported, reason: %s",
                op_desc->GetType().c_str(), kernel_name.c_str(), kNoSupportReason);
         return "";
@@ -390,7 +392,8 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
       GELOGI("DNNEngineManager: op not support, kernel_name is %s, op type is %s, op name is %s",
              kernel_name.c_str(), op_desc->GetType().c_str(), op_desc->GetName().c_str());
       if (!op_desc->HasAttr("_is_ge_op")) {
-        ErrorManager::GetInstance().ATCReportErrMessage("W11001", {"opname"}, {op_desc->GetName()});
+        REPORT_PREDEFINED_ERR_MSG("W11001", std::vector<const char *>({"opname"}),
+                                  std::vector<const char *>({op_desc->GetName().c_str()}));
       }
     }
   }
@@ -399,8 +402,9 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
   std::string reason;
   for (const auto &it : unsupported_reasons) {
     reason += it.first + ":" + it.second + ";";
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "EZ3002", {"optype", "opskernel", "reason"}, {op_desc->GetType(), it.first, it.second});
+    REPORT_PREDEFINED_ERR_MSG(
+        "EZ3002", std::vector<const char *>({"optype", "opskernel", "reason"}),
+        std::vector<const char *>({op_desc->GetType().c_str(), it.first.c_str(), it.second.c_str()}));
     GELOGE(GE_GRAPH_ASSIGN_ENGINE_FAILED,
            "[Check][OpSupported]Op type %s of ops kernel %s "
            "is unsupported, reason : %s",
@@ -415,8 +419,9 @@ std::string DNNEngineManager::GetDNNEngineName(const ge::NodePtr &node_ptr,
     (void)Analyzer::GetInstance()->DoAnalyze(analyze_info);
   }
 
-  ErrorManager::GetInstance().ATCReportErrMessage(
-      "EZ3003", {"opname", "optype"}, {op_desc->GetName(), op_desc->GetType()});
+  REPORT_PREDEFINED_ERR_MSG(
+      "EZ3003", std::vector<const char *>({"opname", "optype"}),
+      std::vector<const char *>({op_desc->GetName().c_str(), op_desc->GetType().c_str()}));
   GELOGE(GE_GRAPH_ASSIGN_ENGINE_FAILED, "[Get][DNNEngineName]Can't find any supported ops kernel "
          "and engine of %s, type is %s",
          op_desc->GetName().c_str(), op_desc->GetType().c_str());

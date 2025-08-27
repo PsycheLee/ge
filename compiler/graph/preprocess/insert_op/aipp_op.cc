@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 
 #include "graph/preprocess/insert_op/aipp_op.h"
+
+#include "base/err_msg.h"
+
 #include <memory>
 #include <set>
 #include <string>
@@ -140,9 +143,9 @@ Status GetDataDimN(const ge::NodePtr &data_node, ge::Format format, int64_t &bat
   }
   std::string errormsg = "its shape size must be in range[3,4] which dynamic aipp is linked, "
                     "maybe this input is not suitable for dynamic aipp";
-  ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                  {data_node->GetName() + " shape size",
-                                                  to_string(shape.size()), errormsg});
+  REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                            std::vector<const char *>({(data_node->GetName() + " shape size").c_str(),
+                                                       to_string(shape.size()).c_str(), errormsg.c_str()}));
   GELOGE(PARAM_INVALID, "[Check][Param] The shape size of this node [%s] "
          "which linked dynamic aipp must be in range[3, 4], but is %zu",
          data_node->GetName().c_str(), shape.size());
@@ -495,7 +498,7 @@ NodePtr AippOp::FindDataByIndex(const ComputeGraphPtr &graph, int32_t rank) cons
     return node;
   }
   std::string error_msg = "Can not find the data node by aipp parameter related_input_rank " + to_string(rank);
-  ErrorManager::GetInstance().ATCReportErrMessage("E10052", {"reason"}, {error_msg});
+  REPORT_PREDEFINED_ERR_MSG("E10052", std::vector<const char *>({"reason"}), std::vector<const char *>({error_msg.c_str()}));
   GELOGE(PARAM_INVALID, "[Check][aipp]%s", error_msg.c_str());
   return nullptr;
 }
@@ -513,7 +516,8 @@ Status AippOp::GetAndCheckTarget(const ComputeGraphPtr &graph, int32_t rank, Nod
   GE_CHECK_NOTNULL(data_opdesc);
   std::string set_dt_str;
   if (ge::AttrUtils::GetStr(data_opdesc, ATTR_ATC_USER_DEFINE_DATATYPE, set_dt_str)) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10034", {"opname"}, {data_opdesc->GetName()});
+    REPORT_PREDEFINED_ERR_MSG("E10034", std::vector<const char *>({"opname"}),
+                              std::vector<const char *>({data_opdesc->GetName().c_str()}));
     GELOGE(INTERNAL_ERROR,
            "[Get][Attr] This input op [%s] is linked to aipp, can not be set to fp16, "
            "please check your atc parameter --insert_op_conf, --input_fp16_nodes.",
@@ -1167,8 +1171,9 @@ Status AippOp::CreateAippData(const NodePtr &aipp_node) {
     GELOGE(PARAM_INVALID, "[Check][Param] when dynamic aipp, input_format must be NCHW or NHWC, but [%s] format is %s",
            data_node->GetName().c_str(), format_str.c_str());
     std::string reason = "format must be NCHW or NHWC in dynamic aipp process";
-    ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-                                                    {data_node->GetName(), "format " + format_str, reason});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+        std::vector<const char *>({data_node->GetName().c_str(), ("format " + format_str).c_str(), reason.c_str()}));
     return PARAM_INVALID;
   }
 

@@ -23,6 +23,7 @@
 #include "graph/utils/type_utils_inner.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/operator_factory_impl.h"
+#include "base/err_msg.h"
 
 using Json = nlohmann::json;
 
@@ -406,21 +407,24 @@ void from_json(const Json &j, SingleOpDesc &desc) {
 Status SingleOpParser::ReadJsonFile(const std::string &file, Json &json_obj) {
   std::string real_path = RealPath(file.c_str());
   if (real_path.empty()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10023", {"value"}, {file});
+    REPORT_PREDEFINED_ERR_MSG("E10023", std::vector<const char *>({"value"}),
+                              std::vector<const char *>({file.c_str()}));
     GELOGE(FAILED, "[Read][JsonFile]Input parameter[--singleop]'s value[%s] is not a valid path.", file.c_str());
     return INTERNAL_ERROR;
   }
 
   std::ifstream ifs(real_path);
   if (!ifs.is_open()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10024", {"value"}, {file});
+    REPORT_PREDEFINED_ERR_MSG("E10024", std::vector<const char *>({"value"}),
+                              std::vector<const char *>({file.c_str() }));
     GELOGE(FAILED, "[Open][JsonFile] failed for file[%s] provided in input parameter[--singleop].", file.c_str());
     return FAILED;
   }
   try {
     ifs >> json_obj;
   } catch (const std::exception &e) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10025", {"realpath", "errmsg"}, {real_path, e.what()});
+    REPORT_PREDEFINED_ERR_MSG("E10025", std::vector<const char *>({"realpath", "errmsg"}),
+                              std::vector<const char *>({real_path.c_str(), e.what()}));
     GELOGE(PARAM_INVALID,
         "[Parse][JsonFile] fail for file[%s] provided in input parameter[--singleop], exception = %s.",
         real_path.c_str(), e.what());
@@ -433,14 +437,15 @@ Status SingleOpParser::ReadJsonFile(const std::string &file, Json &json_obj) {
 
 bool SingleOpParser::Validate(const SingleOpDesc &op_desc) {
   if (op_desc.op.empty()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10026");
+    REPORT_PREDEFINED_ERR_MSG("E10026", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(PARAM_INVALID, "[Check][Param] fail for name of input SingleOpDesc is empty.");
     return false;
   }
   int32_t index = 0;
   const auto report_command_err = [&index, &op_desc](const char_t *const in_out, const char_t *const dt_ft) -> bool {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10027", {"op_name", "input_output", "attr", "index"},
-                                                    {op_desc.op, in_out, dt_ft, std::to_string(index)});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10027", std::vector<const char *>({"op_name", "input_output", "attr", "index"}),
+        std::vector<const char *>({op_desc.op.c_str(), in_out, dt_ft, std::to_string(index).c_str()}));
     GELOGE(PARAM_INVALID, "[Check][Param] The attribute [%s] of [%s] tensor[%d] for Op [%s] is invalid!",
         dt_ft, in_out, index, op_desc.op.c_str());
     return false;
@@ -472,12 +477,14 @@ bool SingleOpParser::Validate(const SingleOpDesc &op_desc) {
   }
   for (auto &attr : op_desc.attrs) {
     if (attr.name.empty()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10029", {"op_name"}, {op_desc.op});
+      REPORT_PREDEFINED_ERR_MSG("E10029", std::vector<const char *>({"op_name"}),
+                                std::vector<const char *>({op_desc.op.c_str()}));
       GELOGE(PARAM_INVALID, "[Parse][Attr]attr name is empty");
       return false;
     }
     if (attr.value.IsEmpty()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10030", {"op_name", "attrname"}, {op_desc.op, attr.name});
+      REPORT_PREDEFINED_ERR_MSG("E10030", std::vector<const char *>({"op_name", "attrname"}),
+                                std::vector<const char *>({op_desc.op.c_str(), attr.name.c_str()}));
       GELOGE(PARAM_INVALID, "[Parse][Attr] fail for vale of attr name:\"%s\" is empty. ", attr.name.c_str());
       return false;
     }
@@ -589,8 +596,11 @@ Status SingleOpParser::VerifyOpInputOutputSizeByIr(const OpDesc &current_op_desc
     const size_t ir_opdesc_inputs_num = opdesc_ir->GetInputsSize();
     if (current_opdesc_inputs_num < ir_opdesc_inputs_num) {
       const std::string reason = "is smaller than the ir needed input size " + std::to_string(ir_opdesc_inputs_num);
-      ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-          {current_op_desc.GetName(), "input size " + std::to_string(current_opdesc_inputs_num), reason});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+          std::vector<const char *>({current_op_desc.GetName().c_str(),
+                                     ("input size " + std::to_string(current_opdesc_inputs_num)).c_str(),
+                                     reason.c_str()}));
       GELOGE(PARAM_INVALID,
           "[Verify][OpInputOutputSize]This op:%s input size %zu is smaller than the ir needed input size %zu",
           current_op_desc.GetName().c_str(), current_opdesc_inputs_num, ir_opdesc_inputs_num);
@@ -600,8 +610,11 @@ Status SingleOpParser::VerifyOpInputOutputSizeByIr(const OpDesc &current_op_desc
     const size_t ir_opdesc_outputs_num = opdesc_ir->GetOutputsSize();
     if (current_opdesc_outputs_num < ir_opdesc_outputs_num) {
       const std::string reason = "is smaller than the ir needed output size " + std::to_string(ir_opdesc_outputs_num);
-      ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-          {current_op_desc.GetName(), "output size " + std::to_string(current_opdesc_outputs_num), reason});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+          std::vector<const char *>({current_op_desc.GetName().c_str(),
+                                     ("output size " + std::to_string(current_opdesc_outputs_num)).c_str(),
+                                     reason.c_str()}));
       GELOGE(PARAM_INVALID,
           "[Verify][OpInputOutputSize]This op:%s output size %zu is smaller than the ir needed output size %zu",
           current_op_desc.GetName().c_str(), current_opdesc_outputs_num, ir_opdesc_outputs_num);
@@ -619,19 +632,17 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
   const auto it = std::find(tensor_desc.dims.begin(), tensor_desc.dims.end(), ge::UNKNOWN_DIM_NUM);
   if (it != tensor_desc.dims.end()) {
     if (tensor_desc.dims != ge::UNKNOWN_RANK) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-                                                      {op_name,
-                                                       "shape",
-                                                       "has unknown rank but dim size is not one"});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+          std::vector<const char *>({op_name.c_str(), "shape", "has unknown rank but dim size is not one"}));
       GELOGE(PARAM_INVALID, "[Set][ShapeRange]Invalid tensor shape:%s.",
           ge_tensor_desc.MutableShape().ToString().c_str());
       return PARAM_INVALID;
     }
     if (!tensor_desc.dim_ranges.empty()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-                                                      {op_name,
-                                                       "shape range",
-                                                       "is not needed while the rank the shape is unknown"});
+      REPORT_PREDEFINED_ERR_MSG("E19014", std::vector<const char *>({"opname", "value", "reason"}),
+                                std::vector<const char *>({op_name.c_str(), "shape range",
+                                                           "is not needed while the rank the shape is unknown"}));
       GELOGE(PARAM_INVALID, "[Set][ShapeRange]Shape range is not needed while the rank the shape is unknown.");
       return PARAM_INVALID;
     }
@@ -650,10 +661,9 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
       GELOGD("To get shape range by index = %zu", range_index);
       if (range_index >= num_shape_ranges) {
         std::string reason = "is smaller than the unknown dim size " + std::to_string(++range_index);
-        ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-                                                        {op_name,
-                                                         "shape range size " + std::to_string(num_shape_ranges),
-                                                         reason});
+        REPORT_PREDEFINED_ERR_MSG("E19014", std::vector<const char *>({"opname", "value", "reason"}),
+            std::vector<const char *>(
+                {op_name.c_str(), ("shape range size " + std::to_string(num_shape_ranges)).c_str(), reason.c_str()}));
         GELOGE(PARAM_INVALID, "[Set][ShapeRange]The number of shape_range mismatches that of unknown dims.");
         return PARAM_INVALID;
       }
@@ -661,10 +671,10 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
       auto &range = tensor_desc.dim_ranges[range_index];
       if (range.size() != kShapeRangePairSize) {
         std::string reason = "has " + std::to_string(range.size()) + " item(s)";
-        ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-                                                        {op_name,
-                                                         "shape range " + std::to_string(range_index),
-                                                         reason});
+        REPORT_PREDEFINED_ERR_MSG(
+            "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+            std::vector<const char *>(
+                {op_name.c_str(), ("shape range " + std::to_string(range_index)).c_str(), reason.c_str()}));
         GELOGE(PARAM_INVALID, "[Set][ShapeRange]Invalid shape range entry. index = %zu, size = %zu",
             range_index, range.size());
         return PARAM_INVALID;
@@ -678,10 +688,10 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
 
   if (num_shape_ranges != range_index) {
     std::string reason = "is greater than the unknown dim size " + std::to_string(range_index);
-    ErrorManager::GetInstance().ATCReportErrMessage("E19014", {"opname", "value", "reason"},
-                                                    {op_name,
-                                                     "shape range size " + std::to_string(num_shape_ranges),
-                                                     reason});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E19014", std::vector<const char *>({"opname", "value", "reason"}),
+        std::vector<const char *>(
+            {op_name.c_str(), ("shape range size " + std::to_string(num_shape_ranges)).c_str(), reason.c_str()}));
     GELOGE(PARAM_INVALID,
         "[Set][ShapeRange]The number of shape_range(%zu) mismatches that of unknown dims(%zu).",
         num_shape_ranges, range_index);
@@ -697,7 +707,6 @@ Status SingleOpParser::SetShapeRange(const std::string &op_name,
 
 Status SingleOpParser::ParseSingleOpList(const std::string &file, std::vector<SingleOpBuildParam> &op_list) {
   int32_t index = 0;
-  ErrorManager &err_msg = ErrorManager::GetInstance();
   try {
     Json single_op_list_json;
     auto ret = ReadJsonFile(file, single_op_list_json);
@@ -737,7 +746,8 @@ Status SingleOpParser::ParseSingleOpList(const std::string &file, std::vector<Si
       index += 1;
     }
   } catch (const nlohmann::json::exception &e) {
-    err_msg.ATCReportErrMessage("E10032", {"file_name", "reason", "optional_info"}, {file, e.what(), ""});
+    REPORT_PREDEFINED_ERR_MSG("E10032", std::vector<const char *>({"file_name", "reason", "optional_info"}),
+        std::vector<const char *>({file.c_str(), e.what(), ""}));
     GELOGE(PARAM_INVALID, "[Parse][OpList] the index:%d of op failed when read json file:%s, exception:%s",
         index, file.c_str(), e.what());
     return PARAM_INVALID;

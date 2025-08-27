@@ -22,6 +22,7 @@
 #include "framework/omg/omg.h"
 #include "framework/omg/parser/parser_factory.h"
 #include "cmd_flag_info.h"
+#include "base/err_msg.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/type_utils.h"
@@ -598,7 +599,9 @@ class GFlagUtils {
     if (!param_value.empty()) {
       return true;
     }
-    ErrorManager::GetInstance().ATCReportErrMessage("E10054", {"parameter"}, {param_name});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10054", std::vector<const char *>({"parameter"}),
+        std::vector<const char *>({param_name}));
     GELOGE(FAILED,
            "The requied parameter [%s] for ATC is empty. "
            "Another possible reason is that the value of some parameters is not enclosed by quotation marks (\"\").",
@@ -622,9 +625,9 @@ class GFlagUtils {
     if ((FLAGS_mode == static_cast<int32_t>(RunMode::MODEL_TO_JSON)) &&
         ((FLAGS_framework != domi::TENSORFLOW) && (FLAGS_framework != domi::CAFFE) && (FLAGS_framework != domi::ONNX) &&
          (FLAGS_framework != -1))) {
-      ErrorManager::GetInstance().ATCReportErrMessage(
-          "E10001", {"parameter", "value", "reason"},
-          {"--framework", std::to_string(FLAGS_framework), kModelToJsonSupport});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({"--framework", std::to_string(FLAGS_framework).c_str(), kModelToJsonSupport}));
       DOMI_LOGE("[Convert][ModelToJson]Invalid value for --framework[%d], %s.", FLAGS_framework, kModelToJsonSupport);
       return false;
     }
@@ -639,20 +642,24 @@ class GFlagUtils {
     }
     if (FLAGS_framework == -1) {
       const std::string support = "0(Caffe) or 1(MindSpore) or 3(TensorFlow) or 5(Onnx)";
-      ErrorManager::GetInstance().ATCReportErrMessage("E10007", {"parameter", "support"}, {"framework", support});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10007", std::vector<const char *>({"parameter", "support"}),
+          std::vector<const char *>({"framework", support.c_str()}));
       DOMI_LOGE("[Check][Parameter] When --mode=%d, the value of --framework must be[%s].", FLAGS_mode,
                 support.c_str());
       return false;
     } else if (FLAGS_framework == static_cast<int32_t>(domi::CAFFE)) {
       if (IsCaffeUnsupportedVersion(FLAGS_soc_version)) {
-        ErrorManager::GetInstance().ATCReportErrMessage(
-            "E10001", {"parameter", "value", "reason"},
-            {"--framework", std::to_string(FLAGS_framework), kCaffeSupport});
+        REPORT_PREDEFINED_ERR_MSG(
+            "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+            std::vector<const char *>({"--framework", std::to_string(FLAGS_framework).c_str(), kCaffeSupport}));
         DOMI_LOGE("[Check][Parameter]%s.", kCaffeSupport);
         return false;
       }
       if (FLAGS_weight.empty()) {
-        ErrorManager::GetInstance().ATCReportErrMessage("E10008", {"parameter"}, {"--weight"});
+        REPORT_PREDEFINED_ERR_MSG(
+            "E10008", std::vector<const char *>({"parameter"}),
+            std::vector<const char *>({"--weight"}));
         DOMI_LOGE("Input parameter[--weight]'s value is empty when framework is 0(CAFFE)!");
         return false;
       }
@@ -710,9 +717,10 @@ class GFlagUtils {
     is_invalid_input =
         (!FLAGS_op_precision_mode.empty()) && (!CheckInputPathValid(FLAGS_op_precision_mode, "--op_precision_mode"));
     if (is_invalid_input) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                      {"--op_precision_mode", FLAGS_op_precision_mode.c_str(),
-                                                       "path is not found"});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({"--op_precision_mode", FLAGS_op_precision_mode.c_str(),
+                                    "path is not found"}));
       GELOGE(FAILED, "[Check][op_precision_mode] %s not found", FLAGS_op_precision_mode.c_str());
       return FAILED;
     }
@@ -741,10 +749,10 @@ class GFlagUtils {
 
     is_invalid_input = !FLAGS_insert_op_conf.empty() && !FLAGS_dynamic_dims.empty();
     if (is_invalid_input) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10001",
-                                                      {"parameter", "value", "reason"},
-                                                      {"--insert_op_conf", FLAGS_insert_op_conf,
-                                                       "dynamic dims function does not support aipp"});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({"--insert_op_conf", FLAGS_insert_op_conf.c_str(),
+                                    "dynamic dims function does not support aipp"}));
       GELOGE(FAILED, "[Check][Param]dynamic dims function does not support aipp");
       return FAILED;
     }
@@ -782,8 +790,9 @@ class GFlagUtils {
     is_invalid_input = (!FLAGS_save_original_model.empty()) &&
                        (FLAGS_save_original_model != "true") && (FLAGS_save_original_model != "false");
     if (is_invalid_input) {
-      ErrorManager::GetInstance().ATCReportErrMessage(
-          "E10005", {"parameter", "value"}, {"save_original_model", FLAGS_save_original_model});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10005", std::vector<const char *>({"parameter", "value"}),
+          std::vector<const char *>({"save_original_model", FLAGS_save_original_model.c_str()}));
       GELOGE(FAILED, "[Check][Parameter]Input parameter[--save_original_model]'s value[%s] must be true or false.",
              FLAGS_save_original_model.c_str());
       return FAILED;
@@ -831,14 +840,16 @@ class GFlagUtils {
 
     // No model path passed in
     if (FLAGS_om.empty()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10004", {"parameter"}, {"om"});
+      REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}),
+                                std::vector<const char *>({"om"}));
       GELOGE(FAILED, "[Check][Parameter]Input parameter[--om]'s value is empty!!");
       ret = FAILED;
     }
 
     // JSON path not passed in
     if (FLAGS_json.empty()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10004", {"parameter"}, {"json"});
+      REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}),
+                                std::vector<const char *>({"json"}));
       GELOGE(FAILED, "[Check][Parameter]Input parameter[--json]'s value is empty!!");
       ret = FAILED;
     }
@@ -873,7 +884,8 @@ class GFlagUtils {
           target_soc += soc_str + " ";
         }
         ss_err_msg << "option soc_version[" << target_soc << "] and mode[" << iter->first << "] must be set together";
-        ErrorManager::GetInstance().ATCReportErrMessage("E10055", {"reason"}, {ss_err_msg.str()});
+        REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char *>({"reason"}),
+                                  std::vector<const char *>({ss_err_msg.str().c_str()}));
         GELOGE(FAILED, "[Check][Option]mode[%d] should set soc_version[%s]", iter->first, target_soc.c_str());
         return false;
       } else {
@@ -881,7 +893,8 @@ class GFlagUtils {
         for (const std::string &soc_str : iter->second) {
           if (soc_str == FLAGS_soc_version) {
             ss_err_msg << "option soc_version[" << soc_str << "] and mode[" << iter->first << "] must be set together";
-            ErrorManager::GetInstance().ATCReportErrMessage("E10055", {"reason"}, {ss_err_msg.str()});
+            REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char *>({"reason"}),
+                                      std::vector<const char *>({ss_err_msg.str().c_str()}));
             GELOGE(FAILED, "[Check][Option]soc_version[%s] should set mode[%d]", soc_str.c_str(), iter->first);
             return false;
           }
@@ -895,8 +908,9 @@ class GFlagUtils {
   static bool CheckPathWithName(const std::string &fileName) {
     // Determine file path length
     if (fileName.size() > static_cast<int32_t>(PATH_MAX)) {
-      ErrorManager::GetInstance().ATCReportErrMessage(
-          "E10021", {"parameter", "size"}, {"output", std::to_string(PATH_MAX)});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10021", std::vector<const char *>({"parameter", "size"}),
+          std::vector<const char *>({"output", std::to_string(PATH_MAX).c_str()}));
       GELOGE(FAILED, "[Check][Path]Input parameter[--output]'s path is too long, it must be less than %d", PATH_MAX);
       return false;
     }
@@ -911,7 +925,8 @@ class GFlagUtils {
 
     // Failure if no filename follows the path
     if (slashPosition == static_cast<int32_t>(fileName.size() - 1)) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10022", {"parameter", "filename"}, {"output", fileName});
+      REPORT_PREDEFINED_ERR_MSG("E10022", std::vector<const char *>({"parameter", "filename"}),
+                                std::vector<const char *>({"output", fileName.c_str()}));
       DOMI_LOGE("Input parameter[--output]'s path[%s] not include file name", fileName.c_str());
       return false;
     }
@@ -972,8 +987,9 @@ static bool CheckInputFormat() {
       return true;
     }
     // only support NCHW ND
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E10001", {"parameter", "value", "reason"}, {"--input_format", FLAGS_input_format, kCaffeFormatSupport});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({"--input_format", FLAGS_input_format.c_str(), kCaffeFormatSupport}));
     GELOGE(FAILED, "[Check][InputFormat]Invalid value for --input_format[%s], %s.",
            FLAGS_input_format.c_str(), kCaffeFormatSupport);
     return false;
@@ -983,8 +999,9 @@ static bool CheckInputFormat() {
       return true;
     }
     // only support NCHW NHWC ND NCDHW NDHWC
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E10001", {"parameter", "value", "reason"}, {"--input_format", FLAGS_input_format, kTFFormatSupport});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({"--input_format", FLAGS_input_format.c_str(), kTFFormatSupport}));
     GELOGE(FAILED, "[Check][InputFormat]Invalid value for --input_format[%s], %s.",
            FLAGS_input_format.c_str(), kTFFormatSupport);
     return false;
@@ -994,8 +1011,9 @@ static bool CheckInputFormat() {
       return true;
     }
     // only support NCHW ND
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E10001", {"parameter", "value", "reason"}, {"--input_format", FLAGS_input_format, kONNXFormatSupport});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({"--input_format", FLAGS_input_format.c_str(), kONNXFormatSupport}));
     GELOGE(FAILED, "[Check][InputFormat]Invalid value for --input_format[%s], %s.",
            FLAGS_input_format.c_str(), kONNXFormatSupport);
     return false;
@@ -1368,7 +1386,7 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
   GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(FLAGS_soc_version, FLAGS_cluster_config));
   ret = GenerateOfflineModel(ge_generator, graph, output, inputs);
   if (ret != SUCCESS) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10042");
+    REPORT_PREDEFINED_ERR_MSG("E10042", std::vector<const char *>({}), std::vector<const char *>({}));
     DOMI_LOGE("GE GenerateOfflineModel execute failed");
     return FAILED;
   }
@@ -1459,8 +1477,9 @@ Status GenerateSingleOp(const std::string& json_file_path) {
   }
 
   if (!FLAGS_op_precision_mode.empty() && !CheckInputPathValid(FLAGS_op_precision_mode, "--op_precision_mode")) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-        {"--op_precision_mode", FLAGS_op_precision_mode.c_str(), "path is not found"});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({"--op_precision_mode", FLAGS_op_precision_mode.c_str(), "path is not found"}));
     GELOGE(FAILED, "[Check][op_precision_mode] %s not found", FLAGS_op_precision_mode.c_str());
     return FAILED;
   }
@@ -1723,7 +1742,7 @@ Status ConvertModelToJson() {
 Status DisplayModelInfo() {
   // No model path passed in
   if (FLAGS_om.empty()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10004", {"parameter"}, {"om"});
+    REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}), std::vector<const char *>({"om"}));
     GELOGE(FAILED, "[Check][Parameter]Input parameter[--om]'s value is empty!!");
     return FAILED;
   }
@@ -1738,8 +1757,8 @@ Status DisplayModelInfo() {
     return ConvertOm(FLAGS_om.c_str(), "", false);
   }
 
-  ErrorManager::GetInstance().ATCReportErrMessage("E10057", std::vector<std::string>({"parameter0", "parameter1"}),
-      std::vector<std::string>({"om", "model"}));
+  REPORT_PREDEFINED_ERR_MSG("E10057", std::vector<const char *>({"parameter0", "parameter1"}),
+      std::vector<const char *>({"om", "model"}));
   GELOGE(FAILED, "[Check][Parameter][--model] and [--om], if the value of [--model] is %u,"
          "it can be used only with the [--om] parameter!", static_cast<uint32_t>(RunMode::DISPLAY_OM_INFO));
   return FAILED;
@@ -1751,7 +1770,7 @@ Status ConvertPbtxtToJson();
 Status ConvertPbtxtToJson() {
 
   if (FLAGS_om.empty()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10004", {"parameter"}, {"om"});
+    REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}), std::vector<const char *>({"om"}));
     GELOGE(FAILED, "[Check][Parameter]Input parameter[--om]'s value is empty!");
     return FAILED;
   }
@@ -1761,8 +1780,8 @@ Status ConvertPbtxtToJson() {
     static const std::string reason = "if the value of [--model] is " +
                                        std::to_string(static_cast<uint32_t>(RunMode::PBTXT_TO_JSON)) +
                                        ", [--om] parameter only support *.txt format.";
-    ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                    {"--om", FLAGS_om, reason});
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                              std::vector<const char *>({"--om", FLAGS_om.c_str(), reason.c_str()}));
     GELOGE(FAILED, "[Check][Parameter] Invalid value for --om[%s], %s", FLAGS_om.c_str(), reason.c_str());
     return FAILED;
   }
@@ -1835,8 +1854,8 @@ Status CheckAndRunSingleOp() {
     std::string reason(
         "After the parameter[--singleop] is specified, these parameters can cause conflicts: "
         "[--display_model_info,--mode,--framework,--insert_op_conf].");
-    ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                    {"--singleop", FLAGS_singleop, reason});
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                              std::vector<const char *>({"--singleop", FLAGS_singleop.c_str(), reason.c_str()}));
     GELOGE(FAILED, "[Check][Parameter]%s", reason.c_str());
     return FAILED;
   }
@@ -1901,8 +1920,8 @@ int32_t main_impl(int32_t argc, char* argv[]) {
   do {
     if (!FLAGS_auto_tune_mode.empty()) {
       std::string reason("The Auto Tune function has been discarded. Please use the AOE tool for tuning.");
-      ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                      {"--auto_tune_mode", FLAGS_auto_tune_mode, reason});
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                std::vector<const char *>({"--auto_tune_mode", FLAGS_auto_tune_mode.c_str(), reason.c_str()}));
       GELOGE(FAILED, "[Check][Parameter]%s", reason.c_str());
       ret = FAILED;
       break;
@@ -1934,8 +1953,9 @@ int32_t main_impl(int32_t argc, char* argv[]) {
       GE_CHK_BOOL_EXEC(DisplayModelInfo() == SUCCESS, ret = FAILED;
           break, "[Display][ModelInfo]ATC DisplayModelInfo failed!!");
     } else {
-      ErrorManager::GetInstance().ATCReportErrMessage(
-          "E10001", {"parameter", "value", "reason"}, {"--mode", std::to_string(FLAGS_mode), kModeSupport});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({"--mode", std::to_string(FLAGS_mode).c_str(), kModeSupport}));
       GELOGE(PARAM_INVALID, "[Check][Parameter]Invalid value for --mode[%d], %s.", FLAGS_mode, kModeSupport);
       ret = FAILED;
       break;
