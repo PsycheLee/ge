@@ -2353,6 +2353,9 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
 
  ge::Status TilingCodeGenImpl::GenPGOEvaluatePerf(const std::string& tiling_id_str) {
   tiling_func_.AddLine("    workspaceSize = GetWorkspaceSize(autofuse_tiling_data_tmp);");
+  if (!config_.is_inductor_scene) {
+    tiling_func_.AddLine("    workspaceSize += 16 * 1024 * 1024;");
+  }
   tiling_func_.AddLine("    g_prof_callback("+ GenLaunchLikeInputOutputDef(false) +
                       "stream, workspaceSize, &autofuse_tiling_data_tmp, &cur_perf);");
   tiling_func_.AddLine("    {");
@@ -2625,7 +2628,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
   }
 
   ge::Status TilingCodeGenImpl::GenPGOByCoreNumSearchTilingKey() {
-    tiling_func_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim=48) {");
+    tiling_func_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim) {");
     tiling_func_.AddLine("  bool ret = true;");
     tiling_func_.AddLine("  for (uint32_t block_dim_i=1; block_dim_i <= max_block_dim; block_dim_i++) {");
     auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
@@ -2693,6 +2696,15 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_head_.AddLine("uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data);");
    tiling_head_.AddLine("namespace optiling {");
    tiling_func_.AddLine("namespace optiling {");
+   if (!is_uniq_group_) {
+      std::string params = config_.tiling_data_type_name + " &tiling_data" +
+                            (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "") + ", int32_t tilingCaseId";
+      tiling_head_.AddLine(
+          "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, " + params +
+          ", AutofuseTilingData* autofuseTilingData," + GenLaunchLikeInputOutputDef() +
+          "void* stream, uint32_t workspaceSize, double& best_perf);");
+   }
+   tiling_head_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim);");
    tiling_head_.AddLine("using namespace std;");
    GE_ASSERT_SUCCESS(GenCommonFrameWork(), "Generate common framework failed.");
    GE_ASSERT_SUCCESS(GenGetPlatformInfo(), "Generate get platform failed.");
@@ -3161,7 +3173,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
   }
 
   ge::Status TilingCodeGenImpl::GenPGOByCoreNumFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map) {
-    tiling_func_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim=48) {");
+    tiling_func_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim) {");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start PGOSearchTilingKey root.\");");
     tiling_func_.AddLine("  bool ret = true;");
     tiling_func_.AddLine("  for (uint32_t block_dim_i=1; block_dim_i <= max_block_dim; block_dim_i++) {");
@@ -3258,6 +3270,9 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
                          "best_perf, cur_block_dim, " +
                          GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, block_dim_vec);");
     tiling_func_.AddLine("    workspaceSize = GetWorkspaceSize(*tilingData);");
+    if (!config_.is_inductor_scene) {
+      tiling_func_.AddLine("    workspaceSize += 16 * 1024 * 1024;");
+    }
     tiling_func_.AddLine("    g_prof_callback(" + GenLaunchLikeInputOutputDef(false) +
                          "stream, workspaceSize, tilingData, &cur_perf);");
     tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
@@ -3708,6 +3723,9 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_func_.AddLine(reuse_tiling_data);
    tiling_func_.AddLine("  autofuse_tiling_data_tmp." + cur_item_prefix + "_tiling_data = reuse_tiling_data;");
    tiling_func_.AddLine("  workspaceSize = GetWorkspaceSize(autofuse_tiling_data_tmp);");
+   if (!config_.is_inductor_scene) {
+      tiling_func_.AddLine("  workspaceSize += 16 * 1024 * 1024;");
+   }
    tiling_func_.AddLine("  g_prof_callback(" + GenLaunchLikeInputOutputDef(false) +
                         "stream, workspaceSize, &autofuse_tiling_data_tmp, &cur_perf);");
    tiling_func_.AddLine("  AutofuseTilingDataPerf tiling_perf;");

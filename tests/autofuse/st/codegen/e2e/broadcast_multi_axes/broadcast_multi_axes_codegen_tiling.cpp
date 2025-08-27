@@ -3,11 +3,11 @@
 #include <sstream>
 #include "e2e_common.h"
 
-extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
+extern "C" bool CodegenTiling(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
                               std::map<std::string, std::string> &options, std::map<std::string, std::string> &tiling_func) {
   std::stringstream ss;
 
-  ss << OptilingStub() << std::endl;
+  ss << OptilingStub(fused_schedule_result) << std::endl;
   ss << "extern \"C\" void GetTiling(AutofuseTilingData& tiling_data) {" << std::endl;
   ss << "}" << std::endl;
 

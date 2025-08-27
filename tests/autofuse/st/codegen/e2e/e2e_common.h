@@ -1,5 +1,17 @@
-#include "schedule_result.h"
-#include "ascendc_ir.h"
+#include "codegen_tiling.h"
+
+#include <string>
+
+#include "dlfcn.h"
+
+#include "ascir_ops.h"
+#include "ascir_ops_utils.h"
+
+#include "codegen_tiling_data.h"
+#include "common_utils.h"
+#include "gen_tiling_impl.h"
+#include "common/ge_common/debug/log.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 void InitScheduleResultsByImplGraphs(const std::vector<ge::AscGraph> &impl_graphs,
                                      ascir::FusedScheduledResult &fused_schedule_result) {
@@ -45,7 +57,23 @@ void AssignDefaultIoIndex(ge::AscGraph &graph) {
   }
 }
 
-std::string OptilingStub() {
+std::string PGOSearchFuncInputOutputCallBackDefStub(const ascir::FusedScheduledResult &fused_schedule_result) {
+	std::stringstream ss;
+	int index = 0;
+	for (auto input : fused_schedule_result.input_nodes) {
+		ss << "void* input" << index++ << ", ";
+	}
+	index = 0;
+	for (auto node : fused_schedule_result.output_nodes) {
+		if (ge::ops::IsOps<ge::ascir_op::Output>(node)) {
+			ss << "void* output" << index++ << ", ";
+		}
+	}
+	return ss.str();
+}
+
+
+std::string OptilingStub(const ascir::FusedScheduledResult &fused_schedule_result) {
   std::stringstream ss;
 
   std::string sym_func = R"(
@@ -63,11 +91,40 @@ namespace {
 }
   )";
   ss << sym_func << std::endl;
+	ss << "#include <iostream>" << std::endl;
+	ss << "#include <fstream>" << std::endl;
+	ss << "#include <cinttypes>" << std::endl;
+	ss << "#include <sys/syscall.h>" << std::endl;
+	ss << "#include <unistd.h>" << std::endl;
+	ss << "#include \"toolchain/slog.h\"" << std::endl;
+	ss << "#define OP_LOGD(name, fmt, ...)" << std::endl;
+	ss << "#define OP_LOGI(name, fmt, ...)" << std::endl;
+	ss << "#define GE_MODULE_NAME static_cast<int32_t>(45)" << std::endl;
+	ss << "inline uint64_t GetTid() {" << std::endl;
+	ss << "     return static_cast<uint64_t>(syscall(__NR_gettid));" << std::endl;
+	ss << "}" << std::endl;
+
+	ss << "#define GELOGE(ERROR_CODE, fmt, ...)" << "\\" << std::endl;
+	ss << " do {" << "\\" << std::endl;
+	ss << "     dlog_error(GE_MODULE_NAME, \"%\" PRIu64 \" %s:ErrorNo: %\" PRIuLEAST8 \"(%s) %s\" fmt, " << "\\" << std::endl;
+	ss << "                GetTid(), &__FUNCTION__[0U], (ERROR_CODE), \"\", \"\", ##__VA_ARGS__);" << "\\" << std::endl;
+	ss << " } while (false)" << std::endl;
+
+	ss << "#define OP_LOGE(name, fmt, ...) GELOGE(-1, \"[%s]\" fmt, name, ##__VA_ARGS__)" << std::endl;
+	ss << "#define OP_NAME \"asc0000_autofused_abs\"" << std::endl;
   ss << "namespace optiling {" << std::endl;
   ss << "static bool GetTiling(AutofuseTilingData &tiling_data, int32_t tilingCaseId) {" << std::endl;
   ss << "  (void)tilingCaseId;" << std::endl;
   ss << "  return true;" << std::endl;
   ss << "}" << std::endl;
+  ss << "using namespace std;" << std::endl;
+  ss << "inline bool IsEqual(double a, double b) {return true;}" << std::endl;
+  ss << "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, "
+     << "AutofuseTilingData &tiling_data, int32_t tilingCaseId, AutofuseTilingData* autofuseTilingData, ";
+  ss << PGOSearchFuncInputOutputCallBackDefStub(fused_schedule_result);
+  ss << "void* stream, uint32_t workspaceSize, double& out_best_perf"
+     << ") {return true;} " << std::endl;
+  ss << "bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim=48) {return true;}" << std::endl;
   ss << "}" << std::endl;
 
   return ss.str();

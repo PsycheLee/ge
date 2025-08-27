@@ -49,12 +49,41 @@ void AssignDefaultIoIndex(ge::AscGraph &graph) {
 
 std::string OptilingStub() {
   std::stringstream ss;
-  ss << "namespace optiling {" << std::endl;
-  ss << "static bool GetTiling(AutofuseTilingData &tiling_data, int32_t tilingCaseId) {" << std::endl;
-  ss << "  (void)tilingCaseId;" << std::endl;
-  ss << "  return true;" << std::endl;
-  ss << "}" << std::endl;
-  ss << "}";
+	ss << "#include <iostream>" << std::endl;
+	ss << "#include <fstream>" << std::endl;
+	ss << "#include <cinttypes>" << std::endl;
+	ss << "#include <sys/syscall.h>" << std::endl;
+	ss << "#include <unistd.h>" << std::endl;
+	ss << "#include \"toolchain/slog.h\"" << std::endl;
+	ss << "#define OP_LOGD(name, fmt, ...)" << std::endl;
+	ss << "#define OP_LOGI(name, fmt, ...)" << std::endl;
+	ss << "#define GE_MODULE_NAME static_cast<int32_t>(45)" << std::endl;
+	ss << "inline uint64_t GetTid() {" << std::endl;
+	ss << "     return static_cast<uint64_t>(syscall(__NR_gettid));" << std::endl;
+	ss << "}" << std::endl;
+
+	ss << "#define GELOGE(ERROR_CODE, fmt, ...)" << "\\" << std::endl;
+	ss << " do {" << "\\" << std::endl;
+	ss << "     dlog_error(GE_MODULE_NAME, \"%\" PRIu64 \" %s:ErrorNo: %\" PRIuLEAST8 \"(%s) %s\" fmt, " << "\\" << std::endl;
+	ss << "                GetTid(), &__FUNCTION__[0U], (ERROR_CODE), \"\", \"\", ##__VA_ARGS__);" << "\\" << std::endl;
+	ss << " } while (false)" << std::endl;
+
+	ss << "#define OP_LOGE(name, fmt, ...) GELOGE(-1, \"[%s]\" fmt, name, ##__VA_ARGS__)" << std::endl;
+	ss << "#define OP_NAME \"asc0000_autofused_abs\"" << std::endl;
+	ss << "namespace optiling {" << std::endl;
+	ss << "static bool GetTiling(AutofuseTilingData &tiling_data, int32_t tilingCaseId) {" << std::endl;
+	ss << "  (void)tilingCaseId;" << std::endl;
+	ss << "  return true;" << std::endl;
+	ss << "}" << std::endl;
+    ss << "using namespace std;" << std::endl;
+    ss << "inline bool IsEqual(double a, double b) {return true;}" << std::endl;
+    ss << "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, "
+       << "AutofuseTilingData &tiling_data, int32_t tilingCaseId, AutofuseTilingData* autofuseTilingData, "
+       << "void *input, void *output, void* stream, uint32_t workspaceSize, double& out_best_perf, "
+       << "std::vector<uint32_t*> block_dim_vec={}) {return true;}" << std::endl;
+	ss << "bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, "
+	   << "uint32_t max_block_dim=48) {return true;}" << std::endl;
+	ss << "}" << std::endl;
 
   return ss.str();
 }

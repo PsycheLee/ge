@@ -477,13 +477,15 @@ std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult
 
   const_gen_ss << "extern \"C\" const char* GenConstTilingData(char* config_file, int aiv_num, int ub_size) {" << std::endl;
   const_gen_ss << "  uint32_t workspace_size;" << std::endl;
+  const_gen_ss << "  uint32_t block_dim;" << std::endl;
+  const_gen_ss << "  ResLimit limit;" << std::endl;
+  const_gen_ss << "  limit.aiv_num = aiv_num;" << std::endl;
+  const_gen_ss << "  limit.ub_size = ub_size;" << std::endl;
+  const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
   if (is_inductor_scene) {
-    const_gen_ss << "  uint32_t block_dim;" << std::endl;
-    const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+    const_gen_ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;
   } else {
-    const_gen_ss << "  uint64_t block_dim;" << std::endl;
-    // ub size 需要预留256B给Ascendc
-    const_gen_ss << "  (void)AutofuseTiling(&" << tiling_data_struct_name << ", &workspace_size, &block_dim, aiv_num, ub_size - 256);" << std::endl;
+    const_gen_ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
   }
 
   std::string g_str = Generate(fused_schedule_result);

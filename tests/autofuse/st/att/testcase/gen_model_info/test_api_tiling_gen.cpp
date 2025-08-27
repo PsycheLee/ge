@@ -456,7 +456,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
@@ -555,7 +555,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_EQ(ascgen_utils::FormatExpression("(s2 * s3)"), "static_cast<int64_t>(tiling_data.get_s2() * tiling_data.get_s3())");
@@ -584,7 +584,7 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
@@ -683,7 +683,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
@@ -782,7 +782,7 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
@@ -881,7 +881,7 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
@@ -980,7 +980,7 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
@@ -1079,7 +1079,7 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
 
@@ -1178,7 +1178,7 @@ TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs), false);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_results, options, tiling_funcs, true), false);
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
@@ -1209,7 +1209,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1279,7 +1279,7 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   // TTODO 当前仅检查是否有生成使能cache后的字符串，后续需要增加端到端验证用例
@@ -1311,7 +1311,7 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
   }
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("tilingCaseImplPtr = &caseR1101"), std::string::npos);
@@ -1381,7 +1381,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("graph0_result0_g1_tiling_data.set_ND(static_cast<double>(graph0_result0_g0_tiling_data.get_ND()))"), std::string::npos);
@@ -1451,7 +1451,7 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   std::map<std::string, std::string> tiling_funcs;
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  EXPECT_EQ(GenTilingImplAutoFuseV3("MatMul", fused_scheduled_results, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("MatMul", fused_scheduled_results, options, tiling_funcs, true), true);
   std::string tiling_func;
   ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;

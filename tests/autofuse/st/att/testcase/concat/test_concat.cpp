@@ -1027,7 +1027,7 @@ TEST_F(STestGenConcat, tque_tbuf_case0)
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1124,7 +1124,7 @@ TEST_F(STestGenConcat, tque_tbuf_case1)
   options.emplace("enable_score_func", "1");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1233,7 +1233,7 @@ ge::Status ConstructConcatTwoTilingCaseS0S1() {
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1329,7 +1329,7 @@ ge::Status ConstructTwoScheduleResultS0S1() {
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1453,7 +1453,7 @@ TEST_F(STestGenConcat, case_axes_reorder_got_static_shape)
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1529,7 +1529,7 @@ TEST_F(STestGenConcat, case_axes_reorder_got_dynamic_shape)
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1617,7 +1617,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1691,7 +1691,7 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_search_axis_name)
   options.emplace(kGenConfigType, "AxesReorder");
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -1933,7 +1933,7 @@ TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -2025,7 +2025,7 @@ TEST_F(STestGenConcat, fused_schedule_result_prompt_aligned)
   std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -2110,7 +2110,7 @@ TEST_F(STestGenConcat, test_vector_function_parse)
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "Concat";
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_result, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;

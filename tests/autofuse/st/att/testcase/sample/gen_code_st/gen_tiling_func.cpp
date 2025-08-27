@@ -172,7 +172,7 @@ int main(int32_t argc, char *argv[]) {
     }
     fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
     std::map<std::string, std::string> tiling_funcs;
-    GE_ASSERT_TRUE(GenTilingImplAutoFuseV3(input_args.op_name, fused_schedule_result, options, tiling_funcs),
+    GE_ASSERT_TRUE(GenTilingImplAutoFuseV3(input_args.op_name, fused_schedule_result, options, tiling_funcs, true),
                    "Gen tiling implement for autofuse failed.");
     for (const auto &[key, value] : tiling_funcs) {
       if (key == "TilingHead") {

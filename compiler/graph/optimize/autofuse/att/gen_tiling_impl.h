@@ -50,8 +50,8 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
  * @return 是否成功
  */
 bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
-                             std::map<std::string, std::string> &options,
-                             std::map<std::string, std::string> &tiling_func);
+                             std::map<std::string, std::string> &options, std::map<std::string, std::string> &tiling_func,
+                             bool is_inductor_scene);
 }  // extern C
 }  // namespace att
 #endif

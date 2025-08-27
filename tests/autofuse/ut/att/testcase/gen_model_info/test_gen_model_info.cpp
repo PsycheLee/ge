@@ -591,7 +591,7 @@ TEST_F(TestGenModelInfo, GetModelMap) {
   ASSERT_EQ(schedule_results.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs));
+  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
 }
 
 TEST_F(TestGenModelInfo, GetModelMap_set_env_debug) {
@@ -608,7 +608,7 @@ TEST_F(TestGenModelInfo, GetModelMap_set_env_debug) {
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs));
+  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find(R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"), std::string::npos);
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
@@ -628,7 +628,7 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3EmptyTilingDataName) {
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs));
+  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
 }
@@ -648,7 +648,7 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFunc) {
   schedule_results.node_idx_to_scheduled_results[0][0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs));
+  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
 }
@@ -671,7 +671,7 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFuncByEnv) {
   schedule_results.node_idx_to_scheduled_results[0][0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs));
+  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
   unsetenv("AUTOFUSE_DFX_FLAGS");
@@ -888,7 +888,7 @@ TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs));
+  EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_funcs, true));
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("TrySmallShapeTiling"), std::string::npos);
   unsetenv("AUTOFUSE_DFX_FLAGS");
@@ -923,7 +923,7 @@ TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success)
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
   oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
@@ -961,7 +961,7 @@ TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   CombineTilings(tiling_funcs, tiling_func);
   // TTODO 当前仅检查是否有生成使能cache后的字符串，后续需要增加端到端验证用例
   EXPECT_NE(tiling_func.find("SaveCache(input_shapes, tmp_tiling, *cache)"), std::string::npos);
@@ -1010,7 +1010,7 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r)
   oss << tiling_res["graph_normalTilingData"];
   oss.close();
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("tilingCaseImplPtr = &caseR1101"), std::string::npos);
 }
@@ -1046,7 +1046,7 @@ TEST_F(TestGenModelInfo, gen_schedule_group_with_var_relation)
   fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
   std::string tiling_func;
   std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs), true);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("graph0_result0_g1_tiling_data.set_ND(static_cast<double>(graph0_result0_g0_tiling_data.get_ND()))"), std::string::npos);
 }

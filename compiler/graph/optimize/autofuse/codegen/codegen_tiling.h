@@ -15,8 +15,12 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
   using TilingLibCodegenFunc = bool (*)(const std::string &op_name,
                                         const ascir::FusedScheduledResult& fused_schedule_result,
                                         std::map<std::string, std::string> &options,
-                                        std::map<std::string, std::string> &tiling_file_name_to_content);
-
+                                        std::map<std::string, std::string> &tiling_file_name_to_content, bool is_inductor_scene);
+  struct PgoShapeStringStream {
+    std::stringstream shape_dim_def;
+    std::stringstream tiling_set_shape_dim;
+    std::stringstream shape_dim_use;
+  };
   class TilingLib {
    public:
     TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name);
@@ -25,13 +29,14 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                                 const std::string &core_num) const;
     std::map<std::string, std::string> GenerateForInductor(
         const ascir::FusedScheduledResult &fused_schedule_result) const;
-
+    std::string GetTilingIncludeHead(void) const;
    protected:
     std::string TilingFuncDef(const ascir::FusedScheduledResult& fused_schedule_result, 
                               const std::map<std::string, std::string> &shape_info,
                               const std::string &core_num) const;
     std::string TilingFuncDefForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const;
-    std::map<std::string, std::string> GetTilingHeaders(const ascir::FusedScheduledResult& fused_schedule_result) const;
+    std::map<std::string, std::string> GetTilingHeaders(const ascir::FusedScheduledResult& fused_schedule_result, 
+                                 bool is_inductor_scene) const;
     std::string InferShapeDef(const ascir::HintGraph &graph) const;
     std::string OpDef(const ascir::HintGraph &graph) const;
 
@@ -45,7 +50,9 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     std::string PGOSearchFuncInputOutputCallBackDef(const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::string PGOSearchFuncInputOutputDef(const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::string PGOSearchFuncInputOutputCall(const ascir::FusedScheduledResult& fused_schedule_result) const;
-
+    std::string PGOHeadersWithoutCodegenFunc() const;
+    std::string GenGetAutoFuseTilingInput(bool is_inductor_scene) const;
+    std::string GenGetResLimitStru(void) const;
    private:
     std::string GenGetTilingSizeFunc(const std::string graph_name, const std::string tiling) const;
     std::string GenTilingFunc(const std::map<std::string, std::string> &shape_info,
@@ -55,28 +62,27 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                          const std::string func, const std::string tiling) const;
     std::string GenPgoTilingFunc(const ascir::FusedScheduledResult& fused_schedule_result,
                                  const std::string& func, const std::string& tiling,
-                                 std::stringstream& shape_dim_def,
-                                 std::stringstream& tiling_set_shape_dim,
-                                 std::stringstream& shape_dim_use) const;
+                                 codegen::PgoShapeStringStream &pgo_shape_dim,
+                                 bool is_inductor_scene) const;
     std::string GenPgoAutofuseTiling(const ascir::FusedScheduledResult& fused_schedule_result,
-                                     std::stringstream &shape_dim_def, std::stringstream &tiling_set_shape_dim,
-                                     const std::string &tiling) const;
+                                     codegen::PgoShapeStringStream &pgo_shape_dim,
+                                     const std::string &tiling, bool is_inductor_scene) const;
 
     std::string GenPgoTilingSearchPGO(const ascir::FusedScheduledResult& fused_schedule_result,
-                                          std::stringstream &shape_dim_def, std::stringstream &tiling_set_shape_dim,
-                                          std::stringstream &shape_dim_use, const std::string &tiling) const;
-                                          
+                                      codegen::PgoShapeStringStream &pgo_shape_dim, 
+                                      const std::string &tiling, bool is_inductor_scene) const;
+
     std::string GenPgoTilingSearch(const ascir::FusedScheduledResult& fused_schedule_result,
-                                   std::stringstream &shape_dim_def, std::stringstream &tiling_set_shape_dim,
-                                   std::stringstream &shape_dim_use,
+                                   codegen::PgoShapeStringStream &pgo_shape_dim,
                                    const std::string &tiling) const;
-    std::string GenProfilingAllTilingData(std::string tiling_data_list_name, 
-                                                      std::string tiling_data_perf_list_name, 
-                                                      const ascir::FusedScheduledResult& fused_schedule_result) const;
+    std::string GenProfilingAllTilingData(std::string tiling_data_list_name,
+                                          std::string tiling_data_perf_list_name,
+                                          const ascir::FusedScheduledResult& fused_schedule_result,
+                                          bool is_inductor_scene) const;
     std::string GenGetMaxBlockDimFromInput() const;
     std::string GenPgoTilingSearchByCoreNum(const ascir::FusedScheduledResult& fused_schedule_result,
-                                          std::stringstream &shape_dim_def, std::stringstream &tiling_set_shape_dim,
-                                          std::stringstream &shape_dim_use, const std::string &tiling) const;
+                                            codegen::PgoShapeStringStream &pgo_shape_dim, const std::string &tiling,
+										                        bool is_inductor_scene) const;
     std::string GenPGOGetTilingKey(const std::string tiling) const;
     std::string GenSavePGOSearchTilingDataFunc(const ascir::FusedScheduledResult& fused_schedule_result,
                                          const std::string func, const std::string tiling) const;

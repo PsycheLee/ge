@@ -249,7 +249,7 @@ TEST_F(TestAutoFuse, casev2)
   std::string op_name = "OpTest4";
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs, true);
   for (auto & [key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;
@@ -307,7 +307,7 @@ TEST_F(TestAutoFuse, casev3)
   std::string op_name = "OpTest";
   ascir::FusedScheduledResult fused_scheduled_results;
   fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
-  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_funcs, true);
   for (auto & [key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;

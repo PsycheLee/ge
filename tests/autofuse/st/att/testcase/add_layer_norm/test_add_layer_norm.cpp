@@ -1996,7 +1996,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs, true);
   for (auto & [key, value] : tiling_funcs) {
     if (key == "TilingHead") {
       std::ofstream oss_head;
@@ -2144,7 +2144,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_enable_grou
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -2230,7 +2230,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -2313,7 +2313,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -2406,7 +2406,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("ScheduleResult0::CalcScore"), std::string::npos);
@@ -2492,7 +2492,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -2588,7 +2588,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -2680,7 +2680,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_second_
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
 
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -2762,7 +2762,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_set_log_debug)
   std::map<std::string, std::string>tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find(R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"), std::string::npos);
@@ -2825,7 +2825,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "Golden");
   options.emplace(kDurationLevelName, "1");
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
@@ -2905,7 +2905,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_by_env)
   std::map<std::string, std::string> options;
   std::map<std::string, std::string>tiling_funcs;
   std::string op_name = "AddLayerNorm";
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   EXPECT_NE(tiling_func.find("axes reorder solver"), std::string::npos);
@@ -2969,7 +2969,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
   std::map<std::string, std::string> options;
   std::map<std::string, std::string>tiling_funcs;
   std::string op_name = "AddLayerNorm";
-  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_funcs, true);
   std::string tiling_func;
   CombineTilings(tiling_funcs, tiling_func);
   std::ofstream oss;
