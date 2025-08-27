@@ -18,44 +18,54 @@
 #define WEAK_SYMBOL __attribute__((weak))
 #endif
 
+#define DEFINE_WEAK_OP_FUNCTION(op_name)                                                      \
+  WEAK_SYMBOL EsCTensorHolder *Es##op_name(EsCTensorHolder *x1, EsCTensorHolder *x2) {        \
+    (void)x1;                                                                                 \
+    (void)x2;                                                                                 \
+    GE_ASSERT(false,                                                                          \
+              "Weak symbol implementation called. This usually means:\n"                      \
+              "1. The generated esb static library is not linked at all\n"                    \
+              "2. The generated esb static library is not linked with --whole-archive\n"      \
+              "3. The compile package and opp package versions are not compatible\n"          \
+              "Please ensure:\n"                                                              \
+              "- Link with the generated esb static library\n"                                \
+              "- Use: -Wl,--whole-archive libesb_generated_static.a -Wl,--no-whole-archive\n" \
+              "- Install matching versions of compile package and opp package");              \
+  }
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// 使用宏定义生成所有操作符的弱符号函数
+DEFINE_WEAK_OP_FUNCTION(Add)
+DEFINE_WEAK_OP_FUNCTION(Sub)
+DEFINE_WEAK_OP_FUNCTION(Mul)
+DEFINE_WEAK_OP_FUNCTION(Div)
+
+#ifdef __cplusplus
+}
+#endif
+
 namespace ge::es {
-WEAK_SYMBOL EsTensorHolder Add(const EsTensorHolder &x1, const EsTensorHolder &x2) {
-  (void)x1;
-  (void)x2;
-  GE_ASSERT(false, "Weak symbol implementation called, try to install `opp` package and link `generated esb`");
-}
-
-WEAK_SYMBOL EsTensorHolder Sub(const EsTensorHolder &x1, const EsTensorHolder &x2) {
-  (void)x1;
-  (void)x2;
-  GE_ASSERT(false, "Weak symbol implementation called, try to install `opp` package and link `generated esb`");
-}
-
-WEAK_SYMBOL EsTensorHolder Mul(const EsTensorHolder &x1, const EsTensorHolder &x2) {
-  (void)x1;
-  (void)x2;
-  GE_ASSERT(false, "Weak symbol implementation called, try to install `opp` package and link `generated esb`");
-}
-
-WEAK_SYMBOL EsTensorHolder Div(const EsTensorHolder &x1, const EsTensorHolder &x2) {
-  (void)x1;
-  (void)x2;
-  GE_ASSERT(false, "Weak symbol implementation called, try to install `opp` package and link `generated esb`");
-}
 GNode *EsTensorHolder::GetProducer() {
   GE_ASSERT_NOTNULL(tensor_holder_);
   return &(tensor_holder_->GetProducer());
 }
+
 EsTensorHolder EsTensorHolder::operator+(const EsTensorHolder &other) const {
-  return Add(tensor_holder_, other.tensor_holder_);
+  return EsAdd(tensor_holder_, other.tensor_holder_);
 }
+
 EsTensorHolder EsTensorHolder::operator-(const EsTensorHolder &other) const {
-  return Sub(tensor_holder_, other.tensor_holder_);
+  return EsSub(tensor_holder_, other.tensor_holder_);
 }
+
 EsTensorHolder EsTensorHolder::operator*(const EsTensorHolder &other) const {
-  return Mul(tensor_holder_, other.tensor_holder_);
+  return EsMul(tensor_holder_, other.tensor_holder_);
 }
+
 EsTensorHolder EsTensorHolder::operator/(const EsTensorHolder &other) const {
-  return Div(tensor_holder_, other.tensor_holder_);
+  return EsDiv(tensor_holder_, other.tensor_holder_);
 }
 }  // namespace ge::es

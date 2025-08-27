@@ -35,20 +35,20 @@ TEST_F(GraphConstructionTest, BasicGraphConstruction) {
   // 创建一个输入tensor
   auto input_tensor = graph_builder_->CreateInput(0, "input", ge::DT_FLOAT, ge::FORMAT_NCHW, {1, 3, 224, 224});
   ASSERT_NE(input_tensor.GetCTensorHolder(), nullptr);
-
-  graph_builder_->SetOutput(phony_1i1o(input_tensor, 1), 0);
+  graph_builder_->SetOutput((phony_1i1o(input_tensor, 1) + input_tensor), 0);
   // 验证图构建器状态 - 检查是否可以构建图
   auto graph = graph_builder_->Build();
   EXPECT_NE(graph, nullptr);
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
   EXPECT_NE(compute_graph, nullptr);
   gert::SummaryChecker checker(compute_graph);
-  const std::map<std::string, size_t> &node_types_to_count = {{"Data", 1}, {"phony_1i1o", 1}, {"NetOutput", 1}};
+  const std::map<std::string, size_t> &node_types_to_count = {
+      {"Data", 1}, {"Add", 1}, {"phony_1i1o", 1}, {"NetOutput", 1}};
   checker.StrictDirectNodeTypes(node_types_to_count);
   STRICT_DIRECT_NODE_TYPES(compute_graph, node_types_to_count);
   for (const auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == "NetOutput") {
-      EXPECT_EQ(gert::NodeTopoChecker(node).StrictConnectFrom({{"phony_1i1o"}}), "success");
+      EXPECT_EQ(gert::NodeTopoChecker(node).StrictConnectFrom({{"Add"}}), "success");
     }
   }
 }

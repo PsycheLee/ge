@@ -96,7 +96,9 @@ target_compile_options(ut_graph_construction PRIVATE ${AIR_COMMON_COMPILE_OPTION
 target_link_libraries(ut_graph_construction
         PRIVATE
         GTest::gtest GTest::gtest_main
-        esb_generated_static
+        -Wl,--whole-archive
+        esb_generated_static # 导出全部符号，一个目的是为了让操作符重载的弱符号实现被此静态库中的强符号替换
+        -Wl,--no-whole-archive
         graph_base
         graph
         intf_pub_cxx17

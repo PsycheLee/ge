@@ -56,4 +56,10 @@ REG_OP(phony_invalid_attr_value)
     .INPUT(x, TensorType::All())
     .ATTR(dt, Type, ge::DataType(-1))
     .OP_END_FACTORY_REG(phony_invalid_attr_value);
+
+REG_OP(Add)
+    .INPUT(x1, TensorType::All())
+    .INPUT(x2, TensorType::All())
+    .OUTPUT(y, TensorType::All())
+    .OP_END_FACTORY_REG(Add);
 }  // namespace ge
