@@ -134,15 +134,21 @@ Status ChannelMsgHandler::Initialize(const std::map<AscendString, AscendString> 
 
 void ChannelMsgHandler::Finalize() {
   StopDaemon();
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (const auto &it : handle_to_addr_) {
+    auto handle = it.first;
+    (void) llm::HcclAdapter::GetInstance().HcclDeregisterGlobalMem(handle);
+  }
+  handle_to_addr_.clear();
 }
 
 Status ChannelMsgHandler::ParseListenInfo(const std::string &listen_info,
                                           std::string &listen_ip, int32_t &listen_port) {
   const auto listen_infos = llm::LLMUtils::Split(listen_info, ':');
   ADXL_CHK_BOOL_RET_STATUS(listen_infos.size() >= 1U, PARAM_INVALID,
-                           "local engine is invalid: %s, expect ${ip}:${port} or ${ip}", listen_info.c_str());
+                           "listen info is invalid: %s, expect ${ip}:${port} or ${ip}", listen_info.c_str());
   listen_ip = listen_infos[0];
-  ADXL_CHK_LLM_RET(llm::LLMUtils::CheckIp(listen_ip), "IP is invalid: %s, local engine = %s",
+  ADXL_CHK_LLM_RET(llm::LLMUtils::CheckIp(listen_ip), "IP is invalid: %s, listen info = %s",
                    listen_ip.c_str(), listen_info.c_str());
   if (listen_infos.size() > 1U) {
     ADXL_CHK_LLM_RET(llm::LLMUtils::ToNumber(listen_infos[1], listen_port), "Port:%s is invalid.",
@@ -191,7 +197,10 @@ Status ChannelMsgHandler::CreateChannel(const ChannelInfo &channel_info, bool is
   GELOGI("Start to create channel, channel_id:%s, local_rank:%u, peer_rank:%u, is_client:%d",
          channel_info.channel_id.c_str(), channel_info.local_rank_id,
          channel_info.peer_rank_id, static_cast<int32_t>(is_client));
-  if (!is_client) {
+  if (!is_client &&
+      channel_manager_->GetChannel(channel_info.channel_type, channel_info.channel_id) != nullptr) {
+    GEEVENT("channel:%s exist, begin to destroy, local_rank:%u, peer_rank:%u.",
+            channel_info.channel_id.c_str(), channel_info.local_rank_id, channel_info.peer_rank_id);
     ADXL_CHK_STATUS_RET(channel_manager_->DestroyChannel(channel_info.channel_type, channel_info.channel_id),
                         "Failed to destroy previous channel, channel id:%s.",
                         channel_info.channel_id.c_str());
@@ -216,6 +225,9 @@ Status ChannelMsgHandler::ConnectInfoProcess(const ChannelConnectInfo &peer_chan
   ADXL_CHK_BOOL_RET_STATUS(local_rank_id >= 0, PARAM_INVALID,
                            "Failed to get local rank id, please check rank table.");
   auto peer_rank_id = rank_table_generator->GetPeerRankId();
+  ADXL_CHK_BOOL_RET_STATUS(peer_rank_id >= 0, PARAM_INVALID,
+                           "Failed to get peer rank id, please check rank table, "
+                           "not support connect with self device.");
   ChannelInfo channel_info{};
   channel_info.channel_type = is_client ? ChannelType::kClient : ChannelType::kServer;
   channel_info.channel_id = peer_channel_info.channel_id;
@@ -329,14 +341,19 @@ Status ChannelMsgHandler::Connect(const std::string &remote_engine, int32_t time
   int32_t remote_port = -1;
   ADXL_CHK_STATUS_RET(ParseListenInfo(remote_engine, remote_ip, remote_port), "Failed to parse listen info");
   int32_t conn_fd = 0;
-  GELOGI("Start to connect, local engine:%s, remote engine:%s, timeout:%d ms.",
-         listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
+  GEEVENT("Start to connect, local engine:%s, remote engine:%s, timeout:%d ms.",
+          listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
   ADXL_CHK_LLM_RET(llm::MsgHandlerPlugin::Connect(remote_ip, static_cast<uint32_t>(remote_port),
                                                   conn_fd, timeout_in_millis, FAILED),
                    "Failed to connect, local engine:%s, remote engine:%s, timeout:%d ms.",
                    listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
 
-  GE_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { llm::MsgHandlerPlugin::Disconnect(conn_fd); }));
+  GE_DISMISSABLE_GUARD(close_fd, ([conn_fd, this, &remote_engine]() {
+    llm::MsgHandlerPlugin::Disconnect(conn_fd);
+    if (channel_manager_->GetChannel(ChannelType::kClient, remote_engine) != nullptr) {
+      (void)channel_manager_->DestroyChannel(ChannelType::kClient, remote_engine);
+    }
+  }));
   ChannelConnectInfo connect_info = {};
   connect_info.channel_id = listen_info_;
   connect_info.comm_res = local_comm_res_;
@@ -358,8 +375,8 @@ Status ChannelMsgHandler::Connect(const std::string &remote_engine, int32_t time
   ADXL_CHK_STATUS_RET(channel->StartHeartbeat(conn_fd), "Failed to start heartbeat, remote_engine:%s.",
                       remote_engine.c_str());
   GE_DISMISS_GUARD(close_fd);
-  GELOGI("Connect success, local engine:%s, remote engine:%s, timeout:%d ms.",
-         listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
+  GEEVENT("Connect success, local engine:%s, remote engine:%s, timeout:%d ms.",
+          listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
   return SUCCESS;
 }
 
@@ -367,8 +384,8 @@ Status ChannelMsgHandler::Disconnect(const std::string &remote_engine, int32_t t
   std::string remote_ip;
   int32_t remote_port = -1;
   ADXL_CHK_STATUS_RET(ParseListenInfo(remote_engine, remote_ip, remote_port), "Failed to parse listen info");
-  GELOGI("Start to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
-         listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
+  GEEVENT("Start to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
+          listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
 
   int32_t conn_fd = -1;
   GE_MAKE_GUARD(close_fd, ([&conn_fd]() {
@@ -405,8 +422,8 @@ Status ChannelMsgHandler::Disconnect(const std::string &remote_engine, int32_t t
   }
   ADXL_CHK_STATUS_RET(ret, "Failed to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
                       listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
-  GELOGI("Success to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
-         listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
+  GEEVENT("Success to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
+          listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
   return SUCCESS;
 }
 }  // namespace adxl

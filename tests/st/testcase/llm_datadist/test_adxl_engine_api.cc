@@ -41,10 +41,12 @@ class AdxlEngineSTest : public ::testing::Test {
 };
 
 TEST_F(AdxlEngineSTest, TestAdxlEngine) {
+  llm::AutoCommResRuntimeMock::SetDevice(0);
   AdxlEngine engine1;
   std::map<AscendString, AscendString> options1;
   EXPECT_EQ(engine1.Initialize("127.0.0.1:26000", options1), SUCCESS);
 
+  llm::AutoCommResRuntimeMock::SetDevice(1);
   AdxlEngine engine2;
   std::map<AscendString, AscendString> options2;
   EXPECT_EQ(engine2.Initialize("127.0.0.1:26001", options2), SUCCESS);

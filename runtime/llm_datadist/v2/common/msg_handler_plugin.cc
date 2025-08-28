@@ -76,6 +76,10 @@ ge::Status MsgHandlerPlugin::DoConnect(struct ::addrinfo *addr, int32_t &conn_fd
   GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
                                  "Try to setsockopt(SO_RCVTIMEO), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
+  socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_SNDTIMEO,  &socket_timeout, sizeof(socket_timeout));
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+                                 "Try to setsockopt(SO_SNDTIMEO), socket_ret:%d, error msg:%s, errno:%d",
+                                 socket_ret, strerror(errno), errno);
   socket_ret = connect(conn_fd, addr->ai_addr, addr->ai_addrlen);
   GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
                                  "Try to socket connect, socket_ret:%d, error msg:%s, errno:%d",

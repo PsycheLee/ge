@@ -5680,7 +5680,7 @@ bool DavinciModel::OpNeedPrint(const OpDescPtr &op_desc) const {
   std::vector<std::string> dfx_opts;
   if (!ge::AttrUtils::GetListStr(op_desc, kOpDfxOptions, dfx_opts) ||
       (std::find(dfx_opts.begin(), dfx_opts.end(), kOpDfxPrintf) == dfx_opts.end())) {
-    GELOGD("op[%s] dose not have print dfx option", op_desc->GetName().c_str());
+    GELOGD("op[%s] does not have print dfx option", op_desc->GetName().c_str());
     return false;
   }
   return true;
