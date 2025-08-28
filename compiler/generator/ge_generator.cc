@@ -664,32 +664,22 @@ Status GeGenerator::GenerateModel(const Graph &graph, const std::string &file_na
 
   GE_CHECK_NOTNULL(flow_model);
   GE_CHECK_SIZE(flow_model->GetSubmodels().size());
-  std::string distribute_flag;
-  (void)GetThreadLocalContext().GetOption(DISTRIBUTED_CLUSTER_BUILD, distribute_flag);
-  if (distribute_flag != "1") {
-    const auto &pne_model = (flow_model->GetSubmodels().cbegin())->second;
-    // Move weight files from "./tmp_weight" to "om_path + /weight" before generate om file
-    if (is_offline) {
-      const auto &compute_graph = pne_model->GetRootGraph();
-      GE_CHECK_NOTNULL(compute_graph);
-      GE_CHK_STATUS_RET(FileConstantUtils::ChangeFilePath(compute_graph, file_name_prefix),
-                        "Failed to change file path, graph name:%s", compute_graph->GetName().c_str());
-    }
-    auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model);
-    GE_CHECK_NOTNULL(graph_model);
-    auto ge_root_model = graph_model->GetGeRootModel();
-    ret = SetModelNameForDump(ge_root_model);
-    if (ret != SUCCESS) {
-      return ret;
-    }
-    ret = impl_->SaveRootModel(file_name_prefix, ge_root_model, model, om_format);
-  } else {
+  const auto &pne_model = (flow_model->GetSubmodels().cbegin())->second;
   // Move weight files from "./tmp_weight" to "om_path + /weight" before generate om file
-    if (is_offline) {
-      GE_CHK_STATUS_RET(FileConstantUtils::ChangeFilePath(flow_model, file_name_prefix), "Failed to change file path");
-    }
-    ret = impl_->SaveFlowModel(file_name_prefix, flow_model, model);
+  if (is_offline) {
+    const auto &compute_graph = pne_model->GetRootGraph();
+    GE_CHECK_NOTNULL(compute_graph);
+    GE_CHK_STATUS_RET(FileConstantUtils::ChangeFilePath(compute_graph, file_name_prefix),
+                      "Failed to change file path, graph name:%s", compute_graph->GetName().c_str());
   }
+  auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model);
+  GE_CHECK_NOTNULL(graph_model);
+  auto ge_root_model = graph_model->GetGeRootModel();
+  ret = SetModelNameForDump(ge_root_model);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+  ret = impl_->SaveRootModel(file_name_prefix, ge_root_model, model, om_format);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Save][RootModel] failed, ret:%u, file:%s", ret, file_name_prefix.c_str());
     if (impl_->graph_manager_.Finalize() != SUCCESS) {

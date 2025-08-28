@@ -232,25 +232,6 @@ TEST_F(UtestHcclOfflineOptionBuilder, Initialize1980Config) {
   EXPECT_EQ(HcclOfflineOptionBuilder::Instance().Initialize(soc_version, kNumaName1), SUCCESS);
 }
 
-TEST_F(UtestHcclOfflineOptionBuilder, InitializeHelperConfig) {
-  const std::string soc_version = "Ascend310P3";
-  auto options_backup = GetThreadLocalContext().GetAllGraphOptions();
-  std::map<std::string, std::string> options_map = options_backup;
-  options_map.emplace(DISTRIBUTED_CLUSTER_BUILD, "1");
-  GetThreadLocalContext().SetGraphOption(options_map);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().Initialize(soc_version, kNumaName2), SUCCESS);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().inited_, true);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().logic_device_ids_.size(), 2);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().group_to_rank_ids_.size(), 1);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().group_to_rank_ids_.front().group_rank_list.size(), 2);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().group_to_rank_ids_.front().group_name, "hccl_world_group");
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().device_ids_.size(), 2);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().node_infos_.node_infos.size(), 1);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().node_infos_.node_infos.at(0).node_id, 0);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().node_infos_.node_infos.at(0).logic_rank_id_to_device_id.size(), 2);
-  GetThreadLocalContext().SetGraphOption(options_backup);
-}
-
 TEST_F(UtestHcclOfflineOptionBuilder, JsonInvalid) {
   std::ofstream json_file_2(kNumaName1.c_str());
   json_file_2 << kNumaConfig2Invalid;
@@ -260,30 +241,6 @@ TEST_F(UtestHcclOfflineOptionBuilder, JsonInvalid) {
   json_file_2.close();
 }
 
-TEST_F(UtestHcclOfflineOptionBuilder, CheckAndUpdateNodeInfos) {
-  const std::string soc_version = "Ascend310P3";
-  auto options_backup = GetThreadLocalContext().GetAllGraphOptions();
-  std::map<std::string, std::string> options_map = options_backup;
-  options_map.emplace(DISTRIBUTED_CLUSTER_BUILD, "1");
-  GetThreadLocalContext().SetGraphOption(options_map);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().Initialize(soc_version, kNumaName2), SUCCESS);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().inited_, true);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().node_infos_.node_infos.size(), 1);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().node_infos_.node_infos.at(0).node_id, 0);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().node_infos_.node_infos.at(0).logic_rank_id_to_device_id.size(), 2);
-  std::map<std::string, std::vector<uint32_t>> device_id_to_rank_ids;
-  device_id_to_rank_ids["a:b:c:d"].emplace_back(0);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().CheckAndUpdateNodeInfos(device_id_to_rank_ids), FAILED);
-  device_id_to_rank_ids.clear();
-  device_id_to_rank_ids["0:0:0:0"].emplace_back(0);
-  device_id_to_rank_ids["0:0:0:1"].emplace_back(1);
-  device_id_to_rank_ids["0:0:1:0"].emplace_back(3);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().CheckAndUpdateNodeInfos(device_id_to_rank_ids), SUCCESS);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().node_infos_.node_infos.size(), 1);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().node_infos_.node_infos.at(0).node_id, 0);
-  EXPECT_EQ(HcclOfflineOptionBuilder::Instance().node_infos_.node_infos.at(0).logic_rank_id_to_device_id.size(), 3);
-  GetThreadLocalContext().SetGraphOption(options_backup);
-}
 
 TEST_F(UtestHcclOfflineOptionBuilder, UpdateNumaStrForAutoModeFailed) {
   nlohmann::json json1;

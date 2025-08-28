@@ -1156,18 +1156,40 @@ TEST_F(UtestGraphPartition, HasNoInput) {
   EXPECT_EQ(EnginePartitioner.HasNoInput(node), true);
 }
 
+namespace {
+struct DeviceIndex {
+  std::string engine_type;
+  std::vector<int32_t> indices;
+  std::string DebugString() const {return engine_type + ToString(indices);};
+  bool operator==(const DeviceIndex &rhs) const{
+    return engine_type == rhs.engine_type && indices == rhs.indices;
+  };
+  bool operator!=(const DeviceIndex &rhs) const{
+    return !(*this == rhs);
+  };
+  bool operator<(const DeviceIndex &rhs) const{
+    if (engine_type < rhs.engine_type) {
+      return true;
+    }
+    if (rhs.engine_type < engine_type) {
+      return false;
+    }
+    return indices < rhs.indices;
+  };
+};
+}
 TEST_F(UtestGraphPartition, TestInheritOriginalAttrSuccess) {
   EnginePartitioner EnginePartitioner;
   ComputeGraphPtr output_merged_compute_graph = std::make_shared<ComputeGraph>("graph");
   ComputeGraphPtr original_compute_graph = BuildGraphPartitionCall();
   AttrUtils::SetBool(original_compute_graph, "_mem_realse_first_reuse_first", true);
-  ge::tp::DeviceIndex key{PNE_ID_NPU, {1, 2, 3}};
-  std::map<ge::tp::DeviceIndex, std::vector<int32_t>> mock;
+  DeviceIndex key{PNE_ID_NPU, {1, 2, 3}};
+  std::map<DeviceIndex, std::vector<int32_t>> mock;
   mock[key] = {4, 5, 6};
   original_compute_graph->SetExtAttr(ge::ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, mock);
   EnginePartitioner.InheritOriginalAttr(original_compute_graph, output_merged_compute_graph);
   EXPECT_EQ(output_merged_compute_graph->HasAttr("_mem_realse_first_reuse_first"), true);
-  auto res = output_merged_compute_graph->GetExtAttr<std::map<ge::tp::DeviceIndex, std::vector<int32_t>>>(
+  auto res = output_merged_compute_graph->GetExtAttr<std::map<DeviceIndex, std::vector<int32_t>>>(
       ge::ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID);
   auto iter = res->find(key);
   ASSERT_TRUE(iter != res->cend());
@@ -1180,15 +1202,15 @@ TEST_F(UtestGraphPartition, TestInheritOriginalAttr_WithShapeEnvAttr) {
   ComputeGraphPtr output_merged_compute_graph = std::make_shared<ComputeGraph>("graph");
   ComputeGraphPtr original_compute_graph = BuildGraphPartitionCall();
   AttrUtils::SetBool(original_compute_graph, "_mem_realse_first_reuse_first", true);
-  ge::tp::DeviceIndex key{PNE_ID_NPU, {1, 2, 3}};
-  std::map<ge::tp::DeviceIndex, std::vector<int32_t>> mock;
+  DeviceIndex key{PNE_ID_NPU, {1, 2, 3}};
+  std::map<DeviceIndex, std::vector<int32_t>> mock;
   mock[key] = {4, 5, 6};
   original_compute_graph->SetExtAttr(ge::ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, mock);
   auto shape_env_attr = original_compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_TRUE(shape_env_attr != nullptr);
   EnginePartitioner.InheritOriginalAttr(original_compute_graph, output_merged_compute_graph);
   EXPECT_EQ(output_merged_compute_graph->HasAttr("_mem_realse_first_reuse_first"), true);
-  auto res = output_merged_compute_graph->GetExtAttr<std::map<ge::tp::DeviceIndex, std::vector<int32_t>>>(
+  auto res = output_merged_compute_graph->GetExtAttr<std::map<DeviceIndex, std::vector<int32_t>>>(
       ge::ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID);
   auto iter = res->find(key);
   ASSERT_TRUE(iter != res->cend());

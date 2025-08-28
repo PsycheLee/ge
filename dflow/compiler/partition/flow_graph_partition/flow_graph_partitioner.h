@@ -10,8 +10,8 @@
 #ifndef D_GE_COMPILE_PNE_PARTITION_FLOW_GRAPH_PARTITIONER_H
 #define D_GE_COMPILE_PNE_PARTITION_FLOW_GRAPH_PARTITIONER_H
 
-#include "graph/partition/graph_partitioner.h"
-#include "graph/partition/graph_partitioner_builder.h"
+#include "dflow/base/graph/partition/graph_partitioner.h"
+#include "dflow/base/graph/partition/graph_partitioner_builder.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_merge_policy.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_build_policy.h"
 namespace ge {
@@ -24,6 +24,7 @@ class FlowGraphPartitioner {
     (void)ge::AttrUtils::GetStr(root_graph_, ATTR_NAME_FLOW_ATTR_ENQUEUE_POLICY, graph_queue_policy_);
   }
   graphStatus Partition();
+  graphStatus DoPartition();
   static graphStatus SupplementFlowAttr(const ComputeGraphPtr &root_graph);
  private:
   std::unique_ptr<GraphPartitioner> GeneratePartitioner();

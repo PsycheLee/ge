@@ -17,7 +17,6 @@
 #include "graph/ge_global_options.h"
 #include "external/ge/ge_api_types.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "dflow/inc/data_flow/partition/graph_deployment_optimizer.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager.h"
@@ -33,17 +32,15 @@
 #include "graph/passes/standard_optimize/useless_control_out_remove_pass.h"
 #include "inc/pass_manager.h"
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.h"
+#include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "dflow/compiler/model/pne_model_builder.h"
 #include "dflow/compiler/npu/npu_process_node_engine.h"
 #include "dflow/compiler/npu/npu_process_node_engine_impl.h"
 #include "graph/common_error_codes.h"
-#include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_type_utils.h"
-#include "dflow/compiler/partition/graph_deployment_optimizer_impl.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_model_relation_builder.h"
 #include "dflow/compiler/model/flow_model_cache.h"
@@ -52,6 +49,8 @@
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "common/thread_pool.h"
 #include "graph/preprocess/hccl_offline_option_builder.h"
+#include "external/ge/ge_api_types.h"
+
 namespace {
 constexpr int64_t kHighestPriority = 0;
 constexpr int64_t kLowestPriority = 2;
@@ -75,6 +74,35 @@ std::string GetInputStr(const std::map<int32_t, std::string> &inputs_info) {
 }  // namespace
 
 namespace ge {
+namespace {
+using Json = nlohmann::json;
+
+Status StringToJson(const std::string &json_str, Json &json) {
+  std::stringstream ss;
+  ss << json_str;
+  try {
+    ss >> json;
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(PARAM_INVALID, "Failed to init json object, err = %s, json_str = %s", e.what(), json_str.c_str());
+    return PARAM_INVALID;
+  }
+  return SUCCESS;
+}
+
+Status ParseDeviceIndexFromJson(const std::string &json_str, DeviceIndex &value) {
+  Json json;
+  GE_CHK_STATUS_RET_NOLOG(StringToJson(json_str, json));
+  try {
+    json.at("engine_type").get_to(value.engine_type);
+    json.at("index").get_to(value.indices);
+  } catch (const nlohmann::json::exception &e) {
+    GELOGE(PARAM_INVALID,
+           "Failed to parse json object, type = DeviceIndex, err = %s, json_str = %s", e.what(), json_str.c_str());
+    return PARAM_INVALID;
+  }
+  return SUCCESS;
+}
+}
 void FlowModelBuilder::Initialize(const ComputeGraphPtr &root_graph, GraphPrepare *graph_prepare,
                                   GraphRebuildStateCtrl *ctrl) {
   is_flow_graph_ = false;
@@ -82,18 +110,6 @@ void FlowModelBuilder::Initialize(const ComputeGraphPtr &root_graph, GraphPrepar
   graph_prepare_ = graph_prepare;
   enable_heterogeneous_ = ExecutionRuntime::IsHeterogeneous();
   var_accelerate_ctrl_ = ctrl;
-}
-
-Status FlowModelBuilder::CacheSuspendInitNode(const GraphNodePtr &graph_node, FlowModelCache &flow_model_cache) {
-  const auto &root_graph = graph_node->GetComputeGraph();
-  if (tp::TensorParallelUtils::IsParallelPartitioned(root_graph)) {
-    GE_ASSERT_TRUE(AttrUtils::SetBool(root_graph, kShardSuspendGraph, true));
-  } else {
-    GE_CHECK_NOTNULL(graph_parallel_manager_);
-    graph_parallel_manager_->SetInitGraphNode(graph_node);
-    flow_model_cache.TryRecordSuspendGraph(root_graph->GetName());
-  }
-  return SUCCESS;
 }
 
 Status FlowModelBuilder::CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
@@ -180,17 +196,12 @@ Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
   flow_model->SetModelName(root_graph->GetName());
   CacheParam cache_param = {flow_model_cache.EnableCache(), flow_model_cache.ManualCheck(),
                             flow_model_cache.DebugMode()};
-  Status ret = BuildModel(root_graph, input_tensors, graph_node->GetOptions(), flow_model, cache_param);
-  flow_model->SetRootGraph(root_graph);  // root graph may change if parallel partition took place
+  const Status ret = BuildModel(root_graph, input_tensors, graph_node->GetOptions(), flow_model, cache_param);
+  GE_CHK_STATUS_RET(ret, "Build model failed.");
+  flow_model->SetRootGraph(root_graph);
   graph_node->SetComputeGraph(root_graph);
   graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
-  if (ret == SUSPEND) {
-    GE_ASSERT_SUCCESS(CacheSuspendInitNode(graph_node, flow_model_cache));
-    ret = SUCCESS;
-  } else {
-    GE_CHK_STATUS_RET_NOLOG(ret);
-    GE_CHK_STATUS_RET(flow_model_cache.TryCacheFlowModel(flow_model), "Failed to cache flow model.");
-  }
+  GE_CHK_STATUS_RET(flow_model_cache.TryCacheFlowModel(flow_model), "Failed to cache flow model.");
   graph_node->SetFlowModel(flow_model);
   GELOGI("Build model successfully, graph id = %d, graph_name = %s",
          graph_node->GetGraphId(),
@@ -297,11 +308,10 @@ Status FlowModelBuilder::UpdateMultiBatchContext(const std::vector<NodePtr> &dat
 Status FlowModelBuilder::BuildModel(ComputeGraphPtr &root_graph, const std::vector<GeTensor> &input_tensors,
                                     const std::map<std::string, std::string> &options, const FlowModelPtr &flow_model,
                                     const CacheParam &cache_param) {
-  GE_CHK_STATUS_RET_NOLOG(ParallelOptionParser::Instance().ParseFromOption());
   UpdateOptionsIfLoadWithQ();
   GE_CHK_STATUS_RET_NOLOG(SetDefaultHcclOptions());
   Status ret = SUCCESS;
-  if (enable_heterogeneous_ || ParallelOptionParser::Instance().IsGraphParallelEnabled()) {
+  if (enable_heterogeneous_) {
     bool is_data_flow_graph = false;
     (void)AttrUtils::GetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
     if (is_data_flow_graph) {
@@ -862,10 +872,7 @@ Status FlowModelBuilder::RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model,
 Status FlowModelBuilder::BuildPneModels(const ComputeGraphPtr &root_graph,
                                         const std::map<std::string, std::string> &options,
                                         const FlowModelPtr &flow_model) {
-  GE_ASSERT_SUCCESS(tp::TensorParallelUtils::SinkSubgraphsOwnerShipToPartitionGraph(root_graph),
-                    "[Sink][Subgraph] for graph:%s failed.", root_graph->GetName().c_str());
   GE_CHK_STATUS_RET(BuildWithPartitions(root_graph, options, flow_model), "Failed to BuildWithPartitions");
-  GE_ASSERT_SUCCESS(PostProcessMultiGraphs(flow_model), "Set model type failed.");
   return BuildModelEschedPriority(flow_model);
 }
 
@@ -876,48 +883,19 @@ Status FlowModelBuilder::BuildHeterogeneousModel(ComputeGraphPtr &root_graph,
   // 1. Normalize graph, convert fileconstant to const
   GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(root_graph, options, input_tensors),
                     "[Normalize] failed, graph_name = %s", root_graph->GetName().c_str());
-  if (!OfflineModelConfigParser::Instance().IsActive()) {
-    if (ParallelOptionParser::Instance().IsLoadShardedGraphMode()) {
-      GELOGI("On load shard graph mode, graph:%s for load, do not need to shard graph.", root_graph->GetName().c_str());
-      GE_ASSERT_SUCCESS(tp::TensorParallelUtils::RecoverShardedGraphs(root_graph),
-                        "[Load][ShardedGraphs] graph:%s failed", root_graph->GetName().c_str());
-      return BuildPneModels(root_graph, options, flow_model);
-    }
-    // 3. Infer shape
-    GE_CHK_STATUS_RET_NOLOG(InferShapeUtils::InferShapeBeforePartition(root_graph));
-    // 4. Gen deploy plan
-    GE_CHK_STATUS_RET_NOLOG(OptimizeBeforePartition(root_graph));
-    bool is_partitioned = false;
-    auto ret = PartitionByAutoDeploy(GetThreadLocalContext().GetAllOptions(), root_graph, is_partitioned);
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(ret == SUSPEND, SUSPEND, "[%s] AutoDeployPass returned SUSPEND",
-                                   root_graph->GetName().c_str());
-    GE_CHK_STATUS_RET(ret, "[%s] Failed to partition by AutoDeployPass", root_graph->GetName().c_str());
-    bool is_partitioned_by_semi_auto = false;
-    if (!is_partitioned) {
-      // 5. or Partition by PNE
-      GE_CHK_STATUS_RET_NOLOG(PartitionByPne(root_graph, is_partitioned_by_semi_auto));
-      ret = PartitionBySemiAutoDeploy(GetThreadLocalContext().GetAllOptions(), root_graph, is_partitioned_by_semi_auto);
-      GE_CHK_BOOL_RET_SPECIAL_STATUS(ret == SUSPEND, SUSPEND, "[%s] SemiAutoDeployPass returned SUSPEND",
-                                     root_graph->GetName().c_str());
-      GE_CHK_STATUS_RET(ret, "[%s] Failed to partition by SemiAutoDeployPass", root_graph->GetName().c_str());
-      GELOGD("Graph[%s] was partitioned according to engines.", root_graph->GetName().c_str());
-    } else {
-      GELOGD("Graph[%s] was partitioned by AutoDeployPass. subgraph count = %zu", root_graph->GetName().c_str(),
-             root_graph->GetAllSubgraphs().size());
-    }
-    if (ParallelOptionParser::Instance().IsTargetShardedGraph() ||
-        ParallelOptionParser::Instance().IsTargetGraphStrategy()) {
-      GELOGI("[%s] Do deploy pass returned SUCCESS, do not need compile.", root_graph->GetName().c_str());
-      return SUCCESS;
-    }
-    if (!(is_partitioned || is_partitioned_by_semi_auto)) {
-      GELOGD("Graph[%s] was NOT partitioned according to engines.", root_graph->GetName().c_str());
-      ret = DoBuildGraph(root_graph, options, input_tensors, false, flow_model);
-      GE_CHK_STATUS_RET(ret, "Failed to build graph[%s].", root_graph->GetName().c_str());
-      return BuildModelEschedPriority(flow_model);
-    }
+  // 3. Infer shape
+  GE_CHK_STATUS_RET_NOLOG(InferShapeUtils::InferShapeBeforePartition(root_graph));
+  // 4. Gen deploy plan
+  GE_CHK_STATUS_RET_NOLOG(OptimizeStage1(root_graph));
+  bool is_partitioned = false;
+  // 5. or Partition by PNE
+  GE_CHK_STATUS_RET_NOLOG(PartitionByPne(root_graph, is_partitioned));
+  if (!is_partitioned) {
+    GELOGD("Graph[%s] was NOT partitioned according to engines.", root_graph->GetName().c_str());
+    const auto ret = DoBuildGraph(root_graph, options, input_tensors, false, flow_model);
+    GE_CHK_STATUS_RET(ret, "Failed to build graph[%s].", root_graph->GetName().c_str());
+    return BuildModelEschedPriority(flow_model);
   }
-
   // 6. Build pne models
   return BuildPneModels(root_graph, options, flow_model);
 }
@@ -948,8 +926,7 @@ Status FlowModelBuilder::PartitionByPne(const ComputeGraphPtr &compute_graph,
 }
 
 Status FlowModelBuilder::InitProcessNodeEngines(const std::map<std::string, std::string> &options,
-                                                GraphManager *impl,
-                                                Executor *executor) {
+                                                GraphManager *impl) {
   auto &engines = ProcessNodeEngineManager::GetInstance().GetEngines();
   if (engines.find(PNE_ID_NPU) == engines.cend()) {
     GELOGW("[Initialize][NPUProcessNodeEngine] is not registered.");
@@ -977,34 +954,6 @@ Status FlowModelBuilder::InitProcessNodeEngines(const std::map<std::string, std:
       }
     }
   }
-  GE_CHK_STATUS_RET_NOLOG(InitForGraphParallel(executor));
-  return SUCCESS;
-}
-
-Status FlowModelBuilder::InitForGraphParallel(Executor *executor) {
-  const auto session_id = GetContext().SessionId();
-  auto &parallel_option = ParallelOptionParser::Instance();
-  GE_CHK_STATUS_RET_NOLOG(parallel_option.ParseFromOption());
-  if (parallel_option.IsGraphParallelEnabled()) {
-    graph_parallel_manager_ =
-        GraphParallelManager::Create(parallel_option.GetGraphParallelOption(), session_id, executor);
-    GE_CHECK_NOTNULL(graph_parallel_manager_);
-    const auto &build_func = [this](const ComputeGraphPtr &compute_graph,
-                                    const GraphNodePtr &graph_node,
-                                    const FlowModelPtr &flow_model) {
-      GE_CHK_STATUS_RET(BuildWithPartitions(compute_graph, graph_node->GetOptions(), flow_model),
-                        "Build with partitions failed.");
-      FlowModelCache flow_model_cache;
-      GE_CHK_STATUS_RET(flow_model_cache.Init(compute_graph, nullptr), "Flowmodel cache init failed.");
-      return flow_model_cache.TryCacheFlowModel(flow_model);
-    };
-    graph_parallel_manager_->SetBuildGraphFunc(build_func);
-    GELOGI("Graph parallel manager initialized, session_id = %lu, is auto deploy = %d",
-           session_id,
-           parallel_option.IsAutoDeploy());
-  } else {
-    GELOGI("Graph parallel is not enabled, session_id = %lu", session_id);
-  }
   return SUCCESS;
 }
 
@@ -1018,9 +967,6 @@ void FlowModelBuilder::Finalize() {
     }
   }
   process_node_engines_.clear();
-  if (graph_parallel_manager_ != nullptr) {
-    graph_parallel_manager_->Finalize();
-  }
 }
 
 Status FlowModelBuilder::BuildWithPartitions(const ComputeGraphPtr &root_graph,
@@ -1032,17 +978,10 @@ Status FlowModelBuilder::BuildWithPartitions(const ComputeGraphPtr &root_graph,
     subgraph->SetParentGraph(nullptr);
   }
   std::map<std::string, std::vector<uint32_t>> dev_id_and_engine_to_rank_ids;
-  std::map<tp::DeviceIndex, std::vector<int32_t>> device_mapping;
+  std::map<DeviceIndex, std::vector<int32_t>> device_mapping;
   GE_CHK_STATUS_RET_NOLOG(AllocateRankId(root_graph, dev_id_and_engine_to_rank_ids, device_mapping, *flow_model));
   is_flow_graph_ = true;
-  auto &parallel_option = ParallelOptionParser::Instance();
-  if (parallel_option.IsAutoDeploy() || parallel_option.GetTensorParallelGraphOption().is_enabled) {
-    DisableOptimizationsForTensorParallel();
-  }
-  if (!GraphDeploymentOptimizerImpl::CanFuseVars(subgraphs)) {
-    GraphDeploymentOptimizerImpl::DisableVariableFusion();
-  }
-  GE_CHK_STATUS_RET_NOLOG(BuildSubgraphsWithMultiThreads(root_graph, options, subgraphs, parallel_option, flow_model));
+  GE_CHK_STATUS_RET_NOLOG(BuildSubgraphs(root_graph, options, subgraphs, flow_model));
   std::unique_ptr<ModelRelation> model_relation;
   GE_CHK_STATUS_RET(ModelRelationBuilder().BuildFromRootGraph(*root_graph, model_relation),
                     "Failed to build ModelRelation from root graph: %s.",
@@ -1056,43 +995,25 @@ Status FlowModelBuilder::BuildWithPartitions(const ComputeGraphPtr &root_graph,
   return SUCCESS;
 }
 
-Status FlowModelBuilder::BuildSubgraphsWithMultiThreads(const ComputeGraphPtr &root_graph,
-                                                        const std::map<std::string, std::string> &options,
-                                                        const std::vector<ComputeGraphPtr> &subgraphs,
-                                                        const ParallelOptionParser &parallel_option,
-                                                        const FlowModelPtr &flow_model) {
-  size_t thread_num = 1U;
-  if (parallel_option.IsGraphParallelEnabled()) {
-    // 当前只有TP切分场景才使能子图并行编译，避免子图间相互依赖
-    thread_num = std::min(subgraphs.size(), kMaxThreadNum);
-  }
-  ThreadPool build_thread_pool("ge_hetc_bld", thread_num);
-  std::vector<std::future<Status>> build_futures;
+Status FlowModelBuilder::BuildSubgraphs(const ComputeGraphPtr &root_graph,
+                                        const std::map<std::string, std::string> &options,
+                                        const std::vector<ComputeGraphPtr> &subgraphs,
+                                        const FlowModelPtr &flow_model) {
   std::vector<NodePtr> orig_parent_nodes;
   for (auto &pne_compute_graph : subgraphs) {
     GE_CHECK_NOTNULL(pne_compute_graph);
     pne_compute_graph->SetGraphID(root_graph->GetGraphID());
     pne_compute_graph->SetSessionID(root_graph->GetSessionID());
     NodePtr original_parent_node = pne_compute_graph->GetParentNode();
-    GE_CHECK_NOTNULL(original_parent_node);
-    auto fut = build_thread_pool.commit([this, pne_compute_graph, original_parent_node, &options, &flow_model,
-                                         &parallel_option]() -> Status {
-      GELOGI("Begin to build pne compute graph:%s", pne_compute_graph->GetName().c_str());
-      ParallelOptionParser::Instance() = parallel_option;
-      GE_CHK_GRAPH_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(pne_compute_graph),
-                              "PreProcessSubgraphAttrs failed. graph = %s", pne_compute_graph->GetName().c_str());
-      std::vector<GeTensor> input_tensors;
-      GE_CHK_STATUS_RET_NOLOG(PneModelBuilder::CreateNodeInputTensor(original_parent_node, input_tensors));
-      GE_CHK_STATUS_RET_NOLOG(DoBuildGraph(pne_compute_graph, options, input_tensors, true, flow_model));
-      GELOGI("Success to build pne compute graph:%s", pne_compute_graph->GetName().c_str());
-      return SUCCESS;
-    });
-    build_futures.emplace_back(std::move(fut));
+    GE_CHECK_NOTNULL(original_parent_node);                
+    GELOGI("Begin to build pne compute graph:%s", pne_compute_graph->GetName().c_str());
+    GE_CHK_GRAPH_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(pne_compute_graph),
+                            "PreProcessSubgraphAttrs failed. graph = %s", pne_compute_graph->GetName().c_str());
+    std::vector<GeTensor> input_tensors;
+    GE_CHK_STATUS_RET_NOLOG(PneModelBuilder::CreateNodeInputTensor(original_parent_node, input_tensors));
+    GE_CHK_STATUS_RET_NOLOG(DoBuildGraph(pne_compute_graph, options, input_tensors, true, flow_model));
+    GELOGI("Success to build pne compute graph:%s", pne_compute_graph->GetName().c_str());
     orig_parent_nodes.emplace_back(std::move(original_parent_node));
-  }
-  for (size_t i = 0U; i < subgraphs.size(); ++i) {
-    auto &fut = build_futures[i];
-    GE_CHK_STATUS_RET(fut.get(), "Failed to build subgraph:%s", subgraphs[i]->GetName().c_str());
   }
   for (size_t i = 0U; i < subgraphs.size(); ++i) {
     auto &orig_parent_node = orig_parent_nodes[i];
@@ -1121,7 +1042,7 @@ Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
   GE_CHK_STATUS_RET_NOLOG(model_builder.ParallelPartition());
   is_flow_graph_ = is_flow_graph_ || model_builder.IsParallelPartitioned();
   std::map<std::string, std::vector<uint32_t>> device_index_to_rank_ids;
-  std::map<tp::DeviceIndex, std::vector<int32_t>> device_mapping;
+  std::map<DeviceIndex, std::vector<int32_t>> device_mapping;
   GE_CHK_STATUS_RET_NOLOG(
       AllocateRankId(model_builder.GetGraph(), device_index_to_rank_ids, device_mapping, *flow_model));
   PneModelPtr pne_model = nullptr;
@@ -1183,29 +1104,9 @@ bool FlowModelBuilder::IsFlowGraph() const {
   return is_flow_graph_;
 }
 
-Status FlowModelBuilder::PartitionByAutoDeploy(const std::map<std::string, std::string> &options,
-                                               ComputeGraphPtr &root_graph,
-                                               bool &is_partitioned) {
-  if (!ParallelOptionParser::Instance().IsAutoDeploy()) {
-    return SUCCESS;
-  }
-  graph_parallel_manager_->SetBuildOptions(options);
-  return graph_parallel_manager_->OptimizeForGraphParallel(root_graph, is_partitioned);
-}
-
-Status FlowModelBuilder::PartitionBySemiAutoDeploy(const std::map<std::string, std::string> &options,
-                                                   ComputeGraphPtr &root_graph,
-                                                   bool &is_partitioned) {
-  if (!ParallelOptionParser::Instance().IsSemiAutoDeploy()) {
-    return SUCCESS;
-  }
-  graph_parallel_manager_->SetBuildOptions(options);
-  return graph_parallel_manager_->OptimizeForGraphParallel(root_graph, is_partitioned);
-}
-
 Status FlowModelBuilder::AllocateRankId(const ComputeGraphPtr &compute_graph,
                                         std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
-                                        std::map<tp::DeviceIndex, std::vector<int32_t>> &device_mapping,
+                                        std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
                                         FlowModel &flow_model) {
   const auto &group_name_to_device_ids =
       compute_graph->TryGetExtAttr<std::map<std::string, std::vector<std::string>>>(ATTR_NAME_HCOM_GROUPS, {});
@@ -1273,10 +1174,10 @@ Status FlowModelBuilder::AllocateRankId(const ComputeGraphPtr &compute_graph,
   return SUCCESS;
 }
 
-std::set<std::pair<tp::DeviceIndex, std::vector<int32_t>>, CompareIdVec> FlowModelBuilder::GetOrderedLogicDeviceIds(
-    const ComputeGraphPtr &compute_graph, std::map<tp::DeviceIndex, std::vector<int32_t>> &device_mapping) {
-  std::set<std::pair<tp::DeviceIndex, std::vector<int32_t>>, CompareIdVec> ret;
-  auto attr_ptr = compute_graph->GetExtAttr<std::map<tp::DeviceIndex, std::vector<int32_t>>>(
+std::set<std::pair<DeviceIndex, std::vector<int32_t>>, CompareIdVec> FlowModelBuilder::GetOrderedLogicDeviceIds(
+    const ComputeGraphPtr &compute_graph, std::map<DeviceIndex, std::vector<int32_t>> &device_mapping) {
+  std::set<std::pair<DeviceIndex, std::vector<int32_t>>, CompareIdVec> ret;
+  auto attr_ptr = compute_graph->GetExtAttr<std::map<DeviceIndex, std::vector<int32_t>>>(
       ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID);
   if (attr_ptr == nullptr) {
       return ret;
@@ -1287,48 +1188,13 @@ std::set<std::pair<tp::DeviceIndex, std::vector<int32_t>>, CompareIdVec> FlowMod
   }
   for (const auto &logic_device_id_and_device_index : device_mapping) {
     if (!logic_device_id_and_device_index.second.empty()) {
-      std::pair<tp::DeviceIndex, std::vector<int32_t>> ordered_logical_device_ids{
+      std::pair<DeviceIndex, std::vector<int32_t>> ordered_logical_device_ids{
           logic_device_id_and_device_index.first,
           logic_device_id_and_device_index.second};
       ret.emplace(ordered_logical_device_ids);
     }
   }
   return ret;
-}
-
-Status FlowModelBuilder::PostProcessMultiGraphs(const FlowModelPtr &flow_model) const {
-  if (!OfflineModelConfigParser::Instance().IsActive()) {
-    return SUCCESS;
-  }
-  std::map<std::string, uint32_t> model_name_to_rank_ids;
-  for (auto &name_to_submodel : flow_model->GetSubmodels()) {
-    auto &submodel = name_to_submodel.second;
-    GE_CHECK_NOTNULL(submodel);
-    const auto compute_graph = submodel->GetRootGraph();
-    GE_CHECK_NOTNULL(compute_graph);
-    uint32_t rank_id;
-    GE_ASSERT_SUCCESS(OfflineModelConfigParser::Instance().GetRankIdBySubmodelName(compute_graph->GetName(), rank_id),
-                      "Get rank id by submodel name %s failed,", compute_graph->GetName().c_str());
-    model_name_to_rank_ids[name_to_submodel.first] = rank_id;
-    if (OfflineModelConfigParser::Instance().IsCpuModel(name_to_submodel.first)) {
-      submodel->SetModelType(PNE_ID_CPU);
-      GELOGD("Set model %s is CPU model.", name_to_submodel.first.c_str());
-    }
-  }
-  if (!OfflineModelConfigParser::Instance().IsWithHcomInfo()) {
-    GELOGW("Can not find hcom group names and rank ids info in model ralation config.");
-    return SUCCESS;
-  }
-  std::map<std::string, std::vector<uint32_t>> device_id_to_rank_ids;
-  GE_ASSERT_SUCCESS(OfflineModelConfigParser::Instance().GetLogicDeviceIdToRankIds(device_id_to_rank_ids),
-                    "Get logic device ids to rank ids failed.");
-  std::map<std::string, std::vector<uint32_t>> group_name_to_rank_ids;
-  GE_ASSERT_SUCCESS(OfflineModelConfigParser::Instance().GetGroupNameToRankIds(group_name_to_rank_ids),
-                    "Get group name to rank ids failed.");
-  flow_model->SetModelNameToRankId(model_name_to_rank_ids);
-  flow_model->SetDeviceToRankIds(device_id_to_rank_ids);
-  flow_model->SetGroupNameToRankIds(group_name_to_rank_ids);
-  return SUCCESS;
 }
 
 Status FlowModelBuilder::SetDefaultHcclOptions() const {
@@ -1338,17 +1204,7 @@ Status FlowModelBuilder::SetDefaultHcclOptions() const {
   }
   auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
   graph_options[OPTION_EXEC_RANK_TABLE] = HcclOfflineOptionBuilder::Instance().GetLogicRankTable();
-  std::string hcom_group_name_to_ranks;
-  std::string hcom_groups_info;
-  // 离线前端切分场景group name根据配置文件生成
-  if (OfflineModelConfigParser::Instance().IsWithHcomInfo()) {
-    GE_ASSERT_SUCCESS(OfflineModelConfigParser::Instance().GetCfgGroupNameTable(hcom_groups_info),
-                      "Get hcom group info failed in multi graph offline mode.");
-    GEEVENT("Get hcom_groups_info:%s", hcom_groups_info.c_str());
-  }
-  if (hcom_groups_info.empty()) {
-    hcom_groups_info = HcclOfflineOptionBuilder::Instance().GetDefaultGroupNameTable();
-  }
+  const std::string hcom_groups_info = HcclOfflineOptionBuilder::Instance().GetDefaultGroupNameTable();
   GEEVENT("Get hcom_groups_info:%s", hcom_groups_info.c_str());
   graph_options[OPTION_EXEC_HCOM_GROUPLIST] = hcom_groups_info;
   graph_options[OPTION_HCCL_COMPILER_OFFLINE] = HcclOfflineOptionBuilder::Instance().GetIsOffline() ? "1" : "0";
@@ -1404,7 +1260,7 @@ std::string FlowModelBuilder::GenerateHcomGroupList(
 
 Status FlowModelBuilder::AssignRankId(const std::map<std::string, std::shared_ptr<PneModel>> &submodels,
                                       const std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
-                                      const std::map<tp::DeviceIndex, std::vector<int32_t>> &device_mapping,
+                                      const std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
                                       FlowModel &flow_model) {
   if (dev_id_and_engine_to_rank_ids.empty() || device_mapping.empty()) {
     return SUCCESS;
@@ -1416,14 +1272,14 @@ Status FlowModelBuilder::AssignRankId(const std::map<std::string, std::shared_pt
     if ((pne_model->GetModelType() == PNE_ID_NPU) || (pne_model->GetModelType() == PNE_ID_CPU)) {
       // 获取pne_model对应的root_graph对应的device_index
       std::string device_index_json_str;
-      tp::DeviceIndex device_index;
+      DeviceIndex device_index;
       GE_ASSERT_NOTNULL(pne_model->GetRootGraph(), "pne_model: %s, pne_model->GetRootGraph() is nullptr.",
                         pne_model->GetModelName().c_str());
       // skip 半自动
       if (!AttrUtils::GetStr(pne_model->GetRootGraph(), ge::ATTR_NAME_DEVICE_INDEX, device_index_json_str)) {
         continue;
       }
-      GE_ASSERT_SUCCESS(tp::TensorParallelAttrs::FromJson(device_index_json_str, device_index));
+      GE_ASSERT_SUCCESS(ParseDeviceIndexFromJson(device_index_json_str, device_index));
       // example: 0:0:0:HOST_CPU  or 0:0:0:NPU
       const auto &dev_id_iter = device_mapping.find(device_index);
       GE_ASSERT_TRUE(dev_id_iter != device_mapping.end(),
@@ -1452,19 +1308,19 @@ Status FlowModelBuilder::AssignRankId(const std::map<std::string, std::shared_pt
   return SUCCESS;
 }
 
-Status FlowModelBuilder::OptimizeBeforePartition(ComputeGraphPtr &compute_graph) {
+Status FlowModelBuilder::OptimizeStage1(ComputeGraphPtr &compute_graph) {
   NamesToPass node_passes;
   IdentityPass identity_pass(false);
-  node_passes.emplace_back("OptimizeBeforePartition::IdentityPass", &identity_pass);
+  node_passes.emplace_back("OptimizeStage1::IdentityPass", &identity_pass);
   GE_CHK_STATUS_RET(GEPass(compute_graph).Run(node_passes));
   node_passes.clear();
 
   PassManager pass_manager;
-  GE_CHK_STATUS_RET(pass_manager.AddPass("OptimizeBeforePartition::SameTransdataBreadthFusionPass",
+  GE_CHK_STATUS_RET(pass_manager.AddPass("OptimizeStage1::SameTransdataBreadthFusionPass",
                                          new(std::nothrow) SameTransdataBreadthFusionPass));
-  GE_CHK_STATUS_RET(pass_manager.AddPass("OptimizeBeforePartition::TransOpWithoutReshapeFusionPass",
+  GE_CHK_STATUS_RET(pass_manager.AddPass("OptimizeStage1::TransOpWithoutReshapeFusionPass",
                                          new(std::nothrow) TransOpWithoutReshapeFusionPass));
-  GE_CHK_STATUS_RET(pass_manager.AddPass("OptimizeBeforePartition::TransOpBreadthFusionPass",
+  GE_CHK_STATUS_RET(pass_manager.AddPass("OptimizeStage1::TransOpBreadthFusionPass",
                                          new(std::nothrow) TransOpBreadthFusionPass));
   GE_CHK_STATUS_RET(pass_manager.Run(compute_graph),
                     "Failed to run graph optimize passes before partition, graph = %s",
@@ -1475,12 +1331,12 @@ Status FlowModelBuilder::OptimizeBeforePartition(ComputeGraphPtr &compute_graph)
   ReplaceWithEmptyConstPass replace_with_empty_const_pass;
   DimensionComputePass dimension_compute_pass;
   UselessControlOutRemovePass useless_control_out_remove_pass;
-  node_passes.emplace_back("OptimizeBeforePartition::CastRemovePass", &cast_remove_pass);
-  node_passes.emplace_back("OptimizeBeforePartition::TransOpSymmetryEliminationPass",
+  node_passes.emplace_back("OptimizeStage1::CastRemovePass", &cast_remove_pass);
+  node_passes.emplace_back("OptimizeStage1::TransOpSymmetryEliminationPass",
                            &trans_op_symmetry_elimination_pass);
-  node_passes.emplace_back("OptimizeBeforePartition::ReplaceWithEmptyConstPass", &replace_with_empty_const_pass);
-  node_passes.emplace_back("OptimizeBeforePartition::DimensionComputePass", &dimension_compute_pass);
-  node_passes.emplace_back("OptimizeBeforePartition::UselessControlOutRemovePass", &useless_control_out_remove_pass);
+  node_passes.emplace_back("OptimizeStage1::ReplaceWithEmptyConstPass", &replace_with_empty_const_pass);
+  node_passes.emplace_back("OptimizeStage1::DimensionComputePass", &dimension_compute_pass);
+  node_passes.emplace_back("OptimizeStage1::UselessControlOutRemovePass", &useless_control_out_remove_pass);
   GE_CHK_STATUS_RET(GEPass(compute_graph).Run(node_passes),
                     "Failed to run node optimize passes before partition, graph = %s",
                     compute_graph->GetName().c_str());

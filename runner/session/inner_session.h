@@ -129,12 +129,6 @@ class InnerSession {
 
   Status UnregisterExternalAllocator(const void * const stream) const;
 
-  Status ShardGraphsToFile(const char_t *file_path);
-
-  Status ShardGraphs();
-
-  Status SaveGraphsToPb(const char_t *file_path);
-
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len) const;
 
   /*

@@ -53,7 +53,6 @@
 #include "common/model/ge_model.h"
 #include "framework/executor/ge_executor.h"
 #include "common/model/external_allocator_manager.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "register/op_impl_space_registry.h"
@@ -80,7 +79,6 @@ const char *kCast = "Cast";
 const uint32_t kNotAdded = 0;
 const uint32_t kStartAdd = 1;
 const uint32_t kDoneAdded = 2;
-void *mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
 std::function<Status(const std::map<std::string, std::string> &options,
                      ge::ComputeGraphPtr &compute_graph)> mock_gen_deploy_plan;
 
@@ -163,73 +161,11 @@ class GraphBuilder {
   ComputeGraphPtr graph_;
 };
 
-Status EngineParallelSlicing(const ComputeGraphPtr &, const EngineParallelOption &) {
-  return SUCCESS;
-}
-
-Status GenDeployPlan(const std::map<std::string, std::string> &options, GraphParallelOption &,
-                     ComputeGraphPtr &compute_graph) {
-  if (mock_gen_deploy_plan != nullptr) {
-    return mock_gen_deploy_plan(options, compute_graph);
-  }
-  return SUCCESS;
-}
-
-Status GenCustomDeployPlan(const std::map<std::string, std::string> &options, GraphParallelOption &,
-                           ComputeGraphPtr &compute_graph) {
-  if (mock_gen_deploy_plan != nullptr) {
-    return mock_gen_deploy_plan(options, compute_graph);
-  }
-  return SUCCESS;
-}
-
-Status SuspendGraphSlicing(ComputeGraphPtr &compute_graph) {
-  return SUCCESS;
-}
-
 class RuntimeMock : public RuntimeStub {
  public:
   rtError_t rtGetIsHeterogenous(int32_t *heterogeneous) override {
     *heterogeneous = 1;
     return RT_ERROR_NONE;
-  }
-};
-
-class MockMmpa : public MmpaStubApiGe {
- public:
-  void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "EngineParallelSlicing") {
-      return (void *) &EngineParallelSlicing;
-    }
-    if (std::string(func_name) == "GenCustomDeployPlan") {
-      return (void *) &GenCustomDeployPlan;
-    }
-    if (std::string(func_name) == "GenDeployPlan") {
-      return (void *) &GenDeployPlan;
-    }
-    if (std::string(func_name) == "SuspendGraphSlicing") {
-      return (void *) &SuspendGraphSlicing;
-    }
-    return dlsym(handle, func_name);
-  }
-
-  int32_t RealPath(const char *path, char *real_path, int32_t real_path_len) override {
-    strncpy(real_path, path, real_path_len);
-    return EN_OK;
-  }
-
-  void *DlOpen(const char *file_name, int32_t mode) override {
-    if (std::string(file_name) == "libauto_deploy.so") {
-      return (void *) mock_handle;
-    }
-    return dlopen(file_name, mode);
-  }
-
-  int32_t DlClose(void *handle) override {
-    if (handle == mock_handle) {
-      return 0;
-    }
-    return dlclose(handle);
   }
 };
 
@@ -347,170 +283,6 @@ ComputeGraphPtr BuildGraphPartitionCall() {
   return root_graph;
 }
 
-static ComputeGraphPtr BuildSubGraph(const std::string &graph_name) {
-  DEF_GRAPH(g1) {
-    auto pc_data = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_INT32, {8, 4});
-
-    auto const_node = OP_CFG(CONSTANT)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {8, 4});
-
-    auto add = OP_CFG(ADDN)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {8, 4});
-
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .InputAttr(0, ATTR_NAME_PARENT_NODE_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_INT32, {8, 4});
-    CHAIN(NODE(graph_name + "_pc_data", pc_data)
-              ->NODE(graph_name + "_dst_node", add)
-              ->NODE(graph_name + "_pc_NetOutput", net_output));
-    CHAIN(NODE(graph_name + "_const_node", const_node)->NODE(graph_name + "_dst_node", add));
-  };
-  auto graph = ToComputeGraph(g1);
-  graph->SetName(graph_name);
-  std::vector<uint8_t> float_value(4 * 8 * sizeof(int32_t));
-  auto *int_value = reinterpret_cast<int32_t *>(float_value.data());
-  for (int32_t i = 0; i < 32; ++i) {
-    int_value[i] = i;
-  }
-  auto constant_node = graph->FindNode(graph_name + "_const_node");
-  GE_ASSERT_NOTNULL(constant_node);
-  auto value_tensor = std::make_shared<GeTensor>();
-  GE_ASSERT_NOTNULL(value_tensor);
-  value_tensor->SetData(float_value);
-  value_tensor->MutableTensorDesc() = constant_node->GetOpDesc()->GetOutputDesc(0);
-  AttrUtils::SetTensor(constant_node->GetOpDesc(), ATTR_NAME_WEIGHTS, value_tensor);
-  return graph;
-}
-
-static ComputeGraphPtr BuildGraphWithPartitionedCallOneDevice(const std::string &graph_name) {
-  auto subgraph = BuildSubGraph(graph_name + "_g_sub1");
-  GE_ASSERT_NOTNULL(subgraph);
-  DEF_GRAPH(g0) {
-    auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {8, 4});
-    auto partitioned_call = OP_CFG(PARTITIONEDCALL)
-                                .InCnt(1)
-                                .OutCnt(1)
-                                .TensorDesc(FORMAT_ND, DT_INT32, {8, 4})
-                                .Build("root_PartitionedCall");
-    auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {8, 4});
-    partitioned_call->RegisterSubgraphIrName("f0", SubgraphType::kStatic);
-    partitioned_call->AddSubgraphName(subgraph->GetName());
-    partitioned_call->SetSubgraphInstanceName(0, subgraph->GetName());
-    CHAIN(NODE("root_data", data)->NODE(partitioned_call)->NODE("root_netoutput", net_output));
-  };
-  auto graph = ToComputeGraph(g0);
-  auto parent_node = graph->FindNode("root_PartitionedCall");
-  GE_ASSERT_NOTNULL(parent_node);
-  subgraph->SetParentNode(parent_node);
-  subgraph->SetParentGraph(graph);
-  graph->SetName(graph_name);
-  graph->AddSubGraph(subgraph);
-  return graph;
-}
-
-static std::map<tp::DeviceIndex, std::vector<int32_t>> DeviceIndexToLogicDeviceMap() {
-  std::map<tp::DeviceIndex, std::vector<int32_t>> result;
-  for (int32_t j = 0; j < 4; ++j) {
-    result[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, j}}] = {0, 0, j, 0};
-    result[tp::DeviceIndex{"HOST_CPU", std::vector<int32_t>{0, 0, j}}] = {0, 0, j, 0};
-  }
-  return result;
-}
-
-static std::string SrcNodeDeploymentAttr() {
-  const std::string &tensor_deployment_attr =
-      R"(
-{
-  "devices": [
-    {"engine_type": "NPU", "index": [0, 0, 0]},
-    {"engine_type": "NPU", "index": [0, 0, 1]},
-    {"engine_type": "NPU", "index": [0, 0, 2]},
-    {"engine_type": "NPU", "index": [0, 0, 3]}
-  ]
-}
-        )";
-  return tensor_deployment_attr;
-}
-
-static std::string TensorDeploymentAttr() {
-  const std::string &tensor_deployment_attr =
-      R"(
-{
-  "shard_deployment": {
-    "device_indices_each_slice": [
-      [{"engine_type": "NPU", "index": [0, 0, 0]}],
-      [{"engine_type": "NPU", "index": [0, 0, 1]}],
-      [{"engine_type": "NPU", "index": [0, 0, 2]}],
-      [{"engine_type": "NPU", "index": [0, 0, 3]}]
-    ],
-    "axis_slices": [
-      [[0, 2], [2, 4]],
-      [[0, 4], [4, 8]]
-    ]
-  }
-}
-)";
-  return tensor_deployment_attr;
-}
-
-static ComputeGraphPtr BuildInitGraph(const std::string &graph_name, const bool set_var_deployment) {
-  DEF_GRAPH(g0) {
-    auto variable = OP_CFG(VARIABLE)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {4, 8});
-
-    auto assign = OP_CFG(ASSIGN)
-        .InCnt(2)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {4, 8});
-
-    auto const_node = OP_CFG(CONSTANT)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {4, 8});
-
-    auto netoutput = OP_CFG(NETOUTPUT)
-        .InCnt(0)
-        .OutCnt(0);
-
-    CHAIN(NODE("var_1", variable)->NODE("assign", assign)->NODE("netoutput", netoutput));
-    CHAIN(NODE(graph_name + "_const_node", const_node)->NODE("assign", assign));
-  };
-  auto graph = ToComputeGraph(g0);
-  graph->TopologicalSorting();
-  auto var_node = graph->FindFirstNodeMatchType(VARIABLE);
-  GE_ASSERT_NOTNULL(var_node);
-  auto constant_node = graph->FindFirstNodeMatchType(CONSTANT);
-  GE_ASSERT_NOTNULL(constant_node);
-  auto netoutput_node = graph->FindFirstNodeMatchType(NETOUTPUT);
-  GE_ASSERT_NOTNULL(netoutput_node);
-  auto assign_node = graph->FindFirstNodeMatchType(ASSIGN);
-  GE_ASSERT_NOTNULL(assign_node);
-  if (set_var_deployment) {
-    AttrUtils::SetStr(var_node->GetOpDesc(), ATTR_NAME_NODE_DEPLOYMENT, SrcNodeDeploymentAttr());
-    AttrUtils::SetStr(var_node->GetOpDesc()->MutableOutputDesc(0U), ATTR_NAME_TENSOR_DEPLOYMENT, TensorDeploymentAttr());
-  }
-  AttrUtils::SetStr(netoutput_node->GetOpDesc(), ATTR_NAME_NODE_DEPLOYMENT, SrcNodeDeploymentAttr());
-  AttrUtils::SetStr(assign_node->GetOpDesc(), ATTR_NAME_NODE_DEPLOYMENT, SrcNodeDeploymentAttr());
-  AttrUtils::SetStr(constant_node->GetOpDesc(), ATTR_NAME_NODE_DEPLOYMENT, SrcNodeDeploymentAttr());
-  AttrUtils::SetStr(constant_node->GetOpDesc()->MutableOutputDesc(0U), ATTR_NAME_TENSOR_DEPLOYMENT,
-                    TensorDeploymentAttr());
-  graph->SetExtAttr(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, DeviceIndexToLogicDeviceMap());
-  graph->SetName(graph_name);
-  return graph;
-}
-
 ComputeGraphPtr BuildTrainGraph() {
   DEF_GRAPH(train_graph) {
      auto data = OP_CFG(DATA)
@@ -532,20 +304,6 @@ ComputeGraphPtr BuildTrainGraph() {
     CHAIN(NODE("data", data)->EDGE(0, 1)->NODE("Node_Output", netoutput));
   };
   return ToComputeGraph(train_graph);
-}
-void SetDefaultGraphDeployment(const ComputeGraphPtr &compute_graph) {
-  const auto &node_deployment_json = SrcNodeDeploymentAttr();
-  const auto &tensor_deployment_json = TensorDeploymentAttr();
-  for (const auto &node : compute_graph->GetDirectNode()) {
-    AttrUtils::SetStr(node->GetOpDesc(), ATTR_NAME_NODE_DEPLOYMENT, node_deployment_json);
-    for (const auto &tensor_desc : node->GetOpDesc()->GetAllInputsDescPtr()) {
-      AttrUtils::SetStr(tensor_desc, ATTR_NAME_TENSOR_DEPLOYMENT, tensor_deployment_json);
-    }
-    for (const auto &tensor_desc : node->GetOpDesc()->GetAllOutputsDescPtr()) {
-      AttrUtils::SetStr(tensor_desc, ATTR_NAME_TENSOR_DEPLOYMENT, tensor_deployment_json);
-    }
-  }
-  compute_graph->SetExtAttr(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, DeviceIndexToLogicDeviceMap());
 }
 
 class ExternalAllocatorUtStub : public Allocator {
@@ -3072,183 +2830,6 @@ TEST_F(UtestGraphManagerTest, ComputeHashForConstNodes) {
   EXPECT_EQ(graph_manager.ComputeHashForConstNodes(graph), SUCCESS);
 }
 
-TEST_F(UtestGraphManagerTest, ShardGraphFailed) {
-  GraphId graph_id = 1;
-  GraphManager graph_manager;
-  StubExecutor executor;
-  graph_manager.executor_ = &executor;
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-
-  graph_manager.AddGraphNode(graph_id, graph_node);
-  uint64_t session_id = 1;
-  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
-  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
-
-  graph_node->SetBuildFlag(false);
-  EXPECT_EQ(graph_manager.ShardGraphs(session_id), PARAM_INVALID);
-  EXPECT_EQ(graph_manager.ShardGraphsToFile(session_id, "./"), PARAM_INVALID);
-
-  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
-  graph_node->SetGraph(graph);
-  graph_node->SetComputeGraph(compute_graph);
-  EXPECT_NE(graph_manager.ShardGraphsToFile(session_id, "./"), SUCCESS);
-}
-
-TEST_F(UtestGraphManagerTest, ShardGraphsToFileSuccess) {
-  ExecutionRuntime::SetExecutionRuntime(MakeShared<MockExecutionRuntime>());
-  ge::KernelFactory::Instance().creator_map_[SLICED] = []() {
-    return MakeShared<MockSliceKernel>();
-  };
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  EXPECT_EQ(GELib::Initialize({}), ge::SUCCESS);
-
-  GeRunningEnvFaker ge_env;
-  ge_env.InstallDefault();
-  gert::OpImplSpaceRegistryPtr space_registry = MakeShared<gert::OpImplSpaceRegistry>();
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
-  char path[256];
-  realpath((run_data_path + "json/partition/graph_parallel_option_auto_config_search_and_shard_graph.json").c_str(),
-           path);
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  options_map.emplace(OPTION_EXEC_MODEL_DEPLOY_MODE, "SPMD");
-  GetThreadLocalContext().SetGraphOption(options_map);
-  GraphManager graph_manager;
-  EXPECT_EQ(graph_manager.Initialize(options_map), SUCCESS);
-  StubExecutor executor;
-  graph_manager.executor_ = &executor;
-  GraphId init_graph_id = 0;
-  GraphId train_graph_id = 1;
-  auto init_compute_graph = BuildInitGraph("init_var_graph", false);
-  auto train_compute_graph = BuildTrainGraph();
-
-  GraphNodePtr init_graph_node = MakeShared<ge::GraphNode>(init_graph_id);
-  GraphNodePtr train_graph_node = MakeShared<ge::GraphNode>(train_graph_id);
-  init_graph_node->SetBuildFlag(false);
-  train_graph_node->SetBuildFlag(false);
-  auto init_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(init_compute_graph);
-  auto train_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(train_compute_graph);
-  init_graph_node->SetGraph(init_graph);
-  train_graph_node->SetGraph(train_graph);
-  init_graph_node->SetComputeGraph(init_compute_graph);
-  train_graph_node->SetComputeGraph(train_compute_graph);
-  auto do_partition_func = [](const std::map<std::string, std::string> &options, ComputeGraphPtr &compute_graph)->Status {
-    SetDefaultGraphDeployment(compute_graph);
-    ComputeGraphPtr out;
-    GE_ASSERT_SUCCESS(GraphDeploymentOptimizerImpl::PartitionByGraphDeployment(compute_graph, out));
-    compute_graph = std::move(out);
-    return SUCCESS;
-  };
-  mock_gen_deploy_plan = [&do_partition_func](const std::map<std::string, std::string> &options,
-                            ComputeGraphPtr &compute_graph) {
-    mock_gen_deploy_plan = do_partition_func;
-    return SUSPEND;
-  };
-  graph_manager.AddGraphNode(init_graph_id, init_graph_node);
-  graph_manager.AddGraphNode(train_graph_id, train_graph_node);
-  uint64_t session_id = GetContext().SessionId();
-  EXPECT_EQ(HeterogeneousVarManager::Initialize(session_id), SUCCESS);
-  init_graph_node->SetOptions(options_map);
-  train_graph_node->SetOptions(options_map);
-  EXPECT_EQ(graph_manager.ShardGraphsToFile(session_id, "/tmp/UT_ShardGraphsToFileSuccess"), SUCCESS);
-  GraphNodePtr out;
-  EXPECT_EQ(graph_manager.GetGraphNode(init_graph_id, out), GE_GRAPH_GRAPH_NOT_EXIST);
-  EXPECT_EQ(graph_manager.GetGraphNode(train_graph_id, out), GE_GRAPH_GRAPH_NOT_EXIST);
-  EXPECT_EQ(graph_manager.GetGraphNode(train_graph_id + 1, out), GRAPH_SUCCESS);
-  ASSERT_NE(out, nullptr);
-  EXPECT_EQ(graph_manager.GetGraphNode(train_graph_id + 2, out), GRAPH_SUCCESS);
-  ASSERT_NE(out, nullptr);
-  EXPECT_EQ(graph_manager.GetGraphNode(train_graph_id + 3, out), GRAPH_SUCCESS);
-  ASSERT_NE(out, nullptr);
-  EXPECT_EQ(graph_manager.GetGraphNode(train_graph_id + 4, out), GRAPH_SUCCESS);
-  ASSERT_NE(out, nullptr);
-  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
-  options_map.clear();
-  GetThreadLocalContext().SetGraphOption(options_map);
-  GELib::GetInstance()->Finalize();
-  RuntimeStub::Reset();
-  MmpaStub::GetInstance().Reset();
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
-  mock_gen_deploy_plan = nullptr;
-  ge::KernelFactory::Instance().creator_map_.clear();
-  ExecutionRuntime::SetExecutionRuntime(nullptr);
-  system("rm -rf /tmp/UT_ShardGraphsToFileSuccess");
-}
-
-TEST_F(UtestGraphManagerTest, SaveGraphsToPbSuccess) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  EXPECT_EQ(GELib::Initialize({}), ge::SUCCESS);
-  gert::OpImplSpaceRegistryPtr space_registry = MakeShared<gert::OpImplSpaceRegistry>();
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
-  std::map<std::string, std::string> options_map;
-  GetThreadLocalContext().SetGraphOption(options_map);
-  GraphManager graph_manager;
-  EXPECT_EQ(graph_manager.Initialize(options_map), SUCCESS);
-  StubExecutor executor;
-  graph_manager.executor_ = &executor;
-  GraphId first_graph_id = 0;
-  GraphId second_graph_id = 1;
-  auto first_compute_graph = BuildGraphWithPartitionedCallOneDevice("GraphOneDevice1");
-  ASSERT_NE(first_compute_graph, nullptr);
-  auto second_compute_graph = BuildGraphWithPartitionedCallOneDevice("GraphOneDevice2");
-  ASSERT_NE(second_compute_graph, nullptr);
-
-  GraphNodePtr first_graph_node = MakeShared<ge::GraphNode>(first_graph_id);
-  GraphNodePtr second_graph_node = MakeShared<ge::GraphNode>(second_graph_id);
-  first_graph_node->SetBuildFlag(false);
-  second_graph_node->SetBuildFlag(false);
-  auto first_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(first_compute_graph);
-  auto second_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(second_compute_graph);
-  first_graph_node->SetGraph(first_graph);
-  second_graph_node->SetGraph(second_graph);
-  graph_manager.AddGraphNode(first_graph_id, first_graph_node);
-  graph_manager.AddGraphNode(second_graph_id, second_graph_node);
-  EXPECT_EQ(graph_manager.SaveGraphsToPb("/tmp/UT_SaveGraphsToPbSuccess"), SUCCESS);
-  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
-  options_map.clear();
-  GetThreadLocalContext().SetGraphOption(options_map);
-  GELib::GetInstance()->Finalize();
-  RuntimeStub::Reset();
-  MmpaStub::GetInstance().Reset();
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
-  system("rm -rf /tmp/UT_SaveGraphsToPbSuccess");
-}
-
-TEST_F(UtestGraphManagerTest, LoadShardGraphFailed) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  EXPECT_EQ(GELib::Initialize({}), ge::SUCCESS);
-  char path[256];
-  realpath((run_data_path + "json/partition/graph_parallel_option_auto_config_load_shard_graph.json").c_str(), path);
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  options_map.emplace(OPTION_EXEC_MODEL_DEPLOY_MODE, "SPMD");
-  options_map.emplace(SOC_VERSION, "Ascend910");
-  GetThreadLocalContext().SetGraphOption(options_map);
-  GraphManager graph_manager_for_load;
-  EXPECT_EQ(graph_manager_for_load.Initialize(options_map), SUCCESS);
-  GraphId first_graph_id = 0;
-  auto first_compute_graph = BuildInitGraph("init_graph", true);
-  ASSERT_NE(first_compute_graph, nullptr);
-  GraphNodePtr first_graph_node = MakeShared<ge::GraphNode>(first_graph_id);
-  first_graph_node->SetBuildFlag(false);
-  auto first_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(first_compute_graph);
-  EXPECT_EQ(AttrUtils::SetBool(first_compute_graph, "_shard_suspend_graph", true), true);
-  EXPECT_EQ(AttrUtils::SetStr(first_compute_graph, ATTR_NAME_GRAPH_MODEL_DEPLOY_MODE, "SPMD"), true);
-  EXPECT_EQ(graph_manager_for_load.AddGraph(0, *first_graph, options_map, domi::GetContext()), SUCCESS);
-  std::vector<ge::GeTensor> ge_inputs;
-  FlowModelPtr flow_model = nullptr;
-  EXPECT_NE(graph_manager_for_load.BuildGraph(0, ge_inputs, flow_model, 0, true), SUCCESS);
-  EXPECT_EQ(graph_manager_for_load.Finalize(), SUCCESS);
-  GELib::GetInstance()->Finalize();
-  RuntimeStub::Reset();
-  MmpaStub::GetInstance().Reset();
-}
-
 TEST_F(UtestGraphManagerTest, test_CompileGraph) {
   GraphId graph_id = 1;
   GraphManager graph_manager;
@@ -4675,46 +4256,6 @@ TEST_F(UtestGraphManagerTest, test_checkIoReuseMemIndexesOption1) {
   EXPECT_EQ(CheckOptionValidThreshold(options, OPTION_HOST_SCHEDULING_MAX_THRESHOLD), SUCCESS);
 }
 
-TEST_F(UtestGraphManagerTest, test_create_graphnode) {
-  GraphId graph_id = 1;
-  std::map<std::string, std::string> options;
-  GraphManager graph_manager;
-  EXPECT_EQ(graph_manager.CreateGraphNode(graph_id, options, nullptr), ge::FAILED);
-  auto flow_model1 = MakeShared<FlowModel>(nullptr);
-  EXPECT_EQ(graph_manager.CreateGraphNode(graph_id, options, flow_model1), ge::FAILED);
-
-  // create graph
-  Graph graph("test_graph");
-  CreateGraph(graph);
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-  auto flow_model = MakeShared<FlowModel>(compute_graph);
-  OmgContext context;
-  Status status = graph_manager.CreateGraphNode(graph_id, options, flow_model);
-  EXPECT_EQ(status, ge::SUCCESS);
-  status = graph_manager.CreateGraphNode(graph_id, options, flow_model);
-  EXPECT_EQ(status, ge::FAILED);
-  const std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
-  uint64_t session_id = 1;
-  EXPECT_NE(graph_manager.RunGraph(graph_id, inputs, outputs, session_id), SUCCESS);
-}
-TEST_F(UtestGraphManagerTest, test_optimize_for_engine_parallel) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  GraphId graph_id = 1;
-  std::map<std::string, std::string> options;
-  auto graph_node = MakeShared<ge::GraphNode>(graph_id);
-  auto compute_graph = MakeShared<ComputeGraph>("test");
-
-  EngineParallelOption engine_parallel_option{};
-  // not enabled
-  EXPECT_EQ(GraphManager::OptimizeByEngineParallel(graph_node, compute_graph, engine_parallel_option), SUCCESS);
-
-  engine_parallel_option.is_enabled = true;
-  // run pass success
-  EXPECT_EQ(GraphManager::OptimizeByEngineParallel(graph_node, compute_graph, engine_parallel_option), SUCCESS);
-  MmpaStub::GetInstance().Reset();
-}
-
 /**
  *   refdata   data
  *      \      /
@@ -5071,6 +4612,19 @@ TEST_F(UtestGraphManagerTest, RunGraphDistributeFailed) {
   EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), GE_GRAPH_UNSUPPORTED);
   graph_node->SetBuildFlag(true);
   EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
+}
+
+namespace {
+REG_OP(Cast)
+.INPUT(x, TensorType({DT_BOOL, DT_FLOAT16, DT_FLOAT, DT_INT8, DT_INT32, DT_UINT32, DT_UINT8, DT_INT64,
+                      DT_UINT64, DT_INT16, DT_UINT16, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128,
+                      DT_QINT8, DT_QUINT8, DT_QINT16, DT_QUINT16, DT_QINT32})) /* input tensor */
+.OUTPUT(y, TensorType({DT_BOOL, DT_FLOAT16, DT_FLOAT, DT_INT8, DT_INT32, DT_UINT32, DT_UINT8, DT_INT64,
+                       DT_UINT64, DT_INT16, DT_UINT16, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128,
+                       DT_QINT8, DT_QUINT8, DT_QINT16, DT_QUINT16, DT_QINT32})) /* output tensor */
+.ATTR(dst_type, Int, 0)
+.ATTR(truncate, Bool, false)
+.OP_END_FACTORY_REG(Cast)
 }
 
 TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {

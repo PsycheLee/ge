@@ -28,7 +28,6 @@
 #include "graph/utils/file_utils.h"
 #include "dflow/base/model/flow_model_om_loader.h"
 #include "dflow/base/model/flow_model_om_saver.h"
-#include "dflow/compiler/partition/graph_deployment_optimizer_impl.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "common/file_constant_utils.h"

@@ -11,7 +11,6 @@
 #include "common/model/model_relation.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/manager/util/rt_context_util.h"
-#include "dflow/compiler/partition/graph_deployment_optimizer_impl.h"
 
 namespace ge {
 namespace {
@@ -68,10 +67,6 @@ Status PneModelBuilder::ParallelPartition() {
            pne_graph_->GetName().c_str(), engine_name_.c_str());
     return SUCCESS;
   }
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(ret == SUSPEND, SUSPEND,
-                                 "[ParallelPartition] returned SUSPEND, graph = %s, engine = %s",
-                                 pne_graph_->GetName().c_str(),
-                                 engine_name_.c_str());
   GE_CHK_STATUS_RET(ret, "[ParallelPartition] failed, graph = %s, engine = %s",
                     pne_graph_->GetName().c_str(),
                     engine_name_.c_str());
@@ -83,9 +78,6 @@ Status PneModelBuilder::ParallelPartition() {
 Status PneModelBuilder::PreBuildModel() {
   if (is_parallel_partitioned_) {
     subgraphs_ = pne_graph_->GetAllSubgraphs();
-    if (!GraphDeploymentOptimizerImpl::CanFuseVars(subgraphs_)) {
-      GraphDeploymentOptimizerImpl::DisableVariableFusion();
-    }
   } else if (is_engine_partitioned_) {
     subgraphs_.emplace_back(pne_graph_);
   } else {

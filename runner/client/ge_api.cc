@@ -1501,38 +1501,22 @@ Status Session::UnregisterExternalAllocator(const void *const stream) const {
 }
 
 Status Session::ShardGraphsToFile(const char_t *file_path) const {
-  GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
-  const auto inner_session = g_session_manager->GetSession(sessionId_);
-  GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
+  (void)file_path;
+  GELOGE(FAILED, "This interface in the current version has been taken offline.");
+  return FAILED;
 
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGT(TRACE_INIT, "Start to shard graphs to file, session id: %lu", sessionId_);
-  const auto ret = inner_session->ShardGraphsToFile(file_path);
-  GE_ASSERT_SUCCESS(ret, "[Shard][Graphs] to file failed, error code:%u, session_id:%lu.", ret, sessionId_);
-  GELOGT(TRACE_STOP, "Shard graphs success.");
-  return SUCCESS;
 }
 
 Status Session::ShardGraphs() const {
-  GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
-  const auto inner_session = g_session_manager->GetSession(sessionId_);
-  GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
+  GELOGE(FAILED, "This interface in the current version has been taken offline.");
+  return FAILED;
 
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGT(TRACE_INIT, "Start to shard graphs, session id: %lu", sessionId_);
-  const auto ret = inner_session->ShardGraphs();
-  GE_ASSERT_SUCCESS(ret, "[Shard][Graphs] failed, error code:%u, session_id:%lu.", ret, sessionId_);
-  GELOGT(TRACE_STOP, "Shard graphs success.");
-  return SUCCESS;
 }
 
 Status Session::SaveGraphsToPb(const char_t *file_path) const {
-  GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
-  const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
-  GE_CHK_STATUS_RET(inner_session->SaveGraphsToPb(file_path),
-                    "Save graphs to pb failed, session id:%lu, file_path:%s", sessionId_, file_path);
-  return SUCCESS;
+  (void)file_path;
+  GELOGE(FAILED, "This interface in the current version has been taken offline.");
+  return FAILED;
 }
 
 Status Session::PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len) const {

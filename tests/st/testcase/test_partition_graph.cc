@@ -40,13 +40,13 @@
 #include "dflow/compiler/npu/npu_process_node_engine.h"
 #include "dflow/compiler/udf/udf_process_node_engine.h"
 #include "dflow/compiler/cpu/cpu_process_node_engine.h"
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_build_policy.h"
 #include "graph/partition/stage_partitioner.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "graph/partition/nodes_cluster.h"
+#include "dflow/base/graph/partition/nodes_cluster.h"
 #include "common/env_path.h"
 #include "dflow/deployer/deploy/heterogeneous_execution_runtime.h"
+#include "dflow/inc/data_flow/partition/graph_deployment_optimizer.h"
 
 namespace ge {
 namespace {
@@ -55,10 +55,8 @@ std::function<Status(const std::map<std::string, std::string> &options,
 // version="1": first version for parallel strategy
 constexpr int32_t kParallelStrategyVersion = 1;
 // defined for parallel option
-const char_t *const kGraphParallelOption = "graph_parallel_option";
 const char_t *const kGraphParallelGraphId = "graph_id";  // option
 const char_t *const kGraphParallelVersion = "version";   // option
-const char_t *const kPipelineParallelOption = "pipeline_parallel_option";
 const char_t *const kScheduleOptVirtualStageNum = "schedule_opt_virtual_stage_num";  // option
 const char_t *const kAutoPipeline = "auto";
 const char_t *const kGraphParallelStrategy = "graph_parallel_strategy";  // option by auto
@@ -95,132 +93,12 @@ class MockMemcpy : public RuntimeStub {
   MOCK_METHOD5(rtMemcpy, int32_t(void * , uint64_t, const void *, uint64_t, rtMemcpyKind_t));
 };
 
-Status GenDeployPlan(const std::map<std::string, std::string> &, GraphParallelOption &, ComputeGraphPtr &) {
-  return SUCCESS;
-}
-
-static std::string SrcNodeDeploymentAttr() {
-  const std::string &tensor_deployment_attr =
-      R"(
-{
-  "devices": [
-    {"engine_type": "NPU", "index": [0, 0, 0]},
-    {"engine_type": "NPU", "index": [0, 0, 1]}
-  ]
-}
-      )";
-  return tensor_deployment_attr;
-}
-
-static std::string TensorDeploymentAttr() {
-  const std::string &tensor_deployment_attr =
-      R"(
-{
-  "shard_deployment": {
-    "device_indices_each_slice": [
-      [{"engine_type": "NPU", "index": [0, 0, 0]}],
-      [{"engine_type": "NPU", "index": [0, 0, 1]}]
-    ],
-    "axis_slices": [
-      [[0, 8], [8, 16]]
-    ]
-  }
-}
-      )";
-  return tensor_deployment_attr;
-}
-
-std::map<tp::DeviceIndex, std::vector<int32_t>> DeviceIndexToLogicDeviceMap() {
-  std::map<tp::DeviceIndex, std::vector<int32_t>> result;
-  for (int32_t i = 0; i < 2; ++i) {
-    for (int32_t j = 0; j < 8; ++j) {
-      result[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, i, j}}] = {0, i, j};
-      result[tp::DeviceIndex{"CPU", std::vector<int32_t>{0, i, j}}] = {0, i, j};
-    }
-  }
-  return result;
-}
-
-Status InferDeployAttr(ComputeGraphPtr &compute_graph) {
-  const auto &node_deployment_json = SrcNodeDeploymentAttr();
-  const auto &tensor_deployment_json = TensorDeploymentAttr();
-  for (const auto &node : compute_graph->GetDirectNode()) {
-    AttrUtils::SetStr(node->GetOpDesc(), ATTR_NAME_NODE_DEPLOYMENT, node_deployment_json);
-    for (const auto &tensor_desc : node->GetOpDesc()->GetAllInputsDescPtr()) {
-      AttrUtils::SetStr(tensor_desc, ATTR_NAME_TENSOR_DEPLOYMENT, tensor_deployment_json);
-    }
-    for (const auto &tensor_desc : node->GetOpDesc()->GetAllOutputsDescPtr()) {
-      AttrUtils::SetStr(tensor_desc, ATTR_NAME_TENSOR_DEPLOYMENT, tensor_deployment_json);
-    }
-  }
-
-  compute_graph->SetExtAttr(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, DeviceIndexToLogicDeviceMap());
-  return SUCCESS;
-}
-
-Status MdeGraphParallelOptimize(const std::map<std::string, std::string> &options,
-                                GraphParallelOption &graph_parallel_option,
-                                ComputeGraphPtr &compute_graph) {
-  InferDeployAttr(compute_graph);
-  return SUCCESS;
-}
-
-Status SuspendGraphSlicing(ComputeGraphPtr &) {
-  return SUCCESS;
-}
-
-Status MdeGraphOptimize(ComputeGraphPtr &, const std::map<std::string, std::string> &, std::string &) {
-  return SUCCESS;
-}
-
-Status GenCustomPipelineDeployPlan(ComputeGraphPtr &, const std::map<std::string, std::string> &, std::string &) {
-  return SUCCESS;
-}
-
-Status GenCustomDeployPlan(const std::map<std::string, std::string> &options,
-                                 GraphParallelOption &graph_parallel_option, ComputeGraphPtr &compute_graph) {
-  if (mock_gen_deploy_plan != nullptr) {
-    return mock_gen_deploy_plan(options, compute_graph);
-  }
-  InferDeployAttr(compute_graph);
-  tp::TensorParallelPartitioner partitioner(compute_graph);
-  ComputeGraphPtr sharded_graph;
-  GE_CHK_STATUS_RET(partitioner.BuildShardedGraph(sharded_graph));
-  compute_graph = sharded_graph;
-  return SUCCESS;
-}
-
-Status GraphSlicingFunc(ComputeGraphPtr &compute_graph) {
-  return SUCCESS;
-}
-
 void *mock_handle = nullptr;
 class MockMmpa : public MmpaStubApiGe {
  public:
   void *DlSym(void *handle, const char *func_name) override {
     if (std::string(func_name) == "RunHostCpuKernel") {
       return (void *) &RunHostCpuForAssign;
-    }
-    if (std::string(func_name) == "GenDeployPlan") {
-      return (void *) &GenDeployPlan;
-    }
-    if (std::string(func_name) == "MdeParallelOptimize") {
-      return (void *) &MdeGraphParallelOptimize;
-    }
-    if (std::string(func_name) == "SuspendGraphSlicing") {
-      return (void *) &SuspendGraphSlicing;
-    }
-    if (std::string(func_name) == "MdePipelineOptimize") {
-      return (void *) &MdeGraphOptimize;
-    }
-    if (std::string(func_name) == "GenCustomPipelineDeployPlan") {
-      return (void *) &GenCustomPipelineDeployPlan;
-    }
-    if (std::string(func_name) == "GenCustomDeployPlan") {
-      return (void *) &GenCustomDeployPlan;
-    }
-    if (std::string(func_name) == "GraphSlicingImplement") {
-      return (void *) &GraphSlicingFunc;
     }
     return dlsym(handle, func_name);
   }
@@ -457,7 +335,6 @@ class PartitionGraphTest : public testing::Test {
     mock_gen_deploy_plan = nullptr;
     MmpaStub::GetInstance().Reset();
     MockRuntime::Reset();
-    ParallelOptionParser::Instance().ResetStatus();
     GEFinalize();
     ReInitGe();
   }
@@ -573,186 +450,6 @@ void DoBuildModel(Graph &graph,
 ]
  */
 
-// data(s1)->op1(s1)->op2(flow,s1)->op3(s2,pipeline1)->op4(s2)->netoutput(s2), manual mode
-// first parallel pipeline partition
-// second pipeline partition
-// third flow graph partition
-TEST_F(PartitionGraphTest, TestParallelPartitionTest1) {
-  // need open log for cover debug lines
-//  setenv("DUMP_GE_GRAPH", "1", 1);
-//  setenv("DUMP_GRAPH_LEVEL", "1", 1);
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  EXPECT_NE(npu_engine, nullptr);
-  auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  EXPECT_NE(cpu_engine, nullptr);
-  ProcessNodeEngineManager::GetInstance().init_flag_ = false;
-  auto fn = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::NPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn), SUCCESS);
-  auto fn_host_cpu = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("HOST_CPU", cpu_engine, fn_host_cpu), SUCCESS);
-
-  std::vector<std::string> stage1{"1"};
-  std::vector<std::string> stage2{"2"};
-  DEF_GRAPH(graph1) {
-    auto data_0 = OP_CFG(DATA)
-           .InCnt(1)
-           .OutCnt(1)
-           .Attr(ATTR_NAME_INDEX, 0)
-           .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-           .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op1 = OP_CFG("FakeType2Op")
-       .InCnt(1)
-       .OutCnt(1)
-       .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-       .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op2 = OP_CFG("FakeType2Op")
-       .InCnt(1)
-       .OutCnt(1)
-       .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-       .Attr(ge::ATTR_NAME_FLOW_ATTR, true)
-       .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op4 = OP_CFG("FakeType2Op")
-       .InCnt(1)
-       .OutCnt(1)
-       .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-       .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op5 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "HOST_CPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto net_output = OP_CFG(NETOUTPUT)
-       .InCnt(1)
-       .OutCnt(1)
-       .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-       .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-    CHAIN(NODE("_arg_0", data_0)
-              ->NODE("fused_op1", fake_type2_op1)
-              ->NODE("fused_op2", fake_type2_op2)
-              ->NODE("fused_op4", fake_type2_op4)
-              ->NODE("fused_op5", fake_type2_op5)
-              ->NODE("Node_Output", net_output));
-  };
-
-  auto root_graph = ToComputeGraph(graph1);
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
-  char_t path[4096]{};
-  (void)realpath((json_path + "graph_parallel_option_manual_config.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  options_map.emplace(std::string(RESOURCE_CONFIG_PATH), "xxx");
-  DoBuildModel(graph, options_map);
-  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 2);
-  auto npu_root_graph = root_graph->GetAllSubgraphs().at(0);
-  EXPECT_EQ(npu_root_graph->GetAllSubgraphs().size(), 3);
-  // DATA->OP1->NETOUTPUT
-  EXPECT_EQ(npu_root_graph->GetAllSubgraphs().at(0)->GetDirectNode().size(), 3);
-  // DATA->OP2->NETOUTPUT
-  EXPECT_EQ(npu_root_graph->GetAllSubgraphs().at(1)->GetDirectNode().size(), 3);
-  // DATA->OP4->NETOUTPUT
-  EXPECT_EQ(npu_root_graph->GetAllSubgraphs().at(2)->GetDirectNode().size(), 3);
-  auto host_cpu_root_graph = root_graph->GetAllSubgraphs().at(1);
-  EXPECT_EQ(host_cpu_root_graph->GetDirectNode().size(), 3);
-}
-
-// data(s1)->op1(s1)->op2(flow,s1)->op3(s2,pipeline1)->op4(s2)->op5(host_cpu)->netoutput(s2), manual mode
-// first parallel pipeline partition
-// second pipeline partition
-// third flow graph partition
-TEST_F(PartitionGraphTest, TestParallelPartitionTest2) {
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  auto host_cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  EXPECT_NE(npu_engine, nullptr);
-  ProcessNodeEngineManager::GetInstance().init_flag_ = false;
-  auto fn = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::NPUProcessNodeEngine(); };
-  auto fn_cpu = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn), SUCCESS);
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("HOST_CPU", host_cpu_engine, fn_cpu), SUCCESS);
-
-  std::vector<std::string> stage1{"1"};
-  std::vector<std::string> stage2{"2"};
-  DEF_GRAPH(graph1) {
-    auto data_0 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op1 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op2 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-        .Attr(ge::ATTR_NAME_FLOW_ATTR, true)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op4 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op5 = OP_CFG("FakeOpHostCpu")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-        .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, "HOST_CPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-    CHAIN(NODE("_arg_0", data_0)
-              ->NODE("fused_op1", fake_type2_op1)
-              ->NODE("fused_op2", fake_type2_op2)
-              ->NODE("fused_op4", fake_type2_op4)
-              ->NODE("fused_op5", fake_type2_op5)
-              ->NODE("Node_Output", net_output));
-  };
-
-  auto root_graph = ToComputeGraph(graph1);
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
-  MockForGenerateTask("DNN_VM_HOST_CPU", GenerateTaskForTaskWithHandle);
-  char_t path[4096]{};
-  (void)realpath((json_path + "graph_parallel_option_manual_config.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  options_map.emplace(std::string(RESOURCE_CONFIG_PATH), "xxx");
-  DoBuildModel(graph, options_map);
-  // npu: data(s1)->op1(s1)->op2(flow,s1)->op3(s2,pipeline1)->op4(s2)->netoutput
-  // host_cpu: data->op5(host_cpu)->netoutput(s2)
-  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 2);
-  // npu: data(s1)->op1(s1)->op2(flow,s1)->op4(s2)->netoutput
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(0)->GetDirectNode().size(), 5);
-  // host_cpu: data->op5(host_cpu)->netoutput(s2)
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(1)->GetDirectNode().size(), 3);
-  // op1(s1)->op2(flow,s1)->op4(s2)
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(0)->GetAllSubgraphs().size(), 3);
-  // host_cpu: data->op5(host_cpu)->netoutput(s2)
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(1)->GetAllSubgraphs().size(), 1);
-}
-
 // data->op1(PARTITIONCALL)->op2(flow)->op3->op4->netoutput, need sink subgraph in hete partition
 // flow graph partition
 TEST_F(PartitionGraphTest, TestParallelPartitionTest3) {
@@ -848,6 +545,64 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest3) {
   EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 3);
 }
 
+
+// data->op1(PARTITIONCALL)->op2(flow)->op3->op4->netoutput, need sink subgraph in hete partition
+// flow graph partition
+TEST_F(PartitionGraphTest, TestParallelPartitionTest4) {
+  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
+  auto host_cpu_engine = std::make_shared<CPUProcessNodeEngine>();
+  EXPECT_NE(npu_engine, nullptr);
+  ProcessNodeEngineManager::GetInstance().init_flag_ = false;
+  auto fn = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::NPUProcessNodeEngine(); };
+  auto fn_cpu = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); };
+  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn), SUCCESS);
+  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("HOST_CPU", host_cpu_engine, fn_cpu), SUCCESS);
+
+  DEF_GRAPH(graph1) {
+    auto data_0 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+    auto fake_type2_op2 = OP_CFG("FakeType2Op")
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "HOST_CPU")
+        .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+    auto fake_type2_op3 = OP_CFG("FakeType2Op")
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+    auto fake_type2_op4 = OP_CFG("FakeType2Op")
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {16});
+
+    auto net_output = OP_CFG(NETOUTPUT)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_INT32, {-1});
+
+    CHAIN(NODE("_arg_0", data_0)
+              ->NODE("fused_op2", fake_type2_op2)
+              ->NODE("fused_op3", fake_type2_op3)
+              ->NODE("fused_op4", fake_type2_op4)
+              ->NODE("Node_Output", net_output));
+  };
+
+  auto root_graph = ToComputeGraph(graph1);
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
+  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
+
+  std::map<std::string, std::string> options_map;
+  options_map.emplace(std::string(RESOURCE_CONFIG_PATH), "xxx");
+  DoBuildModel(graph, options_map);
+  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 2);
+}
+
 // for flow ir partition
 TEST_F(PartitionGraphTest, TestTreeEngineDirectLintWithEngineSubgraph) {
   auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
@@ -895,123 +650,6 @@ TEST_F(PartitionGraphTest, TestTreeEngineDirectLintWithEngineSubgraph) {
   MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
 
   DoBuildModel(graph);
-}
-
-TEST_F(PartitionGraphTest, TestMergeNpuPartitionedCalls) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  auto host_cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  EXPECT_NE(npu_engine, nullptr);
-  ProcessNodeEngineManager::GetInstance().init_flag_ = false;
-  auto fn = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::NPUProcessNodeEngine(); };
-  auto fn_cpu = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn), SUCCESS);
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("HOST_CPU", host_cpu_engine, fn_cpu), SUCCESS);
-
-  std::vector<std::string> stage1{"1"};
-
-  DEF_GRAPH(root_graph_def) {
-     auto data0 = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_INDEX, 0)
-         .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-         .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("data0");
-     auto data1 = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_INDEX, 1)
-         .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("data1");
-     auto data2 = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_INDEX, 2)
-         .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("data2");
-     auto data3 = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_INDEX, 3)
-         .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("data3");
-
-     auto data4 = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_INDEX, 4)
-         .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_CPU)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("data4");
-     auto data5 = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_INDEX, 5)
-         .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_CPU)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("data5");
-
-     auto conv_node0 = OP_CFG(CONV2D)
-         .InCnt(2)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("conv0_node");
-
-     auto conv_node1 = OP_CFG(CONV2D)
-         .InCnt(2)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("conv_node1");
-
-     auto conv_node2 = OP_CFG(CONV2D)
-         .InCnt(2)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_CPU)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("conv_node2");
-
-     auto root_net_output = OP_CFG(NETOUTPUT)
-         .InCnt(3)
-         .OutCnt(1)
-         .TensorDesc(FORMAT_ND, DT_INT32, {16}).Build("root_net_output");
-
-     CHAIN(NODE(data0)->EDGE(0, 0)->NODE(conv_node0));
-     CHAIN(NODE(data1)->EDGE(0, 1)->NODE(conv_node0));
-     CHAIN(NODE(data2)->EDGE(0, 0)->NODE(conv_node1));
-     CHAIN(NODE(data3)->EDGE(0, 1)->NODE(conv_node1));
-     CHAIN(NODE(data4)->EDGE(0, 0)->NODE(conv_node2));
-     CHAIN(NODE(data5)->EDGE(0, 1)->NODE(conv_node2));
-
-     CHAIN(NODE(conv_node0)->EDGE(0, 0)->NODE(root_net_output));
-     CHAIN(NODE(conv_node1)->EDGE(0, 1)->NODE(root_net_output));
-     CHAIN(NODE(conv_node2)->EDGE(0, 2)->NODE(root_net_output));
-
-     CTRL_CHAIN(NODE(data4)->NODE(data0));
-  };
-
-  auto root_graph = ToComputeGraph(root_graph_def);
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
-  MockForGenerateTask("DNN_VM_HOST_CPU", GenerateTaskForTaskWithHandle);
-  char_t path[4096]{};
-  (void)realpath((json_path + "graph_parallel_option_auto_config.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  options_map.emplace(RUN_FLAG, "0");
-  Session session(options_map);
-  GraphId graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
-  std::vector<Tensor> inputs = CreateInputTensors(graph);
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-                            ComputeGraphPtr &compute_graph) {
-    return SUCCESS;
-  };
-  EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
-  session.RemoveGraph(graph_id);
-  GetThreadLocalContext().session_options_.clear();
-  GetThreadLocalContext().graph_options_.clear();
-  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 2);
 }
 
 TEST_F(PartitionGraphTest, TestTreeEngineDirectLintWithDefaultEngineSubgraph) {
@@ -1446,301 +1084,6 @@ TEST_F(PartitionGraphTest, TestExecptionWithInvalidInterval) {
   session.RemoveGraph(graph_id);
 }
 
-TEST_F(PartitionGraphTest, AutoTensorParallelPartition) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  auto host_cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  EXPECT_NE(npu_engine, nullptr);
-  ProcessNodeEngineManager::GetInstance().init_flag_ = false;
-  auto fn = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::NPUProcessNodeEngine(); };
-  auto fn_cpu = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn), SUCCESS);
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("HOST_CPU", host_cpu_engine, fn_cpu), SUCCESS);
-
-  std::vector<std::string> stage1{"1"};
-  std::vector<std::string> stage2{"2"};
-  DEF_GRAPH(graph1) {
-      auto data_0 = OP_CFG(DATA)
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ATTR_NAME_INDEX, 0)
-          .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-          .TensorDesc(FORMAT_ND, DT_INT32, { 16 });
-
-      auto fake_type2_op1 = OP_CFG("FakeType2Op")
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-          .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto fake_type2_op2 = OP_CFG("FakeType2Op")
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ATTR_NAME_PIPELINE_STAGE, stage1)
-          .Attr(ge::ATTR_NAME_FLOW_ATTR, true)
-          .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto fake_type2_op4 = OP_CFG("FakeType2Op")
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-          .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto fake_type2_op5 = OP_CFG("FakeOpHostCpu")
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-          .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, "HOST_CPU")
-          .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto net_output = OP_CFG(NETOUTPUT)
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-          .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-      CHAIN(NODE("_arg_0", data_0)
-          ->NODE("fused_op1", fake_type2_op1)
-          ->NODE("fused_op2", fake_type2_op2)
-          ->NODE("fused_op4", fake_type2_op4)
-          ->NODE("fused_op5", fake_type2_op5)
-          ->NODE("Node_Output", net_output));
-  };
-
-  auto root_graph = ToComputeGraph(graph1);
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
-  MockForGenerateTask("DNN_VM_HOST_CPU", GenerateTaskForTaskWithHandle);
-  char_t path[4096]{};
-  (void)realpath((json_path + "graph_parallel_option_auto_config.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  options_map.emplace(RUN_FLAG, "0");
-  Session session(options_map);
-  GraphId graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
-  std::vector<Tensor> inputs = CreateInputTensors(graph);
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-                            ComputeGraphPtr &compute_graph) {
-    return SUCCESS;
-  };
-  EXPECT_EQ(session.BuildGraph(graph_id, inputs), SUCCESS);
-  session.RemoveGraph(graph_id);
-  GetThreadLocalContext().session_options_.clear();
-  GetThreadLocalContext().graph_options_.clear();
-  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 2);
-}
-
-TEST_F(PartitionGraphTest, SemiAutoTensorParallelPartition) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  EXPECT_NE(npu_engine, nullptr);
-  auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  EXPECT_NE(cpu_engine, nullptr);
-  ProcessNodeEngineManager::GetInstance().init_flag_ = false;
-  auto fn = []() -> ::ge::ProcessNodeEngine * { return new(std::nothrow) ge::NPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn), SUCCESS);
-  auto fn_host_cpu = []() -> ::ge::ProcessNodeEngine * { return new(std::nothrow) ge::CPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("HOST_CPU", cpu_engine, fn_host_cpu), SUCCESS);
-
-  std::vector<std::string> stage1{"1"};
-  std::vector<std::string> stage2{"2"};
-  DEF_GRAPH(graph1) {
-    auto data_0 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op1 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "HOST_CPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op2 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op3 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-    CHAIN(NODE("_arg_0", data_0)
-              ->NODE("fused_op1", fake_type2_op1)
-              ->NODE("fused_op2", fake_type2_op2)
-              ->NODE("fused_op3", fake_type2_op3)
-              ->NODE("Node_Output", net_output));
-  };
-
-  auto root_graph = ToComputeGraph(graph1);
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
-  char_t path[4096]{};
-  (void)realpath((json_path + "graph_parallel_option_manual_config_tp.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  DoBuildModel(graph, options_map);
-  std::cout << root_graph->GetAllSubgraphs().size() << std::endl;
-}
-
-TEST_F(PartitionGraphTest, SemiAutoTensorParallelPartitionInvalidOption) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  EXPECT_NE(npu_engine, nullptr);
-  auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  EXPECT_NE(cpu_engine, nullptr);
-  ProcessNodeEngineManager::GetInstance().init_flag_ = false;
-  auto fn = []() -> ::ge::ProcessNodeEngine * { return new(std::nothrow) ge::NPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn), SUCCESS);
-  auto fn_host_cpu = []() -> ::ge::ProcessNodeEngine * { return new(std::nothrow) ge::CPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("HOST_CPU", cpu_engine, fn_host_cpu), SUCCESS);
-
-  std::vector<std::string> stage1{"1"};
-  std::vector<std::string> stage2{"2"};
-  DEF_GRAPH(graph1) {
-  auto data_0 = OP_CFG(DATA)
-      .InCnt(1)
-      .OutCnt(1)
-      .Attr(ATTR_NAME_INDEX, 0)
-      .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-  auto fake_type2_op1 = OP_CFG("FakeType2Op")
-      .InCnt(1)
-      .OutCnt(1)
-      .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "HOST_CPU")
-      .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-  auto fake_type2_op2 = OP_CFG("FakeType2Op")
-      .InCnt(1)
-      .OutCnt(1)
-      .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-      .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-  auto fake_type2_op3 = OP_CFG("FakeType2Op")
-      .InCnt(1)
-      .OutCnt(1)
-      .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-      .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-  auto net_output = OP_CFG(NETOUTPUT)
-      .InCnt(1)
-      .OutCnt(1)
-      .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-      .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-  CHAIN(NODE("_arg_0", data_0)
-            ->NODE("fused_op1", fake_type2_op1)
-            ->NODE("fused_op2", fake_type2_op2)
-            ->NODE("fused_op3", fake_type2_op3)
-            ->NODE("Node_Output", net_output));
-};
-
-  auto root_graph = ToComputeGraph(graph1);
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
-  char_t path[4096]{};
-  (void)realpath((json_path + "graph_parallel_option_invalid_manual_config_tp.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  std::map<std::string, std::string> session_options = options_map;
-  session_options[OPTION_GRAPH_RUN_MODE] = "1";  // train
-  session_options.emplace(RUN_FLAG, "0");
-  Session session(session_options);
-  GraphId graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
-  std::vector<Tensor> inputs = CreateInputTensors(graph);
-  EXPECT_EQ(session.BuildGraph(graph_id, inputs), FAILED);
-  session.RemoveGraph(graph_id);
-  GetThreadLocalContext().session_options_.clear();
-  GetThreadLocalContext().graph_options_.clear();
-}
-
-TEST_F(PartitionGraphTest, SemiAutoTensorParallelPartitionWithQueueData) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  EXPECT_NE(npu_engine, nullptr);
-  auto cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  EXPECT_NE(cpu_engine, nullptr);
-  ProcessNodeEngineManager::GetInstance().init_flag_ = false;
-  auto fn = []() -> ::ge::ProcessNodeEngine * { return new(std::nothrow) ge::NPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn), SUCCESS);
-  auto fn_host_cpu = []() -> ::ge::ProcessNodeEngine * { return new(std::nothrow) ge::CPUProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("HOST_CPU", cpu_engine, fn_host_cpu), SUCCESS);
-
-  std::vector<std::string> stage1{"1"};
-  std::vector<std::string> stage2{"2"};
-  DEF_GRAPH(graph1) {
-    auto data_0 = OP_CFG(QUEUE_DATA)
-        .InCnt(0)
-        .OutCnt(1)
-        .Attr("queue_name", "some_queue")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op1 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "HOST_CPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op2 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op3 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-    CHAIN(NODE("_arg_0", data_0)
-              ->NODE("fused_op1", fake_type2_op1)
-              ->NODE("fused_op2", fake_type2_op2)
-              ->NODE("fused_op3", fake_type2_op3)
-              ->NODE("Node_Output", net_output));
-  };
-
-  auto root_graph = ToComputeGraph(graph1);
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
-  char_t path[4096]{};
-  (void)realpath((json_path + "graph_parallel_option_manual_config_tp.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  DoBuildModel(graph, options_map);
-  std::cout << root_graph->GetAllSubgraphs().size() << std::endl;
-}
-
 TEST_F(PartitionGraphTest, heterogeneous_build_policy_get_name) {
   DEF_GRAPH(graph1) {
     auto data_0 = OP_CFG(DATA)
@@ -1761,5 +1104,15 @@ TEST_F(PartitionGraphTest, heterogeneous_build_policy_get_name) {
   HeterogeneousBuildPolicy policy;
   std::string expect_name = "HeterEngine_NPU_2";
   EXPECT_EQ(policy.GetSubgraphName(data_cluster), expect_name);
+}
+
+// 待aoe依赖去除后 删除头文件 该用例也可以删除
+TEST_F(PartitionGraphTest, graph_partition_interface) {
+  GraphDeploymentOptimizer optimizer;
+  ComputeGraphPtr root_graph = std::make_shared<ComputeGraph>("test");
+  EXPECT_EQ(optimizer.OptimizeForAutoDeploy(root_graph, root_graph), SUCCESS);
+  EXPECT_EQ(optimizer.OptimizeByRecomputation(root_graph), SUCCESS);
+  std::vector<std::pair<NodePtr, tp::NodeSliceStrategy>> nodes_sliced_infos;
+  EXPECT_EQ(optimizer.OptimizeByGraphSlicing(nodes_sliced_infos, root_graph), SUCCESS);
 }
 }  // namespace ge

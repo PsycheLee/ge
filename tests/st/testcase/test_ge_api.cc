@@ -23,7 +23,6 @@
 #include "macro_utils/dt_public_unscope.h"
 
 #include "dflow/base/model/flow_model_om_saver.h"
-#include "dflow/base/manager/heterogeneous_var_manager.h"
 #include "runtime/base.h"
 #include "utils/taskdef_builder.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
@@ -118,6 +117,17 @@ TEST_F(GeApiTest, ge_session_session_id_invalid) {
 
   EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
 }
+
+TEST_F(GeApiTest, parallel_api_deleted) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  options.insert({"ge.session_device_id", "1"});
+  Session session(options);
+  EXPECT_EQ(session.ShardGraphs(), FAILED);
+  EXPECT_EQ(session.ShardGraphsToFile(nullptr), FAILED);
+  EXPECT_EQ(session.SaveGraphsToPb(nullptr), FAILED);
+}
+
 
 TEST_F(GeApiTest, ge_session_session_id_invalid_02) {
   std::map<std::string, std::string> options;

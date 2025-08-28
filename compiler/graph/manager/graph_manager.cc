@@ -53,7 +53,6 @@
 #include "graph/passes/standard_optimize/ctrl_edge_transfer_pass.h"
 #include "graph/passes/standard_optimize/constant_folding/dimension_adjust_pass.h"
 #include "graph/passes/standard_optimize/constant_folding/dimension_compute_pass.h"
-#include "graph/passes/feature/engine_parallel_slicing_pass.h"
 #include "graph/passes/feature/data_flow_prepare_pass.h"
 #include "graph/passes/control_flow_and_stream/flow_ctrl_pass.h"
 #include "graph/passes/standard_optimize/fuse_data_nodes_with_common_input_pass.h"
@@ -104,7 +103,6 @@
 #include "graph/passes/feature/buffer_pool_memory_pass.h"
 #include "graph/passes/memory_optimize/swap_space_pass.h"
 #include "graph/passes/feature/recompute_pass.h"
-#include "graph/passes/feature/graph_slicing_pass.h"
 #include "graph/passes/memory_conflict/hccl_memcpy_pass.h"
 #include "graph/build/label_allocator.h"
 #include "graph/build/graph_compile_summary_impl.h"
@@ -123,13 +121,9 @@
 #include "engine_manager/dnnengine_manager.h"
 #include "framework/executor/ge_executor.h"
 #include "graph/utils/math_util.h"
-#include "dflow/compiler/partition/shard_graph_generator.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/build/model_cache.h"
-#include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
@@ -334,7 +328,7 @@ Status GraphManager::Initialize(const std::map<std::string, std::string> &option
     return ret;
   }
 
-  ret = flow_model_builder_.InitProcessNodeEngines(options, this, executor);
+  ret = flow_model_builder_.InitProcessNodeEngines(options, this);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Initialize][ProcessNodeEngines] failed.");
     return ret;
@@ -951,16 +945,6 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
   }
 
   GM_RUN_AND_DUMP_PERF("Prepare", stages.preparer.PrepareDynShape);
-  std::string graph_slice_mode;
-  if ((GetContext().GetOption(GRAPH_SLICE_MODE, graph_slice_mode) == GRAPH_SUCCESS) && (!graph_slice_mode.empty())) {
-    PassManager graph_pass;
-    GE_CHK_STATUS_RET(graph_pass.AddPass("PreRun::GraphSlicingPass", new (std::nothrow) GraphSlicingPass));
-    GE_CHK_STATUS_RET(graph_pass.Run(compute_graph));
-  }
-
-  GE_CHK_STATUS_RET(ParallelOptionParser::Instance().ParseFromOption());
-  const auto &engine_parallel_option = ParallelOptionParser::Instance().GetEngineParallelOption();
-  GE_CHK_STATUS_RET_NOLOG(OptimizeByEngineParallel(graph_node, compute_graph, engine_parallel_option));
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOriginOptimize);
   GM_RUN_AND_DUMP_PERF("OptimizeOriginalGraph", stages.optimizer.OptimizeOriginalGraph, compute_graph);
 
@@ -1133,12 +1117,11 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
     GELOGE(ret, "[Set][OptInfo] Set optional information failed.");
     return ret;
   }
-  GE_CHK_STATUS_RET_NOLOG(ParallelOptionParser::Instance().ParseFromOption());
   auto &graph_preparer = GetCompilerStages(graph_id).preparer;
   flow_model_builder_.Initialize(compute_graph, &graph_preparer, graph_rebuild_state_ctrl_.get());
   flow_model_builder_.UpdateOptionsIfLoadWithQ();
   GE_CHK_STATUS_RET_NOLOG(flow_model_builder_.SetDefaultHcclOptions());
-  if (ExecutionRuntime::IsHeterogeneous() || ParallelOptionParser::Instance().IsGraphParallelEnabled()) {
+  if (ExecutionRuntime::IsHeterogeneous()) {
     GE_TRACE_START(BuildModel);
     GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),
                       "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
@@ -3204,14 +3187,11 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   GE_CHK_STATUS_RET(pass_manager.AddPass("BufferPoolMemoryPass", new (std::nothrow) BufferPoolMemoryPass));
   GE_RUN_PERF(BufferPoolMemoryPass, pass_manager.Run, compute_graph);
 
-  const auto &engine_parallel_option = ParallelOptionParser::Instance().GetEngineParallelOption();
-  if ((!engine_parallel_option.is_enabled) && (!MdatGraphOptimizePlugin().IsEnableMdeTopoSort(compute_graph))) {
-    // Handle parallel group .
-    GE_TRACE_START(ParallelGroup);
-    ParallelGroupPass parallel_group_pass;
-    GE_CHK_STATUS_RET(parallel_group_pass.Run(compute_graph), "[Handle][ParallelGroup] failed.");
-    GE_COMPILE_TRACE_TIMESTAMP_END(ParallelGroup, "ParallelGroupPass::Run");
-  }
+  // Handle parallel group .
+  GE_TRACE_START(ParallelGroup);
+  ParallelGroupPass parallel_group_pass;
+  GE_CHK_STATUS_RET(parallel_group_pass.Run(compute_graph), "[Handle][ParallelGroup] failed.");
+  GE_COMPILE_TRACE_TIMESTAMP_END(ParallelGroup, "ParallelGroupPass::Run");
 
   // 图稳定了再做ConcatNotaskPass,该pass放在Stage2的最后边
   PassManager concat_no_task_manager;
@@ -4709,51 +4689,6 @@ void GraphManager::UpdateGraphOption(const uint32_t graph_id,
   }
 }
 
-Status GraphManager::SaveGraphsToPb(const char_t *file_path) {
-  ShardGraphGenerator shard_graph_manager(this);
-  GE_ASSERT_SUCCESS(shard_graph_manager.SaveGraphsToPb(file_path));
-  return SUCCESS;
-}
-
-Status GraphManager::ShardGraphs(const uint64_t session_id) {
-  ShardGraphGenerator shard_graph_manager(this);
-  return shard_graph_manager.ShardGraphs(session_id);
-}
-
-Status GraphManager::ShardGraph(uint32_t graph_id, uint64_t session_id) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  std::map<std::string, std::string> ext_options;
-  ext_options.emplace(OPTION_EXEC_IS_IN_SHARD_GRAPH, "1");
-  UpdateGraphOption(graph_id, ext_options);
-  GraphNodePtr graph_node = nullptr;
-  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
-  GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
-  if (graph_node->GetBuildFlag()) {
-    GELOGW("[Check][BuildFlag] Graph is already compiled, graph_id:%u.", graph_id);
-    return SUCCESS;
-  }
-  GE_ASSERT_NOTNULL(graph_node->GetGraph(), "[Get][GraphNode] failed, graph id:%u", graph_id);
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
-  GE_ASSERT_NOTNULL(compute_graph);
-  UpdateLocalOmgContext(graph_id);
-  std::vector<GeTensor> inputs;
-  std::vector<GeShape> hint_shape;
-  GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, hint_shape, inputs, true),
-                    "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
-  // normalize all ge tensor desc on root graph. to ensure mv storage format to attr on graph
-  GE_ASSERT_SUCCESS(NormalizeGeTensorOnComputeGraph(compute_graph), "Normalize ge_tensor_desc on graph failed.");
-
-  FlowModelPtr ge_root_model = nullptr;
-  const auto ret = PreRun(graph_node, inputs, ge_root_model, session_id);
-  GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
-  return SUCCESS;
-}
-
-Status GraphManager::ShardGraphsToFile(const uint64_t session_id, const char_t *file_path) {
-  ShardGraphGenerator shard_graph_manager(this);
-  return shard_graph_manager.ShardGraphsToFile(session_id, file_path);
-}
-
 Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GraphNodePtr graph_node = nullptr;
@@ -4856,25 +4791,6 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   GE_ASSERT_NOTNULL(summary, "Get compiled graph summary failed, graph_id:%u.", graph_id);
   graph_node->SaveCompiledGraphSummary(summary);
   SaveCompiledMemSize(graph_node, summary);
-  return SUCCESS;
-}
-
-Status GraphManager::OptimizeByEngineParallel(const GraphNodePtr &graph_node,
-                                              const ComputeGraphPtr &compute_graph,
-                                              const EngineParallelOption &engine_parallel_option) {
-  if (!engine_parallel_option.is_enabled) {
-    return SUCCESS;
-  }
-  auto run_pass_func = [&compute_graph, &engine_parallel_option]() -> Status {
-    PassManager graph_pass;
-    GE_CHK_STATUS_RET(graph_pass.AddPass("PreRun::EngineParallelSlicingPass",
-                                         new(std::nothrow) EngineParallelSlicingPass(engine_parallel_option)));
-    GE_CHK_STATUS_RET(graph_pass.Run(compute_graph),
-                      "Failed to run EngineParallelSlicingPass, graph = %s",
-                      compute_graph->GetName().c_str());
-    return SUCCESS;
-  };
-  GM_RUN_AND_DUMP_PERF("OptimizeByEngineParallel", run_pass_func);
   return SUCCESS;
 }
 

@@ -40,7 +40,6 @@
 #include "exec_runtime/execution_runtime.h"
 #include "graph/utils/op_type_utils.h"
 #include "common/math/math_util.h"
-#include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
 #include "inc/pass_manager.h"
 
 namespace {
@@ -1090,9 +1089,6 @@ Status ModelBuilder::BuildModelForGetTask(ge::Model &model) {
                     compute_graph_->GetName().c_str());
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kStreamAlloc);
-  if (MdatGraphOptimizePlugin().IsEnableMdeTopoSort(compute_graph_)) {
-    GE_CHK_STATUS_RET(MdatGraphOptimizePlugin().MdeOptimizeGraph(compute_graph_));
-  }
   // Assign logical streams.
   GE_TRACE_START(AssignLogicalStreams);
   GE_ASSERT_SUCCESS(stream_allocator_.AssignLogicalStreams(stream_max_parallel_num_, hcom_parallel_),

@@ -14,7 +14,7 @@
 #include "common/plugin/ge_util.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/partition/partition_utils.h"
+#include "dflow/base/graph/partition/partition_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"

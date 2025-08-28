@@ -29,7 +29,6 @@
 #include "local_engine/engine/host_cpu_engine.h"
 #include "opskernel_manager/ops_kernel_builder_manager.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
-#include "common/helper/offline_model_config_parser.h"
 
 
 namespace ge {
@@ -421,7 +420,6 @@ Status GELib::Finalize() {
   }
   // clear ccm while ge finalize
   OpBinaryCache::GetInstance().GetNodeCcm()->Finalize();
-  OfflineModelConfigParser::Instance().Reset();
   GELOGI("GELib finalization success.");
   return SUCCESS;
 }

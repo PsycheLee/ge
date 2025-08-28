@@ -16,42 +16,42 @@
 #include "ge/ge_api_error_codes.h"
 #include "nlohmann/json.hpp"
 #include "common/model/model_deploy_resource.h"
-#include "common/helper/offline_model_config_parser.h"
 
 namespace ge {
-  struct RankMap {
-    uint32_t rank_id;
-    int32_t logic_device_id;
-  };
-  struct NodeInfo {
-    uint32_t node_id;
-    std::vector<RankMap> logic_rank_id_to_device_id;
-  };
+void to_json(nlohmann::json &json_obj, const HcomCommGroup &comm_group);
+struct RankMap {
+  uint32_t rank_id;
+  int32_t logic_device_id;
+};
+struct NodeInfo {
+  uint32_t node_id;
+  std::vector<RankMap> logic_rank_id_to_device_id;
+};
 
-  struct LogicRankTable {
-    std::vector<NodeInfo> node_infos;
-  };
+struct LogicRankTable {
+  std::vector<NodeInfo> node_infos;
+};
 
-  struct ConfigItemInfo {
-    int32_t item_id;
-  };
+struct ConfigItemInfo {
+  int32_t item_id;
+};
 
-  struct ConfigNodeInfo {
-    uint32_t node_id;
-    std::vector<ConfigItemInfo> item_list;
-  };
-  struct ConfigClusters {
-    std::vector<ConfigNodeInfo> node_list;
-  };
+struct ConfigNodeInfo {
+  uint32_t node_id;
+  std::vector<ConfigItemInfo> item_list;
+};
+struct ConfigClusters {
+  std::vector<ConfigNodeInfo> node_list;
+};
 
-  struct ConfigDeviceIds {
-    int32_t device_id;
-  };
+struct ConfigDeviceIds {
+  int32_t device_id;
+};
 
-  struct ConfigItemDefList {
-    std::string item_type;
-    std::vector<ConfigDeviceIds> device_infos;
-  };
+struct ConfigItemDefList {
+  std::string item_type;
+  std::vector<ConfigDeviceIds> device_infos;
+};
 class HcclOfflineOptionBuilder {
  public:
   static HcclOfflineOptionBuilder &Instance();

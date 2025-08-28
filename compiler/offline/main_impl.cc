@@ -30,13 +30,11 @@
 #include "ir_build/option_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "common/single_op_parser.h"
-#include "common/helper/offline_model_config_parser.h"
 #include "parser/common/op_registration_tbe.h"
 #include "framework/common/helper/model_helper.h"
 #include "graph/utils/op_type_utils.h"
 #include "nlohmann/json.hpp"
 #include "graph/preprocess/hccl_offline_option_builder.h"
-#include "graph/preprocess/root_graph_builder.h"
 #include "utils/file_utils.h"
 #include "register/optimization_option_registry.h"
 #include "register/op_lib_register_impl.h"
@@ -369,29 +367,9 @@ DEFINE_string(host_env_cpu, "",
 "Optional;"
 "CPU type of the target execution environment");
 
-DEFINE_string(distributed_cluster_build, "",
-"Optional;"
-"Build for heterogeneous model or not. 1: heterogeneous model, empty: normal model.");
-
-DEFINE_string(shard_model_dir, "",
-"Optional;"
-"Directory of multiple related models. It should be existed when heterogeneous_build is 1");
-
-DEFINE_string(model_relation_config, "",
-"Optional;"
-"Model relation config file. It should be existed when shard_model_dir is set.");
-
 DEFINE_string(cluster_config, "",
 "Optional;"
 "target execute logic device info to generate hccl tasks.");
-
-DEFINE_string(enable_graph_parallel, "",
-"Optional;"
-"graph parallel switch.");
-
-DEFINE_string(graph_parallel_option_path, "",
-"Optional;"
-"graph parallel option path when parallel switch is enable.");
 
 DEFINE_string(quant_dumpable, "",
 "Optional;"
@@ -440,8 +418,6 @@ class GFlagUtils {
         "                       30: convert original graph to execute-om for nano(offline model)\n"
         + oo_help_info[static_cast<size_t>(OoCategory::kGeneral)] +
         "\n[Input]\n"
-        "  --distributed_cluster_build      build model for distribute mode, "
-        "1: enable distribute; 0(default): disable distribute\n"
         "  --model             Model file\n"
         "  --weight            Weight file. Required when framework is Caffe\n"
         "  --om                The model file to be converted to json\n"
@@ -466,10 +442,6 @@ class GFlagUtils {
         "                       E.g.: \"dims1_n1,dims1_n2;dims2_n1,dims2_n2\"\n"
         "  --singleop          Single op definition file. atc will generate offline."
         "model(s) for single op if --singleop is set.\n"
-        "  --shard_model_dir              directory of split models\n"
-        "  --model_relation_config        relation of split models\n"
-        "  --enable_graph_parallel        whether to enable parallel\n"
-        "  --graph_parallel_option_path   parallel strategy configuration file\n"
         "  --cluster_config               logic cluster configuration of target environment\n"
         + oo_help_info[static_cast<size_t>(OoCategory::kInput)] +
         "\n[Output]\n"
@@ -697,48 +669,6 @@ class GFlagUtils {
     return true;
   }
 
-  static bool CheckDistributeConfig(bool &is_need_check_model) {
-    is_need_check_model = true;
-    if (CheckDistributeParamValid(std::string(FLAGS_distributed_cluster_build)) != SUCCESS) {
-      GELOGE(FAILED, "[Check][DistributeBuild] failed!");
-      return false;
-    }
-    if (CheckEnableParallelParamValid(std::string(FLAGS_enable_graph_parallel)) != SUCCESS) {
-      GELOGE(FAILED, "[Check][EnableParallel] failed!");
-      return false;
-    }
-    // cluster_build is to build flow model
-    if (FLAGS_distributed_cluster_build == "1") {
-      // relation and shared dir should be set at the same time
-      if ((!FLAGS_model_relation_config.empty())) {
-        GE_ASSERT_TRUE(IsRequiredParameterExists("--shard_model_dir", FLAGS_shard_model_dir));
-        GE_ASSERT_TRUE(CheckInputPathValid(FLAGS_shard_model_dir, "--shard_model_dir"),
-                       "[Check][InputPath]model dir %s not found!!", FLAGS_shard_model_dir.c_str());
-        is_need_check_model = false;
-      }
-      if (!FLAGS_shard_model_dir.empty()) {
-        GE_ASSERT_TRUE(IsRequiredParameterExists("--model_relation_config", FLAGS_model_relation_config));
-        GE_ASSERT_TRUE(CheckInputPathValid(FLAGS_model_relation_config, "--model_relation_config"),
-                       "[Check][InputPath]model dir %s not found!!", FLAGS_model_relation_config.c_str());
-        is_need_check_model = false;
-      }
-      // parallel enable and parallel config should be set at the same time
-      if (FLAGS_enable_graph_parallel == "1") {
-        if (!CheckInputPathValid(FLAGS_graph_parallel_option_path, "--graph_parallel_option_path")) {
-          GELOGE(FAILED, "[Check][InputPath]graph parallel option path %s is invalid.",
-                 FLAGS_graph_parallel_option_path.c_str());
-          return false;
-        }
-        if (!CheckInputPathValid(FLAGS_cluster_config, "--cluster_config")) {
-          GELOGE(FAILED, "[Check][InputPath] cluster config %s is invalid.",
-                 FLAGS_cluster_config.c_str());
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-
   static Status CheckFlags() {
     const bool is_mode_om = ((FLAGS_mode == static_cast<int32_t>(RunMode::GEN_OM_MODEL)) ||
                              (FLAGS_mode == static_cast<int32_t>(RunMode::GEN_EXE_OM_FOR_NANO))
@@ -752,14 +682,9 @@ class GFlagUtils {
     if (is_invalid_input) {
       return FAILED;
     }
-    bool is_need_check_model = true;
-    GE_ASSERT_TRUE(CheckDistributeConfig(is_need_check_model),
-                   "Distribute build parameter or related parameters are invalid");
-    if (is_need_check_model) {
-      GE_CHK_BOOL_RET_STATUS_NOLOG(IsRequiredParameterExists("--model", FLAGS_model), FAILED);
-      GE_CHK_BOOL_RET_STATUS(CheckInputPathValid(FLAGS_model, "--model"), FAILED,
-                             "[Check][InputPath]model file %s not found!!", FLAGS_model.c_str());
-    }
+    GE_CHK_BOOL_RET_STATUS_NOLOG(IsRequiredParameterExists("--model", FLAGS_model), FAILED);
+    GE_CHK_BOOL_RET_STATUS(CheckInputPathValid(FLAGS_model, "--model"), FAILED,
+                            "[Check][InputPath]model file %s not found!!", FLAGS_model.c_str());
 
     is_invalid_input =
         is_mode_om && (!CheckOutputPathWithSuffix(FLAGS_output, "--output") || !CheckPathWithName(FLAGS_output));
@@ -1243,17 +1168,6 @@ Status ConstructAndUpdateInputTensors(const NodePtr input_node, int64_t &index, 
   return SUCCESS;
 }
 
-Status CreateInputsForInferenceAfterCombine(const Graph &graph, std::vector<GeTensor> &inputs) {
-  const auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-  GE_CHECK_NOTNULL(compute_graph);
-  int64_t index = 0;
-  for (const auto &input_node : compute_graph->GetDirectNode()) {
-    GE_ASSERT_SUCCESS(ConstructAndUpdateInputTensors(input_node, index, inputs), "Construct input tensors failed.");
-  }
-  GELOGI("Build ME model, inputs size is: %zu", inputs.size());
-  return SUCCESS;
-}
-
 Status CreateInputsForInference(const Graph &graph, std::vector<GeTensor> &inputs) {
   const auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
@@ -1389,113 +1303,6 @@ void SetAtcParams(std::map<std::string, std::string> &atc_params, const std::str
     atc_params.insert(std::pair<std::string, std::string>("output", output));
 }
 
-Status GenerateRootGraphByMultipleGraphs(const std::vector<ComputeGraphPtr> &compute_graphs,
-                                         const std::vector<std::string> &model_list,
-                                         const std::map<std::string, std::string> options, Graph &graph) {
-  const size_t graph_num = compute_graphs.size();
-  GE_ASSERT_TRUE(model_list.size() == graph_num,
-                 "Original model file number %zu and compute graphs number %zu should be equal",
-                 model_list.size(), graph_num);
-  for (size_t i = 0UL; i < graph_num; ++i) {
-    std::string model_name;
-    OfflineModelConfigParser::Instance().GetModelNameByFileName(model_list[i], model_name);
-    compute_graphs[i]->SetName(model_name);
-  }
-  SetLocalOmgContext(domi::GetContext());
-  RootGraphBuilder root_graph_builder(compute_graphs);
-  const auto ret = root_graph_builder.BuildRootGraph(options);
-  if (ret != SUCCESS) {
-    GELOGE(FAILED, "Combine root graph by multiple subgraphs failed.");
-    return FAILED;
-  }
-  const auto root_graph = root_graph_builder.GetComputeGraphPtr();
-  GE_CHECK_NOTNULL(root_graph);
-  graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  return SUCCESS;
-}
-
-Status GenerateModelByMultipleGraphs(GeGenerator &ge_generator, const std::string &output,
-                                     std::map<std::string, std::string> &options) {
-  std::vector<ComputeGraphPtr> compute_graphs;
-  std::vector<GeTensor> inputs;
-  Graph graph;
-  Status ret = SUCCESS;
-
-  std::vector<std::string> model_list;
-  OfflineModelConfigParser::Instance().GetAllModelFiles(model_list);
-  GE_ASSERT_TRUE(!model_list.empty(), "Empty model list is invalid!");
-  if (FLAGS_framework == domi::MINDSPORE) {
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-    for (const auto &model_file : model_list) {
-      // load model from file
-      Model load_model = Model("loadmodel", "version2");
-      auto ret1 = load_model.LoadFromFile(model_file);
-      if (ret1 != GRAPH_SUCCESS) {
-        REPORT_INPUT_ERROR("E10041", std::vector<std::string>({"parameter"}), std::vector<std::string>({FLAGS_model}));
-        DOMI_LOGE("Load model from %s failed, please check model file or "
-                  "input parameter[--framework] is correct", FLAGS_model.c_str());
-        return FAILED;
-      }
-      compute_graphs.emplace_back(load_model.GetGraph());
-    }
-    GE_ASSERT_TRUE(!compute_graphs.empty(), "Empty compute_graphs list is invalid!");
-    GE_ASSERT_SUCCESS(GenerateRootGraphByMultipleGraphs(compute_graphs, model_list, options, graph),
-                      "Generate root graph by multiple graphs failed.");
-    GE_CHK_STATUS_RET(InitDomiOmgContext(FLAGS_input_shape, FLAGS_input_format, "", is_dynamic_input),
-                      "[Init][DomiOmgContext]ATC Generate call InitDomiOmgContext ret fail");
-    GE_ASSERT_SUCCESS(CheckParamForAirInput(graph));
-    ret = CreateInputsForInferenceAfterCombine(graph, inputs);
-    if (ret != SUCCESS) {
-      GELOGE(FAILED, "[Create][InputsForInference] failed.");
-      REPORT_CALL_ERROR("E19999", "CreateInputsForInferenceAfterCombine failed for input --graph and --inputs.");
-      return FAILED;
-    }
-  } else {
-    std::map<std::string, std::string> atc_params;
-    SetAtcParams(atc_params, output);
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
-    for (const auto &model_file : model_list) {
-      ge::Graph subgraph;
-      ret = ParseGraph(subgraph, atc_params, model_file.c_str(), FLAGS_weight.c_str(),
-                       static_cast<domi::FrameworkType>(FLAGS_framework), FLAGS_op_name_map.c_str(),
-                       FLAGS_target.c_str(), static_cast<RunMode>(FLAGS_mode), is_dynamic_input);
-      if (ret != SUCCESS) {
-        break;
-      }
-      GE_CHK_STATUS_RET(SetOutputNodeInfo(subgraph, FLAGS_output_type), "Set output node info fail.");
-      compute_graphs.emplace_back(ge::GraphUtilsEx::GetComputeGraph(subgraph));
-    }
-    GE_CHK_BOOL_RET_STATUS(!compute_graphs.empty(), FAILED, "Empty graph list is invalid!");
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-    // in ONLY_PRE_CHECK mode, pre-checking report has already saved in ParseGraph
-    if (FLAGS_mode == static_cast<int32_t>(RunMode::ONLY_PRE_CHECK)) {
-      if (ret != SUCCESS) {
-        DOMI_LOGE("ATC precheck fail.");
-        return FAILED;
-      }
-      return SUCCESS;
-    }
-    if (ret != SUCCESS) {
-      DOMI_LOGE("ATC Parse graph FAILED");
-      DOMI_LOGE("ATC Generate execute failed");  // Duplicate log. (for test case
-      return FAILED;
-    }
-    GE_ASSERT_SUCCESS(GenerateRootGraphByMultipleGraphs(compute_graphs, model_list, options, graph),
-                      "Generate root graph by multiple graphs failed.");
-  }
-  GE_CHK_STATUS_RET_NOLOG(SetAttrOptions(graph));
-  GE_CHK_STATUS_RET_NOLOG(CallAmctInterface(graph, options));
-
-  ret = ge_generator.GenerateOfflineModel(graph, output, inputs);
-  if (ret != SUCCESS) {
-    DOMI_LOGE("GE GenerateOfflineModel execute failed");
-    DOMI_LOGE("ATC Generate execute failed");  // Duplicate log. (for test case
-    // checking error log)
-    return FAILED;
-  }
-  return SUCCESS;
-}
-
 Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &output,
                                   std::map<std::string, std::string> &options) {
   Graph graph;
@@ -1594,13 +1401,8 @@ Status GenerateModel(std::map<std::string, std::string> &options, const std::str
   };
   GE_MAKE_GUARD(release, callback);
   GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(FLAGS_soc_version, FLAGS_cluster_config));
-  if (OfflineModelConfigParser::Instance().IsActive()) {
-    GELOGD("Current input is multiple split graphs to generate model.");
-    return GenerateModelByMultipleGraphs(ge_generator, output, options);
-  } else {
-    GELOGD("Current input is single graph to generate model.");
-    return GenerateModelBySingleGraph(ge_generator, output, options);
-  }
+  GELOGD("Current input is single graph to generate model.");
+  return GenerateModelBySingleGraph(ge_generator, output, options);
   return SUCCESS;
 }
 
@@ -1876,28 +1678,9 @@ Status GenerateOmModel() {
   options.insert(std::pair<std::string, std::string>(std::string(OPTION_HOST_ENV_OS), FLAGS_host_env_os));
   options.insert(std::pair<std::string, std::string>(std::string(OPTION_HOST_ENV_CPU), FLAGS_host_env_cpu));
   options.insert(std::pair<std::string, std::string>("ge.is_weight_clip", FLAGS_is_weight_clip));
-  if (FLAGS_distributed_cluster_build == "1") {
-    options.insert(std::pair<std::string, std::string>(std::string(DISTRIBUTED_CLUSTER_BUILD), "1"));
-    options.insert(std::pair<std::string, std::string>(std::string(ENABLE_GRAPH_PARALLEL),
-                                                       FLAGS_enable_graph_parallel));
-    options.insert(std::pair<std::string, std::string>(std::string(GRAPH_PARALLEL_OPTION_PATH),
-                                                       FLAGS_graph_parallel_option_path));
-    options.insert(std::pair<std::string, std::string>(std::string(CLUSTER_CONFIG), FLAGS_cluster_config));
-    options.insert(std::pair<std::string, std::string>(std::string(MODEL_RELATION_CONFIG),
-                                                       FLAGS_model_relation_config));
-  }
+  options.insert(std::pair<std::string, std::string>(std::string(CLUSTER_CONFIG), FLAGS_cluster_config));
 
   GE_ASSERT_SUCCESS(AppendOptimizationOptions(options), "Add optimization option failed");
-
-  if ((!FLAGS_model_relation_config.empty() && (!FLAGS_shard_model_dir.empty()))) {
-    if (OfflineModelConfigParser::Instance().ParserOfflineModelConfig(FLAGS_model_relation_config,
-        FLAGS_shard_model_dir) != SUCCESS) {
-        ErrorManager::GetInstance().ATCReportErrMessage("E10003", {"parameter", "value", "reason"},
-            {"model_relation_config", FLAGS_model_relation_config, "Json is invalid"});
-      GELOGE(FAILED, "Offline model config parser failed.");
-      return FAILED;
-    }
-  }
 
   // set enable scope fusion passes
   SetEnableScopeFusionPasses(FLAGS_enable_scope_fusion_passes);

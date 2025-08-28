@@ -11,7 +11,6 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.h"
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "local_engine/engine/host_cpu_engine.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
@@ -341,8 +340,6 @@ TEST_F(UtestHeterogeneousPartition, heterogeneous_partition_test5) {
   HeterogeneousPartitioner heterogeneous_partitioner(root_graph);
   EXPECT_EQ(heterogeneous_partitioner.Partition(), GRAPH_SUCCESS);
   EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 2);
-  EXPECT_EQ(tp::TensorParallelUtils::SinkSubgraphsOwnerShipToPartitionGraph(root_graph), SUCCESS);
-  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 1);
 }
 
 TEST_F(UtestHeterogeneousPartition, heterogeneous_partition_test6) {

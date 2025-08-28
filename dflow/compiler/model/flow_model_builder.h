@@ -15,23 +15,38 @@
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/preprocess/graph_prepare.h"
 #include "dflow/inc/data_flow/pne/process_node_engine.h"
-#include "dflow/base/manager/heterogeneous_var_manager.h"
-#include "dflow/compiler/model/flow_model_deploy_planner.h"
 #include "dflow/compiler/model/pne_model_builder.h"
-#include "dflow/compiler/partition/graph_deployment_optimizer_impl.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "common/model/executor.h"
-#include "dflow/compiler/model/graph_parallel_manager.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph.h"
 #include "graph/manager/util/graph_rebuild_state_ctrl.h"
-#include "common/helper/offline_model_config_parser.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 class GraphManager;
 class FlowModelCache;
+struct DeviceIndex {
+  std::string engine_type;
+  std::vector<int32_t> indices;
+  std::string DebugString() const {return engine_type + ToString(indices);};
+  bool operator==(const DeviceIndex &rhs) const{
+    return engine_type == rhs.engine_type && indices == rhs.indices;
+  };
+  bool operator!=(const DeviceIndex &rhs) const{
+    return !(*this == rhs);
+  };
+  bool operator<(const DeviceIndex &rhs) const{
+    if (engine_type < rhs.engine_type) {
+      return true;
+    }
+    if (rhs.engine_type < engine_type) {
+      return false;
+    }
+    return indices < rhs.indices;
+  };
+};
 struct CompareIdVec {
-  bool operator()(const std::pair<tp::DeviceIndex, std::vector<int32_t>> &pair1,
-                  const std::pair<tp::DeviceIndex, std::vector<int32_t>> &pair2) const {
+  bool operator()(const std::pair<DeviceIndex, std::vector<int32_t>> &pair1,
+                  const std::pair<DeviceIndex, std::vector<int32_t>> &pair2) const {
     // 首先比较 engine_type
     if (pair1.first.engine_type != pair2.first.engine_type) {
       return pair1.first.engine_type < pair2.first.engine_type;
@@ -44,8 +59,7 @@ struct CompareIdVec {
 class FlowModelBuilder {
  public:
   Status InitProcessNodeEngines(const std::map<std::string, std::string> &options,
-                                GraphManager *impl,
-                                Executor *executor);
+                                GraphManager *impl);
   void Initialize(const ComputeGraphPtr &root_graph, GraphPrepare *graph_prepare, GraphRebuildStateCtrl *ctrl);
   void Finalize();
   Status BuildModel(const GraphNodePtr &graph_node,
@@ -66,30 +80,24 @@ class FlowModelBuilder {
     std::string deploy_info;
     uint32_t df_depth;
   };
+
   static Status AllocateRankId(const ComputeGraphPtr &compute_graph,
                                std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
-                               std::map<tp::DeviceIndex, std::vector<int32_t>> &device_mapping,
+                               std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
                                FlowModel &flow_model);
-  static std::set<std::pair<tp::DeviceIndex, std::vector<int32_t>>, CompareIdVec> GetOrderedLogicDeviceIds(
-      const ComputeGraphPtr &compute_graph, std::map<tp::DeviceIndex, std::vector<int32_t>> &device_mapping);
+  static std::set<std::pair<DeviceIndex, std::vector<int32_t>>, CompareIdVec> GetOrderedLogicDeviceIds(
+      const ComputeGraphPtr &compute_graph, std::map<DeviceIndex, std::vector<int32_t>> &device_mapping);
   static std::string GenerateRankMapping(const std::map<std::string, std::vector<uint32_t>> &device_id_to_rank_ids);
   static std::string GenerateHcomGroupList(const std::map<std::string, std::vector<uint32_t>> &group_to_rank_ids);
   static Status AssignRankId(const std::map<std::string, std::shared_ptr<PneModel>> &submodels,
                              const std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
-                             const std::map<tp::DeviceIndex, std::vector<int32_t>> &device_mapping,
+                             const std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
                              FlowModel &flow_model);
-  Status InitForGraphParallel(Executor *executor);
   static bool IsFuzzStage(const ComputeGraphPtr &root_graph);
   static void AssignDefaultEngine(const ComputeGraphPtr &compute_graph);
   static void UpdateThreadLocalOptions(const std::string &pne_id);
   static void ClearThreadLocalOptions(const std::string &pne_id);
   static Status PartitionByPne(const ComputeGraphPtr &compute_graph, bool &partitioned);
-  Status PartitionByAutoDeploy(const std::map<std::string, std::string> &options,
-                               ComputeGraphPtr &root_graph,
-                               bool &is_partitioned);
-  Status PartitionBySemiAutoDeploy(const std::map<std::string, std::string> &options,
-                                   ComputeGraphPtr &root_graph,
-                                   bool &is_partitioned);
   static Status MergeDataFlowLoadedModel(const DataFlowGraph &data_flow_graph, const FlowModelPtr &flow_model);
   static Status MergeInvokedModel(const FlowModelPtr &flow_model, const std::string &invoke_key,
                                   const FlowModelPtr &invoked_flow_model, bool invoked_by_built_in);
@@ -123,10 +131,10 @@ class FlowModelBuilder {
   Status BuildWithPartitions(const ComputeGraphPtr &root_graph,
                              const std::map<std::string, std::string> &options,
                              const FlowModelPtr &flow_model);
-  Status BuildSubgraphsWithMultiThreads(const ComputeGraphPtr &root_graph,
-                                        const std::map<std::string, std::string> &options,
-                                        const std::vector<ComputeGraphPtr> &subgraphs,
-                                        const ParallelOptionParser &parallel_option, const FlowModelPtr &flow_model);
+  Status BuildSubgraphs(const ComputeGraphPtr &root_graph,
+                        const std::map<std::string, std::string> &options,
+                        const std::vector<ComputeGraphPtr> &subgraphs,
+                        const FlowModelPtr &flow_model);
   Status DoBuildGraph(const ComputeGraphPtr &compute_graph,
                       const std::map<std::string, std::string> &options,
                       const std::vector<GeTensor> &input_tensors,
@@ -147,8 +155,7 @@ class FlowModelBuilder {
                            const std::map<std::string, std::string> &options, FlowModelPtr &flow_model);
   Status BuildFlowSubgraph(ComputeGraphPtr graph, const std::map<std::string, std::string> &options,
                            FlowModelPtr &flow_model);
-  Status PostProcessMultiGraphs(const FlowModelPtr &flow_model) const;
-  static Status OptimizeBeforePartition(ComputeGraphPtr &compute_graph);
+  static Status OptimizeStage1(ComputeGraphPtr &compute_graph);
   static std::string ToDeviceId(const std::vector<int32_t> &id_vec, const std::string &engine_type);
   static std::string ToDeviceIdAndEngine(const std::vector<int32_t> &id_vec, const std::string &engine_type);
   static void DisableOptimizationsForTensorParallel();
@@ -169,7 +176,6 @@ class FlowModelBuilder {
       const std::map<std::string, std::vector<vector<int64_t>>> &data_to_dynamic_info);
   Status BuildPneModels(const ComputeGraphPtr &root_graph, const std::map<std::string, std::string> &options,
                         const FlowModelPtr &flow_model);
-  Status CacheSuspendInitNode(const GraphNodePtr &graph_node, FlowModelCache &flow_model_cache);
   Status CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
                                               const ComputeGraphPtr &added_graph) const;
   Status FindInvokesAndGetSubDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
@@ -180,7 +186,6 @@ class FlowModelBuilder {
   bool enable_heterogeneous_ = false;
   GraphPrepare *graph_prepare_ = nullptr;
   std::map<std::string, ProcessNodeEnginePtr> process_node_engines_;
-  std::unique_ptr<GraphParallelManager> graph_parallel_manager_;
   GraphRebuildStateCtrl *var_accelerate_ctrl_ = nullptr;
 };
 

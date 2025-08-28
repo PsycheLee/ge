@@ -42,7 +42,6 @@ protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
 # build graph_engine_test
 add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_static_graph_profiling.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_parallel_partition.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/build_cache_system_test.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_fm_memory_refresh.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_external_allocator_graph.cc"
