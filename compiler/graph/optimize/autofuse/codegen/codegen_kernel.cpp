@@ -2811,11 +2811,15 @@ std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name, con
   }
   ss << return_type << " ";
   ss << CamelToLowerSneak(impl_graph_name) << "(";
-  for (auto &input : this->inputs) {
-    ss << input.AsArg() << ", ";
-  }
-  for (auto &output : this->outputs) {
-    ss << output.AsArg() << ", ";
+  if (use_list_tensor_) {
+    ss << "ListTensorDesc &input_tensor_desc, ListTensorDesc &output_tensor_desc, ";
+  } else {
+    for (auto &input : this->inputs) {
+      ss << input.AsArg() << ", ";
+    }
+    for (auto &output : this->outputs) {
+      ss << output.AsArg() << ", ";
+    }
   }
   ss << this->workspace_arg.AsArg() << ", ";
   ss << tiling_data << " t";
@@ -2834,8 +2838,15 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
 
     ss << tensor->second.Define() << std::endl;
     std::string local_result;
-    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->inputs[i], "", local_result),
-                      "Codegen set global buffer failed");
+    if (use_list_tensor_) {
+      auto input_index = input_name_to_index_.at(this->inputs[i].Str());
+      auto input = GM_ADDR("input_tensor_desc.GetDataPtr<__gm__ uint8_t>(" + std::to_string(input_index) + ")");
+      GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(input, "", local_result),
+                        "Codegen set global buffer failed");
+    } else {
+      GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->inputs[i], "", local_result),
+                        "Codegen set global buffer failed");
+    }
     ss << local_result << std::endl;
   }
 
@@ -2848,8 +2859,15 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
 
     ss << tensor->second.Define() << std::endl;
     std::string local_result;
-    GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->outputs[i], "", local_result),
-                      "Codegen set global buffer failed");
+    if (use_list_tensor_) {
+      auto output_index = output_name_to_index_.at(this->outputs[i].Str());
+      auto output = GM_ADDR("output_tensor_desc.GetDataPtr<__gm__ uint8_t>(" + std::to_string(output_index) + ")");
+      GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(output, "", local_result),
+                        "Codegen set global buffer failed");
+    } else {
+      GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->outputs[i], "", local_result),
+                        "Codegen set global buffer failed");
+    }
     ss << local_result << std::endl;
   }
 
@@ -3403,11 +3421,15 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
   }
   ss << ") {" << std::endl;
   ss << "      " << CamelToLowerSneak(impl_graph_name) << "(";
-  for (auto &input : this->inputs) {
-    ss << GetInvokeArgName(input, true) << ", ";
-  }
-  for (auto &output : this->outputs) {
-    ss << GetInvokeArgName(output, false) << ", ";
+  if (use_list_tensor_) {
+    ss << kInputTensorDescName << ", " << kOutputTensorDescName << ", ";
+  } else {
+    for (auto &input : this->inputs) {
+      ss << input.Str() << ", ";
+    }
+    for (auto &output : this->outputs) {
+      ss << output.Str() << ", ";
+    }
   }
   ss << this->workspace_arg.Str() << ", ";
   ss << tiling_data;
@@ -3522,19 +3544,6 @@ void Kernel::SetUseListTensor(bool use_list_tensor) {
 
 void Kernel::SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size) {
   this->tpipe.SetUsingAttCalcQBTSizeConfig(using_att_calc_qbt_size);
-}
-
-std::string Kernel::GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const {
-  const auto &arg_name = gm_addr.Str();
-  if (!use_list_tensor_) {
-    return arg_name;
-  }
-
-  std::stringstream ss;
-  ss << (input_or_output ? kInputTensorDescName : kOutputTensorDescName);
-  const auto &name_to_index = input_or_output ? input_name_to_index_ : output_name_to_index_;
-  ss << ".GetDataPtr<__gm__ uint8_t>(" << name_to_index.at(arg_name) << ")";
-  return ss.str();
 }
 
 void Kernel::AppendFuncCall(std::stringstream &ss, std::vector<std::vector<std::string>>::const_iterator begin,

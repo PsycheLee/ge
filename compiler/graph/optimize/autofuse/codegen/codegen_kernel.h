@@ -524,7 +524,6 @@ class Kernel {
   Status GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const;
   void SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size);
  private:
-  std::string GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const;
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,
                                                       const std::vector<std::vector<std::string>> &per_group_func_calls,

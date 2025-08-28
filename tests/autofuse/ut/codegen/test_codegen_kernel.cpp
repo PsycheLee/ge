@@ -4756,8 +4756,7 @@ TEST(CodegenKernel, DynamicInputsAndOutputs) {
   auto func_call = kernel.GenTilingFuncCall("fused_graph", "fused_graphTilingData", 0);
   std::string expected_func_call =
       "    if (fused_graph_tiling_data.tiling_key == 0) {\n"
-      "      fused_graph(input_tensor_desc.GetDataPtr<__gm__ uint8_t>(0), "
-      "output_tensor_desc.GetDataPtr<__gm__ uint8_t>(0), workspace, fused_graphTilingData);\n"
+      "      fused_graph(input_tensor_desc, output_tensor_desc, workspace, fused_graphTilingData);\n"
       "    }";
   EXPECT_EQ(func_call, expected_func_call);
 }
