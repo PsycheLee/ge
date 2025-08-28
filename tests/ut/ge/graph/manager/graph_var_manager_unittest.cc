@@ -88,13 +88,11 @@ TEST_F(UtestGraphVarManagerTest, test_set_memory_malloc_size_with_user_specify_v
 TEST_F(UtestGraphVarManagerTest, test_mem_manager_not_set) {
   EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
 
-  EXPECT_EQ(VarManager::Instance(0)->MallocVarMemory(1024), FAILED);
-  EXPECT_EQ(VarManager::Instance(0)->GetVarMemoryBase(RT_MEMORY_RDMA_HBM), nullptr);
   EXPECT_EQ(VarManager::Instance(0)->GetVarMemoryAddr(nullptr, RT_MEMORY_RDMA_HBM), nullptr);
 
   GeTensorDesc tensor_desc;
   EXPECT_EQ(VarManager::Instance(0)->AssignVarMem("global_step", nullptr, tensor_desc, RT_MEMORY_RDMA_HBM), INTERNAL_ERROR);
-  VarManager::Instance(0)->SetVarMemAutoMalloc(true);
+  
   EXPECT_EQ(VarManager::Instance(0)->GetVarMemoryAddr(nullptr, RT_MEMORY_RDMA_HBM), nullptr);
   EXPECT_EQ(VarManager::Instance(0)->AssignVarMem("global_step", nullptr, tensor_desc, RT_MEMORY_RDMA_HBM), INTERNAL_ERROR);
 }
@@ -105,13 +103,9 @@ TEST_F(UtestGraphVarManagerTest, test_with_mem_manager) {
   VarManager::Instance(0)->SetMemManager(&MemManager::Instance());
   EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
 
-  EXPECT_EQ(VarManager::Instance(0)->MallocVarMemory(1024), SUCCESS);
-  EXPECT_EQ(VarManager::Instance(0)->GetVarMemoryBase(RT_MEMORY_RDMA_HBM), nullptr);
-  VarManager::Instance(0)->SetVarMemAutoMalloc(false);
-
   uint8_t logic_addr = 0;
   EXPECT_EQ(VarManager::Instance(0)->GetVarMemoryAddr(&logic_addr, RT_MEMORY_RDMA_HBM), &logic_addr);
-  EXPECT_NE(VarManager::Instance(0)->GetVarMemoryAddr(&logic_addr, RT_MEMORY_HBM), nullptr);
+  EXPECT_EQ(VarManager::Instance(0)->GetVarMemoryAddr(&logic_addr, RT_MEMORY_HBM), nullptr);
 
   // RdmaPoolAllocator block_bin_ not found.
   GeTensorDesc tensor_desc;
@@ -127,7 +121,7 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_addr_and_free) {
   const map<string, string> options{{"ge.graphMemoryMaxSize", "536870912"}};
   Status ret = VarManager::Instance(5)->Init(static_cast<uint32_t>(SessionVersion::MINI_VERSION), 1, 0, 0x5a5a);
   EXPECT_EQ(ret, SUCCESS);
-  VarManager::Instance(5)->SetVarMemAutoMalloc(false);
+  
   ret = VarManager::Instance(5)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
   EXPECT_EQ(ret, SUCCESS);
   std::vector<int64_t> s = {1,2,3,4};
@@ -139,7 +133,6 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_addr_and_free) {
   EXPECT_EQ(ret, SUCCESS);
 
   int64_t logic_value = 34359738368;
-  VarManager::Instance(5)->SetVarMemAutoMalloc(true);
   VarManager::Instance(5)->var_resource_->UpdateDevVarMgrInfo(0);
   ret = VarManager::Instance(5)->var_resource_->SetVarMgrDevAddr(0, logic_value, nullptr);
   EXPECT_EQ(ret, SUCCESS);
@@ -200,7 +193,7 @@ TEST_F(UtestGraphVarManagerTest, Malloc1GHugePageFailed_Return) {
   ASSERT_NE(mem_allocator1, nullptr);
   VarManager::Instance(5)->InitExpandableMemoryAllocator(mem_allocator1);
 
-  VarManager::Instance(5)->SetVarMemAutoMalloc(false);
+  
   ret = VarManager::Instance(5)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
   EXPECT_EQ(ret, SUCCESS);
   std::vector<int64_t> s = {1,2,3,4};
@@ -212,7 +205,6 @@ TEST_F(UtestGraphVarManagerTest, Malloc1GHugePageFailed_Return) {
   EXPECT_EQ(ret, SUCCESS);
 
   int64_t logic_value = 34359738368;
-  VarManager::Instance(5)->SetVarMemAutoMalloc(true);
   VarManager::Instance(5)->var_resource_->UpdateDevVarMgrInfo(0);
   ret = VarManager::Instance(5)->var_resource_->SetVarMgrDevAddr(0, logic_value, nullptr);
   EXPECT_EQ(ret, SUCCESS);
@@ -227,7 +219,7 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_serial_deserial) {
   const map<string, string> options{};
   Status ret = VarManager::Instance(1)->Init(static_cast<uint32_t>(SessionVersion::MINI_VERSION), 1, 0, 0x5a5a);
   EXPECT_EQ(ret, SUCCESS);
-  VarManager::Instance(1)->SetVarMemAutoMalloc(false);
+  
   ret = VarManager::Instance(1)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
   EXPECT_EQ(ret, SUCCESS);
   size_t graph_mem_max_size = VarManager::Instance(1)->graph_mem_max_size_;
@@ -273,20 +265,14 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_serial_deserial) {
   EXPECT_EQ(VarManager::Instance(2)->var_resource_->cur_var_tensor_desc_map_.size(), 1);
 
   EXPECT_EQ(VarManager::Instance(2)->var_resource_->IsVarExist(str, tensor_desc), true);
-  uintptr_t ptr = reinterpret_cast<uintptr_t>(VarManager::Instance(2)->GetVarMemoryBase(RT_MEMORY_HBM, 0));
-  EXPECT_EQ(ptr, 0);
   EXPECT_EQ(VarManager::Instance(2)->mem_resource_map_.size(), 1);
   auto resource_src = VarManager::Instance(1)->mem_resource_map_[RT_MEMORY_HBM];
   auto resource = VarManager::Instance(2)->mem_resource_map_[RT_MEMORY_HBM];
   EXPECT_EQ(resource->var_mem_size_, 1536);
   EXPECT_EQ(resource->var_mem_size_, resource_src->var_mem_size_);
 
-  VarManager::Instance(2)->SetVarMemAutoMalloc(false);
   ret = VarManager::Instance(2)->AssignVarMem("Hello_variable", nullptr, tensor_desc, RT_MEMORY_HBM);
   EXPECT_EQ(ret, SUCCESS);
-
-  EXPECT_EQ(resource->total_size_, resource_src->total_size_);
-  EXPECT_EQ(resource->total_size_, var_mem_max_size);
 }
 
 TEST_F(UtestGraphVarManagerTest, var_address_op_fail) {
@@ -523,8 +509,6 @@ TEST_F(UtestGraphVarManagerTest, const_place_holder_set_addr_success) {
   EXPECT_EQ(MemManager::Instance().Initialize(memory_types), SUCCESS);
   VarManager::Instance(0)->SetMemManager(&MemManager::Instance());
   EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 0, 0), SUCCESS);
-  // const_place_holder特性必须保证IsVarMemAutoMalloc为true
-  EXPECT_EQ(VarManager::Instance(0)->IsVarMemAutoMalloc(), true);
   auto tensor1 = CreateTensor({1, 2, 3});
   ge::TensorUtils::SetSize(tensor1->MutableTensorDesc(), 24L);
   auto constplaceholder_op_desc1 = CreateOpDesc("ConstPlaceHolder", tensor1);
@@ -571,7 +555,6 @@ TEST_F(UtestGraphVarManagerTest, test_var_manager_restore_var_mem) {
   EXPECT_EQ(var_manager->Init(0, session_id, 0, 0), SUCCESS);
 
   const map<string, string> options{{"ge.graphMemoryMaxSize", "536870912"}};
-  var_manager->SetVarMemAutoMalloc(false);
   EXPECT_EQ(var_manager->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL), SUCCESS);
 
   OpDescPtr desc = std::make_shared<OpDesc>("tmp_var", VARIABLE);

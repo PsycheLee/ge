@@ -456,7 +456,6 @@ TEST_F(DynamicKnownTest, execute_known_from_dynamic) {
   BuildGraphModel2(dynamic, mem_offset, ge_root_model);
   BuildGraphModel3(davinci, mem_offset, ge_root_model, then_branch, else_branch);
   BuildGraphModel4(collect, mem_offset, ge_root_model);
-  VarManager::Instance(graph->GetSessionID())->SetVarMemAutoMalloc(false);
 
   {
     // Test LoadModelOnline: -> DoLoadHybridModelOnline.

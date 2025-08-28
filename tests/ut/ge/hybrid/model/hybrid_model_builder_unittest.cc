@@ -338,7 +338,6 @@ TEST_F(UtestHybridModelBuilder, init_FileConstant_op_host) {
 TEST_F(UtestHybridModelBuilder, init_FileConstant_op_dev_) {
   MemManager::Instance().Initialize(std::vector<rtMemType_t>({RT_MEMORY_HBM}));
   VarManager::Instance(0)->Init(0, 0, 0, 0);
-  VarManager::Instance(0)->SetVarMemAutoMalloc(false);
 
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
@@ -347,8 +346,6 @@ TEST_F(UtestHybridModelBuilder, init_FileConstant_op_dev_) {
   HybridModelBuilder hybrid_model_builder(hybrid_model);
   hybrid_model_builder.var_manager_ = ge::VarManager::Instance(0);
   hybrid_model_builder.var_manager_->SetMemManager(&MemManager::Instance());
-  hybrid_model_builder.var_manager_->MallocVarMemory(10240);
-
 
   auto const_1 = CreateFileConstantNode(graph, "file_const_1", 0);
   hybrid_model_builder.constant_op_nodes_.emplace(const_1->GetName(), const_1);
@@ -458,7 +455,6 @@ TEST_F(UtestHybridModelBuilder, InitModelMemOnHost) {
   GetThreadLocalContext().SetGraphOption(options);
 
   hybrid_model_builder.var_manager_  = VarManager::Instance(0);
-  hybrid_model_builder.var_manager_->SetVarMemAutoMalloc(false);
   EXPECT_EQ(hybrid_model_builder.InitModelMem(), SUCCESS);
   HostMemManager::Instance().var_memory_base_map_.clear();
 }

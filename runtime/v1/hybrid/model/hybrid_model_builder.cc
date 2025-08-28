@@ -1911,39 +1911,14 @@ Status HybridModelBuilder::InitModelMem() {
   hybrid_model_.global_step_ = TensorBuffer::Create(mem_allocator, sizeof(int64_t));
   GE_CHECK_NOTNULL(hybrid_model_.global_step_);
 
-  if (var_manager_->IsVarMemAutoMalloc()) {
-    GELOGI("[Init] Variable max size attr do not set, var mem auto malloc.");
-    runtime_param_.var_base = 0;
-    if (!ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
-      const auto page_size = VarManager::IsVariableUse1gHugePage() ? kDrv1GPageSize : kDrvPageSize;
-      auto allocator =
-          SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(runtime_param_.session_id,
-                                                                                           hybrid_model_.device_id_,
-                                                                                           RT_MEMORY_HBM, page_size);
-      (void) var_manager_->InitExpandableMemoryAllocator(allocator);
-    }
-    return SUCCESS;
-  }
-
-  hybrid_model_.var_mem_base_ = var_manager_->GetVarMemoryBase(RT_MEMORY_HBM, hybrid_model_.device_id_);
-  auto total_var_size = hybrid_model_.TotalVarMemSize();
-  if ((total_var_size == 0U) && (!constant_op_nodes_.empty())) {
-    total_var_size = (var_manager_->GetVarMemSize(RT_MEMORY_HBM) > 0) ? var_manager_->GetVarMemMaxSize() : 0U;
-    GELOGD("Model var size = 0. but got uninitialized constant. set var size to %zu.", total_var_size);
-  }
-
-  if (ge::GetContext().GetHostExecFlag()) {
-    GELOGD("Do not need init model memory in HOST_CPU, model[%s].", ge_root_model_->GetRootGraph()->GetName().c_str());
-    runtime_param_.var_base = 0UL;
-    return SUCCESS;
-  }
-  if ((total_var_size > 0U) && (hybrid_model_.var_mem_base_ == nullptr)) {
-    GE_CHK_STATUS_RET(var_manager_->MallocVarMemory(total_var_size, hybrid_model_.device_id_),
-                      "[Malloc][VarMemory] failed, size:%zu.", total_var_size);
-    hybrid_model_.var_mem_base_ = var_manager_->GetVarMemoryBase(RT_MEMORY_HBM, hybrid_model_.device_id_);
-  }
-
-  runtime_param_.var_base = PtrToValue(hybrid_model_.var_mem_base_);
+  GELOGI("[Init] Variable max size attr do not set, var mem auto malloc.");
+  runtime_param_.var_base = 0;
+  const auto page_size = VarManager::IsVariableUse1gHugePage() ? kDrv1GPageSize : kDrvPageSize;
+  auto allocator =
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(runtime_param_.session_id,
+                                                                                       hybrid_model_.device_id_,
+                                                                                       RT_MEMORY_HBM, page_size);
+  (void) var_manager_->InitExpandableMemoryAllocator(allocator);
   return SUCCESS;
 }
 

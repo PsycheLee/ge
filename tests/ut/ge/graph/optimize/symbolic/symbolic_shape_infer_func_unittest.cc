@@ -839,10 +839,10 @@ static void TestForBroadCast(const std::string &op_name, const std::string &op_t
                        gert::SymbolShape({s0, s4, s2,kThree}));
 
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 7);
+    ASSERT_EQ(guard_infos.size(), 8);
     const std::set<std::string> expect_guard = {"ExpectEq(1, s1)",  "ExpectEq(1, s3)", "ExpectEq(3, s5)",
                                                 "ExpectNe(1, s2)", "ExpectNe(1, s4)", "ExpectNe(s0, s3)",
-                                                "ExpectNe(s1, s4)"};
+                                                "ExpectNe(s1, s4)", "ExpectNe(1, s0)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
     }

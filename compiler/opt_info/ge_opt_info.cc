@@ -23,10 +23,6 @@ Status GeOptInfo::SetOptInfo() {
   GE_ASSERT_GRAPH_SUCCESS(GetThreadLocalContext().GetOo().Initialize(
       GetThreadLocalContext().GetAllOptions(), OptionRegistry::GetInstance().GetRegisteredOptTable(), GetAllGeOptionNames()));
 
-  if (ExecutionRuntime::IsHeterogeneousHost()) {
-    return SUCCESS;
-  }
-
   std::string soc_ver;
   graphStatus ret = GetThreadLocalContext().GetOption(SOC_VERSION, soc_ver);
   if (ret != GRAPH_SUCCESS) {

@@ -150,9 +150,7 @@ class ExecutorContext {
   virtual ModelHandle *GetOrCreateModelHandle(uint32_t root_model_id, uint32_t model_id);
 
  private:
-  Status InitVarManager(uint64_t session_id);
   Status ParseModel(uint32_t root_model_id, uint32_t model_id, const std::string &model_path);
-  Status LoadFileConstant(const deployer::FileConstantDesc &file_constant_desc);
   Status ParseModelEschedPriority(const deployer::ExecutorRequest_LoadModelRequest &request, ModelHandle &handle) const;
   static Status ParseInputAlignAttrs(const deployer::ExecutorRequest_LoadModelRequest &request,
                                      InputAlignAttrs &input_align_attrs);

@@ -9,7 +9,7 @@
 
 #include "hostcpu_engine.h"
 #include "common/util/log.h"
-#include "external/platform/platform_info.h"
+#include "platform/platform_info.h"
 #include "common/util/util.h"
 
 using fe::PlatformInfoManager;

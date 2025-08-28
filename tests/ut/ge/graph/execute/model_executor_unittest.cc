@@ -161,7 +161,7 @@ TEST_F(UtestModelExecutorTest, test_load_graph_sync) {
   graph_node->SetFlowModel(flow_root_model);
   graph_node->SetLoadFlag(true);
   graph_node->SetAsync(false);
-  VarManager::Instance(0)->SetVarMemAutoMalloc(false);
+  
 
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
@@ -338,7 +338,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_stream_success) {
     graph_node->SetFlowModel(flow_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(false);
-    VarManager::Instance(0)->SetVarMemAutoMalloc(false);
+    
 
     uint32_t stream_num_dev_avail = 0;
     switch (graph_id) {
@@ -400,7 +400,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_stream_failed) {
     graph_node->SetFlowModel(flow_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(false);
-    VarManager::Instance(0)->SetVarMemAutoMalloc(false);
+    
 
     uint32_t stream_num_dev_avail = 0;
     switch (graph_id) {
@@ -461,7 +461,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_success) {
     graph_node->SetFlowModel(flow_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(false);
-    VarManager::Instance(0)->SetVarMemAutoMalloc(false);
+    
 
     uint32_t event_num_dev_avail = 0;
     switch (graph_id) {
@@ -542,7 +542,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_failed) {
     graph_node->SetFlowModel(flow_root_model);
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(false);
-    VarManager::Instance(0)->SetVarMemAutoMalloc(false);
+    
 
     uint32_t event_num_dev_avail = 0;
     switch (graph_id) {

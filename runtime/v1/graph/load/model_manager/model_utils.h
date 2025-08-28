@@ -262,8 +262,7 @@ class ModelUtils {
   /// @ingroup ge
   /// @brief Get variable address.
   /// @return Status
-  static Status GetVarAddr(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc, const int64_t offset,
-                           const int64_t tensor_size, void *&var_addr);
+  static Status GetVarAddr(const RuntimeParam &model_param, const int64_t offset, void *&var_addr);
   static Status RefreshAddressByMemType(const RuntimeParam &model_param, const NodeMemInfo &node_mem_info,
                                         void *&mem_addr);
   static Status GetOpMasterDeviceFromOppPackage(const uint32_t &model_id,

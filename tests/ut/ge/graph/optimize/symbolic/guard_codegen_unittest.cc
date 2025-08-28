@@ -28,6 +28,7 @@
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "depends/mmpa/src/mmpa_stub.h"
+#include "graph/symbolizer/guard_dfx_context.h"
 
 namespace ge {
 class GuardCodeGenUT : public testing::Test {
@@ -115,7 +116,7 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
-  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectLt(Sqrt(s1), s3) failed"), std::string::npos);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectLt(Sqrt(s1), s3)"), std::string::npos);
   close(so_fd);
   dlclose(handle);
 }
@@ -199,7 +200,7 @@ TEST_F(GuardCodeGenUT, GenGuardCodeWithValue) {
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
-  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4) failed."), std::string::npos);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4)"), std::string::npos);
   close(so_fd);
   dlclose(handle);
 }
@@ -305,5 +306,217 @@ TEST_F(GuardCodeGenUT, GenGuardCodeWithInvalidIncludePath) {
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
   unsetenv("ASCEND_OPP_PATH");
+}
+
+TEST_F(GuardCodeGenUT, Guard_Miss_Has_Dfx_Info_When_Set_Guard_Context) {
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
+  GuardDfxContext dfx_context("Test Dfx For UT");
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto symbol3 = attr->CreateSymbol(7, MakeShared<InputShapeSource>(1, 0));
+  auto symbol4 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(1, 1));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(1, 2));
+  auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 3));
+  EXPECT_SYMBOL_EQ(symbol0, symbol4);
+
+  // 根据guard生成代码
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  // 检查生成的代码
+  std::string buffer;
+  AttrUtils::GetStr(compute_graph, "_guard_check_so_data", buffer);
+
+  int so_fd = memfd_create("libdemo.so", 0);
+  write(so_fd, buffer.c_str(), buffer.size());
+
+  char so_path[128];
+  // 通过/proc访问文件描述符对应的"文件"
+  snprintf_s(so_path, sizeof(so_path), sizeof(so_path), "/proc/self/fd/%d", so_fd);
+
+  void* handle = dlopen(so_path, RTLD_NOW | RTLD_LOCAL);
+  ASSERT_NE(handle, nullptr);
+  // 传入合法参数，校验返回值成功
+  void* func = dlsym(handle, "GuardCheckFunc");
+
+  gert::Tensor tensor0 = {{{2, 4, 5}, {2, 4, 5}},                      // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                          // placement
+                          ge::DT_FLOAT16,                              // data type
+                          (void *)0x0};
+  gert::Tensor tensor1 = {{{7, 3, 4, 5}, {7, 3, 4, 5}},                      // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                          // placement
+                          ge::DT_FLOAT16,                              // data type
+                          (void *)0x0};
+  std::vector<gert::Tensor *> inputs;
+  inputs.emplace_back(&tensor0);
+  inputs.emplace_back(&tensor1);
+  char_t reason[1024];
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+  bool ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+  
+  EXPECT_EQ(ret, false);
+  std::string reason1(reason);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4)"), std::string::npos);
+  EXPECT_NE(reason1.find("Context Info: Test Dfx For UT failed"), std::string::npos);
+  close(so_fd);
+  dlclose(handle);
+}
+
+TEST_F(GuardCodeGenUT, Guard_Miss_Has_No_Dfx_Info_When_Clear_Guard_Context) {
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
+
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto symbol3 = attr->CreateSymbol(7, MakeShared<InputShapeSource>(1, 0));
+  auto symbol4 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(1, 1));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(1, 2));
+  auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 3));
+  {
+    GuardDfxContext dfx_context("Test Dfx For UT");
+    EXPECT_SYMBOL_EQ(symbol0, symbol4);
+  }
+  EXPECT_SYMBOL_EQ(symbol1, symbol5);
+  // 根据guard生成代码
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  // 检查生成的代码
+  std::string buffer;
+  AttrUtils::GetStr(compute_graph, "_guard_check_so_data", buffer);
+
+  int so_fd = memfd_create("libdemo.so", 0);
+  write(so_fd, buffer.c_str(), buffer.size());
+
+  char so_path[128];
+  // 通过/proc访问文件描述符对应的"文件"
+  snprintf_s(so_path, sizeof(so_path), sizeof(so_path), "/proc/self/fd/%d", so_fd);
+
+  void* handle = dlopen(so_path, RTLD_NOW | RTLD_LOCAL);
+  ASSERT_NE(handle, nullptr);
+  // 传入合法参数，校验返回值成功
+  void* func = dlsym(handle, "GuardCheckFunc");
+
+  gert::Tensor tensor0 = {{{3, 4, 5}, {3, 4, 5}},                      // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                          // placement
+                          ge::DT_FLOAT16,                              // data type
+                          (void *)0x0};
+  gert::Tensor tensor1 = {{{7, 3, 3, 5}, {7, 3, 3, 5}},                      // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                          // placement
+                          ge::DT_FLOAT16,                              // data type
+                          (void *)0x0};
+  std::vector<gert::Tensor *> inputs;
+  inputs.emplace_back(&tensor0);
+  inputs.emplace_back(&tensor1);
+  char_t reason[1024];
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+  bool ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+  
+  EXPECT_EQ(ret, false);
+  std::string reason1(reason);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s1, s5)"), std::string::npos);
+  EXPECT_EQ(reason1.find("Context Info: Test Dfx For UT failed"), std::string::npos);
+
+  inputs[0]->MutableOriginShape().SetDim(0, 81); // 构造第一个guard失败，仍然有dfx
+  char_t reason0[1024];
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+  ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason0, 1024);
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+  EXPECT_EQ(ret, false);
+  std::string reason2(reason0);
+  EXPECT_NE(reason2.find("Check Symbol Check Expression: ExpectEq(s0, s4)"), std::string::npos);
+  EXPECT_NE(reason2.find("Context Info: Test Dfx For UT failed"), std::string::npos);
+
+  close(so_fd);
+  dlclose(handle);
+}
+
+TEST_F(GuardCodeGenUT, Guard_Miss_Has_New_Dfx_Info_When_Set_Guard_Context_Twice) {
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
+  GuardDfxContext dfx_context("Test Dfx For UT");
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto symbol3 = attr->CreateSymbol(7, MakeShared<InputShapeSource>(1, 0));
+  auto symbol4 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(1, 1));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(1, 2));
+  auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 3));
+  EXPECT_SYMBOL_EQ(symbol0, symbol4);
+
+  GuardDfxContext dfx_context1("Test Dfx For UT Second");
+  EXPECT_SYMBOL_EQ(symbol1, symbol5);
+
+  // 根据guard生成代码
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  // 检查生成的代码
+  std::string buffer;
+  AttrUtils::GetStr(compute_graph, "_guard_check_so_data", buffer);
+
+  int so_fd = memfd_create("libdemo.so", 0);
+  write(so_fd, buffer.c_str(), buffer.size());
+
+  char so_path[128];
+  // 通过/proc访问文件描述符对应的"文件"
+  snprintf_s(so_path, sizeof(so_path), sizeof(so_path), "/proc/self/fd/%d", so_fd);
+
+  void* handle = dlopen(so_path, RTLD_NOW | RTLD_LOCAL);
+  ASSERT_NE(handle, nullptr);
+  // 传入合法参数，校验返回值成功
+  void* func = dlsym(handle, "GuardCheckFunc");
+
+  gert::Tensor tensor0 = {{{2, 4, 5}, {2, 4, 5}},                      // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                          // placement
+                          ge::DT_FLOAT16,                              // data type
+                          (void *)0x0};
+  gert::Tensor tensor1 = {{{7, 3, 4, 5}, {7, 3, 4, 5}},                      // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                          // placement
+                          ge::DT_FLOAT16,                              // data type
+                          (void *)0x0};
+  std::vector<gert::Tensor *> inputs;
+  inputs.emplace_back(&tensor0);
+  inputs.emplace_back(&tensor1);
+  char_t reason[1024];
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+  bool ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+  
+  EXPECT_EQ(ret, false);
+  std::string reason1(reason);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4)"), std::string::npos);
+  EXPECT_NE(reason1.find("Context Info: Test Dfx For UT failed"), std::string::npos);
+
+  inputs[0]->MutableOriginShape().SetDim(0, 3);
+  inputs[0]->MutableOriginShape().SetDim(1, 3); // 构造第二个guard miss
+  char_t reason0[1024];
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+  ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason0, 1024);
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+  EXPECT_EQ(ret, false);
+  std::string reason2(reason0);
+  EXPECT_NE(reason2.find("Check Symbol Check Expression: ExpectEq(s1, s5)"), std::string::npos);
+  EXPECT_NE(reason2.find("Context Info: Test Dfx For UT Second failed"), std::string::npos);
+
+  close(so_fd);
+  dlclose(handle);
 }
 }

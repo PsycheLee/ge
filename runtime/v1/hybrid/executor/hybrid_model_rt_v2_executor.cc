@@ -67,26 +67,6 @@ Status GetModelSessionId(const GeRootModelPtr &model, uint64_t &session_id) {
   return ge::SUCCESS;
 }
 
-Status GetModelVarSize(const GeRootModelPtr &model, size_t &var_size) {
-  if (ge::GEContext().GetHostExecFlag()) {
-    GELOGI("Do not need init model memory in HOST_CPU, model[%s].", model->GetRootGraph()->GetName().c_str());
-    return SUCCESS;
-  }
-  int64_t attr_var_size = 0;
-  for (const auto &it : model->GetSubgraphInstanceNameToModel()) {
-    if (AttrUtils::GetInt(it.second, ATTR_MODEL_VAR_SIZE, attr_var_size)) {
-      GELOGD("Attr model var size of model %s is %ld", it.second->GetGraph()->GetName().c_str(), attr_var_size);
-      if (attr_var_size <= 0) {
-        continue;
-      }
-      var_size = static_cast<size_t>(attr_var_size);
-      return SUCCESS;
-    }
-  }
-  var_size = 0U;
-  return SUCCESS;
-}
-
 Status GetTensorDescSize(const GeTensorDesc &desc, int64_t &size) {
   if (desc.GetDataType() == DT_STRING) {
     GE_ASSERT_GRAPH_SUCCESS(TensorUtils::GetSize(desc, size));
@@ -134,36 +114,12 @@ Status EnsureModelVarMemoryMalloced(const GeRootModelPtr &model, const std::shar
     GELOGI("Model %u set memory manager for var manager of session %lu", graph_id, session_id);
     var_manager->SetMemManager(&ge::MemManager::Instance());
   }
-  if (var_manager->IsVarMemAutoMalloc()) {
-    GELOGI("[Init] Variable mem auto malloc, no need to malloc var max size mem.");
-    if (!ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
-      const auto page_size = VarManager::IsVariableUse1gHugePage() ? kDrv1GPageSize : kDrvPageSize;
-      auto allocator =
-          SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(session_id, device_id,
-                                                                                           RT_MEMORY_HBM, page_size);
-      (void) var_manager->InitExpandableMemoryAllocator(allocator);
-    }
-    return SUCCESS;
-  }
-  if (var_manager->GetVarMemoryBase(RT_MEMORY_HBM, device_id) != nullptr) {
-    return SUCCESS;
-  }
-  GELOGI("Init variable base by model %u of session %lu", graph_id, session_id);
-  size_t total_size = 0U;
-  GE_ASSERT_SUCCESS(GetModelVarSize(model, total_size));
-  if (total_size == 0U) {
-    for (const auto &node : root_graph->GetAllNodes()) {
-      if ((node->GetType() == CONSTANTOP) && (!IsVarPlacedOnHost(node))) {
-        total_size = (var_manager->GetVarMemSize(RT_MEMORY_HBM) > 0) ? var_manager->GetVarMemMaxSize() : 0U;
-        GELOGI("Model attr variable size is 0, will malloc %zu bytes for constant", total_size);
-        break;
-      }
-    }
-  }
-  if (total_size > 0U) {
-    GELOGI("Model %u malloc %zu bytes for variable and constant", graph_id, total_size);
-    GE_ASSERT_SUCCESS(var_manager->MallocVarMemory(total_size, device_id));
-  }
+  GELOGI("[Init] Variable mem auto malloc, no need to malloc var max size mem.");
+  const auto page_size = VarManager::IsVariableUse1gHugePage() ? kDrv1GPageSize : kDrvPageSize;
+  auto allocator =
+      SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(session_id, device_id,
+                                                                                       RT_MEMORY_HBM, page_size);
+  (void) var_manager->InitExpandableMemoryAllocator(allocator);
   return SUCCESS;
 }
 

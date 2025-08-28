@@ -1091,7 +1091,6 @@ TEST_F(DavinciModelTest, unknown_shape_execute_with_file_constant) {
 
   map<std::string, std::string> options{{"ge.variableMemoryMaxSize", "12800"}};
   GetThreadLocalContext().SetSessionOption(options);
-  VarManager::Instance(graph->GetSessionID())->SetVarMemAutoMalloc(true);
   std::map<std::string, std::string> config;
   std::string a = "ge.exec.value_bins";
   std::string b =
@@ -2775,7 +2774,7 @@ TEST_F(DavinciModelTest, load_model_with_extending_static_memory) {
   // if previous VarManager is removed, memory leak occurs when VarResource is destroyed
   // VarManagerPool::Instance().RemoveVarManager(session_id);
   (void)BuildGraphNode(graph_id2, graph_node2, flow_root_model2, ge_model2);
-  VarManager::Instance(session_id)->SetVarMemAutoMalloc(false);
+  
   EXPECT_TRUE(AttrUtils::SetInt(ge_model2, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model2, graph_node2), SUCCESS);
   auto &model_mgr = ModelManager::GetInstance();
@@ -2790,14 +2789,11 @@ TEST_F(DavinciModelTest, load_model_with_extending_static_memory) {
   GraphNodePtr graph_node3;
   FlowModelPtr flow_root_model3;
   GeModelPtr ge_model3;
-  VarManager::Instance(session_id)->SetVarMemAutoMalloc(true);
   (void)VarManagerPool::Instance().GetVarManager(session_id)->FreeVarMemory();
   VarManagerPool::Instance().RemoveVarManager(session_id);
   (void)BuildGraphNode(graph_id3, graph_node3, flow_root_model3, ge_model3);
   VarManager::Instance(session_id)->SetMemManager(&MemManager::Instance());
   EXPECT_EQ(VarManager::Instance(session_id)->GetVarMemoryAddr(0, RT_MEMORY_HBM, 0), nullptr);
-  // if set to false, executor.finalize cannot free VarManager's memory
-  // VarManager::Instance(session_id)->SetVarMemAutoMalloc(false);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model3, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
   int64_t mem_offset = 0;
   AttrUtils::GetInt(ge_model3, ATTR_MODEL_MEMORY_SIZE, mem_offset);
@@ -2843,7 +2839,7 @@ TEST_F(DavinciModelTest, load_model_with_no_extending_static_memory) {
   FlowModelPtr flow_root_model2;
   GeModelPtr ge_model2;
   (void)BuildGraphNode(graph_id2, graph_node2, flow_root_model2, ge_model2);
-  VarManager::Instance(session_id)->SetVarMemAutoMalloc(false);
+  
   EXPECT_TRUE(AttrUtils::SetInt(ge_model2, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 128));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model2, graph_node2), SUCCESS);
   auto &model_mgr = ModelManager::GetInstance();
@@ -2894,7 +2890,7 @@ TEST_F(DavinciModelTest, heterogeneous_load_model_with_extending_static_memory) 
   FlowModelPtr flow_root_model2;
   GeModelPtr ge_model2;
   // VarManagerPool::Instance().RemoveVarManager(session_id);
-  VarManager::Instance(session_id)->SetVarMemAutoMalloc(false);
+  
   (void)BuildGraphNode(graph_id2, graph_node2, flow_root_model2, ge_model2);
   AttrUtils::SetBool(flow_root_model2->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, false);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model2, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
@@ -2911,7 +2907,6 @@ TEST_F(DavinciModelTest, heterogeneous_load_model_with_extending_static_memory) 
   GraphNodePtr graph_node3;
   FlowModelPtr flow_root_model3;
   GeModelPtr ge_model3;
-  VarManager::Instance(session_id)->SetVarMemAutoMalloc(true);
   VarManager::Instance(session_id)->FreeVarMemory();
   VarManagerPool::Instance().RemoveVarManager(session_id);
   VarManager::Instance(session_id)->SetMemManager(&MemManager::Instance());

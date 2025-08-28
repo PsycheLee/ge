@@ -80,7 +80,6 @@ TEST(UtestRtVarManager, restore_varibles_auto_malloc) {
 
   auto var_manager = VarManager::Instance(default_session_id);
   ASSERT_NE(var_manager, nullptr);
-  var_manager->SetVarMemAutoMalloc(true);
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
   ModelRtVarManager::VarInfo tmp;
   rt_var_manager->name_to_var_info_["var0"] = tmp;
@@ -105,8 +104,6 @@ TEST(UtestRtVarManager, restore_varibles_auto_malloc) {
   gert::TensorData rt_tensor_data;
   EXPECT_EQ(rt_var_manager->GetVarShapeAndMemory("var0", rt_shape, rt_tensor_data), SUCCESS);
   EXPECT_NE(rt_var_manager->GetVarShapeAndMemory("constant", rt_shape, rt_tensor_data), SUCCESS);
-  auto var_mem_base = var_manager->GetVarMemoryBase(RT_MEMORY_HBM, 0);
-  EXPECT_EQ(var_mem_base, nullptr);
   VarManager::Instance(default_session_id)->Destory();
 }
 
@@ -117,7 +114,6 @@ TEST(UtestRtVarManager, restore_varibles_auto_malloc_helper_enable) {
 
   auto var_manager = VarManager::Instance(default_session_id);
   ASSERT_NE(var_manager, nullptr);
-  var_manager->SetVarMemAutoMalloc(true);
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
   ModelRtVarManager::VarInfo tmp;
   rt_var_manager->name_to_var_info_["var0"] = tmp;
@@ -142,8 +138,6 @@ TEST(UtestRtVarManager, restore_varibles_auto_malloc_helper_enable) {
   gert::TensorData rt_tensor_data;
   EXPECT_EQ(rt_var_manager->GetVarShapeAndMemory("var0", rt_shape, rt_tensor_data), SUCCESS);
   EXPECT_NE(rt_var_manager->GetVarShapeAndMemory("constant", rt_shape, rt_tensor_data), SUCCESS);
-  auto var_mem_base = var_manager->GetVarMemoryBase(RT_MEMORY_HBM, 0);
-  EXPECT_EQ(var_mem_base, nullptr);
   VarManager::Instance(default_session_id)->Destory();
 }
 }  // namespace ge

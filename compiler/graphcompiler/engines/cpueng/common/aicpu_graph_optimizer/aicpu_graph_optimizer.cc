@@ -9,7 +9,7 @@
 
 #include "aicpu_graph_optimizer.h"
 
-#include "external/platform/platform_info.h"
+#include "platform/platform_info.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "config/config_file.h"
 #include "engine/base_engine.h"

@@ -1468,7 +1468,6 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
     graph_node->SetLoadFlag(true);
     graph_node->SetAsync(false);
     EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 256 * 1024 * 1024));
-    VarManager::Instance(graph->GetSessionID())->SetVarMemAutoMalloc(false);
     InitAippNodeRelated(graph, "_arg_3", "_arg_2");
 
     // Load model of graph
@@ -1526,7 +1525,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
     arg->context = context;
     arg->callback = callback;
     // Load and execute.
-    VarManager::Instance(graph->GetSessionID())->UpdateMemoryConfig(k512MegaBytes, k512MegaBytes, k512MegaBytes, k512MegaBytes, true);
+    VarManager::Instance(graph->GetSessionID())->UpdateMemoryConfig(k512MegaBytes, k512MegaBytes, k512MegaBytes, k512MegaBytes);
     EXPECT_EQ(model_executor.PushRunArgs(arg), SUCCESS);
 
     // Wait for execute.

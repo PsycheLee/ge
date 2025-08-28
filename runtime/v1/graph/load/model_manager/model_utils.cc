@@ -565,8 +565,7 @@ std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_para
       if (CheckInt64AddOverflow(tensor_size, inner_offset) != SUCCESS) {
           return {};
       }
-      if (GetVarAddr(model_param, op_desc, input_offset - inner_offset,
-                     tensor_size + inner_offset, variable_addr) != SUCCESS) {
+      if (GetVarAddr(model_param, input_offset - inner_offset, variable_addr) != SUCCESS) {
           return {};
       }
       variable_addr = ValueToPtr(PtrToValue(variable_addr) + static_cast<uint64_t>(inner_offset));
@@ -606,8 +605,7 @@ std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_para
 /// @brief Get variable address.
 /// @return Status
 ///
-Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc, const int64_t offset,
-                              const int64_t tensor_size, void *&var_addr) {
+Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const int64_t offset, void *&var_addr) {
   Status ret = SUCCESS;
   GE_CHECK_NOTNULL(VarManager::Instance(model_param.session_id));
   const rtMemType_t mem_type = VarManager::Instance(model_param.session_id)->GetVarMemType(offset);
@@ -625,27 +623,11 @@ Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const ConstOpDesc
     case RT_MEMORY_HBM: {
       const auto &var_manager = VarManager::Instance(model_param.session_id);
       GE_CHECK_NOTNULL(var_manager);
-      if (var_manager->IsVarMemAutoMalloc()) {
-        uint8_t *var_logic_addr = nullptr;
-        var_logic_addr = PtrToPtr<void, uint8_t>(ValueToPtr(static_cast<uint64_t>(offset)));
-        var_addr = var_manager->GetVarMemoryAddr(model_param.graph_name, var_logic_addr,
-                                                 RT_MEMORY_HBM, model_param.device_id);
-        GE_CHK_BOOL_RET_STATUS(var_addr != nullptr, INTERNAL_ERROR, "[Get][VarAddr] failed.");
-        break;
-      }
-      if (model_param.logic_var_base > static_cast<uint64_t>(std::numeric_limits<int64_t>::max())) {
-        GELOGE(FAILED, "logic_var_base[%" PRIu64 "] is greater than int64_max[%" PRId64 "] ", model_param.logic_var_base,
-               std::numeric_limits<int64_t>::max());
-        ret = FAILED;
-        break;
-      }
-
-      if (!ValidateMemRange(op_desc, model_param.var_size, offset - static_cast<int64_t>(model_param.logic_var_base),
-                            tensor_size)) {
-        ret = PARAM_INVALID;
-        break;
-      }
-      var_addr = ValueToPtr((model_param.var_base + static_cast<uint64_t>(offset)) - model_param.logic_var_base);
+      uint8_t *var_logic_addr = nullptr;
+      var_logic_addr = PtrToPtr<void, uint8_t>(ValueToPtr(static_cast<uint64_t>(offset)));
+      var_addr = var_manager->GetVarMemoryAddr(model_param.graph_name, var_logic_addr,
+                                               RT_MEMORY_HBM, model_param.device_id);
+      GE_CHK_BOOL_RET_STATUS(var_addr != nullptr, INTERNAL_ERROR, "[Get][VarAddr] failed.");
       break;
     }
     default: {
@@ -783,8 +765,7 @@ std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_par
       if (CheckInt64AddOverflow(tensor_size, inner_offset) != SUCCESS) {
           return {};
       }
-      if (GetVarAddr(model_param, op_desc, v_output_offset[i] - inner_offset,
-                     tensor_size + inner_offset, variable_addr) != SUCCESS) {
+      if (GetVarAddr(model_param, v_output_offset[i] - inner_offset, variable_addr) != SUCCESS) {
           return {};
       }
       variable_addr = ValueToPtr(PtrToValue(variable_addr) + static_cast<uint64_t>(inner_offset));
@@ -1048,19 +1029,12 @@ Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic
     }
     const auto &var_manager = VarManager::Instance(param.session_id);
     GE_CHECK_NOTNULL(var_manager);
-    if (var_manager->IsVarMemAutoMalloc()) {
-      uint8_t *var_logic_addr = nullptr;
-      var_logic_addr = PtrToPtr<void, uint8_t>(ValueToPtr(logic_addr));
-      mem_addr = var_manager->GetVarMemoryAddr(var_logic_addr, RT_MEMORY_HBM, param.device_id);
-      GE_CHECK_NOTNULL(mem_addr);
-      mem_type = kVarAutoMemType;
-      return SUCCESS;
-    }
-    runtime_base_addr = ValueToPtr(param.var_base - param.logic_var_base);
-    max_logic_offset = param.logic_var_base + param.var_size;
-    mem_type = kVarMemType;
-    GELOGI("The logic addr:0x%" PRIx64 " is variable address, base:0x%" PRIx64 ", size:%" PRIu64,
-      logic_addr, param.logic_var_base, param.var_size);
+    uint8_t *var_logic_addr = nullptr;
+    var_logic_addr = PtrToPtr<void, uint8_t>(ValueToPtr(logic_addr));
+    mem_addr = var_manager->GetVarMemoryAddr(var_logic_addr, RT_MEMORY_HBM, param.device_id);
+    GE_CHECK_NOTNULL(mem_addr);
+    mem_type = kVarAutoMemType;
+    return SUCCESS;
   } else if (logic_addr != 0U) {
     for (const auto &iter : param.memory_infos) {
       const auto &mem_info = iter.second;
