@@ -55,7 +55,7 @@ include_directories(${CMAKE_BINARY_DIR}/proto_grpc/deployer_proto)
 include_directories(${AIR_CODE_DIR}/base)
 include_directories(${AIR_CODE_DIR}/compiler)
 include_directories(${AIR_CODE_DIR}/runtime/v1)
-include_directories(${AIR_CODE_DIR}/runner)
+include_directories(${AIR_CODE_DIR}/api/session)
 include_directories(${AIR_CODE_DIR}/dflow/compiler/session)
 include_directories(${AIR_CODE_DIR}/inc)
 include_directories(${AIR_CODE_DIR}/inc/external)
@@ -488,16 +488,16 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
 )
 
 set(GRAPH_BUILD_COMMON_SRC_FILES
-    "${AIR_CODE_DIR}/runner/client/ge_api.cc"
-    "${AIR_CODE_DIR}/runner/client/ge_api_v2.cc"
+    "${AIR_CODE_DIR}/api/session/client/ge_api.cc"
+    "${AIR_CODE_DIR}/api/session/client/ge_api_v2.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_api.cc"
-    "${AIR_CODE_DIR}/runner/common/plugin/tbe_plugin_manager.cc"
-    "${AIR_CODE_DIR}/runner/session/inner_session.cc"
-    "${AIR_CODE_DIR}/runner/session/user_hybrid_graph_manager.cc"
-    "${AIR_CODE_DIR}/runner/session_v2/inner_ge_session.cc"
+    "${AIR_CODE_DIR}/api/session/common/plugin/tbe_plugin_manager.cc"
+    "${AIR_CODE_DIR}/api/session/session/inner_session.cc"
+    "${AIR_CODE_DIR}/api/session/session/user_hybrid_graph_manager.cc"
+    "${AIR_CODE_DIR}/api/session/session_v2/inner_ge_session.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_impl.cc"
-    "${AIR_CODE_DIR}/runner/session/session_manager.cc"
-    "${AIR_CODE_DIR}/runner/session_v2/ge_session_manager.cc"
+    "${AIR_CODE_DIR}/api/session/session/session_manager.cc"
+    "${AIR_CODE_DIR}/api/session/session_v2/ge_session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/process_node_engine_manager.cc"
     "${AIR_CODE_DIR}/base/exec_runtime/execution_runtime.cc"
@@ -1803,7 +1803,7 @@ target_include_directories(helper_ut_runtime PRIVATE
 )
 
 # ut binary
-file(GLOB_RECURSE JIT_EXECUTION_SRC_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/runner/jit_execution/*.cc")
+file(GLOB_RECURSE JIT_EXECUTION_SRC_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/api/session/jit_execution/*.cc")
 # libge_mutiparts_utest
 add_executable(ut_libge_multiparts_utest
     ${COMMON_TEST_FILES}
@@ -2192,7 +2192,7 @@ target_include_directories(ut_llm_engine_utest PRIVATE
         ${ASCEND_3RD_LIB_PATH}/json/include
         ${ASCGEN_DIR}/inc
         #for session_util.h
-        ${AIR_CODE_DIR}/runner
+        ${AIR_CODE_DIR}/api/session
         )
 
 target_link_libraries(ut_llm_engine_utest

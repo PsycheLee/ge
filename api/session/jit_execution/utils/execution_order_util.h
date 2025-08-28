@@ -11,8 +11,8 @@
 #define EXECUTION_ORDER_UTIL_H
 
 #include <mutex>
-#include "runner/jit_execution/exe_points/execution_order.h"
-#include "runner/jit_execution/exe_points/guarded_execution_point.h"
+#include "api/session/jit_execution/exe_points/execution_order.h"
+#include "api/session/jit_execution/exe_points/guarded_execution_point.h"
 #include "execution_point_util.h"
 #include "compiled_model_cache_util.h"
 

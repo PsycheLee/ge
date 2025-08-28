@@ -9,3 +9,4 @@
 
 add_subdirectory(atc)
 add_subdirectory(python)
+add_subdirectory(session)

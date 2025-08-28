@@ -131,7 +131,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/dflow/executor/*.cc"
     "${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc"
     "${AIR_CODE_DIR}/runtime/v1/*.cc"
-    "${AIR_CODE_DIR}/runner/*.cc"
+    "${AIR_CODE_DIR}/api/session/*.cc"
 )
 
 file(GLOB_RECURSE GE_SUB_ENGINE_SRCS CONFIGURE_DEPENDS
@@ -164,7 +164,7 @@ target_include_directories(graphengine_inc INTERFACE
     "${AIR_CODE_DIR}/compiler"
     "${AIR_CODE_DIR}/runtime/v1"
     "${AIR_CODE_DIR}/runtime/v2"
-    "${AIR_CODE_DIR}/runner"
+    "${AIR_CODE_DIR}/api/session/"
     "${AIR_CODE_DIR}/inc"
     "${AIR_CODE_DIR}"
     "${METADEF_DIR}"

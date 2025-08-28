@@ -10,8 +10,8 @@
 #include "execution_order.h"
 #include "graph/utils/graph_utils.h"
 #include "common/checker.h"
-#include "runner/jit_execution/utils/jit_infer_utils.h"
-#include "runner/jit_execution/utils/partitioner/binary_partitioner.h"
+#include "api/session/jit_execution/utils/jit_infer_utils.h"
+#include "api/session/jit_execution/utils/partitioner/binary_partitioner.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/type_utils.h"
 

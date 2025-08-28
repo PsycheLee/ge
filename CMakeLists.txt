@@ -249,7 +249,6 @@ add_subdirectory(base)
 add_subdirectory(api)
 add_subdirectory(runtime)
 add_subdirectory(compiler)
-add_subdirectory(runner)
 add_subdirectory(parser)
 add_subdirectory(dflow)
 

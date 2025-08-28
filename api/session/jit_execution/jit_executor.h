@@ -20,7 +20,7 @@
 #include "exe_points/execution_order.h"
 #include "cache/compiled_model_cache.h"
 #include "compile_context.h"
-#include "runner/session/inner_session.h"
+#include "api/session/session/inner_session.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/type_utils.h"
 

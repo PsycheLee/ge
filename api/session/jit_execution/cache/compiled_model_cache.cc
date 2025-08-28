@@ -11,7 +11,7 @@
 #include <chrono>
 #include "compiled_model_cache.h"
 #include "compiler/graph/build/model_cache.h"
-#include "runner/jit_execution/utils/guarded_execution_point_util.h"
+#include "api/session/jit_execution/utils/guarded_execution_point_util.h"
 #include "graph/ge_local_context.h"
 #include "graph/utils/file_utils.h"
 

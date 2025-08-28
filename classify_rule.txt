@@ -48,7 +48,7 @@ compiler/engines/manager/opskernel_manager/
 compiler/opt_info/
 compiler/plugin/
 compiler/pne/
-runner/
+api/session/
 third_party/inc/
 third_party/parser/
 .clang-format

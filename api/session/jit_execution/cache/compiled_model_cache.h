@@ -12,11 +12,11 @@
 #include <vector>
 #include <mutex>
 #include <fstream>
-#include "runner/jit_execution/exe_points/execution_order.h"
-#include "runner/jit_execution/compile_context.h"
-#include "runner/jit_execution/utils/compiled_model_cache_util.h"
-#include "runner/jit_execution/utils/execution_order_util.h"
-#include "runner/session/inner_session.h"
+#include "api/session/jit_execution/exe_points/execution_order.h"
+#include "api/session/jit_execution/compile_context.h"
+#include "api/session/jit_execution/utils/compiled_model_cache_util.h"
+#include "api/session/jit_execution/utils/execution_order_util.h"
+#include "api/session/session/inner_session.h"
 
 namespace ge {
 

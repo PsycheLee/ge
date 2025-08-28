@@ -16,7 +16,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/common/types.h"
 #include "jit_execution/exe_points/execution_order.h"
-#include "runner/jit_execution/utils/jit_infer_utils.h"
+#include "api/session/jit_execution/utils/jit_infer_utils.h"
 #include "framework/ge_runtime_stub/include/common/compliant_share_graph.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "tests/framework/ge_runtime_stub/include/common/summary_checker.h"

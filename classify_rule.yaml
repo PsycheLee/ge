@@ -47,7 +47,7 @@ graphengine:
       - inc/framework/pne/
       - inc/framework/runtime/
       - inc/graph_metadef/
-      - runner/
+      - api/session/
       - dflow/
       - runtime/llm_datadist
       - runtime/stub

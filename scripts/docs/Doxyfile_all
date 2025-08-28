@@ -883,7 +883,7 @@ WARN_LOGFILE           =
 INPUT                  =/code/Turing/graphEngine/base \
                         /code/Turing/graphEngine/compiler \
                         /code/Turing/graphEngine/executor \
-                        /code/Turing/graphEngine/runner \
+                        /code/Turing/graphEngine/api/session \
                         /code/Turing/graphEngine/third_party/parser \
                         /code/Turing/graphEngine/graphengine/metadef \
                         /code/Turing/graphEngine/inc

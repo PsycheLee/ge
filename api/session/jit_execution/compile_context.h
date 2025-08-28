@@ -13,7 +13,7 @@
 #include "ge/ge_api_types.h"
 #include "exe_graph/runtime/tensor.h"
 #include "graph/compute_graph.h"
-#include "runner/session/inner_session.h"
+#include "api/session/session/inner_session.h"
 namespace ge {
 using SessionPtr = std::shared_ptr<InnerSession>;
 class CompileContext {

@@ -55,7 +55,7 @@ TEST(FileCount, CheckFileCount) {
   fs::path dir2(std::string(TOP_DIR).append("/parser"));
   EXPECT_NO_THROW(CountFilesAndDirs(dir2, max_cnt));
 
-  fs::path dir3(std::string(TOP_DIR).append("/runner"));
+  fs::path dir3(std::string(TOP_DIR).append("/api/session"));
   EXPECT_NO_THROW(CountFilesAndDirs(dir3, max_cnt));
 
   fs::path dir4(std::string(TOP_DIR).append("/runtime"));
