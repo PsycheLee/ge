@@ -101,7 +101,8 @@ target_compile_options(llm_engine_base PRIVATE
 )
 
 file(GLOB LLM_V2_SRC_LIST
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/api/llm_datadist_impl.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/api/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/adxl/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/common/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/link_mgr/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/cache_mgr/*.cc"
