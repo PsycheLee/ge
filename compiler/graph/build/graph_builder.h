@@ -57,6 +57,8 @@ class GraphBuilder {
   Status RefreshNodeOffsetAfterAppendWs(const Node *node,
                                         const int64_t origin_memory_size, const int64_t zero_copy_size,
                                         const int64_t last_append_ws_size, bool &need_refresh) const;
+  Status GetCurrentRunContext(const ge::ModelBuilder &builder, const ModelPtr &model_ptr,
+                              ComputeGraphPtr &comp_graph, uint64_t session_id);
   Status GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr &model_ptr, ComputeGraphPtr &comp_graph,
                      Graph2SubGraphInfoList &subgraph_map, uint64_t session_id = INVALID_SESSION_ID);
   Status SetInputSize(const ge::NodePtr &node_ptr);

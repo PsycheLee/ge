@@ -761,37 +761,23 @@ Status GraphBuilder::RefreshInfoOfDynamicShapeGraph(ComputeGraphPtr &comp_graph,
   return SUCCESS;
 }
 
-Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr &model_ptr,
-                                      ComputeGraphPtr &comp_graph, Graph2SubGraphInfoList &subgraph_map,
-                                      uint64_t session_id) {
-  GE_CHECK_NOTNULL(model_ptr);
-  GE_CHECK_NOTNULL(comp_graph);
-
+Status GraphBuilder::GetCurrentRunContext(const ge::ModelBuilder &builder, const ModelPtr &model_ptr,
+                                          ComputeGraphPtr &comp_graph, uint64_t session_id) {
   int64_t memory_size = 0;
-  if (!AttrUtils::GetInt(model_ptr, ATTR_MODEL_MEMORY_SIZE, memory_size)) {
-    REPORT_INNER_ERROR("E19999", "Get Attr:%s fail in model", ATTR_MODEL_MEMORY_SIZE.c_str());
-    GELOGE(INTERNAL_ERROR, "[Get][Attr] memory size fail, graph:%s, session id:%lu.", comp_graph->GetName().c_str(),
-           session_id);
-    return INTERNAL_ERROR;
-  }
+  GE_ASSERT_TRUE(AttrUtils::GetInt(model_ptr, ATTR_MODEL_MEMORY_SIZE, memory_size),
+                 "[Get][Attr] memory size fail, graph:%s, session id:%lu.", comp_graph->GetName().c_str(), session_id);
+
   int64_t p2p_memory_size = 0;
-  if (!AttrUtils::GetInt(model_ptr, ATTR_MODEL_P2P_MEMORY_SIZE, p2p_memory_size)) {
-    REPORT_INNER_ERROR("E19999", "Get Attr:%s fail in model", ATTR_MODEL_P2P_MEMORY_SIZE.c_str());
-    GELOGE(INTERNAL_ERROR, "[Get][Attr] %s fail in model", ATTR_MODEL_P2P_MEMORY_SIZE.c_str());
-    return INTERNAL_ERROR;
-  }
+  GE_ASSERT_TRUE(AttrUtils::GetInt(model_ptr, ATTR_MODEL_P2P_MEMORY_SIZE, p2p_memory_size),
+                 "[Get][Attr] %s fail in model", ATTR_MODEL_P2P_MEMORY_SIZE.c_str());
+
   int64_t weight_size = 0;
-  if (!AttrUtils::GetInt(model_ptr, ATTR_MODEL_WEIGHT_SIZE, weight_size)) {
-    REPORT_INNER_ERROR("E19999", "Get Attr:%s fail in model", ATTR_MODEL_WEIGHT_SIZE.c_str());
-    GELOGE(INTERNAL_ERROR, "[Get][Attr] %s fail in model", ATTR_MODEL_WEIGHT_SIZE.c_str());
-    return INTERNAL_ERROR;
-  }
+  GE_ASSERT_TRUE(AttrUtils::GetInt(model_ptr, ATTR_MODEL_WEIGHT_SIZE, weight_size),
+                 "[Get][Attr] %s fail in model", ATTR_MODEL_WEIGHT_SIZE.c_str());
   int64_t host_memory_size = 0;
   (void)AttrUtils::GetInt(model_ptr, MODEL_ATTR_HOST_MEMORY_SIZE, host_memory_size);
   int64_t host_svm_size = 0;
   (void)AttrUtils::GetInt(model_ptr, MODEL_ATTR_HOST_SVM_SIZE, host_svm_size);
-  auto var_manager = VarManager::Instance(session_id);
-  GE_ASSERT_NOTNULL(var_manager);
   // since var_mem_logic_base_ = graph_mem_max_size_ + kGraphMemoryBuffer in graph_var_manager.cc,
   const int32_t bit_move = 4;
   auto *get_mem_base = PtrToPtr<void, uint8_t>(ValueToPtr(kGraphMemoryBuffer >> bit_move));
@@ -815,28 +801,31 @@ Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr
   mem_type_to_data_mem_size[RT_MEMORY_HOST] = host_memory_size;
   mem_type_to_data_mem_size[RT_MEMORY_HOST_SVM] = host_svm_size;
   RunContextUtil run_context_util;
-  Status ret = run_context_util.InitMemInfo(get_mem_base, memory_size, mem_type_to_data_mem_base, mem_type_to_data_mem_size,
-                                       get_weight_mem_base, weight_size);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Init][MemInfo] fail, ret:%d.", ret);
-    return ret;
-  }
+  GE_ASSERT_SUCCESS(run_context_util.InitMemInfo(get_mem_base, memory_size, mem_type_to_data_mem_base,
+                                                 mem_type_to_data_mem_size, get_weight_mem_base, weight_size));
   auto weight_buffer = builder.GetWeightBuffer();
-  ret = run_context_util.CreateRunContext(*model_ptr, comp_graph, weight_buffer, session_id);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Create][RunContext] fail, ret:%d, graph:%s.", ret, comp_graph->GetName().c_str());
-    return ret;
-  }
-  graph_2_run_context_[comp_graph] = std::move(run_context_util.GetRunContext());
+  GE_ASSERT_SUCCESS(run_context_util.CreateRunContext(*model_ptr, comp_graph, weight_buffer, session_id),
+                    "[Create][RunContext] fail, graph:%s.", comp_graph->GetName().c_str());
 
+  graph_2_run_context_[comp_graph] = std::move(run_context_util.GetRunContext());
+  return SUCCESS;
+}
+
+Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr &model_ptr,
+                                      ComputeGraphPtr &comp_graph, Graph2SubGraphInfoList &subgraph_map,
+                                      uint64_t session_id) {
+  GE_CHECK_NOTNULL(model_ptr);
+  GE_CHECK_NOTNULL(comp_graph);
+  GE_ASSERT_SUCCESS(GetCurrentRunContext(builder, model_ptr, comp_graph, session_id));
   StreamGraphOptimizer stream_optimizer;
-  ret = stream_optimizer.OptimizeStreamedSubGraph(comp_graph, subgraph_map, graph_2_run_context_[comp_graph]);
+  auto ret = stream_optimizer.OptimizeStreamedSubGraph(comp_graph, subgraph_map, graph_2_run_context_[comp_graph]);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Optimize][StreamedSubGraph] fail, graph:%s.", comp_graph->GetName().c_str());
     return ret;
   }
   GE_DUMP(comp_graph, "AfterOptimizeStreamedSubGraph");
-
+  auto var_manager = VarManager::Instance(session_id);
+  GE_ASSERT_NOTNULL(var_manager);
   auto *get_var_mem_base = reinterpret_cast<uint8_t *>(reinterpret_cast<uintptr_t>(var_manager->GetVarMemLogicBase()));
   uint64_t var_size = (var_manager->GetVarMemSize(RT_MEMORY_HBM) > 0) ? var_manager->GetVarMemMaxSize() : 0;
   SuperKernelPass sk_pass;
@@ -849,6 +838,7 @@ Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr
   GE_ASSERT_SUCCESS(ProcessAppendWs(model_ptr, comp_graph, refresh_nodes));
   if (!refresh_nodes.empty()) {
     GELOGI("start to re generate task %zu", refresh_nodes.size());
+    GE_ASSERT_SUCCESS(GetCurrentRunContext(builder, model_ptr, comp_graph, session_id));
     graph_2_task_generator_[comp_graph]->GenerateTaskForNodes(refresh_nodes);
   }
   return SUCCESS;
