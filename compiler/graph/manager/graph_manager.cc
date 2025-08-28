@@ -294,7 +294,6 @@ GraphManager::~GraphManager() {
 }
 
 Status GraphManager::Initialize(const std::map<std::string, std::string> &options, Executor *executor) {
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   if (init_flag_) {
     GELOGW("[Initialize] GraphManager already initialized.");
     return SUCCESS;
@@ -921,7 +920,6 @@ Status GraphManager::SetSubgraph(uint64_t session_id, ComputeGraphPtr compute_gr
 
 Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs,
                                                  ge::ComputeGraphPtr &compute_graph, uint64_t session_id) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kPrepareOptimize);
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(compute_graph);
 
@@ -945,10 +943,8 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
   }
 
   GM_RUN_AND_DUMP_PERF("Prepare", stages.preparer.PrepareDynShape);
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOriginOptimize);
   GM_RUN_AND_DUMP_PERF("OptimizeOriginalGraph", stages.optimizer.OptimizeOriginalGraph, compute_graph);
 
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kPrepareOptimize);
   GM_RUN_AND_DUMP_PERF("PrepareRunningFormatRefiner", stages.preparer.PrepareRunningFormatRefiner);
 
   GM_RUN_AND_DUMP_PERF("RefineRunningPrecision",
@@ -1000,7 +996,6 @@ Status GraphManager::PreRunAfterOptimizeSubGraph(const GraphNodePtr &graph_node,
   const auto build_step = GetBuildStep(graph_node);
   GELOGD("PreRunAfterOptimizeSubGraph build step: [%s].", build_step.c_str());
   if (build_step != BUILD_STEP_AFTER_BUILD) {
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kMergeGraphOptimize);
     CompilerStages &stages = GetCompilerStages(graph_node->GetGraphId());
     GM_RUN_AND_DUMP_PERF("OptimizeWholeGraph", stages.optimizer.OptimizeWholeGraph, compute_graph);
     GM_RUN_AND_DUMP_PERF("Optimize2", OptimizeStage2, compute_graph);
@@ -1326,7 +1321,6 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
   GE_CHECK_NOTNULL(graph_node->GetGraph());
   Status ret = SUCCESS;
   if (IsGraphNeedBuild(graph_node)) {
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
     if (graph_node->GetBuildFlag()) {
       REPORT_INNER_ERROR("E19999", "Graph:%u has not build before, can't run directly, "
                          "check invalid", graph_node->GetGraphId());
@@ -1457,7 +1451,6 @@ Status GraphManager::InnerLoadGraph(const FlowModelPtr &flow_root_model, const G
   if (!options_.run_graph_flag) {
     return SUCCESS;
   }
-  ErrorManager::GetInstance().SetStage(error_message::kModelLoad, error_message::kModelLoad);
   GE_CHECK_NOTNULL(executor_);
   
   Status ret = executor_->LoadGraph(flow_root_model, graph_node, stream);
@@ -1548,7 +1541,6 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
   }
 
   if (IsGraphNeedBuild(graph_node)) {
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
     REPORT_INNER_ERROR("E19999", "Graph:%u has not build before, can't execute directly, check invalid",
       graph_node->GetGraphId());
     GELOGE(PARAM_INVALID, " The graph %u need to build", graph_node->GetGraphId());
@@ -1556,7 +1548,6 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
   }
 
   if (!graph_node->GetLoadFlag()) {
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
     REPORT_INNER_ERROR("E19999", "Graph:%u has not load before, can't execute directly, check invalid",
       graph_node->GetGraphId());
     GELOGE(PARAM_INVALID, "The graph %u need to load before execute.",graph_node->GetGraphId());
@@ -1593,7 +1584,6 @@ Status GraphManager::ExecuteGraphWithStreamAsync(const GraphId &graph_id, const 
 
 Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtStream_t stream, uint64_t session_id,
                                              const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   std::lock_guard<std::mutex> lock(run_mutex_);
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
 
@@ -1669,7 +1659,6 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
 
 Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                               std::vector<GeTensor> &outputs, uint64_t session_id) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   std::lock_guard<std::mutex> lock(run_mutex_);
   GELOGI("[RunGraph] start to run graph, graph_id = %u, is_train_graph: %d", graph_id, GetTrainFlag());
 
@@ -1731,7 +1720,6 @@ Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTenso
     return ret;
   }
 
-  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
   // excute graph
   ret = InnerRunGraph(graph_node, graph_id, inputs, outputs);
   if (ret != SUCCESS) {
@@ -1889,7 +1877,6 @@ FlowModelPtr GraphManager::GetFlowModel(const GraphId &graph_id) const {
 
 Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                 FlowModelPtr &flow_model, uint64_t session_id, bool async) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("[BuildGraph] start to build graph, graph_id:%u", graph_id);
   if (inputs.empty()) {
     GELOGW("[BuildGraph] BuildGraph warning: empty GeTensor inputs");
@@ -1926,7 +1913,6 @@ Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTen
 
 Status GraphManager::BuildGraphWithoutLoad(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
                                            FlowModelPtr &flow_model, uint64_t session_id, bool async) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("[BuildGraph] start to build graph, graph_id:%u", graph_id);
   if (inputs.empty()) {
     GELOGW("[BuildGraph] BuildGraph warning: empty GeTensor inputs");
@@ -3299,7 +3285,6 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
 // run graph async on session
 Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<ge::Tensor> &inputs,
                                    uint64_t session_id, RunAsyncCallback callback) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
   GELOGI("[GraphManager] Start to run graph async, graph_id=%u, inputsSize=%zu.", graph_id, inputs.size());
 
   GraphNodePtr graph_node = nullptr;
@@ -3369,7 +3354,6 @@ void GraphManager::PreRunThread() {
 
     GELOGI("[PreRunThread] run graph async start, graph_id:%u.", graph_id);
     ErrorManager::GetInstance().SetErrorContext(args->error_context);
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
     GetContext().SetSessionId(args->session_id);
 
     // more than one graph owns same graph_id
@@ -3800,7 +3784,6 @@ Status GraphManager::ComputeHashForConstNodes(const ComputeGraphPtr &compute_gra
 
 Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph,
                            GeRootModelPtr &ge_root_model, uint64_t session_id) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(compute_graph);
 
@@ -4086,7 +4069,6 @@ Status GraphManager::OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeG
     }
   }
 
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kSubGraphOptimize);
   bool run_optimize_subgraph = !((GetBuildMode(graph_node) == BUILD_MODE_TUNING) &&
                                (build_step == BUILD_STEP_AFTER_MERGE));
   if (run_optimize_subgraph) {
@@ -4260,7 +4242,6 @@ Status GraphManager::GetGraphsMemInfo(std::map<uint32_t, std::vector<uint64_t>> 
 }
 
 Status GraphManager::GetGraphModelId(uint32_t graph_id, uint32_t &model_id) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   FlowModelPtr flow_model = nullptr;
   {
     std::lock_guard<std::mutex> lock(run_mutex_);
@@ -4690,7 +4671,6 @@ void GraphManager::UpdateGraphOption(const uint32_t graph_id,
 }
 
 Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GraphNodePtr graph_node = nullptr;
   GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph failed, graph_id:%u.", graph_id);
   GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
@@ -4797,7 +4777,6 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
 Status GraphManager::RunGraphDistribute(uint32_t graph_id,
                                         const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
                                         std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
   std::lock_guard<std::mutex> lock(run_mutex_);
   GE_CHECK_NOTNULL(executor_);
   GELOGI("[RunGraphDistribute] start to run graph distribute, graph_id = %u, is_train_graph: %d", graph_id,

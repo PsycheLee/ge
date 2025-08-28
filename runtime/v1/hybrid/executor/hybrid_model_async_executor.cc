@@ -106,7 +106,6 @@ Status HybridModelAsyncExecutor::EnqueueData(const shared_ptr<InputDataWrapper> 
 
 Status HybridModelAsyncExecutor::Start(const std::shared_ptr<ModelListener> &listener) {
   GELOGD("HybridModelExecutor::Start IN, has listener = %d", static_cast<int32_t>(listener != nullptr));
-  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
   const std::lock_guard<std::mutex> lk(GetDefaultStreamGuarder().mu);
   if (run_flag_) {
     REPORT_INNER_ERROR("E19999", "Model already started, model_id:%u.", model_id_);

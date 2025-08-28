@@ -450,7 +450,6 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
     GELOGE(MEMALLOC_FAILED, "[Create][Impl] Make shared failed");
     return MEMALLOC_FAILED;
   }
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOpsProtoInit);
   GE_ASSERT_GRAPH_SUCCESS(OpLibRegistry::GetInstance().PreProcessForCustomOp());
   std::string opsproto_path;
   Status ret = PluginManager::GetOpsProtoPath(opsproto_path);
@@ -486,7 +485,6 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
 }
 
 Status GeGenerator::Finalize() {
-  ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
   if (impl_ == nullptr) {
     return SUCCESS;
   }
@@ -502,7 +500,6 @@ Status GeGenerator::Finalize() {
 Status GeGenerator::GenerateOfflineModel(const Graph &graph, const std::string &file_name_prefix,
                                          const std::vector<GeTensor> &inputs,
                                          OfflineModelFormat om_format) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGI("Start to generate offline model.");
   ModelBufferData model;
   return GenerateModel(graph, file_name_prefix, inputs, model, true, om_format);
@@ -510,7 +507,6 @@ Status GeGenerator::GenerateOfflineModel(const Graph &graph, const std::string &
 
 Status GeGenerator::GenerateOnlineModel(const Graph &graph, const std::vector<GeTensor> &inputs,
                                         ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   return GenerateModel(graph, "online", inputs, model, false);
 }
 
@@ -1259,7 +1255,6 @@ Status GeGenerator::ResetTensorDesc(const size_t index, const GeShape &data_shap
 Status GeGenerator::BuildSingleOpModel(OpDescPtr &op_desc, const std::vector<GeTensor> &inputs,
                                        const std::vector<GeTensor> &outputs, const std::string &model_file_name,
                                        int32_t compile_flag) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGI("Start to build single op offline model, input size: %zu, output size: %zu", inputs.size(), outputs.size());
   ModelBufferData model_buff;
   ComputeGraphPtr compute_graph = nullptr;
@@ -1285,7 +1280,6 @@ Status GeGenerator::BuildSingleOpModel(OpDescPtr &op_desc, const std::vector<GeT
 Status GeGenerator::BuildSingleOpModel(OpDescPtr &op_desc, const std::vector<GeTensor> &inputs,
                                        const std::vector<GeTensor> &outputs, OpEngineType engine_type,
                                        ModelBufferData &model_buff) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGI("Start to build single op online, input size: %zu, output size: %zu", inputs.size(), outputs.size());
   ComputeGraphPtr compute_graph = nullptr;
   Status status = BuildSingleOp(op_desc, inputs, outputs, kFileNameSuffix, engine_type, model_buff,
@@ -1297,7 +1291,6 @@ Status GeGenerator::BuildSingleOpModel(OpDescPtr &op_desc, const std::vector<GeT
 Status GeGenerator::BuildSingleOpModel(OpDescPtr &op_desc, const std::vector<GeTensor> &inputs,
                                        const std::vector<GeTensor> &outputs, OpEngineType engine_type,
                                        int32_t compile_flag, ModelBufferData &model_buff) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGI("Start to build single op online, input size: %zu, output size: %zu", inputs.size(), outputs.size());
   ComputeGraphPtr compute_graph = nullptr;
   Status status = BuildSingleOp(op_desc, inputs, outputs, kFileNameSuffix, engine_type, model_buff, compute_graph,
@@ -1310,7 +1303,6 @@ Status GeGenerator::BuildSingleOpModel(OpDescPtr &op_desc, const std::vector<GeT
                                        const std::vector<GeTensor> &outputs, OpEngineType engine_type,
                                        int32_t compile_flag, ModelBufferData &model_buff,
                                        GraphStage graph_stage, ComputeGraphPtr &compute_graph) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGI("Start to build single op online, input size: %zu, output size: %zu", inputs.size(), outputs.size());
   Status status = BuildSingleOp(op_desc, inputs, outputs, kFileNameSuffix, engine_type, model_buff, compute_graph,
                                 false, compile_flag, graph_stage);
@@ -1592,7 +1584,6 @@ Status GeGenerator::Impl::BuildModelWithGraphId(const GraphId &graph_id, const s
     ret = graph_manager_.BuildGraph(graph_id, inputs, flow_model, session_id);
   }
 
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   if (ret != SUCCESS) {
     REPORT_CALL_ERROR("E19999", "build graph failed, graph id:%u, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_BUILD_GRAPH_FAILED, "[Build][Graph] fail, graph id: %u", graph_id);

@@ -4918,7 +4918,6 @@ void DavinciModel::Run() {
     GE_CHK_STATUS(ModelUtils::ResetDevice(run_dev_id));
   });
 
-  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
   while (run_flg_) {
     // Model hasn't truly started running before received data
     const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);

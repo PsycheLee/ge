@@ -84,7 +84,6 @@ using ge::parser::ModelSaver;
 namespace ge {
 graphStatus aclgrphParseTensorFlow(const char *model_file, ge::Graph &graph) {
   PARSER_TIMESTAMP_START(aclgrphParseTensorFlow);
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
   GE_CHECK_NOTNULL(model_file);
   GetParserContext().type = domi::TENSORFLOW;
   // load custom plugin so and proto
@@ -93,7 +92,6 @@ graphStatus aclgrphParseTensorFlow(const char *model_file, ge::Graph &graph) {
   static std::once_flag flag;
   std::call_once(flag, [&init_ret, &acl_graph_parse_util]() {
     std::map<string, string> options;
-    options.insert(std::pair<string, string>(string(ge::FRAMEWORK_TYPE), to_string(domi::TENSORFLOW)));
     init_ret = acl_graph_parse_util.AclParserInitialize(options);
   });
 
@@ -139,11 +137,9 @@ graphStatus aclgrphParseTensorFlow(const char *model_file, ge::Graph &graph) {
 graphStatus aclgrphParseTensorFlow(const char *model_file, const std::map<AscendString, AscendString> &parser_params,
                                    ge::Graph &graph) {
   PARSER_TIMESTAMP_START(aclgrphParseTensorFlow);
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
   GE_CHECK_NOTNULL(model_file);
   GetParserContext().type = domi::TENSORFLOW;
   std::map<string, string> options;
-  options.insert(std::pair<string, string>(string(ge::FRAMEWORK_TYPE), to_string(domi::TENSORFLOW)));
 
   // load custom plugin so and proto
   AclGraphParserUtil acl_graph_parse_util;
@@ -959,7 +955,6 @@ Status TensorFlowModelParser::CheckOpType(const domi::tensorflow::NodeDef *node_
  * @return ge::DataType
  */
 ge::DataType TensorFlowModelParser::ConvertToGeDataType(const uint32_t type) {
-  ErrorManager::GetInstance().GenWorkStreamIdDefault();
 
   ge::DataType data_type = domi::TensorAssign::ConvertTensorflowDataType(type);
   return data_type;
@@ -1238,7 +1233,6 @@ Status TensorFlowModelParser::ExcuteScopeFusionPasses(domi::tensorflow::GraphDef
 }
 
 Status TensorFlowModelParser::ParseFromMemory(const char *data, uint32_t size, ge::ComputeGraphPtr &graph) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
   GE_CHECK_NOTNULL(data);
   GE_CHECK_NOTNULL(graph);
 
@@ -1391,7 +1385,6 @@ Status TensorFlowModelParser::GetFunctionProto(const string &file,
 }
 
 Status TensorFlowModelParser::Parse(const char *file, ge::Graph &graph) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
   GE_CHECK_NOTNULL(file);
   ge::ComputeGraphPtr root_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(root_graph);
@@ -1493,7 +1486,6 @@ Status TensorFlowModelParser::Parse(const char *model_path, ge::ComputeGraphPtr 
 }
 
 Status TensorFlowModelParser::ParseAllGraph(const google::protobuf::Message *proto, ge::ComputeGraphPtr &graph) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
   GE_CHECK_NOTNULL(proto);
   GE_CHECK_NOTNULL(graph);
 
@@ -2273,8 +2265,6 @@ Status TensorFlowWeightsParser::Parse(const char *file, ge::Graph &graph) {
 }
 
 Status TensorFlowModelParser::ParseProto(const google::protobuf::Message *proto, ge::ComputeGraphPtr &graph) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
-  ErrorManager::GetInstance().GenWorkStreamIdDefault();
   PARSER_TIMESTAMP_START(ParseProto);
   GE_CHECK_NOTNULL(proto);
   GE_CHECK_NOTNULL(graph);
@@ -2403,8 +2393,6 @@ Status TensorFlowModelParser::ParseProto(const google::protobuf::Message *proto,
 
 Status TensorFlowModelParser::ParseProtoWithSubgraph(const google::protobuf::Message *root_proto,
                                                      domi::GetGraphCallback callback, ge::ComputeGraphPtr &root_graph) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
-  ErrorManager::GetInstance().GenWorkStreamIdDefault();
   GE_CHECK_NOTNULL(root_proto);
   GE_CHECK_NOTNULL(callback);
   GE_CHECK_NOTNULL(root_graph);
@@ -2550,8 +2538,6 @@ Status TensorFlowModelParser::ParseProtoWithSubgraph(const std::vector<std::stri
                                                      const std::map<std::string, std::string> &const_value_map,
                                                      domi::GetGraphCallbackV2 callback,
                                                      ge::ComputeGraphPtr &root_graph) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
-  ErrorManager::GetInstance().GenWorkStreamIdDefault();
   GE_CHECK_NOTNULL(callback);
   GE_CHECK_NOTNULL(root_graph);
 

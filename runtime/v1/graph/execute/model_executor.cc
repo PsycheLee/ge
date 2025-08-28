@@ -324,7 +324,6 @@ Status ModelExecutor::PushRunArgs(const std::shared_ptr<RunArgs> &args) {
 
 void ModelExecutor::RunThread() {
   SET_THREAD_NAME(pthread_self(), "ge_mdlexecrun");
-  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
   if (mmSetCurrentThreadName("GE_Run") != EN_OK) {
     GELOGW("Set thread name failed.");
   }
@@ -358,7 +357,6 @@ void ModelExecutor::RunThread() {
     Status ret = SUCCESS;
     args->graph_node->UpdateLoadFlag();
     if (!args->graph_node->GetLoadFlag()) {
-      ErrorManager::GetInstance().SetStage(error_message::kModelLoad, error_message::kModelLoad);
       args->graph_node->SetAsync(true);
       ret = ModelLoad(flow_model, args->graph_node);
       if (ret != SUCCESS) {
@@ -369,7 +367,6 @@ void ModelExecutor::RunThread() {
              flow_model->GetModelId());
     }
 
-    ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
     const auto model_id = flow_model->GetModelId();
     // callback should have same life with shared_args
     // input should release when callback is called

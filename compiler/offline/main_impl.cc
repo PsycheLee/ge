@@ -1309,7 +1309,6 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
   std::vector<GeTensor> inputs;
   Status ret = SUCCESS;
   if (FLAGS_framework == domi::MINDSPORE) {
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
     // load model from file
     Model load_model = Model("loadmodel", "version2");
     auto ret1 = load_model.LoadFromFile(FLAGS_model);
@@ -1335,12 +1334,10 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
   } else {
     std::map<std::string, std::string> atc_params;
     SetAtcParams(atc_params, output);
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
     ret = ParseGraph(graph, atc_params, FLAGS_model.c_str(), FLAGS_weight.c_str(),
                      static_cast<domi::FrameworkType>(FLAGS_framework), FLAGS_op_name_map.c_str(), FLAGS_target.c_str(),
                      static_cast<RunMode>(FLAGS_mode), is_dynamic_input);
 
-    ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
     // in ONLY_PRE_CHECK mode, pre-checking report has already saved in ParseGraph
     if (FLAGS_mode == static_cast<int32_t>(RunMode::ONLY_PRE_CHECK)) {
       if (ret != SUCCESS) {
@@ -1499,7 +1496,6 @@ Status GenerateSingleOp(const std::string& json_file_path) {
     return FAILED;
   }
 
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
   std::vector<SingleOpBuildParam> build_params;
   if (SingleOpParser::ParseSingleOpList(json_file_path, build_params) != SUCCESS) {
     DOMI_LOGE("parse single op json file failed");
@@ -1706,7 +1702,6 @@ Status GenerateOmModel() {
     return FAILED;
   }
 
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   if (FLAGS_display_model_info == "1") {
     GELOGI("need to display model info.");
     return ConvertOm(ModelHelper::GetOutputFileName().c_str(), "", false);
@@ -1716,7 +1711,6 @@ Status GenerateOmModel() {
 }
 
 Status ConvertModelToJson() {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   Status ret = GFlagUtils::CheckConverJsonParamFlags();
   GE_CHK_BOOL_EXEC(ret == SUCCESS, return FAILED, "[CheckConver][JsonParamFlags] failed!");
 
@@ -1727,7 +1721,6 @@ Status ConvertModelToJson() {
 }
 
 Status DisplayModelInfo() {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   // No model path passed in
   if (FLAGS_om.empty()) {
     ErrorManager::GetInstance().ATCReportErrMessage("E10004", {"parameter"}, {"om"});
@@ -1756,7 +1749,6 @@ Status DisplayModelInfo() {
 Status ConvertPbtxtToJson();
 
 Status ConvertPbtxtToJson() {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
 
   if (FLAGS_om.empty()) {
     ErrorManager::GetInstance().ATCReportErrMessage("E10004", {"parameter"}, {"om"});
@@ -1808,7 +1800,6 @@ int32_t init() {
     return ret;
   }
 
-  ErrorManager::GetInstance().GenWorkStreamIdDefault();
   return 0;
 }
 
@@ -1897,7 +1888,6 @@ Status UpdateCheckReportPath() {
 }
 
 int32_t main_impl(int32_t argc, char* argv[]) {
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   Status ret = SUCCESS;
   std::cout << "ATC start working now, please wait for a moment." << std::endl;
   // Initialize
@@ -1906,7 +1896,6 @@ int32_t main_impl(int32_t argc, char* argv[]) {
     return 0;
   }
   if ((flag != flgs::GF_SUCCESS) || (init() != 0)) {
-    ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
     return static_cast<int32_t>(CheckRet(-1));
   }
   do {
@@ -1955,7 +1944,6 @@ int32_t main_impl(int32_t argc, char* argv[]) {
 
   // Tbe may print ... whitout Enter when some op compile slow, here atc add "...\n" to display better at last
   std::cout << "..." << std::endl;
-  ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
   return static_cast<int32_t>(CheckRet(ret));
 } /*lint +e530*/
 } // namespace ge

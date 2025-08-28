@@ -350,12 +350,10 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
 }
 
 graphStatus aclgrphBuildInitialize(std::map<std::string, std::string> global_options) {
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   return aclgrphBuildInitializeImpl(global_options);
 }
 
 graphStatus aclgrphBuildInitialize(std::map<AscendString, AscendString> &global_options) {
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   std::map<std::string, std::string> tmp_global_options;
   for (auto &option : global_options) {
     if (option.first.GetString() == nullptr || option.second.GetString() == nullptr) {
@@ -370,7 +368,6 @@ graphStatus aclgrphBuildInitialize(std::map<AscendString, AscendString> &global_
 }
 
 void aclgrphBuildFinalize() {
-  ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
   CustomPassHelper::Instance().Unload();
   if (ge::GELib::GetInstance() != nullptr && ge::GELib::GetInstance()->InitFlag()) {
     (void)ge::GELib::GetInstance()->Finalize();
@@ -1216,7 +1213,6 @@ graphStatus Impl::ConstructIfSubgraphs(const NodePtr &var_node, NodePtr &if_node
 
 graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<std::string, std::string> &build_options,
                               ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclmdlBuildModel process!");
   Impl builder;
   return builder.BuildModel(graph, build_options, model);
@@ -1224,7 +1220,6 @@ graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<std::string
 
 graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<AscendString, AscendString> &build_options,
                               ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclmdlBuildModel process!");
   std::map<std::string, std::string> tmp_build_options;
   for (auto &option : build_options) {
@@ -1302,7 +1297,6 @@ graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_with_options,
 
 graphStatus aclgrphBundleBuildModel(const std::vector<ge::GraphWithOptions> &graph_with_options,
                                     ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclgrphBundleBuildModel process!");
   if (graph_with_options.size() <= 1U) {
     GELOGE(GRAPH_PARAM_INVALID, "graph_with_options size should be larger than 1");
@@ -1501,7 +1495,6 @@ graphStatus aclgrphBundleSaveModelImpl(const std::string &output_file, const Mod
 }
 
 graphStatus aclgrphSaveModel(const std::string &output_file, const ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclmdlSaveModel process!");
   if (model.data.get() == nullptr || model.length == 0) {
     GELOGE(GRAPH_PARAM_INVALID, "[Check][ModelBufferData] model is illegal");
@@ -1511,7 +1504,6 @@ graphStatus aclgrphSaveModel(const std::string &output_file, const ModelBufferDa
 }
 
 graphStatus aclgrphSaveModel(const char_t *output_file, const ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclmdlSaveModel process!");
   if (model.data.get() == nullptr || model.length == 0) {
     GELOGE(GRAPH_PARAM_INVALID, "[Check][ModelBufferData]model is illegal");
@@ -1526,7 +1518,6 @@ graphStatus aclgrphSaveModel(const char_t *output_file, const ModelBufferData &m
 }
 
 graphStatus aclgrphBundleSaveModel(const char_t *output_file, const ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclgrphBundleSaveModel process!");
   if (output_file == nullptr) {
     GELOGE(GRAPH_PARAM_INVALID, "[Check][OutputFile]file is nullptr.");
@@ -1537,7 +1528,6 @@ graphStatus aclgrphBundleSaveModel(const char_t *output_file, const ModelBufferD
 }
 
 graphStatus aclgrphGetIRVersion(int32_t *major_version, int32_t *minor_version, int32_t *patch_version) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclgrphGetIRVersion process!");
   GE_CHECK_NOTNULL(major_version);
   GE_CHECK_NOTNULL(minor_version);
@@ -1549,7 +1539,6 @@ graphStatus aclgrphGetIRVersion(int32_t *major_version, int32_t *minor_version, 
 }
 
 graphStatus aclgrphDumpGraph(const ge::Graph &graph, const char_t *file, const size_t len) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GE_CHECK_NOTNULL(file);
 
   if (len > PATH_MAX || len != strlen(file) || strlen(file) == 0) {
@@ -1684,7 +1673,6 @@ static graphStatus aclgrphGenerateForOp(const OpDescPtr &op_desc, const std::vec
 
 graphStatus aclgrphGenerateForOp(const AscendString &op_type, const std::vector<TensorDesc> &inputs,
                                  const std::vector<TensorDesc> &outputs, Graph &graph) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GE_CHECK_NOTNULL(op_type.GetString());
   const auto op_type_str = std::string(op_type.GetString());
   const auto op_name = op_type_str + "_" + std::to_string(ge::GetCurrentTimestamp());
@@ -1722,7 +1710,6 @@ static std::string AttrTypeToSerialString(aclgrphAttrType attr_type) {
 }
 
 graphStatus aclgrphSetOpAttr(Graph &graph, aclgrphAttrType attr_type, const char_t *cfg_path) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
   if (cfg_path == nullptr) {
