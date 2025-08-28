@@ -282,7 +282,7 @@ void codegen::TilingData::AddApiTilingData(const ge::AscGraph &graph, std::strin
   }
 }
 
-void codegen::TilingData::GetTqueAndTbufId(const ge::AscGraph& graph, std::set<int64_t>& q_ids, std::set<int64_t>& b_ids) const {
+void codegen::TilingData::GetTqueAndTbufId(const ge::AscGraph& graph, std::set<int64_t>& q_ids, std::set<int64_t>& b_ids) {
   for (auto node : graph.GetAllNodes()) {
     for (auto out : node->outputs()) {
       int64_t q_id = out->attr.que.id;
@@ -297,7 +297,7 @@ void codegen::TilingData::GetTqueAndTbufId(const ge::AscGraph& graph, std::set<i
   }
 }
 
-void codegen::TilingData::GetTmpBufName(const ge::AscGraph& graph, std::set<std::string>& tmp_tbuf_names) const {
+void codegen::TilingData::GetTmpBufName(const ge::AscGraph& graph, std::set<std::string>& tmp_tbuf_names) {
   std::unordered_map<int64_t, ge::Expression> max_size;
   for (auto node : graph.GetAllNodes()) {
     std::unordered_map<int64_t, ge::Expression> sum_size;

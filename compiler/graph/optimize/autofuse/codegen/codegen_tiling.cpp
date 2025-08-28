@@ -1,4 +1,5 @@
 #include "codegen_tiling.h"
+#include "codegen_tiling_data.h"
 
 #include <string>
 #include <cstdlib>
@@ -809,8 +810,36 @@ void TilingLib::GenSavePGOSingleAndMultiGroup(const ascir::FusedScheduledResult 
   }
 }
 
+void codegen::TilingLib::GenTqueTbufTmpBufFuncSingleGroup(const std::set<int64_t>& q_ids, const std::set<int64_t>& b_ids, 
+                                               const std::set<std::string>& tmp_tbuf_names, std::stringstream& ss) const {
+  std::string tmp_q_name;
+  std::string tmp_b_name;
+  std::string tmp_t_buf_name;
+  for (const auto& q_id : q_ids) {
+    if (q_id < 0) {
+      continue;
+    }
+    tmp_q_name = "it->q" + std::to_string(q_id) + "_size";
+    ss << "    out_file << sizeof(" << tmp_q_name << ") << \" \" << " << tmp_q_name << " << \";\";" << std::endl;
+  }
+  for (const auto& b_id : b_ids) {
+    if (b_id < 0) {
+      continue;
+    }
+    tmp_b_name = "it->b" + std::to_string(b_id) + "_size";
+    ss << "    out_file << sizeof(" << tmp_b_name << ") << \" \" << " << tmp_b_name << " << \";\";" << std::endl;
+  }
+  for (const auto& tmp_tbuf_name : tmp_tbuf_names) {
+    tmp_t_buf_name = "it->" + tmp_tbuf_name + "_size";
+    ss << "    out_file << sizeof(" << tmp_t_buf_name << ") << \" \" << " << tmp_t_buf_name << " << \";\";" << std::endl;
+  }
+}
+
 void TilingLib::GenSavePGOSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss) const {
   std::unordered_set<std::string> size_var_names;
+  std::set<int64_t> q_ids;
+  std::set<int64_t> b_ids;
+  std::set<std::string> tmp_tbuf_names;
   for (auto graph : schedule_group.impl_graphs) {
     for (auto size : graph.GetAllSizeVar()) {
       if (size->expr.IsConstExpr()) {
@@ -823,6 +852,35 @@ void TilingLib::GenSavePGOSingleGroup(const ascir::ScheduleGroup &schedule_group
         size_var_names.emplace(std::string(size->expr.Str().get()));
       }
     }
+    TilingData::GetTqueAndTbufId(graph, q_ids, b_ids);
+    TilingData::GetTmpBufName(graph, tmp_tbuf_names);
+  }
+  GenTqueTbufTmpBufFuncSingleGroup(q_ids, b_ids, tmp_tbuf_names, ss);
+}
+
+void TilingLib::GenTqueTbufTmpBufFuncMultiGroup(const std::set<int64_t>& q_ids, const std::set<int64_t>& b_ids, 
+                                      const std::set<std::string>& tmp_tbuf_names, const std::string& filed_name,
+                                      std::stringstream& ss) const {
+  std::string tmp_q_name;
+  std::string tmp_b_name;
+  std::string tmp_t_buf_name;
+  for (const auto& q_id : q_ids) {
+    if (q_id < 0) {
+      continue;
+    }
+    tmp_q_name = "it->" + filed_name + ".q" + std::to_string(q_id) + "_size";
+    ss << "    out_file << sizeof(" << tmp_q_name << ") << \" \" << " << tmp_q_name << " << \";\";" << std::endl;
+  }
+  for (const auto& b_id : b_ids) {
+    if (b_id < 0) {
+      continue;
+    }
+    tmp_b_name = "it->" + filed_name + ".b" + std::to_string(b_id) + "_size";
+    ss << "    out_file << sizeof(" << tmp_b_name << ") << \" \" << " << tmp_b_name << " << \";\";" << std::endl;
+  }
+  for (const auto& tmp_tbuf_name : tmp_tbuf_names) {
+    tmp_t_buf_name = "it->" + filed_name + "." + tmp_tbuf_name + "_size";
+    ss << "    out_file << sizeof(" << tmp_t_buf_name << ") << \" \" << " << tmp_t_buf_name << " << \";\";" << std::endl;
   }
 }
 
@@ -831,6 +889,9 @@ void TilingLib::GenSavePGOProcessMultiGroup(uint64_t graph_id, uint64_t result_i
                                             std::stringstream &ss) const {
   const std::string &class_name = "TilingData";
   for (uint64_t i = 0; i < schedule_groups.size(); i++) {
+    std::set<int64_t> q_ids;
+    std::set<int64_t> b_ids;
+    std::set<std::string> tmp_tbuf_names;
     std::string filed_name = "graph" + std::to_string(graph_id) + "_result" + std::to_string(result_id) + "_g" +
                              std::to_string(i) + "_tiling_data";
     std::unordered_set<std::string> size_var_names;
@@ -859,7 +920,10 @@ void TilingLib::GenSavePGOProcessMultiGroup(uint64_t graph_id, uint64_t result_i
           size_var_names.emplace(item_name);
         }
       }
+      TilingData::GetTqueAndTbufId(graph, q_ids, b_ids);
+      TilingData::GetTmpBufName(graph, tmp_tbuf_names);
     }
+    GenTqueTbufTmpBufFuncMultiGroup(q_ids, b_ids, tmp_tbuf_names, filed_name, ss);
   }
   return;
 }
