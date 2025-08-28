@@ -2187,28 +2187,6 @@ static bool IsReduceOp(const ascir::NodeView &node) {
          IsOps<All>(node) || IsOps<Any>(node);
 }
 
-static bool IsLinkToBrdcst(const ascir::NodeView &node) {
-  if (IsOps<Broadcast>(node)) {
-    return true;
-  }
-  if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
-    return false;
-  }
-  for (auto &out : node->outputs()) {
-    if (out == nullptr) {
-      continue;
-    }
-    for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
-      auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-      auto next_node_is_brc_inline = GetBrcInlineIndex(next_node) == peer_input->GetIdx();
-      if (IsOps<Broadcast>(next_node) || next_node_is_brc_inline || IsLinkToBrdcst(next_node)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 static bool IsRemovePadLinkBroadcast(const ascir::NodeView &node) {
   return IsOps<RemovePad>(node) && node->GetInDataNodesSize() == 1UL && IsOps<Broadcast>(node->GetInDataNodes().at(0));
 }

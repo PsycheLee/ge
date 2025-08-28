@@ -16,6 +16,9 @@
 
 #include "exe_time_pass.h"
 #include "base/att_const_values.h"
+#include "common/common_utils.h"
+#include "ascir_ops_utils.h"
+#include "ascir_ops.h"
 
 namespace att {
 namespace {
@@ -80,7 +83,7 @@ void ExeTimePassManager::AddRAxis(const std::string &dim_name, const Expr &repea
 
 void ExeTimePassManager::CheckBroadcast(const NodeInfo &node) {
   const std::string kNodeBroadcast = "Broadcast";
-  if (node.node_type == kNodeBroadcast) {
+  if (node.node_type == kNodeBroadcast || ascgen_utils::IsGeneralizeBrcInlineScene(node.node_ptr)) {
     auto &tensor = node.inputs[0];
     for (size_t i = 0; i < tensor->dim_info.size(); i++) {
       AddBAxis(tensor->dim_info[i]->name, tensor->repeat[i], tensor->stride[i], node);
@@ -111,6 +114,10 @@ void ExeTimePassManager::UpdateBufNode(const std::vector<NodeInfo> &nodes) {
       broadcast_node = true;
     } else if (node.node_type == kLoad) {
       broadcast_node = false;
+      if (ascgen_utils::IsLinkToBrdcst(node.node_ptr)) {
+        GELOGD("insert brc inline node %s", node.name.c_str());
+        brc_buf_node_.insert(node.name);
+      }
     }
   }
   for (const auto &node_name : brc_buf_node_) {

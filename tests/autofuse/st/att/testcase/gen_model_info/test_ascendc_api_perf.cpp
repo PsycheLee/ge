@@ -1252,7 +1252,7 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUbSmallblk) {
   input.dims = {CreateExpr(16), CreateExpr(32)};
   input.repeats = {CreateExpr(16), CreateExpr(32)};
   input.strides = {CreateExpr(32), CreateExpr(1)};
-  input.input_strides = {CreateExpr(32), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(32), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -1262,7 +1262,7 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUbSmallblk) {
   output.dims = {CreateExpr(16), CreateExpr(32)};
   output.repeats = {CreateExpr(16), CreateExpr(32)};
   output.strides = {CreateExpr(32), CreateExpr(1)};
-  output.input_strides = {CreateExpr(32), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(32), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
@@ -1294,7 +1294,7 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
   input.dims = {CreateExpr(50), CreateExpr(1000)};
   input.repeats = {CreateExpr(50), CreateExpr(1000)};
   input.strides = {CreateExpr(1000), CreateExpr(1)};
-  input.input_strides = {CreateExpr(1000), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(1000), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -1304,7 +1304,7 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
   output.dims = {CreateExpr(50), CreateExpr(1000)};
   output.repeats = {CreateExpr(50), CreateExpr(1000)};
   output.strides = {CreateExpr(1000), CreateExpr(1)};
-  output.input_strides = {CreateExpr(1000), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(1000), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
@@ -2998,7 +2998,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
-  input.input_strides = {CreateExpr(128), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -3007,7 +3007,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
-  output.input_strides = {CreateExpr(128), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
@@ -3037,7 +3037,7 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUint8) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
-  input.input_strides = {CreateExpr(128), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::UB;
   input_shapes.push_back(input);
 
@@ -3046,7 +3046,7 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUint8) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
-  output.input_strides = {CreateExpr(128), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::GM;
   output_shapes.push_back(output);
 
@@ -3143,7 +3143,7 @@ TEST_F(TestAscendcApiPerf, TestStoreFloat32) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
-  input.input_strides = {CreateExpr(128), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::UB;
   input_shapes.push_back(input);
 
@@ -3152,7 +3152,7 @@ TEST_F(TestAscendcApiPerf, TestStoreFloat32) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
-  output.input_strides = {CreateExpr(128), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::GM;
   output_shapes.push_back(output);
 
@@ -4774,7 +4774,7 @@ TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
-  input.input_strides = {CreateExpr(128), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(128), CreateExpr(1)};
   input_shapes.push_back(input);
 
   // 构造输出形状
@@ -4783,7 +4783,7 @@ TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
-  output.input_strides = {CreateExpr(128), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(128), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 测试所有可能的硬件位置组合
@@ -4971,7 +4971,7 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     input.dims = {CreateExpr(64), CreateExpr(128)};
     input.repeats = {CreateExpr(64), CreateExpr(128)};
     input.strides = {CreateExpr(128), CreateExpr(1)};
-    input.input_strides = {CreateExpr(128), CreateExpr(1)};
+    input.gm_strides = {CreateExpr(128), CreateExpr(1)};
     input.loc = att::HardwareDef::GM;
     input_shapes.push_back(input);
 
@@ -4982,7 +4982,7 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     output.dims = {CreateExpr(64), CreateExpr(128)};
     output.repeats = {CreateExpr(64), CreateExpr(128)};
     output.strides = {CreateExpr(128), CreateExpr(1)};
-    output.input_strides = {CreateExpr(128), CreateExpr(1)};
+    output.gm_strides = {CreateExpr(128), CreateExpr(1)};
     output.loc = att::HardwareDef::UB;
     output_shapes.push_back(output);
 
@@ -5935,11 +5935,11 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
 
   input_shapes[0].data_type = "float32";
   input_shapes[0].repeats = {z0t_size, z1t_size, CreateExpr(64)};
-  input_shapes[0].input_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
+  input_shapes[0].gm_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
   input_shapes[0].strides = {CreateExpr(64), CreateExpr(4096), CreateExpr(1)};
   output_shapes[0].data_type = "float32";
   output_shapes[0].repeats = {z0t_size, z1t_size, CreateExpr(64)};
-  output_shapes[0].input_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
+  output_shapes[0].gm_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
   output_shapes[0].strides = {CreateExpr(64), CreateExpr(4096), CreateExpr(1)};
   input_shapes[0].data_type_size = 2;
   output_shapes[0].data_type_size = 2;
@@ -5962,7 +5962,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
   auto iter = replace_vars.find(res);
   EXPECT_TRUE(iter != replace_vars.end());
   EXPECT_EQ(Str(iter->second),
-            "TenaryOp(z1t_size < z0t_size, (TenaryOp((256 * z0t_size) < 25000, ((256 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((256 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0t_size))");
+            "TenaryOp(z1t_size < z0t_size, (TenaryOp((256 * z0t_size) < 25000, ((256 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((0.0700000002980232 * Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (256 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0t_size))");
 }
 
 TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
@@ -5977,14 +5977,14 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
   // 连续 {true, false, true, true}
   input_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
                              ge::sym::kSymbolOne};
-  input_shapes[0].input_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
+  input_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
                              ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
                              ge::sym::kSymbolOne};
-  output_shapes[0].input_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
+  output_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
                              ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
@@ -6000,7 +6000,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
   auto tenary_ops = perf_res.tenary_ops; 
   auto ret = ConcursiveReplaceVars(tenary_ops);
   EXPECT_EQ(Str(res.Replace(ret)), 
-            "TenaryOp(34 < (7 * z0z1t_size), (34 * TenaryOp((392 * z0z1t_size * z4t_size) < 25000, ((392 * z0z1t_size * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((392 * z0z1t_size * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818))), (7 * TenaryOp((1904 * z4t_size) < 25000, ((1904 * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((1904 * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0z1t_size))");
+            "TenaryOp(34 < (7 * z0z1t_size), (34 * TenaryOp((392 * z0z1t_size * z4t_size) < 25000, ((392 * z0z1t_size * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((0.490000002086163 * Mod(((7 * z4t_size) + -7), 256) * z0z1t_size) + (392 * z0z1t_size * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818))), (7 * TenaryOp((1904 * z4t_size) < 25000, ((1904 * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((1904 * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0z1t_size))");
 }
 
 TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
@@ -6014,13 +6014,13 @@ TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
   input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   // 连续 {true, false, true, true}
   input_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-  input_shapes[0].input_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  input_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   // 连续 {true, false, true, true}
   output_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-  output_shapes[0].input_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  output_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 

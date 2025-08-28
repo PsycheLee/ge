@@ -1252,7 +1252,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbSmallblk) {
   input.dims = {CreateExpr(16), CreateExpr(32)};
   input.repeats = {CreateExpr(16), CreateExpr(32)};
   input.strides = {CreateExpr(32), CreateExpr(1)};
-  input.input_strides = {CreateExpr(32), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(32), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -1262,7 +1262,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbSmallblk) {
   output.dims = {CreateExpr(16), CreateExpr(32)};
   output.repeats = {CreateExpr(16), CreateExpr(32)};
   output.strides = {CreateExpr(32), CreateExpr(1)};
-  output.input_strides = {CreateExpr(32), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(32), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
@@ -1294,7 +1294,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUb) {
   input.dims = {CreateExpr(50), CreateExpr(1000)};
   input.repeats = {CreateExpr(50), CreateExpr(1000)};
   input.strides = {CreateExpr(1000), CreateExpr(1)};
-  input.input_strides = {CreateExpr(1000), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(1000), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -1304,7 +1304,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUb) {
   output.dims = {CreateExpr(50), CreateExpr(1000)};
   output.repeats = {CreateExpr(50), CreateExpr(1000)};
   output.strides = {CreateExpr(1000), CreateExpr(1)};
-  output.input_strides = {CreateExpr(1000), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(1000), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
@@ -1337,7 +1337,6 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
   input.repeats = {CreateExpr(100), CreateExpr(400)};
   input.strides = {CreateExpr(400), CreateExpr(1)};
   input.gm_strides = {CreateExpr(800), CreateExpr(1)};
-  input.input_strides = {CreateExpr(400), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -1348,7 +1347,6 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
   output.repeats = {CreateExpr(100), CreateExpr(200)};
   output.strides = {CreateExpr(400), CreateExpr(1)};
   output.gm_strides = {CreateExpr(800), CreateExpr(1)};
-  output.input_strides = {CreateExpr(400), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
@@ -1374,15 +1372,14 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
 TEST_F(UTestAscendcApiPerf, TestMoveUbToGmStride) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-
+  dlog_setlevel(0,0,0);
   // 构造输入形状
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.dims = {CreateExpr(10), CreateExpr(20)};
   input.repeats = {CreateExpr(100), CreateExpr(400)};
   input.strides = {CreateExpr(400), CreateExpr(1)};
-  input.gm_strides = {CreateExpr(800), CreateExpr(1)};
-  input.input_strides = {CreateExpr(400), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(400), CreateExpr(1)};
   input.loc = att::HardwareDef::UB;
   input_shapes.push_back(input);
 
@@ -1392,8 +1389,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveUbToGmStride) {
   output.dims = {CreateExpr(10), CreateExpr(20)};
   output.repeats = {CreateExpr(100), CreateExpr(400)};
   output.strides = {CreateExpr(400), CreateExpr(1)};
-  output.gm_strides = {CreateExpr(800), CreateExpr(1)};
-  output.input_strides = {CreateExpr(400), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(400), CreateExpr(1)};
   output.loc = att::HardwareDef::GM;
   output_shapes.push_back(output);
 
@@ -1408,7 +1404,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveUbToGmStride) {
   auto pad = Mul(Mod(CreateExpr(400), att::CreateExpr(256)), att::CreateExpr(0.02));
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(9.96000003814697), Div(CreateExpr(3.78999996185303), blockdim));
-  auto cycles = Add(Add(Div(Mul(CreateExpr(1000 * 40 * 2), CreateExpr(1)), T), CreateExpr(12.09000008821492)), pad);
+  auto cycles = Add(Add(Div(Mul(CreateExpr(1000 * 40 * 2), CreateExpr(1)), T), CreateExpr(9.21000015258792)), pad);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
   auto tenary_ops = perf_res.tenary_ops;
   EXPECT_TRUE(tenary_ops.empty());
@@ -3087,7 +3083,7 @@ TEST_F(UTestAscendcApiPerf, TestLoadApiBFloat16) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
-  input.input_strides = {CreateExpr(128), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -3096,7 +3092,7 @@ TEST_F(UTestAscendcApiPerf, TestLoadApiBFloat16) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
-  output.input_strides = {CreateExpr(128), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
@@ -3126,7 +3122,7 @@ TEST_F(UTestAscendcApiPerf, TestStoreApiUint8) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
-  input.input_strides = {CreateExpr(128), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::UB;
   input_shapes.push_back(input);
 
@@ -3135,7 +3131,7 @@ TEST_F(UTestAscendcApiPerf, TestStoreApiUint8) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
-  output.input_strides = {CreateExpr(128), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::GM;
   output_shapes.push_back(output);
 
@@ -3231,7 +3227,7 @@ TEST_F(UTestAscendcApiPerf, TestStoreFloat32) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
-  input.input_strides = {CreateExpr(128), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::UB;
   input_shapes.push_back(input);
 
@@ -3240,7 +3236,7 @@ TEST_F(UTestAscendcApiPerf, TestStoreFloat32) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
-  output.input_strides = {CreateExpr(128), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::GM;
   output_shapes.push_back(output);
 
@@ -4862,7 +4858,7 @@ TEST_F(UTestAscendcApiPerf, TestCopyDifferentLocations) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
-  input.input_strides = {CreateExpr(128), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(128), CreateExpr(1)};
   input_shapes.push_back(input);
 
   // 构造输出形状
@@ -4871,7 +4867,7 @@ TEST_F(UTestAscendcApiPerf, TestCopyDifferentLocations) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
-  output.input_strides = {CreateExpr(128), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(128), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 测试所有可能的硬件位置组合
@@ -5059,7 +5055,7 @@ TEST_F(UTestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     input.dims = {CreateExpr(64), CreateExpr(128)};
     input.repeats = {CreateExpr(64), CreateExpr(128)};
     input.strides = {CreateExpr(128), CreateExpr(1)};
-    input.input_strides = {CreateExpr(128), CreateExpr(1)};
+    input.gm_strides = {CreateExpr(128), CreateExpr(1)};
     input.loc = att::HardwareDef::GM;
     input_shapes.push_back(input);
 
@@ -5070,7 +5066,7 @@ TEST_F(UTestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     output.dims = {CreateExpr(64), CreateExpr(128)};
     output.repeats = {CreateExpr(64), CreateExpr(128)};
     output.strides = {CreateExpr(128), CreateExpr(1)};
-    output.input_strides = {CreateExpr(128), CreateExpr(1)};
+    output.gm_strides = {CreateExpr(128), CreateExpr(1)};
     output.loc = att::HardwareDef::UB;
     output_shapes.push_back(output);
 
@@ -6020,11 +6016,11 @@ TEST_F(UTestAscendcApiPerf, TestLoadApiForTypev1) {
 
   input_shapes[0].data_type = "float32";
   input_shapes[0].repeats = {z0t_size, z1t_size, CreateExpr(64)};
-  input_shapes[0].input_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
+  input_shapes[0].gm_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
   input_shapes[0].strides = {CreateExpr(64), CreateExpr(4096), CreateExpr(1)};
   output_shapes[0].data_type = "float32";
   output_shapes[0].repeats = {z0t_size, z1t_size, CreateExpr(64)};
-  output_shapes[0].input_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
+  output_shapes[0].gm_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
   output_shapes[0].strides = {CreateExpr(64), CreateExpr(4096), CreateExpr(1)};
   input_shapes[0].data_type_size = 2;
   output_shapes[0].data_type_size = 2;
@@ -6047,7 +6043,7 @@ TEST_F(UTestAscendcApiPerf, TestLoadApiForTypev1) {
   auto iter = replace_vars.find(res);
   EXPECT_TRUE(iter != replace_vars.end());
   EXPECT_EQ(Str(iter->second),
-            "TenaryOp(z1t_size < z0t_size, (TenaryOp((256 * z0t_size) < 25000, ((256 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((256 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0t_size))");
+            "TenaryOp(z1t_size < z0t_size, (TenaryOp((256 * z0t_size) < 25000, ((256 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((0.0700000002980232 * Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (256 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0t_size))");
 }
 
 TEST_F(UTestAscendcApiPerf, TestLoadApiForTypev2) {
@@ -6061,13 +6057,13 @@ TEST_F(UTestAscendcApiPerf, TestLoadApiForTypev2) {
   input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   // 连续 {true, false, true, true}
   input_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7), ge::sym::kSymbolOne};
-  input_shapes[0].input_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
+  input_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
                              ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7), ge::sym::kSymbolOne};
-  output_shapes[0].input_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
+  output_shapes[0].gm_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
                              ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
@@ -6096,12 +6092,12 @@ TEST_F(UTestAscendcApiPerf, TestStoreApiForType) {
   input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   input_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size, ge::sym::kSymbolOne};
-  input_shapes[0].input_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  input_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   output_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size, ge::sym::kSymbolOne};
-  output_shapes[0].input_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  output_shapes[0].gm_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
 
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
@@ -6121,7 +6117,7 @@ TEST_F(UTestAscendcApiPerf, TestStoreApiForType) {
   auto ret = iter->second;
   ret.Replace(replace_vars);
   EXPECT_EQ(ret.GetTenaryOpStr(),
-            "TenaryOp(7 < z0z1t_size, (7 * TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((272 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -512) < 0, TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * z0z1t_size) + 12.0900001525879), ((136.0 * z0z1t_size * z6t_size) + 1.29999995231628)), (((256 - ((512 / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)) * 1.0) + (272 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)))), (TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((1904 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -512) < 0, TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * 7) + 12.0900001525879), ((952.0 * z6t_size) + 1.29999995231628)), (((256 - ((512 / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)) * 1.0) + (1904 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879))) * z0z1t_size))");
+            "TenaryOp(7 < z0z1t_size, (7 * TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((0.0199999995529652 * Mod((33 * z6t_size), 256) * z0z1t_size) + (272 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -512) < 0, TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * z0z1t_size) + 12.0900001525879), ((136.0 * z0z1t_size * z6t_size) + 1.29999995231628)), (((256 - ((512 / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)) * 1.0) + (272 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)))), (TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((1904 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -512) < 0, TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * 7) + 12.0900001525879), ((952.0 * z6t_size) + 1.29999995231628)), (((256 - ((512 / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)) * 1.0) + (1904 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879))) * z0z1t_size))");
 }
 
 // 测试 StoreApi API 边界条件

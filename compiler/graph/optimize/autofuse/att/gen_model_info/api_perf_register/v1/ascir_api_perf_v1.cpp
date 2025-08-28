@@ -144,7 +144,7 @@ ge::Status MergeTensorContinuousDims(const std::string &op_type, const std::stri
   } else {
     UpdateIsContinous(tensor.repeats, tensor.strides, is_continuous);
     if (IsLoadStore(op_type)) {
-      UpdateIsContinous(tensor.repeats, tensor.input_strides, is_continuous);
+      UpdateIsContinous(tensor.repeats, tensor.gm_strides, is_continuous);
     }
     tensor.dims.emplace_back(org_dims[0]);
     UpdateTensorDim(op_type, is_continuous, org_dims, tensor);

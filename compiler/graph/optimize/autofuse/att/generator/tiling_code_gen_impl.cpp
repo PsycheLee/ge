@@ -1435,7 +1435,7 @@ static TilingOption tiling_option_default{};
    for (const auto &pair : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
      const auto &arg_name = BaseTypeUtils::DumpHardware(pair.first);
      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + arg_name + " is %d in " +
-                          model_info.schedule_group_ident.GetItemPrefix() + ".\", Get" + arg_name + "(tiling_data));");
+                          model_info.schedule_group_ident.GetItemPrefix() + ".\", tiling_data.get_" + arg_name + "());");
    }
    for (const auto &var : model_info.container_exprs) {
      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + var.first + " is %u in tiling case " +

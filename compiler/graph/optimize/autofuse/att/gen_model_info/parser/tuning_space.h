@@ -160,11 +160,6 @@ struct Tensor {
       std::string size = (tensor_size.IsValid()) ? Str(tensor_size) : "";
       ss << size << ", ";
     }
-    ss << ", input_stride: {";
-    for (auto &tensor_size : input_stride) {
-      std::string size = (tensor_size.IsValid()) ? Str(tensor_size) : "";
-      ss << size << ", ";
-    }
     ss << "}";
     return ss.str();
   }
@@ -197,7 +192,6 @@ struct Tensor {
   std::vector<Expr> repeat; // tensor向量轴的repeat
   std::vector<Expr> stride; // tensor向量轴的stride
   std::vector<Expr> gm_stride; // global tensor的stride
-  std::vector<Expr> input_stride; // tensor输入端的stride
   std::vector<SubAxis *> ori_dim_info; // tensor 非向量轴且是block inner的轴
   std::vector<Expr> ori_repeat; // ori_dim_info repeat
   std::vector<Expr> ori_stride; // ori_dim_info stride, stride可能是0

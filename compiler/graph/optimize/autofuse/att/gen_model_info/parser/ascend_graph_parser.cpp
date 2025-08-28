@@ -454,7 +454,6 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
     auto vectorized_stride = tensor_attr.vectorized_strides[vec_cur_idx];
     tensor->repeat.emplace_back(axis_repeat);
     tensor->stride.emplace_back(vectorized_stride);
-    tensor->input_stride.emplace_back(axis_stride);
     if (IsLoadNode(tensor) || IsStoreNode(tensor)) {
       tensor->gm_stride.emplace_back(axis_stride);
     }

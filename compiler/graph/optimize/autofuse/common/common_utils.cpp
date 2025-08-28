@@ -46,6 +46,7 @@
 #include "platform_context.h"
 
 using namespace ge::ascir_op;
+using namespace ge::ops;
 namespace ascgen_utils {
 constexpr int WORKSPACE_ALIGN_SIZE = 512;
 constexpr uint32_t BRC_INLINE_INPUTS_SIZE = 2U;
@@ -559,4 +560,25 @@ bool IsUbScalarLoad(const ge::AscNodePtr &node) {
   return (ge::ops::IsOps<ge::ascir_op::Load>(node)) && (node->outputs().size() == 1);
 }
 
+bool IsLinkToBrdcst(const ascir::NodeView &node) {
+  if (IsOps<Broadcast>(node)) {
+    return true;
+  }
+  if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
+    return false;
+  }
+  for (auto &out : node->outputs()) {
+    if (out == nullptr) {
+      continue;
+    }
+    for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
+      auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+      auto next_node_is_brc_inline = GetBrcInlineIndex(next_node) == peer_input->GetIdx();
+      if (IsOps<Broadcast>(next_node) || next_node_is_brc_inline || IsLinkToBrdcst(next_node)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 }  // namespace ascgen_utils

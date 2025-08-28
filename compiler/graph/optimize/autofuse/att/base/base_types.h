@@ -154,7 +154,6 @@ struct TensorShapeInfo {
   std::vector<Expr> repeats;  // tensor的repeat
   std::vector<Expr> strides;  // tensor的stride
   std::vector<Expr> gm_strides;  // tensor的stride
-  std::vector<Expr> input_strides;  // tensor的input_strides
 };
 
 inline std::string Str(const Expr& e) {
