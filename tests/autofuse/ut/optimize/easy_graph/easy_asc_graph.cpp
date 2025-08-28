@@ -47,14 +47,14 @@ void EaseAscGraph::Build() {
   std::reverse(strides.begin(), strides.end());
 
   for (const auto &node : asc_graph_.GetAllNodes()) {
-    if (ScheduleUtils::IsBuffer(node)) {
-      continue;
-    }
     node->attr.sched.axis = axis_ids;
     for (auto &output : node->outputs()) {
+      output->attr.axis = axis_ids;
+      if (ScheduleUtils::IsBuffer(node)) {
+        continue;
+      }
       output->attr.repeats = repeats;
       output->attr.strides = strides;
-      output->attr.axis = axis_ids;
       output->attr.vectorized_axis = axis_ids;
       output->attr.vectorized_strides = strides;
     }

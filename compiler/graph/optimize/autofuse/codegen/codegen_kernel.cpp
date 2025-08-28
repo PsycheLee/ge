@@ -1578,7 +1578,7 @@ Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
                         const std::vector<ascir::AxisId> &node_sched_axis, const ascir::AxisId node_loop_axis,
                         int32_t &distance) {
   if (node_sched_axis.size() == 0 || node_loop_axis == ge::kIdNone) {
-    distance = current_loop.size();
+    distance = -1 * current_loop.size();
     return ge::SUCCESS;
   }
 
@@ -3303,7 +3303,7 @@ Status Kernel::GenerateSubGraphFuncDef(const Loop *root_loop, std::stringstream 
         loop_stack.push(body.loop);
       } else if (body.type == LoopType::CALL) {
         GE_ASSERT_NOTNULL(body.call);
-        GE_ASSERT_SUCCESS(body.call->GenerateFuncDefinition(tpipe, tiler, ss), "gen func definiton failed, api_name:%s",
+        GE_ASSERT_SUCCESS(body.call->GenerateFuncDefinition(tpipe, tiler, ss), "gen func definition failed, api_name:%s",
                           body.call->api_name_.c_str());
       }
     }
@@ -3338,7 +3338,7 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   GE_CHK_STATUS_RET(this->GlobalTensorInit(tmp), "Codegen global tensor init failed");
   ss << tmp;
   ss << std::endl;
-  GE_CHK_STATUS_RET(this->LocalTensorQueBufAlloc(tmp, graph), "Codegen alloc loacl tensor que buf failed");
+  GE_CHK_STATUS_RET(this->LocalTensorQueBufAlloc(tmp, graph), "Codegen alloc local tensor que buf failed");
   ss << tmp;
   GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp), "Codegen root loop Generate failed");
   ss << tmp;

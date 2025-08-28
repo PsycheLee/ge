@@ -32,7 +32,7 @@ void Cluster::AddOutput(Cluster &output) {
   output.inputs_.insert(this);
 }
 
-void Cluster::MergeFrom(Cluster &from) {
+void Cluster::MergeFrom(Cluster &from, bool is_forward) {
   nodes_.insert(nodes_.cend(), from.nodes_.cbegin(), from.nodes_.cend());
   from.inputs_.erase(this);
   from.outputs_.erase(this);
@@ -51,10 +51,15 @@ void Cluster::MergeFrom(Cluster &from) {
   meta_data_.ins_num += from.meta_data_.ins_num;
   meta_data_.max_width = std::max(from.meta_data_.max_width, meta_data_.max_width);
   meta_data_.from_width = from.meta_data_.from_width;
-
-  auto connected_nodes = Cluster::FindConnectedNodes(from, *this);
-  in_nodes_ = Cluster::CalculateMergedInNodes(from, *this, connected_nodes);
-  out_nodes_ = Cluster::CalculateMergedOutNodes(from, *this, connected_nodes);
+  if (is_forward) {
+    auto connected_nodes = Cluster::FindConnectedNodes(from, *this);
+    in_nodes_ = Cluster::CalculateMergedInNodes(from, *this, connected_nodes);
+    out_nodes_ = Cluster::CalculateMergedOutNodes(from, *this, connected_nodes);
+  } else {
+    auto connected_nodes = Cluster::FindConnectedNodes(*this, from);
+    in_nodes_ = Cluster::CalculateMergedInNodes(*this, from, connected_nodes);
+    out_nodes_ = Cluster::CalculateMergedOutNodes(*this, from, connected_nodes);
+  }
 }
 
 void Cluster::RemoveInput(Cluster &input) {

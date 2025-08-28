@@ -21,6 +21,11 @@ struct CallParam {
   std::string offset;
 };
 
+enum class TensorType : int8_t {
+  UB_TENSOR = 0,
+  REG_TENSOR = 1,
+};
+
 class MicroApiTensor : public Variable {
  public:
   virtual ~MicroApiTensor() = default;
@@ -69,12 +74,12 @@ class MicroApiCall {
     return ge::SUCCESS;
   }
 
-  void AddInput(ascir::TensorId id) {
-    inputs_.push_back(id);
+  void AddInput(ascir::TensorId id, TensorType type = TensorType::REG_TENSOR) {
+    inputs_.emplace_back(type, id);
   }
 
-  void AddOutput(ascir::TensorId id) {
-    outputs_.push_back(id);
+  void AddOutput(ascir::TensorId id, TensorType type = TensorType::REG_TENSOR) {
+    outputs_.emplace_back(type, id);
   }
 
   size_t GetInputSize() {
@@ -87,12 +92,12 @@ class MicroApiCall {
 
   // 调用者保证index合法性
   ascir::TensorId GetInputTensorIdByIndex(uint32_t index) {
-    return inputs_[index];
+    return inputs_[index].second;
   }
 
   // 调用者保证index合法性
   ascir::TensorId GetOutputTensorIdByIndex(uint32_t index) {
-    return outputs_[index];
+    return outputs_[index].second;
   }
 
   std::string GetMicroApiName() {
@@ -101,8 +106,8 @@ class MicroApiCall {
 
  protected:
   std::string api_name_;
-  std::vector<ascir::TensorId> inputs_;
-  std::vector<ascir::TensorId> outputs_;
+  std::vector<std::pair<TensorType, ascir::TensorId>> inputs_;
+  std::vector<std::pair<TensorType, ascir::TensorId>> outputs_;
 };
 }  // namespace codegen
 #endif // __AUTOFUSE_MICRO_API_CALL_H__

@@ -41,7 +41,7 @@ struct Cluster {
   static std::unordered_set<ge::AscNodePtr> CalculateMergedOutNodes(
       const Cluster &pre, const Cluster &post, const std::unordered_set<ge::AscNodePtr> &connected_nodes);
 
-  void MergeFrom(Cluster &from);
+  void MergeFrom(Cluster &from, bool is_forward = true);
   void AddInput(Cluster &input);
   void AddOutput(Cluster &output);
   void RemoveInput(Cluster &input);

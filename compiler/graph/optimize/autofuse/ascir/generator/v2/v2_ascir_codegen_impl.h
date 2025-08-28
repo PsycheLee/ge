@@ -17,8 +17,10 @@
 #ifndef __V2_ASCIR_CODEGEN_IMPL__
 #define __V2_ASCIR_CODEGEN_IMPL__
 
+#include <algorithm>
 #include "ascendc_ir.h"
 #include "../../reg_func/defalut_reg_func.h"
+#include "symbolizer/symbolic_utils.h"
 
 namespace ge {
 namespace ascir {
@@ -60,6 +62,9 @@ class ScalarAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Scalar";
+  }
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroApiCall";
   }
 };
 
@@ -143,6 +148,21 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {std::string("broadcast") + std::string("_reg_base.h"), "duplicate.h"};
+  }
+  // 返回api call类的名称
+  virtual std::string GetMicroApiCallName() const {
+    return "MicroScalarBroadcastApiCall";
+  }
+
+  // 返回api的名称
+  virtual std::string GetMicroApiName() const {
+    return "Duplicate";
+  }
+
+  virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
+    AscNodeInputs node_inputs = node.inputs;
+    auto repeats = node_inputs[0].attr.repeats;
+    return std::all_of(repeats.begin(), repeats.end(), [](const Expression &i) { return i == ge::sym::kSymbolOne; });
   }
 };
 

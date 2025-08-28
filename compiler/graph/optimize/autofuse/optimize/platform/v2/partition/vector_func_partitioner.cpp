@@ -22,6 +22,17 @@ namespace {
 const uint32_t kMaxInsNum = 30U;
 const size_t kMaxIONum = 4U;
 const int32_t kMaxBitWidthGap = 2;
+const int64_t kOutLoopAxisId = -1L;
+
+bool IsScalarBrc(const ge::AscNodePtr &node) {
+  if (!optimize::ScheduleUtils::IsBroadcast(node)) {
+    return false;
+  }
+  const auto &vectorized_strides = node->inputs[0].attr.vectorized_strides;
+  return std::all_of(vectorized_strides.begin(), vectorized_strides.end(), [](const ge::Expression &stride) {
+    return ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
+  });
+}
 
 std::unordered_set<size_t> IdentifyZeroStrideVectorAxisIndices(const ascir::ImplGraph &owner_graph) {
   std::vector<bool> is_zero_stride_axis;
@@ -176,11 +187,28 @@ ge::Status ApplyMerge(const ge::AscNodePtr &node, const ge::AxisPtr &merged_axis
 
   return ge::SUCCESS;
 }
+
+void AddAnchorToOrderMap(
+    const ge::OutDataAnchorPtr &peer_out_anchor, const ge::InDataAnchorPtr &in_anchor,
+    std::vector<std::pair<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>>> &anchor_vector) {
+  bool found = false;
+  for (auto &pair : anchor_vector) {
+    if (pair.first == peer_out_anchor) {
+      pair.second.push_back(in_anchor);
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    anchor_vector.emplace_back(peer_out_anchor, std::vector<ge::InDataAnchorPtr>{in_anchor});
+  }
+}
 }  // namespace
 namespace optimize {
 const std::string kNamePrefixLoad = "Load_";
 const std::string kNamePrefixStore = "Store_";
 const std::string kNamePrefixData = "Data_";
+const std::string kNamePrefixScalar = "Scalar_";
 const std::string kNamePrefixOutput = "Output_";
 
 ge::Status VectorFuncPartitioner::Partition() {
@@ -198,7 +226,11 @@ ge::Status VectorFuncPartitioner::Partition() {
   // 1.InitClusters
   GE_ASSERT_SUCCESS(InitClusters(), "Failed to do topological sorting for graph[%s].", impl_graph_.GetName().c_str());
 
-  // 2.TryMergeClusters
+  // 2.Try to merge clusters with priority
+  GE_ASSERT_GRAPH_SUCCESS(MergeByPriority(), "Failed to do priority merge for graph[%s]",
+                          impl_graph_.GetName().c_str());
+
+  // 3.TryMergeClusters
   GE_ASSERT_GRAPH_SUCCESS(MergeClusters(), "Failed to merge clusters for graph[%s]", impl_graph_.GetName().c_str());
 
   // 4.SortClusters
@@ -206,7 +238,6 @@ ge::Status VectorFuncPartitioner::Partition() {
                           impl_graph_.GetName().c_str());
   DebugMergeLog();
 
-  // 5.BuildSubgraphs
   GE_ASSERT_GRAPH_SUCCESS(BuildSubgraphs(), "Failed to build subgraphs for graph[%s].", impl_graph_.GetName().c_str());
 
   GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph_), "Failed to do topological sorting for graph[%s].",
@@ -240,7 +271,9 @@ ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::asci
   for (const auto &input : node->inputs()) {
     auto in_node = std::dynamic_pointer_cast<ge::AscNode>(input->anchor.GetOwnerNode());
     GE_ASSERT_NOTNULL(in_node);
-    cluster->in_nodes_.insert(in_node);
+    if (!ScheduleUtils::IsConstantScalar(in_node.get())) {
+      cluster->in_nodes_.insert(in_node);
+    }
   }
 
   // set bitwidth
@@ -367,6 +400,49 @@ bool VectorFuncPartitioner::CanMergeClusters(const Cluster &from, const Cluster 
   return true;
 }
 
+ge::Status VectorFuncPartitioner::MergeByPriority() {
+  const ge::CycleDetectorSharedPtr cycle_detector = ge::GraphUtils::CreateSharedCycleDetector(root_graph_);
+  GE_ASSERT_NOTNULL(cycle_detector);
+
+  for (const auto &node : impl_graph_.GetAllNodes()) {
+    if (!IsScalarBrc(node)) {
+      continue;
+    }
+    auto brc_cluster = cluster_dict_.GetNodeCluster(node);
+    GE_ASSERT_NOTNULL(brc_cluster);
+    bool merge_output = false;
+    for (const auto &out_node : node->GetOutDataNodes()) {
+      auto out_asc_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
+      GE_ASSERT_NOTNULL(out_asc_node);
+
+      auto out_cluster = cluster_dict_.GetNodeCluster(out_asc_node);
+      GE_ASSERT_NOTNULL(out_cluster);
+      if (!out_cluster->meta_data_.enable_vf) {
+        continue;
+      }
+      std::vector<ge::NodePtr> node_lists{brc_cluster->nodes_.begin(), brc_cluster->nodes_.end()};
+      node_lists.insert(node_lists.end(), out_cluster->nodes_.begin(), out_cluster->nodes_.end());
+      if (cycle_detector->HasDetectedCycle({node_lists})) {
+        GELOGD("There exists cycle between %zu and %zu, will skip to merge.", brc_cluster->Id(), out_cluster->Id());
+        continue;
+      }
+      // Merge To
+      merge_output = true;
+      brc_cluster->MergeFrom(*out_cluster, false);
+      for (const auto &owned_node : out_cluster->Nodes()) {
+        cluster_dict_.SetNodeClusterPair(owned_node, brc_cluster);
+      }
+      GELOGD("Merge cluster from %zu to %zu.", out_cluster->Id(), brc_cluster->Id());
+    }
+    // 单brc节点会退
+    if (!merge_output) {
+      brc_cluster->meta_data_.enable_vf = false;
+    }
+  }
+
+  return ge::SUCCESS;
+}
+
 ge::Status VectorFuncPartitioner::MergeClusters() {
   const ge::CycleDetectorSharedPtr cycle_detector = ge::GraphUtils::CreateSharedCycleDetector(root_graph_);
   GE_ASSERT_NOTNULL(cycle_detector);
@@ -376,9 +452,9 @@ ge::Status VectorFuncPartitioner::MergeClusters() {
     const auto cluster_inputs = cluster->Inputs();
     for (const auto &in_cluster : cluster_inputs) {
       if (CanMergeClusters(*in_cluster, *cluster)) {
-        std::vector<ge::NodePtr> node_lists_{in_cluster->nodes_.begin(), in_cluster->nodes_.end()};
-        node_lists_.insert(node_lists_.end(), cluster->nodes_.begin(), cluster->nodes_.end());
-        if (cycle_detector->HasDetectedCycle({node_lists_})) {
+        std::vector<ge::NodePtr> node_lists{in_cluster->nodes_.begin(), in_cluster->nodes_.end()};
+        node_lists.insert(node_lists.end(), cluster->nodes_.begin(), cluster->nodes_.end());
+        if (cycle_detector->HasDetectedCycle({node_lists})) {
           GELOGD("There exists cycle between %zu and %zu, will skip to merge.", in_cluster->Id(), cluster->Id());
           continue;
         }
@@ -415,13 +491,12 @@ ge::Status VectorFuncPartitioner::SortClustersForBuildSubgraph() {
   return ge::SUCCESS;
 }
 
-ge::Status VectorFuncPartitioner::AddInputDataAnchors(
-    const ge::NodePtr &node,
-    std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> &out_data_to_peer_in_anchors) {
+ge::Status VectorFuncPartitioner::AddInputDataAnchors(const ge::NodePtr &node,
+                                                      InsertOrderMap &out_data_to_peer_in_anchors) {
   const auto &dst_graph = node->GetOwnerComputeGraph();
   for (const auto &in_anchor : node->GetAllInDataAnchors()) {
     GE_ASSERT_NOTNULL(in_anchor);
-    auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+    const auto &peer_out_anchor = in_anchor->GetPeerOutAnchor();
     if (peer_out_anchor == nullptr) {
       continue;
     }
@@ -429,16 +504,15 @@ ge::Status VectorFuncPartitioner::AddInputDataAnchors(
     GE_ASSERT_NOTNULL(in_node);
     const auto &src_graph = in_node->GetOwnerComputeGraph();
     if (src_graph != dst_graph) {
-      out_data_to_peer_in_anchors[peer_out_anchor].push_back(in_anchor);
+      AddAnchorToOrderMap(peer_out_anchor, in_anchor, out_data_to_peer_in_anchors);
     }
   }
 
   return ge::SUCCESS;
 }
 
-ge::Status VectorFuncPartitioner::AddOutputDataAnchors(
-    const ge::NodePtr &node,
-    std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> &out_data_to_peer_in_anchors) {
+ge::Status VectorFuncPartitioner::AddOutputDataAnchors(const ge::NodePtr &node,
+                                                       InsertOrderMap &out_data_to_peer_in_anchors) {
   const auto &src_graph = node->GetOwnerComputeGraph();
   for (const auto &anchor : node->GetAllOutDataAnchors()) {
     GE_ASSERT_NOTNULL(anchor);
@@ -449,7 +523,7 @@ ge::Status VectorFuncPartitioner::AddOutputDataAnchors(
       GE_ASSERT_NOTNULL(peer_out_node);
       const auto &dst_graph = peer_out_node->GetOwnerComputeGraph();
       if (src_graph != dst_graph) {
-        out_data_to_peer_in_anchors[anchor].push_back(peer_in_anchor);
+        AddAnchorToOrderMap(anchor, peer_in_anchor, out_data_to_peer_in_anchors);
       }
     }
   }
@@ -492,6 +566,30 @@ ge::Status VectorFuncPartitioner::InsertDataAndLoadNode(ge::AscGraph &asc_graph,
   return ge::SUCCESS;
 }
 
+ge::Status VectorFuncPartitioner::InsertScalarNode(ge::AscGraph &asc_graph, const ge::OutDataAnchorPtr &out_anchor,
+                                                   const std::vector<ge::InDataAnchorPtr> &in_anchors,
+                                                   int64_t parent_in_index) {
+  auto pre_node = std::dynamic_pointer_cast<ge::AscNode>(out_anchor->GetOwnerNode());
+  GE_ASSERT_NOTNULL(pre_node);
+
+  std::string scalar_name = kNamePrefixScalar + pre_node->GetName();
+  ge::ascir_op::Scalar scalar(scalar_name.c_str());
+  auto scalar_node = asc_graph.AddNode(scalar);
+  GE_ASSERT_NOTNULL(scalar_node);
+  scalar.attr = pre_node->attr;
+  auto ir_attr = scalar.attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  GE_ASSERT_NOTNULL(ir_attr);
+  GE_ASSERT_SUCCESS(ir_attr->SetIndex(parent_in_index));
+  scalar_node->outputs[0].attr = pre_node->outputs[0].attr;
+  GELOGD("Set Scalar [%s] attr from node [%s] out_anchor:[%d].", scalar_name.c_str(), pre_node->GetName().c_str(),
+         out_anchor->GetIdx());
+  for (const auto &in_anchor : in_anchors) {
+    GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(out_anchor, in_anchor));
+    GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(scalar_node->GetOutDataAnchor(0), in_anchor));
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status VectorFuncPartitioner::InsertStoreAndOutputNode(ge::AscGraph &asc_graph, ge::AscNode &pre_node,
                                                            size_t out_anchor_index, int64_t parent_out_index) {
   std::string store_name = kNamePrefixStore + pre_node.GetName() + std::to_string(parent_out_index);
@@ -527,8 +625,8 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
                                                 ge::ascir_op::VectorFunc &vf_op) {
   auto vf_ge_graph = ge::AscGraphUtils::GetComputeGraph(vf_graph);
   GE_ASSERT_NOTNULL(vf_ge_graph);
-  std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> load_to_peer_in_anchors;
-  std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> store_to_peed_in_anchors;
+  InsertOrderMap load_to_peer_in_anchors;
+  InsertOrderMap store_to_peed_in_anchors;
   // move node to subgraph
   for (const auto &node : cluster->Nodes()) {
     GE_ASSERT_NOTNULL(node);
@@ -554,7 +652,13 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
   size_t parent_in_idx = 0UL;
   for (auto &iter : load_to_peer_in_anchors) {
     auto out_anchor = iter.first;
-    GE_ASSERT_SUCCESS(InsertDataAndLoadNode(vf_graph, out_anchor, iter.second, parent_in_idx));
+    auto pre_node = out_anchor->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(pre_node);
+    if (ScheduleUtils::IsConstantScalar(pre_node)) {
+      GE_ASSERT_SUCCESS(InsertScalarNode(vf_graph, out_anchor, iter.second, parent_in_idx));
+    } else {
+      GE_ASSERT_SUCCESS(InsertDataAndLoadNode(vf_graph, out_anchor, iter.second, parent_in_idx));
+    }
     ops.push_back(ge::OpDescUtils::CreateOperatorFromNode(out_anchor->GetOwnerNode()));
     ge::AscOpOutput op_out(&ops[parent_in_idx], out_anchor->GetIdx());
     outputs.push_back(std::move(op_out));
@@ -652,6 +756,10 @@ ge::Status VectorFuncPartitioner::SetSubGraphAttrs(ge::AscGraph &vf_graph) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
+    // set vectorized axis as sched axis
+    GE_ASSERT_TRUE(!node->outputs().empty());
+    node->attr.sched.axis = node->outputs[0].attr.vectorized_axis;
+
     ge::Position pos = ge::Position::kPositionVecCalc;
     if (ScheduleUtils::IsLoad(node)) {
       pos = ge::Position::kPositionVecIn;
@@ -659,37 +767,46 @@ ge::Status VectorFuncPartitioner::SetSubGraphAttrs(ge::AscGraph &vf_graph) {
       pos = ge::Position::kPositionVecOut;
     }
 
-    bool set_shed{false};
+    const bool is_scalar_brc = IsScalarBrc(node);
     for (const auto &tensor : node->outputs()) {
-      // sched axis
-      if (!set_shed) {
-        node->attr.sched.axis = tensor->attr.vectorized_axis;
-        set_shed = true;
-      }
       tensor->attr.mem.tensor_id = tensor_id++;
       tensor->attr.mem.position = pos;
+
       auto &strides = tensor->attr.vectorized_strides;
       auto &axes = tensor->attr.vectorized_axis;
-      // set loop axis
-      node->attr.sched.loop_axis = *axes.begin();
-      bool all_zero_stride = std::all_of(strides.rbegin(), strides.rend(), [](const ge::Expression &stride) {
-        return ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
-      });
-      if (all_zero_stride) {
-        node->attr.sched.loop_axis = -1;
+      GE_ASSERT_TRUE(!axes.empty(), " vectorized axis of [%s] should not be empty.", node->GetNamePtr());
+      int64_t loop_axis = kOutLoopAxisId;
+      if (is_scalar_brc) {
+        // scalar brc在循环外，stride全设置成0
+        strides.assign(strides.size(), ge::sym::kSymbolZero);
+        node->attr.sched.loop_axis = loop_axis;
         continue;
       }
 
-      auto iter = std::find_if(strides.rbegin(), strides.rend(), [](const ge::Expression &stride) {
-        return ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+      bool all_zero = std::all_of(strides.rbegin(), strides.rend(), [](const ge::Expression &s) {
+        return ge::SymbolicUtils::StaticCheckEq(s, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
       });
-      if (iter != strides.rend()) {
-        size_t reverse_offset = std::distance(strides.rbegin(), iter);
-        size_t forward_index = strides.size() - 1 - reverse_offset;
-        if (forward_index < axes.size()) {
-          node->attr.sched.loop_axis = axes[forward_index];
-        }
+      if (all_zero) {
+        node->attr.sched.loop_axis = loop_axis;
+        continue;
       }
+
+      auto iter = std::find_if(strides.rbegin(), strides.rend(), [](const ge::Expression &s) {
+        return ge::SymbolicUtils::StaticCheckEq(s, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+      });
+      if (iter == strides.rend()) {
+        node->attr.sched.loop_axis = loop_axis;
+        continue;
+      }
+
+      size_t idx = strides.size() - 1 - std::distance(strides.rbegin(), iter);
+      if (idx < axes.size()) {
+        loop_axis = axes[idx];
+      } else {
+        loop_axis = axes[0];
+      }
+
+      node->attr.sched.loop_axis = loop_axis;
     }
   }
 
@@ -697,6 +814,10 @@ ge::Status VectorFuncPartitioner::SetSubGraphAttrs(ge::AscGraph &vf_graph) {
 }
 
 ge::Status VectorFuncPartitioner::ModifySubgraphAttrs(ge::AscGraph &vf_graph) {
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(vf_graph);
+  GE_ASSERT_NOTNULL(compute_graph);
+  GE_ASSERT_GRAPH_SUCCESS(compute_graph->TopologicalSorting(), "TopologicalSorting failed, graph:[%s].",
+                          compute_graph->GetName().c_str());
   // step1 remove all zero stride axis
   GE_ASSERT_SUCCESS(RemoveAllZeroStrideVectorizedAxis(vf_graph), "Failed to remove all zero stride vectorized axis");
   // step2 merge_axis
@@ -705,6 +826,9 @@ ge::Status VectorFuncPartitioner::ModifySubgraphAttrs(ge::AscGraph &vf_graph) {
   // step3 set loop_axis && tensor id tensor attr include position && alloc type
   GE_ASSERT_SUCCESS(SetSubGraphAttrs(vf_graph), "Failed to set tensor attr.");
 
+  // step4 topologic sorting by loop
+  GE_ASSERT_SUCCESS(TopologicalSortingForVfGraph(vf_graph), "Failed to do topological sorting for subgraph[%s].",
+                    vf_graph.GetName().c_str());
   return ge::SUCCESS;
 }
 
@@ -723,8 +847,6 @@ ge::Status VectorFuncPartitioner::BuildSubgraphs() {
     // 2. build subgraph
     GE_ASSERT_SUCCESS(impl_graph_.AddSubGraph(vf_graph));
     GE_ASSERT_SUCCESS(BuildSubgraph(cluster, vf_graph, vf_op));
-    GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(vf_graph), "Failed to do topological sorting for subgraph[%s].",
-                      vf_graph.GetName().c_str());
     // step 3. set graph attr
     GE_ASSERT_SUCCESS(ModifySubgraphAttrs(vf_graph));
     sub_graphs_.push_back(vf_graph);
@@ -736,6 +858,30 @@ ge::Status VectorFuncPartitioner::BuildSubgraphs() {
     auto graph_attr = ge::AscGraphUtils::GetComputeGraph(sub_graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
     graph_attr->axis = all_axis;
   }
+  return ge::SUCCESS;
+}
+
+ge::Status VectorFuncPartitioner::TopologicalSortingForVfGraph(ge::AscGraph &graph) {
+  std::unordered_set<ge::Node *> outer_loop_sequences;
+  for (const auto &node : graph.GetAllNodes()) {
+    if ((!ge::ops::IsOps<ge::ascir_op::Output>(node)) && (node->attr.sched.loop_axis == kOutLoopAxisId)) {
+      outer_loop_sequences.emplace(node.get());
+    }
+  }
+  const auto func = [&outer_loop_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
+    bool is_node1_in_outer_seq = outer_loop_sequences.find(node1.get()) != outer_loop_sequences.end();
+    bool is_node2_in_outer_seq = outer_loop_sequences.find(node2.get()) != outer_loop_sequences.end();
+    if (is_node1_in_outer_seq && !is_node2_in_outer_seq) {
+      return true;
+    } else {
+      return node1->GetOpDescBarePtr()->GetId() < node2->GetOpDescBarePtr()->GetId();
+    }
+  };
+
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  GE_ASSERT_NOTNULL(compute_graph);
+  compute_graph->TopologicalSorting(func);
+
   return ge::SUCCESS;
 }
 }  // namespace optimize

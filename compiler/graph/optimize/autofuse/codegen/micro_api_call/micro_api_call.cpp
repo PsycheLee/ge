@@ -32,6 +32,9 @@ namespace codegen {
     GE_ASSERT_TRUE(!this->tensors_.empty(), "Micro api tensor map is empty.");
     stringstream ss;
     for (const auto &[tensor_id, m_api_tensor] : this->tensors_) {
+      if (m_api_tensor.is_constant_) {
+        continue;
+      }
       ss << m_api_tensor.Define() << std::endl;
     }
     result = ss.str();
@@ -62,7 +65,7 @@ namespace codegen {
         size_(this->name + "_size"),
         actual_size_(this->name + "_actual_size"),
         const_value_(scalar_value),
-        is_constant_(scalar_value.empty()) {}
+        is_constant_(!scalar_value.empty()) {}
 
 // 生成micro api的调用
   Status MicroApiCall::Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
@@ -70,10 +73,10 @@ namespace codegen {
     stringstream ss;
     ss << "AscendC::MicroAPI::" << this->api_name_ << "(";
     for (auto out_arg : this->outputs_) {
-      ss << *(tensor_mng.GetTensor(out_arg)) << ", ";
+      ss << *(tensor_mng.GetTensor(out_arg.second)) << ", ";
     }
     for (auto in_arg : this->inputs_) {
-      ss << *(tensor_mng.GetTensor(in_arg)) << ", ";
+      ss << *(tensor_mng.GetTensor(in_arg.second)) << ", ";
     }
     ss << param.p_reg << ");" << endl;
     result = ss.str();

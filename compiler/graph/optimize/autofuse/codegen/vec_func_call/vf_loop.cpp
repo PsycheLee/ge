@@ -79,13 +79,13 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
     auto call = CreateMicroApiCallObject(node);
     GE_ASSERT_NOTNULL(call, "Create api call object failed, ascir type:%s", node->GetTypePtr());
     GE_CHK_STATUS_RET(call->Init(node), "ApiCall Init failed, ascir type:%s", node->GetTypePtr());
-    if (!IsOps<Data>(node) && !IsOps<Output>(node)) {
+    if (!IsOps<Data>(node) && !IsOps<Output>(node) && !IsOps<Scalar>(node)) {
       current_loop->AddCall(call);
     }
 
     for (auto in : node->inputs()) {
       if (in == nullptr) {
-        call->AddInput(ge::kIdNone);
+        call->AddInput(ge::kIdNone, TensorType::UB_TENSOR);
         continue;
       }
 
@@ -96,18 +96,18 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
           node->GetNamePtr(), in->attr.mem.tensor_id);
       // Load和Store api需要使用UB
       // tensor信息，所以这里需要保存vf_node上的tensor_id，在LoadApiCall中通过Tpipe获取对应Tensor.
-      if (IsOps<Load>(node)) {
+      auto data_node = std::dynamic_pointer_cast<ge::AscNode>(in->anchor.GetOwnerNode());
+      GE_CHK_BOOL_RET_STATUS(data_node != nullptr, ge::FAILED, "Codegen node[%s] data_node is nullptr",
+                             node->GetNamePtr());
+      if (IsOps<Data>(data_node) || IsOps<Scalar>(data_node)) {
         int64_t index;
-        auto data_node = std::dynamic_pointer_cast<ge::AscNode>(node->inputs[0].anchor.GetOwnerNode());
-        GE_CHK_BOOL_RET_STATUS(data_node != nullptr, ge::FAILED, "Codegen node[%s] data_node is nullptr",
-                               node->GetNamePtr());
         GE_CHK_BOOL_RET_STATUS(data_node->attr.ir_attr != nullptr, ge::FAILED,
                                "Codegen node[%s] data_node->attr.ir_attr is nullptr", node->GetNamePtr());
         GE_CHK_GRAPH_STATUS_RET(data_node->attr.ir_attr->GetAttrValue("index", index),
                                 "Get Data index failed, node:%s, index:%ld", data_node->GetNamePtr(), index);
-        call->AddInput(vf_node->inputs[index].attr.mem.tensor_id);
+        call->AddInput(vf_node->inputs[index].attr.mem.tensor_id, TensorType::UB_TENSOR);
       } else {
-        call->AddInput(in->attr.mem.tensor_id);
+        call->AddInput(in->attr.mem.tensor_id); // 默认为REG_TENSOR
       }
     }
 
@@ -117,19 +117,19 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
 
     for (auto out : node->outputs()) {
       tensor_calls.insert({out->attr.mem.tensor_id, call});
-      if (IsOps<Store>(node)) {
+      auto peer_input = out->anchor.GetPeerInDataAnchors().at(0);
+      auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+      GE_CHK_BOOL_RET_STATUS(output_node != nullptr, ge::FAILED, "Codegen node[%s] output_node is nullptr",
+                             node->GetNamePtr());
+      if (IsOps<Output>(output_node)) {
         int64_t index;
-        auto peer_input = node->outputs[0].anchor.GetPeerInDataAnchors().at(0);
-        auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-        GE_CHK_BOOL_RET_STATUS(output_node != nullptr, ge::FAILED, "Codegen node[%s] output_node is nullptr",
-                               node->GetNamePtr());
         GE_CHK_BOOL_RET_STATUS(output_node->attr.ir_attr != nullptr, ge::FAILED,
                                "Codegen node[%s] output_node->attr.ir_attr is nullptr", node->GetNamePtr());
         GE_CHK_GRAPH_STATUS_RET(output_node->attr.ir_attr->GetAttrValue("index", index),
                                 "Get Output index failed, node:%s, index:%ld", output_node->GetNamePtr(), index);
-        call->AddOutput(vf_node->outputs[index].attr.mem.tensor_id);
+        call->AddOutput(vf_node->outputs[index].attr.mem.tensor_id, TensorType::UB_TENSOR);
       } else {
-        call->AddOutput(out->attr.mem.tensor_id);
+        call->AddOutput(out->attr.mem.tensor_id); // 默认为REG_TENSOR
       }
     }
   }
@@ -202,7 +202,7 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
     if (body.type_ == LoopType::LOOP) {
       GE_CHK_STATUS_RET(body.loop_->GenerateLoop(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss), "Generate loop for body failed");
     } else if (body.type_ == LoopType::CALL) {
-      std::string preg_name = (depth < 0) ? "preg_main" : "preg_" + std::to_string(depth);
+      std::string preg_name = current_axis.empty() ? "preg_main" : "preg_" + std::to_string(depth);
       if (body.call_->GetMicroApiName() == "Load") {
         std::stringstream offset_expr;
         offset_expr << "0";

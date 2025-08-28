@@ -59,6 +59,7 @@ REG_ASC_IR(Scalar)
                               DT_FLOAT16, DT_FLOAT})
     .StartNode()
     .Attr<std::string>("value")
+    .Attr<int64_t>("index")
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<AscIrAttSub>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::ScalarAscIrCodegenImpl>(),
                             {{"T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64,

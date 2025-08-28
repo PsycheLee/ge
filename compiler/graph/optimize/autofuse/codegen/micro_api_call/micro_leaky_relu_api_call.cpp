@@ -19,11 +19,11 @@ Status MicroLeakyReluApiCall::Generate(const codegen::TensorManager &tensor_mng,
   std::string x_dtype;
   ss << "AscendC::MicroAPI::" << this->api_name_ << "(";
   for (auto out_arg : this->outputs_) {
-    ss << *(tensor_mng.GetTensor(out_arg)) << ", ";
+    ss << *(tensor_mng.GetTensor(out_arg.second)) << ", ";
   }
   for (auto in_arg : this->inputs_) {
-    GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_mng.GetTensor(in_arg)->dtype_, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(tensor_mng.GetTensor(in_arg)->dtype_));
-    ss << *(tensor_mng.GetTensor(in_arg)) << ", ";
+    GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_mng.GetTensor(in_arg.second)->dtype_, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(tensor_mng.GetTensor(in_arg.second)->dtype_));
+    ss << *(tensor_mng.GetTensor(in_arg.second)) << ", ";
   }
   ss << "(" << x_dtype << ")" << std::to_string(this->negative_slope_) << ", ";
   ss << param.p_reg << ");" << std::endl;

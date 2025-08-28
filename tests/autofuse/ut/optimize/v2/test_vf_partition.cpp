@@ -168,6 +168,133 @@ TEST_F(VfPartition, brc_abs) {
   }
 }
 
+TEST_F(VfPartition, brc_only_revert) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(10);
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  *scalar0.y.repeats = {ge::sym::kSymbolOne, ge::sym::kSymbolOne};
+  *scalar0.y.strides = {ge::sym::kSymbolZero, ge::sym::kSymbolZero};
+  scalar0.ir_attr.SetValue("888");
+  scalar0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.x = scalar0.y;
+  brc.attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  brc.attr.sched.axis = {z0.id};
+  brc.y.dtype = ge::DT_FLOAT;
+  *brc.y.axis = {z0.id};
+  *brc.y.repeats = {s0};
+  *brc.y.strides = {One};
+  *brc.y.vectorized_axis = {z0.id};
+
+  ge::ascir_op::Store store("store");
+  store.x = brc.y;
+  store.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store.attr.sched.axis = {z0.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id};
+  *store.y.repeats = {s0};
+  *store.y.strides = {One};
+  *store.y.vectorized_axis = {z0.id};
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  std::vector<ge::AscGraph> sub_graphs;
+  graph.GetAllSubGraphs(sub_graphs);
+  EXPECT_TRUE(sub_graphs.empty());
+}
+
+TEST_F(VfPartition, brc_with_cycle) {
+  ge::AscGraph graph("brc_abs");
+  auto s0 = ge::Symbol(10);
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  *scalar0.y.repeats = {ge::sym::kSymbolOne, ge::sym::kSymbolOne};
+  *scalar0.y.strides = {ge::sym::kSymbolZero, ge::sym::kSymbolZero};
+  scalar0.ir_attr.SetValue("888");
+  scalar0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.x = scalar0.y;
+  brc.attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  brc.attr.sched.axis = {z0.id};
+  brc.y.dtype = ge::DT_FLOAT;
+  *brc.y.axis = {z0.id};
+  *brc.y.repeats = {s0};
+  *brc.y.strides = {One};
+  *brc.y.vectorized_axis = {z0.id};
+
+  ge::ascir_op::RemovePad remove_pad("remove_pad");
+  remove_pad.x = brc.y;
+  remove_pad.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  remove_pad.attr.sched.axis = {z0.id};
+  remove_pad.y.dtype = ge::DT_FLOAT;
+  *remove_pad.y.axis = {z0.id};
+  *remove_pad.y.repeats = {s0};
+  *remove_pad.y.strides = {One};
+  *remove_pad.y.vectorized_axis = {z0.id};
+
+  ge::ascir_op::Add add("add");
+  add.x1 = brc.y;
+  add.x2 = remove_pad.y;
+  add.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  add.attr.sched.axis = {z0.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.axis = {z0.id};
+  *add.y.repeats = {s0};
+  *add.y.strides = {One};
+  *add.y.vectorized_axis = {z0.id};
+
+  ge::ascir_op::Store store("store");
+  store.x = add.y;
+  store.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store.attr.sched.axis = {z0.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id};
+  *store.y.repeats = {s0};
+  *store.y.strides = {One};
+  *store.y.vectorized_axis = {z0.id};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = brc.y;
+  abs.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs.attr.sched.axis = {z0.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id};
+  *abs.y.repeats = {s0};
+  *abs.y.strides = {One};
+  *abs.y.vectorized_axis = {z0.id};
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = abs.y;
+  store0.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store0.attr.sched.axis = {z0.id};
+  store0.y.dtype = ge::DT_FLOAT;
+  *store0.y.axis = {z0.id};
+  *store0.y.repeats = {s0};
+  *store0.y.strides = {One};
+  *store0.y.vectorized_axis = {z0.id};
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  std::vector<ge::AscGraph> sub_graphs;
+  graph.GetAllSubGraphs(sub_graphs);
+  EXPECT_EQ(sub_graphs.size(), 2UL);
+  ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
+
+  auto brc_in_root = graph.FindNode("brc");
+  ASSERT_EQ(brc_in_root, nullptr);
+  auto remove_pad_in_root = graph.FindNode("remove_pad");
+  ASSERT_NE(remove_pad_in_root, nullptr);
+}
+
 TEST_F(VfPartition, add_more_than_30) {
   ge::AscGraph graph("brc_abs");
   auto s0 = ge::Symbol(10);
@@ -843,5 +970,65 @@ TEST_F(VfPartition, skip_for_aab_ara) {
       EXPECT_TRUE(asc_graphs.empty());
     }
   }
+}
+
+TEST_F(VfPartition, test_scalar_brc) {
+  ge::AscGraph graph("brc_abs");
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load.y;
+  abs.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  *scalar0.y.repeats = {ge::sym::kSymbolOne, ge::sym::kSymbolOne};
+  *scalar0.y.strides = {ge::sym::kSymbolZero, ge::sym::kSymbolZero};
+  scalar0.ir_attr.SetValue("888");
+
+  ge::ascir_op::Broadcast brc0("brc0");
+  brc0.x = scalar0.y;
+  brc0.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = brc0.y;
+  abs1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = abs.y;
+  add0.x2 = brc0.y;
+  add0.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Add add1("add1");
+  add1.x1 = add0.y;
+  add1.x2 = abs1.y;
+  add1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store("store");
+  store.x = add1.y;
+  store.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Output out("out");
+  out.x = store.y;
+  out.ir_attr.SetIndex(0);
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(32), ge::Symbol(16)});
+  eg.Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  ASSERT_EQ(sub_graphs.size(), 1UL);
+  auto brc_in_root = graph.FindNode("brc0");
+  ASSERT_EQ(brc_in_root, nullptr);
 }
 }  // namespace optimize

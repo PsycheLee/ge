@@ -18,18 +18,19 @@
 #include "ascir_register.h"
 
 namespace optimize {
-// who need to partition subgraphs
 class VectorFuncPartitioner {
  public:
   explicit VectorFuncPartitioner(ge::AscGraph &impl_graph) : impl_graph_(impl_graph) {};
   ge::Status Partition();
 
  private:
+  using InsertOrderMap = std::vector<std::pair<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>>>;
   void DebugMergeLog() const;
   bool CheckSupported();
   ge::Status InitClusters();
   static ge::Status InitClusterAttr(const std::unique_ptr<ge::ascir::AscIrCodegen> &codegen_impl,
                                     const ge::AscNodePtr &node, ClusterPtr &cluster);
+  ge::Status MergeByPriority();
   ge::Status MergeClusters();
   static bool CanMergeClusters(const Cluster &from, const Cluster &to);
   ge::Status SortClustersForBuildSubgraph();
@@ -40,16 +41,16 @@ class VectorFuncPartitioner {
   ge::Status BuildSubgraph(const ClusterPtr &cluster, ge::AscGraph &vf_graph, ge::ascir_op::VectorFunc &vf_op);
   static ge::Status InsertDataAndLoadNode(ge::AscGraph &asc_graph, const ge::OutDataAnchorPtr &out_anchor,
                                           const std::vector<ge::InDataAnchorPtr> &in_anchors, int64_t parent_in_index);
+  static ge::Status InsertScalarNode(ge::AscGraph &asc_graph, const ge::OutDataAnchorPtr &out_anchor,
+                                     const std::vector<ge::InDataAnchorPtr> &in_anchors, int64_t parent_in_index);
   static ge::Status InsertStoreAndOutputNode(ge::AscGraph &asc_graph, ge::AscNode &pre_node, size_t out_anchor_index,
                                              int64_t parent_out_index);
 
-  static ge::Status AddInputDataAnchors(
-      const ge::NodePtr &node,
-      std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> &out_data_to_peer_in_anchors);
+  static ge::Status TopologicalSortingForVfGraph(ge::AscGraph &graph);
 
-  static ge::Status AddOutputDataAnchors(
-      const ge::NodePtr &node,
-      std::map<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>> &out_data_to_peer_in_anchors);
+  static ge::Status AddInputDataAnchors(const ge::NodePtr &node, InsertOrderMap &out_data_to_peer_in_anchors);
+
+  static ge::Status AddOutputDataAnchors(const ge::NodePtr &node, InsertOrderMap &out_data_to_peer_in_anchors);
 
   ge::AscGraph &impl_graph_;
   ge::ComputeGraphPtr root_graph_;

@@ -75,6 +75,10 @@ class ScheduleUtils {
            ge::ops::IsOps<ge::ascir_op::Output>(node);
   }
 
+  static bool IsConstantScalar(const ge::Node *const node) {
+    return ge::ops::IsOps<ge::ascir_op::Scalar>(node) || ge::ops::IsOps<ge::ascir_op::IndexExpr>(node);
+  }
+
   static bool IsRemovePad(const ge::NodePtr &node) {
     return ge::ops::IsOps<ge::ascir_op::RemovePad>(node);
   }

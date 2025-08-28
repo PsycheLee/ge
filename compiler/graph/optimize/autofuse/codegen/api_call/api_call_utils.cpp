@@ -291,6 +291,28 @@ void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiL
   }
 }
 
+static bool ShouldIgnoreZeroAxis(const std::vector<Tensor> &inputs, int64_t cur_index) {
+  return std::all_of(inputs.begin(), inputs.end(), [cur_index](const Tensor &input) {
+    int64_t idx = cur_index - 1;
+    if (idx < 0 || idx >= static_cast<int64_t>(input.vectorized_strides.size())) {
+      return false;
+    }
+    const auto &stride = input.vectorized_strides[idx];
+    return (ge::SymbolicUtils::StaticCheckEq(stride, One) == ge::TriBool::kTrue) ||
+           (ge::SymbolicUtils::StaticCheckEq(stride, Zero) == ge::TriBool::kTrue);
+  });
+}
+
+static bool IsInputStrideAllZero(const std::vector<Tensor> &inputs, int64_t cur_index) {
+  return std::all_of(inputs.begin(), inputs.end(), [cur_index](const Tensor &input) {
+    if (cur_index < 0 || cur_index >= static_cast<int64_t>(input.vectorized_strides.size())) {
+      return false;
+    }
+    const auto &stride = input.vectorized_strides[cur_index];
+    return ge::SymbolicUtils::StaticCheckEq(stride, Zero) == ge::TriBool::kTrue;
+  });
+}
+
 bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
                                        VectorizedAixsLoopMergeStatus &merge_info, const TPipe &tpipe) {
   VectorizedAixsLoopStatus axis_info;
@@ -306,11 +328,8 @@ bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const 
   int64_t vec_cur_idx = inputs[0].vectorized_axis.size() - 1;
   bool has_non_zero_axis = false;
   while (vec_cur_idx >= 0) {
-    bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 ||
-        ge::SymbolicUtils::StaticCheckEq(inputs[0].vectorized_strides[vec_cur_idx - 1], One) == ge::TriBool::kTrue ||
-        ge::SymbolicUtils::StaticCheckEq(inputs[0].vectorized_strides[vec_cur_idx - 1], Zero) == ge::TriBool::kTrue;
-    if (ge::SymbolicUtils::StaticCheckEq(inputs[0].vectorized_strides[vec_cur_idx], Zero) == ge::TriBool::kTrue &&
-        ignore_zero_axis) {
+    bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 || ShouldIgnoreZeroAxis(inputs, vec_cur_idx);
+    if (ignore_zero_axis && IsInputStrideAllZero(inputs, vec_cur_idx)) {
       vec_cur_idx--;
       continue;
     }

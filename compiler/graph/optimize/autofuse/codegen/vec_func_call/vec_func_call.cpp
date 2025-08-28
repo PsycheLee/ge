@@ -29,6 +29,18 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
+namespace {
+void ConvertScalar(const std::vector<std::reference_wrapper<const Tensor>> &origin_tensors,
+                   std::vector<Tensor> &dst_tensors) {
+  for (auto origin_tensor : origin_tensors) {
+    const auto& tensor = origin_tensor.get();
+    if (tensor.IsConstScalar()) {
+      dst_tensors.push_back(tensor);
+    }
+  }
+}
+}
+
 Status VfCall::ParseAttr(const ascir::NodeView &node) {
   vf_call_name_ = "VFCall" + node->GetName();
   ge::AscGraph sub_graph("sub_graph");
@@ -90,11 +102,14 @@ static void ConvertTensors(const std::vector<std::reference_wrapper<const Tensor
                            std::vector<Tensor> &dst_tensors) {
   for (size_t i = 0; i < origin_tensors.size(); i++) {
     auto tensor = origin_tensors[i].get();
-    dst_tensors.push_back(tensor);
+    if(!tensor.IsConstScalar()) {
+      dst_tensors.push_back(tensor);
+    }
   }
 }
 
 static void CreateTensorAddr(const std::vector<Tensor> &tensors, const std::vector<std::string> &ub_offsets,
+                             const std::vector<Tensor> &tensors_scalar,
                              std::stringstream &ss) {
   size_t count = ub_offsets.size();
   string dtype_name;
@@ -103,7 +118,9 @@ static void CreateTensorAddr(const std::vector<Tensor> &tensors, const std::vect
     std::string ub_offset = count == 0 ? "0" : ub_offsets[i];
     ss << "(__local_mem__ " << dtype_name << " *)" << tensors[i] << "[" << ub_offset << "].GetPhyAddr(), ";
   }
-  return;
+  for(const auto& scalar : tensors_scalar) {
+    ss << scalar << ", ";
+  }
 }
 
 static void CreateSingleStridesParamsInfo(const Tensor &tensor, const std::vector<ascir::SizeExpr> &strides,
@@ -169,7 +186,8 @@ static void CreateDimAndStrideParmas(const TPipe &tpipe, const VectorizedAixsLoo
   ParamPostProcess(ss);
 }
 
-static void CreateVFCallDimAndStrideParmas(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+static void CreateVFCallDimAndStrideParmas(const std::vector<Tensor> &inputs, const std::vector<Tensor> &inputs_scalar,
+                                           const std::vector<Tensor> &outputs,
                                            const VectorizedAixsLoopMergeStatus &merge_info, std::stringstream &ss) {
   string dtype_name;
   for (size_t i = 0; i < outputs.size(); i++) {
@@ -180,6 +198,11 @@ static void CreateVFCallDimAndStrideParmas(const std::vector<Tensor> &inputs, co
   for (size_t i = 0; i < inputs.size(); i++) {
     Tensor::DtypeName(inputs[i].dtype, dtype_name);
     ss << "__local_mem__ " << dtype_name << " *" << inputs[i] << "_addr" << ", ";
+  }
+
+  for (const auto &in_scalar : inputs_scalar) {
+    Tensor::DtypeName(in_scalar.dtype, dtype_name);
+    ss << dtype_name << " " << in_scalar << ", ";
   }
 
   size_t dim_size = merge_info.merge_repeats_str.size();
@@ -216,18 +239,18 @@ static void GetOuterForOffset(const TPipe &tpipe, const std::vector<std::vector<
 
 static void CreateVFCall(const TPipe &tpipe, const std::string &vf_call_name, const std::vector<Tensor> &inputs,
                          const std::vector<Tensor> &outputs, const std::vector<std::string> &input_ub_offsets,
-                         const std::vector<std::string> &output_ub_offsets,
+                         const std::vector<std::string> &output_ub_offsets, const std::vector<Tensor> &tensors_scalar,
                          const VectorizedAixsLoopMergeStatus &merge_info, std::stringstream &ss) {
   ss << vf_call_name << "(";
-  CreateTensorAddr(outputs, output_ub_offsets, ss);
-  CreateTensorAddr(inputs, input_ub_offsets, ss);
+  CreateTensorAddr(outputs, output_ub_offsets, {}, ss);
+  CreateTensorAddr(inputs, input_ub_offsets, tensors_scalar, ss);
   CreateDimAndStrideParmas(tpipe, merge_info, ss);
   ss << ");" << std::endl;
 }
 
 static void CreateOuterForVFCall(const TPipe &tpipe, const std::string &vf_call_name, const std::vector<Tensor> &inputs,
-                                 const std::vector<Tensor> &outputs, const VectorizedAixsLoopMergeStatus &merge_info,
-                                 std::stringstream &ss) {
+                                 const std::vector<Tensor> &outputs, const std::vector<Tensor> &tensors_scalar,
+                                 const VectorizedAixsLoopMergeStatus &merge_info, std::stringstream &ss) {
   std::vector<std::string> repeats(merge_info.merge_repeats_str.begin(),
                                    merge_info.merge_repeats_str.end() - kVFMaxLoop);
   std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
@@ -239,17 +262,18 @@ static void CreateOuterForVFCall(const TPipe &tpipe, const std::string &vf_call_
   GetOuterForOffset(tpipe, inputs_strides, inputs_ub_offsets);
   GetOuterForOffset(tpipe, outputs_strides, outputs_ub_offsets);
   std::stringstream ss1;
-  CreateVFCall(tpipe, vf_call_name, inputs, outputs, inputs_ub_offsets, outputs_ub_offsets, merge_info, ss1);
+  CreateVFCall(tpipe, vf_call_name, inputs, outputs, inputs_ub_offsets, outputs_ub_offsets, tensors_scalar, merge_info, ss1);
   CreateComputeNodeOuterFor(repeats, ss1, ss, 0);
 }
 
 static void GetVFCallSignature(const TPipe &tpipe, const std::vector<Tensor> &inputs,
+                               const std::vector<Tensor> &inputs_scalar,
                                const std::vector<Tensor> &outputs, const std::string &vf_call_name,
                                std::stringstream &ss) {
   VectorizedAixsLoopMergeStatus merge_info;
   (void)GenerateVectorizedAixsMergeStatus(inputs, outputs, merge_info, tpipe);
   ss << "\ninline __aicore__ void " << vf_call_name << "(";
-  CreateVFCallDimAndStrideParmas(inputs, outputs, merge_info, ss);
+  CreateVFCallDimAndStrideParmas(inputs, inputs_scalar, outputs, merge_info, ss);
   ss << ")" << std::endl;
 }
 
@@ -280,9 +304,11 @@ Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, st
   }
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
+  std::vector<Tensor> scalar_inputs;
   ConvertTensors(input_tensors, ub_inputs);
+  ConvertScalar(input_tensors, scalar_inputs);
   ConvertTensors(output_tensors, ub_outputs);
-  GetVFCallSignature(tpipe, ub_inputs, ub_outputs, vf_call_name_, ss);
+  GetVFCallSignature(tpipe, ub_inputs, scalar_inputs, ub_outputs, vf_call_name_, ss);
   VectorizedAixsLoopMergeStatus merge_info;
   (void)GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
 
@@ -343,7 +369,9 @@ Status VfCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
   VectorizedAixsLoopMergeStatus merge_info;
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
+  std::vector<Tensor> tensors_scalar;
   ConvertTensors(inputs, ub_inputs);
+  ConvertScalar(inputs, tensors_scalar);
   ConvertTensors(outputs, ub_outputs);
   bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
   GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
@@ -353,9 +381,10 @@ Status VfCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
   if (loop_num <= kVFMaxLoop) {
     std::vector<std::string> inputs_ub_offsets = {};
     std::vector<std::string> outputs_ub_offsets = {};
-    CreateVFCall(tpipe, vf_call_name_, ub_inputs, ub_outputs, inputs_ub_offsets, outputs_ub_offsets, merge_info, ss);
+    CreateVFCall(tpipe, vf_call_name_, ub_inputs, ub_outputs, inputs_ub_offsets, outputs_ub_offsets, tensors_scalar,
+                 merge_info, ss);
   } else {
-    CreateOuterForVFCall(tpipe, vf_call_name_, ub_inputs, ub_outputs, merge_info, ss);
+    CreateOuterForVFCall(tpipe, vf_call_name_, ub_inputs, ub_outputs, tensors_scalar, merge_info, ss);
   }
   result = ss.str();
   return ge::SUCCESS;

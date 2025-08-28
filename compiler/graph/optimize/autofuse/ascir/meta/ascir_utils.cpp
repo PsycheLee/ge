@@ -468,11 +468,6 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
 
 void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t graph_id, const bool verbose,
                      bool dump_onnx) {
-  if (dump_onnx) {
-    const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-    DumpComputeGraph(compute_graph, suffix, true);
-  }
-
   static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
   std::stringstream ss;
   ss << prefix.str();
@@ -484,6 +479,12 @@ void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t gr
     f_stream << dump_asc_graph << std::endl;
     f_stream.close();
   }
+
+  if (dump_onnx) {
+    const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+    DumpComputeGraph(compute_graph, suffix, true);
+  }
+
   ++kDumpGraphIndex;
 }
 

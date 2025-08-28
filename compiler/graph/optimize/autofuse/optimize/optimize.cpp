@@ -796,7 +796,7 @@ Status Optimizer::LoadOpSeqAdjust(const ge::AscGraph &impl_graph) {
 }
 
 Status Optimizer::Optimize(ge::AscGraph &hint_graph, FusedScheduledResult &fused_scheduled_result) {
-  ascir::utils::DumpGraph(hint_graph, "BeforeOptimize");
+  ascir::utils::DumpGraph(hint_graph, "AutoFuseBeforeOptimize");
   fused_scheduled_result.node_idx_to_scheduled_results.resize(1UL);
   GE_ASSERT_SUCCESS(OptimizeForHintGraph(hint_graph, fused_scheduled_result.node_idx_to_scheduled_results[0UL]),
                     "Failed to optimize for graph:[%s].", hint_graph.GetName().c_str());
@@ -811,7 +811,7 @@ Status Optimizer::Optimize(ge::AscGraph &hint_graph, FusedScheduledResult &fused
   GELOGI("AllocBufQue end");
   TryEnableGroupParallel(fused_scheduled_result);
   ExecSeqAdvancedOfLoad(fused_scheduled_result);
-  ascir::utils::DumpScheduleResult(fused_scheduled_result, "AfterOptimize");
+  ascir::utils::DumpScheduleResult(fused_scheduled_result, "AutoFuseAfterOptimize");
   return ge::SUCCESS;
 }
 
