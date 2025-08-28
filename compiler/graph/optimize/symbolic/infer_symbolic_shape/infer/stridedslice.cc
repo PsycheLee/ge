@@ -16,7 +16,7 @@
 #include "graph/compute_graph.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "register/op_impl_registry.h"
-#include "op_impl_register_v2_impl.h"
+#include "base/registry/op_impl_register_v2_impl.h"
 
 namespace ge {
 namespace {

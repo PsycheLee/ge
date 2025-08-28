@@ -18,6 +18,10 @@
 #include "common/global_variables/diagnose_switch.h"
 #include "macro_utils/dt_public_scope.h"
 
+#undef  PROF_MODEL_EXECUTE_MASK
+#undef  PROF_OP_DETAIL_MASK
+#undef  PROF_MODEL_LOAD_MASK
+
 constexpr uint64_t PROF_TRAINING_TRACE = 0x00000040ULL;
 constexpr uint64_t PROF_MODEL_EXECUTE_MASK        = 0x0000001000000ULL;
 constexpr uint64_t PROF_OP_DETAIL_MASK            = 0x0000080000000ULL;
