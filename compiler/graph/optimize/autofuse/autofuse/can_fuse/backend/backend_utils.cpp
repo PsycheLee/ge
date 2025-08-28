@@ -677,7 +677,11 @@ Status BackendUtils::BackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, Ten
   GE_ASSERT_NOTNULL(output_desc);
   auto output_attr = output_desc->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(output_attr);
-  output_attr->strides = temp_data_attr.strides;
+  for (size_t i = 0U; i < temp_data_attr.strides.size(); i++) {
+    if (output_attr->strides[i] != Symbol(0)) {
+      output_attr->strides[i] = temp_data_attr.strides[i];
+    }
+  }
   GELOGD("after change stride, output_attr attr axis:%s repeats:%s strides:%s.",
          AutofuseUtils::VectorToStr(output_attr->axis).c_str(),
          AutofuseUtils::VectorToStr(output_attr->repeats).c_str(),
