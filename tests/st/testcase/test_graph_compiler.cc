@@ -143,6 +143,9 @@ class MockGraphOptimizer {
       *op_desc->MutableOutputDesc(0) = *op_desc->GetInputDescPtr(0);
       return GRAPH_SUCCESS;
     };
+    auto cast_infer_fun = [](Operator &op) -> graphStatus {
+      return GRAPH_SUCCESS;
+    };
     auto ge_env = GeRunningEnvFaker();
     auto fake_aicore_memset_optimizer = MakeShared<FakeAicoreMemSetOptimizer>();
     ge_env.Reset()
@@ -158,7 +161,7 @@ class MockGraphOptimizer {
         .Install(FakeEngine("DNN_HCCL").KernelInfoStore("DNN_VM_HCCL_OP_STORE"))
         .Install(FakeOp(RELU).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(CONV2D).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
-        .Install(FakeOp(CAST).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
+        .Install(FakeOp(CAST).InfoStoreAndBuilder(kAIcoreEngine).InferShape(cast_infer_fun))
         .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
         .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
         .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
@@ -6038,7 +6041,7 @@ TEST_F(GraphCompilerTest, test_build_with_atomic_node_no_merge) {
     auto cast = OP_CFG(CAST)
         .InCnt(2)
         .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
+        .TensorDesc(FORMAT_ND, DT_INT64, {16});
 
     auto net_output = OP_CFG(NETOUTPUT)
         .InCnt(1)
@@ -6058,6 +6061,12 @@ TEST_F(GraphCompilerTest, test_build_with_atomic_node_no_merge) {
   };
   auto graph = ToGeGraph(ge_graph);
   auto graph1 = ToComputeGraph(ge_graph);
+  auto cast_node = graph1->FindNode("cast");
+  auto output_desc = cast_node->GetOpDesc()->GetOutputDesc(0);
+  output_desc.SetDataType(DT_INT64);
+  output_desc.SetOriginDataType(DT_INT64);
+  cast_node->GetOpDesc()->UpdateOutputDesc(0, output_desc);
+
   map<AscendString, AscendString> options;
   Session session(options);
   session.AddGraph(1, graph, options);
