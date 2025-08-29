@@ -2050,6 +2050,7 @@ Status TbeInfoAssembler::AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &
   SetExtraParams(*op, tbe_op_info);
   SetHashedExtraParams(*op, tbe_op_info);
   SetSingleOpScene(node, tbe_op_info);
+  SetCustCoreNum(*op, tbe_op_info);
   SetOpImplSwitch(op, tbe_op_info);
   return SUCCESS;
 }

@@ -323,6 +323,8 @@ Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph
   auto sub_nodes = sub_graph->GetAllNodes();
   FE_LOGI("Start DoSubKernelCompile, sub node size[%zu]", sub_nodes.size());
   std::unordered_map<ge::OpDescPtr, std::vector<int64_t>> stored_workspaces;
+  std::unordered_map<ge::OpDescPtr, std::vector<int32_t>> stored_tvm_workspaces_types;
+  std::vector<int32_t> tvm_workspace_types;
   for (auto &sub_node : sub_nodes) {
     ge::OpDescPtr sub_op_desc = sub_node->GetOpDesc();
     if (IsHcclOp(sub_node)) {
@@ -344,6 +346,9 @@ Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph
     std::vector<int64_t> workspace = sub_op_desc->GetWorkspaceBytes();
     // store op workspace(after CalcOpParam)
     stored_workspaces.emplace(sub_op_desc, workspace);
+    tvm_workspace_types.clear();
+    ge::AttrUtils::GetListInt(sub_op_desc, ge::TVM_ATTR_NAME_WORKSPACE_TYPE, tvm_workspace_types);
+    stored_tvm_workspaces_types.emplace(sub_op_desc, tvm_workspace_types);
     compile_info.fusion_nodes_map.emplace(ScopeAllocator::Instance().AllocateNegScopeId(), sub_node_tmp);
   }
   FE_LOGI("Start to DoSubKernelCompile, sub nodes size is %zu", sub_nodes.size());
@@ -375,6 +380,9 @@ Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph
     // inaccurate because it is not calculated by CalcOpParam.
     if (stored_workspaces.count(op_desc_ptr) > 0) {
       op_desc_ptr->SetWorkspaceBytes(stored_workspaces[op_desc_ptr]);
+    }
+    if(stored_tvm_workspaces_types.count(op_desc_ptr) > 0) {
+        ge::AttrUtils::SetListInt(op_desc_ptr, ge::TVM_ATTR_NAME_WORKSPACE_TYPE, stored_tvm_workspaces_types[op_desc_ptr]);
     }
   }
   return SUCCESS;
@@ -554,10 +562,6 @@ Status SuperkernelTaskBuilder::GenerateSubKernelTask(const ge::ComputeGraphPtr &
 Status SuperkernelTaskBuilder::GenerateSuperKernelTask(const ge::Node &node,
   ge::RunContext &context, std::vector<domi::TaskDef> &tasks) {
   std::string soc_version = PlatformUtils::Instance().GetShortSocVersion();
-  if (soc_version != "Ascend910_93") {
-    FE_LOGE("The current soc version [%s] does not support the superkernel.", soc_version.c_str());
-    return FAILED;
-  }
   GEEVENT("[FE] Begin to compile and gentask for superkernel node[%s, %s].", node.GetNamePtr(), node.GetTypePtr());
   FE_LOGI("Node[%s, %s] begin generate superkernel task for parentnode in soc version[%s].",
           node.GetNamePtr(), node.GetTypePtr(), soc_version.c_str());

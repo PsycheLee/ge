@@ -1084,6 +1084,7 @@ Status TbeJsonFileParse::ParseAndSetTilingInfo() {
   }
   run_info->SetTilingKey(tiling_info.tiling_key);
   run_info->SetBlockDim(tiling_info.block_dim);
+  run_info->SetAicpuBlockDim(tiling_info.aicpu_block_dim);
   run_info->SetClearAtomic(tiling_info.clear_atomic);
   run_info->SetWorkspaces(tiling_info.tvm_workspace_sizes);
   run_info->SetTilingCond(tiling_info.tiling_cond);
@@ -1096,10 +1097,11 @@ Status TbeJsonFileParse::ParseAndSetTilingInfo() {
   op_desc_->SetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, run_info);
   (void)ge::AttrUtils::SetStr(op_desc_, kAttrTilingDataStr, run_info->GetAllTilingData().str());
   (void)ge::AttrUtils::SetInt(op_desc_, ge::TVM_ATTR_NAME_BLOCKDIM, run_info->GetBlockDim());
+  (void)ge::AttrUtils::SetInt(op_desc_, kAicpuBlockDim, run_info->GetAicpuBlockDim());
   (void)ge::AttrUtils::SetInt(op_desc_, kAttrScheduleMode, run_info->GetScheduleMode());
   (void)ge::AttrUtils::SetInt(op_desc_, kLocalMemorySize, run_info->GetLocalMemorySize());
-  FE_LOGD("Set attr block dim[%u] and schedule mode[%u] for op[%s, %s].",
-          run_info->GetBlockDim(), run_info->GetScheduleMode(),
+  FE_LOGD("Set attr block dim[%u], aicpu blockdim[%u] and schedule mode[%u] for op[%s, %s].",
+          run_info->GetBlockDim(), run_info->GetAicpuBlockDim(), run_info->GetScheduleMode(),
           op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
   FE_LOGI("Node [%s, %s] set tiling info success.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
   return SUCCESS;

@@ -519,9 +519,14 @@ Status TbeJsonFileParseImpl::ParseRunInfo(OpTilingInfo &run_info, bool &has_run_
   }
   has_run_info = true;
   // mc2 static compile json has attr tilingData
+  run_info.aicpu_block_dim = 0;
   try {
     if (ParseJsonAttr(j_runinfo.value(), true, "block_dim", run_info.block_dim, run_info.block_dim) != SUCCESS) {
       FE_LOGE("parse block_dim failed.");
+      return FAILED;
+    }
+    if (ParseJsonAttr(j_runinfo.value(), false, "aicpu_block_dim", run_info.aicpu_block_dim, run_info.aicpu_block_dim) != SUCCESS) {
+      FE_LOGE("parse aicpu_block_dim failed.");
       return FAILED;
     }
     std::vector<int64_t> tvm_workspace_types;

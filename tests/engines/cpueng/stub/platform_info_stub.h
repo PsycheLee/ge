@@ -13,7 +13,7 @@
 #include <map>
 #include <string>
 #include "external/platform/platform_info_def.h"
-#include "external/platform/platform_infos_def.h"
+#include "platform/platform_infos_def.h"
 
 #ifdef __clang__
 #pragma clang diagnostic push

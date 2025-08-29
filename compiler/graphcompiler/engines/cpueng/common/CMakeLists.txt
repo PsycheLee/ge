@@ -73,6 +73,7 @@ target_link_libraries(aicpu_engine_common PRIVATE
     register
 #    graph_base
     platform
+    platform_headers
     ascend_protobuf
     aicore_utils
     mmpa

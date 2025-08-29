@@ -13,7 +13,7 @@
 #include "common/aicpu_ops_kernel_info_store/aicpu_ops_kernel_info_store.h"
 #include "common/aicpu_graph_optimizer/aicpu_graph_optimizer.h"
 #include "common/aicpu_ops_kernel_builder/aicpu_ops_kernel_builder.h"
-#include "external/platform/platform_info.h"
+#include "platform/platform_info.h"
 #include "tf_kernel_builder/tf_kernel_builder.h"
 
 using fe::PlatformInfoManager;

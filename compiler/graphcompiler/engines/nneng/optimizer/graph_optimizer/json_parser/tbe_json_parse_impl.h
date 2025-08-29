@@ -67,6 +67,7 @@ struct OpTilingInfo {
   int schedule_mode = 0;
   int local_memory_size = 0;
   int block_dim = 0;
+  int aicpu_block_dim = 0;
   bool clear_atomic = false;
   std::string tiling_data_str;
   std::vector<int64_t> tvm_workspace_sizes;
