@@ -61,7 +61,7 @@ Status VfCall::ParseSubGraph(const ascir::NodeView &vf_node, const ascir::ImplGr
   uint32_t max_dtype_size = 0;
   for (auto node : sub_graph.GetAllNodes()) {
     // subgraph上的Load api直接使用Tpipe上保存的UB tensor, 因此vf子图上Data节点的输出Tensor不必保存在tensor manager中.
-    if (IsOps<Output>(node) || IsOps<Data>(node)) {
+    if (IsOps<Output>(node) || IsOps<Data>(node) || IsOps<Scalar>(node)) {
       continue;
     }
 
