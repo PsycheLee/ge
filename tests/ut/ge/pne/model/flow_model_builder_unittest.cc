@@ -1613,19 +1613,6 @@ TEST_F(FlowModelBuilderTest, SetDefaultHcclOption) {
   GetThreadLocalContext().SetGraphOption(graph_options_bak);
 }
 
-TEST_F(FlowModelBuilderTest, UpdateOptionsIfLoadWithQ) {
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  auto graph_options_bak = GetThreadLocalContext().GetAllGraphOptions();
-  graph_options_bak[OPTION_GRAPH_IO_MEM_ALLOC_MODE] = "ByGE";
-  GetThreadLocalContext().SetGraphOption(graph_options_bak);
-  FlowModelBuilder builder;
-  builder.UpdateOptionsIfLoadWithQ();
-
-  auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  ASSERT_EQ(graph_options.count(OPTION_GRAPH_IO_MEM_ALLOC_MODE), 0UL);
-  RuntimeStub::Reset();
-}
-
 TEST_F(FlowModelBuilderTest, MergeFlowModel) {
   auto graph = MakeShared<ComputeGraph>("dumb");
   auto root_flow_model = MakeShared<FlowModel>(graph);

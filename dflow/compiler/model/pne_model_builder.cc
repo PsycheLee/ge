@@ -10,7 +10,6 @@
 #include "dflow/compiler/model/pne_model_builder.h"
 #include "common/model/model_relation.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/manager/util/rt_context_util.h"
 
 namespace ge {
 namespace {
@@ -32,10 +31,6 @@ PneModelBuilder::~PneModelBuilder() {
   }
 }
 
-void PneModelBuilder::SetIsFuzzStage(const bool is_fuzz_stage) {
-  is_fuzz_stage_ = is_fuzz_stage;
-}
-
 void PneModelBuilder::SetIsEnginePartitioned(bool is_engine_partitioned) {
   is_engine_partitioned_ = is_engine_partitioned;
 }
@@ -48,11 +43,7 @@ Status PneModelBuilder::BuildModel(const std::vector<GeTensor> &inputs, PneModel
   GE_CHECK_NOTNULL(pne_graph_);
   GE_CHK_STATUS_RET_NOLOG(PreBuildModel());
   GE_CHK_STATUS_RET_NOLOG(OptimizeGraph(inputs));
-  if (is_fuzz_stage_) {
-    return SUCCESS;
-  }
   GE_CHK_STATUS_RET_NOLOG(BuildGraph(pne_model));
-  RtContextUtil::GetInstance().DestroyRtContexts(pne_graph_->GetSessionID(), pne_graph_->GetGraphID());
   GELOGI("[Build][PneModel] successfully, graph = %s, engine = %s",
          pne_graph_->GetName().c_str(),
          engine_name_.c_str());

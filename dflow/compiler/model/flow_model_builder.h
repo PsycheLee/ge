@@ -65,9 +65,8 @@ class FlowModelBuilder {
   Status BuildModel(const GraphNodePtr &graph_node,
                     const std::vector<GeTensor> &input_tensors,
                     FlowModelPtr &flow_model);
-  bool IsFlowGraph() const;
+
   Status SetDefaultHcclOptions() const;
-  void UpdateOptionsIfLoadWithQ() const;
 
  private:
   struct CacheParam {
@@ -93,7 +92,6 @@ class FlowModelBuilder {
                              const std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
                              const std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
                              FlowModel &flow_model);
-  static bool IsFuzzStage(const ComputeGraphPtr &root_graph);
   static void AssignDefaultEngine(const ComputeGraphPtr &compute_graph);
   static void UpdateThreadLocalOptions(const std::string &pne_id);
   static void ClearThreadLocalOptions(const std::string &pne_id);
@@ -181,8 +179,7 @@ class FlowModelBuilder {
   Status FindInvokesAndGetSubDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
                                           std::map<std::string, DataFlowGraphParam> &deploy_infos) const;
   static Status CheckInvokedDataFlowDepth(uint32_t depth);
-  bool is_flow_graph_ = false;
-  bool is_fuzz_stage_ = false;
+
   bool enable_heterogeneous_ = false;
   GraphPrepare *graph_prepare_ = nullptr;
   std::map<std::string, ProcessNodeEnginePtr> process_node_engines_;

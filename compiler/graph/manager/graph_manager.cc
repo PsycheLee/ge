@@ -1114,7 +1114,6 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
   }
   auto &graph_preparer = GetCompilerStages(graph_id).preparer;
   flow_model_builder_.Initialize(compute_graph, &graph_preparer, graph_rebuild_state_ctrl_.get());
-  flow_model_builder_.UpdateOptionsIfLoadWithQ();
   GE_CHK_STATUS_RET_NOLOG(flow_model_builder_.SetDefaultHcclOptions());
   if (ExecutionRuntime::IsHeterogeneous()) {
     GE_TRACE_START(BuildModel);

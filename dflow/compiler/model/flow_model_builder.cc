@@ -105,8 +105,7 @@ Status ParseDeviceIndexFromJson(const std::string &json_str, DeviceIndex &value)
 }
 void FlowModelBuilder::Initialize(const ComputeGraphPtr &root_graph, GraphPrepare *graph_prepare,
                                   GraphRebuildStateCtrl *ctrl) {
-  is_flow_graph_ = false;
-  is_fuzz_stage_ = IsFuzzStage(root_graph);
+  (void)root_graph;
   graph_prepare_ = graph_prepare;
   enable_heterogeneous_ = ExecutionRuntime::IsHeterogeneous();
   var_accelerate_ctrl_ = ctrl;
@@ -206,9 +205,7 @@ Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
   GELOGI("Build model successfully, graph id = %d, graph_name = %s",
          graph_node->GetGraphId(),
          root_graph->GetName().c_str());
-  if (is_flow_graph_) {
-    GE_DUMP(root_graph, "AfterBuildFlowModel");
-  }
+  GE_DUMP(root_graph, "AfterBuildFlowModel");
   return SUCCESS;
 }
 
@@ -308,7 +305,6 @@ Status FlowModelBuilder::UpdateMultiBatchContext(const std::vector<NodePtr> &dat
 Status FlowModelBuilder::BuildModel(ComputeGraphPtr &root_graph, const std::vector<GeTensor> &input_tensors,
                                     const std::map<std::string, std::string> &options, const FlowModelPtr &flow_model,
                                     const CacheParam &cache_param) {
-  UpdateOptionsIfLoadWithQ();
   GE_CHK_STATUS_RET_NOLOG(SetDefaultHcclOptions());
   Status ret = SUCCESS;
   if (enable_heterogeneous_) {
@@ -826,8 +822,7 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
                     "Auto deploy data flow graph[%s] failed.", data_flow_graph.GetName().c_str());
   GE_CHK_STATUS_RET(DataFlowGraphAutoDeployer::UpdateFlowFuncDeployInfo(data_flow_graph),
                     "Update data flow graph[%s]'s deploy info failed.", data_flow_graph.GetName().c_str());
-  // data flow graph must be flow graph
-  is_flow_graph_ = true;
+
   // Normalize graph
   GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(root_graph, options, {}),
                     "[Normalize] failed, graph_name = %s", root_graph->GetName().c_str());
@@ -980,7 +975,6 @@ Status FlowModelBuilder::BuildWithPartitions(const ComputeGraphPtr &root_graph,
   std::map<std::string, std::vector<uint32_t>> dev_id_and_engine_to_rank_ids;
   std::map<DeviceIndex, std::vector<int32_t>> device_mapping;
   GE_CHK_STATUS_RET_NOLOG(AllocateRankId(root_graph, dev_id_and_engine_to_rank_ids, device_mapping, *flow_model));
-  is_flow_graph_ = true;
   GE_CHK_STATUS_RET_NOLOG(BuildSubgraphs(root_graph, options, subgraphs, flow_model));
   std::unique_ptr<ModelRelation> model_relation;
   GE_CHK_STATUS_RET(ModelRelationBuilder().BuildFromRootGraph(*root_graph, model_relation),
@@ -1038,9 +1032,7 @@ Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
   }
   PneModelBuilder model_builder(*process_node_engine, compute_graph, options);
   model_builder.SetIsEnginePartitioned(is_engine_partitioned);
-  model_builder.SetIsFuzzStage(is_fuzz_stage_);
   GE_CHK_STATUS_RET_NOLOG(model_builder.ParallelPartition());
-  is_flow_graph_ = is_flow_graph_ || model_builder.IsParallelPartitioned();
   std::map<std::string, std::vector<uint32_t>> device_index_to_rank_ids;
   std::map<DeviceIndex, std::vector<int32_t>> device_mapping;
   GE_CHK_STATUS_RET_NOLOG(
@@ -1089,19 +1081,6 @@ void FlowModelBuilder::ClearThreadLocalOptions(const std::string &pne_id) {
     graph_options.erase(GE_OPTION_EXEC_PLACEMENT);
   }
   GetThreadLocalContext().SetGraphOption(graph_options);
-}
-
-bool FlowModelBuilder::IsFuzzStage(const ComputeGraphPtr &root_graph) {
-  auto graph_stage = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
-  (void) AttrUtils::GetInt(root_graph, kGraphDumpStage, graph_stage);
-  if (graph_stage == static_cast<int64_t>(GraphStage::GRAPH_STAGE_FUZZ)) {
-    return true;
-  }
-  return false;
-}
-
-bool FlowModelBuilder::IsFlowGraph() const {
-  return is_flow_graph_;
 }
 
 Status FlowModelBuilder::AllocateRankId(const ComputeGraphPtr &compute_graph,
@@ -1412,17 +1391,6 @@ Status FlowModelBuilder::UpdateDeployInfo(const ComputeGraphPtr &graph, const Fl
     }
   }
   return SUCCESS;
-}
-
-// if load model with queue, need set "ge.exec.graphIOMemAllocMode" null to support zero memory copy
-void FlowModelBuilder::UpdateOptionsIfLoadWithQ() const {
-  if (ExecutionRuntime::IsHeterogeneousHost()) {
-    std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
-    graph_options.erase(OPTION_GRAPH_IO_MEM_ALLOC_MODE);
-    GetThreadLocalContext().SetGraphOption(graph_options);
-    GELOGD("Remove ge.exec.graphIOMemAllocMode option to support zero memory copy");
-  }
-  return;
 }
 
 void InferShapeUtils::UpdateTensorDesc(const GeTensorDesc &src, GeTensorDesc &dst) {
