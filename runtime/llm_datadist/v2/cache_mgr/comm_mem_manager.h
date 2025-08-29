@@ -40,6 +40,11 @@ class GlobalMemManager {
 
 class CommMemManager {
  public:
+  struct RegisterMems {
+    std::vector<std::pair<void *, int64_t>> mem_addrs;
+    std::vector<void *> mem_handles;
+  };
+
   CommMemManager() = default;
   ~CommMemManager() = default;
   void Finalize();
@@ -55,7 +60,8 @@ class CommMemManager {
  private:
   std::mutex mutex_;
   std::vector<void *> comm_register_mem_handles_;
-  std::map<int64_t, std::vector<void *>> cache_id_to_mem_handles_;
+  std::map<int64_t, RegisterMems> cache_id_to_mems_;
+  std::set<std::pair<void *, int64_t>> registered_cache_mem_;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_COMM_MEM_MANAGER_H_

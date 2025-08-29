@@ -136,15 +136,14 @@ void CommLinkManager::FreeFlagGuard(PrepareMemArg &req) {
   }
 }
 
-ge::Status CommLinkManager::PrepareComm(uint64_t comm_id,
-                                        EntityCommInfo::CommParams &comm_params,
+ge::Status CommLinkManager::PrepareComm(const PrepareMemArg &req,
                                         EntityCommInfoPtr &comm_info_ptr) {
-  comm_info_ptr = MakeShared<EntityCommInfo>(comm_params);
+  comm_info_ptr = MakeShared<EntityCommInfo>(req.comm, req.mem_handles, kLinkTimeout);
   GE_CHECK_NOTNULL(comm_info_ptr);
   GE_CHK_STATUS_RET(comm_info_ptr->Initialize(), "Failed to init comm info");
   std::lock_guard<std::mutex> lock(map_mutex_);
-  if (comm_to_status_.find(comm_id) != comm_to_status_.end()) {
-    comm_to_status_[comm_id].comm_ptr = comm_info_ptr;
+  if (comm_to_status_.find(req.comm_id) != comm_to_status_.end()) {
+    comm_to_status_[req.comm_id].comm_ptr = comm_info_ptr;
   }
   return ge::SUCCESS;
 }
@@ -187,7 +186,7 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
       GE_CHECK_NOTNULL(mem_info_ptr);
       GE_CHK_STATUS_RET(mem_info_ptr->Initialize(), "Failed to init mem info");
       auto handles = mem_info_ptr->GetAllRegisterMemHandles();
-      req.comm_params.mem_handles.insert(req.comm_params.mem_handles.end(), handles.begin(), handles.end());
+      req.mem_handles.insert(req.mem_handles.end(), handles.begin(), handles.end());
       entity->SetEntityMemInfo(mem_info_ptr);
       entity->SetCacheManager(cache_manager_);
       entity->SetContext(rt_context_);
@@ -195,7 +194,7 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
     }
   }
   EntityCommInfoPtr comm_info_ptr = nullptr;
-  GE_CHK_STATUS_RET(PrepareComm(req.comm_id, req.comm_params, comm_info_ptr), "Failed to prepare comm info");
+  GE_CHK_STATUS_RET(PrepareComm(req, comm_info_ptr), "Failed to prepare comm info");
   GEEVENT("Begin to prepare memory for clusters[%s], ranks[%s].", ToString(cluster_ids).c_str(),
           ToString(rank_ids).c_str());
   for (auto &iter : req.cluster2rank) {
@@ -292,20 +291,21 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
     GELOGI("Set rdma service level to %u.", rdmaServiceLevel_);
     config.hcclRdmaServiceLevel = rdmaServiceLevel_;
   }
+
+  HcclComm comm{};
+  HcclResult ret = HcclAdapter::GetInstance().HcclCommInitClusterInfoMemConfig(rank_table.c_str(), local_rank,
+                                                                               &config, &comm);
+  GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED,
+                         "Call HcclCommInitClusterInfoMemConfig failed, ret:%d.", ret);
+
   comm_id = GenerateCommId();
-  EntityCommInfo::CommParams comm_params{};
-  comm_params.rank_id = local_rank;
-  comm_params.comm_config = config;
-  comm_params.rank_table = rank_table;
-  comm_params.timeout = kLinkTimeout;
-  comm_params.mem_handles = comm_mem_manager_->GetAllRegisterMemHandles();
   {
     std::lock_guard<std::mutex> map_lock(map_mutex_);
     auto &comm_status = comm_to_status_[comm_id];
     comm_status.unlink_flag.store(false);
     comm_status.prepare_mem_flag.store(false);
     comm_status.status = RegisterMemoryStatus::PREPARING;
-    PrepareMemArg prepare_mem_arg{comm_id, comm_params, cluster2rank};
+    PrepareMemArg prepare_mem_arg{comm_id, comm, cluster2rank, comm_mem_manager_->GetAllRegisterMemHandles()};
     auto fut = thread_pool_.commit(&CommLinkManager::PrepareMemTask, this, prepare_mem_arg);
     comm_status.task_fut = std::move(fut);
   }
