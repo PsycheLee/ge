@@ -855,7 +855,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     context.SetGraphOption({{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"},
                             {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"},
                             {"ge.exec.hostInputIndexes", "0"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -1012,7 +1012,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
 
     // RunArgs of Graph.
     GEThreadLocalContext context;
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -1302,7 +1302,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {
     GEThreadLocalContext context;
     context.SetGraphOption({{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"},
                             {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -1453,7 +1453,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_dynamic_memory) {
 
     // RunArgs of Graph.
     GEThreadLocalContext context;
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -1917,7 +1917,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
     GEThreadLocalContext context;
     context.SetGraphOption({{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"},
                             {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -2063,7 +2063,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory_with_qos) {
 
     // RunArgs of Graph.
     GEThreadLocalContext context;
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();

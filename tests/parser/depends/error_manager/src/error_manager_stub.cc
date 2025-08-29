@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 
 namespace error_message {
 // first stage
@@ -60,11 +61,68 @@ void ReportInnerError(const char_t *file_name, const char_t *func, uint32_t line
                       const char_t *format, ...) {
   return;
 }
+
+int32_t RegisterFormatErrorMessage(const char_t *error_msg, size_t error_msg_len) {
+  (void)error_msg_len;
+  (void)error_msg;
+  return 0;
+}
+
+int32_t ReportInnerErrMsg(const char *file_name, const char *func, uint32_t line, const char *error_code,
+                          const char *format, ...) {
+  (void)file_name;
+  (void)func;
+  (void)line;
+  (void)error_code;
+  (void)format;
+  return 0;
+}
+
+
+int32_t ReportUserDefinedErrMsg(const char *error_code, const char *format, ...) {
+  (void)error_code;
+  (void)format;
+  return 0;
+}
+
+int32_t ReportPredefinedErrMsg(const char *error_code, const std::vector<const char *> &key,
+                               const std::vector<const char *> &value) {
+  (void)error_code;
+  (void)key;
+  (void)value;
+  return 0;
+}
+
+int32_t ReportPredefinedErrMsg(const char *error_code) {
+  (void)error_code;
+  return 0;
+}
+
+int32_t ErrMgrInit(ErrorMessageMode error_mode) {
+  (void)error_mode;
+  return 0;
+}
+
+ErrorManagerContext GetErrMgrContext() {
+  return ErrorManagerContext();
+}
+
+void SetErrMgrContext(ErrorManagerContext error_context) {
+  return;
+}
+
+unique_const_char_array GetErrMgrErrorMessage() {
+  return nullptr;
+}
+
+unique_const_char_array GetErrMgrWarningMessage() {
+  return unique_const_char_array();
+}
 }
 
 ErrorManager &ErrorManager::GetInstance() {
-static ErrorManager instance;
-return instance;
+  static ErrorManager instance;
+  return instance;
 }
 
 ///

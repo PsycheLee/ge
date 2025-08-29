@@ -39,6 +39,7 @@
 #include "external/register/scope/scope_fusion_pass_register.h"
 #include "scope/scope_pass_manager.h"
 #include "common/parser_utils.h"
+#include "base/err_msg.h"
 
 namespace ge {
 using std::string;
@@ -605,13 +606,14 @@ class PARSER_FUNC_VISIBILITY TensorFlowModelParser : public domi::ModelParser {
   * @param [in] graphMutex ge graph lock
   * @param [in] scope_graph
   * @param [in] node_def Nodedef
+  * @param error_context
   * @return SUCCESS
   * @return FAILED
   *
   */
   static Status ParseNodeDef(TensorFlowModelParser *parser, ge::ComputeGraphPtr &graph, std::mutex *graphMutex,
                              shared_ptr<ge::ScopeGraph> &scope_graph, const domi::tensorflow::NodeDef *node_def,
-                             error_message::Context error_context);
+                             const error_message::ErrorManagerContext &error_context);
 
   /**
   * @ingroup domi_omg

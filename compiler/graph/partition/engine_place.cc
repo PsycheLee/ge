@@ -135,13 +135,13 @@ Status EnginePlacer::Run(bool direct_node_flag) {
   std::set<std::string> exclude_engines;
   DNNEngineManager::GetExcludeEngines(exclude_engines);
   const auto &context = GetThreadLocalContext();
-  const auto &err_msg_ctx = ErrorManager::GetInstance().GetErrorManagerContext();
+  const auto &err_msg_ctx = error_message::GetErrMgrContext();
   std::map<NodePtr, OpInfo> nodes_op_infos;
   for (const auto &node_ptr : compute_graph_->GetNodes(direct_node_flag)) {
     GE_CHECK_NOTNULL(node_ptr);
     auto fut = thread_pool.commit(
         [this, node_ptr, &exclude_engines, &context, &err_msg_ctx, &nodes_op_infos]() -> Status {
-          ErrorManager::GetInstance().SetErrorContext(err_msg_ctx);
+          error_message::SetErrMgrContext(err_msg_ctx);
           bool is_check_support_success = true;
           GetThreadLocalContext() = context;
           OpInfo op_info;

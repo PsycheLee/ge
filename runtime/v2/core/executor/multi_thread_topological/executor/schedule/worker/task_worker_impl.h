@@ -22,6 +22,7 @@
 #include "runtime/context.h"
 #include "runtime/rt.h"
 #include "checker.h"
+#include "base/err_msg.h"
 #include "graph/ge_local_context.h"
 #include "mmpa/mmpa_api.h"
 
@@ -193,7 +194,7 @@ class TaskWorkerImpl : public TaskWorker {
     rtContext_t ctx = nullptr;
     GetCurrentCtx(ctx);
     GE_ASSERT_NOTNULL(ctx);
-    const error_message::Context &error_context = ErrorManager::GetInstance().GetErrorManagerContext();
+    const error_message::ErrorManagerContext &error_context = error_message::GetErrMgrContext();
     const auto ge_context = ge::GetThreadLocalContext();
     for (auto &thread : threads_) {
       std::string threadName = name_ + std::string("_t") + std::to_string(index++);
@@ -208,7 +209,7 @@ class TaskWorkerImpl : public TaskWorker {
               REPORT_CALL_ERROR("E19999", "Set context failed, ret %d", rtErr);
             }
             ge::GetThreadLocalContext() = ge_context;
-            ErrorManager::GetInstance().SetErrorContext(error_context);
+            error_message::SetErrMgrContext(error_context);
             SaveCurrentThreadId();
             Wait();
             ExecuteTasks(*thread);

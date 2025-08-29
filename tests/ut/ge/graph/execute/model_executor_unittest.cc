@@ -1046,7 +1046,7 @@ TEST_F(UtestModelExecutorTest, test_run_thread) {
 
   GraphId graph_id = 1;
   uint64_t session_id = 0;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context = GetThreadLocalContext();
   const auto callback = [](Status status, std::vector<ge::Tensor> &outputs) { };
 
@@ -1101,7 +1101,7 @@ TEST_F(UtestModelExecutorTest, test_run_thread) {
 TEST_F(UtestModelExecutorTest, test_run_thread_2) {
   GraphId graph_id = 1;
   uint64_t session_id = 0;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
 
   auto compute_graph = MakeShared<ComputeGraph>("test_graph");
@@ -1243,7 +1243,7 @@ TEST_F(UtestModelExecutorTest, test_run_thread_2) {
 TEST_F(UtestModelExecutorTest, test_run_thread_3) {
   GraphId graph_id = 1;
   uint64_t session_id = 0;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
 
   auto compute_graph = CreateGraphWithConstOutput();
@@ -1316,7 +1316,7 @@ TEST_F(UtestModelExecutorTest, test_run_thread_3) {
 TEST_F(UtestModelExecutorTest, test_run_thread_4) {
   GraphId graph_id = 1;
   uint64_t session_id = 0;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
 
   auto compute_graph = CreateGraphWithConstOutput();

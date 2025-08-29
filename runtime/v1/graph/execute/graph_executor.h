@@ -117,29 +117,29 @@ class GraphExecutor {
                                 const std::vector<InputOutputDescInfo> &output_desc) const;
 
   Status SyncExecuteModel(const uint32_t model_id, const std::vector<GeTensor> &input_tensor,
-                          std::vector<GeTensor> &output_tensor, const error_message::Context &error_context) const;
+                          std::vector<GeTensor> &output_tensor, const error_message::ErrorManagerContext &error_context) const;
 
   Status AsyncExecuteModel(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
                            const std::vector<Tensor> &inputs,
-                           const error_message::Context &error_context,
+                           const error_message::ErrorManagerContext &error_context,
                            const RunAsyncCallback &callback) const;
 
   Status AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
                                   const std::shared_ptr<RunArgs> &args,
-                                  const error_message::Context &error_context) const;
+                                  const error_message::ErrorManagerContext &error_context) const;
 };
 
 using SyncExecuteModelFunc = std::function<Status(GraphExecutor *executor,
                                                   const uint32_t model_id,
                                                   const std::vector<GeTensor> &input_tensor,
                                                   std::vector<GeTensor> &output_tensor,
-                                                  const error_message::Context &error_context)>;
+                                                  const error_message::ErrorManagerContext &error_context)>;
 
 using AsyncExecuteModelFunc = std::function<Status(GraphExecutor *executor,
                                                    const GeRootModelPtr &ge_root_model,
                                                    const uint32_t model_id,
                                                    const std::vector<Tensor> &inputs,
-                                                   const error_message::Context &error_context,
+                                                   const error_message::ErrorManagerContext &error_context,
                                                    const RunAsyncCallback &callback)>;
 }  // namespace ge
 

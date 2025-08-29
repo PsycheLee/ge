@@ -72,8 +72,8 @@ Status GraphExecutor::PrepareInputOutputData(const std::vector<GeTensor> &input_
 
 Status GraphExecutor::SyncExecuteModel(const uint32_t model_id, const std::vector<GeTensor> &input_tensor,
                                        std::vector<GeTensor> &output_tensor,
-                                       const error_message::Context &error_context) const {
-  ErrorManager::GetInstance().SetErrorContext(error_context);
+                                       const error_message::ErrorManagerContext &error_context) const {
+  error_message::SetErrMgrContext(error_context);
   if (ModelManager::GetInstance().IsDynamicShape(model_id)) {
     GELOGI("[ExecuteGraph] SyncExecuteModel via dynamic shape model executor, modelId=%u", model_id);
     return ModelManager::GetInstance().SyncExecuteModel(model_id, input_tensor, output_tensor);
@@ -112,7 +112,7 @@ Status GraphExecutor::ExecuteGraph(const GraphId graph_id, const GeRootModelPtr 
   GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
   Status ret = SUCCESS;
   ret = SyncExecuteModel(ge_root_model->GetModelId(), input_tensor, output_tensor,
-                         ErrorManager::GetInstance().GetErrorManagerContext());
+                         error_message::GetErrMgrContext());
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_SYNC_MODEL_FAILED, "[SyncExecute][Model] Error! graph id:%u", graph_id);
     return GE_GRAPH_SYNC_MODEL_FAILED;
@@ -127,7 +127,7 @@ Status GraphExecutor::ExecuteGraphAsync(const GeRootModelPtr &ge_root_model, con
   GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
   Status ret = SUCCESS;
   ret = AsyncExecuteModelArgsPtr(ge_root_model, GetExecuteModelId(ge_root_model), args,
-                                 ErrorManager::GetInstance().GetErrorManagerContext());
+                                 error_message::GetErrMgrContext());
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_SYNC_MODEL_FAILED, "[AsyncExecute][Model] Error! graph id:%u", graph_id);
     return GE_GRAPH_SYNC_MODEL_FAILED;
@@ -145,7 +145,7 @@ Status GraphExecutor::ExecuteGraphAsync(const GraphId graph_id, const GeRootMode
   GE_CHK_STATUS_RET_NOLOG(ModelManager::GetInstance().ModelSubscribe(graph_id));
   Status ret = SUCCESS;
   ret = AsyncExecuteModel(ge_root_model, GetExecuteModelId(ge_root_model), input_tensor,
-                          ErrorManager::GetInstance().GetErrorManagerContext(), callback);
+                          error_message::GetErrMgrContext(), callback);
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_SYNC_MODEL_FAILED, "[AsyncExecute][Model] Error! graph id:%u", graph_id);
     return GE_GRAPH_SYNC_MODEL_FAILED;
@@ -210,8 +210,8 @@ uint32_t GraphExecutor::GetExecuteModelId(const GeRootModelPtr &ge_root_model) {
 
 Status GraphExecutor::AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
                                                const std::shared_ptr<RunArgs> &args,
-                                               const error_message::Context &error_context) const {
-  ErrorManager::GetInstance().SetErrorContext(error_context);
+                                               const error_message::ErrorManagerContext &error_context) const {
+  error_message::SetErrMgrContext(error_context);
   if (model_id == kInvalidModelId) {
     GELOGE(INTERNAL_ERROR, "No valid model id.");
     return INTERNAL_ERROR;
@@ -245,9 +245,9 @@ Status GraphExecutor::AsyncExecuteModelArgsPtr(const GeRootModelPtr &ge_root_mod
 
 Status GraphExecutor::AsyncExecuteModel(const GeRootModelPtr &ge_root_model, const uint32_t model_id,
                                         const std::vector<Tensor> &inputs,
-                                        const error_message::Context &error_context,
+                                        const error_message::ErrorManagerContext &error_context,
                                         const RunAsyncCallback &callback) const {
-  ErrorManager::GetInstance().SetErrorContext(error_context);
+  error_message::SetErrMgrContext(error_context);
   if (model_id == kInvalidModelId) {
     GELOGE(INTERNAL_ERROR, "No valid model id.");
     return INTERNAL_ERROR;

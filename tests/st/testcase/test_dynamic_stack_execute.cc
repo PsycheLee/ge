@@ -268,7 +268,7 @@ static Status DynamicStackExecute(ComputeGraphPtr &graph, const GeModelPtr &ge_m
   };
 
   GEThreadLocalContext context;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   graph_node->Lock();
   std::shared_ptr<RunArgs> arg;
   arg = std::make_shared<RunArgs>();

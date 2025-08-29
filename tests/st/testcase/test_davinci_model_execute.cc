@@ -445,7 +445,7 @@ TEST_F(DavinciModelTest, hccl_dump) {
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -546,7 +546,7 @@ TEST_F(DavinciModelTest, hccl_dump_on_watcher_model) {
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -643,7 +643,7 @@ TEST_F(DavinciModelTest, sdma_dump) {
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -739,7 +739,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_static_memory_no_tiling) {
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -3122,7 +3122,7 @@ TEST_F(DavinciModelTest, sdma_dump_with_qos) {
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -4321,7 +4321,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();
@@ -5289,7 +5289,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_fail) {
     GEThreadLocalContext context;
     context.SetGraphOption(
         {{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"}, {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();

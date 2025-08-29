@@ -1510,7 +1510,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   ThreadPool thread_pool("ge_filecnst", kDefaultThreadNum, false);
   std::vector<std::future<Status>> fut_rets;
   const auto &thread_local_context = GetThreadLocalContext();
-  const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();
+  const auto &error_manager_context = error_message::GetErrMgrContext();
   using OpDescCall = std::function<Status(DavinciModel *, const OpDescPtr &)>;
   static std::map<std::string, OpDescCall> op_desc_handle = {
       {STREAMACTIVE, &DavinciModel::InitStreamActive},
@@ -1572,7 +1572,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     if (op_type == FILECONSTANT) {
       auto fut = thread_pool.commit([this, node, thread_local_context, error_manager_context]() -> Status {
         GetThreadLocalContext() = thread_local_context;
-        ErrorManager::GetInstance().SetErrorContext(error_manager_context);
+        error_message::SetErrMgrContext(error_manager_context);
         GE_CHK_RT_RET(rtSetDevice(device_id_));
         GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
         GE_CHK_STATUS_RET_NOLOG(InitFileConstant(node));
@@ -1585,7 +1585,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     if (op_type == CONSTANTOP) {
       auto fut = thread_pool.commit([this, op_desc, thread_local_context, error_manager_context]() -> Status {
         GetThreadLocalContext() = thread_local_context;
-        ErrorManager::GetInstance().SetErrorContext(error_manager_context);
+        error_message::SetErrMgrContext(error_manager_context);
         GE_CHK_RT_RET(rtSetDevice(device_id_));
         GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
         GE_CHK_STATUS_RET_NOLOG(InitConstant(op_desc));
@@ -4901,7 +4901,7 @@ void DavinciModel::ConstructActiveMemBaseAddrs() {
 void DavinciModel::Run() {
   SET_THREAD_NAME(pthread_self(), "ge_davidmdlrun");
   const uint32_t run_dev_id = device_id_;
-  ErrorManager::GetInstance().SetErrorContext(GetErrorContext());
+  error_message::SetErrMgrContext(error_message::GetErrMgrContext());
 
   GELOGI("Model Run thread start, model_id:%u.", model_id_);
   if (ModelUtils::SetDevice(run_dev_id, GetDieId()) != SUCCESS) {
@@ -5090,7 +5090,7 @@ Status DavinciModel::ModelRunStart() {
       reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
   is_inner_model_stream_ = true;
   GE_CHK_RT_RET(rtStreamSetMode(rt_model_stream_, kStopOnFailure));
-  error_context_ = ErrorManager::GetInstance().GetErrorManagerContext();
+  error_context_ = error_message::GetErrMgrContext();
   thread_id_ = std::thread(&DavinciModel::Run, this);
 
   GELOGI("model thread create success, model id:%u.", model_id_);

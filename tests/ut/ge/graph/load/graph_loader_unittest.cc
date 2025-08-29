@@ -131,7 +131,7 @@ TEST_F(UtestGraphLoader, LoadModelOnline_Invalid) {
   GeRootModelPtr ge_root_model = nullptr;
   GraphNodePtr graph_node;
   uint32_t device_id = 0U;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   int64_t die_id = 0;
 
   auto ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, device_id, error_context, die_id);

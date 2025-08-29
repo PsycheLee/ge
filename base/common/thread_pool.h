@@ -28,6 +28,7 @@
 #include "external/ge/ge_api_error_codes.h"
 #include "common/plugin/ge_util.h"
 #include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 
 namespace ge {
 using ThreadTask = std::function<void()>;
@@ -76,7 +77,7 @@ class ThreadPool {
   std::atomic<uint32_t> idle_thrd_num_;
   std::unique_ptr<GEThreadLocalContext> thread_local_context_;
   std::unique_ptr<OmgContext> local_omg_context_;
-  std::unique_ptr<error_message::Context> error_message_context_;
+  std::unique_ptr<error_message::ErrorManagerContext> error_message_context_;
 };
 }  // namespace ge
 

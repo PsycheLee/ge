@@ -615,7 +615,7 @@ Status OnlineInferDynamic(const ComputeGraphPtr &graph, const GeModelPtr &ge_mod
   };
 
   GEThreadLocalContext context;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   graph_node->Lock();
   std::shared_ptr<RunArgs> arg;
   arg = std::make_shared<RunArgs>();
@@ -1126,7 +1126,7 @@ TEST_F(OnlineInferTest, online_infer_dynamic_execute_invalide_input) {
     };
 
     GEThreadLocalContext context;
-    error_message::Context error_context;
+    error_message::ErrorManagerContext error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;
     arg = std::make_shared<RunArgs>();

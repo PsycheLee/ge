@@ -26,6 +26,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
 #include "iterator_fusion_pass.h"
+#include "base/err_msg.h"
 #include "omg/parser/op_parser.h"
 #include "omg/parser/parser_factory.h"
 #include "parser/common/acl_graph_parser_util.h"
@@ -963,8 +964,8 @@ ge::DataType TensorFlowModelParser::ConvertToGeDataType(const uint32_t type) {
 Status TensorFlowModelParser::ParseNodeDef(TensorFlowModelParser *parser, ge::ComputeGraphPtr &graph,
                                            std::mutex *graphMutex, shared_ptr<ge::ScopeGraph> &scope_graph,
                                            const domi::tensorflow::NodeDef *node_def,
-                                           error_message::Context error_context) {
-  ErrorManager::GetInstance().SetErrorContext(error_context);
+                                           const error_message::ErrorManagerContext &error_context) {
+  error_message::SetErrMgrContext(error_context);
   // The caller guarantees that the pointer is not null
   string node_name = node_def->name();
   string node_op = node_def->op();
@@ -1144,7 +1145,7 @@ Status TensorFlowModelParser::AddFmkNode(ge::ComputeGraphPtr &graph, shared_ptr<
     GE_CHECK_NOTNULL(node_def);
     std::future<Status> f =
         executor.commit(TensorFlowModelParser::ParseNodeDef, this, graph_tmp, &graphMutex, scope_graph, node_def,
-                        ErrorManager::GetInstance().GetErrorManagerContext());
+                        error_message::GetErrMgrContext());
     if (!f.valid()) {
       GELOGE(FAILED, "Future is invalid");
       return FAILED;

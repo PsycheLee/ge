@@ -3273,7 +3273,7 @@ TEST_F(STestTensorflowParser, tensorflow_ParserNodeDef1_test)
   domi::tensorflow::NodeDef node_def;
   node_def.set_name("test_name");
   node_def.set_op("POOLING");
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   Status ret = ge::TensorFlowModelParser::ParseNodeDef(&tensorflow_parser, compute_graph, &graphMutex, scope_graph, &node_def, error_context);
   EXPECT_EQ(FAILED, ret);
   delete graph;
@@ -3302,7 +3302,7 @@ TEST_F(STestTensorflowParser, tensorflow_ParserNodeDef2_test)
   domi::tensorflow::NodeDef node_def;
   node_def.set_name("Pooling");
   node_def.set_op("Pooling");
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   Status ret = ge::TensorFlowModelParser::ParseNodeDef(&tensorflow_parser, compute_graph, &graphMutex, scope_graph, &node_def, error_context);
   EXPECT_EQ(FAILED, ret);
   delete graph;
