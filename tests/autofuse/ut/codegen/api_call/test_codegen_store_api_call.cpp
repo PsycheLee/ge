@@ -217,7 +217,7 @@ TEST(CodegenKernel, StoreApiCall_NeetMte3SyncMte2) {
 
   codegen::Kernel kernel("test");
   EXPECT_EQ(kernel.tpipe.AddTensor(load->outputs[0]), 0);
-  EXPECT_EQ(kernel.ParseOptimizeInfo(load, load->outputs[0].attr.mem.tensor_id), 0);
+  EXPECT_EQ(kernel.ParseOptimizeInfo(load, load->outputs[0]), 0);
   EXPECT_EQ(kernel.tpipe.AddTensor(abs_1->outputs[0]), 0);
 
   kernel.tiler.AddAxis(z0);

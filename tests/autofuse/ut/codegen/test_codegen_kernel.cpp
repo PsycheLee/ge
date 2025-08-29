@@ -543,7 +543,7 @@ TEST(CodegenKernel, ReduceTensorForceNonUbScalar) {
 
   codegen::Kernel kernel("test");
   EXPECT_EQ(kernel.tpipe.AddTensor(t), 0);
-  EXPECT_EQ(kernel.ParseOptimizeInfo(node, 1), 0);
+  EXPECT_EQ(kernel.ParseOptimizeInfo(node, tensor), 0);
   auto t_s_ptr = kernel.tpipe.GetTensor(1);
   auto t_s = *t_s_ptr;
   EXPECT_EQ(t_s.is_ub_scalar, false);
@@ -3005,7 +3005,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingForWithX2IsUbScalar) {
 
   codegen::Kernel kernel("test");
   EXPECT_EQ(kernel.tpipe.AddTensor(t), 0);
-  EXPECT_EQ(kernel.ParseOptimizeInfo(load2, 0), ge::FAILED);
+  EXPECT_EQ(kernel.ParseOptimizeInfo(load2, load->outputs[0]), ge::FAILED);
 }
 
 // 测试isnan api不外抛for循环的场景

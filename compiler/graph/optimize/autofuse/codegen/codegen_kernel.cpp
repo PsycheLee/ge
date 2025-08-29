@@ -953,10 +953,21 @@ Status Kernel::OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_s
   return ge::SUCCESS;
 }
 
-Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id) {
+static bool IsOutputOnlyLink2VFNode(const ascir::TensorView &tensor) {
+  for (auto peer_input : tensor.anchor.GetPeerInDataAnchors()) {
+    auto output_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+    if (output_node == nullptr || output_node->GetType() != VectorFunc::Type) {
+      return false;
+    }
+  }
+  return true;
+}
+
+Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, const ascir::TensorView &tensor) {
   // 如果是reduce节点，强制设置是非ub_scalar场景
   std::set<std::string> force_non_ub_scalar = {Max::Type,  Sum::Type, Min::Type, Mean::Type,
                                                Prod::Type, Any::Type, All::Type};
+  ascir::TensorId id = tensor.attr.mem.tensor_id;
   auto tensor_ptr = this->tpipe.GetTensor(id);
   GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
   auto &t = *tensor_ptr;
@@ -964,7 +975,8 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id
   // 遍历下游节点不是白名单, 则返回, 下游节点是白名单
   GELOGD("node:%s, tensor_id:%d, is_ub_scalar:%d", node->GetNamePtr(), static_cast<int32_t>(id),
          static_cast<int32_t>(t.is_ub_scalar));
-  if (t.is_ub_scalar && !ge::ops::IsOps<ge::ascir_op::Scalar>(node)) {
+  bool is_all_link_vf = IsOutputOnlyLink2VFNode(tensor);
+  if (t.is_ub_scalar && !ge::ops::IsOps<ge::ascir_op::Scalar>(node) && !is_all_link_vf) {
     // 下游节点有其中之一输出tensor不是ub_scalar, 则本tensor需要生成get value
     bool a_tenor_of_next_node_is_not_ub_scalar = false;
     for (auto &out : node->outputs()) {
@@ -3228,7 +3240,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
         GELOGI("const value %s", const_value.c_str());
         // 不要将const_value放在参数第二个位置，会导致overload出现歧义
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(const_value, *output, tensor_name), "Codegen add tensor failed");
-        GE_CHK_STATUS_RET(kernel.ParseOptimizeInfo(node, output->attr.mem.tensor_id));
+        GE_CHK_STATUS_RET(kernel.ParseOptimizeInfo(node, *output));
       } else if (IsOps<IndexExpr>(node)) {
         int64_t size_id = 0;
         auto ir_attr = node->attr.ir_attr.get();
@@ -3254,7 +3266,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
         }
       } else {
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
-        GE_CHK_STATUS_RET(kernel.ParseOptimizeInfo(node, output->attr.mem.tensor_id));
+        GE_CHK_STATUS_RET(kernel.ParseOptimizeInfo(node, *output));
       }
     }
   }

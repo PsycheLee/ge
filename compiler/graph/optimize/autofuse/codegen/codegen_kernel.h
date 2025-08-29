@@ -514,7 +514,7 @@ class Kernel {
                                          std::stringstream &ss, std::string &result,
                                          bool use_list_tensor = false, const CodegenConfig& config = {false, true});
   void SetUseListTensor(bool use_list_tensor);
-  Status ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id);
+  Status ParseOptimizeInfo(const ascir::NodeView &node, const ascir::TensorView &tensor);
   Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
   Status JudgeIsLoadLinkStoreAndVec(const ascir::NodeView &node, Tensor& t, ascir::TensorId id);
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
