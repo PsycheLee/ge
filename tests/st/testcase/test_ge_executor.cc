@@ -1332,65 +1332,6 @@ TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
-  {
-    // Test LoadModelOnline: RunAsyncListener
-    const auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
-    auto flow_root_model = MakeShared<FlowModel>(graph);
-    const auto graph_node = MakeShared<GraphNode>(graph->GetGraphID());
-    ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-    flow_root_model->AddSubModel(ge_root_model);
-    graph_node->SetFlowModel(flow_root_model);
-    graph_node->IncreaseLoadCount();
-
-    // Callback for execute.
-    std::mutex run_mutex;
-    std::condition_variable model_run_cv;
-    Status run_status = FAILED;
-    std::vector<Tensor> run_outputs;
-    const auto callback = [&](Status status, std::vector<Tensor> &outputs) {
-      std::unique_lock<std::mutex> lock(run_mutex);
-      run_status = status;
-      run_outputs.swap(outputs);
-      model_run_cv.notify_one();
-    };
-    // RunArgs of Graph.
-    GEThreadLocalContext context;
-    context.SetGraphOption({{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"},
-                            {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
-    error_message::Context error_context;
-    graph_node->Lock();
-    std::shared_ptr<RunArgs> arg;
-    arg = std::make_shared<RunArgs>();
-    ASSERT_TRUE(arg != nullptr);
-    arg->graph_node = graph_node;
-    arg->graph_id = graph->GetGraphID();
-    arg->session_id = graph->GetSessionID();
-    arg->error_context = error_context;
-    arg->input_tensor = input_tensors;
-    arg->context = context;
-    arg->callback = callback;
-    // Load and execute.
-    domi::GetContext().is_online_model = true;
-    ModelExecutor model_executor;
-    EXPECT_EQ(model_executor.Initialize({{VARIABLE_MEMORY_MAX_SIZE, "12800"}}, graph->GetSessionID()), SUCCESS);
-    HeterogeneousVarManager::Initialize(graph->GetSessionID());
-    auto het_var_manager = HeterogeneousVarManager::GetInstance(graph->GetSessionID());
-    het_var_manager->SetInitGraphNode(graph_node);
-    // suspended
-    EXPECT_EQ(model_executor.PushRunArgs(arg), SUCCESS);
-    model_executor.StartRunThread();
-
-    // Wait for execute.
-    std::unique_lock<std::mutex> lock(run_mutex);
-    EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
-    EXPECT_EQ(run_status, SUCCESS);
-
-    // Unload model of graph.
-    EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
-    EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-  }
-
   DumpCommandFini(ge_executor_);
   for (const auto &id : model_ids) {
     EXPECT_EQ(ge_executor_.UnloadModel(id), ACL_ERROR_GE_EXEC_MODEL_ID_INVALID);

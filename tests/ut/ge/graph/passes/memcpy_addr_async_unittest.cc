@@ -754,40 +754,6 @@ TEST_F(UtestMemcpyAddrAsyncPass, MemcpyAddrAsyncPass_success_parent)
   mmSetEnv(kEnvValue, "", 1);
 }
 
-TEST_F(UtestMemcpyAddrAsyncPass, Data2Netoutput_success_parent1)
-{
-  // 只有helper场景会在data和output之间插入memcpy
-  ASSERT_FALSE(ExecutionRuntime::IsHeterogeneous());
-  auto options_backup = GetThreadLocalContext().GetAllGraphOptions();
-  std::map<std::string, std::string> options_map = options_backup;
-  options_map.emplace(DISTRIBUTED_CLUSTER_BUILD, "1");
-  GetThreadLocalContext().SetGraphOption(options_map);
-  ASSERT_TRUE(ExecutionRuntime::IsHeterogeneous());
-
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("MemcpyAddrAsyncPassSuccess");
-  const char_t * const kEnvValue = "SET_CAPA_VALUE";
-  // 设置环境变量
-  char_t npu_collect_path[MMPA_MAX_PATH] = {};
-  mmRealPath(".", &npu_collect_path[0U], MMPA_MAX_PATH);
-  const std::string fail_collect_path = (std::string(&npu_collect_path[0U]) + "/mock_fail");
-  mmSetEnv(kEnvValue, fail_collect_path.c_str(), 1);
-
-  MakeGraphData2NetOutputOnRootGraph(graph);
-  graph->TopologicalSorting();
-  MemcpyAddrAsyncPass memcpy_addr;
-  EXPECT_EQ(graph->GetAllNodes().size(), 2);
-  Status ret = memcpy_addr.Run(graph);
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(graph->GetAllNodes().size(),3);
-  auto data_node = graph->FindNode("Data");
-  auto output_node = graph->FindNode("Node_output");
-  EXPECT_EQ(data_node->GetOutDataNodes().at(0)->GetType(),"MemcpyAddrAsync");
-  EXPECT_EQ(output_node->GetInDataNodes().at(0)->GetType(),"MemcpyAddrAsync");
-  // 清理环境变量
-  mmSetEnv(kEnvValue, "", 1);
-  GetThreadLocalContext().SetGraphOption(options_backup);
-  ASSERT_FALSE(ExecutionRuntime::IsHeterogeneous());
-}
 
 TEST_F(UtestMemcpyAddrAsyncPass, Data2Netoutput_success_parent2)
 {

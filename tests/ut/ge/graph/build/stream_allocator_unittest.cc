@@ -26,6 +26,7 @@
 #include "init/gelib.h"
 #include "graph/build/task_generator_utils.h"
 #include "framework/ge_runtime_stub/include/stub/gert_runtime_stub.h"
+#include "ge_running_env/op_reg.h"
 
 extern std::string g_runtime_stub_mock;
 

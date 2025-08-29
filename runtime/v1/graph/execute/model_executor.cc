@@ -225,23 +225,6 @@ Status ModelExecutor::LoadGraph(const FlowModelPtr &flow_model, const GraphNodeP
                                 const rtStream_t stream) {
   GE_CHECK_NOTNULL(graph_node);
   GE_CHECK_NOTNULL(flow_model);
-  auto het_var_manager = HeterogeneousVarManager::GetInstance(session_id_);
-  if (het_var_manager != nullptr) {
-    if (het_var_manager->IsSuspended(graph_node->GetGraphId())) {
-      if (flow_model->GetSubmodels().empty()) {
-        // suspended, and not built yet
-        AddGraphNode(graph_node->GetGraphId(), graph_node);
-        graph_node->SetLoaded();
-        GELOGI("Record suspend graph successfully, graph_id = %u", graph_node->GetGraphId());
-        return SUCCESS;
-      }
-      // suspended, and built already, load in original way
-    } else {
-      // non-suspended graph, try load pending suspended graph first
-      GE_CHK_STATUS_RET_NOLOG(TryCompleteSuspendedGraph(*het_var_manager));
-    }
-  }
-
   if (flow_model->GetSubmodels().empty()) {
     return SUCCESS;
   }
@@ -259,13 +242,6 @@ Status ModelExecutor::UnloadGraph(const FlowModelPtr &flow_model, const uint32_t
   GE_CHECK_NOTNULL(flow_model);
   GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())));
   RemoveGraphNode(graph_id);
-  const auto het_var_manager = HeterogeneousVarManager::GetInstance(session_id_);
-  if ((het_var_manager != nullptr) && (het_var_manager->IsSuspended(graph_id))) {
-    const Status ret = het_var_manager->UnloadGraph(graph_id, &UnloadModel);
-    GE_CHK_RT_RET(rtDeviceReset(static_cast<int32_t>(GetContext().DeviceId())));
-    GE_CHK_STATUS_RET(ret, "Failed to unload suspended models, graph_id = %u", graph_id);
-    return SUCCESS;
-  }
   const Status ret = UnloadModel(flow_model, graph_id);
   if (ret != SUCCESS) {
     GELOGW("[GraphExecutor] unload model failed, graph_id=%u.", graph_id);
@@ -348,7 +324,6 @@ Status ModelExecutor::PushRunArgs(const std::shared_ptr<RunArgs> &args) {
 
 void ModelExecutor::RunThread() {
   SET_THREAD_NAME(pthread_self(), "ge_mdlexecrun");
-  ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
   if (mmSetCurrentThreadName("GE_Run") != EN_OK) {
     GELOGW("Set thread name failed.");
   }
@@ -366,10 +341,6 @@ void ModelExecutor::RunThread() {
     GetContext().SetSessionId(args->session_id);
     GetThreadLocalContext() = args->context;
     bool is_continue = false;
-    if (HandleHetVarInit(args, is_continue) != SUCCESS) {
-      ReturnError(args->callback, FAILED, "Handle heterogeneous var initialization failed, thread exit.");
-      continue;
-    }
     if (is_continue) {
       GELOGI("graph [%u] is suspended, return success", args->graph_id);
       std::vector<Tensor> outputs;
@@ -386,7 +357,6 @@ void ModelExecutor::RunThread() {
     Status ret = SUCCESS;
     args->graph_node->UpdateLoadFlag();
     if (!args->graph_node->GetLoadFlag()) {
-      ErrorManager::GetInstance().SetStage(error_message::kModelLoad, error_message::kModelLoad);
       args->graph_node->SetAsync(true);
       ret = ModelLoad(flow_model, args->graph_node);
       if (ret != SUCCESS) {
@@ -397,7 +367,6 @@ void ModelExecutor::RunThread() {
              flow_model->GetModelId());
     }
 
-    ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
     const auto model_id = flow_model->GetModelId();
     // callback should have same life with shared_args
     // input should release when callback is called
@@ -442,15 +411,6 @@ Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId gra
                                const std::vector<GeTensor> &inputs, std::vector<GeTensor> &outputs) {
   const auto &flow_model = graph_node->GetFlowModel();
   const bool has_model = (flow_model != nullptr) && (!flow_model->GetSubmodels().empty());
-  auto het_var_manager = HeterogeneousVarManager::GetInstance(session_id_);
-  if ((het_var_manager != nullptr) && het_var_manager->IsSuspended(graph_id) && (!has_model)) {
-    GELOGD("graph [%u] was suspended, record init operation", graph_id);
-    GE_CHK_STATUS_RET(het_var_manager->RecordInitOp(graph_id, inputs), "failed to record init operation.");
-    GELOGD("graph is handled by het var executor, graph_id = %u", graph_id);
-    graph_node->SetRunFlag(false);
-    return SUCCESS;
-  }
-
   if (!has_model) {
     GELOGW("ge_root_model is null, graph_id:%u", graph_id);
     return FAILED;
@@ -1107,13 +1067,6 @@ Status ModelExecutor::CheckAndReleaseMemory(const FlowModelPtr &flow_model, cons
 
 bool ModelExecutor::DoReleaseModel(const FlowModelPtr &current_flow_model,
                                    const GraphNodePtr &loaded_graph_node) const {
-  const auto het_var_manager = HeterogeneousVarManager::GetInstance(session_id_);
-  if ((het_var_manager != nullptr) && het_var_manager->IsSuspended(loaded_graph_node->GetGraphId())) {
-    GELOGI("Release suspended init graph models, graph_id = %u", loaded_graph_node->GetGraphId());
-    GE_CHK_STATUS(het_var_manager->UnloadPartialModels(loaded_graph_node->GetGraphId(), &UnloadModel));
-    return true;
-  }
-
   const auto &flow_model = loaded_graph_node->GetFlowModel();
   if ((flow_model == nullptr) || flow_model->GetSubmodels().empty()) {
     return false;
@@ -1281,68 +1234,6 @@ Status ModelExecutor::FlowModelLoad(const FlowModelPtr &flow_model, const GraphN
     return ret;
   }
   GELOGI("Load model online success, model_id:%u.", model_id);
-  return SUCCESS;
-}
-
-Status ModelExecutor::HandleHetVarInit(const std::shared_ptr<RunArgs> &args, bool &is_suspended) {
-  auto het_var_manager = HeterogeneousVarManager::GetInstance(session_id_);
-  GE_CHK_BOOL_RET_STATUS_NOLOG(het_var_manager != nullptr, SUCCESS);
-  is_suspended = het_var_manager->IsSuspended(args->graph_id);
-  if (!is_suspended) {
-    // run pending init operations, if got any
-    GE_CHK_STATUS_RET_NOLOG(TryCompleteSuspendedGraph(*het_var_manager));
-    return SUCCESS;
-  }
-
-  const auto &graph_node = args->graph_node;
-  if (!graph_node->GetLoadFlag()) {
-    AddGraphNode(graph_node->GetGraphId(), graph_node);
-  }
-
-  // record init operations
-  std::vector<GeTensor> inputs;
-  for (const auto &input_tensor : args->input_tensor) {
-    inputs.emplace_back(TensorAdapter::AsGeTensor(input_tensor));
-  }
-  GELOGD("graph [%u] was suspended, record init operation", args->graph_id);
-  GE_CHK_STATUS_RET(het_var_manager->RecordInitOp(args->graph_id, inputs), "failed to record init operation.");
-  GE_CHK_STATUS_RET_NOLOG(TryCompleteSuspendedGraph(*het_var_manager));
-  return SUCCESS;
-}
-
-Status ModelExecutor::TryCompleteSuspendedGraph(HeterogeneousVarManager &het_var_manager) {
-  GE_CHK_STATUS_RET_NOLOG(TryLoadSuspendedGraph(het_var_manager));
-  GE_CHK_STATUS_RET_NOLOG(TryRunSuspendedGraph(het_var_manager));
-  return SUCCESS;
-}
-
-Status ModelExecutor::TryLoadSuspendedGraph(HeterogeneousVarManager &het_var_manager) {
-  const auto &load_model_func = [this](const FlowModelPtr &flow_model, const GraphNodePtr &graph_node) -> Status {
-    return ModelLoad(flow_model, graph_node);
-  };
-  GE_CHK_STATUS_RET(het_var_manager.LoadPendingModels(load_model_func), "Failed to load pending models");
-  return SUCCESS;
-}
-
-Status ModelExecutor::TryRunSuspendedGraph(HeterogeneousVarManager &het_var_manager) {
-  const auto &exec_model_func = [](const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs) -> Status {
-    const auto graph_id = graph_node->GetGraphId();
-    std::vector<GeTensor> outputs;
-    const auto &flow_model = graph_node->GetFlowModel();
-    GE_CHK_BOOL_RET_STATUS((flow_model != nullptr) && (!flow_model->GetSubmodels().empty()),
-                           FAILED, "ge_root_model is null, graph_id:%u", graph_id);
-
-    const auto model_id = flow_model->GetModelId();
-    GE_CHK_BOOL_RET_STATUS(ModelManager::GetInstance().IsHeterogeneous(model_id), FAILED, "not a heterogeneous model");
-    GELOGI("[ExecuteGraph] SyncExecuteModel via heterogeneous model executor, modelId=%u", model_id);
-    GE_CHK_STATUS_RET(ModelManager::GetInstance().ExecuteHeterogeneousModel(graph_id, model_id, inputs, outputs),
-                      "Failed to execute model, graph_id = %u, model_id = %u", graph_id, model_id);
-    GELOGI("[ExecuteGraph] SyncExecuteModel via heterogeneous model executor success, modelId=%u", model_id);
-    return SUCCESS;
-  };
-
-  // run pending init operations
-  GE_CHK_STATUS_RET(het_var_manager.ExecutePendingInitOps(exec_model_func), "Failed to execute pending init ops");
   return SUCCESS;
 }
 

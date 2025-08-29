@@ -319,7 +319,7 @@ TEST_F(UtestRecomputePass, test_auto_recompute) {
   auto x_desc = std::make_shared<OpDesc>("x", DATA);
   x_desc->AddOutputDesc(scalar_tensor);
   auto x_node = graph->AddNode(x_desc);
-  EXPECT_EQ(recompute_pass.Run(graph), SUCCESS);
+  EXPECT_EQ(recompute_pass.Run(graph), FAILED); // 去掉了MDAT的依赖 直接返回不支持
 }
 
 TEST_F(UtestRecomputePass, test_aoe_dump) {

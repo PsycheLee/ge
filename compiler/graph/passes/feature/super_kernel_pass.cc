@@ -82,18 +82,23 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
     }
     int64_t support = 0;
     (void)AttrUtils::GetInt(op_desc, "supportSuperKernel", support);
-    if ((support != 1) && !IsHcomOpSupportSk(op_desc)) {
+    std::string super_kernel_options;
+    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_SUPER_KERNEL_OPTIONS, super_kernel_options);
+    std::string check_val;
+    GE_ASSERT_SUCCESS(ParseSuperKernelOptions(super_scope_name, super_kernel_options, check_val));
+    const bool no_support_sk_fusion = (support != 1) && !IsHcomOpSupportSk(op_desc);
+    // can not delete _super_kernel_scope attr when strict-scope-check is not empty,
+    // because strict-scope-check logic need this attr to verify
+    const bool need_del_attr = no_support_sk_fusion && check_val.empty();
+    if (need_del_attr) {
       op_desc->DelAttr(super_scope_key);
       GEEVENT("find super kernel sub op %s(%s) which does not support sk, super_scope_name %s, stream_id %ld, so delete attr",
           op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id);
       continue;
     }
-    std::string super_kernel_options;
-    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_SUPER_KERNEL_OPTIONS, super_kernel_options);
     GELOGI("find super kernel sub op %s(%s), super_scope_name %s, stream_id %ld, cur_pos %zu, super_kernel_options %s",
            op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id,
            cur_pos, super_kernel_options.c_str());
-    GE_ASSERT_SUCCESS(ParseSuperKernelOptions(super_scope_name, super_kernel_options));
     ori_super_nodes_[super_scope_name].emplace_back(node);
     ori_super_nodes_id_[super_scope_name][stream_id].emplace_back(cur_pos);
   }
@@ -119,16 +124,18 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
 }
 
 Status SuperKernelPass::ParseSuperKernelOptions(const std::string &super_kernel_scope,
-                                                const std::string &super_kernel_options) {
+                                                const std::string &super_kernel_options,
+                                                std::string &check_val) {
   // key : super_kernel_options, value: a_opt=xxx:b_opt=xxx:c_opt=xxx
   const auto kernel_options = StringUtils::Split(super_kernel_options, ':');
   for (const auto &kernel_option : kernel_options) {
     const auto option_pair = StringUtils::Split(kernel_option, '=');
     if ((option_pair.size() == default_pair_size) && (option_pair[0] == scope_check_key)) {
-      const auto it = scope_check_valid_value.find(option_pair[1]);
-      GE_ASSERT_TRUE(it != scope_check_valid_value.end(), "options %s, value is invalid, only support bypass or abort",
-                     scope_check_key.c_str(), option_pair[1].c_str());
-      super_kernel_scope_options_[super_kernel_scope] = option_pair[1];
+      check_val = option_pair[1];
+      const auto it = scope_check_valid_value.find(check_val);
+      GE_ASSERT_TRUE(it != scope_check_valid_value.end(), "options %s, value %s is invalid, only support bypass or abort",
+                     scope_check_key.c_str(), check_val.c_str());
+      super_kernel_scope_options_[super_kernel_scope] = check_val;
     }
   }
   return SUCCESS;

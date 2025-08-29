@@ -83,9 +83,7 @@ bool CastRemovePass::HasSameDataType(const OpDescPtr &begin_op_desc, const OpDes
   auto begin_out_desc = begin_op_desc->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(begin_out_desc);
   DataType begin_out_datatype = begin_out_desc->GetDataType();
-  if (begin_out_datatype == end_out_datatype &&
-      (begin_out_datatype == DT_FLOAT16 || begin_out_datatype == DT_FLOAT || begin_out_datatype == DT_HIFLOAT8 ||
-       begin_out_datatype == DT_FLOAT8_E5M2 || begin_out_datatype == DT_FLOAT8_E4M3FN)) {
+  if (begin_out_datatype == end_out_datatype) {
     type = begin_out_datatype;
     return true;
   }

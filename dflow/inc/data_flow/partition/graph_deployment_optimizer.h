@@ -14,6 +14,7 @@
 #include "graph/compute_graph.h"
 #include "graph/parallelism/tensor_parallel_attrs.h"
 
+// 本文件被aoe依赖，在aoe将相关功能下线后同步删除
 namespace ge {
 class GraphDeploymentOptimizer {
  public:

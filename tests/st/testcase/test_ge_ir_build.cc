@@ -47,7 +47,6 @@
 #include "framework/common/helper/model_helper.h"
 #include "common/share_graph.h"
 #include "graph/ge_global_options.h"
-#include "common/helper/offline_model_config_parser.h"
 #include "tests/depends/mmpa/src/mmpa_stub.h"
 #include "faker/space_registry_faker.h"
 #include "init_ge.h"
@@ -224,467 +223,30 @@ TEST_F(GeIrBuildTest, TestBuildModelFailWtihL1OptimizeInVirtual) {
 //  EXPECT_TRUE(compute_graph != nullptr);
 //}
 
-namespace {
-  Graph BuildGraph1() {
-    auto sub_data_1 = OP_CFG(DATA).Attr("index", 0)
-                                  .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
-    GeTensorDesc data_tensor_desc(GeShape({1, 1, 1, 1}), FORMAT_NCHW, DT_FLOAT);
-    std::vector<float32_t> data_value_vec1(1 * 1 * 1 * 1, 1);
-    GeTensorPtr data_tensor1 = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value_vec1.data(),
-                                                     1 * 1 * 1 * 1 * sizeof(DT_FLOAT));
-    auto const1 = OP_CFG(CONSTANT).Weight(data_tensor1);
-    auto sub_add = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
-    auto sub_net_output = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
-    DEF_GRAPH(g1) {
-      CHAIN(NODE("sub_data_1", sub_data_1)->EDGE(0, 0)->NODE("sub_add", sub_add));
-      CHAIN(NODE("const1", const1)->EDGE(0, 1)->NODE("sub_add", sub_add));
-      CHAIN(NODE("sub_add", sub_add)->EDGE(0, 0)->NODE("sub_net_output", sub_net_output));
-    };
-    return ToGeGraph(g1);
-  }
-  Graph BuildGraph2() {
-    auto sub_data_1 = OP_CFG(DATA).Attr("index", 0)
-                                  .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
-    GeTensorDesc data_tensor_desc(GeShape({1, 1, 1, 1}), FORMAT_NCHW, DT_FLOAT);
-    std::vector<float32_t> data_value_vec1(1 * 1 * 1 * 1, 1);
-    GeTensorPtr data_tensor1 = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value_vec1.data(),
-                                                     1 * 1 * 1 * 1 * sizeof(DT_FLOAT));
-    auto const1 = OP_CFG(CONSTANT).Weight(data_tensor1);
-    auto sub_add = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
-    auto sub_net_output = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 1, 1});
-    DEF_GRAPH(g2) {
-      CHAIN(NODE("sub_data_1", sub_data_1)->EDGE(0, 0)->NODE("sub_add", sub_add));
-      CHAIN(NODE("const1", const1)->EDGE(0, 1)->NODE("sub_add", sub_add));
-      CHAIN(NODE("sub_add", sub_add)->EDGE(0, 0)->NODE("sub_net_output", sub_net_output));
-    };
-    return ToGeGraph(g2);
-  }
-const std::string tp_relation_str = R"({
-  "deploy_config" :[
-    {
-      "submodel_name":"g1",
-      "deploy_device_id_list":"0:0:0"
-    },
-    {
-      "submodel_name":"g2",
-      "deploy_device_id_list":"0:0:-1"
-    }
-  ],
-  "model_name_to_instance_id":[
-    {
-      "submodel_name":"g1",
-      "model_instance_id":0
-    },
-    {
-      "submodel_name":"g2",
-      "model_instance_id":1
-    }
-  ],
-  "comm_group":[{
-    "group_name":"tp_group_name_0",
-    "group_rank_list":"[0,1]"
-  }],
-  "rank_table":[
-  {
-    "rank_id":0,
-    "model_instance_id":0
-  },
-  {
-    "rank_id":1,
-    "model_instance_id":1
-  }
-  ]
-}
-)";
-const std::string tp_relation_str_err1 = R"({
-  "deploy_config" :[
-    {
-      "submodel_name":"g1",
-      "deploy_device_id_list":"0:0:0"
-    },
-    {
-      "submodel_name":"g2",
-      "deploy_device_id_list":"0:0:-1"
-    }
-  ],
-  "model_name_to_instance_id":[
-    {
-      "submodel_name":"g1",
-      "model_instance_id":0
-    },
-    {
-      "submodel_name":"g2",
-      "model_instance_id":1
-    }
-  ],
-  "comm_group":[{
-    "group_name":"tp_group_name_0",
-    "group_rank_list":"[0,aa]"
-  }],
-  "rank_table":[
-  {
-    "rank_id":0,
-    "model_instance_id":0
-  },
-  {
-    "rank_id":0,
-    "model_instance_id":1
-  }
-  ]
-}
-)";
-
-const std::string tp_relation_str_err2 = R"({
-  "deploy_config" :[
-    {
-      "submodel_name":"g1",
-      "deploy_device_id_list":"0:0:0"
-    },
-    {
-      "submodel_name":"g2",
-      "deploy_device_id_list":"0:0:-1"
-    }
-  ],
-  "model_name_to_instance_id":[
-    {
-      "submodel_name":"g1",
-      "model_instance_id":0
-    },
-    {
-      "submodel_name":"g2",
-      "model_instance_id":1
-    }
-  ],
-  "comm_group":[{
-    "group_name":"tp_group_name_0",
-    "group_rank_list":"[0,999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999]"
-  }],
-  "rank_table":[
-  {
-    "rank_id":0,
-    "model_instance_id":0
-  },
-  {
-    "rank_id":0,
-    "model_instance_id":1
-  }
-  ]
-}
-)";
-
-const std::string tp_relation_str_err3 = R"({
-  "deploy_config" :[
-    {
-      "submodel_name":"g1",
-      "deploy_device_id_list":"0:0:0"
-    },
-    {
-      "submodel_name":"g2",
-      "deploy_device_id_list":"0:0:-1"
-    }
-  ],
-  "model_name_to_instance_id":[
-    {
-      "submodel_name":"g1",
-      "model_instance_id":0
-    },
-    {
-      "submodel_name":"g2",
-      "model_instance_id":1
-    }
-  ],
-  "comm_group":[{
-    "group_name":"tp_group_name_0",
-    "group_rank_list":"[0,1,]"
-  }],
-  "rank_table":[
-  {
-    "rank_id":0,
-    "model_instance_id":0
-  },
-  {
-    "rank_id":0,
-    "model_instance_id":1
-  }
-  ]
-}
-)";
-const std::string kTpRelation = "./relation.json";
-const std::string pp_relation_str = R"({
-  "deploy_config" :[
-    {
-      "submodel_name":"g1",
-      "deploy_device_id_list":"0:0:0"
-    },
-    {
-      "submodel_name":"g2",
-      "deploy_device_id_list":"0:0:1"
-    }
-  ],
-  "model_name_to_instance_id":[
-    {
-      "submodel_name":"g1",
-      "model_instance_id":0
-    },
-    {
-      "submodel_name":"g2",
-      "model_instance_id":1
-    }
-  ],
-  "model_relation":[
-    {
-      "edge_type":"flow",
-      "edge_src":"-1:0",
-      "edge_dst":"0:0",
-      "attrs":{}
-    },
-    {
-      "edge_type":"flow",
-      "edge_src":"0:0",
-      "edge_dst":"1:0",
-      "attrs":{}
-    },
-    {
-      "edge_type":"flow",
-      "edge_src":"1:0",
-      "edge_dst":"-1:0",
-      "attrs":{}
-    }
-  ]
-}
-)";
-const std::string kPpRelation = "./relation.json";
-
-const std::string kNumaCfg = R"({
-    "cluster":[
-      {
-        "cluster_nodes" : [
-          {
-            "node_id" : 0,
-            "node_type" : "ATLAS800",
-            "ipaddr" : "127.0.0.1",
-            "port" : 2509,
-            "is_local" : true,
-            "item_list" : [
-              {
-                "item_id" : 0,
-                "device_id" : 0
-              }
-            ]
-          }
-        ]
-      }
-    ],
-    "item_def":[
-      {
-        "item_type":"ITEM_TYPE",
-        "device_list":[
-          {
-            "device_id":0
-          },
-          {
-            "device_id":1
-          }
-        ]
-      }
-    ]
-})";
-const std::string kNumaStr = "./numa_cfg.json";
-}
-
-TEST_F(GeIrBuildTest, test_build_and_save_flow_model) {
-  dlog_setlevel(GE_MODULE_NAME, 0, 0);
-  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
-  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
-  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&](){
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.erase("ge.distributed_cluster_build");
-    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
-    OfflineModelConfigParser::Instance().Reset();
-  });
-  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
-    GetThreadLocalContext().SetGraphOption(graph_options);
-  });
-  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
-    GetThreadLocalContext().SetSessionOption(sess_options);
-  });
-  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
-    GetThreadLocalContext().SetGlobalOption(global_options);
-  });
-  BenchEnv::Init();
-  std::ofstream tp_json(kTpRelation.c_str());
-  tp_json << tp_relation_str;
-  tp_json.close();
-  std::ofstream tp_json_numa(kNumaStr.c_str());
-  tp_json_numa << kNumaCfg;
-  tp_json_numa.close();
-  std::map<AscendString, AscendString> init_options;
-  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
-  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
-  init_options["ge.cluster_config"] = "./numa_cfg.json";
-  init_options["ge.socVersion"] = "Ascend910";
-  aclgrphBuildInitialize(init_options);
-  const auto graph1 = BuildGraph1();
-  const auto graph2 = BuildGraph2();
-  std::map<AscendString, AscendString> build_options;
-  build_options["ge.distributed_cluster_build"] = "1";
-  build_options["ge.offline_model_relation"] = "./relation.json";
-  ModelBufferData model_buffer_data{};
-  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), SUCCESS);
-  OfflineModelConfigParser::Instance().Reset();
-  std::string output_file = "saved_model.om";
-  std::string group_name_info;
-  (void)ge::GetThreadLocalContext().GetOption(OPTION_EXEC_HCOM_GROUPLIST, group_name_info);
-  EXPECT_TRUE(group_name_info.find("tp_group_name_0") != std::string::npos);  // Actual: false
-  EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
-  aclgrphBuildFinalize();
-  remove(kTpRelation.c_str());
-  remove(kNumaStr.c_str());
-  OfflineModelConfigParser::Instance().Reset();
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
-}
-
-TEST_F(GeIrBuildTest, test_build_flowmodel_failed_error_hcom) {
-  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
-  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
-  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&](){
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.erase("ge.distributed_cluster_build");
-    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
-    OfflineModelConfigParser::Instance().Reset();
-  });
-  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
-    GetThreadLocalContext().SetGraphOption(graph_options);
-  });
-  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
-    GetThreadLocalContext().SetSessionOption(sess_options);
-  });
-  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
-    GetThreadLocalContext().SetGlobalOption(global_options);
-  });
-  BenchEnv::Init();
-  std::map<AscendString, AscendString> init_options;
-  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
-  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
-  aclgrphBuildInitialize(init_options);
-  const auto graph1 = BuildGraph1();
-  const auto graph2 = BuildGraph2();
-  std::map<AscendString, AscendString> build_options;
-  std::ofstream tp_json(kTpRelation.c_str());
-  tp_json << tp_relation_str_err1;
-  tp_json.close();
-  build_options["ge.distributed_cluster_build"] = "1";
-  build_options["ge.offline_model_relation"] = "./relation.json";
-  ModelBufferData model_buffer_data{};
-  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), FAILED);
-  OfflineModelConfigParser::Instance().Reset();
-  remove(kTpRelation.c_str());
-
-  std::ofstream tp_json1(kTpRelation.c_str());
-  tp_json1 << tp_relation_str_err2;
-  tp_json1.close();
-  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), FAILED);
-  OfflineModelConfigParser::Instance().Reset();
-  remove(kTpRelation.c_str());
-
-  std::ofstream tp_json2(kTpRelation.c_str());
-  tp_json2 << tp_relation_str_err3;
-  tp_json2.close();
-  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), FAILED);
-  OfflineModelConfigParser::Instance().Reset();
-  remove(kTpRelation.c_str());
-  aclgrphBuildFinalize();
-}
-
-TEST_F(GeIrBuildTest, test_build_and_save_flow_model_pp) {
-  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
-  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
-  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&](){
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.erase("ge.distributed_cluster_build");
-    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
-    OfflineModelConfigParser::Instance().Reset();
-  });
-  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
-    GetThreadLocalContext().SetGraphOption(graph_options);
-  });
-  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
-    GetThreadLocalContext().SetSessionOption(sess_options);
-  });
-  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
-    GetThreadLocalContext().SetGlobalOption(global_options);
-  });
-  BenchEnv::Init();
-  std::map<AscendString, AscendString> init_options;
-  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
-  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
-  aclgrphBuildInitialize(init_options);
-  const auto graph1 = BuildGraph1();
-  const auto graph2 = BuildGraph2();
-  std::map<string, string> build_options{};
-  std::ofstream pp_json(kPpRelation.c_str());
-  pp_json << pp_relation_str;
-  pp_json.close();
-  build_options["ge.distributed_cluster_build"] = "1";
-  build_options["ge.offline_model_relation"] = "./relation.json";
-  ModelBufferData model_buffer_data{};
-  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data), SUCCESS);
-  OfflineModelConfigParser::Instance().Reset();
-  aclgrphBuildFinalize();
-  remove(kPpRelation.c_str());
-  OfflineModelConfigParser::Instance().Reset();
-}
-
 TEST_F(GeIrBuildTest, test_build_and_bundlesave_flow_model_pp) {
-  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
-  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
-  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&]() {
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.erase("ge.distributed_cluster_build");
-    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
-    OfflineModelConfigParser::Instance().Reset();
-  });
-  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options]() { GetThreadLocalContext().SetGraphOption(graph_options); });
-  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options]() { GetThreadLocalContext().SetSessionOption(sess_options); });
-  GE_MAKE_GUARD(recover_global_cfg, [&global_options]() { GetThreadLocalContext().SetGlobalOption(global_options); });
-  BenchEnv::Init();
   std::map<AscendString, AscendString> init_options;
   init_options[ge::OPTION_HOST_ENV_OS] = "linux";
   init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
-  aclgrphBuildInitialize(init_options);
-  const auto graph1 = BuildGraph1();
-  const auto graph2 = BuildGraph2();
-  std::map<string, string> build_options{};
-  std::ofstream pp_json(kPpRelation.c_str());
-  pp_json << pp_relation_str;
-  pp_json.close();
-  build_options["ge.distributed_cluster_build"] = "1";
-  build_options["ge.offline_model_relation"] = "./relation.json";
-  ModelBufferData model_buffer_data1{};
-  EXPECT_EQ(aclgrphBuildModel({graph1, graph2}, build_options, model_buffer_data1), SUCCESS);
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::VariableAddGraph();
+  std::map<string, string> build_options = {{"input_shape", "1,1,-1,-1"}};
+  ModelBufferData model_buffer_data{};
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindFirstNodeMatchType(DATA);
+  EXPECT_TRUE(data_node != nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, 0);
+  AttrUtils::SetInt(op_desc, "_static_to_dynamic_softsync_op", true);
+  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
 
   ModelBufferData bundle_buffer;
-  EXPECT_EQ(ModelHelper::SaveBundleModelBufferToMem({model_buffer_data1, model_buffer_data1}, bundle_buffer), SUCCESS);
+  EXPECT_EQ(ModelHelper::SaveBundleModelBufferToMem({model_buffer_data, model_buffer_data}, bundle_buffer), SUCCESS);
   EXPECT_NE(aclgrphBundleSaveModel(nullptr, bundle_buffer), SUCCESS);
   EXPECT_EQ(aclgrphBundleSaveModel("bundle_flow_model", bundle_buffer), SUCCESS);
   EXPECT_NE(aclgrphSaveModel("./test1", bundle_buffer), SUCCESS); // type not support
 
-  OfflineModelConfigParser::Instance().Reset();
   aclgrphBuildFinalize();
-  remove(kPpRelation.c_str());
-  OfflineModelConfigParser::Instance().Reset();
   system("rm -f ./bundle_flow_model.om");
 }
 
@@ -858,6 +420,20 @@ TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange) {
   std::string output_file = "saved_model";
   EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
   aclgrphBuildFinalize();
+}
+
+TEST_F(GeIrBuildTest, TestBuildModelByMultiUnsupported) {
+  std::map<AscendString, AscendString> init_options;
+  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
+  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
+  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
+
+  auto graph = GraphFactory::SingeOpGraph2();
+  std::map<string, string> build_options;
+  ModelBufferData model_buffer_data{};
+  EXPECT_EQ(aclgrphBuildModel({graph, graph}, build_options, model_buffer_data), FAILED);
+  std::map<AscendString, AscendString> ascend_build_options;
+  EXPECT_EQ(aclgrphBuildModel({graph, graph}, ascend_build_options, model_buffer_data), FAILED);
 }
 
 TEST_F(GeIrBuildTest, TestBuildModelWithShapeRangeInvalidInput) {

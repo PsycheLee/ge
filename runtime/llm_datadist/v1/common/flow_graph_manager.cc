@@ -9,6 +9,7 @@
 
 #include "flow_graph_manager.h"
 #include <numeric>
+#include <regex>
 #include "mmpa/mmpa_api.h"
 #include "common/thread_pool.h"
 #include "framework/common/util.h"
@@ -23,9 +24,8 @@
 #include "llm_datadist/llm_engine_types.h"
 #include "external/utils/extern_math_util.h"
 #include "common/llm_ge_api.h"
-#include "common/helper/offline_model_config_parser.h"
 #include "common/llm_flow_model_saver.h"
-
+#include "common/ge_common/string_util.h"
 namespace llm {
 namespace {
 constexpr const char kLlmFlowGraphDumpName[] = "LlmGraphBuild_";
@@ -75,6 +75,41 @@ constexpr const char kFuncPpBufCfgBlkSize[] = "blk_size";
 constexpr const char kFuncPpBufCfgMaxBufSize[] = "max_buf_size";
 constexpr const char kFuncPpBufCfgPageType[] = "page_type";
 
+struct CfgCommGroup {
+  std::string group_name;
+  std::string rank_list;
+};
+
+ge::Status ParseGroupNameToRankId(const std::vector<CfgCommGroup> &cfg_comm_groups,
+                              std::map<std::string, std::vector<uint32_t>> &group_name_to_rank_ids) {
+  std::map<std::uint32_t, std::set<string>> rank_id_to_group_names;
+  for (const auto &group_name_and_rank_ids : cfg_comm_groups) {
+    const std::string &group_name = group_name_and_rank_ids.group_name;
+    const std::string &rank_ids_str = group_name_and_rank_ids.rank_list;
+    const auto normalized = ge::StringUtils::ReplaceAll(rank_ids_str, " ", "");
+    if (normalized.empty()) {
+      GELOGE(ge::PARAM_INVALID, "Rank string[%s] is invalid.", rank_ids_str.c_str());
+      return ge::PARAM_INVALID;
+    }
+    const std::regex remove_brackets(R"(\[?([0-9,]+)\]?)");
+    std::smatch match_result;
+    if (!std::regex_match(normalized, match_result, remove_brackets)) {
+      GELOGE(ge::FAILED, "Invalid rank ids:%s for group name %s", rank_ids_str.c_str(), group_name.c_str());
+      return ge::FAILED;
+    }
+    const auto rank_id_list = ge::StringUtils::Split(match_result.str(1), ',');
+    for (const std::string &rank_id : rank_id_list) {
+      try {
+        group_name_to_rank_ids[group_name].emplace_back(static_cast<uint32_t>(std::stoi(rank_id)));
+      } catch (const std::out_of_range &) {
+        GELOGE(ge::FAILED, "Invalid rank id:%s for group name %s (out_of_range)", rank_id.c_str(), group_name.c_str());
+        return ge::FAILED;
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status GetDataFlowDeployInfoPath(const std::map<std::string, std::vector<std::string>> &logic_dev_id_to_flow_nodes,
                                      const std::string &file_name, std::string &output_path) {
   nlohmann::ordered_json batch_deploy_info;
@@ -112,9 +147,9 @@ ge::Status SetHcomClusterDescByOption(const std::string &cluster_config, ge::Hco
     const auto json_obj = nlohmann::json::parse(cluster_config);
     if (json_obj.contains("comm_group")) {
       const auto comm_groups = json_obj.at("comm_group");
-      std::vector<ge::CfgCommGroup> cfg_comm_groups;
+      std::vector<CfgCommGroup> cfg_comm_groups;
       for (const auto &comm_group : comm_groups) {
-        ge::CfgCommGroup cfg_comm_group{};
+        CfgCommGroup cfg_comm_group{};
         cfg_comm_group.group_name = comm_group.at("group_name").get<std::string>();
         cfg_comm_group.rank_list = comm_group.at("group_rank_list").get<std::string>();
         GELOGI("group name = [%s], rank_id_list = %s",
@@ -122,10 +157,9 @@ ge::Status SetHcomClusterDescByOption(const std::string &cluster_config, ge::Hco
                cfg_comm_group.rank_list.c_str());
         cfg_comm_groups.emplace_back(std::move(cfg_comm_group));
       }
-      ge::OfflineModelRelation model_relation;
-      GE_CHK_BOOL_RET_STATUS(model_relation.SetGroupNameToRankIds(cfg_comm_groups) == ge::SUCCESS,
-                             ge::LLM_PARAM_INVALID, "Invalid HcomClusterConfig: %s", cluster_config.c_str());
-      model_relation.GetGroupNameToRankIds(hcom_cluster_desc.group_name_to_rank_ids);
+      GE_CHK_BOOL_RET_STATUS(
+          ParseGroupNameToRankId(cfg_comm_groups, hcom_cluster_desc.group_name_to_rank_ids) == ge::SUCCESS,
+          ge::LLM_PARAM_INVALID, "Invalid HcomClusterConfig: %s", cluster_config.c_str());
     }
     if (json_obj.contains("rank_table")) {
       hcom_cluster_desc.rank_table = json_obj.at("rank_table").get<std::string>();

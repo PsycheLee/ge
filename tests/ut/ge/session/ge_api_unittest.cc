@@ -167,6 +167,19 @@ TEST_F(UtestGeApi, run_graph_with_stream) {
   ASSERT_NE(ret, SUCCESS);
 }
 
+TEST_F(UtestGeApi, delete_api) {
+  vector<Tensor> inputs;
+  vector<Tensor> outputs;
+  std::map<std::string, std::string> options;
+  Session session(options);
+  auto ret = session.ShardGraphsToFile("./shard_graphs/");
+  ASSERT_EQ(ret, FAILED);
+  ret = session.SaveGraphsToPb("./shard_graphs/");
+  ASSERT_EQ(ret, FAILED);
+  ret = session.ShardGraphs();
+  ASSERT_EQ(ret, FAILED);
+}
+
 TEST_F(UtestGeApi, build_graph_success) {
   vector<Tensor> inputs;
   std::map<std::string, std::string> options;
@@ -1095,26 +1108,6 @@ TEST_F(UtestGeApi, LoadGraph_Failed_Empty_Path) {
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
-TEST_F(UtestGeApi, LoadGraph_FlowModel_Failed) {
-  uint32_t graph_id = 1;
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  Session session(options);
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  // local deployer not supported
-  EXPECT_EQ(session.LoadGraph(graph_id, options, "../tests/st/st_run_data/origin_model/flow_model.om"), FAILED);
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
-
-TEST_F(UtestGeApi, LoadGraph_RootModelFailed) {
-  uint32_t graph_id = 1;
-  std::map<std::string, std::string> options;
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  Session session(options);
-  EXPECT_EQ(session.LoadGraph(graph_id, options, "../tests/st/st_run_data/origin_model/root_model.om"), FAILED);
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
-
 TEST_F(UtestGeApi, LoadGraph_with_graph_id) {
   uint32_t graph_id = 1;
   std::map<AscendString, AscendString> options;
@@ -1690,7 +1683,7 @@ TEST_F(UtestGeApi, add_graph_and_shard_graphs) {
   EXPECT_NE(session.ShardGraphsToFile("./"), SUCCESS);
 }
 
-TEST_F(UtestGeApi, add_graph_and_shard_graphs_success) {
+TEST_F(UtestGeApi, add_graph_and_shard_graphs_unsupported) {
   gert::GertRuntimeStub rtstub;
   rtstub.GetRtsRuntimeStub().Clear();
   rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
@@ -1710,11 +1703,11 @@ TEST_F(UtestGeApi, add_graph_and_shard_graphs_success) {
   (void)ge::AttrUtils::SetBool(com_graph, ge::ATTR_SINGLE_OP_SCENE, true);
   GraphId graph_id = 1;
   EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
-  EXPECT_EQ(session.ShardGraphs(), SUCCESS);
+  EXPECT_EQ(session.ShardGraphs(), FAILED);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
-TEST_F(UtestGeApi, add_graph_and_save_graph_to_pb) {
+TEST_F(UtestGeApi, add_graph_and_save_graph_to_pb_unsupported) {
   std::map<std::string, std::string> options;
   EXPECT_EQ(GEInitialize(options), SUCCESS);
 
@@ -1736,7 +1729,7 @@ TEST_F(UtestGeApi, add_graph_and_save_graph_to_pb) {
   vector<InputTensorInfo> tensors;
   EXPECT_NE(session.ShardGraphs(), SUCCESS);
   EXPECT_NE(session.ShardGraphsToFile("/tmp/test_graph/"), SUCCESS);
-  EXPECT_EQ(session.SaveGraphsToPb("/tmp/test_graph/"), SUCCESS);
+  EXPECT_EQ(session.SaveGraphsToPb("/tmp/test_graph/"), FAILED);
   system("rm -rf /tmp/test_graph/");
 }
 

@@ -234,8 +234,6 @@ TEST_F(BuildCacheTest, update_model_task_addr) {
 
   auto compute_graph = ToComputeGraph(test_graph);
   compute_graph->SetName(test_graph.GetName());
-  compute_graph->SetSessionID(0);
-  AttrUtils::SetStr(*compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "0_1");
 
   auto op_desc = compute_graph->FindNode("Node_Output")->GetOpDesc();
   std::vector<std::string> src_name{"out"};
@@ -268,6 +266,9 @@ TEST_F(BuildCacheTest, update_model_task_addr) {
   map<AscendString, AscendString> options =
       {{"ge.graph_compiler_cache_dir", "./build_cache_dir"}, {"ge.runFlag", "0"}, {"ge.graph_key", "graph_key1"}};
   Session session(options);
+  const auto session_id = session.GetSessionId();
+  compute_graph->SetSessionID(session_id);
+  AttrUtils::SetStr(*compute_graph, ATTR_NAME_SESSION_GRAPH_ID, std::to_string(session_id) + "_1");
 
   GraphRebuildStateCtrl ctrl;
   {

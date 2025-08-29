@@ -42,12 +42,14 @@ class AdxlEngineUTest : public ::testing::Test {
 };
 
 TEST_F(AdxlEngineUTest, TestAdxlEngine) {
+  llm::AutoCommResRuntimeMock::SetDevice(0);
   AdxlEngine engine1;
   std::map<AscendString, AscendString> options1;
   options1[OPTION_RDMA_TRAFFIC_CLASS] = "1";
   options1[OPTION_RDMA_SERVICE_LEVEL] = "1";
   EXPECT_EQ(engine1.Initialize("127.0.0.1", options1), SUCCESS);
 
+  llm::AutoCommResRuntimeMock::SetDevice(1);
   AdxlEngine engine2;
   std::map<AscendString, AscendString> options2;
   EXPECT_EQ(engine2.Initialize("127.0.0.1:26001", options2), SUCCESS);
@@ -91,10 +93,12 @@ TEST_F(AdxlEngineUTest, TestConnectNotListenFailed) {
 }
 
 TEST_F(AdxlEngineUTest, TestAlreadyConnectedFailed) {
+  llm::AutoCommResRuntimeMock::SetDevice(0);
   AdxlEngine engine1;
   std::map<AscendString, AscendString> options1;
   EXPECT_EQ(engine1.Initialize("127.0.0.1", options1), SUCCESS);
 
+  llm::AutoCommResRuntimeMock::SetDevice(1);
   AdxlEngine engine2;
   std::map<AscendString, AscendString> options2;
   EXPECT_EQ(engine2.Initialize("127.0.0.1:26001", options2), SUCCESS);
@@ -118,9 +122,11 @@ TEST_F(AdxlEngineUTest, TestHeartbeat) {
   ChannelManager::SetHeartbeatWaitTime(10);  // 10ms
   Channel::SetHeartbeatTimeout(50);  // 50ms
   AdxlEngine engine1;
+  llm::AutoCommResRuntimeMock::SetDevice(0);
   std::map<AscendString, AscendString> options1;
   EXPECT_EQ(engine1.Initialize("127.0.0.1", options1), SUCCESS);
 
+  llm::AutoCommResRuntimeMock::SetDevice(1);
   AdxlEngine engine2;
   std::map<AscendString, AscendString> options2;
   EXPECT_EQ(engine2.Initialize("127.0.0.1:26001", options2), SUCCESS);
@@ -136,6 +142,7 @@ TEST_F(AdxlEngineUTest, TestHeartbeat) {
   // not disconnet, force finalize
   engine1.Finalize();
 
+  llm::AutoCommResRuntimeMock::SetDevice(0);
   AdxlEngine engine3;
   EXPECT_EQ(engine3.Initialize("127.0.0.1", options1), SUCCESS);  // use same key with engine1
   EXPECT_EQ(engine3.Connect("127.0.0.1:26001"), SUCCESS);

@@ -10,15 +10,67 @@
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "common/checker.h"
 #include "common/plugin/ge_util.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
+#include "inc/common/util/trace_manager/trace_manager.h"
 #include "graph/utils/anchor_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/partition/partition_utils.h"
+#include "dflow/base/graph/partition/partition_utils.h"
 #include "graph/utils/op_type_utils.h"
 
 namespace ge {
 namespace {
 const char_t *const kFlowGraphName = "FlowGraph";
+
+Status ChangeSubgraphsOwnerShip(const ComputeGraphPtr &old_root_graph,
+                                                     const ComputeGraphPtr &new_root_graph,
+                                                     const ComputeGraphPtr &partition_graph) {
+  for (const auto &node : partition_graph->GetAllNodes()) {
+    const auto &subgraph_names = node->GetOpDesc()->GetSubgraphInstanceNames();
+    for (const auto &subgraph_name : subgraph_names) {
+      const auto &subgraph = old_root_graph->GetSubgraph(subgraph_name);
+      GE_CHK_BOOL_RET_STATUS(subgraph != nullptr, FAILED,
+                             "[Check][Subgraph] from %s failed, subgraph name[%s], node[%s]",
+                             old_root_graph->GetName().c_str(), subgraph_name.c_str(), node->GetNamePtr());
+      if (subgraph == new_root_graph) {
+        GELOGD("Subgraph %s is equal to new_root_graph:%s, no need change.", subgraph_name.c_str(),
+               new_root_graph->GetName().c_str());
+        continue;
+      }
+      const auto &parent_graph = subgraph->GetParentGraph();
+      if (parent_graph != nullptr) {
+        subgraph->SetParentGraph(node->GetOwnerComputeGraph());
+        subgraph->SetParentNode(node);
+      }
+      GELOGD("Change subgraph %s owner ship to partition graph %s.", subgraph_name.c_str(),
+             new_root_graph->GetName().c_str());
+      GE_ASSERT_GRAPH_SUCCESS(old_root_graph->RemoveSubGraph(subgraph),
+                              "[Remove][Subgraph] %s from root graph:%s failed.", subgraph_name.c_str(),
+                              old_root_graph->GetName().c_str());
+      GE_ASSERT_GRAPH_SUCCESS(new_root_graph->AddSubgraph(subgraph_name, subgraph),
+                              "[Add][Subgraph] %s to graph:%s failed.", subgraph_name.c_str(),
+                              new_root_graph->GetName().c_str());
+    }
+  }
+  return SUCCESS;
+}
+
+Status SinkSubgraphsOwnerShipToPartitionGraph(const ComputeGraphPtr &root_graph) {
+  for (const auto &node : root_graph->GetDirectNode()) {
+    if (node->GetType() != PARTITIONEDCALL) {
+      continue;
+    }
+    const auto &subgraph_names = node->GetOpDesc()->GetSubgraphInstanceNames();
+    GE_ASSERT_TRUE(!subgraph_names.empty(), "[Get][SubgraphInstanceNames] failed, node:%s", node->GetNamePtr());
+    const auto &partition_root_graph = root_graph->GetSubgraph(subgraph_names[0]);
+    GE_ASSERT_NOTNULL(partition_root_graph, "[Get][SubRootGraph] %s from %s failed.", subgraph_names[0].c_str(),
+                      root_graph->GetName().c_str());
+    GE_ASSERT_SUCCESS(ChangeSubgraphsOwnerShip(root_graph, partition_root_graph, partition_root_graph),
+        "[Sink][Subgraph] subgraphs in graph[%s] from %s into %s failed.", partition_root_graph->GetName().c_str(),
+        root_graph->GetName().c_str(), partition_root_graph->GetName().c_str());
+  }
+  return SUCCESS;
+}
 }  // namespace
 
 bool FlowGraphPartitioner::IsPartitionNeeded() const {
@@ -468,6 +520,30 @@ graphStatus FlowGraphPartitioner::Partition() {
   GE_ASSERT_GRAPH_SUCCESS(PostProcessGraph(), "[Call][PostProcessGraph] failed of graph[%s].",
                           root_graph_->GetName().c_str());
   return GRAPH_SUCCESS;
+}
+
+graphStatus FlowGraphPartitioner::DoPartition() {
+  // 2.flow graph partition
+  bool is_flow_graph_partitioned = false;
+  GE_TRACE_START(FlowGraphPartition);
+  TraceOwnerGuard guard1("GE", "FlowGraphPartitioner", root_graph_->GetName());
+  GE_CHK_STATUS_RET(Partition(), "[Call][Partition] for Graph:%s by flow graph Failed", root_graph_->GetName().c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(FlowGraphPartition, "OptimizeSubgraph::FlowGraphPartition");
+  GE_DUMP(root_graph_, "AfterFlowGraphPartition");
+  GE_CHK_BOOL_RET_STATUS(AttrUtils::GetBool(root_graph_, ATTR_NAME_PARALLEL_SHARDED, is_flow_graph_partitioned),
+                        PARAM_INVALID, "[Get][Attr] parallel partitioned flag on root graph:%s failed.",
+                        root_graph_->GetName().c_str());
+  if (!is_flow_graph_partitioned) {
+    GELOGD("Do not need flow graph partition, graph %s.", root_graph_->GetName().c_str());
+    return SUCCESS;
+  }
+  GE_CHK_STATUS_RET(GraphUtils::UnfoldSubgraph(root_graph_, nullptr), "[Call][UnfoldGraph] failed, graph[%s].",
+                    root_graph_->GetName().c_str());
+  GE_ASSERT_SUCCESS(SinkSubgraphsOwnerShipToPartitionGraph(root_graph_),
+                    "[Sink][Subgraph] for graph:%s failed.", root_graph_->GetName().c_str());
+  GE_CHK_GRAPH_STATUS_RET(root_graph_->TopologicalSorting(), "[Call][TopologicalSorting] failed, graph %s.",
+                          root_graph_->GetName().c_str());
+  return SUCCESS;
 }
 
 std::unique_ptr<GraphPartitioner> FlowGraphPartitioner::GeneratePartitioner() {

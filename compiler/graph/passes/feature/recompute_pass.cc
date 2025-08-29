@@ -24,7 +24,7 @@
 #include "framework/common/util.h"
 #include "framework/common/ge_types.h"
 #include "framework/memory/memory_api.h"
-#include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
+#include "common/checker.h"
 
 namespace {
 const std::string kAttrNameRecompute = "_recompute";
@@ -84,11 +84,8 @@ Status RecomputePass::Run(ComputeGraphPtr graph) {
   GE_DUMP(graph, "BeforeRecompute");
 
   if (recompute_mode == "auto") {
-    uint64_t free_graph_size = 0UL;
-    GE_CHK_STATUS_RET(GetGraphAvailableMemory(graph, free_graph_size), "Get graph available size failed");
-    GE_CHK_STATUS_RET(MdatGraphOptimizePlugin().MdeRecomputeOptimizeV2(graph, free_graph_size),
-                      "Graph:[%s], Mde record recomputation nodes failed.", graph->GetName().c_str());
-    return SUCCESS;
+    GELOGE(FAILED, "The current branch should not be executed, as this feature has been removed from service.");
+    return FAILED;
   }
 
   RecomputeRewriting recompute_rewriting;

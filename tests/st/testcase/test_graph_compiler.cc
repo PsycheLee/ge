@@ -23,6 +23,7 @@
 #include "graph/build/memory/block_type_list.h"
 #include "hybrid/node_executor/node_executor.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "common/model/endpoint.h"
 
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
@@ -92,13 +93,7 @@ enum class kGraphOptimizerOption {
 kGraphOptimizerOption graph_optimizer_option{kGraphOptimizerOption::kNormal};
 class MockMmpa : public MmpaStubApiGe {
  public:
-  static Status MdeRecomputeOptimizeV2(ComputeGraphPtr &, const uint64_t) {
-    return SUCCESS;
-  }
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "MdeRecomputeOptimizeV2") {
-      return (void *) &MdeRecomputeOptimizeV2;
-    }
     return dlsym(handle, func_name);
   }
 };
@@ -148,6 +143,9 @@ class MockGraphOptimizer {
       *op_desc->MutableOutputDesc(0) = *op_desc->GetInputDescPtr(0);
       return GRAPH_SUCCESS;
     };
+    auto cast_infer_fun = [](Operator &op) -> graphStatus {
+      return GRAPH_SUCCESS;
+    };
     auto ge_env = GeRunningEnvFaker();
     auto fake_aicore_memset_optimizer = MakeShared<FakeAicoreMemSetOptimizer>();
     ge_env.Reset()
@@ -163,7 +161,7 @@ class MockGraphOptimizer {
         .Install(FakeEngine("DNN_HCCL").KernelInfoStore("DNN_VM_HCCL_OP_STORE"))
         .Install(FakeOp(RELU).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(CONV2D).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
-        .Install(FakeOp(CAST).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
+        .Install(FakeOp(CAST).InfoStoreAndBuilder(kAIcoreEngine).InferShape(cast_infer_fun))
         .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
         .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
         .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
@@ -194,142 +192,6 @@ class MockGraphOptimizer {
     graph_optimizer_option = kGraphOptimizerOption::kNormal;
   }
 };
-
-void SetSubGraph(ComputeGraphPtr graph, ComputeGraphPtr subgraph, OpDesc &op_desc, const std::string &name) {
-  subgraph->SetParentGraph(graph);
-  subgraph->SetParentNode(graph->FindNode(op_desc.GetName()));
-  op_desc.AddSubgraphName(name);
-  op_desc.SetSubgraphInstanceName(0, name);
-  graph->AddSubgraph(name, subgraph);
-}
-
-static ComputeGraphPtr BuildControlOpIfGraph(const ComputeGraphPtr &root_graph, const NodePtr &if_parent) {
-  DEF_GRAPH(then_branch) {
-     auto data = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
-         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-     auto net_output = OP_CFG(NETOUTPUT)
-         .InCnt(1)
-         .OutCnt(1)
-         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-     CHAIN(NODE("then_arg_0", data)->NODE("then_Node_Output", net_output));
- };
-
-  DEF_GRAPH(else_branch) {
-     auto data = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
-         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-     auto neg_op = OP_CFG("Neg")
-         .InCnt(1)
-         .OutCnt(2)
-         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-     auto net_output = OP_CFG(NETOUTPUT)
-         .InCnt(1)
-         .OutCnt(1)
-         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-     CHAIN(NODE("else_arg_0", data)->NODE("neg", neg_op)->NODE("else_Node_Output", net_output));
-  };
-
-  auto then_graph = ToComputeGraph(then_branch);
-  auto else_graph = ToComputeGraph(else_branch);
-
-  DEF_GRAPH(if_graph) {
-    auto pred_data = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-
-    auto value_data = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 1)
-        .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-
-    auto if_op = OP_CFG(IF)
-        .InCnt(2)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8})
-        .Build("if");
-
-    if_op->MutableOutputDesc(0)->SetShape(GeShape({4, 8}));
-    if_op->RegisterSubgraphIrName("then_branch", SubgraphType::kStatic);
-    if_op->RegisterSubgraphIrName("else_branch", SubgraphType::kStatic);
-    if_op->AddSubgraphName(then_graph->GetName());
-    if_op->SetSubgraphInstanceName(0, then_graph->GetName());
-    if_op->AddSubgraphName(else_graph->GetName());
-    if_op->SetSubgraphInstanceName(1, else_graph->GetName());
-
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-
-    CHAIN(NODE("arg_pred", pred_data)->NODE(if_op)->NODE("Node_Output", net_output));
-    CHAIN(NODE("arg_value", value_data)->NODE(if_op));
-  };
-
-  auto if_ge_graph = ToComputeGraph(if_graph);
-  if_ge_graph->SetParentGraph(root_graph);
-  if_ge_graph->SetParentNode(if_parent);
-  auto if_node = if_ge_graph->FindFirstNodeMatchType(IF);
-  EXPECT_TRUE(if_node != nullptr);
-  then_graph->SetParentNode(if_node);
-  then_graph->SetParentGraph(if_ge_graph);
-  else_graph->SetParentNode(if_node);
-  else_graph->SetParentGraph(if_ge_graph);
-  if_ge_graph->TopologicalSorting();
-  root_graph->AddSubgraph(then_graph);
-  root_graph->AddSubgraph(else_graph);
-  return if_ge_graph;
-}
-
-ComputeGraphPtr BuildGraphWithIf() {
-  DEF_GRAPH(g1) {
-     auto data1 = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_INDEX, 0)
-         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-     auto data2 = OP_CFG(DATA)
-         .InCnt(1)
-         .OutCnt(1)
-         .Attr(ATTR_NAME_INDEX, 1)
-         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-     auto partitioned_call_1 = OP_CFG(PARTITIONEDCALL)
-         .InCnt(2)
-         .OutCnt(1)
-         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-     auto net_output = OP_CFG(NETOUTPUT)
-         .InCnt(1)
-         .OutCnt(1)
-         .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 8});
-     CHAIN(NODE("arg1", data1)->NODE("PartitionedCall1", partitioned_call_1)->NODE("Node_Output", net_output));
-     CHAIN(NODE("arg2", data2)->NODE("PartitionedCall1", partitioned_call_1));
-  };
-  auto root_graph = ToComputeGraph(g1);
-
-  auto cpu_subgraph = std::make_shared<ComputeGraph>("cpu-subgraph");
-  root_graph->TopologicalSorting();
-  auto partitioned_call_1 = root_graph->FindFirstNodeMatchType(PARTITIONEDCALL);
-  auto if_graph = BuildControlOpIfGraph(root_graph, partitioned_call_1);
-
-  SetSubGraph(root_graph, if_graph, *partitioned_call_1->GetOpDesc(), "subgraph-1");
-  // add cpu subgraph
-  auto if_node = if_graph->FindFirstNodeMatchType(IF);
-  cpu_subgraph->SetParentGraph(if_graph);
-  cpu_subgraph->SetParentNode(if_node);
-  if_node->GetOpDesc()->AddSubgraphName("cpu-subgraph");
-  if_node->GetOpDesc()->SetSubgraphInstanceName(2, "cpu-subgraph");
-  root_graph->AddSubgraph("cpu-subgraph", cpu_subgraph);
-  // add engine type to cpu graph
-  (void)AttrUtils::SetStr(cpu_subgraph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_CPU);
-  return root_graph;
-}
 
 static void BuildFftsDynamicGraph(ComputeGraphPtr &root_graph, ComputeGraphPtr &dsp_graph, ComputeGraphPtr &ffts_graph) {
   const auto SetUnknownOpKernel = [](const ComputeGraph::Vistor<NodePtr> &all_nodes) {
@@ -5710,7 +5572,7 @@ TEST_F(GraphCompilerTest, test_auto_recompute) {
   session.AddGraph(1, ge::GraphUtilsEx::CreateGraphFromComputeGraph(graph), graph_options);
   std::vector<InputTensorInfo> inputs;
   auto ret = session.BuildGraph(1, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(ret, FAILED); // 去掉了MDAT的依赖 直接返回不支持
   MmpaStub::GetInstance().Reset();
 }
 
@@ -6144,61 +6006,6 @@ TEST_F(GraphCompilerTest, VariableUse1GHugePage_Success) {
   };
 }
 
-/**
- *       NetOutput
- *          |
- *          |
- *    PARTITIONEDCALL(then/else/cpu subgraph, remove graph names)
- *         |  \
- *        /   |
- *      /     \
- *     |      |
- *   data1  data2
- */
-TEST_F(GraphCompilerTest, test_build_from_root_graph_with_p2p_node_with_if_remove_subgraph) {
-  ComputeGraphPtr graph = BuildGraphWithIf();
-  std::map<std::string, std::map<std::string, std::vector<Endpoint>>> model_events;
-  Endpoint endpoint_src("If_npu:src:0", EndpointType::kEvent);
-  P2pNode(endpoint_src).SetIsOutput(true);
-  Endpoint endpoint_dst("If_npu:dst:1", EndpointType::kEvent);
-  P2pNode(endpoint_dst).SetIsOutput(false);
-  std::map<std::string, std::vector<Endpoint>> name_2_endpoints;
-  name_2_endpoints["If_npu:src:0"].emplace_back(endpoint_src);
-  name_2_endpoints["If_npu:dst:1"].emplace_back(endpoint_dst);
-
-  Endpoint endpoint_src_cpu("If_cpu:src:0", EndpointType::kEvent);
-  P2pNode(endpoint_src_cpu).SetIsOutput(true);
-  Endpoint endpoint_dst_cpu("If_cou:dst:1", EndpointType::kEvent);
-  P2pNode(endpoint_dst_cpu).SetIsOutput(false);
-  std::map<std::string, std::vector<Endpoint>> name_2_endpoints_cpu;
-  name_2_endpoints_cpu["If_cpu:src:0"].emplace_back(endpoint_src_cpu);
-  name_2_endpoints_cpu["If_cpu:dst:1"].emplace_back(endpoint_dst_cpu);
-  model_events["then_branch"] = name_2_endpoints;
-  model_events["cpu-subgraph"] = name_2_endpoints_cpu;
-  std::unique_ptr<ModelRelation> model_relation;
-  graph->SetExtAttr("_model_events", model_events);
-  // mock remove subgraph name by BuildGraph
-  NodePtr if_node = nullptr;
-  for (auto &node : graph->GetAllNodes()) {
-    if (node->GetType() == IF) {
-      if_node = node;
-    }
-  }
-  ASSERT_TRUE(if_node != nullptr);
-  auto &subgraph_names = if_node->GetOpDesc()->GetSubgraphInstanceNames();
-  for (auto &subgraph_name : subgraph_names) {
-    if_node->GetOpDesc()->RemoveSubgraphInstanceName(subgraph_name);
-  }
-  auto ret = ModelRelationBuilder().BuildFromRootGraph(*graph, model_relation);
-  ASSERT_EQ(ret, SUCCESS);
-  std::vector<Endpoint> endpoints;
-  for (auto &endpoint : model_relation->endpoints) {
-    if (endpoint.endpoint_type_ == EndpointType::kEvent) {
-      endpoints.push_back(endpoint);
-    }
-  }
-  ASSERT_EQ(endpoints.size(), 0);
-}
 
 /**
  *      data0  data1
@@ -6234,7 +6041,7 @@ TEST_F(GraphCompilerTest, test_build_with_atomic_node_no_merge) {
     auto cast = OP_CFG(CAST)
         .InCnt(2)
         .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
+        .TensorDesc(FORMAT_ND, DT_INT64, {16});
 
     auto net_output = OP_CFG(NETOUTPUT)
         .InCnt(1)
@@ -6254,6 +6061,12 @@ TEST_F(GraphCompilerTest, test_build_with_atomic_node_no_merge) {
   };
   auto graph = ToGeGraph(ge_graph);
   auto graph1 = ToComputeGraph(ge_graph);
+  auto cast_node = graph1->FindNode("cast");
+  auto output_desc = cast_node->GetOpDesc()->GetOutputDesc(0);
+  output_desc.SetDataType(DT_INT64);
+  output_desc.SetOriginDataType(DT_INT64);
+  cast_node->GetOpDesc()->UpdateOutputDesc(0, output_desc);
+
   map<AscendString, AscendString> options;
   Session session(options);
   session.AddGraph(1, graph, options);
@@ -6348,7 +6161,6 @@ TEST_F(GraphCompilerTest, test_oom) {
   session.AddGraph(1, ge::GraphUtilsEx::CreateGraphFromComputeGraph(graph), graph_options);
   std::vector<InputTensorInfo> inputs;
   VarManager::Instance(session.GetSessionId())->SetMemoryMallocSize(options, 1024UL);
-  ParallelOptionParser::Instance().ResetStatus();
   auto ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, FAILED);
   MmpaStub::GetInstance().Reset();

@@ -99,6 +99,7 @@ class GraphBuilderTest : public testing::Test {
       tasks.push_back(task_def);
       AttrUtils::SetListInt(node.GetOpDesc(), "_test_task_generate_input_offset", node.GetOpDesc()->GetInputOffset());
       AttrUtils::SetListInt(node.GetOpDesc(), "_test_task_generate_output_offset", node.GetOpDesc()->GetOutputOffset());
+      AttrUtils::SetInt(node.GetOpDesc(), "_test_get_run_context_memsize", context.dataMemSize);
       if ((node.GetType() == "SuperKernel") && (need_sk_append_ws)) {
         std::vector<int64_t> append_ws_vec;
         append_ws_vec.emplace_back(100);
@@ -814,6 +815,11 @@ TEST_F(GraphBuilderTest, TestSkAppendWs) {
   (void)AttrUtils::GetListInt(relu2_g2_node->GetOpDesc(), "_test_task_generate_output_offset", task_gen_output_offset_relu2_g2);
   EXPECT_EQ(task_gen_output_offset_relu2_g2.size(), 1);
   EXPECT_EQ(task_gen_output_offset_relu2_g2[0] - 512, task_gen_output_offset_relu2_g1[0]);
+  int64_t origin_mem_size = 0;
+  (void)AttrUtils::GetInt(relu2_g1_node->GetOpDesc(), "_test_get_run_context_memsize", origin_mem_size);
+  int64_t re_gen_task_mem_size = 0;
+  (void)AttrUtils::GetInt(relu2_g2_node->GetOpDesc(), "_test_get_run_context_memsize", re_gen_task_mem_size);
+  EXPECT_TRUE(re_gen_task_mem_size - 512 == origin_mem_size);
   need_sk_append_ws = false;
 }
 

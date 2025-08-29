@@ -23,7 +23,6 @@
 #include "macro_utils/dt_public_unscope.h"
 
 #include "dflow/base/model/flow_model_om_saver.h"
-#include "dflow/base/manager/heterogeneous_var_manager.h"
 #include "runtime/base.h"
 #include "utils/taskdef_builder.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
@@ -118,6 +117,17 @@ TEST_F(GeApiTest, ge_session_session_id_invalid) {
 
   EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
 }
+
+TEST_F(GeApiTest, parallel_api_deleted) {
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  options.insert({"ge.session_device_id", "1"});
+  Session session(options);
+  EXPECT_EQ(session.ShardGraphs(), FAILED);
+  EXPECT_EQ(session.ShardGraphsToFile(nullptr), FAILED);
+  EXPECT_EQ(session.SaveGraphsToPb(nullptr), FAILED);
+}
+
 
 TEST_F(GeApiTest, ge_session_session_id_invalid_02) {
   std::map<std::string, std::string> options;
@@ -1618,6 +1628,63 @@ TEST_F(GeApiTest, RunGraphAsync_RunCustomPass_AfterInferShape_Success) {
   GertRuntimeStub runtime_stub;
   const char_t *kKeyLog = "Run custom pass [TestCustomPassAfterInferShape] success";
   const char_t *kKeyStageLog = "Starting custom pass [TestCustomPassAfterInferShape] in stage [AfterInferShape]";
+
+  REGISTER_CUSTOM_PASS("TestCustomPassBeforeInferShape")
+      .CustomPassFn([](ge::GraphPtr &graph, CustomPassContext &context) -> Status { return SUCCESS; });
+  const char_t *kKeyLog1 = "Run custom pass [TestCustomPassBeforeInferShape] success";
+  const char_t *kKeyStageLog1 = "Starting custom pass [TestCustomPassBeforeInferShape] in stage [BeforeInferShape]";
+
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+  };
+  auto graph = ToGeGraph(g1);
+
+  std::map<AscendString, AscendString> options;
+  Session session(options);
+  GraphId graph_id = 1;
+  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  runtime_stub.GetSlogStub().SetLevelDebug();
+  EXPECT_EQ(session.RunGraph(graph_id, inputs, outputs), FAILED);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyLog) >= 0);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyStageLog) >= 0);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyLog1) >= 0);
+  ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_DEBUG, kKeyStageLog1) >= 0);
+  EXPECT_EQ(graph.GetAllNodes().size(), 4UL);
+  runtime_stub.GetSlogStub().Clear();
+}
+
+TEST_F(GeApiTest, RunGraphAsync_RunCustomPass_AfterBuiltInFusion_Success) {
+  auto MyCustomPass = [](ge::GraphPtr &graph, CustomPassContext &context) -> Status {
+    for (auto n : graph->GetDirectNode()) {
+      AscendString type;
+      n.GetType(type);
+      if (type != ADD) {
+        continue;
+      }
+      auto id_op = op::Identity("identity");
+      auto id_node = graph->AddNodeByOp(id_op);
+      graph->AddDataEdge(n, 0, id_node, 0);
+
+      TensorDesc td;
+      n.GetOutputDesc(0U, td);
+      id_op.UpdateInputDesc(0U, td);
+      id_op.InferShapeAndType();
+    }
+    return SUCCESS;
+  };
+  REGISTER_CUSTOM_PASS("TestCustomPassAfterBuiltinFusionPass")
+      .CustomPassFn(MyCustomPass)
+      .Stage(CustomPassStage::kAfterBuiltinFusionPass);
+  GertRuntimeStub runtime_stub;
+  const char_t *kKeyLog = "Run custom pass [TestCustomPassAfterBuiltinFusionPass] success";
+  const char_t *kKeyStageLog = "Starting custom pass [TestCustomPassAfterBuiltinFusionPass] in stage [AfterBuiltinFusionPass]";
 
   REGISTER_CUSTOM_PASS("TestCustomPassBeforeInferShape")
       .CustomPassFn([](ge::GraphPtr &graph, CustomPassContext &context) -> Status { return SUCCESS; });

@@ -52,6 +52,11 @@ Status TransJsonToDump(const T &orignal_data, std::string &json_to_str) {
 }
 } // namespace
 
+void to_json(nlohmann::json &json_obj, const HcomCommGroup &comm_group) {
+  json_obj = nlohmann::json{{"group_name", comm_group.group_name},
+                            {"group_rank_list", comm_group.group_rank_list}};
+}
+
 USED_BY_JSON void to_json(nlohmann::json &json_obj, const ge::RankMap &rank_map) {
   json_obj = nlohmann::json{{"rank_id", std::to_string(rank_map.rank_id)},
                              {"item_id", std::to_string(rank_map.logic_device_id)}};
@@ -116,11 +121,6 @@ Status HcclOfflineOptionBuilder::Initialize(const std::string &soc_version,
            "result of empty logic_topo_path(%s) or soc_version(%s).",
            logic_topo_config_path_.c_str(), soc_version_.c_str());
     return SUCCESS;
-  }
-  const auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  if ((graph_options.find(DISTRIBUTED_CLUSTER_BUILD) != graph_options.end()) && (soc_version_ == kAscend310P3)) {
-    is_heterogeneous_ = true;
-    GELOGI("Current offline model will be deployed on helper environment.");
   }
   GE_ASSERT_SUCCESS(ParseLogicNumaConfig(), "Parse Logic NumaConfig failed");
   inited_ = true;

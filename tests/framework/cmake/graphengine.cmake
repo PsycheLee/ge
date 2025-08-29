@@ -111,6 +111,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/base/graph/*.cc"
     "${AIR_CODE_DIR}/dflow/base/manager/*.cc"
     "${AIR_CODE_DIR}/dflow/base/model/*.cc"
+    "${AIR_CODE_DIR}/dflow/base/graph/partition/*.cc"
     "${AIR_CODE_DIR}/base/exec_runtime/*.cc"
     "${AIR_CODE_DIR}/base/local_engine/engine/*.cc"
     "${AIR_CODE_DIR}/compiler/analyzer/*.cc"
@@ -383,8 +384,8 @@ target_link_libraries(graphengine PUBLIC
 
 # ---- Target : librt2_registry_static.a ----
 add_library(rt2_registry_static STATIC
-        "${METADEF_DIR}/register/op_impl_registry.cc"
-        "${METADEF_DIR}/register/op_ct_impl_registry.cc"
+        "${METADEF_DIR}/base/registry/op_impl_registry.cc"
+        "${METADEF_DIR}/base/registry/op_ct_impl_registry.cc"
         )
 
 target_compile_definitions(rt2_registry_static PRIVATE

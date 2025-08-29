@@ -266,6 +266,7 @@ extern "C" {
  * Unexpected data type: -1(1): [phony_invalid_attr_value, ]
  * Does not support op with dynamic output(1): [phony_1i1dyo, ]
  */
+#include "es_Add_c.h"
 #include "es_ES_PHONY_HEAD_c.h"
 #include "es_phony_1i1dyi1o_c.h"
 #include "es_phony_1i1o_c.h"

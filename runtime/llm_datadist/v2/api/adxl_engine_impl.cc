@@ -153,6 +153,7 @@ Status AdxlEngine::DeregisterMem(MemHandle mem_handle) {
 Status AdxlEngine::Connect(const AscendString &remote_engine, int32_t timeout_in_millis) {
   GELOGI("Connect start, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "impl is nullptr, check AdxlEngine init");
+  ADXL_CHK_BOOL_RET_STATUS(timeout_in_millis > 0, PARAM_INVALID, "timeout_in_millis:%d must > 0", timeout_in_millis);
   const auto ret = impl_->Connect(remote_engine, timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
                            "Failed to connet, remote engine:%s, timeout:%d ms",
@@ -164,6 +165,7 @@ Status AdxlEngine::Connect(const AscendString &remote_engine, int32_t timeout_in
 Status AdxlEngine::Disconnect(const AscendString &remote_engine, int32_t timeout_in_millis) {
   GELOGI("Disconnect start, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "impl is nullptr, check AdxlEngine init");
+  ADXL_CHK_BOOL_RET_STATUS(timeout_in_millis > 0, PARAM_INVALID, "timeout_in_millis:%d must > 0", timeout_in_millis);
   const auto ret = impl_->Disconnect(remote_engine, timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
                            "Failed to disconnet, remote engine:%s, timeout:%d ms",
@@ -179,12 +181,13 @@ Status AdxlEngine::TransferSync(const AscendString &remote_engine,
   GELOGI("TransferSync start, remote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
          remote_engine.GetString(), static_cast<int32_t>(operation), op_descs.size(), timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "impl is nullptr, check AdxlEngine init");
+  ADXL_CHK_BOOL_RET_STATUS(timeout_in_millis > 0, PARAM_INVALID, "timeout_in_millis:%d must > 0", timeout_in_millis);
   const auto ret = impl_->TransferSync(remote_engine, operation, op_descs, timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
-                           "Failed to TransferSync, emote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
+                           "Failed to TransferSync, remote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
                            remote_engine.GetString(), static_cast<int32_t>(operation),
                            op_descs.size(), timeout_in_millis);
-  GELOGI("TransferSync success, emote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
+  GELOGI("TransferSync success, remote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
          remote_engine.GetString(), static_cast<int32_t>(operation), op_descs.size(), timeout_in_millis);
   return SUCCESS;
 }

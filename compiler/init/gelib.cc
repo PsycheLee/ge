@@ -29,7 +29,6 @@
 #include "local_engine/engine/host_cpu_engine.h"
 #include "opskernel_manager/ops_kernel_builder_manager.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
-#include "common/helper/offline_model_config_parser.h"
 
 
 namespace ge {
@@ -101,7 +100,6 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
     return GE_CLI_INIT_FAILED;
   }
 
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kSystemInit);
   std::map<std::string, std::string> new_options;
   new_options.insert(options.cbegin(), options.cend());
   if ((options.find("ge.exec.rankId") != options.end()) && (options.find("ge.exec.rankTableFile") != options.end())) {
@@ -182,7 +180,6 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   GE_CHK_STATUS_RET(PlatformInfoUtil::parseAicoreNumOption(options));
 
   const std::string path_base = GetModelPath();
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kSystemInit);
   GELOGI("GE System initial.");
   GE_TRACE_START(SystemInitialize);
   Status initSystemStatus = SystemInitialize(options);
@@ -207,7 +204,6 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
     GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
   }
 
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kEngineInit);
   GE_TRACE_START(ProcessNodeEngine);
   Status initProcessNodeEngineStatus = ProcessNodeEngineManager::GetInstance().Initialize(options);
   GE_INIT_TRACE_TIMESTAMP_END(ProcessNodeEngine, "InnerInitialize::ProcessNodeEngine");
@@ -229,7 +225,6 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
     return initEmStatus;
   }
 
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOpsKernelInit);
   GELOGI("opsManager initial.");
   GE_TRACE_START(OpsManagerInitialize);
   Status initOpsStatus = OpsKernelManager::GetInstance().Initialize(options);
@@ -241,7 +236,6 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
     return initOpsStatus;
   }
 
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOpsKernelBuilderInit);
   GELOGI("opsBuilderManager initial.");
   GE_TRACE_START(OpsKernelBuilderManagerInitialize);
   Status initOpsBuilderStatus = OpsKernelBuilderManager::Instance().Initialize(options, path_base);
@@ -359,7 +353,6 @@ std::string GELib::GetPath() {
 
 // Finalize all modules
 Status GELib::Finalize() {
-  ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
   GELOGI("GELib finalization start");
   // Finalization is not allowed before initialization
   if (!init_flag_) {
@@ -421,7 +414,6 @@ Status GELib::Finalize() {
   }
   // clear ccm while ge finalize
   OpBinaryCache::GetInstance().GetNodeCcm()->Finalize();
-  OfflineModelConfigParser::Instance().Reset();
   GELOGI("GELib finalization success.");
   return SUCCESS;
 }

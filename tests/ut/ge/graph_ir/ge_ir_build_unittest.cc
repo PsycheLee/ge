@@ -31,7 +31,6 @@
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "framework/common/scope_guard.h"
 #include "framework/common/types.h"
-#include "common/helper/offline_model_config_parser.h"
 #include "faker/model_data_faker.h"
 #include "faker/ge_model_builder.h"
 #include "faker/aicore_taskdef_faker.h"
@@ -187,18 +186,6 @@ static Graph BuildIrGraph1() {
   return graph;
 }
 
-static Graph BuildIrGraphCopy1() {
-  auto data1 = op::Data("data1").set_attr_index(0);
-  auto data2 = op::Data("data2").set_attr_index(1);
-  auto add = op::Add("add").set_input_x1(data1).set_input_x2(data2);
-  std::vector<Operator> inputs {data1, data2};
-  std::vector<Operator> outputs {add};
-
-  Graph graph("test_graph_copy1");
-  graph.SetInputs(inputs).SetOutputs(outputs);
-  return graph;
-}
-
 static Graph BuildIrGraphWithVar() {
   auto data1 = op::Data("data1").set_attr_index(0);
   auto var1 = op::Variable("var1").set_attr_index(0);
@@ -215,18 +202,6 @@ static Graph BuildIrGraphWithVar() {
   std::vector<Operator> outputs{add1, add2, add3};
 
   Graph graph("test_graph_copy1");
-  graph.SetInputs(inputs).SetOutputs(outputs);
-  return graph;
-}
-
-static Graph BuildIrGraphCopy2() {
-  auto data1 = op::Data("data1").set_attr_index(0);
-  auto data2 = op::Data("data2").set_attr_index(1);
-  auto mul = op::MatMulV2("mul").set_input_x1(data1).set_input_x2(data2);
-  std::vector<Operator> inputs {data1, data2};
-  std::vector<Operator> outputs {mul};
-
-  Graph graph("test_graph_copy2");
   graph.SetInputs(inputs).SetOutputs(outputs);
   return graph;
 }
@@ -812,6 +787,18 @@ TEST(UtestIrBuild, check_data_op_attr_index_invalid_0) {
   EXPECT_EQ(ret, GRAPH_FAILED);
 }
 
+TEST(UtestIrBuild, graph_build_multi_graph_not_supported) {
+  ComputeGraphPtr compute_graph = BuildComputeGraph();
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  const map<string, string> build_options = {};
+  ModelBufferData model;
+  graphStatus ret = aclgrphBuildModel({graph, graph}, build_options, model);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+  const map<AscendString, AscendString> build_options1 = {};
+  ret = aclgrphBuildModel({graph, graph}, build_options1, model);
+  EXPECT_EQ(ret, GRAPH_FAILED);
+}
+
 TEST(UtestIrBuild, check_tensor_attr_success) {
   ComputeGraphPtr compute_graph = BuildComputeGraph();
   GeTensorDesc tensor_desc(GeShape({1024}));
@@ -1025,253 +1012,6 @@ TEST(UtestIrBuild, check_build_model_and_build_step) {
   ModelBufferData model_3;
   auto ret_3 = aclgrphBuildModel(graph_3, build_options_3, model_3);
   EXPECT_NE(ret_3, GRAPH_SUCCESS);
-}
-
-TEST(UtestIrBuild, BuildGraphByMutiGraphsFailedNoRelation) {
-  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
-  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
-  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&](){
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.erase("ge.distributed_cluster_build");
-    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
-  });
-  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
-    GetThreadLocalContext().SetGraphOption(graph_options);
-  });
-  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
-    GetThreadLocalContext().SetSessionOption(sess_options);
-  });
-  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
-    GetThreadLocalContext().SetGlobalOption(global_options);
-  });
-  Graph graph_1 = BuildIrGraphCopy2();
-  Graph graph_2 = BuildIrGraphCopy1();
-  ModelBufferData model_1;
-  std::map<AscendString, AscendString> build_options;
-  // no distributed_cluster_build
-  auto ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
-  EXPECT_EQ(ret, GRAPH_FAILED);
-  build_options["ge.distributed_cluster_build"] = "1";
-  // no offline_model_relation
-  ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
-  EXPECT_EQ(ret, GRAPH_FAILED);
-  std::map<std::string, std::string> build_options2;
-  ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options2, model_1);
-  EXPECT_EQ(ret, GRAPH_FAILED);
-  OfflineModelConfigParser::Instance().Reset();
-}
-
-TEST(UtestIrBuild, BuildGraphByMutiGraphsFailedInvalidRelation) {
-  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
-  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
-  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&](){
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.erase("ge.distributed_cluster_build");
-    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
-  });
-  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
-    GetThreadLocalContext().SetGraphOption(graph_options);
-  });
-  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
-    GetThreadLocalContext().SetSessionOption(sess_options);
-  });
-  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
-    GetThreadLocalContext().SetGlobalOption(global_options);
-  });
-  Graph graph_1 = BuildIrGraphCopy2();
-  Graph graph_2 = BuildIrGraphCopy1();
-  ModelBufferData model_1;
-  std::map<AscendString, AscendString> build_options;
-  build_options["ge.distributed_cluster_build"] = "1";
-  build_options["ge.offline_model_relation"] = "./relation";
-  // no offline_model_relation
-  const auto ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
-  EXPECT_EQ(ret, GRAPH_FAILED);
-  OfflineModelConfigParser::Instance().Reset();
-}
-
-namespace {
-const std::string tp_relation_str = R"({
-  "deploy_config" :[
-    {
-      "submodel_name":"test_graph_copy1",
-      "deploy_device_id_list":"0:0:0"
-    },
-    {
-      "submodel_name":"test_graph_copy2",
-      "deploy_device_id_list":"0:0:-1"
-    }
-  ],
-  "model_name_to_instance_id":[
-    {
-      "submodel_name":"test_graph_copy1",
-      "model_instance_id":0
-    },
-    {
-      "submodel_name":"test_graph_copy2",
-      "model_instance_id":1
-    }
-  ],
-  "comm_group":[{
-    "group_name":"tp_group_name_0",
-    "group_rank_list":"[0,1]"
-  }],
-  "rank_table":[
-  {
-    "rank_id":0,
-    "model_instance_id":0
-  },
-  {
-    "rank_id":1,
-    "model_instance_id":1
-  }
-  ]
-}
-)";
-const std::string kTpRelation = "./relation.json";
-}
-
-TEST(UtestIrBuild, BuildGraphByTpMutiGraphsFailed) {
-    std::map<std::string, std::string> options;
-    GEInit::Initialize(options);
-  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
-  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
-  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&](){
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.erase("ge.distributed_cluster_build");
-    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
-  });
-  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
-    GetThreadLocalContext().SetGraphOption(graph_options);
-  });
-  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
-    GetThreadLocalContext().SetSessionOption(sess_options);
-  });
-  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
-    GetThreadLocalContext().SetGlobalOption(global_options);
-  });
-  std::ofstream tp_json(kTpRelation.c_str());
-  tp_json << tp_relation_str;
-  tp_json.close();
-  Graph graph_1 = BuildIrGraphCopy1();
-  Graph graph_2 = BuildIrGraphCopy2();
-  ModelBufferData model_1;
-  std::map<AscendString, AscendString> build_options;
-  build_options["ge.distributed_cluster_build"] = "1";
-  build_options["ge.offline_model_relation"] = "./relation.json";
-  // no offline_model_relation
-  const auto ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
-  EXPECT_EQ(ret, GRAPH_FAILED);
-  remove(kTpRelation.c_str());
-  GEInit::Finalize();
-  OfflineModelConfigParser::Instance().Reset();
-}
-
-namespace {
-const std::string pp_relation_str = R"({
-  "deploy_config" :[
-    {
-      "submodel_name":"test_graph_copy1",
-      "deploy_device_id_list":"0:0:0"
-    },
-    {
-      "submodel_name":"test_graph_copy2",
-      "deploy_device_id_list":"0:0:1"
-    }
-  ],
-  "model_name_to_instance_id":[
-    {
-      "submodel_name":"test_graph_copy1",
-      "model_instance_id":0
-    },
-    {
-      "submodel_name":"test_graph_copy2",
-      "model_instance_id":1
-    }
-  ],
-  "model_relation":[
-    {
-      "edge_type":"flow",
-      "edge_src":"-1:0",
-      "edge_dst":"0:0",
-      "attrs":{}
-    },
-    {
-     "edge_type":"flow",
-     "edge_src":"-1:1",
-     "edge_dst":"0:1",
-     "attrs":{}
-    },
-    {
-      "edge_type":"flow",
-      "edge_src":"-1:2",
-      "edge_dst":"0:2",
-      "attrs":{}
-     },
-     {
-      "edge_type":"flow",
-      "edge_src":"0:0",
-      "edge_dst":"1:0",
-      "attrs":{}
-     },
-     {
-      "edge_type":"flow",
-      "edge_src":"1:0",
-      "edge_dst":"-1:0",
-      "attrs":{}
-     }
-  ]
-}
-)";
-const std::string kPpRelation = "./relation.json";
-}
-
-TEST(UtestIrBuild, BuildGraphByPpMutiGraphsFailed) {
-    std::map<std::string, std::string> options;
-    GEInit::Initialize(options);
-  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
-  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
-  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&](){
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.erase("ge.distributed_cluster_build");
-    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
-  });
-  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
-    GetThreadLocalContext().SetGraphOption(graph_options);
-  });
-  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
-    GetThreadLocalContext().SetSessionOption(sess_options);
-  });
-  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
-    GetThreadLocalContext().SetGlobalOption(global_options);
-  });
-  std::ofstream pp_json(kPpRelation.c_str());
-  pp_json << pp_relation_str;
-  pp_json.close();
-  Graph graph_1 = BuildIrGraphCopy1();
-  Graph graph_2 = BuildIrGraphCopy2();
-  ModelBufferData model_1;
-  std::map<AscendString, AscendString> build_options;
-  build_options["ge.distributed_cluster_build"] = "1";
-  build_options["ge.offline_model_relation"] = "./relation.json";
-  // no offline_model_relation
-  const auto ret = ge::aclgrphBuildModel({graph_1, graph_2}, build_options, model_1);
-  EXPECT_EQ(ret, GRAPH_FAILED);
-  remove(kPpRelation.c_str());
-  OfflineModelConfigParser::Instance().Reset();
-    GEInit::Finalize();
 }
 
 TEST(UtestIrBuild, atc_cfg_optype_param) {

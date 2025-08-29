@@ -13,7 +13,6 @@
 #include "graph/ge_context.h"
 #include "graph/utils/graph_utils.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
-#include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
 #include "init/gelib.h"
 
 namespace {

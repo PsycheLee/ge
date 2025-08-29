@@ -199,7 +199,7 @@ TEST_F(STestCaffeParser, caffe_parser_user_output_with_default) {
   ASSERT_EQ(net_out_name.size(), 1);
   EXPECT_EQ(net_out_name.at(0), "abs:0:abs_out");
 }
-
+#if 0
 TEST_F(STestCaffeParser, acl_caffe_parser) {
   std::string case_dir = __FILE__;
   case_dir = case_dir.substr(0, case_dir.find_last_of("/"));
@@ -243,7 +243,7 @@ TEST_F(STestCaffeParser, acl_caffe_parser) {
     unlink(empty_layers.c_str());
   }
 }
-
+#endif
 TEST_F(STestCaffeParser, modelparser_parsefrommemory_success)
 {
   std::string caseDir = __FILE__;

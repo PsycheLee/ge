@@ -22,7 +22,6 @@
 #include "graph/manager/mem_manager.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "dflow/base/manager/heterogeneous_var_manager.h"
 #include "compiler/graph/build/graph_compile_summary_impl.h"
 #include "tests/ut/ge/graph/passes/graph_builder_utils.h"
 #include "base/common/model/external_allocator_manager.h"
@@ -1144,11 +1143,6 @@ TEST_F(UtestModelExecutorTest, test_run_thread_2) {
   {
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
-    EXPECT_EQ(HeterogeneousVarManager::Initialize(session_id), SUCCESS);
-    auto het_var_manager = HeterogeneousVarManager::GetInstance(session_id);
-    ASSERT_NE(het_var_manager, nullptr);
-    ASSERT_TRUE(het_var_manager->GetInitGraphNodes().empty());
-    het_var_manager->SetInitGraphNode(graph_node);
     // Callback for execute.
     std::mutex run_mutex;
     std::condition_variable model_run_cv;
@@ -1166,8 +1160,6 @@ TEST_F(UtestModelExecutorTest, test_run_thread_2) {
     EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
     EXPECT_EQ(run_status, SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-    het_var_manager->RemoveInitGraphNode(graph_id);
-    HeterogeneousVarManager::Finalize(session_id);
   }
 
   {
@@ -1538,98 +1530,6 @@ TEST_F(UtestModelExecutorTest, ReturnError) {
   ModelExecutor model_executor;
   model_executor.ReturnError(callback, ret, log_info);
   EXPECT_TRUE(is_err_cb_called);
-}
-
-TEST_F(UtestModelExecutorTest, DelayVarInit) {
-  ModelExecutor model_executor;
-  auto session_id = 1;
-  model_executor.Initialize({}, session_id);
-  model_executor.StartRunThread();
-  auto init_graph_id = 2;
-  auto train_graph_id = 3;
-  HeterogeneousVarManager::Initialize(session_id);
-  auto var_manager = HeterogeneousVarManager::GetInstance(session_id);
-  ASSERT_TRUE(var_manager != nullptr);
-
-  auto init_graph = std::make_shared<ComputeGraph>("init_graph");
-  init_graph->SetGraphID(init_graph_id);
-  init_graph->SetSessionID(session_id);
-
-  // Load suspended graph
-  auto init_graph_node = make_shared<GraphNode>(init_graph_id);
-  init_graph_node->SetComputeGraph(init_graph);
-  var_manager->SetInitGraphNode(init_graph_node);
-  auto init_flow_model = MakeShared<FlowModel>(init_graph);
-  ASSERT_EQ(model_executor.LoadGraph(init_flow_model, init_graph_node), SUCCESS);
-  std::vector<GeTensor> inputs;
-  std::vector<GeTensor> outputs;
-  ASSERT_EQ(model_executor.RunGraph(init_graph_node, init_graph_id, inputs, outputs), SUCCESS);
-  var_manager->RecordInitOp(init_graph_id, {});
-
-  // suspended graph build
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(init_graph), SUCCESS);
-  auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
-  flow_root_compute_graph->SetAllSubgraphs({init_graph});
-  auto flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
-  flow_root_model->GetRootGraph()->SetGraphID(init_graph_id);
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(init_graph);
-
-  shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
-  ge_model->SetModelTaskDef(model_task_def);
-
-  ge_root_model->SetSubgraphInstanceNameToModel(init_graph->GetName(), ge_model);
-
-  init_flow_model = std::make_shared<FlowModel>(init_graph);
-  var_manager->RegisterInitModel(flow_root_model, {}, true);
-
-  // RunAsync normal graph
-  auto train_graph = std::make_shared<ComputeGraph>("train_graph");
-  train_graph->SetGraphID(train_graph_id);
-  train_graph->SetSessionID(session_id);
-  auto train_flow_model = std::make_shared<FlowModel>(init_graph);
-  auto train_graph_node = make_shared<GraphNode>(train_graph_id);
-
-  std::shared_ptr<RunArgs> run_args;
-  run_args = std::make_shared<RunArgs>();
-  ASSERT_TRUE(run_args != nullptr);
-  run_args->graph_node = train_graph_node;
-  run_args->graph_id = train_graph_id;
-  run_args->session_id = session_id;
-  train_graph_node->Lock();
-  std::mutex mu;
-  std::unique_lock<std::mutex> lk(mu);
-  std::condition_variable cv;
-  std::atomic<bool> callback_invoked{};
-  run_args->callback = [&cv, &callback_invoked](Status status, std::vector<ge::Tensor> &outputs) {
-    callback_invoked = true;
-    cv.notify_all();
-  };
-  model_executor.PushRunArgs(run_args);
-  cv.wait_for(lk, std::chrono::seconds(300), [&callback_invoked]() { return callback_invoked.load(); });
-  model_executor.UnloadGraph(init_flow_model, init_graph_id);
-  model_executor.UnloadGraph(train_flow_model, train_graph_id);
-  model_executor.Finalize();
-  HeterogeneousVarManager::Finalize(session_id);
-}
-
-TEST_F(UtestModelExecutorTest, DoReleaseModel_suspended_model) {
-  uint64_t session_id = 0U;
-  uint32_t graph_id = 11U;
-  ASSERT_EQ(HeterogeneousVarManager::Initialize(session_id), SUCCESS);
-  auto het_var_manager = HeterogeneousVarManager::GetInstance(session_id);
-  auto loaded_graph_node = std::make_shared<GraphNode>(graph_id);
-  het_var_manager->SetInitGraphNode(loaded_graph_node);
-  loaded_graph_node->SetLoadFlag(true);
-
-  ModelExecutor model_executor;
-  EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
-
-  auto flow_model = std::make_shared<FlowModel>();
-  EXPECT_TRUE(model_executor.DoReleaseModel(flow_model, loaded_graph_node));
-  HeterogeneousVarManager::Finalize(session_id);
 }
 
 TEST_F(UtestModelExecutorTest, UpdateFeatureMemoryBase_UpdateOk) {

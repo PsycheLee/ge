@@ -20,7 +20,6 @@ class AdxlInnerEngine {
   explicit AdxlInnerEngine(const AscendString &local_engine)
       : local_engine_(local_engine.GetString()),
         msg_handler_(local_engine_, &channel_manager_),
-        device_id_(-1),
         is_initialized_{false} {};
 
   ~AdxlInnerEngine() = default;
@@ -48,7 +47,6 @@ class AdxlInnerEngine {
   std::string local_engine_;
   ChannelManager channel_manager_;
   ChannelMsgHandler msg_handler_;
-  int32_t device_id_;
   std::mutex mutex_;
   std::atomic<bool> is_initialized_;
 };
