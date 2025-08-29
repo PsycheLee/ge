@@ -1811,9 +1811,7 @@ int32_t init() {
   if (ret != 0) {
     return ret;
   }
-
-  std::string path_base = GELib::GetPath();
-  ret = ErrorManager::GetInstance().Init(path_base);
+  error_message::ErrMgrInit(error_message::ErrorMessageMode::INTERNAL_MODE);
   if (ret != 0) {
     DOMI_LOGE("ErrorManager init fail !");
     return ret;
@@ -1862,6 +1860,19 @@ Status CheckAndRunSingleOp() {
   return GenerateSingleOp(FLAGS_singleop);
 }
 
+int32_t OutputErrMessageToStdout() {
+  auto msg_ptr = error_message::GetErrMgrErrorMessage();
+  if (msg_ptr == nullptr) {
+    std::stringstream err_stream;
+    err_stream << "E19999: Inner Error!" << std::endl;
+    err_stream << "        " << "Unknown error occurred. Please check the log." << std::endl;
+    std::cout << err_stream.str() << std::endl;
+  } else {
+    std::cout << msg_ptr.get() << std::endl;
+  }
+  return 0;
+}
+
 Status CheckRet(Status ret) {
   static std::map<int32_t, string> flags_mode_info_map = {
     {RunMode::GEN_OM_MODEL, "ATC generate offline model "},
@@ -1879,7 +1890,7 @@ Status CheckRet(Status ret) {
   if (ret != SUCCESS) {
     GELOGW("%s", (info + "failed.").c_str());
     std::cout << "ATC run failed, Please check the detail log, Try \'atc --help\' for more information" << std::endl;
-    int32_t result = ErrorManager::GetInstance().OutputErrMessage(STDOUT_FILENO);
+    int32_t result = OutputErrMessageToStdout();
     if (result != 0) {
       DOMI_LOGE("ErrorManager outputErrMessage fail !");
     }
@@ -1888,7 +1899,10 @@ Status CheckRet(Status ret) {
   } else {
     GELOGI("%s", (info + "success.").c_str());
     std::cout << "ATC run success, welcome to the next use." << std::endl;
-    (void)ErrorManager::GetInstance().OutputMessage(STDOUT_FILENO);
+    const auto res = error_message::GetErrMgrWarningMessage();
+    if (res != nullptr) {
+      std::cout << res.get() << std::endl;
+    }
     return 0;
   }
 }
