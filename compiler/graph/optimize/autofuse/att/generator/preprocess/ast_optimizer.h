@@ -26,7 +26,7 @@
 #include <fstream>
 #include <set>
 #include <functional>
-#include "ge_log.h"
+#include "graph/debug/ge_log.h"
 
 using namespace std;
 namespace att {
