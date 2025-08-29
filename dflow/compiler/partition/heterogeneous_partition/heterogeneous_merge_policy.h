@@ -10,7 +10,7 @@
 #ifndef D_GE_COMPILE_PNE_PARTITION_HETEROGENEOUS_PARTITION_HETEROGENEOUS_MERGE_POLICY_H_
 #define D_GE_COMPILE_PNE_PARTITION_HETEROGENEOUS_PARTITION_HETEROGENEOUS_MERGE_POLICY_H_
 
-#include "graph/partition/merge_adjacent_policy.h"
+#include "dflow/base/graph/partition/merge_adjacent_policy.h"
 
 namespace ge {
 // This class merge clusters(on turn begin, only one node in cluster) into one or more clusters

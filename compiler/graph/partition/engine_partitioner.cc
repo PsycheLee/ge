@@ -22,11 +22,11 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_type_utils.h"
-#include "graph/parallelism/tensor_parallel_attrs.h"
 #include "common/checker.h"
 #include "graph/ge_context.h"
 #include "init/gelib.h"
 #include "graph/attribute_group/attr_group_shape_env.h"
+#include "common/ge_common/util.h"
 
 namespace ge {
 namespace {
@@ -47,6 +47,26 @@ const int32_t kOneGraph = 1;  // only one graph
 const int32_t kRankOne = 1;   // order of graph list is 0,1,2,3..., 1 means second order
 const int32_t kRankZero = 0;  // order of graph list is 0,1,2,3..., 0 means first order
 const int64_t kOverflowDefaultValue = -1;
+struct DeviceIndex {
+  std::string engine_type;
+  std::vector<int32_t> indices;
+  std::string DebugString() const {return engine_type + ToString(indices);};
+  bool operator==(const DeviceIndex &rhs) const{
+    return engine_type == rhs.engine_type && indices == rhs.indices;
+  };
+  bool operator!=(const DeviceIndex &rhs) const{
+    return !(*this == rhs);
+  };
+  bool operator<(const DeviceIndex &rhs) const{
+    if (engine_type < rhs.engine_type) {
+      return true;
+    }
+    if (rhs.engine_type < engine_type) {
+      return false;
+    }
+    return indices < rhs.indices;
+  };
+};
 }  // namespace
 Status ge::EnginePartitioner::CheckValidIfEnd2PldEmpty(const GraphPartitionInfo &graph_info,
                                                        ge::ComputeGraphPtr &output_merged_compute_graph) const {
@@ -347,7 +367,7 @@ Status EnginePartitioner::InheritOriginalAttr(const ComputeGraphPtr &original_co
       GELOGW("Set inherit original attr[%s] failed, Please Check.", attr_iter.first.c_str());
     }
   }
-  auto *device_mapping = original_compute_graph->GetExtAttr<std::map<ge::tp::DeviceIndex, std::vector<int32_t>>>(
+  auto *device_mapping = original_compute_graph->GetExtAttr<std::map<DeviceIndex, std::vector<int32_t>>>(
       ge::ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID);
   if (device_mapping != nullptr) {
     GE_ASSERT_TRUE(

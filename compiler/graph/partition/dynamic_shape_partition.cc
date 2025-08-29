@@ -1025,6 +1025,7 @@ bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) {
     return true;
   }
 
+  bool is_data_or_net_output = false;
   const std::string &op_engine_name = op_desc->GetOpEngineName();
   if ((!OpTypeUtils::IsDataNode(op_desc->GetType())) && (op_desc->GetType() != NETOUTPUT)) {
     // judge engine support tiling inline
@@ -1047,8 +1048,8 @@ bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) {
       return false;
     }
   } else {
-    // Data/NetOutput节点不需要后续判断
-    return true;
+    // Data/NetOutput节点不需要no tiling
+    is_data_or_net_output = true;
   }
 
   // judge shape range
@@ -1082,8 +1083,10 @@ bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) {
     return false;
   }
 
-  has_no_tiling_ = true;
-  GELOGD("Op[%s] check no tiling ok.", op_desc->GetName().c_str());
+  // Data/NetOutput不需要标记has_no_tiling,其他算子需要标记has_no_tiling
+  has_no_tiling_ = !is_data_or_net_output;
+  GELOGD("Op[%s] check no tiling ok, has_no_tiling[%d], data_or_net_output[%d].", op_desc->GetName().c_str(),
+         has_no_tiling_, is_data_or_net_output);
   return true;
 }
 

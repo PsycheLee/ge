@@ -1160,28 +1160,6 @@ Status InnerSession::UnregisterExternalAllocator(const void * const stream) cons
   return SUCCESS;
 }
 
-Status InnerSession::ShardGraphsToFile(const char_t *file_path) {
-  UpdateGlobalSessionContext();
-  const auto ret = graph_manager_.ShardGraphsToFile(session_id_, file_path);
-  GE_ASSERT_SUCCESS(ret, "[Shard][Graphs] failed, error code:%u, session_id:%lu.", ret, session_id_);
-  return SUCCESS;
-}
-
-Status InnerSession::ShardGraphs() {
-  UpdateGlobalSessionContext();
-  const auto ret = graph_manager_.ShardGraphs(session_id_);
-  GE_ASSERT_SUCCESS(ret, "[Shard][Graphs] failed, error code:%u, session_id:%lu.", ret, session_id_);
-  return SUCCESS;
-}
-
-Status InnerSession::SaveGraphsToPb(const char_t *file_path) {
-  GE_ASSERT_NOTNULL(file_path, "[Check][InputArgs] failed, file_path is null");
-  UpdateGlobalSessionContext();
-  const auto ret = graph_manager_.SaveGraphsToPb(file_path);
-  GE_ASSERT_SUCCESS(ret, "[Save][Graphs] failed, error code:%u, session_id:%lu.", ret, session_id_);
-  return SUCCESS;
-}
-
 Status InnerSession::PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len) const {
   const auto &ordered_graph_ids = graph_manager_.GetOrderedGraphIds();
   GE_ASSERT_TRUE(!(ordered_graph_ids.empty()), "[PaRemapped][Graph]there is no graph, InnerSession:%ld", session_id_);

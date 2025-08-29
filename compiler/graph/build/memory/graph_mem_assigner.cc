@@ -33,7 +33,6 @@
 #include "graph/types.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/unfold/graph_unfolder.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "graph/ge_context.h"
 #include "common/platform_info_util.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
@@ -529,8 +528,7 @@ Status GraphMemoryAssigner::ReAssignMemory(std::map<uint64_t, size_t> &mem_type_
     graph_mem_splitter_->AddContinuousMemoryInfo(mem_type_to_offset);
   }
 
-  if (ParallelOptionParser::Instance().IsGraphParallelEnabled() || ((mem_assigner_ != nullptr) &&
-      (mem_assigner_->GetPriorityAssinger() != nullptr)
+  if (((mem_assigner_ != nullptr) && (mem_assigner_->GetPriorityAssinger() != nullptr)
       && mem_assigner_->GetPriorityAssinger()->IsMemoryPriorityMode())) {
     return SUCCESS;
   }

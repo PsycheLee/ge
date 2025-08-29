@@ -23,7 +23,8 @@ set(INC_DIR
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 
 file(GLOB LLM_SRC_LIST
-        "${CMAKE_CURRENT_LIST_DIR}/api/llm_datadist_impl.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/api/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/adxl/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/common/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/cache_mgr/*.cc"
@@ -77,56 +78,8 @@ target_link_libraries(llm_datadist PRIVATE
         -O2 -fPIC -Wextra -Wfloat-equal
         )
 
-set(ADXL_INC_DIR
-        "${AIR_CODE_DIR}/inc/external"
-        "${METADEF_DIR}/inc/external"
-        "${CMAKE_CURRENT_LIST_DIR}"
-        )
-add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
-
-file(GLOB ADXL_SRC_LIST
-        "${CMAKE_CURRENT_LIST_DIR}/api/adxl_engine_impl.cc"
-        "${CMAKE_CURRENT_LIST_DIR}/statistic_manager.cc"
-        "${CMAKE_CURRENT_LIST_DIR}/common/*.cc"
-        "${CMAKE_CURRENT_LIST_DIR}/hccl/*.cc"
-        "${CMAKE_CURRENT_LIST_DIR}/adxl/*.cc"
-        )
-
-add_library(adxl SHARED ${ADXL_SRC_LIST})
-
-target_include_directories(adxl PRIVATE ${ADXL_INC_DIR})
-
-target_compile_options(adxl PRIVATE
-        -ftrapv
-        -O2
-        -fno-common
-        -Wfloat-equal
-        -Wall
-        -Werror
-        -Wextra)
-
-target_link_libraries(adxl PRIVATE
-        $<BUILD_INTERFACE:intf_pub>
-        $<BUILD_INTERFACE:slog_headers>
-        $<BUILD_INTERFACE:mmpa_headers>
-        $<BUILD_INTERFACE:hccl_headers>
-        PUBLIC c_sec
-        static_mmpa
-        alog
-        error_manager
-        graph # for acend string
-        json
-        ascendcl
-        ascendcl_headers
-        runtime
-        -ldl
-        runtime_headers
-        msprof_headers
-        -O2 -fPIC -Wextra -Wfloat-equal
-        )
-
 set(INSTALL_LIBRARY_DIR lib)
-install(TARGETS llm_datadist adxl OPTIONAL
+install(TARGETS llm_datadist OPTIONAL
         EXPORT llm_datadist-targets
         LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
         RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR})

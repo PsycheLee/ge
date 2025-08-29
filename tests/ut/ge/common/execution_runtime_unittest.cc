@@ -88,14 +88,4 @@ TEST_F(ExecutionRuntimeTest, TestInitAndFinalize) {
   ASSERT_TRUE(ExecutionRuntime::GetInstance() == nullptr);
   ASSERT_TRUE(ExecutionRuntime::handle_ == nullptr);
 }
-
-TEST_F(ExecutionRuntimeTest, TestOfflineBuild) {
-  ASSERT_FALSE(ExecutionRuntime::IsHeterogeneous());
-  auto options_backup = GetThreadLocalContext().GetAllGraphOptions();
-  std::map<std::string, std::string> options_map = options_backup;
-  options_map.emplace(DISTRIBUTED_CLUSTER_BUILD, "1");
-  GetThreadLocalContext().SetGraphOption(options_map);
-  ASSERT_TRUE(ExecutionRuntime::IsHeterogeneous());
-  GetThreadLocalContext().SetGraphOption(options_backup);
-}
 } // namespace ge

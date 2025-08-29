@@ -17,7 +17,6 @@
 #include "inc/common/checker.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/parallelism/tensor_parallel_attrs.h"
 
 namespace ge {
 namespace {

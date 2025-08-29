@@ -98,13 +98,6 @@ bool ExecutionRuntime::IsHeterogeneousHost() {
   // 离线场景在拉远环境编译1980的om，rts接口会返回true，导致切分出cpu engine子图
   // 当前1980不支持执行cpu engine的子图，加形态判断区分是否是拉远场景，否则编译处的om在1980执行报错
   // 1980支持cpu engine子图后，这里是否切分cpu子图和形态解耦，这部分代码可用其他option如具体切分策略替换
-  std::string distribute_flag;
-  (void)GetThreadLocalContext().GetOption(DISTRIBUTED_CLUSTER_BUILD, distribute_flag);
-  std::string soc_version;
-  (void)GetThreadLocalContext().GetOption(SOC_VERSION, soc_version);
-  if ((distribute_flag == "1") && (soc_version != kHelperSocVersion)) {
-    return false;
-  }
   int32_t heterogeneous_flag = 0;
   return ((rtGetIsHeterogenous(&heterogeneous_flag) == RT_ERROR_NONE) &&
           (heterogeneous_flag == ge::ExecutionRuntime::kRuntimeTypeHeterogeneous));
@@ -130,13 +123,6 @@ bool ExecutionRuntime::IsHeterogeneous() {
   if (file_path != nullptr) {
     GELOGI("Get resource config path success, path = %s", file_path);
     UpdateGraphOptions(RESOURCE_CONFIG_PATH, file_path);
-    return true;
-  }
-
-  std::string distribute_flag;
-  (void)GetThreadLocalContext().GetOption(DISTRIBUTED_CLUSTER_BUILD, distribute_flag);
-  if (distribute_flag == "1") {
-    GELOGI("Offline build for distribute mode.");
     return true;
   }
   return false;

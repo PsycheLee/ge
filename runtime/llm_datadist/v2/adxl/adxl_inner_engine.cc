@@ -14,7 +14,6 @@
 namespace adxl {
 Status AdxlInnerEngine::Initialize(const std::map<AscendString, AscendString> &options) {
   std::lock_guard<std::mutex> lk(mutex_);
-  ADXL_CHK_ACL_RET(aclrtGetDevice(&device_id_));
   ADXL_CHK_LLM_RET(llm::HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
   ADXL_CHK_STATUS_RET(msg_handler_.Initialize(options), "Faild to init msg handler.");
   ADXL_CHK_STATUS_RET(channel_manager_.Initialize(), "Faild to init channel manager.");

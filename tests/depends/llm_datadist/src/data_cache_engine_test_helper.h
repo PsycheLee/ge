@@ -166,6 +166,15 @@ class AutoCommResRuntimeMock : public ge::AclRuntimeStub, public ge::RuntimeStub
     return ACL_ERROR_NONE;
   }
 
+  static void SetDevice(int32_t device_id) {
+    device_id_ = device_id;
+  }
+
+  aclError aclrtGetDevice(int32_t *deviceId) {
+    *deviceId = device_id_;
+    return ACL_ERROR_NONE;
+  }
+
  private:
   // 写入/etc/hccn.conf文件
   static void WriteHccnConfFile() {
@@ -204,7 +213,11 @@ class AutoCommResRuntimeMock : public ge::AclRuntimeStub, public ge::RuntimeStub
       std::cout << "Failed to delete file:" << file_path.c_str() << std::endl;
     }
   }
+
+  static int32_t device_id_;
 };
+
+int32_t AutoCommResRuntimeMock::device_id_ = 0;
 
 class DataCacheEngineTestContext {
  public:

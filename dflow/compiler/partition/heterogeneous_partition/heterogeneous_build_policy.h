@@ -10,7 +10,7 @@
 #ifndef D_GE_COMPILE_PNE_PARTITION_HETEROGENEOUS_PARTITION_HETEROGENEOUS_BUILD_POLICY_H
 #define D_GE_COMPILE_PNE_PARTITION_HETEROGENEOUS_PARTITION_HETEROGENEOUS_BUILD_POLICY_H
 
-#include "graph/partition/base_subgraph_build_policy.h"
+#include "dflow/base/graph/partition/base_subgraph_build_policy.h"
 #include "framework/common/types.h"
 
 namespace ge {

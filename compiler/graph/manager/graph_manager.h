@@ -225,12 +225,6 @@ class GraphManager {
 
   Status GetGraphModelId(uint32_t graph_id, uint32_t &model_id);
 
-  Status ShardGraphsToFile(const uint64_t session_id, const char_t *file_path);
-
-  Status ShardGraphs(const uint64_t session_id);
-
-  Status SaveGraphsToPb(const char_t *file_path);
-
   Status CompileGraph(uint32_t graph_id, uint64_t session_id);
 
   Status GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary);
@@ -251,7 +245,6 @@ class GraphManager {
                          const std::map<std::string, std::string> &options,
                          const FlowModelPtr flow_model);
   static Status SetRunContext(const GraphNodePtr &graph_node);
-  Status ShardGraph(uint32_t graph_id, uint64_t session_id);
   Status GetGraphNode(const GraphId &graph_id, GraphNodePtr &out) const;
   const std::vector<GraphId> &GetOrderedGraphIds() const;
 
@@ -462,9 +455,6 @@ class GraphManager {
 
   Status CheckOptionsValid(const ComputeGraphPtr &compute_graph,
                            const std::map<std::string, std::string> &options) const;
-  static Status OptimizeByEngineParallel(const GraphNodePtr &graph_node,
-                                         const ComputeGraphPtr &compute_graph,
-                                         const EngineParallelOption &engine_parallel_option);
   void UpdateGraphOption(const uint32_t graph_id, const std::map<std::string, std::string> &ext_options);
   Status CheckFixedFeatureMemoryBase(const uint32_t graph_id, const MemoryType type, const void *const memory,
                                      const size_t size, bool &fixed_mem_not_exist);

@@ -69,7 +69,7 @@ if (NOT DEFINED CMAKE_PREFIX_PATH)
         ${ASCEND_3RD_LIB_PATH}/benchmark
         ${ASCEND_3RD_LIB_PATH}/pybind11
         ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
-        ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.82.0
+        ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.87.0
         ${ASCEND_INSTALL_PATH}
     )
 endif()
@@ -354,7 +354,6 @@ else ()
                                         hybrid_executor
                                         gert
                                         llm_engine
-                                        adxl
                                         llm_datadist
                                         llm_datadist_python
                                         llm_datadist_python_v1)
@@ -501,7 +500,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         ge_compiler
                         ge_runner
                         slice
-                        adxl
                         llm_engine
                         llm_datadist
                         eager_style_graph_builder_base_static

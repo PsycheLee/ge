@@ -44,12 +44,10 @@
 #include "common/single_op_parser.h"
 #include "framework/common/helper/model_helper.h"
 #include "graph/utils/op_type_utils.h"
-#include "common/helper/offline_model_config_parser.h"
 #include "graph/preprocess/hccl_offline_option_builder.h"
 #include "dflow/base/model/flow_model_om_saver.h"
 #include "dflow/base/model/flow_model_om_loader.h"
 #include "common/file_constant_utils.h"
-#include "graph/preprocess/root_graph_builder.h"
 #include "common/option_supportion_checker.h"
 #include "graph/manager/session_id_manager.h"
 #include "graph/manager/util/rt_context_util.h"
@@ -352,12 +350,10 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
 }
 
 graphStatus aclgrphBuildInitialize(std::map<std::string, std::string> global_options) {
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   return aclgrphBuildInitializeImpl(global_options);
 }
 
 graphStatus aclgrphBuildInitialize(std::map<AscendString, AscendString> &global_options) {
-  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   std::map<std::string, std::string> tmp_global_options;
   for (auto &option : global_options) {
     if (option.first.GetString() == nullptr || option.second.GetString() == nullptr) {
@@ -372,7 +368,6 @@ graphStatus aclgrphBuildInitialize(std::map<AscendString, AscendString> &global_
 }
 
 void aclgrphBuildFinalize() {
-  ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
   CustomPassHelper::Instance().Unload();
   if (ge::GELib::GetInstance() != nullptr && ge::GELib::GetInstance()->InitFlag()) {
     (void)ge::GELib::GetInstance()->Finalize();
@@ -409,7 +404,6 @@ class Impl {
   graphStatus GetSupportedOptions(const std::map<std::string, std::string> &in,
                                   std::map<std::string, std::string> &out) const;
   graphStatus CheckOptions(const std::map<std::string, std::string> &options);
-  graphStatus CreateInputsForIRBuild(const std::vector<ge::Graph> &graphs, std::vector<ge::GeTensor> &inputs);
   graphStatus CreateInputsForIRBuild(const ge::Graph &graph, std::vector<ge::GeTensor> &inputs);
   graphStatus SetInputs(std::vector<ge::GeTensor> &inputs, const std::vector<ge::NodePtr> &data_nodes);
   graphStatus UpdateDataOpAttr(const Graph &graph,
@@ -420,8 +414,6 @@ class Impl {
   graphStatus CheckDataOpAttrIndexValid(const Graph &graph, const std::string &input_shape_range);
   graphStatus Init(const Graph &graph, const std::map<std::string, std::string> &options);
   graphStatus CheckAutoTuneMode(const std::map<std::string, std::string> &options) const;
-  graphStatus BuildModel(const std::vector<Graph> &graphs, const std::map<std::string, std::string> &options,
-                         ModelBufferData &model);
   graphStatus SplitForVariableInferGraph(const ComputeGraphPtr &origin_graph,
                                          const std::vector<std::string> &const_names,
                                          WeightRefreshableGraphs &weight_refreshable_graphs) const;
@@ -445,9 +437,6 @@ class Impl {
 
   graphStatus BuildModel(const Graph &graph, const std::map<std::string, std::string> &options,
                          ModelBufferData &model);
-  graphStatus CheckAndInitForDistributeBuild(const std::vector<Graph> &graphs,
-                                             const std::map<std::string, std::string> options,
-                                             Graph &graph);
   graphStatus InitDomiOmgContext(const std::string &input_shape, const std::string &input_format,
                                  bool is_dynamic_input);
   graphStatus GetInputShapeRange(const std::string &input_shape_range,
@@ -759,46 +748,6 @@ std::string Impl::GetParam(const std::string &param) {
   return options_.find(param) == options_.end() ? "" : options_[param];
 }
 
-graphStatus Impl::CheckAndInitForDistributeBuild(const std::vector<Graph> &graphs,
-                                                 const std::map<std::string, std::string> options,
-                                                 Graph &graph) {
-  GE_ASSERT_TRUE(graphs.size() > 1UL, "There should be at least two graphs for distribute mode.");
-  std::vector<std::string> graph_names;
-  std::vector<ComputeGraphPtr> compute_graphs;
-  for (const auto &subgraph : graphs) {
-    AscendString ascend_graph_name;
-    GE_ASSERT_SUCCESS(subgraph.GetName(ascend_graph_name), "Get subgraph name failed");
-    GE_CHECK_NOTNULL(ascend_graph_name.GetString());
-    GELOGI("Get subgraph name:%s to build flow model.", ascend_graph_name.GetString());
-    graph_names.emplace_back(ascend_graph_name.GetString());
-    compute_graphs.emplace_back(ge::GraphUtilsEx::GetComputeGraph(subgraph));
-  }
-  if (options_.find(DISTRIBUTED_CLUSTER_BUILD) == options_.end()) {
-    GELOGE(GRAPH_FAILED, "Multiple graphs only support heterogeneous model build.");
-    return GRAPH_FAILED;
-  }
-  if (options_.find(MODEL_RELATION_CONFIG) == options_.end()) {
-    GELOGE(GRAPH_FAILED, "Build heterogeneous model with Multiple graphs must set model relation");
-    return GRAPH_FAILED;
-  }
-  if (OfflineModelConfigParser::Instance().ParserOfflineModelConfig(
-      options_[MODEL_RELATION_CONFIG], graph_names) != SUCCESS) {
-    GELOGE(GRAPH_FAILED, "Parser offline model relation config failed");
-    return GRAPH_FAILED;
-  }
-  SetLocalOmgContext(omg_context_);
-  RootGraphBuilder root_graph_builder(compute_graphs);
-  const auto ret = root_graph_builder.BuildRootGraph(options);
-  if (ret != SUCCESS) {
-    GELOGE(GRAPH_FAILED, "Combine root graph by multiple subgraphs failed.");
-    return GRAPH_FAILED;
-  }
-  const auto root_graph = root_graph_builder.GetComputeGraphPtr();
-  GE_CHECK_NOTNULL(root_graph);
-  graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  return GRAPH_SUCCESS;
-}
-
 graphStatus Impl::Init(const Graph &graph, const std::map<std::string, std::string> &options) {
   // 1. check options
   graphStatus ret = CheckOptions(options);
@@ -912,41 +861,6 @@ void Impl::UpdateThreadContext() {
   GetThreadLocalContext().SetGraphOption(options_);
 }
 
-graphStatus Impl::CreateInputsForIRBuild(const std::vector<ge::Graph> &graphs, std::vector<ge::GeTensor> &inputs) {
-  const size_t single_num = 1UL;
-  // All graphs input are same in TP split
-  const size_t graph_num = OfflineModelConfigParser::Instance().IsTensorParallel() ? single_num : graphs.size();
-  int64_t index = 0;
-  std::vector<ge::NodePtr> data_nodes;
-  for (size_t i = 0UL; i < graph_num; ++i) {
-    auto &graph = graphs[i];
-    auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
-    GE_CHECK_NOTNULL(compute_graph);
-
-    for (ge::NodePtr &input_node : compute_graph->GetDirectNode()) {
-      GE_CHECK_NOTNULL(input_node);
-      ge::OpDescPtr op = input_node->GetOpDesc();
-      GE_CHECK_NOTNULL(op);
-      if (OpTypeUtils::IsDataNode(input_node->GetType())) {
-        if (!GetUsrAttrIndexValidFlag()) {
-          (void)AttrUtils::SetInt(op, ATTR_NAME_INDEX, index);
-        }
-        std::map<uint32_t, uint32_t> related_indices;
-        OfflineModelConfigParser::Instance().GetModelInputIndices(compute_graph->GetName(), related_indices);
-        if ((!OfflineModelConfigParser::Instance().IsTensorParallel()) &&(related_indices.count(index) == 0UL)) {
-          GELOGD("submodel [%s] op name [%s] is not connected to root model.",
-                 compute_graph->GetName().c_str(), op->GetName().c_str());
-          continue;
-        }
-        data_nodes.push_back(input_node);
-        ++index;
-      }
-    }
-  }
-  inputs.resize(data_nodes.size());
-  return SetInputs(inputs, data_nodes);
-}
-
 graphStatus Impl::CreateInputsForIRBuild(const ge::Graph &graph, std::vector<ge::GeTensor> &inputs) {
   auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
@@ -1052,39 +966,6 @@ graphStatus Impl::BuildModel(const Graph &graph, const std::map<std::string, std
   if (ret != GRAPH_SUCCESS) {
     GELOGE(ret, "[Generate][OnlineModel] failed!");
     return ret;
-  }
-  return GRAPH_SUCCESS;
-}
-
-graphStatus Impl::BuildModel(const std::vector<Graph> &graphs, const std::map<std::string, std::string> &options,
-                             ModelBufferData &model) {
-  GE_ASSERT_TRUE(graphs.size() > 1UL, "[Check][Graph] number failed. Graph vector size must greater than 1.");
-  GE_ASSERT_SUCCESS(CheckAutoTuneMode(options), "[Check][option] AutoTune mode is not supported!");
-  // 1. init GeGenerator with user optios
-  auto ret = Init(graphs[0UL], options);
-  if (ret != GRAPH_SUCCESS) {
-    GELOGE(ret, "[Init][GeGenerator]Build ir model Init failed!");
-    return ret;
-  }
-  for (size_t i = 1UL; i < graphs.size(); ++i) {
-    GE_ASSERT_SUCCESS(UpdateDataOpAttr(graphs[i]), "[Update][Graph]Data op failed!");
-  }
-  Graph graph;
-  ret = CheckAndInitForDistributeBuild(graphs, options, graph);
-  if (ret != GRAPH_SUCCESS) {
-    GELOGE(ret, "[Check][Init] DistributeBuild failed");
-    return ret;
-  }
-  // 2. construct input
-  std::vector<GeTensor> inputs;
-  if (!omg_context_.is_dynamic_input) {  // if dynamic input , no need to creat inputs
-    GE_ASSERT_SUCCESS(CreateInputsForIRBuild(graph, inputs), "[Create][Inputs] for ir build process success.");
-  }
-  // 3. build IR model
-  ret = generator_.GenerateOnlineModel(graph, inputs, model);
-  if (ret != SUCCESS) {
-    GELOGE(GRAPH_FAILED, "[Generate][OnlineModel] failed!");
-    return GRAPH_FAILED;
   }
   return GRAPH_SUCCESS;
 }
@@ -1332,7 +1213,6 @@ graphStatus Impl::ConstructIfSubgraphs(const NodePtr &var_node, NodePtr &if_node
 
 graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<std::string, std::string> &build_options,
                               ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclmdlBuildModel process!");
   Impl builder;
   return builder.BuildModel(graph, build_options, model);
@@ -1340,7 +1220,6 @@ graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<std::string
 
 graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<AscendString, AscendString> &build_options,
                               ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclmdlBuildModel process!");
   std::map<std::string, std::string> tmp_build_options;
   for (auto &option : build_options) {
@@ -1360,28 +1239,21 @@ graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<AscendStrin
 graphStatus aclgrphBuildModel(const std::vector<ge::Graph> &graphs,
                               const std::map<std::string, std::string> &build_options,
                               ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGD("Enter aclmdlBuildModel process!");
-  Impl builder;
-  return builder.BuildModel(graphs, build_options, model);
+  (void)graphs;
+  (void)build_options;
+  (void)model;
+  GELOGE(FAILED, "This interface in the current version has been taken offline.");
+  return FAILED;
 }
 
 graphStatus aclgrphBuildModel(const std::vector<ge::Graph> &graphs,
                               const std::map<AscendString, AscendString> &build_options,
                               ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GELOGD("Enter aclmdlBuildModel process!");
-  std::map<std::string, std::string> tmp_build_options;
-  for (auto &option : build_options) {
-    std::string key = option.first.GetString();
-    GE_ASSERT_TRUE(!key.empty());
-    std::string val = option.second.GetString();
-    GE_ASSERT_TRUE(!val.empty());
-    tmp_build_options[key] = val;
-  }
-
-  Impl builder;
-  return builder.BuildModel(graphs, tmp_build_options, model);
+  (void)graphs;
+  (void)build_options;
+  (void)model;
+  GELOGE(FAILED, "This interface in the current version has been taken offline.");
+  return FAILED;
 }
 
 graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_with_options, const uint64_t session_id) {
@@ -1425,7 +1297,6 @@ graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_with_options,
 
 graphStatus aclgrphBundleBuildModel(const std::vector<ge::GraphWithOptions> &graph_with_options,
                                     ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclgrphBundleBuildModel process!");
   if (graph_with_options.size() <= 1U) {
     GELOGE(GRAPH_PARAM_INVALID, "graph_with_options size should be larger than 1");
@@ -1624,7 +1495,6 @@ graphStatus aclgrphBundleSaveModelImpl(const std::string &output_file, const Mod
 }
 
 graphStatus aclgrphSaveModel(const std::string &output_file, const ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclmdlSaveModel process!");
   if (model.data.get() == nullptr || model.length == 0) {
     GELOGE(GRAPH_PARAM_INVALID, "[Check][ModelBufferData] model is illegal");
@@ -1634,7 +1504,6 @@ graphStatus aclgrphSaveModel(const std::string &output_file, const ModelBufferDa
 }
 
 graphStatus aclgrphSaveModel(const char_t *output_file, const ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclmdlSaveModel process!");
   if (model.data.get() == nullptr || model.length == 0) {
     GELOGE(GRAPH_PARAM_INVALID, "[Check][ModelBufferData]model is illegal");
@@ -1649,7 +1518,6 @@ graphStatus aclgrphSaveModel(const char_t *output_file, const ModelBufferData &m
 }
 
 graphStatus aclgrphBundleSaveModel(const char_t *output_file, const ModelBufferData &model) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclgrphBundleSaveModel process!");
   if (output_file == nullptr) {
     GELOGE(GRAPH_PARAM_INVALID, "[Check][OutputFile]file is nullptr.");
@@ -1660,7 +1528,6 @@ graphStatus aclgrphBundleSaveModel(const char_t *output_file, const ModelBufferD
 }
 
 graphStatus aclgrphGetIRVersion(int32_t *major_version, int32_t *minor_version, int32_t *patch_version) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGD("Enter aclgrphGetIRVersion process!");
   GE_CHECK_NOTNULL(major_version);
   GE_CHECK_NOTNULL(minor_version);
@@ -1672,7 +1539,6 @@ graphStatus aclgrphGetIRVersion(int32_t *major_version, int32_t *minor_version, 
 }
 
 graphStatus aclgrphDumpGraph(const ge::Graph &graph, const char_t *file, const size_t len) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GE_CHECK_NOTNULL(file);
 
   if (len > PATH_MAX || len != strlen(file) || strlen(file) == 0) {
@@ -1807,7 +1673,6 @@ static graphStatus aclgrphGenerateForOp(const OpDescPtr &op_desc, const std::vec
 
 graphStatus aclgrphGenerateForOp(const AscendString &op_type, const std::vector<TensorDesc> &inputs,
                                  const std::vector<TensorDesc> &outputs, Graph &graph) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GE_CHECK_NOTNULL(op_type.GetString());
   const auto op_type_str = std::string(op_type.GetString());
   const auto op_name = op_type_str + "_" + std::to_string(ge::GetCurrentTimestamp());
@@ -1845,7 +1710,6 @@ static std::string AttrTypeToSerialString(aclgrphAttrType attr_type) {
 }
 
 graphStatus aclgrphSetOpAttr(Graph &graph, aclgrphAttrType attr_type, const char_t *cfg_path) {
-  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
   if (cfg_path == nullptr) {

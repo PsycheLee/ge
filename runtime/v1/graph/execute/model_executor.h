@@ -14,7 +14,6 @@
 
 #include "common/model/executor.h"
 #include "graph/execute/graph_executor.h"
-#include "dflow/base/manager/heterogeneous_var_manager.h"
 
 namespace ge {
 class ModelExecutor : public Executor {
@@ -145,10 +144,6 @@ class ModelExecutor : public Executor {
                                 bool &is_enough, bool &release_all) const;
   Status GetMemorySizeAfterReuse(const std::vector<GeModelPtr> &ge_models, const GraphNodePtr &graph_node,
                                         int64_t &sum_size, bool &reuse) const;
-  Status HandleHetVarInit(const std::shared_ptr<RunArgs> &args, bool &is_suspended);
-  Status TryCompleteSuspendedGraph(HeterogeneousVarManager &het_var_manager);
-  Status TryLoadSuspendedGraph(HeterogeneousVarManager &het_var_manager);
-  static Status TryRunSuspendedGraph(HeterogeneousVarManager &het_var_manager);
 
   void RunThread();
   void StopQueue();

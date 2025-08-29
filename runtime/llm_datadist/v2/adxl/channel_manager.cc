@@ -106,12 +106,19 @@ Status ChannelManager::CreateChannel(const ChannelInfo &channel_info, ChannelPtr
   }
   ChannelPtr channel = llm::MakeShared<Channel>(channel_info);
   ADXL_CHECK_NOTNULL(channel);
-  ADXL_CHK_STATUS_RET(channel->Initialize());
+  ADXL_CHK_STATUS_RET(channel->Initialize(), "Failed to init channel");
+  GE_DISMISSABLE_GUARD(failed_guard, ([channel]() { (void) channel->Finalize(); }));
   std::lock_guard<std::mutex> lock(mutex_);
+  auto key = std::make_pair(channel_info.channel_type, channel_info.channel_id);
+  const auto &it = channels_.find(key);
+  ADXL_CHK_BOOL_RET_STATUS(it == channels_.cend(), ALREADY_CONNECTED,
+                           "Channel already exists, channel_type = %d, channel id:%s",
+                           static_cast<int32_t>(channel_info.channel_type), channel_info.channel_id.c_str());
   (void)channels_.emplace(std::make_pair(channel_info.channel_type, channel_info.channel_id), channel);
   channel_ptr = channel;
   GELOGI("Create channel success, channel_type = %d, channel id = %s",
          static_cast<int32_t>(channel_info.channel_type), channel_info.channel_id.c_str());
+  GE_DISMISS_GUARD(failed_guard);
   return SUCCESS;
 }
 

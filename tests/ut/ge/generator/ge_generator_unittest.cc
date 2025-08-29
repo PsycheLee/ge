@@ -667,50 +667,6 @@ TEST_F(UtestGeGenerator, GenerateModel) {
   FinalizeGeLib();
 }
 
-TEST_F(UtestGeGenerator, GenerateFlowModelOffline) {
-  const auto back_up = GEThreadLocalContext().GetAllGraphOptions();
-  InitGeLib();
-  auto &instance = GeGenerator::GetInstance();
-  std::map<std::string, std::string> options;
-  options["ge.buildMode"] = BUILD_MODE_TUNING;
-  options["ge.distributed_cluster_build"] = "1";
-  instance.Initialize(options);
-  auto compute_graph = MakeGraph();
-  compute_graph->TopologicalSorting();
-  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
-  std::string file_name_prefix = "prefix";
-  std::vector<GeTensor> inputs;
-  ModelBufferData model;
-  bool is_offline = false;
-  ge::GetThreadLocalContext().SetGraphOption(options);
-  EXPECT_EQ(instance.GenerateModel(graph, file_name_prefix, inputs, model, is_offline), SUCCESS);
-  EXPECT_EQ(instance.Finalize(), SUCCESS);
-  FinalizeGeLib();
-  ge::GEThreadLocalContext().SetGraphOption(back_up);
-}
-
-TEST_F(UtestGeGenerator, GenerateFlowModelOnline) {
-  const auto back_up = GEThreadLocalContext().GetAllGraphOptions();
-  InitGeLib();
-  auto &instance = GeGenerator::GetInstance();
-  std::map<std::string, std::string> options;
-  options["ge.buildMode"] = BUILD_MODE_TUNING;
-  options["ge.distributed_cluster_build"] = "1";
-  instance.Initialize(options);
-  auto compute_graph = MakeGraph();
-  compute_graph->TopologicalSorting();
-  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
-  std::string file_name_prefix = "prefix";
-  std::vector<GeTensor> inputs;
-  ModelBufferData model;
-  bool is_offline = true;
-  ge::GetThreadLocalContext().SetGraphOption(options);
-  EXPECT_EQ(instance.GenerateModel(graph, file_name_prefix, inputs, model, is_offline), SUCCESS);
-  EXPECT_EQ(instance.Finalize(), SUCCESS);
-  FinalizeGeLib();
-  ge::GEThreadLocalContext().SetGraphOption(back_up);
-}
-
 TEST_F(UtestGeGenerator, BuildSingleOp) {
   InitGeLib();
   auto &instance = GeGenerator::GetInstance();
@@ -910,10 +866,8 @@ TEST_F(UtestGeGenerator, GenerateModelAndDumpBuildGraph) {
   ModelBufferData model;
   bool is_offline = true;
   std::map<std::string, std::string> graph_option = GetThreadLocalContext().GetAllGraphOptions();
-  graph_option["ge.recompute"] = "auto";
   GetThreadLocalContext().SetGraphOption(graph_option);
   EXPECT_EQ(instance.GenerateModel(graph, file_name_prefix, inputs, model, is_offline), SUCCESS);
-  graph_option.erase("ge.recompute");
   GetThreadLocalContext().SetGraphOption(graph_option);
   EXPECT_EQ(instance.Finalize(), SUCCESS);
   FinalizeGeLib();

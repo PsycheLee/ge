@@ -22,7 +22,6 @@
 #include "dflow/compiler/udf/udf_process_node_engine.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "exec_runtime/execution_runtime.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/operator_factory_impl.h"
@@ -38,7 +37,6 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "graph/ge_context.h"
 #include "graph/ge_global_options.h"
-#include "common/helper/offline_model_config_parser.h"
 #include "dflow/compiler/model/flow_model_cache.h"
 #include "common/env_path.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
@@ -80,7 +78,6 @@ class FlowModelBuilderTest : public testing::Test {
       cmakefile << "unset(CMAKE_C_COMPILER_FORCED)\n";
       cmakefile << "unset(CMAKE_CXX_COMPILER_FORCED)\n";
     }
-    OfflineModelConfigParser::Instance().Reset();
   }
   void TearDown() {
     OperatorFactoryImpl::operator_infershape_funcs_->erase("Data");
@@ -102,9 +99,6 @@ class FlowModelBuilderTest : public testing::Test {
 namespace {
 std::function<Status(const std::map<std::string, std::string> &options,
                      ComputeGraphPtr &compute_graph)> mock_gen_deploy_plan;
-
-std::function<Status(const std::map<std::string, std::string> &options, GraphParallelOption &graph_options,
-                     ComputeGraphPtr &compute_graph)> mock_tp_split;
 
 class MockNpuEngineImpl : public NpuProcessNodeEngineImpl {
  public:
@@ -259,88 +253,14 @@ class MockExecutor : public Executor {
   }
 };
 
-Status GenDeployPlan(const std::map<std::string, std::string> &options,
-                     GraphParallelOption &graph_parallel_option,
-                     ComputeGraphPtr &compute_graph) {
-  call_func_name_map[kTensorSplitFuncName] = __FUNCTION__ ;
-  (void) graph_parallel_option;
-  if (mock_gen_deploy_plan != nullptr) {
-    return mock_gen_deploy_plan(options, compute_graph);
-  }
-  return SUCCESS;
-}
-
-Status MdeGraphParallelOptimize(const std::map<std::string, std::string> &options,
-                                GraphParallelOption &graph_parallel_option,
-                                ComputeGraphPtr &compute_graph) {
-  if (options.find("init") == options.cend()) {
-    call_func_name_map[kTensorSplitFuncName] = __FUNCTION__;
-  } else {
-    call_func_name_map[kInitGraphSuppFuncName] = __FUNCTION__;
-  }
-  if (mock_tp_split != nullptr) {
-    return mock_tp_split(options, graph_parallel_option, compute_graph);
-  }
-  return SUCCESS;
-}
-
-Status SuspendGraphSlicingFunc(ComputeGraphPtr &compute_graph) {
-  call_func_name_map[kInitGraphSuppFuncName] = __FUNCTION__;
-  return SUCCESS;
-}
-
-Status GraphSlicingFunc(ComputeGraphPtr &compute_graph) {
-  return SUCCESS;
-}
-
-Status GenCustomPipelineDeployPlan(const std::map<std::string, std::string> &options,
-                                   GraphParallelOption &graph_parallel_option, ComputeGraphPtr &compute_graph) {
-  call_func_name_map[kPipelineSplitFuncName] = __FUNCTION__;
-  return SUCCESS;
-}
-
-Status GenCustomDeployPlan(const std::map<std::string, std::string> &options, GraphParallelOption &,
-                           ComputeGraphPtr &compute_graph) {
-  call_func_name_map[kTensorSplitFuncName] = __FUNCTION__;
-  if (mock_gen_deploy_plan != nullptr) {
-    return mock_gen_deploy_plan(options, compute_graph);
-  }
-  return SUCCESS;
-}
-
-
-void *mock_handle = nullptr;
 
 class MockMmpa : public MmpaStubApiGe {
  public:
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "GenDeployPlan") {
-      return (void *) &GenDeployPlan;
-    }
-    if (std::string(func_name) == "MdeParallelOptimize") {
-      return (void *) &MdeGraphParallelOptimize;
-    }
-    if (std::string(func_name) == "SuspendGraphSlicing") {
-      return (void *) &SuspendGraphSlicingFunc;
-    }
-    if (std::string(func_name) == "GraphSlicingImplement") {
-      return (void *) &GraphSlicingFunc;
-    }
-    if (std::string(func_name) == "GenCustomPipelineDeployPlan") {
-      return (void *) &GenCustomPipelineDeployPlan;
-    }
-    if (std::string(func_name) == "GenCustomDeployPlan") {
-      return (void *) &GenCustomDeployPlan;
-    }
-
     return dlsym(handle, func_name);
   }
 
   void *DlOpen(const char *file_name, int32_t mode) override {
-    if (std::string(file_name).find("libauto_deploy.so") != std::string::npos ||
-        std::string(file_name).find("libmdat.so") != std::string::npos) {
-      return (void *) mock_handle;
-    }
     return dlopen(file_name, mode);
   }
   int32_t DlClose(void *handle) override {
@@ -917,150 +837,56 @@ TEST_F(FlowModelBuilderTest, FlowModel_UpdateGraphDataOutTensorByInd) {
   ASSERT_EQ(ret, SUCCESS);
 }
 
-TEST_F(FlowModelBuilderTest, GenDeployPlan) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-  DEF_GRAPH(dynamic_graph) {
-      auto data_0 = OP_CFG(DATA)
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ATTR_NAME_INDEX, 0)
-          .Attr(ATTR_NAME_PARENT_NODE_INDEX, 0)
-          .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto fake_type2_op1 = OP_CFG("FakeOpHostCpu")
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-          .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto fake_type2_op2 = OP_CFG("FakeOpNpu")
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-          .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto fake_type2_op3 = OP_CFG("FakeOpHostCpu")
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-          .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-      auto net_output = OP_CFG(NETOUTPUT)
-          .InCnt(1)
-          .OutCnt(1)
-          .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-      CHAIN(NODE("_arg_0", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("fused_op2", fake_type2_op2)
-          ->NODE("fused_op3", fake_type2_op3)->NODE("Node_Output", net_output));
-  };
-
-  auto root_graph = ToComputeGraph(dynamic_graph);
-  auto flow_model_deploy_planner = MakeShared<FlowModelDeployPlanner>();
-  EXPECT_NE(flow_model_deploy_planner, nullptr);
-
-  char path[256];
-  realpath((partition_path + "graph_parallel_option_manual_config.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  GetThreadLocalContext().SetGraphOption(options_map);
-  std::map<std::string, std::string> options;
-  ParallelOptionParser::Instance().graph_parallel_option_.auto_deploy = true;
-  std::string unused;
-  EXPECT_EQ(flow_model_deploy_planner->GenDeployPlan(options, root_graph), SUCCESS);
-
-  ParallelOptionParser::Instance().graph_parallel_option_.auto_deploy = false;
-  ParallelOptionParser::Instance().graph_parallel_option_.tensor_parallel_option.is_auto = true;
-  EXPECT_EQ(flow_model_deploy_planner->GenDeployPlan(options, root_graph), SUCCESS);
-}
-
-TEST_F(FlowModelBuilderTest, MergeExtAttr) {
-  std::map<tp::DeviceIndex, std::vector<int32_t>> device_mapping;
-  device_mapping[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 0}}] = std::vector<int32_t>{0, 0, 0};
-  device_mapping[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 1}}] = std::vector<int32_t>{0, 0, 2};
-  device_mapping[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 2}}] = std::vector<int32_t>{0, 0, 1};
-  device_mapping[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 3}}] = std::vector<int32_t>{0, 0, 3};
-  auto partitioned_graph = std::make_shared<ComputeGraph>("partitioned-graph");
-  {
-    std::map<std::string, std::vector<std::string>> group_name_to_device_ids;
-    group_name_to_device_ids["group_0"] = {"0:0:0", "0:0:1"};
-    group_name_to_device_ids["group_1"] = {"0:0:2", "0:0:3"};
-    partitioned_graph->SetExtAttr("_hcom_groups", group_name_to_device_ids);
-    partitioned_graph->SetExtAttr(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, device_mapping);
-  }
-
-  auto partitioned_graph2 = std::make_shared<ComputeGraph>("partitioned-graph2");
-  {
-    std::map<std::string, std::vector<std::string>> group_name_to_device_ids;
-    group_name_to_device_ids["group_2"] = {"0:0:0", "0:0:1"};
-    group_name_to_device_ids["group_3"] = {"0:0:2", "0:0:3"};
-    partitioned_graph2->SetExtAttr("_hcom_groups", group_name_to_device_ids);
-    partitioned_graph2->SetExtAttr(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, device_mapping);
-  }
-
-  auto root_graph = std::make_shared<ComputeGraph>("root-graph");
-  ASSERT_EQ(GraphParallelManager::MergeExtAttr(partitioned_graph, root_graph), SUCCESS);
-  ASSERT_EQ(GraphParallelManager::MergeExtAttr(partitioned_graph2, root_graph), SUCCESS);
-  const auto
-      &hcom_groups = root_graph->TryGetExtAttr("_hcom_groups", std::map<std::string, std::vector<std::string>>());
-  ASSERT_EQ(hcom_groups.size(), 4U);
-  const auto &dm = root_graph->TryGetExtAttr(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID,
-                                             std::map<tp::DeviceIndex, std::vector<int32_t>>());
-  ASSERT_EQ(dm.size(), 4U);
-}
-
 TEST_F(FlowModelBuilderTest, GetOrderedLogicDeviceIds) {
 
-  std::set<std::pair<tp::DeviceIndex, std::vector<int32_t>>, CompareIdVec> deviceSet;
-  std::vector<std::pair<tp::DeviceIndex, std::vector<int32_t>>> deviceVec;
+  std::set<std::pair<DeviceIndex, std::vector<int32_t>>, CompareIdVec> deviceSet;
+  std::vector<std::pair<DeviceIndex, std::vector<int32_t>>> deviceVec;
 
   // 添加示例元素
-  tp::DeviceIndex index1;
+  DeviceIndex index1;
   index1.engine_type = "NPU";
   index1.indices = {0, 0, 1};
   std::vector<int32_t> vec1 = {0, 1, 0};
   deviceSet.insert(std::make_pair(index1, vec1));
 
-  tp::DeviceIndex index2;
+  DeviceIndex index2;
   index2.engine_type = "NPU";
   index2.indices = {0, 0, 0};
   std::vector<int32_t> vec2 = {0, 0, 0};
   deviceSet.insert(std::make_pair(index2, vec2));
 
-  tp::DeviceIndex index3;
+  DeviceIndex index3;
   index3.engine_type = "NPU";
   index3.indices = {0, 1, 1};
   std::vector<int32_t> vec3 = {0, 1, 1};
   deviceSet.insert(std::make_pair(index3, vec3));
 
   // 添加示例元素
-  tp::DeviceIndex index5;
+  DeviceIndex index5;
   index5.engine_type = "HOST_CPU";
   index5.indices = {0, 0, 1};
   std::vector<int32_t> vec5 = {0, 0, 1};
   deviceSet.insert(std::make_pair(index5, vec5));
 
-  tp::DeviceIndex index4;
+  DeviceIndex index4;
   index4.engine_type = "NPU";
   index4.indices = {0, 1, 0};
   std::vector<int32_t> vec4 = {0, 0, 1};
   deviceSet.insert(std::make_pair(index4, vec4));
 
-  tp::DeviceIndex index6;
+  DeviceIndex index6;
   index6.engine_type = "HOST_CPU";
   index6.indices = {0, 0, 0};
   std::vector<int32_t> vec6 = {0, 0, 0};
   deviceSet.insert(std::make_pair(index6, vec6));
 
-  tp::DeviceIndex index7;
+  DeviceIndex index7;
   index7.engine_type = "HOST_CPU";
   index7.indices = {0, 1, 1};
   std::vector<int32_t> vec7 = {0, 1, 1};
   deviceSet.insert(std::make_pair(index7, vec7));
 
-  tp::DeviceIndex index8;
+  DeviceIndex index8;
   index8.engine_type = "HOST_CPU";
   index8.indices = {0, 1, 0};
   std::vector<int32_t> vec8 = {0, 1, 0};
@@ -1069,7 +895,7 @@ TEST_F(FlowModelBuilderTest, GetOrderedLogicDeviceIds) {
   // 遍历 set 打印排序结果
   for (const auto& pair : deviceSet) {
     deviceVec.push_back(pair);
-    const tp::DeviceIndex& index = pair.first;
+    const DeviceIndex& index = pair.first;
     const std::vector<int32_t>& vec = pair.second;
 
     std::cout << "Engine Type: " << index.engine_type << ", Indices: ";
@@ -1104,18 +930,18 @@ TEST_F(FlowModelBuilderTest, GetOrderedLogicDeviceIds) {
   EXPECT_EQ(deviceVec[7].second, vec3);  // {0, 1, 1}
 }
 
-TEST_F(FlowModelBuilderTest, AllocateRandId) {
+TEST_F(FlowModelBuilderTest, AllocateRankId) {
   std::map<std::string, std::vector<std::string>> group_name_to_device_ids;
   // 为了兼容HOST_CPU场景，需要在设置_hcom_groups的时候，包含device的信息
   group_name_to_device_ids["group_0"] = {"0:0:0:NPU", "0:0:1:NPU"};
   group_name_to_device_ids["group_1"] = {"0:0:2:NPU", "0:0:3:NPU"};
 
-  std::map<tp::DeviceIndex, std::vector<int32_t>> device_mapping;
-  device_mapping[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 0}}] = std::vector<int32_t>{0, 0, 0};
-  device_mapping[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 1}}] = std::vector<int32_t>{0, 0, 2};
-  device_mapping[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 2}}] = std::vector<int32_t>{0, 0, 1};
-  device_mapping[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 3}}] = std::vector<int32_t>{0, 0, 3};
-  device_mapping[tp::DeviceIndex{"HOST_CPU", std::vector<int32_t>{0, 0, 1}}] = std::vector<int32_t>{};
+  std::map<DeviceIndex, std::vector<int32_t>> device_mapping;
+  device_mapping[DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 0}}] = std::vector<int32_t>{0, 0, 0};
+  device_mapping[DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 1}}] = std::vector<int32_t>{0, 0, 2};
+  device_mapping[DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 2}}] = std::vector<int32_t>{0, 0, 1};
+  device_mapping[DeviceIndex{"NPU", std::vector<int32_t>{0, 0, 3}}] = std::vector<int32_t>{0, 0, 3};
+  device_mapping[DeviceIndex{"HOST_CPU", std::vector<int32_t>{0, 0, 1}}] = std::vector<int32_t>{};
 
   auto graph = std::make_shared<ComputeGraph>("test-graph");
   auto flow_model = std::make_shared<FlowModel>(graph);
@@ -1129,7 +955,7 @@ TEST_F(FlowModelBuilderTest, AllocateRandId) {
   auto graph_submodel = FlowModelHelper::ToPneModel(submodel, PNE_ID_NPU);
   graph_submodel->SetModelType(PNE_ID_NPU);
   graph_submodel->SetLogicDeviceId("0:0:1");
-  submodels["model_0"] = graph_submodel;
+  submodels["model_0"] = graph_submodel;;
   std::map<std::string, std::vector<uint32_t>> device_index_to_rank_ids;
 
   ASSERT_EQ(FlowModelBuilder::AllocateRankId(graph, device_index_to_rank_ids, device_mapping, *flow_model), SUCCESS);
@@ -1151,12 +977,16 @@ TEST_F(FlowModelBuilderTest, AllocateRandId) {
   ASSERT_TRUE(flow_model->GetModelNameToClusterAndRankId().empty());
 
   // offload modified, master/slave 场景下的HOST_CPU 对应的id_vec为空
-  AttrUtils::SetStr(sub_graph, ATTR_NAME_DEVICE_INDEX,
-                    tp::TensorParallelAttrs::ToJson(tp::DeviceIndex{PNE_ID_CPU, std::vector<int32_t>{0, 0, 1}}));
+  nlohmann::json j = nlohmann::json();
+  j["engine_type"] = PNE_ID_CPU;
+  j["index"] = std::vector<int32_t>{0, 0, 1};
+  nlohmann::json j2 = nlohmann::json();
+  j2["engine_type"] = PNE_ID_NPU;
+  j2["index"] = std::vector<int32_t>{0, 0, 0};
+  AttrUtils::SetStr(sub_graph, ATTR_NAME_DEVICE_INDEX, j.dump());
   ASSERT_EQ(FlowModelBuilder::AssignRankId(submodels, device_index_to_rank_ids, device_mapping, *flow_model), SUCCESS);
   ASSERT_TRUE(flow_model->GetModelNameToClusterAndRankId().empty());
-  AttrUtils::SetStr(sub_graph, ATTR_NAME_DEVICE_INDEX,
-                    tp::TensorParallelAttrs::ToJson(tp::DeviceIndex{PNE_ID_NPU, std::vector<int32_t>{0, 0, 0}}));
+  AttrUtils::SetStr(sub_graph, ATTR_NAME_DEVICE_INDEX, j2.dump());
   ASSERT_EQ(FlowModelBuilder::AssignRankId(submodels, device_index_to_rank_ids, device_mapping, *flow_model), SUCCESS);
   ASSERT_FALSE(flow_model->GetModelNameToClusterAndRankId().empty());
 
@@ -1167,165 +997,8 @@ TEST_F(FlowModelBuilderTest, AllocateRandId) {
   nlohmann::basic_json json_result;
   ASSERT_NO_THROW(json_result = nlohmann::json::parse(rank_mapping));
   (void)json_result;
-}
-
-TEST_F(FlowModelBuilderTest, BuildWithAutoDeploy) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-
-  auto init_graph = std::make_shared<ComputeGraph>("init");
-  ComputeGraphPtr train_graph = std::make_shared<ComputeGraph>("train");
-  ASSERT_EQ(GraphUtils::CopyComputeGraph(init_graph, train_graph), GRAPH_SUCCESS);
-  char path[256];
-  realpath((partition_path + "graph_parallel_option_auto_config.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  GetThreadLocalContext().SetGraphOption(options_map);
-
-  FlowModelBuilder flow_model_builder;
-  ASSERT_EQ(flow_model_builder.InitForGraphParallel(nullptr), SUCCESS);
-  bool is_partitioned = false;
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-                            ComputeGraphPtr &compute_graph) {
-    return SUSPEND;
-  };
-  ASSERT_EQ(flow_model_builder.PartitionByAutoDeploy({}, init_graph, is_partitioned), SUSPEND);
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-      ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
-
-  // node deployment not found
-  ASSERT_EQ(flow_model_builder.PartitionByAutoDeploy({}, train_graph, is_partitioned), SUCCESS);
-  flow_model_builder.Finalize();
-  mock_gen_deploy_plan = nullptr;
-}
-
-TEST_F(FlowModelBuilderTest, BuildWithAutoDeploy_Master_Slave_Load_With_Q) {
-  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-
-  DEF_GRAPH(init) {
-    auto data0 = OP_CFG(DATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3, 4});
-    auto data1 = OP_CFG(DATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3, 4});
-    auto add_op = OP_CFG(ADD).InCnt(2).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3, 4});
-    auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1, 2, 3, 4});
-    CHAIN(NODE("data0", data0)->EDGE(0, 0)->NODE("add_op", add_op)->EDGE(0, 0)->NODE("net_output", net_output));
-    CHAIN(NODE("data1", data1)->EDGE(0, 1)->NODE("add_op", add_op));
-  };
-  auto init_graph = ToComputeGraph(init);
-
-  ComputeGraphPtr train_graph = std::make_shared<ComputeGraph>("train");
-  ASSERT_EQ(GraphUtils::CopyComputeGraph(init_graph, train_graph), GRAPH_SUCCESS);
-  char path[256];
-  realpath((partition_path + "graph_parallel_option_auto_config.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  GetThreadLocalContext().SetGraphOption(options_map);
-
-  FlowModelBuilder flow_model_builder;
-  ASSERT_EQ(flow_model_builder.InitForGraphParallel(nullptr), SUCCESS);
-  bool is_partitioned = false;
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-                            ComputeGraphPtr &compute_graph) {
-    return SUSPEND;
-  };
-  ASSERT_EQ(flow_model_builder.PartitionByAutoDeploy({}, init_graph, is_partitioned), SUSPEND);
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-                            ComputeGraphPtr &compute_graph) -> Status {
-    return SUCCESS;
-  };
-
-  // node deployment not found
-  ASSERT_EQ(flow_model_builder.PartitionByAutoDeploy({}, train_graph, is_partitioned), SUCCESS);
-  for (const auto &node : train_graph->GetDirectNode()) {
-    if (node->GetType() != DATA) {
-      continue;
-    }
-    std::string node_deployment_attr_json;
-    (void)AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_NODE_DEPLOYMENT, node_deployment_attr_json);
-    tp::NodeDeployment node_deployment;
-    tp::TensorParallelAttrs::FromJson(node_deployment_attr_json, node_deployment);
-    ASSERT_EQ(node_deployment.devices.size(), 1);
-    ASSERT_EQ(node_deployment.devices[0].engine_type,PNE_ID_CPU);
-    ASSERT_EQ(node_deployment.devices[0].indices, std::vector(3, 0));
-    const auto &tensor_desc = node->GetOpDesc()->MutableOutputDesc(0U);
-    std::string tensor_deployment_attr_json;
-    (void)AttrUtils::GetStr(tensor_desc, ATTR_NAME_TENSOR_DEPLOYMENT, tensor_deployment_attr_json);
-    tp::TensorDeployment tensor_deployment;
-    tp::TensorParallelAttrs::FromJson(tensor_deployment_attr_json, tensor_deployment);
-    ASSERT_EQ(tensor_deployment.shard_deployment.device_indices_each_slice[0], node_deployment.devices);
-    ASSERT_EQ(tensor_deployment.shard_deployment.axis_slices.size(), 4);
-    ASSERT_EQ(tensor_deployment.shard_deployment.axis_slices[0][0].end, 1);
-    ASSERT_EQ(tensor_deployment.shard_deployment.axis_slices[1][0].end, 2);
-    ASSERT_EQ(tensor_deployment.shard_deployment.axis_slices[2][0].end, 3);
-    ASSERT_EQ(tensor_deployment.shard_deployment.axis_slices[3][0].end, 4);
-  }
-  flow_model_builder.Finalize();
-  mock_gen_deploy_plan = nullptr;
-  RuntimeStub::Reset();
-}
-
-TEST_F(FlowModelBuilderTest, BuildWithSemiAutoDeploy) {
-  ExecutionRuntime::SetExecutionRuntime(MakeShared<MockExecutionRuntime>());
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-  std::map<tp::DeviceIndex, std::vector<int32_t>> result;
-  for (int32_t j = 0; j < 4; ++j) {
-    result[tp::DeviceIndex{"NPU", std::vector<int32_t>{0, 0, j}}] = {0, 0, j, 0};
-    result[tp::DeviceIndex{"HOST_CPU", std::vector<int32_t>{0, 0, j}}] = {0, 0, j, 0};
-  }
-  auto init_graph = std::make_shared<ComputeGraph>("init");
-  init_graph->SetExtAttr(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, result);
-  AttrUtils::SetStr(init_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
-  ComputeGraphPtr train_graph = std::make_shared<ComputeGraph>("train");
-  train_graph->SetExtAttr(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, result);
-  ASSERT_EQ(GraphUtils::CopyComputeGraph(init_graph, train_graph), GRAPH_SUCCESS);
-  char path[256];
-  realpath((partition_path + "graph_parallel_option_manual_config_tp.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  options_map.emplace(RUN_FLAG, "1");
-  GetThreadLocalContext().SetGraphOption(options_map);
-
-  auto session_id = 1;
-  MockExecutor executor;
-  FlowModelBuilder flow_model_builder;
-  ASSERT_EQ(flow_model_builder.InitForGraphParallel(&executor), SUCCESS);
-  HeterogeneousVarManager::Initialize(session_id);
-  bool is_partitioned = false;
-  mock_tp_split = [](const std::map<std::string, std::string> &options, GraphParallelOption &graph_options,
-                     ComputeGraphPtr &compute_graph) { return SUSPEND; };
-
-  auto graph_node = MakeShared<GraphNode>(0);
-  auto flow_model = MakeShared<FlowModel>(init_graph);
-  graph_node->SetFlowModel(flow_model);
-  graph_node->SetComputeGraph(init_graph);
-  flow_model_builder.graph_parallel_manager_->build_graph_func_(init_graph, graph_node, flow_model);
-
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  NPUProcessNodeEngine npu_engine;
-  npu_engine.SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
-  PneModelBuilder pne_model_builder(npu_engine, init_graph, options_map);
-  // init graph, return SUSPEND
-  std::map<std::string, std::string> options;
-  ASSERT_EQ(flow_model_builder.PartitionBySemiAutoDeploy(options, init_graph, is_partitioned), SUSPEND);
-  mock_tp_split = nullptr;
-  // train graph, return SUCCESS
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-                            ComputeGraphPtr &compute_graph) -> Status { return SUCCESS; };
-  ASSERT_EQ(flow_model_builder.PartitionBySemiAutoDeploy(options, train_graph, is_partitioned), SUCCESS);
-  flow_model_builder.Finalize();
-  mock_gen_deploy_plan = nullptr;
-  EXPECT_EQ(call_func_name_map[kTensorSplitFuncName], std::string("MdeGraphParallelOptimize"));
+  AttrUtils::SetStr(sub_graph, ATTR_NAME_DEVICE_INDEX, {"1"});
+  ASSERT_EQ(FlowModelBuilder::AssignRankId(submodels, device_index_to_rank_ids, device_mapping, *flow_model), PARAM_INVALID);
 }
 
 TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
@@ -1786,57 +1459,6 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
   (void)system("rm -rf pp_config_file");
 }
 
-TEST_F(FlowModelBuilderTest, DisableOptimizationsForTensorParallel_DefaultOption) {
-  ParallelOptionParser::Instance().graph_parallel_option_.auto_deploy = true;
-  const auto &orig_graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  std::map<std::string, std::string> graph_options;
-  GetThreadLocalContext().SetGraphOption(graph_options);
-  FlowModelBuilder::DisableOptimizationsForTensorParallel();
-  std::string option_value;
-  GetThreadLocalContext().GetOption(OPTION_DISABLE_OPTIMIZATIONS, option_value);
-  EXPECT_EQ(option_value, "RemoveSameConstPass");
-  ParallelOptionParser::Instance().ResetStatus();
-  GetThreadLocalContext().SetGraphOption(orig_graph_options);
-}
-
-TEST_F(FlowModelBuilderTest, DisableOptimizationsForTensorParallel_AlreadySet) {
-  ParallelOptionParser::Instance().graph_parallel_option_.auto_deploy = true;
-  const auto &orig_graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  std::map<std::string, std::string> graph_options;
-  std::vector<std::string> disable_optimizations{"Pass1", "Pass2"};
-  graph_options[OPTION_DISABLE_OPTIMIZATIONS] =
-      StringUtils::Join(disable_optimizations.cbegin(), disable_optimizations.cend(), ",");
-  GetThreadLocalContext().SetGraphOption(graph_options);
-  FlowModelBuilder::DisableOptimizationsForTensorParallel();
-  std::string option_value;
-  GetThreadLocalContext().GetOption(OPTION_DISABLE_OPTIMIZATIONS, option_value);
-  EXPECT_EQ(option_value, "Pass1,Pass2");
-  ParallelOptionParser::Instance().ResetStatus();
-  GetThreadLocalContext().SetGraphOption(orig_graph_options);
-}
-
-TEST_F(FlowModelBuilderTest, DisableOptimizationsForTensorParallel_AlreadySetEmpty) {
-  ParallelOptionParser::Instance().graph_parallel_option_.auto_deploy = true;
-  const auto &orig_graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  std::map<std::string, std::string> graph_options;
-  graph_options[OPTION_DISABLE_OPTIMIZATIONS] = "";
-  GetThreadLocalContext().SetGraphOption(graph_options);
-  FlowModelBuilder::DisableOptimizationsForTensorParallel();
-  std::string option_value;
-  GetThreadLocalContext().GetOption(OPTION_DISABLE_OPTIMIZATIONS, option_value);
-  EXPECT_EQ(option_value, "");
-  ParallelOptionParser::Instance().ResetStatus();
-  GetThreadLocalContext().SetGraphOption(orig_graph_options);
-}
-
-TEST_F(FlowModelBuilderTest, SuspendGraphSlicing) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-  FlowModelDeployPlanner flow_model_deploy_planner;
-  auto graph = std::make_shared<ComputeGraph>("init_graph");
-  ASSERT_EQ(flow_model_deploy_planner.SliceSuspendGraph(graph), SUCCESS);
-}
-
 TEST_F(FlowModelBuilderTest, CheckToDeviceIdAndToDeviceAndEngine) {
   std::vector<int32_t> id_vec {0, 0, 1, 0};
   std::string npu_engine = PNE_ID_NPU;
@@ -1991,39 +1613,6 @@ TEST_F(FlowModelBuilderTest, SetDefaultHcclOption) {
   GetThreadLocalContext().SetGraphOption(graph_options_bak);
 }
 
-TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_PostProcessMutiGraph) {
-  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
-  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
-    GetThreadLocalContext().SetGraphOption(graph_options);
-  });
-  const std::string model_relation_path = "./fake_relation.json";
-  const std::string model_relation_real_path = RealPath(model_relation_path.c_str());
-  auto graph_options_new = graph_options;
-  graph_options_new[MODEL_RELATION_CONFIG] = model_relation_real_path;
-  ge::GetThreadLocalContext().SetGraphOption(graph_options_new);
-
-  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("model1");
-  FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
-  PneModelPtr submodel = MakeShared<ge::FlowModel>(graph);
-  std::map<std::string, PneModelPtr> models;
-  models["model1"] = submodel;
-  flow_model->SetSubmodels(models);
-  FlowModelBuilder flow_model_builder;
-
-  std::shared_ptr<OfflineModelRelation> offline_model_relation = std::make_shared<OfflineModelRelation>();
-  OfflineModelConfigParser::Instance().relation_path_to_relation_[model_relation_real_path] = offline_model_relation;
-  offline_model_relation->submodel_name_to_info_["model1"].model_type = PNE_ID_CPU;
-  offline_model_relation->submodel_name_to_info_["model1"].rank_id = 0;
-  offline_model_relation->submodel_name_to_info_["model1"].deploy_logic_device_ids = {0, 0, 1};
-  EXPECT_EQ(flow_model_builder.PostProcessMultiGraphs(flow_model), SUCCESS);
-  offline_model_relation->with_hcom_info_ = true;
-  offline_model_relation->submodel_name_to_info_["model1"].submodel_instance_id = 0;
-  offline_model_relation->model_instance_id_to_rank_id_[0] = 0;
-  EXPECT_EQ(flow_model_builder.PostProcessMultiGraphs(flow_model), SUCCESS);
-  EXPECT_EQ(flow_model->GetGroupNameToRankIds().empty(), true);
-  OfflineModelConfigParser::Instance().Reset();
-}
-
 TEST_F(FlowModelBuilderTest, UpdateOptionsIfLoadWithQ) {
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
   auto graph_options_bak = GetThreadLocalContext().GetAllGraphOptions();
@@ -2035,52 +1624,6 @@ TEST_F(FlowModelBuilderTest, UpdateOptionsIfLoadWithQ) {
   auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
   ASSERT_EQ(graph_options.count(OPTION_GRAPH_IO_MEM_ALLOC_MODE), 0UL);
   RuntimeStub::Reset();
-}
-
-TEST_F(FlowModelBuilderTest, BuildWithSemiAutoDeployO2CheckCallFunc) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = reinterpret_cast<void *>(0xFFFFFFFF);
-  auto init_graph = std::make_shared<ComputeGraph>("init");
-  AttrUtils::SetStr(init_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
-  ComputeGraphPtr train_graph = std::make_shared<ComputeGraph>("train");
-  ASSERT_EQ(GraphUtils::CopyComputeGraph(init_graph, train_graph), GRAPH_SUCCESS);
-  char path[256];
-  realpath((partition_path + "graph_parallel_option_manual_config_tp_o2.json").c_str(), path);
-  std::cout << path << std::endl;
-  std::map<std::string, std::string> options_map;
-  options_map.emplace(std::string(ENABLE_GRAPH_PARALLEL), "1");
-  options_map.emplace(std::string(GRAPH_PARALLEL_OPTION_PATH), std::string(path));
-  options_map.emplace(RUN_FLAG, "1");
-  GetThreadLocalContext().SetGraphOption(options_map);
-
-  auto session_id = 1;
-  MockExecutor executor;
-  FlowModelBuilder flow_model_builder;
-  ASSERT_EQ(flow_model_builder.InitForGraphParallel(&executor), SUCCESS);
-  HeterogeneousVarManager::Initialize(session_id);
-  bool is_partitioned = false;
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options, ComputeGraphPtr &compute_graph) {
-    return SUSPEND;
-  };
-
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  NPUProcessNodeEngine npu_engine;
-  npu_engine.SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
-  PneModelBuilder pne_model_builder(npu_engine, init_graph, options_map);
-  // init graph, return SUSPEND
-  std::map<std::string, std::string> options;
-  ASSERT_EQ(flow_model_builder.PartitionBySemiAutoDeploy(options, init_graph, is_partitioned),
-            SUSPEND);
-
-  // train graph, return SUCCESS
-  mock_gen_deploy_plan = [](const std::map<std::string, std::string> &options,
-                            ComputeGraphPtr &compute_graph) -> Status { return SUCCESS; };
-  ASSERT_EQ(flow_model_builder.PartitionBySemiAutoDeploy(options, train_graph, is_partitioned),
-            SUCCESS);
-  flow_model_builder.Finalize();
-  EXPECT_EQ(call_func_name_map[kTensorSplitFuncName], std::string("GenCustomDeployPlan"));
-  mock_gen_deploy_plan = nullptr;
 }
 
 TEST_F(FlowModelBuilderTest, MergeFlowModel) {

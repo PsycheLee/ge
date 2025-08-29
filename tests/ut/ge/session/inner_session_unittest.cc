@@ -736,67 +736,6 @@ TEST_F(UtestInnerSession, CopyGeOutputsMemToUserOutputs_test) {
   EXPECT_EQ(outputs[0].GetData(), mem1);
 }
 
-TEST_F(UtestInnerSession, LoadGraph_EmptyOm_failed1) {
-  uint32_t graph_id = 1;
-  std::map<std::string, std::string> options;
-  uint64_t session_id = 1;
-
-  {
-    InnerSession inner_session(session_id, options);
-    EXPECT_NE(inner_session.LoadGraph(graph_id, options, ""), SUCCESS); // not init
-  }
-
-  ge::GELib::Initialize({});
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  EXPECT_NE(inner_session.LoadGraph(graph_id, options, ""), SUCCESS);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
-
-TEST_F(UtestInnerSession, LoadGraph_FlowModel_Failed) {
-  const auto back_up = GetMutableGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&back_up](){
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.clear();
-    for (const auto &ele : back_up) {
-      global_options[ele.first] = ele.second;
-    }
-  });
-  {
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options[OPTION_EXEC_MODEL_DEPLOY_MODE] = "SPMD";
-    global_options[OPTION_EXEC_MODEL_DEPLOY_DEVICELIST] = "[0,1]";
-  }
-
-  uint32_t graph_id = 1;
-  uint64_t session_id = 1;
-  std::map<std::string, std::string> options;
-  ge::GELib::Initialize({});
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  setenv("RESOURCE_CONFIG_PATH", "./numa_config.json", 0);
-  // local deployer not supported
-  EXPECT_EQ(inner_session.LoadGraph(graph_id, options, run_data_path + "origin_model/flow_model.om"), PARAM_INVALID);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-  unsetenv("RESOURCE_CONFIG_PATH");
-}
-
-TEST_F(UtestInnerSession, LoadGraph_RootModel_NotSupported) {
-  uint64_t session_id = 1;
-  uint32_t graph_id = 1;
-  std::map<std::string, std::string> options;
-  ge::GELib::Initialize({});
-  InnerSession inner_session(session_id, options);
-  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
-  // local deployer not supported
-  EXPECT_EQ(inner_session.LoadGraph(graph_id, options, run_data_path + "origin_model/root_model.om"), FAILED);
-  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
-}
-
 TEST_F(UtestInnerSession, PaRemapped_Match) {
   uint64_t session_id = 1UL;
   uint32_t graph_id = 1U;

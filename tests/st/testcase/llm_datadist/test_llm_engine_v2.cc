@@ -291,6 +291,24 @@ TEST_F(LLMDataDistV2STest, SwitchRoleFailed_LackRequiredOption) {
   EXPECT_NE(llm_engine.SwitchRole("Prompt", {}), ge::SUCCESS);
 }
 
+TEST_F(LLMDataDistV2STest, ParseHcomCfgFailed) {
+  ge::LlmEngineOptionBuilder builder;
+  auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
+  llm::LLMDataDist llm_engine(0);
+  options[llm::LLM_OPTION_ROLE] = "Mix";
+  options[llm::LLM_OPTION_ENABLE_SWITCH_ROLE] = "1";
+  options[llm::LLM_OPTION_HCOM_CLUSTER_CONFIG] = "hcom_cfg";
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
+  std::string hcom_cluster_config1 =
+      R"({"comm_group":[{"group_name": "tp_group_0", "group_rank_list" : "["}, {"group_name": "tp_group_1", "group_rank_list" : "[2, 3]"}], "rank_table": "rank_table"})";
+  options[llm::LLM_OPTION_HCOM_CLUSTER_CONFIG] = hcom_cluster_config1.c_str();
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
+  std::string hcom_cluster_config3 =
+      R"({"comm_group":[{"group_name": "tp_group_0", "group_rank_list" : "[9999999999999999999999999999999999999999999999999999999999999, 3]"}, {"group_name": "tp_group_1", "group_rank_list" : "[2, 3]"}], "rank_table": "rank_table"})";
+  options[llm::LLM_OPTION_HCOM_CLUSTER_CONFIG] = hcom_cluster_config3.c_str();
+  EXPECT_EQ(llm_engine.LLMDataDistInitialize(options), ge::LLM_PARAM_INVALID);
+}
+
 TEST_F(LLMDataDistV2STest, SwitchRoleSuccess) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();

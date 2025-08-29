@@ -15,8 +15,8 @@
 #include "graph/utils/graph_utils.h"
 #include "framework/common/debug/ge_log.h"
 #include "npu_process_node_engine_impl.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_partitioner.h"
 #include "graph/partition/base_partitioner.h"
+#include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 
 namespace ge {
 Status NPUProcessNodeEngine::Initialize(const std::map<std::string, std::string> &options) {
@@ -41,17 +41,11 @@ Status NPUProcessNodeEngine::RemoveGraph(const uint32_t graph_id) {
 }
 
 Status NPUProcessNodeEngine::ParallelPartition(ComputeGraphPtr &compute_graph) {
-  // reassign subgraph id
   GE_CHECK_NOTNULL(engine_impl_);
   // all subgraph should be unfold
-  ParallelPartitioner partitioner(compute_graph);
-  const auto ret = partitioner.Partition();
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(ret == SUSPEND, SUSPEND,
-                                 "[Call][ParallelPartition] returned SUSPEND, graph = %s",
-                                 compute_graph->GetName().c_str());
-  GE_CHK_STATUS_RET(ret, "[Call][ParallelPartition] failed, graph = %s.", compute_graph->GetName().c_str());
-  compute_graph = partitioner.GetRootGraph();
-  GE_DUMP(compute_graph, "AfterParallelPartitioner");
+  FlowGraphPartitioner partitioner(compute_graph);
+  GE_CHK_STATUS_RET(partitioner.DoPartition(), "[Call][ParallelPartition] failed, graph = %s.",
+      compute_graph->GetName().c_str());
   if (IsPartitioned(compute_graph)) {
     GELOGI("graph %s is parallel partitioned", compute_graph->GetName().c_str());
     return SUCCESS;

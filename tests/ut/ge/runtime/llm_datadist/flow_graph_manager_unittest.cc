@@ -203,4 +203,26 @@ TEST_F(FlowGraphManagerTest, CreateModelPpCompileConfigFailed) {
   auto ret = ProcessPointCompileConfig::CreateModelPpCompileConfig(compile_config_file, 1, 1);
   EXPECT_EQ(ret, LLM_PARAM_INVALID);
 }
+
+TEST_F(FlowGraphManagerTest, DeployInfoCreateHcomClusterDescFailed) {
+  llm::DeployInfo deploy_info;
+  const uint64_t cluster_id = 0;
+  std::map<ge::AscendString, ge::AscendString> options;
+  std::string hcom_cluster_config0 =
+      R"({"comm_group":[{"group_name": "tp_group_0", "group_rank_list" : ""}, {"group_name": "tp_group_1", "group_rank_list" : "[2, 3]"}], "rank_table": "rank_table"})";
+  options[LLM_OPTION_HCOM_CLUSTER_CONFIG] = hcom_cluster_config0.c_str();
+  EXPECT_EQ(deploy_info.CreateHcomClusterDesc(options, cluster_id), ge::LLM_PARAM_INVALID);
+  std::string hcom_cluster_config1 =
+      R"({"comm_group":[{"group_name": "tp_group_0", "group_rank_list" : "["}, {"group_name": "tp_group_1", "group_rank_list" : "[2, 3]"}], "rank_table": "rank_table"})";
+  options[LLM_OPTION_HCOM_CLUSTER_CONFIG] = hcom_cluster_config1.c_str();
+  EXPECT_EQ(deploy_info.CreateHcomClusterDesc(options, cluster_id), ge::LLM_PARAM_INVALID);
+  std::string hcom_cluster_config2 =
+      R"({"comm_group":[{"group_name": "tp_group_0", "group_rank_list" : "[a, 3]"}, {"group_name": "tp_group_1", "group_rank_list" : "[2, 3]"}], "rank_table": "rank_table"})";
+  options[LLM_OPTION_HCOM_CLUSTER_CONFIG] = hcom_cluster_config2.c_str();
+  EXPECT_EQ(deploy_info.CreateHcomClusterDesc(options, cluster_id), ge::LLM_PARAM_INVALID);
+  std::string hcom_cluster_config3 =
+      R"({"comm_group":[{"group_name": "tp_group_0", "group_rank_list" : "[9999999999999999999999999999999999999999999999999999999999999, 3]"}, {"group_name": "tp_group_1", "group_rank_list" : "[2, 3]"}], "rank_table": "rank_table"})";
+  options[LLM_OPTION_HCOM_CLUSTER_CONFIG] = hcom_cluster_config3.c_str();
+  EXPECT_EQ(deploy_info.CreateHcomClusterDesc(options, cluster_id), ge::LLM_PARAM_INVALID);
+}
 }  // namespace ge
