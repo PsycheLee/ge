@@ -124,7 +124,7 @@ std::string TilingLib::GetTilingIncludeHead(void) const {
   ss << "#include \"exe_graph/runtime/infer_shape_context.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/kernel_context.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/continuous_vector.h\"" << std::endl;
-  ss << "#include \"platform/platform/platform_infos_def.h\"" << std::endl;
+  ss << "#include \"platform/platform_infos_def.h\"" << std::endl;
   ss << "#include \"platform_ascendc.h\"" << std::endl;
 
   return ss.str();

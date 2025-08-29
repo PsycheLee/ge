@@ -5,7 +5,7 @@
 #include "exe_graph/runtime/infer_shape_context.h"
 #include "exe_graph/runtime/kernel_context.h"
 #include "exe_graph/runtime/continuous_vector.h"
-#include "platform/platform/platform_infos_def.h"
+#include "platform/platform_infos_def.h"
 #include "platform_ascendc.h"
 #endif
 
