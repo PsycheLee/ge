@@ -44,12 +44,6 @@
 using namespace testing;
 
 namespace ge {
-namespace {
-constexpr char_t kPipelineSplitFuncName[] = "PipelineSplit";
-constexpr char_t kTensorSplitFuncName[] = "TensorSplit";
-constexpr char_t kInitGraphSuppFuncName[] = "InitGraphSupp";
-std::map<std::string, std::string> call_func_name_map;
-}
 class FlowModelBuilderTest : public testing::Test {
  protected:
   void SetUp() {
@@ -90,7 +84,6 @@ class FlowModelBuilderTest : public testing::Test {
     MmpaStub::GetInstance().Reset();
     std::string cmd = "rm -rf temp";
     (void)system(cmd.c_str());
-    call_func_name_map.clear();
   }
   const std::string run_data_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/st/st_run_data/"});
   const std::string partition_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/ut/ge/partition/data/"});
@@ -327,8 +320,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_EnginePartitioned) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
@@ -339,83 +331,6 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_EnginePartitioned) {
   FlowModelPtr flow_model;
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
   EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
-}
-
-TEST_F(FlowModelBuilderTest, ResortAndUpdateMultiBatchContext) {
-  DEF_GRAPH(dynamic_graph) {
-    // dic order: data0 data1 data2 data3
-    // topo order: data0 data3 data1 data2
-    auto data_0 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1, 4});
-    auto data_3 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1, -1, 2});
-    auto data_1 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 2)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1, 4});
-    auto data_2 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 3)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1, 4});
-    auto fake_type2_op1 = OP_CFG("FakeOpNpu")
-        .InCnt(4)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-    CHAIN(NODE("a_input", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("Node_Output", net_output));
-    CHAIN(NODE("c_input", data_3)->NODE("fused_op1", fake_type2_op1));
-    CHAIN(NODE("b_input", data_1)->NODE("fused_op1", fake_type2_op1));
-    CHAIN(NODE("d_input", data_2)->NODE("fused_op1", fake_type2_op1));
-    GetLocalOmgContext().user_input_dims = {std::make_pair("a_input", vector<int64_t>{-1, 4}),
-        std::make_pair("b_input", vector<int64_t>{-1, 4}),
-        std::make_pair("c_input", vector<int64_t>{-1, -1, 2}),
-        std::make_pair("d_input", vector<int64_t>{-1, 4})};
-  };
-
-  auto root_graph = ToComputeGraph(dynamic_graph);
-  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
-  uint32_t graph_id = 1U;
-  root_graph->SetGraphID(graph_id);
-
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
-  FlowModelPtr flow_model;
-  FlowModelBuilder flow_model_builder;
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims.size(), 4);
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[0].first, "a_input");
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[1].first, "b_input");
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[2].first, "c_input");
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[3].first, "d_input");
-  EXPECT_EQ(flow_model_builder.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
-  GetLocalOmgContext().dynamic_dims = "1,1,1,1,1;8,8,8,8,8";
-  EXPECT_EQ(flow_model_builder.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
-  GetLocalOmgContext().dynamic_node_type = "DATA";
-  GetLocalOmgContext().batch_shapes.clear();
-  EXPECT_EQ(flow_model_builder.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims.size(), 4);
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[0].first, "a_input");
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[1].first, "c_input");
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[2].first, "b_input");
-  EXPECT_EQ(GetLocalOmgContext().user_input_dims[3].first, "d_input");
-  EXPECT_EQ(GetLocalOmgContext().batch_shapes.size(), 2);
-  GetLocalOmgContext().dynamic_dims.clear();
-  GetLocalOmgContext().dynamic_image_size.clear();
-  GetLocalOmgContext().dynamic_batch_size.clear();
-  GetLocalOmgContext().batch_shapes.clear();
 }
 
 TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_ParallelPartitioned) {
@@ -460,8 +375,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_ParallelPartitioned) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
@@ -520,8 +434,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
@@ -581,57 +494,10 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition_but_with_flow_a
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
-
-  auto graph_node = std::make_shared<GraphNode>(graph_id);
-  graph_node->SetComputeGraph(root_graph);
-  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
-  FlowModelPtr flow_model;
-  EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
-  EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
-}
-
-TEST_F(FlowModelBuilderTest, BuildGeModel) {
-  DEF_GRAPH(dynamic_graph) {
-    auto data_0 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto fake_type2_op1 = OP_CFG("FakeOpNpu")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-    CHAIN(NODE("_arg_0", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("Node_Output", net_output));
-  };
-
-  auto root_graph = ToComputeGraph(dynamic_graph);
-  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
-  uint32_t graph_id = 1U;
-  root_graph->SetGraphID(graph_id);
-
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  EXPECT_EQ(graph_manager.AddGraphForBuild(graph_id, root_graph, {}), SUCCESS);
-
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
-  FlowModelBuilder flow_model_builder;
-  GraphPrepare graph_prepare;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
 
   auto graph_node = std::make_shared<GraphNode>(graph_id);
   graph_node->SetComputeGraph(root_graph);
@@ -695,8 +561,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithSubgraph) {
 
   GraphPrepare graph_prepare;
   FlowModelBuilder flow_model_builder;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
 
   GraphManager graph_manager;
   graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
@@ -764,8 +629,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuild) {
 
   GraphPrepare graph_prepare;
   FlowModelBuilder flow_model_builder;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
 
   GraphManager graph_manager;
   graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
@@ -1195,8 +1059,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
   map<string, string> options;
@@ -1333,8 +1196,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_FAILED) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
   map<string, string> options;
@@ -1443,8 +1305,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize({comput_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
   map<string, string> options;
@@ -1563,8 +1424,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_Failed) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize({root_graph}, &graph_prepare, nullptr);
-  flow_model_builder.enable_heterogeneous_ = true;
+  flow_model_builder.Initialize(&graph_prepare, nullptr);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
   map<string, string> options;
@@ -1673,20 +1533,6 @@ TEST_F(FlowModelBuilderTest, MergeFlowModel) {
   EXPECT_EQ(root_flow_model->MergeHcomClusterInfo(*sub_flow_model), SUCCESS);
   EXPECT_EQ(root_flow_model->GetHcomClusterDescs().size(), 2);
   EXPECT_EQ(root_flow_model->GetModelNameToClusterAndRankId().size(), 4);
-}
-
-TEST_F(FlowModelBuilderTest, UpdateMultiBatchContext) {
-  FlowModelBuilder flow_model_builder;
-  auto graph_node = std::make_shared<GraphNode>(0);
-  EXPECT_EQ(flow_model_builder.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
-  EXPECT_EQ(graph_node->GetOmeContext().dynamic_shape_dims.empty(), true);
-  std::map<std::string, std::string> new_options;
-  GetLocalOmgContext().dynamic_dims = "1,1;2,2";
-  EXPECT_EQ(flow_model_builder.ResortAndUpdateMultiBatchContext(graph_node), PARAM_INVALID);
-  GetLocalOmgContext().dynamic_dims.clear();
-  GetLocalOmgContext().dynamic_image_size.clear();
-  GetLocalOmgContext().dynamic_batch_size.clear();
-  GetLocalOmgContext().batch_shapes.clear();
 }
 
 namespace {

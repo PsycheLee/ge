@@ -60,7 +60,7 @@ class FlowModelBuilder {
  public:
   Status InitProcessNodeEngines(const std::map<std::string, std::string> &options,
                                 GraphManager *impl);
-  void Initialize(const ComputeGraphPtr &root_graph, GraphPrepare *graph_prepare, GraphRebuildStateCtrl *ctrl);
+  void Initialize(GraphPrepare *graph_prepare, GraphRebuildStateCtrl *ctrl);
   void Finalize();
   Status BuildModel(const GraphNodePtr &graph_node,
                     const std::vector<GeTensor> &input_tensors,
@@ -122,10 +122,6 @@ class FlowModelBuilder {
                                  const std::vector<GeTensor> &input_tensors,
                                  const std::map<std::string, std::string> &options,
                                  const FlowModelPtr &flow_model);
-  Status BuildGeModel(ComputeGraphPtr &compute_graph,
-                      const std::map<std::string, std::string> &options,
-                      const std::vector<GeTensor> &input_tensors,
-                      const FlowModelPtr &flow_model);
   Status BuildWithPartitions(const ComputeGraphPtr &root_graph,
                              const std::map<std::string, std::string> &options,
                              const FlowModelPtr &flow_model);
@@ -153,10 +149,8 @@ class FlowModelBuilder {
                            const std::map<std::string, std::string> &options, FlowModelPtr &flow_model);
   Status BuildFlowSubgraph(ComputeGraphPtr graph, const std::map<std::string, std::string> &options,
                            FlowModelPtr &flow_model);
-  static Status OptimizeStage1(ComputeGraphPtr &compute_graph);
   static std::string ToDeviceId(const std::vector<int32_t> &id_vec, const std::string &engine_type);
   static std::string ToDeviceIdAndEngine(const std::vector<int32_t> &id_vec, const std::string &engine_type);
-  static void DisableOptimizationsForTensorParallel();
   Status BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_graph, const std::map<std::string, std::string> &options,
                                 const FlowModelPtr &flow_model, const CacheParam &cache_param);
   static Status PostOfDataFlowSubGraphsBuild(const DataFlowGraph &data_flow_graph,
@@ -166,12 +160,7 @@ class FlowModelBuilder {
   static Status PostProcessSubFlowModel(const DataFlowGraph &data_flow_graph, const FlowModelPtr &flow_model,
                                         const ComputeGraphPtr &subgraph, const FlowModelPtr &sub_flow_model);
   static Status UpdateDeployInfo(const ComputeGraphPtr &graph, const FlowModelPtr &flow_model);
-  static Status ResortAndUpdateMultiBatchContext(const GraphNodePtr &graph_node);
-  static Status ResortDynamicBatchInput(const ComputeGraphPtr &compute_graph,
-                                        const std::vector<std::vector<int64_t>> &batch_shapes);
-  static Status UpdateMultiBatchContext(const std::vector<NodePtr> &data_nodes,
-      const std::vector<std::vector<int64_t>> &batch_shapes,
-      const std::map<std::string, std::vector<vector<int64_t>>> &data_to_dynamic_info);
+
   Status BuildPneModels(const ComputeGraphPtr &root_graph, const std::map<std::string, std::string> &options,
                         const FlowModelPtr &flow_model);
   Status CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
@@ -180,7 +169,6 @@ class FlowModelBuilder {
                                           std::map<std::string, DataFlowGraphParam> &deploy_infos) const;
   static Status CheckInvokedDataFlowDepth(uint32_t depth);
 
-  bool enable_heterogeneous_ = false;
   GraphPrepare *graph_prepare_ = nullptr;
   std::map<std::string, ProcessNodeEnginePtr> process_node_engines_;
   GraphRebuildStateCtrl *var_accelerate_ctrl_ = nullptr;

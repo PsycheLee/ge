@@ -10,9 +10,7 @@
 #include "dflow/compiler/model/flow_model_builder.h"
 #include "common/debug/log.h"
 #include "common/model/model_relation.h"
-#include "common/file_constant_utils.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
-#include "common/context/local_context.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/ge_global_options.h"
 #include "external/ge/ge_api_types.h"
@@ -21,16 +19,7 @@
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager.h"
 #include "graph/manager/util/graph_optimize_utility.h"
-#include "graph/passes/format_optimize/cast_remove_pass.h"
-#include "graph/passes/standard_optimize/constant_folding/dimension_compute_pass.h"
 #include "graph/passes/memory_conflict/identity_pass.h"
-#include "graph/passes/standard_optimize/constant_folding/replace_with_empty_const_pass.h"
-#include "graph/passes/standard_optimize/same_transdata_breadth_fusion_pass.h"
-#include "graph/passes/format_optimize/transop_breadth_fusion_pass.h"
-#include "graph/passes/format_optimize/transop_symmetry_elimination_pass.h"
-#include "graph/passes/format_optimize/transop_without_reshape_fusion_pass.h"
-#include "graph/passes/standard_optimize/useless_control_out_remove_pass.h"
-#include "inc/pass_manager.h"
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
@@ -49,7 +38,6 @@
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "common/thread_pool.h"
 #include "graph/preprocess/hccl_offline_option_builder.h"
-#include "external/ge/ge_api_types.h"
 
 namespace {
 constexpr int64_t kHighestPriority = 0;
@@ -57,9 +45,6 @@ constexpr int64_t kLowestPriority = 2;
 constexpr size_t kMaxThreadNum = 8U;
 constexpr const char_t *ATTR_NAME_DATA_FLOW_DEVICE_MEM_CFG = "_dflow_logic_device_memory_config";
 constexpr const char_t *kAttrNameInvokedByBuiltIn = "_dflow_invoked_by_built_in";
-const char *const kShapeDataName = "ascend_mbatch_shape_data";
-const char *const kSubstrOfGetNextNosinkName = "IteratorGetNext";
-constexpr const char *kShardSuspendGraph = "_shard_suspend_graph";
 constexpr const char_t *kAttrNameInvokedModelFusionInputs = "_invoked_model_fusion_inputs";
 constexpr const char *ATTR_NAME_DATA_FLOW_SUB_DATA_FLOW_DEPLOY_INFOS = "_sub_data_flow_deploy_infos";
 constexpr const char *kDeployInfoFilePrefix = "deploy_info_file;";
@@ -103,11 +88,8 @@ Status ParseDeviceIndexFromJson(const std::string &json_str, DeviceIndex &value)
   return SUCCESS;
 }
 }
-void FlowModelBuilder::Initialize(const ComputeGraphPtr &root_graph, GraphPrepare *graph_prepare,
-                                  GraphRebuildStateCtrl *ctrl) {
-  (void)root_graph;
+void FlowModelBuilder::Initialize(GraphPrepare *graph_prepare, GraphRebuildStateCtrl *ctrl) {
   graph_prepare_ = graph_prepare;
-  enable_heterogeneous_ = ExecutionRuntime::IsHeterogeneous();
   var_accelerate_ctrl_ = ctrl;
 }
 
@@ -186,7 +168,6 @@ Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
     GE_CHECK_NOTNULL(graph_cached);
     graph_node->SetComputeGraph(compute_graph_cached);
     graph_node->SetGraph(graph_cached);
-    GE_CHK_STATUS_RET(ResortAndUpdateMultiBatchContext(graph_node), "Resort and update multi batch failed.");
     return SUCCESS;
   }
 
@@ -209,123 +190,26 @@ Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
   return SUCCESS;
 }
 
-Status FlowModelBuilder::ResortAndUpdateMultiBatchContext(const GraphNodePtr &graph_node) {
-  auto &batch_shapes = GetLocalOmgContext().batch_shapes;
-  GE_ASSERT_SUCCESS(multibatch::InitDynamicParams(batch_shapes));
-  if (batch_shapes.empty()) {
-    GELOGD("There is no multi-batch options, no need resort and update dynamic batch options.");
-    return SUCCESS;
-  }
-  // resort dynamic shape
-  GE_CHK_STATUS_RET(multibatch::CheckNegativeCountOfOptions(batch_shapes),
-                    "[Check][Param] Input_shape and dynamic_dims should set correct params.");
-  GE_CHK_STATUS_RET(multibatch::CheckDynamicParams(batch_shapes), "[Check][Params] Invalid multi-batch param");
-  const auto compute_graph = graph_node->GetComputeGraph();
-  GE_CHECK_NOTNULL(compute_graph);
-  GE_ASSERT_SUCCESS(ResortDynamicBatchInput(compute_graph, batch_shapes), "Resort dynamic batch config failed.");
-  return GraphManager::SetRunContext(graph_node);
-}
-
-Status FlowModelBuilder::ResortDynamicBatchInput(const ComputeGraphPtr &compute_graph,
-    const std::vector<std::vector<int64_t>> &batch_shapes) {
-  auto data_name_and_shape = GetLocalOmgContext().user_input_dims;
-  std::map<std::string, std::vector<vector<int64_t>>> data_to_dynamic_info;
-  GE_CHK_STATUS_RET(multibatch::ParserDataToDynamicInfo(batch_shapes, data_name_and_shape, data_to_dynamic_info),
-                    "[Parser][DataToDynamicInfo] failed.");
-  if (GetLocalOmgContext().dynamic_node_type.empty()) {
-    GELOGI("No need to sort dynamic dims when offline infer.");
-    GetLocalOmgContext().batch_shapes = batch_shapes;
-    return SUCCESS;
-  }
-  std::vector<NodePtr> data_nodes;
-  for (const NodePtr &input_node : compute_graph->GetDirectNode()) {
-    GE_CHECK_NOTNULL(input_node);
-    OpDescPtr op_desc = input_node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
-    if (OpTypeUtils::IsDataNode(op_desc->GetType()) && (op_desc->GetName() != kShapeDataName) &&
-        (op_desc->GetName().find(kSubstrOfGetNextNosinkName) == std::string::npos)) {
-      data_nodes.emplace_back(input_node);
-      GELOGD("Name of data node is %s.", op_desc->GetName().c_str());
-    }
-  }
-  if (data_nodes.empty()) {
-    GetLocalOmgContext().batch_shapes = batch_shapes;
-    return SUCCESS;
-  }
-  multibatch::SortDataNodesByName(data_nodes);
-  GetLocalOmgContext().data_nodes = data_nodes;
-  GE_CHK_STATUS_RET(multibatch::UpdateDataShapeByUserInput(), "Update data shape by user input failed.");
-
-  multibatch::SortDataNodesByIndex(data_nodes);
-  GE_CHK_STATUS_RET(UpdateMultiBatchContext(data_nodes, batch_shapes, data_to_dynamic_info),
-                    "Update ");
-  return SUCCESS;
-}
-
-Status FlowModelBuilder::UpdateMultiBatchContext(const std::vector<NodePtr> &data_nodes,
-    const std::vector<std::vector<int64_t>> &batch_shapes,
-    const std::map<std::string, std::vector<vector<int64_t>>> &data_to_dynamic_info) {
-  auto data_name_and_shape = GetLocalOmgContext().user_input_dims;
-  std::vector<std::pair<std::string, std::vector<int64_t>>> user_data_name_and_shape;
-  for (size_t i = 0UL; i < data_nodes.size(); i++) {
-    int32_t index = -1;
-    for (size_t j = 0UL; j < data_name_and_shape.size(); ++j) {
-      if (data_name_and_shape[j].first == data_nodes[i]->GetName()) {
-        index = static_cast<int32_t>(j);
-        break;
-      }
-    }
-    GE_ASSERT_TRUE(index >= 0LL);
-    const auto data_shape = data_name_and_shape[static_cast<size_t>(index)].second;
-    user_data_name_and_shape.emplace_back(std::make_pair(data_nodes[i]->GetName(), data_shape));
-  }
-  GetLocalOmgContext().user_input_dims = user_data_name_and_shape;
-
-  // sort dynamic dims with index
-  std::vector<std::vector<int64_t>> new_batch_shape;
-  new_batch_shape.resize(batch_shapes.size());
-  for (const auto &name_and_shape : user_data_name_and_shape) {
-    std::string data_name = name_and_shape.first;
-    const auto iter = data_to_dynamic_info.find(data_name);
-    if (iter != data_to_dynamic_info.end()) {
-      const std::vector<std::vector<int64_t>> &dynamic_dim = iter->second;
-      for (size_t i = 0UL; i < batch_shapes.size(); i++) {
-        GE_ASSERT_TRUE(i < dynamic_dim.size());
-        for (size_t j = 0UL; j < dynamic_dim[i].size(); j++) {
-          new_batch_shape[i].emplace_back(dynamic_dim[i][j]);
-        }
-      }
-    }
-  }
-  GetLocalOmgContext().batch_shapes = new_batch_shape;
-  GELOGI("Update batch shapes and user input dims success.");
-  return SUCCESS;
-}
-
 Status FlowModelBuilder::BuildModel(ComputeGraphPtr &root_graph, const std::vector<GeTensor> &input_tensors,
                                     const std::map<std::string, std::string> &options, const FlowModelPtr &flow_model,
                                     const CacheParam &cache_param) {
   GE_CHK_STATUS_RET_NOLOG(SetDefaultHcclOptions());
   Status ret = SUCCESS;
-  if (enable_heterogeneous_) {
-    bool is_data_flow_graph = false;
-    (void)AttrUtils::GetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
-    if (is_data_flow_graph) {
-      std::string deploy_info_path = "";
-      if (GetContext().GetOption(OPTION_DATAFLOW_DEPLOY_INFO_PATH, deploy_info_path) != GRAPH_SUCCESS) {
-        GELOGD("data flow deploy info path option[%s] does not exist.", OPTION_DATAFLOW_DEPLOY_INFO_PATH);
-      } else {
-        deploy_info_path = kDeployInfoFilePrefix + deploy_info_path;
-      }
-      DataFlowGraphParam df_param = {"", deploy_info_path, 0};
-      GE_CHK_STATUS_RET_NOLOG(BuildDataFlowGraph(root_graph, options, flow_model, cache_param, df_param));
+  bool is_data_flow_graph = false;
+  (void)AttrUtils::GetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
+  if (is_data_flow_graph) {
+    std::string deploy_info_path;
+    if (GetContext().GetOption(OPTION_DATAFLOW_DEPLOY_INFO_PATH, deploy_info_path) != GRAPH_SUCCESS) {
+      GELOGD("data flow deploy info path option[%s] does not exist.", OPTION_DATAFLOW_DEPLOY_INFO_PATH);
     } else {
-      ret = BuildHeterogeneousModel(root_graph, input_tensors, options, flow_model);
+      deploy_info_path = kDeployInfoFilePrefix + deploy_info_path;
     }
-    GE_CHK_STATUS_RET_NOLOG(ModelRelationFlattener::Flatten(flow_model));
+    DataFlowGraphParam df_param = {"", deploy_info_path, 0};
+    GE_CHK_STATUS_RET_NOLOG(BuildDataFlowGraph(root_graph, options, flow_model, cache_param, df_param));
   } else {
-    ret = BuildGeModel(root_graph, options, input_tensors, flow_model);
+    ret = BuildHeterogeneousModel(root_graph, input_tensors, options, flow_model);
   }
+  GE_CHK_STATUS_RET_NOLOG(ModelRelationFlattener::Flatten(flow_model));
   return ret;
 }
 
@@ -851,7 +735,7 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
 }
 
 Status FlowModelBuilder::RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model, const CacheParam &cache_param) {
-  // subgraph cache whitout whole graph remove subgraphs
+  // subgraph cache without whole graph remove subgraphs
   if (cache_param.enable_cache && cache_param.debug_mode) {
     const auto compute_graph = flow_model->GetRootGraph();
     GE_CHECK_NOTNULL(compute_graph);
@@ -880,8 +764,6 @@ Status FlowModelBuilder::BuildHeterogeneousModel(ComputeGraphPtr &root_graph,
                     "[Normalize] failed, graph_name = %s", root_graph->GetName().c_str());
   // 3. Infer shape
   GE_CHK_STATUS_RET_NOLOG(InferShapeUtils::InferShapeBeforePartition(root_graph));
-  // 4. Gen deploy plan
-  GE_CHK_STATUS_RET_NOLOG(OptimizeStage1(root_graph));
   bool is_partitioned = false;
   // 5. or Partition by PNE
   GE_CHK_STATUS_RET_NOLOG(PartitionByPne(root_graph, is_partitioned));
@@ -893,14 +775,6 @@ Status FlowModelBuilder::BuildHeterogeneousModel(ComputeGraphPtr &root_graph,
   }
   // 6. Build pne models
   return BuildPneModels(root_graph, options, flow_model);
-}
-
-Status FlowModelBuilder::BuildGeModel(ComputeGraphPtr &compute_graph,
-                                      const std::map<std::string, std::string> &options,
-                                      const vector<GeTensor> &input_tensors,
-                                      const FlowModelPtr &flow_model) {
-  AssignDefaultEngine(compute_graph);
-  return DoBuildGraph(compute_graph, options, input_tensors, false, flow_model);
 }
 
 void FlowModelBuilder::AssignDefaultEngine(const ComputeGraphPtr &compute_graph) {
@@ -1287,41 +1161,6 @@ Status FlowModelBuilder::AssignRankId(const std::map<std::string, std::shared_pt
   return SUCCESS;
 }
 
-Status FlowModelBuilder::OptimizeStage1(ComputeGraphPtr &compute_graph) {
-  NamesToPass node_passes;
-  IdentityPass identity_pass(false);
-  node_passes.emplace_back("OptimizeStage1::IdentityPass", &identity_pass);
-  GE_CHK_STATUS_RET(GEPass(compute_graph).Run(node_passes));
-  node_passes.clear();
-
-  PassManager pass_manager;
-  GE_CHK_STATUS_RET(pass_manager.AddPass("OptimizeStage1::SameTransdataBreadthFusionPass",
-                                         new(std::nothrow) SameTransdataBreadthFusionPass));
-  GE_CHK_STATUS_RET(pass_manager.AddPass("OptimizeStage1::TransOpWithoutReshapeFusionPass",
-                                         new(std::nothrow) TransOpWithoutReshapeFusionPass));
-  GE_CHK_STATUS_RET(pass_manager.AddPass("OptimizeStage1::TransOpBreadthFusionPass",
-                                         new(std::nothrow) TransOpBreadthFusionPass));
-  GE_CHK_STATUS_RET(pass_manager.Run(compute_graph),
-                    "Failed to run graph optimize passes before partition, graph = %s",
-                    compute_graph->GetName().c_str());
-
-  CastRemovePass cast_remove_pass;
-  TransOpSymmetryEliminationPass trans_op_symmetry_elimination_pass;
-  ReplaceWithEmptyConstPass replace_with_empty_const_pass;
-  DimensionComputePass dimension_compute_pass;
-  UselessControlOutRemovePass useless_control_out_remove_pass;
-  node_passes.emplace_back("OptimizeStage1::CastRemovePass", &cast_remove_pass);
-  node_passes.emplace_back("OptimizeStage1::TransOpSymmetryEliminationPass",
-                           &trans_op_symmetry_elimination_pass);
-  node_passes.emplace_back("OptimizeStage1::ReplaceWithEmptyConstPass", &replace_with_empty_const_pass);
-  node_passes.emplace_back("OptimizeStage1::DimensionComputePass", &dimension_compute_pass);
-  node_passes.emplace_back("OptimizeStage1::UselessControlOutRemovePass", &useless_control_out_remove_pass);
-  GE_CHK_STATUS_RET(GEPass(compute_graph).Run(node_passes),
-                    "Failed to run node optimize passes before partition, graph = %s",
-                    compute_graph->GetName().c_str());
-  return SUCCESS;
-}
-
 std::string FlowModelBuilder::ToDeviceId(const std::vector<int32_t> &id_vec,
                                          const std::string &engine_type) {
   if (id_vec.empty()) {
@@ -1350,23 +1189,6 @@ std::string FlowModelBuilder::ToDeviceIdAndEngine(const std::vector<int32_t> &id
   }
   device_id_and_engine.append(engine_type);
   return device_id_and_engine;
-}
-
-void FlowModelBuilder::DisableOptimizationsForTensorParallel() {
-  static const std::vector<std::string> kPassNames {
-    "RemoveSameConstPass"
-  };
-  std::string disable_optimization;
-  if (GetContext().GetOption(OPTION_DISABLE_OPTIMIZATIONS, disable_optimization) == GRAPH_SUCCESS) {
-    return;
-  }
-
-  disable_optimization = StringUtils::Join(kPassNames.cbegin(), kPassNames.cend(), ",");
-  GELOGI("Optimizations disabled due to performing tensor parallel, set option [%s] = [%s]",
-         OPTION_DISABLE_OPTIMIZATIONS, disable_optimization.c_str());
-  auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  graph_options[OPTION_DISABLE_OPTIMIZATIONS] = disable_optimization;
-  GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
 Status FlowModelBuilder::UpdateDeployInfo(const ComputeGraphPtr &graph, const FlowModelPtr &flow_model) {
