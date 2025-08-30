@@ -10,6 +10,9 @@ const std::string kTilingHeadIdentify = "TilingHead";
 const std::string kTilingDataIdentify = "TilingData";
 const std::string kTilingHeadGuard = "__AUTOFUSE_TILING_FUNC_COMMON_H__";
 const std::string kTilingHeadInclude = "#include \"autofuse_tiling_func_common.h\"";
+const std::string kTilingHeadCceKtTestGuard = "#ifndef __CCE_KT_TEST__";
+const std::string kTilingHeadEndGuard = "#endif";
+const std::string kTilingHeadTilingContext = "#include \"exe_graph/runtime/tiling_context.h\"";
 const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
 
   using TilingLibCodegenFunc = bool (*)(const std::string &op_name,

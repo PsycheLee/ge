@@ -2684,7 +2684,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_head_.Reset();
    tiling_func_.Reset();
    tiling_data_.Reset();
-   tiling_func_.AddLine("#include \"autofuse_tiling_func_common.h\"");
+   tiling_func_.AddLine("#include \"" + kDefaultTilingHeadFileName + "\"");
    GE_ASSERT_SUCCESS(tiling_data_manager_.Init());
    if (config_.gen_tiling_data) {
      GE_ASSERT_SUCCESS(GenHeaderCodesHead(), "Generate tiling data head failed.");
@@ -3510,7 +3510,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_func_.Reset();
    tiling_head_.Reset();
    tiling_data_.Reset();
-   tiling_func_.AddLine("#include \"autofuse_tiling_func_common.h\"");
+   tiling_func_.AddLine("#include \"" + kDefaultTilingHeadFileName + "\"");
    tiling_func_.AddLine("namespace optiling {");
    GE_ASSERT_SUCCESS(GenScheduleGroupTilingTail(), "Generate tiling data tail inner failed.");
    tiling_head_.AddLine("} // namespace optiling");
@@ -3569,7 +3569,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    GE_ASSERT_SUCCESS(tiling_data_manager_.Init());
    GE_ASSERT_SUCCESS(GenScheduleGroupTilingHead());
    const auto &cur_ident = tiling_model_info_[0].schedule_group_ident;
-   tiling_func_.AddLine("#include \"autofuse_tiling_func_common.h\"");
+   tiling_func_.AddLine("#include \"" + kDefaultTilingHeadFileName + "\"");
    tiling_func_.AddLine("namespace optiling{");
    if (!is_uniq_group_) {
      tiling_head_.AddLine("namespace " + cur_ident.GetGroupPrefix() + " {");

@@ -28,36 +28,29 @@ std::string codegen::TilingData::common_tiling_filed = { // 非const模式
     "  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);\n"
     "  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);"};
 
-std::string codegen::TilingData::GenGenTlingDataFieldConstDefFunc(std::string &field_name) {
+std::string codegen::TilingData::GenGenTilingDataFieldConstDefFunc() {
   std::stringstream ss;
-  std::string complete_fields = GenTingDataField(field_name);
-  ss << "std::string " << GetNameOfGenTlingDataFieldConstDefFunc(field_name) << "() {" << std::endl;
-  // 比如：uint32_t block_dim
-  std::string  name_v = field_name + "_v";
-  ss << "  uint32_t " << name_v << " = " << complete_fields << ";" << std::endl;
-  ss << "  std::string f_name = \"" << field_name << "\";" << std::endl;
+  ss << "std::string GenTilingDataFieldConstDefFunc(const std::string &f_name, uint32_t value) {" << std::endl;
   ss << "  std::stringstream ss_mid;" << std::endl;
   ss << "  ss_mid << \"const uint32_t \";" << std::endl;
-  ss << "  ss_mid << f_name << \" = \" << std::to_string(" << name_v << ") << \";\" << std::endl;" << std::endl;
+  ss << "  ss_mid << f_name << \" = \" << std::to_string(value) << \";\" << std::endl;" << std::endl;
   ss << "  return ss_mid.str();" <<  std::endl;
   ss << "}" << std::endl;
 
   return ss.str();
 }
 
-std::string codegen::TilingData::GenGenTlingDataFieldConstValueFunc(std::string &field_name) {
+std::string codegen::TilingData::GenGenTilingDataFieldConstValueFunc() {
   std::stringstream ss;
-  std::string complete_fields = GenTingDataField(field_name);
-  ss << "std::string " << GetNameOfGenTlingDataFieldConstDefFunc(field_name) << "() {" << std::endl;
-  // 比如：uint32_t block_dim
-  ss << "  uint32_t name_v = " << complete_fields << ";" << std::endl;
+  ss << "std::string GenTilingDataFieldConstValueFunc(uint32_t value) {" << std::endl;
   ss << "  std::stringstream ss_mid;" << std::endl;
-  ss << "  ss_mid << std::to_string(name_v) << std::endl;" << std::endl;
+  ss << "  ss_mid << std::to_string(value) << std::endl;" << std::endl;
   ss << "  return ss_mid.str();" <<  std::endl;
   ss << "}" << std::endl;
 
   return ss.str();
 }
+
 
 std::string codegen::TilingData::GetCommonTilingField(bool is_group,
                                                       const ascir::FusedScheduledResult& fused_schedule_result) {
@@ -93,10 +86,10 @@ std::string codegen::TilingData::GetCommonTilingField(bool is_group,
   }
   uint32_t idx = 0U;
   for (auto &field : common_tiling_fileds) {
-    pre_func_ss << GenGenTlingDataFieldConstDefFunc(field) << std::endl;
-    std::string field_func_str = GetNameOfGenTlingDataFieldConstDefFunc(field);
+    std::string field_func_str = GetNameOfGenTilingDataFieldConstDefFunc(field);
+    std::string field_func_str_simple = GetNameOfGenTilingDataFieldConstDefFuncSimple(field);
     std::string field_def = field_func_str + "_def";
-    pre_var_ss << "  std::string " << field_def << " = " << field_func_str << "();" << std::endl;
+    pre_var_ss << "  std::string " << field_def << " = " << field_func_str_simple << ";" << std::endl;
     ss << "  " << field_def;
     // 最后一个不加换行，在外面加换行
     if (idx < (common_tiling_fileds.size() - 1U)) {
@@ -179,10 +172,10 @@ std::string codegen::TilingData::DataFieldConstDefine(ascir::SizeVar &size) {
   std::stringstream ss;
 
   std::string field = std::string(size.expr.Str().get());
-  pre_func_ss << GenGenTlingDataFieldConstDefFunc(field) << std::endl;
-  std::string field_func_str = GetNameOfGenTlingDataFieldConstDefFunc(field);
+  std::string field_func_str = GetNameOfGenTilingDataFieldConstDefFunc(field);
+  std::string field_func_str_simple = GetNameOfGenTilingDataFieldConstDefFuncSimple(field);
   std::string field_def = field_func_str + "_def";
-  pre_var_ss << "  std::string " << field_def << " = " << field_func_str << "();" << std::endl;
+  pre_var_ss << "  std::string " << field_def << " = " << field_func_str_simple << ";" << std::endl;
   ss << field_def;
   field_var_defs_.push_back(field_def);
 
@@ -239,11 +232,10 @@ std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type
 
   bool is_first = true;
   for (auto &param : node_with_api_tiling[node->GetType()]) {
-    pre_func_ss << GenGenTlingDataFieldConstValueFunc(param) << std::endl;
-
-    std::string param_func_str = GetNameOfGenTlingDataFieldConstDefFunc(param);
+    std::string param_func_str = GetNameOfGenTilingDataFieldConstDefFunc(param);
+    std::string param_func_str_simple = GetNameOfGenTilingDataFieldConstValueFuncSimple(param);
     std::string param_def = param_func_str + "_field_def";
-    pre_var_ss << "  std::string " << param_def << " = " << param_func_str << "();" << std::endl;
+    pre_var_ss << "  std::string " << param_def << " = " << param_func_str_simple << ";" << std::endl;
     field_var_defs_.push_back(param_def);
 
     if (is_first) {
@@ -488,6 +480,8 @@ std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult
     const_gen_ss << ", &workspace_size, &block_dim, &limit);" << std::endl;
   }
 
+  pre_func_ss << GenGenTilingDataFieldConstDefFunc() << std::endl;
+  pre_func_ss << GenGenTilingDataFieldConstValueFunc() << std::endl;
   std::string g_str = Generate(fused_schedule_result);
   global_pre_def_ss << pre_func_ss.str() << std::endl;   // 一些前置函数定义放在前面,
 
@@ -519,7 +513,7 @@ std::string codegen::TilingData::GenTingDataField(std::string field_name) {
   return ss.str();
 }
 
-std::string codegen::TilingData::GetNameOfGenTlingDataFieldConstDefFunc(std::string field_name) {
+std::string codegen::TilingData::GetNameOfGenTilingDataFieldConstDefFunc(const std::string field_name) {
   if (!const_mode_) {
     return "";
   }
@@ -534,13 +528,35 @@ std::string codegen::TilingData::GetNameOfGenTlingDataFieldConstDefFunc(std::str
   return ss.str();
 }
 
+std::string codegen::TilingData::GetNameOfGenTilingDataFieldConstDefFuncSimple(const std::string field_name) {
+  if (!const_mode_) {
+    return "";
+  }
+
+  std::string complete_fields = GenTingDataField(field_name);
+  std::stringstream ss;
+  ss << "GenTilingDataFieldConstDefFunc(\"" << field_name << "\", " << complete_fields << ")";
+  return ss.str();
+}
+
+std::string codegen::TilingData::GetNameOfGenTilingDataFieldConstValueFuncSimple(const std::string field_name) {
+  if (!const_mode_) {
+    return "";
+  }
+
+  std::string complete_fields = GenTingDataField(field_name);
+  std::stringstream ss;
+  ss << "GenTilingDataFieldConstValueFunc(" << complete_fields << ")";
+  return ss.str();
+}
+
 std::string codegen::TilingData::DataFieldConstDefine(const std::string& buf_name) {
   std::stringstream ss;
   std::string field = buf_name + "_size";
-  pre_func_ss << GenGenTlingDataFieldConstDefFunc(field) << std::endl;
-  std::string field_func_str = GetNameOfGenTlingDataFieldConstDefFunc(field);
+  std::string field_func_str = GetNameOfGenTilingDataFieldConstDefFunc(field);
+  std::string field_func_str_simple = GetNameOfGenTilingDataFieldConstDefFuncSimple(field);
   std::string field_def = field_func_str + "_def";
-  pre_var_ss << "  std::string " << field_def << " = " << field_func_str << "();" << std::endl;
+  pre_var_ss << "  std::string " << field_def << " = " << field_func_str_simple << ";" << std::endl;
   ss << field_def;
   field_var_defs_.push_back(field_def);
 

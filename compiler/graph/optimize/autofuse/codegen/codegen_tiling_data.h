@@ -40,16 +40,18 @@ class TilingData {
                                             const ascir::NodeView& node);
   void ConstTilingDataFieldPopBack();
 
-  std::string GenGenTlingDataFieldConstDefFunc(std::string &field_name);
-  std::string GenGenTlingDataFieldConstValueFunc(std::string &field_name); 
+  std::string GenGenTilingDataFieldConstDefFunc();
+  std::string GenGenTilingDataFieldConstValueFunc();
 
    std::string GenTingDataField(std::string field_name);
-   std::string GetNameOfGenTlingDataFieldConstDefFunc(std::string field_name);
+   std::string GetNameOfGenTilingDataFieldConstDefFunc(const std::string field_name);
+   std::string GetNameOfGenTilingDataFieldConstDefFuncSimple(const std::string field_name);
+   std::string GetNameOfGenTilingDataFieldConstValueFuncSimple(const std::string field_name);
 
    std::string GenStringReplaceFunc();
    std::string GenConstGenResultReplace();
 
-   std::string GenTlingDataFieldConstDefFunc(std::string &dtype, std::string &filed_name);
+   std::string GenTilingDataFieldConstDefFunc(std::string &dtype, std::string &filed_name);
    std::string GetCommonTilingField(bool is_group, const ascir::FusedScheduledResult& fused_schedule_result);
 
    std::string TqueOrTbufDataFieldDefine(int64_t index, const std::string& que_or_buf) const;

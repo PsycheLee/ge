@@ -936,7 +936,7 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
 
 std::string AxesReorderSolverGen::GenPGOSolverFilter() {
   std::string codes;
-  codes += "  bool is_filter( "+ type_name_ +" tiling_data) {";
+  codes += "  bool is_filter( "+ type_name_ +" tiling_data) {\n";
   if (mc_args_.size() == 0) {
     codes += "      return true;\n";
     codes += "  }\n";

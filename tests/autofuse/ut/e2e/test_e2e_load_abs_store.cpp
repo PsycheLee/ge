@@ -195,7 +195,6 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 #include <cmath>
 #include "autofuse_tiling_data.h"
 #ifndef __CCE_KT_TEST__
-#include "register/op_def_registry.h"
 #include "exe_graph/runtime/infer_shape_context.h"
 #include "exe_graph/runtime/kernel_context.h"
 #include "exe_graph/runtime/continuous_vector.h"
@@ -247,6 +246,9 @@ bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, A
 bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim=48) {return true;}
 }
 
+#ifndef __CCE_KT_TEST__
+#include "exe_graph/runtime/tiling_context.h"
+#endif
 extern "C" size_t GetTilingDataSize()
 {
   return sizeof(AutofuseTilingData);
@@ -612,48 +614,16 @@ void replaceSubstring(std::string& ori_str, const std::string& old_sub_str, cons
   }
 }
 
-std::string GenTilingDataValue_block_dim_field_DeclareFunc() {
-  uint32_t block_dim_v = TilingDataValue.block_dim;
-  std::string f_name = "block_dim";
+std::string GenTilingDataFieldConstDefFunc(const std::string &f_name, uint32_t value) {
   std::stringstream ss_mid;
   ss_mid << "const uint32_t ";
-  ss_mid << f_name << " = " << std::to_string(block_dim_v) << ";" << std::endl;
+  ss_mid << f_name << " = " << std::to_string(value) << ";" << std::endl;
   return ss_mid.str();
 }
 
-std::string GenTilingDataValue_corenum_field_DeclareFunc() {
-  uint32_t corenum_v = TilingDataValue.corenum;
-  std::string f_name = "corenum";
+std::string GenTilingDataFieldConstValueFunc(uint32_t value) {
   std::stringstream ss_mid;
-  ss_mid << "const uint32_t ";
-  ss_mid << f_name << " = " << std::to_string(corenum_v) << ";" << std::endl;
-  return ss_mid.str();
-}
-
-std::string GenTilingDataValue_ub_size_field_DeclareFunc() {
-  uint32_t ub_size_v = TilingDataValue.ub_size;
-  std::string f_name = "ub_size";
-  std::stringstream ss_mid;
-  ss_mid << "const uint32_t ";
-  ss_mid << f_name << " = " << std::to_string(ub_size_v) << ";" << std::endl;
-  return ss_mid.str();
-}
-
-std::string GenTilingDataValue_hbm_size_field_DeclareFunc() {
-  uint32_t hbm_size_v = TilingDataValue.hbm_size;
-  std::string f_name = "hbm_size";
-  std::stringstream ss_mid;
-  ss_mid << "const uint32_t ";
-  ss_mid << f_name << " = " << std::to_string(hbm_size_v) << ";" << std::endl;
-  return ss_mid.str();
-}
-
-std::string GenTilingDataValue_graph0_tiling_key_field_DeclareFunc() {
-  uint32_t graph0_tiling_key_v = TilingDataValue.graph0_tiling_key;
-  std::string f_name = "graph0_tiling_key";
-  std::stringstream ss_mid;
-  ss_mid << "const uint32_t ";
-  ss_mid << f_name << " = " << std::to_string(graph0_tiling_key_v) << ";" << std::endl;
+  ss_mid << std::to_string(value) << std::endl;
   return ss_mid.str();
 }
 
@@ -665,11 +635,11 @@ extern "C" const char* GenConstTilingData(char* config_file, int aiv_num, int ub
   limit.aiv_num = aiv_num;
   limit.ub_size = ub_size;
   (void)PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, &limit);
-  std::string GenTilingDataValue_block_dim_field_DeclareFunc_def = GenTilingDataValue_block_dim_field_DeclareFunc();
-  std::string GenTilingDataValue_corenum_field_DeclareFunc_def = GenTilingDataValue_corenum_field_DeclareFunc();
-  std::string GenTilingDataValue_ub_size_field_DeclareFunc_def = GenTilingDataValue_ub_size_field_DeclareFunc();
-  std::string GenTilingDataValue_hbm_size_field_DeclareFunc_def = GenTilingDataValue_hbm_size_field_DeclareFunc();
-  std::string GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def = GenTilingDataValue_graph0_tiling_key_field_DeclareFunc();
+  std::string GenTilingDataValue_block_dim_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("block_dim", TilingDataValue.block_dim);
+  std::string GenTilingDataValue_corenum_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("corenum", TilingDataValue.corenum);
+  std::string GenTilingDataValue_ub_size_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("ub_size", TilingDataValue.ub_size);
+  std::string GenTilingDataValue_hbm_size_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("hbm_size", TilingDataValue.hbm_size);
+  std::string GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def = GenTilingDataFieldConstDefFunc("graph0_tiling_key", TilingDataValue.graph0_tiling_key);
 
   tiling_data_const_gen_result = R"(#ifndef __Autofuse_Tiling_Data_H__
 #define __Autofuse_Tiling_Data_H__

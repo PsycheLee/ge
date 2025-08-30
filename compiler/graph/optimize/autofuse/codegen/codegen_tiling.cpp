@@ -57,6 +57,9 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   }
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
+  ss << kTilingHeadCceKtTestGuard << std::endl;
+  ss << kTilingHeadTilingContext << std::endl;
+  ss << kTilingHeadEndGuard << std::endl;
   ss << TilingFuncDefForInductor(fused_schedule_result) << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result) << std::endl;
@@ -74,6 +77,9 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
   }
   std::stringstream ss;
   ss << kTilingHeadInclude << std::endl;
+  ss << kTilingHeadCceKtTestGuard << std::endl;
+  ss << kTilingHeadTilingContext << std::endl;
+  ss << kTilingHeadEndGuard << std::endl;
   ss << TilingFuncDef(fused_schedule_result, shape_info, core_num) << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false) << std::endl;
@@ -119,8 +125,7 @@ std::string TilingLib::GetTilingIncludeHead(void) const {
   ss << "#include <sstream>" << std::endl;
   ss << "#include <cmath>" << std::endl;
   ss << "#include \"autofuse_tiling_data.h\"" << std::endl;
-  ss << "#ifndef __CCE_KT_TEST__" << std::endl;
-  ss << "#include \"register/op_def_registry.h\"" << std::endl;
+  ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << "#include \"exe_graph/runtime/infer_shape_context.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/kernel_context.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/continuous_vector.h\"" << std::endl;
@@ -186,7 +191,7 @@ std::string TilingLib::TilingFuncDefForInductor(const ascir::FusedScheduledResul
   ss << this->GenGetTilingSizeFunc(graph_name, tiling_data_name) << std::endl;
   ss << this->GenGetWorkspaceSizeFunc(tiling_data_name, fused_schedule_result) << std::endl;
   ss << this->GenTilingFuncForInductor(fused_schedule_result, tiling_func_name, tiling_data_name) << std::endl;
-  ss << "#ifndef __CCE_KT_TEST__" << std::endl;
+  ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << this->ExternFunctionDeclare(fused_schedule_result, tiling_data_name) << std::endl;
   ss << "#endif" << std::endl;
 
@@ -204,7 +209,7 @@ std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_sc
   ss << this->GenGetTilingSizeFunc(graph_name, tiling_data_name) << std::endl;
   ss << this->GenGetWorkspaceSizeFunc(tiling_data_name, fused_schedule_result) << std::endl;
   ss << this->GenTilingFunc(shape_info, fused_schedule_result, tiling_func_name, tiling_data_name) << std::endl;
-  ss << "#ifndef __CCE_KT_TEST__" << std::endl;
+  ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << this->GenExternTilingFunc(fused_schedule_result, shape_info, tiling_func_name, tiling_data_name, core_num) << std::endl;
   ss << this->GenTilingCacheFunc(fused_schedule_result, shape_info);
   // 生成判断是否为静态shape的接口
