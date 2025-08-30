@@ -25,6 +25,12 @@
 namespace {
 constexpr int32_t DUMP_ID_WIDTH = 8;
 constexpr int32_t kBaseOfIntegerValue = 10;
+const char *const kDumpGEGraph = "DUMP_GE_GRAPH";
+const char *const kDumpGraphLevel = "DUMP_GRAPH_LEVEL";
+enum class DumpGraphLevel : int64_t {
+  kDumpAllGraph = 1,
+  kDumpInWhiteList = 2,
+};
 
 bool IsStoreWithoutStride(const ge::AscNode &node) {
   constexpr size_t kMinDimNum = 2UL;
@@ -105,6 +111,39 @@ bool GetConcatDimAndColSizes(const ge::AscNode &node,
   dst_col_size = output_dim_size * concat_dim_stride;
   GELOGD("src_col_sizes = %s, dst_col_size = %ld", ge::ToString(src_col_sizes).c_str(), dst_col_size);
   return true;
+}
+
+bool IsNoNeedDump() {
+  char dump_ge_graph[MMPA_MAX_PATH] = {'\0'};
+  const int32_t res = mmGetEnv(kDumpGEGraph, &(dump_ge_graph[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  if (res != EN_OK) {
+    return true;
+  }
+  auto dump_level = (dump_ge_graph[0U] != '\0') ? std::strtol(&(dump_ge_graph[0U]), nullptr, kBaseOfIntegerValue)
+                                                : static_cast<int64_t>(ge::DumpLevel::NO_DUMP);
+  if ((dump_level == static_cast<int64_t>(ge::DumpLevel::NO_DUMP)) ||
+      (dump_level >= static_cast<int64_t>(ge::DumpLevel::DUMP_WITH_OUT_DESC))) {
+    return true;
+  }
+  return false;
+}
+
+bool CheckNeedDumpGraphBySuffix(const std::string &suffix) {
+  char dump_graph_level_str[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv(kDumpGraphLevel, &(dump_graph_level_str[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+
+  auto dump_level = (dump_graph_level_str[0U] != '\0')
+                        ? std::strtol(&(dump_graph_level_str[0U]), nullptr, kBaseOfIntegerValue)
+                        : static_cast<int64_t>(DumpGraphLevel::kDumpInWhiteList);
+  if (dump_level == static_cast<int64_t>(DumpGraphLevel::kDumpAllGraph)) {
+    return true;
+  } else if (dump_level == static_cast<int64_t>(DumpGraphLevel::kDumpInWhiteList)) {
+    static std::set<std::string> white_lists = {"AutoFuseBeforeOptimize", "AutoFuseAfterOptimize"};
+    return std::any_of(white_lists.begin(), white_lists.end(), [&suffix](const std::string &white_list) {
+      return suffix.find(white_list) != std::string::npos;
+    });
+  }
+  return false;
 }
 }  // namespace
 
@@ -436,38 +475,7 @@ static std::stringstream &NodeOutputStr(std::stringstream &ss, const ascir::Grap
   return ss;
 }
 
-static bool IsNoNeedDump() {
-  char dump_ge_graph[MMPA_MAX_PATH] = {'\0'};
-  const int32_t res = mmGetEnv("DUMP_GE_GRAPH", &(dump_ge_graph[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-  if (res != EN_OK) {
-    return true;
-  }
-  auto dump_level = (dump_ge_graph[0U] != '\0') ? std::strtol(&(dump_ge_graph[0U]), nullptr, kBaseOfIntegerValue)
-                                                : static_cast<int64_t>(ge::DumpLevel::NO_DUMP);
-  if ((dump_level == static_cast<int64_t>(ge::DumpLevel::NO_DUMP)) ||
-      (dump_level >= static_cast<int64_t>(ge::DumpLevel::DUMP_WITH_OUT_DESC))) {
-    return true;
-  }
-  return false;
-}
-
-void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint32_t graph_id, const bool verbose) {
-  if (IsNoNeedDump()) {
-    // 环境变量没开启时, 捕获图对象为异常退出时维测服务
-    AscGraphDumperContext::GetThreadLocalCtx().AddWatchGraph(suffix, graph);
-    return;
-  }
-  AlwaysDumpGraph(graph, suffix, graph_id, verbose);
-
-  std::vector<ge::AscGraph> subgraphs;
-  (void)graph.GetAllSubGraphs(subgraphs);
-  for (auto &subgraph : subgraphs) {
-    AlwaysDumpGraph(subgraph, "_Subgraph_", graph_id, verbose, false);
-  }
-}
-
-void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t graph_id, const bool verbose,
-                     bool dump_onnx) {
+static void DumpGraphText(const Graph &graph, const string &suffix, const uint32_t graph_id, const bool verbose) {
   static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
   std::stringstream ss;
   ss << prefix.str();
@@ -479,24 +487,52 @@ void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t gr
     f_stream << dump_asc_graph << std::endl;
     f_stream.close();
   }
-
-  if (dump_onnx) {
-    const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-    DumpComputeGraph(compute_graph, suffix, true);
-  }
-
-  ++kDumpGraphIndex;
 }
 
 void DumpComputeGraph(const ge::ComputeGraphPtr &compute_graph, const std::string &suffix, bool always_dump) {
-  bool no_need_dump = !always_dump && IsNoNeedDump();
-  if (no_need_dump || (compute_graph == nullptr)) {
+  bool no_need_dump = IsNoNeedDump();
+  if (!always_dump && (no_need_dump || (compute_graph == nullptr) || !CheckNeedDumpGraphBySuffix(suffix))) {
     return;
   }
   static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
   std::stringstream gss;
   gss << compute_graph->GetName() << "_" << suffix;
   ge::GraphUtils::DumpGrphToOnnx(*compute_graph, prefix.str(), gss.str());
+}
+
+void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint32_t graph_id, const bool verbose) {
+  if (IsNoNeedDump()) {
+    // 环境变量没开启时, 捕获图对象为异常退出时维测服务
+    AscGraphDumperContext::GetThreadLocalCtx().AddWatchGraph(suffix, graph);
+    return;
+  }
+
+  DumpGraphText(graph, suffix, graph_id, verbose);
+  std::vector<ge::AscGraph> subgraphs;
+  (void)graph.GetAllSubGraphs(subgraphs);
+  for (auto &subgraph : subgraphs) {
+    DumpGraphText(subgraph, "_Subgraph_", graph_id, verbose);
+  }
+
+  // dump onnx
+  const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  DumpComputeGraph(compute_graph, suffix);
+  ++kDumpGraphIndex;
+}
+
+void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t graph_id, const bool verbose) {
+  // dump txt
+  DumpGraphText(graph, suffix, graph_id, verbose);
+  std::vector<ge::AscGraph> subgraphs;
+  (void)graph.GetAllSubGraphs(subgraphs);
+  for (auto &subgraph : subgraphs) {
+    DumpGraphText(subgraph, "_Subgraph_", graph_id, verbose);
+  }
+
+  // dump onnx
+  const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  DumpComputeGraph(compute_graph, suffix, true);
+  ++kDumpGraphIndex;
 }
 
 void DumpImplGraphs(const std::vector<ascir::Graph> &graphs, const std::string &suffix) {
@@ -515,7 +551,7 @@ void DumpPyCode(const ge::AscGraph &graph) {
   static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
   std::stringstream ss;
   ss << prefix.str();
-  ss << graph.GetName() << "_graph_builder.py";
+  ss << graph.GetName() << "_" << std::to_string(kDumpGraphIndex) << "_graph_builder.py";
   ge::ascir::PythonCodeDumper dumper;
   (void)dumper.Dump(graph, ss.str());
 }

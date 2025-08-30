@@ -38,7 +38,7 @@ TEST_F(AscendGraphDumpUT, test_dump_when_env_not_set) {
   ::ascir::utils::DumpGraph(graph, "empty_stage2");
 
   auto &watched_graphs = ::ascir::AscGraphDumperContext::GetThreadLocalCtx().orderd_graphs_;
-  EXPECT_EQ(watched_graphs.size(), 2U);
+  ASSERT_EQ(watched_graphs.size(), 2U);
 
   EXPECT_EQ(watched_graphs.front().first, "empty1_stage1");
   EXPECT_EQ(watched_graphs.front().second.GetName(), graph1.GetName());
@@ -52,6 +52,7 @@ TEST_F(AscendGraphDumpUT, test_dump_when_env_not_set) {
 
 TEST_F(AscendGraphDumpUT, test_not_watch_when_env_set) {
   setenv("DUMP_GE_GRAPH", "2", 1);
+  setenv("DUMP_GRAPH_LEVEL", "1", 1);
   AscGraph graph("test");
   ::ascir::utils::DumpGraph(graph, "empty");
 
@@ -60,5 +61,16 @@ TEST_F(AscendGraphDumpUT, test_not_watch_when_env_set) {
 
   auto &watched_graphs = ::ascir::AscGraphDumperContext::GetThreadLocalCtx().orderd_graphs_;
   EXPECT_TRUE(watched_graphs.empty());
+
+  AscGraph sub("sub");
+  graph.AddSubGraph(sub);
+  ::ascir::utils::AlwaysDumpGraph(graph, "AutoFuseBeforeOptimize");
+  EXPECT_TRUE(watched_graphs.empty());
+
+  setenv("DUMP_GRAPH_LEVEL", "3", 1);
+  setenv("DUMP_GE_GRAPH", "2", 1);
+  ::ascir::utils::DumpGraph(graph, "AutoFuseBeforeOptimize");
+  unsetenv("DUMP_GE_GRAPH");
+  unsetenv("DUMP_GRAPH_LEVEL");
 }
 }  // namespace ge
