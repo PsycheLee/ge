@@ -14,12 +14,15 @@
 */
 #include <iostream>
 #include "gtest/gtest.h"
-#include "api_perf_register/ascendc_api_perf.h"
+#include "graph/ascendc_ir/ascir_registry.h"
 #include "api_perf_register/v2/ascir_api_perf_v2.h"
 #include "api_perf_register/v2/perf_param_v2.h"
+#include "ascir/generator/v2/v2_ascir_att_impl.h"
+#include "api_perf_register/api_perf_factory.h"
 
 using namespace att;
 using namespace ge::sym;
+using namespace ge::ascir;
 class UTestAscirPerfV2 : public ::testing::Test {
 public:
  static void TearDownTestCase()
@@ -37,23 +40,22 @@ public:
  {
  }
 };
-
 TEST_F(UTestAscirPerfV2, TestMicroApiPerfTableSize) {
-  AscIrAttDefaultImplV2 default_ir_att_v2;
+  AbsAscIrAttImplV2 default_ir_att_v2;
   EXPECT_NE(default_ir_att_v2.GetAscendCApiPerfTable(), nullptr);
 }
 
 TEST_F(UTestAscirPerfV2, TestGetMicroApiPerf) {
-  AscIrAttDefaultImplV2 default_ir_att_v2;
-  EXPECT_EQ(default_ir_att_v2.GetMicroApiPerf(), nullptr);
+  AbsAscIrAttImplV2 default_ir_att_v2;
+  EXPECT_TRUE(strcmp(ge::PtrToPtr<void, ge::char_t>(default_ir_att_v2.GetMicroApiPerf()), "AbsV2") == 0);
 }
 
 TEST_F(UTestAscirPerfV2, TestGetAddApiPerf) {
-  AscIrAttDefaultImplV2 default_ir_att_v2;
+  AbsAscIrAttImplV2 default_ir_att_v2;
   EXPECT_NE(default_ir_att_v2.GetApiPerf(), nullptr);
   AddAscIrAttImplV2 add_ir_att_v2;
-  EXPECT_EQ(add_ir_att_v2.GetMicroApiPerf(), nullptr);
-  EXPECT_NE(add_ir_att_v2.GetAscendCApiPerfTable(), nullptr);
+  EXPECT_TRUE(strcmp(ge::PtrToPtr<void, ge::char_t>(add_ir_att_v2.GetMicroApiPerf()), "AddV2") == 0);
+  EXPECT_TRUE(strcmp(ge::PtrToPtr<void, ge::char_t>(add_ir_att_v2.GetAscendCApiPerfTable()), "AddV2") == 0);
   EXPECT_NE(add_ir_att_v2.GetApiPerf(), nullptr);
 }
 

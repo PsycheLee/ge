@@ -22,7 +22,7 @@
 #include <climits>
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
-#include "att_const_values.h"
+#include "base/att_const_values.h"
 #include "util/thread_local_context.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "base_types_printer.h"
@@ -334,7 +334,7 @@ ge::Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_
     container = buf_containers_[ascir_tensor_info.buf.id];
     container->allocated_tensors.emplace_back(tensor);
   } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) {
-    if (node_type == kNodeWorkspaceWithInput || node_type == kNodeWorkspace) {
+    if (node_type == kWorkspaceWithInput || node_type == kWorkspace) {
       GE_ASSERT_TRUE(ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM,
                      "Hardware for workspace should be MEM_HARDWARE_GM.");
       GE_ASSERT_SUCCESS(ConstructGlobalContainer(ascir_tensor_info), "Construct global container failed.");
@@ -421,14 +421,14 @@ void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr
 }
 
 bool AscendGraphParser::IsLoadNode(const TensorPtr &tensor) {
-  if (tensor->node_type == kNodeLoad) {
+  if (tensor->node_type == kLoad) {
     return true;
   }
   return false;
 }
 
 bool AscendGraphParser::IsStoreNode(const TensorPtr &tensor) {
-  if (tensor->node_type == kNodeStore) {
+  if (tensor->node_type == kStore) {
     return true;
   }
   return false;
@@ -641,7 +641,7 @@ ge::Status AscendGraphParser::ParseInputTensor(const ge::AscNodePtr &ge_node, co
   if (in_anchor != nullptr) {
     auto peer_out = in_anchor->GetPeerOutAnchor();
     if (peer_out != nullptr) {
-      if (peer_out->GetOwnerNodeBarePtr()->GetType() == kNodeData) {
+      if (peer_out->GetOwnerNodeBarePtr()->GetType() == kData) {
         GE_ASSERT_SUCCESS(GetTensorAttrs(ge_node, tensor, in_id, true), "Get input [%zu] attrs failed.",
                           node_info.name.c_str(), in_id);
       }
@@ -706,7 +706,7 @@ void AscendGraphParser::UpdateContainer(ContainerPtr &container, const int32_t n
 }
 
 ge::Status AscendGraphParser::GetNodeFromData(const ge::AscNodePtr &ge_node, NodeInfo &node_info) {
-  if (node_info.node_type == kNodeData) {
+  if (node_info.node_type == kData) {
     node_info.from_data.insert(node_info.name);
     GELOGD("[%s] is Data node.", node_info.name.c_str());
     return ge::SUCCESS;

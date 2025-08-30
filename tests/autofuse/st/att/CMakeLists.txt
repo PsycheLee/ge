@@ -101,6 +101,7 @@ target_link_libraries(att_st
         runtime_stub
         slog
         aihac_ir
+        ascir_builtin_ops
         aihac_symbolizer
         ascir_ops_headers
         aihac_ir_register

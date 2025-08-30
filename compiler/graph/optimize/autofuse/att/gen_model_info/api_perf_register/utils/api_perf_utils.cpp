@@ -11,8 +11,7 @@
 #include "base/att_const_values.h"
 #include "common_utils.h"
 #include "api_perf_register/perf_param.h"
-#include "api_perf_register/v1/perf_param_v1.h"
-#include "att_const_values.h"
+#include "api_perf_register/api_perf_factory.h"
 
 namespace att {
 namespace {
@@ -132,26 +131,19 @@ const std::map<std::string, AscendCApiPerfFunc> kModelMap = {
     {"StoreFunc", StoreFunc},
 };
 
-const std::string *GetAscendcApiPerfTable() {
+const PerfParamTable *GetParamPerfTable() {
   const auto asc_ir_att_impl = ascgen_utils::GetAscIrAttImpl(kDefaultApi);
-  // 后面AscAttImpl注册后删除
-  if ((asc_ir_att_impl == nullptr) || (asc_ir_att_impl->GetAscendCApiPerfTable() == nullptr)) {
-    return &kParamV1Info;
-  }
-  const auto param_table = static_cast<PerfParamTable *>(asc_ir_att_impl->GetAscendCApiPerfTable());
-  GE_ASSERT_NOTNULL(param_table);
-  return param_table->GetAscendCApiPerfTable();
+  GE_ASSERT_NOTNULL(asc_ir_att_impl);
+  const auto api_perf_name = ge::PtrToPtr<void, ge::char_t>(asc_ir_att_impl->GetApiPerf());
+  GE_ASSERT_NOTNULL(api_perf_name);
+  auto api_perf = ApiPerfFactory::Instance().Create(api_perf_name);
+  GE_ASSERT_NOTNULL(api_perf);
+  return api_perf->GetPerfParam();
 }
 }  // namespace
 
 PipeHeadPerfFunc GetPipeHeadPerfFunc(PipeType pipe_type) {
-  auto asc_ir_att_impl = ascgen_utils::GetAscIrAttImpl(kDefaultApi);
-  // 后面AscAttImpl注册后删除
-  if ((asc_ir_att_impl == nullptr) || (asc_ir_att_impl->GetAscendCApiPerfTable() == nullptr)) {
-    static PerfParamTableV1 default_perf;
-    return default_perf.GetPipeHeadPerfFunc(pipe_type);
-  }
-  const auto param_table = static_cast<PerfParamTable *>(asc_ir_att_impl->GetAscendCApiPerfTable());
+  const auto param_table = GetParamPerfTable();
   GE_ASSERT_NOTNULL(param_table);
   return param_table->GetPipeHeadPerfFunc(pipe_type);
 }
@@ -160,12 +152,17 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   std::string optype = node_perf_info.optype;
   std::string input_dtype = node_perf_info.input_dtype;
   std::string output_dtype = node_perf_info.output_dtype;
-  const auto ascend_api_perf_table = GetAscendcApiPerfTable();
+  GELOGD("GetPerf: optype=[%s], input_dtype=[%s], output_dtype=[%s]", optype.c_str(), input_dtype.c_str(),
+         output_dtype.c_str());
+  const auto perf_table = GetParamPerfTable();
+  GE_ASSERT_NOTNULL(perf_table);
+  const auto ascend_api_perf_table = perf_table->GetAscendCApiPerfTable();
   GE_ASSERT_NOTNULL(ascend_api_perf_table);
   Json params_data;
   GE_ASSERT_SUCCESS(StringToJson(*ascend_api_perf_table, params_data));
   const auto &opt_type_param = params_data.find(optype);
-  GE_ASSERT_TRUE(opt_type_param != params_data.end(), "Optype[%s] not found!", optype.c_str());
+  GE_ASSERT_TRUE(opt_type_param != params_data.end(), "Optype[%s] not found! json: %s", optype.c_str(),
+                 params_data.dump().c_str());
   auto op_model = opt_type_param.value();
   const auto &model_type_param = op_model.find("model_type");
   std::string model_type = model_type_param.value();
@@ -177,13 +174,13 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
     GELOGD("Use default dtype[%s] for optype[%s].", dtype.c_str(), optype.c_str());
   }
   const auto used_params = model_params.find(dtype);
-  GE_ASSERT_TRUE(used_params != model_params.end(), "Dtype[%s] for optype[%s] not found!", dtype.c_str(),
-                 optype.c_str());
+  GE_ASSERT_TRUE(used_params != model_params.end(), "Dtype[%s] for optype[%s] not found! json: %s", dtype.c_str(),
+                 optype.c_str(), params_data.dump().c_str());
   const auto &perf_func = kModelMap.find(model_type);
-  GE_ASSERT_TRUE(perf_func != kModelMap.end(), "Model type[%s] for optype[%s] not found!", model_type.c_str(),
-                 optype.c_str());
+  GE_ASSERT_TRUE(perf_func != kModelMap.end(), "Model type[%s] for optype[%s] not found! json: %s", model_type.c_str(),
+                 optype.c_str(), params_data.dump().c_str());
   GE_ASSERT_SUCCESS(perf_func->second(used_params.value(), node_perf_info.dims, node_perf_info.gm_stride, res),
-                    "Get Perf Func failed!");
+                    "Get Perf Func failed! json: %s", params_data.dump().c_str());
   return ge::SUCCESS;
 }
 

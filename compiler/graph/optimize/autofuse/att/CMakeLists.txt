@@ -6,25 +6,13 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
-
-# include ge_log
-set(ge_log_utils_src
-${CODE_ROOT_DIR}/att/util/log/ge_log.h
+include(${CODE_ROOT_DIR}/att/cmake/generate_raw_string_header.cmake)
+# 调用函数生成头文件
+generate_raw_string_header(
+    ge_log_utils            # 目标名称
+    ge_log_utils_src.h      # 输出文件名
+    ${CODE_ROOT_DIR}/att/util/log/ge_log.h  # 输入文件
 )
-add_custom_command(OUTPUT ge_log_utils_src.h
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        COMMAND cat ${ge_log_utils_src}
-        | sed "'1i\\R\"===('" | sed "'$$a\\)===\"'"
-        > ${CMAKE_CURRENT_BINARY_DIR}/ge_log_utils_src.h
-        DEPENDS ${ge_log_utils_src}
-)
-
-add_custom_target(ge_log_utils_text ALL DEPENDS ge_log_utils_src.h)
-add_library(ge_log_utils INTERFACE)
-target_include_directories(ge_log_utils INTERFACE
-        ${CMAKE_CURRENT_BINARY_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR})
-add_dependencies(ge_log_utils ge_log_utils_text)
 
 file(GLOB_RECURSE ATT_SRCS CONFIGURE_DEPENDS
         "${CODE_ROOT_DIR}/att/generator/*.cpp"
@@ -48,10 +36,8 @@ target_include_directories(aihac_codegen PRIVATE
     ${CODE_ROOT_DIR}/att/generator/preprocess
     ${CODE_ROOT_DIR}/att/generator/solver_pass_gen
     ${CODE_ROOT_DIR}/att/ascir
-    ${CODE_ROOT_DIR}/att/dtree
     ${CODE_ROOT_DIR}/att/ascir/generator
     ${CODE_ROOT_DIR}/att/gen_model_info
-    ${CODE_ROOT_DIR}/att/dtree
     ${ASCEND_INSTALL_PATH}/include
     ${CMAKE_BINARY_DIR}/proto/metadef_protos
 )

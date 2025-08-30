@@ -794,7 +794,6 @@ TEST_F(TestGenModelInfo, ModelInfoParserForTranspose210ApiTiling) {
 }
 
 TEST_F(TestGenModelInfo, ModelInfoParserFor4DTranspose0213ApiTiling) {
-  dlog_setlevel(GE, 0, 1);
   std::string json_info;
   std::vector<ge::AscGraph> graphs;
   TilingModelInfo model_info_list;

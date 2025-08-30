@@ -22,6 +22,7 @@
 #include "base/att_const_values.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "api_perf_register/ascendc_api_perf.h"
+#include "api_perf_register/api_perf_factory.h"
 #include "perf_param_v1.h"
 
 using namespace ge::sym;
@@ -46,8 +47,8 @@ ge::Status GetBlkEleNum(const std::string &data_type, Expr &one_block_ele_num) {
   return ge::SUCCESS;
 }
 
-void UpdateContinousIdx(size_t idx, const std::vector<Expr> &strides, const std::vector<Expr> &repeats,
-                        std::vector<bool> &is_continuous) {
+void UpdateContinuousIdx(size_t idx, const std::vector<Expr> &strides, const std::vector<Expr> &repeats,
+                         std::vector<bool> &is_continuous) {
   size_t cur = idx - 1UL;
   Expr cur_axis_stride = repeats[idx] * strides[idx];
   while (cur >= 1UL && strides[cur] == 0) {
@@ -80,11 +81,11 @@ void UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr>
     if (strides[i] == 0) {
       continue;
     }
-    UpdateContinousIdx(i, strides, repeats, is_continuous);
+    UpdateContinuousIdx(i, strides, repeats, is_continuous);
   }
 }
 
-void UpdateTensorDim(const std::string &op_type, const std::vector<bool> is_continuous,
+void UpdateTensorDim(const std::string &op_type, const std::vector<bool> &is_continuous,
                      const std::vector<Expr> &org_dims, TensorShapeInfo &tensor) {
   for (size_t i = 1UL; i <= (tensor.repeats.size() - 1UL); ++i) {
     Expr product = tensor.dims.back();
@@ -490,7 +491,8 @@ ge::Status AddApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::AddPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::AddPerf(node_info, perf_res), "Add perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -506,7 +508,8 @@ ge::Status CastApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
   GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims));
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(SetDims(used_dims, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::CastPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::CastPerf(node_info, perf_res), "Cast perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   perf_res.pipe_res[PipeType::AIV_VEC] = outer_repeat * GetPipeCost(perf_res, PipeType::AIV_VEC);
   return ge::SUCCESS;
 }
@@ -525,7 +528,8 @@ ge::Status DivApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::DivPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::DivPerf(node_info, perf_res), "Div perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -534,7 +538,8 @@ ge::Status ErfApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::ErfPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::ErfPerf(node_info, perf_res), "Erf perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -543,7 +548,8 @@ ge::Status ExpApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::ExpPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::ExpPerf(node_info, perf_res), "Exp perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -552,7 +558,8 @@ ge::Status GatherPerf(const std::vector<TensorShapeInfo> &input_shapes,
                       PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::GatherPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::GatherPerf(node_info, perf_res), "Gather perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -561,7 +568,8 @@ ge::Status MaxApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::MaxPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::MaxPerf(node_info, perf_res), "Max perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -570,7 +578,8 @@ ge::Status MinApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::MinPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::MinPerf(node_info, perf_res), "Min perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -579,7 +588,8 @@ ge::Status ReciprocalApi([[maybe_unused]] const std::vector<TensorShapeInfo> &in
                          [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::ReciprocalPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::ReciprocalPerf(node_info, perf_res), "Reciprocal perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -588,7 +598,8 @@ ge::Status ReluApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::ReluPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::ReluPerf(node_info, perf_res), "Relu perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -597,7 +608,8 @@ ge::Status RsqrtApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
                     [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::RsqrtPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::RsqrtPerf(node_info, perf_res), "Rsqrt perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -606,7 +618,8 @@ ge::Status SignApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::SignPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::SignPerf(node_info, perf_res), "Sign perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -615,7 +628,8 @@ ge::Status SqrtApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::SqrtPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::SqrtPerf(node_info, perf_res), "Sqrt perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -624,7 +638,8 @@ ge::Status SubApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sha
                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::SubPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::SubPerf(node_info, perf_res), "Sub perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -633,7 +648,8 @@ ge::Status TanhApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
   NodeDetail node_info;
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
-  GE_ASSERT_SUCCESS(ascendcperf::TanhPerf(node_info, perf_res));
+  GE_ASSERT_SUCCESS(ascendcperf::TanhPerf(node_info, perf_res), "Tanh perf failed, node name: %s, type: %s",
+                    node_info.name.c_str(), node_info.optype.c_str());
   return ge::SUCCESS;
 }
 
@@ -651,8 +667,10 @@ ge::Status BroadcastOuter(const std::string &data_type, const std::vector<Expr> 
   PerfOutputInfo tail_perf;
   NodeDetail copy_node1 = GenNodeDetail(data_type, data_type, {kMaxRepeatTime * ele_per_rpt});
   NodeDetail copy_node2 = GenNodeDetail(data_type, data_type, {tail_rpt_times * ele_per_rpt});
-  GE_ASSERT_SUCCESS(ascendcperf::CopyPerf(copy_node1, rpt_perf), "Gen CopyApi perf Failed.");
-  GE_ASSERT_SUCCESS(ascendcperf::CopyPerf(copy_node2, tail_perf), "Gen CopyApi perf Failed.");
+  GE_ASSERT_SUCCESS(ascendcperf::CopyPerf(copy_node1, rpt_perf), "Gen CopyApi perf failed, node name: %s, type: %s",
+                    copy_node1.name.c_str(), copy_node1.optype.c_str());
+  GE_ASSERT_SUCCESS(ascendcperf::CopyPerf(copy_node2, tail_perf), "Gen CopyApi perf failed, node name: %s, type: %s",
+                    copy_node2.name.c_str(), copy_node2.optype.c_str());
   perf_res.pipe_res[PipeType::AIV_VEC] =
       max_rpt_cnt * GetPipeCost(rpt_perf, PipeType::AIV_VEC) + tail_pad * GetPipeCost(tail_perf, PipeType::AIV_VEC);
   return ge::SUCCESS;
@@ -674,8 +692,12 @@ ge::Status BrcbToOneBlockPerf(const std::string &data_type, Expr first_dim, Expr
   Expr brcb_pad = ge::sym::Ceiling(tail_rpt / (tail_rpt + CreateExpr(1)));
   NodeDetail brcb_node1 = GenNodeDetail(data_type, data_type, {brcb_max_rpt_times * ele_per_order});
   NodeDetail brcb_node2 = GenNodeDetail(data_type, data_type, {tail_rpt * ele_per_order});
-  GE_ASSERT_SUCCESS(ascendcperf::BrcbPerf(brcb_node1, brcb_repeat_perf), "Gen BrcbApi perf Failed.");
-  GE_ASSERT_SUCCESS(ascendcperf::BrcbPerf(brcb_node2, brcb_tail_perf), "Gen BrcbApi perf Failed.");
+  GE_ASSERT_SUCCESS(ascendcperf::BrcbPerf(brcb_node1, brcb_repeat_perf),
+                    "Gen BrcbApi perf failed, node name: %s, type: %s", brcb_node1.name.c_str(),
+                    brcb_node1.optype.c_str());
+  GE_ASSERT_SUCCESS(ascendcperf::BrcbPerf(brcb_node2, brcb_tail_perf),
+                    "Gen BrcbApi perf failed, node name: %s, type: %s", brcb_node2.name.c_str(),
+                    brcb_node2.optype.c_str());
   perf_res.pipe_res[PipeType::AIV_VEC] = loop_cnt * GetPipeCost(brcb_repeat_perf, PipeType::AIV_VEC) +
                                          brcb_pad * GetPipeCost(brcb_tail_perf, PipeType::AIV_VEC);
   return ge::SUCCESS;
@@ -695,8 +717,12 @@ ge::Status TwoDimBroadCastLastDimAlignPerf(const std::string &data_type, Expr fi
   GE_ASSERT_SUCCESS(BrcbToOneBlockPerf(data_type, first_dim, last_dim, brcb_perf), "Gen BrcbToOneBlock perf Failed.");
   NodeDetail copy_node1 = GenNodeDetail(data_type, data_type, {kMaxRepeatTime * ele_per_rpt});
   NodeDetail copy_node2 = GenNodeDetail(data_type, data_type, {copy_tail * ele_per_rpt});
-  GE_ASSERT_SUCCESS(ascendcperf::CopyPerf(copy_node1, copy_repeat_perf), "Gen Copy perf Failed.");
-  GE_ASSERT_SUCCESS(ascendcperf::CopyPerf(copy_node2, copy_tail_perf), "Gen Copy perf Failed.");
+  GE_ASSERT_SUCCESS(ascendcperf::CopyPerf(copy_node1, copy_repeat_perf),
+                    "Gen Copy perf failed, node name: %s, type: %s", copy_node1.name.c_str(),
+                    copy_node1.optype.c_str());
+  GE_ASSERT_SUCCESS(ascendcperf::CopyPerf(copy_node2, copy_tail_perf),
+                    "Gen Copy perf failed, node name: %s, type: %s", copy_node2.name.c_str(),
+                    copy_node2.optype.c_str());
   perf_res.pipe_res[PipeType::AIV_VEC] = GetPipeCost(brcb_perf, PipeType::AIV_VEC) +
                                          copy_cnt * GetPipeCost(copy_repeat_perf, PipeType::AIV_VEC) +
                                          GetPipeCost(copy_tail_perf, PipeType::AIV_VEC) * copy_pad;
@@ -749,8 +775,11 @@ ge::Status BroadcastMiddle(const std::string &data_type, const std::vector<Expr>
   Expr loop_pad = ge::sym::Ceiling(loop_tail / (loop_tail + CreateExpr(1)));
   NodeDetail duplicate_node = GenNodeDetail("uint16", "uint16", {CreateExpr(16)});
   NodeDetail or_node = GenNodeDetail("uint16", "uint16", {rpt * one_rpt_num});
-  GE_ASSERT_SUCCESS(ascendcperf::DuplicatePerf(duplicate_node, duplicate_perf), "Gen Duplicate perf Failed.");
-  GE_ASSERT_SUCCESS(ascendcperf::OrPerf(or_node, or_perf), "Gen Or perf Failed.");
+  GE_ASSERT_SUCCESS(ascendcperf::DuplicatePerf(duplicate_node, duplicate_perf),
+                    "Gen Duplicate perf failed, node name: %s, type: %s", duplicate_node.name.c_str(),
+                    duplicate_node.optype.c_str());
+  GE_ASSERT_SUCCESS(ascendcperf::OrPerf(or_node, or_perf), "Gen Or perf failed, node name: %s, type: %s",
+                    or_node.name.c_str(), or_node.optype.c_str());
   perf_res.pipe_res[PipeType::AIV_VEC] = dst_m * (GetPipeCost(duplicate_perf, PipeType::AIV_VEC) +
                                                   (loop_cnt + loop_pad) * GetPipeCost(or_perf, PipeType::AIV_VEC));
   return ge::SUCCESS;
@@ -951,7 +980,7 @@ ge::Status BroadcastApi([[maybe_unused]] const std::vector<TensorShapeInfo> &inp
   } else if (input_dims.size() == 1U) {
     GE_ASSERT_SUCCESS(ascendcperf::DuplicatePerf(
                           GenNodeDetail(input_shapes[0].data_type, output_shapes[0].data_type, output_dims), perf_res),
-                      "Gen DuplicateApi perf Failed.");
+                      "Gen DuplicateApi perf failed, node name: %s, type: %s", node->GetNamePtr(), node->GetTypePtr());
   } else {
     GELOGW("input_dims.size[%zu] unsupported, input size {%s}, output size {%s}.", input_dims.size(),
            input_shapes[0].GetDimExpr().c_str(), output_shapes[0].GetDimExpr().c_str());
@@ -1047,11 +1076,14 @@ ge::Status LogicalNotApi([[maybe_unused]] const std::vector<TensorShapeInfo> &in
   GE_ASSERT_SUCCESS(ascendcperf::MinPerf(GenNodeDetail("float16", "float16", {max_repeat_size}), min_perf1));
   GE_ASSERT_SUCCESS(ascendcperf::SubPerf(GenNodeDetail("float16", "float16", {max_repeat_size}), sub_perf1));
   GE_ASSERT_SUCCESS(
-      ascendcperf::AbsPerf(GenNodeDetail("float16", "float16", {data_size - cycle_num * max_repeat_size}), abs_perf2));
+      ascendcperf::AbsPerf(GenNodeDetail("float16", "float16", {data_size - cycle_num * max_repeat_size}), abs_perf2),
+      "Abs perf failed, node=[%s,%s]", node->GetNamePtr(), node->GetTypePtr());
   GE_ASSERT_SUCCESS(
-      ascendcperf::MinPerf(GenNodeDetail("float16", "float16", {data_size - cycle_num * max_repeat_size}), min_perf2));
+      ascendcperf::MinPerf(GenNodeDetail("float16", "float16", {data_size - cycle_num * max_repeat_size}), min_perf2),
+      "Min perf failed, node=[%s,%s]", node->GetNamePtr(), node->GetTypePtr());
   GE_ASSERT_SUCCESS(
-      ascendcperf::SubPerf(GenNodeDetail("float16", "float16", {data_size - cycle_num * max_repeat_size}), sub_perf2));
+      ascendcperf::SubPerf(GenNodeDetail("float16", "float16", {data_size - cycle_num * max_repeat_size}), sub_perf2),
+      "Sub perf failed, node=[%s,%s]", node->GetNamePtr(), node->GetTypePtr());
   perf_res.pipe_res[PipeType::AIV_VEC] =
       GetPipeCost(duplicate_perf, PipeType::AIV_VEC) + kSymTwo * cycle_num * GetPipeCost(abs_perf1, PipeType::AIV_VEC) +
       cycle_num * GetPipeCost(min_perf1, PipeType::AIV_VEC) + cycle_num * GetPipeCost(sub_perf1, PipeType::AIV_VEC) +
@@ -1076,8 +1108,8 @@ ge::Status ReduceMaxPerf([[maybe_unused]] const std::vector<TensorShapeInfo> &in
   PerfOutputInfo max_perf2;
   PerfOutputInfo max_perf3;
   PerfOutputInfo blockreducemax_perf;
-  Expr first = dims[0];
-  Expr last = dims[1];
+  const auto &first = dims[0];
+  const auto &last = dims[1];
   Expr first_repeat = first / kMaxRepeatTime;
   Expr repeat_tail = first - first_repeat * kMaxRepeatTime;
   Expr ele_per_blk = it->second;
@@ -1680,7 +1712,7 @@ ge::Status CompareExtendPerf(const NodeDetail &node_info, const std::string &mod
   Expr element_extent = ge::sym::Ceiling(last_axis / one_rpt_size);
   Expr repeat_times = first_axis;
   GELOGD("CompareExtend input_dtype is {%s}, compare mode is {%s}, element_extent is [%s], repeat_times is [%s].",
-         node_info.input_dtype[0], mode, ge::SymbolicUtils::ToString(element_extent).c_str(),
+         node_info.input_dtype[0].c_str(), mode.c_str(), ge::SymbolicUtils::ToString(element_extent).c_str(),
          ge::SymbolicUtils::ToString(repeat_times).c_str());
   if (node_info.input_dtype[0] == "int64") {
     if (mode == kEq || mode == kNe) {
@@ -1833,78 +1865,77 @@ REGISTER_EVAL_FUNC(kLt, ascir::CompareLtApi);
 REGISTER_EVAL_FUNC(kZerosLike, ascir::ZerosLikeApi);
 // Cube
 REGISTER_EVAL_FUNC(kFlashSoftmax, ascir::SoftmaxFlashV2);
-
-// 这里定义各个ASCIR对应的AscIrAtt类
-void *AscIrAttDefaultImplV1::GetApiPerf() const {
-  static auto func = []([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
-                        [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                        [[maybe_unused]] const ge::AscNodePtr &node,
-                        [[maybe_unused]] PerfOutputInfo &res)->ge::Status {
-    return ge::SUCCESS;
-  };
-  return ge::ValueToPtr(ge::PtrToValue(&func));
+namespace {
+PerfParamTableV1 perf_param_table_v1;
+ApiPerfRegister<ApiPerf> add_api_perf(kAdd, GetPerfFunc(kAdd), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> gather_api_perf(kGather, GetPerfFunc(kGather), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> abs_api_perf(kAbs, GetPerfFunc(kAbs), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> broadcast_api_perf(kBroadcast, GetPerfFunc(kBroadcast), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> cast_api_perf(kCast, GetPerfFunc(kCast), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> div_api_perf(kDiv, GetPerfFunc(kDiv), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> erf_api_perf(kErf, GetPerfFunc(kErf), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> exp_api_perf(kExp, GetPerfFunc(kExp), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> logical_and_api_perf(kLogicalAnd, GetPerfFunc(kLogicalAnd), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> logical_or_api_perf(kLogicalOr, GetPerfFunc(kLogicalOr), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> logical_not_api_perf(kLogicalNot, GetPerfFunc(kLogicalNot), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> maximum_api_perf(kMaximum, GetPerfFunc(kMaximum), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> minimum_api_perf(kMinimum, GetPerfFunc(kMinimum), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> min_api_perf(kMin, GetPerfFunc(kMin), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> mul_api_perf(kMul, GetPerfFunc(kMul), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> neg_api_perf(kNeg, GetPerfFunc(kNeg), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reciprocal_api_perf(kReciprocal, GetPerfFunc(kReciprocal), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> relu_api_perf(kRelu, GetPerfFunc(kRelu), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> remove_pad_api_perf(kRemovePad, GetPerfFunc(kRemovePad), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> rsqrt_api_perf(kRsqrt, GetPerfFunc(kRsqrt), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> sign_api_perf(kSign, GetPerfFunc(kSign), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> sqrt_api_perf(kSqrt, GetPerfFunc(kSqrt), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> sub_api_perf(kSub, GetPerfFunc(kSub), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> tanh_api_perf(kTanh, GetPerfFunc(kTanh), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> where_api_perf(kWhere, GetPerfFunc(kWhere), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> select_api_perf(kSelect, GetPerfFunc(kWhere), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> ge_api_perf(kGe, GetPerfFunc(kGe), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> eq_api_perf(kEq, GetPerfFunc(kEq), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> ne_api_perf(kNe, GetPerfFunc(kNe), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> gt_api_perf(kGt, GetPerfFunc(kGt), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> le_api_perf(kLe, GetPerfFunc(kLe), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> lt_api_perf(kLt, GetPerfFunc(kLt), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> ub2ub_api_perf(kUb2ub, GetPerfFunc(kUb2ub), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> load_api_perf(kLoad, GetPerfFunc(kLoad), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> store_api_perf(kStore, GetPerfFunc(kStore), nullptr, &perf_param_table_v1);
+// 暂时使用UnitVector，后续修改为对应Reduce的性能公式
+ApiPerfRegister<ApiPerf> reduce_all_api_perf(kAll, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reduce_any_api_perf(kAny, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reduce_max_api_perf(kMax, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reduce_mean_api_perf(kMean, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reduce_min_api_perf(kMin, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reduce_prod_api_perf(kProd, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reduce_sum_api_perf(kSum, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+// 不需要建模的ASCIR
+ApiPerfRegister<ApiPerf> data_api_perf(kData, DefaultGetPerf, nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> scalar_api_perf(kScalar, DefaultGetPerf, nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> index_expr_api_perf(kIndexExpr, DefaultGetPerf, nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> output_api_perf(kOutput, DefaultGetPerf, nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> workspace_api_perf(kWorkspace, DefaultGetPerf, nullptr, &perf_param_table_v1);
+// 目前无建模的ASCIR
+ApiPerfRegister<ApiPerf> pad_api_perf(kPad, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> nop_api_perf(kNop, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> ln_api_perf(kLn, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> isnan_api_perf(kIsnan, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> isfinite_api_perf(kIsFinite, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> max_api_perf(kMax, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> mean_api_perf(kMean, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> prod_api_perf(kProd, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> any_api_perf(kAny, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> all_api_perf(kAll, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> sigmoid_api_perf(kSigmoid, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> true_div_api_perf(kTrueDiv, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> pow_api_perf(kPow, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> clip_by_value_api_perf(kClipByValue, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> concat_api_perf(kConcat, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> leaky_relu_api_perf(kLeakyRelu, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> bitwise_and_api_perf(kBitwiseAnd, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> transpose_api_perf(kTranspose, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> floor_div_api_perf(kFloorDiv, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> gelu_api_perf(kGelu, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
 }
-void *AscIrAttDefaultImplV1::GetMicroApiPerf() const {
-  return nullptr;
-}
-
-void *AscIrAttDefaultImplV1::GetAscendCApiPerfTable() const {
-  static PerfParamTableV1 perf_param_table;
-  return ge::ValueToPtr(ge::PtrToValue(&perf_param_table));
-}
-
-void *SelectAscIrAttImpl::GetApiPerf() const {
-  static auto func = [](const std::string &op_type) {
-    return GetPerfFunc(kWhere);
-  };
-  return ge::ValueToPtr(ge::PtrToValue(&func));
-}
-
-#define REG_ASC_IR_ATT_GET_API_PERF_V1(ir_name)                                         \
-  void *JOIN(ir_name, AscIrAttImpl)::GetApiPerf() const {                               \
-    static auto func = [](const std::string &op_type) {                                 \
-      return GetPerfFunc(op_type);                                                      \
-    };                                                                                  \
-    return ge::ValueToPtr(ge::PtrToValue(&func));                                    \
-  }
-REG_ASC_IR_ATT_GET_API_PERF_V1(Add)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Gather)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Abs)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Broadcast)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Cast)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Div)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Erf)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Exp)
-REG_ASC_IR_ATT_GET_API_PERF_V1(LogicalAnd)
-REG_ASC_IR_ATT_GET_API_PERF_V1(LogicalOr)
-REG_ASC_IR_ATT_GET_API_PERF_V1(LogicalNot)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Maximum)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Minimum)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Min)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Mul)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Neg)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Reciprocal)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Relu)
-REG_ASC_IR_ATT_GET_API_PERF_V1(ReduceAll)
-REG_ASC_IR_ATT_GET_API_PERF_V1(ReduceAny)
-REG_ASC_IR_ATT_GET_API_PERF_V1(ReduceMax)
-REG_ASC_IR_ATT_GET_API_PERF_V1(ReduceMean)
-REG_ASC_IR_ATT_GET_API_PERF_V1(ReduceMin)
-REG_ASC_IR_ATT_GET_API_PERF_V1(ReduceSum)
-REG_ASC_IR_ATT_GET_API_PERF_V1(ReduceProd)
-REG_ASC_IR_ATT_GET_API_PERF_V1(RemovePad)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Rsqrt)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Sign)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Sqrt)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Sub)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Sum)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Tanh)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Where)
-REG_ASC_IR_ATT_GET_API_PERF_V1(Ge);
-REG_ASC_IR_ATT_GET_API_PERF_V1(Eq);
-REG_ASC_IR_ATT_GET_API_PERF_V1(Ne);
-REG_ASC_IR_ATT_GET_API_PERF_V1(Gt);
-REG_ASC_IR_ATT_GET_API_PERF_V1(Le);
-REG_ASC_IR_ATT_GET_API_PERF_V1(Lt);
-REG_ASC_IR_ATT_GET_API_PERF_V1(Ub2ub)
-}
+}  // namespace att

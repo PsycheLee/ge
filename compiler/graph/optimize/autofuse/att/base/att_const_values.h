@@ -146,6 +146,16 @@ inline const std::string kUnitMTE2 = "UnitMTE2";
 inline const std::string kUnitMTE3 = "UnitMTE3";
 inline const std::string kUnitCube = "UnitCube";
 inline const std::string kUnitVector = "UnitVector";
+// 不需要建模的ASCIR
+inline const std::string kData = "Data";
+inline const std::string kScalar = "Scalar";
+inline const std::string kIndexExpr = "IndexExpr";
+inline const std::string kWorkspace = "Workspace";
+inline const std::string kOutput = "Output";
+inline const std::string kTbufData = "TbufData";
+inline const std::string kLoad = "Load";
+inline const std::string kStore = "Store";
+inline const std::string kWorkspaceWithInput = "WorkspaceWithInput";
 // mte
 inline const std::string kMoveGmToL1 = "T_LoadTscm";
 inline const std::string kMoveL2ToL1 = "CopyL2ToL1";
@@ -154,7 +164,6 @@ inline const std::string kMoveL1ToL0b = "T_LoadB";
 inline const std::string kMoveL0cToL2 = "CopyL0CToL2";
 inline const std::string kMoveL0cToGm = "T_FixPipeTrans";
 inline const std::string kMoveGmToUb = "Load"; // ASCIR
-inline const std::string kLoad = "Load"; // ASCIR
 inline const std::string kMoveUbToGm = "Store"; // ASCIR
 // cube
 inline const std::string kComputeCube = "T_Mmad";
@@ -214,13 +223,17 @@ inline const std::string kMul = "Mul";
 inline const std::string kNeg = "Neg";
 inline const std::string kReciprocal = "Reciprocal";
 inline const std::string kRelu = "Relu";
-inline const std::string kReduceAll = "ReduceAll";
-inline const std::string kReduceAny = "ReduceAny";
-inline const std::string kReduceMax = "ReduceMax";
-inline const std::string kReduceMean = "ReduceMean";
-inline const std::string kReduceMin = "ReduceMin";
-inline const std::string kReduceSum = "ReduceSum";
-inline const std::string kReduceProd = "ReduceProd";
+inline const std::string kReduceAll = "ReduceAll";    // All
+inline const std::string kReduceAny = "ReduceAny";    // Any
+inline const std::string kReduceMax = "ReduceMax";    // Max
+inline const std::string kReduceMean = "ReduceMean";  // Mean
+inline const std::string kReduceMin = "ReduceMin";    // Min
+inline const std::string kReduceSum = "ReduceSum";    // Sum
+inline const std::string kReduceProd = "ReduceProd";  // Prod
+inline const std::string kAll = "All";
+inline const std::string kProd = "Prod";
+inline const std::string kAny = "Any";
+inline const std::string kMean = "Mean";
 inline const std::string kRemovePad = "RemovePad";
 inline const std::string kRsqrt = "Rsqrt";
 inline const std::string kSelect = "Select";
@@ -250,7 +263,10 @@ inline const std::string kLeakyRelu = "LeakyRelu";
 inline const std::string kBitwiseAnd = "BitwiseAnd";
 inline const std::string kFloorDiv = "FloorDiv";
 inline const std::string kGelu = "Gelu";
-
+inline const std::string kConcat = "Concat";
+inline const std::string kNop = "Nop";
+inline const std::string kTranspose = "Transpose";
+inline const std::string kNddma = "Nddma";
 #define JOIN(a, b) a##b
 }  // namespace att
 

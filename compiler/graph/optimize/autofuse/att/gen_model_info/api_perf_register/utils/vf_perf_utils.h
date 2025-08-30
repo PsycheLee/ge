@@ -30,7 +30,6 @@ class VfPerfUtils {
   // 根据vf function子图解析的结果获取vf function的性能
   static ge::Status GetVectorFunctionPerf(const std::vector<NodePerfInfo> &node_perf_infos, Expr &res);
 };
-using MicroPerfFunc = std::function<ge::Status (const NodePerfInfo &node_info, Expr &latency, Expr &throughput)>;
 }  // namespace att
 
 #endif  // AUTOFUSE_VF_PERF_UTILS_H

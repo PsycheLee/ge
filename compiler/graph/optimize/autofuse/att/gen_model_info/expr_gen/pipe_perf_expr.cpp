@@ -19,8 +19,8 @@
 #include "base/att_const_values.h"
 #include "arg_list_manager.h"
 #include "common/checker.h"
-#include "common/ge_common/util.h"
 #include "api_perf_register/utils/vf_perf_utils.h"
+#include "api_perf_register/api_perf_factory.h"
 
 namespace att {
 namespace {
@@ -295,9 +295,15 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
     GELOGD("node[%s, %s] output[%zu] %s shape: {%s}", node.name.c_str(), node.node_type.c_str(), i,
            tail_annotation.c_str(), outputs[i].GetDimExpr().c_str());
   }
-  auto perf_func = EvalCosts::Instance().GetFunc(node_type);
+  Perf perf_func = nullptr;
+  const auto api_perf = ApiPerfFactory::Instance().Create(node_type);
+  if (api_perf != nullptr) {
+    perf_func = api_perf->GetPerfFunc();
+  }
+  // 获取pipe的兜底性能
   if (perf_func == nullptr) {
-    GELOGD("Get node type [%s] perf func failed.", node_type.c_str());
+    GELOGD("Get node [%s] type [%s] perf func failed, node_unit = %s.", node.name.c_str(), node_type.c_str(),
+           node_unit.c_str());
     perf_func = EvalCosts::Instance().GetFunc(node_unit);
   }
   GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed, node unit[%s].", node_type.c_str(),
@@ -406,8 +412,8 @@ ge::Status PipePerfExpr::UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs,
 
 ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
                                      std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
-  std::unordered_set<std::string> skip_node_types = {kNodeData,   kNodeWorkspace, kNodeWorkspaceWithInput,
-                                                     kNodeOutput, kNodeTbufData,  kScalar};
+  std::unordered_set<std::string> skip_node_types = {kData,   kWorkspace, kWorkspaceWithInput,
+                                                     kOutput, kTbufData,  kScalar};
   ExeTimePassManager exe_time_mgr(tuning_space_);
   for (const auto &node : tuning_space_->node_infos) {
     // 跳过不算pipe性能的node
@@ -432,7 +438,8 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
                         "Get vector function perf failed, node = %s %s.", node.name.c_str(), node.node_type.c_str());
       node_perf[PipeType::AIV_VEC] = res;
     } else {
-      GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops), "Get node [%s] perf failed.", node.name.c_str());
+      GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops), "Get node [%s][%s] perf failed.", node.name.c_str(),
+                        node.node_type.c_str());
     }
     if (CheckSingleCut(node)) {
       GELOGD("Node with single cut, add tail perf.");

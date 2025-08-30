@@ -26,6 +26,7 @@ function(do_backend_e2e_st_test)
     )
     target_link_libraries(${E2E_ST1_GENERATOR_EXE_NAME}
                           atrace
+                          asc_slog_stub
                           optimize
                           att
                           codegen

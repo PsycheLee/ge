@@ -16,7 +16,7 @@
 #include "vf_perf_utils.h"
 #include <numeric>
 #include "common_utils.h"
-#include "api_perf_register/v2/ascir_api_perf_v2.h"
+#include "api_perf_register/api_perf_factory.h"
 namespace att {
 namespace {
 Expr GetDataTypeSize(const std::string &data_type) {
@@ -64,22 +64,20 @@ ge::Status GetRegBasePerf(const NodePerfInfo &node_info, const uint32_t micro_ap
   return ge::SUCCESS;
 }
 
-// 获取默认的ascir att impl，后续切换为codegen的ASCIR后需要修改
-const ge::ascir::AscIrAtt *GetDefaultAttImpl() {
-  static auto asc_ir_code_impl = ascgen_utils::GetAscIrAttImpl(kDefaultApi);
-  if (asc_ir_code_impl == nullptr || asc_ir_code_impl->GetAscendCApiPerfTable() == nullptr) {
-    static att::AscIrAttDefaultImplV2 default_att_impl;
-    return &default_att_impl;
-  }
-  return asc_ir_code_impl.get();
+const PerfParamTable *GetParamPerfTable() {
+  const auto default_impl = ascgen_utils::GetAscIrAttImpl(kDefaultApi);
+  GE_ASSERT_NOTNULL(default_impl);
+  const auto api_name = ge::PtrToPtr<void, ge::char_t>(default_impl->GetApiPerf());
+  GE_ASSERT_NOTNULL(api_name);
+  auto api_perf = ApiPerfFactory::Instance().Create(api_name);
+  GE_ASSERT_NOTNULL(api_perf);
+  return api_perf->GetPerfParam();
 }
 }  // namespace
 
 ge::Status VfPerfUtils::GetMicroAPIPerf(const std::string &micro_api_type, const std::string &data_type, Expr &latency,
                                         Expr &throughput) {
-  auto asc_ir_att_impl = GetDefaultAttImpl();
-  GE_ASSERT_NOTNULL(asc_ir_att_impl);
-  const auto param_table = static_cast<PerfParamTable *>(asc_ir_att_impl->GetAscendCApiPerfTable());
+  const auto param_table = GetParamPerfTable();
   GE_ASSERT_NOTNULL(param_table);
   const auto &api_perf_table = param_table->GetMicroApiPerfTable(micro_api_type);
   for (const auto &api_perf : api_perf_table) {
@@ -101,13 +99,11 @@ ge::Status VfPerfUtils::GetMicroAPIPerf(const std::string &micro_api_type, const
 // 第一版建模简化模型，仅考虑1,2,3，每个op的latency求最大值，throughput求和
 // 后续建模考虑4,5
 ge::Status VfPerfUtils::GetVectorFunctionPerf(const std::vector<NodePerfInfo> &node_perf_infos, Expr &res) {
-  Expr max_latency = CreateExpr(0);
-  auto asc_ir_att_impl = GetDefaultAttImpl();
-  GE_ASSERT_NOTNULL(asc_ir_att_impl);
-  const auto param_table = static_cast<PerfParamTable *>(asc_ir_att_impl->GetAscendCApiPerfTable());
+  const auto param_table = GetParamPerfTable();
   GE_ASSERT_NOTNULL(param_table);
   const uint32_t micro_api_len = param_table->GetMicroApiLen();
   Expr all_micro_api_cost = CreateExpr(0);
+  Expr max_latency = CreateExpr(0);
   for (const auto &node_info : node_perf_infos) {
     Expr latency = CreateExpr(0);
     Expr throughput = CreateExpr(0);

@@ -182,29 +182,18 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   *softmaxApiTmpBuf.y.repeats = {ONE, ONE, ONE, S1, S2, ONE, ONE};
   *softmaxApiTmpBuf.y.strides = {ZERO, ZERO, ZERO, S2, ONE, ZERO, ZERO};
 
-  FlashSoftmax flashSoftmax("flashSoftmax");
-  flashSoftmax.x1 = select.y;
-  flashSoftmax.x2 = softmaxExp.y;
-  flashSoftmax.x3 = softmaxApiTmpBuf.y;
+  //这里用Concat替代FlashSoftmax
+  Concat flashSoftmax("flashSoftmax");
+  flashSoftmax.x = {select.y, softmaxExp.y, softmaxApiTmpBuf.y};
   flashSoftmax.attr.sched.exec_order = exec_order++;
   flashSoftmax.attr.sched.axis = bmm1ResAxis;
-  flashSoftmax.y1.dtype = ge::DT_FLOAT;
-  *flashSoftmax.y1.axis = bmm1ResAxis;
-  *flashSoftmax.y1.repeats = vec1ResRepeat;
-  *flashSoftmax.y1.strides = vec1ResStride;
-
-  flashSoftmax.y2.dtype = ge::DT_FLOAT;
-  *flashSoftmax.y2.axis = bmm1ResAxis;
-  *flashSoftmax.y2.repeats = {B, N, G, S1, S2, ONE, BL};
-  *flashSoftmax.y2.strides = {N*G*S1*BL, G*S1*BL, S1*BL, BL, ZERO, ZERO, ONE};
-
-  flashSoftmax.y3.dtype = ge::DT_FLOAT;
-  *flashSoftmax.y3.axis = bmm1ResAxis;
-  *flashSoftmax.y3.repeats = {B, N, G, S1, S2, ONE, BL};
-  *flashSoftmax.y3.strides = {N*G*S1*BL, G*S1*BL, S1*BL, BL, ZERO, ZERO, ONE};
+  flashSoftmax.y.dtype = ge::DT_FLOAT;
+  *flashSoftmax.y.axis = bmm1ResAxis;
+  *flashSoftmax.y.repeats = vec1ResRepeat;
+  *flashSoftmax.y.strides = vec1ResStride;
 
   Store storeSoftmaxMax("storeSoftmaxMax");
-  storeSoftmaxMax.x = flashSoftmax.y3;
+  storeSoftmaxMax.x = flashSoftmax.y;
   storeSoftmaxMax.attr.sched.exec_order = exec_order++;
   storeSoftmaxMax.attr.sched.axis = bmm1ResAxis;
   storeSoftmaxMax.y.dtype = ge::DT_FLOAT;
@@ -233,7 +222,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
   *loadDropMask.y.strides = vec1ResStride;
 
   Add dropout("dropout");
-  dropout.x1 = flashSoftmax.y1;
+  dropout.x1 = flashSoftmax.y;
   dropout.x2 = loadDropMask.y;
   dropout.attr.sched.exec_order = exec_order++;
   dropout.attr.sched.axis = bmm1ResAxis;
@@ -327,7 +316,7 @@ void FaBeforeAutoFuse(ge::AscGraph &graph) {
 
   ge::ascir_op::Div div("div");
   div.x1 = addRes.y;
-  div.x2 = flashSoftmax.y3;
+  div.x2 = flashSoftmax.y;
   div.attr.sched.exec_order = exec_order++;
   div.attr.sched.axis = bmm2ResAxis;
   div.y.dtype = ge::DT_FLOAT;
@@ -702,8 +691,6 @@ void FaAfterScheduler(ge::AscGraph &graph) {
   graph.ApplyReorder(flashSoftmax, vecReorderedAxis);
   flashSoftmax->attr.sched.loop_axis = s1tT.id;
   flashSoftmax->outputs[0].attr.vectorized_axis = vec1VectorizedAxis;
-  flashSoftmax->outputs[1].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
-  flashSoftmax->outputs[2].attr.vectorized_axis = {s1tT.id, s1tt.id, s2t.id, d, bl};
 
   auto storeSoftmaxMax = graph.FindNode("storeSoftmaxMax");
   graph.ApplySplit(storeSoftmaxMax, s1T.id, s1t.id);
@@ -969,28 +956,6 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   flashSoftmax->outputs[0].attr.que.depth = 2;
   flashSoftmax->outputs[0].attr.que.buf_num = 2;
   flashSoftmax->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-
-  flashSoftmax->outputs[1].attr.mem.tensor_id = tensorID++;
-  flashSoftmax->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
-  flashSoftmax->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  flashSoftmax->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  flashSoftmax->outputs[1].attr.mem.reuse_id = ge::kIdNone;
-  flashSoftmax->outputs[1].attr.buf.id = softmaxMaxBuf;
-  flashSoftmax->outputs[1].attr.que.id = ge::kIdNone;
-  flashSoftmax->outputs[1].attr.que.depth = ge::kIdNone;
-  flashSoftmax->outputs[1].attr.que.buf_num = ge::kIdNone;
-  flashSoftmax->outputs[1].attr.opt.ref_tensor = ge::kIdNone;
-
-  flashSoftmax->outputs[2].attr.mem.tensor_id = tensorID++;
-  flashSoftmax->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  flashSoftmax->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  flashSoftmax->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
-  flashSoftmax->outputs[2].attr.mem.reuse_id = ge::kIdNone;
-  flashSoftmax->outputs[2].attr.buf.id = ge::kIdNone;
-  flashSoftmax->outputs[2].attr.que.id = softmaxSumQueue;
-  flashSoftmax->outputs[2].attr.que.depth = 2;
-  flashSoftmax->outputs[2].attr.que.buf_num = 2;
-  flashSoftmax->outputs[2].attr.opt.ref_tensor = ge::kIdNone;
 
   auto loadAttenMask = graph.FindNode("loadAttenMask");
   loadAttenMask->outputs[0].attr.mem.tensor_id = tensorID++;

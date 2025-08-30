@@ -15,6 +15,7 @@
 #include <string>
 #include <iostream>
 #include "gtest/gtest.h"
+#include "base/att_const_values.h"
 #include "gen_model_info.h"
 #include "test_fa_ascir_graph.h"
 #include "parser/ascend_graph_parser.h"
@@ -24,7 +25,6 @@
 #include "ascir_ops.h"
 #include "expr_gen/arg_list_manager.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "ascir_ops.h"
 #include "graph_construct_utils.h"
 
 namespace ge {
@@ -190,7 +190,7 @@ TEST_F(TestPipePerfExpr, case1)
   EXPECT_EQ(ascend_graph_parser.GraphParser(graph), ge::SUCCESS);
   EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), ge::SUCCESS);
   PipePerfExpr pipe_perf(tuning_space);
-  std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeOutput, kNodeTbufData};
+  std::unordered_set<std::string> skip_node_types = {kData, kWorkspace, kOutput, kTbufData};
   std::map<PipeType, Expr> pipe_costs;
   bool match_input_from_l2 = false;
   for (const auto &node : tuning_space->node_infos) {
@@ -210,7 +210,7 @@ TEST_F(TestPipePerfExpr, case1)
       if (input_tensor->loc == HardwareDef::GM) {
         auto node_type = input_tensor->node_type;
         GELOGD("Owner node type is [%s].", node_type.c_str());
-        if (node_type != kNodeData) {
+        if (node_type != kData) {
           continue;
         }
         for (auto &stride_info : input_tensor->ori_stride) {
@@ -453,7 +453,6 @@ TEST_F(TestPipePerfExpr, TestUpdatePipeHeadTenaryOp) {
 
 TEST_F(TestPipePerfExpr, case_get_perf_for_loop_with_vf)
 {
-  dlog_setlevel(GE, 0, 1);
   ge::AscGraph graph("graph");
   ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph), ge::SUCCESS);
   GraphConstructUtils::UpdateGraphVectorizedStride(graph);

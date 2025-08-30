@@ -47,6 +47,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/tests/ut/att/testcase
         ${TOP_DIR}/tests/ut/att/utils
         ${TOP_DIR}/tests/ut/att/testcase/gen_model_info
+        ${TOP_DIR}/
         ${TOP_DIR}/common
         ${TOP_DIR}/base
         ${TOP_DIR}/base/metadef
@@ -95,6 +96,7 @@ target_link_libraries(att_ut PRIVATE
         slog
         aihac_ir
         aihac_symbolizer
+        ascir_builtin_ops
         aihac_ir_register
         ascir_ops_headers
         symengine

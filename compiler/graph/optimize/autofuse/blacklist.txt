@@ -6,3 +6,4 @@ tests/depends/trace/atrace_api_stub.cc
 tests/depends/ascir/generator/ascir_builtin_ops.cpp
 att/ascir/generator/ascir_builtin_ops.cpp
 att/gen_model_info/api_perf_register/v2/ascendc_regbase_perf.cpp
+att/gen_model_info/api_perf_register/v2/ascir_api_perf_v2.cpp

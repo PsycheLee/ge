@@ -14,14 +14,15 @@
  */
 #include <iostream>
 #include "gtest/gtest.h"
+#include "graph/ascendc_ir/ascir_registry.h"
 #include "base/att_const_values.h"
-#include "expr_gen/pipe_perf_expr.h"
-#include "api_perf_register/ascendc_api_perf.h"
 #include "api_perf_register/v1/perf_param_v1.h"
-#include "api_perf_register/v1/ascir_api_perf_v1.h"
+#include "ascir/generator/v1/v1_ascir_att_impl.h"
+#include "api_perf_register/api_perf_factory.h"
 
 using namespace att;
 using namespace ge::sym;
+using namespace ge::ascir;
 class UTestAscirPerfV1 : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -59,20 +60,20 @@ TEST_F(UTestAscirPerfV1, TestPerfParamTableV1_GetAscendCApiPerfTable) {
 }
 
 TEST_F(UTestAscirPerfV1, TestMicroApiPerfTableSize) {
-  AscIrAttDefaultImplV1 default_ir_att_v1;
+  AbsAscIrAttImpl default_ir_att_v1;
   EXPECT_NE(default_ir_att_v1.GetAscendCApiPerfTable(), nullptr);
 }
 
 TEST_F(UTestAscirPerfV1, TestGetMicroApiPerf) {
-  AscIrAttDefaultImplV1 default_ir_att_v1;
-  EXPECT_EQ(default_ir_att_v1.GetMicroApiPerf(), nullptr);
+  AbsAscIrAttImpl default_ir_att_v1;
+  EXPECT_TRUE(strcmp(ge::PtrToPtr<void, ge::char_t>(default_ir_att_v1.GetMicroApiPerf()), "Abs") == 0);
 }
 
 TEST_F(UTestAscirPerfV1, TestGetAddApiPerf) {
-  AscIrAttDefaultImplV1 default_ir_att_v1;
+  AbsAscIrAttImpl default_ir_att_v1;
   EXPECT_NE(default_ir_att_v1.GetApiPerf(), nullptr);
   AddAscIrAttImpl add_ir_att_v1;
-  EXPECT_EQ(add_ir_att_v1.GetMicroApiPerf(), nullptr);
+  EXPECT_TRUE(strcmp(ge::PtrToPtr<void, ge::char_t>(add_ir_att_v1.GetMicroApiPerf()), "Add") == 0);
   EXPECT_NE(add_ir_att_v1.GetAscendCApiPerfTable(), nullptr);
   EXPECT_NE(add_ir_att_v1.GetApiPerf(), nullptr);
 }
@@ -275,4 +276,11 @@ TEST_F(UTestAscirPerfV1, TestGetWhereApiPerf) {
 TEST_F(UTestAscirPerfV1, TestGetUb2ubApiPerf) {
   Ub2ubAscIrAttImpl ub2ub_ir_att_v1;
   EXPECT_NE(ub2ub_ir_att_v1.GetApiPerf(), nullptr);
+}
+
+TEST_F(UTestAscirPerfV1, TestDefaultGetPerf) {
+  std::vector<TensorShapeInfo> input_shapes;
+  std::vector<TensorShapeInfo> output_shapes;
+  PerfOutputInfo res;
+  EXPECT_EQ(DefaultGetPerf(input_shapes, output_shapes, nullptr, res), ge::SUCCESS);
 }

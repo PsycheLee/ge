@@ -13,6 +13,7 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include "common_utils.h"
+#include "api_perf_register/api_perf.h"
 #include "base/model_info.h"
 #include "gen_model_info/api_perf_register/perf_param.h"
 #include "gen_model_info/parser/tuning_space.h"
@@ -44,25 +45,6 @@ struct NodeDetail {
      return res;
   }
 };
-
-using TenaryOpMap = std::map<Expr, TenaryOp, ExprCmp>;
-
- struct PerfOutputInfo {
-  std::map<PipeType, Expr> pipe_res;
-  TenaryOpMap tenary_ops;
-  std::string ToString() {
-    std::string res;
-    auto replace_vars = ConcursiveReplaceVars(tenary_ops);
-    for (const auto &pair : pipe_res) {
-      res += PipeType2Str.at(pair.first) + ":" + Str(pair.second.Replace(replace_vars)) + ",";
-    }
-    return res;
-  }
- };
-
- using Perf = ge::Status (*)(const std::vector<TensorShapeInfo> &input_shapes,
-                             const std::vector<TensorShapeInfo> &output_shapes, const ge::AscNodePtr &node,
-                             PerfOutputInfo &res);
 
  ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res);
  ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes, const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info);

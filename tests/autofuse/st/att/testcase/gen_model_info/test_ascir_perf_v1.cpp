@@ -18,9 +18,11 @@
 #include "api_perf_register/ascendc_api_perf.h"
 #include "api_perf_register/v1/perf_param_v1.h"
 #include "api_perf_register/v1/ascir_api_perf_v1.h"
+#include "../ascir/generator/v1/v1_ascir_att_impl.h"
 
 using namespace att;
 using namespace ge::sym;
+using namespace ge::ascir;
 class STestAscirPerfV1 : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -58,20 +60,20 @@ TEST_F(STestAscirPerfV1, TestPerfParamTableV1_GetAscendCApiPerfTable) {
 }
 
 TEST_F(STestAscirPerfV1, TestMicroApiPerfTableSize) {
-  AscIrAttDefaultImplV1 default_ir_att_v1;
+  AbsAscIrAttImpl default_ir_att_v1;
   EXPECT_NE(default_ir_att_v1.GetAscendCApiPerfTable(), nullptr);
 }
 
 TEST_F(STestAscirPerfV1, TestGetMicroApiPerf) {
-  AscIrAttDefaultImplV1 default_ir_att_v1;
-  EXPECT_EQ(default_ir_att_v1.GetMicroApiPerf(), nullptr);
+  AbsAscIrAttImpl default_ir_att_v1;
+  EXPECT_NE(default_ir_att_v1.GetMicroApiPerf(), nullptr);
 }
 
 TEST_F(STestAscirPerfV1, TestGetAddApiPerf) {
-  AscIrAttDefaultImplV1 default_ir_att_v1;
+  AbsAscIrAttImpl default_ir_att_v1;
   EXPECT_NE(default_ir_att_v1.GetApiPerf(), nullptr);
   AddAscIrAttImpl add_ir_att_v1;
-  EXPECT_EQ(add_ir_att_v1.GetMicroApiPerf(), nullptr);
+  EXPECT_NE(add_ir_att_v1.GetMicroApiPerf(), nullptr);
   EXPECT_NE(add_ir_att_v1.GetAscendCApiPerfTable(), nullptr);
   EXPECT_NE(add_ir_att_v1.GetApiPerf(), nullptr);
 }
