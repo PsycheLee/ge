@@ -17,7 +17,6 @@
 #include "common/omg_util.h"
 #include "common/file_constant_utils.h"
 #include "common/checker.h"
-#include "exec_runtime/execution_runtime.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/load/model_manager/model_manager.h"

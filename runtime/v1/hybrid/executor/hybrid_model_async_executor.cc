@@ -20,10 +20,8 @@
 #include "graph/manager/host_mem_allocator.h"
 #include "graph/manager/mem_manager.h"
 #include "common/profiling_definitions.h"
-#include "exec_runtime/execution_runtime.h"
 #include "common/checker.h"
 #include "common/ge_common/util.h"
-#include "exec_runtime/execution_runtime.h"
 
 namespace ge {
 namespace hybrid {

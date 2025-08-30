@@ -12,7 +12,6 @@
 #include "runtime/mem.h"
 #include "lib_qos_manager.h"
 #include "graph/args_format_desc.h"
-#include "exec_runtime/execution_runtime.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_utils.h"
 
@@ -61,7 +60,7 @@ Status MemcpyAddrAsyncTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def,
 Status MemcpyAddrAsyncTaskInfo::HandleZeroCopy(DavinciModel *const davinci_model, uintptr_t base,
                                                uint64_t logic_addr) {
   // AICPU scheduler cannot access TS memory.
-  if (ExecutionRuntime::IsInHeterogeneousExecutor() && pls_ == ArgsPlacement::kArgsPlacementTs) {
+  if (davinci_model->IsArgsUpdateByDeviceAicpu() && pls_ == ArgsPlacement::kArgsPlacementTs) {
     GE_ASSERT_SUCCESS(davinci_model->DisableZeroCopy(ValueToPtr(logic_addr)));
   } else {
     std::vector<uint64_t> addrs = {logic_addr};

@@ -737,8 +737,14 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithQ(const std::shared_ptr<GeRo
   if (!is_invoked_nn_) {
     model_queue_param.input_align_attrs = params.input_align_attrs;
   }
+  bool dflow_invoked_by_built_in = false;
   (void)AttrUtils::GetBool(root_model_->GetRootGraph(), kAttrNameInvokedByBuiltIn,
-                           model_queue_param.no_need_check_inputs);
+                           dflow_invoked_by_built_in);
+  model_queue_param.need_check_inputs = !dflow_invoked_by_built_in;
+  model_queue_param.need_model_config = true;
+  model_queue_param.mark_dump_step = true;
+  model_queue_param.io_with_tensor_desc = true;
+  model_queue_param.copy_inputs_for_non_zero_copy = true;
   bool is_host = GetContext().GetHostExecFlag();
   bool is_dynamic = false;
   GE_CHK_STATUS_RET_NOLOG(root_model->CheckIsUnknownShape(is_dynamic));

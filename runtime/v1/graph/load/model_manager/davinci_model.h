@@ -234,6 +234,7 @@ class DavinciModel {
   void SetStatusQueue(const QueueAttrs &status_output_queue);
 
   void SetModelUuid(const uint32_t model_uuid);
+  void SetNeedModelConfig(const bool flag);
 
   void SetNeedReportStatus(bool need_report_status);
 
@@ -1711,6 +1712,7 @@ class DavinciModel {
   std::atomic<uint64_t> prof_count_{0UL};
 
   // dynamic sched info
+  bool need_model_config_ {false};
   uint32_t model_uuid_ = 0U;
   uint8_t logLevel_ = DLOG_DEBUG;
   QueueAttrs status_output_queue_{};
