@@ -14,10 +14,6 @@ add_executable(ut_fast_runtime2_test
         "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
          ${RUNTIME2_TEST_SRCS})
 
-target_link_libraries(ut_fast_runtime2_test PRIVATE
-        intf_pub
-        ${AIR_COMMON_LINK_OPTION}
-        )
 target_compile_options(ut_fast_runtime2_test PRIVATE
         ${AIR_COMMON_COMPILE_OPTION}
         -Wno-deprecated-declarations
@@ -42,15 +38,13 @@ target_include_directories(ut_fast_runtime2_test PRIVATE
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/tests/depends/op_stub
-        )
-
-target_include_directories(ut_fast_runtime2_test PRIVATE
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
         ${AIR_CODE_DIR}/tests/framework/macro_utils
         )
 
-set_target_properties(ut_fast_runtime2_test PROPERTIES CXX_STANDARD 17)
 target_link_libraries(ut_fast_runtime2_test PRIVATE
+        intf_pub
+        ${AIR_COMMON_LINK_OPTION}
         metadef_headers
         GTest::gtest
         GTest::gmock

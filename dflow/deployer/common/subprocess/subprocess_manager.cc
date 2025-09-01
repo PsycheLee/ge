@@ -11,6 +11,7 @@
 #include <thread>
 #include <chrono>
 #include <sys/prctl.h>
+#include <signal.h>
 #include "common/debug/ge_log.h"
 #include "common/utils/process_utils.h"
 #include "common/debug/log.h"

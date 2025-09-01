@@ -229,26 +229,17 @@ target_compile_definitions(tf_engine_utest PRIVATE
     google=ascend_private
     $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
 )
-target_compile_options(tf_engine_utest PRIVATE
-    -std=c++11
-)
 
 target_compile_definitions(cpu_engine_utest PRIVATE
     RUN_TEST
     google=ascend_private
     $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
 )
-target_compile_options(cpu_engine_utest PRIVATE
-    -std=c++11
-)
 
 target_compile_definitions(host_engine_utest PRIVATE
     RUN_TEST
     google=ascend_private
     $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
-)
-target_compile_options(host_engine_utest PRIVATE
-    -std=c++11
 )
 
 target_link_options(tf_engine_utest PRIVATE

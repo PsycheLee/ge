@@ -16,7 +16,12 @@ add_library(slog_aicpu_stub SHARED
 )
 
 target_compile_options(slog_aicpu_stub PRIVATE
-    -std=c++11
     -fPIC
 )
-target_link_libraries(slog_aicpu_stub PUBLIC slog_headers)
+
+target_link_libraries(slog_aicpu_stub
+    PRIVATE
+        intf_pub
+    PUBLIC
+        slog_headers
+)

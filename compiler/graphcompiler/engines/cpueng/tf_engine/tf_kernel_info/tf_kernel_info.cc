@@ -9,6 +9,7 @@
 
 #include "tf_kernel_info.h"
 
+#include <mutex>
 #include "config/ops_json_file.h"
 #include "util/constant.h"
 #include "util/log.h"

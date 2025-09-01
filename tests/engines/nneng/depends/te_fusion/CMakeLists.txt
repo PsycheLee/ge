@@ -77,7 +77,7 @@ target_compile_options(te_fusion_stub PRIVATE
 
 target_link_libraries(te_fusion_stub
     PRIVATE
-        intf_pub_cxx17
+        intf_pub
         msprof_headers
         runtime_headers
         metadef_headers

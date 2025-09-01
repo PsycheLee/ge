@@ -57,7 +57,6 @@ set_target_properties(llm_wrapper
 
 target_compile_options(llm_wrapper PRIVATE
         ${AIR_COMMON_COMPILE_OPTION}
-        -std=c++11
         -Xlinker -export-dynamic
 )
 
@@ -137,6 +136,5 @@ set_target_properties(metadef_wrapper
 
 target_compile_options(metadef_wrapper PRIVATE
         ${AIR_COMMON_COMPILE_OPTION}
-        -std=c++11
         -Xlinker -export-dynamic
 )

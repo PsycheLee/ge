@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "deploy/flowrm/flowgw_client.h"
+#include <signal.h>
 #include "mmpa/mmpa_api.h"
 #include "common/utils/rts_api_utils.h"
 #include "common/debug/log.h"

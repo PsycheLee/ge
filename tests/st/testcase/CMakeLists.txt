@@ -142,8 +142,6 @@ target_include_directories(graph_engine_test PRIVATE
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
-set_target_properties(graph_engine_test PROPERTIES CXX_STANDARD 17)
-
 target_link_libraries(graph_engine_test
     intf_pub
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
@@ -187,8 +185,6 @@ target_include_directories(helper_runtime_test PRIVATE
     ${AIR_CODE_DIR}/inc
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
-
-set_target_properties(helper_runtime_test PROPERTIES CXX_STANDARD 17)
 
 target_compile_options(helper_runtime_test PRIVATE
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
@@ -287,8 +283,6 @@ target_include_directories(llm_engine_test PRIVATE
         ${ASCGEN_DIR}/inc
         ${CMAKE_BINARY_DIR}/proto/data_flow_protos
         )
-
-set_target_properties(llm_engine_test PROPERTIES CXX_STANDARD 17)
 
 target_link_libraries(llm_engine_test
         intf_pub

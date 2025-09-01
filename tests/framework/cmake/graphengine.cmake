@@ -292,8 +292,6 @@ set_target_properties(local_engine PROPERTIES
     OUTPUT_NAME ge_local_engine
 )
 
-set_target_properties(local_engine PROPERTIES CXX_STANDARD 11)
-
 # ---- Target : engine plugin----
 #
 add_library(nnengine SHARED
@@ -320,8 +318,6 @@ target_link_libraries(nnengine PUBLIC
     graphengine_inc
     ${AIR_COMMON_LINK_OPTION}
 )
-
-set_target_properties(nnengine PROPERTIES CXX_STANDARD 11)
 
 #   Targe: engine_conf
 add_custom_target(
@@ -415,7 +411,6 @@ target_link_libraries(rt2_registry_static PUBLIC
         ge_metadef_inc
         )
 
-set_target_properties(graphengine PROPERTIES CXX_STANDARD 11)
 add_dependencies(graphengine local_engine nnengine engine_conf_json optimizer_priority_pbtxt)
 
 stub_module(graph metadef_graph)

@@ -11,6 +11,7 @@
 
 #include <regex>
 #include <sys/file.h>
+#include <signal.h>
 #include "common/checker.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/config/configurations.h"

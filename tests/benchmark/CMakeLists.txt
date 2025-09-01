@@ -29,5 +29,4 @@ target_link_libraries(ge_runtime_benchmark PUBLIC
         profiler_stub
         )
 
-set_target_properties(ge_runtime_benchmark PROPERTIES CXX_STANDARD 17)
 target_compile_options(ge_runtime_benchmark PRIVATE ${AIR_COMMON_COMPILE_OPTION})

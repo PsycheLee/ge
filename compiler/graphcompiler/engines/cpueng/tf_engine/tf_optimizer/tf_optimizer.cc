@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "tf_optimizer.h"
+#include <mutex>
 #include "tf_function_builder.h"
 #include "util/tf_util.h"
 #include "tf_kernel_info/tf_kernel_info.h"

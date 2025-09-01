@@ -253,4 +253,4 @@ target_link_libraries(fe_ut PRIVATE
         cann_kb_stub
         easy_graph
         ge_graph_dsl
-        intf_pub_cxx17)
+        intf_pub)

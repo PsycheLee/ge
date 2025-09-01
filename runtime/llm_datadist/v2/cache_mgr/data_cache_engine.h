@@ -11,6 +11,7 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_DATA_CACHE_ENGINE_H_
 
 #include <vector>
+#include <mutex>
 #include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "common/llm_inner_types.h"

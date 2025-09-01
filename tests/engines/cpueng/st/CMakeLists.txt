@@ -221,10 +221,6 @@ target_compile_definitions(tf_engine_stest PRIVATE
     $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
 )
 
-target_compile_options(tf_engine_stest PRIVATE
-    -std=c++11
-)
-
 target_link_options(tf_engine_stest PRIVATE
     -Wl,-rpath,${ASCEND_COMPILER_DIR}
 )
@@ -284,10 +280,6 @@ target_compile_definitions(cpu_engine_stest PRIVATE
     RUN_TEST
     google=ascend_private
     $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
-)
-
-target_compile_options(cpu_engine_stest PRIVATE
-    -std=c++11
 )
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
@@ -356,10 +348,6 @@ target_compile_definitions(host_engine_stest PRIVATE
     RUN_TEST
     google=ascend_private
     $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
-)
-
-target_compile_options(host_engine_stest PRIVATE
-    -std=c++11
 )
 
 target_link_libraries(host_engine_stest PRIVATE

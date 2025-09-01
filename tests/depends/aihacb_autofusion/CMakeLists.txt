@@ -7,7 +7,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-set(CMAKE_CXX_STANDARD 17)
 include(${METADEF_DIR}/graph/ascendc_ir/generator/external_generator.cmake)
 file(GLOB_RECURSE ASC_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "src/*.cc"
@@ -107,7 +106,7 @@ target_include_directories(aihacb_autofusion_stub PRIVATE
         )
 
 target_link_libraries(aihacb_autofusion_stub PRIVATE
-        intf_pub_cxx17
+        intf_pub
         metadef_headers
         mmpa_headers
         json

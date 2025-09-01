@@ -67,7 +67,6 @@ target_include_directories(dvpp_engine PRIVATE
 
 target_compile_options(dvpp_engine PRIVATE
     -Wno-deprecated-declarations
-    -std=c++11
     -fno-common
     -fno-strict-aliasing
     -Werror
