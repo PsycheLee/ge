@@ -12,7 +12,7 @@
 #include "common/fe_error_code.h"
 #include "common/fe_log.h"
 #include "common/fe_type_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/tuning_utils.h"
 #include "graph/utils/tensor_utils.h"

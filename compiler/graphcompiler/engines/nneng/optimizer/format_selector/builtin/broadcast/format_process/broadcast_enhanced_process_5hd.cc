@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "format_selector/builtin/broadcast/format_process/broadcast_enhanced_process_5hd.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 
 namespace fe {
 bool BroadcastEnhancedProcess5HD::CheckAllNonScalarInputs(const FormatProccessArgs &args) {

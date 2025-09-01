@@ -162,6 +162,7 @@ target_include_directories(fe_st PRIVATE
         ${FE_ROOT_PATH}/inc
         ${FE_ROOT_PATH}/optimizer
         ${FE_ROOT_PATH}/utils
+        ${FE_ROOT_PATH}/fusion
         ${FE_ROOT_PATH}/opskernel
 
         #ge_compiler_depends

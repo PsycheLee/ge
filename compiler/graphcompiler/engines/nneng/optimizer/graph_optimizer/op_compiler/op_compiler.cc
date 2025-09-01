@@ -10,14 +10,13 @@
 #include "graph_optimizer/op_compiler/op_compiler.h"
 #include <utility>
 #include <vector>
-#include "adapter/common/op_store_adapter_manager.h"
 #include "common/configuration.h"
 #include "common/fe_context_utils.h"
 #include "common/fe_inner_attr_define.h"
 #include "common/fe_type_utils.h"
 #include "common/ffts_plus_type.h"
 #include "common/math_util.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/util/op_info_util.h"
 #include "common/scope_allocator.h"
 #include "framework/common/types.h"
@@ -29,10 +28,11 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "platform/platform_info.h"
-#include "graph_optimizer/spacesize_calculator/tensor_compute_util.h"
-#include "graph_optimizer/weight_compress_flag/weight_compress_utils.h"
+#include "param_calculate/tensor_compute_util.h"
+#include "common/weight_compress_utils.h"
 #include "common/sgt_slice_type.h"
 #include "common/graph/fe_graph_utils.h"
+#include "graph_optimizer/op_compiler/op_format_tune.h"
 
 namespace fe {
 namespace {
@@ -670,7 +670,7 @@ Status OpCompiler::UpdateNodeCompileParams(const ge::NodePtr &node, const OpKern
       std::map<std::string, std::string> config_map;
       config_map.emplace(EM_OP_TYPE, kCannKbImplType);
       std::string kb_result_str;
-      if (!FeGraphUtils::GetTuneKnowledgeResult(node, op_unique_keys, config_map, kb_result_str)) {
+      if (!OpCompilerFormatTune::GetTuneKnowledgeResult(node, op_unique_keys, config_map, kb_result_str)) {
         REPORT_FE_ERROR("Failed to retrieve tuning knowledge for op [%s, %s].",
                         node->GetName().c_str(), node->GetType().c_str());
         return FAILED;
@@ -1763,6 +1763,36 @@ Status OpCompiler::ReCompileOpAfterLxFusion(ge::ComputeGraph &graph, CompileInfo
     REPORT_FE_ERROR("[SubGraphOpt][Compile][Lx] Failed to parse json for graph [%s] after lx-fusion.",
                     graph.GetName().c_str());
     return ret;
+  }
+  return SUCCESS;
+}
+
+Status OpCompiler::GenerateFormatTuneResult(ge::ComputeGraph& graph, LxFusionOptimizeResult& buffer_ret,
+                                            bool &need_re_compile) const {
+  std::string aoe_type = "";
+  bool need_re_precompile = false;
+  (void)FeGraphUtils::GetAoeTypeFromRootGraph(graph, aoe_type);
+  if (aoe_type != "op_format") {
+    OpCompilerFormatTunePtr op_compiler_format_tune_ptr = nullptr;
+    FE_MAKE_SHARED(op_compiler_format_tune_ptr = std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME),
+                   return fe::OP_COMPILER_MAKE_SHARED_FAILED);
+    FE_CHECK_NOTNULL(op_compiler_format_tune_ptr);
+    if (op_compiler_format_tune_ptr->UpdateTuneFormatByCannKbResult(graph, need_re_precompile) != SUCCESS) {
+      return FAILED;
+    }
+  }
+  if (buffer_ret != LxFusionOptimizeResult::NO_FUSION_STRATEGY) {
+    (void) ge::AttrUtils::SetBool(graph, NEED_RE_PRECOMPILE, true);
+    ge::GraphUtils::DumpGEGraph(graph.shared_from_this(), "AfterBufferFusion");
+    ge::GraphUtils::DumpGEGraphToOnnx(graph, "AfterBufferFusion");
+  } else if (buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY && need_re_compile) {
+    buffer_ret = LxFusionOptimizeResult::C_OPTIMIZE_STRATEGY;
+    ge::GraphUtils::DumpGEGraph(graph.shared_from_this(), "AfterOptimizeConcat");
+    ge::GraphUtils::DumpGEGraphToOnnx(graph, "AfterOptimizeConcat");
+  } else if (buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY && need_re_precompile) {
+    buffer_ret = LxFusionOptimizeResult::FORMAT_TUNE_STRATEGY;
+    ge::GraphUtils::DumpGEGraph(graph.shared_from_this(), "AfterFormatTune");
+    ge::GraphUtils::DumpGEGraphToOnnx(graph, "AfterFormatTune");
   }
   return SUCCESS;
 }

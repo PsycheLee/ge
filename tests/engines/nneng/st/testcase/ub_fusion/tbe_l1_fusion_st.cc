@@ -19,7 +19,7 @@
 #include "common/graph_comm.h"
 #include "pass_manager.h"
 #include "common/configuration.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/scope_allocator.h"
 #include "graph/compute_graph.h"
 #include "graph/debug/ge_attr_define.h"

@@ -51,8 +51,12 @@ class UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER : public testing::Test {
     fusion_priority_mgr_ptr_ = std::make_shared<FusionPriorityManager>(
         "engineName", nullptr);
 
+    tbe_adapter_ptr_ = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
+    tbe_adapter_ptr_->Initialize(std::map<std::string, std::string>());
+    tbe_adapter_ptr_->support_parallel_compile = false;
+
     sub_graph_optimizer_ptr_ =
-        std::make_shared<BufferFusion>(graph_comm_ptr_, fusion_priority_mgr_ptr_, op_compiler_ptr_);
+        std::make_shared<BufferFusion>(graph_comm_ptr_, fusion_priority_mgr_ptr_, tbe_adapter_ptr_);
   }
 
   virtual void TearDown() {
@@ -62,7 +66,7 @@ class UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER : public testing::Test {
   std::shared_ptr<GraphComm> graph_comm_ptr_;
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr_;
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr_;
-  OpCompilerPtr op_compiler_ptr_;
+  TbeOpStoreAdapterPtr tbe_adapter_ptr_;
 };
 
 te::OpBuildResCode TeFusionFusionCheckStub1(std::vector<Node*> teGraphNode, OpDescPtr op_desc_ptr, const std::vector<ge::NodePtr>
@@ -469,13 +473,9 @@ void BuildGraph_07(ge::ComputeGraphPtr &graph) {
 }
 
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, singel_reduce_fusion_01) {
-  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
-  tbe_adapter_ptr->Initialize(std::map<std::string, std::string>());
-  tbe_adapter_ptr->support_parallel_compile = false;
-  tbe_adapter_ptr->TeFusion = TeFusionFusionCheckStub1;
-  tbe_adapter_ptr->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
-  tbe_adapter_ptr->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
-  op_compiler_ptr_ = make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, nullptr);
+  tbe_adapter_ptr_->TeFusion = TeFusionFusionCheckStub1;
+  tbe_adapter_ptr_->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
+  tbe_adapter_ptr_->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
   fusion_nodes_num = 0;
   last_fusion_nodes_num = 0;
   string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
@@ -494,7 +494,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, singel_reduce_fusion_01) {
   cycle_detector->Initialize(*graph);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) SingleReduceFusionPass1(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
-      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, tbe_adapter_ptr_);
   test_pass->Run(*graph);
   sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
 
@@ -507,13 +507,9 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, singel_reduce_fusion_01) {
 }
 
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, singel_norm_fusion_01) {
-  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
-  tbe_adapter_ptr->Initialize(std::map<std::string, std::string>());
-  tbe_adapter_ptr->support_parallel_compile = false;
-  tbe_adapter_ptr->TeFusion = TeFusionFusionCheckStub1;
-  tbe_adapter_ptr->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
-  tbe_adapter_ptr->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
-  op_compiler_ptr_ = make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, nullptr);
+  tbe_adapter_ptr_->TeFusion = TeFusionFusionCheckStub1;
+  tbe_adapter_ptr_->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
+  tbe_adapter_ptr_->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
   fusion_nodes_num = 0;
   last_fusion_nodes_num = 0;
   string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
@@ -532,7 +528,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, singel_norm_fusion_01) {
   cycle_detector->Initialize(*graph);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) SingleNormFusionPass1(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
-      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, tbe_adapter_ptr_);
   test_pass->Run(*graph);
   sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
 
@@ -546,13 +542,9 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, singel_norm_fusion_01) {
 }
 
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_fusion_01) {
-  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
-  tbe_adapter_ptr->Initialize(std::map<std::string, std::string>());
-  tbe_adapter_ptr->support_parallel_compile = false;
-  tbe_adapter_ptr->TeFusion = TeFusionFusionCheckStub1;
-  tbe_adapter_ptr->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
-  tbe_adapter_ptr->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
-  op_compiler_ptr_ = make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, nullptr);
+  tbe_adapter_ptr_->TeFusion = TeFusionFusionCheckStub1;
+  tbe_adapter_ptr_->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
+  tbe_adapter_ptr_->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
   fusion_nodes_num = 0;
   last_fusion_nodes_num = 0;
   string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
@@ -571,7 +563,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_fusion_01) {
   cycle_detector->Initialize(*graph);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) MultipleReduceFusionPass1(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
-      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, tbe_adapter_ptr_);
   test_pass->Run(*graph);
   sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
 
@@ -584,13 +576,6 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_fusion_01) {
 }
 
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_norm_fusion_02) {
-  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
-  tbe_adapter_ptr->Initialize(std::map<std::string, std::string>());
-  tbe_adapter_ptr->support_parallel_compile = false;
-  tbe_adapter_ptr->TeFusion = TeFusionFusionCheckStub1;
-  tbe_adapter_ptr->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
-  tbe_adapter_ptr->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
-  op_compiler_ptr_ = make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, nullptr);
   fusion_nodes_num = 0;
   last_fusion_nodes_num = 0;
   string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
@@ -609,7 +594,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_norm_fusion_02) {
   cycle_detector->Initialize(*graph);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) MultipleNormFusionPass2(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
-      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, tbe_adapter_ptr_);
   test_pass->Run(*graph);
   sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
 
@@ -622,13 +607,9 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_norm_fusion_02) {
 }
 
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_fusion_03) {
-  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
-  tbe_adapter_ptr->Initialize(std::map<std::string, std::string>());
-  tbe_adapter_ptr->support_parallel_compile = false;
-  tbe_adapter_ptr->TeFusion = TeFusionFusionCheckStub2;
-  tbe_adapter_ptr->WaitAllFinished = WaitAllFinishedFusionCheckdStub2;
-  tbe_adapter_ptr->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
-  op_compiler_ptr_ = make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, nullptr);
+  tbe_adapter_ptr_->TeFusion = TeFusionFusionCheckStub2;
+  tbe_adapter_ptr_->WaitAllFinished = WaitAllFinishedFusionCheckdStub2;
+  tbe_adapter_ptr_->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
   fusion_nodes_num = 0;
   last_fusion_nodes_num = 0;
   string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
@@ -653,7 +634,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_fusion_03) {
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec = SortedBufferAutoFusionFun();
   fusion_priority_mgr_ptr->sorted_buffer_fusion_map_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_buffer_fusion_vec;
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr = 
-    std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, op_compiler_ptr_);
+    std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, tbe_adapter_ptr_);
   sub_graph_optimizer_ptr->cycle_detector_ = cycle_detector;
   BufferFusionPassType type = BUILT_IN_AI_CORE_BUFFER_FUSION_PASS;
   Status status = sub_graph_optimizer_ptr->RunRegisterBufferFusionPass(*graph, type);
@@ -669,13 +650,9 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_fusion_03) {
 }
 
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusion_01) {
-  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
-  tbe_adapter_ptr->Initialize(std::map<std::string, std::string>());
-  tbe_adapter_ptr->support_parallel_compile = false;
-  tbe_adapter_ptr->TeFusion = TeFusionFusionCheckStub1;
-  tbe_adapter_ptr->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
-  tbe_adapter_ptr->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
-  op_compiler_ptr_ = make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, nullptr);
+  tbe_adapter_ptr_->TeFusion = TeFusionFusionCheckStub1;
+  tbe_adapter_ptr_->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
+  tbe_adapter_ptr_->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
   fusion_nodes_num = 0;
   last_fusion_nodes_num = 0;
   string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
@@ -694,7 +671,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusi
   cycle_detector->Initialize(*graph);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) MultipleReduceAndDataaccessFusionPass1(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
-      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, tbe_adapter_ptr_);
   test_pass->Run(*graph);
   sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
 
@@ -707,13 +684,9 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusi
 }
 
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusion_02) {
-  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
-  tbe_adapter_ptr->Initialize(std::map<std::string, std::string>());
-  tbe_adapter_ptr->support_parallel_compile = false;
-  tbe_adapter_ptr->TeFusion = TeFusionFusionCheckStub1;
-  tbe_adapter_ptr->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
-  tbe_adapter_ptr->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
-  op_compiler_ptr_ = make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, nullptr);
+  tbe_adapter_ptr_->TeFusion = TeFusionFusionCheckStub1;
+  tbe_adapter_ptr_->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
+  tbe_adapter_ptr_->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
   fusion_nodes_num = 0;
   last_fusion_nodes_num = 0;
   string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
@@ -732,7 +705,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusi
   cycle_detector->Initialize(*graph);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) MultipleReduceAndDataaccessFusionPass1(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
-      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, tbe_adapter_ptr_);
   test_pass->Run(*graph);
   sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
 
@@ -745,13 +718,9 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusi
 }
 
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusion_03) {
-  TbeOpStoreAdapterPtr tbe_adapter_ptr = std::dynamic_pointer_cast<TbeOpStoreAdapter>(OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE));
-  tbe_adapter_ptr->Initialize(std::map<std::string, std::string>());
-  tbe_adapter_ptr->support_parallel_compile = false;
-  tbe_adapter_ptr->TeFusion = TeFusionFusionCheckStub1;
-  tbe_adapter_ptr->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
-  tbe_adapter_ptr->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
-  op_compiler_ptr_ = make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, nullptr);
+  tbe_adapter_ptr_->TeFusion = TeFusionFusionCheckStub1;
+  tbe_adapter_ptr_->WaitAllFinished = WaitAllFinishedFusionCheckdStub1;
+  tbe_adapter_ptr_->GetOpInfo = get_tbe_opinfo_fusion_check_stub_succ;
   fusion_nodes_num = 0;
   last_fusion_nodes_num = 0;
   string path = GetCodeDir() + "/tests/engines/nneng/config/data/platform_config";
@@ -770,7 +739,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusi
   cycle_detector->Initialize(*graph);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) MultipleReduceAndDataaccessFusionPass1(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
-      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, tbe_adapter_ptr_);
   test_pass->Run(*graph);
   sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
 
@@ -785,13 +754,13 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusi
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, get_fusion_nodes_map) {
   ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
   BuildGraph_07(graph);
-  
+
   std::shared_ptr<FusionCycleDetector> cycle_detector;
   FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(),);
   cycle_detector->Initialize(*graph);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) MultipleReduceAndDataaccessFusionPass1(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
-      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, tbe_adapter_ptr_);
   
   vector<int64_t> dim_weight = {1, 3, 3, 3};
   GeShape shape_weight(dim_weight);
@@ -810,6 +779,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, get_fusion_nodes_map) {
 TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusion_04) {
   ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
   BuildGraph_05(graph);
+
   for (auto &node : graph->GetDirectNode()) {
     if (node->GetName() == "relu1") {
       (void)AttrUtils::SetStr(node->GetOpDesc(), "_user_stream_label", "usr1");
@@ -829,7 +799,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_and_dataaccess_fusi
   cycle_detector->Initialize(*graph);
   auto create_fn = []() -> BufferFusionPassBase * { return new (std::nothrow) MultipleReduceAndDataaccessFusionPass1(); };
   AutoBufferFusionPassRunner *test_pass = new (std::nothrow)
-      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, op_compiler_ptr_);
+      AutoBufferFusionPassRunner("test_pass", create_fn, cycle_detector, tbe_adapter_ptr_);
   test_pass->Run(*graph);
   sub_graph_optimizer_ptr_->BuildFusionGraph(*graph);
 }

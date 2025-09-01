@@ -15,19 +15,19 @@
 #include "graph/ge_local_context.h"
 #include "graph/utils/type_utils_inner.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
+#include "cann_kb_api.h"
 
 namespace {
 constexpr const char* kCannKbOpFormatType = "format_type";
+constexpr const char* kCannKbKnowledge = "knowledge";
 }
 namespace fe {
-OpCompilerFormatTune::OpCompilerFormatTune(const std::string &engine_name,
-                                           FEOpsKernelInfoStorePtr ops_kernel_info_store_ptr)
-    : engine_name_(engine_name),
-      ops_kernel_info_store_ptr_(ops_kernel_info_store_ptr) {}
+OpCompilerFormatTune::OpCompilerFormatTune(const std::string &engine_name)
+    : engine_name_(engine_name) {}
 
 OpCompilerFormatTune::~OpCompilerFormatTune() {}
 
-Status OpCompilerFormatTune::SetTuneFormatReq(ge::ComputeGraph& graph) {
+Status OpCompilerFormatTune::SetTuneFormatReq(ge::ComputeGraph& graph, const FEOpsKernelInfoStorePtr &ops_kernel_info_store_ptr) {
   std::string aoe_type;
   if (FeGraphUtils::GetAoeTypeFromRootGraph(graph, aoe_type) != SUCCESS) {
     return FAILED;
@@ -52,7 +52,7 @@ Status OpCompilerFormatTune::SetTuneFormatReq(ge::ComputeGraph& graph) {
     if (!IsNeedTuneFormat(node, op_kernel_info_ptr, input_tuneformat_index_vec, output_tuneformat_index_vec)) {
       continue;
     }
-    if (GetFormatSolutionSpace(node, op_kernel_info_ptr, input_tuneformat_index_vec,
+    if (GetFormatSolutionSpace(node, op_kernel_info_ptr, ops_kernel_info_store_ptr, input_tuneformat_index_vec,
                                output_tuneformat_index_vec) != SUCCESS) {
       continue;
     }
@@ -269,13 +269,14 @@ void OpCompilerFormatTune::GetMatchedIndexVec(std::map<std::string, std::vector<
 }
 
 Status OpCompilerFormatTune::GetFormatSolutionSpace(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
+                                                    const FEOpsKernelInfoStorePtr &ops_kernel_info_store_ptr,
                                                     std::vector<int64_t> &input_tuneformat_index_vec,
                                                     std::vector<int64_t> &output_tuneformat_index_vec) {
   auto op_desc_ptr = node->GetOpDesc();
   int64_t op_impl_type = static_cast<int64_t>(EN_RESERVED);
   (void)ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, op_impl_type);
   OpImplType impl_type = static_cast<OpImplType>(op_impl_type);
-  const auto sub_ops_store_ptr = ops_kernel_info_store_ptr_->GetSubOpsStore(impl_type);
+  const auto sub_ops_store_ptr = ops_kernel_info_store_ptr->GetSubOpsStore(impl_type);
   FE_CHECK(sub_ops_store_ptr == nullptr,
            FE_LOGW("sub op store [%s] not found.", GetImplTypeString(impl_type).c_str()),
            return FAILED);
@@ -327,7 +328,7 @@ Status OpCompilerFormatTune::GetFormatTuneKnowledge(ge::NodePtr &node, nlohmann:
   std::map<std::string, std::string> config_map;
   config_map.emplace(EM_OP_TYPE, kCannKbOpFormatType);
   std::string kb_result_str;
-  if (!FeGraphUtils::GetTuneKnowledgeResult(node, op_unique_keys, config_map, kb_result_str)) {
+  if (!GetTuneKnowledgeResult(node, op_unique_keys, config_map, kb_result_str)) {
     FE_LOGD("Op[name=%s, type=%s]: Failed to get tune knowledge.",
             node->GetName().c_str(), node->GetType().c_str());
     return FAILED;
@@ -721,5 +722,36 @@ Status OpCompilerFormatTune::UpdateTuneFormatByNodeAttr(ge::ComputeGraph &graph)
   FE_LOGD("[SubGraphOpt][FormatTune][ReturnGraph] Returning to the original graph [%s].",
           graph.GetName().c_str());
   return SUCCESS;
+}
+
+bool OpCompilerFormatTune::GetTuneKnowledgeResult(const ge::NodePtr &node,
+                                                  const std::vector<std::string> &op_unique_keys,
+                                                  const std::map<std::string, std::string> &search_config,
+                                                  std::string &kb_result_str) {
+  bool kb_hit = false;
+  for (const auto &op_unique_key : op_unique_keys) {
+    std::vector<std::map<std::string, std::string>> result;
+    CannKb::CANN_KB_STATUS cann_kb_status = CannKb::CannKbSearch(op_unique_key, search_config, result);
+    if (cann_kb_status != CannKb::CANN_KB_STATUS::CANN_KB_SUCC) {
+      // kb_hit log can not be deleted, other components are already in use.
+      FE_LOGD("[op_kb_hit][%s][%d][%s]", node->GetName().c_str(), kb_hit, node->GetType().c_str());
+      return false;
+    }
+    if (result.empty()) {
+      continue;
+    }
+    auto iter = result.at(0).find(kCannKbKnowledge);
+    if (iter == result.at(0).end()) {
+      FE_LOGD("The cann kb result does not contain[%s].", kCannKbKnowledge);
+      break;
+    }
+    kb_result_str = iter->second;
+  }
+  if (!kb_result_str.empty()) {
+    kb_hit = true;
+  }
+  // kb_hit log can not be deleted, other components are already in use.
+  FE_LOGD("[op_kb_hit][%s][%d][%s]", node->GetName().c_str(), kb_hit, node->GetType().c_str());
+  return true;
 }
 }

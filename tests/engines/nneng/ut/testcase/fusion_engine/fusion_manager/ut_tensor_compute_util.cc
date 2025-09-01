@@ -18,7 +18,7 @@
 
 #define protected public
 #define private public
-#include "graph_optimizer/spacesize_calculator/tensor_compute_util.h"
+#include "param_calculate/tensor_compute_util.h"
 #undef private
 #undef protected
 

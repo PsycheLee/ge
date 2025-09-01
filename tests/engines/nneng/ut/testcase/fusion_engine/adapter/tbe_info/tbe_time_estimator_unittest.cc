@@ -323,8 +323,7 @@ TEST_F(UTestTbeTimeEstimator, test_case_06) {
   options["ge.virtual_type"] = "1";
   options[ge::AICORE_NUM] = "100";
 
-  OpKernelInfoPtr op_kernel_info_ptr = nullptr;
-  fe_ops_kernel_info_store_ptr_->GetHighPrioOpKernelInfoPtr(fe::RELU, op_kernel_info_ptr);
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr(fe::RELU);
   uint64_t exec_time = 0;
   ExecutionTimeEstimator::GetExecTime(tbe_info_assembler_ptr_->all_plat_info_.platform_info, *relu,
                                       op_kernel_info_ptr, exec_time);
@@ -347,8 +346,7 @@ TEST_F(UTestTbeTimeEstimator, test_case_07) {
   options["ge.virtual_type"] = "1";
   options[ge::AICORE_NUM] = "100";
 
-  OpKernelInfoPtr op_kernel_info_ptr = nullptr;
-  fe_ops_kernel_info_store_ptr_->GetHighPrioOpKernelInfoPtr(fe::RELU, op_kernel_info_ptr);
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr(fe::RELU);
   uint64_t exec_time = 0;
   ExecutionTimeEstimator::GetExecTime(tbe_info_assembler_ptr_->all_plat_info_.platform_info, *relu,
                                       op_kernel_info_ptr, exec_time);
@@ -370,8 +368,7 @@ TEST_F(UTestTbeTimeEstimator, test_case_07_1) {
   options["ge.virtual_type"] = "1";
   options[ge::AICORE_NUM] = "100";
 
-  OpKernelInfoPtr op_kernel_info_ptr = nullptr;
-  fe_ops_kernel_info_store_ptr_->GetHighPrioOpKernelInfoPtr(fe::RELU, op_kernel_info_ptr);
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr(fe::RELU);
   uint64_t exec_time = 0;
   ExecutionTimeEstimator::GetExecTime(tbe_info_assembler_ptr_->all_plat_info_.platform_info, *relu,
                                       op_kernel_info_ptr, exec_time);
@@ -394,8 +391,7 @@ TEST_F(UTestTbeTimeEstimator, test_case_08) {
   options["ge.virtual_type"] = "1";
   options[ge::AICORE_NUM] = "100";
 
-  OpKernelInfoPtr op_kernel_info_ptr = nullptr;
-  fe_ops_kernel_info_store_ptr_->GetHighPrioOpKernelInfoPtr(fe::RELU, op_kernel_info_ptr);
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr(fe::RELU);
   uint64_t exec_time = 0;
   ExecutionTimeEstimator::GetExecTime(tbe_info_assembler_ptr_->all_plat_info_.platform_info, *relu,
                                       op_kernel_info_ptr, exec_time);
@@ -418,8 +414,7 @@ TEST_F(UTestTbeTimeEstimator, test_case_09) {
   options["ge.virtual_type"] = "1";
   options[ge::AICORE_NUM] = "100";
 
-  OpKernelInfoPtr op_kernel_info_ptr = nullptr;
-  fe_ops_kernel_info_store_ptr_->GetHighPrioOpKernelInfoPtr(fe::RELU, op_kernel_info_ptr);
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr(fe::RELU);
   uint64_t exec_time = 0;
   ExecutionTimeEstimator::GetExecTime(tbe_info_assembler_ptr_->all_plat_info_.platform_info, *relu,
                                       op_kernel_info_ptr, exec_time);

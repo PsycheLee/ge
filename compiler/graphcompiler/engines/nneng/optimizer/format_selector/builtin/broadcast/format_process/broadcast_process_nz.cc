@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "format_selector/builtin/broadcast/format_process/broadcast_process_nz.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/aicore_util_constants.h"
 
 namespace fe {

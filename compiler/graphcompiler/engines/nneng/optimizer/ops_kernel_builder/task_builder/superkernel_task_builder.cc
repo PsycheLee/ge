@@ -10,7 +10,7 @@
 #include "ops_kernel_builder/task_builder/superkernel_task_builder.h"
 #include "common/fe_log.h"
 #include "common/scope_allocator.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/fe_gentask_utils.h"
 #include "common/platform_utils.h"
 #include "common/ge_common/debug/ge_log.h"

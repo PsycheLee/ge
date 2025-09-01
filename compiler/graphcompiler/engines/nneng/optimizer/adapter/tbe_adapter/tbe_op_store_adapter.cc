@@ -16,6 +16,7 @@
 #include "common/configuration.h"
 #include "common/platform_utils.h"
 #include "common/fe_inner_attr_define.h"
+#include "common/range_format_transfer/transfer_range_according_to_format.h"
 #include "common/unknown_shape_util.h"
 #include "common/scope_allocator.h"
 #include "common/fe_error_code.h"

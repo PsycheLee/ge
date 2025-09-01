@@ -11,7 +11,7 @@
 #include <string>
 #include "common/fe_log.h"
 #include "common/configuration.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/math_util.h"
 #include "common/aicore_util_types.h"
 #include "common/aicore_util_attr_define.h"

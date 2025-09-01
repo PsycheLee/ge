@@ -30,10 +30,10 @@ const bool &is_input;
 
 class OpCompilerFormatTune {
  public:
-  explicit OpCompilerFormatTune(const std::string& engine_name, FEOpsKernelInfoStorePtr ops_kernel_info_store_ptr);
+  explicit OpCompilerFormatTune(const std::string& engine_name);
   ~OpCompilerFormatTune();
 
-  Status SetTuneFormatReq(ge::ComputeGraph& graph);
+  Status SetTuneFormatReq(ge::ComputeGraph& graph, const FEOpsKernelInfoStorePtr &ops_kernel_info_store_ptr);
 
   bool IsNeedTuneFormat(const ge::NodePtr &node,
                         const OpKernelInfoPtr &op_kernel_info_ptr,
@@ -45,6 +45,7 @@ class OpCompilerFormatTune {
                           const ge::OpDescPtr &op_desc_ptr);
 
   Status GetFormatSolutionSpace(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
+                                const FEOpsKernelInfoStorePtr &ops_kernel_info_store_ptr,
                                 std::vector<int64_t> &input_tuneformat_index_vec,
                                 std::vector<int64_t> &output_tuneformat_index_vec);
 
@@ -85,6 +86,10 @@ class OpCompilerFormatTune {
                           ge::ComputeGraphPtr &graph_ptr);
 
   Status UpdateTuneFormatByNodeAttr(ge::ComputeGraph &graph);
+  
+  static bool GetTuneKnowledgeResult(const ge::NodePtr &node, const std::vector<std::string> &op_unique_keys,
+                                     const std::map<std::string, std::string> &search_config,
+                                     std::string &kb_result_str);
  private:
   bool IsFftsPlusThreadReuseOp(const ge::NodePtr &node) const;
   bool HasTuneFormatSwitch(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr,
@@ -92,7 +97,6 @@ class OpCompilerFormatTune {
 
   std::string engine_name_;
   std::vector<int32_t> matched_format_index_vec;
-  FEOpsKernelInfoStorePtr ops_kernel_info_store_ptr_;
 };
 using OpCompilerFormatTunePtr = std::shared_ptr<OpCompilerFormatTune>;
 }

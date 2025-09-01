@@ -95,11 +95,17 @@ Status OpCompilerBaseline::RunCompileProcess(ge::ComputeGraph &graph) {
   LxFusionOptimizeResult buffer_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
 
   FE_CHECK_NOTNULL(lx_fusion_optimizer_ptr_);
-  ret = lx_fusion_optimizer_ptr_->LxFusionOptimize(graph, buffer_ret);
+  bool need_re_compile = false;
+  ret = lx_fusion_optimizer_ptr_->LxFusionOptimize(graph, buffer_ret, need_re_compile);
   /* Call Lxfusion to optimize the graph. */
   if (ret != SUCCESS) {
     REPORT_FE_ERROR("[SubGraphOpt][Compile][Normal] BufferFusionProcess failed for graph %s result %u.",
                     graph.GetName().c_str(), ret);
+    return FAILED;
+  }
+  if (GenerateFormatTuneResult(graph, buffer_ret, need_re_compile) != SUCCESS) {
+    REPORT_FE_ERROR("[SubGraphOpt][FormatTune] Failed to update tuneFormat by cannkb result for graph %s.",
+                    graph.GetName().c_str());
     return FAILED;
   }
   FE_LOGD("Finish optimizing the graph by lxfusion, graph %s.", graph.GetName().c_str());

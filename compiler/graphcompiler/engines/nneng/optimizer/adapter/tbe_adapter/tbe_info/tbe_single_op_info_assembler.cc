@@ -12,7 +12,7 @@
 #include "common/fe_log.h"
 #include "common/fe_type_utils.h"
 #include "common/math_util.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/string_utils.h"
 #include "ge/ge_api_types.h"
 #include "graph/debug/ge_attr_define.h"

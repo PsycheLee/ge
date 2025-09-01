@@ -24,10 +24,6 @@ file(GLOB FE_SRC_CPP_1 RELATIVE ${CMAKE_CURRENT_LIST_DIR}
         "adapter/tbe_adapter/tbe_info/*.cc"
         "adapter/tbe_adapter/tbe_info/estimator/*.cc"
         "common/*.cc"
-        "common/format/*.cc"
-        "common/fusion_statistic/*.cc"
-        "common/graph/*.cc"
-        "common/util/*.cc"
         "format_selector/*.cc"
         "format_selector/builtin/*.cc"
         "format_selector/builtin/broadcast/*.cc"
@@ -39,26 +35,11 @@ file(GLOB FE_SRC_CPP_1 RELATIVE ${CMAKE_CURRENT_LIST_DIR}
         "format_selector/manager/*.cc"
         "format_selector/op_customize/*.cc"
         "format_selector/op_kernel/*.cc"
-        "fusion_config_manager/*.cc"
         "fusion_manager/*.cc"
-        "fusion_rule_manager/*.cc"
-        "fusion_rule_manager/fusion_rule_data/*.cc"
-        "fusion_rule_manager/fusion_rule_parser/*.cc"
         "graph_optimizer/*.cc"
         "graph_optimizer/json_parser/*.cc"
         "graph_optimizer/dsa_optimizer/*.cc"
-        "graph_optimizer/fusion_common/*.cc"
-        "graph_optimizer/graph_fusion/*.cc"
-        "graph_optimizer/graph_fusion/fusion_pass_manager/*.cc"
-        "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/*.cc"
-        "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/*.cc"
-        "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/checker/*.cc"
-        "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/common/*.cc"
-        "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/*.cc"
-        "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/bias_optimize_quant_rollback/*.cc"
-        "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/quant_pass/requant_fusion_pass/*.cc"
         "graph_optimizer/heavy_format_propagation/*.cc"
-        "graph_optimizer/node_optimizer/*.cc"
         "graph_optimizer/op_axis_update/*.cc"
         "graph_optimizer/op_compiler/*.cc"
         "graph_optimizer/op_judge/*.cc"
@@ -73,28 +54,16 @@ file(GLOB FE_SRC_CPP_1 RELATIVE ${CMAKE_CURRENT_LIST_DIR}
         "graph_optimizer/op_judge/format_and_dtype/update_desc/subgraph/*.cc"
         "graph_optimizer/op_judge/imply_type/*.cc"
         "graph_optimizer/op_setter/*.cc"
-        "graph_optimizer/range_format_transfer/*.cc"
         "graph_optimizer/shape_format_transfer/*.cc"
         "graph_optimizer/shape_format_transfer/trans_node_implementation/*.cc"
         "graph_optimizer/shape_format_transfer/trans_node_manager/*.cc"
         "graph_optimizer/shape_format_transfer/trans_node_manager/trans_node_insertion/*.cc"
         "graph_optimizer/shape_format_transfer/trans_node_manager/trans_node_merging/*.cc"
         "graph_optimizer/spacesize_calculator/*.cc"
-        "graph_optimizer/stream_graph_optimizer/*.cc"
-        "graph_optimizer/stream_graph_optimizer/l2_optimizer/*.cc"
-        "graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_fusion_allocation/*.cc"
-        "graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_fusion_comm/*.cc"
-        "graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_fusion_handler/*.cc"
-        "graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_fusion_parser/*.cc"
-        "graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_fusion_rtl2ctrl/*.cc"
-        "graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_net_fusion/*.cc"
         "graph_optimizer/weight_compress_flag/*.cc"
         "graph_optimizer/weight_prefetch/*.cc"
-        "graph_optimizer/ub_fusion/*.cc"
-        "graph_optimizer/ub_fusion/fusion_graph_merge/*.cc"
         "graph_optimizer/dynamic_shape_optimizer/fuzzy_compiler/*.cc"
         "graph_optimizer/dynamic_shape_optimizer/model_binary_compiler/*.cc"
-        "graph_optimizer/lx_fusion_optimizer/*.cc"
         "itf_handler/*.cc"
         "ops_kernel_store/*.cc"
         "ops_kernel_builder/*.cc"
@@ -115,6 +84,8 @@ add_dependencies(fe fe_proto)
 target_include_directories(fe PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
         ${NN_ENG_DIR}/inc/
+        ${NN_ENG_DIR}/utils/
+        ${NN_ENG_DIR}/fusion/
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/inc/external
@@ -162,6 +133,7 @@ target_link_libraries(fe PRIVATE
         compress
         error_manager
         aicore_utils
+        fusion_pass
         opskernel
         static_mmpa
         -O2
@@ -177,7 +149,6 @@ add_custom_target(
 add_custom_command(
         OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/fe.ini
         COMMAND cp ${CMAKE_CURRENT_LIST_DIR}/fe_config/fe.ini ${CMAKE_CURRENT_BINARY_DIR}/
-        COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/libfusion_pass.so
 )
 
 install(TARGETS fe OPTIONAL
@@ -187,6 +158,5 @@ install(TARGETS fe OPTIONAL
 
 install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/fe.ini
-        ${CMAKE_CURRENT_BINARY_DIR}/libfusion_pass.so
         DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL
 )

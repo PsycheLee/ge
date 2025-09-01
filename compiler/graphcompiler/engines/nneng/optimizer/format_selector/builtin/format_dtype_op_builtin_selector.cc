@@ -19,7 +19,7 @@
 #include "common/fe_type_utils.h"
 #include "common/fe_utils.h"
 #include "common/format/axis_name_util.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/util/json_util.h"
 #include "platform/platform_info.h"
 #include "graph/detail/attributes_holder.h"

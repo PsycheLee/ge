@@ -33,7 +33,7 @@
 #include "common/config_parser/op_cust_dtypes_config_parser.h"
 #include "common/platform_utils.h"
 #include "common/configuration.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 using namespace std;
 using namespace ge;
 using namespace fe;

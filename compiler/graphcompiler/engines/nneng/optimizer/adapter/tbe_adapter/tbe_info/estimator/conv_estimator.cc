@@ -9,7 +9,7 @@
 
 #include "adapter/tbe_adapter/tbe_info/estimator/conv_estimator.h"
 #include "adapter/tbe_adapter/tbe_info/estimator/vector_estimator.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/format/axis_util.h"
 
 namespace fe {

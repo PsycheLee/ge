@@ -10,7 +10,7 @@
 #ifndef FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_OP_JUDGE_FORMAT_AND_DTYPE_STRATEGY_OP_FORMAT_DTYPE_STRATEGY_MANAGER_H_
 #define FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_OP_JUDGE_FORMAT_AND_DTYPE_STRATEGY_OP_FORMAT_DTYPE_STRATEGY_MANAGER_H_
 
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/fe_context_utils.h"
 #include "graph_optimizer/op_judge/format_and_dtype/strategy/dtype_strategy/op_dtype_selection_strategy_default_mode.h"
 #include "graph_optimizer/op_judge/format_and_dtype/strategy/dtype_strategy/op_dtype_selection_strategy_allow_fp32_to_fp16.h"

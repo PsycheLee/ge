@@ -238,4 +238,17 @@ void OpsKernelManager::UpdatePatternForAllKernel(
     }
   }
 }
+
+OpKernelInfoPtr OpsKernelManager::GetHighPrioOpKernelInfoPtr(const string &op_type) {
+  const std::vector<FEOpsStoreInfo> &fe_ops_store_info_vec = Configuration::Instance(engine_name_).GetOpsStoreInfo();
+  for (auto &ops_store : fe_ops_store_info_vec) {
+    OpKernelInfoPtr op_kernel_ptr = GetOpKernelInfoByOpType(ops_store.fe_ops_store_name, op_type);
+    if (op_kernel_ptr == nullptr) {
+      continue;
+    }
+    return op_kernel_ptr;
+  }
+  FE_LOGW("Can not find Op (type [%s]) in all ops information store libs.", op_type.c_str());
+  return nullptr;
+}
 }

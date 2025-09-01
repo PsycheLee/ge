@@ -16,14 +16,13 @@
 #include <vector>
 #include "adapter/common/get_attr_by_type.h"
 #include "common/aicore_util_types.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "ops_store/op_kernel_info.h"
 #include "tensor_engine/tbe_op_info.h"
 #include "platform/platform_info.h"
 #include "common/sgt_slice_type.h"
 
 namespace fe {
-
 using ToOpStructPtr = std::shared_ptr<ToOpStruct_t>;
 struct AllPlatFormInfo {
   PlatFormInfos platform_info;

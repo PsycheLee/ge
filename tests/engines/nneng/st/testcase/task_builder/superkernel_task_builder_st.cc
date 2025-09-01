@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include "fe_llt_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/scope_allocator.h"
 #include "adapter/common/op_store_adapter_manager.h"
 #include "ops_kernel_builder/aicore_ops_kernel_builder.h"

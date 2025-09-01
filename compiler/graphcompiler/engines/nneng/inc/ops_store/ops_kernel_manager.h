@@ -56,6 +56,8 @@ public:
 
   void UpdatePatternForAllKernel(const std::vector<std::pair<std::string, std::string>> &op_prebuild_patterns);
 
+  OpKernelInfoPtr GetHighPrioOpKernelInfoPtr(const string &op_type);
+
 private:
   explicit OpsKernelManager(const std::string &engine_name);
   ~OpsKernelManager();

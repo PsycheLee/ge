@@ -17,6 +17,7 @@
 #include "common/configuration.h"
 #include "common/platform_utils.h"
 #include "graph_optimizer/fe_graph_optimizer.h"
+#include "graph_optimizer/op_compiler/op_compiler.h"
 #include "graph_optimizer/lx_fusion_optimizer/lx_fusion_optimizer.h"
 #include "common/fusion_statistic/fusion_statistic_writer.h"
 #include "graph/ge_local_context.h"
@@ -147,7 +148,8 @@ TEST_F(LxFusionOptimizerUT, l1_fusion_failed) {
   Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::BufferOptimize)] =
           static_cast<int64_t>(EN_L1_OPTIMIZE);
   LxFusionOptimizeResult lx_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
-  Status ret = lx_fusion_optimizer->LxFusionOptimize(*graph, lx_ret);
+  bool need_re_compile = false;
+  Status ret = lx_fusion_optimizer->LxFusionOptimize(*graph, lx_ret, need_re_compile);
   EXPECT_EQ(ret, fe::FAILED);
 }
 
@@ -165,7 +167,8 @@ TEST_F(LxFusionOptimizerUT, l2_fusion_failed) {
   Configuration::Instance(AI_CORE_NAME).config_param_vec_[static_cast<size_t>(CONFIG_PARAM::BufferOptimize)] =
           static_cast<int64_t>(EN_L1_OPTIMIZE);
   LxFusionOptimizeResult lx_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
-  Status ret = lx_fusion_optimizer->LxFusionOptimize(*graph, lx_ret);
+  bool need_re_compile = false;
+  Status ret = lx_fusion_optimizer->LxFusionOptimize(*graph, lx_ret, need_re_compile);
   EXPECT_EQ(ret, fe::FAILED);
 }
 
@@ -205,12 +208,18 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_1) {
 
   graph->SetGraphUnknownFlag(true);
   LxFusionOptimizeResult buffer_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
-  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  bool need_re_compile = false;
+  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
+  EXPECT_EQ(status, fe::SUCCESS);
+  auto op_compiler = std::make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, lx_fusion_optimizer);
+  status = op_compiler->GenerateFormatTuneResult(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_TRUE(buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY);
 
   graph->DelAttr(ge::ATTR_NAME_GRAPH_UNKNOWN_FLAG);
-  status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
+  EXPECT_EQ(status, fe::SUCCESS);
+  status = op_compiler->GenerateFormatTuneResult(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_EQ(buffer_ret, LxFusionOptimizeResult::BOTH_FUSION_STRATEGY);
 }
@@ -230,12 +239,18 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_2) {
   op_desc->AddOutputDesc(output_desc);
   NodePtr node = graph->AddNode(op_desc);
 
-  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  bool need_re_compile = false;
+  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
+  EXPECT_EQ(status, fe::SUCCESS);
+  auto op_compiler = std::make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, lx_fusion_optimizer);
+  status = op_compiler->GenerateFormatTuneResult(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_TRUE(buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY);
 
   AttrUtils::SetInt(graph, "_l1_fusion_ret", tune::HIT_FUSION_STRATEGY);
-  lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
+  EXPECT_EQ(status, fe::SUCCESS);
+  status = op_compiler->GenerateFormatTuneResult(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_EQ(buffer_ret, LxFusionOptimizeResult::L1_FUSION_STRATEGY);
 }
@@ -255,12 +270,18 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_3) {
   op_desc->AddOutputDesc(output_desc);
   NodePtr node = graph->AddNode(op_desc);
 
-  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  bool need_re_compile = false;
+  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
+  EXPECT_EQ(status, fe::SUCCESS);
+  auto op_compiler = std::make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, lx_fusion_optimizer);
+  status = op_compiler->GenerateFormatTuneResult(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_TRUE(buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY);
 
   AttrUtils::SetInt(graph, "_l2_fusion_ret", tune::HIT_FUSION_STRATEGY);
-  status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
+  EXPECT_EQ(status, fe::SUCCESS);
+  status = op_compiler->GenerateFormatTuneResult(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_EQ(buffer_ret, LxFusionOptimizeResult::L2_FUSION_STRATEGY);
 }
@@ -287,7 +308,11 @@ TEST_F(LxFusionOptimizerUT, l1_fusion_pass_changed_case_4) {
   FusionStatisticRecorder::Instance().UpdateBufferFusionMatchTimes(info1);
   FusionInfo info2{graph->GetSessionID(), std::to_string(graph->GetGraphID()), "MatmulConfusiontransposeUbFusion", 2};
   FusionStatisticRecorder::Instance().UpdateBufferFusionMatchTimes(info2);
-  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  bool need_re_compile = false;
+  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
+  EXPECT_EQ(status, fe::SUCCESS);
+  auto op_compiler = std::make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, lx_fusion_optimizer);
+  status = op_compiler->GenerateFormatTuneResult(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_TRUE(buffer_ret == LxFusionOptimizeResult::NO_FUSION_STRATEGY);
   std::string session_and_graph_id = std::to_string(graph->GetSessionID()) + "_" + std::to_string(graph->GetGraphID());
@@ -331,7 +356,11 @@ TEST_F(LxFusionOptimizerUT, l1_fusion_pass_changed_case_5) {
   FusionStatisticRecorder::Instance().UpdateBufferFusionMatchTimes(info1);
   FusionInfo info2{graph->GetSessionID(), std::to_string(graph->GetGraphID()), "MatmulConfusiontransposeUbFusion", 2};
   FusionStatisticRecorder::Instance().UpdateBufferFusionMatchTimes(info2);
-  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  bool need_re_compile = false;
+  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
+  EXPECT_EQ(status, fe::SUCCESS);
+  auto op_compiler = std::make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, lx_fusion_optimizer);
+  status = op_compiler->GenerateFormatTuneResult(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_EQ(buffer_ret, LxFusionOptimizeResult::L2_FUSION_STRATEGY);
   std::string session_and_graph_id = std::to_string(graph->GetSessionID()) + "_" + std::to_string(graph->GetGraphID());
@@ -375,7 +404,11 @@ TEST_F(LxFusionOptimizerUT, l1_fusion_pass_changed_case_6) {
   FusionInfo info2{graph->GetSessionID(), std::to_string(graph->GetGraphID()), "MatmulConfusiontransposeUbFusion", 2};
   FusionStatisticRecorder::Instance().UpdateBufferFusionMatchTimes(info2);
   AttrUtils::SetInt(graph, "_l2_fusion_ret", tune::HIT_FUSION_STRATEGY);
-  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  bool need_re_compile = false;
+  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
+  EXPECT_EQ(status, fe::SUCCESS);
+  auto op_compiler = std::make_shared<OpCompiler>("compiler_name", AI_CORE_NAME, lx_fusion_optimizer);
+  status = op_compiler->GenerateFormatTuneResult(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_EQ(buffer_ret, LxFusionOptimizeResult::L2_FUSION_STRATEGY);
   std::string session_and_graph_id = std::to_string(graph->GetSessionID()) + "_" + std::to_string(graph->GetGraphID());
@@ -476,7 +509,8 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_7) {
   NodePtr node = graph->AddNode(op_desc);
 
   LxFusionOptimizeResult buffer_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
-  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret);
+  bool need_re_compile = false;
+  Status status = lx_fusion_optimizer->LxFusionOptimize(*graph, buffer_ret, need_re_compile);
   EXPECT_EQ(status, fe::FAILED);
 }
 }

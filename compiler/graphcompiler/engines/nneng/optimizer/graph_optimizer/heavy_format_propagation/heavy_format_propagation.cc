@@ -12,7 +12,7 @@
 #include "common/format/axis_name_util.h"
 #include "common/fe_type_utils.h"
 #include "common/graph/fe_graph_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/unknown_shape_util.h"
 #include "common/platform_utils.h"
 #include "graph/utils/node_utils.h"

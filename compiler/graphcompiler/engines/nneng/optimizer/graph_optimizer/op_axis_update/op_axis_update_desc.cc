@@ -11,7 +11,7 @@
 #include "common/aicore_util_attr_define.h"
 #include "common/format/axis_name_util.h"
 #include "common/fe_type_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/platform_utils.h"
 #include "ops_store/ops_kernel_manager.h"
 

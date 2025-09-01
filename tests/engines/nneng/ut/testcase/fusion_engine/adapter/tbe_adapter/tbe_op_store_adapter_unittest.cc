@@ -31,7 +31,7 @@
 #include "common/plugin_manager.h"
 #include "common/util/op_info_util.h"
 #include "ops_store/op_kernel_info.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/fe_log.h"
 #include "common/fe_utils.h"
 #include "common/aicore_util_types.h"

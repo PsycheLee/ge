@@ -14,7 +14,7 @@
 #include "common/aicore_util_types.h"
 #include "common/aicore_util_attr_define.h"
 #include "common/aicore_util_constants.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_desc_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
