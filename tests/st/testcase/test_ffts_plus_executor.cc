@@ -482,7 +482,7 @@ static void RunDynamicStaticFftsPlusGraph(const ComputeGraphPtr &root_graph,
   const std::vector<Tensor> input_tensors{tensor_0, tensor_1};
 
   GEThreadLocalContext context;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   std::shared_ptr<RunArgs> arg;
   arg = std::make_shared<RunArgs>();
   ASSERT_TRUE(arg != nullptr);

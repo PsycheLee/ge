@@ -17,7 +17,6 @@
 #include "common/utils/executor_utils.h"
 #include "common/runtime_api_wrapper.h"
 #include "exec_runtime/runtime_tensor_desc.h"
-#include "exec_runtime/execution_runtime.h"
 #include "external/runtime/rt_error_codes.h"
 #include "common/file_constant_utils.h"
 #include "graph/manager/graph_external_weight_manager.h"
@@ -862,7 +861,7 @@ void DavinciModel::OpDebugUnRegister() {
 }
 
 Status DavinciModel::SetModelConfig() const {
-  if (ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
+  if (need_model_config_) {
     AiCpuResources::AiCpuModelConfig config = {};
     config.model_id = model_id_;
     config.runtime_model_id = runtime_model_id_;
@@ -876,7 +875,7 @@ Status DavinciModel::SetModelConfig() const {
 }
 
 void DavinciModel::SetStaticModelShapeConfig() {
-  if (ge::ExecutionRuntime::IsInHeterogeneousExecutor()) {
+  if (model_queue_param_.need_check_inputs) {
     AiCpuResources::AiCpuModelShapeConfig config = {};
     config.model_id = model_id_;
     config.runtime_model_id = runtime_model_id_;
@@ -1510,7 +1509,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   ThreadPool thread_pool("ge_filecnst", kDefaultThreadNum, false);
   std::vector<std::future<Status>> fut_rets;
   const auto &thread_local_context = GetThreadLocalContext();
-  const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();
+  const auto &error_manager_context = error_message::GetErrMgrContext();
   using OpDescCall = std::function<Status(DavinciModel *, const OpDescPtr &)>;
   static std::map<std::string, OpDescCall> op_desc_handle = {
       {STREAMACTIVE, &DavinciModel::InitStreamActive},
@@ -1572,7 +1571,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     if (op_type == FILECONSTANT) {
       auto fut = thread_pool.commit([this, node, thread_local_context, error_manager_context]() -> Status {
         GetThreadLocalContext() = thread_local_context;
-        ErrorManager::GetInstance().SetErrorContext(error_manager_context);
+        error_message::SetErrMgrContext(error_manager_context);
         GE_CHK_RT_RET(rtSetDevice(device_id_));
         GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
         GE_CHK_STATUS_RET_NOLOG(InitFileConstant(node));
@@ -1585,7 +1584,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     if (op_type == CONSTANTOP) {
       auto fut = thread_pool.commit([this, op_desc, thread_local_context, error_manager_context]() -> Status {
         GetThreadLocalContext() = thread_local_context;
-        ErrorManager::GetInstance().SetErrorContext(error_manager_context);
+        error_message::SetErrMgrContext(error_manager_context);
         GE_CHK_RT_RET(rtSetDevice(device_id_));
         GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
         GE_CHK_STATUS_RET_NOLOG(InitConstant(op_desc));
@@ -2768,6 +2767,10 @@ void DavinciModel::SetModelUuid(const uint32_t model_uuid) {
   model_uuid_ = model_uuid;
 }
 
+void DavinciModel::SetNeedModelConfig(const bool flag) {
+  need_model_config_ = flag;
+}
+
 void DavinciModel::SetNeedReportStatus(bool need_report_status) {
   need_report_status_ = need_report_status;
 }
@@ -2818,7 +2821,7 @@ Status DavinciModel::LoadWithQueue() {
   }
 
   GE_CHK_STATUS_RET(AddHeadStream(), "[Add][HeadStream] failed, model_id: %u", model_id_);
-  if (ExecutionRuntime::IsInHeterogeneousExecutor()) {
+  if (model_queue_param_.mark_dump_step) {
     const auto &dump_step = GetDumpProperties().GetDumpStep();
     GE_CHK_STATUS_RET(CpuMarkStep(model_queue_param_.group_total_count, model_queue_param_.group_index,
                                   model_queue_param_.group_policy, dump_step),
@@ -2833,16 +2836,16 @@ Status DavinciModel::LoadWithQueue() {
     input_args.cpy_type = ZeroCpyType::kMixedCpy;
     input_args.has_tensor_desc = has_no_tiling_input_;
     input_args.fusion_offsets = input_fusion_offsets_;
-    if (ExecutionRuntime::IsInHeterogeneousExecutor()) {
+    if (model_queue_param_.io_with_tensor_desc) {
       input_args.has_tensor_desc = true;
     }
     input_args.need_distribute = true;
     GE_CHK_STATUS_RET(CpuTaskModelZeroCopy(input_mbuf_list_, input_data_info_, input_no_tiling_flag_, input_args),
                       "[Call][CpuTaskModelZeroCopy] failed, model_id: %u", model_id_);
-    if (ExecutionRuntime::IsInHeterogeneousExecutor()) {
-      // only helper need this task now
-      GE_CHK_STATUS_RET(CpuStaticInputShapeValidate(),
-                        "[Call][CpuStaticInputShapeValidate] failed, model_id: %u", model_id_);
+    // only helper need this task now
+    GE_CHK_STATUS_RET(CpuStaticInputShapeValidate(),
+                      "[Call][CpuStaticInputShapeValidate] failed, model_id: %u", model_id_);
+    if (model_queue_param_.copy_inputs_for_non_zero_copy) {
       GE_CHK_STATUS_RET(CpuInputCopyProcess(), "[Call][CpuInputCopyProcess] failed, model_id: %u", model_id_);
     }
   }
@@ -2856,7 +2859,7 @@ Status DavinciModel::LoadWithQueue() {
     output_args.cpy_type = ZeroCpyType::kAllStatic;
     output_args.has_tensor_desc = has_no_tiling_output_;
     output_args.fusion_offsets = std::vector<int32_t>(output_queue_attrs_.size());
-    if (ExecutionRuntime::IsInHeterogeneousExecutor()) {
+    if (model_queue_param_.io_with_tensor_desc) {
       output_args.has_tensor_desc = true;
     }
     output_args.need_distribute = true;
@@ -3116,12 +3119,13 @@ Status DavinciModel::CpuModelPrepareOutput(const size_t output_idx, const uintpt
     return FAILED;
   }
 
-  const auto prepare_output = MakeShared<CpuTaskProcessOutput>(rt_entry_stream_, ProcessStage::kPrepare);
+  const auto prepare_output = MakeShared<CpuTaskProcessOutput>(rt_entry_stream_, ProcessStage::kPrepare,
+                                                               model_queue_param_.io_with_tensor_desc);
   GE_CHECK_NOTNULL(prepare_output);
 
   uintptr_t out_mbuf = 0U;
   const InputOutputDescInfo *tensor_desc = nullptr;
-  if (ExecutionRuntime::IsInHeterogeneousExecutor()) {
+  if (model_queue_param_.io_with_tensor_desc) {
     tensor_desc = &output_descs_[output_idx];
   }
   GE_CHK_STATUS_RET_NOLOG(prepare_output->Init(addr, data_size, input_mbuf_list_.front(), out_mbuf, tensor_desc));
@@ -3243,12 +3247,13 @@ Status DavinciModel::CpuModelPostProcess(const size_t output_idx, const uintptr_
     return FAILED;
   }
 
-  const auto post_process = MakeShared<CpuTaskProcessOutput>(rt_entry_stream_, stage);
+  const auto post_process = MakeShared<CpuTaskProcessOutput>(rt_entry_stream_, stage,
+                                                             model_queue_param_.io_with_tensor_desc);
   GE_CHECK_NOTNULL(post_process);
 
   uintptr_t out_mbuf = 0U;
   const InputOutputDescInfo *tensor_desc = nullptr;
-  if (ExecutionRuntime::IsInHeterogeneousExecutor() && (!output_no_tiling_flag_[output_idx])) {
+  if (model_queue_param_.io_with_tensor_desc && (!output_no_tiling_flag_[output_idx])) {
     tensor_desc = &output_descs_[output_idx];
   }
   GE_CHK_STATUS_RET_NOLOG(post_process->Init(addr, data_size, input_mbuf_list_.front(), out_mbuf, tensor_desc));
@@ -3322,9 +3327,9 @@ Status DavinciModel::CpuModelRepeat() {
 }
 
 Status DavinciModel::CpuStaticInputShapeValidate() {
-  if (!aicpu_resources_.GetStaticModelShapeConfigRet() || model_queue_param_.no_need_check_inputs) {
-    GELOGI("GetStaticModelShapeConfigRet is not supported or no need check inputs[%d], skip.",
-           static_cast<int32_t>(model_queue_param_.no_need_check_inputs));
+  if ((!aicpu_resources_.GetStaticModelShapeConfigRet()) || (!model_queue_param_.need_check_inputs)) {
+    GELOGI("GetStaticModelShapeConfigRet is not supported or no need check inputs, skip, need_check_inputs[%d].",
+           static_cast<int32_t>(model_queue_param_.need_check_inputs));
     return SUCCESS;
   }
 
@@ -4901,7 +4906,7 @@ void DavinciModel::ConstructActiveMemBaseAddrs() {
 void DavinciModel::Run() {
   SET_THREAD_NAME(pthread_self(), "ge_davidmdlrun");
   const uint32_t run_dev_id = device_id_;
-  ErrorManager::GetInstance().SetErrorContext(GetErrorContext());
+  error_message::SetErrMgrContext(error_message::GetErrMgrContext());
 
   GELOGI("Model Run thread start, model_id:%u.", model_id_);
   if (ModelUtils::SetDevice(run_dev_id, GetDieId()) != SUCCESS) {
@@ -5090,7 +5095,7 @@ Status DavinciModel::ModelRunStart() {
       reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
   is_inner_model_stream_ = true;
   GE_CHK_RT_RET(rtStreamSetMode(rt_model_stream_, kStopOnFailure));
-  error_context_ = ErrorManager::GetInstance().GetErrorManagerContext();
+  error_context_ = error_message::GetErrMgrContext();
   thread_id_ = std::thread(&DavinciModel::Run, this);
 
   GELOGI("model thread create success, model id:%u.", model_id_);

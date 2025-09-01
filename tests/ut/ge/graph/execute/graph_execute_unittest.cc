@@ -294,7 +294,7 @@ TEST_F(UtestGraphExecuteTest, SyncExecuteModel_Invalid) {
   input_tensor.emplace_back(ge_tensor);
   std::vector<GeTensor> output_tensor;
   uint32_t model_id = 2001U;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   auto hybrid_model = hybrid::HybridDavinciModel::Create(std::make_shared<GeRootModel>());
   auto shared_model = std::shared_ptr<hybrid::HybridDavinciModel>(hybrid_model.release());
   shared_model->SetModelId(0U);
@@ -369,7 +369,7 @@ TEST_F(UtestGraphExecuteTest, ExecuteGraphAsync_Invalid3) {
 
   GraphId graph_id = 0;
   uint64_t session_id = 0;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
   // create graph
   ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");

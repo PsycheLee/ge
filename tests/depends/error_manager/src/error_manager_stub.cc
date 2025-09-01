@@ -7,10 +7,30 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <securec.h>
 #include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 
 using namespace error_message;
+namespace {
+std::unique_ptr<error_message::char_t[]> CreateUniquePtrFromString(const std::string &str) {
+  const size_t buf_size = str.empty() ? 1 : (str.size() + 1);
+  auto uni_ptr = std::unique_ptr<error_message::char_t[]>(new (std::nothrow) error_message::char_t[buf_size]);
+  if (uni_ptr == nullptr) {
+    return nullptr;
+  }
 
+  if (str.empty()) {
+    uni_ptr[0U] = '\0';
+  } else {
+    // 当src size < dst size时，strncpy_s会在末尾str.size()位置添加'\0'
+    if (strncpy_s(uni_ptr.get(), str.size() + 1, str.c_str(), str.size()) != EOK) {
+      return nullptr;
+    }
+  }
+  return uni_ptr;
+}
+}
 thread_local Context ErrorManager::error_context_ = {0, "", "", ""};
 
 namespace error_message {
@@ -65,6 +85,64 @@ void ReportInnerError(const char_t *file_name, const char_t *func, uint32_t line
                       const char_t *format, ...) {
   ErrorManager::GetInstance().ReportInterErrMessage(error_code, format);
   return;
+}
+
+int32_t RegisterFormatErrorMessage(const char_t *error_msg, size_t error_msg_len) {
+  (void)error_msg_len;
+  (void)error_msg;
+  return 0;
+}
+
+int32_t ReportInnerErrMsg(const char *file_name, const char *func, uint32_t line, const char *error_code,
+                          const char *format, ...) {
+  (void)file_name;
+  (void)func;
+  (void)line;
+  (void)error_code;
+  (void)format;
+  return 0;
+}
+
+
+int32_t ReportUserDefinedErrMsg(const char *error_code, const char *format, ...) {
+  (void)error_code;
+  (void)format;
+  return 0;
+}
+
+int32_t ReportPredefinedErrMsg(const char *error_code, const std::vector<const char *> &key,
+                               const std::vector<const char *> &value) {
+  (void)error_code;
+  (void)key;
+  (void)value;
+  return 0;
+}
+
+int32_t ReportPredefinedErrMsg(const char *error_code) {
+  (void)error_code;
+  return 0;
+}
+
+int32_t ErrMgrInit(ErrorMessageMode error_mode) {
+  (void)error_mode;
+  return 0;
+}
+static ErrorManagerContext error_manager_context_;
+
+ErrorManagerContext GetErrMgrContext() {
+  return error_manager_context_;
+}
+
+void SetErrMgrContext(ErrorManagerContext error_context) {
+  error_manager_context_ = error_context;
+}
+
+unique_const_char_array GetErrMgrErrorMessage() {
+  return CreateUniquePtrFromString(ErrorManager::GetInstance().GetErrorMessage());
+}
+
+unique_const_char_array GetErrMgrWarningMessage() {
+  return CreateUniquePtrFromString(ErrorManager::GetInstance().GetWarningMessage());
 }
 }
 

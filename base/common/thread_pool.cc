@@ -19,6 +19,7 @@
 #include "external/register/register_types.h"
 #include "graph/ge_context.h"
 #include "mmpa/mmpa_api.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -41,7 +42,7 @@ ThreadPool::ThreadPool(std::string thread_name_prefix, const uint32_t size, cons
   if (with_context) {
     thread_local_context_ = MakeUnique<GEThreadLocalContext>(GetThreadLocalContext());
     local_omg_context_ = MakeUnique<OmgContext>(GetLocalOmgContext());
-    error_message_context_ = MakeUnique<error_message::Context>(ErrorManager::GetInstance().GetErrorManagerContext());
+    error_message_context_ = MakeUnique<error_message::ErrorManagerContext>(error_message::GetErrMgrContext());
   }
 
   for (uint32_t i = 0U; i < idle_thrd_num_; ++i) {
@@ -97,7 +98,7 @@ void ThreadPool::ThreadFunc(ThreadPool *const thread_pool, uint32_t thread_idx) 
     }
   }
   if (thread_pool->error_message_context_ != nullptr) {
-    ErrorManager::GetInstance().SetErrorContext(*(thread_pool->error_message_context_));
+    error_message::SetErrMgrContext(*(thread_pool->error_message_context_));
   }
   while (!thread_pool->is_stoped_) {
     std::function<void()> task;

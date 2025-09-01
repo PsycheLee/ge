@@ -11,7 +11,7 @@ file(GLOB_RECURSE SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "src/platform_stub.cc"
 )
 
-include_directories(${METADEF_DIR}/inc/external)
+include_directories(${ASCEND_INSTALL_PATH}/include/platform)
 
 add_library(platform_stub_parser SHARED ${SRC_FILES})
 target_link_libraries(platform_stub_parser

@@ -1507,7 +1507,7 @@ TEST_F(UtestGraphManagerTest, test_pre_run_thread) {
   GraphId graph_id = 1;
   std::vector<ge::Tensor> input_tensor;
   uint64_t session_id = 0;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
   RunAsyncCallback callback;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
@@ -1543,7 +1543,7 @@ TEST_F(UtestGraphManagerTest, test_pre_run_thread_2) {
   graph_node_1->SetBuildFlag(true);
   std::vector<ge::Tensor> input_tensor;
   uint64_t session_id = 0;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
   RunAsyncCallback callback;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
@@ -2431,7 +2431,7 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_1) {
   std::shared_ptr<RunArgs> args;
   args = std::make_shared<RunArgs>();
   ASSERT_TRUE(args != nullptr);
-  error_message::Context error_ctx{1, "1st_stage", "2nd_stage", "log_header"};
+  error_message::ErrorManagerContext error_ctx{1};
   Status st = 0;
   args->graph_id = graph_id;
   args->session_id = 1;
@@ -2473,7 +2473,7 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_2) {
   std::shared_ptr<RunArgs> args;
   args = std::make_shared<RunArgs>();
   ASSERT_TRUE(args != nullptr);
-  error_message::Context error_ctx{1, "1st_stage", "2nd_stage", "log_header"};
+  error_message::ErrorManagerContext error_ctx{1};
   Status st;
   args->graph_id = graph_id;
   args->session_id = 1;
@@ -2516,7 +2516,7 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_failed_3) {
   GraphId graph_id = 1;
   std::vector<ge::Tensor> input_tensor;
   uint64_t session_id = 0;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
   std::shared_ptr<RunArgs> arg;
@@ -2627,7 +2627,7 @@ TEST_F(UtestGraphManagerTest, test_prerunthread_success_1) {
   GraphId graph_id = 1;
   std::vector<ge::Tensor> input_tensor;
   uint64_t session_id = 0;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   GEThreadLocalContext context;
   // PreRunArgs args{graph_id, input_tensor, session_id, error_context, context, callback};
   std::shared_ptr<RunArgs> arg;

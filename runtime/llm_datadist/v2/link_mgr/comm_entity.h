@@ -71,7 +71,6 @@ class EntityMemInfo {
   void *transfer_buffer_ = nullptr;
   void *transfer_buffer_handle_ = nullptr;
   void *host_transfer_buffer_ = nullptr;
-  void *host_transfer_buffer_handle_ = nullptr;
   void *resp_ = nullptr;
   void *resp_handle_ = nullptr;
   uint64_t msg_size_;
@@ -91,6 +90,7 @@ class EntityCommInfo {
   };
 
   explicit EntityCommInfo(const CommParams &comm_params);
+  EntityCommInfo(const HcclComm &comm, vector<void *> mem_handles, int32_t timeout);
   ~EntityCommInfo();
   ge::Status Initialize();
   ge::Status Finalize();

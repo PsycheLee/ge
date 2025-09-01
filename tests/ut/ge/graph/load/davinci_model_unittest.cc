@@ -2308,6 +2308,13 @@ TEST_F(UtestDavinciModel, LoadWithQueue_fail_with_diff_args) {
   model.input_queue_attrs_.emplace_back(inputQueue1);
   model.input_queue_attrs_.emplace_back(inputQueue2);
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ModelQueueParam queue_param;
+  queue_param.need_check_inputs = true;
+  queue_param.need_model_config = true;
+  queue_param.mark_dump_step = true;
+  queue_param.io_with_tensor_desc = true;
+  queue_param.copy_inputs_for_non_zero_copy = true;
+  model.SetModelQueueParam(queue_param);
   EXPECT_EQ(model.LoadWithQueue(), ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID); // input queue size mismatch
   EXPECT_EQ(model.input_data_info_.size(), 0);
   ZeroCopyOffset zero_copy_offset;
@@ -2338,6 +2345,13 @@ TEST_F(UtestDavinciModel, LoadWithQueue_WithDummyQ) {
   rtStreamCreate(&active_stream, 0);
   model.active_stream_list_ = {active_stream};
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  ModelQueueParam queue_param;
+  queue_param.need_check_inputs = true;
+  queue_param.need_model_config = true;
+  queue_param.mark_dump_step = true;
+  queue_param.io_with_tensor_desc = true;
+  queue_param.copy_inputs_for_non_zero_copy = true;
+  model.SetModelQueueParam(queue_param);
   EXPECT_EQ(model.LoadWithQueue(), SUCCESS); // AddHeadStream
   ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
@@ -2356,6 +2370,13 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ReportStatus_succ) {
   model.active_stream_list_ = {active_stream};
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
   model.need_report_status_ = true;
+  ModelQueueParam queue_param;
+  queue_param.need_check_inputs = true;
+  queue_param.need_model_config = true;
+  queue_param.mark_dump_step = true;
+  queue_param.io_with_tensor_desc = true;
+  queue_param.copy_inputs_for_non_zero_copy = true;
+  model.SetModelQueueParam(queue_param);
   EXPECT_EQ(model.LoadWithQueue(), SUCCESS);
   ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
@@ -2375,6 +2396,13 @@ TEST_F(UtestDavinciModel, LoadWithQueue_ReportStatus_fail) {
   ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
   model.need_report_status_ = true;
   g_runtime_stub_mock = "rtMalloc";
+  ModelQueueParam queue_param;
+  queue_param.need_check_inputs = true;
+  queue_param.need_model_config = true;
+  queue_param.mark_dump_step = true;
+  queue_param.io_with_tensor_desc = true;
+  queue_param.copy_inputs_for_non_zero_copy = true;
+  model.SetModelQueueParam(queue_param);
   EXPECT_NE(model.LoadWithQueue(), SUCCESS);
   ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
   rtStreamDestroy(active_stream);
@@ -2581,6 +2609,13 @@ TEST_F(UtestDavinciModel, Helper_CopyInput_Fail) {
 
 TEST_F(UtestDavinciModel, Helper_InputShapeValidate) {
   DavinciModel model(0, nullptr);
+  ModelQueueParam queue_param;
+  queue_param.need_check_inputs = true;
+  queue_param.need_model_config = true;
+  queue_param.mark_dump_step = true;
+  queue_param.io_with_tensor_desc = true;
+  queue_param.copy_inputs_for_non_zero_copy = true;
+  model.SetModelQueueParam(queue_param);
   EXPECT_EQ(model.CpuStaticInputShapeValidate(), SUCCESS);
   model.aicpu_resources_.static_model_shape_config_result_ = true;
   InputOutputDescInfo input_info = {};
@@ -4223,9 +4258,8 @@ TEST_F(UtestDavinciModel, TestAicpuModelConfig) {
   model.weights_mem_base_ = reinterpret_cast<uintptr_t>(weight);
   model.runtime_param_.weight_base = reinterpret_cast<uintptr_t>(weight);
   model.runtime_param_.weight_size = 1024;
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+  model.SetNeedModelConfig(true);
   ASSERT_EQ(model.SetModelConfig(), SUCCESS);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
 }
 
 TEST_F(UtestDavinciModel, TestAicpuModelShapeConfig) {
@@ -4242,6 +4276,7 @@ TEST_F(UtestDavinciModel, TestAicpuModelShapeConfig) {
   input1.data_type = 0;
   input1.shape_info.dims = {2, 5, 6};
   model.origin_input_descs_ = {input0, input1};
+  model.model_queue_param_.need_check_inputs = true;
   model.SetStaticModelShapeConfig();
   AiCpuResources::AiCpuModelShapeConfig config = {};
   config.model_id = model.model_id_;

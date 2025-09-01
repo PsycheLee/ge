@@ -247,9 +247,9 @@ class CpuTaskZeroCopy : public CpuTaskInfo {
 ///
 class CpuTaskProcessOutput : public CpuTaskInfo {
  public:
-  explicit CpuTaskProcessOutput(rtStream_t const stream,
-                                const ProcessStage stage)
-      : CpuTaskInfo(stream), stage_(stage) {}
+  CpuTaskProcessOutput(rtStream_t const stream, const ProcessStage stage,
+                       const bool out_has_tensor_desc = false)
+      : CpuTaskInfo(stream), stage_(stage), out_has_tensor_desc_(out_has_tensor_desc) {}
   ~CpuTaskProcessOutput() override = default;
 
   Status Init(const uintptr_t addr, const uint32_t size, const uintptr_t in_mbuf, uintptr_t &out_mbuf,
@@ -260,6 +260,7 @@ class CpuTaskProcessOutput : public CpuTaskInfo {
  private:
   using CpuTaskInfo::Init;
   ProcessStage stage_;
+  bool out_has_tensor_desc_;
 };
 
 ///

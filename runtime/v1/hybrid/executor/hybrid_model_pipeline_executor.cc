@@ -393,10 +393,10 @@ Status HybridModelPipelineExecutor::Execute(ExecuteArgs &args) {
     const auto executor = stage_executors_[i].get();
     executor->Reset();
     auto future = std::async([loop_count, executor, inputs,
-                              input_desc](const struct error_message::Context &error_context) {
-      ErrorManager::GetInstance().SetErrorContext(error_context);
+                              input_desc](const struct error_message::ErrorManagerContext &error_context) {
+      error_message::SetErrMgrContext(error_context);
       return executor->Start(inputs, input_desc, loop_count);
-    }, ErrorManager::GetInstance().GetErrorManagerContext());
+    }, error_message::GetErrMgrContext());
 
     futures.emplace_back(std::move(future));
   }

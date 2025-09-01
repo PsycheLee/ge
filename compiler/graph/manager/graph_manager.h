@@ -272,7 +272,7 @@ class GraphManager {
                                                 const SubGraphInfoPtr &sub_graph_info_ptr,
                                                 const std::string &root_graph_name,
                                                 uint64_t session_id,
-                                                const struct error_message::Context &error_context,
+                                                const struct error_message::ErrorManagerContext &error_context,
                                                 const GEThreadLocalContext &ge_context);
   Status CheckGraphExisted(const GraphId &graph_id, bool &is_added);
   Status RunCustomPass(ConstGraphPtr const_graph) const;

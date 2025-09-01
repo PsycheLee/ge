@@ -565,5 +565,112 @@ TEST(UtestGraphPassesHcclMemcpyPass, TestRootGraphData2Writable) {
   EXPECT_NE(ref_node1->GetInDataNodes().at(0)->GetType(), IDENTITY);
   EXPECT_NE(ref_node2->GetInDataNodes().at(0)->GetType(), IDENTITY);
 }
+/*
+        data1          data2
+         |    \          /
+         |     \        /
+         |      \      /
+  allreduce1    allreduce2  
+data2-->allreduce2: 不插入identity
+data1-->allreduce1: 插入identity
+data1-->allreduce2: 插入identity
+*/
+TEST(UtestGraphPassesHcclMemcpyPass, TestData2ScopeWriteNode) {
+  auto builder = ut::GraphBuilder("test");
+  auto data1 = builder.AddNode("data1", DATA, 0, 1);
+  auto data2 = builder.AddNode("data2", DATA, 0, 1);
+  auto allreduce1 = builder.AddNode("allreduce1", HCOMALLREDUCE, 1,0);
+  AttrUtils::SetBool(allreduce1->GetOpDesc(), "_input_mutable", true);
+  auto allreduce2 = builder.AddNode("allreduce2", HCOMALLREDUCE, 2,0);
+  AttrUtils::SetBool(allreduce2->GetOpDesc(), "_input_mutable", true);
+
+  builder.AddDataEdge(data1, 0, allreduce1, 0);
+  builder.AddDataEdge(data1, 0, allreduce2, 0);
+  builder.AddDataEdge(data2, 0, allreduce2, 1);
+
+  auto graph = builder.GetGraph();
+  GraphOptimize graph_optimizer;
+  EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(graph), SUCCESS);
+  EXPECT_EQ(allreduce1->GetInDataNodes().at(0)->GetType(), IDENTITY);
+  EXPECT_EQ(allreduce2->GetInDataNodes().at(0)->GetType(), IDENTITY);
+  EXPECT_NE(allreduce2->GetInDataNodes().at(1)->GetType(), IDENTITY);
+}
+
+
+/*
+              data1      data2      data3
+                |       /  |          /
+                |      /   |         / 
+            mul(ref 0)     |        /
+              \            |       /
+               \           |      /
+              mul(ref 0)  mul(ref 0)  
+                   \        /
+                    \      /
+                    allreduce
+*/
+TEST(UtestGraphPassesHcclMemcpyPass, TestMulRefNode2ScopeWriteNode) {
+  auto builder = ut::GraphBuilder("test");
+  auto mul_ref1 = builder.AddNode("mul_ref1", MUL, 2, 1);
+  mul_ref1->GetOpDesc()->UpdateInputName({{"ref", 0}, {"value", 1}});
+  mul_ref1->GetOpDesc()->UpdateOutputName({{"ref", 0}});
+  auto mul_ref2 = builder.AddNode("mul_ref2", MUL, 2, 1);
+  mul_ref2->GetOpDesc()->UpdateInputName({{"ref", 0}, {"value", 1}});
+  mul_ref2->GetOpDesc()->UpdateOutputName({{"ref", 0}});
+  auto mul_ref3 = builder.AddNode("mul_ref3", MUL, 2, 1);
+  mul_ref3->GetOpDesc()->UpdateInputName({{"ref", 0}, {"value", 1}});
+  mul_ref3->GetOpDesc()->UpdateOutputName({{"ref", 0}});
+  auto allreduce = builder.AddNode("allreduce", HCOMALLREDUCE, 2, 0);
+  AttrUtils::SetBool(allreduce->GetOpDesc(), "_input_mutable", true);
+  auto data1 = builder.AddNode("data1", DATA, 0, 1);
+  auto data2 = builder.AddNode("data2", DATA, 0, 1);
+  auto data3 = builder.AddNode("data3", DATA, 0, 1);
+
+  builder.AddDataEdge(data1, 0, mul_ref1, 0);
+  builder.AddDataEdge(data2, 0, mul_ref1, 1);
+  builder.AddDataEdge(mul_ref1, 0, mul_ref2, 0);
+  builder.AddDataEdge(data2, 0, mul_ref2, 1);
+  builder.AddDataEdge(data2, 0, mul_ref3, 0);
+  builder.AddDataEdge(data3, 0, mul_ref3, 1);
+  builder.AddDataEdge(mul_ref2, 0, allreduce, 0);
+  builder.AddDataEdge(mul_ref3, 0, allreduce, 1);
+
+  auto graph = builder.GetGraph();
+  GraphOptimize graph_optimizer;
+  EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(graph), SUCCESS);
+  EXPECT_NE(allreduce->GetInDataNodes().at(0)->GetType(), IDENTITY);
+  EXPECT_EQ(allreduce->GetInDataNodes().at(1)->GetType(), IDENTITY);
+}
+
+TEST(UtestGraphPassesHcclMemcpyPass, TestMulRefNode2ScopeWriteNode2) {
+  auto builder = ut::GraphBuilder("test");
+  auto mul_ref = builder.AddNode("mul_ref", MUL, 2, 1);
+  mul_ref->GetOpDesc()->UpdateInputName({{"ref", 0}, {"value", 1}});
+  mul_ref->GetOpDesc()->UpdateOutputName({{"ref", 0}});
+  auto allreduce = builder.AddNode("allreduce", HCOMALLREDUCE, 1, 0);
+  AttrUtils::SetBool(allreduce->GetOpDesc(), "_input_mutable", true);
+
+  builder.AddDataEdge(mul_ref, 0, allreduce, 0);
+  
+  auto graph = builder.GetGraph();
+  GraphOptimize graph_optimizer;
+  EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(graph), SUCCESS);
+  EXPECT_EQ(allreduce->GetInDataNodes().at(0)->GetType(), IDENTITY);
+}
+
+TEST(UtestGraphPassesHcclMemcpyPass, TestConst2ScopeWriteNode) {
+  auto builder = ut::GraphBuilder("test");
+  auto constant = builder.AddNode("const", CONSTANT, 0, 1);
+  auto allreduce = builder.AddNode("allreduce", HCOMALLREDUCE, 1, 0);
+  AttrUtils::SetBool(allreduce->GetOpDesc(), "_input_mutable", true);
+
+  builder.AddDataEdge(constant, 0, allreduce, 0);
+  
+  auto graph = builder.GetGraph();
+  GraphOptimize graph_optimizer;
+  EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(graph), SUCCESS);
+  EXPECT_EQ(allreduce->GetInDataNodes().at(0)->GetType(), IDENTITY);
+}
+
 
 }  // namespace ge

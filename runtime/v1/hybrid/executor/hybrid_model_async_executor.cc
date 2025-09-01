@@ -20,10 +20,8 @@
 #include "graph/manager/host_mem_allocator.h"
 #include "graph/manager/mem_manager.h"
 #include "common/profiling_definitions.h"
-#include "exec_runtime/execution_runtime.h"
 #include "common/checker.h"
 #include "common/ge_common/util.h"
-#include "exec_runtime/execution_runtime.h"
 
 namespace ge {
 namespace hybrid {
@@ -114,8 +112,8 @@ Status HybridModelAsyncExecutor::Start(const std::shared_ptr<ModelListener> &lis
   }
   run_flag_ = true;
   listener_ = listener;
-  future_ = std::async(std::launch::async, [&](const struct error_message::Context &error_context) -> Status {
-    ErrorManager::GetInstance().SetErrorContext(error_context);
+  future_ = std::async(std::launch::async, [&](const struct error_message::ErrorManagerContext &error_context) -> Status {
+    error_message::SetErrMgrContext(error_context);
     // rt1 return non-nullptr, rt2 and pipeline will return nullptr
     if (executor_->GetContext() != nullptr) {
       GetThreadLocalContext() = *executor_->GetContext()->ge_context;
@@ -123,7 +121,7 @@ Status HybridModelAsyncExecutor::Start(const std::shared_ptr<ModelListener> &lis
       GetContext().SetContextId(executor_->GetContext()->context_id);
     }
     return RunInternal();
-  }, ErrorManager::GetInstance().GetErrorManagerContext());
+  }, error_message::GetErrMgrContext());
 
   GE_CHK_BOOL_RET_STATUS(future_.valid(), INTERNAL_ERROR,
                          "[Check][RunState] Failed to start, model_id:%u.", model_id_);

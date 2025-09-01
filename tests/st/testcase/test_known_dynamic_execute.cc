@@ -377,7 +377,7 @@ Status KnownDynamicExecute(ComputeGraphPtr &graph, const GeRootModelPtr &ge_root
   };
 
   GEThreadLocalContext context;
-  error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   graph_node->Lock();
   std::shared_ptr<RunArgs> arg;
   arg = std::make_shared<RunArgs>();
