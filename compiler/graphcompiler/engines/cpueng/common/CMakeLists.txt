@@ -95,7 +95,6 @@ target_compile_definitions(aicpu_engine_common PRIVATE
 )
 
 target_compile_options(aicpu_engine_common PRIVATE
-    -std=c++11
     -Wno-deprecated-declarations
     -fno-common
     -fno-strict-aliasing

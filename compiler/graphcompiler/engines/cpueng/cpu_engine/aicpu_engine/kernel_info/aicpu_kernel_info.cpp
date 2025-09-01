@@ -9,6 +9,7 @@
 
 #include "aicpu_kernel_info.h"
 
+#include <mutex>
 #include "config/ops_json_file.h"
 #include "error_code/error_code.h"
 #include "util/constant.h"

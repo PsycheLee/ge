@@ -188,10 +188,6 @@ target_link_libraries(helper_runtime PUBLIC
     -lrt -ldl -lpthread -lgcov
 )
 
-set_target_properties(helper_runtime PROPERTIES CXX_STANDARD 11)
-#add_dependencies(helper_runtime)
-
-
 # ---- Target : helper runtime no_grpc ----
 set(PROTO_LIST
         "${AIR_CODE_DIR}/runtime/proto/deployer.proto"
@@ -246,5 +242,3 @@ target_link_libraries(helper_runtime_no_grpc PUBLIC
         -Wl,--as-needed
         -lrt -ldl -lpthread -lgcov
         )
-
-set_target_properties(helper_runtime_no_grpc PROPERTIES CXX_STANDARD 11)

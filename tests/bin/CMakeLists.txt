@@ -7,8 +7,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-set(CMAKE_CXX_STANDARD 17)
-
 file(GLOB_RECURSE BIN_SRCS CONFIGURE_DEPENDS "kernel/*.cc")
 
 add_executable(ge_runtime_bin ${BIN_SRCS} ${FAKER_SRCS})

@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "daemon/deployer_daemon_client.h"
+#include <signal.h>
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
 #include "common/utils/rts_api_utils.h"
 

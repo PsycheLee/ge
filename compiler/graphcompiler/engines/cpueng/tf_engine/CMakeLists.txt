@@ -100,7 +100,6 @@ target_compile_definitions(aicpu_tf_engine PRIVATE
 #------------atclib/aicpu_tf_engine
 
 target_compile_options(aicpu_tf_engine PRIVATE
-    -std=c++11
     -Wno-deprecated-declarations
     -fno-common
     -fno-strict-aliasing

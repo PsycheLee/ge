@@ -33,7 +33,7 @@ target_compile_options(ge_running_env PRIVATE
         )
 
 target_link_libraries(ge_running_env PUBLIC
-        intf_pub_cxx17
+        intf_pub
         metadef_headers
         runtime_headers
         slog_headers

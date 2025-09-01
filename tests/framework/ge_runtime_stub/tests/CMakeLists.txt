@@ -22,9 +22,8 @@ target_compile_definitions(ge_runtime_stub_test PRIVATE
 target_compile_options(ge_runtime_stub_test PRIVATE
         -g
         )
-set_target_properties(ge_runtime_stub_test PROPERTIES CXX_STANDARD 17)
 
-target_link_libraries(ge_runtime_stub_test PUBLIC GTest::gtest GTest::gtest_main ge_runtime_stub gert)
+target_link_libraries(ge_runtime_stub_test PUBLIC intf_pub GTest::gtest GTest::gtest_main ge_runtime_stub gert)
 
 include(CTest)
 enable_testing()

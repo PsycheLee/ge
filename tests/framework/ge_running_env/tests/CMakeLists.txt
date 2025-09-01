@@ -22,9 +22,8 @@ target_compile_definitions(ge_running_env_test PRIVATE
 target_compile_options(ge_running_env_test PRIVATE
     -g
 )
-set_target_properties(ge_running_env_test PROPERTIES CXX_STANDARD 17)
 
-target_link_libraries(ge_running_env_test PUBLIC GTest::gtest ge_running_env graphengine flow_graph
+target_link_libraries(ge_running_env_test PUBLIC intf_pub GTest::gtest ge_running_env graphengine flow_graph
 -Wl,--no-as-needed)
 
 include(CTest)

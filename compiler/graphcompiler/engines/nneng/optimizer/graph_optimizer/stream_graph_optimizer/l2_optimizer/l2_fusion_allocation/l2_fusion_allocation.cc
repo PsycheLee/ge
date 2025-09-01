@@ -162,8 +162,8 @@ Status L2FusionAllocation::AllocateStandingDataSpecial(const int64_t &page_size,
     FE_INT32_SUBCHECK(tmp, static_cast<int32_t>(cur_l2_data.l2PageNum));
 
     page_num_left =
-        MIN(page_num_left, max_page_num - static_cast<int32_t>(cur_l2_data.L2_page_offset_base) -
-                               static_cast<int32_t>(cur_l2_data.l2PageNum));
+        std::min(page_num_left, max_page_num - static_cast<int32_t>(cur_l2_data.L2_page_offset_base) -
+                 static_cast<int32_t>(cur_l2_data.l2PageNum));
     FE_CHECK((page_num_left < static_cast<int32_t>(0)),
              REPORT_FE_ERROR("[StreamOpt][L2Opt][AllocStandDataSpec] Left page number is %d, less than zero.",
                              page_num_left),

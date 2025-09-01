@@ -7,8 +7,6 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_STANDARD 17)
 find_package(c_base MODULE REQUIRED)
 find_package(runtime_static MODULE REQUIRED)
 

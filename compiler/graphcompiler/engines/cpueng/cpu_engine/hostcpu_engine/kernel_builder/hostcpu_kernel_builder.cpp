@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "hostcpu_kernel_builder.h"
+#include <mutex>
 
 namespace aicpu {
 KernelBuilderPtr HostCpuKernelBuilder::instance_ = nullptr;

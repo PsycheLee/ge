@@ -41,5 +41,3 @@ target_link_libraries(ge_runtime_stub PRIVATE
         ge_common
         ge_common_base
         )
-
-set_target_properties(ge_runtime_stub PROPERTIES CXX_STANDARD 17)

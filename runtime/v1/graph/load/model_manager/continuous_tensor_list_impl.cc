@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "external/ge/ge_continuous_tensor_list_api.h"
+#include <mutex>
 #include "runtime/rt_mem_queue.h"
 #include "runtime/rt_error_codes.h"
 #include "mmpa/mmpa_api.h"

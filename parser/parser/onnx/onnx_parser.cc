@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <iostream>
 #include <queue>
+#include <mutex>
 #include "common/convert/message2operator.h"
 #include "common/convert/pb2json.h"
 #include "common/util.h"
