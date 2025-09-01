@@ -138,6 +138,10 @@ target_compile_options(ffts_ut PRIVATE
         -DDAVINCI_CLOUD
         -Dgoogle=ascend_private)
 
+target_link_directories(ffts_ut PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(ffts_ut PRIVATE
         intf_pub_cxx17
         slog_headers
@@ -150,6 +154,7 @@ target_link_libraries(ffts_ut PRIVATE
         graph
         graph_base
         register
+        opp_registry
         ascend_protobuf
         c_sec
         platform
