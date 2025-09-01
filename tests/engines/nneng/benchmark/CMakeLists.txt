@@ -55,6 +55,10 @@ target_compile_options(fe_benchmark PRIVATE
 target_compile_definitions(fe_benchmark PRIVATE
         $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_BLUE>)
 
+target_link_directories(fe_benchmark PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(fe_benchmark PRIVATE
         intf_pub_cxx17
         benchmark::benchmark
@@ -66,6 +70,7 @@ target_link_libraries(fe_benchmark PRIVATE
         graph
         graph_base
         register
+        opp_registry
         runtime_stub_fe
         ascend_protobuf
         c_sec

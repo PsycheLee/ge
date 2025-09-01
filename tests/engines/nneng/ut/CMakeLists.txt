@@ -211,6 +211,10 @@ target_compile_options(fe_ut PRIVATE
 target_compile_definitions(fe_ut PRIVATE
         $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_BLUE>)
 
+target_link_directories(fe_ut PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(fe_ut PRIVATE
         $<$<STREQUAL:${ENABLE_ASAN},true>:-fsanitize=address>
         slog_headers
@@ -229,6 +233,7 @@ target_link_libraries(fe_ut PRIVATE
         metadef
 #        graph_base
         register
+        opp_registry
         op_tiling_rt2_stub
         ge_runner_pkg
         ge_common_pkg

@@ -99,6 +99,10 @@ target_link_options(dvpp_engine_utest PRIVATE
     -Wl,-rpath,${ASCEND_COMPILER_DIR}
 )
 
+target_link_directories(dvpp_engine_utest PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(dvpp_engine_utest PRIVATE
     intf_pub
     runtime_headers
@@ -110,6 +114,7 @@ target_link_libraries(dvpp_engine_utest PRIVATE
     graph_base
     ascend_protobuf
     register
+    opp_registry
     c_sec
     mmpa
     json
