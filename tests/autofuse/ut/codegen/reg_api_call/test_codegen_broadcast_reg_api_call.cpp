@@ -300,7 +300,7 @@ TEST(CodegenKernel, BroadcastRegApiCall_BAB) {
   broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
   broadcast->attr.sched.loop_axis = z0.id;
   broadcast->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
-  broadcast->outputs[0].attr.vectorized_strides = {s1 * s2, s1, One};
+  broadcast->outputs[0].attr.vectorized_strides = {s1 * s2, s2, One};
   broadcast->outputs[0].attr.dtype = ge::DT_INT64;
   broadcast->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   broadcast->outputs[0].attr.mem.tensor_id = 1;
@@ -503,4 +503,172 @@ TEST(CodegenKernel, ConstantBrcStore) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{"Duplicate(local_1[0], scalar_0, local_1_actual_size);\n"});
+}
+
+TEST(CodegenKernel, BroadcastRegApiCall_BrcAlign_ABA) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar(2);
+  auto s1 = graph.CreateSizeVar(2);
+  auto s2 = graph.CreateSizeVar(7);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  ge::ascir_op::Broadcast broadcast_op("broadcast");
+  graph.AddNode(load_op);
+  graph.AddNode(broadcast_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load_op.y.axis = {z0.id, z1.id, z2.id};
+  *load_op.y.repeats = {s0, One, s2}; // (2, 1, 7)
+  *load_op.y.strides = {Symbol(8), Zero, One}; // (8, 0, 1)
+  broadcast_op.x = load_op.y;
+  *broadcast_op.y.axis = {z0.id, z1.id, z2.id};
+  *broadcast_op.y.repeats = {s0, s1, s2};
+  *broadcast_op.y.strides = {s1 * Symbol(8), Symbol(8), One};
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
+  load->outputs[0].attr.vectorized_strides = {Symbol(8), Zero, One}; // (8, 0, 1)
+  load->outputs[0].attr.dtype = ge::DT_INT64;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto broadcast = graph.FindNode("broadcast");
+  broadcast->attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  broadcast->attr.api.type = ge::ApiType::kAPITypeCompute;
+  broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  broadcast->attr.sched.loop_axis = z0.id;
+  broadcast->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
+  broadcast->outputs[0].attr.vectorized_strides = {s1 * Symbol(8), Symbol(8), One}; // (2 * 8, 8, 1)
+  ;
+  broadcast->outputs[0].attr.dtype = ge::DT_INT64;
+  broadcast->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  broadcast->outputs[0].attr.mem.tensor_id = 1;
+  broadcast->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  broadcast->outputs[0].attr.que.id = 2;
+  broadcast->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(broadcast->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(ge::SizeVar(s2));
+
+  codegen::ApiTensor x1;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::BroadcastRegApiCall call("BroadcastExtend");
+  EXPECT_EQ(call.Init(broadcast), 0);
+
+  call.inputs.push_back(&x1);
+
+  std::string result;
+  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  EXPECT_EQ(result,
+            "const uint32_t dst_shape_0_brc_to_1[3] = {static_cast<uint32_t>(2), static_cast<uint32_t>(2), "
+            "static_cast<uint32_t>(8)};\n"
+            "const uint32_t src_shape_0_brc_to_1[3] = {static_cast<uint32_t>(2), static_cast<uint32_t>(1), "
+            "static_cast<uint32_t>(8)};\n"
+            "BroadcastExtend<int64_t,3>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n");
+}
+
+TEST(CodegenKernel, BroadcastRegApiCall_BrcAlign_BBA) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar(2);
+  auto s1 = graph.CreateSizeVar(2);
+  auto s2 = graph.CreateSizeVar(7);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", Symbol(8));
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  ge::ascir_op::Broadcast broadcast_op("broadcast");
+  graph.AddNode(load_op);
+  graph.AddNode(broadcast_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load_op.y.axis = {z0.id, z1.id, z2.id};
+  *load_op.y.repeats = {One, One, s2};
+  *load_op.y.strides = {Zero, Zero, One};
+  broadcast_op.x = load_op.y;
+  *broadcast_op.y.axis = {z0.id, z1.id, z2.id};
+  *broadcast_op.y.repeats = {s0, s1, s2};
+  *broadcast_op.y.strides = {s1 * Symbol(8), Symbol(8), One};
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
+  load->outputs[0].attr.vectorized_strides = {Zero, Zero, One};
+  load->outputs[0].attr.dtype = ge::DT_INT64;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto broadcast = graph.FindNode("broadcast");
+  broadcast->attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  broadcast->attr.api.type = ge::ApiType::kAPITypeCompute;
+  broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  broadcast->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
+  broadcast->outputs[0].attr.vectorized_strides = {s1 * Symbol(8), Symbol(8), One};
+  broadcast->outputs[0].attr.dtype = ge::DT_INT64;
+  broadcast->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  broadcast->outputs[0].attr.mem.tensor_id = 1;
+  broadcast->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  broadcast->outputs[0].attr.que.id = 2;
+  broadcast->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(broadcast->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(ge::SizeVar(s2));
+
+  codegen::ApiTensor x1;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::BroadcastRegApiCall call("BroadcastExtend");
+  EXPECT_EQ(call.Init(broadcast), 0);
+
+  call.inputs.push_back(&x1);
+
+  std::string result;
+  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  EXPECT_EQ(result,
+            "const uint32_t dst_shape_0_brc_to_1[3] = {static_cast<uint32_t>(2), static_cast<uint32_t>(2), "
+            "static_cast<uint32_t>(8)};\n"
+            "const uint32_t src_shape_0_brc_to_1[3] = {static_cast<uint32_t>(1), static_cast<uint32_t>(1), "
+            "static_cast<uint32_t>(8)};\n"
+            "BroadcastExtend<int64_t,3>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n");
 }

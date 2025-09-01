@@ -18,15 +18,48 @@ namespace codegen {
 using namespace std;
 using namespace ascgen_utils;
 
-static void GenParams(const TPipe &tpipe, const Tensor &tensor, std::stringstream &ss, const std::string &shape_name) {
-  ss << "const uint32_t " << shape_name << "[" << tensor.vectorized_axis.size() << "] = " << "{";
-  for (size_t pos = 0UL; pos < tensor.vectorized_axis.size(); pos++) {
+static void GenParams(const TPipe &tpipe, const Tensor &input, const Tensor &output, std::stringstream &ss,
+                      bool is_src) {
+  // 只保证在仅对张量尾轴做32B对齐的场景下有效，若对中间轴做了对齐，则还需要增加处理逻辑
+  auto vectorized_axis_size = input.vectorized_axis.size();
+  const char *shape_prefix = is_src ? "src_shape_" : "dst_shape_";
+  ss << "const uint32_t " << shape_prefix << input.id << "_brc_to_" << output.id << "[" << vectorized_axis_size
+     << "] = {";
+  const char *sep = "";
+  for (size_t pos = 0UL; pos < vectorized_axis_size; pos++) {
+    ss << sep;
+    sep = ", ";
     ss << "static_cast<uint32_t>(";
-    GetOneAxisSize(tpipe, tensor, pos, ss);
-    ss << ")";
-    if (pos != tensor.vectorized_axis.size() - 1) {
-      ss << ", ";
+    // 处理输入广播轴
+    if (is_src) {
+      auto input_repeat = input.axis_size[input.vectorized_axis_pos[pos]];
+      auto output_repeat = output.axis_size[output.vectorized_axis_pos[pos]];
+      if(ge::SymbolicUtils::StaticCheckEq(input_repeat, output_repeat) != ge::TriBool::kTrue){
+        ss << "1)";
+        continue;
+      }
     }
+    // 非尾轴
+    if (pos != vectorized_axis_size - 1UL) {
+      GetOneAxisSize(tpipe, output, pos, ss);
+      ss << ")";
+      continue;
+    }
+    // 找到最近一个stride非0的轴
+    size_t pre_pos = 0UL;
+    for (size_t i = 0UL; i < pos; ++i) {
+      if (output.vectorized_strides[i] != 0) {
+        pre_pos = i;
+      }
+    }
+    ascir::AxisId axis_id = output.vectorized_axis[pos];
+    auto last_dim_size = output.vectorized_strides[pre_pos];
+    if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner || output.vectorized_axis[0] == axis_id) {
+      ss << tpipe.tiler.ActualSize(last_dim_size);
+    } else {
+      ss << tpipe.tiler.Size(last_dim_size);
+    }
+    ss << ")";
   }
   ss << "};\n";
 }
@@ -66,12 +99,9 @@ Status BroadcastRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir
   std::stringstream ss;
   // 生成参数 const uint32_t *dst_shape;
   std::stringstream params_name;
-  params_name << "dst_shape_" << x.id << "_brc_to_" << y.id;
-  GenParams(tpipe, y, ss, params_name.str());
+  GenParams(tpipe, x, y, ss, false);
   // 生成参数 const uint32_t *src_shape;
-  params_name.str("");
-  params_name << "src_shape_" << x.id << "_brc_to_" << y.id;
-  GenParams(tpipe, x, ss, params_name.str());
+  GenParams(tpipe, x, y, ss, true);
 
   std::string dtype_name;
   Tensor::DtypeName(x.dtype, dtype_name);
