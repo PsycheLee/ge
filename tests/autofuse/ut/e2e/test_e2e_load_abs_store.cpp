@@ -537,9 +537,10 @@ extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) 
  return ge::GRAPH_FAILED;
  }
  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
+ uint32_t platform_core_num = ascendc_platform.GetCoreNumAiv();
  uint32_t aiv_num = 0;
  uint64_t ub_size = (184 * 1024);
- aiv_num = ascendc_platform.GetCoreNumAiv();
+ aiv_num = platform_core_num;
  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
  auto extend_context = reinterpret_cast<gert::KernelContext *>(context);
  auto tiling_parse_data_av = extend_context->GetOutput(0);
@@ -681,4 +682,48 @@ struct AutofuseTilingDataPerf {
 
 )rawliteral";
  EXPECT_EQ(tiling_code, expect_code);
+}
+
+TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Set_Vector_Core_Num)
+{
+  ge::AscGraph test_graph("test_graph");
+  LoadAbsStore_BeforeAutofuse(test_graph);
+  LoadAbsStore_AfterInferOutput(test_graph);
+
+  std::vector<ge::AscGraph> test_impl_graphs = {ge::AscGraph("test_impl_graph")};
+  test_impl_graphs[0].CopyFrom(test_graph);
+  LoadAbsStore_AfterGetApiInfo(test_impl_graphs[0]);
+  LoadAbsStore_AfterScheduler(test_impl_graphs[0]);
+  LoadAbsStore_AfterQueBufAlloc(test_impl_graphs[0]);
+
+  std::string s0_source = R"([&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(0);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }())";
+  std::string s1_source = R"([&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(1);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }())";
+  std::string s2_source = R"([&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(2);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }())";
+
+  std::map<std::string, std::string> shape_info = {{"s0", s0_source},
+                                                   {"s1", s1_source},
+                                                   {"s2", s2_source}};
+  FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(test_graph.GetName().c_str());
+  std::vector<ScheduledResult> schedule_results;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  auto tiling_codes = codegen.GenerateTiling(fused_schedule_result, shape_info, "20");
 }

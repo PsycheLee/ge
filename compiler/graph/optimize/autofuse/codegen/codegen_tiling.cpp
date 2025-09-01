@@ -995,13 +995,14 @@ static void GetTilingParse(std::string &tiling_parse, int &vector_core_num) {
   ss << " return ge::GRAPH_FAILED;" << std::endl;
   ss << " }" << std::endl;
   ss << " auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
+  ss << " uint32_t platform_core_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
 
   ss << " uint32_t aiv_num = 0;" << std::endl;
   ss << " uint64_t ub_size = (184 * 1024);" << std::endl;
   if (vector_core_num == 0) {
-    ss << " aiv_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
+    ss << " aiv_num = platform_core_num;" << std::endl;
   } else {
-    ss << " aiv_num = "<< vector_core_num << ";" << std::endl;
+    ss << " aiv_num = std::min(platform_core_num, static_cast<uint32_t>(" << vector_core_num << "));" << std::endl;
   }
 
   ss << " ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);" << std::endl;

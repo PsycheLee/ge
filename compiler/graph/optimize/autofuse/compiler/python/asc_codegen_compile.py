@@ -351,7 +351,7 @@ def asc_graph_compile(*args, temp_dir, params):
     if static_compile_flag:
         timestamp_set(True, graph_name, "CompileHost")
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
-        timestamp_set(False, graph_name, "CompileHost", True)
+        timestamp_set(False, graph_name, "CompileHost")
 
     #编译device代码
     timestamp_set(True, graph_name, "CompileDevice")
@@ -364,10 +364,12 @@ def asc_graph_compile(*args, temp_dir, params):
     timestamp_set(True, graph_name, "GenGetKernel")
     get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
     generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
-    timestamp_set(True, graph_name, "GenGetKernel")
+    timestamp_set(False, graph_name, "GenGetKernel")
 
     #重新编译host so
+    timestamp_set(True, graph_name, "CompileSecondHost")
     ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, static_compile_flag)
+    timestamp_set(False, graph_name, "CompileSecondHost", True)
 
     #拷贝so和json
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")

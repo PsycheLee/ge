@@ -654,7 +654,7 @@ bool IsNodeCoreNumDif(const NodePtr &node) {
     (void)ge::AttrUtils::GetStr(node->GetOpDesc(), aiv_cnt_key, aiv_cnt_value);
     GE_ASSERT_GRAPH_SUCCESS(TransCoreNumToInt(aiv_cnt_value, cur_node_aiv_cnt));
   }
-  int32_t front_node_aiv_cnt = -1;
+  int32_t preorder_node_aiv_cnt = -1;
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if ((anchor != nullptr) && (anchor->GetPeerOutAnchor() != nullptr)) {
       OutDataAnchorPtr peer_out_anchor = anchor->GetPeerOutAnchor();
@@ -668,11 +668,11 @@ bool IsNodeCoreNumDif(const NodePtr &node) {
       if (ge::AttrUtils::HasAttr(input_node->GetOpDesc(), aiv_cnt_key)) {
         std::string front_aiv_cnt_value;
         (void)ge::AttrUtils::GetStr(input_node->GetOpDesc(), aiv_cnt_key, front_aiv_cnt_value);
-        GE_ASSERT_GRAPH_SUCCESS(TransCoreNumToInt(front_aiv_cnt_value, front_node_aiv_cnt));
+        GE_ASSERT_GRAPH_SUCCESS(TransCoreNumToInt(front_aiv_cnt_value, preorder_node_aiv_cnt));
       }
-      if (front_node_aiv_cnt != cur_node_aiv_cnt) {
+      if (preorder_node_aiv_cnt != cur_node_aiv_cnt) {
         GELOGD("Check core num scope dif, front node core num value is %d, cur node core num value is %d",
-               front_node_aiv_cnt, cur_node_aiv_cnt);
+               preorder_node_aiv_cnt, cur_node_aiv_cnt);
         return true;
       }
     }
@@ -727,7 +727,7 @@ graphStatus PostPrecessAfterLoweringNode(const NodePtr &node, const LoweringConf
 
 graphStatus LoweringManager::Lowering(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node);
-  GELOGD("Start lowering node %s(%s)", node->GetTypePtr(), node->GetNamePtr());
+  GELOGD("Start lowering node %s(%s).", node->GetTypePtr(), node->GetNamePtr());
   return Instance().LowerImpl(node);
 }
 
@@ -763,7 +763,7 @@ graphStatus AddDataNodeForConstructGraph(const Node *const &node, const ComputeG
 graphStatus GetOriginToReplaced(const Node *const &node, const ComputeGraphPtr &graph,
                                 std::map<const OutDataAnchor *, OutDataAnchorPtr> &origin_to_replaced) {
   GE_ASSERT_NOTNULL(node);
-  GELOGD("Copy node %s to construct compute graph for ascbackend", node->GetName().c_str());
+  GELOGD("Copy node %s to construct original compute graph for ascbackend", node->GetName().c_str());
   GE_ASSERT(AddDataNodeForConstructGraph(node, graph, origin_to_replaced) == GRAPH_SUCCESS);
   const auto copied = graph->AddNode(GraphUtils::CopyOpDesc(node->GetOpDesc()));
   GE_ASSERT_NOTNULL(copied);

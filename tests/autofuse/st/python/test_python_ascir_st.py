@@ -135,7 +135,7 @@ class TestComputeGraphInput():
 
         try:
             output_shape = output_shape = [["s0",1]]
-            vector_core_num = "0"
+            vector_core_num = "20"
             tiling, infer_shape = codegen.host_code_generator(schedule_results, shape_info,
                                                               output_shape, vector_core_num)
         except ValueError as e:
