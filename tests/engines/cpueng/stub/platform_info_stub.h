@@ -12,7 +12,7 @@
 
 #include <map>
 #include <string>
-#include "external/platform/platform_info_def.h"
+#include "platform/platform_info_def.h"
 #include "platform/platform_infos_def.h"
 
 #ifdef __clang__

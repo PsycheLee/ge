@@ -887,9 +887,6 @@ static LowerResult LoweringAiCoreNodeWithHandle(const ge::NodePtr &node, const L
   if (!NeedCheckEmptyOutput(node)) {
     std::vector<bg::DevMemValueHolderPtr> output_addrs =
         LoweringWithHandleProc(node, lower_input, proc_arg, output_shapes);
-    if (output_addrs.empty()) {
-      return {HyperStatus::ErrorStatus(static_cast<const char*>("Lowering with flag failed")), {}, {}, {}};
-    }
     if (proc_arg.atomic_launch != nullptr) {
       GELOGD("Node [%s] has added an atomic launch to the order holders.", node->GetName().c_str());
       proc_arg.ordered_holders.emplace_back(proc_arg.atomic_launch);
@@ -1083,9 +1080,6 @@ static LowerResult LoweringAiCoreNodeWithFlag(const ge::NodePtr &node, const Low
   if (!NeedCheckEmptyOutput(node)) {
     std::vector<bg::DevMemValueHolderPtr> output_addrs =
         LoweringWithFlagProc(node, lower_input, proc_arg, output_shapes);
-    if (output_addrs.empty()) {
-      return {HyperStatus::ErrorStatus(static_cast<const char*>("Lowering with flag failed")), {}, {}, {}};
-    }
     if (proc_arg.atomic_launch != nullptr) {
       GELOGD("Node [%s] has added an atomic launch to the order holders.", node->GetName().c_str());
       proc_arg.ordered_holders.emplace_back(proc_arg.atomic_launch);

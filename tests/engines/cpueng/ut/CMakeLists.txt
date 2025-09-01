@@ -263,6 +263,18 @@ target_link_options(host_engine_utest PRIVATE
     -Wl,-rpath,${ASCEND_COMPILER_DIR}
 )
 
+target_link_directories(tf_engine_utest PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
+target_link_directories(cpu_engine_utest PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
+target_link_directories(host_engine_utest PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(tf_engine_utest PRIVATE
     intf_pub
     msprof_headers
@@ -276,6 +288,7 @@ target_link_libraries(tf_engine_utest PRIVATE
     graph_base
     error_manager
     register
+    opp_registry
     ascend_protobuf
     platform_headers
     c_sec
@@ -303,6 +316,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         graph
         graph_base
         register
+        opp_registry
         GTest::gtest
         ascend_protobuf
         platform_headers
@@ -329,6 +343,7 @@ else ()
         graph
         graph_base
         register
+        opp_registry
         GTest::gtest
         ascend_protobuf
         platform_headers
@@ -357,6 +372,7 @@ target_link_libraries(host_engine_utest PRIVATE
     c_sec
     error_manager
     register
+    opp_registry
     GTest::gtest
     ascend_protobuf
     platform_headers

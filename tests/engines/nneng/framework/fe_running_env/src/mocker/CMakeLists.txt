@@ -35,6 +35,10 @@ target_include_directories(fe_env_mocker PRIVATE
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/fftseng
         ${CMAKE_BINARY_DIR}/proto/mocker_proto)
 
+target_link_directories(fe_env_mocker PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(fe_env_mocker PUBLIC
         intf_pub_cxx17
         msprof_headers
@@ -43,6 +47,7 @@ target_link_libraries(fe_env_mocker PUBLIC
         graph
 #        graph_base
         register
+        opp_registry
         slog_stub
         json
         ascend_protobuf

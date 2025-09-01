@@ -200,6 +200,10 @@ target_compile_options(fe_st PRIVATE
 target_compile_definitions(fe_st PRIVATE
         $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_BLUE>)
 
+target_link_directories(fe_st PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(fe_st PRIVATE
         msprof_headers
         runtime_headers
@@ -215,6 +219,7 @@ target_link_libraries(fe_st PRIVATE
         $<BUILD_INTERFACE:atrace_headers>
         atrace_stub
         register
+        opp_registry
         op_tiling_rt2_stub
         ge_runner_pkg
         ge_common_pkg

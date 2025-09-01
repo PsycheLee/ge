@@ -93,6 +93,10 @@ target_compile_options(fe_st_whole_process PRIVATE
 target_compile_definitions(fe_st_whole_process PRIVATE
         $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_BLUE>)
 
+target_link_directories(fe_st_whole_process PRIVATE
+    ${ASCEND_INSTALL_PATH}/lib64
+)
+
 target_link_libraries(fe_st_whole_process PRIVATE
         slog_headers
         mmpa_headers
@@ -107,6 +111,7 @@ target_link_libraries(fe_st_whole_process PRIVATE
         lowering
         graph
         register
+        opp_registry
         ge_runner_pkg
         ge_common_pkg
         ge_compiler_pkg
