@@ -32,9 +32,9 @@ Status GraphLoader::UnloadModel(const uint32_t model_id) {
 
 Status GraphLoader::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge_root_model,
                                     const GraphNodePtr &graph_node, const uint32_t device_id,
-                                    const error_message::Context &error_context, const int64_t die_id,
+                                    const error_message::ErrorManagerContext &error_context, const int64_t die_id,
                                     const rtStream_t stream) {
-  ErrorManager::GetInstance().SetErrorContext(error_context);
+  error_message::SetErrMgrContext(error_context);
   GELOGI("Load model online begin.");
   if (ge_root_model == nullptr) {
     REPORT_INNER_ERROR("E19999", "Check param ge_root_model_ptr nullptr, check invalid");

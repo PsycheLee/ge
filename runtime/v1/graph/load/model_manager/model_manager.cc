@@ -1754,6 +1754,7 @@ Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
   }
 
   // set dynamic sched info
+  davinci_model->SetNeedModelConfig(model_queue_param.need_model_config);
   davinci_model->SetModelUuid(model_queue_param.model_uuid);
   davinci_model->SetStatusQueue(model_queue_param.status_output_queue);
   davinci_model->SetNeedReportStatus((model_queue_param.is_dynamic_sched &&
@@ -1811,6 +1812,7 @@ Status ModelManager::LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr 
   GenModelId(model_id);
   davinci_model->SetId(model_id);
   davinci_model->SetDumpProperties(dump_properties_);
+  davinci_model->SetNeedModelConfig(true);
   int32_t device_id = -1;
   GE_CHK_RT_RET(rtGetDevice(&device_id));
   GELOGD("Get device_id %d success", device_id);

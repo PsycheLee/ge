@@ -9,7 +9,6 @@
 
 #include "graph/load/model_manager/cpu_queue_schedule.h"
 #include "securec.h"
-#include "exec_runtime/execution_runtime.h"
 #include "exec_runtime/runtime_tensor_desc.h"
 #include "framework/common/debug/log.h"
 
@@ -342,12 +341,12 @@ Status CpuTaskProcessOutput::Distribute() {
   std::string kernel_name;
   if (stage_ == ProcessStage::kPrepare) {
     kernel_name = kCpuTaskPrepareOutput;
-    if (ExecutionRuntime::IsInHeterogeneousExecutor()) {
+    if (out_has_tensor_desc_) {
       kernel_name = kCpuTaskPrepareOutputWithTensorDesc;
     }
   } else if (stage_ == ProcessStage::kPostStatic) {
     kernel_name = kCpuTaskStaticOutputPostProcess;
-    if (ExecutionRuntime::IsInHeterogeneousExecutor()) {
+    if (out_has_tensor_desc_) {
       kernel_name = kCpuTaskStaticOutputPostProcessWithTensorDesc;
     }
   } else {

@@ -468,8 +468,8 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
 
     auto const trans_func = [](const NodePtr &inner_node, const uint64_t inner_session_id, rtContext_t const ctx,
                                const uint32_t inner_graph_id, const uint32_t inner_device_id,
-                               const error_message::Context &error_context) -> Status {
-      ErrorManager::GetInstance().SetErrorContext(error_context);
+                               const error_message::ErrorManagerContext &error_context) -> Status {
+      error_message::SetErrMgrContext(error_context);
       const rtError_t rt_ret = rtCtxSetCurrent(ctx);
       if (rt_ret != RT_ERROR_NONE) {
         REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, session_id:%" PRIu64 ", graph_id:%u, ret:%d.",
@@ -513,7 +513,7 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
     };
 
     std::future<Status> f = executor.commit(trans_func, node, session_id, context, graph_id, device_id,
-                                            ErrorManager::GetInstance().GetErrorManagerContext());
+                                            error_message::GetErrMgrContext());
     if (!f.valid()) {
       GELOGE(FAILED, "[Check][Param] Future is invalid, session id:%" PRIu64 ", graph id:%u", session_id, graph_id);
       return FAILED;

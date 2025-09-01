@@ -8,6 +8,8 @@
  * ===================================================================================================================*/
 
 #include "hybrid/executor/rt_callback_manager.h"
+
+#include "base/err_msg.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
@@ -54,10 +56,10 @@ Status RtCallbackManager::Init() {
   rtContext_t ctx = nullptr;
   GE_CHK_RT_RET(rtCtxGetCurrent(&ctx));
   ret_future_ = std::async(std::launch::async, [this](const rtContext_t context,
-      const struct error_message::Context &error_context) ->Status {
-    ErrorManager::GetInstance().SetErrorContext(error_context);
+      const struct error_message::ErrorManagerContext &error_context) ->Status {
+    error_message::SetErrMgrContext(error_context);
     return CallbackProcess(context);
-  }, ctx, ErrorManager::GetInstance().GetErrorManagerContext());
+  }, ctx, error_message::GetErrMgrContext());
   if (!ret_future_.valid()) {
     GELOGE(INTERNAL_ERROR, "[Check][ShareState]Failed to init callback manager.");
     REPORT_INNER_ERROR("E19999", "Failed to init callback manager.");

@@ -208,14 +208,14 @@ Status SubgraphExecutor::PrepareNode(const NodeItem &node_item) {
     GE_CHK_STATUS_RET_NOLOG(shape_inference_engine_->InferShape(*p_node_state));
     if (task->IsNeedTilling()) {
       PROFILING_START(p_node_state->GetProfilingIndex(), profiling::kCommitTilingTask);
-      const auto prepare_func = [this, p_node_state](const error_message::Context &error_context) -> Status {
-        ErrorManager::GetInstance().SetErrorContext(error_context);
+      const auto prepare_func = [this, p_node_state](const error_message::ErrorManagerContext &error_context) -> Status {
+        error_message::SetErrMgrContext(error_context);
         GetContext().SetSessionId(context_->session_id);
         GetContext().SetContextId(context_->context_id);
         GE_CHK_STATUS_RET_NOLOG(PrepareForExecution(context_, *p_node_state));
         return AfterPrepared(p_node_state);
       };
-      auto prepare_future = pre_run_pool_->commit(prepare_func, ErrorManager::GetInstance().GetErrorManagerContext());
+      auto prepare_future = pre_run_pool_->commit(prepare_func, error_message::GetErrMgrContext());
       PROFILING_END(p_node_state->GetProfilingIndex(), profiling::kCommitTilingTask);
 
       p_node_state->SetPrepareFuture(std::move(prepare_future));
@@ -334,8 +334,8 @@ Status SubgraphExecutor::NodeScheduled(NodeState *const node_state) {
          node_state->GetSwitchIndex(), node_state->GetMergeIndex());
 
   GE_CHECK_NOTNULL(pre_run_pool_);
-  const auto prepare_func = [this, node_state](const struct error_message::Context &error_context) -> Status {
-    ErrorManager::GetInstance().SetErrorContext(error_context);
+  const auto prepare_func = [this, node_state](const struct error_message::ErrorManagerContext &error_context) -> Status {
+    error_message::SetErrMgrContext(error_context);
     RECORD_CALLBACK_EVENT(context_, node_state->GetName().c_str(), "[NodeScheduled] Start");
     const std::function<void(const NodeItem *)> callback = [this, &node_state](const NodeItem *const node_item) {
       const auto &node_name = node_item->node_name;
@@ -354,7 +354,7 @@ Status SubgraphExecutor::NodeScheduled(NodeState *const node_state) {
     RECORD_CALLBACK_EVENT(context_, node_state->GetName().c_str(), "[NodeScheduled] End");
     return SUCCESS;
   };
-  auto future = pre_run_pool_->commit(prepare_func, ErrorManager::GetInstance().GetErrorManagerContext());
+  auto future = pre_run_pool_->commit(prepare_func, error_message::GetErrMgrContext());
 
   node_state->SetScheduleFuture(std::move(future));
 
@@ -516,20 +516,17 @@ Status SubgraphExecutor::LaunchTasks() {
 Status SubgraphExecutor::ScheduleTasks(const int32_t group) {
   GELOGD("[%s] Start to schedule prepare workers.", graph_item_->GetName().c_str());
   subgraph_context_->SetGroup(group);
-  if (ErrorManager::GetInstance().GetErrorManagerContext().work_stream_id == 0UL) {
-    ErrorManager::GetInstance().GenWorkStreamIdDefault();
-  }
   GE_CHECK_NOTNULL(pre_run_pool_);
   PROFILING_START(-1, profiling::kCommitInferShapeTask);
-  const auto prepare_func = [this, group](const error_message::Context &error_context) -> Status {
-    ErrorManager::GetInstance().SetErrorContext(error_context);
+  const auto prepare_func = [this, group](const error_message::ErrorManagerContext &error_context) -> Status {
+    error_message::SetErrMgrContext(error_context);
     GetContext().SetSessionId(context_->session_id);
     GetContext().SetContextId(context_->context_id);
     const auto ret = PrepareNodes(group);
     ready_queue_.Push(nullptr);
     return ret;
   };
-  auto prepare_future = pre_run_pool_->commit(prepare_func, ErrorManager::GetInstance().GetErrorManagerContext());
+  auto prepare_future = pre_run_pool_->commit(prepare_func, error_message::GetErrMgrContext());
   PROFILING_END(-1, profiling::kCommitInferShapeTask);
 
   GELOGD("[%s] Start to execute subgraph.", graph_item_->GetName().c_str());

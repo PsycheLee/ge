@@ -851,7 +851,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
     std::future<Status> f = executor.commit(GraphManager::ProcessSubGraphWithMultiThreads, this,
                                             compute_graph->GetGraphID(), subgraph,
                                             compute_graph->GetName(), session_id,
-                                            ErrorManager::GetInstance().GetErrorManagerContext(),
+                                            error_message::GetErrMgrContext(),
                                             GetThreadLocalContext());
     if (!f.valid()) {
       GELOGE(FAILED, "[Call][Commit] failed, Future is invalid, session_id:%lu", session_id);
@@ -869,7 +869,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
       std::future<Status> f = executor.commit(GraphManager::ProcessSubGraphWithMultiThreads, this,
                                               compute_graph->GetGraphID(), subgraph,
                                               compute_graph->GetName(), session_id,
-                                              ErrorManager::GetInstance().GetErrorManagerContext(),
+                                              error_message::GetErrMgrContext(),
                                               GetThreadLocalContext());
       if (!f.valid()) {
         GELOGE(FAILED, "[Call][Commit] failed, Future is invalid, session_id:%lu", session_id);
@@ -1113,8 +1113,7 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
     return ret;
   }
   auto &graph_preparer = GetCompilerStages(graph_id).preparer;
-  flow_model_builder_.Initialize(compute_graph, &graph_preparer, graph_rebuild_state_ctrl_.get());
-  flow_model_builder_.UpdateOptionsIfLoadWithQ();
+  flow_model_builder_.Initialize(&graph_preparer, graph_rebuild_state_ctrl_.get());
   GE_CHK_STATUS_RET_NOLOG(flow_model_builder_.SetDefaultHcclOptions());
   if (ExecutionRuntime::IsHeterogeneous()) {
     GE_TRACE_START(BuildModel);
@@ -3232,11 +3231,11 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
                                                      const SubGraphInfoPtr &sub_graph_info_ptr,
                                                      const std::string &root_graph_name,
                                                      uint64_t session_id,
-                                                     const struct error_message::Context &error_context,
+                                                     const struct error_message::ErrorManagerContext &error_context,
                                                      const GEThreadLocalContext &ge_context) {
   GE_CHECK_NOTNULL(graph_manager, ", Param of graph_manager is null");
   GE_CHECK_NOTNULL(sub_graph_info_ptr, ", Param of sub_graph_info is null");
-  ErrorManager::GetInstance().SetErrorContext(error_context);
+  error_message::SetErrMgrContext(error_context);
   GetContext().SetSessionId(session_id);
   GetThreadLocalContext() = ge_context;
 
@@ -3296,7 +3295,7 @@ Status GraphManager::RunGraphAsync(const GraphId &graph_id, const std::vector<ge
   args->graph_node = graph_node;
   args->graph_id = graph_id;
   args->session_id = session_id;
-  args->error_context = ErrorManager::GetInstance().GetErrorManagerContext();
+  args->error_context = error_message::GetErrMgrContext();
   args->input_tensor = inputs;
   args->context = GetThreadLocalContext();
   args->callback = callback;
@@ -3353,7 +3352,7 @@ void GraphManager::PreRunThread() {
     GraphNodePtr graph_node = args->graph_node;
 
     GELOGI("[PreRunThread] run graph async start, graph_id:%u.", graph_id);
-    ErrorManager::GetInstance().SetErrorContext(args->error_context);
+    error_message::SetErrMgrContext(args->error_context);
     GetContext().SetSessionId(args->session_id);
 
     // more than one graph owns same graph_id

@@ -26,9 +26,9 @@ TEST_F(UtestThreadPool, WithContextSuccess) {
   GetThreadLocalContext().SetGraphOption(options);
 
   auto &omg_context = GetLocalOmgContext();
-  auto work_stream_id_bk = ErrorManager::GetInstance().GetErrorManagerContext().work_stream_id;
+  auto work_stream_id_bk = error_message::GetErrMgrContext().work_stream_id;
 
-  ErrorManager::GetInstance().GetErrorManagerContext().work_stream_id = 6;
+  error_message::SetErrMgrContext({6});
 
   ThreadPool pool("test_pool", 1);
   auto fut = pool.commit([&omg_context]() -> Status {
@@ -40,7 +40,7 @@ TEST_F(UtestThreadPool, WithContextSuccess) {
     if (options_inner["test_pool"] != "1") {
       return FAILED;
     }
-    if (ErrorManager::GetInstance().GetErrorManagerContext().work_stream_id != 6) {
+    if (error_message::GetErrMgrContext().work_stream_id != 6) {
       return FAILED;
     }
     return SUCCESS;
@@ -49,6 +49,6 @@ TEST_F(UtestThreadPool, WithContextSuccess) {
 
   // recover
   GetThreadLocalContext().SetGraphOption(options_bk);
-  ErrorManager::GetInstance().GetErrorManagerContext().work_stream_id = work_stream_id_bk;
+  error_message::SetErrMgrContext({work_stream_id_bk});
 }
 }

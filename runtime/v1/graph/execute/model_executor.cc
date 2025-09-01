@@ -337,7 +337,7 @@ void ModelExecutor::RunThread() {
 
     GELOGI("[RunThread] run graph async start, graph_id:%u.", args->graph_id);
     GE_MAKE_GUARD(args, [args]() { args->graph_node->Unlock(); });
-    ErrorManager::GetInstance().SetErrorContext(args->error_context);
+    error_message::SetErrMgrContext(args->error_context);
     GetContext().SetSessionId(args->session_id);
     GetThreadLocalContext() = args->context;
     bool is_continue = false;
@@ -711,7 +711,7 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
 
     GE_TIMESTAMP_START(LoadModelOnline);
     ret = GraphLoader::LoadModelOnline(model_id, ge_root_model, graph_node, GetContext().DeviceId(),
-                                       ErrorManager::GetInstance().GetErrorManagerContext(),
+                                       error_message::GetErrMgrContext(),
                                        std::numeric_limits<int64_t>::max(), stream);
     GE_TIMESTAMP_EVENT_END(LoadModelOnline, "GraphLoader::LoadModelOnline");
   }

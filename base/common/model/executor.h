@@ -14,13 +14,14 @@
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "exe_graph/runtime/tensor.h"
+#include "base/err_msg.h"
 
 namespace ge {
 struct RunArgs {
   GraphNodePtr graph_node;
   GraphId graph_id;
   uint64_t session_id;
-  struct error_message::Context error_context;
+  error_message::ErrorManagerContext error_context;
   std::vector<ge::Tensor> input_tensor;
   GEThreadLocalContext context;
   RunAsyncCallback callback;

@@ -24,7 +24,6 @@ class PneModelBuilder {
   ~PneModelBuilder();
   Status ParallelPartition();
   Status BuildModel(const std::vector<GeTensor> &inputs, PneModelPtr &pne_model);
-  void SetIsFuzzStage(const bool is_fuzz_stage);
   bool IsParallelPartitioned() const;
   void SetIsEnginePartitioned(bool is_engine_partitioned);
 
@@ -49,7 +48,6 @@ class PneModelBuilder {
   std::vector<ComputeGraphPtr> subgraphs_;
   bool is_engine_partitioned_ = false;
   bool is_parallel_partitioned_ = false;
-  bool is_fuzz_stage_ = false;
   const std::map<std::string, std::string> *options_;
   std::string engine_name_;
   std::map<ComputeGraphPtr, NodePtr> orig_parent_nodes_;

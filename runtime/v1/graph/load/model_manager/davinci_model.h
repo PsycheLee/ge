@@ -234,6 +234,7 @@ class DavinciModel {
   void SetStatusQueue(const QueueAttrs &status_output_queue);
 
   void SetModelUuid(const uint32_t model_uuid);
+  void SetNeedModelConfig(const bool flag);
 
   void SetNeedReportStatus(bool need_report_status);
 
@@ -547,7 +548,7 @@ class DavinciModel {
   /// @return sessionID
   uint64_t GetSessionId() const { return session_id_; }
 
-  const error_message::Context &GetErrorContext() const { return error_context_; }
+  const error_message::ErrorManagerContext &GetErrorContext() const { return error_context_; }
 
   /// @ingroup ge
   /// @brief SetDeviceId
@@ -1534,7 +1535,7 @@ class DavinciModel {
   std::vector<int32_t> input_fusion_offsets_; // input fusion offsets set up by caller.
 
   uint64_t session_id_{0U};
-  error_message::Context error_context_{};
+  error_message::ErrorManagerContext error_context_{};
 
   uint32_t device_id_{0U};
   int64_t die_id_ = std::numeric_limits<int64_t>::max();
@@ -1711,6 +1712,7 @@ class DavinciModel {
   std::atomic<uint64_t> prof_count_{0UL};
 
   // dynamic sched info
+  bool need_model_config_ {false};
   uint32_t model_uuid_ = 0U;
   uint8_t logLevel_ = DLOG_DEBUG;
   QueueAttrs status_output_queue_{};

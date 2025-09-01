@@ -26,8 +26,9 @@ constexpr size_t kLinkThreadNum = 16U;
 }
 struct PrepareMemArg {
   uint64_t comm_id;
-  EntityCommInfo::CommParams comm_params;
+  HcclComm comm;
   std::map<uint64_t, uint32_t> cluster2rank;
+  vector<void *> mem_handles;
 };
 struct CommStatus {
   EntityCommInfoPtr comm_ptr;
@@ -78,9 +79,7 @@ class CommLinkManager {
   ge::Status PrepareMem(PrepareMemArg &req);
   ge::Status ExchangeMem(const EntityPtr &entity, uint32_t local_rank, uint32_t remote_rank);
   ge::Status DestroyRes(EntityCommInfoPtr comm_ptr, std::vector<EntityPtr> &comm_entities) const;
-  ge::Status PrepareComm(uint64_t comm_id,
-                         EntityCommInfo::CommParams &comm_params,
-                         EntityCommInfoPtr &comm_info_ptr);
+  ge::Status PrepareComm(const PrepareMemArg &req, EntityCommInfoPtr &comm_info_ptr);
   uint64_t GenerateCommId();
 
   std::atomic_bool running_{true};

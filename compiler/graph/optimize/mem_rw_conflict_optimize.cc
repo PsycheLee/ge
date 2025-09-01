@@ -795,8 +795,55 @@ bool IsLastLinkCanSkipIdentity(const NodePtr &node, InputRWType rw_type, NodePtr
   return true;
 }
 
-bool NeedCheckSkipIdentiy(OutputRWType type) {
-  return type == OutputRWType::kReadOnly ? true : false;
+bool NeedCheckSkipIdentiy(OutputRWType type, const NodePtr &out_node, const OutDataAnchorPtr &out_anchor) {
+  if (type == OutputRWType::kReadOnly) {
+    return true;
+  }
+
+  if (type != OutputRWType::kWriteable) {
+    return false;
+  }
+
+  // 可写内存跳过插入identity: 从当前节点向前查找，如果该内存仅在一条路径上使用，则无需插入identity
+  // 1. output存在多个边，return false(如果是const节点，在前面的处理中，已经插入identity算子，
+  // 在查找到identity时，会命中返回条件，不会查找到cosnt节点)
+  // 2. 输入节点
+  // 2.1 子图输入：return false，不向外查找
+  // 2.2 根图：return true
+  // 3. 获取Output type
+  // 3.1 非ref节点：返回true
+  // 3.2 ref节点：继续向前查找
+  NodePtr temp = out_node;
+  OutDataAnchorPtr temp_out_anchor = out_anchor;
+  while (true) {
+    // 判断能否跳过插入identity
+    if (temp_out_anchor->GetPeerInDataAnchors().size() > 1) {
+      break;
+    }
+    if (OpTypeUtils::IsDataNode(temp->GetType())) {
+      return !AttrUtils::HasAttr(temp->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX);
+    }
+    // 找到ref的output2input map
+    const auto iter = refs_output_2_input_.find(temp->GetOpDesc()->GetName());
+    if (iter == refs_output_2_input_.end()) { 
+      return true;
+    }
+    // 找到对应的输入input anchor
+    auto input_idx = iter->second.find(temp_out_anchor->GetIdx());
+    if (input_idx == iter->second.end()) {
+      return true;
+    }
+    auto temp_in_anchor = temp->GetInDataAnchor(input_idx->second);
+
+    // 找到对应的output node 和index
+    temp_out_anchor = temp_in_anchor->GetPeerOutAnchor();
+    if (temp_out_anchor == nullptr) {
+      break;
+    }
+    temp = temp_out_anchor->GetOwnerNode();
+  }
+
+  return false;
 }
 
 Status CreateIdentityAndInsertBefore(const NodePtr &dst, const InDataAnchorPtr &dst_anchor, const NodePtr &src,
@@ -822,8 +869,8 @@ Status InsertIdentityAsNeeded(const NodePtr &node) {
     auto output_rw_type = GetOutputRWTypeByIndex(node, out_data_anchor->GetIdx(), true);
     // if a node not const, and output anchor connect to all scopewrite anchor in one node,
     // the last edge skip insert identity
-    bool skip_insert_identity = NeedCheckSkipIdentiy(output_rw_type);
     auto peer_anchors = out_data_anchor->GetPeerInDataAnchors();
+    bool skip_insert_identity = NeedCheckSkipIdentiy(output_rw_type, node, out_data_anchor);
     for (auto it = peer_anchors.begin(); it < peer_anchors.end(); it++) {
       auto &peer_in_data_anchor = *it;
       GE_CHECK_NOTNULL(peer_in_data_anchor);

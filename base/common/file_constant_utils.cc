@@ -353,9 +353,9 @@ Status FileConstantUtils::ConvertFileConstToConst(const ComputeGraphPtr &compute
     if (node->GetType() != FILECONSTANT) {
       continue;
     }
-    const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();
+    const auto &error_manager_context = error_message::GetErrMgrContext();
     auto fut = thread_pool.commit([node, error_manager_context]() -> Status {
-      ErrorManager::GetInstance().SetErrorContext(error_manager_context);
+      error_message::SetErrMgrContext(error_manager_context);
       GE_CHK_STATUS_RET_NOLOG(ConvertFileConstToConst(node));
       return SUCCESS;
     });
@@ -410,9 +410,9 @@ Status FileConstantUtils::SaveWeightToFileWithReuse(const ConstNodeWeightHashMap
     std::string weight_path;
     GetValidFullPath(weight_dir, file_name, weight_path);
     meta.hash_to_weight_file[weight_hash] = weight_path;
-    const auto &error_manager_context = ErrorManager::GetInstance().GetErrorManagerContext();
+    const auto &error_manager_context = error_message::GetErrMgrContext();
     auto fut = thread_pool.commit([const_name, weight_path, data, size, error_manager_context]() -> Status {
-      ErrorManager::GetInstance().SetErrorContext(error_manager_context);
+      error_message::SetErrMgrContext(error_manager_context);
       GE_ASSERT_SUCCESS(FileSaver::SaveToFile(weight_path, data, size),
                         "Failed to save weight to file, node[%s], weight size:%zu", const_name.c_str(), size);
       return SUCCESS;
