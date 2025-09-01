@@ -26,7 +26,6 @@ class VectorFuncPartitioner {
  private:
   using InsertOrderMap = std::vector<std::pair<ge::OutDataAnchorPtr, std::vector<ge::InDataAnchorPtr>>>;
   void DebugMergeLog() const;
-  bool CheckSupported();
   ge::Status InitClusters();
   static ge::Status InitClusterAttr(const std::unique_ptr<ge::ascir::AscIrCodegen> &codegen_impl,
                                     const ge::AscNodePtr &node, ClusterPtr &cluster);

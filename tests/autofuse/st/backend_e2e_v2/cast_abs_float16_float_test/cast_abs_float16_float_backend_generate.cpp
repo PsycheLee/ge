@@ -14,7 +14,7 @@
 #include "../runtime_stub.h"
 #include "common/platform_context.h"
 
-class TestBackendCastAbsInt64FloatE2e : public testing::Test {
+class TestBackendCastAbsFloat16FloatE2e : public testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
@@ -29,7 +29,7 @@ class TestBackendCastAbsInt64FloatE2e : public testing::Test {
   }
 };
 
-TEST_F(TestBackendCastAbsInt64FloatE2e, CastAbsInt64FLoatE2eCodegen) {
+TEST_F(TestBackendCastAbsFloat16FloatE2e, CastAbsFloat16FLoatE2eCodegen) {
 
   bool gen_success = true;
   std::string tilig_stub = R"(
@@ -41,11 +41,11 @@ TEST_F(TestBackendCastAbsInt64FloatE2e, CastAbsInt64FLoatE2eCodegen) {
   std::map<std::string, std::string> shape_info(
         { {"s0", "stub_s0"}, {"s1", "stub_s1"}, {"s2", "stub_s2"} }
     );
-  auto graph = ascir::ShareGraph::CastCastFusedGraph(3, ge::DT_INT64, ge::DT_FLOAT);
+  auto graph = ascir::ShareGraph::CastCastFusedGraph(3, ge::DT_FLOAT16, ge::DT_FLOAT);
   std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
-  std::string kernel_src_file_name = parts[0];      // cast_abs_int64_float_test_tiling.cpp
-  std::string tiling_src_file_name = parts[1];      // cast_abs_int64_float_test_kernel.cpp
+  std::string kernel_src_file_name = parts[0];      // cast_abs_float16_float_test_tiling.cpp
+  std::string tiling_src_file_name = parts[1];      // cast_abs_float16_float_test_kernel.cpp
   std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {

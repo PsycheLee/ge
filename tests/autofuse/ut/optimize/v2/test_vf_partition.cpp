@@ -250,8 +250,18 @@ TEST_F(VfPartition, brc_with_cycle) {
   *add.y.strides = {One};
   *add.y.vectorized_axis = {z0.id};
 
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = add.y;
+  abs1.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs1.attr.sched.axis = {z0.id};
+  abs1.y.dtype = ge::DT_FLOAT;
+  *abs1.y.axis = {z0.id};
+  *abs1.y.repeats = {s0};
+  *abs1.y.strides = {One};
+  *abs1.y.vectorized_axis = {z0.id};
+
   ge::ascir_op::Store store("store");
-  store.x = add.y;
+  store.x = abs1.y;
   store.attr.api.compute_type = ge::ComputeType::kComputeStore;
   store.attr.sched.axis = {z0.id};
   store.y.dtype = ge::DT_FLOAT;
@@ -394,7 +404,7 @@ TEST_F(VfPartition, add_more_than_30) {
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
   auto brc_node = graph.FindNode("brc");
   EXPECT_NE(brc_node, nullptr);
-  EXPECT_EQ(sub_graphs.size(), 2UL);
+  EXPECT_EQ(sub_graphs.size(), 1UL);
 }
 
 TEST_F(VfPartition, can_merge) {
@@ -679,8 +689,18 @@ TEST_F(VfPartition, cast_reverse) {
   *abs.y.strides = {s1, One};
   *abs.y.vectorized_axis = {z0.id, z1.id};
 
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = abs.y;
+  abs1.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs1.attr.sched.axis = {z0.id, z1.id};
+  abs1.y.dtype = ge::DT_UINT16;
+  *abs1.y.axis = {z0.id, z1.id};
+  *abs1.y.repeats = {s0, s1};
+  *abs1.y.strides = {s1, One};
+  *abs1.y.vectorized_axis = {z0.id, z1.id};
+
   ge::ascir_op::Cast cast("cast");
-  cast.x = abs.y;
+  cast.x = abs1.y;
   cast.attr.api.compute_type = ge::ComputeType::kComputeElewise;
   cast.attr.sched.axis = {z0.id, z1.id};
   cast.y.dtype = ge::DT_UINT64;
@@ -689,15 +709,15 @@ TEST_F(VfPartition, cast_reverse) {
   *cast.y.strides = {s1, One};
   *cast.y.vectorized_axis = {z0.id, z1.id};
 
-  ge::ascir_op::Abs abs1("abs1");
-  abs1.x = cast.y;
-  abs1.attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  abs1.attr.sched.axis = {z0.id, z1.id};
-  abs1.y.dtype = ge::DT_UINT64;
-  *abs1.y.axis = {z0.id, z1.id};
-  *abs1.y.repeats = {s0, s1};
-  *abs1.y.strides = {s1, One};
-  *abs1.y.vectorized_axis = {z0.id, z1.id};
+  ge::ascir_op::Abs abs2("abs2");
+  abs2.x = cast.y;
+  abs2.attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  abs2.attr.sched.axis = {z0.id, z1.id};
+  abs2.y.dtype = ge::DT_UINT64;
+  *abs2.y.axis = {z0.id, z1.id};
+  *abs2.y.repeats = {s0, s1};
+  *abs2.y.strides = {s1, One};
+  *abs2.y.vectorized_axis = {z0.id, z1.id};
 
   ge::ascir_op::Store store("store");
   store.x = abs1.y;
@@ -720,11 +740,14 @@ TEST_F(VfPartition, cast_reverse) {
 
   VectorFuncPartitioner partitioner(graph);
   ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
   std::vector<ge::AscGraph> sub_graphs;
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  EXPECT_EQ(sub_graphs.size(), 1UL);
   auto cast_node = graph.FindNode("cast");
   EXPECT_NE(cast_node, nullptr);
-  EXPECT_EQ(sub_graphs.size(), 2UL);
+  auto abs2_node = graph.FindNode("abs2");
+  EXPECT_NE(abs2_node, nullptr);
 }
 
 TEST_F(VfPartition, cast_fused) {
@@ -778,15 +801,16 @@ TEST_F(VfPartition, cast_fused) {
   ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
   VectorFuncPartitioner partitioner(graph);
   ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+  ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
   std::vector<ge::AscGraph> sub_graphs;
   EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
-  ASSERT_EQ(sub_graphs.size(), 3UL);
+  ASSERT_EQ(sub_graphs.size(), 2UL);
 
   auto cast_node = sub_graphs[1].FindNode("cast");
   EXPECT_NE(cast_node, nullptr);
   auto cast2_node = sub_graphs[1].FindNode("cast2");
   EXPECT_NE(cast2_node, nullptr);
-  auto exp2_node = sub_graphs[2].FindNode("exp2");
+  auto exp2_node = graph.FindNode("exp2");
   EXPECT_NE(exp2_node, nullptr);
 }
 

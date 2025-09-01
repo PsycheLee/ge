@@ -21,20 +21,20 @@
 extern "C" __global__ __aicore__ void cast_abs_test(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" int64_t AutofuseTiling(uint32_t s0, uint32_t s1, uint32_t s2, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint64_t *blockDim, uint32_t aiv_num, uint32_t ub_size);
 
-class E2E_BackendCastAbsInt64Float_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
+class E2E_BackendCastAbsFloat16Float_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
 
-TEST_P(E2E_BackendCastAbsInt64Float_Code, CalculateCorrect) {
+TEST_P(E2E_BackendCastAbsFloat16Float_Code, CalculateCorrect) {
   auto test_shape = GetParam();
 
   uint64_t block_dim = 48;
-  
+
   int test_size = test_shape[0] * test_shape[1] * test_shape[2];
 
   AutofuseTilingData tiling_data;
-  int64_t* input = (int64_t *)AscendC::GmAlloc(test_size * sizeof(int64_t) + 32);
-  int64_t* y = (int64_t *)AscendC::GmAlloc(test_size * sizeof(int64_t) + 32);
-  int64_t *expect = (int64_t *)AscendC::GmAlloc(test_size * sizeof(int64_t) + 32);
+  half* input = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
+  half* y = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
+  half *expect = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
 
   // Prepare test and expect data
   srand(1);
@@ -67,7 +67,7 @@ TEST_P(E2E_BackendCastAbsInt64Float_Code, CalculateCorrect) {
   AscendC::GmFree(expect);
 }
 
-INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendCastAbsInt64Float_Code,
+INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendCastAbsFloat16Float_Code,
     ::testing::Values(std::vector<int>{32, 16, 16},  // 用例输入的维度需要与构图接口的dims_size匹配
                       std::vector<int>{32, 16, 18},
                       std::vector<int>{32, 512, 15}

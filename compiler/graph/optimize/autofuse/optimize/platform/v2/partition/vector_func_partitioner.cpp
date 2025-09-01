@@ -20,9 +20,10 @@
 
 namespace {
 const uint32_t kMaxInsNum = 30U;
-const size_t kMaxIONum = 4U;
+const size_t kMaxIONum = 4UL;
 const int32_t kMaxBitWidthGap = 2;
 const int64_t kOutLoopAxisId = -1L;
+const size_t kMinVfNodesNum = 2UL;
 
 bool IsScalarBrc(const ge::AscNodePtr &node) {
   if (!optimize::ScheduleUtils::IsBroadcast(node)) {
@@ -212,11 +213,6 @@ const std::string kNamePrefixScalar = "Scalar_";
 const std::string kNamePrefixOutput = "Output_";
 
 ge::Status VectorFuncPartitioner::Partition() {
-  if (!CheckSupported()) {
-    GELOGD("The graph [%s] does not support vf, will skip do partition.", impl_graph_.GetName().c_str());
-    return ge::SUCCESS;
-  }
-
   ascir::utils::DumpGraph(impl_graph_, "BeforePartition");
   GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph_), "Failed to do topological sorting for graph[%s].",
                     impl_graph_.GetName().c_str());
@@ -245,26 +241,22 @@ ge::Status VectorFuncPartitioner::Partition() {
   return ge::SUCCESS;
 }
 
-bool VectorFuncPartitioner::CheckSupported() {
-  for (const auto &node : impl_graph_.GetAllNodes()) {
-    if (!ScheduleUtils::IsLoad(node)) {
-      continue;
-    }
-
-    const auto &vectorized_stride = node->outputs[0].attr.vectorized_strides;
-    auto it = std::find_if(vectorized_stride.rbegin(), vectorized_stride.rend(), [](const ge::Expression &val) {
-      return ge::SymbolicUtils::StaticCheckNe(val, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
-    });
-    if ((it != vectorized_stride.rend()) &&
-        (ge::SymbolicUtils::StaticCheckNe(*it, ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::ascir::AscIrCodegen> &codegen_impl,
                                                   const ge::AscNodePtr &node, ClusterPtr &cluster) {
+  // 尾轴stride!=1场景，暂不支持生成vf代码
+  for (const auto &output : node->outputs()) {
+    const auto &vectorized_strides = output->attr.vectorized_strides;
+    auto it = std::find_if(vectorized_strides.rbegin(), vectorized_strides.rend(), [](const ge::Expression &val) {
+      return ge::SymbolicUtils::StaticCheckNe(val, ge::sym::kSymbolZero) == ge::TriBool::kTrue;
+    });
+    if ((it != vectorized_strides.rend()) &&
+        (ge::SymbolicUtils::StaticCheckNe(*it, ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
+      GELOGD("The stride of the node[%s]'s tail axis is not 1, which is not supported in vf.", node->GetNamePtr());
+      cluster->meta_data_.enable_vf = false;
+      return ge::SUCCESS;
+    }
+  }
+
   cluster->meta_data_.ins_num = codegen_impl->GetInstNum();
   cluster->meta_data_.loop_axis = node->attr.sched.loop_axis;
   cluster->out_nodes_.insert(node);
@@ -285,12 +277,6 @@ ge::Status VectorFuncPartitioner::InitClusterAttr(const std::unique_ptr<ge::asci
     cluster->meta_data_.from_width = in_dtype_size;
     cluster->meta_data_.to_width = out_dtype_size;
     cluster->meta_data_.max_width = std::max(cluster->meta_data_.from_width, cluster->meta_data_.to_width);
-
-    //  单cast节点回退, 后续挪到SupportVf接口返回
-    if (std::min(cluster->meta_data_.from_width, cluster->meta_data_.to_width) * kMaxBitWidthGap <
-        cluster->meta_data_.max_width) {
-      cluster->meta_data_.enable_vf = false;
-    }
   } else {
     const auto dtype_size = ge::GetSizeByDataType(node->outputs[0].attr.dtype);
     GE_ASSERT_TRUE(dtype_size > 0);
@@ -834,7 +820,8 @@ ge::Status VectorFuncPartitioner::ModifySubgraphAttrs(ge::AscGraph &vf_graph) {
 
 ge::Status VectorFuncPartitioner::BuildSubgraphs() {
   for (const auto &cluster : cluster_dict_.GetAllClusters()) {
-    if (!cluster->meta_data_.enable_vf || cluster->Nodes().empty()) {
+    // 单节点不融合
+    if (!cluster->meta_data_.enable_vf || cluster->Nodes().size() < kMinVfNodesNum) {
       continue;
     }
     // 1. create vf op && subgraph
