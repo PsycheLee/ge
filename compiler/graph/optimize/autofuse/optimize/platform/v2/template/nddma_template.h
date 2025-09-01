@@ -23,6 +23,8 @@ class NddmaTemplate : public BaseTemplate {
   static Status GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc, ge::AscGraph &new_case);
   ge::Status Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                       ge::AscGraph &new_case) override;
+  static Status SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast, const ge::AscNodePtr &node_load,
+      ge::AscGraph &new_case);
   bool NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                          const ge::AscGraph &new_case) override;
 
