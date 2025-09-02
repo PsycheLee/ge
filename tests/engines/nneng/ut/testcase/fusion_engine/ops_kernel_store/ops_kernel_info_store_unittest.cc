@@ -20,7 +20,7 @@
 #include "graph/op_kernel_bin.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "graph_optimizer/spacesize_calculator/tensor_compute_util.h"
+#include "param_calculate/tensor_compute_util.h"
 #define private public
 #define protected public
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"
@@ -36,7 +36,7 @@
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "ops_store/sub_op_info_store.h"
 #include "ops_store/ops_kernel_manager.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/platform_utils.h"
 #include "common/config_parser/op_cust_dtypes_config_parser.h"
 #include "common/config_parser/modify_mixlist_config_parser.h"
@@ -422,18 +422,15 @@ TEST_F(FEOpsKernelInfoStoreTest, get_high_prio_op_kernel_info_ptr)
   string op_type = "conv";
   string op_not_exist = "relu";
 
-  OpKernelInfoPtr op_kernel_info_ptr;
-  OpKernelInfoPtr op_kernel_info_ptr1;
-  Status ret = fe_ops_kernel_info_store_ptr->GetHighPrioOpKernelInfoPtr(op_type, op_kernel_info_ptr);
-  Status ret1 = fe_ops_kernel_info_store_ptr->GetHighPrioOpKernelInfoPtr(op_not_exist, op_kernel_info_ptr1);
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr(op_type);
+  OpKernelInfoPtr op_kernel_info_ptr1 = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr(op_not_exist);
 
   EXPECT_NE(nullptr, op_kernel_info_ptr);
   if(op_kernel_info_ptr != nullptr){
       EXPECT_EQ("conv", op_kernel_info_ptr->GetOpType());
   }
 
-  EXPECT_EQ(fe::SUCCESS, ret);
-  EXPECT_NE(fe::SUCCESS, ret1);
+  EXPECT_EQ(nullptr, op_kernel_info_ptr1);
 }
 
 TEST_F(FEOpsKernelInfoStoreTest, finalize_succ){

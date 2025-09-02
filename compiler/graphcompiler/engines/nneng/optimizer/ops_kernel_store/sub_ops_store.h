@@ -16,7 +16,7 @@
 #include <vector>
 #include <nlohmann/json.hpp>
 #include "common/math_util.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/util/json_util.h"
 #include "common/fe_context_utils.h"
 #include "format_selector/manager/format_dtype_querier.h"
@@ -110,7 +110,6 @@ class SubOpsStore {
                                   const bool &is_dynamic_check,
                                   FormatDtypeInfo &format_dtype_info) const;
 
-  static bool VerifyCastC0Format(const ge::OpDescPtr op_desc_ptr, ge::Format new_format = ge::FORMAT_MAX);
  protected:
   /*
    *  @ingroup fe

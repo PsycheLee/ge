@@ -16,7 +16,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/fe_inner_error_codes.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "tensor_engine/tbe_op_info.h"
 
 namespace fe{

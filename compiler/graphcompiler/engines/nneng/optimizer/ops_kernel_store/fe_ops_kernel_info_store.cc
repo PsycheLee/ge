@@ -22,8 +22,9 @@
 #include "common/fe_inner_error_codes.h"
 #include "common/fe_utils.h"
 #include "common/op_slice_util.h"
+#include "common/range_format_transfer/transfer_range_according_to_format.h"
 #include "common/unknown_shape_util.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/fe_report_error.h"
 #include "common/util/op_info_util.h"
 #include "common/fe_graph_common.h"
@@ -514,7 +515,7 @@ bool FEOpsKernelInfoStore::CheckAccuracySupported(const ge::NodePtr &node, std::
            REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] op_desc_ptr is null."), return false);
   FE_LOGD("Node[%s, %s] begin CheckAccuracySupported.", op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
   bool ret = CheckSupportedBase(node, un_supported_reason, CheckSupportMode::ACCURACY_MODE, real_query);
-  if (!SubOpsStore::VerifyCastC0Format(op_desc_ptr)) {
+  if (!VerifyCastC0Format(op_desc_ptr)) {
     un_supported_reason = "Cast op not support current c0 format.";
     return false;
   }
@@ -615,21 +616,6 @@ bool FEOpsKernelInfoStore::CheckSupportedBase(const ge::NodePtr &node, std::stri
   FE_LOGW("This Op [%s, %s] is not supported in all op information libraries.",
           op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
   return false;
-}
-
-Status FEOpsKernelInfoStore::GetHighPrioOpKernelInfoPtr(const string &op_type, OpKernelInfoPtr &op_kernel_info_ptr) {
-  const std::vector<FEOpsStoreInfo> &fe_ops_store_info_vec = Configuration::Instance(engine_name_).GetOpsStoreInfo();
-  for (auto &ops_store : fe_ops_store_info_vec) {
-    OpKernelInfoPtr op_kernel_ptr =
-        OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(ops_store.fe_ops_store_name, op_type);
-    if (op_kernel_ptr == nullptr) {
-      continue;
-    }
-    op_kernel_info_ptr = op_kernel_ptr;
-    return SUCCESS;
-  }
-  FE_LOGW("Can not find Op (type [%s]) in all ops information store libs.", op_type.c_str());
-  return OP_NOT_FOUND_IN_QUERY_HIGH_PRIO_IMPL;
 }
 
 Status FEOpsKernelInfoStore::GetAllSubOpsStore(std::map<std::string, SubOpsStorePtr> &all_sub_store_ptr) const {

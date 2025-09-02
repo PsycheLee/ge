@@ -426,40 +426,6 @@ bool SubOpsStore::VerifyFormatC0Val(const ge::OpDescPtr &op_desc_ptr, const ge::
   return current_c0_val == c0_val;
 }
 
-bool SubOpsStore::VerifyCastC0Format(const ge::OpDescPtr op_desc_ptr, ge::Format new_format) {
-  FE_CHECK(op_desc_ptr == nullptr,
-           FE_LOGW("[ChkSpt][FEChk][ChkCastC0] op_desc_ptr is nullptr."), return false);
-  // only check C0 for cast node
-  // ge may try to swap position of transdata and cast, and check whether they can do it.
-  if (op_desc_ptr->GetType() != CAST) {
-    return true;
-  }
-  const auto input_tensor = op_desc_ptr->GetInputDescPtr(0);
-  FE_CHECK(input_tensor == nullptr,
-           FE_LOGW("[ChkSpt][FEChk][ChkCastC0] input_tensor is nullptr."), return false);
-  ge::Format check_format = new_format == ge::FORMAT_MAX ? input_tensor->GetFormat() : new_format;
-  auto in_type_size = ge::GetSizeByDataType(input_tensor->GetDataType());
-  const auto output_tensor = op_desc_ptr->GetOutputDescPtr(0);
-  FE_CHECK(output_tensor == nullptr,
-           FE_LOGW("[ChkSpt][FEChk][ChkCastC0] output_tensor is nullptr."), return false);
-  auto out_type_size = ge::GetSizeByDataType(output_tensor->GetDataType());
-  FE_LOGD("Cast op[%s] in/out data type size[%d/%d] with format %d.", op_desc_ptr->GetNamePtr(), in_type_size,
-          out_type_size, check_format);
-  if (!ge::HasC0Format(static_cast<int32_t>(check_format))) {
-    return true;
-  }
-  auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(check_format));
-  if (std::find(FE_HEAVY_FORMAT_VECTOR.begin(), FE_HEAVY_FORMAT_VECTOR.end(), primary_format) ==
-         FE_HEAVY_FORMAT_VECTOR.end()) {
-    FE_LOGW("Cast op[%s] not heavy format.", op_desc_ptr->GetNamePtr());
-    return true;
-  }
-  if (in_type_size != out_type_size) {
-    FE_LOGW("C0 format Cast op in/out data type size[%d/%d] not equal.", in_type_size, out_type_size);
-  }
-  return in_type_size == out_type_size;
-}
-
 template <typename T>
 bool FindValueInVector(T &value, const GeAttrValue &op_desc_attr, const vector<GeAttrValue> &info_op_attr) {
   if (op_desc_attr.GetValue<T>(value) != ge::GRAPH_SUCCESS) {

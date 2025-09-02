@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include "fe_llt_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 
 #define protected public
 #define private public

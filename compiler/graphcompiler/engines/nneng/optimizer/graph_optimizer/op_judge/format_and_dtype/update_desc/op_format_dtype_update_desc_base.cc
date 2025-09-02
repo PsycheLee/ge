@@ -23,7 +23,7 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "expand_dimension.h"
 #include "common/platform_utils.h"
-#include "graph_optimizer/range_format_transfer/transfer_range_according_to_format.h"
+#include "common/range_format_transfer/transfer_range_according_to_format.h"
 
 namespace fe {
 namespace {

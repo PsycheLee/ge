@@ -1768,9 +1768,9 @@ TEST_F(STEST_fusion_engine_op_compiler, get_aoe_type_attr_from_rootgraph)
   graph->SetParentGraph(root_graph);
 
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   std::string aoe_type;
-  auto ret = op_compiler_format_tune_ptr->SetTuneFormatReq(*graph);
+  auto ret = op_compiler_format_tune_ptr->SetTuneFormatReq(*graph, ops_kernel_info_store_ptr_);
   EXPECT_EQ(ret, fe::SUCCESS);
 }
 
@@ -1793,7 +1793,7 @@ TEST_F(STEST_fusion_engine_op_compiler, check_is_need_tuneformat_01)
   NodePtr node = graph->AddNode(op_desc1);
 
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   InputOrOutputInfoPtr input0_info_ptr = std::make_shared<InputOrOutputInfo>("input0");
   InputOrOutputInfoPtr output0_info_ptr = std::make_shared<InputOrOutputInfo>("output0");
   input0_info_ptr->op_tune_format_switch_ = true;
@@ -1831,7 +1831,7 @@ TEST_F(STEST_fusion_engine_op_compiler, check_is_need_tuneformat_02)
   vector<int64_t> output_tuneformat_index_vec;
   OpKernelInfoPtr op_kernel_info = std::shared_ptr<OpKernelInfo>(new (std::nothrow) OpKernelInfo("ScatterNdUpdate"));
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   auto ret = op_compiler_format_tune_ptr->IsNeedTuneFormat(node, op_kernel_info,
                                                            input_tuneformat_index_vec, output_tuneformat_index_vec);
   EXPECT_EQ(ret, false);
@@ -1868,7 +1868,7 @@ TEST_F(STEST_fusion_engine_op_compiler, get_support_format_map_01)
   (void)ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, op_impl_type);
   OpImplType impl_type = static_cast<OpImplType>(op_impl_type);
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   InputOrOutputInfoPtr input0_info_ptr = std::make_shared<InputOrOutputInfo>("input0");
   InputOrOutputInfoPtr output0_info_ptr = std::make_shared<InputOrOutputInfo>("output0");
   input0_info_ptr->unique_name_ = "input0.x";
@@ -1877,7 +1877,7 @@ TEST_F(STEST_fusion_engine_op_compiler, get_support_format_map_01)
           OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType(impl_type, op_desc_ptr->GetType());
   vector<int64_t> input_tuneformat_index_vec = {0};
   vector<int64_t> output_tuneformat_index_vec = {0};
-  auto ret = op_compiler_format_tune_ptr->GetFormatSolutionSpace(node, op_kernel_info_ptr,
+  auto ret = op_compiler_format_tune_ptr->GetFormatSolutionSpace(node, op_kernel_info_ptr, ops_kernel_info_store_ptr_,
                                                                  input_tuneformat_index_vec, output_tuneformat_index_vec);
   vector<int32_t> matched_format_index_vec_check = {0, 3, 5};
   EXPECT_EQ(ret, fe::SUCCESS);
@@ -1921,7 +1921,7 @@ TEST_F(STEST_fusion_engine_op_compiler, get_support_format_map_02)
   (void)ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, op_impl_type);
   OpImplType impl_type = static_cast<OpImplType>(op_impl_type);
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   InputOrOutputInfoPtr input0_info_ptr = std::make_shared<InputOrOutputInfo>("input0");
   InputOrOutputInfoPtr output0_info_ptr = std::make_shared<InputOrOutputInfo>("output0");
   input0_info_ptr->unique_name_ = "input0.x";
@@ -1930,7 +1930,7 @@ TEST_F(STEST_fusion_engine_op_compiler, get_support_format_map_02)
           OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType(impl_type, op_desc_ptr->GetType());
   vector<int64_t> input_tuneformat_index_vec = {0};
   vector<int64_t> output_tuneformat_index_vec;
-  auto ret = op_compiler_format_tune_ptr->GetFormatSolutionSpace(node, op_kernel_info_ptr,
+  auto ret = op_compiler_format_tune_ptr->GetFormatSolutionSpace(node, op_kernel_info_ptr, ops_kernel_info_store_ptr_,
                                                                  input_tuneformat_index_vec, output_tuneformat_index_vec);
   vector<int32_t> matched_format_index_vec_check = {0, 3};
   EXPECT_EQ(ret, fe::SUCCESS);
@@ -1974,7 +1974,7 @@ TEST_F(STEST_fusion_engine_op_compiler, get_support_format_map_03)
   (void)ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, op_impl_type);
   OpImplType impl_type = static_cast<OpImplType>(op_impl_type);
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   InputOrOutputInfoPtr input0_info_ptr = std::make_shared<InputOrOutputInfo>("input0");
   InputOrOutputInfoPtr output0_info_ptr = std::make_shared<InputOrOutputInfo>("output0");
   input0_info_ptr->unique_name_ = "input0.x";
@@ -1983,7 +1983,7 @@ TEST_F(STEST_fusion_engine_op_compiler, get_support_format_map_03)
           OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType(impl_type, op_desc_ptr->GetType());
   vector<int64_t> input_tuneformat_index_vec = {0};
   vector<int64_t> output_tuneformat_index_vec;
-  auto ret = op_compiler_format_tune_ptr->GetFormatSolutionSpace(node, op_kernel_info_ptr,
+  auto ret = op_compiler_format_tune_ptr->GetFormatSolutionSpace(node, op_kernel_info_ptr, ops_kernel_info_store_ptr_,
                                                                  input_tuneformat_index_vec, output_tuneformat_index_vec);
   vector<int32_t> matched_format_index_vec_check = {0, 2, 3, 4};
   EXPECT_EQ(ret, fe::SUCCESS);
@@ -2035,7 +2035,7 @@ TEST_F(STEST_fusion_engine_op_compiler, update_tuneformat_by_node_attr_001) {
   GraphUtils::AddEdge(aa_node->GetOutDataAnchor(0), b_node->GetInDataAnchor(0));
 
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   op_compiler_format_tune_ptr->engine_name_ = fe::AI_CORE_NAME;
   Status ret = op_compiler_format_tune_ptr->UpdateTuneFormatByNodeAttr(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
@@ -2088,7 +2088,7 @@ TEST_F(STEST_fusion_engine_op_compiler, update_tuneformat_by_node_attr_002) {
   GraphUtils::AddEdge(aa_node->GetOutDataAnchor(0), b_node->GetInDataAnchor(0));
 
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   op_compiler_format_tune_ptr->engine_name_ = fe::AI_CORE_NAME;
   Status ret = op_compiler_format_tune_ptr->UpdateTuneFormatByNodeAttr(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
@@ -2141,7 +2141,7 @@ TEST_F(STEST_fusion_engine_op_compiler, update_tuneformat_by_node_attr_003) {
   GraphUtils::AddEdge(aa_node->GetOutDataAnchor(0), b_node->GetInDataAnchor(0));
 
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   op_compiler_format_tune_ptr->engine_name_ = fe::AI_CORE_NAME;
   Status ret = op_compiler_format_tune_ptr->UpdateTuneFormatByNodeAttr(*graph);
   EXPECT_EQ(ret, fe::SUCCESS);
@@ -2198,7 +2198,7 @@ TEST_F(STEST_fusion_engine_op_compiler, update_tuneformat_by_node_attr_004) {
   GraphUtils::AddEdge(aa_node->GetOutDataAnchor(0), end_node->GetInDataAnchor(0));
 
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   op_compiler_format_tune_ptr->engine_name_ = fe::AI_CORE_NAME;
   Status ret = op_compiler_format_tune_ptr->UpdateTuneFormatByNodeAttr(*graph);
   const std::vector<std::string> nodes_type_vec = {"PlaceHolder", "TransData", "AA", "TransData", "End"};
@@ -2255,7 +2255,7 @@ TEST_F(STEST_fusion_engine_op_compiler, update_tuneformat_by_node_attr_005) {
   GraphUtils::AddEdge(aa_node->GetOutDataAnchor(0), end_node->GetInDataAnchor(0));
 
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   op_compiler_format_tune_ptr->engine_name_ = fe::AI_CORE_NAME;
   Status ret = op_compiler_format_tune_ptr->UpdateTuneFormatByNodeAttr(*graph);
   const std::vector<std::string> nodes_type_vec = {"AA", "PlaceHolder", "End"};
@@ -2306,7 +2306,7 @@ TEST_F(STEST_fusion_engine_op_compiler, update_tuneformat_by_cann_kb_result_001)
   GraphUtils::AddEdge(bb_node->GetOutDataAnchor(0), b_node->GetInDataAnchor(0));
 
   auto op_compiler_format_tune_ptr =
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   op_compiler_format_tune_ptr->engine_name_ = fe::AI_CORE_NAME;
   bool need_re_precompile = false;
   Status ret = op_compiler_format_tune_ptr->UpdateTuneFormatByCannKbResult(*graph, need_re_precompile);
@@ -2363,7 +2363,7 @@ TEST_F(STEST_fusion_engine_op_compiler, update_tuneformat_by_cann_kb_result_002)
   GraphUtils::AddEdge(aa_node->GetOutDataAnchor(0), b_node->GetInDataAnchor(0));
 
   auto op_compiler_format_tune_ptr = 
-      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME, ops_kernel_info_store_ptr_);
+      std::make_shared<OpCompilerFormatTune>(AI_CORE_NAME);
   op_compiler_format_tune_ptr->engine_name_ = fe::AI_CORE_NAME;
   bool need_re_precompile = false;
   Status ret = op_compiler_format_tune_ptr->UpdateTuneFormatByCannKbResult(*graph, need_re_precompile);

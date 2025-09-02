@@ -305,8 +305,6 @@ class FEGraphOptimizer : public ge::GraphOptimizer {
   Status PrecompileAndUbMatch(ge::ComputeGraph& graph, GraphCommPtr &graph_comm_ptr,
                               OpCompilerPtr &op_compiler, BufferFusionPtr &buffer_fusion_ptr) const;
 
-  Status GenerateFormatTuneResult(ge::ComputeGraph& graph, bool &need_re_precompile);
-
   bool CheckNeedSetSliceInfo(ge::ComputeGraph& graph) const;
 
   Status OptimizeGraphForTiling(ge::ComputeGraph& graph) const;

@@ -16,7 +16,7 @@
 #include "adapter/tbe_adapter/tbe_op_store_adapter.h"
 #include "adapter/tbe_adapter/tbe_info/tbe_info_assembler.h"
 #include "adapter/common/get_attr_by_type.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/fe_log.h"
 #include "common/sgt_slice_type.h"
 #include "common/aicore_util_types.h"

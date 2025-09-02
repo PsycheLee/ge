@@ -11,7 +11,7 @@
 #define FUSION_ENGINE_OPTIMIZER_FORMAT_SELECTOR_MANAGER_FORMAT_DTYPE_MANAGER_BASE_H_
 
 #include "common/fe_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/util/op_info_util.h"
 #include "common/string_utils.h"
 #include "format_selector/builtin/format_dtype_op_builtin_selector.h"

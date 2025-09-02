@@ -18,7 +18,7 @@
 #include "common/fe_utils.h"
 #include "common/aicore_util_constants.h"
 #include "common/aicore_util_attr_define.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/util/op_info_util.h"
 #include "common/platform_utils.h"
 #include "common/math/math_util.h"
@@ -38,7 +38,7 @@
 #include "graph/tuning_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/ir_definitions_recover.h"
-#include "graph_optimizer/weight_compress_flag/weight_compress_utils.h"
+#include "common/weight_compress_utils.h"
 #include "graph_optimizer/op_compiler/op_format_tune.h"
 #include "graph_optimizer/weight_prefetch/weight_prefetch_utils.h"
 #include "trace_handle_manager/trace_handle_manager.h"
@@ -1453,8 +1453,12 @@ Status FEGraphOptimizer::PrecompileAndUbMatch(ge::ComputeGraph& graph, GraphComm
   FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(), return FAILED);
   cycle_detector->Initialize(graph);
 
+  OpStoreAdapterPtr op_store_adapter = OpStoreAdapterManager::Instance(
+                    graph_optimizer_attr_.engineName).GetOpStoreAdapter(EN_IMPL_HW_TBE);
+  FE_CHECK_NOTNULL(op_store_adapter);
+
   FE_MAKE_SHARED(buffer_fusion_ptr = std::make_shared<BufferFusion>(
-                 graph_comm_ptr, fusion_priority_mgr_ptr_, op_compiler, cycle_detector),
+                 graph_comm_ptr, fusion_priority_mgr_ptr_, op_store_adapter, cycle_detector),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   buffer_fusion_ptr->SetEngineName(graph_optimizer_attr_.engineName);
 
@@ -1616,8 +1620,8 @@ Status FEGraphOptimizer::OptimizeFusedGraphAfterGraphSlice(ge::ComputeGraph& gra
   }
 
   OpCompilerFormatTunePtr op_compiler_format_tune_ptr = nullptr;
-  FE_MAKE_SHARED(op_compiler_format_tune_ptr = std::make_shared<OpCompilerFormatTune>(graph_optimizer_attr_.engineName,
-      ops_kernel_info_store_ptr_), return fe::OP_COMPILER_MAKE_SHARED_FAILED);
+  FE_MAKE_SHARED(op_compiler_format_tune_ptr = std::make_shared<OpCompilerFormatTune>(graph_optimizer_attr_.engineName),
+                 return fe::OP_COMPILER_MAKE_SHARED_FAILED);
   FE_CHECK_NOTNULL(op_compiler_format_tune_ptr);
   ret = op_compiler_format_tune_ptr->UpdateTuneFormatByNodeAttr(graph);
   if (ret != SUCCESS) {
@@ -1652,8 +1656,13 @@ Status FEGraphOptimizer::OptimizeFusedGraphAfterGraphSlice(ge::ComputeGraph& gra
   std::shared_ptr<FusionCycleDetector> cycle_detector;
   FE_MAKE_SHARED(cycle_detector = std::make_shared<FusionCycleDetector>(), return FAILED);
   cycle_detector->Initialize(graph);
+
+  OpStoreAdapterPtr op_store_adapter = OpStoreAdapterManager::Instance(
+                    graph_optimizer_attr_.engineName).GetOpStoreAdapter(EN_IMPL_HW_TBE);
+  FE_CHECK_NOTNULL(op_store_adapter);
+
   FE_MAKE_SHARED(buffer_fusion_ptr = std::make_shared<BufferFusion>(
-                     graph_comm_ptr, fusion_priority_mgr_ptr_, op_compiler, cycle_detector),
+                 graph_comm_ptr, fusion_priority_mgr_ptr_, op_store_adapter, cycle_detector),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   buffer_fusion_ptr->SetEngineName(graph_optimizer_attr_.engineName);
   ret = OptimizeFusedCompileOpAndCalcTensorSize(op_compiler, buffer_fusion_ptr, graph);

@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "format_selector/builtin/broadcast/format_process/broadcast_process_fractal_z_3d.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 
 namespace fe {
 bool BroadcastProcessFractalZ3D::CheckPartNonScalarInputs(const FormatProccessInputArg &input_arg) {

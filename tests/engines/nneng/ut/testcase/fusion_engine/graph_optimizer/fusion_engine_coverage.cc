@@ -27,7 +27,7 @@
 #include "graph_optimizer/shape_format_transfer/trans_node_manager/trans_node_manager.h"
 #include "../../../../graph_constructor/graph_constructor.h"
 #include "common/unknown_shape_util.h"
-#include "graph_optimizer/range_format_transfer/transfer_range_according_to_format.h"
+#include "common/range_format_transfer/transfer_range_according_to_format.h"
 #include "graph_optimizer/json_parser/tbe_json_parse.h"
 #undef private
 #undef protected

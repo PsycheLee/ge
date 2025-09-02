@@ -19,7 +19,7 @@
 #include "common/graph/fe_graph_utils.h"
 #include "common/lxfusion_json_util.h"
 #include "common/math_util.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/string_utils.h"
 #include "common/unknown_shape_util.h"
 #include "common/platform_utils.h"

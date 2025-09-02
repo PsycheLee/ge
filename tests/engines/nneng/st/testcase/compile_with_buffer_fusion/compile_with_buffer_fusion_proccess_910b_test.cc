@@ -11,7 +11,7 @@
 #include <nlohmann/json.hpp>
 
 #include "fe_llt_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "compute_graph.h"
 #include "graph/utils/attr_utils.h"
 #include "itf_handler/itf_handler.h"

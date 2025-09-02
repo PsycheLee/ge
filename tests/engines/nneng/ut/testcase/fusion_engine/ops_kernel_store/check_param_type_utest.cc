@@ -15,7 +15,7 @@
 
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"
 #include "ops_kernel_store/sub_ops_store.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 using namespace testing;
 using namespace fe;
 using namespace std;

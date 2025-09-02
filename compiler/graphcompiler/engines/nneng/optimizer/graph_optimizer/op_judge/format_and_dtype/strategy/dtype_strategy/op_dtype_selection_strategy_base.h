@@ -11,7 +11,7 @@
 #define AIR_COMPILER_ENGINES_NNENG_OPTIMIZER_GRAPH_OPTIMIZER_OP_JUDGE_FORMAT_AND_DTYPE_STRATEGY_DTYPE_STRATEGY_OP_DTYPE_SELECTION_STRATEGY_BASE_H_
 
 #include "common/fe_inner_error_codes.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "format_selector/manager/format_dtype_querier.h"
 #include "graph/compute_graph.h"
 

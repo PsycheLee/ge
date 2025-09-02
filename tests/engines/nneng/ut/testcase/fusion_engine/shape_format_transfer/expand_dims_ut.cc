@@ -15,7 +15,7 @@
 #define protected public
 #define private public
 #include "expand_dimension.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #undef protected
 #undef private
 

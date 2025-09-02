@@ -9,7 +9,7 @@
 
 #include <sstream>
 #include "common/fe_error_code.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/fe_utils.h"
 #include "common/unknown_shape_util.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_base_generator.h"

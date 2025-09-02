@@ -17,7 +17,7 @@
 #include "common/config_parser/op_debug_config_parser.h"
 #include "common/fe_utils.h"
 #include "common/configuration.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "ops_store/op_kernel_info.h"
 #include "ops_store/sub_op_info_store.h"
 #include "ops_store/ops_kernel_manager.h"

@@ -9,7 +9,7 @@
 
 #include "format_selector/builtin/reduce/reduce_format_selector/reduce_process_nz.h"
 #include "common/util/op_info_util.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 
 namespace fe {
 namespace {

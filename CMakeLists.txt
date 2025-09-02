@@ -322,6 +322,7 @@ else ()
     if (ENABLE_ENGINES_COMPILE)
         add_dependencies(select_targets aicore_utils
                                         opskernel
+                                        fusion_pass
                                         fe
                                         ffts
                                         ffts.ini
@@ -446,6 +447,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         install(TARGETS aicore_utils
                         aicpu_engine_common
                         opskernel
+                        fusion_pass
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
@@ -470,10 +472,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
 
         install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/fe.ini
             DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel/fe_config OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
-        )
-
-        install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/libfusion_pass.so
-            DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
         install(FILES ${CMAKE_INSTALL_PREFIX}/${INSTALL_LIBRARY_DIR}/ffts.ini

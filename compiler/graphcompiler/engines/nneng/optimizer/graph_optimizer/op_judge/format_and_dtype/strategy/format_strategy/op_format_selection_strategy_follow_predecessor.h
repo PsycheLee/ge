@@ -11,7 +11,7 @@
 #define FUSION_ENGINE_OPTIMIZER_GRAPH_OPTIMIZER_OP_JUDGE_FORMAT_AND_DTYPE_STRATEGY_FORMAT_STRATEGY_OP_FORMAT_SELECTION_STRATEGY_FOLLOW_PREDECESSOR_H_
 
 #include "common/fe_inner_error_codes.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "format_selector/manager/format_dtype_querier.h"
 #include "graph/compute_graph.h"
 #include "graph_optimizer/op_judge/format_and_dtype/strategy/dtype_strategy/op_dtype_selection_strategy_base.h"

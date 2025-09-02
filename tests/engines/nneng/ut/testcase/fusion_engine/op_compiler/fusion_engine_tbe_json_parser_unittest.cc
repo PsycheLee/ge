@@ -20,7 +20,7 @@
 #include "common/fe_utils.h"
 #include "common/fe_log.h"
 #include "common/configuration.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "graph/ge_tensor.h"
 #include "ops_store/op_kernel_info.h"
 #include "ops_store/sub_op_info_store.h"

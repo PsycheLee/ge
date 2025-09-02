@@ -16,7 +16,7 @@
 #define protected public
 #include "cmo/generate_cmo_type_base.h"
 #include "common/configuration.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/aicore_util_types.h"
 #include "common/aicore_util_attr_define.h"
 #include "graph/utils/tensor_utils.h"

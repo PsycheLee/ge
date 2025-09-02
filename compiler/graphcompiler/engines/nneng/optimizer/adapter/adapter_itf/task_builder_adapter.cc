@@ -16,7 +16,7 @@
 #include "common/math_util.h"
 #include "common/fe_inner_attr_define.h"
 #include "common/fe_graph_common.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/op_desc.h"
 #include "graph/utils/anchor_utils.h"

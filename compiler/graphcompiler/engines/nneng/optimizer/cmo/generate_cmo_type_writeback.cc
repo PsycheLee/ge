@@ -9,7 +9,7 @@
 
 #include "generate_cmo_type_writeback.h"
 #include "common/fe_log.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/configuration.h"
 
 namespace fe {

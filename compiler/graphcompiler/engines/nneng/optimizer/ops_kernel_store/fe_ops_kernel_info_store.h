@@ -17,7 +17,7 @@
 #include <vector>
 #include "adapter/tbe_adapter/tbe_info/tbe_info_assembler.h"
 #include "common/math_util.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "common/opskernel/ops_kernel_info_types.h"
 #include "common/util/json_util.h"
@@ -95,7 +95,6 @@ class FEOpsKernelInfoStore : public ge::OpsKernelInfoStore, public std::enable_s
    */
   void GetAllOpsKernelInfo(std::map<std::string, ge::OpInfo> &infos) const override;
 
-  Status GetHighPrioOpKernelInfoPtr(const std::string &op_type, OpKernelInfoPtr &op_kernel_info_ptr);
   /*
    * @brief: Query all the FEOpsKernelInfoStores, get the highest priority
    * implement type of the Op;

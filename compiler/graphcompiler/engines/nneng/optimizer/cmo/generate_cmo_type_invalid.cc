@@ -9,7 +9,7 @@
 
 #include "generate_cmo_type_invalid.h"
 #include "common/fe_log.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/configuration.h"
 #include "common/aicore_util_attr_define.h"
 #include "graph/debug/ge_attr_define.h"
