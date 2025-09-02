@@ -46,7 +46,6 @@ class VFLoop {
                       std::stringstream& ss, std::stringstream& loop_size_ss) const;
   Status GenerateBody(const TPipe &tpipe, const TensorManager& tensor_mgr, int32_t depth, std::vector<ascir::AxisId>& current_axis,
                       std::stringstream& ss, std::stringstream& loop_size_ss) const;
-  bool IsBodyContainLoop() const;
 };
 
 }  // namespace codegen

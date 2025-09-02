@@ -32,10 +32,16 @@ class VfCall final : public ApiCall {
   Status ParseSubGraph(const ascir::NodeView &node, const ascir::ImplGraph &graph);
 
  private:
+  Status ParseInputOutputInfo(const TPipe &tpipe) const;
+
+ private:
   std::string vf_call_name_;
   TensorManager tensor_mgr_;
   VFLoop root_loop_;
   std::string max_dtype_size_;
+  mutable std::vector<Tensor> ub_inputs_;
+  mutable std::vector<Tensor> ub_outputs_;
+  mutable std::vector<Tensor> scalar_inputs_;
 };
 }  // namespace codegen
 #endif  // __AUTOFUSE_VEC_FUNC_CALL_H__

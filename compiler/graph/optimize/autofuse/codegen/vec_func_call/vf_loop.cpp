@@ -21,6 +21,7 @@ namespace codegen {
 
 VFLoop::VFLoop(const ascir::AxisId axis) {
   axis_id_ = axis;
+  parent_ = nullptr;
 }
 
 /********************************** 子图图解析阶段调用 ***********************************/
@@ -107,7 +108,7 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
                                 "Get Data index failed, node:%s, index:%ld", data_node->GetNamePtr(), index);
         call->AddInput(vf_node->inputs[index].attr.mem.tensor_id, TensorType::UB_TENSOR);
       } else {
-        call->AddInput(in->attr.mem.tensor_id); // 默认为REG_TENSOR
+        call->AddInput(in->attr.mem.tensor_id);  // 默认为REG_TENSOR
       }
     }
 
@@ -129,7 +130,7 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
                                 "Get Output index failed, node:%s, index:%ld", output_node->GetNamePtr(), index);
         call->AddOutput(vf_node->outputs[index].attr.mem.tensor_id, TensorType::UB_TENSOR);
       } else {
-        call->AddOutput(out->attr.mem.tensor_id); // 默认为REG_TENSOR
+        call->AddOutput(out->attr.mem.tensor_id);  // 默认为REG_TENSOR
       }
     }
   }
@@ -289,14 +290,4 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
   }
   return ge::SUCCESS;
 }
-
-bool VFLoop::IsBodyContainLoop() const{
-  for (auto &body : bodys_) {
-    if (body.type_ == LoopType::LOOP) {
-      return true;
-    }
-  }
-  return false;
-}
-
 }  // namespace codegen
