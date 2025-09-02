@@ -13,7 +13,7 @@
 #include "graph/op_desc.h"
 #include "single_op/task/op_task.h"
 #include "hybrid/node_executor/task_context.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 
 namespace ge {
 class ExecutorUtils {

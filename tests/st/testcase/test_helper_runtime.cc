@@ -75,7 +75,7 @@
 #include "common/model/model_relation.h"
 #include "common/utils/heterogeneous_profiler.h"
 #include "common/subprocess/subprocess_manager.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/helper_runtime/src/caas_dataflow_auth_stub.h"

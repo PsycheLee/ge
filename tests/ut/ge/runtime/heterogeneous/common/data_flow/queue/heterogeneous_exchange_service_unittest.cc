@@ -21,7 +21,7 @@
 
 #include "framework/common/ge_inner_error_codes.h"
 #include "runtime/rt_mem_queue.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "graph/ge_local_context.h"
 #include "rt_error_codes.h"
 #include "inc/common/util/sanitizer_options.h"

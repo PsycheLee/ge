@@ -15,7 +15,7 @@
 #include "ge_common/ge_api_error_codes.h"
 #include "common/blocking_queue.h"
 #include "common/model/ge_root_model.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "executor/ge_executor.h"
 #include "executor/cpu_sched_model.h"
 #include "executor/cpu_id_resource_manager.h"

@@ -9,7 +9,7 @@
 
 #include "graph/load/model_manager/cpu_queue_schedule.h"
 #include "securec.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "framework/common/debug/log.h"
 
 namespace {
