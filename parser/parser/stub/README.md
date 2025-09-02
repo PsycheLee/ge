@@ -20,7 +20,7 @@ ATC_INCLUDE_DIR := $(ASCEND_PATH)/compiler/include
 OPP_INCLUDE_DIR := $(ASCEND_PATH)/opp/op_proto/built-in/inc
 LOCAL_MODULE_NAME := ir_build
 CC := g++
-CFLAGS := -std=c++11 -g -Wall
+CFLAGS := -std=c++17 -g -Wall
 SRCS := $(wildcard $(LOCAL_DIR)/main.cpp)
 INCLUDES := -I $(ASCEND_OPP_PATH)/op_proto/built-in/inc \
             -I $(ATC_INCLUDE_DIR)/graph \

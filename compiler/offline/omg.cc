@@ -1038,11 +1038,6 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ConvertPbtxtToJson(const char *model_file,
       return ret;
     }
     return SUCCESS;
-  } catch (google::protobuf::FatalException &e) {
-    REPORT_INNER_ERROR("E19999", "ReadProtoFromTextFile failed, exception message:%s, model_file:%s",
-                       std::string(e.what()).c_str(), model_file);
-    GELOGE(FAILED, "[Invoke][ReadProtoFromTextFile] failed. exception message : %s", e.what());
-    return FAILED;
   } catch (const std::exception &e) {
     REPORT_INNER_ERROR("E19999", "ConvertPbtxtToJson failed, exception message:%s, model_file:%s",
                        std::string(e.what()).c_str(), model_file);

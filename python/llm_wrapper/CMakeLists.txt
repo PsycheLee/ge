@@ -88,7 +88,6 @@ if (NOT ENABLE_TEST)
 
     target_compile_options(llm_datadist_wrapper PRIVATE
             -O2
-            -std=c++11
             -Xlinker -export-dynamic
     )
 
