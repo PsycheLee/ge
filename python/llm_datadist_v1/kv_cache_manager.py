@@ -104,7 +104,7 @@ class KvCacheManager(object):
         wrapped_cache_keys = [pack_block_cache_key(blocks_cache_key)] if blocks_cache_key is not None else []
         ret, cache_id_and_addr = self._llm_engine.allocate_cache(pack_cache_desc(cache_desc),
                                                                  wrapped_cache_keys)
-        handle_llm_status(ret, '[allocate_blocks_cache]', cache_desc)
+        handle_llm_status(ret, '[allocate_blocks_cache]', f'cache_desc = {cache_desc}')
         kv_cache = KvCache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1], self)
         log.info('[allocate_blocks_cache] success, cache_id = %d', kv_cache.cache_id)
         return kv_cache
@@ -165,7 +165,7 @@ class KvCacheManager(object):
         wrapped_cache_keys = [pack_cache_key(cache_key) for cache_key in cache_keys]
         ret, cache_id_and_addr = self._llm_engine.allocate_cache(pack_cache_desc(cache_desc),
                                                                  wrapped_cache_keys)
-        handle_llm_status(ret, '[allocate_cache]', cache_desc)
+        handle_llm_status(ret, '[allocate_cache]', f'cache_desc = {cache_desc}')
         kv_cache = KvCache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1], self)
         log.info('[allocate_cache] success, cache_id = %d', kv_cache.cache_id)
         return kv_cache
@@ -205,7 +205,7 @@ class KvCacheManager(object):
         check_isinstance("cache_key", cache_key, CacheKey)
         log.info('[remove_cache_key] start, cache_key = %s', cache_key)
         ret = self._llm_engine.remove_cache_key(pack_cache_key(cache_key))
-        handle_llm_status(ret, '[remove_cache_key]', cache_key)
+        handle_llm_status(ret, '[remove_cache_key]', f'cache_key = {cache_key}')
         log.info('[remove_cache_key] success')
 
     def pull_blocks(self, prompt_cache_key: BlocksCacheKey, decoder_kv_cache: KvCache, prompt_blocks: List[int],
@@ -247,7 +247,7 @@ class KvCacheManager(object):
         param = (-1, 0, prompt_blocks, decoder_blocks, src_tensor_indices, dst_tensor_indices, -1, -1, tensor_num_per_layer)
         ret = self._llm_engine.pull_cache(decoder_kv_cache.cache_id, pack_block_cache_key(prompt_cache_key),
                                           param)
-        handle_llm_status(ret, '[pull_blocks]', prompt_cache_key)
+        handle_llm_status(ret, '[pull_blocks]', f'prompt_cache_key = {prompt_cache_key}')
         log.info('[pull_blocks] success')
 
     def pull_cache(self,
@@ -321,7 +321,7 @@ class KvCacheManager(object):
         param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, src_cache_offset,
                  dst_cache_offset, tensor_num_per_layer)
         ret = self._llm_engine.pull_cache(kv_cache.cache_id, packed_cache_key, param)
-        handle_llm_status(ret, '[pull_cache]', cache_key)
+        handle_llm_status(ret, '[pull_cache]', f'cache_key = {cache_key}')
         log.info('[pull_cache] success')
 
     @staticmethod
@@ -443,7 +443,7 @@ class KvCacheManager(object):
             req_id = _INVALID_ID
         param = (dst.cache_id, src.cache_id, dst_batch_index, src_batch_index, offset, size, req_id, [])
         ret = self._llm_engine.copy_cache(param)
-        handle_llm_status(ret, '[copy_cache]', param)
+        handle_llm_status(ret, '[copy_cache]', f'param = {param}')
         log.info('[copy_cache] success')
 
     def get_cache_tensors(self, cache: KvCache, tensor_index: int = 0) -> List:
