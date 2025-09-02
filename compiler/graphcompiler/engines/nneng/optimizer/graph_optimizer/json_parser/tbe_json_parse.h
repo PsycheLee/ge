@@ -17,7 +17,7 @@
 #include "common/fe_inner_error_codes.h"
 #include "common/aicore_util_constants.h"
 #include "common/aicore_util_types.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "graph/op_desc.h"
 #include "graph/utils/attr_utils.h"
 #include "graph_optimizer/json_parser/tbe_json_parse_impl.h"

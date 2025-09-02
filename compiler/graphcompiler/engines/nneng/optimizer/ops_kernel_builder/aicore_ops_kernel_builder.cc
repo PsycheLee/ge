@@ -18,7 +18,7 @@
 #include "common/math/math_util.h"
 #include "common/util/op_info_util.h"
 #include "common/fe_gentask_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "param_calculate/tensorsize_calculator.h"
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "ops_kernel_builder/task_builder/ffts_task_builder.h"

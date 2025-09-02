@@ -11,7 +11,7 @@
 #define FUSION_ENGINE_OPTIMIZER_FORMAT_SELECTOR_MANAGER_FORMAT_DTYPE_SETTER_H_
 
 #include "common/graph/fe_graph_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "format_selector/manager/format_dtype_manager_base.h"
 #include "graph/ge_local_context.h"
 

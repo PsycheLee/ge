@@ -205,12 +205,7 @@ Status OpImplTypeJudge::GetLXCoreType(ge::NodePtr &node_ptr) {
     FE_LOGD("Check auto fuse node %s success.", op_name.c_str());
     return SUCCESS;
   }
-  OpKernelInfoPtr op_kernel_info_ptr;
-  Status ret = ops_kernel_info_store_ptr_->GetHighPrioOpKernelInfoPtr(op_type, op_kernel_info_ptr);
-  if (ret != SUCCESS) {
-    FE_LOGE("Op[name=%s,type=%s]: Failed to get GetHighPrioOpKernelInfoPtr.", op_name.c_str(), op_type.c_str());
-    return FAILED;
-  }
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(engine_name_).GetHighPrioOpKernelInfoPtr(op_type);
   if (op_kernel_info_ptr == nullptr) {
     FE_LOGE("Op[name=%s,type=%s]: get the op kernel info failed.", op_name.c_str(), op_type.c_str());
     return FAILED;

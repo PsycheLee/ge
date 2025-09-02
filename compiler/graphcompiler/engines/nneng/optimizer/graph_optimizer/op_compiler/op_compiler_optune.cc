@@ -27,10 +27,10 @@ Status OpCompilerOpTune::RunCompileProcess(ge::ComputeGraph& graph) {
   FE_LOGD("Running compile process graph %s for OpTune.", graph.GetName().c_str());
   Status ret;
   OpCompilerFormatTunePtr op_compiler_format_tune_ptr = nullptr;
-  FE_MAKE_SHARED(op_compiler_format_tune_ptr = std::make_shared<OpCompilerFormatTune>(engine_name_,
-      ops_kernel_info_store_ptr_), return fe::OP_COMPILER_MAKE_SHARED_FAILED);
+  FE_MAKE_SHARED(op_compiler_format_tune_ptr = std::make_shared<OpCompilerFormatTune>(engine_name_),
+                 return fe::OP_COMPILER_MAKE_SHARED_FAILED);
   FE_CHECK_NOTNULL(op_compiler_format_tune_ptr);
-  op_compiler_format_tune_ptr->SetTuneFormatReq(graph);
+  op_compiler_format_tune_ptr->SetTuneFormatReq(graph, ops_kernel_info_store_ptr_);
   bool need_re_precompile_graph = false;
   (void)ge::AttrUtils::GetBool(graph, NEED_RE_PRECOMPILE, need_re_precompile_graph);
   if (need_re_precompile_graph) {
@@ -63,11 +63,18 @@ Status OpCompilerOpTune::RunCompileProcess(ge::ComputeGraph& graph) {
 
   LxFusionOptimizeResult buffer_ret = LxFusionOptimizeResult::NO_FUSION_STRATEGY;
   FE_CHECK_NOTNULL(lx_fusion_optimizer_ptr_);
+  bool need_re_compile = false;
   /* Call lx-fusion to optimize the graph. */
-  ret = lx_fusion_optimizer_ptr_->LxFusionOptimize(graph, buffer_ret);
+  ret = lx_fusion_optimizer_ptr_->LxFusionOptimize(graph, buffer_ret, need_re_compile);
   if (ret != SUCCESS && ret != tune::NO_FUSION_STRATEGY) {
     REPORT_FE_ERROR("[SubGraphOpt][Compile][Optune] BufferFusionProcess failed for graph %s result %u.",
                     graph.GetName().c_str(), ret);
+    return FAILED;
+  }
+
+  if (GenerateFormatTuneResult(graph, buffer_ret, need_re_compile) != SUCCESS) {
+    REPORT_FE_ERROR("[SubGraphOpt][FormatTune] Failed to update tuneFormat by cannkb result for graph %s.",
+                    graph.GetName().c_str());
     return FAILED;
   }
 

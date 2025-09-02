@@ -18,7 +18,7 @@
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_reformat_generator.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_transdata_generator.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_manager/trans_node_insertion/trans_node_insertion.h"
-#include "graph_optimizer/range_format_transfer/transfer_range_according_to_format.h"
+#include "common/range_format_transfer/transfer_range_according_to_format.h"
 #undef protected
 #undef private
 

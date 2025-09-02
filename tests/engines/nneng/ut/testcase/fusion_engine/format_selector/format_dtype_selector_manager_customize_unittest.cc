@@ -100,7 +100,7 @@ class FormatDtypeSelectorManagerCustomizeUTest : public testing::Test {
     conv_op_->AddInputDesc("y", input_desc);
     conv_op_->AddOutputDesc("o", input_desc);
     conv_node_ = graph_->AddNode(conv_op_);
-    fe_ops_kernel_info_store_ptr_->GetHighPrioOpKernelInfoPtr("Conv2D", conv_kernel_);
+    conv_kernel_ = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr("Conv2D");
     ASSERT_NE(conv_kernel_, nullptr);
     cout << "a test Set Up" << endl;
   }

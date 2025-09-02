@@ -14,8 +14,8 @@
 
 #define protected public
 #define private public
-#include "graph_optimizer/range_format_transfer/transfer_range_according_to_format.h"
-#include "common/op_info_common.h"
+#include "common/range_format_transfer/transfer_range_according_to_format.h"
+#include "common/fe_op_info_common.h"
 #undef protected
 #undef private
 

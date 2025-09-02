@@ -26,7 +26,7 @@
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_reshape_generator.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_transpose_generator.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_transdata_generator.h"
-#include "graph_optimizer/range_format_transfer/transfer_range_according_to_format.h"
+#include "common/range_format_transfer/transfer_range_according_to_format.h"
 #include "common/platform_utils.h"
 #include "common/configuration.h"
 #include "ops_store/ops_kernel_manager.h"

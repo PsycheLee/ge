@@ -26,6 +26,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "fusion_rule_manager/fusion_rule_data/fusion_rule_pattern.h"
+#include "ops_kernel_store/fe_ops_kernel_info_store.h"
 #include "graph_optimizer/graph_fusion/graph_replace.h"
 #undef protected
 #undef private

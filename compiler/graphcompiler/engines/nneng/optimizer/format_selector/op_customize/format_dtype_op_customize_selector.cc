@@ -10,7 +10,7 @@
 #include "format_selector/op_customize/format_dtype_op_customize_selector.h"
 #include "common/configuration.h"
 #include "common/fe_type_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "adapter/common/op_store_adapter_manager.h"
 
 namespace fe {

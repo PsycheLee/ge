@@ -8,10 +8,13 @@
 # ======================================================================================================================
 
 file(GLOB COMM_SRC_CPP_1 RELATIVE ${CMAKE_CURRENT_LIST_DIR}
-        "common/*.cc"
         "common/config_parser/*.cc"
-        "param_calculate/*.cc"
-        "ub_pass_slice_info/*.cc")
+        "common/format/*.cc"
+        "common/graph/*.cc"
+        "common/range_format_transfer/*.cc"
+        "common/util/*.cc"
+        "common/*.cc"
+        "param_calculate/*.cc")
 
 add_library(aicore_utils SHARED
         ${COMM_SRC_CPP_1}

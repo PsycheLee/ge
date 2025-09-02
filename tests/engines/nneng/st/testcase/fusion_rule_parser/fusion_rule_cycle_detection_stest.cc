@@ -20,7 +20,7 @@
 #include "common/configuration.h"
 #include "ops_store/sub_op_info_store.h"
 #include "ops_store/ops_kernel_manager.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "graph/operator_factory_impl.h"
 #include "fusion_rule_manager/fusion_cycle_detector.h"
 #include "fusion_config_manager/fusion_config_parser.h"

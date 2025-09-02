@@ -20,7 +20,7 @@
 #include "common/platform_utils.h"
 #include "common/configuration.h"
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/math_util.h"
 #include "ops_store/ops_kernel_manager.h"
 #undef private

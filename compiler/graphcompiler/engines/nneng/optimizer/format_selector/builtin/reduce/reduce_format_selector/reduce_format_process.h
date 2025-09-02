@@ -13,7 +13,7 @@
 #include "common/fe_inner_error_codes.h"
 #include "common/fe_log.h"
 #include "common/format/axis_util.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "external/graph/types.h"
 #include "format_selector/builtin/process/format_process_registry.h"
 #include "graph/debug/ge_attr_define.h"

@@ -34,6 +34,7 @@ target_include_directories(fe_benchmark PRIVATE
         ${FE_ROOT_PATH}/inc
         ${FE_ROOT_PATH}/optimizer
         ${FE_ROOT_PATH}/utils
+        ${FE_ROOT_PATH}/fusion
         ${FE_ROOT_PATH}/opskernel
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/fftseng
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/fftseng/inc

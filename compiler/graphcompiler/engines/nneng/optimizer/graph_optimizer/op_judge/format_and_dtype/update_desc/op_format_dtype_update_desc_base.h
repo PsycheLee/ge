@@ -16,7 +16,7 @@
 #include "common/fe_inner_error_codes.h"
 #include "common/fe_log.h"
 #include "common/fe_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/update_tensor_desc.h"
 #include "common/util/op_info_util.h"
 #include "format_selector/manager/format_dtype_querier.h"

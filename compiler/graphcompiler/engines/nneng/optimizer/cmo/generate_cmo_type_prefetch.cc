@@ -9,7 +9,7 @@
 
 #include "generate_cmo_type_prefetch.h"
 #include "common/fe_log.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/configuration.h"
 #include "common/graph/fe_graph_utils.h"
 #include "graph/utils/op_desc_utils.h"

@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "format_selector/builtin/broadcast/format_process/broadcast_format_process.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "graph/utils/type_utils.h"
 
 namespace fe {

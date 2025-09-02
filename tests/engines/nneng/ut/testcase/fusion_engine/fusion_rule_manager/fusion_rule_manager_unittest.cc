@@ -16,6 +16,7 @@
 #include "fusion_rule_manager/fusion_rule_manager.h"
 #include "common/fe_log.h"
 #include "common/configuration.h"
+#include "ops_kernel_store/fe_ops_kernel_info_store.h"
 
 #undef private
 #undef protected

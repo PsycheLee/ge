@@ -15,7 +15,7 @@
 
 #define protected public
 #define private public
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/platform_utils.h"
 #include "common/configuration.h"
 #include "compute_graph.h"

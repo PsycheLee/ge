@@ -451,20 +451,16 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, get_high_prio_op_kernel_info_ptr)
 {
     string op_type = "conv";
     string op_not_exist = "relu";
-    OpKernelInfoPtr op_kernel_info_ptr;
-    OpKernelInfoPtr op_kernel_info_ptr1;
 
-    Status ret = fe_ops_store_ptr->GetHighPrioOpKernelInfoPtr(op_type, op_kernel_info_ptr);
-    Status ret1 = fe_ops_store_ptr->GetHighPrioOpKernelInfoPtr(op_not_exist, op_kernel_info_ptr1);
+    OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr(op_type);
+    OpKernelInfoPtr op_kernel_info_ptr1 = OpsKernelManager::Instance(AI_CORE_NAME).GetHighPrioOpKernelInfoPtr(op_not_exist);
 
     EXPECT_NE(nullptr, op_kernel_info_ptr);
     if(op_kernel_info_ptr != nullptr){
         EXPECT_EQ("conv", op_kernel_info_ptr->GetOpType());
     }
 
-    EXPECT_EQ(fe::SUCCESS, ret);
-    EXPECT_NE(fe::SUCCESS, ret1);
-
+    EXPECT_EQ(nullptr, op_kernel_info_ptr1);
 }
 
 TEST_F(STEST_OP_KERNEL_INFO_STORE, check_attr_supported_succ)

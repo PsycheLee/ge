@@ -10,6 +10,7 @@
 #ifndef FUSION_ENGINE_OPTIMIZER_ADAPTER_ADAPTER_ITF_OP_STORE_ADAPTER_H_
 #define FUSION_ENGINE_OPTIMIZER_ADAPTER_ADAPTER_ITF_OP_STORE_ADAPTER_H_
 
+#include "common/op_store_adapter_base.h"
 #include <map>
 #include <memory>
 #include <string>
@@ -20,7 +21,7 @@
 #include "graph/op_kernel_bin.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/node_utils.h"
-#include "common/op_info_common.h"
+#include "common/fe_op_info_common.h"
 #include "common/util/op_info_util.h"
 #include "common/aicore_util_types.h"
 #include "ops_store/op_kernel_info.h"
@@ -28,9 +29,6 @@
 
 namespace fe {
 using te::TbeOpInfoPtr;
-using ScopeNodeIdMap = std::map<int64_t, std::vector<ge::Node *>>;
-using CompileResultMap = std::map<int64_t, std::vector<CompileResultInfo>>;
-
 struct PreCompileNodePara {
   ge::Node *node;
   OpKernelInfoPtr op_kernel_info_ptr;
@@ -38,27 +36,6 @@ struct PreCompileNodePara {
   std::string op_dsl_file_path;
   std::string session_graph_id;
   TbeOpInfoPtr tbe_op_info_ptr;
-};
-
-enum class CompileStrategy {
-  COMPILE_STRATEGY_OP_SPEC,
-  COMPILE_STRATEGY_KEEP_OPTUNE,
-  COMPILE_STRATEGY_NO_TUNE,
-  COMPILE_STRATEGY_ONLINE_FUZZ
-};
-
-struct CompileInfoParam {
-  std::vector<ge::NodePtr> &buff_fus_compile_failed_nodes;
-  std::vector<ge::NodePtr> buff_fus_to_del_nodes;
-  std::vector<ge::NodePtr> l1_fusion_failed_nodes;
-  ScopeNodeIdMap fusion_nodes_map;
-  CompileResultMap compile_ret_map;
-  CompileStrategy compile_strategy;
-  bool is_fusion_check;
-  explicit CompileInfoParam(std::vector<ge::NodePtr> &buff_fus_compile_failed_nodes_param)
-      : buff_fus_compile_failed_nodes(buff_fus_compile_failed_nodes_param),
-        compile_strategy(CompileStrategy::COMPILE_STRATEGY_OP_SPEC), is_fusion_check(false) {
-  }
 };
 
 struct CheckSupportParam {
@@ -82,7 +59,7 @@ struct NodeGeneralInfo {
   std::map<ge::GeTensorDescPtr, RootSet> inputs_root_map;
 };
 using NodeGeneralInfoPtr = std::shared_ptr<NodeGeneralInfo>;
-class OpStoreAdapter {
+class OpStoreAdapter : public OpStoreAdapterBase {
  public:
   virtual ~OpStoreAdapter() {}
 

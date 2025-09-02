@@ -22,6 +22,8 @@
 #include "graph_optimizer/json_parser/tbe_json_parse.h"
 #include "graph_optimizer/lx_fusion_optimizer/lx_fusion_optimizer.h"
 #include "graph_tuner/graph_tuner_errorcode.h"
+#include "adapter/common/op_store_adapter_manager.h"
+#include "ops_kernel_store/fe_ops_kernel_info_store.h"
 
 namespace fe {
 using ScopeJsonMap = std::map<int64_t, std::string>;
@@ -242,6 +244,9 @@ class OpCompiler {
   bool UpdateOpAttrByCannKbResult(const std::string &kb_result_str, const ge::OpDescPtr &op_desc) const;
 
   void MarkDuplicatedNode(const ge::ComputeGraph &graph) const;
+
+  Status GenerateFormatTuneResult(ge::ComputeGraph& graph, LxFusionOptimizeResult& buffer_ret,
+                                  bool &need_re_compile) const;
 
   bool init_flag_;
   std::string compiler_name_;

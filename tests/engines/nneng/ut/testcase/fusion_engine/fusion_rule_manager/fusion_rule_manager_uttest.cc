@@ -18,6 +18,7 @@
 #include "fusion_rule_manager/fusion_rule_parser/fusion_rule_parser_utils.h"
 #include "common/fe_log.h"
 #include "common/configuration.h"
+#include "ops_kernel_store/fe_ops_kernel_info_store.h"
 #undef private
 #undef protected
 
@@ -45,6 +46,7 @@ protected:
 
         OpsKernelManager::Instance(AI_CORE_NAME).Initialize();
         ops_kernel_info_store_ptr_->Initialize(options);
+        FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
     }
 
     void TearDown()
@@ -110,7 +112,7 @@ TEST_F(fusion_rule_manager_uttest, fusion_rule_manager_01)
     string file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/fusion_rule_manager/test.json";
     auto frm = std::make_shared<FusionRuleManager>(ops_kernel_info_store_ptr_);
     vector<FusionRulePatternPtr> out_rule_vector = {};
-    Status ret = frm->LoadFusionRule(file_path, out_rule_vector, ops_kernel_info_store_ptr_);
+    Status ret = frm->LoadFusionRule(file_path, out_rule_vector);
     EXPECT_EQ(fe::SUCCESS, ret);
 }
 
@@ -120,7 +122,7 @@ TEST_F(fusion_rule_manager_uttest, fusion_rule_manager_02)
   string file_path = GetCodeDir() + "/tests/engines/nneng/st/testcase/fusion_rule_manager/non_exist.json";
   auto frm = std::make_shared<FusionRuleManager>(ops_kernel_info_store_ptr_);
   vector<FusionRulePatternPtr> out_rule_vector = {};
-  Status ret = frm->LoadFusionRule(file_path, out_rule_vector, ops_kernel_info_store_ptr_);
+  Status ret = frm->LoadFusionRule(file_path, out_rule_vector);
   EXPECT_EQ(fe::FAILED, ret);
 }
 
@@ -130,7 +132,7 @@ TEST_F(fusion_rule_manager_uttest, fusion_rule_manager_03)
   string file_path = GetCodeDir() + "/tests/engines/nneng/st/testcase/fusion_rule_manager/testnull.json";
   auto frm = std::make_shared<FusionRuleManager>(ops_kernel_info_store_ptr_);
   vector<FusionRulePatternPtr> out_rule_vector = {};
-  Status ret = frm->LoadFusionRule(file_path, out_rule_vector, ops_kernel_info_store_ptr_);
+  Status ret = frm->LoadFusionRule(file_path, out_rule_vector);
   EXPECT_EQ(fe::ILLEGAL_JSON, ret);
 }
 
@@ -140,7 +142,7 @@ TEST_F(fusion_rule_manager_uttest, fusion_rule_manager_04)
   string file_path = GetCodeDir() + "/tests/engines/nneng/st/testcase/fusion_rule_manager/testwrong.json";
   auto frm = std::make_shared<FusionRuleManager>(ops_kernel_info_store_ptr_);
   vector<FusionRulePatternPtr> out_rule_vector = {};
-  Status ret = frm->LoadFusionRule(file_path, out_rule_vector, ops_kernel_info_store_ptr_);
+  Status ret = frm->LoadFusionRule(file_path, out_rule_vector);
   EXPECT_EQ(fe::ILLEGAL_RULE, ret);
 }
 
@@ -268,14 +270,14 @@ TEST_F(fusion_rule_manager_uttest, ParseToJsonEdge_succ_01)
 TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_succ_01)
 {
     nlohmann::json json_object = {{"name", "Conv"}, {"type", {"min"}}};
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
     auto fusion_rule_node = std::make_shared<FusionRuleJsonNode>();
     Status ret = fusion_rule_node->ParseToJsonNode(json_object);
     EXPECT_EQ(fe::SUCCESS, ret);
 }
 TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed1)
 {
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
     auto fusion_rule_node = std::make_shared<FusionRuleJsonNode>();
     Status ret = fusion_rule_node->ParseToJsonNode("");
     EXPECT_EQ(fe::ILLEGAL_JSON, ret);
@@ -283,7 +285,7 @@ TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed1)
 TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed2)
 {
     nlohmann::json json_object = {{"name", 1}, {"type", {"min"}}};
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
     auto fusion_rule_node = std::make_shared<FusionRuleJsonNode>();
     Status ret = fusion_rule_node->ParseToJsonNode(json_object);
     EXPECT_EQ(fe::ILLEGAL_JSON, ret);
@@ -291,7 +293,7 @@ TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed2)
 TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed3)
 {
     nlohmann::json json_object = {{"name", "Conv"}, {"type", {""}}};
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
     auto fusion_rule_node = std::make_shared<FusionRuleJsonNode>();
     Status ret = fusion_rule_node->ParseToJsonNode(json_object);
     EXPECT_EQ(fe::ILLEGAL_JSON, ret);
@@ -299,7 +301,7 @@ TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed3)
 TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed4)
 {
     nlohmann::json json_object = {{"name", "Conv"}, {"type", {}}};
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
     auto fusion_rule_node = std::make_shared<FusionRuleJsonNode>();
     Status ret = fusion_rule_node->ParseToJsonNode(json_object);
     EXPECT_EQ(fe::ILLEGAL_JSON, ret);
@@ -307,7 +309,7 @@ TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed4)
 TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed5)
 {
     nlohmann::json json_object = {{"name", "Conv"}, {"type", {"min","max"}}};
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
     auto fusion_rule_node = std::make_shared<FusionRuleJsonNode>();
     Status ret = fusion_rule_node->ParseToJsonNode(json_object);
     EXPECT_EQ(fe::ILLEGAL_JSON, ret);
@@ -315,7 +317,7 @@ TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed5)
 TEST_F(fusion_rule_manager_uttest, ParseToJsonNode_failed6)
 {
     nlohmann::json json_object = {{"Not_support_key", "Conv"}, {"type", {"min","max"}}};
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
     auto fusion_rule_node = std::make_shared<FusionRuleJsonNode>();
     Status ret = fusion_rule_node->ParseToJsonNode(json_object);
     EXPECT_EQ(fe::ILLEGAL_JSON, ret);
@@ -336,7 +338,7 @@ TEST_F(fusion_rule_manager_uttest, convert_to_attr_value_success)
     tmp_attr.node_name = "node";
     std::vector<string> vec{"formatAgnosticOp", "conv"};
     node_map.insert(pair<string, std::vector<string>>("node", vec));
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
 
     test_object.attr_ = tmp_attr;
     test_object.value_ = make_shared<FusionRuleAttrValue>();
@@ -355,7 +357,7 @@ TEST_F(fusion_rule_manager_uttest, convert_to_attr_value_failed)
     tmp_attr.node_name = "node";
     std::vector<string> vec{"formatAgnosticOp", "conv"};
     node_map.insert(pair<string, std::vector<string>>("node", vec));
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
 
     test_object.attr_ = tmp_attr;
     test_object.value_ = make_shared<FusionRuleAttrValue>();
@@ -381,7 +383,7 @@ TEST_F(fusion_rule_manager_uttest, parse_to_attr_value_failed)
     tmp_attr.node_name = "node";
     std::vector<string> vec{"conv", "StridedRead"};
     node_map.insert(pair<string, std::vector<string>>("node", vec));
-    FusionRuleParserUtils::Instance()->SetValue(ops_kernel_info_store_ptr_);
+    FusionRuleParserUtils::Instance()->SetEngineName(AI_CORE_NAME);
 
     Status ret = test_object.ParseToAttrValue(node_map);
     EXPECT_EQ(ret, fe::ILLEGAL_JSON);
