@@ -911,6 +911,7 @@ Status DeployContext::UnloadSubmodels(uint32_t root_model_id) {
     std::vector<std::future<Status>> fut_rets;
     for (auto &executor_key : it->second) {
       auto fut = pool.commit([this, &executor_key, root_model_id]() -> Status {
+        GE_CHK_RT_RET(rtSetDevice(executor_key.device_id));
         GE_CHK_STATUS_RET(UnloadSubmodelsFromExecutor(executor_key, root_model_id), "Failed to unload submodel.");
         return SUCCESS;
       });

@@ -83,11 +83,11 @@ ge::Status LocalCommResGenerator::Generate(const std::string &server_id,
   if (it != kV2Version.cend()) {
     GE_CHK_STATUS_RET(RankTableGeneratorV2::GenerateLocalCommRes(server_id, device_id, local_comm_res),
                       "Failed to generate local comm res, server_id:%s, device_id:%d.",
-                      server_id, device_id);
+                      server_id.c_str(), device_id);
   } else {
     GE_CHK_STATUS_RET(RankTableGeneratorV1::GenerateLocalCommRes(server_id, device_id, local_comm_res),
                       "Failed to generate local comm res, server_id:%s, device_id:%d.",
-                      server_id, device_id);
+                      server_id.c_str(), device_id);
   }
   return ge::SUCCESS;
 }
