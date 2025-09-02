@@ -206,7 +206,7 @@ std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type
                                                                const ascir::NodeView& node) {
   // transpose api tiling data包含的字段：
   // param0, param1, param2, ... param17
-  std::vector<std::string> transpose_params = {"param1", "param2", "param3", "param4", "param5", "param6", "param7",
+  std::vector<std::string> transpose_params = {"param0", "param1", "param2", "param3", "param4", "param5", "param6", "param7",
                                                "param8", "param9", "param10", "param11", "param12", "param13",
                                                "param14", "param15", "param16", "param17"};
   std::vector<std::string> pad_params = {"srcHeight", "srcWidth", "srcOriWidth", "widthWithoutLastBlock", "blocksPerRow",
@@ -224,12 +224,6 @@ std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type
   }
 
   std::stringstream ss;
-  // transpose api tiling data包含的字段：
-  // param0, param1, param2, ... param17
-  std::vector<std::string>  params = {"param1", "param2", "param3", "param4", "param5", "param6", "param7",
-    "param8", "param9", "param10", "param11", "param12", "param13", "param14", "param15", "param16",
-    "param17"};
-
   bool is_first = true;
   for (auto &param : node_with_api_tiling[node->GetType()]) {
     std::string param_func_str = GetNameOfGenTilingDataFieldConstDefFunc(param);

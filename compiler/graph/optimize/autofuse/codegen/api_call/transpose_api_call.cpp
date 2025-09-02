@@ -140,7 +140,7 @@ Status TransposeApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   /* 获取TilingData */
   uint32_t tiling_case_id = tpipe.tiler.GetTilingCaseId();
   std::string apiTilingDataString = "t." + this->api_tiling_data_field + "_" + std::to_string(tiling_case_id);
-  ss << "ConfusionTransposeTiling apiTilingData = " << apiTilingDataString << ";" << std::endl;
+  ss << "auto apiTilingData = " << apiTilingDataString << ";" << std::endl;
   ss << "codegen::ConfusionTranspose<" << dtype_name << ">" << "(" << y << "["
      << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
      << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
