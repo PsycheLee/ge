@@ -19,7 +19,7 @@
 #include "graph/load/model_manager/model_manager.h"
 #include "inc/graph/utils/tensor_utils.h"
 #include "exec_runtime/execution_runtime.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/tensor_adapter.h"

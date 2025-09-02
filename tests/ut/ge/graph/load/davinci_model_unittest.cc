@@ -29,7 +29,7 @@
 #include "graph/load/model_manager/task_info/ge/profiler_trace_task_info.h"
 #include "graph/load/model_manager/task_info/ffts_plus/ffts_plus_task_info.h"
 #include "graph/load/model_manager/task_info/fe/kernel_task_info.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 #include "exec_runtime/execution_runtime.h"
 #include "depends/profiler/src/profiling_test_util.h"

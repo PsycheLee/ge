@@ -54,6 +54,7 @@
 #include "analyzer/analyzer.h"
 #include "graph/utils/type_utils.h"
 #include "register/custom_pass_helper.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -338,13 +339,8 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
     }
   }
   GELOGW("gelib has been initialized!");
-
-  std::string path_base = ge::GELib::GetPath();
-  int32_t ret = ErrorManager::GetInstance().Init(path_base);
-  if (ret != 0) {
-    DOMI_LOGE("ErrorManager init fail !");
-    return GRAPH_FAILED;
-  }
+  Status ret = static_cast<uint32_t>(error_message::ErrMgrInit(error_message::ErrorMessageMode::INTERNAL_MODE));
+  GE_ASSERT_SUCCESS(ret, "ErrorManager init failed!");
   GE_ASSERT_SUCCESS(InitializeHcclOfflineOption());
   return GRAPH_SUCCESS;
 }

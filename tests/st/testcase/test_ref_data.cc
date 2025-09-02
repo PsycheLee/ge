@@ -226,7 +226,7 @@ void Fake5DNodeEngine(GeRunningEnvFaker &ge_env) {
  * refdata1  const1   refdata2  const2
  */
 void RunAndCheckInitVarGraph(Session &session) {
-  DUMP_GRAPH_WHEN("AfterBuildModel");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
   auto var_init_graph = GraphFactory::BuildRefDataInitGraph1();
   session.AddGraph(1, var_init_graph);
   auto ret = session.CompileGraph(1);
@@ -234,7 +234,7 @@ void RunAndCheckInitVarGraph(Session &session) {
 
   // check load result
   // 1. check offset
-  CHECK_GRAPH(AfterBuildModel) {
+  CHECK_GRAPH(AfterAssignResource) {
     std::vector<int64_t> refdata1_output_offsets;
     std::vector<int64_t> assign1_input_offsets;
     std::vector<int64_t> assign1_output_offsets;
@@ -274,7 +274,7 @@ void RunAndCheckInitVarGraph(Session &session) {
  */
 void RunAndCheckTrainGraph(Session &session) {
   // 1.预置校验
-  DUMP_GRAPH_WHEN("AfterBuildModel");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
 
   // 3.构图
   auto train_graph = GraphFactory::BuildRefDataTrainGraph1();
@@ -299,7 +299,7 @@ void RunAndCheckTrainGraph(Session &session) {
 
   // 6.校验结果
   // 6.1 check offset
-  CHECK_GRAPH(AfterBuildModel) {
+  CHECK_GRAPH(AfterAssignResource) {
     std::vector<int64_t> refdata_out_offsets;
     std::vector<int64_t> transdata_out_offsets;
 
@@ -349,7 +349,7 @@ void RunAndCheckTrainGraph(Session &session) {
  */
 void RunAndCheckTrainGraphWithUserDefinedStorageFormat(Session &session) {
   // 1.预置校验
-  DUMP_GRAPH_WHEN("AfterBuildModel");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
 
   // 3.构图
   auto train_graph =
@@ -376,7 +376,7 @@ void RunAndCheckTrainGraphWithUserDefinedStorageFormat(Session &session) {
 
   // 6.校验结果
   // 6.1 check offset
-  CHECK_GRAPH(AfterBuildModel) {
+  CHECK_GRAPH(AfterAssignResource) {
     // check attrs on node of graph
     auto ref_data = graph->FindNode("refdata1");
     bool is_refdata_heavy_op = false;
@@ -571,7 +571,7 @@ TEST_F(RefDataSt, refdata_in_while_subgraph_compile) {
   Session session(options);
 
   // 1.预置校验
-  DUMP_GRAPH_WHEN("AfterBuildModel");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
 
   // 2.构图
   auto compute_graph = gert::ShareGraph::BuildGraphRefdataWhile();
@@ -592,7 +592,7 @@ TEST_F(RefDataSt, refdata_in_while_subgraph_compile) {
 
   // 5.校验结果
   // 5.1 check offset
-  CHECK_GRAPH(AfterBuildModel) {
+  CHECK_GRAPH(AfterAssignResource) {
     std::vector<int64_t> root_refdata_out_offsets;
     std::vector<int64_t> sub_refdata_out_offsets;
     std::vector<int64_t> assign_input_offsets;
@@ -655,7 +655,7 @@ TEST_F(RefDataSt, refdata_in_subgraph_compile) {
   Session session(options);
 
   // 1.预置校验
-  DUMP_GRAPH_WHEN("AfterBuildModel");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
 
   // 2.构图
   auto compute_graph = gert::ShareGraph::IfGraphWithRefData();
@@ -675,7 +675,7 @@ TEST_F(RefDataSt, refdata_in_subgraph_compile) {
 
   // 5.校验结果
   // 5.1 check offset
-  CHECK_GRAPH(AfterBuildModel) {
+  CHECK_GRAPH(AfterAssignResource) {
     std::vector<int64_t> refdata_out_offsets;
     std::vector<int64_t> assign_input_offsets;
     std::vector<int64_t> assign_out_offsets;
@@ -729,7 +729,7 @@ TEST_F(RefDataSt, refdata_has_transdata_assign_in_subgraph_compile) {
   Session session(options);
 
   // 1.预置校验
-  DUMP_GRAPH_WHEN("AfterBuildModel");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
   // 2.构图
   auto compute_graph = gert::ShareGraph::IfGraphWithRefData();
   auto train_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
@@ -748,7 +748,7 @@ TEST_F(RefDataSt, refdata_has_transdata_assign_in_subgraph_compile) {
 
   // 5.校验结果
   // 5.1 check offset
-  CHECK_GRAPH(AfterBuildModel) {
+  CHECK_GRAPH(AfterAssignResource) {
     std::vector<int64_t> refdata_root_out_offsets;
     std::vector<int64_t> refdata_sub_out_offsets;
     std::vector<int64_t> assign_input_offsets;
@@ -826,7 +826,7 @@ TEST_F(RefDataSt, refdata_connect_to_hccl_need_memcpy) {
   Session session(options);
 
   // 1.预置校验
-  DUMP_GRAPH_WHEN("AfterBuildModel");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
   // 2.构图
   auto train_graph = gert::ShareGraph::BuildHcomGraphWithRefData();
 
@@ -844,7 +844,7 @@ TEST_F(RefDataSt, refdata_connect_to_hccl_need_memcpy) {
 
   // 5.校验结果
   // 5.1 check offset
-  CHECK_GRAPH(AfterBuildModel) {
+  CHECK_GRAPH(AfterAssignResource) {
     EXPECT_EQ(
         gert::SummaryChecker(graph).StrictDirectNodeTypes(
             {{"RefData", 2},
@@ -952,7 +952,7 @@ TEST_F(RefDataSt, refdata_with_user_defined_inner_format_compile_and_expand_dims
   Session session(options);
 
   // 1.预置校验
-  DUMP_GRAPH_WHEN("AfterBuildModel");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
 
   // 3.构图
   auto train_graph =
@@ -969,7 +969,7 @@ TEST_F(RefDataSt, refdata_with_user_defined_inner_format_compile_and_expand_dims
 
   // 6.校验结果
   // 6.1 check offset
-  CHECK_GRAPH(AfterBuildModel) {
+  CHECK_GRAPH(AfterAssignResource) {
     // check attrs on node of graph
     auto ref_data = graph->FindNode("refdata1");
     bool is_refdata_heavy_op = false;

@@ -32,7 +32,7 @@
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/build/model_builder.h"
 #include "stub/gert_runtime_stub.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "common/mem_conflict_share_graph.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "ge_graph_dsl/graph_dsl.h"

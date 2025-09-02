@@ -182,7 +182,6 @@ Status FlowGwClient::StartFlowGw() {
 }
 
 Status FlowGwClient::Initialize() {
-  GE_CHK_STATUS_RET(RtsApiUtils::EschedAttachDevice(device_id_), "[Start][QS] attach device[%d] failed", device_id_);
   GE_CHK_STATUS_RET(StartFlowGw(), "Failed to start flowgw client, device_id = %d, is_proxy = %d.",
                     device_id_, is_proxy_);
   is_inited_ = true;

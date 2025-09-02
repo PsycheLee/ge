@@ -24,7 +24,7 @@
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "dflow/compiler/udf/udf_process_node_engine.h"
 
 #include "macro_utils/dt_public_scope.h"

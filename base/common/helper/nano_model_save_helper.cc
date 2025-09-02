@@ -17,6 +17,7 @@
 #include "common/preload/partition/model_desc_partition.h"
 #include "common/preload/partition/nano_task_desc_partition.h"
 #include "common/preload/partition/model_desc_extend_partition.h"
+#include "base/err_msg.h"
 
 namespace {
   constexpr uint32_t KAlignBytes8 = 8U;
@@ -32,9 +33,10 @@ Status NanoModelSaveHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_mode
   GE_ASSERT_TRUE(!(output_file.empty()), "[Save][Model] GraphBuilder SaveModel received invalid file name prefix");
 
   if (is_unknown_shape) {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E10055", {"reason"},
-        {"Dynamic shape is not supported when the ATC tool is used for model conversion on a nano chip."});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10055", std::vector<const char *>({"reason"}),
+        std::vector<const char *>(
+            {"Dynamic shape is not supported when the ATC tool is used for model conversion on a nano chip."}));
     GELOGE(FAILED, "[Save][Model] Unknown shape not support.");
     return PARAM_INVALID;
   }

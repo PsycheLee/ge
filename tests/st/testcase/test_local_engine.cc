@@ -402,7 +402,7 @@ ComputeGraphPtr GetSimplePhonyConcatComputeGraph() {
 }
 
 TEST_F(GeLocalEngineTest, PhonyConcatGraphBuild) {
-  DUMP_GRAPH_WHEN("AfterCalcOpParam");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
 
   map<AscendString, AscendString> options;
   EXPECT_EQ(GEInitialize(options), SUCCESS);
@@ -421,7 +421,7 @@ TEST_F(GeLocalEngineTest, PhonyConcatGraphBuild) {
   }
   EXPECT_EQ(ret, SUCCESS);
 
-  CHECK_GRAPH(AfterCalcOpParam) {
+  CHECK_GRAPH(AfterAssignResource) {
     std::map<std::string, NodePtr> name_to_node;
     for (const auto &node : graph->GetAllNodes()) {
       name_to_node[node->GetName()] = node;
@@ -450,7 +450,7 @@ TEST_F(GeLocalEngineTest, PhonyConcatGraphBuild) {
 }
 
 TEST_F(GeLocalEngineTest, PhonyConcatGraphBuildNegetiveDim) {
-  DUMP_GRAPH_WHEN("AfterCalcOpParam");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
 
   map<AscendString, AscendString> options;
   EXPECT_EQ(GEInitialize(options), SUCCESS);
@@ -472,7 +472,7 @@ TEST_F(GeLocalEngineTest, PhonyConcatGraphBuildNegetiveDim) {
   }
   EXPECT_EQ(ret, SUCCESS);
 
-  CHECK_GRAPH(AfterCalcOpParam) {
+  CHECK_GRAPH(AfterAssignResource) {
     std::map<std::string, NodePtr> name_to_node;
     for (const auto &node : graph->GetAllNodes()) {
       name_to_node[node->GetName()] = node;
@@ -550,7 +550,7 @@ ComputeGraphPtr GetSimplePhonySplitComputeGraph() {
 }
 
 TEST_F(GeLocalEngineTest, PhonySplitGraphBuild) {
-  DUMP_GRAPH_WHEN("AfterCalcOpParam");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
 
   map<AscendString, AscendString> options;
   EXPECT_EQ(GEInitialize(options), SUCCESS);
@@ -569,7 +569,7 @@ TEST_F(GeLocalEngineTest, PhonySplitGraphBuild) {
   }
   EXPECT_EQ(ret, SUCCESS);
 
-  CHECK_GRAPH(AfterCalcOpParam) {
+  CHECK_GRAPH(AfterAssignResource) {
     std::map<std::string, NodePtr> name_to_node;
     for (const auto &node : graph->GetAllNodes()) {
       name_to_node[node->GetName()] = node;

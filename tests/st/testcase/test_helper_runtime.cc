@@ -75,7 +75,7 @@
 #include "common/model/model_relation.h"
 #include "common/utils/heterogeneous_profiler.h"
 #include "common/subprocess/subprocess_manager.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/helper_runtime/src/caas_dataflow_auth_stub.h"
@@ -1389,6 +1389,7 @@ TEST_F(STEST_helper_runtime, rank_table_file_parser_fail) {
   EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
   std::map<std::string, std::string> options1;
   ge::GetThreadLocalContext().SetGlobalOption(options1);
+  unsetenv("RESOURCE_CONFIG_PATH");
 }
 
 TEST_F(STEST_helper_runtime, rank_table_file_version11_parser_success) {
@@ -4414,29 +4415,17 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelMaintenanceCfg) {
   }
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
+  unsetenv("HELPER_RES_FILE_PATH");
 }
 
 TEST_F(STEST_helper_runtime, TestDeployServerModel) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime3>());
 
-  // 1. start server
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device/numa_config.json";
-  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  std::map<std::string, std::string> option;
-  option[OPTION_EXEC_RANK_TABLE_FILE] = st_dir_path + "st_run_data/json/helper_runtime/host/rank_table_with_numa.json";
-  ge::GetThreadLocalContext().SetGlobalOption(option);
-  EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
-  ge::GrpcServer grpc_server;
-  std::thread server_thread = std::thread([&]() {
-    StartServer(grpc_server);
-  });
-  std::this_thread::sleep_for(std::chrono::seconds(1));
   DeployerProxy::GetInstance().deployers_.clear();
   ResourceManager::GetInstance().Finalize();
 
-  // 2. Init master
-  real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config.json";
+  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
   GEFinalize();
   std::map<AscendString, AscendString> options;
@@ -4464,11 +4453,6 @@ TEST_F(STEST_helper_runtime, TestDeployServerModel) {
   mock_handle = nullptr;
   GEFinalize();
 
-  // 4. Cleanup
-  grpc_server.Finalize();
-  if (server_thread.joinable()) {
-    server_thread.join();
-  }
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
@@ -7989,6 +7973,7 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_device) {
   ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(1, device_infos), SUCCESS);
   ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ExecutionRuntime::FinalizeExecutionRuntime();
+  unsetenv("RESOURCE_CONFIG_PATH");
 }
 
 TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_node) {

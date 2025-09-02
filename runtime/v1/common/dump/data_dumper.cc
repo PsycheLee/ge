@@ -22,7 +22,7 @@
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/file_utils.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 
 namespace {
 constexpr uint32_t kAicpuLoadFlag = 1U;

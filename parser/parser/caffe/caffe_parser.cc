@@ -29,6 +29,8 @@
 #include "common/string_util.h"
 #include "external/graph/operator_factory.h"
 #include "external/parser/caffe_parser.h"
+
+#include "base/err_msg.h"
 #include "external/ge/ge_api_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/graph_utils.h"
@@ -235,7 +237,8 @@ Status CheckPathValid(const char *model_path, const string &custom_proto, string
   if (path_model.empty()) {
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    ErrorManager::GetInstance().ATCReportErrMessage("E19000", {"path", "errmsg"}, {model_path, err_msg});
+    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"path", "errmsg"}),
+                              std::vector<const char *>({model_path, err_msg}));
     GELOGE(FAILED, "[Check][Param]ModelPath %s is Invalid path of model", model_path);
     return FAILED;
   }
@@ -269,7 +272,7 @@ Status CaffeModelParser::ParseInput(domi::caffe::NetParameter &proto_message, bo
   GELOGI("This net exsit input.");
   if (proto_message.input_dim_size() > 0) {
     if (proto_message.input_shape_size() > 0) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11001");
+      REPORT_PREDEFINED_ERR_MSG("E11001", std::vector<const char *>({}), std::vector<const char *>({}));
       GELOGE(FAILED, "[Check][Size]input_dim and input_shape can not both exist!");
       return FAILED;
     }
@@ -278,8 +281,9 @@ Status CaffeModelParser::ParseInput(domi::caffe::NetParameter &proto_message, bo
     const bool is_input_invalid = (((input_dim_size / proto_message.input_size()) != parser::DIM_DEFAULT_SIZE) ||
                                    ((input_dim_size % proto_message.input_size()) != 0));
     if (is_input_invalid) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11003", {"input_dim_size", "input_size"},
-          {std::to_string(input_dim_size), std::to_string(proto_message.input_size())});
+      REPORT_PREDEFINED_ERR_MSG("E11003", std::vector<const char *>({"input_dim_size", "input_size"}),
+                                std::vector<const char *>({std::to_string(input_dim_size).c_str(),
+                                                          std::to_string(proto_message.input_size()).c_str()}));
       GELOGE(FAILED, "[Check][Size]Model input_dim size[%d] is not 4 times of input size[%d].",
              input_dim_size, proto_message.input_size());
       return FAILED;
@@ -305,9 +309,9 @@ Status CaffeModelParser::ParseInput(domi::caffe::NetParameter &proto_message, bo
     }
   } else if (proto_message.input_shape_size() > 0) {
     if (proto_message.input_shape_size() != proto_message.input_size()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11004", {"input_shape_size", "input_size"},
-                                                      {std::to_string(proto_message.input_shape_size()),
-                                                       std::to_string(proto_message.input_size())});
+      REPORT_PREDEFINED_ERR_MSG("E11004", std::vector<const char *>({"input_shape_size", "input_size"}),
+                                std::vector<const char *>({std::to_string(proto_message.input_shape_size()).c_str(),
+                                                          std::to_string(proto_message.input_size()).c_str()}));
       GELOGE(FAILED, "[Check][Size]caffe net input_shape size(%d) is not equal input size(%d).",
              proto_message.input_shape_size(), proto_message.input_size());
       return FAILED;
@@ -452,7 +456,8 @@ Status CaffeModelParser::ReadModelWithoutWarning(const char *model_path, google:
     (void)mmClose(copy_fd);
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    ErrorManager::GetInstance().ATCReportErrMessage("E19001", {"file", "errmsg"}, {kDevNull, err_msg});
+    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({kDevNull, err_msg}));
     GELOGE(FAILED, "[Open][File] %s failed. reason:%s", kDevNull, err_msg);
     return FAILED;
   }
@@ -495,7 +500,8 @@ Status CaffeModelParser::ReadCaffeModelFromText(const char *model_path, google::
   GELOGI("Start to read model file: %s.", model_path);
   std::ifstream fs(model_path, std::ifstream::in);
   if (!fs.is_open()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E19001", {"file", "errmsg"}, {model_path, "ifstream open failed"});
+    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({model_path, "ifstream open failed"}));
     GELOGE(FAILED, "[Open][File] %s failed.", model_path);
     return FAILED;
   }
@@ -505,7 +511,8 @@ Status CaffeModelParser::ReadCaffeModelFromText(const char *model_path, google::
   model_parser.AllowUnknownField(true);
   if (!model_parser.Parse(&input, message)) {
     fs.close();
-    ErrorManager::GetInstance().ATCReportErrMessage("E19005", {"file"}, {model_path});
+    REPORT_PREDEFINED_ERR_MSG("E19005", std::vector<const char *>({"file"}),
+                              std::vector<const char *>({model_path}));
     GELOGE(FAILED, "[Parse][ModelFile] %s failed.", model_path);
     return FAILED;
   }
@@ -653,7 +660,8 @@ Status CaffeModelParser::ParseOutputNodeTopInfo(const domi::caffe::NetParameter 
 Status CaffeModelParser::AddBlobsToMap(const domi::caffe::LayerParameter &layer,
                                        std::map<std::string, std::string> &inplace_blob_name_remapping) {
   if (layer.top_size() <= 0) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E11037", {"opname"}, {layer.name()});
+    REPORT_PREDEFINED_ERR_MSG("E11037", std::vector<const char *>({"opname"}),
+                              std::vector<const char *>({layer.name().c_str()}));
     GELOGE(FAILED, "[Check][Size]The output size of layer %s needs to be greater than zero.", layer.name().c_str());
     return FAILED;
   }
@@ -765,7 +773,8 @@ Status CaffeModelParser::ParseOpParam(const domi::caffe::LayerParameter &layer, 
     vector<ge::Operator> custom_operator;
     status = GetCustomOp(layer, custom_operator);
     if (status != SUCCESS || custom_operator.empty()) {
-      REPORT_CALL_ERROR("E19999", "Get CustomOp failed for op:%s(%s)", layer.name().c_str(), op_type.c_str());
+      REPORT_PREDEFINED_ERR_MSG("E19999", std::vector<const char *>({"opname", "optype"}),
+                                std::vector<const char *>({layer.name().c_str(), op_type.c_str()}));
       GELOGE(status, "[Get][CustomOp]failed for op [%s], optype [%s]",
              layer.name().c_str(), op_type.c_str());
       return status;
@@ -798,11 +807,13 @@ Status CaffeModelParser::AddNode(const domi::caffe::LayerParameter &layer, ge::C
   auto iter = caffe_op_map.find(op_type);
   if (iter == caffe_op_map.end()) {
     if (op_type == kDetectionOutput) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11008");
+      REPORT_PREDEFINED_ERR_MSG("E11008", std::vector<const char *>({"opname"}),
+                                std::vector<const char *>({layer.name().c_str()}));
       GELOGE(FAILED, "[Check][Type] Op type 'DetectionOutput' is confused. Suggest you modify the model file "
              "and use a explicit type, such as 'FSRDetectionOutput' or 'SSDDetectionOutput'.");
     } else {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11009", {"opname", "optype"}, {layer.name(), op_type});
+      REPORT_PREDEFINED_ERR_MSG("E11009", std::vector<const char *>({"opname", "optype"}),
+                                std::vector<const char *>({layer.name().c_str(), op_type.c_str()}));
       GELOGE(FAILED, "[Check][Type]Unsupport op[%s] optype[%s], you should customize the op at first.",
              layer.name().c_str(), op_type.c_str());
     }
@@ -817,7 +828,8 @@ Status CaffeModelParser::AddNode(const domi::caffe::LayerParameter &layer, ge::C
   GE_CHECK_NOTNULL(factory);
   std::shared_ptr<OpParser> op_parser = factory->CreateOpParser(op_type);
   if (op_parser == nullptr) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E11009", {"opname", "optype"}, {layer.name(), op_type});
+    REPORT_PREDEFINED_ERR_MSG("E11009", std::vector<const char *>({"opname", "optype"}),
+                              std::vector<const char *>({layer.name().c_str(), op_type.c_str()}));
     GELOGE(FAILED, "op_parser is null, op_type: %s.", op_type.c_str());
     return FAILED;
   }
@@ -928,7 +940,8 @@ Status CaffeModelParser::AddTensorDescToOpDescByIr(ge::OpDescPtr &op_desc, const
   string layer_name = layer.name();
   ge::Operator op_factory = ge::OperatorFactory::CreateOperator(layer_name.c_str(), op_type.c_str());
   if (ParserUtils::GetOperatorName(op_factory) != layer.name()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10501", {"opname", "optype"}, {layer_name, op_type});
+    REPORT_PREDEFINED_ERR_MSG("E10501", std::vector<const char *>({"opname", "optype"}),
+                              std::vector<const char *>({layer_name.c_str(), op_type.c_str()}));
     GELOGE(FAILED, "[Invoke][CreateOperator]IR for op[%s] optype[%s] is not registered.",
            layer_name.c_str(), op_type.c_str());
     return FAILED;
@@ -986,9 +999,9 @@ Status CaffeModelParser::AddEdges(ge::ComputeGraphPtr &graph) {
     auto t_iter = top_blobs_map_.find(b_iter->first);
     // Unable to find the output corresponding to the input, error reported
     if (t_iter == top_blobs_map_.end()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11012", {"bottom_blob", "layer", "bottom_index"},
-                                                      {b_iter->first, b_iter->second[0].first,
-                                                       std::to_string(b_iter->second[0].second)});
+      REPORT_PREDEFINED_ERR_MSG("E11012", std::vector<const char *>({"bottom_blob", "layer", "bottom_index"}),
+                                std::vector<const char *>({b_iter->first.c_str(), b_iter->second[0].first.c_str(),
+                                                          std::to_string(b_iter->second[0].second).c_str()}));
       GELOGE(FAILED, "[Find][Blob]Unknown bottom blob '%s', in layer '%s', bottom index:%d.", b_iter->first.c_str(),
              b_iter->second[0].first.c_str(), b_iter->second[0].second);
       return PARAM_INVALID;
@@ -1032,13 +1045,13 @@ Status CaffeModelParser::AddEdges(ge::ComputeGraphPtr &graph) {
                                           out_op_desc->GetOutputDesc(static_cast<uint32_t>(out_archor_ptr->GetIdx())));
         }
         GE_IF_BOOL_EXEC(top_node_iter == node_map.end(),
-                        ErrorManager::GetInstance().ATCReportErrMessage("E11014", {"opname"},
-                                                                        {top_blob_layer_pair.first});
+                        REPORT_PREDEFINED_ERR_MSG("E11014", std::vector<const char *>({"opname"}),
+                                                  std::vector<const char *>({top_blob_layer_pair.first.c_str()}));
                         GELOGE(INTERNAL_ERROR, "[Find][TopLayer] %s failed.", top_blob_layer_pair.first.c_str());
                         return ge::FAILED;)
         GE_IF_BOOL_EXEC(bottom_node_iter == node_map.end(),
-                        ErrorManager::GetInstance().ATCReportErrMessage("E11015", {"opname"},
-                                                                        {bottom_blob_layer_pair.first});
+                        REPORT_PREDEFINED_ERR_MSG("E11015", std::vector<const char *>({"opname"}),
+                                                  std::vector<const char *>({bottom_blob_layer_pair.first.c_str()}));
                         GELOGE(INTERNAL_ERROR, "[Find][BottomLayer] %s failed.", bottom_blob_layer_pair.first.c_str());
                         return ge::FAILED;)
       }
@@ -1078,10 +1091,10 @@ Status CaffeModelParser::AddUserOutNodesTop() {
     GELOGI("Add to output, node name: %s", out_pair.first.c_str());
     if (layer_iter != layer_tops_map_.end()) {
       if (static_cast<uint32_t>(out_pair.second) >= (layer_iter->second).size()) {
-        ErrorManager::GetInstance().ATCReportErrMessage(
-            "E11016", {"opname", "outputindex", "totlaloutputindex", "inputindex", "totlalinputindex"},
-            {out_pair.first.c_str(), std::to_string(out_pair.second), std::to_string((layer_iter->second).size()),
-             std::to_string(index), std::to_string(net_output_num)});
+        REPORT_PREDEFINED_ERR_MSG(
+            "E11016", std::vector<const char *>({"opname", "outputindex", "totlaloutputindex", "inputindex", "totlalinputindex"}),
+            std::vector<const char *>({out_pair.first.c_str(), std::to_string(out_pair.second).c_str(), std::to_string((layer_iter->second).size()).c_str(),
+             std::to_string(index).c_str(), std::to_string(net_output_num).c_str()}));
         GELOGE(INTERNAL_ERROR, "[Check][Size]Add op %s to NetOutput faild, current node output index:%d should < %zu. "
                "NetOutput input_index:%d should < %u.", out_pair.first.c_str(), out_pair.second,
                (layer_iter->second).size(), index, net_output_num);
@@ -1096,7 +1109,8 @@ Status CaffeModelParser::AddUserOutNodesTop() {
       }
       ++index;
     } else {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11017", {"opname"}, {out_pair.first});
+      REPORT_PREDEFINED_ERR_MSG("E11017", std::vector<const char *>({"opname"}),
+                                std::vector<const char *>({out_pair.first.c_str()}));
       GELOGE(PARAM_INVALID, "[Find][Node]Can not find out_node:%s, you should check --out_nodes.",
              out_pair.first.c_str());
       return PARAM_INVALID;
@@ -1197,7 +1211,8 @@ Status CaffeModelParser::PreCheck(const domi::caffe::NetParameter &net) const {
     // validate opname
     string mode = "^[A-Za-z0-9./_-]+$";
     if (!ge::parser::ValidateStr(layer.name(), mode)) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11018", {"opname"}, {layer.name()});
+      REPORT_PREDEFINED_ERR_MSG("E11018", std::vector<const char *>({"opname"}),
+                                std::vector<const char *>({layer.name().c_str()}));
       GELOGE(ge::FAILED, "[Invoke][ValidateStr]Parse caffe pbtxt validate op[%s] failed, opname can only contain "
              "'a-z' 'A-Z' '0-9' '-' '.' '_' '/'", layer.name().c_str());
       return ge::FAILED;
@@ -1395,8 +1410,8 @@ Status CaffeModelParser::SaveDataLayerTops(const domi::caffe::LayerParameter &la
 
   if (node->GetType() == ge::parser::DATA) {
     if (layer.top_size() != 1) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11035", {"opname", "size"},
-                                                      {name, std::to_string(layer.top_size())});
+      REPORT_PREDEFINED_ERR_MSG("E11035", std::vector<const char *>({"opname", "size"}),
+                                std::vector<const char *>({name.c_str(), std::to_string(layer.top_size()).c_str()}));
       GELOGE(FAILED, "[Check][Type]Data layer[%s] top size must be 1, real size: %d", name.c_str(), layer.top_size());
       return FAILED;
     }
@@ -1404,7 +1419,8 @@ Status CaffeModelParser::SaveDataLayerTops(const domi::caffe::LayerParameter &la
     string top_name = layer.top(0);
     auto data_tensor_names = ge::GetParserContext().data_tensor_names;
     if (find(data_tensor_names.begin(), data_tensor_names.end(), top_name) != data_tensor_names.end()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E11036", {"topname"}, {top_name});
+      REPORT_PREDEFINED_ERR_MSG("E11036", std::vector<const char *>({"topname"}),
+                                std::vector<const char *>({top_name.c_str()}));
       GELOGE(FAILED, "[Check][Node]Different data node can not have same top name: %s.", top_name.c_str());
       return FAILED;
     }
@@ -1416,11 +1432,12 @@ Status CaffeModelParser::SaveDataLayerTops(const domi::caffe::LayerParameter &la
 
 Status CaffeModelParser::ReportLayerInvalid(const domi::caffe::NetParameter &proto, const std::string &path) const {
   if (proto.layers_size() > 0) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E11021", {"realpath"}, {path});
+    REPORT_PREDEFINED_ERR_MSG("E11021", std::vector<const char *>({"realpath"}),
+                              std::vector<const char *>({path.c_str()}));
     GELOGE(FAILED, "[Check][Size]The model file[%s] is consisted of layers-structure which is deprecated in Caffe "
                    "and unsupported in ATC. The \"layers\" should be changed to \"layer\".", path.c_str());
   } else {
-    ErrorManager::GetInstance().ATCReportErrMessage("E11022");
+    REPORT_PREDEFINED_ERR_MSG("E11022", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(FAILED, "[Check][Size]net layer num is zero, prototxt file may be invalid.");
   }
   return FAILED;
@@ -2099,13 +2116,13 @@ Status CaffeWeightsParser::CheckLayersSize(const google::protobuf::Message &mess
   }
 
   if (num_layer == 0 && num_layers > 0) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E11023");
+    REPORT_PREDEFINED_ERR_MSG("E11023", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(FAILED, "[Check][Param]The weight file is consisted of layers-structure which is deprecated "
            "in Caffe and unsupported in ATC. The \"layers\" should be changed to \"layer\".");
     return FAILED;
   }
   if (num_layer == 0) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E11024");
+    REPORT_PREDEFINED_ERR_MSG("E11024", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(FAILED, "[Check][Param] Weight layer num is zero, weight file may be invalid.");
     return FAILED;
   }
@@ -2195,7 +2212,8 @@ Status CaffeWeightsParser::CheckNodes(ge::ComputeGraphPtr &graph) {
       auto input_desc = op_desc->MutableInputDesc(index);
       if (in_anchor_ptr->GetPeerAnchors().empty() && input_desc != nullptr) {
         if (layer_name_record_map_.find(node->GetName()) == layer_name_record_map_.end()) {
-          ErrorManager::GetInstance().ATCReportErrMessage("E11029", {"opname"}, {node->GetName()});
+          REPORT_PREDEFINED_ERR_MSG("E11029", std::vector<const char *>({"opname"}),
+                                    std::vector<const char *>({node->GetName().c_str()}));
           GELOGE(ge::GRAPH_FAILED, "[Find][Node] Op[%s] in model file does not exist in weight file.",
                  node->GetName().c_str());
           PreChecker::Instance().RefreshErrorMessageByName(node->GetName(), PreChecker::ErrorCode::PARAM_INVALID,
@@ -2225,14 +2243,14 @@ Status CaffeWeightsParser::ConvertNetParameter(const NetParameter &param, ge::Co
   std::map<std::string, int32_t> layer_name_map;
 
   if (num_layer == 0 && num_layers > 0) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E11023");
+    REPORT_PREDEFINED_ERR_MSG("E11023", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(FAILED, "[Check][Param] The weight file is consisted of layers-structure "
                    "which is deprecated in Caffe and unsupported in ATC. "
                    "The \"layers\" should be changed to \"layer\".");
     return FAILED;
   }
   if (num_layer == 0) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E11024");
+    REPORT_PREDEFINED_ERR_MSG("E11024", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(FAILED, "weight layer num is zero, weight file may be invalid.");
     return FAILED;
   }

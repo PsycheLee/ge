@@ -300,15 +300,15 @@ Status GraphBuilder::Build(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_
         BuildForDynamicShapeGraph(comp_graph, ge_root_model_ptr, ge_model_ptr, session_id, true),
         "[Build][DynamicShapeGraph] failed, graph:%s, session id:%lu.", comp_graph->GetName().c_str(), session_id);
     GE_ASSERT_SUCCESS(ge_root_model_ptr->Initialize(comp_graph));
-    return SUCCESS;
+  } else {
+    GE_CHK_STATUS_RET(BuildForKnownShapeGraph(comp_graph, ge_model_ptr, session_id, true),
+                      "[Build][KnownShapeGraph] failed, graph:%s, session id:%lu.",
+                      comp_graph->GetName().c_str(), session_id);
+    GE_ASSERT_SUCCESS(ge_root_model_ptr->Initialize(comp_graph));
+    ge_root_model_ptr->SetModelName(ge_model_ptr->GetName());
+    ge_root_model_ptr->SetSubgraphInstanceNameToModel(comp_graph->GetName(), ge_model_ptr);
   }
-
-  GE_CHK_STATUS_RET(BuildForKnownShapeGraph(comp_graph, ge_model_ptr, session_id, true),
-                    "[Build][KnownShapeGraph] failed, graph:%s, session id:%lu.",
-                    comp_graph->GetName().c_str(), session_id);
-  GE_ASSERT_SUCCESS(ge_root_model_ptr->Initialize(comp_graph));
-  ge_root_model_ptr->SetModelName(ge_model_ptr->GetName());
-  ge_root_model_ptr->SetSubgraphInstanceNameToModel(comp_graph->GetName(), ge_model_ptr);
+  GE_DUMP(comp_graph, "AfterAssignResource");
   return SUCCESS;
 }
 
@@ -322,17 +322,14 @@ Status GraphBuilder::BuildForKnownShapeGraph(ComputeGraphPtr &comp_graph,
 
   GE_TRACE_START(BuildSubgraph);
   ge::ModelBuilder builder(session_id, comp_graph, subgraph_map, stream_max_parallel_num_, hcom_parallel_, build_mode_);
-  GE_DUMP(comp_graph, "BeforePreBuildModel");
   GE_TRACE_START(PreBuildModel);
   GE_CHK_STATUS_RET(builder.PreBuildModel(), "[PreBuild][Model] failed, Graph[%s].",
                     comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(PreBuildModel, "GraphBuilder::PreBuildModel");
 
-  GE_DUMP(comp_graph, "AfterPreBuildModel");
   GE_TRACE_START(CalcOpParam);
   GE_CHK_STATUS_RET(CalcOpParam(comp_graph), "[Calc][OpParam] fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(CalcOpParam, "GraphBuilder::CalcOpParam");
-  GE_DUMP(comp_graph, "AfterCalcOpParam");
 
   ModelPtr model_ptr = MakeShared<ge::Model>();
   if (model_ptr == nullptr) {
@@ -343,7 +340,6 @@ Status GraphBuilder::BuildForKnownShapeGraph(ComputeGraphPtr &comp_graph,
   GE_CHK_STATUS_RET(builder.BuildModelForGetTask(*model_ptr), "[Build][Model] ForGetTask fail, Graph[%s].",
                     comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(BuildModelForGetTask, "GraphBuilder::BuildModelForGetTask");
-  GE_DUMP(comp_graph, "AfterBuildModel");
 
   GE_TRACE_START(GetTaskInfo);
   GE_ASSERT_SUCCESS(GetTaskInfo(builder, model_ptr, comp_graph, subgraph_map, session_id),
@@ -365,7 +361,6 @@ Status GraphBuilder::BuildForKnownShapeGraph(ComputeGraphPtr &comp_graph,
                     "ReGetTaskInfo fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(ReGetTaskInfo, "GraphBuilder::ReGetTaskInfo");
 
-  GE_DUMP(comp_graph, "AfterGetTask");
 
   ge_model_ptr = MakeShared<ge::GeModel>();
   if (ge_model_ptr == nullptr) {
@@ -452,16 +447,13 @@ Status GraphBuilder::BuildForUnknownShapeGraph(ComputeGraphPtr &comp_graph, GeMo
                     comp_graph->GetName().c_str());
   subgraph_map.clear();
 
-  GE_DUMP(comp_graph, "BeforePreBuildModel");
   GE_TRACE_START(PreBuildModel);
   GE_CHK_STATUS_RET(builder.PreBuildModel(), "[PreBuild][Model] fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(PreBuildModel, "GraphBuilder::PreBuildModel");
-  GE_DUMP(comp_graph, "AfterPreBuildModel");
 
   GE_TRACE_START(CalcOpParam);
   GE_CHK_STATUS_RET(CalcOpParam(comp_graph), "[Calc][OpParam] fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(CalcOpParam, "GraphBuilder::CalcOpParam");
-  GE_DUMP(comp_graph, "AfterCalcOpParam");
 
   GE_TRACE_START(SetConstantInputOffset);
   GE_CHK_STATUS_RET(SetConstantInputOffset(comp_graph),
@@ -490,8 +482,6 @@ Status GraphBuilder::BuildForUnknownShapeGraph(ComputeGraphPtr &comp_graph, GeMo
   GE_COMPILE_TRACE_TIMESTAMP_END(ReGetTaskInfo, "GraphBuilder::ReGetTaskInfo");
 
 
-  GraphUtils::DumpGEGraph(comp_graph, "AfterGetTask");
-  GraphUtils::DumpGEGraphToOnnx(*comp_graph, "AfterGetTask");
   ge_model_ptr = MakeShared<ge::GeModel>();
   GE_CHK_BOOL_RET_STATUS(ge_model_ptr != nullptr, MEMALLOC_FAILED, "[Make][GeModel] nullptr failed");
   GE_CHK_STATUS_RET(builder.SaveDataToModel(*model_ptr, *ge_model_ptr),
@@ -815,7 +805,6 @@ Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr
     GELOGE(ret, "[Optimize][StreamedSubGraph] fail, graph:%s.", comp_graph->GetName().c_str());
     return ret;
   }
-  GE_DUMP(comp_graph, "AfterOptimizeStreamedSubGraph");
   auto var_manager = VarManager::Instance(session_id);
   GE_ASSERT_NOTNULL(var_manager);
   auto *get_var_mem_base = reinterpret_cast<uint8_t *>(reinterpret_cast<uintptr_t>(var_manager->GetVarMemLogicBase()));

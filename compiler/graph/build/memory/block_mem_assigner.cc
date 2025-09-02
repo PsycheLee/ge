@@ -28,7 +28,7 @@
 #include "common/memory/mem_type_utils.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "graph/optimize/params.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "graph/build/memory/dynamic_batch_mem_assigner.h"
 #include "runtime/subscriber/global_profiler.h"
 

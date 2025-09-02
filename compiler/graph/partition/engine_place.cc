@@ -61,8 +61,9 @@ Status EnginePlacer::SelectEngine(const NodePtr &node, const std::set<std::strin
       // If can't get op's engine name, keep check support finish and return failed
       if (selected_engine_name.empty()) {
         is_check_support_success = false;
-        ErrorManager::GetInstance().ATCReportErrMessage(
-            "EZ3003", {"opname", "optype"}, {op_desc->GetName(), op_desc->GetType()});
+        REPORT_PREDEFINED_ERR_MSG(
+            "EZ3003", std::vector<const char *>({"opname", "optype"}),
+            std::vector<const char *>({op_desc->GetName().c_str(), op_desc->GetType().c_str()}));
         GELOGE(GE_GRAPH_ASSIGN_ENGINE_FAILED, "[Check][Param] Can not find engine of op name %s type %s",
                op_desc->GetName().c_str(), op_desc->GetType().c_str());
         return FAILED;

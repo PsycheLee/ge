@@ -22,6 +22,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "common/checker.h"
 #include "graph/ge_context.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -299,9 +300,10 @@ Status MultiBatchClonePass::CheckAndParseDynamicData() {
                           GELOGE(PARAM_INVALID, "[Check][DynamicImageSizeShape] of %s failed.", data_name.c_str());
                           return PARAM_INVALID);
         } else if (!GetLocalOmgContext().dynamic_dims.empty()) {
-          ErrorManager::GetInstance().ATCReportErrMessage(
-              "E10001", {"parameter", "value", "reason"},
-              {"--dynamic_dims", data_name, "all dynamic node must be set in --input_shape, please check"});
+          REPORT_PREDEFINED_ERR_MSG(
+              "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+              std::vector<const char *>({"--dynamic_dims", data_name.c_str(),
+                                         "all dynamic node must be set in --input_shape, please check"}));
           GELOGE(INTERNAL_ERROR, "[Check][Param] data:%s shape:%s must be set in --input_shape",
                  node->GetName().c_str(), data_shape.ToString().c_str());
           return INTERNAL_ERROR;
@@ -315,7 +317,7 @@ Status MultiBatchClonePass::CheckAndParseDynamicData() {
   // 后续会用ge.inputShape刷新dataShape，此处无需校验-1
   if ((!getnext_sink_dynamic_dims_) && (unknown_shape_count == 0) &&
       (GetLocalOmgContext().dynamic_dims.empty())) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10040");
+    REPORT_PREDEFINED_ERR_MSG("E10040", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(PARAM_INVALID, "[Check][Param] Need unknown shape data "
            "when user set --dynamic_batch_size, --dynamic_image_size or --dynamic_dims");
     return PARAM_INVALID;

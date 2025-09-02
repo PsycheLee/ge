@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 
 #include "parser/caffe/caffe_data_parser.h"
+
+#include "base/err_msg.h"
+
 #include <unordered_map>
 #include <utility>
 #include "framework/omg/parser/parser_types.h"
@@ -66,8 +69,9 @@ Status CaffeDataParser::ParseParamsForInput(const domi::caffe::LayerParameter &l
   if (layer.has_input_param()) {
     const domi::caffe::InputParameter &input_param = layer.input_param();
     if (input_param.shape_size() == 0) {
-      ErrorManager::GetInstance().ATCReportErrMessage(
-          "E11027", {"layername", "layertype"}, {layer.name(), layer.type()});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E11027", std::vector<const char *>({"layername", "layertype"}),
+          std::vector<const char *>({layer.name().c_str(), layer.type().c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param]input_param shape size is zero, check invalid, "
              "caffe layer name [%s], layer type [%s].", layer.name().c_str(), layer.type().c_str());
       return FAILED;
@@ -109,8 +113,8 @@ Status CaffeDataParser::ParseParamsForDummyData(const domi::caffe::LayerParamete
   if (layer.has_dummy_data_param()) {
     const domi::caffe::DummyDataParameter &dummy_data_param = layer.dummy_data_param();
     if (dummy_data_param.shape_size() == 0) {
-      ErrorManager::GetInstance().ATCReportErrMessage(
-          "E11027", {"layername", "layertype"}, {layer.name(), layer.type()});
+      REPORT_PREDEFINED_ERR_MSG("E11027", std::vector<const char *>({"layername", "layertype"}),
+                                std::vector<const char *>({layer.name().c_str(), layer.type().c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param] input_param shape size is zero, caffe layer name [%s], layer type [%s].",
              layer.name().c_str(), layer.type().c_str());
       return FAILED;

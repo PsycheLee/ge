@@ -7,6 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "base/err_msg.h"
+
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -65,7 +67,9 @@ graphStatus WeightCompressFunc(const ComputeGraphPtr &graph, const std::string &
     }
   }
   if (!node_names.empty()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("W11002", {"filename", "opnames"}, {real_path, node_names});
+    REPORT_PREDEFINED_ERR_MSG(
+        "W11002", std::vector<const char *>({"filename", "opnames"}),
+        std::vector<const char *>({real_path.c_str(), node_names.c_str()}));
     GELOGW("In the compression weight configuration file [%s], some nodes do not exist in graph: %s.",
            real_path.c_str(), node_names.c_str());
   }

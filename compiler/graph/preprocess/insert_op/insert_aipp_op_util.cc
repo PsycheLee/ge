@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 
 #include "graph/preprocess/insert_op/insert_aipp_op_util.h"
+
+#include "base/err_msg.h"
+
 #include <fstream>
 #include <utility>
 #include "common/checker.h"
@@ -69,7 +72,7 @@ Status InsertAippOpUtil::CheckAndCopyAippOpParams(const GraphManagerOptions& opt
         std::string reason("When --dynamic_image_size is set, ");
         reason += (crop_padding ? "crop and padding can not be set to 'true'"
                                 : "src_image_size_w and src_image_size_h must be set to '0'");
-        ErrorManager::GetInstance().ATCReportErrMessage("E10052", {"reason"}, {reason});
+        REPORT_PREDEFINED_ERR_MSG("E10052", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
         GELOGE(PARAM_INVALID, "%s", reason.c_str());
         return PARAM_INVALID;
       }

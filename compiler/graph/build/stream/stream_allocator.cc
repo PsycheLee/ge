@@ -350,7 +350,6 @@ void StreamAllocator::BuildEventReuseMap(const EventType event_type, const std::
 Status StreamAllocator::AssignLogicalStreams(const std::map<std::string, int32_t> &max_parallel_num,
                                              bool hcom_parallel) {
   GE_CHECK_NOTNULL(whole_graph_);
-  GE_DUMP(whole_graph_, "BeforeAssignedLogicalStreams");
   auto gelib = GELib::GetInstance();
   if (gelib == nullptr) {
     REPORT_INNER_ERROR("E19999", "Check GELib instance nullptr, graph:%s", whole_graph_->GetName().c_str());
@@ -367,7 +366,6 @@ Status StreamAllocator::AssignLogicalStreams(const std::map<std::string, int32_t
     GELOGE(status, "[Assign][LogicalStreams] failed. graph:%s", whole_graph_->GetName().c_str());
     return status;
   }
-  GE_DUMP(whole_graph_, "AfterAssignedLogicalStreams");
   return SUCCESS;
 }
 
@@ -627,7 +625,6 @@ Status StreamAllocator::UpdateStreamSwitchByLogicStream() {
 Status StreamAllocator::InsertSyncNodesByLogicStream(int64_t &stream_num, int64_t &event_num, int64_t &notify_num) {
   GE_ASSERT_NOTNULL(whole_graph_);
   GE_ASSERT_SUCCESS(SetLogicStreamIdAttr(whole_graph_));
-  GE_DUMP(whole_graph_, "BeforeInsertSyncNodes");
 
   GE_ASSERT_SUCCESS(SetNewTopoId());
   GE_ASSERT_SUCCESS(PreProcessOfInsertSyncNodes());
@@ -661,7 +658,6 @@ Status StreamAllocator::InsertSyncNodesByLogicStream(int64_t &stream_num, int64_
   notify_types_.resize(notify_num_, RT_NOTIFY_DEFAULT);
   GE_ASSERT_SUCCESS(AssignAttachedNotifyResource());
   GE_ASSERT_SUCCESS(AssignAttachedEventResource());
-  GE_DUMP(whole_graph_, "AfterInsertSyncNodes");
 
   stream_num = stream_num_;
   event_num = static_cast<int64_t>(event_num_);
@@ -692,7 +688,6 @@ Status StreamAllocator::SplitStreamAndRefreshTaskDef(
   // GenTask后不能改变原来节点的topo id，因为task def里打上了op_index
   GE_ASSERT_SUCCESS(GenerateSyncEventNodes(false), "[GenerateSyncEventNodes] failed! graph:%s", whole_graph_->GetName().c_str());
   GE_ASSERT_SUCCESS(PostProcessOfSplitStreams());
-  GE_DUMP(whole_graph_, "AfterSplitStream");
   stream_num = stream_num_;
   event_num = static_cast<int64_t>(event_num_);
   notify_num = static_cast<int64_t>(notify_num_);

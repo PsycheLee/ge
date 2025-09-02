@@ -27,42 +27,9 @@ namespace ge {
 namespace {
 constexpr uint8_t kNeverLoaded = 0U;
 constexpr uint32_t kExecuteStreamNumPerModel = 1U;
-const std::string kAttrNameIsDataFlowGraph = "_dflow_is_data_flow_graph";
 
-bool IsNeedHeterogeneousLoad(const FlowModelPtr &flow_model) {
-  if (ge::ExecutionRuntime::IsHeterogeneousHost()) {
-    return true;
-  }
-  bool is_parallel_partitioned = false;
-  if (AttrUtils::GetBool(flow_model->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, is_parallel_partitioned) &&
-      is_parallel_partitioned) {
-    GELOGD("Root graph is parallel partitioned: %s", flow_model->GetRootGraph()->GetName().c_str());
-    return true;
-  }
-
-  bool is_data_flow_graph = false;
-  (void)AttrUtils::GetBool(flow_model->GetRootGraph(), kAttrNameIsDataFlowGraph, is_data_flow_graph);
-  if (is_data_flow_graph) {
-    GELOGD("Data flow graph is: %s", flow_model->GetRootGraph()->GetName().c_str());
-    return true;
-  }
-
-  for (auto &pne_model_pair : flow_model->GetSubmodels()) {
-    const auto pne_model = pne_model_pair.second;
-    if ((pne_model != nullptr) &&
-        AttrUtils::GetBool(pne_model->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, is_parallel_partitioned) &&
-        is_parallel_partitioned) {
-      GELOGD("contains parallel partitioned subgraph: %s", pne_model->GetRootGraph()->GetName().c_str());
-      return true;
-    }
-    if ((pne_model != nullptr) && (!pne_model->GetSubmodels().empty())) {
-      return true;
-    }
-  }
-  if (flow_model->GetSubmodels().size() > 1U) {
-    return true;
-  }
-  return false;
+bool IsNeedHeterogeneousLoad() {
+  return ge::ExecutionRuntime::IsHeterogeneous();
 }
 
 ge::GeModelPtr GetGeModel(const std::shared_ptr<ge::PneModel> &pne_model) {
@@ -683,7 +650,7 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
                                 const rtStream_t stream) {
   Status ret;
   uint32_t model_id = INVALID_MODEL_ID;
-  if (IsNeedHeterogeneousLoad(flow_model)) {
+  if (IsNeedHeterogeneousLoad()) {
     if (IsOneDeviceSpmdDeployMode()) {
       (void)CheckAndReleaseMemory(flow_model, graph_node);
     }
@@ -716,7 +683,7 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
     GE_TIMESTAMP_EVENT_END(LoadModelOnline, "GraphLoader::LoadModelOnline");
   }
   if (ret != SUCCESS) {
-    if (!IsNeedHeterogeneousLoad(flow_model)) {
+    if (!IsNeedHeterogeneousLoad()) {
       auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
       GE_CHECK_NOTNULL(graph_model);
       const auto ge_root_model = graph_model->GetGeRootModel();
@@ -1072,7 +1039,7 @@ bool ModelExecutor::DoReleaseModel(const FlowModelPtr &current_flow_model,
     return false;
   }
 
-  if (IsNeedHeterogeneousLoad(flow_model)) {
+  if (IsNeedHeterogeneousLoad()) {
     ReleaseFlowModelMemory(loaded_graph_node);
     return true;
   }

@@ -93,16 +93,35 @@ int32_t RegisterFormatErrorMessage(const char_t *error_msg, size_t error_msg_len
   return 0;
 }
 
+struct StubErrorItem {
+  std::string error_id;
+  std::string error_title;
+  std::string error_message;
+  std::string possible_cause;
+  std::string solution;
+  std::map<std::string, std::string> args_map;
+  std::string report_time;
+
+  friend bool operator==(const StubErrorItem &lhs, const StubErrorItem &rhs) noexcept {
+    return (lhs.error_id == rhs.error_id) && (lhs.error_message == rhs.error_message) &&
+        (lhs.possible_cause == rhs.possible_cause) && (lhs.solution == rhs.solution);
+  }
+};
+
+std::mutex stub_mutex_;
+static std::vector<StubErrorItem> stub_error_message_process_;
+
+
 int32_t ReportInnerErrMsg(const char *file_name, const char *func, uint32_t line, const char *error_code,
                           const char *format, ...) {
   (void)file_name;
   (void)func;
   (void)line;
-  (void)error_code;
-  (void)format;
+  std::lock_guard<std::mutex> lock(stub_mutex_);
+  StubErrorItem item = {error_code, "", format};
+  stub_error_message_process_.emplace_back(item);
   return 0;
 }
-
 
 int32_t ReportUserDefinedErrMsg(const char *error_code, const char *format, ...) {
   (void)error_code;
@@ -124,7 +143,8 @@ int32_t ReportPredefinedErrMsg(const char *error_code) {
 }
 
 int32_t ErrMgrInit(ErrorMessageMode error_mode) {
-  (void)error_mode;
+  std::lock_guard<std::mutex> lock(stub_mutex_);
+  stub_error_message_process_.clear();
   return 0;
 }
 static ErrorManagerContext error_manager_context_;
@@ -138,11 +158,16 @@ void SetErrMgrContext(ErrorManagerContext error_context) {
 }
 
 unique_const_char_array GetErrMgrErrorMessage() {
-  return CreateUniquePtrFromString(ErrorManager::GetInstance().GetErrorMessage());
+  std::lock_guard<std::mutex> lock(stub_mutex_);
+  if (!stub_error_message_process_.empty()) {
+    return CreateUniquePtrFromString(stub_error_message_process_.front().error_message);
+  } else {
+    return CreateUniquePtrFromString("");
+  }
 }
 
 unique_const_char_array GetErrMgrWarningMessage() {
-  return CreateUniquePtrFromString(ErrorManager::GetInstance().GetWarningMessage());
+  return CreateUniquePtrFromString("");
 }
 }
 
@@ -154,6 +179,7 @@ unique_const_char_array GetErrMgrWarningMessage() {
 int ErrorManager::Init() {
   std::lock_guard<std::mutex> lock(mutex_);
   error_message_process_.clear();
+  return 0;
 }
   ///
   /// @brief init

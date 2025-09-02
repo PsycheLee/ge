@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <base/err_msg.h>
 #include "framework/common/helper/model_helper.h"
 #include "common/checker.h"
 #include "common/helper/model_parser_base.h"
@@ -119,8 +120,9 @@ Status ModelHelper::SaveModelPartition(std::shared_ptr<OmFileSaveHelper> &om_fil
       if (item_type_map.find(type) != item_type_map.end()) {
         item = item_type_map[type];
       }
-      ErrorManager::GetInstance().ATCReportErrMessage("E19023", {"size", "item", "maxsize"},
-                                                      {std::to_string(size), item, std::to_string(UINT32_MAX)});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E19023", std::vector<const char *>({"size", "item", "maxsize"}),
+          std::vector<const char *>({std::to_string(size).c_str(), item.c_str(), std::to_string(UINT32_MAX).c_str()}));
     }
     REPORT_INNER_ERROR("E19999", "Add model partition failed, partition size %zu "
                        "invalid", size);
@@ -984,14 +986,14 @@ Status ModelHelper::LoadPartInfoFromModel(const ge::ModelData &model_data, Model
 
 Status ModelHelper::GetModelFileHead(const ge::ModelData &model_data, const ModelFileHeader *&file_header) {
   if (model_data.model_data == nullptr) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({"om", model_data.om_name, "model data can not be nullptr"}));
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char*>({"parameter", "value", "reason"}),
+                       std::vector<const char*>({"om", model_data.om_name.c_str(), "model data can not be nullptr"}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] Invalid model. Model data can not be nullptr.");
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   if (model_data.model_len < sizeof(ModelFileHeader)) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({"om", model_data.om_name, "invalid om file"}));
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                              std::vector<const char *>({"om", model_data.om_name.c_str(), "invalid om file"}));
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
            "[Check][Param] Invalid model. Model data size %" PRIu64 " must be greater than or equal to %zu.",
            model_data.model_len, sizeof(ModelFileHeader));
