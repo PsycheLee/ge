@@ -166,7 +166,7 @@ TEST_F(ConcatScheduleCaseGeneratorV2Test, ConcatTailDim_SplitConcat) {
     last_end = group.end;
     ++index;
   }
-  EXPECT_EQ(groups.size(), 4);
-  EXPECT_EQ(groups[0].end - groups[0].start, 32);
+  EXPECT_EQ(groups.size(), 7);
+  EXPECT_EQ(groups[0].end - groups[0].start, 16);
 }
 }  // namespace schedule

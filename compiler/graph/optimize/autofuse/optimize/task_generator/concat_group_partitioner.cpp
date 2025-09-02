@@ -50,11 +50,14 @@ Status ConcatGroupPartitioner::Initialize() {
   group_type_to_limit_[kGroupTypeAligned] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeSmallTail] = kMaxBlockSizeForSmallTail;
   const uint32_t num_inputs = concat_node_->inputs.Size();
-  const uint32_t alignment = kAlignment / static_cast<uint32_t>(dtype_size_);
-  max_input_num_per_group_ = (num_inputs / 2U + alignment - 1U) / alignment * alignment;
-  const uint32_t max_input_num = num_inputs >= kLargeInputNum ? kMaxInputNum : 32U;
-  const uint32_t min_input_num = alignment;  // 防止group过小
-  max_input_num_per_group_ = std::max(std::min(max_input_num_per_group_, max_input_num), min_input_num);
+  const uint32_t kMinGroupNum = 2U;
+  max_input_num_per_group_ = num_inputs / kMinGroupNum;
+  if (num_inputs % kMinGroupNum != 0) {
+    max_input_num_per_group_ += 1;
+  }
+  const uint32_t max_input_num =
+      num_inputs >= kLargeInputNum ? kMaxInputNum : platform->IsConcatSupportSmallTailKernel() ? 32U : 16U;
+  max_input_num_per_group_ = std::min(max_input_num_per_group_, max_input_num);
   GELOGI("input_num = %u, max_input_num_per_group = %u", num_inputs, max_input_num_per_group_);
   return ge::SUCCESS;
 }

@@ -106,8 +106,8 @@ graphStatus LowerConcat(const NodePtr &node) {
                  "Skip lowering node %s, as: Concat dim %ld must in dim range [0, %zu)",
                  node->GetNamePtr(), concat_dim, output_dims.size());
   GE_WARN_ASSERT(output_dims[concat_dim].FreeSymbols().size() <= kMaxFreeSymbols,
-                 "Skip lowering node %s, as: Output concat dim has too many free symbols: %zu",
-                 node->GetNamePtr(), output_dims[concat_dim].FreeSymbols().size());
+                 "Skip lowering node %s, as: Output concat dim has too many free symbols: %zu, exceeds max value: %zu",
+                 node->GetNamePtr(), output_dims[concat_dim].FreeSymbols().size(), kMaxFreeSymbols);
 
   std::vector<InDataAnchorPtr> inputs;
   int64_t input_index = 0;

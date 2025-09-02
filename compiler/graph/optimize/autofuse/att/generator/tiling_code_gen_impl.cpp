@@ -3102,7 +3102,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
             << "(AutofuseTilingData &t, uint32_t aiv_num) {" << std::endl;
          ss << "  uint32_t block_offset = 0U;" << std::endl;
          ss << "  uint32_t block_dim = 0U;" << std::endl;
-         ss << "  uint32_t max_block_dim = std::min(std::max(t.get_block_dim() * 2U, 8U), aiv_num);" << std::endl;
+         ss << "  uint32_t max_block_dim = aiv_num;" << std::endl;
          ss << "  uint32_t actual_max_block_dim = t.get_block_dim();" << std::endl;
          for (const auto &group_id_and_names : groups) {
            const auto group_id = group_id_and_names.first;

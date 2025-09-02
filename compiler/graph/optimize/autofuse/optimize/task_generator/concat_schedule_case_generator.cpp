@@ -40,26 +40,18 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   size_t concat_dim = 0;
   GE_CHK_STATUS_RET(ResolveConcatDim(concat_node, concat_dim, is_first_dim), "ResolveConcatDim failed");
   GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph, concat_dim, is_first_dim),
-                    "Failed to split data for graph:[%s].",
-                    graph.GetName().c_str());
+                    "Failed to split data for graph:[%s].", graph.GetName().c_str());
   // case1. 首轴concat，转store
   if (is_first_dim) {
     // gm concat
     GE_CHK_STATUS_RET(ConvertConcatToStores(graph, concat_node, concat_dim), "ConvertConcatToStores failed");
     graphs.emplace_back(graph);
-    GELOGI("concat_first_dim = %d, num_inputs = %u, 1 template was generated",
-           static_cast<int32_t>(is_first_dim), concat_node->inputs.Size());
+    GELOGI("concat on first dim, num_inputs = %u, 1 template was generated", concat_node->inputs.Size());
     return ge::SUCCESS;
   }
 
-  // 如果匹配小尾轴, UB能全载，则不需要生成case3模板
   auto platform = PlatformFactory::GetInstance().GetPlatform();
   GE_ASSERT_NOTNULL(platform);
-  if (platform->IsConcatSupportSmallTailKernel() && ascir::utils::UseSmallTailConcatApi(*concat_node)) {
-    graphs.emplace_back(graph);
-    GELOGI("match small tail pattern, 1 template was generated");
-    return ge::SUCCESS;
-  }
 
   // 改轴之前，备份图用于ub不全载case
   ascir::ImplGraph optimized_graph((graph.GetName() + "_group_concat").c_str());
@@ -68,19 +60,28 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   // case2. 生成ub内concat的case
   if (concat_node->inputs.Size() <= kMaxInputNum) {
     graphs.emplace_back(graph);
+    // 如果匹配小尾轴, UB能全载，则不需要生成case3模板
+    if (platform->IsConcatSupportSmallTailKernel() && ascir::utils::UseSmallTailConcatApi(*concat_node)) {
+      GELOGI("match small tail pattern, 1 template was generated");
+      return ge::SUCCESS;
+    }
   }
 
   // case3. 在ub不全载的case的图中, 对concat进行分组
   concat_node = FindConcatNodes(optimized_graph).front();
   bool split = false;
   GE_CHK_STATUS_RET(SplitConcats(optimized_graph, concat_node, concat_dim, split), "SplitConcats failed");
-  if (!split) {
+  GELOGI("Concat on non-first dim, split concat into groups templates generated, split = %d",
+         static_cast<int32_t>(split));
+  if (split) {
+    if (concat_node->outputs[0].attr.repeats[concat_dim].IsConstExpr()) {
+      // 经过split的性能更好, 防止ATT选错, 删除非Split的
+      graphs.clear();
+    }
+  } else {
     GE_CHK_STATUS_RET(ConvertConcatToStores(optimized_graph, concat_node, concat_dim), "ConvertConcatToStores failed");
   }
   graphs.emplace_back(optimized_graph);
-  GELOGI("Concat on non-first dim, split concat into groups templates generated, split = %d",
-         static_cast<int32_t>(split));
-  GE_ASSERT_TRUE(!graphs.empty(), "No template was generated");
   // 多模板, 为ub concat模板提供打分函数
   if ((graphs.size() > 1U) && platform->IsConcatSupportSmallTailKernel()) {
     concat_node = FindConcatNodes(graphs[0]).front();
@@ -149,7 +150,7 @@ Status ConcatFusionCaseGenerator::SplitConcats(ascir::HintGraph &owner_graph,
   std::vector<ConcatGroupPartitioner::ConcatGroup> groups;
   ConcatGroupPartitioner partitioner(concat_node, concat_dim);
   GE_ASSERT_SUCCESS(partitioner.PartitionGroups(groups));
-  if (groups.size() <= 1U) {
+  if ((groups.size() <= 1U) || (groups.size() == concat_node->inputs.Size())) {
     return ge::SUCCESS;
   }
   const auto &all_in_data_anchors = concat_node->GetAllInDataAnchors();
