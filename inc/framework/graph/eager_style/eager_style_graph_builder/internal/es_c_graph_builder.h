@@ -11,52 +11,104 @@
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ESC_GRAPH_BUILDER_H_
 #include <list>
 #include <string>
-#include "graph/debug/ge_util.h"
 #include "graph/graph.h"
-#include "common/checker.h"
 #include "graph/c_types.h"
 #include "es_c_tensor_holder.h"
 struct EsCGraphBuilder {
  public:
+  /**
+   * @brief 默认构造函数，创建一个名为"graph"的图构建器
+   */
   EsCGraphBuilder() : EsCGraphBuilder("graph") {}
+
+  /**
+   * @brief 构造函数
+   * @param name 图名称
+   */
   explicit EsCGraphBuilder(const char *name);
 
+  /**
+   * @brief 从图节点获取张量持有者
+   * @param node 图节点
+   * @param output_index 输出索引
+   * @return 张量持有者指针
+   */
   EsCTensorHolder *GetTensorHolderFromNode(const ge::GNode &node, int32_t output_index);
 
-  EsCTensorHolder *AppendGraphInput(const ge::char_t *name = nullptr, const ge::char_t *type = nullptr) {
-    return AddGraphInput(static_cast<int32_t>(graph_input_indexes_.size()), name, type);
-  }
+  /**
+   * @brief 在图的末尾添加图输入
+   * @param name 输入名称，可选
+   * @param type 输入类型，可选
+   * @return 张量持有者指针
+   */
+  EsCTensorHolder *AppendGraphInput(const ge::char_t *name = nullptr, const ge::char_t *type = nullptr);
+
+  /**
+   * @brief 在指定位置添加图输入
+   * @param index 输入索引位置
+   * @param name 输入名称，可选
+   * @param type 输入类型，可选
+   * @param data_type 数据类型，默认为C_DT_FLOAT
+   * @param format 数据格式，默认为C_FORMAT_ND
+   * @param dims 维度数组，可选
+   * @param dim_num 维度数量，默认为0
+   * @return 张量持有者指针
+   */
   EsCTensorHolder *AddGraphInput(int32_t index, const ge::char_t *name = nullptr, const ge::char_t *type = nullptr,
                                  C_DataType data_type = C_DT_FLOAT, C_Format format = C_FORMAT_ND,
                                  const int64_t *dims = nullptr, int64_t dim_num = 0);
 
+  /**
+   * @brief 设置图输出
+   * @param tensor 张量持有者
+   * @param output_index 输出索引
+   * @return 操作状态
+   */
   ge::Status SetGraphOutput(EsCTensorHolder *tensor, int32_t output_index);
 
-  ge::Graph *GetGraph() {
-    return graph_.get();
-  }
+  /**
+   * @brief 获取内部的图对象
+   * @return 图对象指针
+   */
+  ge::Graph *GetGraph();
 
+  /**
+   * @brief 构建并返回图对象
+   * @return 构建完成的图对象
+   */
   std::unique_ptr<ge::Graph> BuildGraph();
 
-  std::string GenerateNodeName(const std::string &node_type) {
-    return node_type + "_" + std::to_string(NextNodeIndex());
-  }
+  /**
+   * @brief 生成节点名称
+   * @param node_type 节点类型
+   * @return 生成的节点名称字符串
+   */
+  ge::AscendString GenerateNodeName(const ge::char_t *node_type);
 
  private:
-  [[nodiscard]] bool IsGraphValid() const;
+  /**
+   * @brief 检查图是否有效
+   * @return 图是否有效
+   */
+  bool IsGraphValid() const;
+
+  /**
+   * @brief 从图节点获取张量持有者的内部实现
+   * @param node 图节点
+   * @param output_index 输出索引
+   * @return 张量持有者指针
+   */
   EsCTensorHolder *GetTensorHolderFromNodeInner(const ge::GNode &node, int32_t output_index);
 
  private:
-  int64_t NextNodeIndex() {
-    return nodes_num_++;
-  }
+  int64_t NextNodeIndex();
 
  private:
   std::unique_ptr<ge::Graph> graph_;
   std::list<std::unique_ptr<EsCTensorHolder>> tensors_holder_;
   std::set<int32_t> graph_input_indexes_;
   std::map<int32_t, EsCTensorHolder *> output_indexes_to_tensor_;
-  int64_t nodes_num_;  // Node name 自生成计数
+  int64_t nodes_num_;
 };
 
 #endif  // AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ESC_GRAPH_BUILDER_H_

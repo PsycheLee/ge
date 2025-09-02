@@ -10,111 +10,102 @@
 #ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_ESC_TENSOR_HOLDER_H_
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_ESC_TENSOR_HOLDER_H_
 #include "graph/gnode.h"
-#include "common/checker.h"
-/****************************************************/
-// 这部分头文件是符号化能力引入的对内头文件，符号化能力暂时无法对外
-#include "graph/symbolizer/symbolic.h"
-#include "attribute_group/attr_group_symbolic_desc.h"
-#include "graph/utils/node_adapter.h"
-/****************************************************/
+#include "ge_common/ge_api_types.h"
+#include "ge_common/ge_api_error_codes.h"
 struct EsCGraphBuilder;
 struct EsCTensorHolder {
  public:
-  // 注意，这是个内部类，调用着需要保证传入的`producer`不为空,`index`合法
+  /**
+   * @brief 构造函数
+   * @param owner 所属的图构建器
+   * @param producer 生产者节点
+   * @param index 输出索引
+   *
+   * 注意：调用者需要保证传入的`producer`不为空，`index`合法
+   */
   EsCTensorHolder(EsCGraphBuilder &owner, const ge::GNode &producer, int32_t index)
       : owner_graph_builder_(owner), producer_(producer), producer_out_index_(index) {}
 
-  ge::Status SetDataType(const ge::DataType data_type) {
-    auto td = GetTd();
-    td.SetDataType(data_type);
-    UpdateTd(td);
-    return ge::SUCCESS;
-  }
+  /**
+   * @brief 设置数据类型
+   * @param data_type 数据类型
+   * @return 操作状态
+   */
+  ge::Status SetDataType(const ge::DataType data_type);
 
-  ge::Status SetFormat(const ge::Format format) {
-    GE_ASSERT_SUCCESS(SetOriginFormat(format));
-    GE_ASSERT_SUCCESS(SetStorageFormat(format));
-    return ge::SUCCESS;
-  }
+  /**
+   * @brief 设置数据格式
+   * @param format 数据格式
+   * @return 操作状态
+   */
+  ge::Status SetFormat(const ge::Format format);
 
-  ge::Status SetOriginFormat(const ge::Format format) {
-    auto td = GetTd();
-    td.SetOriginFormat(format);
-    UpdateTd(td);
-    return ge::SUCCESS;
-  }
+  /**
+   * @brief 设置原始数据格式
+   * @param format 原始数据格式
+   * @return 操作状态
+   */
+  ge::Status SetOriginFormat(const ge::Format format);
 
-  ge::Status SetStorageFormat(const ge::Format format) {
-    auto td = GetTd();
-    td.SetFormat(format);
-    UpdateTd(td);
-    return ge::SUCCESS;
-  }
-  ge::Status SetOriginShape(const ge::Shape &shape) {
-    auto td = GetTd();
-    td.SetOriginShape(shape);
-    UpdateTd(td);
-    return ge::SUCCESS;
-  }
+  /**
+   * @brief 设置存储数据格式
+   * @param format 存储数据格式
+   * @return 操作状态
+   */
+  ge::Status SetStorageFormat(const ge::Format format);
 
-  ge::Status SetStorageShape(const ge::Shape &shape) {
-    auto td = GetTd();
-    td.SetShape(shape);
-    UpdateTd(td);
-    return ge::SUCCESS;
-  }
+  /**
+   * @brief 设置原始形状
+   * @param shape 原始形状
+   * @return 操作状态
+   */
+  ge::Status SetOriginShape(const ge::Shape &shape);
 
-  ge::Status SetShape(const ge::Shape &shape) {
-    GE_ASSERT_SUCCESS(SetOriginShape(shape));
-    GE_ASSERT_SUCCESS(SetStorageShape(shape));
-    return ge::SUCCESS;
-  }
+  /**
+   * @brief 设置存储形状
+   * @param shape 存储形状
+   * @return 操作状态
+   */
+  ge::Status SetStorageShape(const ge::Shape &shape);
 
-  // 符号化相关能力因为没有对外接口，暂时使用内部接口；后续提供对外接口后，这部分整改掉
-  ge::Status SetOriginSymbolShape(const char *const *shape_str, const int64_t shape_str_num) {
-    GELOGW("This interface has no compatibility guarantees for now; use with caution!");
-    std::vector<ge::Expression> shape;
-    shape.reserve(shape_str_num);
-    for (int64_t i = 0; i < shape_str_num; ++i) {
-      shape.emplace_back(ge::Expression::Parse(shape_str[i]));
-    }
-    const auto td = GetInnerTd();
-    GE_ASSERT_NOTNULL(td);
-    const auto attr = td->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
-    GE_ASSERT_NOTNULL(attr);
-    attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims() = shape;
-    return ge::SUCCESS;
-  }
+  /**
+   * @brief 设置形状（同时设置原始形状和存储形状）
+   * @param shape 形状
+   * @return 操作状态
+   */
+  ge::Status SetShape(const ge::Shape &shape);
 
-  [[nodiscard]] ge::GNode &GetProducer() {
-    return producer_;
-  }
+  /**
+   * @brief 设置原始符号形状
+   * @param shape_str 形状字符串数组
+   * @param shape_str_num 形状字符串数量
+   * @return 操作状态
+   */
+  ge::Status SetOriginSymbolShape(const char *const *shape_str, const int64_t shape_str_num);
 
-  [[nodiscard]] int32_t GetOutIndex() const {
-    return producer_out_index_;
-  };
-  [[nodiscard]] EsCGraphBuilder &GetOwnerBuilder() {
-    return owner_graph_builder_;
-  }
+  /**
+   * @brief 获取生产者节点
+   * @return 生产者节点引用
+   */
+  ge::GNode &GetProducer();
+
+  /**
+   * @brief 获取输出索引
+   * @return 输出索引
+   */
+  int32_t GetOutIndex() const;
+
+  /**
+   * @brief 获取所属的图构建器
+   * @return 图构建器引用
+   */
+  EsCGraphBuilder &GetOwnerBuilder();
 
  private:
-  ge::TensorDesc GetTd() {
-    ge::TensorDesc td;
-    (void)producer_.GetOutputDesc(producer_out_index_, td);
-    return td;
-  }
+  ge::TensorDesc GetTd();
 
-  void UpdateTd(const ge::TensorDesc &td) {
-    (void)producer_.UpdateOutputDesc(producer_out_index_, td);
-  }
+  void UpdateTd(const ge::TensorDesc &td);
 
-  // 待废弃，不要使用此接口
-  ge::GeTensorDescPtr GetInnerTd() {
-    auto ge_node = ge::NodeAdapter::GNode2Node(producer_);
-    GE_ASSERT_NOTNULL(ge_node);
-    auto op_desc = ge_node->GetOpDesc();
-    return op_desc->MutableOutputDesc(producer_out_index_);
-  }
   EsCGraphBuilder &owner_graph_builder_;
   ge::GNode producer_;
   int32_t producer_out_index_;
