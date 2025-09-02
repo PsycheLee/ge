@@ -9,22 +9,22 @@
 
 ################################################################################
 set(PARSER_PROTO_LIST
-    "${METADEF_DIR}/proto/om.proto"
-    "${METADEF_DIR}/proto/ge_ir.proto"
-    "${METADEF_DIR}/proto/task.proto"
-    "${METADEF_DIR}/proto/tensorflow/attr_value.proto"
-    "${METADEF_DIR}/proto/tensorflow/function.proto"
-    "${METADEF_DIR}/proto/tensorflow/graph.proto"
-    "${METADEF_DIR}/proto/tensorflow/graph_library.proto"
-    "${METADEF_DIR}/proto/tensorflow/node_def.proto"
-    "${METADEF_DIR}/proto/tensorflow/op_def.proto"
-    "${METADEF_DIR}/proto/tensorflow/resource_handle.proto"
-    "${METADEF_DIR}/proto/tensorflow/tensor.proto"
-    "${METADEF_DIR}/proto/tensorflow/tensor_shape.proto"
-    "${METADEF_DIR}/proto/tensorflow/types.proto"
-    "${METADEF_DIR}/proto/tensorflow/versions.proto"
-    "${METADEF_DIR}/proto/caffe/caffe.proto"
-    "${METADEF_DIR}/proto/onnx/ge_onnx.proto"
+    "${METADEF_PROTO_DIR}/om.proto"
+    "${METADEF_PROTO_DIR}/ge_ir.proto"
+    "${METADEF_PROTO_DIR}/task.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/attr_value.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/function.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/graph.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/graph_library.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/node_def.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/op_def.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/resource_handle.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/tensor.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/tensor_shape.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/types.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/versions.proto"
+    "${METADEF_PROTO_DIR}/caffe/caffe.proto"
+    "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
 )
 
 protobuf_generate(ge PARSER_PROTO_SRCS PARSER_PROTO_HDRS ${PARSER_PROTO_LIST})
@@ -51,7 +51,7 @@ target_link_libraries(st_parser_proto PRIVATE
 
 ################################################################################
 set(DUPLICATE_PROTO_LIST
-    "${METADEF_DIR}/proto/onnx/ge_onnx.proto"
+    "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
 )
 
 protobuf_generate(ge DUP_PROTO_SRCS DUP_PROTO_HDRS ${DUPLICATE_PROTO_LIST})

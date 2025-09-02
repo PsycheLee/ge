@@ -8,7 +8,7 @@
 # ======================================================================================================================
 
 set(proto_src_files
-    ${METADEF_DIR}/proto/task.proto
+    ${METADEF_PROTO_DIR}/task.proto
 )
 
 set(proto_dvpp_src_files
