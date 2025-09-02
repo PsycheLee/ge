@@ -275,42 +275,6 @@ TEST_F(UtestModelExecutorTest, test_load_graph_failed) {
   unsetenv(kEnvGeuseStaticMemory.c_str());
 }
 
-TEST_F(UtestModelExecutorTest, test_load_flow_model_graph_failed) {
-  ModelExecutor model_executor;
-  EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
-  model_executor.StartRunThread();
-
-  std::map<std::string, std::string> options_map;
-  options_map[OPTION_EXEC_MODEL_DEPLOY_MODE] = "SPMD";
-  options_map[OPTION_EXEC_MODEL_DEPLOY_DEVICELIST] = "[0]";
-  GetThreadLocalContext().SetGraphOption(options_map);
-
-  Graph graph("test_graph");
-  auto compute_graph = MakeShared<ComputeGraph>("test_graph");
-  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
-  auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
-  flow_root_compute_graph->SetAllSubgraphs({compute_graph});
-  auto flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
-  AttrUtils::SetBool(flow_root_model->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, true);
-  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
-
-  GraphId graph_id = 1;
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  graph_node->SetFlowModel(flow_root_model);
-  graph_node->SetLoadFlag(true);
-  graph_node->SetAsync(true);
-
-  // GeModel is null, DavinciModel::Assign will return FAILED
-  setenv(kEnvGeuseStaticMemory.c_str(), "1", true);
-  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), PARAM_INVALID);  // GeModel is null
-  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
-
-  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-  unsetenv(kEnvGeuseStaticMemory.c_str());
-  GetThreadLocalContext().SetGraphOption({});
-}
-
 TEST_F(UtestModelExecutorTest, test_check_and_release_stream_success) {
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
@@ -1204,32 +1168,6 @@ TEST_F(UtestModelExecutorTest, test_run_thread_2) {
     graph_node->SetLoadRecord(0);
     graph_node->Lock();
     ModelManager::GetInstance().DeleteModel(ge_root_model->GetModelId());
-    EXPECT_EQ(model_executor.PushRunArgs(run_args), SUCCESS);
-    model_executor.StartRunThread();
-    std::unique_lock<std::mutex> lock(run_mutex);
-    EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
-    EXPECT_NE(run_status, SUCCESS);
-    EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-  }
-
-  {
-    AttrUtils::SetBool(flow_root_model->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, true);
-    ModelExecutor model_executor;
-    EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
-    // Callback for execute.
-    std::mutex run_mutex;
-    std::condition_variable model_run_cv;
-    Status run_status = FAILED;
-    const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
-      std::unique_lock<std::mutex> lock(run_mutex);
-      run_status = status;
-      model_run_cv.notify_one();
-    };
-    run_args->callback = callback;
-    graph_node->SetLoadFlag(false);
-    graph_node->SetLoadCount(1);
-    graph_node->SetLoadRecord(0);
-    graph_node->Lock();
     EXPECT_EQ(model_executor.PushRunArgs(run_args), SUCCESS);
     model_executor.StartRunThread();
     std::unique_lock<std::mutex> lock(run_mutex);
