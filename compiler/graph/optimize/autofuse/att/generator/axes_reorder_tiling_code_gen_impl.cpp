@@ -57,7 +57,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   solver_pass_manager.SetInputOutputCall(GenLaunchLikeInputOutputDef(false));
   solver_pass_manager.SetIsUniGroup(is_uniq_group_);
   solver_pass_manager.SetTilingDataSubGroupItemName(model_info.schedule_group_ident.GetItemPrefix() + "_tiling_data");
-  const auto codes = solver_pass_manager.GenAxesReorderFunc();
+  const auto codes = solver_pass_manager.GenAxesReorderFunc(arrange_code_);
   tiling_func_.AddLine(codes.first);
   tiling_func_.AddLine("  bool DoTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenInputSummary(model_info), "Generate input summary failed.");

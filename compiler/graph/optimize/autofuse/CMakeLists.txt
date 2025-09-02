@@ -256,6 +256,10 @@ if (ENABLE_OPEN_SRC)
             DESTINATION python/site-packages/autofuse OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
     )
 
+    install(FILES compiler/python/pgo/asc_pgo.py
+            DESTINATION python/site-packages/autofuse/pgo OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+    )
+
     set(version_info "${ASCEND_INSTALL_PATH}/runtime/version.info")
     set(install_script_dir "${CMAKE_CURRENT_BINARY_DIR}/install_scripts/")
 

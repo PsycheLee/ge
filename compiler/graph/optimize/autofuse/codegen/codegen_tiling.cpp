@@ -68,8 +68,636 @@ std::map<std::string, std::string> TilingLib::GenerateForInductor(
   return tiling_file_name_to_content;
 }
 
+std::string TilingLib::GenerateForPgo(const ascir::FusedScheduledResult &fused_schedule_result,
+                                      const std::string &pgo_dir) const {
+  // 生成PGO的头文件和函数定义
+  std::stringstream ss;
+  GenPgoHeaders(fused_schedule_result, ss);
+  // 生成PGO需要的工具函数
+  GenPgoToolFunction(fused_schedule_result, pgo_dir, ss);
+  // 生成PGO需要的wrapper函数
+  GenPgoWrapper(fused_schedule_result, ss);
+  // 生成PGO需要的求解代码
+  GenPgoProfiling(fused_schedule_result, ss);
+  // 生成PGO的main函数
+  GenPgoMain(fused_schedule_result, ss);
+  return ss.str();
+}
+
+void TilingLib::GenPgoHeaders(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
+  ss << "#include <algorithm>" << std::endl;
+  ss << "#include <cstdint>" << std::endl;
+  ss << "#include <iostream>" << std::endl;
+  ss << "#include <vector>" << std::endl;
+  ss << "#include <string>" << std::endl;
+  ss << "#include <map>" << std::endl;
+  ss << "#include <unordered_map>" << std::endl;
+  ss << "#include <thread>" << std::endl;
+  ss << "#include <chrono>" << std::endl;
+  ss << "#include <cfloat>" << std::endl;
+  ss << "#include <cstring>" << std::endl;
+  ss << "#include <dlfcn.h>" << std::endl << std::endl;
+  ss << "#include \"acl/acl.h\"" << std::endl;
+  ss << "#include \"autofuse_tiling_data.h\"" << std::endl;
+  ss << "#include \"runtime/rt.h\"" << std::endl;
+  ss << "#include \"mspti.h\"" << std::endl;
+  ss << "#include \"tiling/platform/platform_ascendc.h\"" << std::endl;
+}
+
+void TilingLib::GenDynamicLibraryLoaderCode(std::stringstream &ss) const {
+  ss << "static void *handle = nullptr;" << std::endl;
+  ss << "static bool initialized = false;" << std::endl;
+  ss << R"(
+__attribute__((constructor)) void Init() {
+  if (initialized) return;
+  handle = dlopen(kernel_file, RTLD_NOW | RTLD_LOCAL);
+  if (!handle) {
+    std::cerr << "Failed to load " << kernel_file << ": " << dlerror() << std::endl;
+    return;
+  }
+  DLOG() << "Kernel api lib " << kernel_file << " load succeed" << std::endl;
+  initialized = true;
+})" << std::endl;
+  ss << R"(
+__attribute__((destructor)) void DeInit() {
+  if (handle) {
+    dlclose(handle);
+    handle = nullptr;
+  }
+  initialized = false;
+})" << std::endl;
+  ss << R"(
+inline void *GetFunc(const char *func_name) {
+  if (handle == nullptr) {
+    return nullptr;
+  }
+  void *func = dlsym(handle, func_name);
+  if (func == nullptr) {
+    DLOG() << "Failed to load wrapper api func: " << dlerror() << std::endl;
+  }
+  return func;
+})" << std::endl;
+}
+
+void TilingLib::GenPgoToolFunction(const ascir::FusedScheduledResult &fused_schedule_result,
+                                   const std::string &pgo_dir, std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  std::string config_path = pgo_dir + "/" + graph_name + "_config.txt";
+  std::string search_path = pgo_dir + "/" + graph_name + "_search.txt";
+  std::string kernel_path = pgo_dir + "/lib" + graph_name + ".so";
+  ss << "namespace {" << std::endl;
+  ss << "const char *config_file = \"" << config_path << "\";" << std::endl;
+  ss << "const char *search_file = \"" << search_path << "\";" << std::endl;
+  ss << "const char *kernel_file = \"" << kernel_path << "\";" << std::endl;
+  ss << "#define SUCCESS 0" << std::endl;
+  ss << "#define FAILED 1" << std::endl;
+
+  ss << "#undef DLOG" << std::endl;
+  ss << "static bool debug = true;" << std::endl;
+  ss << "#define DLOG() if (debug) std::cerr << \"[PGO] \"" << std::endl;
+
+  ss << "struct KernelLaunchOpArgs {" << std::endl;
+  if (IsMixKernelTaskType(fused_schedule_result)) {
+    ss << "  uint64_t ffts;" << std::endl;
+  }
+  ss << PGOSearchStructInputOutputDef(fused_schedule_result);
+  ss << "  uint64_t workspace_addr;" << std::endl;
+  ss << "  uint64_t tiling_addr;" << std::endl;
+  ss << "  AutofuseTilingData tiling_data;" << std::endl;
+  ss << "};" << std::endl;
+  GenDynamicLibraryLoaderCode(ss);
+
+  ss << "aclrtStream g_stream;" << std::endl;
+  ss << PGOSearchTensorInputOutputDef(fused_schedule_result) << std::endl;
+  ss << "struct ResLimit {" << std::endl;
+  ss << "    uint32_t valid_num = 0;" << std::endl;
+  ss << "    uint32_t aiv_num = 0;" << std::endl;
+  ss << "    uint32_t aic_num = 0;" << std::endl;
+  ss << "    uint32_t ub_size = 0;" << std::endl;
+  ss << "    uint32_t resv[10];" << std::endl;
+  ss << "};" << std::endl;
+  ss << "ResLimit g_res_limit = {1, {}};" << std::endl;
+  ss << "} // namespace" << std::endl;
+}
+
+void TilingLib::GenPgoWrapperParmCall(const ascir::FusedScheduledResult &fused_schedule_result,
+                                      std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  ss << "  if (tiling_data == nullptr) {" << std::endl;
+  ss << "    std::cerr << \"" << graph_name << " tiling_data is null\" << std::endl;" << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  uint32_t block_dim = tiling_data->block_dim;" << std::endl;
+  ss << "  auto ret = aclrtMemcpy((void *)kArgs.tiling_addr, sizeof(AutofuseTilingData), (void *)tiling_data, "
+        "sizeof(AutofuseTilingData), ACL_MEMCPY_HOST_TO_DEVICE);"
+     << std::endl;
+  ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"" << graph_name
+     << " memcpy tiling data to device failed, ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  kArgs.tiling_data = *tiling_data;" << std::endl;
+  ss << "  void *workspace = nullptr;" << std::endl;
+  ss << "  if (workspace_size > 0) {" << std::endl;
+  ss << "    auto ret = aclrtMalloc(&workspace, workspace_size, ACL_MEM_MALLOC_HUGE_FIRST);" << std::endl;
+  ss << "      if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "        DLOG() << \"" << graph_name
+     << " malloc workspace failed, size: \" << workspace_size << \", ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "        return FAILED;" << std::endl;
+  ss << "      }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  kArgs.workspace_addr = reinterpret_cast<uint64_t>(workspace);" << std::endl;
+  ss << "  args.args = reinterpret_cast<void*>(&kArgs);" << std::endl;
+}
+
+void TilingLib::GenPgoWrapper(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  ss << "typedef void (*GetKernelBinType)(std::vector<char>& kernel_bin);" << std::endl;
+  ss << "GetKernelBinType get_kernel_bin_fn = reinterpret_cast<GetKernelBinType>(GetFunc(\"GetKernelBin\"));"
+     << std::endl;
+  ss << "int WrapperOnlyLaunch(" << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result)
+     << "uint32_t workspace_size, AutofuseTilingData *tiling_data) {" << std::endl;
+  ss << "  static bool inited = false;" << std::endl;
+  ss << "  static std::vector<char> kernelBin;" << std::endl;
+  ss << "  static rtDevBinary_t binary;" << std::endl;
+  ss << "  static void *bin_handle = nullptr;" << std::endl;
+  ss << "  static rtTaskCfgInfo_t cfg = {};" << std::endl;
+  ss << "  static KernelLaunchOpArgs kArgs;" << std::endl;
+  ss << "  static rtArgsEx_t args = {};" << std::endl;
+  GenPgoLaunchKernelInit(fused_schedule_result, ss);
+  GenPgoWrapperParmCall(fused_schedule_result, ss);
+  ss << "  auto ret_kernel = rtKernelLaunchWithHandleV2(bin_handle, 0, block_dim, &args, nullptr, g_stream, &cfg);"
+     << std::endl;
+  ss << "  auto ret_async = aclrtSynchronizeStream(g_stream);" << std::endl;
+  ss << "  if (workspace != nullptr) {" << std::endl;
+  ss << "    ret = aclrtFree(workspace);" << std::endl;
+  ss << "    if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "      DLOG() << \"" << graph_name
+     << " kernel free workspace failed, size: \" << workspace_size << \", ERROR: \" << ret << std::endl;"
+     << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  if (ret_kernel != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"" << graph_name << " rtKernelLaunchWithHandleV2 failed, ERROR: \" << ret << std::endl;"
+     << std::endl;
+  ss << "    return FAILED;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  if (ret_async != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"" << graph_name << " aclrtSynchronizeStream failed, ERROR: \" << ret << std::endl;"
+     << std::endl;
+  ss << "    return FAILED;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return ret;" << std::endl;
+  ss << "}" << std::endl << std::endl;
+}
+
+void TilingLib::GenPgoProfilingConstants(std::stringstream &ss) const {
+  ss << "#define ALIGN_SIZE (8)" << std::endl;
+  ss << "#define ALIGN_BUFFER(buffer, align) \\" << std::endl;
+  ss << "    (((uintptr_t) (buffer) & ((align)-1)) ? ((buffer) + (align) - ((uintptr_t) (buffer) & ((align)-1))) : "
+        "(buffer))"
+     << std::endl;
+  ss << "static size_t group_size = 1000;" << std::endl;
+  ss << "static std::map<uint64_t, msptiActivity*> g_profiling_map;" << std::endl;
+  ss << "static uint64_t loop = 10;" << std::endl;
+  ss << "static int max_flush_times = 5;" << std::endl;
+  ss << "static double best_perf = DBL_MAX;" << std::endl;
+}
+
+void TilingLib::GenPgoMsptiStringTable(std::stringstream &ss) const {
+  ss << R"(
+static const char* GetActivityKindString(msptiActivityKind kind) {
+  static const std::unordered_map<msptiActivityKind, const char*> STRING_MAP = {
+    {MSPTI_ACTIVITY_KIND_INVALID, "INVALID"},
+    {MSPTI_ACTIVITY_KIND_MARKER, "MARKER"},
+    {MSPTI_ACTIVITY_KIND_KERNEL, "KERNEL"},
+    {MSPTI_ACTIVITY_KIND_API, "API"},
+    {MSPTI_ACTIVITY_KIND_HCCL, "HCCL"},
+    {MSPTI_ACTIVITY_KIND_MEMORY, "MEMORY"},
+    {MSPTI_ACTIVITY_KIND_MEMSET, "MEMSET"},
+    {MSPTI_ACTIVITY_KIND_MEMCPY, "MEMCPY"},
+    {MSPTI_ACTIVITY_KIND_EXTERNAL_CORRELATION, "CORRELATION"}
+  };
+  auto it = STRING_MAP.find(kind);
+  return it != STRING_MAP.end() ? it->second : "<unknown>";
+})" << std::endl;
+  ss << R"(
+static const char* GetResultCodeString(msptiResult result) {
+  static const std::unordered_map<msptiResult, const char*> STRING_MAP = {
+    {MSPTI_SUCCESS, "SUCCESS"},
+    {MSPTI_ERROR_INVALID_PARAMETER, "ERROR_INVALID_PARAMETER"},
+    {MSPTI_ERROR_MULTIPLE_SUBSCRIBERS_NOT_SUPPORTED, "MULTIPLE_SUBSCRIBERS_NOT_SUPPORTED"},
+    {MSPTI_ERROR_DEVICE_OFFLINE, "DEVICE_OFFLINE"},
+    {MSPTI_ERROR_QUEUE_EMPTY, "QUEUE_EMPTY"},
+    {MSPTI_ERROR_INNER, "ERROR_INNER"}
+  };
+
+  auto it = STRING_MAP.find(result);
+  return it != STRING_MAP.end() ? it->second : "<unknown>";
+})" << std::endl;
+}
+
+void TilingLib::GenPgoMsptiRequest(std::stringstream &ss) const {
+  ss << R"(
+void UserBufferRequest(uint8_t **buffer, size_t *size, size_t *maxNumRecords) {
+  DLOG() << "[mspti] UserBufferRequest..." << std::endl;
+  uint8_t *pBuffer = reinterpret_cast<uint8_t *>(malloc(16 * 1024 * 1024 + ALIGN_SIZE));
+  *buffer = ALIGN_BUFFER(pBuffer, ALIGN_SIZE);
+  *size = 16 * 1024 * 1024;
+  *maxNumRecords = 0;
+})" << std::endl;
+}
+
+void TilingLib::GenPgoMsptiComplete(std::stringstream &ss) const {
+  ss << R"(
+void UserBufferComplete(uint8_t *buffer, size_t size, size_t validSize) {
+  DLOG() << "[mspti] UserBufferComplete, buf addr: " << reinterpret_cast<uintptr_t>(buffer) << ", size: " << size
+    << ", valid size: " << validSize << std::endl;
+  if (validSize > 0) {
+    msptiActivity *pRecord = NULL;
+    msptiResult status = MSPTI_SUCCESS;
+    do {
+      status = msptiActivityGetNextRecord(buffer, validSize, &pRecord);
+      if (status == MSPTI_SUCCESS) {
+        if (pRecord->kind == MSPTI_ACTIVITY_KIND_KERNEL) {
+          msptiActivityKernel* kernelRecord = (msptiActivityKernel*)pRecord;
+          msptiActivity* pRecordCopy = (msptiActivity *)malloc(sizeof(msptiActivityKernel));
+          memset(pRecordCopy, 0, sizeof(msptiActivityKernel));
+          memcpy(pRecordCopy, kernelRecord, sizeof(msptiActivityKernel));
+          g_profiling_map[kernelRecord->start] = pRecordCopy;
+
+        } else {
+          DLOG() << "[mspti] [" << GetActivityKindString(pRecord->kind) << "] ignored" << std::endl;
+        }
+      } else if (status == MSPTI_ERROR_MAX_LIMIT_REACHED) {
+        break;
+      } else {
+        DLOG() << "[mspti] Consume data fail error is" << GetResultCodeString(status) << std::endl;
+        break;
+      }
+    } while (1);
+  }
+  free(buffer);
+})" << std::endl;
+}
+
+void TilingLib::GenPgoMsptiToolFunction(std::stringstream &ss) const {
+  ss << R"(
+void SetUpMspti(msptiSubscriberHandle* subscriber) {
+  DLOG() << "[mspti] setup mspti" << std::endl;
+  msptiSubscribe(subscriber, nullptr, nullptr);
+  msptiActivityRegisterCallbacks(UserBufferRequest, UserBufferComplete);
+  msptiActivityEnable(MSPTI_ACTIVITY_KIND_KERNEL);
+})" << std::endl;
+  ss << R"(
+void TearDownMspti(msptiSubscriberHandle* subscriber) {
+  DLOG() << "[mspti] tear down mspti" << std::endl;
+  msptiUnsubscribe(*subscriber);
+  msptiActivityFlushAll(1);
+})" << std::endl;
+}
+
+void TilingLib::GenPgoMsptiProfiling(std::stringstream &ss) const {
+  GenPgoProfilingConstants(ss);
+  GenPgoMsptiStringTable(ss);
+  GenPgoMsptiRequest(ss);
+  GenPgoMsptiComplete(ss);
+  GenPgoMsptiToolFunction(ss);
+}
+
+void TilingLib::GenPgoBatchCallback(const ascir::FusedScheduledResult &fused_schedule_result,
+                                     std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  ss << "  result = aclrtSynchronizeStream(g_stream);" << std::endl;
+  ss << "  if (result != ACL_SUCCESS) {" << std::endl;
+  ss << "    std::cerr << \"[PGO] " << graph_name
+     << " ProfilingBatchProcess aclrtSynchronizeStream failed. ERROR: \" << result << std::endl;" << std::endl;
+  ss << "    TearDownMspti(&subscriber);" << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  TearDownMspti(&subscriber);" << std::endl << std::endl;
+  ss << "  int flush_count = 0;" << std::endl;
+  ss << "  while (g_profiling_map.size() < batch_size * loop && flush_count < max_flush_times) {" << std::endl;
+  ss << "    flush_count++;" << std::endl;
+  ss << "    std::this_thread::sleep_for(std::chrono::milliseconds(10 * flush_count));" << std::endl;
+  ss << "    msptiActivityFlushAll(1);" << std::endl;
+  ss << "  }" << std::endl << std::endl;
+  ss << "  if (g_profiling_map.size() < batch_size * loop) {" << std::endl;
+  ss << "    std::cerr << \"[PGO] " << graph_name
+     << " ProfilingBatchProcess g_profiling_map size \" << g_profiling_map.size() << \" is less than batch_size * loop "
+        "\" << batch_size * loop << std::endl;"
+     << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl << std::endl;
+  ss << "  auto it = g_profiling_map.begin();" << std::endl;
+  ss << "  for (uint64_t i = 0; i < batch_size; ++i) {" << std::endl;
+  ss << "    uint64_t total_duration = 0;" << std::endl;
+  ss << "    for (uint64_t j = 0; j < loop; ++j) {" << std::endl;
+  ss << "      msptiActivityKernel* kernel = reinterpret_cast<msptiActivityKernel*>(it->second);" << std::endl;
+  ss << "      total_duration += kernel->end - kernel->start;" << std::endl;
+  ss << "      std::advance(it, 1);" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    double average_duration = static_cast<double>(total_duration) / loop;" << std::endl;
+  ss << "    (begin + i)->best_perf = average_duration;" << std::endl;
+  ss << "    if (best_perf > average_duration) {" << std::endl;
+  ss << "      best_perf = average_duration;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    DLOG() << \"average_duration:\" << average_duration << \" best_perf:\" << best_perf << \" count:\" << "
+        "count << \" batch_size:\" << batch_size << \" flush_count:\" << flush_count << std::endl;"
+     << std::endl;
+  ss << "  }" << std::endl;
+}
+
+void TilingLib::GenPgoBatchProcess(const ascir::FusedScheduledResult &fused_schedule_result,
+                        std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  ss << "int ProfilingBatchProcess(" << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result)
+     << "uint32_t workspace_size, std::vector<AutofuseTilingDataPerf>::iterator begin, "
+        "std::vector<AutofuseTilingDataPerf>::iterator end) {"
+     << std::endl;
+  ss << "  uint64_t batch_size = end - begin;" << std::endl;
+  ss << "  g_profiling_map.clear();" << std::endl;
+  ss << "  msptiSubscriberHandle subscriber;" << std::endl;
+  ss << "  SetUpMspti(&subscriber);" << std::endl << std::endl;
+  ss << "  static int64_t count = 0;" << std::endl;
+  ss << "  count++;" << std::endl << std::endl;
+  ss << "  int64_t result = 0;" << std::endl;
+  ss << "  for (auto it = begin; it != end; ++it) {" << std::endl;
+  ss << "    it->best_perf = DBL_MAX;" << std::endl;
+  ss << "    AutofuseTilingData &tiling_data = it->tiling_data;" << std::endl;
+  ss << "    for (uint64_t i = 0; i < loop; ++i) {" << std::endl;
+  ss << "      result = WrapperOnlyLaunch(" << PGOSearchFuncInputOutputCall(fused_schedule_result)
+     << "workspace_size, &tiling_data);" << std::endl;
+  ss << "      if (result != 0) {" << std::endl;
+  ss << "        std::cerr << \"[PGO] " << graph_name
+     << " ProfilingBatchProcess launch failed loop:\" << i << std::endl;" << std::endl;
+  ss << "        TearDownMspti(&subscriber);" << std::endl;
+  ss << "        return -1;" << std::endl;
+  ss << "      }" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl << std::endl;
+  GenPgoBatchCallback(fused_schedule_result, ss);
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl << std::endl;
+}
+
+void TilingLib::GenPgoGetProfilingBatch(const ascir::FusedScheduledResult &fused_schedule_result,
+                        std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  ss << "extern \"C\" long int PGOGetProfilingBatch(" << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result)
+     << "void* stream, uint32_t workspace_size, std::vector<AutofuseTilingDataPerf> *profiles) {" << std::endl;
+  ss << "  int case_num = profiles->size();" << std::endl;
+  ss << "  DLOG() << \"" << graph_name << " PGOGetProfilingBatch case_num:\" << case_num << std::endl;" << std::endl;
+  ss << "  int64_t result = 0;" << std::endl;
+  ss << "  auto it = profiles->begin();" << std::endl;
+  ss << "  while (it != profiles->end()) {" << std::endl;
+  ss << "    auto end_it = (it + group_size >= profiles->end()) ? profiles->end() : it + group_size;" << std::endl;
+  ss << "    size_t start_index = std::distance(profiles->begin(), it);" << std::endl;
+  ss << "    for (int i = 0; i < 3; i++) {" << std::endl;
+  ss << "      result = ProfilingBatchProcess(" << PGOSearchFuncInputOutputCall(fused_schedule_result)
+     << "workspace_size, it, end_it);" << std::endl;
+  ss << "      if (result != 0) {" << std::endl;
+  ss << "        std::cerr << \"[PGO] " << graph_name
+     << " ProfilingBatchProcess failed at start_index:\" << start_index << \" retry time:\" << i << std::endl;"
+     << std::endl;
+  ss << "      } else {" << std::endl;
+  ss << "        break;" << std::endl;
+  ss << "      }" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  it = end_it;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl << std::endl;
+}
+
+void TilingLib::GenPgoProfilingCallback(const ascir::FusedScheduledResult &fused_schedule_result,
+                                          std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  ss << "  result = aclrtSynchronizeStream(g_stream);" << std::endl;
+  ss << "  if (result != 0) {" << std::endl;
+  ss << "    std::cerr << \"[PGO] " << graph_name << " sync stream failed\" << std::endl;" << std::endl;
+  ss << "    TearDownMspti(&subscriber);" << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  TearDownMspti(&subscriber);" << std::endl;
+  ss << std::endl;
+  ss << "  int flush_count = 0;" << std::endl;
+  ss << "  while (g_profiling_map.size() < loop && flush_count < max_flush_times) {" << std::endl;
+  ss << "    flush_count++;" << std::endl;
+  ss << "    std::this_thread::sleep_for(std::chrono::milliseconds(10 * flush_count));" << std::endl;
+  ss << "    msptiActivityFlushAll(1);" << std::endl;
+  ss << "  }" << std::endl;
+  ss << std::endl;
+  ss << "  if (g_profiling_map.size() != loop) {" << std::endl;
+  ss << "    std::cerr << \"[PGO] " << graph_name
+     << " map size \" << g_profiling_map.size() << \" not equals to loop \" << loop << std::endl;" << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << std::endl;
+  ss << "  uint64_t total_duration = 0;" << std::endl;
+  ss << "  for (const auto& pair : g_profiling_map) {" << std::endl;
+  ss << "    msptiActivityKernel* kernel = reinterpret_cast<msptiActivityKernel*>(pair.second);" << std::endl;
+  ss << "    total_duration += kernel->end - kernel->start;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  double average_duration = static_cast<double>(total_duration) / loop;" << std::endl;
+  ss << "  *outCostTime = average_duration;" << std::endl;
+  ss << std::endl;
+  ss << "  if (best_perf > *outCostTime) {" << std::endl;
+  ss << "    best_perf = *outCostTime;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  DLOG() << \"average_duration:\" << *outCostTime << \" best_perf:\" << best_perf << \" count:\" << count "
+        "<< \" flush_count:\" << flush_count << std::endl;" << std::endl;
+}
+
+void TilingLib::GenPgoGetProfiling(const ascir::FusedScheduledResult &fused_schedule_result,
+                                   std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  ss << "extern \"C\" long int PGOGetProfiling(" << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result)
+     << "void* stream, uint32_t workspace_size, AutofuseTilingData* tiling_data, double* outCostTime) {" << std::endl;
+  ss << "  g_profiling_map.clear();" << std::endl;
+  ss << "  msptiSubscriberHandle subscriber;" << std::endl;
+  ss << "  SetUpMspti(&subscriber);" << std::endl;
+  ss << std::endl;
+  ss << "  int64_t result = -1;" << std::endl;
+  ss << "  *outCostTime = DBL_MAX;" << std::endl;
+  ss << "  static int64_t count = 0;" << std::endl;
+  ss << "  count++;" << std::endl;
+  ss << std::endl;
+  ss << "  for (uint64_t j = 0; j < loop; ++j) {" << std::endl;
+  ss << "    result = WrapperOnlyLaunch(" << PGOSearchFuncInputOutputCall(fused_schedule_result)
+     << "workspace_size, tiling_data);" << std::endl;
+  ss << "    if (result != 0) {" << std::endl;
+  ss << "      std::cerr << \"[PGO] " << graph_name << " launch failed loop:\" << j << std::endl;" << std::endl;
+  ss << "      TearDownMspti(&subscriber);" << std::endl;
+  ss << "      return -1;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
+  ss << std::endl;
+  GenPgoProfilingCallback(fused_schedule_result, ss);
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl << std::endl;
+}
+
+void TilingLib::GenPgoFunc(const ascir::FusedScheduledResult &fused_schedule_result,
+                          std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  ss << "int pgo(" << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result) << " void *stream) {" << std::endl;
+  ss << "  AutofuseTilingData tiling_data = {0};" << std::endl;
+  ss << "  uint32_t workspace_size = 0;" << std::endl;
+  ss << "  uint32_t block_dim = 0;" << std::endl;
+  ss << "  if (pgo_search_fn == nullptr) {" << std::endl;
+  ss << "    std::cerr << \"[PGO] " << graph_name << " pgo search func not found\" << std::endl;" << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  if (stream == nullptr) {" << std::endl;
+  ss << "    std::cerr << \"[PGO] " << graph_name << " stream is null\" << std::endl;" << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  int64_t result = pgo_search_fn((char*)search_file, (char *)config_file, &tiling_data, &workspace_size, "
+        "&block_dim, &g_res_limit,"
+     << PGOSearchFuncInputOutputCall(fused_schedule_result)
+     << "stream, reinterpret_cast<void*>(PGOGetProfiling), reinterpret_cast<void*>(PGOGetProfilingBatch));"
+     << std::endl;
+  ss << "  if (result != 0) {" << std::endl;
+  ss << "    std::cerr << \"[PGO] " << graph_name << " pgo search failed. ERROR: \" << result << std::endl;"
+     << std::endl;
+  ss << "    return -1;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl << std::endl;
+}
+
+void TilingLib::GenPgoProfiling(const ascir::FusedScheduledResult &fused_schedule_result,
+                                   std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  GenPgoMsptiProfiling(ss);
+  GenPgoBatchProcess(fused_schedule_result, ss);
+  GenPgoGetProfilingBatch(fused_schedule_result, ss);
+  GenPgoGetProfiling(fused_schedule_result, ss);
+  ss << "typedef int64_t (*PGOSearchType)(char* search_file, char* config_file, AutofuseTilingData* tiling_data, "
+        "uint32_t* workspace_size, uint32_t* blockDim, void *resource_limit,"
+     << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result)
+     << "void *stream, void* prof_callback, void *prof_batch_callback);" << std::endl;
+  ss << "static PGOSearchType pgo_search_fn = reinterpret_cast<PGOSearchType>(GetFunc(\"PgoTilingSearch\"));"
+     << std::endl;
+  GenPgoFunc(fused_schedule_result, ss);
+}
+
+void TilingLib::GenPgoMain(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
+ss << "int main(int argc, char *argv[]) {" << std::endl;
+ss << "  if (argc != 4) {" << std::endl;
+ss << "    std::cerr << \"Usage: \" << argv[0] << \" <device_id> <aiv_num> <ub_size>\" << std::endl;" << std::endl;
+ss << "    return 1;" << std::endl;
+ss << "  }" << std::endl;
+ss << "  int32_t device_id = static_cast<int32_t>(std::atoi(argv[1]));" << std::endl;
+ss << "  int32_t aiv_num = static_cast<int32_t>(std::atoi(argv[2]));" << std::endl;
+ss << "  int32_t ub_size = static_cast<int32_t>(std::atoi(argv[3]));" << std::endl;
+  GenPgoEnvInit(fused_schedule_result, ss);
+  ss << "  pgo(" << PGOSearchFuncInputOutputCall(fused_schedule_result) << " &g_stream);" << std::endl;
+  GenPgoDeinit(fused_schedule_result, ss);
+  ss << "  return 0;" << std::endl;
+  ss << "}" << std::endl;
+}
+
+void TilingLib::GenPgoEnvInit(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
+  ss << "  g_res_limit.aiv_num = aiv_num;" << std::endl;
+  ss << "  g_res_limit.ub_size = ub_size;" << std::endl;
+  ss << "  auto ret = aclInit(nullptr);" << std::endl;
+  ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"acl init failed, ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "    return FAILED;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  ret = aclrtSetDevice(device_id);" << std::endl;
+  ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"acl set device failed, device id: \" << device_id << \", ERROR: \" << ret << std::endl;"
+     << std::endl;
+  ss << "    aclFinalize();" << std::endl;
+  ss << "    return FAILED;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  ret = aclrtCreateStream(&g_stream);" << std::endl;
+  ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"acl create stream failed, ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "    aclrtResetDevice(device_id);" << std::endl;
+  ss << "    aclFinalize();" << std::endl;
+  ss << "    return FAILED;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << PGOSearchTensorMallocDef(fused_schedule_result) << std::endl;
+}
+
+void TilingLib::GenPgoLaunchKernelInit(const ascir::FusedScheduledResult &fused_schedule_result,
+                                              std::stringstream &ss) const {
+  ss << "  if (!inited) {" << std::endl;
+  ss << "    if (get_kernel_bin_fn == nullptr) {" << std::endl;
+  ss << "      std::cerr << \"GetKernelBin func not found\" << std::endl;" << std::endl;
+  ss << "      return -1;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    get_kernel_bin_fn(kernelBin);" << std::endl;
+  ss << "    binary.version = 0U;" << std::endl;
+  ss << "    binary.data = kernelBin.data();" << std::endl;
+  ss << "    binary.length = kernelBin.size();" << std::endl;
+  if (IsMixKernelTaskType(fused_schedule_result)) {
+    ss << "    binary.magic = RT_DEV_BINARY_MAGIC_ELF;" << std::endl;
+    ss << "    kArgs.ffts = reinterpret_cast<uint64_t>(reinterpret_cast<void *>(0));" << std::endl;
+  } else {
+    ss << "    binary.magic = RT_DEV_BINARY_MAGIC_ELF_AIVEC;" << std::endl;
+  }
+  ss << "    auto ret = rtRegisterAllKernel(&binary, &bin_handle);" << std::endl;
+  ss << "    if (ret != RT_ERROR_NONE) {" << std::endl;
+  ss << "      DLOG() << \"rtRegisterAllKernel failed. ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "      return FAILED;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    cfg.qos = 0;" << std::endl;
+  ss << "    cfg.partId = 0;" << std::endl;
+  ss << "    cfg.schemMode = 0;" << std::endl;
+  ss << "    cfg.d2dCrossFlag = false;" << std::endl;
+  ss << "    cfg.blockDimOffset = 0;" << std::endl;
+  ss << "    cfg.dumpflag = 0;" << std::endl;
+  ss << "    cfg.localMemorySize = 0;" << std::endl;
+  ss << PGOSearchFuncInputOutputStructAssignDef(fused_schedule_result, "    kArgs");
+  ss << "    void *tiling_device_addr = nullptr;" << std::endl;
+  ss << "    ret = aclrtMalloc(&tiling_device_addr, sizeof(AutofuseTilingData), ACL_MEM_MALLOC_HUGE_FIRST);" << std::endl;
+  ss << "    if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "      DLOG() << \"acl malloc tiling data failed, ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "      return FAILED;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "    kArgs.tiling_addr = reinterpret_cast<uint64_t>(tiling_device_addr);" << std::endl;
+  ss << "    args.args = reinterpret_cast<void*>(&kArgs);" << std::endl;
+  ss << "    args.argsSize = sizeof(KernelLaunchOpArgs);" << std::endl;
+  ss << "    args.hostInputInfoNum = 0;" << std::endl;
+  ss << "    args.hostInputInfoPtr = nullptr;" << std::endl;
+  ss << "    args.tilingAddrOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result)
+     << " + 1) * sizeof(uint64_t);" << std::endl;
+  ss << "    args.tilingDataOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result)
+     << " + 2) * sizeof(uint64_t);" << std::endl;
+  ss << "    args.hasTiling = 1;" << std::endl;
+  ss << "    args.isNoNeedH2DCopy = false;" << std::endl;
+  ss << "    inited = true;" << std::endl;
+  ss << "  }" << std::endl;
+}
+
+void TilingLib::GenPgoDeinit(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
+  ss << PGOSearchTensorFreeDef(fused_schedule_result) << std::endl;
+  ss << "  ret = aclrtDestroyStream(g_stream);" << std::endl;
+  ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"acl destroy stream failed, ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "    return FAILED;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  ret = aclrtResetDevice(device_id);" << std::endl;
+  ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"acl reset device failed, device id: \" << device_id << \", ERROR: \" << ret << std::endl;"
+     << std::endl;
+  ss << "    return FAILED;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  ret = aclFinalize();" << std::endl;
+  ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"acl finalize failed, ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "    return FAILED;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  DeInit();" << std::endl;
+}
+
 std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedScheduledResult &fused_schedule_result,
                                                        const std::map<std::string, std::string> &shape_info,
+                                                       const std::string& pgo_dir,
                                                        const std::string &core_num) const {
   std::map<std::string, std::string> tiling_file_name_to_content = GetTilingHeaders(fused_schedule_result, false);
   for (const auto &[key, value] : tiling_file_name_to_content) {
@@ -80,7 +708,7 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
   ss << kTilingHeadCceKtTestGuard << std::endl;
   ss << kTilingHeadTilingContext << std::endl;
   ss << kTilingHeadEndGuard << std::endl;
-  ss << TilingFuncDef(fused_schedule_result, shape_info, core_num) << std::endl;
+  ss << TilingFuncDef(fused_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false) << std::endl;
   tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
@@ -199,7 +827,7 @@ std::string TilingLib::TilingFuncDefForInductor(const ascir::FusedScheduledResul
 }
 
 std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_schedule_result,
-                                     const std::map<std::string, std::string> &shape_info,
+                                     const std::map<std::string, std::string> &shape_info, const std::string& pgo_dir,
                                      const std::string &core_num) const {
   std::stringstream ss;
   std::string graph_name = ascgen_utils::GenValidName(fused_schedule_result.fused_graph_name.GetString());
@@ -210,7 +838,7 @@ std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_sc
   ss << this->GenGetWorkspaceSizeFunc(tiling_data_name, fused_schedule_result) << std::endl;
   ss << this->GenTilingFunc(shape_info, fused_schedule_result, tiling_func_name, tiling_data_name) << std::endl;
   ss << kTilingHeadCceKtTestGuard << std::endl;
-  ss << this->GenExternTilingFunc(fused_schedule_result, shape_info, tiling_func_name, tiling_data_name, core_num) << std::endl;
+  ss << this->GenExternTilingFunc(fused_schedule_result, shape_info, tiling_data_name, pgo_dir, core_num) << std::endl;
   ss << this->GenTilingCacheFunc(fused_schedule_result, shape_info);
   // 生成判断是否为静态shape的接口
   bool is_static = IsStaticSchedResult(fused_schedule_result);
@@ -383,7 +1011,7 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
                                             const std::string &tiling, bool is_inductor_scene) const {
   std::stringstream ss;
 
-  ss << "extern \"C\" int64_t PgoAutofuseTiling(char* config_file, ";
+  ss << "extern \"C\" int64_t PgoAutofuseTiling(const char* config_file, ";
   ss << pgo_shape_dim.shape_dim_def.str();
   ss << tiling << "* tiling, uint32_t* workspaceSize, uint32_t *blockDim,";
   ss << " ResLimit *res_limit = nullptr)" << std::endl;
@@ -392,7 +1020,7 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
   ss << " const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
   ss << pgo_shape_dim.tiling_set_shape_dim.str();
   ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
-  ss << "  tiling->set_ub_size(limit->ub_size - 256);" << std::endl;
+  ss << "  tiling->set_ub_size(limit->ub_size);" << std::endl;
   ss << "  if (!PGOGetTilingKey(config_file, *tiling)) {" << std::endl;
   ss << "    if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
   ss << "      return -1;" << std::endl;
@@ -431,7 +1059,7 @@ std::string TilingLib::GenProfilingAllTilingData(std::string tiling_data_list_na
   ss << "        AutofuseTilingDataPerf tiling_data_perf;" << std::endl;
   ss << "        tiling_data_perf.tiling_data = tiling_data_item;" << std::endl;
   ss << "        tiling_data_perf.best_perf = out_cost;" << std::endl;
-  ss << "        " << tiling_data_perf_list_name <<".push_back(tiling_data_perf);" << std::endl;
+  ss << "        " << tiling_data_perf_list_name << ".push_back(tiling_data_perf);" << std::endl;
   ss << "    }" << std::endl;
 
   return ss.str();
@@ -446,7 +1074,9 @@ std::string TilingLib::GenPgoTilingSearchByCoreNum(const ascir::FusedScheduledRe
   ss << tiling << "* tiling, uint32_t* workspaceSize, uint32_t *blockDim,";
   ss << " ResLimit *res_limit = nullptr, ";
   ss << PGOSearchFuncInputOutputDef(fused_schedule_result);
-  ss << "void* stream=nullptr, ProfilingCallback prof_callback=nullptr, ProfilingBatchCallback prof_batch_callback=nullptr)" << std::endl;
+  ss << "void* stream=nullptr, ProfilingCallback prof_callback=nullptr, ProfilingBatchCallback "
+        "prof_batch_callback=nullptr)"
+     << std::endl;
   ss << "{" << std::endl;
   ss << "    g_prof_callback = prof_callback;" << std::endl;
   ss << "    const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
@@ -503,7 +1133,7 @@ std::string TilingLib::GenPgoTilingSearch(const ascir::FusedScheduledResult& fus
   ss << "  if (var != nullptr) {" << std::endl;
   ss << "    pgo_type = std::stoi(var);" << std::endl;
   ss << "  } else {" << std::endl;
-  ss << "    pgo_type = 0;" << std::endl;
+  ss << "    pgo_type = 1;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  g_prof_callback = prof_callback;" << std::endl;
   ss << "  g_prof_batch_callback = prof_batch_callback;" << std::endl;
@@ -615,6 +1245,10 @@ std::string TilingLib::GenGetResLimitStru(void) const {
   return ss.str();
 }
 
+bool TilingLib::IsMixKernelTaskType(const ascir::FusedScheduledResult &fused_schedule_result) const {
+  return fused_schedule_result.workspace_nodes.size() != 0;
+}
+
 std::string TilingLib::GenTilingFuncForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
                                                 const std::string func, const std::string tiling) const {
   std::stringstream ss;
@@ -664,7 +1298,7 @@ std::string TilingLib::GenTilingFuncForInductor(const ascir::FusedScheduledResul
 
 std::string TilingLib::GenPGOGetTilingKey(const std::string tiling) const {
   std::stringstream ss;
-  ss << "bool PGOGetTilingKey(char* config_file, " << tiling << " &tiling_data) {" << std::endl;
+  ss << "bool PGOGetTilingKey(const char* config_file, " << tiling << " &tiling_data) {" << std::endl;
   ss << "  static int best_config = 0;" << std::endl;
   ss << "  static " + tiling + " best_tiling;" << std::endl;
   ss << "  if (best_config == 0) {" << std::endl;
@@ -1027,8 +1661,8 @@ static void GetTilingParse(std::string &tiling_parse, int &vector_core_num) {
 }
 
 std::string TilingLib::GenExternTilingFunc(const ascir::FusedScheduledResult &fused_schedule_result,
-                                           const std::map<std::string, std::string> &shape_info, const std::string func,
-                                           const std::string tiling,
+                                           const std::map<std::string, std::string> &shape_info,
+                                           const std::string tiling, const std::string& pgo_dir,
                                            const std::string &core_num) const {
   std::stringstream ss;
   std::stringstream shape_dim_def;
@@ -1077,6 +1711,7 @@ namespace gert {
   ss << extern_c << " ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)" << std::endl;
   ss << "{" << std::endl;
   if (!IsEmptyTensorSence(fused_schedule_result)) {
+    std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
     ss << "  auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);" << std::endl;
     ss << "  auto input_data_num =  extend_context->GetInputValue<size_t>(0U);" << std::endl;
     ss << "  auto parse = extend_context->GetInputValue<AfTilingParseData*>(input_data_num + 1);" << std::endl;
@@ -1084,9 +1719,13 @@ namespace gert {
     ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
     ss << "  uint32_t workspace_size;" << std::endl;
     ss << "  uint32_t block_dim;" << std::endl;
-    ss << "  auto ret = " << func << "(";
+    ss << "  static const char* config_file = \"" << pgo_dir << "/" << graph_name << "_config.txt\";" << std::endl;
+    ss << "  ResLimit limit;" << std::endl;
+    ss << "  limit.aiv_num = parse->aiv_num;" << std::endl;
+    ss << "  limit.ub_size = (uint32_t)parse->ub_size;" << std::endl;
+    ss << "  auto ret = PgoAutofuseTiling(config_file, ";
     ss << shape_dim_param.str();
-    ss << "tiling_data, &workspace_size, &block_dim, parse->aiv_num, (uint32_t)parse->ub_size);" << std::endl;
+    ss << "tiling_data, &workspace_size, &block_dim, &limit);" << std::endl;
     ss << "  context->SetBlockDim(block_dim);" << std::endl;
     ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
     ss << "  return ret;" << std::endl;
@@ -1228,6 +1867,166 @@ std::string TilingLib::PGOSearchFuncInputOutputCall(const ascir::FusedScheduledR
   return ss.str();
 }
 
+std::string TilingLib::PGOSearchStructInputOutputDef(const ascir::FusedScheduledResult &fused_schedule_result) const {
+  std::stringstream ss;
+  int index = 0;
+  for (auto &input : fused_schedule_result.input_nodes) {
+    ss << "  uint64_t input" << index++ << ";" << std::endl;
+  }
+  index = 0;
+  for (auto &node : fused_schedule_result.output_nodes) {
+    if (IsOps<Output>(node)) {
+      ss << "  uint64_t output" << index++ << ";" << std::endl;
+    }
+  }
+
+  return ss.str();
+}
+
+std::string TilingLib::PGOSearchTensorInputOutputDef(const ascir::FusedScheduledResult &fused_schedule_result) const {
+  std::stringstream ss;
+  int index = 0;
+  for (auto &input : fused_schedule_result.input_nodes) {
+    ss << "void* input" << index++ << ";" << std::endl;
+  }
+  index = 0;
+  for (auto &node : fused_schedule_result.output_nodes) {
+    if (IsOps<Output>(node)) {
+      ss << "void* output" << index++ << ";" << std::endl;
+    }
+  }
+
+  return ss.str();
+}
+
+std::string TilingLib::PGOSearchFuncInputOutputStructAssignDef(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                               const std::string &struct_var_name) const {
+  std::stringstream ss;
+  int index = 0;
+  for (auto &input : fused_schedule_result.input_nodes) {
+    ss << struct_var_name << ".input" << index << " = reinterpret_cast<uint64_t>(input" << index << ");" << std::endl;
+    index++;
+  }
+  index = 0;
+  for (auto &node : fused_schedule_result.output_nodes) {
+    if (IsOps<Output>(node)) {
+      ss << struct_var_name << ".output" << index << " = reinterpret_cast<uint64_t>(output" << index << ");"
+         << std::endl;
+      index++;
+    }
+  }
+  return ss.str();
+}
+
+std::string TilingLib::PGOSearchFuncGetInputOutputCount(
+    const ascir::FusedScheduledResult &fused_schedule_result) const {
+  int count = 0;
+  count += fused_schedule_result.input_nodes.size();
+  for (auto &node : fused_schedule_result.output_nodes) {
+    if (IsOps<Output>(node)) {
+      count++;
+    }
+  }
+
+  return std::to_string(count);
+}
+
+std::string TilingLib::CalculateTensorMemorySizeStr(const ascir::TensorAttr &tensor) const {
+  static const std::unordered_map<ge::DataType, ge::Expression> type_size_map = {
+      {ge::DT_FLOAT, ge::Expression::Parse("4")},    // sizeof(float)
+      {ge::DT_FLOAT16, ge::Expression::Parse("2")},  // fp16 is 2 bytes
+      {ge::DT_INT8, ge::Expression::Parse("1")},     // sizeof(int8_t)
+      {ge::DT_INT16, ge::Expression::Parse("2")},    // sizeof(int16_t)
+      {ge::DT_INT32, ge::Expression::Parse("4")},    // sizeof(int32_t)
+      {ge::DT_INT64, ge::Expression::Parse("8")},    // sizeof(int64_t)
+      {ge::DT_UINT8, ge::Expression::Parse("1")},    // sizeof(uint8_t)
+      {ge::DT_UINT16, ge::Expression::Parse("2")},   // sizeof(uint16_t)
+      {ge::DT_UINT32, ge::Expression::Parse("4")},   // sizeof(uint32_t)
+      {ge::DT_UINT64, ge::Expression::Parse("8")},   // sizeof(uint64_t)
+      {ge::DT_DOUBLE, ge::Expression::Parse("8")},   // sizeof(double)
+      {ge::DT_BOOL, ge::Expression::Parse("1")}      // sizeof(bool)
+  };
+  auto it = type_size_map.find(tensor.attr.dtype);
+  if (it == type_size_map.end()) {
+    GELOGE(ge::GRAPH_FAILED, "Unsupported data type: %d", tensor.attr.dtype);
+    return "0";
+  }
+  ge::Expression type_size = it->second;
+  //  sum_i((repeat[i] - 1) * strides[i]) + 1
+  ge::Expression offset = ge::Expression::Parse("0");
+  ge::Expression one = ge::Expression::Parse("1");
+  for (size_t i = 0; i < tensor.attr.repeats.size() && i < tensor.attr.strides.size(); ++i) {
+    // (repeat[i] - 1) * strides[i]
+    ge::Expression repeat_minus_one = ge::sym::Sub(tensor.attr.repeats[i], one);
+    ge::Expression term = ge::sym::Mul(repeat_minus_one, tensor.attr.strides[i]);
+    offset = ge::sym::Add(offset, term);
+  }
+  //  (offset + 1) * element_size
+  ge::Expression total_elements = ge::sym::Add(offset, one);
+  ge::Expression result = ge::sym::Mul(total_elements, type_size);
+  return std::string(result.Simplify().Str().get());
+}
+
+std::string TilingLib::PGOSearchTensorMallocDef(const ascir::FusedScheduledResult &fused_schedule_result) const {
+  std::stringstream ss;
+  int index = 0;
+  for (auto &input : fused_schedule_result.input_nodes) {
+    ss << "  size_t input" << index << "_size = " << CalculateTensorMemorySizeStr(input->outputs[0]) << ";"
+       << std::endl;
+    ss << "  ret = aclrtMalloc(&input" << index << ", input" << index << "_size, ACL_MEM_MALLOC_HUGE_FIRST);"
+       << std::endl;
+    ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
+    ss << "    DLOG() << \"aclrtMalloc input" << index << " failed. ERROR: \" << ret << std::endl;" << std::endl;
+    ss << "    return FAILED;" << std::endl;
+    ss << "  }" << std::endl;
+    index++;
+  }
+  index = 0;
+  for (auto &output : fused_schedule_result.output_nodes) {
+    if (IsOps<Output>(output)) {
+      ss << "    size_t output" << index << "_size = " << CalculateTensorMemorySizeStr(output->inputs[0]) << ";"
+         << std::endl;
+      ss << "    ret = aclrtMalloc(&output" << index << ", output" << index << "_size, ACL_MEM_MALLOC_HUGE_FIRST);"
+         << std::endl;
+      ss << "    if (ret != ACL_SUCCESS) {" << std::endl;
+      ss << "      DLOG() << \"aclrtMalloc output" << index << " failed. ERROR: \" << ret << std::endl;" << std::endl;
+      ss << "      return FAILED;" << std::endl;
+      ss << "    }" << std::endl;
+      index++;
+    }
+  }
+  return ss.str();
+}
+
+std::string TilingLib::PGOSearchTensorFreeDef(const ascir::FusedScheduledResult &fused_schedule_result) const {
+  std::stringstream ss;
+  int index = 0;
+  for (auto &input : fused_schedule_result.input_nodes) {
+    ss << "    if (input" << index << " != nullptr) {" << std::endl;
+    ss << "      ret = aclrtFree(input" << index << ");" << std::endl;
+    ss << "      if (ret != ACL_SUCCESS) {" << std::endl;
+    ss << "        DLOG() << \"aclrtFree input" << index << " failed. ERROR: \" << ret << std::endl;" << std::endl;
+    ss << "      }" << std::endl;
+    ss << "      input" << index << " = nullptr;" << std::endl;
+    ss << "    }" << std::endl;
+    index++;
+  }
+  index = 0;
+  for (auto &output : fused_schedule_result.output_nodes) {
+    if (IsOps<Output>(output)) {
+      ss << "    if (output" << index << " != nullptr) {" << std::endl;
+      ss << "      ret = aclrtFree(output" << index << ");" << std::endl;
+      ss << "      if (ret != ACL_SUCCESS) {" << std::endl;
+      ss << "        DLOG() << \"aclrtFree output" << index << " failed. ERROR: \" << ret << std::endl;" << std::endl;
+      ss << "      }" << std::endl;
+      ss << "      output" << index << " = nullptr;" << std::endl;
+      ss << "    }" << std::endl;
+      index++;
+    }
+  }
+  return ss.str();
+}
+
 std::string TilingLib::InferShapeDef(const ascir::HintGraph &graph) const {
   (void)graph;
   std::stringstream ss;
@@ -1268,7 +2067,7 @@ std::string TilingLib::GenTilingCacheFunc(const ascir::FusedScheduledResult &fus
   uint32_t index = 0U;
   std::stringstream ss_tmp;
 
-  for (const auto& vars : fused_schedule_result.origin_vars) {
+  for (const auto &vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_define = std::string(vars.Str().get());
       auto it = shape_info.find(var_define);
@@ -1298,7 +2097,7 @@ std::string TilingLib::GenTilingCacheFunc(const ascir::FusedScheduledResult &fus
   return ss.str();
 }
 
-std::string TilingLib::GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& fused_schedule_result,
+std::string TilingLib::GenDfxInputSymbolInfo(const ascir::FusedScheduledResult &fused_schedule_result,
                                              const std::map<std::string, std::string> &shape_info) const {
   std::stringstream ss;
   ss << R"(extern "C" ge::graphStatus DfxInputSymbolInfo(gert::TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
@@ -1306,10 +2105,11 @@ std::string TilingLib::GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& 
   if (out_symbol_info == nullptr || size == 0) {
     return ge::GRAPH_SUCCESS;
   }
-  std::string symbol_info;)" << std::endl;
+  std::string symbol_info;)"
+     << std::endl;
 
   bool first_sym = true;
-  for (const auto& vars : fused_schedule_result.origin_vars) {
+  for (const auto &vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_define = std::string(vars.Str().get());
       auto it = shape_info.find(var_define);
@@ -1321,7 +2121,7 @@ std::string TilingLib::GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& 
         } else {
           ss << ", ";
         }
-        ss  << it->first << ": \" + std::to_string(" << it->first << "));" << std::endl;
+        ss << it->first << ": \" + std::to_string(" << it->first << "));" << std::endl;
         ss << std::endl;
       }
     }
@@ -1339,4 +2139,4 @@ std::string TilingLib::GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& 
 })" << std::endl;
   return ss.str();
 }
-}
+}  // namespace codegen

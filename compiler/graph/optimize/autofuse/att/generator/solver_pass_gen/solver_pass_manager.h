@@ -50,7 +50,7 @@ namespace att
     static std::string GenAxesReorderBaseClassesHead();
     static std::string GenAxesReorderBaseClassesFunc();
     std::string GenAxesReorderClass();
-    std::pair<std::string, std::string> GenAxesReorderFunc();
+    std::pair<std::string, std::string> GenAxesReorderFunc(const std::string &arrange_code);
     void SetUBThreshold(double &ub_threshold) {
       ub_threshold_ = ub_threshold;
     }

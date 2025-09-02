@@ -243,6 +243,9 @@ def static_shape_compile(kernel_name, temp_dir, graph_name):
 
     kernel_src = graph_name + "_op_kernel.cpp"
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+    pgo_search_path = os.path.abspath(
+        os.path.join(temp_dir, "..", "..", "pgo", f"{graph_name}_config.txt")
+    )
 
     import ctypes
     lib = ctypes.CDLL(host_so)
@@ -253,7 +256,7 @@ def static_shape_compile(kernel_name, temp_dir, graph_name):
     static_shape_kernel_proc(kernel_src, temp_dir)
     lib.GenConstTilingData.argtypes = []
     lib.GenConstTilingData.restype = ctypes.c_char_p
-    result = lib.GenConstTilingData(ctypes.c_char_p(None),
+    result = lib.GenConstTilingData(ctypes.c_char_p(pgo_search_path.encode('utf-8')),
                                     ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
                                     ctypes.c_int(int(get_soc_spec('ub_size'))))
     const_tiling_data = result.decode('utf-8')
@@ -281,7 +284,7 @@ def is_static_compile(params, tiling_func_srcs):
     return static_shape
 
 
-def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
+def generate_device_and_host_code(graph_name, temp_dir, params, code_gen, pgo_dir):
     #生成device代码
     timestamp_set(True, graph_name, "GenDevice")
     schedule_results = params['schedule_results']
@@ -302,8 +305,13 @@ def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
     timestamp_set(True, graph_name, "GenHost")
     shape_info = params.get('symbol_source_info')
     output_symbol = json.loads(params.get('output_symbol_shape'))
-    tiling_func_srcs, infershape_src =\
-        code_gen.host_code_generator(schedule_results, shape_info, output_symbol, vector_core_num)
+    tiling_func_srcs, infershape_src, pgo_src =\
+        code_gen.host_code_generator(
+        schedule_results,
+        shape_info,
+        output_symbol,
+        pgo_dir,
+        vector_core_num)
     host_build_dir = os.path.join(temp_dir, "host")
     generate_file(host_build_dir, "autofuse_tiling_data.h", tiling_data_src)
 
@@ -313,9 +321,38 @@ def generate_device_and_host_code(graph_name, temp_dir, params, code_gen):
         elif "TilingData" not in key:
             generate_file(host_build_dir, graph_name + "_tiling_func_" + key + ".cpp", value)
     generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
+    generate_file(host_build_dir, graph_name + "_pgo.cpp", pgo_src)
     timestamp_set(False, graph_name, "GenHost")
 
     return op_kernel_src, tiling_func_srcs
+
+
+def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen):
+    """PGO依赖的动态so编译"""
+    schedule_results = params['schedule_results']
+    kernel_name = args[-1]
+    input_num = schedule_results.get_input_num()
+    output_num = schedule_results.get_output_num()
+    kernel_build_dir = os.path.join(temp_dir, "device")
+    host_build_dir = os.path.join(temp_dir, "host")
+    use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
+    enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
+    pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
+    graph_name = gen_valid_name(schedule_results.get_name())
+    graph_name = camel_to_snake(graph_name)
+    timestamp_set(True, graph_name, "CompileForPGO")
+
+    kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
+        input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir,
+        impl_mode=params.get('impl_mode'), use_list_tensor_desc=use_list_tensor_desc,
+        enable_parallel_compile=enable_parallel_compile)
+    get_kernel_src = code_gen.get_kernel_and_json_generator(kernel_file, json_file)
+    generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir, True, False)
+    source_lib_path = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+    target_lib_path = os.path.join(pgo_dir, f"lib{graph_name}.so")
+    shutil.copy(source_lib_path, target_lib_path)
+    timestamp_set(False, graph_name, "CompileForPGO")
 
 
 def asc_graph_compile(*args, temp_dir, params):
@@ -327,9 +364,8 @@ def asc_graph_compile(*args, temp_dir, params):
     output_num = schedule_results.get_output_num()
     kernel_name = args[-1]
     vector_core_num = params['vector_core_num']
-    msg =\
-        f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}," \
-        f"kernel_name:{kernel_name}, vector_core_num:{vector_core_num}"
+    msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}," \
+          f"kernel_name:{kernel_name}, vector_core_num:{vector_core_num}"
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
     graph_name = camel_to_snake(graph_name)
     code_gen = CodeGen()
@@ -338,10 +374,12 @@ def asc_graph_compile(*args, temp_dir, params):
     os.makedirs(kernel_build_dir, exist_ok=True)
     host_build_dir = os.path.join(temp_dir, "host")
     os.makedirs(host_build_dir, exist_ok=True)
+    pgo_dir = os.path.abspath(os.path.join(temp_dir, "..", "..", "pgo"))
+    os.makedirs(pgo_dir, exist_ok=True)
 
     #生成device和host代码
     op_kernel_src, tiling_func_srcs = generate_device_and_host_code(graph_name=graph_name, temp_dir=temp_dir,
-        params=params, code_gen=code_gen)
+        params=params, code_gen=code_gen, pgo_dir=pgo_dir)
     static_compile_flag = is_static_compile(params, tiling_func_srcs)
 
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
@@ -349,6 +387,11 @@ def asc_graph_compile(*args, temp_dir, params):
 
     #静态shape场景编译host so，并修改kernel代码和tiling_data代码
     if static_compile_flag:
+        #PGO需要使用非const tiling编译的kernel进行调优
+        pgo_env = os.getenv("EXPERIMENTAL_AUTOFUSE_PGO")
+        if pgo_env is None or pgo_env != 0:
+            pgo_kernel_compile(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
+
         timestamp_set(True, graph_name, "CompileHost")
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
         timestamp_set(False, graph_name, "CompileHost")

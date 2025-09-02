@@ -133,6 +133,9 @@ namespace att {
     void SetIsUniGroup(bool is_uniq_group) {
       is_uniq_group_ = is_uniq_group;
     }
+    void SetArrangeCode(const std::string &arrange_code) {
+      arrange_code_ = arrange_code;
+    }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -173,6 +176,7 @@ namespace att {
     std::string GenOriginExpr(const std::vector<Expr> &exprs, const std::string &indent) const;
     std::pair<std::string, std::string> GenOriginBufExpr(const Expr &expr, const std::string &indent) const;
     std::string GenPgoSetTiling();
+    std::string GenPgoBatchCallback() const;
     std::string GenPgoSetMaxBlockDim() const;
     std::vector<uint32_t> GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) const;
     std::vector<Expr> mc_args_;
@@ -207,6 +211,7 @@ namespace att {
     std::string tiling_data_sub_group_item_name_;
     bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
     bool enable_contains_heavy_op_{false};
+    std::string arrange_code_;
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

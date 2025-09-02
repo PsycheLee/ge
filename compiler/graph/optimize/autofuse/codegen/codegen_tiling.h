@@ -29,13 +29,16 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name);
     std::map<std::string, std::string> Generate(const ascir::FusedScheduledResult &fused_schedule_result,
                                                 const std::map<std::string, std::string> &shape_info,
+                                                const std::string& pgo_dir,
                                                 const std::string &core_num) const;
     std::map<std::string, std::string> GenerateForInductor(
         const ascir::FusedScheduledResult &fused_schedule_result) const;
+
+    std::string GenerateForPgo(const ascir::FusedScheduledResult &fused_schedule_result, const std::string& pgo_dir) const;
     std::string GetTilingIncludeHead(void) const;
    protected:
     std::string TilingFuncDef(const ascir::FusedScheduledResult& fused_schedule_result, 
-                              const std::map<std::string, std::string> &shape_info,
+                              const std::map<std::string, std::string> &shape_info, const std::string& pgo_dir,
                               const std::string &core_num) const;
     std::string TilingFuncDefForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::map<std::string, std::string> GetTilingHeaders(const ascir::FusedScheduledResult& fused_schedule_result, 
@@ -53,9 +56,18 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     std::string PGOSearchFuncInputOutputCallBackDef(const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::string PGOSearchFuncInputOutputDef(const ascir::FusedScheduledResult& fused_schedule_result) const;
     std::string PGOSearchFuncInputOutputCall(const ascir::FusedScheduledResult& fused_schedule_result) const;
+    std::string PGOSearchStructInputOutputDef(const ascir::FusedScheduledResult &fused_schedule_result) const;
+    std::string PGOSearchTensorInputOutputDef(const ascir::FusedScheduledResult &fused_schedule_result) const;
+    std::string PGOSearchFuncInputOutputStructAssignDef(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                        const std::string &struct_var_name) const;
+    std::string PGOSearchFuncGetInputOutputCount(const ascir::FusedScheduledResult &fused_schedule_result) const;
+    std::string CalculateTensorMemorySizeStr(const ascir::TensorAttr& tensor) const;
+    std::string PGOSearchTensorMallocDef(const ascir::FusedScheduledResult &fused_schedule_result) const;
+    std::string PGOSearchTensorFreeDef(const ascir::FusedScheduledResult &fused_schedule_result) const;
     std::string PGOHeadersWithoutCodegenFunc() const;
     std::string GenGetAutoFuseTilingInput(bool is_inductor_scene) const;
     std::string GenGetResLimitStru(void) const;
+    bool IsMixKernelTaskType(const ascir::FusedScheduledResult &fused_schedule_result) const;
    private:
     void GenTqueTbufTmpBufFuncSingleGroup(const std::set<int64_t>& q_ids, const std::set<int64_t>& b_ids, 
                                       const std::set<std::string>& tmp_tbuf_names, std::stringstream& ss) const;
@@ -101,9 +113,47 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                      std::stringstream &ss) const;
     void GenSavePGOSingleAndMultiGroup(const ascir::FusedScheduledResult &fused_schedule_result,
                                        std::stringstream &ss) const;
+    void GenDynamicLibraryLoaderCode(std::stringstream &ss) const;
+    void GenPgoHeaders(const ascir::FusedScheduledResult &fused_schedule_result,
+                                 std::stringstream &ss) const;
+    void GenPgoMain(const ascir::FusedScheduledResult &fused_schedule_result,
+                                       std::stringstream &ss) const;
+    void GenPgoEnvInit(const ascir::FusedScheduledResult &fused_schedule_result,
+                                       std::stringstream &ss) const;
+    void GenPgoToolFunction(const ascir::FusedScheduledResult &fused_schedule_result, const std::string &pgo_dir,
+                                       std::stringstream &ss) const;
+    void GenPgoLaunchKernelInit(const ascir::FusedScheduledResult &fused_schedule_result,
+                                       std::stringstream &ss) const;
+    void GenPgoDeinit(const ascir::FusedScheduledResult &fused_schedule_result,
+                                       std::stringstream &ss) const;
+    void GenPgoWrapperParmCall(const ascir::FusedScheduledResult &fused_schedule_result,
+                                       std::stringstream &ss) const;
+    void GenPgoWrapper(const ascir::FusedScheduledResult &fused_schedule_result,
+                                       std::stringstream &ss) const;
+    void GenPgoProfilingConstants(std::stringstream &ss) const;
+    void GenPgoMsptiStringTable(std::stringstream &ss) const;
+    void GenPgoMsptiRequest(std::stringstream &ss) const;
+    void GenPgoMsptiComplete(std::stringstream &ss) const;
+    void GenPgoMsptiToolFunction(std::stringstream &ss) const;
+    void GenPgoMsptiProfiling(std::stringstream &ss) const;
+    void GenPgoBatchCallback(const ascir::FusedScheduledResult &fused_schedule_result,
+                                              std::stringstream &ss) const;
+    void GenPgoBatchProcess(const ascir::FusedScheduledResult &fused_schedule_result,
+                                              std::stringstream &ss) const;
+    void GenPgoGetProfilingBatch(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                std::stringstream &ss) const;
+    void GenPgoProfilingCallback(const ascir::FusedScheduledResult &fused_schedule_result,
+                                        std::stringstream &ss) const;
+    void GenPgoGetProfiling(const ascir::FusedScheduledResult &fused_schedule_result,
+                                          std::stringstream &ss) const;
+    void GenPgoFunc(const ascir::FusedScheduledResult &fused_schedule_result,
+                                   std::stringstream &ss) const;
+    void GenPgoProfiling(const ascir::FusedScheduledResult &fused_schedule_result,
+                                       std::stringstream &ss) const;
     std::string GenExternTilingFunc(const ascir::FusedScheduledResult& fused_schedule_result,
                                     const std::map<std::string, std::string> &shape_info,
-                                    const std::string func, const std::string tiling,
+                                    const std::string tiling,
+                                    const std::string &pgo_dir,
                                     const std::string &core_num) const;
     void TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const std::string& var_define, 
                            const ascir::FusedScheduledResult& fused_schedule_result) const;

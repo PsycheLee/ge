@@ -718,13 +718,15 @@ std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
   strs += SetTilingVars(VarsType::LOCALBUFFER);
   strs += "    input.core_num = corenum_;\n";
 
-  bool is_pgo_by_core_num = false;
-  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
-  if (var != nullptr) {
-      auto value = std::stoi(var);
-      if (value == 1) {
-        is_pgo_by_core_num = true;
-      }
+  // 仅显式指定为0时为剪枝算法，默认为控核
+  bool is_pgo_by_core_num = true;
+  const ge::char_t* env_var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO");
+  const ge::char_t* env_var_core = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
+  if (env_var != nullptr && std::string(env_var) == "1" &&
+       (env_var_core == nullptr || std::string(env_var_core) == "1") ) {
+    is_pgo_by_core_num = true;
+  } else {
+    is_pgo_by_core_num = false;
   }
 
   if (!is_pgo_by_core_num) {
@@ -828,6 +830,21 @@ std::string AxesReorderSolverGen::GenSetTiling() {
   return strs;
 }
 
+std::string AxesReorderSolverGen::GenPgoBatchCallback() const {
+  std::string code;
+  code +=
+  "    g_prof_batch_callback(" + input_output_call_ + "stream, workspaceSize, &sub_tiling_data_list);\n";
+  code += "    for (auto tiling_perf : sub_tiling_data_list) {\n";
+  code += "      tiling_data_list.push_back(tiling_perf);\n";
+  code += "      if (costValue > tiling_perf.best_perf) {\n";
+  code += "        best_tiling_data = tiling_perf.tiling_data;\n";
+  code += "        costValue = tiling_perf.best_perf;\n";
+  code += "      }\n";
+  code += "    }\n";
+  code += "    *autofuse_tiling_data = best_tiling_data;\n";
+  return code;
+}
+
 std::string AxesReorderSolverGen::GenPgoSetTiling() {
   std::string code;
   std::string filed_name = tiling_data_sub_group_item_name_;
@@ -857,22 +874,19 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
   } else {
     code += "      *autofuse_tiling_data = new_auto_tiling;\n";
   }
+  code += arrange_code_;
+  code += "      uint32_t workspaceTmpSize = GetWorkspaceSize(*autofuse_tiling_data);\n";
+  code += "      workspaceTmpSize += 16 * 1024 * 1024;\n";
+  code += "      if (workspaceTmpSize > workspaceSize) {\n";
+  code += "        workspaceSize = workspaceTmpSize;\n";
+  code += "      }\n";
   code += "      AutofuseTilingDataPerf tiling_perf;\n";
   code += "      tiling_perf.tiling_data = *autofuse_tiling_data;\n";
   code += "      tiling_perf.best_perf = costValueTmp;\n";
   code += "      sub_tiling_data_list.push_back(tiling_perf);\n";
   code += "    }\n";
   code += "    OP_LOGD(OP_NAME, \"[PGO]after filter solver: %u\", sub_tiling_data_list.size());\n";
-  code +=
-  "    g_prof_batch_callback(" + input_output_call_ + "stream, workspaceSize, &sub_tiling_data_list);\n";
-  code += "    for (auto tiling_perf : sub_tiling_data_list) {\n";
-  code += "      tiling_data_list.push_back(tiling_perf);\n";
-  code += "      if (costValue > tiling_perf.best_perf) {\n";
-  code += "        best_tiling_data = tiling_perf.tiling_data;\n";
-  code += "        costValue = tiling_perf.best_perf;\n";
-  code += "      }\n";
-  code += "    }\n";
-  code += "    *autofuse_tiling_data = best_tiling_data;\n";
+  code += GenPgoBatchCallback();
   code += "    OP_LOGI(OP_NAME, \"Get best tiling data, cost time: %f\", costValue);\n";
   code += "    OP_LOGI(OP_NAME, \"tiling_data_list %d\", tiling_data_list.size());\n";
   return code;
@@ -907,9 +921,13 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "    " + class_name + " solver(input);\n";
   std::string high_perf_val = "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
-  const char* env_var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
+  const ge::char_t* env_var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO");
+  const ge::char_t* env_var_core = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
 
-  if (env_var != nullptr && std::string(env_var) == "1") {
+  // 使能PGO时再修改对应代码
+  // 仅显式指定为0时为剪枝算法，默认为控核
+  if (env_var != nullptr && std::string(env_var) == "1" &&
+       (env_var_core == nullptr || std::string(env_var_core) == "1")) {
     codes += "    if (!solver.Run(g_enable_auto_tune, " + high_perf_val + ")) { \n";
   } else {
     if (enable_high_perf_ && hit_pattern) {

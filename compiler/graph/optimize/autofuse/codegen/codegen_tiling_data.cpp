@@ -466,7 +466,7 @@ std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult
   const_gen_ss << "  uint32_t block_dim;" << std::endl;
   const_gen_ss << "  ResLimit limit;" << std::endl;
   const_gen_ss << "  limit.aiv_num = aiv_num;" << std::endl;
-  const_gen_ss << "  limit.ub_size = ub_size;" << std::endl;
+  const_gen_ss << "  limit.ub_size = ub_size - 256;" << std::endl;
   const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name;
   if (is_inductor_scene) {
     const_gen_ss << ", &workspace_size, &block_dim, nullptr);" << std::endl;

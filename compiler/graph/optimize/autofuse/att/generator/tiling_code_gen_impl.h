@@ -39,14 +39,16 @@ class TilingCodeGenImpl {
                     const TilingModelInfo &tiling_model_info, const ScoreFuncs &score_funcs, const bool is_uniq_group);
   virtual ~TilingCodeGenImpl() = default;
   
-  ge::Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
+  ge::Status GenTilingHead(std::map<std::string, std::string> &tiling_res,
+                          const EnableGroupParallels &enable_group_parrallels = {});
   ge::Status GenTilingTail(std::map<std::string, std::string> &tiling_res,
                            const std::unordered_map<std::string, std::string>& cache_reuse_info = {},
                            VarRelations var_relations = {},
                            const EnableGroupParallels &enable_group_parallels = {});
   ge::Status GenTiling(std::map<std::string, std::string> &tiling_res,
                        std::unordered_map<std::string, std::string> cache_reuse_info = {},
-                       uint32_t cache_capacity = 0);
+                       uint32_t cache_capacity = 0,
+                       const EnableGroupParallels &enable_group_parrallels = {});
 
  protected:
   // 用于判断求解器是否有效
@@ -74,6 +76,8 @@ class TilingCodeGenImpl {
   ge::Status GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenEnableGroupParallelFunctions(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenEnableGroupParallelInvoke(size_t asc_graph_id, const AscGraphNamepspaceMap &asc_graph_namespace_map);
+  ge::Status GenEnableGroupParallelPgoInvoke(const std::string &tiling_name, const std::string &access,
+                                             const std::string &indent, std::string &invoke_code);
   ge::Status GenPGOFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenPGOByCoreNumFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenPGOByCoreNumSearchTilingKeyCollectTilingData(FusedGraphNamespaceMap namespace_map);
@@ -223,6 +227,7 @@ class TilingCodeGenImpl {
   EnableGroupParallels enable_group_parallels_{};
   uint32_t cache_capacity_{0};
   bool with_reuse_info_{false};
+  std::string arrange_code_;
 
  private:
   // 用于获取不同硬件信息的获取代码

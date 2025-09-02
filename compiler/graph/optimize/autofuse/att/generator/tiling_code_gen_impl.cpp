@@ -567,6 +567,9 @@ inline const std::string GenPGOByCoreNumScheduleResultFuncTypeDefine() {
    if (!config_.is_autofuse) {
     tiling_data_.AddLine("using optiling::AutofuseTilingData;");
     tiling_data_.AddLine("static uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data) {return 0;}");
+    tiling_data_.AddLine("static bool g_enable_auto_tune = false;");
+    tiling_data_.AddLine("static double g_ub_threshold = 0.2;");
+    tiling_data_.AddLine("static double g_corenum_threshold = 0.4;");
    }
    tiling_data_.AddLine("#endif");
    return ge::SUCCESS;
@@ -2351,7 +2354,35 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
   return ge::SUCCESS;
 }
 
- ge::Status TilingCodeGenImpl::GenPGOEvaluatePerf(const std::string& tiling_id_str) {
+ge::Status TilingCodeGenImpl::GenEnableGroupParallelPgoInvoke(const std::string &tiling_name, const std::string &access,
+                                                              const std::string &indent, std::string &invoke_code) {
+  std::map<std::string, std::set<std::string>> hardware_map;
+  FusedGraphNamespaceMap namespace_map;
+  GE_ASSERT_SUCCESS(ObtainInnerParams(hardware_map, namespace_map));
+  std::stringstream ss;
+  for (const auto &asc_graph_map_iter : namespace_map) {
+    const auto &asc_graph_id = asc_graph_map_iter.first;
+    const auto &asc_graph_namespace_map = asc_graph_map_iter.second;
+    for (const auto &result_id_and_groups : asc_graph_namespace_map) {
+      const auto &result_id = result_id_and_groups.first;
+      const auto &groups = result_id_and_groups.second;
+      if (enable_group_parallels_[asc_graph_id][result_id]) {
+        ss << indent << "if (" << tiling_name << access << "get_graph" << asc_graph_id
+           << "_tiling_key() == " << result_id << ") {" << std::endl;
+        ss << indent << "  ArrangeBlockOffsetsAscGraph" << asc_graph_id << "Result" << result_id << "(" << tiling_name
+           << ", " << tiling_name << access << "get_block_dim());" << std::endl;
+        ss << indent << "}" << std::endl;
+      }
+    }
+  }
+  invoke_code = ss.str();
+  return ge::SUCCESS;
+}
+
+ge::Status TilingCodeGenImpl::GenPGOEvaluatePerf(const std::string& tiling_id_str) {
+  std::string invoke_code;
+  GE_ASSERT_SUCCESS(GenEnableGroupParallelPgoInvoke("autofuse_tiling_data_tmp", ".", "    ", invoke_code));
+  tiling_func_.AddLine(invoke_code);
   tiling_func_.AddLine("    workspaceSize = GetWorkspaceSize(autofuse_tiling_data_tmp);");
   if (!config_.is_inductor_scene) {
     tiling_func_.AddLine("    workspaceSize += 16 * 1024 * 1024;");
@@ -2679,7 +2710,12 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    return ge::SUCCESS;
  }
  
- ge::Status TilingCodeGenImpl::GenTilingHead(std::map<std::string, std::string> &tiling_res) {
+ ge::Status TilingCodeGenImpl::GenTilingHead(std::map<std::string, std::string> &tiling_res,
+                                            const EnableGroupParallels &enable_group_parallels) {
+   enable_group_parallels_ = enable_group_parallels;
+   std::map<std::string, std::set<std::string>> hardware_map;
+   FusedGraphNamespaceMap namespace_map;
+   GE_ASSERT_SUCCESS(ObtainInnerParams(hardware_map, namespace_map));
    // 1、生成总TilingData
    tiling_head_.Reset();
    tiling_func_.Reset();
@@ -2706,6 +2742,18 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    }
    tiling_head_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim);");
    tiling_head_.AddLine("using namespace std;");
+   for (const auto &asc_graph_map_iter : namespace_map) {
+     const auto &asc_graph_id = asc_graph_map_iter.first;
+     const auto &asc_graph_namespace_map = asc_graph_map_iter.second;
+     for (const auto &result_id_and_groups : asc_graph_namespace_map) {
+        const auto &result_id = result_id_and_groups.first;
+        const auto &groups = result_id_and_groups.second;
+        if (enable_group_parallels_[asc_graph_id][result_id]) {
+          tiling_func_.AddLine("void ArrangeBlockOffsetsAscGraph" + std::to_string(asc_graph_id) +
+                                "Result" + std::to_string(result_id) + "(AutofuseTilingData &t, uint32_t aiv_num);");
+        }
+     }
+   }
    GE_ASSERT_SUCCESS(GenCommonFrameWork(), "Generate common framework failed.");
    GE_ASSERT_SUCCESS(GenGetPlatformInfo(), "Generate get platform failed.");
    tiling_func_.AddLine("} // namespace optiling");
@@ -2924,6 +2972,16 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
       std::string tiling_data_add("    ");
       tiling_data_add.append("tiling_data_tmp" + std::to_string(index) + ".").append(hard_ware_param).append("_tiling_data=sub_tiling_data_tmp" + std::to_string(index) +";");
       tiling_func_.AddLine(tiling_data_add);
+      if (enable_group_parallels_[asc_graph_id][impl_graph_id]) {
+        std::stringstream ss;
+        ss << "    if (tiling_data_tmp" << std::to_string(index) << ".get_graph" << asc_graph_id
+           << "_tiling_key() == " << impl_graph_id << ") {" << std::endl;
+        ss << "      ArrangeBlockOffsetsAscGraph" << asc_graph_id << "Result" << impl_graph_id << "(tiling_data_tmp"
+           << std::to_string(index) << ", tiling_data_tmp" << std::to_string(index) << ".get_block_dim());"
+           << std::endl;
+        ss << "    }" << std::endl;
+        tiling_func_.AddLine(ss.str());
+      }
       tiling_func_.AddLine("    tiling_data_list.push_back(tiling_data_tmp" + std::to_string(index) + ");");
       tiling_func_.AddLine("  }");
       tiling_func_.AddLine(" ");
@@ -3255,6 +3313,9 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
     std::string tiling_key_prefix = "graph" + std::to_string(asc_graph_id) + "_";
     tiling_func_.AddLine("  for (int32_t index = 0; index < " + std::to_string(namespace_map.size()) + "; index++) {");
     tiling_func_.AddLine("    tiling_data.set_" + tiling_key_prefix + "tiling_key(index);");
+    tiling_func_.AddLine("    TilingOption option;");
+    tiling_func_.AddLine("    option.tiling_case_id = index;");
+    tiling_func_.AddLine("    AscGraph" + std::to_string(asc_graph_id) + "::GetTiling(tiling_data, &option);");
     tiling_func_.AddLine("    (void)kScheduleResultFunctionsPGOByCoreNum[index](tiling_data_list, tiling_data);");
     tiling_func_.AddLine("  }");
   } 
@@ -3266,6 +3327,9 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
     tiling_func_.AddLine("  for (int32_t index = 0; index < " + std::to_string(namespace_map.size()) + "; index++) {");
     tiling_func_.AddLine("    tilingTmp = tiling_data;");
     tiling_func_.AddLine("    tilingTmp.set_" + tiling_key_prefix + "tiling_key(index);");
+    tiling_func_.AddLine("    TilingOption option;");
+    tiling_func_.AddLine("    option.tiling_case_id = index;");
+    tiling_func_.AddLine("    AscGraph" + std::to_string(asc_graph_id) + "::GetTiling(tilingTmp, &option);");
     tiling_func_.AddLine("    (void)kScheduleResultFunctionsPGO[index](tiling_data_list, ori_block_dim, tilingCaseId, tilingTmp, cur_perf, "
                          "best_perf, cur_block_dim, " +
                          GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, block_dim_vec);");
@@ -3555,7 +3619,10 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
  
  ge::Status TilingCodeGenImpl::GenTiling(std::map<std::string, std::string> &tiling_res,
                                          std::unordered_map<std::string, std::string> cache_reuse_info,
-                                         uint32_t cache_capacity) {
+                                         uint32_t cache_capacity,
+                                         const EnableGroupParallels &enable_group_parallels) {
+   enable_group_parallels_ = enable_group_parallels;
+   GE_ASSERT_SUCCESS(GenEnableGroupParallelPgoInvoke("autofuse_tiling_data", "->", "      ", arrange_code_));
    cache_capacity_ = cache_capacity;
    if (!(cache_reuse_info.empty())) {
      cache_reuse_info_ = cache_reuse_info;
@@ -3726,6 +3793,8 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    if (!config_.is_inductor_scene) {
       tiling_func_.AddLine("  workspaceSize += 16 * 1024 * 1024;");
    }
+   std::string invoke_code;
+   GE_ASSERT_SUCCESS(GenEnableGroupParallelPgoInvoke("autofuse_tiling_data_tmp", ".", "      ", invoke_code));
    tiling_func_.AddLine("  g_prof_callback(" + GenLaunchLikeInputOutputDef(false) +
                         "stream, workspaceSize, &autofuse_tiling_data_tmp, &cur_perf);");
    tiling_func_.AddLine("  AutofuseTilingDataPerf tiling_perf;");

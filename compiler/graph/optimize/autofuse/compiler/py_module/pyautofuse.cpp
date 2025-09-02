@@ -535,11 +535,14 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   PyObject *list_result_result = nullptr;
   PyObject *shape_info_obj = nullptr;
   PyObject *output_shape_obj = nullptr;
+  const char* pgo_dir = nullptr;
   std::map<std::string, std::string> tiling_file_name_to_content;
+  std::string tiling;
   std::string infer_shape;
+  std::string pgo_src;
   const char *vector_core_num = "";
   if (PyArg_ParseTuple(
-          args, "OOOs", &list_result_result, &shape_info_obj, &output_shape_obj, &vector_core_num) == kPythonFail) {
+          args, "OOOss", &list_result_result, &shape_info_obj, &output_shape_obj, &pgo_dir, &vector_core_num) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
   }
 
@@ -563,8 +566,9 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
     }
     tiling_file_name_to_content =
         self->codegen->GenerateTiling(fused_schedule_result->fused_schedule_result,
-                                      symbol_source_info, vector_core_num);
+                                      symbol_source_info, pgo_dir, vector_core_num);
     infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
+    pgo_src = self->codegen->GeneratorPgo(fused_schedule_result->fused_schedule_result, pgo_dir);
     ret = ge::SUCCESS;
   } catch (const std::runtime_error &e) {
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
@@ -581,7 +585,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
     );
   }
 
-  return Py_BuildValue("(NO)", py_tilings, PyUnicode_FromString(infer_shape.c_str()));
+  return Py_BuildValue("(NOO)", py_tilings, PyUnicode_FromString(infer_shape.c_str()), PyUnicode_FromString(pgo_src.c_str()));
 }
 
 PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {

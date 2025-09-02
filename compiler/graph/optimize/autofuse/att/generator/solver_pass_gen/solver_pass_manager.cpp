@@ -534,9 +534,10 @@ std::string SolverPassManager::GenAxesReorderClass() {
   return codes;
 }
 
-std::pair<std::string, std::string> SolverPassManager::GenAxesReorderFunc() {
+std::pair<std::string, std::string> SolverPassManager::GenAxesReorderFunc(const std::string &arrange_code) {
   args_manager_.Process(false);
   AxesReorderSolverGen solver_gen = GenAxesReorderGen();
+  solver_gen.SetArrangeCode(arrange_code);
   std::string impl_codes = solver_gen.GenSolverFuncImpl();
   std::string invoke_codes = solver_gen.GenSolverFuncInvoke();
   return std::make_pair(impl_codes, invoke_codes);

@@ -32,7 +32,7 @@ class Codegen {
   std::string GenerateTilingData(const ascir::FusedScheduledResult& fused_schedule_result) const;
 
   std::map<std::string, std::string> GenerateTiling(const ascir::FusedScheduledResult &fused_schedule_result,
-                                                    const std::map<std::string, std::string> &shape_info,
+                                                    const std::map<std::string, std::string> &shape_info, const std::string& pgo_dir,
                                                     const std::string &core_num) const;
   std::map<std::string, std::string> GenerateTilingForInductor(
       const ascir::FusedScheduledResult &fused_schedule_result) const;
@@ -42,6 +42,8 @@ class Codegen {
   std::string GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const;
   std::string GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                  const std::map<std::string, std::string> &shape_info) const;
+
+  std::string GeneratorPgo(const ascir::FusedScheduledResult &fused_schedule_result, const std::string& pgo_dir) const;
 
  private:
   TilingLib tiling_lib_;

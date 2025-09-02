@@ -128,7 +128,7 @@ class TestCodegenTiling : public testing::Test, public codegen::TilingLib {
     fused_schedule_result.output_nodes.push_back(y);
     fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
     fused_schedule_result.origin_vars = origin_vars;
-    return this->Generate(fused_schedule_result, shape_info, "0");
+    return this->Generate(fused_schedule_result, shape_info, "", "0");
   }
 
   protected:
@@ -518,7 +518,7 @@ TEST_F(TestCodegenTiling, EmptyTensorKernel) {
   fused_schedule_result.output_nodes.push_back(y);
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
   const std::map<std::string, std::string> shape_info;
-  auto res = this->Generate(fused_schedule_result, shape_info, "0");
+  auto res = this->Generate(fused_schedule_result, shape_info, "", "0");
   std::string tiling_func_declare {"TilingFunc(gert::TilingSymbolEvalContext *context)\n{\n"};
   auto pos = res["tiling_def_and_tiling_const"].find(tiling_func_declare) + tiling_func_declare.size();
   std::string expect_str {"  context->SetBlockDim(1);\n  *context->GetWorkspaceSizes(1) = 0;\n  return ge::GRAPH_SUCCESS;\n"};
