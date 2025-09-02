@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 
 #include "common/utils/process_utils.h"
+
+#include "base/err_msg.h"
+
 #include <unistd.h>
 #include <fstream>
 #include <cstdlib>
@@ -133,8 +136,8 @@ Status ProcessUtils::CreateDir(const std::string &directory_path, uint32_t mode)
 
   const auto dir_path_len = directory_path.length();
   if (dir_path_len >= static_cast<size_t>(MMPA_MAX_PATH)) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E19002", {"filepath", "size"},
-                                                    {directory_path, std::to_string(MMPA_MAX_PATH)});
+    REPORT_PREDEFINED_ERR_MSG("E19002", std::vector<const char *>({"filepath", "size"}),
+                              std::vector<const char *>({directory_path.c_str(), std::to_string(MMPA_MAX_PATH).c_str()}));
     GELOGE(FAILED, "Path %s len is too long, it must be less than %d", directory_path.c_str(), MMPA_MAX_PATH);
     return FAILED;
   }

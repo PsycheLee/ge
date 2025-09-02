@@ -83,6 +83,7 @@
 #include "expand_dimension.h"
 #include "transfer_shape_according_to_format.h"
 #include "transfer_range_according_to_format.h"
+#include "base/err_msg.h"
 #include "checker/graph_lint.h"
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/runtime/expand_dims_type.h"
@@ -948,8 +949,8 @@ Status GetStorageFormatAndShape(const OpDescPtr &op_desc, const GeTensorDescPtr 
              ToString(storage_shape).c_str());
     } else {
       const std::string reason = "Infer format failed, node name: " + op_desc->GetName();
-      ErrorManager::GetInstance().ATCReportErrMessage("E14002", {"attribute", "reason"},
-                                                      {ATTR_NAME_STORAGE_FORMAT, reason});
+      REPORT_PREDEFINED_ERR_MSG("E14002", std::vector<const char *>({"attribute", "reason"}),
+                                std::vector<const char *>({ATTR_NAME_STORAGE_FORMAT.c_str(), reason.c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param] %s, storage_format [%s]", reason.c_str(),
              TypeUtils::FormatToSerialString(storage_format).c_str());
       return FAILED;

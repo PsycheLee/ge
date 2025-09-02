@@ -18,6 +18,7 @@
 #include "graph/utils/multi_thread_graph_builder.h"
 #include "graph/utils/op_desc_utils.h"
 #include "proto/dflow.pb.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace dflow {
@@ -549,7 +550,7 @@ FlowGraph &FlowGraph::SetOutputs(const std::vector<FlowOperator> &outputs) {
   }
 
   impl_->SetOutputs(outputs);
-  const std::string err_msg = ErrorManager::GetInstance().GetErrorMessage();
+  const std::string err_msg = std::string(error_message::GetErrMgrErrorMessage().get());
   if (!err_msg.empty()) {
     std::cout << err_msg << std::endl;
   }

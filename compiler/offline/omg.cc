@@ -9,6 +9,8 @@
 
 #include "framework/omg/omg.h"
 
+#include "base/err_msg.h"
+
 #include <iostream>
 #include <memory>
 
@@ -67,7 +69,8 @@ static bool CheckInputTrueOrFalse(const std::string &s, const std::string &atc_p
   if ((s == "true") || (s == "false")) {
     return true;
   } else {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10005", {"parameter", "value"}, {atc_param, s});
+    REPORT_PREDEFINED_ERR_MSG("E10005", std::vector<const char *>({"parameter", "value"}),
+                              std::vector<const char *>({atc_param.c_str(), s.c_str()}));
     GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--%s]'s value[%s] must be true or false.",
            atc_param.c_str(), s.c_str());
     return false;
@@ -87,13 +90,15 @@ static domi::Status CheckUserInputShape(const ComputeGraphPtr &graph) {
     std::string node_name = it.first;
     ge::NodePtr node = graph->FindNode(node_name);
     if (node == nullptr) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"}, {"input_shape", node_name});
+      REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"input_shape", node_name.c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_shape]'s opname[%s] does not exist in model",
              node_name.c_str());
       return PARAM_INVALID;
     }
     if (!OpTypeUtils::IsDataNode(node->GetType())) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10017", {"parameter", "opname"}, {"input_shape", node_name});
+      REPORT_PREDEFINED_ERR_MSG("E10017", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"input_shape", node_name.c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_shape]'s opname[%s] is not a input opname",
              node_name.c_str());
       return PARAM_INVALID;
@@ -117,8 +122,8 @@ static domi::Status CheckInputShapeNode(const ComputeGraphPtr &graph, bool is_dy
                    "maybe you should set input_shape to specify its shape", node->GetName().c_str(), dim);
             const std::string reason =
                 "The shapes of Inputs contain -1 in model, maybe you should set input_shape to specify its shape";
-            ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                            {"--input_shape", "NULL", reason});
+            REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                      std::vector<const char *>({"--input_shape", "NULL", reason.c_str()}));
             return PARAM_INVALID;
           }
         }
@@ -165,8 +170,8 @@ static domi::Status CheckInputFp16Nodes(const ComputeGraphPtr &graph, const std:
   for (uint32_t i = 0; i < input_fp16_nodes_vec.size(); ++i) {
     ge::NodePtr node = graph->FindNode(input_fp16_nodes_vec[i]);
     if (node == nullptr) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
-                                                      {"input_fp16_nodes", input_fp16_nodes_vec[i]});
+      REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"input_fp16_nodes", input_fp16_nodes_vec[i].c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_fp16_nodes]'s opname[%s] does not exist in model",
              input_fp16_nodes_vec[i].c_str());
       return PARAM_INVALID;
@@ -174,8 +179,8 @@ static domi::Status CheckInputFp16Nodes(const ComputeGraphPtr &graph, const std:
     auto op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
     if (!OpTypeUtils::IsDataNode(op_desc->GetType())) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10017", {"parameter", "opname"},
-                                                      {"input_fp16_nodes", input_fp16_nodes_vec[i]});
+      REPORT_PREDEFINED_ERR_MSG("E10017", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"input_fp16_nodes", input_fp16_nodes_vec[i].c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_fp16_nodes]'s opname[%s] is not a input opname",
              input_fp16_nodes_vec[i].c_str());
       return PARAM_INVALID;
@@ -268,18 +273,20 @@ domi::Status StringToInt(std::string &str, int32_t &value) {
   try {
     if (!CheckDigitStr(str)) {
       GELOGE(PARAM_INVALID, "[Check][Param]Invalid of digit std::string: %s ", str.c_str());
-      ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                      {"--output_type", str, "is not positive integer"});
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                std::vector<const char *>({"--output_type", str.c_str(), "is not positive integer"}));
       return PARAM_INVALID;
     }
     value = stoi(str);
   } catch (std::invalid_argument &) {
     GELOGE(PARAM_INVALID, "[Check][Param]Invalid of digit std::string: %s, catch invalid_argument.", str.c_str());
-    ErrorManager::GetInstance().ATCReportErrMessage("E10014", {"parameter", "value"}, {"--output_type", str});
+    REPORT_PREDEFINED_ERR_MSG("E10014", std::vector<const char *>({"parameter", "value"}),
+                              std::vector<const char *>({"--output_type", str.c_str()}));
     return PARAM_INVALID;
   } catch (std::out_of_range &) {
     GELOGE(PARAM_INVALID, "[Check][Param]Invalid of digit std::string: %s, catch out_of_range.", str.c_str());
-    ErrorManager::GetInstance().ATCReportErrMessage("E10013", {"parameter", "value"}, {"--output_type", str});
+    REPORT_PREDEFINED_ERR_MSG("E10013", std::vector<const char *>({"parameter", "value"}),
+                              std::vector<const char *>({"--output_type", str.c_str()}));
     return PARAM_INVALID;
   }
   return SUCCESS;
@@ -295,8 +302,8 @@ domi::Status VerifyOutputTypeAndOutNodes(std::vector<std::string> &out_type_vec)
   }
   for (uint32_t i = 0; i < out_type_vec.size(); ++i) {
     if (out_nodes_info.find(out_type_vec[i]) == out_nodes_info.end()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                      {"--output_type", out_type_vec[i], kOutputTypeError});
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                std::vector<const char *>({"--output_type", out_type_vec[i].c_str(), kOutputTypeError}));
       GELOGE(FAILED, "[Check][Param]Invalid value for --output_type[%s], %s.",
              out_type_vec[i].c_str(), kOutputTypeError);
       return FAILED;
@@ -308,8 +315,8 @@ domi::Status VerifyOutputTypeAndOutNodes(std::vector<std::string> &out_type_vec)
 domi::Status CheckOutPutDataTypeSupport(const std::string &output_type) {
   std::map<std::string, ge::DataType>::const_iterator it = output_type_str_to_datatype.find(output_type);
   if (it == output_type_str_to_datatype.cend()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                    {"--output_type", output_type, kOutputTypeSupport});
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                              std::vector<const char *>({"--output_type", output_type.c_str(), kOutputTypeSupport}));
     GELOGE(PARAM_INVALID, "[Check][Param]Invalid value for --output_type[%s], %s.",
            output_type.c_str(), kOutputTypeSupport);
     return FAILED;
@@ -328,8 +335,8 @@ domi::Status ParseOutputType(const std::string &output_type, std::map<std::strin
   for (const std::string &node : nodes_v) {
     std::vector<std::string> node_index_type_v = StringUtils::Split(node, ':');
     if (node_index_type_v.size() != 3) {  // The size must be 3.
-      ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                      {"--output_type", node, kOutputTypeSample});
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                std::vector<const char *>({"--output_type", node.c_str(), kOutputTypeSample}));
       GELOGE(PARAM_INVALID, "[Parse][Param]Invalid value for --output_type[%s], %s.", node.c_str(), kOutputTypeSample);
       return FAILED;
     }
@@ -345,8 +352,8 @@ domi::Status ParseOutputType(const std::string &output_type, std::map<std::strin
     std::string dt_value = StringUtils::Trim(node_index_type_v[kDTValueIndex]);
     std::map<std::string, ge::DataType>::const_iterator it = output_type_str_to_datatype.find(dt_value);
     if (it == output_type_str_to_datatype.cend()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                      {"--output_type", dt_value, kOutputTypeSupport});
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                std::vector<const char *>({"--output_type", dt_value.c_str(), kOutputTypeSupport}));
       GELOGE(ge::PARAM_INVALID, "[Parse][Param]Invalid value for --output_type[%s], %s.",
              dt_value.c_str(), kOutputTypeSupport);
       return FAILED;
@@ -376,8 +383,8 @@ domi::Status CheckOutNode(ge::OpDescPtr op_desc, int32_t index) {
            op_desc->GetName().c_str(), index, out_size);
     std::string fail_reason = "output index:" + to_string(index) + " must be smaller than output size:" +
                               to_string(out_size) + " and can not be negative";
-    ErrorManager::GetInstance().ATCReportErrMessage("E10003", {"parameter", "value", "reason"},
-                                                    {"out_nodes", op_desc->GetName(), fail_reason});
+    REPORT_PREDEFINED_ERR_MSG("E10003", std::vector<const char *>({"parameter", "value", "reason"}),
+                              std::vector<const char *>({"out_nodes", op_desc->GetName().c_str(), fail_reason.c_str()}));
     return FAILED;
   }
   return SUCCESS;
@@ -390,8 +397,8 @@ domi::Status GetDefaultOutInfo(ge::ComputeGraphPtr &compute_graph,
       NodePtr out_node = compute_graph->FindNode(default_out_nodes[i].first);
       // onnx may be set isolated output tensor
       if (out_node == nullptr && domi::GetContext().type != domi::ONNX) {
-        ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
-                                                        {"out_nodes", default_out_nodes[i].first});
+        REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                  std::vector<const char *>({"out_nodes", default_out_nodes[i].first.c_str()}));
         GELOGE(FAILED, "[Check][Param]Can not find src node (%s) in graph.", default_out_nodes[i].first.c_str());
         return FAILED;
       }
@@ -433,8 +440,8 @@ domi::Status SetOutputNodeInfo(ge::Graph &graph, const std::string &output_type)
   for (uint32_t i = 0; i < user_out_nodes.size(); ++i) {
     ge::NodePtr out_node = compute_graph->FindNode(user_out_nodes[i].first);
     if (out_node == nullptr) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
-                                                      {"out_nodes", user_out_nodes[i].first});
+      REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                                std::vector<const char *>({"out_nodes", user_out_nodes[i].first.c_str()}));
       GELOGE(FAILED, "[Check][Param]Can not find src node (%s) in graph.", user_out_nodes[i].first.c_str());
       return FAILED;
     }
@@ -609,9 +616,10 @@ domi::Status ParseOutNodes(const std::string &out_nodes) {
             domi::GetContext().user_out_tensors.push_back(node);
             continue;
           }
-          ErrorManager::GetInstance().ATCReportErrMessage(
-              "E10001", {"parameter", "value", "reason"},
-              {"--out_nodes", node, "the correct format is \"node_name1:0;node_name1:1;node_name2:0\""});
+          REPORT_PREDEFINED_ERR_MSG(
+              "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+              std::vector<const char *>(
+                  {"--out_nodes", node.c_str(), "the correct format is \"node_name1:0;node_name1:1;node_name2:0\""}));
           GELOGE(PARAM_INVALID,
                  "[Parse][Param]The input format of --out_nodes is invalid, the correct format is "
                  "\"node_name1:0;node_name1:1;node_name2:0\", while the actual input is %s.",
@@ -624,8 +632,9 @@ domi::Status ParseOutNodes(const std::string &out_nodes) {
         }
         // stoi: The method may throw an exception: invalid_argument/out_of_range
         if (!CheckDigitStr(key_value_v[1])) {
-          ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                          {"--out_nodes", out_nodes, "index is not positive integer"});
+          REPORT_PREDEFINED_ERR_MSG(
+              "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+              std::vector<const char *>({"--out_nodes", out_nodes.c_str(), "index is not positive integer"}));
           GELOGE(PARAM_INVALID, "[Parse][Param]This str must be digit string, while the actual input is %s",
                  out_nodes.c_str());
           return PARAM_INVALID;
@@ -644,8 +653,9 @@ domi::Status ParseOutNodes(const std::string &out_nodes) {
         domi::GetContext().user_out_nodes.push_back(std::make_pair(key_value_v[0], index));
       }
       if (set_output_mode == kSetOutputModeMixed) {
-        ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"parameter", "value", "reason"},
-                                                        {"--out_nodes", out_nodes, "is not all index or top_name"});
+        REPORT_PREDEFINED_ERR_MSG(
+            "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+            std::vector<const char *>({"--out_nodes", out_nodes.c_str(), "is not all index or top_name"}));
         GELOGE(PARAM_INVALID, "[Parse][Param]This out_nodes str must be all index or tensor_name, "
                               "while the actual input is %s", out_nodes.c_str());
         return PARAM_INVALID;
@@ -653,11 +663,15 @@ domi::Status ParseOutNodes(const std::string &out_nodes) {
     }
   } catch (std::invalid_argument &) {
     GELOGE(PARAM_INVALID, "[Parse][Param]Invalid of out_nodes: %s ", out_nodes.c_str());
-    ErrorManager::GetInstance().ATCReportErrMessage("E10014", {"parameter", "value"}, {"--out_nodes", out_nodes});
+    REPORT_PREDEFINED_ERR_MSG(
+            "E10014", std::vector<const char *>({"parameter", "value"}),
+            std::vector<const char *>({"--out_nodes", out_nodes.c_str()}));
     return PARAM_INVALID;
   } catch (std::out_of_range &) {
     GELOGE(PARAM_INVALID, "[Parse][Param]Invalid of out_nodes: %s ", out_nodes.c_str());
-    ErrorManager::GetInstance().ATCReportErrMessage("E10013", {"parameter", "value"}, {"--out_nodes", out_nodes});
+    REPORT_PREDEFINED_ERR_MSG(
+            "E10013", std::vector<const char *>({"parameter", "value"}),
+            std::vector<const char *>({"--out_nodes", out_nodes.c_str()}));
     return PARAM_INVALID;
   }
   return SUCCESS;
@@ -682,16 +696,17 @@ static domi::Status CheckOpNameMap(const ComputeGraphPtr &graph, const std::stri
   }
   std::map<std::string, std::string> &propertiesMap = domi::GetContext().op_conf_map;
   if (propertiesMap.empty()) {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E10003", {"parameter", "value", "reason"}, {"op_name_map", op_conf, "the file content is empty"});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10003", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({"op_name_map", op_conf.c_str(), "the file content is empty"}));
     GELOGE(PARAM_INVALID, "[Check][Param]op_name_map file content is empty, please check file!");
     return PARAM_INVALID;
   }
   for (auto iter = propertiesMap.cbegin(); iter != propertiesMap.cend(); iter++) {
     GE_IF_BOOL_EXEC(graphNodeTypes.find(iter->second) == graphNodeTypes.end(),
-                    ErrorManager::GetInstance().ATCReportErrMessage(
-                        "E10003", {"parameter", "value", "reason"},
-                        {"op_name_map", op_conf, "type[" + iter->second + "] is not found in model"});
+                    REPORT_PREDEFINED_ERR_MSG(
+                        "E10003", std::vector<const char *>({"parameter", "value", "reason"}),
+                        std::vector<const char *>({"op_name_map", op_conf.c_str(), ("type[" + iter->second + "] is not found in model").c_str()}));
                     GELOGE(PARAM_INVALID, "[Find][NodeType]Invalid parameter for op_name_map.");
                     return PARAM_INVALID;);
   }
@@ -756,8 +771,9 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ParseGraph(ge::Graph &graph, const std::ma
     PropertiesManager::Instance().SetPropertyDelimiter(OP_CONF_DELIMITER);
     // Parsing the op_conf configuration item file
     GE_IF_BOOL_EXEC(!PropertiesManager::Instance().Init(op_conf),
-                    ErrorManager::GetInstance().ATCReportErrMessage("E10003", {"parameter", "value", "reason"},
-                                                                    {"op_name_map", op_conf, "file content error"});
+                    REPORT_PREDEFINED_ERR_MSG(
+                            "E10003", std::vector<const char *>({"parameter", "value", "reason"}),
+                            std::vector<const char *>({"op_name_map", op_conf, "file content error"}));
                     GELOGE(FAILED, "[Invoke][Init]op_name_map init failed!");
                     return FAILED);
     // Return map and put it into ATC global variable
@@ -1063,9 +1079,10 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ConvertFwkModelToJson(const domi::Framewor
     return model_parser->ToJson(model_file, json_file);
   }
 
-  ErrorManager::GetInstance().ATCReportErrMessage(
-      "E10001", {"parameter", "value", "reason"},
-      {"--framework", std::to_string(framework), "only support 0(Caffe) 3(TensorFlow) 5(Onnx) when model set 1"});
+  REPORT_PREDEFINED_ERR_MSG(
+      "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+      std::vector<const char *>({"--framework", std::to_string(framework).c_str(),
+                                 "only support 0(Caffe) 3(TensorFlow) 5(Onnx) when model set 1"}));
   GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--framework] is mandatory "
          "and it's value must be: 0(Caffe) 3(TensorFlow) or 5(Onnx).");
   return PARAM_INVALID;

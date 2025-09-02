@@ -9,6 +9,8 @@
 
 #include "common/helper/model_saver.h"
 
+#include "base/err_msg.h"
+
 #include <securec.h>
 #include <cstdlib>
 #include <fstream>
@@ -63,7 +65,8 @@ Status ModelSaver::SaveJsonToFile(const char_t *const file_path, const Json &mod
                                                   static_cast<uint32_t>(O_TRUNC)), open_mode);
   if ((fd == EN_ERROR) || (fd == EN_INVALID_PARAM)) {
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLength);
-    ErrorManager::GetInstance().ATCReportErrMessage("E19001", {"file", "errmsg"}, {file_path, err_msg});
+    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({file_path, err_msg}));
     GELOGE(FAILED, "[Open][File]Failed, file %s, errmsg %s", file_path, err_msg);
     return FAILED;
   }
@@ -73,8 +76,8 @@ Status ModelSaver::SaveJsonToFile(const char_t *const file_path, const Json &mod
   const mmSsize_t mmpa_ret = mmWrite(fd, const_cast<char_t *>(model_char), len);
   if ((mmpa_ret == EN_ERROR) || (mmpa_ret == EN_INVALID_PARAM)) {
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLength);
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E19004", {"file", "errmsg"}, {file_path, err_msg});
+    REPORT_PREDEFINED_ERR_MSG("E19004", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({file_path, err_msg}));
     // Need to both print the error info of mmWrite and mmClose, so return ret after mmClose
     GELOGE(FAILED, "[Write][Data]To file %s failed. errno %ld, errmsg %s",
            file_path, mmpa_ret, err_msg);
