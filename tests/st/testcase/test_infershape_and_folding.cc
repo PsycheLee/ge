@@ -777,7 +777,7 @@ TEST_F(InferAndFoldingTest, test_replace_empty_tensor_both_in_subgraph_and_rootg
 TEST_F(InferAndFoldingTest, test_switch_merge_remove_and_infershape) {
   // build graph
   Graph graph = BuildSwitchDeadEliminationGraph();
-  DUMP_GRAPH_WHEN("after_infershape");
+  DUMP_GRAPH_WHEN("AfterInfershape");
   // new session & add graph
   map<AscendString, AscendString> options;
   Session session(options);
@@ -790,7 +790,7 @@ TEST_F(InferAndFoldingTest, test_switch_merge_remove_and_infershape) {
   ret = session.BuildGraph(graph_id, inputs); // we only care about compile stage
   EXPECT_EQ(ret, SUCCESS);
 
-  CHECK_GRAPH(after_infershape) {
+  CHECK_GRAPH(AfterInfershape) {
     auto switch1 = graph->FindNode("switch1");
     EXPECT_EQ(switch1, nullptr);
     auto merge1 = graph->FindNode("merge1");
@@ -855,7 +855,7 @@ TEST_F(InferAndFoldingTest, test_split_shape_n) {
 TEST_F(InferAndFoldingTest, test_assign_infershape) {
   // build graph
   Graph graph = BuildAssignGraph();
-  DUMP_GRAPH_WHEN("after_infershape");
+  DUMP_GRAPH_WHEN("AfterInfershape");
   // new session & add graph
   map<AscendString, AscendString> options;
   options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
@@ -869,7 +869,7 @@ TEST_F(InferAndFoldingTest, test_assign_infershape) {
   ret = session.BuildGraph(graph_id, inputs); // we only care about compile stage
   EXPECT_EQ(ret, SUCCESS);
 
-  CHECK_GRAPH(after_infershape) {
+  CHECK_GRAPH(AfterInfershape) {
     auto assign = graph->FindNode("assign");
     EXPECT_NE(assign, nullptr);
     auto input0 = assign->GetOpDesc()->MutableInputDesc(0);
@@ -969,7 +969,7 @@ TEST_F(InferAndFoldingTest, test_update_output_from_subgraphs_get_unknown_rank) 
   const auto &sub_graph_1 = MakeSubGraph1("sub_graph_1/");
   AddPartitionedCall(root_graph, func_node_name, sub_graph_1);
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  DUMP_GRAPH_WHEN("after_infershape");
+  DUMP_GRAPH_WHEN("AfterInfershape");
 
   // new session & add graph
   map<std::string, std::string> options;
@@ -983,7 +983,7 @@ TEST_F(InferAndFoldingTest, test_update_output_from_subgraphs_get_unknown_rank) 
   ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
 
-  CHECK_GRAPH(after_infershape) {
+  CHECK_GRAPH(AfterInfershape) {
     auto sub = graph->GetSubgraph("sub_graph_1/");
     EXPECT_NE(sub, nullptr);
     auto case_node = sub->FindNode("Case_0_sub_graph_1//sub_graph_1/Relu");

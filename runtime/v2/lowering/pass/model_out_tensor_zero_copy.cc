@@ -17,6 +17,7 @@
 #include "graph/utils/execute_graph_utils.h"
 #include "graph/utils/fast_node_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
+#include "graph/utils/graph_dump_utils.h"
 #include "common/util/mem_utils.h"
 
 #include "utils/pruner.h"
@@ -284,6 +285,9 @@ ge::graphStatus ModelOutTensorZeroCopy::Run(ge::ExecuteGraph *const graph, bool 
         }
       }
     }
+  }
+  if (changed) {
+    ge::DumpGraph(graph, "AfterZeroCopy");
   }
   return ge::GRAPH_SUCCESS;
 }

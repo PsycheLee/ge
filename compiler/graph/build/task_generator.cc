@@ -977,9 +977,7 @@ Status TaskGenerator::GetTaskInfo(const ComputeGraphPtr &graph, uint64_t session
   GE_ASSERT_NOTNULL(graph);
   session_id_ = session_id;
   GELOGD("Begin to gen task info with graph:%s session_id:%lu", graph->GetName().c_str(), session_id);
-  GE_DUMP(graph, "GenerateTaskBefore");
   GE_RUN_PERF(TaskGenerator, GenerateTask, graph, model);
-  GE_DUMP(graph, "GenerateTaskAfter");
   return SUCCESS;
 }
 
