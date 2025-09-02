@@ -19,80 +19,138 @@
 
 namespace llm {
 namespace {
-constexpr uint64_t kDefaultMetaMemSize = 1024U * 1024U;
-constexpr uint64_t kTransferBufferSize = 2U * kDefaultMetaMemSize;
-constexpr uint64_t kMetaNum = 2U;
+constexpr uint64_t kDefaultMsgBufferSize = 128U * 1024U;
+// evaluate with the maximum block number set to 1k and the maximum tensor number set to 1k.
+constexpr uint64_t kDefaultReqBufferSize = 112U * 1024U;
+constexpr uint64_t kDefaultRespBufferSize = 16U * 1024U;
 constexpr uint32_t kFlagSize = 8U;
-constexpr size_t kAlignment = 4096U;
 constexpr size_t kMaxOpDescNum = 64U;
 constexpr size_t kMinRemoteMemSize = 3U;
 // hccl HcclCommInitClusterInfoMemConfig not support parallel call, so use mutex to protect it
 std::mutex g_mutex_;
 }  // namespace
 
-EntityMemInfo::EntityMemInfo(bool remote_cache_accessible)
+
+RegBufferPool::RegBufferPool(uint64_t capacity, bool is_host)
+    : capacity_(capacity), is_host_(is_host), buffer_(nullptr), handle_(nullptr) {}
+
+ge::Status RegBufferPool::Initialize() {
+  uint64_t buffer_size = kDefaultMsgBufferSize * capacity_;
+  if (is_host_) {
+    LLM_CHK_ACL_RET(aclrtMallocHost(&buffer_, buffer_size));
+  } else {
+    LLM_CHK_ACL_RET(aclrtMalloc(&buffer_, buffer_size, ACL_MEM_MALLOC_HUGE_FIRST));
+  }
+  GE_DISMISSABLE_GUARD(fail_guard, ([this]() {
+    if (is_host_) {
+      LLM_CHK_ACL(aclrtFreeHost(buffer_));
+    } else {
+      LLM_CHK_ACL(aclrtFree(buffer_));
+    }
+  }));
+  auto type = is_host_ ? HcclMemType::HCCL_MEM_TYPE_HOST : HcclMemType::HCCL_MEM_TYPE_DEVICE;
+  GE_CHK_STATUS_RET(GlobalMemManager::GetInstance().RegisterMem(buffer_, buffer_size, type, handle_),
+                    "Failed to register buffer pool addr.");
+  GE_DISMISS_GUARD(fail_guard);
+
+  for (uint64_t i = 0; i < capacity_; ++i) {
+    void *ptr = static_cast<uint8_t *>(buffer_) + i * kDefaultMsgBufferSize;
+    reg_buffers_[ptr] = false;
+  }
+  return ge::SUCCESS;
+}
+
+RegBufferPool::~RegBufferPool() {
+  // buffer freed after all mem deregistered
+  if (buffer_ != nullptr) {
+    if (is_host_) {
+      LLM_CHK_ACL(aclrtFreeHost(buffer_));
+    } else {
+      LLM_CHK_ACL(aclrtFree(buffer_));
+    }
+    buffer_ = nullptr;
+  }
+}
+
+void RegBufferPool::Finalize() {
+  if (handle_ != nullptr) {
+    GlobalMemManager::GetInstance().UnregisterMem(handle_);
+    handle_ = nullptr;
+  }
+}
+
+ge::Status RegBufferPool::Alloc(void *&buffer) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  ge::Status ret = ge::FAILED;
+  for (auto &it : reg_buffers_) {
+    if (it.second == false) {
+      buffer = it.first;
+      it.second = true;
+      ret = ge::SUCCESS;
+      break;
+    }
+  }
+  return ret;
+}
+
+void RegBufferPool::Free(void *buffer) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = reg_buffers_.find(buffer);
+  if (it != reg_buffers_.end()) {
+    it->second = false;
+  }
+}
+
+EntityMemInfo::EntityMemInfo(bool remote_cache_accessible, 
+                             RegBufferPool *host_reg_pool,
+                             RegBufferPool *device_reg_pool)
     : remote_cache_accessible_(remote_cache_accessible),
+      msg_buffer_(nullptr),
       req_(nullptr),
-      req_handle_(nullptr),
       transfer_buffer_(nullptr),
-      transfer_buffer_handle_(nullptr),
       host_transfer_buffer_(nullptr),
       resp_(nullptr),
-      resp_handle_(nullptr),
-      msg_size_(0UL),
-      buffer_size_(0UL) {};
+      host_transfer_req_(nullptr),
+      host_transfer_resp_(nullptr),
+      transfer_req_(nullptr),
+      transfer_resp_(nullptr),
+      host_reg_pool_(host_reg_pool),
+      device_reg_pool_(device_reg_pool) {};
 
 ge::Status EntityMemInfo::Initialize() {
-  msg_size_ = kMetaNum * kDefaultMetaMemSize;
-  buffer_size_ = kTransferBufferSize;
-  LLM_CHK_ACL_RET(aclrtMallocHost(&req_, msg_size_));
-  LLM_CHK_ACL_RET(aclrtMallocHost(&resp_, msg_size_));
-  if (!remote_cache_accessible_) {
-    LLM_CHK_ACL_RET(aclrtMalloc(&transfer_buffer_, buffer_size_, ACL_MEM_MALLOC_HUGE_FIRST));
-    LLM_CHK_ACL_RET(aclrtMallocHost(&host_transfer_buffer_, buffer_size_));
-    GE_CHK_STATUS_RET(CommMemManager::RegisterMem(req_, msg_size_, HcclMemType::HCCL_MEM_TYPE_HOST,
-                                                  req_handle_),
-                      "Failed to register req addr");
-    GE_CHK_STATUS_RET(CommMemManager::RegisterMem(resp_, msg_size_, HcclMemType::HCCL_MEM_TYPE_HOST,
-                                                  resp_handle_),
-                      "Failed to register req addr");
-    GE_CHK_STATUS_RET(CommMemManager::RegisterMem(transfer_buffer_, buffer_size_,
-                                                  HcclMemType::HCCL_MEM_TYPE_DEVICE,
-                                                  transfer_buffer_handle_),
-                      "Failed to register transfer_buffer addr");
+  if (remote_cache_accessible_) {
+    LLM_CHK_ACL_RET(aclrtMallocHost(&msg_buffer_, kDefaultMsgBufferSize));
+  } else {
+    GE_CHECK_NOTNULL(host_reg_pool_);
+    GE_CHECK_NOTNULL(device_reg_pool_);
+    LLM_CHK_ACL_RET(aclrtMallocHost(&host_transfer_buffer_, kDefaultMsgBufferSize));
+    host_transfer_req_ = host_transfer_buffer_;
+    host_transfer_resp_ = reinterpret_cast<uint8_t *>(host_transfer_buffer_) + kDefaultReqBufferSize;
+    GE_CHK_STATUS_RET(host_reg_pool_->Alloc(msg_buffer_), "Failed to alloc host reg buffer");
+    GE_CHK_STATUS_RET(device_reg_pool_->Alloc(transfer_buffer_), "Failed to alloc dev reg buffer");
+    transfer_req_ = transfer_buffer_;
+    transfer_resp_ = reinterpret_cast<uint8_t *>(transfer_buffer_) + kDefaultReqBufferSize;
   }
+  req_ = msg_buffer_;
+  resp_ = reinterpret_cast<uint8_t *>(msg_buffer_) + kDefaultReqBufferSize;
   GELOGI("Mem info init success, remote_cache_accessible:%d", static_cast<int32_t>(remote_cache_accessible_));
   return ge::SUCCESS;
 }
 
 EntityMemInfo::~EntityMemInfo() {
-  if (!remote_cache_accessible_) {
-    (void) CommMemManager::UnregisterMem(req_handle_);
-    (void) CommMemManager::UnregisterMem(resp_handle_);
-    (void) CommMemManager::UnregisterMem(transfer_buffer_handle_);
-  }
-  if (req_ != nullptr) {
-    LLM_CHK_ACL(aclrtFreeHost(req_));
-  }
-  if (resp_ != nullptr) {
-    LLM_CHK_ACL(aclrtFreeHost(resp_));
-  }
   if (host_transfer_buffer_ != nullptr) {
     LLM_CHK_ACL(aclrtFreeHost(host_transfer_buffer_));
+    host_transfer_buffer_ = nullptr;
   }
-  if (transfer_buffer_ != nullptr) {
-    LLM_CHK_ACL(aclrtFree(transfer_buffer_));
+  if (remote_cache_accessible_) {
+    if (msg_buffer_ != nullptr) {
+      LLM_CHK_ACL(aclrtFreeHost(msg_buffer_));
+    }
+    msg_buffer_ = nullptr;
+  } else {
+    host_reg_pool_->Free(msg_buffer_);
+    device_reg_pool_->Free(transfer_buffer_);
   }
-}
-
-std::vector<void *> EntityMemInfo::GetAllRegisterMemHandles() const {
-  std::vector<void *> handles;
-  if (!remote_cache_accessible_) {
-    handles.emplace_back(req_handle_);
-    handles.emplace_back(resp_handle_);
-    handles.emplace_back(transfer_buffer_handle_);
-  }
-  return handles;
 }
 
 EntityCommInfo::EntityCommInfo(const CommParams &params)
@@ -305,15 +363,15 @@ ge::Status CommEntity::SetInfo() {
   info_.local_resp_ptr = static_cast<uint8_t *>(mem_info_ptr_->resp_) + kFlagSize;
 
   // send host area
-  info_.send_buffer_req_flag_ptr = static_cast<uint8_t *>(mem_info_ptr_->host_transfer_buffer_);
+  info_.send_buffer_req_flag_ptr = static_cast<uint8_t *>(mem_info_ptr_->host_transfer_req_);
   info_.send_buffer_req_ptr = info_.send_buffer_req_flag_ptr + kFlagSize;
-  info_.send_buffer_resp_flag_ptr = static_cast<uint8_t *>(mem_info_ptr_->host_transfer_buffer_) + kDefaultMetaMemSize;
+  info_.send_buffer_resp_flag_ptr = static_cast<uint8_t *>(mem_info_ptr_->host_transfer_resp_);
   info_.send_buffer_resp_ptr = info_.send_buffer_resp_flag_ptr + kFlagSize;
 
   // send device area
-  info_.send_dev_buffer_req_flag_ptr = static_cast<uint8_t *>(mem_info_ptr_->transfer_buffer_);
+  info_.send_dev_buffer_req_flag_ptr = static_cast<uint8_t *>(mem_info_ptr_->transfer_req_);
   info_.send_dev_buffer_req_ptr = info_.send_dev_buffer_req_flag_ptr + kFlagSize;
-  info_.send_dev_buffer_resp_flag_ptr = static_cast<uint8_t *>(mem_info_ptr_->transfer_buffer_) + kDefaultMetaMemSize;
+  info_.send_dev_buffer_resp_flag_ptr = static_cast<uint8_t *>(mem_info_ptr_->transfer_resp_);
   info_.send_dev_buffer_resp_ptr = info_.send_dev_buffer_resp_flag_ptr + kFlagSize;
 
   if (!remote_cache_accessible) {  // not remote_cache_accessible mode
@@ -328,15 +386,14 @@ ge::Status CommEntity::SetRemoteAddresses() {
   constexpr size_t kIndexRemoteResp = 2U;
   GE_CHK_BOOL_RET_STATUS(remote_mems_.size() >= kMinRemoteMemSize, ge::LLM_LINK_FAILED,
                          "remote mem num:%zu, expected min:%zu.", remote_mems_.size(), kMinRemoteMemSize);
-  const auto expected_size = 2 * kDefaultMetaMemSize;
   GE_CHK_BOOL_RET_STATUS(
       (remote_mems_[kIndexRemoteReq].type == HcclMemType::HCCL_MEM_TYPE_HOST) &&
-          (remote_mems_[kIndexRemoteReq].size == expected_size),
+          (remote_mems_[kIndexRemoteReq].size == kDefaultReqBufferSize),
       ge::LLM_LINK_FAILED, "Remote mem type:%d, size:%llu is not valid.",
       remote_mems_[kIndexRemoteReq].type, remote_mems_[kIndexRemoteReq].size);
   GE_CHK_BOOL_RET_STATUS(
       (remote_mems_[kIndexRemoteResp].type == HcclMemType::HCCL_MEM_TYPE_HOST) &&
-          (remote_mems_[kIndexRemoteResp].size == expected_size),
+          (remote_mems_[kIndexRemoteResp].size == kDefaultRespBufferSize),
       ge::LLM_LINK_FAILED, "Remote mem type:%d, size:%llu is not valid.",
       remote_mems_[kIndexRemoteResp].type, remote_mems_[kIndexRemoteResp].size);
 
@@ -527,11 +584,11 @@ ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, acl
   auto *local_sync_flag_ptr = PtrToPtr<void, int8_t>(info_.send_buffer_req_flag_ptr);
   *local_sync_flag_ptr = 1;
   LLM_CHK_ACL_RET(aclrtMemcpyAsync(info_.send_dev_buffer_req_flag_ptr,
-                              kDefaultMetaMemSize,
-                              info_.send_buffer_req_flag_ptr,
-                              kFlagSize + req_size,
-                              ACL_MEMCPY_HOST_TO_DEVICE,
-                              stream));
+                                   kDefaultReqBufferSize,
+                                   info_.send_buffer_req_flag_ptr,
+                                   kFlagSize + req_size,
+                                   ACL_MEMCPY_HOST_TO_DEVICE,
+                                   stream));
   std::vector<HcclOneSideOpDesc> request_desc{
       HcclOneSideOpDesc{info_.send_dev_buffer_req_ptr, info_.remote_req_ptr, req_size, HCCL_DATA_TYPE_UINT8}};
   GE_CHK_STATUS_RET(BatchPutAsync(request_desc, stream), "put request to remote_cluster[%lu] failed", cluster_id_);
@@ -557,11 +614,11 @@ ge::Status CommEntity::SendResponse(const FillResponseFunc &fill_response_func) 
   auto *local_sync_flag_ptr = PtrToPtr<void, int8_t>(info_.send_buffer_resp_flag_ptr);
   *local_sync_flag_ptr = 1;
   LLM_CHK_ACL_RET(aclrtMemcpyAsync(info_.send_dev_buffer_resp_flag_ptr,
-                              kDefaultMetaMemSize,
-                              info_.send_buffer_resp_flag_ptr,
-                              kFlagSize + resp_size,
-                              ACL_MEMCPY_HOST_TO_DEVICE,
-                              stream_));
+                                   kDefaultRespBufferSize,
+                                   info_.send_buffer_resp_flag_ptr,
+                                   kFlagSize + resp_size,
+                                   ACL_MEMCPY_HOST_TO_DEVICE,
+                                   stream_));
   std::vector<HcclOneSideOpDesc> response_desc{
       HcclOneSideOpDesc{info_.send_dev_buffer_resp_ptr, info_.remote_resp_ptr, resp_size, HCCL_DATA_TYPE_UINT8}};
   GE_CHK_STATUS_RET(BatchPutAsync(response_desc), "put response to remote_cluster[%lu] failed", cluster_id_);

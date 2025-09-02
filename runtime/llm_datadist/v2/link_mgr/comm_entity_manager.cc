@@ -199,6 +199,8 @@ ge::Status CommEntityManager::Initialize(bool start_service) {
   GE_CHECK_NOTNULL(comm_mem_manager_);
   GE_CHK_STATUS_RET(comm_mem_manager_->RegisterCommMemAddr(host_buffer_->MutableGet(),
                                                            kHostBufferSize, HCCL_MEM_TYPE_HOST));
+  GE_CHK_STATUS_RET(host_reg_pool_.Initialize(), "Failed to init host reg buffer pool");
+  GE_CHK_STATUS_RET(device_reg_pool_.Initialize(), "Failed to init device reg buffer pool");
   return ge::SUCCESS;
 }
 
@@ -214,6 +216,8 @@ void CommEntityManager::Finalize() {
   }
   entity_map_.clear();
   cluster_id_to_entity_id_.clear();
+  host_reg_pool_.Finalize();
+  device_reg_pool_.Finalize();
 }
 
 void CommEntityManager::Dump() {
@@ -250,5 +254,13 @@ ge::Status CommEntityManager::RemapRegisteredMemory(const std::vector<LLMMemInfo
   const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
   GELOGI("RemapRegisteredMemory success, mem info size = %zu, cost = %ld us.", mem_infos.size(), cost);
   return ge::SUCCESS;
+}
+
+RegBufferPool *CommEntityManager::GetHostRegPool() {
+  return &host_reg_pool_;
+}
+
+RegBufferPool *CommEntityManager::GetDeviceRegPool() {
+  return &device_reg_pool_;
 }
 }  // namespace llm

@@ -20,6 +20,7 @@
 
 namespace llm {
 using EntityPtr = std::shared_ptr<CommEntity>;
+constexpr uint64_t kMaxEntitySize = 512U;
 
 struct CommEntityParams {
   uint64_t comm_id;
@@ -48,6 +49,8 @@ class CommEntityManager {
   void SetCommMemManager(CommMemManager *comm_mem_manager_);
   size_t GetEntitySize();
   ge::Status RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos);
+  RegBufferPool *GetHostRegPool();
+  RegBufferPool *GetDeviceRegPool();
 
  private:
   void HandleCacheRequest();
@@ -65,6 +68,8 @@ class CommEntityManager {
   std::unordered_map<uint64_t, EntityPtr> entity_map_{};
   std::map<uint64_t, uint64_t> cluster_id_to_entity_id_{};
   bool start_service_{false};
+  RegBufferPool host_reg_pool_{kMaxEntitySize, true};
+  RegBufferPool device_reg_pool_{kMaxEntitySize, false};
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_ENTITY_MANAGER_H_
