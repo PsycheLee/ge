@@ -78,17 +78,17 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   GE_ASSERT_NOTNULL(graph_attr2);
   if (attr1->HasFuseType(loop::FuseType::kConcat) && graph_attr1->axis.size() < graph_attr2->axis.size()) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 sched axis size(%zu) less than node2 "
-        "sched axis size(%zu)]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
-        node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatNodeSchedAxisSizeNotEqual),
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In concat fusion occasion, node1 sched axis "
+        "size(%zu) less than node2 sched axis size(%zu)]", node1->GetNamePtr(), node1->GetType().c_str(), 
+        node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatNodeSchedAxisSizeNotEqual),
         graph_attr1->axis.size(), graph_attr2->axis.size());
     return false;
   }
   if (attr2->HasFuseType(loop::FuseType::kConcat) && graph_attr2->axis.size() < graph_attr1->axis.size()) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 sched axis size(%zu) more than node2 "
-        "sched axis size(%zu)]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
-        node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatNodeSchedAxisSizeNotEqual),
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In concat fusion occasion, node1 sched axis "
+        "size(%zu) more than node2 sched axis size(%zu)]", node1->GetNamePtr(), node1->GetType().c_str(), 
+        node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatNodeSchedAxisSizeNotEqual),
         graph_attr1->axis.size(), graph_attr2->axis.size());
     return false;
   }

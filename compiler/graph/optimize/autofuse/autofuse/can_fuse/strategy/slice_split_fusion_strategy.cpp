@@ -28,9 +28,9 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
                  node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
         } else {
           GELOGI(
-              "node1 %s(%s), node2 %s(%s), can not fuse, the reason is [%s][node1 and node2 is horizontal,but has no "
-              "vertical link]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
-              node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kSliceHasOnlyHorizontalLink));
+              "node1 %s(%s), node2 %s(%s), can not fuse, the reason is [%s][In slice/split fusion occasion, node1 and "
+              "node2 is horizontal, but has no vertical link]", node1->GetNamePtr(), node1->GetType().c_str(),
+              node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kSliceHasOnlyHorizontalLink));
           return false;
         }
   } 

@@ -979,27 +979,27 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   }
 
   if (BackendUtils::GetNodeFusedGraph(node1, graph1) != SUCCESS) {
-    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1(%s) get subgraph failed]",
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1(%s) can't get subgraph]",
            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
            ge::NotFuseReasonCode(ge::NotFuseReason::kGetSubgraphFailed), node1->GetNamePtr());
     return false;
   }
   if (BackendUtils::GetNodeFusedGraph(node2, graph2) != SUCCESS) {
-    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node2(%s) get subgraph failed]",
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node2(%s) can't get subgraph]",
            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
            ge::NotFuseReasonCode(ge::NotFuseReason::kGetSubgraphFailed), node2->GetNamePtr());
     return false;
   }
   if (BackendUtils::UpdateSubgraphOutputAttr(graph1, node1) != SUCCESS) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1(%s) create subgraph output attr failed]",
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1(%s) can't update subgraph output attr]",
         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
         ge::NotFuseReasonCode(ge::NotFuseReason::kUpdateSubgraphOutputAttrFailed), node1->GetNamePtr());
     return false;
   }
   if (BackendUtils::UpdateSubgraphOutputAttr(graph2, node2) != SUCCESS) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node2(%s) create subgraph output attr failed]",
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node2(%s) can't update subgraph output attr]",
         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
         ge::NotFuseReasonCode(ge::NotFuseReason::kUpdateSubgraphOutputAttrFailed), node2->GetNamePtr());
     return false;
@@ -1034,9 +1034,9 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   if (!BackendUtils::CheckSameSchedAxis(node1, node2, graph_axis_map.GetNode1AxisMap(),
                                         graph_axis_map.GetNode2AxisMap(), node_fuse_info)) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2's schedule axis not equal]",
-        node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-        ge::NotFuseReasonCode(ge::NotFuseReason::kConcatNodeSchedAxisNotEqual));
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In concat fusion occasion, node1 and node2's "
+        "schedule axis not equal]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), 
+        node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kConcatNodeSchedAxisNotEqual));
     return false;
   }
 
@@ -1054,7 +1054,7 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   optimize::autoschedule::AxisGroup axes_group1;
   if (BackendUtils::GetAscGraphAxisGroup(node1, axes_group1, graph_axis_map.GetNode1AxisMap()) != SUCCESS) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1(%s) get ascgraph axis group failed]",
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1(%s) can't get ascgraph axis group]",
         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
         ge::NotFuseReasonCode(ge::NotFuseReason::kGetAscgraphAxisGroupFailed), node1->GetNamePtr());
     return false;
@@ -1062,7 +1062,7 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   optimize::autoschedule::AxisGroup axes_group2;
   if (BackendUtils::GetAscGraphAxisGroup(node2, axes_group2, graph_axis_map.GetNode2AxisMap()) != SUCCESS) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node2(%s) get ascgraph axis group failed]",
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node2(%s) can't get ascgraph axis group]",
         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
         ge::NotFuseReasonCode(ge::NotFuseReason::kGetAscgraphAxisGroupFailed), node2->GetNamePtr());
     return false;
@@ -1070,7 +1070,7 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   optimize::autoschedule::AxisGroup merged_axes_group;
   if (!BackendUtils::IsCanMergeAxisGroup(axes_group1, axes_group2, merged_axes_group)) {
     GELOGI(
-        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 axis group merge failed]",
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 can't merge axis group]",
         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
         ge::NotFuseReasonCode(ge::NotFuseReason::kMergeAxisGroupFailed));
     return false;

@@ -65,16 +65,16 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
       // node2暂不支持broadcast
       if (graph_attr1->axis.size() != graph_attr2->axis.size()) {
         GELOGI(
-            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 axis size(%d) not equal to node2 "
-            "axis size(%d)]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
-            node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNodeAxisSizeNotEqual),
+            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In gather fusion occasion, node1 axis "
+            "size(%d) not equal to node2 axis size(%d)]", node1->GetNamePtr(), node1->GetType().c_str(), 
+            node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNodeAxisSizeNotEqual),
             graph_attr1->axis.size(), graph_attr2->axis.size());
         return false;
       } else if (!BackendUtils::IsNodeAllInputsAreSimplestLoad(node2)) {
         GELOGI(
-            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 is Gather, node2 is Pointwise and "
-            "node2 input has view op]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
-            node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNextNodeIsPointWiseAndInputHasViewOp));
+            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][In gather fusion occasion, node1 is "
+            "Gather, node2 is Pointwise and node2 input has view op]", node1->GetNamePtr(), node1->GetType().c_str(), 
+            node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kGatherNextNodeIsPointWiseAndInputHasViewOp));
         return false;
       }
       return true;
