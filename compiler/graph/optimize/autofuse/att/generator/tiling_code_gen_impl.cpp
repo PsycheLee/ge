@@ -14,27 +14,26 @@
  * limitations under the License.
  */
 
- #include "tiling_code_gen_impl.h"
- #include <fstream>
- #include <set>
- #include <queue>
+#include "tiling_code_gen_impl.h"
+#include <fstream>
+#include <set>
+#include <queue>
 #include <utility>
- #include "args_manager.h"
- #include "common/checker.h"
- #include "util/duration.h"
- #include "mmpa/mmpa_api.h"
- #include "base_types_printer.h"
- #include "base/att_const_values.h"
- #include "generator_utils/tilingdata_gen_utils.h"
- #include "tiling_data_gen/tiling_data_generator.h"
- #include "tiling_option_generator/tiling_option_code_generator.h"
- #include "autofuse_config/auto_fuse_config.h"
- #include "symbolizer/symbolic_utils.h"
- #include "ascir_ops.h"
- #include "ascir_ops_utils.h"
- 
+#include "args_manager.h"
+#include "common/checker.h"
+#include "util/duration.h"
+#include "mmpa/mmpa_api.h"
+#include "base_types_printer.h"
+#include "base/att_const_values.h"
+#include "generator_utils/tilingdata_gen_utils.h"
+#include "tiling_data_gen/tiling_data_generator.h"
+#include "tiling_option_generator/tiling_option_code_generator.h"
+#include "autofuse_config/auto_fuse_config.h"
+#include "symbolizer/symbolic_utils.h"
+#include "ascir_ops.h"
+#include "ascir_ops_utils.h"
 
- namespace att {
+namespace att {
  namespace {
  constexpr size_t kLogLength = 200;
  constexpr uint32_t kMaxDepth = 20U;
@@ -1476,17 +1475,31 @@ static TilingOption tiling_option_default{};
    int idx = 0;
    tiling_func_.AddLine("TilingCaseImplPtr GetTilingImplPtr(uint32_t tilingCaseId, uint32_t corenum) {");
    tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr = nullptr;");
+   // group_ident->case_id->sub_case_tags
+   std::map<std::string, std::map<uint32_t, std::vector<std::string>>> tiling_case_id_map;
    for (const auto &model_info : tiling_model_info_) {
-     if (!model_info.sub_case_tag.empty()) {
+     tiling_case_id_map[model_info.schedule_group_ident.GetItemPrefix()][model_info.tiling_case_id].push_back(
+         model_info.sub_case_tag);
+   }
+   for (const auto &model_info : tiling_model_info_) {
+     const auto case_tags =
+         tiling_case_id_map[model_info.schedule_group_ident.GetItemPrefix()][model_info.tiling_case_id];
+     const auto force_sub_tag = config_.force_tiling_case.GetTag(model_info.schedule_group_ident.group_id);
+     const bool is_exist_tag = std::find(case_tags.cbegin(), case_tags.cend(), force_sub_tag) != case_tags.cend();
+     // 若对应tiling case中存在force_sub_tag，并且对应case不是该tag的话，则continue
+     // 若不存在该force_case_tag，则继续生成该case
+     if (is_exist_tag && (model_info.sub_case_tag != force_sub_tag)) {
        continue;
      }
      std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
-     if (idx++ == 0) {
+     if (idx == 0) {
        tiling_func_.AddLine("  if (tilingCaseId == " + tiling_id_str + "u) {");
      } else {
        tiling_func_.AddLine("  } else if (tilingCaseId == " + tiling_id_str + "u) {");
      }
-     tiling_func_.AddLine("    tilingCaseImplPtr = std::make_shared<TilingCase" + model_info.sub_case_tag + tiling_id_str + "Impl>(corenum);");
+     idx++;
+     tiling_func_.AddLine("    tilingCaseImplPtr = std::make_shared<TilingCase" + model_info.sub_case_tag +
+                          tiling_id_str + "Impl>(corenum);");
    }
    tiling_func_.AddLine("  }");
    tiling_func_.AddLine("  return tilingCaseImplPtr;");
@@ -2556,24 +2569,25 @@ ge::Status TilingCodeGenImpl::GenPGOEvaluatePerf(const std::string& tiling_id_st
    tiling_func_.AddLine("");
    return ge::SUCCESS;
 }
- ge::Status TilingCodeGenImpl::validateSingleResultAndGroup(){
-   tiling_func_.AddLine("  if (!ret) {");
-   for (const auto &model_info : tiling_model_info_) {
-     ArgsManager args_manager(model_info);
-     GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-     int32_t log_level = is_uniq_group_ ? DLOG_ERROR : DLOG_INFO;
-     tiling_func_.AddLine(
-         GenInputParamsPrint(args_manager, model_info.schedule_group_ident.GetGroupPrefix(), log_level));
-   }
-   GE_ASSERT_SUCCESS(GenOpLog("    ", "Failed to execute tiling func."));
-   tiling_func_.AddLine("  }");
-   tiling_func_.AddLine("  return ret;");
-   tiling_func_.AddLine("}");
-   tiling_func_.AddLine("");
-   return ge::SUCCESS;
- }
 
- ge::Status TilingCodeGenImpl::GenGetTilingKey() {
+ge::Status TilingCodeGenImpl::ValidateSingleResultAndGroup() {
+  tiling_func_.AddLine("  if (!ret) {");
+  for (const auto &model_info : tiling_model_info_) {
+    ArgsManager args_manager(model_info);
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+    int32_t log_level = is_uniq_group_ ? DLOG_ERROR : DLOG_INFO;
+    tiling_func_.AddLine(
+        GenInputParamsPrint(args_manager, model_info.schedule_group_ident.GetGroupPrefix(), log_level));
+  }
+  GE_ASSERT_SUCCESS(GenOpLog("    ", "Failed to execute tiling func."));
+  tiling_func_.AddLine("  }");
+  tiling_func_.AddLine("  return ret;");
+  tiling_func_.AddLine("}");
+  tiling_func_.AddLine("");
+  return ge::SUCCESS;
+}
+
+ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    if (with_reuse_info_) {
      GE_ASSERT_SUCCESS(GenGetTilingDataFromCopy(), "Gen GetTilingDataFromCopy failed.");
      GE_ASSERT_SUCCESS(GenFindCacheAndSaveCache(), "Gen FindCacheAndSaveCache failed.");
@@ -2591,7 +2605,7 @@ ge::Status TilingCodeGenImpl::GenPGOEvaluatePerf(const std::string& tiling_id_st
    auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
    tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + core_num + "();");
    GE_ASSERT_SUCCESS(GenGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
-   GE_ASSERT_SUCCESS(validateSingleResultAndGroup(), "Gen validateSingleResultAndGroup failed.");
+   GE_ASSERT_SUCCESS(ValidateSingleResultAndGroup(), "Gen ValidateSingleResultAndGroup failed.");
    return ge::SUCCESS;
  }
 
@@ -2612,7 +2626,7 @@ ge::Status TilingCodeGenImpl::GenPGOEvaluatePerf(const std::string& tiling_id_st
    auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
    tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + core_num + "();");
    GE_ASSERT_SUCCESS(GenPGOGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
-   GE_ASSERT_SUCCESS(validateSingleResultAndGroup(), "Gen validateSingleResultAndGroup failed.");
+   GE_ASSERT_SUCCESS(ValidateSingleResultAndGroup(), "Gen ValidateSingleResultAndGroup failed.");
    return ge::SUCCESS;
  }
 
@@ -2680,8 +2694,9 @@ ge::Status TilingCodeGenImpl::GenPGOEvaluatePerf(const std::string& tiling_id_st
    ge::CodePrinter dumper;
    std::set<std::string> fixed_var_name;
    std::set<size_t> tiling_keys;
+   std::set<uint32_t> case_id_set;
    for (const auto &model_info : tiling_model_info_) {
-     if (!model_info.sub_case_tag.empty()) {
+     if (!case_id_set.insert(model_info.tiling_case_id).second) {
        continue;
      }
      tiling_keys.insert(model_info.schedule_group_ident.asc_graph_id);
@@ -3528,7 +3543,7 @@ ge::Status TilingCodeGenImpl::GenPGOEvaluatePerf(const std::string& tiling_id_st
        "  ", "[PROF]Start GetTiling.",
        "[PROF]Start tiling for sched group " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + "."));
    const ge::char_t *cache_used = with_reuse_info_ ? (", cache") : "";
-   int32_t force_case_id = config_.force_tiling_case.GetCase(tiling_model_info_[0].schedule_group_ident.group_id);
+   int32_t force_case_id = config_.force_tiling_case.GetCase(tiling_model_info_[0].schedule_group_ident.group_id).first;
    std::string tiling_case = (force_case_id < 0) ? "tiling_option_used->tiling_case_id" : std::to_string(force_case_id);
    tiling_func_.AddLine("  if (!GetTilingKey(tiling_data, " + tiling_case + cache_used + ")) {");
    GE_ASSERT_SUCCESS(GenOpLog("    ", "GetTiling Failed."));

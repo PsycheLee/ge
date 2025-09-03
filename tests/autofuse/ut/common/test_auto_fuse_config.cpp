@@ -90,10 +90,11 @@ TEST_F(AutoFuseConfigTest, SetCorenumThresholdInvalidDefault) {
 
 TEST_F(AutoFuseConfigTest, ParseForceTilingCase) {
   std::vector<std::string> test_cases = {
-      "g0_0,g1_0,g2_1",  // 有效分组格式 -> Group: {0:0, 1:0, 2:1}
-      "2",                // 有效单一格式 -> Single: 2
+      "g0_0_R,g1_0_R,g2_1",  // 有效分组格式 -> Group: {0:0, 1:0, 2:1}
+      "2_R",                // 有效单一格式 -> Single: 2
       "g0_0",             // 单组有效格式 -> Group: {0:0}
-      "g10_25,g3_0",      // 多位数有效 -> Group: {10:25, 3:0}
+      "g10_25_R,g3_0",      // 多位数有效 -> Group: {10:25, 3:0}
+      "2",                    // 有效单一格式，无sub_tag
       "",                 // 空字符串 -> -1 (错误)
       "g0",               // 缺少下划线和case -> -1 (错误)
       "g_1",              // 缺少组号 -> -1 (错误)
@@ -105,17 +106,18 @@ TEST_F(AutoFuseConfigTest, ParseForceTilingCase) {
       "2a"               // 含非数字字符 -> -1 (错误)
   };
   std::vector<std::pair<bool, ge::ForceTilingCaseResult>> expect_results = {
-    {true, {false, -1, {{0, 0}, {1, 0}, {2, 1}}}},
-    {true, {true, 2}},
-    {true, {false, -1, {{0, 0}}}},
-    {true, {false, -1, {{10, 25}, {3, 0}}}},
+    {true, {false, -1, "", {{0, {0, "R"}}, {1, {0, "R"}}, {2, {1, ""}}}}},
+    {true, {true, 2, "R"}},
+    {true, {false, -1, "", {{0, {0, ""}}}}},
+    {true, {false, -1, "", {{10, {25, "R"}}, {3, {0, ""}}}}},
+    {true, {true, 2, ""}},
     {false, {}},
     {false, {}},
     {false, {}},
     {false, {}},
     {false, {}},
     {false, {}},
-    {false, {}},
+    {false, {true, 0, ""}},
     {false, {}},
     {false, {}},
   };
@@ -123,18 +125,27 @@ TEST_F(AutoFuseConfigTest, ParseForceTilingCase) {
   for (int32_t id = 0; id < static_cast<int32_t>(test_cases.size()); id++) {
     ge::ForceTilingCaseResult result;
     auto ret = ge::AttStrategyConfigUtils::ParseForceTilingCase(test_cases[id], result);
-    EXPECT_EQ(ret == ge::SUCCESS, expect_results[id].first);
+    EXPECT_EQ(ret == ge::SUCCESS, expect_results[id].first) << "id: " << id;
     if (ret == ge::SUCCESS) {
-      EXPECT_EQ(result.Debug(), expect_results[id].second.Debug());
+      EXPECT_EQ(result.Debug(), expect_results[id].second.Debug()) << "id: " << id;
+    } else {
+      EXPECT_EQ(result.Debug(), expect_results[id].second.Debug()) << "id: " << id;
+    }
+    if (id == 0) {
+      EXPECT_EQ(result.GetTag(0), "R");
+      EXPECT_EQ(result.GetTag(1), "R");
+      EXPECT_EQ(result.GetTag(2), "");
+      EXPECT_EQ(result.GetTag(3), "");
+      EXPECT_EQ(result.GetCase(3).first, -1);
     }
   }
 }
 
 TEST_F(AutoFuseConfigTest, ClearForceTilingCase) {
   std::vector<ge::ForceTilingCaseResult> test_cases = {
-      {false, -1, {{0, 0}, {1, 0}, {2, 1}}},
+      {false, -1, "", {{0, {0, "R"}}, {1, {0, "R"}}, {2, {1, ""}}}},
+      {true, 2, "R"},
       {false, -1, {{0, 0}}},
-      {false, -1, {{10, 25}, {3, 0}}},
   };
   ge::ForceTilingCaseResult expect_result;
   for (auto &test_case : test_cases) {
@@ -146,17 +157,20 @@ TEST_F(AutoFuseConfigTest, ClearForceTilingCase) {
 TEST_F(AutoFuseConfigTest, GetForceGroupTilingCase) {
   ge::ForceTilingCaseResult test_case = {
       false,
-      -1,
-      {{0, 0}, {1, 0}, {2, 1}},
+      -1, "",
+      {{0, {0, ""}}, {1, {0, ""}}, {2, {1, ""}}},
   };
   auto group_tiling_case = test_case.GetCase(0);
-  EXPECT_EQ(group_tiling_case, 0);
+  std::pair<int32_t, std::string> expect0({0, ""});
+  EXPECT_EQ(group_tiling_case, expect0);
+
+  std::pair<int32_t, std::string> expect1({0, ""});
   group_tiling_case = test_case.GetCase(1);
-  EXPECT_EQ(group_tiling_case, 0);
+  EXPECT_EQ(group_tiling_case, expect1);
+
+  std::pair<int32_t, std::string> expect2({1, ""});
   group_tiling_case = test_case.GetCase(2);
-  EXPECT_EQ(group_tiling_case, 1);
-  group_tiling_case = test_case.GetCase(3);
-  EXPECT_EQ(group_tiling_case, -1);
+  EXPECT_EQ(group_tiling_case, expect2);
 }
 
 } //namespace

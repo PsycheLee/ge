@@ -51,6 +51,7 @@ class TestApiTilingGen : public ::testing::Test {
   void TearDown() override {
     // Code here will be called immediately after each test (right
     // before the destructor).
+    system("rm -f *.log");
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
 };
@@ -393,7 +394,6 @@ std::string RemoveAutoFuseTilingHeadGuards(const std::string &input) {
       oss << line << "\n";
     }
   }
-
   return oss.str();
 }
 
@@ -431,6 +431,124 @@ void CombineTilings(const std::map<std::string, std::string> &tilings, std::stri
 }  // namespace cg
 }  // namespace ascir
 }  // namespace ge
+namespace {
+namespace {
+bool IsFileContainsString(const std::string& filename, const std::string &search_sub_string) {
+  std::ifstream file(filename);
+  if (!file.is_open()) {
+    std::cerr << "无法打开文件: " << filename << std::endl;
+    return false;
+  }
+  std::string line;
+  while (std::getline(file, line)) {
+    if (line.find(search_sub_string) != std::string::npos) {
+      file.close();
+      return true;
+    }
+  }
+  file.close();
+  return false;
+}
+ge::Status ConstructTilingRCase() {
+  std::vector<ascir::AscGraph> graphs;
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  GE_ASSERT_SUCCESS(ge::ascir::cg::BuildTilingReduceAscendGraph(graph_normal));
+  graphs.emplace_back(graph_normal);
+  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> scheduled_results;
+  fused_schedule_result.fused_graph_name = "FlashSoftmax";
+  for (int i = 0; i < 2; ++i) {
+    ascir::ScheduleGroup schedule_group;
+    schedule_group.impl_graphs.emplace_back(graph_normal);
+    ascir::ScheduledResult scheduled_result;
+    scheduled_result.schedule_groups.emplace_back(schedule_group);
+    scheduled_results.emplace_back(scheduled_result);
+  }
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  std::map<std::string, std::string> tiling_funcs;
+  GE_ASSERT_TRUE(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true));
+  std::string tiling_func;
+  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
+  GE_ASSERT_TRUE(tiling_func.find("tilingCaseImplPtr = &caseR1101") != std::string::npos);
+  std::ofstream oss;
+  oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
+  oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GE_ASSERT_SUCCESS(GetModelInfoMap(fused_schedule_result, options, all_model_infos));
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  GE_ASSERT_SUCCESS(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res));
+  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
+  oss << tiling_res["graph_normalTilingData"];
+  oss.close();
+  oss.open("tiling_func_main.cpp", std::ios::out);
+  const std::string kRunTilingFuncMainLocal = R"(
+#include <iostream>
+#include "FlashSoftmax_tiling_data.h"
+using namespace optiling;
+
+void PrintResult(graph_normalTilingData &tilingData) {
+  std::cout << "====================================================" << std::endl;
+  auto tiling_key = tilingData.get_graph0_tiling_key();
+  std::cout << "get_tiling_key"
+            << " = " << tiling_key << std::endl;
+  std::cout << "get_at_size"
+            << " = " << tilingData.graph0_result0_g0_tiling_data.get_at_size() << std::endl;
+  std::cout << "get_rt_size"
+            << " = " << tilingData.graph0_result0_g0_tiling_data.get_rt_size() << std::endl;
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  graph_normalTilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.graph0_result0_g0_tiling_data.set_A(100);
+  tilingData.graph0_result0_g0_tiling_data.set_R(1024);
+
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "transpose tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+  oss << kRunTilingFuncMainLocal;
+  oss.close();
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/st/att/testcase/op_log.h ./ -f").c_str());
+  GE_ASSERT_TRUE(ret == 0);
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/tiling ./ -f").c_str());
+  GE_ASSERT_TRUE(ret == 0);
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
+  GE_ASSERT_TRUE(ret == 0);
+  ret = std::system(
+      "g++ tiling_func_main.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
+      "-DSTUB_LOG");
+  // 校验编译是否通过
+  GE_ASSERT_TRUE(ret == 0);
+  // 校验生成的TilingApi是否可以正常执行
+  ret = std::system("./tiling_func_main_softmax > softmax_tiling.log");
+  GE_ASSERT_TRUE(ret == 0);
+  (void)system("cat softmax_tiling.log");
+  return ge::SUCCESS;
+}
+}
+}
 // extern std::string RemoveAutoFuseTilingHeadGuards(const std::string &input);
 // extern void CombineTilings(const std::map<std::string, std::string> &tilings, std::string &result);
 TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
@@ -1287,69 +1405,17 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r) {
-  std::vector<ascir::AscGraph> graphs;
-  std::string json_info;
-  std::vector<att::ModelInfo> model_info_list;
-  ascir::AscGraph graph_normal("graph_normal");
-  graph_normal.SetTilingKey(1101u);
-  ASSERT_EQ(ge::ascir::cg::BuildTilingReduceAscendGraph(graph_normal), ge::SUCCESS);
-  graphs.emplace_back(graph_normal);
-  GraphConstructUtils::UpdateGraphsVectorizedStride(graphs);
+  EXPECT_EQ(ConstructTilingRCase(), ge::SUCCESS);
+  EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_tiling_key = 0"), true);
+}
 
-  std::map<std::string, std::string> options;
-  options["output_file_path"] = "./";
-  options["solver_type"] = "AxesReorder";
-  ascir::FusedScheduledResult fused_schedule_result;
-  std::vector<ascir::ScheduledResult> scheduled_results;
-  fused_schedule_result.fused_graph_name = "FlashSoftmax";
-  for (int i = 0; i < 2; ++i) {
-    ascir::ScheduleGroup schedule_group;
-    schedule_group.impl_graphs.emplace_back(graph_normal);
-    ascir::ScheduledResult scheduled_result;
-    scheduled_result.schedule_groups.emplace_back(schedule_group);
-    scheduled_results.emplace_back(scheduled_result);
-  }
-  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
-  std::map<std::string, std::string> tiling_funcs;
-  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_funcs, true), true);
-  std::string tiling_func;
-  ge::ascir::cg::CombineTilings(tiling_funcs, tiling_func);
-  EXPECT_NE(tiling_func.find("tilingCaseImplPtr = &caseR1101"), std::string::npos);
-  std::ofstream oss;
-  oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
-  oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
-  oss << tiling_func;
-  oss.close();
-
-  TilingCodeGenerator generator;
-  TilingCodeGenConfig generator_config;
-  std::map<std::string, std::string> tiling_res;
-  FusedParsedScheduleResult all_model_infos;
-  GetModelInfoMap(fused_schedule_result, options, all_model_infos);
-  generator_config.type = TilingImplType::HIGH_PERF;
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = true;
-  generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
-  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
-  oss << tiling_res["graph_normalTilingData"];
-  oss.close();
-  auto ret = std::system(
-      std::string("cp ").append(TOP_DIR).append("/tests/st/att/testcase/tiling_func_main_transpose.cpp ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/st/att/testcase/op_log.h ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/tiling ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  ret = std::system(
-      "g++ tiling_func_main_transpose.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
-      "-DSTUB_LOG");
-  // 校验编译是否通过
-  EXPECT_EQ(ret, 0);
-  // 校验生成的TilingApi是否可以正常执行
-  ret = std::system("./tiling_func_main_softmax");
+TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r_force_r) {
+  setenv("AUTOFUSE_DFX_FLAGS", "--force_tiling_case=1101_R", 1);
+  EXPECT_EQ(ConstructTilingRCase(), ge::SUCCESS);
+  // 若优先切R则A为100，R为216，否则切A的话，at为16， rt为1024
+  EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_at_size = 100"), true);
+  EXPECT_EQ(IsFileContainsString("softmax_tiling.log", "get_rt_size = 216"), true);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {

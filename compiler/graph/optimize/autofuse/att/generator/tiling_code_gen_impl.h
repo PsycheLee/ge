@@ -161,7 +161,7 @@ class TilingCodeGenImpl {
   // 多模板情况下算法的模板选择逻辑
   virtual ge::Status GenGetTilingKey();
   virtual ge::Status GenPGOSearchTilingKey();
-  virtual ge::Status validateSingleResultAndGroup();
+  virtual ge::Status ValidateSingleResultAndGroup();
   // 保存模板数
   ge::Status GenSaveCaseNumInfo(uint32_t case_num);
   // 生成初始化缓存并查询缓存逻辑

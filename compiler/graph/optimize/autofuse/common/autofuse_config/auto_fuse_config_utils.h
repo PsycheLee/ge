@@ -28,10 +28,12 @@ namespace ge {
 // 解析结果结构体
 struct ForceTilingCaseResult {
   bool is_single_mode{true};              // true表示所有组选择相同case
-  int32_t single_case{-1};                 // 统一选择的case编号（is_single_mode=true时有效）
-  std::map<size_t, int32_t> group_cases;  // 各组的独立选择（is_single_mode=false时有效）
+  int32_t single_case{-1};                // 统一选择的case编号（is_single_mode=true时有效）
+  std::string single_sub_tag;             // 统一选择的sub_tag
+  std::map<size_t, std::pair<int32_t, std::string>> group_cases;  // 各组的独立选择（is_single_mode=false时有效）
   [[nodiscard]] std::string Debug() const;
-  [[nodiscard]] int32_t GetCase(size_t group_id) const;
+  [[nodiscard]] std::pair<int32_t, std::string> GetCase(size_t group_id) const;
+  std::string GetTag(size_t group_id) const;
   void Clear();
 };
 

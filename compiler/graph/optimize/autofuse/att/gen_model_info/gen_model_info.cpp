@@ -17,6 +17,7 @@
 #include "gen_model_info.h"
 #include <fstream>
 #include "common/util/mem_utils.h"
+#include "common/autofuse_config/auto_fuse_config_utils.h"
 #include "graph/utils/file_utils.h"
 #include "expr_gen/generate_tiling_expr.h"
 #include "tiling_data_gen/tiling_data_generator.h"
@@ -240,6 +241,9 @@ void DumpModelInfo(const std::vector<ModelInfo> &model_info_list, std::string du
 
 void ProcessTilingR(std::vector<ModelInfo> &model_info_list, const ModelInfo &model_info,
                     std::vector<AttAxisPtr> &tiling_R_arg_list) {
+  if (tiling_R_arg_list.empty()) {
+    return;
+  }
   ModelInfo model_info_tiling_R = model_info;
   model_info_tiling_R.arg_list = tiling_R_arg_list;
   model_info_tiling_R.sub_case_tag = "R";
@@ -287,10 +291,9 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
       GE_ASSERT_SUCCESS(GetApiTilingInfo(model_info.tiling_case_id, params, model_info.node_name_to_api_code),
                         "Generate api tiling info failed.");
     }
+    // 获取所有的原始size_var
     ProcessGraphOriginalSizeVar(graph, model_info);
-    if (!tiling_R_arg_list.empty()) {
-      ProcessTilingR(model_info_list, model_info, tiling_R_arg_list);
-    }
+    ProcessTilingR(model_info_list, model_info, tiling_R_arg_list);
     model_info_list.emplace_back(model_info);
     tiling_key++;
   }

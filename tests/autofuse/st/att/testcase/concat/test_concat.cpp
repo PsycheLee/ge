@@ -58,7 +58,7 @@ int main() {
   return 0;
 }
 )";
-bool IsFileContainsString(const std::string& filename, const std::string& searchString) {
+bool IsFileContainsString(const std::string& filename, const std::string &search_sub_string) {
   std::ifstream file(filename);
   if (!file.is_open()) {
     std::cerr << "无法打开文件: " << filename << std::endl;
@@ -66,7 +66,7 @@ bool IsFileContainsString(const std::string& filename, const std::string& search
   }
   std::string line;
   while (std::getline(file, line)) {
-    if (line.find(searchString) != std::string::npos) {
+    if (line.find(search_sub_string) != std::string::npos) {
       file.close();
       return true;
     }
