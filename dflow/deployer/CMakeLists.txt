@@ -19,10 +19,10 @@ set(DEPLOYER_PROTO_LIST
         "${AIR_CODE_DIR}/dflow/deployer/proto/deployer.proto"
         )
 set(GRPC_SERVER_PROTO_LIST
-        "${METADEF_DIR}/proto/ge_ir.proto"
-        "${METADEF_DIR}/proto/var_manager.proto"
-        "${METADEF_DIR}/proto/task.proto"
-        "${METADEF_DIR}/proto/flow_model.proto"
+        "${METADEF_PROTO_DIR}/ge_ir.proto"
+        "${METADEF_PROTO_DIR}/var_manager.proto"
+        "${METADEF_PROTO_DIR}/task.proto"
+        "${METADEF_PROTO_DIR}/flow_model.proto"
         "${AIR_CODE_DIR}/dflow/deployer/proto/deployer.proto"
         )
 

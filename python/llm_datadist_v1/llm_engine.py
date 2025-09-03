@@ -61,7 +61,7 @@ class LLMModel(object):
         self._check_role(LLMRole.DECODER)
         check_isinstance("llm_req", llm_req, LLMReq)
         status = llm_wrapper.pull_kv(self._llm_model_id, _pack_llm_req(llm_req))
-        handle_llm_status(status, "pull_kv", _llm_req_str(llm_req))
+        handle_llm_status(status, "pull_kv", f'llm_req = {_llm_req_str(llm_req)}')
 
     def merge_kv(self, llm_req: LLMReq, batch_index: int, batch_id: int = 0) -> LLMStatusCode:
         """
@@ -79,7 +79,7 @@ class LLMModel(object):
         check_isinstance("batch_index", batch_index, int)
         check_isinstance("batch_id", batch_id, int)
         status = llm_wrapper.merge_kv(self._llm_model_id, _pack_llm_req(llm_req), batch_index, batch_id)
-        handle_llm_status(status, "merge_kv", _llm_req_str(llm_req))
+        handle_llm_status(status, "merge_kv", f'llm_req = {_llm_req_str(llm_req)}')
 
     def preload_prompt_prefix(self, llm_req: LLMReq, inputs: Union[Tuple[Tensor], List[Tensor]]) -> LLMStatusCode:
         """
@@ -96,7 +96,7 @@ class LLMModel(object):
         check_isinstance("inputs", inputs, [list, tuple], Tensor)
         status = llm_wrapper.preload_prompt_prefix(self._llm_model_id, _pack_llm_req(llm_req),
                                                    LLMModel.convert_in_tensor(inputs))
-        handle_llm_status(status, "preload_prompt_prefix", _llm_req_str(llm_req))
+        handle_llm_status(status, "preload_prompt_prefix", f'llm_req = {_llm_req_str(llm_req)}')
 
     def release_prompt_prefix(self, llm_req: LLMReq) -> LLMStatusCode:
         """
@@ -110,7 +110,7 @@ class LLMModel(object):
         self._check_role(LLMRole.PROMPT)
         check_isinstance("llm_req", llm_req, LLMReq)
         status = llm_wrapper.release_prompt_prefix(self._llm_model_id, _pack_llm_req(llm_req))
-        handle_llm_status(status, "release_prompt_prefix", _llm_req_str(llm_req))
+        handle_llm_status(status, "release_prompt_prefix", f'llm_req = {_llm_req_str(llm_req)}')
 
     @staticmethod
     def convert_out_tensor(outputs):
@@ -137,24 +137,24 @@ class LLMModel(object):
             if isinstance(llm_req, LLMReq):
                 status, outputs = llm_wrapper.run_prompt(self._llm_model_id, _pack_llm_req(llm_req),
                                                          LLMModel.convert_in_tensor(inputs))
-                handle_llm_status(status, func_name, _llm_req_str(llm_req))
+                handle_llm_status(status, func_name, f'llm_req = {_llm_req_str(llm_req)}')
                 return LLMModel.convert_out_tensor(outputs)
             check_isinstance("llm_req", llm_req, [list, tuple], LLMReq)
             status, outputs = llm_wrapper.run_prompt_batch(self._llm_model_id, [_pack_llm_req(req) for req in llm_req],
                                                            LLMModel.convert_in_tensor(inputs))
-            handle_llm_status(status, func_name, [_llm_req_str(req) for req in llm_req])
+            handle_llm_status(status, func_name, f'llm_reqs: {[_llm_req_str(req) for req in llm_req]}')
             return LLMModel.convert_out_tensor(outputs)
         else:
             if isinstance(llm_req, LLMReq):
                 status, outputs = llm_wrapper.run_decoder(self._llm_model_id, _pack_llm_req(llm_req),
                                                           LLMModel.convert_in_tensor(inputs))
-                handle_llm_status(status, func_name, _llm_req_str(llm_req))
+                handle_llm_status(status, func_name, f'llm_req = {_llm_req_str(llm_req)}')
                 return LLMModel.convert_out_tensor(outputs)
             check_isinstance("llm_req", llm_req, [list, tuple], LLMReq)
             status, outputs = llm_wrapper.run_decoder_batch(self._llm_model_id,
                                                             [_pack_llm_req(req) for req in llm_req],
                                                             LLMModel.convert_in_tensor(inputs))
-            handle_llm_status(status, func_name, [_llm_req_str(req) for req in llm_req])
+            handle_llm_status(status, func_name, f'llm_reqs: {[_llm_req_str(req) for req in llm_req]}')
             return LLMModel.convert_out_tensor(outputs)
 
     def fetch_status(self) -> LLMModelStatus:

@@ -115,6 +115,7 @@ target_link_libraries(atc_static PRIVATE
         c_sec
         graph
         graph_base
+        metadef
         error_manager
         ge_compiler
         amctacl

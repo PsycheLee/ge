@@ -693,6 +693,10 @@ rtError_t rtEventCreateWithFlag(rtEvent_t *event, uint32_t flag) {
   return rtEventCreate(event);
 }
 
+rtError_t rtEventCreateExWithFlag(rtEvent_t *event, uint32_t flag) {
+  return rtEventCreate(event);
+}
+
 rtError_t rtSupportModelStreamReuse(bool *bSupport) {
   if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
     *bSupport = true;

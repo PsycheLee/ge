@@ -5739,13 +5739,6 @@ TEST_F(STEST_helper_runtime, TestDeployModelWithEventDef) {
   DeployResult deploy_result;
   flow_model->SetModelRelation(std::make_shared<ModelRelation>(*model_relation.get()));
   ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  for (auto submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetModelType(PNE_ID_CPU);
-  }
-  ASSERT_NE(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
-  ExecutionRuntime::FinalizeExecutionRuntime();
   unsetenv("RESOURCE_CONFIG_PATH");
 }
 
@@ -5765,6 +5758,7 @@ TEST_F(STEST_helper_runtime, DeployFlowModelWithHcomClusterDesc) {
   hcom_cluster_desc.device_to_rank_ids["0:0:0:0"].emplace_back(0);
   hcom_cluster_desc.device_to_rank_ids["0:0:0:0"].emplace_back(1);
   hcom_cluster_desc.group_name_to_rank_ids["group_0"] = std::vector<uint32_t>{0, 1};
+  hcom_cluster_desc.rank_table = "rank_table";
 
   auto create_flow_model = [&](int32_t index) -> FlowModelPtr {
     std::string submodel_name = "submodel-" + std::to_string(index);

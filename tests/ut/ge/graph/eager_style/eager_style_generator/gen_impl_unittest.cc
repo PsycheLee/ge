@@ -139,18 +139,20 @@ TEST_F(GenImplLLT, Phony1i1oOpCppGeneration) {
 #include "es_phony_1i1o_c.h"
 #include "es_c_graph_builder.h"
 #include "compliant_node_builder.h"
-#include "common/checker.h"
+#include "utils/extern_math_util.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_1i1o(EsCTensorHolder *x, int64_t index) {
-  GE_ASSERT_NOTNULL(x);
+  if (x == nullptr) {
+    return nullptr;
+  }
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1o")
-      .Name( builder.GenerateNodeName("phony_1i1o").c_str())
+      .Name( builder.GenerateNodeName("phony_1i1o").GetString())
       .IrDefInputs({
           {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
       })
@@ -167,7 +169,9 @@ EsCTensorHolder *Esphony_1i1o(EsCTensorHolder *x, int64_t index) {
       })
       .Build();
 
-  GE_ASSERT_GRAPH_SUCCESS(ge_graph->AddDataEdge(x->GetProducer(), x->GetOutIndex(), node, 0));
+  if (ge_graph->AddDataEdge(x->GetProducer(), x->GetOutIndex(), node, 0) != ge::GRAPH_SUCCESS) {
+    return nullptr;
+  }
   return builder.GetTensorHolderFromNode(std::move(node), 0);
 }
 #ifdef __cplusplus
@@ -401,19 +405,23 @@ TEST_F(GenImplLLT, Phony1i1dyi1oOpCppGeneration) {
 #include "es_phony_1i1dyi1o_c.h"
 #include "es_c_graph_builder.h"
 #include "compliant_node_builder.h"
-#include "common/checker.h"
+#include "utils/extern_math_util.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_1i1dyi1o(EsCTensorHolder *x, EsCTensorHolder **dx, int64_t dx_num, const int64_t *index, int64_t index_num) {
-  GE_ASSERT_NOTNULL(x);
-  GE_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(dx_num));
+  if (x == nullptr) {
+    return nullptr;
+  }
+  if (!ge::IntegerChecker<int32_t>::Compat(dx_num)) {
+    return nullptr;
+  }
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi1o")
-      .Name( builder.GenerateNodeName("phony_1i1dyi1o").c_str())
+      .Name( builder.GenerateNodeName("phony_1i1dyi1o").GetString())
       .IrDefInputs({
           {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
           {"dx", ge::CompliantNodeBuilder::kEsIrInputDynamic, ""},
@@ -432,12 +440,18 @@ EsCTensorHolder *Esphony_1i1dyi1o(EsCTensorHolder *x, EsCTensorHolder **dx, int6
       .InstanceDynamicInputNum("dx", static_cast<int32_t>(dx_num))
       .Build();
 
-  GE_ASSERT_GRAPH_SUCCESS(ge_graph->AddDataEdge(x->GetProducer(), x->GetOutIndex(), node, 0));
+  if (ge_graph->AddDataEdge(x->GetProducer(), x->GetOutIndex(), node, 0) != ge::GRAPH_SUCCESS) {
+    return nullptr;
+  }
   if ((dx != nullptr) && (dx_num > 0)) {
     for (int64_t i = 0; i < dx_num; ++i) {
       auto one_dx = dx[i];
-      GE_ASSERT_NOTNULL(one_dx);
-      GE_ASSERT_GRAPH_SUCCESS(ge_graph->AddDataEdge(one_dx->GetProducer(), one_dx->GetOutIndex(), node, 1 + i));
+      if (one_dx == nullptr) {
+        return nullptr;
+      }
+      if (ge_graph->AddDataEdge(one_dx->GetProducer(), one_dx->GetOutIndex(), node, 1 + i) != ge::GRAPH_SUCCESS) {
+        return nullptr;
+      }
     }
   }
   return builder.GetTensorHolderFromNode(std::move(node), 0);
@@ -577,18 +591,20 @@ TEST_F(GenImplLLT, Phony1opi1i1oOpCppGeneration) {
 #include "es_phony_1opi1i1o_c.h"
 #include "es_c_graph_builder.h"
 #include "compliant_node_builder.h"
-#include "common/checker.h"
+#include "utils/extern_math_util.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 EsCTensorHolder *Esphony_1opi1i1o(EsCTensorHolder *x, EsCTensorHolder *dx, bool flag, ge::DataType dt) {
-  GE_ASSERT_NOTNULL(x);
+  if (x == nullptr) {
+    return nullptr;
+  }
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1opi1i1o")
-      .Name( builder.GenerateNodeName("phony_1opi1i1o").c_str())
+      .Name( builder.GenerateNodeName("phony_1opi1i1o").GetString())
       .IrDefInputs({
           {"x", ge::CompliantNodeBuilder::kEsIrInputRequired, ""},
           {"dx", ge::CompliantNodeBuilder::kEsIrInputOptional, ""},
@@ -612,9 +628,13 @@ EsCTensorHolder *Esphony_1opi1i1o(EsCTensorHolder *x, EsCTensorHolder *dx, bool 
       })
       .Build();
 
-  GE_ASSERT_GRAPH_SUCCESS(ge_graph->AddDataEdge(x->GetProducer(), x->GetOutIndex(), node, 0));
+  if (ge_graph->AddDataEdge(x->GetProducer(), x->GetOutIndex(), node, 0) != ge::GRAPH_SUCCESS) {
+    return nullptr;
+  }
   if (dx != nullptr) {
-    GE_ASSERT_GRAPH_SUCCESS(ge_graph->AddDataEdge(dx->GetProducer(), dx->GetOutIndex(), node, 1));
+    if (ge_graph->AddDataEdge(dx->GetProducer(), dx->GetOutIndex(), node, 1) != ge::GRAPH_SUCCESS) {
+      return nullptr;
+    }
   }
   return builder.GetTensorHolderFromNode(std::move(node), 0);
 }

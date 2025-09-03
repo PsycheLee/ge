@@ -85,7 +85,7 @@ class CacheManager(object):
         cache_desc._is_blocks = True
         ret, cache_id_and_addr = self._llm_datadist.allocate_cache_v2(pack_cache_desc(cache_desc),
                                                                       wrapped_cache_keys)
-        handle_llm_status(ret, '[allocate_blocks_cache]', cache_desc)
+        handle_llm_status(ret, '[allocate_blocks_cache]', f'cache_desc = {cache_desc}')
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, False, True)
         log.info('[allocate_blocks_cache] success, cache_id = %d', cache.cache_id)
         return cache
@@ -119,7 +119,7 @@ class CacheManager(object):
         wrapped_cache_keys = [pack_cache_key(cache_key) for cache_key in cache_keys]
         ret, cache_id_and_addr = self._llm_datadist.allocate_cache_v2(pack_cache_desc(cache_desc),
                                                                       wrapped_cache_keys)
-        handle_llm_status(ret, '[allocate_cache]', cache_desc)
+        handle_llm_status(ret, '[allocate_cache]', f'cache_desc = {cache_desc}')
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, False, False)
         log.info('[allocate_cache] success, cache_id = %d', cache.cache_id)
         return cache
@@ -179,7 +179,7 @@ class CacheManager(object):
             req_id = _INVALID_ID
         param = (dst.cache_id, src.cache_id, dst_batch_index, src_batch_index, offset, size, req_id, [])
         ret = self._llm_datadist.copy_cache_v2(param)
-        handle_llm_status(ret, '[copy_cache]', param)
+        handle_llm_status(ret, '[copy_cache]', f'param = {param}')
         log.info('[copy_cache] success')
 
     def deallocate_blocks_cache(self, cache: Cache) -> None:
@@ -259,7 +259,7 @@ class CacheManager(object):
                                                                                tensor_num_per_layer)
         param = (-1, 0, src_blocks, dst_blocks, src_tensor_indices, dst_tensor_indices, -1, -1, tensor_num_per_layer)
         ret = self._llm_datadist.pull_cache_v2(dst_cache.cache_id, packed_cache_key, param)
-        handle_llm_status(ret, '[pull_blocks]', src_cache_key)
+        handle_llm_status(ret, '[pull_blocks]', f'src_cache_key = {src_cache_key}')
         log.info('[pull_blocks] success')
 
     def pull_cache(self,
@@ -309,7 +309,7 @@ class CacheManager(object):
                                                                                tensor_num_per_layer)
         param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, -1, -1, tensor_num_per_layer)
         ret = self._llm_datadist.pull_cache_v2(cache.cache_id, packed_cache_key, param)
-        handle_llm_status(ret, '[pull_cache]', cache_key)
+        handle_llm_status(ret, '[pull_cache]', f'cache_key = {cache_key}')
         log.info('[pull_cache] success')
 
     def register_cache(self, cache_desc: CacheDesc, addrs: List[int],
@@ -337,7 +337,7 @@ class CacheManager(object):
         inner_remote_accessible = self._get_remote_accessible('register_cache', cache_desc, remote_accessible)
         ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs,
                                                                    wrapped_cache_keys, inner_remote_accessible)
-        handle_llm_status(ret, '[register_cache]', cache_desc)
+        handle_llm_status(ret, '[register_cache]', f'cache_desc = {cache_desc}')
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, False)
         log.info('[register_cache] success, cache_id = %d.', cache.cache_id)
         return cache
@@ -364,7 +364,7 @@ class CacheManager(object):
         inner_remote_accessible = self._get_remote_accessible('register_blocks_cache', cache_desc, remote_accessible)
         ret, cache_id_and_addr = self._llm_datadist.register_cache(pack_cache_desc(cache_desc), addrs,
                                                                    cache_keys, inner_remote_accessible)
-        handle_llm_status(ret, '[register_blocks_cache]', cache_desc)
+        handle_llm_status(ret, '[register_blocks_cache]', f'cache_desc = {cache_desc}')
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, True)
         log.info('[register_blocks_cache] success, cache_id = %d', cache.cache_id)
         return cache
@@ -395,7 +395,7 @@ class CacheManager(object):
         check_isinstance("cache_key", cache_key, CacheKey)
         log.info('[remove_cache_key] start, cache_key = %s', cache_key)
         ret = self._llm_datadist.remove_cache_key_v2(pack_cache_key(cache_key))
-        handle_llm_status(ret, '[remove_cache_key]', cache_key)
+        handle_llm_status(ret, '[remove_cache_key]', f'cache_key = {cache_key}')
         log.info('[remove_cache_key] success')
 
     def remap_registered_memory(self, mem_infos: Union[MemInfo, list[MemInfo]]) -> None:
@@ -425,7 +425,7 @@ class CacheManager(object):
         log.info('[remap_registered_memory] start, mem_infos size = %s', len(mem_info_list))
         wrapped_mem_infos = [pack_mem_info(mem_info) for mem_info in mem_info_list]
         ret = self._llm_datadist.remap_registered_memory(wrapped_mem_infos)
-        handle_llm_status(ret, '[remap_registered_memory]', mem_info_list)
+        handle_llm_status(ret, '[remap_registered_memory]', f'mem_info_list = {mem_info_list}')
         log.info('[remap_registered_memory] success')
 
     def set_is_call_linked(self):
@@ -561,7 +561,7 @@ class CacheManager(object):
                                dst_layer_index, tensor_num_per_layer)
             block_config = (0, [], [])
             ret = self._llm_datadist.transfer_cache_v2(0, transfer_config, block_config)
-            handle_llm_status(ret, '[push_cache]', dst_cache_key)
+            handle_llm_status(ret, '[push_cache]', f'dst_cache_key = {dst_cache_key}')
         log.info('[push_cache] success')
 
     def push_blocks(self,
@@ -619,7 +619,7 @@ class CacheManager(object):
                             src_blocks if src_blocks is not None else [],
                             dst_blocks if dst_blocks is not None else [])
             ret = self._llm_datadist.transfer_cache_v2(0, transfer_config, block_config)
-            handle_llm_status(ret, '[push_blocks]', dst_cache_key)
+            handle_llm_status(ret, '[push_blocks]', f'dst_cache_key = {dst_cache_key}')
         log.info('[push_blocks] success')
 
     def _get_remote_accessible(self, func_name, cache_desc: CacheDesc, remote_accessible: Optional[bool] = None):

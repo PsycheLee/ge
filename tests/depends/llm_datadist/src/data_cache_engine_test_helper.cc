@@ -52,20 +52,30 @@ llm::CommEntity &DataCacheEngineTestContext::GetCommEntry() {
   return *comm_entity_;
 }
 
+llm::CommEntityManager &DataCacheEngineTestContext::GetCommEntityManager() {
+  return comm_entity_manager_;
+}
+
 llm::DataCacheEngine &DataCacheEngineTestContext::CacheEngine() {
   return cache_engine_;
 }
 
 void DataCacheEngineTestContext::LinkEntities(CommEntity &src_comm_entity,
                                               CommEntity &dst_comm_entity,
+                                              llm::CommEntityManager &src_comm_entity_manager,
+                                              llm::CommEntityManager &dst_comm_entity_manager,
                                               bool remote_cache_accessible) {
   src_comm_entity.Finalize();
   dst_comm_entity.Finalize();
+  constexpr uint64_t kDefaultReqBufferSize = 112U * 1024U;
+  constexpr uint64_t kDefaultRespBufferSize = 16U * 1024U;
   GELOGI("LinkEntities: remote_cache_accessible:%d.", static_cast<int32_t>(remote_cache_accessible));
   EntityCommInfo::CommParams src_params{0, {}, "ranktable", {}, 1};
   auto src_comm = std::make_shared<EntityCommInfo>(src_params);
   src_comm->Initialize();
-  auto src_mem = std::make_unique<EntityMemInfo>(remote_cache_accessible);
+  auto src_mem = std::make_unique<EntityMemInfo>(remote_cache_accessible,
+                                                 src_comm_entity_manager.GetHostRegPool(),
+                                                 src_comm_entity_manager.GetDeviceRegPool());
   src_mem->Initialize();
   src_comm_entity.Initialize(remote_cache_accessible);
   src_comm_entity.SetEntityMemInfo(src_mem);
@@ -73,7 +83,9 @@ void DataCacheEngineTestContext::LinkEntities(CommEntity &src_comm_entity,
   EntityCommInfo::CommParams dst_params{0, {}, "ranktable", {}, 1};
   auto dst_comm = std::make_shared<EntityCommInfo>(dst_params);
   dst_comm->Initialize();
-  auto dst_mem = std::make_unique<EntityMemInfo>(remote_cache_accessible);
+  auto dst_mem = std::make_unique<EntityMemInfo>(remote_cache_accessible,
+                                                 dst_comm_entity_manager.GetHostRegPool(),
+                                                 dst_comm_entity_manager.GetDeviceRegPool());
   dst_mem->Initialize();
   dst_comm_entity.Initialize(remote_cache_accessible);
   dst_comm_entity.SetEntityMemInfo(dst_mem);
@@ -86,16 +98,16 @@ void DataCacheEngineTestContext::LinkEntities(CommEntity &src_comm_entity,
   dst_remote_mems[0].size = src_comm_entity.GetCacheManager()->GetCacheTableBufferAndSize().second;
   if (!remote_cache_accessible) {
     src_remote_mems[1].addr = dst_comm_entity.GetReq();
-    src_remote_mems[1].size = 2 * 1024U * 1024U;
+    src_remote_mems[1].size = kDefaultReqBufferSize;
     src_remote_mems[1].type = HCCL_MEM_TYPE_HOST;
     src_remote_mems[2].addr = dst_comm_entity.GetResp();
-    src_remote_mems[2].size = 2 * 1024U * 1024U;
+    src_remote_mems[2].size = kDefaultRespBufferSize;
     src_remote_mems[2].type = HCCL_MEM_TYPE_HOST;
     dst_remote_mems[1].addr = src_comm_entity.GetReq();
-    dst_remote_mems[1].size = 2 * 1024U * 1024U;
+    dst_remote_mems[1].size = kDefaultReqBufferSize;
     dst_remote_mems[1].type = HCCL_MEM_TYPE_HOST;
     dst_remote_mems[2].addr = src_comm_entity.GetResp();
-    dst_remote_mems[2].size = 2 * 1024U * 1024U;
+    dst_remote_mems[2].size = kDefaultRespBufferSize;
     dst_remote_mems[2].type = HCCL_MEM_TYPE_HOST;
   }
   src_comm_entity.GetRemoteMems() = src_remote_mems;

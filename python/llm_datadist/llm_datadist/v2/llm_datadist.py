@@ -167,7 +167,7 @@ class LLMDataDist(object):
         raise_if_false(len(cluster_ids) == len(set(cluster_ids)),
                        "cluster id in cluster_rank_info can not be duplicated.")
         ret, comm_id = self._llm_datadist.link(comm_name, cluster_rank_info, rank_table)
-        handle_llm_status(ret, '[link]', cluster_rank_info)
+        handle_llm_status(ret, '[link]', f'cluster_rank_info = {cluster_rank_info}')
         self.cache_manager.set_is_call_linked()
         return comm_id
 
@@ -181,7 +181,7 @@ class LLMDataDist(object):
         check_isinstance('comm_id', comm_id, int)
         check_uint64("comm_id", comm_id)
         ret = self._llm_datadist.unlink(comm_id)
-        handle_llm_status(ret, '[unlink]', comm_id)
+        handle_llm_status(ret, '[unlink]', f'comm_id = {comm_id}')
 
     def query_register_mem_status(self, comm_id: int) -> RegisterMemStatus:
         """
@@ -193,7 +193,7 @@ class LLMDataDist(object):
         check_isinstance('comm_id', comm_id, int)
         check_uint64("comm_id", comm_id)
         ret, status = self._llm_datadist.query_register_mem_status(comm_id)
-        handle_llm_status(ret, '[query_register_mem_status]', comm_id)
+        handle_llm_status(ret, '[query_register_mem_status]', f'comm_id = {comm_id}')
         return int_to_mem_status_dict[status] if status in int_to_mem_status_dict else RegisterMemStatus.FAILED
 
     @property

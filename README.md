@@ -292,22 +292,22 @@ build_third_party.sh脚本支持的编译参数如下所示：
 
 GE源码编译依赖如下第三方库：
 
-| 依赖库        | 下载地址                                                                                                                                                                                                              |
-| ------------- |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| abseil-cpp    | [Gitee](https://gitee.com/mirrors/abseil-cpp/repository/archive/20220623.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/abseil/abseil-cpp/archive/refs/tags/20220623.1.tar.gz)            |
-| benchmark     | [Gitee](https://gitee.com/mirrors/benchmark/repository/archive/v1.5.5.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/benchmark/archive/v1.5.5.tar.gz)                                |
-| cares         | [Gitee](https://gitee.com/mirrors/c-ares/repository/archive/cares-1_18_1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/c-ares/c-ares/archive/refs/tags/cares-1_18_1.tar.gz)                |
-| nlohman json  | [Gitee](https://gitee.com/mirrors/JSON-for-Modern-CPP/repository/archive/v3.11.2.zip)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/nlohmann/json/archive/refs/tags/v3.11.2.zip)           |
-| gtest         | [Gitee](https://gitee.com/mirrors/googletest/repository/archive/release-1.11.0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/googletest/archive/release-1.11.0.tar.gz)              |
-| grpc          | [Gitee](https://gitee.com/mirrors/grpc/repository/archive/v1.41.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/grpc/grpc/archive/refs/tags/v1.41.1.tar.gz)                                |
-| libjpeg-turbo | [Gitee](https://gitee.com/mirrors/libjpeg-turbo/repository/archive/2.1.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/libjpeg-turbo/libjpeg-turbo/archive/2.1.1.tar.gz)                   |
-| openssl       | [Gitee](https://gitee.com/mirrors/openssl/repository/archive/refs/tags/openssl-3.0.9.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/openssl/openssl/archive/refs/tags/openssl-3.0.9.tar.gz) |
-| protobuf      | [Gitee](https://gitee.com/mirrors/protobuf_source/repository/archive/v3.14.0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/protocolbuffers/protobuf/archive/v3.14.0.tar.gz)                |
-| pybind11      | [Gitee](https://gitee.com/mirrors/pybind11/repository/archive/v2.10.3.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/pybind/pybind11/archive/refs/tags/v2.10.3.tar.gz)                      |
-| re2           | [Gitee](https://gitee.com/mirrors/re2/repository/archive/2021-11-01.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/re2/archive/refs/tags/2021-11-01.tar.gz)                          |
-| zlib          | [Gitee](https://gitee.com/mirrors/zlib/repository/archive/v1.2.13.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/madler/zlib/archive/refs/tags/v1.2.13.tar.gz)                              |
-| symengine     | [Gitee](https://gitee.com/mirrors/SymEngine/repository/archive/v0.11.1.zip)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/symengine/symengine/archive/refs/tags/v0.11.1.zip)                       |
-| boost         | [Gitee](https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz)                       |
+| 依赖库        | 下载地址                                                                                                                                                                                                                      |
+| ------------- |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| abseil-cpp    | [Gitee](https://gitee.com/mirrors/abseil-cpp/repository/archive/20220623.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/abseil/abseil-cpp/archive/refs/tags/20220623.1.tar.gz)                     |
+| benchmark     | [Gitee](https://gitee.com/mirrors/benchmark/repository/archive/v1.5.5.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/benchmark/archive/v1.5.5.tar.gz)                                         |
+| cares         | [Gitee](https://gitee.com/mirrors/c-ares/repository/archive/cares-1_18_1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/c-ares/c-ares/archive/refs/tags/cares-1_18_1.tar.gz)                         |
+| nlohman json  | [Gitee](https://gitee.com/mirrors/JSON-for-Modern-CPP/repository/archive/v3.11.2.zip)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/nlohmann/json/archive/refs/tags/v3.11.2.zip)                            |
+| gtest         | [Gitee](https://gitee.com/mirrors/googletest/repository/archive/release-1.11.0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/googletest/archive/release-1.11.0.tar.gz)                       |
+| grpc          | [Gitee](https://gitee.com/mirrors/grpc/repository/archive/v1.41.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/grpc/grpc/archive/refs/tags/v1.41.1.tar.gz)                                         |
+| libjpeg-turbo | [Gitee](https://gitee.com/mirrors/libjpeg-turbo/repository/archive/2.1.1.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/libjpeg-turbo/libjpeg-turbo/archive/2.1.1.tar.gz)                            |
+| openssl       | [Gitee](https://gitee.com/mirrors/openssl/repository/archive/refs/tags/openssl-3.0.9.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/openssl/openssl/archive/refs/tags/openssl-3.0.9.tar.gz)          |
+| protobuf      | [Gitee](https://gitee.com/mirrors/protobuf_source/repository/archive/v3.14.0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/protocolbuffers/protobuf/archive/v3.14.0.tar.gz)                         |
+| pybind11      | [Gitee](https://gitee.com/mirrors/pybind11/repository/archive/v2.10.3.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/pybind/pybind11/archive/refs/tags/v2.10.3.tar.gz)                               |
+| re2           | [Gitee](https://gitee.com/mirrors/re2/repository/archive/2021-11-01.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/google/re2/archive/refs/tags/2021-11-01.tar.gz)                                   |
+| zlib          | [Gitee](https://gitee.com/mirrors/zlib/repository/archive/v1.2.13.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/madler/zlib/archive/refs/tags/v1.2.13.tar.gz)                                       |
+| symengine     | [Gitee](https://gitcode.com/cann-src-third-party/symengine/releases/download/v0.12.0/symengine-0.12.0.zip)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://github.com/symengine/symengine/archive/refs/tags/v0.12.0.zip) |
+| boost         | [Gitee](https://gitcode.com/cann-src-third-party/boost/releases/download/v1.87.0/boost_1_87_0.tar.gz)&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;[Github](https://codeload.github.com/boostorg/boost/tar.gz/refs/tags/boost-1.87.0)  |
 
 第三方库下载到本地后，请按照如下目录结构存放，压缩包也请按照如下所示命名：
 
@@ -339,8 +339,8 @@ GE源码编译依赖如下第三方库：
       ├── zlib
       │   └── zlib-v1.2.13.tar.gz
       ├── symengine
-      │   └── v0.11.1.zip
+      │   └── symengine-0.12.0.zip
       └── boost
-          └── boost_1_82_0.tar.gz
+          └── boost_1_87_0.tar.gz
   ```
 

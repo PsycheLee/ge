@@ -15,7 +15,8 @@
 
 namespace llm {
 namespace {
-constexpr uint64_t kDefaultMetaMemSize = 2U * 1024U * 1024U;
+constexpr uint64_t kDefaultReqBufferSize = 112U * 1024U;
+constexpr uint64_t kDefaultRespBufferSize = 16U * 1024U;
 constexpr int32_t kLinkTimeout = 3000;
 constexpr int64_t kDefaultSleepTime = 1;
 constexpr uint32_t kMaxLinkNum = 512;
@@ -48,9 +49,9 @@ ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, uint32_t local_
   local_mem_info.cache_table_addr = PtrToValue(buffer_and_size.first);
   local_mem_info.cache_table_size = buffer_and_size.second;
   local_mem_info.req_addr = PtrToValue(entity->GetReq());
-  local_mem_info.req_size = kDefaultMetaMemSize;
+  local_mem_info.req_size = kDefaultReqBufferSize;
   local_mem_info.resp_addr = PtrToValue(entity->GetResp());
-  local_mem_info.resp_size = kDefaultMetaMemSize;
+  local_mem_info.resp_size = kDefaultRespBufferSize;
   std::string mem_info_str;
   try {
     nlohmann::json j = local_mem_info;
@@ -182,11 +183,11 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
       GE_CHK_STATUS_RET(comm_entity_manager_->CreateEntity(params, entity), "Failed to create entity");
       GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::FAILED, "CreateEntity failed.");
       GELOGI("Success to create comm entity:%s", entity->GetDesc().c_str());
-      auto mem_info_ptr = MakeUnique<EntityMemInfo>(remote_cache_accessible_);
+      auto mem_info_ptr = MakeUnique<EntityMemInfo>(remote_cache_accessible_,
+                                                    comm_entity_manager_->GetHostRegPool(),
+                                                    comm_entity_manager_->GetDeviceRegPool());
       GE_CHECK_NOTNULL(mem_info_ptr);
       GE_CHK_STATUS_RET(mem_info_ptr->Initialize(), "Failed to init mem info");
-      auto handles = mem_info_ptr->GetAllRegisterMemHandles();
-      req.mem_handles.insert(req.mem_handles.end(), handles.begin(), handles.end());
       entity->SetEntityMemInfo(mem_info_ptr);
       entity->SetCacheManager(cache_manager_);
       entity->SetContext(rt_context_);

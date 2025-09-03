@@ -11,6 +11,7 @@
 #include "es_c_tensor_holder.h"
 #include "graph/gnode.h"
 #include "graph/ge_error_codes.h"
+#include "common/checker.h"
 
 #ifdef _MSC_VER
 #define WEAK_SYMBOL __declspec(selectany)

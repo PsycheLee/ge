@@ -8,10 +8,12 @@
  * ===================================================================================================================*/
 #include "esb_funcs.h"
 #include "es_c_graph_builder.h"
+#include "es_c_tensor_holder.h"
 #include "es_graph_builder.h"
 #include "compliant_node_builder.h"
 #include "graph/graph.h"
 #include "graph/gnode.h"
+#include "common/checker.h"
 
 namespace {
 const char *kIrTensorAttrName = "value";
@@ -32,7 +34,7 @@ EsCTensorHolder *EsCreateConst(EsCGraphBuilder *graph, const T *value, const int
   GE_ASSERT_GRAPH_SUCCESS(av.SetAttrValue(*tensor));
   auto node = ge::CompliantNodeBuilder(graph->GetGraph())
                   .OpType("Const")
-                  .Name(graph->GenerateNodeName("Const").c_str())
+                  .Name(graph->GenerateNodeName("Const").GetString())
                   .IrDefOutputs({{kIrOutputNameY, ge::CompliantNodeBuilder::kEsIrOutputRequired, ""}})
                   .IrDefAttrs({{kIrTensorAttrName, ge::CompliantNodeBuilder::kEsAttrOptional, kIrTensorAttrType, av}})
                   .InstanceOutputShape(kIrOutputNameY, tensor->GetTensorDesc().GetShape().GetDims())

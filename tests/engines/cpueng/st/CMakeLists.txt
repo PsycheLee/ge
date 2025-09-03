@@ -13,25 +13,25 @@ execute_process(
 )
 
 set(proto_src_files
-    ${METADEF_DIR}/proto/tensorflow/types.proto
-    ${METADEF_DIR}/proto/tensorflow/graph.proto
-    ${METADEF_DIR}/proto/tensorflow/node_def.proto
-    ${METADEF_DIR}/proto/tensorflow/attr_value.proto
-    ${METADEF_DIR}/proto/tensorflow/tensor.proto
-    ${METADEF_DIR}/proto/tensorflow/resource_handle.proto
-    ${METADEF_DIR}/proto/tensorflow/tensor_shape.proto
-    ${METADEF_DIR}/proto/tensorflow/function.proto
-    ${METADEF_DIR}/proto/tensorflow/op_def.proto
-    ${METADEF_DIR}/proto/tensorflow/versions.proto
-    ${METADEF_DIR}/proto/task.proto
+    ${METADEF_PROTO_DIR}/tensorflow/types.proto
+    ${METADEF_PROTO_DIR}/tensorflow/graph.proto
+    ${METADEF_PROTO_DIR}/tensorflow/node_def.proto
+    ${METADEF_PROTO_DIR}/tensorflow/attr_value.proto
+    ${METADEF_PROTO_DIR}/tensorflow/tensor.proto
+    ${METADEF_PROTO_DIR}/tensorflow/resource_handle.proto
+    ${METADEF_PROTO_DIR}/tensorflow/tensor_shape.proto
+    ${METADEF_PROTO_DIR}/tensorflow/function.proto
+    ${METADEF_PROTO_DIR}/tensorflow/op_def.proto
+    ${METADEF_PROTO_DIR}/tensorflow/versions.proto
+    ${METADEF_PROTO_DIR}/task.proto
     ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/tf_engine/proto/fwk_adapter.proto
 )
 
 set(proto_context_src_files
-    ${METADEF_DIR}/proto/aicpu/cpu_attr.proto
-    ${METADEF_DIR}/proto/aicpu/cpu_node_def.proto
-    ${METADEF_DIR}/proto/aicpu/cpu_tensor.proto
-    ${METADEF_DIR}/proto/aicpu/cpu_tensor_shape.proto
+    ${METADEF_PROTO_DIR}/aicpu/cpu_attr.proto
+    ${METADEF_PROTO_DIR}/aicpu/cpu_node_def.proto
+    ${METADEF_PROTO_DIR}/aicpu/cpu_tensor.proto
+    ${METADEF_PROTO_DIR}/aicpu/cpu_tensor_shape.proto
 )
 
 protobuf_generate(aicpu PROTO_SRCS PROTO_HDRS ${proto_src_files})

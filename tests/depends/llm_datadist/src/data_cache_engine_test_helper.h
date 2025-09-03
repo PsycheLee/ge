@@ -226,11 +226,14 @@ class DataCacheEngineTestContext {
   void Initialize(size_t pool_size = 102428800, bool use_host_pool = false, bool use_batch_get = false);
 
   llm::CommEntity &GetCommEntry();
+  llm::CommEntityManager &GetCommEntityManager();
 
   llm::DataCacheEngine &CacheEngine();
 
   static void LinkEntities(llm::CommEntity &src_comm_entity,
                            llm::CommEntity &dst_comm_entity,
+                           llm::CommEntityManager &src_comm_entity_manager,
+                           llm::CommEntityManager &dst_comm_entity_manager,
                            bool remote_cache_accessible = false);
 
  private:
@@ -249,6 +252,8 @@ class DataCacheEngineTestRunner {
     alloc_host_mem_ = use_host_pool;
     llm::DataCacheEngineTestContext::LinkEntities(src_test_context_.GetCommEntry(),
                                                   dst_test_context_.GetCommEntry(),
+                                                  src_test_context_.GetCommEntityManager(),
+                                                  dst_test_context_.GetCommEntityManager(),
                                                   use_batch_get);
   }
 
