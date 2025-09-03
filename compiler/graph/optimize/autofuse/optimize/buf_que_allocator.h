@@ -41,6 +41,7 @@ class BufQueAllocator {
   static Status ShortenVecinLifetime(ge::AscGraph &graph);
   static Status ShortenVecoutLifetime(ge::AscGraph &graph);
   static Status GetAndSetNodeTempBuffer(const ge::AscNodePtr &node);
+  static Status TopoSortByLoadPriority(ge::AscGraph &graph);
 
   int64_t prev_tensor_id_ = 0;
   std::map<std::string, std::map<int64_t, int64_t>> node_type_to_index_to_tensor_id_;

@@ -769,7 +769,8 @@ Status BufQueAllocator::ShortenVecinLifetime(ge::AscGraph &graph) {
       all_sets.insert(all_sets.end(), split_lists.begin(), split_lists.end());
     }
   }
-  GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
+  GE_ASSERT_GRAPH_SUCCESS(TopoSortByLoadPriority(graph), "Failed to do topologic for graph:[%s].",
+                          graph.GetName().c_str());
 
   return ge::SUCCESS;
 }
@@ -860,7 +861,41 @@ Status BufQueAllocator::ShortenVecoutLifetime(ge::AscGraph &graph) {
       all_sets.insert(all_sets.end(), split_lists.begin(), split_lists.end());
     }
   }
+  GE_ASSERT_GRAPH_SUCCESS(TopoSortByLoadPriority(graph), "Failed to do topologic for graph:[%s].",
+                          graph.GetName().c_str());
+
+  return ge::SUCCESS;
+}
+
+Status BufQueAllocator::TopoSortByLoadPriority(ge::AscGraph &graph) {
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
+  std::unordered_set<ge::Node *> priority_sequences;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (!ScheduleUtils::IsLoad(node) || node->GetOutDataNodes().size() > 1UL) {
+      continue;
+    }
+    auto load_after = node->GetOutDataNodesPtr()[0];
+    GE_ASSERT_NOTNULL(load_after);
+    if (load_after->GetInDataNodesSize() == 1UL) {
+      priority_sequences.insert(node->inputs[0].anchor.GetOwnerNodeBarePtr());
+      priority_sequences.insert(node.get());
+      priority_sequences.insert(node->GetOutDataNodesPtr()[0UL]);
+    }
+  }
+
+  const auto func = [&priority_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
+    bool is_node1_in_priority_seq = priority_sequences.find(node1.get()) != priority_sequences.end();
+    bool is_node2_in_priority_seq = priority_sequences.find(node2.get()) != priority_sequences.end();
+    if (is_node1_in_priority_seq && !is_node2_in_priority_seq) {
+      return true;
+    } else {
+      return node1->GetOpDescBarePtr()->GetId() < node2->GetOpDescBarePtr()->GetId();
+    }
+  };
+
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  GE_ASSERT_NOTNULL(compute_graph);
+  compute_graph->TopologicalSorting(func);
 
   return ge::SUCCESS;
 }

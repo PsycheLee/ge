@@ -22,6 +22,7 @@
 
 #define private public
 #include "buf_que_allocator.h"
+#include "easy_graph/easy_asc_graph.h"
 #undef private
 #include "ascir_ops_utils.h"
 #include "autoschedule/tiling_group.h"
@@ -531,6 +532,159 @@ TEST_F(BufQueAllocatorUT, test_shorten_load_lifetime) {
   BufQueAllocator().AllocateWithinGroup(graph, new_vecin_nums, new_vecout_nums);
   BufQueAllocator().SetOutputTensorAttr(graph);
   EXPECT_EQ(new_vecin_nums, 4UL);
+}
+
+TEST_F(BufQueAllocatorUT, test_shorten_vecin_lifecycle_with_sorting) {
+  ge::AscGraph graph("shorten_load");
+
+  ge::ascir_op::Data data0("data0", graph);
+  ge::ascir_op::Load load00("load00");
+  load00.x = data0.y;
+  ge::ascir_op::Load load01("load01");
+  load01.x = data0.y;
+
+  ge::ascir_op::Data data1("data1", graph);
+  ge::ascir_op::Load load10("load10");
+  load10.x = data1.y;
+  ge::ascir_op::Load load11("load11");
+  load11.x = data1.y;
+
+  ge::ascir_op::Data data2("data2", graph);
+  ge::ascir_op::Load load20("load20");
+  load20.x = data2.y;
+  ge::ascir_op::Load load21("load21");
+  load21.x = data2.y;
+
+  ge::ascir_op::Data data3("data3", graph);
+  ge::ascir_op::Load load30("load30");
+  load30.x = data3.y;
+  ge::ascir_op::Load load31("load31");
+  load31.x = data3.y;
+
+  ge::ascir_op::Data data4("data4", graph);
+  ge::ascir_op::Load load40("load40");
+  load40.x = data4.y;
+  ge::ascir_op::Load load41("load41");
+  load41.x = data4.y;
+
+  ge::ascir_op::Data data5("data5", graph);
+  ge::ascir_op::Load load50("load50");
+  load50.x = data5.y;
+  ge::ascir_op::Load load51("load51");
+  load51.x = data5.y;
+
+  ge::ascir_op::Data data6("data6", graph);
+  ge::ascir_op::Load load60("load60");
+  load60.x = data6.y;
+  ge::ascir_op::Load load61("load61");
+  load61.x = data6.y;
+
+  ge::ascir_op::Data data7("data7", graph);
+  ge::ascir_op::Load load70("load70");
+  load70.x = data7.y;
+  ge::ascir_op::Load load71("load71");
+  load71.x = data7.y;
+
+  ge::ascir_op::Data data8("data8", graph);
+  ge::ascir_op::Load load80("load80");
+  load80.x = data8.y;
+  ge::ascir_op::Load load81("load81");
+  load81.x = data8.y;
+
+  ge::ascir_op::Data data9("data9", graph);
+  ge::ascir_op::Load load90("load90");
+  load90.x = data9.y;
+  ge::ascir_op::Load load91("load91");
+  load91.x = data9.y;
+
+  Mul mul0("mul0");
+  mul0.x1 = load00.y;
+  mul0.x2 = load01.y;
+  Mul mul1("mul1");
+  mul1.x1 = load01.y;
+  mul1.x2 = load10.y;
+  Mul mul2("mul2");
+  mul2.x1 = load10.y;
+  mul2.x2 = load11.y;
+  Mul mul3("mul3");
+  mul3.x1 = load11.y;
+  mul3.x2 = load20.y;
+  Mul mul4("mul4");
+  mul4.x1 = load20.y;
+  mul4.x2 = load21.y;
+  Mul mul5("mul5");
+  mul5.x1 = load21.y;
+  mul5.x2 = load30.y;
+  Mul mul6("mul6");
+  mul6.x1 = load30.y;
+  mul6.x2 = load31.y;
+  Mul mul7("mul7");
+  mul7.x1 = load31.y;
+  mul7.x2 = load40.y;
+  Mul mul8("mul8");
+  mul8.x1 = load40.y;
+  mul8.x2 = load41.y;
+  Mul mul9("mul9");
+  mul9.x1 = load41.y;
+  mul9.x2 = load50.y;
+  Mul mul10("mul10");
+  mul10.x1 = load50.y;
+  mul10.x2 = load51.y;
+  Mul mul11("mul11");
+  mul11.x1 = load51.y;
+  mul11.x2 = load60.y;
+  Mul mul12("mul12");
+  mul12.x1 = load60.y;
+  mul12.x2 = load61.y;
+  Mul mul13("mul13");
+  mul13.x1 = load61.y;
+  mul13.x2 = load70.y;
+  Mul mul14("mul14");
+  mul14.x1 = load70.y;
+  mul14.x2 = load71.y;
+  Mul mul15("mul15");
+  mul15.x1 = load71.y;
+  mul15.x2 = load80.y;
+  Mul mul16("mul16");
+  mul16.x1 = load80.y;
+  mul16.x2 = load81.y;
+  Mul mul17("mul17");
+  mul17.x1 = load81.y;
+  mul17.x2 = load90.y;
+  Mul mul18("mul18");
+  mul18.x1 = load90.y;
+  mul18.x2 = load91.y;
+
+  Concat cat("cat");
+  cat.x = {mul1.y,  mul2.y,  mul3.y,  mul4.y,  mul5.y,  mul6.y,  mul7.y,  mul8.y,  mul9.y,
+           mul10.y, mul11.y, mul12.y, mul13.y, mul14.y, mul15.y, mul16.y, mul17.y, mul18.y};
+  Store store("store");
+  store.x = cat.y;
+  Output out("out");
+  out.x = store.y;
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(32), ge::Symbol(16)});
+  eg.Build();
+
+  ScheduleUtils::TopologicalSorting(graph);
+  EXPECT_EQ(BufQueAllocator().AllocBufQueForSingleImplGraph(graph), ge::SUCCESS);
+
+  std::set<uint32_t> vecin_ids;
+  std::set<uint32_t> vecout_ids;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (auto &tensor : node->outputs()) {
+      if (tensor->attr.mem.position == Position::kPositionVecIn) {
+        vecin_ids.emplace(tensor->attr.que.id);
+      } else if (tensor->attr.mem.position == Position::kPositionVecOut) {
+        vecout_ids.emplace(tensor->attr.que.id);
+      }
+    }
+  }
+  ASSERT_TRUE(vecin_ids.size() <= 4UL);
+  ASSERT_TRUE(vecout_ids.size() <= 4UL);
 }
 
 TEST_F(BufQueAllocatorUT, test_shorten_vecout_lifetime) {

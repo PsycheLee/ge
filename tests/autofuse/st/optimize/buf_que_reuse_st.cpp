@@ -484,5 +484,6 @@ TEST_F(BufQueReuseSt, TestShortenLoadLifeTime) {
   EXPECT_EQ(load5->outputs[0].attr.mem.reuse_id, 5);  // load1 share with load0
   EXPECT_EQ(load6->outputs[0].attr.que.id, 3);
   EXPECT_EQ(load6->outputs[0].attr.mem.reuse_id, 6);  // load1 share with load0
+
 }
 }
