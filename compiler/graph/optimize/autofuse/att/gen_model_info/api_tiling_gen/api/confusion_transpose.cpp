@@ -30,15 +30,24 @@ void GetConfusionTransposeOnlyTilingInfo(const ge::Shape &srcShape, const uint32
   uint32_t height = shapeDims[0];
   uint32_t width = shapeDims[1];
   uint32_t highBlock = height / BLOCK_CUBE;
-  uint32_t stride = height * blockSize * typeSize / ONE_BLK_SIZE;
   uint32_t repeat = width / blockSize;
 
-  tiling.param0 = blockSize;
-  tiling.param1 = height;
-  tiling.param2 = width;
-  tiling.param3 = highBlock;
-  tiling.param4 = stride;
+  uint32_t firstAxisAlign = ALIGN_UP(height, BLOCK_CUBE);
+  uint32_t firstAxisRem = height % BLOCK_CUBE;
+  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisRem = width % blockSize;
+  uint32_t stride = firstAxisAlign;
+  
+  tiling.param0 = height;
+  tiling.param1 = width;
+  tiling.param2 = highBlock;
+  tiling.param3 = stride;
+  tiling.param4 = blockSize;
   tiling.param5 = repeat;
+  tiling.param6 = firstAxisAlign;
+  tiling.param7 = firstAxisRem;
+  tiling.param8 = secondAxisAlign;
+  tiling.param9 = secondAxisRem;
 }
 )";
 }
@@ -185,7 +194,11 @@ std::string GetTranspose3DCommonSuffix() {
   tiling.param3 = highBlock;
   tiling.param4 = stride;
   tiling.param5 = blockSize;
-  tiling.param6= repeat;
+  tiling.param6 = repeat;
+  tiling.param7 = firstAxisAlign;
+  tiling.param8 = firstAxisRem;
+  tiling.param9 = secondAxisAlign;
+  tiling.param10 = secondAxisRem;
 }
 )";
 }
@@ -194,7 +207,12 @@ std::string GetTranspose3DCommonSuffix() {
 std::string GetConfusionTranspose021TilingFunc() {
   return GetTranspose3DCommonPrefix("GetConfusionTranspose021TilingInfo") +
          R"(  uint32_t highBlock = height / BLOCK_CUBE;
-  uint32_t stride = height;  // height
+  uint32_t firstAxisAlign = ALIGN_UP(height, BLOCK_CUBE);
+  uint32_t firstAxisRem = height % BLOCK_CUBE;
+  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisRem = width % blockSize;
+  
+  uint32_t stride = firstAxisAlign;
 )" +
          GetTranspose3DCommonSuffix();
 }
@@ -203,7 +221,11 @@ std::string GetConfusionTranspose021TilingFunc() {
 std::string GetConfusionTranspose210TilingFunc() {
   return GetTranspose3DCommonPrefix("GetConfusionTranspose210TilingInfo") +
          R"(  uint32_t highBlock = channel / BLOCK_CUBE;
-  uint32_t stride = channel * height;  // channel * height
+  uint32_t firstAxisAlign = ALIGN_UP(channel, BLOCK_CUBE);
+  uint32_t firstAxisRem = channel % BLOCK_CUBE;
+  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisRem = width % blockSize;
+  uint32_t stride = firstAxisAlign * height;
 )" +
          GetTranspose3DCommonSuffix();
 }
@@ -221,8 +243,13 @@ void GetConfusionTranspose0321TilingInfo(const ge::Shape &srcShape, const uint32
 
   uint32_t blockSize = ONE_BLK_SIZE / typeSize;
   uint32_t highBlock = channel / BLOCK_CUBE;
-  uint32_t stride = channel * height;  // channel * height
   uint32_t repeat = width / blockSize;
+
+  uint32_t firstAxisAlign = ALIGN_UP(channel, BLOCK_CUBE);
+  uint32_t firstAxisRem = channel % BLOCK_CUBE;
+  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisRem = width % blockSize;
+  uint32_t stride = firstAxisAlign * height;
 
   tiling.param0 = height;
   tiling.param1 = width;
@@ -232,6 +259,10 @@ void GetConfusionTranspose0321TilingInfo(const ge::Shape &srcShape, const uint32
   tiling.param5 = stride;
   tiling.param6 = blockSize;
   tiling.param7 = repeat;
+  tiling.param8 = firstAxisAlign;
+  tiling.param9 = firstAxisRem;
+  tiling.param10 = secondAxisAlign;
+  tiling.param11 = secondAxisRem;
 }
 )";
 }

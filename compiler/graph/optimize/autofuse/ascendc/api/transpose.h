@@ -22,6 +22,10 @@ struct ConfusionTranspose3DTiling {
   uint32_t stride;
   uint32_t blockSize;
   uint32_t repeat;
+  uint32_t firstAxisAlign;
+  uint32_t firstAxisRem;
+  uint32_t secondAxisAlign;
+  uint32_t secondAxisRem;
 };
 
 struct ConfusionTranspose4DTiling {
@@ -33,6 +37,23 @@ struct ConfusionTranspose4DTiling {
   uint32_t stride;
   uint32_t blockSize;
   uint32_t repeat;
+  uint32_t firstAxisAlign;
+  uint32_t firstAxisRem;
+  uint32_t secondAxisAlign;
+  uint32_t secondAxisRem;
+};
+
+struct ConfusionTransposeLastTiling {
+  uint32_t height;
+  uint32_t width;
+  uint32_t highBlock;
+  uint32_t stride;
+  uint32_t blockSize;
+  uint32_t repeat;
+  uint32_t firstAxisAlign;
+  uint32_t firstAxisRem;
+  uint32_t secondAxisAlign;
+  uint32_t secondAxisRem;
 };
 
 struct ConfusionTransposeNLast3DTiling {
@@ -57,6 +78,130 @@ struct ConfusionTransposeNLast4DTiling {
   uint32_t fourthDimDstStride;
   uint32_t fourthDimCnt;
 };
+
+template <typename T>
+__aicore__ inline void Transpose10ConfigMatrixA(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTransposeLastTiling &tiling) { 
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  uint32_t loopIdx, i;
+  transParams.repeatTimes = tiling.repeat;
+  transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
+  transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
+  for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+    for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose10ConfigMatrixB(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTransposeLastTiling &tiling) { 
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  uint32_t i;
+  transParams.repeatTimes = tiling.repeat;
+  transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
+  transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
+  for (i = 0; i < tiling.firstAxisRem; i++) {
+    dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+    srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+  }
+  for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+    dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+    srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+  }
+  TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+}
+
+template <typename T>
+__aicore__ inline void Transpose10ConfigMatrixC(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTransposeLastTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t loopIdx, i;
+  transParams.repeatTimes = 1;
+  transParams.srcRepStride = 0;
+  transParams.dstRepStride = 0;
+  for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+    for (i = 0; i < tiling.secondAxisRem; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose10ConfigMatrixD(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTransposeLastTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t i;
+  transParams.repeatTimes = 1;
+  transParams.srcRepStride = 0;
+  transParams.dstRepStride = 0;
+  for (i = 0; i < tiling.secondAxisRem; i++) {
+    dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+  }
+  for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+    dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+  }
+  for (i = 0; i < tiling.firstAxisRem; i++) {
+    srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+  }
+  for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+    srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+  }
+  TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+}
+
+/*
+FP16 尾轴非对齐场景，切分为如下ABCD四个矩阵分别进行转置
+____________           ______________
+|        | |           |        |   |
+|    A   |C| transpose |    A'  | B'|
+|        | |  ------>  |        |   |
+|________|_|           |________|___|
+|    B   |D|           |____C'__|_D'|
+|________|_|        
+
+以转置前矩阵[37,35]为例，切分为A[32,32], B[5,32], C[32,3]， D[5,3]分别进行转置
+*/
+template <typename T>
+__aicore__ inline void ConfusionTranspose10Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const LocalTensor<uint8_t> &tmpbuf,
+                                                   const ConfusionTransposeLastTiling &tiling) { 
+  if (tiling.highBlock > 0) {
+    if (tiling.repeat > 0) {
+      Transpose10ConfigMatrixA(dstTensor, srcTensor, tiling);
+    }
+    if (tiling.secondAxisRem > 0) {
+      Transpose10ConfigMatrixC(dstTensor, srcTensor, tiling, tmpbuf);
+    }
+  }
+
+  if (tiling.firstAxisRem > 0) {
+    if (tiling.repeat > 0) {
+      Transpose10ConfigMatrixB(dstTensor, srcTensor, tiling);
+    }
+    if (tiling.secondAxisRem > 0) {
+      Transpose10ConfigMatrixD(dstTensor, srcTensor, tiling, tmpbuf);
+    }
+  }
+}
 
 /* 3维非尾轴转置场景，尾轴较小时，需要进行UB重排，UB内使用DataCopy重排 */
 template <typename T>
@@ -95,174 +240,435 @@ __aicore__ inline void ConfusionTransposeNLast4DCompute(const LocalTensor<T> &ds
   }
 }
 
-/* 3维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   021 */
 template <typename T>
-__aicore__ inline void ConfusionTranspose021Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                    const ConfusionTranspose3DTiling &tiling) {
+__aicore__ inline void Transpose021ConfigMatrixA(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose3DTiling &tiling) { 
   uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
   uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
-
-  AscendC::TransDataTo5HDParams transDataTo5HdParams;
-  transDataTo5HdParams.repeatTimes = tiling.repeat;
-  transDataTo5HdParams.srcRepStride = transDataTo5HdParams.repeatTimes > 1 ? 1 : 0;
-  transDataTo5HdParams.dstRepStride = transDataTo5HdParams.repeatTimes > 1 ? tiling.stride : 0;
-  for (int32_t c = 0; c < tiling.channel; c++) {
-    for (int32_t i = 0; i < tiling.highBlock; i++) {
-      if constexpr (sizeof(T) == sizeof(half)) {
-        for (int32_t m = 0; m < NCHW_CONV_ADDR_LIST_SIZE; m++) {
-          dstLocalList[m] =
-              (uint64_t)dstTensor[c * tiling.width * tiling.height + i * BLOCK_CUBE + tiling.height * m].GetPhyAddr();
-        }
-        for (int32_t n = 0; n < NCHW_CONV_ADDR_LIST_SIZE; n++) {
-          srcLocalList[n] =
-              (uint64_t)srcTensor[c * tiling.width * tiling.height + i * tiling.width * BLOCK_CUBE + tiling.width * n]
-                  .GetPhyAddr();
-        }
-        TransDataTo5HD<T>(dstLocalList, srcLocalList, transDataTo5HdParams);
-      } else if constexpr (sizeof(T) == sizeof(float)) {
-        for (int32_t m = 0; m < NCHW_CONV_ADDR_LIST_SIZE; m += 2) {
-          dstLocalList[m] =
-              (uint64_t)dstTensor[c * tiling.width * tiling.height + i * BLOCK_CUBE + tiling.height * (m / 2)]
-                  .GetPhyAddr();
-          dstLocalList[m + 1] = (uint64_t)dstTensor[c * tiling.width * tiling.height + i * BLOCK_CUBE +
-                                                    tiling.height * (m / 2) + tiling.blockSize]
-                                    .GetPhyAddr();
-        }
-        for (int32_t n = 0; n < NCHW_CONV_ADDR_LIST_SIZE; n++) {
-          srcLocalList[n] =
-              (uint64_t)srcTensor[c * tiling.width * tiling.height + i * tiling.width * BLOCK_CUBE + tiling.width * n]
-                  .GetPhyAddr();
-        }
-        TransDataTo5HD<T>(dstLocalList, srcLocalList, transDataTo5HdParams);
+  AscendC::TransDataTo5HDParams transParams;
+  uint32_t outerMostLoopIdx, loopIdx, i;
+  uint64_t srcMostOuterOffset, dstMostOuterOffset;
+  transParams.repeatTimes = tiling.repeat;
+  transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
+  transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
+  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.channel; outerMostLoopIdx++) {
+    srcMostOuterOffset = outerMostLoopIdx * tiling.height * tiling.secondAxisAlign;
+    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.firstAxisAlign;
+    for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
       }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose021ConfigMatrixB(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose3DTiling &tiling) { 
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  uint32_t outerMostLoopIdx, i;
+  uint64_t srcMostOuterOffset, dstMostOuterOffset;
+  transParams.repeatTimes = tiling.repeat;
+  transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
+  transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
+  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.channel; outerMostLoopIdx++) {
+    srcMostOuterOffset = outerMostLoopIdx * tiling.height * tiling.secondAxisAlign;
+    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.firstAxisAlign;
+    for (i = 0; i < tiling.firstAxisRem; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose021ConfigMatrixC(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose3DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t outerMostLoopIdx, loopIdx, i;
+  uint64_t srcMostOuterOffset, dstMostOuterOffset;
+  transParams.repeatTimes = 1;
+  transParams.srcRepStride = 0;
+  transParams.dstRepStride = 0;
+  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.channel; outerMostLoopIdx++) {
+    srcMostOuterOffset = outerMostLoopIdx * tiling.height * tiling.secondAxisAlign;
+    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.firstAxisAlign;
+    for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+      for (i = 0; i < tiling.secondAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose021ConfigMatrixD(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose3DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t outerMostLoopIdx, i;
+  uint64_t srcMostOuterOffset, dstMostOuterOffset;
+  transParams.repeatTimes = 1;
+  transParams.srcRepStride = 0;
+  transParams.dstRepStride = 0;
+  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.channel; outerMostLoopIdx++) {
+    srcMostOuterOffset = outerMostLoopIdx * tiling.height * tiling.secondAxisAlign;
+    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.firstAxisAlign;
+    for (i = 0; i < tiling.secondAxisRem; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+    }
+    for (i = 0; i < tiling.firstAxisRem; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+  }
+}
+
+/* 3维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   021 */
+template <typename T>
+__aicore__ inline void ConfusionTranspose021Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const LocalTensor<uint8_t> &tmpbuf,
+                                                   const ConfusionTranspose3DTiling &tiling) { 
+  if (tiling.highBlock > 0) {
+    if (tiling.repeat > 0) {
+      Transpose021ConfigMatrixA(dstTensor, srcTensor, tiling);
+    }
+    if (tiling.secondAxisRem > 0) {
+      Transpose021ConfigMatrixC(dstTensor, srcTensor, tiling, tmpbuf);
+    }
+  }
+
+  if (tiling.firstAxisRem > 0) {
+    if (tiling.repeat > 0) {
+      Transpose021ConfigMatrixB(dstTensor, srcTensor, tiling);
+    }
+    if (tiling.secondAxisRem > 0) {
+      Transpose021ConfigMatrixD(dstTensor, srcTensor, tiling, tmpbuf);
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose210ConfigMatrixA(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose3DTiling &tiling) { 
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  uint32_t outerLoopIdx, loopIdx, i;
+  uint64_t srcOuterOffset, dstOuterOffset;
+  transParams.repeatTimes = tiling.repeat;
+  transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
+  transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
+  for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
+    srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
+    dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
+    for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose210ConfigMatrixB(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose3DTiling &tiling) { 
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  uint32_t outerLoopIdx, i;
+  uint64_t srcOuterOffset, dstOuterOffset;
+  transParams.repeatTimes = tiling.repeat;
+  transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
+  transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
+  for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
+    srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
+    dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
+    for (i = 0; i < tiling.firstAxisRem; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose210ConfigMatrixC(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose3DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign * tiling.height; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t outerLoopIdx, loopIdx, i;
+  uint64_t srcOuterOffset, dstOuterOffset;
+  transParams.repeatTimes = 1;
+  transParams.srcRepStride = 0;
+  transParams.dstRepStride = 0;
+  for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
+    srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
+    dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
+    for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+      for (i = 0; i < tiling.secondAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose210ConfigMatrixD(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose3DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign * tiling.height; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t outerLoopIdx, i;
+  uint64_t srcOuterOffset, dstOuterOffset;
+  transParams.repeatTimes = 1;
+  transParams.srcRepStride = 0;
+  transParams.dstRepStride = 0;
+  for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
+    srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
+    dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
+    for (i = 0; i < tiling.secondAxisRem; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+    }
+    for (i = 0; i < tiling.firstAxisRem; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
   }
 }
 
 /* 3维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   210 */
 template <typename T>
-__aicore__ inline void ConfusionTranspose210Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                    const ConfusionTranspose3DTiling &tiling) {
+__aicore__ inline void ConfusionTranspose210Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const LocalTensor<uint8_t> &tmpbuf,
+                                                   const ConfusionTranspose3DTiling &tiling) { 
   uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
   uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign * tiling.height; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t outerLoopIdx, loopIdx, i;
+  uint64_t srcOuterOffset, dstOuterOffset;
 
-  AscendC::TransDataTo5HDParams transDataTo5HdParams;
-  transDataTo5HdParams.repeatTimes = tiling.repeat;
-  transDataTo5HdParams.srcRepStride = transDataTo5HdParams.repeatTimes > 1 ? 1 : 0;
-  transDataTo5HdParams.dstRepStride = transDataTo5HdParams.repeatTimes > 1 ? tiling.stride : 0;
-  for (int32_t h = 0; h < tiling.height; h++) {
-    for (int32_t i = 0; i < tiling.highBlock; i++) {
-      if constexpr (sizeof(T) == sizeof(half)) {
-        for (int32_t m = 0; m < NCHW_CONV_ADDR_LIST_SIZE; m++) {
-          dstLocalList[m] =
-              (uint64_t)dstTensor[h * tiling.channel + i * BLOCK_CUBE + tiling.height * tiling.channel * m]
-                  .GetPhyAddr();
+  if (tiling.highBlock > 0) {
+    if (tiling.repeat > 0) {
+      Transpose210ConfigMatrixA(dstTensor, srcTensor, tiling);
+    }
+    if (tiling.secondAxisRem > 0) {
+      Transpose210ConfigMatrixC(dstTensor, srcTensor, tiling, tmpbuf);
+    }
+  }
+
+  if (tiling.firstAxisRem > 0) {
+    if (tiling.repeat > 0) {
+      Transpose210ConfigMatrixB(dstTensor, srcTensor, tiling);
+    }
+    if (tiling.secondAxisRem > 0) {
+      Transpose210ConfigMatrixD(dstTensor, srcTensor, tiling, tmpbuf);
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose0321ConfigMatrixA(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling) { 
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  uint32_t outerMostLoopIdx, outerLoopIdx, loopIdx, i;
+  uint64_t srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset;
+  transParams.repeatTimes = tiling.repeat;
+  transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
+  transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
+  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.batch; outerMostLoopIdx++) {
+    srcMostOuterOffset = outerMostLoopIdx * tiling.channel * tiling.height * tiling.secondAxisAlign;
+    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.height * tiling.firstAxisAlign;
+    for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
+      srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
+      dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
+      for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
         }
-        for (int32_t n = 0; n < NCHW_CONV_ADDR_LIST_SIZE; n++) {
-          srcLocalList[n] = (uint64_t)srcTensor[h * tiling.width + i * tiling.height * tiling.width * BLOCK_CUBE +
-                                                tiling.height * tiling.width * n]
-                                .GetPhyAddr();
-        }
-        TransDataTo5HD<T>(dstLocalList, srcLocalList, transDataTo5HdParams);
-      } else if constexpr (sizeof(T) == sizeof(float)) {
-        for (int32_t m = 0; m < NCHW_CONV_ADDR_LIST_SIZE; m += 2) {
-          dstLocalList[m] =
-              (uint64_t)dstTensor[h * tiling.channel + i * BLOCK_CUBE + tiling.height * tiling.channel * (m / 2)]
-                  .GetPhyAddr();
-          dstLocalList[m + 1] = (uint64_t)dstTensor[h * tiling.channel + i * BLOCK_CUBE +
-                                                    tiling.height * tiling.channel * (m / 2) + tiling.blockSize]
-                                    .GetPhyAddr();
-        }
-        for (int32_t n = 0; n < NCHW_CONV_ADDR_LIST_SIZE; n++) {
-          srcLocalList[n] = (uint64_t)srcTensor[h * tiling.width + i * tiling.height * tiling.width * BLOCK_CUBE +
-                                                tiling.height * tiling.width * n]
-                                .GetPhyAddr();
-        }
-        TransDataTo5HD<T>(dstLocalList, srcLocalList, transDataTo5HdParams);
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
       }
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose0321ConfigMatrixB(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling) { 
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  uint32_t outerMostLoopIdx, outerLoopIdx, i;
+  uint64_t srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset;
+  transParams.repeatTimes = tiling.repeat;
+  transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
+  transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
+  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.batch; outerMostLoopIdx++) {
+    srcMostOuterOffset = outerMostLoopIdx * tiling.channel * tiling.height * tiling.secondAxisAlign;
+    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.height * tiling.firstAxisAlign;
+    for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
+      srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
+      dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose0321ConfigMatrixC(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign * tiling.height; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t outerMostLoopIdx, outerLoopIdx, loopIdx, i;
+  uint64_t srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset;
+  transParams.repeatTimes = 1;
+  transParams.srcRepStride = 0;
+  transParams.dstRepStride = 0;
+  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.batch; outerMostLoopIdx++) {
+    srcMostOuterOffset = outerMostLoopIdx * tiling.channel * tiling.height * tiling.secondAxisAlign;
+    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.height * tiling.firstAxisAlign;
+    for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
+      srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
+      dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
+      for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+        for (i = 0; i < tiling.secondAxisRem; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+      }
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose0321ConfigMatrixD(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign * tiling.height; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t outerMostLoopIdx, outerLoopIdx, i;
+  uint64_t srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset;
+  transParams.repeatTimes = 1;
+  transParams.srcRepStride = 0;
+  transParams.dstRepStride = 0;
+  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.batch; outerMostLoopIdx++) {
+    srcMostOuterOffset = outerMostLoopIdx * tiling.channel * tiling.height * tiling.secondAxisAlign;
+    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.height * tiling.firstAxisAlign;
+    for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
+      srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
+      dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
+      for (i = 0; i < tiling.secondAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
   }
 }
 
 /* 4维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   0321 */
 template <typename T>
-struct AddressSetupParams {
-  const LocalTensor<T> &dstTensor;
-  const LocalTensor<T> &srcTensor;
-  const ConfusionTranspose4DTiling &tiling;
-  int32_t b;
-  int32_t h;
-  int32_t i;
-};
-
-template <typename T>
-__aicore__ inline void SetupDstAddresses(uint64_t dstLocalList[], const AddressSetupParams<T> &params) {
-  if constexpr (sizeof(T) == sizeof(half)) {
-    for (int32_t m = 0; m < NCHW_CONV_ADDR_LIST_SIZE; m++) {
-      dstLocalList[m] = (uint64_t)params
-                            .dstTensor[params.b * params.tiling.channel * params.tiling.height * params.tiling.width +
-                                       params.h * params.tiling.channel + params.i * BLOCK_CUBE +
-                                       params.tiling.height * params.tiling.channel * m]
-                            .GetPhyAddr();
+__aicore__ inline void ConfusionTranspose0321Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const LocalTensor<uint8_t> &tmpbuf,
+                                                   const ConfusionTranspose4DTiling &tiling) { 
+  if (tiling.highBlock > 0) {
+    if (tiling.repeat > 0) {
+      Transpose0321ConfigMatrixA(dstTensor, srcTensor, tiling);
     }
-  } else if constexpr (sizeof(T) == sizeof(float)) {
-    for (int32_t m = 0; m < NCHW_CONV_ADDR_LIST_SIZE; m += 2) {
-      dstLocalList[m] = (uint64_t)params
-                            .dstTensor[params.b * params.tiling.channel * params.tiling.height * params.tiling.width +
-                                       params.h * params.tiling.channel + params.i * BLOCK_CUBE +
-                                       params.tiling.height * params.tiling.channel * (m / 2)]
-                            .GetPhyAddr();
-      dstLocalList[m + 1] =
-          (uint64_t)params
-              .dstTensor[params.b * params.tiling.channel * params.tiling.height * params.tiling.width +
-                         params.h * params.tiling.channel + params.i * BLOCK_CUBE +
-                         params.tiling.height * params.tiling.channel * (m / 2) + params.tiling.blockSize]
-              .GetPhyAddr();
+    if (tiling.secondAxisRem > 0) {
+      Transpose0321ConfigMatrixC(dstTensor, srcTensor, tiling, tmpbuf);
     }
   }
-}
 
-template <typename T>
-__aicore__ inline void SetupSrcAddresses(uint64_t srcLocalList[], const AddressSetupParams<T> &params) {
-  for (int32_t n = 0; n < NCHW_CONV_ADDR_LIST_SIZE; n++) {
-    srcLocalList[n] = (uint64_t)params
-                          .srcTensor[params.b * params.tiling.channel * params.tiling.height * params.tiling.width +
-                                     params.h * params.tiling.width +
-                                     params.i * params.tiling.height * params.tiling.width * BLOCK_CUBE +
-                                     params.tiling.height * params.tiling.width * n]
-                          .GetPhyAddr();
-  }
-}
-
-template <typename T>
-__aicore__ inline void ConfusionTranspose0321Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                     const ConfusionTranspose4DTiling &tiling) {
-  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
-  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
-
-  AscendC::TransDataTo5HDParams transDataTo5HdParams;
-  transDataTo5HdParams.repeatTimes = tiling.repeat;
-  transDataTo5HdParams.srcRepStride = transDataTo5HdParams.repeatTimes > 1 ? 1 : 0;
-  transDataTo5HdParams.dstRepStride = transDataTo5HdParams.repeatTimes > 1 ? tiling.stride : 0;
-
-  AddressSetupParams<T> params = {.dstTensor = dstTensor, .srcTensor = srcTensor, .tiling = tiling};
-
-  for (params.b = 0; params.b < tiling.batch; params.b++) {
-    for (params.h = 0; params.h < tiling.height; params.h++) {
-      for (params.i = 0; params.i < tiling.highBlock; params.i++) {
-        SetupDstAddresses(dstLocalList, params);
-        SetupSrcAddresses(srcLocalList, params);
-        TransDataTo5HD<T>(dstLocalList, srcLocalList, transDataTo5HdParams);
-      }
+  if (tiling.firstAxisRem > 0) {
+    if (tiling.repeat > 0) {
+      Transpose0321ConfigMatrixB(dstTensor, srcTensor, tiling);
+    }
+    if (tiling.secondAxisRem > 0) {
+      Transpose0321ConfigMatrixD(dstTensor, srcTensor, tiling, tmpbuf);
     }
   }
 }
 
 /* scene7：{ shape:[s0,s1], format:"ND"} -->{ shape:[s1, s0], format:"ND"} */
 template <typename T>
-__aicore__ inline void ConfusionTransposeNd2Nd10(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                 ConfusionTransposeOnlyTiling &tiling) {
-  AscendC::ConfusionTransposeOnlyCompute(dstTensor, srcTensor, tiling);
+__aicore__ inline void ConfusionTransposeNd2Nd10(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const LocalTensor<uint8_t> &tmpBuf,
+                                                 ConfusionTransposeLastTiling &tiling) {
+  ConfusionTranspose10Compute(dstTensor, srcTensor, tmpBuf, tiling);
 }
 
 /* scene8：{ shape:[s0,s1,s2], format:"ND"} -->{ shape:[s1, s0, s2], format:"ND"} */
@@ -288,23 +694,23 @@ __aicore__ inline void ConfusionTransposeNd2Nd2103(const LocalTensor<T> &dstTens
 
 /*scene11：{ shape:[s0,s1,s2], format:"ND"} -->{ shape:[s0, s2, s1], format:"ND"}*/
 template <typename T>
-__aicore__ inline void ConfusionTransposeNd2Nd021(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
+__aicore__ inline void ConfusionTransposeNd2Nd021(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const LocalTensor<uint8_t> &tmpBuf,
                                                   const ConfusionTranspose3DTiling &tiling) {
-  ConfusionTranspose021Compute(dstTensor, srcTensor, tiling);
+  ConfusionTranspose021Compute(dstTensor, srcTensor, tmpBuf, tiling);
 }
 
 /*scene12：{ shape:[s0,s1,s2], format:"ND"} -->{ shape:[s2, s1, s0], format:"ND"}*/
 template <typename T>
-__aicore__ inline void ConfusionTransposeNd2Nd210(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
+__aicore__ inline void ConfusionTransposeNd2Nd210(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const LocalTensor<uint8_t> &tmpBuf,
                                                   const ConfusionTranspose3DTiling &tiling) {
-  ConfusionTranspose210Compute(dstTensor, srcTensor, tiling);
+  ConfusionTranspose210Compute(dstTensor, srcTensor, tmpBuf, tiling);
 }
 
 /*scene13：{ shape:[s0,s1,s2,s3], format:"ND"} -->{ shape:[s0,s3,s2,s1], format:"ND"}*/
 template <typename T>
-__aicore__ inline void ConfusionTransposeNd2Nd0321(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
+__aicore__ inline void ConfusionTransposeNd2Nd0321(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const LocalTensor<uint8_t> &tmpBuf,
                                                    const ConfusionTranspose4DTiling &tiling) {
-  ConfusionTranspose0321Compute(dstTensor, srcTensor, tiling);
+  ConfusionTranspose0321Compute(dstTensor, srcTensor, tmpBuf, tiling);
 }
 
 template <typename T>
@@ -313,7 +719,7 @@ __aicore__ inline void ConfusionTransposeImpl(const LocalTensor<T> &dstTensor, c
                                               AutoFuseTransposeType transposeType,
                                               ConfusionTransposeTiling &tiling) {
   if (transposeType == AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY) {
-    ConfusionTransposeNd2Nd10(dstTensor, srcTensor, reinterpret_cast<ConfusionTransposeOnlyTiling &>(tiling));
+    ConfusionTransposeNd2Nd10(dstTensor, srcTensor, sharedTmpBuffer, reinterpret_cast<ConfusionTransposeLastTiling &>(tiling));
   } else if (transposeType == AutoFuseTransposeType::TRANSPOSE_ND2ND_102) {
     ConfusionTransposeNd2Nd102(dstTensor, srcTensor, reinterpret_cast<ConfusionTransposeNLast3DTiling &>(tiling));
   } else if (transposeType == AutoFuseTransposeType::TRANSPOSE_ND2ND_0213) {
@@ -321,11 +727,11 @@ __aicore__ inline void ConfusionTransposeImpl(const LocalTensor<T> &dstTensor, c
   } else if (transposeType == AutoFuseTransposeType::TRANSPOSE_ND2ND_2103) {
     ConfusionTransposeNd2Nd2103(dstTensor, srcTensor, reinterpret_cast<ConfusionTransposeNLast4DTiling &>(tiling));
   } else if (transposeType == AutoFuseTransposeType::TRANSPOSE_ND2ND_021) {
-    ConfusionTransposeNd2Nd021(dstTensor, srcTensor, reinterpret_cast<ConfusionTranspose3DTiling &>(tiling));
+    ConfusionTransposeNd2Nd021(dstTensor, srcTensor, sharedTmpBuffer, reinterpret_cast<ConfusionTranspose3DTiling &>(tiling));
   } else if (transposeType == AutoFuseTransposeType::TRANSPOSE_ND2ND_210) {
-    ConfusionTransposeNd2Nd210(dstTensor, srcTensor, reinterpret_cast<ConfusionTranspose3DTiling &>(tiling));
+    ConfusionTransposeNd2Nd210(dstTensor, srcTensor, sharedTmpBuffer, reinterpret_cast<ConfusionTranspose3DTiling &>(tiling));
   } else if (transposeType == AutoFuseTransposeType::TRANSPOSE_ND2ND_0321) {
-    ConfusionTransposeNd2Nd0321(dstTensor, srcTensor, reinterpret_cast<ConfusionTranspose4DTiling &>(tiling));
+    ConfusionTransposeNd2Nd0321(dstTensor, srcTensor, sharedTmpBuffer, reinterpret_cast<ConfusionTranspose4DTiling &>(tiling));
   }
 }
 

@@ -860,6 +860,10 @@ class GatherAscIrCodegenImpl : public AscIrCodegen {
 /*********************************************************************************/
 class TransposeAscIrCodegenImpl : public AscIrCodegen {
  public:
+   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+    return CalcDefaultTmpSize(node);
+  }
+  
   virtual std::string GetApiTilingTypeName() const {
     return "ConfusionTransposeTiling";
   }

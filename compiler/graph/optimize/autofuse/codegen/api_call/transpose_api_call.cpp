@@ -143,7 +143,7 @@ Status TransposeApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   ss << "auto apiTilingData = " << apiTilingDataString << ";" << std::endl;
   ss << "codegen::ConfusionTranspose<" << dtype_name << ">" << "(" << y << "["
      << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-     << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+     << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << tpipe.tmp_buf << ", "
      << "transposeType, apiTilingData);" << std::endl;
 
   result = ss.str();
