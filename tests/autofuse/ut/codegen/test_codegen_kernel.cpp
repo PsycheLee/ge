@@ -2877,7 +2877,7 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalarForUint32) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "for(int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nCompareScalarExtend(local_3[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t.s2)))))], local_0[outer_for_0 * (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t.s2)))))], (uint32_t)local_1_ub_scalar, CMPMODE::GT, t.s2, tmp_buf);\n\n}\n"
+    "CompareExtend<uint32_t, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t.s1, t.s2, (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t.s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t.s2))))), tmp_buf);\n"
   });
 }
 
