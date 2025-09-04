@@ -119,6 +119,10 @@ ge::onnx::GraphProto CreateOnnxGraph(const std::string &op_type = "Add") {
   ::ge::onnx::TensorProto* tensor_proto = attr->mutable_t();
   tensor_proto->set_data_location(ge::onnx::TensorProto_DataLocation_EXTERNAL);
   attr = node_const1->add_attribute();
+  tensor_proto->add_external_data();
+  ge::onnx::StringStringEntryProto *string_proto = tensor_proto->add_external_data();
+  string_proto->set_key("location");
+  string_proto->set_value("const.onnx");
 
   attr = node_const2->add_attribute();
   attr->set_name(ge::kAttrNameValue);
@@ -299,5 +303,16 @@ TEST_F(STestOnnxParser, onnx_test_PreChecker_not_support)
   EXPECT_EQ(ret, FAILED);
 
   EXPECT_EQ(PreChecker::Instance().HasError(), true);
+}
+
+TEST_F(STestOnnxParser, onnx_test_SetExternalPath)
+{
+  OnnxModelParser modelParser;
+  ge::onnx::ModelProto model_proto;
+  auto onnx_graph = model_proto.mutable_graph();
+  *onnx_graph = CreateOnnxGraph("Test");
+
+  auto ret = modelParser.SetExternalPath("/usr/local", model_proto);
+  EXPECT_EQ(ret, SUCCESS);
 }
 } // namespace ge

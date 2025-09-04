@@ -817,6 +817,35 @@ Status OnnxModelParser::SetExternalPath(const char *file, ge::onnx::ModelProto &
       string_proto.set_value(new_file);
     }
   }
+
+  for (int32_t i = 0; i < onnx_graph.node_size(); ++i) {
+    const ge::onnx::NodeProto &node_proto = onnx_graph.node(i);
+    if (node_proto.op_type() != kOpTypeConstant) {
+      continue;
+    }
+    for (int32_t j = 0; j < node_proto.attribute_size(); ++j) {
+      const ge::onnx::AttributeProto &attribute_proto = node_proto.attribute(j);
+      if (attribute_proto.name() != kAttrNameValue) {
+        continue;
+      }
+      const ge::onnx::TensorProto &tensor_proto = attribute_proto.t();
+      if (tensor_proto.data_location() != ge::onnx::TensorProto_DataLocation_EXTERNAL) {
+        continue;
+      }
+      for (int32_t k = 0; k < tensor_proto.external_data_size(); ++k) {
+        ge::onnx::StringStringEntryProto &string_proto =
+            const_cast<ge::onnx::StringStringEntryProto &>(tensor_proto.external_data(k));
+        if (string_proto.key() != kLocation) {
+          continue;
+        }
+        const std::string &file_name = string_proto.value();
+        const std::string new_file = std::string(dir) + MMPA_PATH_SEPARATOR_STR + file_name;
+        GELOGD("[%s] is external data. concat dir[%s] and file_name[%s], new_file[%s]", node_proto.name().c_str(), dir,
+               file_name.c_str(), new_file.c_str());
+        string_proto.set_value(new_file);
+      }
+    }
+  }
   return SUCCESS;
 }
 
