@@ -104,6 +104,21 @@ bool IsContinuesBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodeP
   }
   return false;
 }
+
+void AppendAxisOrder(const std::vector<size_t> &axes_order, size_t group_axis_size, size_t last_ub_size,
+                     size_t current_ub_size, std::vector<size_t> &vectorized_axes_order) {
+  const auto axis_count = static_cast<int64_t>(current_ub_size - last_ub_size);
+  const auto inner_axis_begin_idx = static_cast<int64_t>(group_axis_size) - axis_count;
+  const auto inner_axis_end_idx = inner_axis_begin_idx + axis_count;
+  vectorized_axes_order.insert(vectorized_axes_order.end(), axes_order.begin() + inner_axis_begin_idx,
+                               axes_order.begin() + inner_axis_end_idx);
+}
+
+void AdjustAxisOrderOffsets(std::vector<size_t> &axes_order, size_t start_idx, size_t end_idx, size_t offset) {
+  for (size_t i = start_idx; i < end_idx; ++i) {
+    axes_order[i] += offset;
+  }
+}
 }  // namespace
 namespace optimize::autoschedule {
 // Ensure the axes order starts from 0 and increments sequentially.
@@ -376,68 +391,60 @@ static void FindInnerAxes(vector<ascir::AxisId> &vectorize_axis, const std::vect
 void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order) {
   size_t last_ub_size = 0UL;
   size_t group_axis_size = 0UL;
-  int64_t inner_axis_begin_idx = 0;
-  int64_t inner_axis_end_idx = 0;
-  if (this->HasXGroup()) {
+  const auto &axes_order = axes_group_.axes_order;
+  if (HasXGroup()) {
     FindInnerAxes(vectorized_axes, axes_group_.x_group, tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
-    last_ub_size = vectorized_axes.size();
+    const size_t current_ub_size = vectorized_axes.size();
     group_axis_size += axes_group_.x_group.size();
-    inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - last_ub_size);
-    inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + vectorized_axes.size());
-    vectorized_axes_order.insert(vectorized_axes_order.end(),
-                                 this->axes_group_.axes_order.begin() + inner_axis_begin_idx,
-                                 this->axes_group_.axes_order.begin() + inner_axis_end_idx);
+    AppendAxisOrder(axes_order, group_axis_size, last_ub_size, current_ub_size, vectorized_axes_order);
+    last_ub_size = current_ub_size;
+  }
+  // y_group 一定非空
+  {
+    const size_t prev_ub_size = last_ub_size;
+    FindInnerAxes(vectorized_axes, axes_group_.y_group, tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
+    const size_t current_ub_size = vectorized_axes.size();
+    group_axis_size += axes_group_.y_group.size();
+    AppendAxisOrder(axes_order, group_axis_size, prev_ub_size, current_ub_size, vectorized_axes_order);
+    last_ub_size = current_ub_size;
   }
 
-  FindInnerAxes(vectorized_axes, axes_group_.y_group, tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
-  group_axis_size += axes_group_.y_group.size();
-  inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - (vectorized_axes.size() - last_ub_size));
-  inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size));
-  last_ub_size = vectorized_axes.size();
-  vectorized_axes_order.insert(vectorized_axes_order.end(), this->axes_group_.axes_order.begin() + inner_axis_begin_idx,
-                               this->axes_group_.axes_order.begin() + inner_axis_end_idx);
-
-  if (this->HasRGroup()) {
+  if (HasRGroup()) {
+    const size_t prev_ub_size = last_ub_size;
     group_axis_size += axes_group_.r_group.size();
     FindInnerAxes(vectorized_axes, axes_group_.r_group, tiling_case_.ub_tiling_id_r, tiling_case_.ub_tiling_r);
-    inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - (vectorized_axes.size() - last_ub_size));
-    inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size));
-    vectorized_axes_order.insert(vectorized_axes_order.end(),
-                                 this->axes_group_.axes_order.begin() + inner_axis_begin_idx,
-                                 this->axes_group_.axes_order.begin() + inner_axis_end_idx);
+    const size_t current_ub_size = vectorized_axes.size();
+    AppendAxisOrder(axes_order, group_axis_size, prev_ub_size, current_ub_size, vectorized_axes_order);
+
+    // 带reduce 需要在ub内确保向量化轴是RA或者AR排布
+    const size_t offset = axes_order.size();
     if (is_last_axis_reduce_) {
-      for (size_t i = last_ub_size; i < vectorized_axes.size(); i++) {
-        vectorized_axes_order[i] += vectorized_axes.size();
-      }
+      AdjustAxisOrderOffsets(vectorized_axes_order, prev_ub_size, current_ub_size, offset);
     } else {
-      for (size_t i = 0; i < last_ub_size; i++) {
-        vectorized_axes_order[i] += vectorized_axes.size();
-      }
+      AdjustAxisOrderOffsets(vectorized_axes_order, 0, prev_ub_size, offset);
     }
+    last_ub_size = current_ub_size;
   }
 
   bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
-  if (has_reduce && !this->HasRGroup()) {
+  if (has_reduce && !HasRGroup()) {
+    vectorized_axes.insert(vectorized_axes.end(), axes_group_.n_group.begin(), axes_group_.n_group.end());
+
+    const size_t prev_ub_size = last_ub_size;
     group_axis_size += axes_group_.n_group.size();
-    for (const auto& axis : axes_group_.n_group) {
-      vectorized_axes.push_back(axis);
-    }
-    inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - (vectorized_axes.size() - last_ub_size));
-    inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size));
-
-    for (int64_t i = inner_axis_begin_idx; i < inner_axis_end_idx; ++i) {
-        vectorized_axes_order.push_back(i);
+    const size_t current_ub_size = vectorized_axes.size();
+    const auto axis_count = static_cast<int64_t>(current_ub_size - prev_ub_size);
+    const auto inner_axis_begin_idx = static_cast<int64_t>(group_axis_size) - axis_count;
+    for (int64_t i = inner_axis_begin_idx; i < inner_axis_begin_idx + axis_count; ++i) {
+      vectorized_axes_order.push_back(i);
     }
 
+    const size_t offset = axes_order.size();
     if (is_last_axis_reduce_) {
-      for (size_t i = last_ub_size; i < vectorized_axes.size(); i++) {
-        vectorized_axes_order[i] += vectorized_axes.size();
-      }
+      AdjustAxisOrderOffsets(vectorized_axes_order, prev_ub_size, current_ub_size, offset);
     } else {
-      for (size_t i = 0; i < last_ub_size; i++) {
-        vectorized_axes_order[i] += vectorized_axes.size();
-      }
-    }    
+      AdjustAxisOrderOffsets(vectorized_axes_order, 0, prev_ub_size, offset);
+    }
   }
 }
 
