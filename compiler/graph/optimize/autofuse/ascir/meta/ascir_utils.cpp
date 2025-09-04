@@ -32,25 +32,6 @@ enum class DumpGraphLevel : int64_t {
   kDumpInWhiteList = 2,
 };
 
-bool IsStoreWithoutStride(const ge::AscNode &node) {
-  constexpr size_t kMinDimNum = 2UL;
-  const auto &out_nodes = node.GetOutDataNodes();
-  GE_WARN_ASSERT(!out_nodes.empty(), "concat does not have out data nodes");
-  const auto peer_node = std::dynamic_pointer_cast<ge::AscNode>(out_nodes.at(0UL));
-  GE_WARN_ASSERT(peer_node != nullptr);
-  GE_WARN_ASSERT(peer_node->attr.api.compute_type == ge::ComputeType::kComputeStore,
-                 "peer node_type of %s is not Store, but %s", node.GetNamePtr(), peer_node->GetTypePtr());
-  GE_WARN_ASSERT(!peer_node->outputs().empty(), "Node %s[%s] output is empty.", peer_node->GetTypePtr(),
-                 peer_node->GetNamePtr());
-  const auto &output_tensor_attr = peer_node->outputs[0].attr;
-  GELOGI("%s output_repeat = %s, output_stride = %s", peer_node->GetNamePtr(),
-         ge::ToString(output_tensor_attr.repeats).c_str(), ge::ToString(output_tensor_attr.strides).c_str());
-  const auto dim_num = output_tensor_attr.repeats.size();
-  GE_WARN_ASSERT(dim_num >= kMinDimNum);
-  return ge::SymbolicUtils::StaticCheckEq(output_tensor_attr.repeats[dim_num - 1U],
-                                          output_tensor_attr.strides[dim_num - 2U]) == ge::TriBool::kTrue;
-}
-
 bool GetConcatDim(const ge::AscNode &node, size_t &concat_dim) {
   auto node_inputs = node.inputs;
   auto node_outputs = node.outputs;
@@ -66,6 +47,32 @@ bool GetConcatDim(const ge::AscNode &node, size_t &concat_dim) {
     }
   }
   return false;
+}
+
+bool IsStoreWithoutStride(const ge::AscNode &node) {
+  constexpr size_t kMinDimNum = 2UL;
+  const auto &out_nodes = node.GetOutDataNodes();
+  GE_WARN_ASSERT(!out_nodes.empty(), "concat does not have out data nodes");
+  const auto peer_node = std::dynamic_pointer_cast<ge::AscNode>(out_nodes.at(0UL));
+  GE_WARN_ASSERT(peer_node != nullptr);
+  GE_WARN_ASSERT(peer_node->attr.api.compute_type == ge::ComputeType::kComputeStore,
+                 "peer node_type of %s is not Store, but %s", node.GetNamePtr(), peer_node->GetTypePtr());
+  GE_WARN_ASSERT(!peer_node->outputs().empty(), "Node %s[%s] output is empty.", peer_node->GetTypePtr(),
+                 peer_node->GetNamePtr());
+  const auto &output_tensor_attr = peer_node->outputs[0].attr;
+  GELOGI("%s output_repeat = %s, output_stride = %s", peer_node->GetNamePtr(),
+         ge::ToString(output_tensor_attr.repeats).c_str(), ge::ToString(output_tensor_attr.strides).c_str());
+  size_t concat_dim;
+  GE_WARN_ASSERT(GetConcatDim(node, concat_dim));
+  GE_WARN_ASSERT((concat_dim > 0) && (concat_dim < output_tensor_attr.repeats.size()),
+                 "concat_dim output range, concat_dim = %zu, repeats = %s, ",
+                 concat_dim,
+                 ge::ToString(output_tensor_attr.repeats).c_str());
+  ge::Expression elt_num = output_tensor_attr.repeats[concat_dim];
+  for (size_t i = concat_dim + 1UL; i < output_tensor_attr.repeats.size(); ++i) {
+    elt_num = elt_num * output_tensor_attr.repeats[i];
+  }
+  return ge::SymbolicUtils::StaticCheckEq(elt_num, output_tensor_attr.strides[concat_dim - 1U]) == ge::TriBool::kTrue;
 }
 
 bool GetConcatDimAndColSizes(const ge::AscNode &node,

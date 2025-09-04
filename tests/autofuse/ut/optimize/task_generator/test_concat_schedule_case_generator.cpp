@@ -10,6 +10,7 @@
 #include "gtest/gtest.h"
 #include "ascendc_ir.h"
 #include "ascir_ops_utils.h"
+#include "ascir_utils.h"
 #include "asc_graph_utils.h"
 #include "task_generator/concat_schedule_case_generator.h"
 #include "task_generator/concat_group_partitioner.h"
@@ -85,6 +86,11 @@ class ConcatScheduleCaseGeneratorTest : public ::testing::Test {
     for (const auto &dim_size : tail_dim_sizes) {
       concat_op.y.repeats->push_back(dim_size);
     }
+
+    ascir_op::Store store_op("store");
+    store_op.x = concat_op.y;
+    store_op.attr.api.compute_type = ge::ComputeType::kComputeStore;
+    store_op.y.repeats = concat_op.y.repeats;
   }
 
   static std::string ExpressToStr(const std::vector<ge::Expression> &exprs) {
@@ -198,7 +204,6 @@ TEST_F(ConcatScheduleCaseGeneratorTest, ConcatTailDim_SplitConcat_1648_inputs) {
   size_t index = 0;
   size_t last_end = 0;
   for (const auto &group : groups) {
-
     std::cout << "index: " << index << ", start: " << group.start << ", end: " << group.end << ", type: " << group.group_type << std::endl;
     std::vector<int> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
                           concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
@@ -593,4 +598,68 @@ TEST_F(ConcatScheduleCaseGeneratorTest, ConcatScoreFunc_concat_dim_dynamic) {
   EXPECT_TRUE(score_func.find("graph0_result0_g0_tiling_data") != std::string::npos);
 }
 
+TEST_F(ConcatScheduleCaseGeneratorTest, UseSmallTailConcatApi_TailDim_NotAligned) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  CreateConcatAscGraph(graph, {"s0"}, {"1", "1", "1", "1", "1"}, {});
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  auto store_node = graph.FindNode("store");
+  ASSERT_TRUE(store_node != nullptr);
+  store_node->outputs[0].attr.repeats = {ge::Symbol("s0"), ge::Symbol(5)};
+  store_node->outputs[0].attr.strides = {ge::Symbol(5), ge::ops::One};
+  dlog_setlevel(0, 0, 1);
+  EXPECT_TRUE(::ascir::utils::UseSmallTailConcatApi(*concat_node));
+
+  store_node->outputs[0].attr.strides = {ge::Symbol(10), ge::ops::One};
+  EXPECT_FALSE(::ascir::utils::UseSmallTailConcatApi(*concat_node));
+}
+
+TEST_F(ConcatScheduleCaseGeneratorTest, UseSmallTailConcatApi_TailDim_Aligned) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  CreateConcatAscGraph(graph, {"s0"}, {"1", "1", "1", "1", "12"}, {});
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  auto store_node = graph.FindNode("store");
+  ASSERT_TRUE(store_node != nullptr);
+  store_node->outputs[0].attr.repeats = {ge::Symbol("s0"), ge::Symbol(16)};
+  store_node->outputs[0].attr.strides = {ge::Symbol(16), ge::ops::One};
+  dlog_setlevel(0, 0, 1);
+  EXPECT_TRUE(::ascir::utils::UseSmallTailConcatApi(*concat_node));
+
+  store_node->outputs[0].attr.strides = {ge::Symbol(32), ge::ops::One};
+  EXPECT_TRUE(::ascir::utils::UseSmallTailConcatApi(*concat_node));
+}
+
+TEST_F(ConcatScheduleCaseGeneratorTest, UseSmallTailConcatApi_NonTailDim_NotAligned) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  CreateConcatAscGraph(graph, {"s0"}, {"1", "1", "1", "1", "1"}, {"2"});
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  auto store_node = graph.FindNode("store");
+  ASSERT_TRUE(store_node != nullptr);
+  store_node->outputs[0].attr.repeats = {ge::Symbol("s0"), ge::Symbol(5), ge::Symbol(2)};
+  store_node->outputs[0].attr.strides = {ge::Symbol(10), ge::Symbol(2), ge::ops::One};
+  dlog_setlevel(0, 0, 1);
+  EXPECT_TRUE(::ascir::utils::UseSmallTailConcatApi(*concat_node));
+
+  // 1.2 not aligned, store with stride
+  store_node->outputs[0].attr.strides = {ge::Symbol(20), ge::Symbol(2), ge::ops::One};
+  EXPECT_FALSE(::ascir::utils::UseSmallTailConcatApi(*concat_node));
+}
+
+TEST_F(ConcatScheduleCaseGeneratorTest, UseSmallTailConcatApi_NonTailDim_Aligned) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  CreateConcatAscGraph(graph, {"s0"}, {"1", "1", "1", "1", "4"}, {"2"});
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  auto store_node = graph.FindNode("store");
+  ASSERT_TRUE(store_node != nullptr);
+  store_node->outputs[0].attr.repeats = {ge::Symbol("s0"), ge::Symbol(5), ge::Symbol(2)};
+  store_node->outputs[0].attr.strides = {ge::Symbol(10), ge::Symbol(2), ge::ops::One};
+  dlog_setlevel(0, 0, 1);
+  EXPECT_TRUE(::ascir::utils::UseSmallTailConcatApi(*concat_node));
+
+  store_node->outputs[0].attr.strides = {ge::Symbol(20), ge::Symbol(2), ge::ops::One};
+  EXPECT_TRUE(::ascir::utils::UseSmallTailConcatApi(*concat_node));
+}
 }  // namespace schedule
