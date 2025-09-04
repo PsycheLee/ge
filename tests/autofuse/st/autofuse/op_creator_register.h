@@ -173,6 +173,7 @@ void RegisterAllOpCreator() {
   RegisterOpCreatorV2("ReduceMeanD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("ReduceMinD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("ReduceProdD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+  RegisterOpCreatorV2("Axpy", {"x1", "x2"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterVecInputTypeOpCreatorV2(
       "BNInferenceD", {"x1", "x2", "x3", "x4", "x5"},
       {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional},

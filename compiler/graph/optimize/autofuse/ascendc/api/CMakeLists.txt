@@ -30,6 +30,7 @@ set(ascendc_api_extend_src
     subs.h
     floor_div.h
     brc_inline_api.h
+    axpy.h
     )
 
 set(generated_files)

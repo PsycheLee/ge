@@ -67,6 +67,8 @@ REG_ASC_IR_2I1O(Mul).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_2I1O(GT).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_2I1O(Muls).UseFirstInputDataType().UseFirstInputView();
 
+REG_ASC_IR_2I1O(Axpy).UseFirstInputDataType().UseFirstInputView();
+
 REG_ASC_IR(Where).Input("x1", "T1").Input("x2", "T2").Input("x3", "T2").Output("y", "T2")
     .DataType("T1", TensorType{DT_UINT8})
     .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64});

@@ -2058,4 +2058,15 @@ REGISTER_LOWERING(BNInferenceD) {
   }
   return GRAPH_SUCCESS;
 }
+
+REGISTER_LOWERING(Axpy) {
+  auto x1 = loop::Load(node->GetInDataAnchor(0));
+  auto x2 = loop::Load(node->GetInDataAnchor(1));
+  float32_t alpha = 0.8;
+  const auto &op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  AttrUtils::GetFloat(op_desc, "alpha", alpha);
+  loop::Store(node->GetOutDataAnchor(0), loop::Axpy(x1, x2, alpha));
+  return GRAPH_SUCCESS;
+}
 }

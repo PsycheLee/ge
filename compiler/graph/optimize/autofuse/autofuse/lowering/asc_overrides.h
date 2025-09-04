@@ -660,6 +660,18 @@ class AscOverrides final : public OpOverrides {
     return MakeCse(cse_key, op);
   }
 
+  CseVar Axpy(const CseVar &x1, const CseVar &x2, float32_t alpha) override {
+    const auto cse_key = CseKey<ascir_op::Axpy>(x1, x2, alpha);
+    auto cached_var = LookUp(cse_key);
+    if (cached_var.IsValid()) {
+      return cached_var;
+    }
+    auto op = MakeAscVar<ascir_op::Axpy>(x1, x2);
+    GE_WARN_ASSERT(op.Src() != nullptr);
+    GET_IR_ATTR(Axpy, op.Src())->SetAlpha(alpha);
+    return MakeCse(cse_key, op);
+  }
+
   CseVar LogicalAnd(const CseVar &x1, const CseVar &x2) override {
     return AscOp<ascir_op::LogicalAnd>(x1, x2);
   }

@@ -40,6 +40,8 @@ struct ShareGraph {
   static ge::ComputeGraphPtr AbsBrcAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr UbScalarBrcAbsAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr BrcReduceFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AxpyAbsFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AxpyAddFusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif

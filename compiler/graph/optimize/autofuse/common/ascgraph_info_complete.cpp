@@ -134,6 +134,7 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Transpose::Type, {&CompleteTransposeApiInfo}},
     {BitwiseAnd::Type, {&CompleteElewiseApiInfo}},  {LeakyRelu::Type, {&CompleteElewiseApiInfo}},
     {FloorDiv::Type, {&CompleteElewiseApiInfo}},    {Gelu::Type, {&CompleteElewiseApiInfo}},
+    {Axpy::Type, {&CompleteElewiseApiInfo}},
 };
 
 Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph) {

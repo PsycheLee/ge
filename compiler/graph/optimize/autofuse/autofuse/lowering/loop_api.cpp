@@ -414,6 +414,23 @@ LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope) {
                                                ASCIR_INFERDTYPE_2_OP_INFERDTYPE(LeakyRelu)));
 }
 
+LoopVar Axpy(const LoopVar &x1, const LoopVar &x2, float32_t alpha) {
+  GE_WARN_ASSERT(x1.IsValid());
+  GE_WARN_ASSERT(x2.IsValid());
+  LoopKernel kernel = [alpha](const std::vector<CseVar> &vars) -> CseVar {
+    return Ops()->Axpy(vars[0], vars[1], alpha);
+  };
+  PrintKernel readable = [alpha](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.Axpy(" << var_names[0] << ", " << var_names[1] << ", " << alpha << ")";
+    return ss.str();
+  };
+
+  std::vector<LoopOpPtr> inputs = {x1.Op(), x2.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.Axpy", std::move(readable),
+                                               ASCIR_INFERDTYPE_2_OP_INFERDTYPE(Axpy)));
+}
+
 LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
                           const std::vector<Expression> &stride, const std::vector<Expression> &input_dims,
                           string &not_lowering_reason) {

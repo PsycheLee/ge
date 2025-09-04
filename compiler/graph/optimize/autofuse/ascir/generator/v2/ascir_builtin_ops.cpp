@@ -413,5 +413,10 @@ REG_ASC_IR(Gelu)
                             ge::ascir::AscIrImplCreator<ge::ascir::GeluAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_FLOAT16, DT_FLOAT}}}});
 
+REG_ASC_IR(Axpy)
+    .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::AxpyAscIrAttImplV2>(),
+                            ge::ascir::AscIrImplCreator<ge::ascir::AxpyAscIrCodegenImplV2>(),
+                            {{"T", TensorType{DT_FLOAT16, DT_FLOAT, DT_BF16, DT_UINT64, DT_INT64}}}});
+
 }  // namespace ascir
 }

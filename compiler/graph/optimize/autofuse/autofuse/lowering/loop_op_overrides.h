@@ -38,6 +38,7 @@ class OpOverrides {
   virtual CseVar ReduceThenBroadcast(const CseVar &x, ReduceType reduce_type, int64_t reduce_dim) = 0;
   virtual CseVar ToDtypeBitcast(const CseVar &x, ge::DataType dst_type, ge::DataType src_type) = 0;
   virtual CseVar LeakyRelu(const CseVar &x, float32_t negative_slope) = 0;
+  virtual CseVar Axpy(const CseVar &x1, const CseVar &x2, float32_t alpha) = 0;
 
   virtual CseVar Abs(const CseVar &x) = 0;
   virtual CseVar Acos(const CseVar &x) = 0;

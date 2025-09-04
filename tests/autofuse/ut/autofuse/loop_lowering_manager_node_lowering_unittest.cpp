@@ -1571,6 +1571,30 @@ TEST_F(LoopNodeLoweringUT, LoweringMuls) {
             "tmp4 = ops.Store(\"Muls_0:0\", tmp3)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, LoweringAxpy) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto tensor = es::Axpy(x, x, 0.8);
+    tensor.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tensor, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("Axpy_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.Load(\"x:0\")\n"
+            "tmp2 = ops.Axpy(tmp0, tmp1, 0.8)\n"
+            "tmp3 = ops.Store(\"Axpy_0:0\", tmp2)\n");
+}
+
 TEST_F(LoopNodeLoweringUT, LoweringSigmoidGrad) {
   [this]() {
     auto y = es_graph_->CreateInput(0, "y", nullptr);

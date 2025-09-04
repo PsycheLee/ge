@@ -3707,6 +3707,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcPowStr = {
     #include "pow_str.h"
   };
+  const string kAscendcAxpyStr = {
+    #include "axpy_str.h"
+  };  
   const string kAscendcReciprocalStr = {
     #include "reciprocal_str.h"
   };
@@ -3780,6 +3783,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"logical_not.h", kAscendcLogical_notStr},
       {"logical.h", kAscendcLogicalStr},
       {"pow.h", kAscendcPowStr},
+      {"axpy.h", kAscendcAxpyStr},
       {"reciprocal.h", kAscendcReciprocalStr},
       {"reduce_init.h", kAscendcReduce_initStr},
       {"removepad.h", kAscendcRemovePadStr},

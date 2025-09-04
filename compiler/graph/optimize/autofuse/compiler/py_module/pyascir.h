@@ -79,5 +79,6 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Transpose)        \
   OP(IsFinite)         \
   OP(FloorDiv)         \
-  OP(Gelu)
+  OP(Gelu)             \
+  OP(Axpy)
 #endif
