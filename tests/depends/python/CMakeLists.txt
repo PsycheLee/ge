@@ -101,7 +101,6 @@ set_target_properties(llm_datadist_wrapper
 
 target_compile_options(llm_datadist_wrapper PRIVATE
         ${AIR_COMMON_COMPILE_OPTION}
-        -std=c++11
         -Xlinker -export-dynamic
 )
 
