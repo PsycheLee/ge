@@ -25,7 +25,6 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/operator_factory_impl.h"
-#include "graph/preprocess/hccl_offline_option_builder.h"
 #include "graph/manager/graph_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/parallelism/tensor_parallel_attrs.h"
@@ -1441,36 +1440,6 @@ TEST_F(FlowModelBuilderTest, BuildModel_Failed) {
   EXPECT_CALL(*mock, Open2(_, _, _)).WillOnce(Return(fd0)).WillRepeatedly(Return(100));
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), FAILED);
   remove("./pp0_config.json");
-}
-
-TEST_F(FlowModelBuilderTest, SetDefaultHcclOption) {
-  auto graph_options_bak = GetThreadLocalContext().GetAllGraphOptions();
-  FlowModelBuilder builder;
-  const std::string fake_rank_table = "logic_rank_table";
-  const std::string fake_group_namne = "group_name_table";
-  const std::string soc_version = "Ascend310P3";
-  const std::string fake_config_str = "numa_config";
-  HcclOfflineOptionBuilder::Instance().inited_ = true;
-  HcclOfflineOptionBuilder::Instance().logic_rank_table_ = fake_rank_table;
-  HcclOfflineOptionBuilder::Instance().group_name_table_ = fake_group_namne;
-  HcclOfflineOptionBuilder::Instance().soc_version_ = soc_version;
-  HcclOfflineOptionBuilder::Instance().numa_config_str_ = fake_config_str;
-  builder.SetDefaultHcclOptions();
-
-  auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  ASSERT_EQ(graph_options.count(OPTION_EXEC_RANK_TABLE), 1UL);
-  EXPECT_EQ(graph_options[OPTION_EXEC_RANK_TABLE], fake_rank_table);
-  ASSERT_EQ(graph_options.count(OPTION_EXEC_HCOM_GROUPLIST), 1UL);
-  EXPECT_EQ(graph_options[OPTION_EXEC_HCOM_GROUPLIST], fake_group_namne);
-  ASSERT_EQ(graph_options.count(OPTION_HCCL_COMPILER_OFFLINE), 1UL);
-  EXPECT_EQ(graph_options[OPTION_HCCL_COMPILER_OFFLINE], "1");
-  ASSERT_EQ(graph_options.count(SOC_VERSION), 1UL);
-  EXPECT_EQ(graph_options[SOC_VERSION], soc_version);
-  auto &global_options = GetMutableGlobalOptions();
-  ASSERT_EQ(global_options.count(OPTION_NUMA_CONFIG), 1UL);
-  EXPECT_EQ(global_options[OPTION_NUMA_CONFIG], fake_config_str);
-  global_options.erase(OPTION_NUMA_CONFIG);
-  GetThreadLocalContext().SetGraphOption(graph_options_bak);
 }
 
 TEST_F(FlowModelBuilderTest, MergeFlowModel) {

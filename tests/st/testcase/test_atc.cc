@@ -22,7 +22,6 @@
 #include "types.h"
 #include "init_ge.h"
 #include "ge_running_env/ge_running_env_faker.h"
-#include "graph/preprocess/hccl_offline_option_builder.h"
 #include "ge_graph_dsl/graph_dsl.h"
 DECLARE_bool(help);
 DECLARE_int32(virtual_type);
@@ -2504,7 +2503,6 @@ TEST_F(AtcCommonSTest, distribute_model_1980_failed) {
                   };
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
   EXPECT_NE(ret, 0);
-  HcclOfflineOptionBuilder::Instance().Finalize();
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 
@@ -2534,7 +2532,6 @@ TEST_F(AtcCommonSTest, distribute_model_1980) {
                   };
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
   EXPECT_NE(ret, 0);
-  HcclOfflineOptionBuilder::Instance().Finalize();
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 
@@ -2564,7 +2561,6 @@ TEST_F(AtcCommonSTest, distribute_model_helper) {
                   };
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
   EXPECT_NE(ret, 0);
-  HcclOfflineOptionBuilder::Instance().Finalize();
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 
@@ -2614,7 +2610,6 @@ TEST_F(AtcCommonSTest, distribute_model_build) {
                   };
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
   EXPECT_NE(ret, 0);
-  HcclOfflineOptionBuilder::Instance().Finalize();
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 
@@ -2664,7 +2659,6 @@ TEST_F(AtcCommonSTest, distribute_model_build_params_invalid) {
                   };
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
   EXPECT_NE(ret, 0);
-  HcclOfflineOptionBuilder::Instance().Finalize();
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 }
 

@@ -37,7 +37,6 @@
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "common/thread_pool.h"
-#include "graph/preprocess/hccl_offline_option_builder.h"
 
 namespace {
 constexpr int64_t kHighestPriority = 0;
@@ -193,7 +192,6 @@ Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
 Status FlowModelBuilder::BuildModel(ComputeGraphPtr &root_graph, const std::vector<GeTensor> &input_tensors,
                                     const std::map<std::string, std::string> &options, const FlowModelPtr &flow_model,
                                     const CacheParam &cache_param) {
-  GE_CHK_STATUS_RET_NOLOG(SetDefaultHcclOptions());
   Status ret = SUCCESS;
   bool is_data_flow_graph = false;
   (void)AttrUtils::GetBool(root_graph, dflow::ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
@@ -1014,13 +1012,10 @@ Status FlowModelBuilder::AllocateRankId(const ComputeGraphPtr &compute_graph,
   const auto &hcom_group_list = GenerateHcomGroupList(group_to_rank_ids);
   graph_options[OPTION_EXEC_HCOM_RANK_MAPPING] = hcom_rank_mapping;
   graph_options[OPTION_EXEC_HCOM_GROUPLIST] = hcom_group_list;
-  GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().CheckAndUpdateNodeInfos(device_id_to_rank_ids));
-  graph_options[OPTION_EXEC_RANK_TABLE] = HcclOfflineOptionBuilder::Instance().GetLogicRankTable();
   GetThreadLocalContext().SetGraphOption(graph_options);
   GELOGI("Set %s = %s, %s = %s, %s = %s",
          OPTION_EXEC_HCOM_RANK_MAPPING, hcom_rank_mapping.c_str(),
-         OPTION_EXEC_HCOM_GROUPLIST, hcom_group_list.c_str(),
-         OPTION_EXEC_RANK_TABLE, HcclOfflineOptionBuilder::Instance().GetLogicRankTable().c_str());
+         OPTION_EXEC_HCOM_GROUPLIST, hcom_group_list.c_str());
   flow_model.SetDeviceToRankIds(device_id_to_rank_ids);
   flow_model.SetGroupNameToRankIds(group_to_rank_ids);
   GELOGI("[%s] Allocate rank id ended", compute_graph->GetName().c_str());
@@ -1050,33 +1045,6 @@ std::set<std::pair<DeviceIndex, std::vector<int32_t>>, CompareIdVec> FlowModelBu
   return ret;
 }
 
-Status FlowModelBuilder::SetDefaultHcclOptions() const {
-  if (!HcclOfflineOptionBuilder::Instance().GetIsOffline()) {
-    GELOGI("Online mode need not to set these option before generate hccl task");
-    return SUCCESS;
-  }
-  auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  graph_options[OPTION_EXEC_RANK_TABLE] = HcclOfflineOptionBuilder::Instance().GetLogicRankTable();
-  const std::string hcom_groups_info = HcclOfflineOptionBuilder::Instance().GetDefaultGroupNameTable();
-  GEEVENT("Get hcom_groups_info:%s", hcom_groups_info.c_str());
-  graph_options[OPTION_EXEC_HCOM_GROUPLIST] = hcom_groups_info;
-  graph_options[OPTION_HCCL_COMPILER_OFFLINE] = HcclOfflineOptionBuilder::Instance().GetIsOffline() ? "1" : "0";
-  if (graph_options[SOC_VERSION].empty()) {
-    graph_options[SOC_VERSION] = HcclOfflineOptionBuilder::Instance().GetSocVersion();
-  }
-  GetThreadLocalContext().SetGraphOption(graph_options);
-  const std::string &numa_config_json_string = HcclOfflineOptionBuilder::Instance().GetNumaConfigStr();
-  if (!numa_config_json_string.empty()) {
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options[OPTION_NUMA_CONFIG] = numa_config_json_string;
-    GetThreadLocalContext().SetGlobalOption(global_options);
-    GELOGI("Set %s = %s", OPTION_NUMA_CONFIG, numa_config_json_string.c_str());
-  }
-  return SUCCESS;
-}
-
 std::string FlowModelBuilder::GenerateRankMapping(
     const std::map<std::string, std::vector<uint32_t>> &device_id_to_rank_ids) {
   std::stringstream builder;
@@ -1094,6 +1062,11 @@ std::string FlowModelBuilder::GenerateRankMapping(
   entries = entries.substr(0U, entries.length() - 1);
   const auto &hcom_rank_mapping = "[" + entries + "]";
   return hcom_rank_mapping;
+}
+
+// invoke by nlohmann
+__attribute__((unused)) static void to_json(nlohmann::json &j, const HcomCommGroup &comm_group) {
+  j = nlohmann::json{{"group_name", comm_group.group_name}, {"group_rank_list", comm_group.group_rank_list}};
 }
 
 std::string FlowModelBuilder::GenerateHcomGroupList(

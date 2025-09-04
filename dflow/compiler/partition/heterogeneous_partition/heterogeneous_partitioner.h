@@ -11,8 +11,8 @@
 #define D_COMPILER_PNE_PARTITION_HETEROGENEOUS_PARTITION_HETEROGENEOUS_PARTITIONER_H
 
 #include <utility>
-#include "dflow/base/graph/partition/graph_partitioner.h"
-#include "dflow/base/graph/partition/graph_partitioner_builder.h"
+#include "dflow/compiler/partition/base/graph_partitioner.h"
+#include "dflow/compiler/partition/base/graph_partitioner_builder.h"
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_merge_policy.h"
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_build_policy.h"
 

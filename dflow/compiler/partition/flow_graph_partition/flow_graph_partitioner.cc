@@ -15,7 +15,7 @@
 #include "graph/utils/anchor_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "dflow/base/graph/partition/partition_utils.h"
+#include "dflow/compiler/partition/base/partition_utils.h"
 #include "graph/utils/op_type_utils.h"
 
 namespace ge {
