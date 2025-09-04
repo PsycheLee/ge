@@ -40,7 +40,6 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
     {kCoreTypeMixAICore, kCoreTypeMixAICore}
 };
 const std::string kShortSocA2 = "Ascend910B";
-const std::string kShortSocA5 = "Ascend910_95";
 constexpr char const *kMemoryCheckKey = "oom";
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
   if (op_desc == nullptr) {
@@ -331,14 +330,8 @@ void TbeJsonFileParse::ProcMixCoreType() {
     is_mix_aic = false;
   }
   if (PlatformUtils::Instance().GetFftsMode() != FFTS_MODE_FFTS_PLUS) {
-    if (PlatformUtils::Instance().GetShortSocVersion() == kShortSocA5) {
-      (void)SetRelatedNodesBool(kFftsplusTask, true);
-      FE_LOGI("Op[%s] core_type is MIX, is_mix_aic[%d], platform short soc: %s.",
-              op_desc_->GetNamePtr(), is_mix_aic, kShortSocA5.c_str());
-      return;
-    }
-    FE_LOGI("Op[%s] has core_type as MIX, with is_mix_aic[%d]; platform does not support ffts+, using aicore instead.",
-            op_desc_->GetNamePtr(), is_mix_aic);
+    (void)SetRelatedNodesBool(kFftsplusTask, true);
+    FE_LOGI("Op[%s] has core_type as MIX, with is_mix_aic[%d].", op_desc_->GetNamePtr(), is_mix_aic);
     return;
   }
   bool ffts_node = false;
