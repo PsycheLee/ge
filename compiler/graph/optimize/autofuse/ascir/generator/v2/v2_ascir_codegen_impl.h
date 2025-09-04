@@ -136,10 +136,6 @@ class NddmaAscIrCodegenImplV2 : public AscIrCodegen {
 
 class BroadcastAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcBroadCastTmpSize(node);
-  }
-
   virtual std::string GetApiCallName() const {
     return "BroadcastRegApiCall";
   }
@@ -1287,8 +1283,8 @@ class PowAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
-    (void)is_scalar_list; // 支持任意输入是scalar
-    return true;
+    // 不支持全scalar输入
+    return !std::all_of(is_scalar_list.begin(), is_scalar_list.end(), [](bool i) { return i; });
   }
 };
 

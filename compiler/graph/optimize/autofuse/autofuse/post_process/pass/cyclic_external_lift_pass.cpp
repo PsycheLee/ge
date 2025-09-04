@@ -39,6 +39,14 @@ Status GetBroadcastAxis(const AscGraph &graph, std::set<int64_t> &broadcast_axis
              graph.GetName().c_str());
       return FAILED;
     }
+    // 广播输入节点为UbScalar时，也不做循环外提
+    AscTensorAttr *output_tensor_attr;
+    GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(peer_node, output_tensor_attr));
+    if (AutofuseUtils::IsUbScalar(output_tensor_attr->repeats)) {
+      GELOGI("Graph %s not support CyclicExternalLift because broadcast node's input is a UB scalar.",
+             graph.GetName().c_str());
+      return FAILED;
+    }
     ViewOpAttrInfo attr_info;
     GE_ASSERT_SUCCESS(BackendUtils::BackSteppingViewOp(peer_node, node, attr_info, true));
     broadcast_axis.insert(attr_info.broadcast_info.begin(), attr_info.broadcast_info.end());

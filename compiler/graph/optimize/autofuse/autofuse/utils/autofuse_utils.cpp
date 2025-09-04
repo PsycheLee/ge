@@ -495,4 +495,11 @@ Status AutofuseUtils::RenameInputAndOutputForGraph(ComputeGraphPtr &graph, const
   GE_ASSERT_SUCCESS(ReplaceNodeNameWithType(netoutput_node, graph, new_counter_ptr));
   return SUCCESS;
 }
+
+bool AutofuseUtils::IsUbScalar(const std::vector<ge::Expression> &repeats) {
+  return std::all_of(repeats.begin(), repeats.end(), [](const ge::Expression &repeat) {
+    return ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+  });
+}
+
 }  // namespace ge

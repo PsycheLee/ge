@@ -111,6 +111,8 @@ class AutofuseUtils {
   static void DumpGraphToOnnxLevel1(const ge::ComputeGraph &compute_graph, const std::string &module_name,
                                     const std::string &suffix);
 
+  static bool IsUbScalar(const std::vector<ge::Expression> &repeats);
+
  private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);
 
