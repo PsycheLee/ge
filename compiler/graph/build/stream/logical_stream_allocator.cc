@@ -632,7 +632,6 @@ Status AllReduceParallelPass::Run(ComputeGraphPtr graph, const std::vector<Subgr
   }
 
   GE_STREAM_PASS_LOGI("[Run][AllReduceParallelPass] start");
-  GE_DUMP(graph, "BeforeAllReduceParallel");
 
   // All successors of HcomAllReduce.
   std::set<NodePtr> all_reduce_succs;

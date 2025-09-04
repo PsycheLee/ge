@@ -1572,10 +1572,10 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_WithCustomPass) {
   Graph graph = BuildDynamicGraphWithAicpu();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   compute_graph->SetName("DynamicGraphWithAicpu");
-  DUMP_GRAPH_WHEN("AfterAssignStreamsForDynamicShapeGraph");
+  DUMP_GRAPH_WHEN("AfterAssignResource");
   EXPECT_ExecuteDynamicOnlineTrain(graph, {}, options);
   unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
-  CHECK_GRAPH(AfterAssignStreamsForDynamicShapeGraph) {
+  CHECK_GRAPH(AfterAssignResource) {
     auto unique = graph->FindNode("unique");
     EXPECT_NE(unique, nullptr);
     EXPECT_EQ(unique->GetOpDesc()->GetStreamId(), 3);
