@@ -24,66 +24,62 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
+/*  
+  返回AR或者RA的fist_size和last_size；
+  为了避免由于存在src[i].axis_size=1(此时strides=0)导致误判为R轴，所以在遍历过程中过滤掉了src[i].axis_size为1的情况；
+  用last_not_1_axis_size_index来记录上一次的axis_size != 1的位置。
+*/
 static void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const Tensor &src, const Tensor &dst,
                                 bool is_tail = false) {
   std::stringstream first;
   std::stringstream first_actual;
   std::stringstream last;
   std::stringstream last_actual;
-  first << "{uint32_t " << (is_tail ? "first_tail" : "first") << " = ";
-  first_actual << "uint32_t " << (is_tail ? "first_tail_actual" : "first_actual") << " = ";
-  last << "uint32_t " << (is_tail ? "last_tail" : "last") << " = ";
-  last_actual << "uint32_t " << (is_tail ? "last_tail_actual" : "last_actual") << " = ";
+  first << "{\nuint32_t " << (is_tail ? "first_tail" : "first") << " = 1";
+  first_actual << "uint32_t " << (is_tail ? "first_tail_actual" : "first_actual") << " = 1";
+  last << "uint32_t " << (is_tail ? "last_tail" : "last") << " = 1";
+  last_actual << "uint32_t " << (is_tail ? "last_tail_actual" : "last_actual") << " = 1";
   std::string dtype_name;
   Tensor::DtypeName(dst.dtype, dtype_name);
-  bool is_last = false;
+  bool is_last  = false;
   bool is_first = true;
   const size_t num_axes = src.vectorized_axis.size();
   ascir::SizeExpr lastNonZeroStride = Zero;
+  size_t last_not_1_axis_size_index = 0xFFFFFFFF;
   for (size_t i = 0; i < num_axes; ++i) {
-    const auto axis = tpipe.tiler.GetAxis(src.vectorized_axis[i]);
+    const auto axis      = tpipe.tiler.GetAxis(src.vectorized_axis[i]);
     const auto axis_size = tpipe.tiler.AxisSize(src.vectorized_axis[i]);
-    if (!is_last && i > 0U) {
-      is_last = (dst.vectorized_strides[i] == 0 && dst.vectorized_strides[i - 1] != 0) ||
-                (dst.vectorized_strides[i] != 0 && dst.vectorized_strides[i - 1] == 0);
-    }
     if (i == num_axes - 1U) {
       if (is_first) {
-        first << ";\n";
-        first_actual << ";\n";
-        last << KernelUtils::SizeAlign() << "(" << axis_size << ", 32/sizeof(" << dtype_name << "))";
-        last_actual << KernelUtils::SizeAlign() << "(" << axis.actual_size << ", 32/sizeof(" << dtype_name << "))";
+        last << " * " << KernelUtils::SizeAlign() << "(" << axis_size << ", 32/sizeof(" << dtype_name << "))";
+        last_actual << " * " << KernelUtils::SizeAlign() << "(" << axis.actual_size << ", 32/sizeof(" << dtype_name << "))";
       } else {
         last << " * " << tpipe.tiler.Size(lastNonZeroStride);
         last_actual << " * " << tpipe.tiler.Size(lastNonZeroStride);
       }
+      break;
+    }
+    if (axis_size == "1") {
       continue;
+    }
+    if (!is_last && last_not_1_axis_size_index != 0xFFFFFFFF) {
+      is_last = (dst.vectorized_strides[i] == 0 && dst.vectorized_strides[last_not_1_axis_size_index] != 0) ||
+                (dst.vectorized_strides[i] != 0 && dst.vectorized_strides[last_not_1_axis_size_index] == 0);
     }
     if (is_last) {
       if (src.vectorized_strides[i] != Zero) {
         lastNonZeroStride = src.vectorized_strides[i];
       }
-      if (is_first) {
-        first << ";\n";
-        first_actual << ";\n";
-        last << axis_size;
-        last_actual << axis.actual_size;
-        is_first = false;
-      } else {
-        last << " * " << axis_size;
-        last_actual << " * " << axis.actual_size;
-      }
-      continue;
-    }
-    if (i == 0U) {
-      first << axis_size;
-      first_actual << axis.actual_size;
+      is_first = false;
+      last << " * " << axis_size;
+      last_actual << " * " << axis.actual_size;
     } else {
       first << " * " << axis_size;
       first_actual << " * " << axis.actual_size;
+      last_not_1_axis_size_index = i;
     }
   }
-  ss << first.str() << first_actual.str() << last.str() << ";\n" << last_actual.str() << ";\n";
+  ss << first.str() << ";\n" << first_actual.str() << ";\n" << last.str() << ";\n" << last_actual.str() << ";\n";
   return;
 }
 
