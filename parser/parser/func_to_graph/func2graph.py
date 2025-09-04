@@ -28,8 +28,31 @@ from tensorflow.core.framework import versions_pb2
 from tensorflow.python.eager import context
 from tensorflow.python.framework import ops
 from tensorflow.python.framework import versions
+import google.protobuf
 
-sys.path.append(os.path.join(os.path.split(os.path.realpath(__file__))[0], "util"))
+def parse_version(version_str):
+    parts = version_str.split('.')
+    version_nums = []
+
+    for part in parts:
+        num_part = ''
+        for char in part:
+            if char.isdigit():
+                num_part += char
+            else:
+                break
+        version_nums.append(int(num_part) if num_part else 0)
+
+    while len(version_nums) < 3:
+        version_nums.append(0)
+    return tuple(version_nums)
+
+cur_protobuf_version = google.protobuf.__version__
+print(f"cur protobuf version is {cur_protobuf_version}")
+if parse_version(cur_protobuf_version) >= parse_version("4.25.1"):
+    sys.path.append(os.path.join(os.path.split(os.path.realpath(__file__))[0], "util"))
+else:
+    sys.path.append(os.path.join(os.path.split(os.path.realpath(__file__))[0], "util_3_14"))
 
 import graph_library_pb2
 
