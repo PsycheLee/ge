@@ -49,6 +49,7 @@ bool GetConcatNodeConcatDim(const NodePtr &concat_node, int64_t &node_concat_dim
     return false;
   }
   auto out_dim_num = static_cast<int64_t>(output_desc_ptr->GetShape().GetDimNum());
+  GELOGD("concat node shape dim num is [%ld]", out_dim_num);
   if ((CONCAT == concat_node->GetType()) || (CONCATV2 == concat_node->GetType())) {
     int32_t index = op_desc->GetInputIndexByName("concat_dim");
     auto op = ge::OpDescUtils::CreateOperatorFromNode(concat_node);
@@ -96,6 +97,8 @@ uint32_t PeerOutNodeFuseParaCal(const NodePtr &concat_node, const NodePtr &peer_
       concat_node_flag = static_cast<uint32_t>(1);
       (void)ge::AttrUtils::GetInt(peer_out_node->GetOpDesc(), "N", peerout_node_concatnum);
     }
+    GELOGD("fuse concat node info:nodeout anchorsize[%d], concat dim can get flag[%d], final concat flag[%d]",
+           nodeout_anchorsize, concat_dim_can_get_flag, concat_node_flag);     
   }
   concat_node_flagvec.push_back(concat_node_flag);
   return static_cast<uint32_t>(peerout_node_concatnum);
@@ -231,6 +234,7 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
   cycle_nodes_lists.push_back(concat_node);
   const CycleDetectorSharedPtr cycle_detector = GraphUtils::CreateSharedCycleDetector(graph);
   bool has_cycle_flag = cycle_detector->HasDetectedCycle({cycle_nodes_lists});
+  GELOGD("Cycle flag is : %d;", has_cycle_flag);
   if (has_cycle_flag == true) {
     return SUCCESS;
   }
