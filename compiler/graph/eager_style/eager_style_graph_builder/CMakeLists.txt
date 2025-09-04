@@ -25,7 +25,7 @@ add_library(eager_style_graph_builder_base SHARED ${EAGER_STYLE_GRAPH_BUILDER})
 target_compile_options(eager_style_graph_builder_base PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 target_link_libraries(eager_style_graph_builder_base
         PRIVATE
-        intf_pub_cxx17
+        intf_pub
         slog_headers
         error_manager
         graph
@@ -42,7 +42,7 @@ add_library(eager_style_graph_builder_base_static STATIC ${EAGER_STYLE_GRAPH_BUI
 target_compile_options(eager_style_graph_builder_base_static PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 target_link_libraries(eager_style_graph_builder_base_static
         PRIVATE
-        intf_pub_cxx17
+        intf_pub
         slog_headers
         error_manager
         graph

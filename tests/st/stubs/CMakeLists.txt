@@ -20,9 +20,6 @@ target_include_directories(st_stubs PRIVATE
 target_include_directories(st_stubs PUBLIC
         ./)
 
-target_link_libraries(st_stubs PUBLIC
-        intf_pub)
-
 target_compile_definitions(st_stubs PRIVATE
         google=ascend_private
 )
@@ -33,8 +30,6 @@ target_compile_options(st_stubs PRIVATE
     -Wall -Wfloat-equal -Werror
 )
 
-set_target_properties(st_stubs PROPERTIES CXX_STANDARD 17)
-
-target_link_libraries(st_stubs PUBLIC ge_graph_dsl ge_running_env GTest::gtest GTest::gmock GTest::gmock_main amct_stub datagw_headers)
+target_link_libraries(st_stubs PUBLIC intf_pub ge_graph_dsl ge_running_env GTest::gtest GTest::gmock GTest::gmock_main amct_stub datagw_headers)
 
 add_library(memset_stubs STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/memset.c)

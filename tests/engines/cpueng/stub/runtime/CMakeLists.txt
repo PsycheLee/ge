@@ -12,7 +12,6 @@ add_library(runtime_aicpu_stub SHARED
 )
 
 target_compile_options(runtime_aicpu_stub PRIVATE
-    -std=c++11
     -fPIC
 )
 

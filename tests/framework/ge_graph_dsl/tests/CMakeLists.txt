@@ -18,9 +18,8 @@ target_include_directories(ge_graph_dsl_test
 target_compile_options(ge_graph_dsl_test PRIVATE
     -g
 )
-set_target_properties(ge_graph_dsl_test PROPERTIES CXX_STANDARD 17)
 
-target_link_libraries(ge_graph_dsl_test PUBLIC GTest::gtest ge_graph_dsl)
+target_link_libraries(ge_graph_dsl_test PUBLIC intf_pub GTest::gtest ge_graph_dsl)
 
 include(CTest)
 enable_testing()

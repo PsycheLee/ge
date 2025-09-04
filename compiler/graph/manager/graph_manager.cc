@@ -1079,7 +1079,6 @@ Status GraphManager::UnfoldDynamicShapeGraph(ComputeGraphPtr &compute_graph) con
 
 Status GraphManager::RunCustomPass(ConstGraphPtr const_graph) const {
   auto comp_graph = GraphUtilsEx::GetComputeGraph(*const_graph);
-  GE_DUMP(comp_graph, "RunCustomPassBegin");
 
   GE_CHECK_NOTNULL(comp_graph);
   GE_TRACE_START(RunCustomPass);

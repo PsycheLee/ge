@@ -53,12 +53,29 @@ using FillResponseFunc = std::function<void(ResponseInfo &, uint64_t &size)>;
 
 class DataTransferJob;
 
+class RegBufferPool {
+ public:
+  RegBufferPool(uint64_t capacity, bool is_host);
+  ~RegBufferPool();
+  ge::Status Initialize();
+  void Finalize();
+  ge::Status Alloc(void *&buffer);
+  void Free(void *buffer);
+
+ private:
+  uint64_t capacity_;
+  bool is_host_;
+  std::mutex mutex_;
+  void *buffer_;
+  void *handle_;
+  std::map<void *, bool> reg_buffers_;
+};
+
 class EntityMemInfo {
  public:
-  explicit EntityMemInfo(bool remote_cache_accessible);
+  EntityMemInfo(bool remote_cache_accessible, RegBufferPool *host_reg_pool, RegBufferPool *device_reg_pool);
   ~EntityMemInfo();
   ge::Status Initialize();
-  std::vector<void *> GetAllRegisterMemHandles() const;
 
  private:
   friend class CommEntity;
@@ -66,15 +83,17 @@ class EntityMemInfo {
   friend class CommLinkManager;
 
   bool remote_cache_accessible_;
+  void *msg_buffer_ = nullptr;
   void *req_ = nullptr;
-  void *req_handle_ = nullptr;
   void *transfer_buffer_ = nullptr;
-  void *transfer_buffer_handle_ = nullptr;
   void *host_transfer_buffer_ = nullptr;
   void *resp_ = nullptr;
-  void *resp_handle_ = nullptr;
-  uint64_t msg_size_;
-  uint64_t buffer_size_;
+  void *host_transfer_req_ = nullptr;
+  void *host_transfer_resp_ = nullptr;
+  void *transfer_req_ = nullptr;
+  void *transfer_resp_ = nullptr;
+  RegBufferPool *host_reg_pool_ = nullptr;
+  RegBufferPool *device_reg_pool_ = nullptr;
 };
 
 using EntityMemInfoPtr = std::unique_ptr<EntityMemInfo>;

@@ -18,7 +18,7 @@
 #include "runtime/rt.h"
 #include "runtime/rt_mem_queue.h"
 #include "common/thread_pool.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "exec_runtime/deploy/exchange_service.h"
 
 namespace ge {

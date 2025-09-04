@@ -30,7 +30,7 @@ target_compile_options(cann_kb_stub PRIVATE
 
 target_link_libraries(cann_kb_stub
         PRIVATE
-                intf_pub_cxx17
+                intf_pub
                 c_sec
         PUBLIC
                 opat_headers

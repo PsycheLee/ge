@@ -13,6 +13,13 @@
 #include <cstring>
 #include "utils.h"
 #include "graph/op_desc.h"
+namespace {
+inline constexpr const char *const kIndentFour = "    ";       // 4个空格
+inline constexpr const char *const kIndentSix = "      ";      // 6个空格
+inline constexpr const char *const kIndentEight = "        ";  // 8个空格
+inline constexpr const char *const kIndentTen = "          ";  // 10个空格
+}  // namespace
+
 namespace ge {
 namespace es {
 class CGenerator {
@@ -154,7 +161,7 @@ class CGenerator {
 
   static void GenInputValidationCode(const OpDescPtr &op, std::stringstream &cc_stream) {
     if (op->GetIrInputs().empty()) {
-      GenInputsCheckForNoIrInputs(cc_stream);
+      GenInputsCheckForNoIrInputs(cc_stream, op);
     } else {
       GenInputsCheck(op, cc_stream);
     }
@@ -186,7 +193,7 @@ class CGenerator {
     ss << "\n#include \"" << PerOpHeaderFileName(op_type) << "\"\n";
     ss << "#include \"es_c_graph_builder.h\"\n";
     ss << "#include \"compliant_node_builder.h\"\n";
-    ss << "#include \"common/checker.h\"\n\n";
+    ss << "#include \"utils/extern_math_util.h\"\n\n";
     ss << "#ifdef __cplusplus\nextern \"C\" {\n#endif\n";
   }
   static void GenPerOpCcTail(std::stringstream &ss) {
@@ -261,8 +268,10 @@ class CGenerator {
     ss << "} " << OutputStructName(op) << ";";
     return ss.str();
   }
-  static void GenInputsCheckForNoIrInputs(std::stringstream &css) {
-    css << "  GE_ASSERT_NOTNULL(owner_graph_builder);" << std::endl;
+  static void GenInputsCheckForNoIrInputs(std::stringstream &css, const OpDescPtr &op) {
+    css << "  if (owner_graph_builder == nullptr) {" << std::endl;
+    GenErrorReturn(op, css);
+    css << "  }" << std::endl;
     css << "  auto &builder = *owner_graph_builder;" << std::endl;
     css << "  auto ge_graph = builder.GetGraph();" << std::endl;
     css << std::endl;
@@ -270,6 +279,15 @@ class CGenerator {
   static std::string GenNoOutputComment(const OpDescPtr &op) {
     return "// " + op->GetType() +
            " does not produce an output, so the returned EsTensor cannot be used to connect edges.";
+  }
+
+  // 辅助函数：根据输出类型生成错误返回值
+  static void GenErrorReturn(const OpDescPtr &op, std::stringstream &css, const std::string &indent = kIndentFour) {
+    if (GetOutputType(op) == OutputType::kMultiOutput) {
+      css << indent << "return " << OutputStructName(op) << "{};" << std::endl;
+    } else {
+      css << indent << "return nullptr;" << std::endl;
+    }
   }
 
   class IndexCalculator {
@@ -308,12 +326,16 @@ class CGenerator {
     std::string non_null_tensor_name;
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputRequired) {
-        css << "  GE_ASSERT_NOTNULL(" << InName(in.first) << ");" << std::endl;
+        css << "  if (" << InName(in.first) << " == nullptr) {" << std::endl;
+        GenErrorReturn(op, css);
+        css << "  }" << std::endl;
         if (non_null_tensor_name.empty()) {
           non_null_tensor_name = InName(in.first);
         }
       } else if (in.second == kIrInputDynamic) {
-        css << "  GE_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(" << InName(in.first) << "_num));" << std::endl;
+        css << "  if (!ge::IntegerChecker<int32_t>::Compat(" << InName(in.first) << "_num)) {" << std::endl;
+        GenErrorReturn(op, css);
+        css << "  }" << std::endl;
       }
     }
 
@@ -335,7 +357,9 @@ class CGenerator {
           css << "    }" << std::endl;
           css << "  }" << std::endl;
         }
-        css << "  GE_ASSERT_NOTNULL(non_null_in);" << std::endl;
+        css << "  if (non_null_in == nullptr) {" << std::endl;
+        GenErrorReturn(op, css);
+        css << "  }" << std::endl;
         non_null_tensor_name = "non_null_in";
       }
     }
@@ -399,7 +423,7 @@ class CGenerator {
   static void GenNodeConstruction(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts,
                                   std::stringstream &css) {
     css << "  auto node = ge::CompliantNodeBuilder(ge_graph).OpType(\"" << op->GetType() << "\")" << std::endl;
-    css << "      .Name( builder.GenerateNodeName(\"" << op->GetType() << "\").c_str())" << std::endl;
+    css << "      .Name( builder.GenerateNodeName(\"" << op->GetType() << "\").GetString())" << std::endl;
     css << "      .IrDefInputs({" << std::endl;
     for (const auto &in : op->GetIrInputs()) {
       css << "          {\"" << in.first << "\", " << IrInputTypeToString(in.second) << ", \"\"}," << std::endl;
@@ -435,9 +459,11 @@ class CGenerator {
       const auto &in = op->GetIrInputs()[i];
       if (in.second == kIrInputOptional) {
         css << "  if (" << InName(in.first) << " != nullptr) {" << std::endl;
-        css << "    GE_ASSERT_GRAPH_SUCCESS(ge_graph->AddDataEdge(" << InName(in.first) << "->GetProducer(), "
-            << InName(in.first) << "->GetOutIndex(), "
-            << "node, " << input_index.Index() << "));" << std::endl;
+        css << "    if (ge_graph->AddDataEdge(" << InName(in.first) << "->GetProducer(), " << InName(in.first)
+            << "->GetOutIndex(), "
+            << "node, " << input_index.Index() << ") != ge::GRAPH_SUCCESS) {" << std::endl;
+        GenErrorReturn(op, css, kIndentSix);
+        css << "    }" << std::endl;
         css << "  }" << std::endl;
       } else if (in.second == kIrInputDynamic) {
         std::string one_name = "one_" + in.first;
@@ -445,16 +471,21 @@ class CGenerator {
         css << "  if ((" << InName(in.first) << " != nullptr) && (" << num_name << " > 0)) {" << std::endl;
         css << "    for (int64_t i = 0; i < " << num_name << "; ++i) {" << std::endl;
         css << "      auto " << one_name << " = " << InName(in.first) << "[i];" << std::endl;
-        css << "      GE_ASSERT_NOTNULL(" << one_name << ");" << std::endl;
-        css << "      GE_ASSERT_GRAPH_SUCCESS(ge_graph->AddDataEdge(" << one_name << "->GetProducer(), " << one_name
-            << "->GetOutIndex(), "
-            << "node, " << input_index.DynamicIndex(num_name, "i") << "));" << std::endl;
+        css << "      if (" << one_name << " == nullptr) {" << std::endl;
+        GenErrorReturn(op, css, kIndentEight);
+        css << "      }" << std::endl;
+        css << "      if (ge_graph->AddDataEdge(" << one_name << "->GetProducer(), " << one_name << "->GetOutIndex(), "
+            << "node, " << input_index.DynamicIndex(num_name, "i") << ") != ge::GRAPH_SUCCESS) {" << std::endl;
+        GenErrorReturn(op, css, kIndentEight);
+        css << "      }" << std::endl;
         css << "    }" << std::endl;
         css << "  }" << std::endl;
       } else {
-        css << "  GE_ASSERT_GRAPH_SUCCESS(ge_graph->AddDataEdge(" << InName(in.first) << "->GetProducer(), "
-            << InName(in.first) << "->GetOutIndex(), "
-            << "node, " << input_index.Index() << "));" << std::endl;
+        css << "  if (ge_graph->AddDataEdge(" << InName(in.first) << "->GetProducer(), " << InName(in.first)
+            << "->GetOutIndex(), "
+            << "node, " << input_index.Index() << ") != ge::GRAPH_SUCCESS) {" << std::endl;
+        GenErrorReturn(op, css);
+        css << "  }" << std::endl;
       }
     }
   }

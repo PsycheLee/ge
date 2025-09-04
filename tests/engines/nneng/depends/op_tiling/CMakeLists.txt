@@ -41,7 +41,6 @@ target_compile_definitions(op_tiling_rt2_stub PRIVATE
 )
 
 target_compile_options(op_tiling_rt2_stub PRIVATE
-        $<$<COMPILE_LANGUAGE:CXX>:-std=c++11>
         -D__OPTIMIZER_KT_TEST__
         -DDAVINCI_CLOUD
         -Dgoogle=ascend_private)

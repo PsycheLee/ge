@@ -16,6 +16,7 @@
 #include "common/util/mem_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_dump_utils.h"
 #include "runtime/model_v2_executor.h"
 #include "kernel/common_kernel_impl/memory_copy.h"
 #include "engine/aicpu/kernel/aicpu_args_handler.h"
@@ -238,7 +239,9 @@ ge::graphStatus AicpuHostInputsFusePass::Run(ge::ExecuteGraph *const graph, bool
     GE_ASSERT_SUCCESS(SetHostInputsNodesAndIndex(node));
     GE_ASSERT_SUCCESS(FuseHostInputsProcNodes(node, changed));
   }
-
+  if (changed) {
+    ge::DumpGraph(graph, "AfterAicpuFuseHostInputs");
+  }
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace bg

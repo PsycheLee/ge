@@ -83,6 +83,7 @@
 #include "expand_dimension.h"
 #include "transfer_shape_according_to_format.h"
 #include "transfer_range_according_to_format.h"
+#include "base/err_msg.h"
 #include "checker/graph_lint.h"
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/runtime/expand_dims_type.h"
@@ -948,8 +949,8 @@ Status GetStorageFormatAndShape(const OpDescPtr &op_desc, const GeTensorDescPtr 
              ToString(storage_shape).c_str());
     } else {
       const std::string reason = "Infer format failed, node name: " + op_desc->GetName();
-      ErrorManager::GetInstance().ATCReportErrMessage("E14002", {"attribute", "reason"},
-                                                      {ATTR_NAME_STORAGE_FORMAT, reason});
+      REPORT_PREDEFINED_ERR_MSG("E14002", std::vector<const char *>({"attribute", "reason"}),
+                                std::vector<const char *>({ATTR_NAME_STORAGE_FORMAT.c_str(), reason.c_str()}));
       GELOGE(PARAM_INVALID, "[Check][Param] %s, storage_format [%s]", reason.c_str(),
              TypeUtils::FormatToSerialString(storage_format).c_str());
       return FAILED;
@@ -1791,7 +1792,7 @@ Status GraphPrepare::InferFormatStage2() const {
   GE_ASSERT_GRAPH_SUCCESS(GraphUtilsEx::InferOriginFormat(compute_graph_),
                           "[Call][InferOriginFormat] Prepare Graph inferformat failed.");
   GE_COMPILE_TRACE_TIMESTAMP_END(InferOriginFormat2, "GraphPrepare::InferOriginFormat2");
-  GE_DUMP(compute_graph_, "after_second_inferformat");
+  GE_DUMP(compute_graph_, "AfterSecondInferformat");
   return SUCCESS;
 }
 
@@ -1799,7 +1800,7 @@ Status GraphPrepare::FormatAndShapeProcess() {
   GE_TRACE_START(InferOriginFormat1);
   Status ret = GraphUtilsEx::InferOriginFormat(compute_graph_);
   GE_COMPILE_TRACE_TIMESTAMP_END(InferOriginFormat1, "GraphPrepare::InferOriginFormat1");
-  GE_DUMP(compute_graph_, "after_first_inferformat");
+  GE_DUMP(compute_graph_, "AfterFirstInferformat");
   if (ret != SUCCESS) {
     GELOGE(ret, "[Call][InferOriginFormat] Prepare Graph first inferformat failed");
     return ret;
@@ -1807,7 +1808,7 @@ Status GraphPrepare::FormatAndShapeProcess() {
 
   GE_TRACE_START(InferShapeForPreprocess);
   ret = InferShapeForPreprocess(compute_graph_, graph_rebuild_state_ctrl_, resource_context_mgr_);
-  GE_DUMP(compute_graph_, "after_infershape");
+  GE_DUMP(compute_graph_, "AfterInfershape");
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_INFERSHAPE_FAILED, "[Call][InferShapeForPreprocess] Prepare Graph infershape failed");
     return GE_GRAPH_INFERSHAPE_FAILED;
@@ -2173,7 +2174,7 @@ Status GraphPrepare::GenerateInfershapeGraph(ConstGraphPtr graph) {
   GE_DUMP(compute_graph_, "after_parser");
   GELOGI("Start infershape for dump json process.");
   ret = GraphUtilsEx::InferOriginFormat(compute_graph_);
-  GE_DUMP(compute_graph_, "after_inferformat");
+  GE_DUMP(compute_graph_, "AfterInferformat");
   if (ret != SUCCESS) {
     REPORT_CALL_ERROR("E19999", "Infer OriginFormat failed");
     GELOGE(ret, "[Infer][OriginFormat] failed");
@@ -2184,7 +2185,7 @@ Status GraphPrepare::GenerateInfershapeGraph(ConstGraphPtr graph) {
   names_to_passes.emplace_back("InferShapePass", &infer_shape_pass);
   GEPass ge_passes(compute_graph_);
   ret = ge_passes.Run(names_to_passes);
-  GE_DUMP(compute_graph_, "after_infershape");
+  GE_DUMP(compute_graph_, "AfterInfershape");
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GePasses] infershape for preprocess failed, ret:%u.", ret);
     return ret;

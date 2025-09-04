@@ -20,7 +20,6 @@ namespace adxl {
 static void from_json(const nlohmann::json &j, ChannelConnectInfo &c) {
   j.at("channel_id").get_to(c.channel_id);
   j.at("comm_res").get_to(c.comm_res);
-  j.at("comm_name").get_to(c.comm_name);
   j.at("timeout").get_to(c.timeout);
 }
 
@@ -28,7 +27,6 @@ static void to_json(nlohmann::json &j, const ChannelConnectInfo &c) {
   j = nlohmann::json{};
   j["channel_id"] = c.channel_id;
   j["comm_res"] = c.comm_res;
-  j["comm_name"] = c.comm_name;
   j["timeout"] = c.timeout;
 }
 
@@ -102,7 +100,6 @@ Status ChannelMsgHandler::Initialize(const std::map<AscendString, AscendString> 
   ADXL_CHECK_NOTNULL(channel_manager_);
   ADXL_CHK_ACL_RET(aclrtGetDevice(&device_id_));
   ADXL_CHK_STATUS_RET(ParseListenInfo(listen_info_, local_ip_, listen_port_), "Failed to parse listen info");
-  local_comm_name_ = llm::CommNameGenerator::Generate();
   ADXL_CHK_LLM_RET(llm::LocalCommResGenerator::Generate(local_ip_, device_id_, local_comm_res_),
                    "Failed to generate local comm res, local_ip:%s, device_id:%d",
                    local_ip_.c_str(), device_id_);
@@ -234,8 +231,8 @@ Status ChannelMsgHandler::ConnectInfoProcess(const ChannelConnectInfo &peer_chan
   channel_info.peer_rank_id = peer_rank_id;
   channel_info.local_rank_id = local_rank_id;
   channel_info.comm_config = comm_config_;
-  auto comm_name = llm::CommNameGenerator::Generate(local_comm_name_, peer_channel_info.comm_name);
-  auto ret = strcpy_s(channel_info.comm_config.hcclCommName, COMM_NAME_MAX_LENGTH, comm_name.c_str());
+  auto ret = strcpy_s(channel_info.comm_config.hcclCommName, COMM_NAME_MAX_LENGTH,
+                      peer_channel_info.comm_name.c_str());
   ADXL_CHK_BOOL_RET_STATUS(ret == EOK, FAILED, "Failed to copy comm name.");
   channel_info.rank_table = rank_table;
   {
@@ -253,7 +250,6 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
   ChannelConnectInfo channel_connect_info = {};
   channel_connect_info.channel_id = listen_info_;
   channel_connect_info.comm_res = local_comm_res_;
-  channel_connect_info.comm_name = local_comm_name_;
   ADXL_CHK_STATUS_RET(SendMsg(fd, ChannelMsgType::kConnect, channel_connect_info),
                       "Failed to send connect msg");
 
@@ -262,6 +258,7 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
   if (ChannelMsgHandler::Deserialize(msg, peer_connect_info) == SUCCESS) {
     GELOGI("Start to process connect info, local engine:%s, remote engine:%s, timeout:%d ms.",
            listen_info_.c_str(), peer_connect_info.channel_id.c_str(), peer_connect_info.timeout);
+    peer_connect_info.comm_name = peer_connect_info.channel_id + "_" + listen_info_;
     ret = ConnectInfoProcess(peer_connect_info, peer_connect_info.timeout, false);
   }
   if (ret == SUCCESS) {
@@ -357,21 +354,25 @@ Status ChannelMsgHandler::Connect(const std::string &remote_engine, int32_t time
   ChannelConnectInfo connect_info = {};
   connect_info.channel_id = listen_info_;
   connect_info.comm_res = local_comm_res_;
-  connect_info.comm_name = local_comm_name_;
   connect_info.timeout = timeout_in_millis;
   ADXL_CHK_STATUS_RET(SendMsg(conn_fd, ChannelMsgType::kConnect, connect_info), "Failed to send connect msg");
   ChannelConnectInfo peer_connect_info = {};
   ADXL_CHK_STATUS_RET(RecvMsg(conn_fd, ChannelMsgType::kConnect, peer_connect_info), "Failed to recv connect msg");
-
+  peer_connect_info.comm_name = listen_info_ + "_" + peer_connect_info.channel_id;
   auto ret = ConnectInfoProcess(peer_connect_info, timeout_in_millis, true);
   ChannelStatus status{};
-  ADXL_CHK_STATUS_RET(RecvMsg(conn_fd, ChannelMsgType::kStatus, status), "Failed to recv status msg");
-  ADXL_CHK_STATUS_RET(status.error_code, "Failed to check peer process ret status, error code[%u], err msg[%s]",
-                      status.error_code, status.error_message.c_str());
+  ADXL_CHK_STATUS_RET(RecvMsg(conn_fd, ChannelMsgType::kStatus, status),
+                      "Failed to recv status msg, local engine:%s, remote engine:%s, timeout:%d ms.",
+                      listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
+  ADXL_CHK_STATUS_RET(status.error_code, "Failed to check peer process ret status, error code[%u], err msg[%s], "
+                      "local engine:%s, remote engine:%s, timeout:%d ms.",
+                      status.error_code, status.error_message.c_str(),
+                      listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
   ADXL_CHK_STATUS_RET(ret, "Failed to process connect info, timeout:%d", timeout_in_millis);
   channel = channel_manager_->GetChannel(ChannelType::kClient, remote_engine);
   ADXL_CHK_BOOL_RET_STATUS(channel != nullptr, FAILED,
-                           "Faield to get channel, remote_engine:%s.", remote_engine.c_str());
+                           "Faield to get channel, local engine:%s, remote engine:%s, timeout:%d ms.",
+                           listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
   ADXL_CHK_STATUS_RET(channel->StartHeartbeat(conn_fd), "Failed to start heartbeat, remote_engine:%s.",
                       remote_engine.c_str());
   GE_DISMISS_GUARD(close_fd);

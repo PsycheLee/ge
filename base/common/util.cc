@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "framework/common/util.h"
-
+#include "base/err_msg.h"
 #ifdef __GNUC__
 #include <regex.h>
 #else
@@ -64,7 +64,8 @@ int64_t GetFileLength(const std::string &input_file) {
   if (mmGetFileSize(input_file.c_str(), &file_length) != EN_OK) {
     char_t err_buf[kMaxErrorStrLength + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
-    ErrorManager::GetInstance().ATCReportErrMessage("E19001", {"file", "errmsg"}, {input_file, err_msg});
+    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
+                              std::vector<const char *>({input_file.c_str(), err_msg}));
     GELOGE(static_cast<uint32_t>(kFileSizeOutLimitedOrOpenFailed),
            "Open file[%s] failed. errmsg:%s", input_file.c_str(), err_msg);
   }
@@ -243,7 +244,8 @@ bool CheckOutputPathValid(const std::string &file_path, const std::string &atc_p
     } else {
       REPORT_INNER_ERROR("E19999", "Param file_path is empty, check invalid.");
     }
-    ErrorManager::GetInstance().ATCReportErrMessage("E10004", {"parameter"}, {atc_param});
+    REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}),
+                              std::vector<const char *>({atc_param.c_str()}));
     GELOGW("Input parameter's value is empty.");
     return false;
   }

@@ -8,14 +8,14 @@
 # ======================================================================================================================
 
 set(proto_src_files
-    ${METADEF_DIR}/proto/task.proto
+    ${METADEF_PROTO_DIR}/task.proto
 )
 
 set(proto_nodedef_src_files
-    ${METADEF_DIR}/proto/aicpu/cpu_attr.proto
-    ${METADEF_DIR}/proto/aicpu/cpu_node_def.proto
-    ${METADEF_DIR}/proto/aicpu/cpu_tensor.proto
-    ${METADEF_DIR}/proto/aicpu/cpu_tensor_shape.proto
+    ${METADEF_PROTO_DIR}/aicpu/cpu_attr.proto
+    ${METADEF_PROTO_DIR}/aicpu/cpu_node_def.proto
+    ${METADEF_PROTO_DIR}/aicpu/cpu_tensor.proto
+    ${METADEF_PROTO_DIR}/aicpu/cpu_tensor_shape.proto
 )
 
 protobuf_generate(aicpu PROTO_SRCS PROTO_HDRS ${proto_src_files})
@@ -95,7 +95,6 @@ target_compile_definitions(aicpu_engine_common PRIVATE
 )
 
 target_compile_options(aicpu_engine_common PRIVATE
-    -std=c++11
     -Wno-deprecated-declarations
     -fno-common
     -fno-strict-aliasing

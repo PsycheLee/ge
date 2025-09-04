@@ -8,7 +8,7 @@
 # ======================================================================================================================
 
 set(proto_src_files
-    ${METADEF_DIR}/proto/task.proto
+    ${METADEF_PROTO_DIR}/task.proto
 )
 
 set(proto_dvpp_src_files
@@ -89,10 +89,6 @@ target_compile_definitions(dvpp_engine_utest PRIVATE
     RUN_TEST
     google=ascend_private
     $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_OPEN_SRC>
-)
-
-target_compile_options(dvpp_engine_utest PRIVATE
-    -std=c++11
 )
 
 target_link_options(dvpp_engine_utest PRIVATE

@@ -8,7 +8,7 @@
 # ======================================================================================================================
 
 set(proto_src_files
-    ${METADEF_DIR}/proto/task.proto
+    ${METADEF_PROTO_DIR}/task.proto
 )
 
 protobuf_generate(aicpu PROTO_SRCS PROTO_HDRS ${proto_src_files})
@@ -45,11 +45,11 @@ target_compile_definitions(stub_for_aicpu PRIVATE
 )
 
 target_compile_options(stub_for_aicpu PRIVATE
-    -std=c++11
     -fPIC
 )
 
 target_link_libraries(stub_for_aicpu PRIVATE
+    intf_pub
     metadef_headers
     air_headers
     msprof_headers

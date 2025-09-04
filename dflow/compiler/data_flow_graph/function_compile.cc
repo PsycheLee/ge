@@ -10,6 +10,7 @@
 #include "dflow/compiler/data_flow_graph/function_compile.h"
 #include <regex>
 #include <sys/file.h>
+#include <mutex>
 #include "framework/common/scope_guard.h"
 #include "dflow/compiler/data_flow_graph/compile_config_json.h"
 #include "mmpa/mmpa_api.h"

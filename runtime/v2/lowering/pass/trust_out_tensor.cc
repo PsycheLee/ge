@@ -11,6 +11,7 @@
 
 #include "graph/utils/execute_graph_utils.h"
 #include "graph/utils/fast_node_utils.h"
+#include "graph/utils/graph_dump_utils.h"
 
 #include "core/builder/node_types.h"
 #include "kernel/common_kernel_impl/memory_copy.h"
@@ -283,7 +284,11 @@ ge::graphStatus TrustOutTensor::Run(ge::ExecuteGraph *const graph, bool &changed
         PrepareDeleteInferShapeNodes(output_data_node, copy_node, copy_nodes_to_model_out_index, prune_nodes));
     GE_ASSERT_SUCCESS(PrepareDeleteSizeNodes(output_data_node, copy_node, prune_nodes));
   }
-  return Pruner().StartNodesMustBeDeleted().PruneFromNodes(prune_nodes, changed);
+  auto ret = Pruner().StartNodesMustBeDeleted().PruneFromNodes(prune_nodes, changed);
+  if (changed) {
+    ge::DumpGraph(graph, "AfterTrustOutTensor");
+  }
+  return ret;
 }
 }  // namespace bg
 }  // namespace gert

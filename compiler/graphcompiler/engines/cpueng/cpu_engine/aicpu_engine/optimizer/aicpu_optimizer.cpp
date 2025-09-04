@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "aicpu_optimizer.h"
+#include <mutex>
 #include "util/constant.h"
 
 namespace aicpu {

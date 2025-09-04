@@ -511,14 +511,15 @@ ge::graphStatus FuseCopyNodes(ge::FastNode *const launch_node, std::vector<CopyN
 ge::graphStatus CopyFlowLaunchFuse::Run(ge::ExecuteGraph *const graph, bool &changed) {
   GE_TIMESTAMP_START(CopyFlowLaunchFuse);
   const auto kernel_launch_nodes = graph->GetAllNodes(IsTargetLaunchNode);
-  ge::DumpGraph(graph, "CopyFlowLaunchBefore");
   for (const auto node : kernel_launch_nodes) {
     std::vector<CopyNode> copy_nodes = {};
     GE_ASSERT_SUCCESS(FindCopyNodes(node, copy_nodes));
     GE_ASSERT_SUCCESS(RemoveRedundanceCtrlFromCopyToConsumer(node->GetExtendInfo()->GetOwnerGraphBarePtr(), copy_nodes));
     GE_ASSERT_SUCCESS(FuseCopyNodes(node, copy_nodes, changed));
   }
-  ge::DumpGraph(graph, "CopyFlowLaunchAfter");
+  if (changed) {
+    ge::DumpGraph(graph, "AfterCopyFlowLaunch");
+  }
   GE_TIMESTAMP_EVENT_END(CopyFlowLaunchFuse, "Pass::CopyFlowLaunchFuse");
   return ge::GRAPH_SUCCESS;
 }

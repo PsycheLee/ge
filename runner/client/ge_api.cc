@@ -51,7 +51,7 @@
 #include "lib_qos_manager.h"
 #include "common/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime.h"
-
+#include "base/err_msg.h"
 
 namespace {
 constexpr int32_t kMaxStrLen = 128;
@@ -234,13 +234,8 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   GE_TIMESTAMP_EVENT_END(GEAPICheckSupportedGlobalOptions, "GEInitialize::GEAPICheckSupportedGlobalOptions");
 
   // 2. init error ErrorManager
-  const std::string &path_base = ge::GELib::GetPath();
-  Status ret = static_cast<uint32_t>(ErrorManager::GetInstance().Init(path_base));
-  if (ret != SUCCESS) {
-    GELOGE(GE_CLI_INIT_FAILED, "[Init][PathBase]Init failed when pass param path_base:%s", path_base.c_str());
-    REPORT_CALL_ERROR("E19999", "Init failed when pass param path_base:%s", path_base.c_str());
-    return ret;
-  }
+  Status ret = static_cast<uint32_t>(error_message::ErrMgrInit(error_message::ErrorMessageMode::INTERNAL_MODE));
+  GE_ASSERT_SUCCESS(ret);
 
   SetOptionNameMap(options);
 
@@ -435,21 +430,19 @@ Status GEFinalize() {
 }
 
 std::string GEGetErrorMsg() {
-  return ErrorManager::GetInstance().GetErrorMessage();
+  return std::string(error_message::GetErrMgrErrorMessage().get());
 }
 
 ge::AscendString GEGetErrorMsgV2() {
-  const auto &error_msg = ErrorManager::GetInstance().GetErrorMessage();
-  return ge::AscendString(error_msg.c_str(), error_msg.length());
+  return ge::AscendString(error_message::GetErrMgrErrorMessage().get());
 }
 
 std::string GEGetWarningMsg() {
-  return ErrorManager::GetInstance().GetWarningMessage();
+  return std::string(error_message::GetErrMgrWarningMessage().get());
 }
 
 ge::AscendString GEGetWarningMsgV2() {
-  const auto &warning_msg = ErrorManager::GetInstance().GetWarningMessage();
-  return ge::AscendString(warning_msg.c_str(), warning_msg.length());
+  return ge::AscendString(error_message::GetErrMgrWarningMessage().get());
 }
 
 Status GetModelDistributeDesc(const void *data, const uint64_t length, ModelDistibuteDesc &model_dist_desc) {

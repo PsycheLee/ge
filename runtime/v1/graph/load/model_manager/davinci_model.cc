@@ -16,7 +16,7 @@
 #include "common/profiling/profiling_manager.h"
 #include "common/utils/executor_utils.h"
 #include "common/runtime_api_wrapper.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "external/runtime/rt_error_codes.h"
 #include "common/file_constant_utils.h"
 #include "graph/manager/graph_external_weight_manager.h"
@@ -325,7 +325,7 @@ void DavinciModel::DestroyResources() {
     }
 
     for (size_t i = 0U; i < hccl_group_ordered_event_list_.size(); ++i) {
-      GE_LOGW_IF(rtEventDestroySync(hccl_group_ordered_event_list_[i]) != RT_ERROR_NONE,
+      GE_LOGW_IF(rtEventDestroy(hccl_group_ordered_event_list_[i]) != RT_ERROR_NONE,
         "Destroy hccl group ordered event failed, index: %zu", i);
     }
 
@@ -697,13 +697,11 @@ Status DavinciModel::CreateHcclGroupOrderedEvent() {
   uint32_t i = 0U;
   while (i < hccl_group_ordered_stream_list_.size()) {
     rtEvent_t rt_event = nullptr;
-    uint32_t event_id = 0U;
     int32_t stream_id = 0;
-    GE_CHK_RT_RET(rtEventCreateWithFlag(&rt_event, static_cast<uint32_t>(RT_EVENT_WITH_FLAG)));
+    GE_CHK_RT_RET(rtEventCreateExWithFlag(&rt_event, static_cast<uint32_t>(RT_EVENT_WITH_FLAG)));
     hccl_group_ordered_event_list_.push_back(rt_event);
-    (void)rtGetEventID(rt_event, &event_id);
     (void)rtGetStreamId(hccl_group_ordered_stream_list_[i], &stream_id);
-    GELOGI("hccl group ordered stream:%d, ordered event:%u", stream_id, event_id);
+    GELOGI("hccl group ordered stream id:%d, stream:%p", stream_id, hccl_group_ordered_stream_list_[i]);
     ++i;
   }
   return SUCCESS;
@@ -8495,16 +8493,10 @@ Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const strea
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
 
-    rt_ret = rtEventReset(hccl_group_ordered_event_list_[i], hccl_group_ordered_stream_list_[i]);
-    if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtEventReset] failed, ret:%d", rt_ret);
-      return RT_ERROR_TO_GE_STATUS(rt_ret);
-    }
+    GELOGI("model[%u] launch hccl group ordered event, record event stream:%p, wait event stream:%p",
+      model_id_, stream, hccl_group_ordered_stream_list_[i]);
   }
 
-  GELOGI("model[%u] launch hccl group ordered event finish, event num[%zu].",
-    model_id_, hccl_group_ordered_event_list_.size());
   return SUCCESS;
 }
 

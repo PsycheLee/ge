@@ -17,7 +17,6 @@ target_include_directories(hybrid_model_async_exec_test
         ${AIR_CODE_DIR}/tests/depends/op_stub
         )
 
-set_target_properties(hybrid_model_async_exec_test PROPERTIES CXX_STANDARD 17)
 target_compile_definitions(hybrid_model_async_exec_test PRIVATE
         $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
         )

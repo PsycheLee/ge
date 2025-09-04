@@ -9,6 +9,7 @@
 
 #include "tf_kernel_builder.h"
 
+#include <mutex>
 #include "util/constant.h"
 #include "util/log.h"
 #include "util/tf_util.h"

@@ -45,8 +45,6 @@ target_compile_definitions(ut_libgraph PRIVATE
     FUNC_VISIBILITY
 )
 
-set_target_properties(ut_libgraph PROPERTIES CXX_STANDARD 17)
-
 target_link_libraries(ut_libgraph
     intf_pub
     metadef_headers

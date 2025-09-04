@@ -21,7 +21,7 @@ add_library(stub_geir_ops SHARED
 target_compile_options(stub_geir_ops PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 target_link_libraries(stub_geir_ops
         PRIVATE
-        intf_pub_cxx17
+        intf_pub
         graph
         graph_base
         error_manager
@@ -84,7 +84,7 @@ target_link_libraries(esb_generated_static
         eager_style_graph_builder_base_static
         metadef_headers
         c_sec
-        intf_pub_cxx17
+        intf_pub
         )
 
 # 10. 创建测试可执行文件
@@ -101,7 +101,7 @@ target_link_libraries(ut_graph_construction
         -Wl,--no-whole-archive
         graph_base
         graph
-        intf_pub_cxx17
+        intf_pub
         )
 set_target_properties(ut_graph_construction PROPERTIES CXX_STANDARD 17)
 

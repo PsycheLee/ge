@@ -9,6 +9,8 @@
 
 #include "common/proto_util.h"
 
+#include "base/err_msg.h"
+
 #include <fstream>
 #include <array>
 
@@ -70,7 +72,8 @@ bool ReadProtoFromText(const char_t *const file, google::protobuf::Message *cons
   if (real_path.empty()) {
     std::array<char_t, kMaxErrorStrLength + 1U> err_buf = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
-    ErrorManager::GetInstance().ATCReportErrMessage("E19000", {"path", "errmsg"}, {file, err_msg});
+    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"path", "errmsg"}),
+                              std::vector<const char *>({file, err_msg}));
     GELOGE(FAILED, "[Do][RealPath]Path[%s]'s realpath is empty, errmsg[%s]", file, err_msg);
     return false;
   }
@@ -90,7 +93,8 @@ bool ReadProtoFromText(const char_t *const file, google::protobuf::Message *cons
 
   google::protobuf::io::IstreamInputStream input(&fs);
   const bool ret = google::protobuf::TextFormat::Parse(&input, message);
-  GE_IF_BOOL_EXEC(!ret, ErrorManager::GetInstance().ATCReportErrMessage("E19018", {"protofile"}, {file});
+  GE_IF_BOOL_EXEC(!ret, REPORT_PREDEFINED_ERR_MSG("E19018", std::vector<const char *>({"protofile"}),
+                                                  std::vector<const char *>({file}));
                   GELOGE(static_cast<uint32_t>(ret), "[Parse][File]Through"
                         "[google::protobuf::TextFormat::Parse] failed, file %s", file));
   fs.close();

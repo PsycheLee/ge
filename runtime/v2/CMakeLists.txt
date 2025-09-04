@@ -36,11 +36,11 @@ set(GERT_COMPILE_DEF
 )
 
 set(GERT_DEPEND_PROTO
-        "${METADEF_DIR}/proto/task.proto"
-        "${METADEF_DIR}/proto/ge_ir.proto"
-        "${METADEF_DIR}/proto/flow_model.proto"
-        "${METADEF_DIR}/proto/op_mapping.proto"
-        "${METADEF_DIR}/proto/var_manager.proto"
+        "${METADEF_PROTO_DIR}/task.proto"
+        "${METADEF_PROTO_DIR}/ge_ir.proto"
+        "${METADEF_PROTO_DIR}/flow_model.proto"
+        "${METADEF_PROTO_DIR}/op_mapping.proto"
+        "${METADEF_PROTO_DIR}/var_manager.proto"
         )
 protobuf_generate(gert_proto GERT_DEPEND_PROTO_SRCS GERT_DEPEND_PROTO_HDRS ${GERT_DEPEND_PROTO} TARGET)
 

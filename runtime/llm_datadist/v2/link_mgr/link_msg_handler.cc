@@ -20,6 +20,8 @@ namespace {
 constexpr uint32_t kMaxLinkNum = 512;
 constexpr const char kOptionRdmaTrafficClass[] = "llm.RdmaTrafficClass";
 constexpr const char kOptionRdmaServiceLevel[] = "llm.RdmaServiceLevel";
+constexpr uint64_t kDefaultReqBufferSize = 112U * 1024U;
+constexpr uint64_t kDefaultRespBufferSize = 16U * 1024U;
 }
 
 static void from_json(const nlohmann::json &j, LLMExchangeInfo &l) {
@@ -31,7 +33,6 @@ static void from_json(const nlohmann::json &j, LLMExchangeInfo &l) {
   j.at("resp_size").get_to(l.resp_size);
   j.at("cluster_id").get_to(l.cluster_id);
   j.at("comm_res").get_to(l.comm_res);
-  j.at("comm_name").get_to(l.comm_name);
   j.at("timeout").get_to(l.timeout);
   j.at("force_link").get_to(l.force_link);
 }
@@ -46,7 +47,6 @@ static void to_json(nlohmann::json &j, const LLMExchangeInfo &l) {
   j["resp_size"] = l.resp_size;
   j["cluster_id"] = l.cluster_id;
   j["comm_res"] = l.comm_res;
-  j["comm_name"] = l.comm_name;
   j["timeout"] = l.timeout;
   j["force_link"] = l.force_link;
 }
@@ -118,7 +118,6 @@ ge::Status LinkMsgHandler::Initialize(const std::map<ge::AscendString, ge::Ascen
                       "Failed to generate local comm res, local_ip:%s, device_id:%d",
                       local_ip_.c_str(), device_id_);
   }
-  local_comm_name_ = CommNameGenerator::Generate();
   HcclAdapter::GetInstance().HcclCommConfigInit(&comm_config_);
   const auto &traffic_it = options.find(kOptionRdmaTrafficClass);
   if (traffic_it != options.cend()) {
@@ -195,12 +194,11 @@ ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<c
   exchange_info.cache_table_addr = PtrToValue(buffer_and_size.first);
   exchange_info.cache_table_size = static_cast<uint64_t>(buffer_and_size.second);
   exchange_info.comm_res = local_comm_res_;
-  exchange_info.comm_name = local_comm_name_;
   exchange_info.cluster_id = cluster_id_;
   exchange_info.req_addr = PtrToValue(mem_info_ptr->req_);
-  exchange_info.req_size = mem_info_ptr->msg_size_;
+  exchange_info.req_size = kDefaultReqBufferSize;
   exchange_info.resp_addr = PtrToValue(mem_info_ptr->resp_);
-  exchange_info.resp_size = mem_info_ptr->msg_size_;
+  exchange_info.resp_size = kDefaultRespBufferSize;
   GE_CHK_STATUS_RET(SendMsg(fd, LinkMsgType::kConnect, exchange_info), "Failed to send connect msg");
 
   auto ret = ge::SUCCESS;
@@ -214,6 +212,7 @@ ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<c
   GE_CHK_STATUS_RET(LinkMsgHandler::Deserialize(msg, peer_exchange_info), "Failed to deserialize connect msg");
   GELOGI("Start to process link cluster, local cluster_id:%lu, remote cluster_id:%lu, timeout:%d ms.",
          cluster_id_, peer_exchange_info.cluster_id, peer_exchange_info.timeout);
+  peer_exchange_info.comm_name = std::to_string(peer_exchange_info.cluster_id) + "_" + std::to_string(cluster_id_);
   ret = ExchangeInfoProcess(peer_exchange_info, peer_exchange_info.timeout, peer_exchange_info.force_link,
                             mem_info_ptr);
   if (ret == ge::SUCCESS) {
@@ -298,9 +297,6 @@ ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_excha
   GE_CHK_BOOL_RET_STATUS(local_rank_id >= 0, ge::LLM_PARAM_INVALID,
                          "Failed to get local rank id, please check rank table.");
   auto peer_rank_id = rank_table_generator->GetPeerRankId();
-  auto comm_name = CommNameGenerator::Generate(local_comm_name_, peer_exchange_info.comm_name);
-  GE_ASSERT_EOK(strcpy_s(comm_config_.hcclCommName, COMM_NAME_MAX_LENGTH, comm_name.c_str()));
-
   if (force_link) {
     GE_CHK_STATUS_RET(comm_entity_manager_->DestroyEntity(peer_exchange_info.cluster_id),
                       "Failed to destroy previous entity, peer cluster id:%lu.",
@@ -316,10 +312,10 @@ ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_excha
   EntityCommInfo::CommParams comm_params{};
   comm_params.rank_id = local_rank_id;
   comm_params.comm_config = comm_config_;
+  GE_ASSERT_EOK(strcpy_s(comm_params.comm_config.hcclCommName, COMM_NAME_MAX_LENGTH,
+                         peer_exchange_info.comm_name.c_str()));
   comm_params.rank_table = rank_table;
   comm_params.mem_handles = comm_mem_manager_->GetAllRegisterMemHandles();
-  auto handles = mem_info_ptr->GetAllRegisterMemHandles();
-  comm_params.mem_handles.insert(comm_params.mem_handles.end(), handles.begin(), handles.end());
   constexpr uint32_t kTimeInSec = 1000;
   auto left_time = timeout % kTimeInSec == 0 ? 0 : 1;
   comm_params.timeout = timeout / kTimeInSec + left_time;
@@ -357,7 +353,9 @@ ge::Status LinkMsgHandler::DisconnectInfoProcess(const LLMDisconnectInfo &peer_d
 }
 
 ge::Status LinkMsgHandler::CreateEntityMemInfo(EntityMemInfoPtr &mem_info_ptr) {
-  mem_info_ptr = MakeUnique<EntityMemInfo>(remote_cache_accessible_);
+  mem_info_ptr = MakeUnique<EntityMemInfo>(remote_cache_accessible_,
+                                           comm_entity_manager_->GetHostRegPool(),
+                                           comm_entity_manager_->GetDeviceRegPool());
   GE_CHECK_NOTNULL(mem_info_ptr);
   GE_CHK_STATUS_RET(mem_info_ptr->Initialize(), "Failed to init mem info");
   return ge::SUCCESS;
@@ -386,20 +384,20 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
   exchange_info.cache_table_addr = PtrToValue(buffer_and_size.first);
   exchange_info.cache_table_size = static_cast<uint64_t>(buffer_and_size.second);
   exchange_info.comm_res = local_comm_res_;
-  exchange_info.comm_name = local_comm_name_;
   exchange_info.cluster_id = cluster_id_;
   exchange_info.timeout = timeout;
   // The local comm does not exist; force the peer link if the peer comm exists.
   exchange_info.force_link = comm_entity_manager_->GetEntityByRemoteClusterId(cluster.remote_cluster_id) == nullptr;
   exchange_info.req_addr = PtrToValue(mem_info_ptr->req_);
-  exchange_info.req_size = mem_info_ptr->msg_size_;
+  exchange_info.req_size = kDefaultReqBufferSize;
   exchange_info.resp_addr = PtrToValue(mem_info_ptr->resp_);
-  exchange_info.resp_size = mem_info_ptr->msg_size_;
+  exchange_info.resp_size = kDefaultRespBufferSize;
 
   GE_CHK_STATUS_RET(SendMsg(conn_fd, LinkMsgType::kConnect, exchange_info), "Failed to send connect msg");
   LLMExchangeInfo peer_exchange_info = {};
   GE_CHK_STATUS_RET(RecvMsg(conn_fd, LinkMsgType::kConnect, peer_exchange_info), "Failed to recv connect msg");
 
+  peer_exchange_info.comm_name = std::to_string(cluster_id_) + "_" + std::to_string(peer_exchange_info.cluster_id);
   auto ret = ExchangeInfoProcess(peer_exchange_info, timeout, false, mem_info_ptr);
   LLMLinkStatus status{};
   GE_CHK_STATUS_RET(RecvMsg(conn_fd, LinkMsgType::kStatus, status), "Failed to recv status msg");

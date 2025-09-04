@@ -20,6 +20,7 @@
 #include "exe_graph/lowering/builtin_node_types.h"
 #include "graph/utils/fast_node_utils.h"
 #include "graph/utils/execute_graph_utils.h"
+#include "graph/utils/graph_dump_utils.h"
 
 #include "runtime/model_v2_executor.h"
 #include "core/builder/node_types.h"
@@ -845,7 +846,11 @@ ge::graphStatus ConstantExpressionMotion::Run(ge::ExecuteGraph *const graph, boo
   // 不过这样实现太复杂了，而且我认为废弃的InnerData不会太多，收益也不算高，因此最后统一清理
   // 自底向上的InnerData移除可以一次遍历移除干净，因此这里做一下反转
   std::reverse(passed_graphs.begin(), passed_graphs.end());
-  return InnerDataRemoverForSubgraphs(passed_graphs).RemoveUnusedInnerDataNodes();
+  auto ret = InnerDataRemoverForSubgraphs(passed_graphs).RemoveUnusedInnerDataNodes();
+  if (changed) {
+    ge::DumpGraph(graph, "AfterCEM");
+  }
+  return ret;
 }
 }  // namespace bg
 }  // namespace gert

@@ -11,24 +11,24 @@
 #file(COPY ${AIR_CODE_DIR}/tests/ut/ge/partition/data DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/)
 
 set(PROTO_LIST
-    "${METADEF_DIR}/proto/om.proto"
-    "${METADEF_DIR}/proto/ge_ir.proto"
-    "${METADEF_DIR}/proto/task.proto"
-    "${METADEF_DIR}/proto/ge_api.proto"
-    "${METADEF_DIR}/proto/insert_op.proto"
-    "${METADEF_DIR}/proto/dump_task.proto"
-    "${METADEF_DIR}/proto/fwk_adapter.proto"
-    "${METADEF_DIR}/proto/op_mapping.proto"
-    "${METADEF_DIR}/proto/optimizer_priority.proto"
-    "${METADEF_DIR}/proto/ge_api.proto"
-    "${METADEF_DIR}/proto/tensorflow/attr_value.proto"
-    "${METADEF_DIR}/proto/tensorflow/tensor.proto"
-    "${METADEF_DIR}/proto/tensorflow/resource_handle.proto"
-    "${METADEF_DIR}/proto/tensorflow/tensor_shape.proto"
-    "${METADEF_DIR}/proto/tensorflow/types.proto"
-    "${METADEF_DIR}/proto/tensorflow/node_def.proto"
-    "${METADEF_DIR}/proto/onnx/ge_onnx.proto"
-    "${METADEF_DIR}/proto/var_manager.proto"
+    "${METADEF_PROTO_DIR}/om.proto"
+    "${METADEF_PROTO_DIR}/ge_ir.proto"
+    "${METADEF_PROTO_DIR}/task.proto"
+    "${METADEF_PROTO_DIR}/ge_api.proto"
+    "${METADEF_PROTO_DIR}/insert_op.proto"
+    "${METADEF_PROTO_DIR}/dump_task.proto"
+    "${METADEF_PROTO_DIR}/fwk_adapter.proto"
+    "${METADEF_PROTO_DIR}/op_mapping.proto"
+    "${METADEF_PROTO_DIR}/optimizer_priority.proto"
+    "${METADEF_PROTO_DIR}/ge_api.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/attr_value.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/tensor.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/resource_handle.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/tensor_shape.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/types.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/node_def.proto"
+    "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
+    "${METADEF_PROTO_DIR}/var_manager.proto"
 )
 
 set(DEPLOYER_PROTO_LIST
@@ -1516,7 +1516,7 @@ target_compile_options(ge_ut_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
 )
 
 target_link_libraries(ge_ut_common PRIVATE
-    intf_pub_cxx17
+    intf_pub
     metadef_headers
     datagw_headers
     adump_headers
@@ -1640,7 +1640,7 @@ target_compile_options(ge_build_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
 )
 
 target_link_libraries(ge_build_common PRIVATE
-    intf_pub_cxx17
+    intf_pub
     metadef_headers
     runtime_headers
     slog_headers
@@ -1857,13 +1857,12 @@ target_include_directories(ut_libge_symbol_infer_utest PRIVATE
 )
 
 target_link_libraries(ut_libge_symbol_infer_utest
+        intf_pub
         -Wl,--whole-archive
         gert_op_impl ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common
         -Wl,--no-whole-archive
         ge_runtime_stub st_stubs GTest::gtest_main GTest::gmock GTest::gmock_main -lrt -ldl -lgcov
 )
-
-set_target_properties(ut_libge_symbol_infer_utest PROPERTIES CXX_STANDARD 17)
 
 # libge_common_utest
 add_executable(ut_libge_common_utest
@@ -1895,8 +1894,6 @@ target_link_libraries(ut_libge_common_utest
     -Wl,--no-whole-archive
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
-
-set_target_properties(ut_libge_common_utest PROPERTIES CXX_STANDARD 17)
 
 # libge_others_utest
 add_executable(ut_libge_others_utest
@@ -1938,8 +1935,6 @@ target_link_libraries(ut_libge_others_utest
     ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
 
-set_target_properties(ut_libge_others_utest PROPERTIES CXX_STANDARD 17)
-
 # libge_label_maker_utest
 add_executable(ut_libge_label_maker_utest
     ${COMMON_TEST_FILES}
@@ -1969,8 +1964,6 @@ target_link_libraries(ut_libge_label_maker_utest
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
 
-set_target_properties(ut_libge_label_maker_utest PROPERTIES CXX_STANDARD 17)
-
 # libge_kernel_utest
 add_executable(ut_libge_kernel_utest
         ${COMMON_TEST_FILES}
@@ -1996,8 +1989,6 @@ target_link_libraries(ut_libge_kernel_utest
         -Wl,--no-whole-archive
         ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
-
-set_target_properties(ut_libge_kernel_utest PROPERTIES CXX_STANDARD 17)
 
 # libge_distinct_load_utest
 add_executable(ut_libge_distinct_load_utest
@@ -2048,8 +2039,6 @@ target_link_libraries(ut_libge_distinct_load_utest
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
 )
 
-set_target_properties(ut_libge_distinct_load_utest PROPERTIES CXX_STANDARD 17)
-
 # helper ut
 add_executable(ut_libge_helper_utest
     ${COMMON_TEST_FILES}
@@ -2099,8 +2088,6 @@ target_link_libraries(ut_libge_helper_utest
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
 )
 
-set_target_properties(ut_libge_helper_utest PROPERTIES CXX_STANDARD 17)
-
 # ge_manual_test
 add_executable(ge_manual_test
         ${MANUAL_TEST_FILES}
@@ -2134,8 +2121,6 @@ target_link_libraries(ge_manual_test
         ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
         ${COMMON_SHARED_LIBRARIES} -lrt -ldl
         )
-
-set_target_properties(ge_manual_test PROPERTIES CXX_STANDARD 17)
 
 # test files
 set(LLM_ENGINE_TEST_FILES
@@ -2248,8 +2233,6 @@ target_link_libraries(ut_llm_engine_utest
         -Wl,--no-whole-archive
         ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
         )
-
-set_target_properties(ut_llm_engine_utest PROPERTIES CXX_STANDARD 17)
 
 # test files
 set(LLM_DATADIST_TEST_FILES
@@ -2380,8 +2363,6 @@ target_link_libraries(ut_jit_execution
         ge_running_env ge_runtime_stub st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
 
-set_target_properties(ut_jit_execution PROPERTIES CXX_STANDARD 17)
-
 add_executable(ut_eager_style_builder
         ${ES_GRAPH_BUILDER_TEST_SRCS}
         )
@@ -2398,7 +2379,7 @@ target_compile_definitions(ut_eager_style_builder PRIVATE
         )
 
 target_link_libraries(ut_eager_style_builder
-        intf_pub_cxx17
+        intf_pub
         metadef_headers
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive

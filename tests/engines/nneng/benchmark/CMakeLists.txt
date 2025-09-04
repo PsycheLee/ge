@@ -61,7 +61,7 @@ target_link_directories(fe_benchmark PRIVATE
 )
 
 target_link_libraries(fe_benchmark PRIVATE
-        intf_pub_cxx17
+        intf_pub
         benchmark::benchmark
         msprof_headers
         runtime_headers

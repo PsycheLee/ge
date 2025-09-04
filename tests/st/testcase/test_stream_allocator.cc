@@ -26,6 +26,7 @@
 #include "framework/engine/dnnengine.h"
 #include "utils/mock_ops_kernel_builder.h"
 #include "framework/common/taskdown_common.h"
+#include "base/err_msg.h"
 extern std::string g_runtime_stub_mock;
 
 using namespace std;
@@ -1768,7 +1769,7 @@ TEST_F(STEST_stream_allocator, user_defined_stream_label_success) {
    *     (2) 打屏错误码提示两个配置冲突
  */
 TEST_F(STEST_stream_allocator, UserDefinedStreamLabel_with_SingleStreamOption_failed) {
-  ErrorManager::GetInstance().Init();
+  error_message::ErrMgrInit(error_message::ErrorMessageMode::INTERNAL_MODE);
   auto graph = MultiStreamShareGraph::TwoNodeGraphWithUserStreamLabel();
   // new session & add graph
   map<string, string> options;
@@ -1785,7 +1786,7 @@ TEST_F(STEST_stream_allocator, UserDefinedStreamLabel_with_SingleStreamOption_fa
   ret = session.BuildGraph(0, inputs);
   EXPECT_EQ(ret, FAILED); // Stream labels are not supported in SingleStream mode
   // Check ErrorMsg Print in Screen
-  auto error_msg = ErrorManager::GetInstance().GetErrorMessage();
+  auto error_msg = std::string(error_message::GetErrMgrErrorMessage().get());
   if (!error_msg.empty()) {
     EXPECT_TRUE(error_msg.find("Stream labels are not supported in SingleStream mode") != std::string::npos);
   }

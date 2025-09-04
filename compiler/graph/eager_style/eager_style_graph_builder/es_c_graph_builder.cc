@@ -6,9 +6,13 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
+#include <unordered_set>
 #include "es_c_graph_builder.h"
+#include "es_c_tensor_holder.h"
 #include "graph/operator_factory.h"
 #include "graph/operator_reg.h"
+#include "common/checker.h"
+#include "graph/debug/ge_util.h"
 #include "compliant_node_builder.h"
 
 namespace ge {
@@ -159,4 +163,16 @@ std::unique_ptr<ge::Graph> EsCGraphBuilder::BuildGraph() {
     GE_ASSERT_GRAPH_SUCCESS(graph_->AddDataEdge(src_node, tensor->GetOutIndex(), node, output.first));
   }
   return std::move(graph_);
+}
+ge::AscendString EsCGraphBuilder::GenerateNodeName(const ge::char_t *node_type) {
+  return ge::AscendString((std::string(node_type) + "_" + std::to_string(NextNodeIndex())).c_str());
+}
+EsCTensorHolder *EsCGraphBuilder::AppendGraphInput(const ge::char_t *name, const ge::char_t *type) {
+  return AddGraphInput(static_cast<int32_t>(graph_input_indexes_.size()), name, type);
+}
+ge::Graph *EsCGraphBuilder::GetGraph() {
+  return graph_.get();
+}
+int64_t EsCGraphBuilder::NextNodeIndex() {
+  return nodes_num_++;
 }

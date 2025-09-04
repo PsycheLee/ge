@@ -19,7 +19,7 @@ add_library(mmpa_stub SHARED ${SRCS})
 
 target_link_libraries(mmpa_stub
         PRIVATE
-                intf_pub_cxx17
+                intf_pub
                 msprof_headers
                 runtime_headers
                 opcompiler_headers

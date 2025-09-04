@@ -242,5 +242,5 @@ target_link_libraries(fe_st PRIVATE
         mmpa_stub
         slog_stub
         cann_kb_stub
-        intf_pub_cxx17
+        intf_pub
         )

@@ -23,7 +23,7 @@
 #include "graph/manager/mem_manager.h"
 #include "graph/ge_context.h"
 #include "graph/utils/graph_utils.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "lib_qos_manager.h"
 
 namespace ge {

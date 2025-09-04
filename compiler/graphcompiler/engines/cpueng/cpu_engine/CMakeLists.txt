@@ -8,7 +8,7 @@
 # ======================================================================================================================
 
 set(proto_src_files
-    ${METADEF_DIR}/proto/task.proto
+    ${METADEF_PROTO_DIR}/task.proto
 )
 
 protobuf_generate(aicpu PROTO_SRCS PROTO_HDRS ${proto_src_files})
@@ -103,7 +103,6 @@ endif ()
 
 target_compile_options(aicpu_ascend_engine PRIVATE
     -Wno-deprecated-declarations
-    -std=c++11
     -fno-common
     -fno-strict-aliasing
     -Werror
@@ -111,7 +110,6 @@ target_compile_options(aicpu_ascend_engine PRIVATE
 
 target_compile_options(host_cpu_engine PRIVATE
     -Wno-deprecated-declarations
-    -std=c++11
     -fno-common
     -fno-strict-aliasing
     -Werror
@@ -119,7 +117,6 @@ target_compile_options(host_cpu_engine PRIVATE
 
 target_compile_options(host_cpu_opskernel_builder PRIVATE
     -Wno-deprecated-declarations
-    -std=c++11
     -fno-common
     -fno-strict-aliasing
     -Werror

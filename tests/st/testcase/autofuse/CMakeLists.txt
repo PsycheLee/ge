@@ -8,8 +8,6 @@ add_executable(autofuse_test
         ${SYMBOLIC_SRCS}
 )
 
-set_target_properties(autofuse_test PROPERTIES CXX_STANDARD 17)
-
 target_compile_options(autofuse_test PRIVATE
         ${AIR_COMMON_COMPILE_OPTION}
         -Wno-deprecated-declarations
@@ -63,7 +61,7 @@ target_link_libraries(autofuse_test PRIVATE
         GTest::gmock_main
         eager_graph_builder_lib
         metadef_graph
-        intf_pub_cxx17
+        intf_pub
         gert_op_impl
         json
 )

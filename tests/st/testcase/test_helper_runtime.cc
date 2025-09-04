@@ -75,7 +75,7 @@
 #include "common/model/model_relation.h"
 #include "common/utils/heterogeneous_profiler.h"
 #include "common/subprocess/subprocess_manager.h"
-#include "exec_runtime/runtime_tensor_desc.h"
+#include "framework/common/runtime_tensor_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/helper_runtime/src/caas_dataflow_auth_stub.h"
@@ -1389,6 +1389,7 @@ TEST_F(STEST_helper_runtime, rank_table_file_parser_fail) {
   EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
   std::map<std::string, std::string> options1;
   ge::GetThreadLocalContext().SetGlobalOption(options1);
+  unsetenv("RESOURCE_CONFIG_PATH");
 }
 
 TEST_F(STEST_helper_runtime, rank_table_file_version11_parser_success) {
@@ -4414,29 +4415,17 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousModelMaintenanceCfg) {
   }
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
+  unsetenv("HELPER_RES_FILE_PATH");
 }
 
 TEST_F(STEST_helper_runtime, TestDeployServerModel) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime3>());
 
-  // 1. start server
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/device/numa_config.json";
-  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  std::map<std::string, std::string> option;
-  option[OPTION_EXEC_RANK_TABLE_FILE] = st_dir_path + "st_run_data/json/helper_runtime/host/rank_table_with_numa.json";
-  ge::GetThreadLocalContext().SetGlobalOption(option);
-  EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
-  ge::GrpcServer grpc_server;
-  std::thread server_thread = std::thread([&]() {
-    StartServer(grpc_server);
-  });
-  std::this_thread::sleep_for(std::chrono::seconds(1));
   DeployerProxy::GetInstance().deployers_.clear();
   ResourceManager::GetInstance().Finalize();
 
-  // 2. Init master
-  real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config.json";
+  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
   setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
   GEFinalize();
   std::map<AscendString, AscendString> options;
@@ -4464,11 +4453,6 @@ TEST_F(STEST_helper_runtime, TestDeployServerModel) {
   mock_handle = nullptr;
   GEFinalize();
 
-  // 4. Cleanup
-  grpc_server.Finalize();
-  if (server_thread.joinable()) {
-    server_thread.join();
-  }
   ExecutionRuntime::FinalizeExecutionRuntime();
   MmpaStub::GetInstance().Reset();
   RuntimeStub::Reset();
@@ -5755,13 +5739,6 @@ TEST_F(STEST_helper_runtime, TestDeployModelWithEventDef) {
   DeployResult deploy_result;
   flow_model->SetModelRelation(std::make_shared<ModelRelation>(*model_relation.get()));
   ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  ASSERT_EQ(executor->Initialize(), SUCCESS);
-  for (auto submodel : flow_model->GetSubmodels()) {
-    submodel.second->SetModelType(PNE_ID_CPU);
-  }
-  ASSERT_NE(MasterModelDeployer().DeployModel(flow_model, deploy_result), SUCCESS);
-  ExecutionRuntime::FinalizeExecutionRuntime();
   unsetenv("RESOURCE_CONFIG_PATH");
 }
 
@@ -5781,6 +5758,7 @@ TEST_F(STEST_helper_runtime, DeployFlowModelWithHcomClusterDesc) {
   hcom_cluster_desc.device_to_rank_ids["0:0:0:0"].emplace_back(0);
   hcom_cluster_desc.device_to_rank_ids["0:0:0:0"].emplace_back(1);
   hcom_cluster_desc.group_name_to_rank_ids["group_0"] = std::vector<uint32_t>{0, 1};
+  hcom_cluster_desc.rank_table = "rank_table";
 
   auto create_flow_model = [&](int32_t index) -> FlowModelPtr {
     std::string submodel_name = "submodel-" + std::to_string(index);
@@ -7989,6 +7967,7 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_device) {
   ASSERT_EQ(model_deployer.abnormal_status_handler_.ClearModelExceptionData(1, device_infos), SUCCESS);
   ASSERT_EQ(model_deployer.UpdateProfilingInfo(true), SUCCESS);
   ExecutionRuntime::FinalizeExecutionRuntime();
+  unsetenv("RESOURCE_CONFIG_PATH");
 }
 
 TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_node) {

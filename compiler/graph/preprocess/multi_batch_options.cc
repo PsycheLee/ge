@@ -9,6 +9,7 @@
 
 #include "graph/preprocess/multi_batch_options.h"
 
+#include "base/err_msg.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/omg/omg_inner_types.h"
 #include "framework/common/util.h"
@@ -546,8 +547,8 @@ Status ParserDataToDynamicInfo(const std::vector<std::vector<int64_t>> &shapes,
         auto tmp_index = cur_data_index;
         for (size_t i = 0; i < static_cast<size_t>(dynamic_dims_num); ++i) {
           if (tmp_index >= dynamic_gear_info.size()) {
-            ErrorManager::GetInstance().ATCReportErrMessage(
-                "E10045", {"name", "shape"}, {data_name, ToString(data_shape)});
+            REPORT_PREDEFINED_ERR_MSG("E10045", std::vector<const char *>({"name", "shape"}),
+                                      std::vector<const char *>({data_name.c_str(), ToString(data_shape).c_str()}));
             GELOGE(PARAM_INVALID, "[Check][Param] Data:%s shape:%s make dynamic dims overflow", data_name.c_str(),
                    ToString(data_shape).c_str());
             return FAILED;
@@ -555,8 +556,8 @@ Status ParserDataToDynamicInfo(const std::vector<std::vector<int64_t>> &shapes,
           one_gear.push_back(dynamic_gear_info[tmp_index++]);
         }
       } else {
-        ErrorManager::GetInstance().ATCReportErrMessage(
-            "E10046", {"name", "shape"}, {data_name, ToString(data_shape)});
+        REPORT_PREDEFINED_ERR_MSG("E10046", std::vector<const char *>({"name", "shape"}),
+                                  std::vector<const char *>({data_name.c_str(), ToString(data_shape).c_str()}));
         GELOGE(PARAM_INVALID, "[Check][Param] Dynamic dims num of data: %s shape: %s "
                "can not be more than one gear dynamic info size",
                data_name.c_str(), ToString(data_shape).c_str());
@@ -580,8 +581,9 @@ Status ParserDataToDynamicInfo(const std::vector<std::vector<int64_t>> &shapes,
 ///
 Status CheckDynamicParams(const std::vector<std::vector<int64_t>> &shapes) {
   if (shapes.size() < kMinShapesCount) {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E10035", {"shapesize", "minshapesize"}, {std::to_string(shapes.size()), std::to_string(kMinShapesCount)});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10035", std::vector<const char *>({"shapesize", "minshapesize"}),
+        std::vector<const char *>({std::to_string(shapes.size()).c_str(), std::to_string(kMinShapesCount).c_str()}));
     GELOGE(PARAM_INVALID,
            "[Check][Param] Input parameter[--dynamic_batch_size, --dynamic_image_size or --dynamic_dims]'s "
            "value size [%zu] should not less than [%d].",
@@ -589,8 +591,9 @@ Status CheckDynamicParams(const std::vector<std::vector<int64_t>> &shapes) {
     return PARAM_INVALID;
   }
   if (shapes.size() > kMaxShapesCount) {
-    ErrorManager::GetInstance().ATCReportErrMessage(
-        "E10036", {"shapesize", "maxshapesize"}, {std::to_string(shapes.size()), std::to_string(kMaxShapesCount)});
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10036", std::vector<const char *>({"shapesize", "maxshapesize"}),
+        std::vector<const char *>({std::to_string(shapes.size()).c_str(), std::to_string(kMaxShapesCount).c_str()}));
     GELOGE(PARAM_INVALID,
            "[Check][Param] Input parameter[--dynamic_batch_size, --dynamic_image_size or --dynamic_dims]'s "
            "value size [%zu] should not more than [%d].",
@@ -601,8 +604,9 @@ Status CheckDynamicParams(const std::vector<std::vector<int64_t>> &shapes) {
   size_t shape_size = shapes.at(0).size();
   for (auto &shape : shapes) {
     if (shape_size != shape.size()) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10037", {"shapesize1", "shapesize2"},
-                                                      {std::to_string(shape_size), std::to_string(shape.size())});
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10037", std::vector<const char *>({"shapesize1", "shapesize2"}),
+          std::vector<const char *>({std::to_string(shape_size).c_str(), std::to_string(shape.size()).c_str()}));
       GELOGE(PARAM_INVALID,
              "[Check][Param] Input parameter[--dynamic_batch_size, --dynamic_image_size or --dynamic_dims]'s "
              "value size must be same, first group's size is %zu and another's is %zu.",
@@ -611,7 +615,7 @@ Status CheckDynamicParams(const std::vector<std::vector<int64_t>> &shapes) {
     }
     for (auto dim : shape) {
       if (dim <= 0) {
-        ErrorManager::GetInstance().ATCReportErrMessage("E10038", {"dim"}, {std::to_string(dim)});
+        REPORT_PREDEFINED_ERR_MSG("E10038", std::vector<const char *>({"dim"}), std::vector<const char *>({std::to_string(dim).c_str()}));
         GELOGE(PARAM_INVALID, "[Check][Param] Invalid dim %ld, all dims must be greater than 0", dim);
         return PARAM_INVALID;
       }
@@ -619,7 +623,7 @@ Status CheckDynamicParams(const std::vector<std::vector<int64_t>> &shapes) {
     shapes_set.insert(shape);
   }
   if (shapes_set.size() != shapes.size()) {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10039");
+    REPORT_PREDEFINED_ERR_MSG("E10039", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(PARAM_INVALID, "[Check][Param] Input parameter[--dynamic_batch_size, "
            "--dynamic_image_size or --dynamic_dims] exist duplicate shapes.");
     return PARAM_INVALID;
@@ -698,8 +702,9 @@ bool CheckDynamicBatchShape(const std::vector<int64_t> &shape, const std::string
   if (shape[0] == kDynmaicDims) {
     for (size_t i = 1; i < shape.size(); ++i) {
       if (shape[i] < 1) {
-        ErrorManager::GetInstance().ATCReportErrMessage("E10018", {"index", "shape"},
-                                                        {std::to_string(i), std::to_string(shape[i])});
+        REPORT_PREDEFINED_ERR_MSG(
+            "E10018", std::vector<const char *>({"index", "shape"}),
+            std::vector<const char *>({std::to_string(i).c_str(), std::to_string(shape[i]).c_str()}));
         GELOGE(ge::PARAM_INVALID, "[Check][Param] Only batch N can be -1 when set --dynamic_batch_size, "
                "current data: %s shape[%zu] is %ld", data_name.c_str(), i, shape[i]);
         return false;
@@ -729,8 +734,8 @@ bool CheckDynamicImageSizeShape(const std::vector<int64_t> &shape, const std::st
     width = shape[NHWC_DIM_W];
   } else {
     std::string reason = "when set --dynamic_image_size, input format only support NCHW and NHWC";
-    ErrorManager::GetInstance().ATCReportErrMessage("E10003", {"parameter", "value", "reason"},
-                                                    {"input_format", input_format, reason});
+    REPORT_PREDEFINED_ERR_MSG("E10003", std::vector<const char *>({"parameter", "value", "reason"}),
+                              std::vector<const char *>({"input_format", input_format.c_str(), reason.c_str()}));
     GELOGE(ge::PARAM_INVALID, "when set --dynamic_image_size, input format only support NCHW and NHWC.");
   }
 
@@ -738,7 +743,7 @@ bool CheckDynamicImageSizeShape(const std::vector<int64_t> &shape, const std::st
       std::count(shape.begin(), shape.end(), kDynmaicDims) == kDynamicImgSizeDynamciDimsNum) {
     return true;
   } else {
-    ErrorManager::GetInstance().ATCReportErrMessage("E10019");
+    REPORT_PREDEFINED_ERR_MSG("E10019", std::vector<const char *>({}), std::vector<const char *>({}));
     GELOGE(ge::PARAM_INVALID, "[Check][Param] --input_shape's shape is invalid, only height and width can be -1 "
            "when set --dynamic_image_size.");
     return false;

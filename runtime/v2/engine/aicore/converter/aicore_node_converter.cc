@@ -44,6 +44,7 @@
 #include "ge/ge_api_types.h"
 #include "kernel/common_kernel_impl/tiling.h"
 #include "acl.h"
+#include "base/err_msg.h"
 
 namespace gert {
 namespace {
@@ -1185,10 +1186,8 @@ LowerResult LoweringAiCoreNode(const ge::NodePtr &node, const LowerInput &lower_
   }
   auto compile_result = lower_input.global_data->FindCompiledResult(node);
   if (compile_result == nullptr) {
-    std::map<std::string, std::string> error_key_map;
-    error_key_map.emplace("opname", node->GetName());
-    error_key_map.emplace("optype", ge::NodeUtils::GetNodeType(node));
-    ErrorManager::GetInstance().ReportErrMessage("E22001", error_key_map);
+    REPORT_PREDEFINED_ERR_MSG("E22001", std::vector<const char *>({"opname", "optype"}),
+                              std::vector<const char *>({node->GetName().c_str(), ge::NodeUtils::GetNodeType(node).c_str()}));
     GELOGE(ge::PARAM_INVALID, "Can not find compile result for node %s type %s", node->GetName().c_str(),
            ge::NodeUtils::GetNodeType(node).c_str());
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Can not find compile result")), {}, {}, {}};

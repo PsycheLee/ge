@@ -729,6 +729,11 @@ ge::graphStatus CreateMainNode(const ge::ComputeGraphPtr &graph, ModelDescHolder
   // todo ExpandPartitionCall is temp solution
   // Final solution: to support dynamic partitioned call execution.
   GE_ASSERT_SUCCESS(AddDependencyFromOutputToLastExeNode(last_exe_nodes, main_graph));
+  // 为了在DUMP图时识别单算子场景
+  bool is_single_op = ge::GraphUtils::IsSingleOpScene(graph);
+  if (is_single_op) {
+    GE_ASSERT_TRUE(ge::AttrUtils::SetBool(main_graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op));
+  }
 
   ge::DumpGraph(frame->GetExecuteGraph().get(), "Before_MultiStream_LoweringFirstLastEventSync");
   GE_ASSERT_SUCCESS(ExpandFirstExeNodesToMainGraph(main_graph));
@@ -867,6 +872,11 @@ ge::ExecuteGraphPtr GraphConverter::ConvertComputeGraphToExecuteGraph(const ge::
   GE_ASSERT_NOTNULL(root_frame->GetExecuteGraph());
   auto exe_graph = root_frame->GetExecuteGraph();
   GE_ASSERT_NOTNULL(exe_graph);
+  // 为了在DUMP图时识别单算子场景
+  bool is_single_op = ge::GraphUtils::IsSingleOpScene(graph);
+  if (is_single_op) {
+    GE_ASSERT_TRUE(ge::AttrUtils::SetBool(exe_graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op));
+  }
   ge::DumpGraph(exe_graph.get(), "ExeGraphBeforeOptimize");
 
   GE_TIMESTAMP_START(RunAllPass);

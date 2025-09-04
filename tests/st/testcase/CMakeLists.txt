@@ -15,25 +15,25 @@ MESSAGE("copy st run data from ${AIR_CODE_DIR}/tests/st/st_run_data to ${CMAKE_C
 file(COPY ${AIR_CODE_DIR}/tests/st/st_run_data DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/)
 
 set(PROTO_LIST
-        "${METADEF_DIR}/proto/om.proto"
-        "${METADEF_DIR}/proto/ge_ir.proto"
-        "${METADEF_DIR}/proto/task.proto"
-        "${METADEF_DIR}/proto/ge_api.proto"
-        "${METADEF_DIR}/proto/insert_op.proto"
-        "${METADEF_DIR}/proto/dump_task.proto"
-        "${METADEF_DIR}/proto/fwk_adapter.proto"
-        "${METADEF_DIR}/proto/op_mapping.proto"
-        "${METADEF_DIR}/proto/optimizer_priority.proto"
-        "${METADEF_DIR}/proto/ge_api.proto"
-        "${METADEF_DIR}/proto/tensorflow/attr_value.proto"
-        "${METADEF_DIR}/proto/tensorflow/tensor.proto"
-        "${METADEF_DIR}/proto/tensorflow/resource_handle.proto"
-        "${METADEF_DIR}/proto/tensorflow/tensor_shape.proto"
-        "${METADEF_DIR}/proto/tensorflow/types.proto"
-        "${METADEF_DIR}/proto/tensorflow/node_def.proto"
-        "${METADEF_DIR}/proto/onnx/ge_onnx.proto"
-        "${METADEF_DIR}/proto/var_manager.proto"
-        "${METADEF_DIR}/proto/attr_group_base.proto"
+        "${METADEF_PROTO_DIR}/om.proto"
+        "${METADEF_PROTO_DIR}/ge_ir.proto"
+        "${METADEF_PROTO_DIR}/task.proto"
+        "${METADEF_PROTO_DIR}/ge_api.proto"
+        "${METADEF_PROTO_DIR}/insert_op.proto"
+        "${METADEF_PROTO_DIR}/dump_task.proto"
+        "${METADEF_PROTO_DIR}/fwk_adapter.proto"
+        "${METADEF_PROTO_DIR}/op_mapping.proto"
+        "${METADEF_PROTO_DIR}/optimizer_priority.proto"
+        "${METADEF_PROTO_DIR}/ge_api.proto"
+        "${METADEF_PROTO_DIR}/tensorflow/attr_value.proto"
+        "${METADEF_PROTO_DIR}/tensorflow/tensor.proto"
+        "${METADEF_PROTO_DIR}/tensorflow/resource_handle.proto"
+        "${METADEF_PROTO_DIR}/tensorflow/tensor_shape.proto"
+        "${METADEF_PROTO_DIR}/tensorflow/types.proto"
+        "${METADEF_PROTO_DIR}/tensorflow/node_def.proto"
+        "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
+        "${METADEF_PROTO_DIR}/var_manager.proto"
+        "${METADEF_PROTO_DIR}/attr_group_base.proto"
         )
 
 protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
@@ -142,8 +142,6 @@ target_include_directories(graph_engine_test PRIVATE
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
-set_target_properties(graph_engine_test PROPERTIES CXX_STANDARD 17)
-
 target_link_libraries(graph_engine_test
     intf_pub
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
@@ -187,8 +185,6 @@ target_include_directories(helper_runtime_test PRIVATE
     ${AIR_CODE_DIR}/inc
     ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
-
-set_target_properties(helper_runtime_test PROPERTIES CXX_STANDARD 17)
 
 target_compile_options(helper_runtime_test PRIVATE
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
@@ -287,8 +283,6 @@ target_include_directories(llm_engine_test PRIVATE
         ${ASCGEN_DIR}/inc
         ${CMAKE_BINARY_DIR}/proto/data_flow_protos
         )
-
-set_target_properties(llm_engine_test PROPERTIES CXX_STANDARD 17)
 
 target_link_libraries(llm_engine_test
         intf_pub

@@ -11,6 +11,9 @@
 #include "es_tensor_holder.h"
 #include "es_c_graph_builder.h"
 #include "es_c_tensor_holder.h"
+#include "graph/utils/node_adapter.h"
+#include "graph/symbolizer/symbolic.h"
+#include "attribute_group/attr_group_symbolic_desc.h"
 using namespace ge::es;
 class EsTensorHolderLLT : public ::testing::Test {
  protected:
