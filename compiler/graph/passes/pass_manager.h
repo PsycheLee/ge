@@ -11,7 +11,7 @@
 #define GE_INC_PASS_MANAGER_H_
 
 #include <vector>
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 /// @ingroup domi_omg

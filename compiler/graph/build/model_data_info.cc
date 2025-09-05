@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "inc/model_data_info.h"
+#include "graph/build/model_data_info.h"
 
 #include "graph/def_types.h"
 #include "common/debug/log.h"

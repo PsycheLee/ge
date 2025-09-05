@@ -12,7 +12,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/passes/standard_optimize/constant_folding/constant_folding_pass.h"
 #include "graph/passes/standard_optimize/common_subexpression_elimination_pass.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "common/checker.h"
 #include "graph/operator_factory.h"
 #include "common/plugin/ge_make_unique_util.h"

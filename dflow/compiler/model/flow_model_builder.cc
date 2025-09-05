@@ -30,7 +30,7 @@
 #include "common/thread_pool.h"
 
 // need ge add interface
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "graph/passes/standard_optimize/save_pass.h"
 #include "graph/passes/feature/net_output_pass.h"
 #include "graph/passes/control_flow_and_stream/data_pass.h"

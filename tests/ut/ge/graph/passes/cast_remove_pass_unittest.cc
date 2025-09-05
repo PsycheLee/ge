@@ -21,7 +21,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/attr_value.h"
 #include "graph/debug/ge_attr_define.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "graph_builder_utils.h"
 #include <string>
 #include <iostream>

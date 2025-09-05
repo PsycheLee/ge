@@ -11,7 +11,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "common/context/local_context.h"
 #include "graph/passes/multi_batch/multi_batch_clone_pass.h"
 #include "graph/passes/multi_batch/subexpression_migration_pass.h"

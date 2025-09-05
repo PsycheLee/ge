@@ -13,7 +13,7 @@
 #include "framework/common/op/ge_op_utils.h"
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel_factory.h"
 
 namespace ge {
 namespace {

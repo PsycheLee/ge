@@ -20,7 +20,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "ge/ge_api.h"
 #include "api/gelib/gelib.h"
 #include "common/opskernel/ops_kernel_info_types.h"

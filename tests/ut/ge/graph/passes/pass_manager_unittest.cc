@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "ge/ge_api_types.h"
 
 #include "common/debug/log.h"

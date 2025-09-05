@@ -12,7 +12,7 @@
 #include <memory>
 #include <string>
 #include "result_checker.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "common/ge_inner_error_codes.h"
 #include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_optimizer.h"
 #include "graph/passes/graph_builder_utils.h"

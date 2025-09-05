@@ -75,7 +75,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/ir_definitions_recover.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "api/gelib/gelib.h"
 #include "graph/preprocess/multi_batch_copy_graph.h"
 #include "graph/passes/control_flow_and_stream/data_pass.h"

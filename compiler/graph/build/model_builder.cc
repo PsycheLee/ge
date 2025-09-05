@@ -40,7 +40,7 @@
 #include "exec_runtime/execution_runtime.h"
 #include "graph/utils/op_type_utils.h"
 #include "common/math/math_util.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "base/err_msg.h"
 
 namespace {

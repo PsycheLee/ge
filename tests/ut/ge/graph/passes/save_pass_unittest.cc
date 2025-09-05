@@ -19,7 +19,7 @@
 #include "graph/operator_reg.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "api/gelib/gelib.h"
 #include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 

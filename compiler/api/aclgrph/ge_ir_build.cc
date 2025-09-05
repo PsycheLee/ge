@@ -37,7 +37,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/type_utils_inner.h"
 #include "graph/utils/tensor_adapter.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "api/gelib/gelib.h"
 #include "api/aclgrph/attr_options/attr_options.h"
 #include "api/aclgrph/option_utils.h"

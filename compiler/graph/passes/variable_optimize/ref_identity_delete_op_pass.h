@@ -13,7 +13,7 @@
 #include <map>
 #include <string>
 #include "framework/common/ge_inner_error_codes.h"
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 class RefIdentityDeleteOpPass : public GraphPass {

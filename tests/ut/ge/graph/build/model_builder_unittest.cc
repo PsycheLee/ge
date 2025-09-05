@@ -29,7 +29,7 @@
 #include "memory/memory_assigner.h"
 #include "graph/build/label_allocator.h"
 #include "graph/utils/tensor_adapter.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "api/aclgrph/option_utils.h"
 #include "common/context/local_context.h"
 #include "common/omg_util.h"

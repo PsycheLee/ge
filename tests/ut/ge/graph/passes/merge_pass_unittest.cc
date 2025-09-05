@@ -16,7 +16,7 @@
 #include "graph/passes/control_flow_and_stream/merge_pass.h"
 
 #include "common/ge_inner_error_codes.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 
 namespace ge {

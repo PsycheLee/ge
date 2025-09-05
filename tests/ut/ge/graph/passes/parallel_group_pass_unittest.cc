@@ -15,7 +15,7 @@
 #include "graph/ge_local_context.h"
 #include "ge/ge_api_types.h"
 #include "common/ge_inner_error_codes.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "utils/graph_utils.h"
 #include "graph/passes/feature/parallel_group_pass.h"
 #include "macro_utils/dt_public_unscope.h"

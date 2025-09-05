@@ -11,7 +11,7 @@
 #define GE_GRAPH_PASSES_ATTACH_STREAM_LABEL_PASS_H_
 
 #include <stack>
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 class AttachStreamLabelPass : public GraphPass {

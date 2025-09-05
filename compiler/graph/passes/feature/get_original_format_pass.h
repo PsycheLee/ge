@@ -10,7 +10,7 @@
 #ifndef GE_GRAPH_PASSES_GET_ORIGINAL_FORMAT_PASS_H_
 #define GE_GRAPH_PASSES_GET_ORIGINAL_FORMAT_PASS_H_
 
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 /// Set the original format of operator which is sensitive to format in order to change the real format.

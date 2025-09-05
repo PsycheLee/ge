@@ -11,7 +11,7 @@
 #define GE_GRAPH_PASSES_HOSTCPU_ENGINE_UPDATE_PASS_H_
 
 #include <unordered_map>
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 #include "graph/partition/engine_place.h"
 
 namespace ge {

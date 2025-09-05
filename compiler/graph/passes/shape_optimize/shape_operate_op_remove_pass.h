@@ -10,7 +10,7 @@
 #ifndef GE_GRAPH_PASSES_SHAPE_OPERATE_OP_REMOVE_PASS_H_
 #define GE_GRAPH_PASSES_SHAPE_OPERATE_OP_REMOVE_PASS_H_
 
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 class ShapeOperateOpRemovePass : public GraphPass {

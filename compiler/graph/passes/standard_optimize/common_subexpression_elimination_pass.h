@@ -11,7 +11,7 @@
 #define GE_COMMON_SUBEXPRESSION_ELIMINATION_H_
 
 #include "graph/types.h"
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 class CommonSubexpressionEliminationPass : public GraphPass {

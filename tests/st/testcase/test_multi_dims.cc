@@ -20,7 +20,7 @@
 #include "init_ge.h"
 #include "graph/passes/multi_batch/subgraph_const_migration_pass.h"
 #include "graph/passes/multi_batch/subexpression_migration_pass.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "framework/omg/omg.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/graph_utils_ex.h"

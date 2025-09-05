@@ -14,7 +14,7 @@
 #include "common/ge_inner_error_codes.h"
 #include "macro_utils/dt_public_scope.h"
 #include "graph/passes/memory_conflict/hccl_memcpy_pass.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph_builder_utils.h"
 #include "graph/optimize/graph_optimize.h"

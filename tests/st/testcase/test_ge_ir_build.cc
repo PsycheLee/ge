@@ -42,7 +42,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/tuning_utils.h"
-#include "inc/model_data_info.h"
+#include "graph/build/model_data_info.h"
 #include "base/common/helper/model_parser_base.h"
 #include "framework/common/helper/model_helper.h"
 #include "common/share_graph.h"

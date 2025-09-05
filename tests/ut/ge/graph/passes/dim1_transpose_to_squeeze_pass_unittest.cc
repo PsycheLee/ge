@@ -15,14 +15,14 @@
 
 #include "common/summary_checker.h"
 #include "common/topo_checker.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "graph_builder_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "common/op/ge_op_utils.h"
 #include "common/types.h"
 #include "graph/types.h"
 #include "graph/utils/graph_utils.h"
-#include "inc/kernel_factory.h"
+#include "host_kernels/kernel_factory.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 

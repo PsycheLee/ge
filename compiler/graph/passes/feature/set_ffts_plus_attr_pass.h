@@ -10,7 +10,7 @@
 #ifndef GE_GRAPH_PASSES_SET_FFTS_PLUS_ATTR_PASS_H_
 #define GE_GRAPH_PASSES_SET_FFTS_PLUS_ATTR_PASS_H_
 
-#include "inc/graph_pass.h"
+#include "graph/passes/graph_pass.h"
 
 namespace ge {
 class SetFftsPlusAttrPass : public GraphPass {

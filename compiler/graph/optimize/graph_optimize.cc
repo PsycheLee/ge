@@ -11,7 +11,7 @@
 
 #include "graph/ge_context.h"
 #include "graph/passes/standard_optimize/constant_folding/dimension_adjust_pass.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "api/gelib/gelib.h"
 #include "graph/partition/engine_place.h"
 #include "graph/utils/op_desc_utils_ex.h"

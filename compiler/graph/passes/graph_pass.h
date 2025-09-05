@@ -20,7 +20,7 @@
 #include "register/optimization_option_registry.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/graph_utils.h"
-#include "inc/pass.h"
+#include "graph/passes/pass.h"
 #include "base/err_msg.h"
 
 namespace ge {

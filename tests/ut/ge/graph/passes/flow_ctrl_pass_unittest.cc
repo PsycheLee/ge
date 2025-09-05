@@ -14,7 +14,7 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/graph_utils.h"
-#include "inc/pass_manager.h"
+#include "graph/passes/pass_manager.h"
 #include "graph/utils/op_desc_utils.h"
 
 #include "macro_utils/dt_public_scope.h"
