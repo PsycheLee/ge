@@ -126,7 +126,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
                   last_axis);
         }
         PipeBarrier<PIPE_V>();
-        Duplicate<half>(select_out, 1, last_axis);
+        Duplicate<half>(select_out, static_cast<half>(1), last_axis);
         AscendC::PipeBarrier<PIPE_V>();
         Select<half, uint8_t>(select_out, compare_out, select_out, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
                               last_axis);

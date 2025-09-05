@@ -2978,4 +2978,266 @@ ge::ComputeGraphPtr ShareGraph::BrcReduceFusedGraph(size_t dims_size) {
   return compute_graph;
 }
 
+static void CreateFloorDivMulLessEqualSelectAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  const Expression s0 = graph.CreateSizeVar(2);
+  const Expression s1 = graph.CreateSizeVar(8);
+  const Expression s2 = graph.CreateSizeVar(8);
+  auto One = Symbol(1);
+  auto Zero = Symbol(0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data x0("data0", graph);
+  x0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x0.ir_attr.SetIndex(0);
+  x0.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = x0.y;
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  *load0.y.repeats = {s0, s1, s2};
+  *load0.y.strides = {s1 * s2, s2, One};
+  load0.y.dtype = ge::DataType::DT_FLOAT;
+  load0.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Data x1("data1", graph);
+  x1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x1.ir_attr.SetIndex(1);
+  x1.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  *load1.y.repeats = {One, One, s2};
+  *load1.y.strides = {Zero, Zero, One};
+  load1.y.dtype = ge::DataType::DT_FLOAT;
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Broadcast brc0("brc0");
+  brc0.x = load1.y;
+  brc0.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *brc0.y.axis = {z0.id, z1.id, z2.id};
+  *brc0.y.repeats = {One, s1, s2};
+  *brc0.y.strides = {Zero, s2, One};
+  brc0.y.dtype = ge::DataType::DT_FLOAT;
+  brc0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Broadcast brc1("brc1");
+  brc1.x = brc0.y;
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *brc1.y.axis = {z0.id, z1.id, z2.id};
+  *brc1.y.repeats = {s0, s1, s2};
+  *brc1.y.strides = {s0 * s1, s2, One};
+  brc1.y.dtype = ge::DataType::DT_FLOAT;
+  brc1.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::FloorDiv floor_div0("floor_div0");
+  floor_div0.x1 = load0.y;
+  floor_div0.x2 = brc1.y;
+  floor_div0.attr.api.compute_type = ComputeType::kComputeElewise;
+  floor_div0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  floor_div0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *floor_div0.y.axis = {z0.id, z1.id, z2.id};
+  *floor_div0.y.repeats = {s0, s1, s2};
+  *floor_div0.y.strides = {s0 * s1, s2, One};
+  floor_div0.y.dtype = ge::DataType::DT_FLOAT;
+  floor_div0.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Data x2("data2", graph);
+  x2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x2.ir_attr.SetIndex(2);
+  x2.y.dtype = ge::DataType::DT_FLOAT;
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = x2.y;
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load2.y.axis = {z0.id, z1.id, z2.id};
+  *load2.y.repeats = {One, One, One};
+  *load2.y.strides = {Zero, Zero, Zero};
+  load2.y.dtype = ge::DataType::DT_FLOAT;
+  load2.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Exp exp0("exp0");
+  exp0.x = load2.y;
+  exp0.attr.api.compute_type = ComputeType::kComputeLoad;
+  exp0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  exp0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *exp0.y.axis = {z0.id, z1.id, z2.id};
+  *exp0.y.repeats = {One, One, One};
+  *exp0.y.strides =  {Zero, Zero, Zero};
+  exp0.y.dtype = ge::DataType::DT_FLOAT;
+  exp0.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Broadcast brc2("brc2");
+  brc2.x = exp0.y;
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *brc2.y.axis = {z0.id, z1.id, z2.id};
+  *brc2.y.repeats = {One, One, s2};
+  *brc2.y.strides = {Zero, Zero, One};
+  brc2.y.dtype = ge::DataType::DT_FLOAT;
+  brc2.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Broadcast brc3("brc3");
+  brc3.x = brc2.y;
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc3.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *brc3.y.axis = {z0.id, z1.id, z2.id};
+  *brc3.y.repeats = {One, s1, s2};
+  *brc3.y.strides = {Zero, s2, One};
+  brc3.y.dtype = ge::DataType::DT_FLOAT;
+  brc3.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Broadcast brc4("brc4");
+  brc4.x = brc3.y;
+  brc4.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc4.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc4.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *brc4.y.axis = {z0.id, z1.id, z2.id};
+  *brc4.y.repeats = {s0, s1, s2};
+  *brc4.y.strides = {s1 * s2, s2, One};
+  brc4.y.dtype = ge::DataType::DT_FLOAT;
+  brc4.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Mul mul("mul");
+  mul.x1 = brc4.y;
+  mul.x2 = floor_div0.y;
+  mul.attr.api.compute_type = ComputeType::kComputeElewise;
+  mul.attr.api.type = ge::ApiType::kAPITypeCompute;
+  mul.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *mul.y.axis = {z0.id, z1.id, z2.id};
+  *mul.y.repeats = {s0, s1, s2};
+  *mul.y.strides = {s1 * s2, s1, One};
+  mul.y.dtype = ge::DataType::DT_FLOAT;
+  mul.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Scalar scalar("scalar", graph);
+  scalar.ir_attr.SetIndex(3);
+  scalar.ir_attr.SetValue("1.0");
+
+  ge::ascir_op::Broadcast brc5("brc5");
+  brc5.x = scalar.y;
+  brc5.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc5.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc5.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *brc5.y.axis = {z0.id, z1.id, z2.id};
+  *brc5.y.repeats = {One, One, s2};
+  *brc5.y.strides = {Zero, Zero, One};
+  brc5.y.dtype = ge::DataType::DT_FLOAT;
+  brc5.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Broadcast brc6("brc6");
+  brc6.x = brc5.y;
+  brc6.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc6.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc6.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *brc6.y.axis = {z0.id, z1.id, z2.id};
+  *brc6.y.repeats = {One, s1, s2};
+  *brc6.y.strides = {Zero, s2, One};
+  brc6.y.dtype = ge::DataType::DT_FLOAT;
+  brc6.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Broadcast brc7("brc7");
+  brc7.x = brc6.y;
+  brc7.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc7.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc7.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *brc7.y.axis = {z0.id, z1.id, z2.id};
+  *brc7.y.repeats = {s0, s1, s2};
+  *brc7.y.strides = {s1 * s2, s2, One};
+  brc7.y.dtype = ge::DataType::DT_FLOAT;
+  brc7.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Le le0("le0");
+  le0.x1 = mul.y;
+  le0.x2 = brc7.y;
+  le0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  le0.attr.api.type = ge::ApiType::kAPITypeInvalid;
+  le0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *le0.y.axis = {z0.id, z1.id, z2.id};
+  *le0.y.repeats = {s0, s1, s2};
+  *le0.y.strides = {s1 * s2, s2, One};
+  le0.y.dtype = ge::DataType::DT_UINT8;
+  le0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Where where0("where0");
+  where0.x1 = le0.y;
+  where0.x2 = floor_div0.y;
+  where0.x3 = load0.y;
+  where0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  where0.attr.api.type = ge::ApiType::kAPITypeInvalid;
+  where0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *where0.y.axis = {z0.id, z1.id, z2.id};
+  *where0.y.repeats = {s0, s1, s2};
+  *where0.y.strides = {s1 * s2, s2, One};
+  where0.y.dtype = ge::DataType::DT_FLOAT;
+  where0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Store store("store");
+  store.x = where0.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s1, One};
+  store.y.dtype = ge::DataType::DT_FLOAT;
+  store.attr.api.unit = ComputeUnit::kUnitMTE3;
+
+  ge::ascir_op::Output y("output");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DataType::DT_FLOAT;
+  y.ir_attr.SetIndex(0);
+}
+
+ge::ComputeGraphPtr ShareGraph::FloorDivMulLessEqualSelectFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("floordiv_mul_le_select_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+  auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDescBarePtr(), "_parent_node_index", 2);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 3, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(data2, 0, ascbc, 2);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("floordiv_mul_le_select");
+  CreateFloorDivMulLessEqualSelectAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 }
