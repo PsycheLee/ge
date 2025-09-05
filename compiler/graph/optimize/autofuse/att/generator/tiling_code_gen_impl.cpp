@@ -1365,10 +1365,12 @@ static TilingOption tiling_option_default{};
        for (const auto &pair : param_map) {
          judge_code += "    uint32_t " + Str(pair.first) + " = " + Str(pair.second) + ";\n";
        }
-       judge_code += "    if (" + Str(hardware.second) + " > tiling_data.get_" + name + "()) {\n";
-       judge_code += "      OP_LOGW(OP_NAME, \"[PROF]" + name + " cons unsatisfied!\");\n";
-       judge_code += "      return false;\n";
-       judge_code += "    }\n";
+       std::string hardware_expr = Str(hardware.second);
+       hardware_expr = hardware.second.IsConstExpr() ? hardware_expr.append("u") : hardware_expr;
+       judge_code.append("    if (").append(hardware_expr).append(" > tiling_data.get_").append(name).append("()) {\n");
+       judge_code.append("      OP_LOGW(OP_NAME, \"[PROF]").append(name).append(" cons unsatisfied!\");\n");
+       judge_code.append("      return false;\n");
+       judge_code.append("    }\n");
      }
    }
    for (const auto &arg : related_vars) {

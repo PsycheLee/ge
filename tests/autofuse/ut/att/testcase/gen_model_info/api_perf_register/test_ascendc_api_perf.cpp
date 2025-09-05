@@ -1372,7 +1372,6 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
 TEST_F(UTestAscendcApiPerf, TestMoveUbToGmStride) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  dlog_setlevel(0,0,0);
   // 构造输入形状
   att::TensorShapeInfo input;
   input.data_type = "float16";
