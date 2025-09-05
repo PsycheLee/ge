@@ -315,6 +315,7 @@ TEST_F(VectorizedAlignmentUTV2, reduce_alignment) {
   *load.y.vectorized_axis = {z1.id, z2.id, z3.id};
 
   ge::ascir_op::Max max("max");
+  max.y.dtype = ge::DT_FLOAT16;
   max.x = load.y;
   max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *max.y.axis = {z0.id, z1.id, z2.id, z3.id};

@@ -41,6 +41,10 @@ class VectorizedAlignmentUT : public testing::Test {
       AlignmentStrategy::InitAlignmentInferFunc();
     }
 
+    ge::Status AccessSetAlignWidth(const ImplGraph &impl_graph) {
+      return SetAlignWidth(impl_graph);
+    }
+
     ge::Status AccessAddRemovePadForTailAxisDiscontinuousLoad(ImplGraph &impl_graph) {
       return AddRemovePadForTailAxisDiscontinuousLoad(impl_graph);
     }
@@ -544,6 +548,62 @@ TEST_F(VectorizedAlignmentUT, discontinuous_write_need_align) {
   EXPECT_EQ(stode_node->outputs[0].attr.vectorized_strides, golden_strides);
 }
 
+TEST_F(VectorizedAlignmentUT, transpose_fp32_need_64b_align) {
+  ge::AscGraph graph("Transpose");
+  auto s0 = ge::Symbol(10);
+  auto s1 = ge::Symbol(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(1);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load0.attr.sched.axis = {z1.id, z0.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, One};
+  *load0.y.vectorized_axis = {z0.id, z1.id};
+
+  ge::ascir_op::Transpose transpose("transpose");
+  transpose.x = load0.y;
+  transpose.attr.api.compute_type = ge::ComputeType::kComputeTranspose;
+  transpose.attr.sched.axis = {z1.id, z0.id};
+  transpose.y.dtype = ge::DT_FLOAT;
+  *transpose.y.axis = {z1.id, z0.id};
+  *transpose.y.repeats = {s1, s0};
+  *transpose.y.strides = {s0, One};
+  *transpose.y.vectorized_axis = {z1.id, z0.id};
+
+  ge::ascir_op::Store store("store");
+  store.x = load0.y;
+  store.attr.api.compute_type = ge::ComputeType::kComputeStore;
+  store.attr.sched.axis = {z1.id, z0.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z1.id, z0.id};
+  *store.y.repeats = {s1, s0};
+  *store.y.strides = {s0, One};
+  *store.y.vectorized_axis = {z0.id, z1.id};
+
+  AlignmentHandler handler;
+  ASSERT_EQ(handler.AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  auto load0_node = graph.FindNode("load0");
+  ASSERT_NE(load0_node, nullptr);
+  auto stode_node = graph.FindNode("store");
+  ASSERT_NE(stode_node, nullptr);
+
+  std::vector<Expression> golden_strides = {Symbol(16), Symbol(1)};
+  std::vector<Expression> golden_strides1 = {Symbol(16), Symbol(1)};
+  EXPECT_EQ(load0_node->outputs[0].attr.vectorized_strides, golden_strides);
+  EXPECT_EQ(stode_node->outputs[0].attr.vectorized_strides, golden_strides);
+}
+
 TEST_F(VectorizedAlignmentUT, removepad_and_add_pad) {
   ge::AscGraph graph("LoadAbsStore");
   auto s0 = ge::Symbol(2);
@@ -644,6 +704,7 @@ TEST_F(VectorizedAlignmentUT, removepad_and_add_pad) {
   }
   // codegen pad算子暂未支持,先在ut/st中模拟整个流程
   AlignmentStrategyShadow handler;
+  EXPECT_EQ(handler.AccessSetAlignWidth(graph), SUCCESS);
   EXPECT_EQ(handler.AccessAddRemovePadForTailAxisDiscontinuousLoad(graph), SUCCESS);
   for (const auto &node : graph.GetAllNodes()) {
     EXPECT_EQ(handler.AccessInferAlignmentForOneNode(node), ge::SUCCESS);
@@ -701,6 +762,7 @@ TEST_F(VectorizedAlignmentUT, reduce_alignment) {
   *load.y.vectorized_axis = {z1.id, z2.id, z3.id};
 
   ge::ascir_op::Max max("max");
+  max.y.dtype = ge::DT_FLOAT16;
   max.x = load.y;
   max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *max.y.axis = {z0.id, z1.id, z2.id, z3.id};

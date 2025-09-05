@@ -34,7 +34,7 @@ void GetConfusionTranspose10TilingInfo(const ShapeInfo srcShape, const uint32_t 
   uint32_t repeat = width / blockSize;
   uint32_t firstAxisAlign = ALIGN_UP(height, BLOCK_CUBE);
   uint32_t firstAxisRem = height % BLOCK_CUBE;
-  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisAlign = ALIGN_UP(width, 16); // float32和float16的尾轴都对齐到16
   uint32_t secondAxisRem = width % blockSize;
   uint32_t stride = firstAxisAlign;
   
@@ -169,7 +169,7 @@ void GetConfusionTranspose021TilingInfo(const ShapeInfo srcShape, const uint32_t
   uint32_t highBlock = height / BLOCK_CUBE;
   uint32_t firstAxisAlign = ALIGN_UP(height, BLOCK_CUBE);
   uint32_t firstAxisRem = height % BLOCK_CUBE;
-  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisAlign = ALIGN_UP(width, 16); // float32和float16的尾轴都对齐到16
   uint32_t secondAxisRem = width % blockSize;
   uint32_t stride = firstAxisAlign;
   uint32_t repeat = width / blockSize;
@@ -198,7 +198,7 @@ void GetConfusionTranspose210TilingInfo(const ShapeInfo srcShape, const uint32_t
   uint32_t highBlock = channel / BLOCK_CUBE;
   uint32_t firstAxisAlign = ALIGN_UP(channel, BLOCK_CUBE);
   uint32_t firstAxisRem = channel % BLOCK_CUBE;
-  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisAlign = ALIGN_UP(width, 16); // float32和float16的尾轴都对齐到16
   uint32_t secondAxisRem = width % blockSize;
   uint32_t stride = firstAxisAlign * height;
   uint32_t repeat = width / blockSize;
@@ -228,7 +228,7 @@ void GetConfusionTranspose0321TilingInfo(const ShapeInfo srcShape, const uint32_
   uint32_t highBlock = channel / BLOCK_CUBE;
   uint32_t firstAxisAlign = ALIGN_UP(channel, BLOCK_CUBE);
   uint32_t firstAxisRem = channel % BLOCK_CUBE;
-  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisAlign = ALIGN_UP(width, 16); // float32和float16的尾轴都对齐到16
   uint32_t secondAxisRem = width % blockSize;
   uint32_t stride = firstAxisAlign * height;
   uint32_t repeat = width / blockSize;
@@ -274,13 +274,31 @@ static auto CreateTransposeKernel() {
     TBuf<TPosition::VECCALC> inputLocal, outPutLocal, tmp_tbuf;
 
     uint32_t shapeDim = srcShape.shapeDim;
-    uint32_t shapeSize = 1;
-    for (uint32_t dimIdx = 0; dimIdx < shapeDim; dimIdx++) {
-      shapeSize *= srcShape.shape[dimIdx];
+    uint32_t srcShapeSize = 1;
+    uint32_t dstShapeSize = 1;
+    if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY) {
+      srcShapeSize = srcShape.shape[0] * ALIGN_UP(srcShape.shape[1], 16);
+      dstShapeSize = srcShape.shape[1] * ALIGN_UP(srcShape.shape[0], BLOCK_CUBE);
+    } else if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_021) {
+      srcShapeSize = srcShape.shape[0] * srcShape.shape[1] * ALIGN_UP(srcShape.shape[2], 16);
+      dstShapeSize = srcShape.shape[0] * srcShape.shape[2] * ALIGN_UP(srcShape.shape[1], BLOCK_CUBE);
+    } else if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_210) {
+      srcShapeSize = srcShape.shape[0] * srcShape.shape[1] * ALIGN_UP(srcShape.shape[2], 16);
+      dstShapeSize = srcShape.shape[2] * srcShape.shape[1] * ALIGN_UP(srcShape.shape[0], BLOCK_CUBE);
+    } else if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_0321) {
+      srcShapeSize = srcShape.shape[0] * srcShape.shape[1] * srcShape.shape[2] * ALIGN_UP(srcShape.shape[3], 16);
+      dstShapeSize = srcShape.shape[0] * srcShape.shape[3] * srcShape.shape[2] * ALIGN_UP(srcShape.shape[1], BLOCK_CUBE);
+    } else {
+      for (uint32_t dimIdx = 0; dimIdx < shapeDim; dimIdx++) {
+        srcShapeSize *= srcShape.shape[dimIdx];
+        dstShapeSize *= srcShape.shape[dimIdx];
+      }
     }
 
-    tpipe.InitBuffer(inputLocal, sizeof(T) * shapeSize);
-    tpipe.InitBuffer(outPutLocal, sizeof(T) * shapeSize);
+    tpipe.InitBuffer(inputLocal, sizeof(T) * srcShapeSize);
+    tpipe.InitBuffer(outPutLocal, sizeof(T) * dstShapeSize);
+    tpipe.InitBuffer(tmp_tbuf, 8192);
+    LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();
 
     auto inPutTensor = inputLocal.Get<T>();
     auto outPutTensor = outPutLocal.Get<T>();
@@ -288,18 +306,36 @@ static auto CreateTransposeKernel() {
     const uint32_t stackBufferSize = 0;
     ConfusionTransposeTiling tiling;
 
-    GmToUb(inPutTensor, x, shapeSize);
-    GetConfusionTransposeTilingInfo(srcShape, stackBufferSize, sizeof(T), (uint32_t)transposetypeIn, tiling);
-
-    if constexpr (std::is_same_v<T, half>) {
-        tpipe.InitBuffer(tmp_tbuf, 8192);
-        LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();
-        codegen::ConfusionTranspose<half>(outPutTensor, inPutTensor, tmp_buf, transposetypeIn, tiling);
-    } else if constexpr (std::is_same_v<T, float>) {
-        codegen::ConfusionTranspose<float>(outPutTensor, inPutTensor, transposetypeIn, tiling);
+    if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY) {
+      GmToUbGeneral(inPutTensor, x, 1, 1, srcShape.shape[0], srcShape.shape[1], ALIGN_UP(srcShape.shape[1], 16));
+    } else if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_021) {
+      GmToUbGeneral(inPutTensor, x, 1, srcShape.shape[0], srcShape.shape[1], srcShape.shape[2], ALIGN_UP(srcShape.shape[2], 16));
+    } else if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_210) {
+      GmToUbGeneral(inPutTensor, x, 1, srcShape.shape[0], srcShape.shape[1], srcShape.shape[2], ALIGN_UP(srcShape.shape[2], 16));
+    } else if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_0321) {
+      GmToUbGeneral(inPutTensor, x, srcShape.shape[0], srcShape.shape[1], srcShape.shape[2], srcShape.shape[3], ALIGN_UP(srcShape.shape[3], 16));
+    } else {
+      GmToUb(inPutTensor, x, srcShapeSize);
     }
 
-    UbToGm(y, outPutTensor, shapeSize);
+    GetConfusionTransposeTilingInfo(srcShape, stackBufferSize, sizeof(T), (uint32_t)transposetypeIn, tiling);
+    if constexpr (std::is_same_v<T, half>) {
+        codegen::ConfusionTranspose<half>(outPutTensor, inPutTensor, tmp_buf, transposetypeIn, tiling);
+    } else if constexpr (std::is_same_v<T, float>) {
+        codegen::ConfusionTranspose<float>(outPutTensor, inPutTensor, tmp_buf, transposetypeIn, tiling);
+    }
+
+    if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY) {
+      UbToGmGeneral(y, outPutTensor, 1, 1, srcShape.shape[1], srcShape.shape[0], ALIGN_UP(srcShape.shape[0], BLOCK_CUBE));
+    } else if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_021) {
+      UbToGmGeneral(y, outPutTensor, 1, srcShape.shape[0], srcShape.shape[2], srcShape.shape[1], ALIGN_UP(srcShape.shape[1], BLOCK_CUBE));
+    } else if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_210) {
+      UbToGmGeneral(y, outPutTensor, 1, srcShape.shape[2], srcShape.shape[1], srcShape.shape[0], ALIGN_UP(srcShape.shape[0], BLOCK_CUBE));
+    } else if (static_cast<AutoFuseTransposeType>(transposetypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_0321) {
+      UbToGmGeneral(y, outPutTensor, srcShape.shape[0], srcShape.shape[3], srcShape.shape[2], srcShape.shape[1], ALIGN_UP(srcShape.shape[1], BLOCK_CUBE));
+    } else {
+      UbToGm(y, outPutTensor, dstShapeSize);
+    }
   };
 }
 
@@ -358,51 +394,81 @@ static auto CreateTransposeKernelPerm102() {
 static auto kernel_perm102 = CreateTransposeKernelPerm102<uint16_t>();
 
 // 10
-class TestApiTranspose10 : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
+template <typename T>
+class TestApiTranspose10Base;
 
-TEST_P(TestApiTranspose10, TestApiTranspose10) {
-  // 构造测试输入和预期结果
-  auto param = this->GetParam();
-  uint32_t dimNum = this->GetParam()[0];
-  uint32_t srcZ0 = this->GetParam()[1];
-  uint32_t srcZ1 = this->GetParam()[2];
-  AutoFuseTransposeType transposetypeIn = (AutoFuseTransposeType)this->GetParam()[3];
+template <typename T>
+class TestApiTranspose10Base : public testing::Test {
+ protected:
+  void RunTest(const std::vector<int> &param) {
+    uint32_t dimNum = param[0];
+    uint32_t srcZ0 = param[1];
+    uint32_t srcZ1 = param[2];
+    AutoFuseTransposeType transposetypeIn = (AutoFuseTransposeType)param[3];
 
-  uint32_t srcShapeSize = srcZ0 * srcZ1;
-  uint32_t srcOriShape[] = {srcZ0, srcZ1};
-  uint32_t srcShape[] = {srcZ0, srcZ1};
+    uint32_t srcShapeSize = srcZ0 * srcZ1;
+    uint32_t srcOriShape[] = {srcZ0, srcZ1};
+    uint32_t srcShape[] = {srcZ0, srcZ1};
 
-  ShapeInfo srcShapeInfo(2, srcShape, 2, srcOriShape, DataFormat::ND);
+    ShapeInfo srcShapeInfo(2, srcShape, 2, srcOriShape, DataFormat::ND);
 
-  auto *input = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
-  auto *output = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
-  auto *expectOutput = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
+    auto *input = (T *)AscendC::GmAlloc(sizeof(T) * srcShapeSize);
+    auto *output = (T *)AscendC::GmAlloc(sizeof(T) * srcShapeSize);
+    auto *expectOutput = (T *)AscendC::GmAlloc(sizeof(T) * srcShapeSize);
 
-  for (uint32_t i = 0; i < srcZ0; i++) {
-    for (uint32_t j = 0; j < srcZ1; j++) {
-      input[i * srcZ1 + j] = i * srcZ1 + j;
-      expectOutput[j * srcZ0 + i] = i * srcZ1 + j;
+    for (uint32_t i = 0; i < srcZ0; i++) {
+      for (uint32_t j = 0; j < srcZ1; j++) {
+      input[i * srcZ1 + j] = static_cast<T>(i * srcZ1 + j);
+      expectOutput[j * srcZ0 + i] = static_cast<T>(i * srcZ1 + j);
+      }
     }
-  }
 
-  // 调用kernel
-  AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(kernel_half, 1, input, output, srcShapeInfo, AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY);
-
-  // 验证结果
-  int diff_count = 0;
-  for (int i = 0; i < srcShapeSize; i++) {
-    auto diff = (double)(output[i] - expectOutput[i]);
-    if (diff < -1e-5 || diff > 1e-5) {
-      diff_count++;
+    AscendC::SetKernelMode(KernelMode::AIV_MODE);
+    if constexpr (std::is_same_v<T, half>) {
+      ICPU_RUN_KF(kernel_half, 1, input, output, srcShapeInfo, AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY);
+    } else {
+      ICPU_RUN_KF(kernel_float, 1, input, output, srcShapeInfo, AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY);
     }
-  }
 
-  EXPECT_EQ(diff_count, 0);
+    int diff_count = 0;
+    for (int i = 0; i < srcShapeSize; i++) {
+      auto diff = static_cast<double>(output[i] - expectOutput[i]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+
+    EXPECT_EQ(diff_count, 0);
+
+    AscendC::GmFree(input);
+    AscendC::GmFree(output);
+    AscendC::GmFree(expectOutput);
+  }
+};
+
+// half类型
+class TestApiTranspose10Half : public TestApiTranspose10Base<half>,
+                                public testing::WithParamInterface<std::vector<int>> {};
+
+TEST_P(TestApiTranspose10Half, TestTranspose) {
+  RunTest(GetParam());
 }
 
-INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, TestApiTranspose10,
-                         ::testing::Values(std::vector<int>{2, 32, 64,
+// float类型
+class TestApiTranspose10Float : public TestApiTranspose10Base<float>,
+                                 public testing::WithParamInterface<std::vector<int>> {};
+
+TEST_P(TestApiTranspose10Float, TestTranspose) {
+  RunTest(GetParam());
+}
+
+// 实例化测试用例
+INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShapeHalf, TestApiTranspose10Half,
+                         ::testing::Values(std::vector<int>{2, 37, 61,
+                                                            (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY}));
+
+INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShapeFloat, TestApiTranspose10Float,
+                         ::testing::Values(std::vector<int>{2, 37, 61,
                                                             (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY}));
 
 class TestApiTranspose102 : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
@@ -725,7 +791,7 @@ class TestApiTranspose021Base : public testing::Test {
     if constexpr (std::is_same_v<T, half>) {
       EXPECT_EQ(diff_count, 0);
     } else {
-      EXPECT_EQ(diff_count, 954); // 先上尾轴非对齐转置fp16，fp32后续适配修改
+      EXPECT_EQ(diff_count, 0); // 先上尾轴非对齐转置fp16，fp32后续适配修改
     }
 
     AscendC::GmFree(input);
@@ -752,11 +818,11 @@ TEST_P(TestApiTranspose021Float, TestTranspose) {
 
 // 实例化测试用例
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShapeHalf, TestApiTranspose021Half,
-                         ::testing::Values(std::vector<int>{3, 4, 16, 32,
+                         ::testing::Values(std::vector<int>{3, 3, 37, 35,
                                                             (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_021}));
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShapeFloat, TestApiTranspose021Float,
-                         ::testing::Values(std::vector<int>{3, 4, 16, 16,
+                         ::testing::Values(std::vector<int>{3, 4, 37, 71,
                                                             (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_021}));
 
 // 210
@@ -807,11 +873,7 @@ class TestApiTranspose210Base : public testing::Test {
       }
     }
 
-    if constexpr (std::is_same_v<T, half>) {
-      EXPECT_EQ(diff_count, 0);
-    } else {
-      EXPECT_EQ(diff_count, 4792); // 先上尾轴非对齐转置fp16，fp32后续适配修改
-    }
+    EXPECT_EQ(diff_count, 0);
 
     AscendC::GmFree(input);
     AscendC::GmFree(output);
@@ -837,11 +899,11 @@ TEST_P(TestApiTranspose210Float, TestTranspose) {
 
 // 实例化测试用例
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShapeHalf, TestApiTranspose210Half,
-                         ::testing::Values(std::vector<int>{3, 32, 10, 32,
+                         ::testing::Values(std::vector<int>{3, 37, 10, 35,
                                                             (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_210}));
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShapeFloat, TestApiTranspose210Float,
-                         ::testing::Values(std::vector<int>{3, 32, 10, 16,
+                         ::testing::Values(std::vector<int>{3, 39, 3, 17,
                                                             (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_210}));
 
 // 0321
@@ -897,11 +959,7 @@ class TestApiTranspose0321Base : public testing::Test {
       }
     }
 
-    if constexpr (std::is_same_v<T, half>) {
-      EXPECT_EQ(diff_count, 0);
-    } else {
-      EXPECT_EQ(diff_count, 3830); // 先上尾轴非对齐转置fp16，fp32后续适配修改
-    }
+    EXPECT_EQ(diff_count, 0);
 
     AscendC::GmFree(input);
     AscendC::GmFree(output);
@@ -927,9 +985,9 @@ TEST_P(TestApiTranspose0321Float, TestTranspose) {
 
 // 实例化测试用例
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShapeHalf, TestApiTranspose0321Half,
-                         ::testing::Values(std::vector<int>{4, 2, 32, 4, 32,
+                         ::testing::Values(std::vector<int>{4, 3, 17, 2, 17,
                                                             (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_0321}));
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShapeFloat, TestApiTranspose0321Float,
-                         ::testing::Values(std::vector<int>{4, 2, 32, 4, 16,
+                         ::testing::Values(std::vector<int>{4, 4, 19, 2, 19,
                                                             (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_0321}));

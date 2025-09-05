@@ -151,7 +151,7 @@ ge::Status BaseAlignmentStrategy::CheckIsNoNeedPad(const ge::AscNodePtr &node, g
       const auto dtype_size = ge::GetSizeByDataType(out_attr.dtype);
       GE_ASSERT_TRUE(dtype_size > 0, "Node [%s]'s data type size:[%d] is invalid.", node->GetNamePtr(), dtype_size);
       auto repeat = out_attr.repeats[distance];
-      auto aligned_repeat = ge::sym::Align(repeat, kAlignWidth / dtype_size);
+      auto aligned_repeat = ge::sym::Align(repeat, align_width_ / dtype_size);
       if (ge::SymbolicUtils::StaticCheckEq(repeat, aligned_repeat) == ge::kTrue) {
         tail_axis_aligned = true;
         GELOGD("Tail repeat [%s] is aligned, no need to add pad for node:[%s].",
@@ -221,7 +221,23 @@ ge::Status BaseAlignmentStrategy::AddPadForAlignmentConflictNode(ascir::ImplGrap
   return ge::SUCCESS;
 }
 
+ge::Status BaseAlignmentStrategy::SetAlignWidth(const ascir::ImplGraph &impl_graph) {
+  // 依据数据类型判断对齐到32B还是64B
+  align_width_ = 32U;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    auto dtype = node->outputs[0].attr.dtype;
+    if ((dtype == ge::DT_FLOAT) && node->attr.api.compute_type == ge::ComputeType::kComputeTranspose) {
+      align_width_ = 64U;
+      break;
+    }
+  }
+  GELOGD("[%s]'s align width is [%d].", impl_graph.GetName().c_str(), align_width_);
+  return ge::SUCCESS;
+}
+
 ge::Status BaseAlignmentStrategy::AlignVectorizedStrides(ascir::ImplGraph &impl_graph) {
+  GE_ASSERT_SUCCESS(SetAlignWidth(impl_graph), "Failed to set align width for [%s].", impl_graph.GetName().c_str());
   if (compute_type_to_infer_func_.empty()) {
     InitAlignmentInferFunc();
   }
@@ -400,7 +416,7 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForOneNode(const ge::AscNo
 
       ascir::SizeExpr current_stride;
       if ((axis_it == output_vec_axis.rbegin()) && (type_iter->second.align_type == AlignmentType::kDiscontinuous)) {
-        auto aligned_stride = ge::sym::Align(ge::sym::kSymbolOne, kAlignWidth / dtype_size);
+        auto aligned_stride = ge::sym::Align(ge::sym::kSymbolOne, align_width_ / dtype_size);
         // 尾轴且非连续, 尾轴stride对齐到32B
         if (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
           current_stride = ge::sym::kSymbolZero;
@@ -417,7 +433,7 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForOneNode(const ge::AscNo
 
         if ((axis_it == output_vec_axis.rbegin()) && (type_iter->second.align_type == AlignmentType::kAligned)) {
           // 尾轴且需要对齐：对齐repeat后更新size_product
-          size_product = size_product * ge::sym::Align(repeat, kAlignWidth / dtype_size);
+          size_product = size_product * ge::sym::Align(repeat, align_width_ / dtype_size);
         } else if (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
           // 非尾轴或不需要对齐
           size_product = size_product * repeat;

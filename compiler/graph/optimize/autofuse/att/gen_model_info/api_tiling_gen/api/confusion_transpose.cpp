@@ -34,7 +34,7 @@ void GetConfusionTransposeOnlyTilingInfo(const ge::Shape &srcShape, const uint32
 
   uint32_t firstAxisAlign = ALIGN_UP(height, BLOCK_CUBE);
   uint32_t firstAxisRem = height % BLOCK_CUBE;
-  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisAlign = ALIGN_UP(width, 16); // float32和float16的尾轴都对齐到16
   uint32_t secondAxisRem = width % blockSize;
   uint32_t stride = firstAxisAlign;
   
@@ -209,7 +209,7 @@ std::string GetConfusionTranspose021TilingFunc() {
          R"(  uint32_t highBlock = height / BLOCK_CUBE;
   uint32_t firstAxisAlign = ALIGN_UP(height, BLOCK_CUBE);
   uint32_t firstAxisRem = height % BLOCK_CUBE;
-  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisAlign = ALIGN_UP(width, 16); // float32和float16的尾轴都对齐到16
   uint32_t secondAxisRem = width % blockSize;
   
   uint32_t stride = firstAxisAlign;
@@ -223,7 +223,7 @@ std::string GetConfusionTranspose210TilingFunc() {
          R"(  uint32_t highBlock = channel / BLOCK_CUBE;
   uint32_t firstAxisAlign = ALIGN_UP(channel, BLOCK_CUBE);
   uint32_t firstAxisRem = channel % BLOCK_CUBE;
-  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisAlign = ALIGN_UP(width, 16); // float32和float16的尾轴都对齐到16
   uint32_t secondAxisRem = width % blockSize;
   uint32_t stride = firstAxisAlign * height;
 )" +
@@ -247,7 +247,7 @@ void GetConfusionTranspose0321TilingInfo(const ge::Shape &srcShape, const uint32
 
   uint32_t firstAxisAlign = ALIGN_UP(channel, BLOCK_CUBE);
   uint32_t firstAxisRem = channel % BLOCK_CUBE;
-  uint32_t secondAxisAlign = ALIGN_UP(width, blockSize);
+  uint32_t secondAxisAlign = ALIGN_UP(width, 16); // float32和float16的尾轴都对齐到16
   uint32_t secondAxisRem = width % blockSize;
   uint32_t stride = firstAxisAlign * height;
 

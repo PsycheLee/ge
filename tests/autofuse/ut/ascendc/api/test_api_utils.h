@@ -21,6 +21,36 @@ void UbToGm(T* gm, LocalTensor<T>& local, int size) {
   }
 }
 
+template<class T>
+void GmToUbGeneral(LocalTensor<T>& dst, T* src, int a, int b, int c, int d, int padD) {
+  for (int i = 0; i < a; i++) {
+      for (int j = 0; j < b; j++) {
+          for (int k = 0; k < c; k++) {
+              int inputStart = ((i * b + j) * c + k) * d;
+              int outputStart = ((i * b + j) * c + k) * padD;
+              for (int l = 0; l < d; l++) {
+                dst.SetValue(outputStart + l, src[inputStart + l]);
+              }
+          }
+      }
+  }
+}
+
+template<class T>
+void UbToGmGeneral(T* dst, LocalTensor<T>& src, int a, int b, int c, int d, int padD) {
+  for (int i = 0; i < a; i++) {
+      for (int j = 0; j < b; j++) {
+          for (int k = 0; k < c; k++) {
+              int inputStart = ((i * b + j) * c + k) * padD;
+              int outputStart = ((i * b + j) * c + k) * d;
+              for (int l = 0; l < d; l++) {
+                dst[outputStart + l] = src.GetValue(inputStart + l);
+              }
+          }
+      }
+  }
+}
+
 template<typename T>
 void UnaryCalc(T* x, T* y, int size,
               std::function<void(LocalTensor<T>& x, LocalTensor<T>& y, int size, LocalTensor<uint8_t>& tmp)> calc) {

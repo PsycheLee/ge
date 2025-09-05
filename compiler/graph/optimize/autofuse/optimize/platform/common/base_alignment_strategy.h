@@ -62,6 +62,7 @@ class BaseAlignmentStrategy {
   virtual ge::Status StoreAlignmentInferFunc(const ge::AscNodePtr &node);
   virtual ge::Status ReduceAlignmentInferFunc(const ge::AscNodePtr &node);
 
+  static ge::Status SetAlignWidth(const ascir::ImplGraph &impl_graph);
   ge::Status InferAlignmentForOneNode(const ge::AscNodePtr &node);
   // 当前tensor的对齐行为只会出现在尾轴,如果没有新的对齐行为或者类型,该函数不应该修改
   ge::Status SetVectorizedStridesForOneNode(const ge::AscNodePtr &node);
@@ -80,6 +81,7 @@ class BaseAlignmentStrategy {
 
   std::unordered_map<const ge::AscTensorAttr *, TensorAlignState> tensor_to_align_type_;
   std::map<ge::ComputeType, AlignInferFunc> compute_type_to_infer_func_;
+  inline static uint32_t align_width_ = 32U;
 };
 }
 #endif //OPTIMIZE_PLATFORM_COMMON_BASE_ALIGNMENT_STRATEGY_H

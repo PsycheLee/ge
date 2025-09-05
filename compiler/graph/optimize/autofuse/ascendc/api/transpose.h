@@ -89,11 +89,22 @@ __aicore__ inline void Transpose10ConfigMatrixA(const LocalTensor<T> &dstTensor,
   transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
   transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
   for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
-    for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    if constexpr (sizeof(T) == sizeof(half)) {
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    } else if constexpr (sizeof(T) == sizeof(float)) {
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2)].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2) + tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
-    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
   }
 }
 
@@ -106,15 +117,29 @@ __aicore__ inline void Transpose10ConfigMatrixB(const LocalTensor<T> &dstTensor,
   transParams.repeatTimes = tiling.repeat;
   transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
   transParams.dstRepStride = tiling.repeat > 1 ? tiling.stride : 0;
-  for (i = 0; i < tiling.firstAxisRem; i++) {
-    dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
-    srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+  if constexpr (sizeof(T) == sizeof(half)) {
+    for (i = 0; i < tiling.firstAxisRem; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+  } else if constexpr (sizeof(T) == sizeof(float)) {
+    for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2)].GetPhyAddr());
+      dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2) + tiling.blockSize].GetPhyAddr());
+    }
+    for (i = 0; i < tiling.firstAxisRem; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
   }
-  for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-    dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
-    srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
-  }
-  TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
 }
 
 template <typename T>
@@ -130,15 +155,30 @@ __aicore__ inline void Transpose10ConfigMatrixC(const LocalTensor<T> &dstTensor,
   transParams.srcRepStride = 0;
   transParams.dstRepStride = 0;
   for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
-    for (i = 0; i < tiling.secondAxisRem; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    if constexpr (sizeof(T) == sizeof(half)) {
+      for (i = 0; i < tiling.secondAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    } else if constexpr (sizeof(T) == sizeof(float)) { 
+      for (i = 0; i < tiling.secondAxisRem * 2; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2)].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2) + tiling.blockSize].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2) * tiling.blockSize].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2 + 1) * tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
-    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
-    }
-    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
   }
 }
 
@@ -154,19 +194,37 @@ __aicore__ inline void Transpose10ConfigMatrixD(const LocalTensor<T> &dstTensor,
   transParams.repeatTimes = 1;
   transParams.srcRepStride = 0;
   transParams.dstRepStride = 0;
-  for (i = 0; i < tiling.secondAxisRem; i++) {
-    dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+  if constexpr (sizeof(T) == sizeof(half)) {
+    for (i = 0; i < tiling.secondAxisRem; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+    }
+    for (i = 0; i < tiling.firstAxisRem; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+  } else if constexpr (sizeof(T) == sizeof(float)) { 
+    for (i = 0; i < tiling.secondAxisRem * 2; i = i + 2) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2)].GetPhyAddr());
+      dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2) + tiling.blockSize].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+      dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2) * tiling.blockSize].GetPhyAddr());
+      dstLocalList[i + 1] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2 + 1) * tiling.blockSize].GetPhyAddr());
+    }
+    for (i = 0; i < tiling.firstAxisRem; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    }
+    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+    }
+    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
   }
-  for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-    dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
-  }
-  for (i = 0; i < tiling.firstAxisRem; i++) {
-    srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
-  }
-  for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-    srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
-  }
-  TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
 }
 
 /*
@@ -254,11 +312,22 @@ __aicore__ inline void Transpose021ConfigMatrixA(const LocalTensor<T> &dstTensor
     srcMostOuterOffset = outerMostLoopIdx * tiling.height * tiling.secondAxisAlign;
     dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.firstAxisAlign;
     for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
-      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      if constexpr (sizeof(T) == sizeof(half)) {
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+      } else if constexpr (sizeof(T) == sizeof(float)) {
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2)].GetPhyAddr());
+          dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2) + tiling.blockSize].GetPhyAddr());
+        }
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
       }
-      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
   }
 }
@@ -276,15 +345,29 @@ __aicore__ inline void Transpose021ConfigMatrixB(const LocalTensor<T> &dstTensor
   for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.channel; outerMostLoopIdx++) {
     srcMostOuterOffset = outerMostLoopIdx * tiling.height * tiling.secondAxisAlign;
     dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.firstAxisAlign;
-    for (i = 0; i < tiling.firstAxisRem; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+    if constexpr (sizeof(T) == sizeof(half)) {
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    } else if constexpr (sizeof(T) == sizeof(float)) {
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2)].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2) + tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
-    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
-    }
-    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
   }
 }
 
@@ -305,15 +388,30 @@ __aicore__ inline void Transpose021ConfigMatrixC(const LocalTensor<T> &dstTensor
     srcMostOuterOffset = outerMostLoopIdx * tiling.height * tiling.secondAxisAlign;
     dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.firstAxisAlign;
     for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
-      for (i = 0; i < tiling.secondAxisRem; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      if constexpr (sizeof(T) == sizeof(half)) {
+        for (i = 0; i < tiling.secondAxisRem; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+      } else if constexpr (sizeof(T) == sizeof(float)) {
+        for (i = 0; i < tiling.secondAxisRem * 2; i = i + 2) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2)].GetPhyAddr());
+          dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2) + tiling.blockSize].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2) * tiling.blockSize].GetPhyAddr());
+          dstLocalList[i + 1] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2 + 1) * tiling.blockSize].GetPhyAddr());
+        }
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
       }
-      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
-      }
-      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
   }
 }
@@ -334,19 +432,37 @@ __aicore__ inline void Transpose021ConfigMatrixD(const LocalTensor<T> &dstTensor
   for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.channel; outerMostLoopIdx++) {
     srcMostOuterOffset = outerMostLoopIdx * tiling.height * tiling.secondAxisAlign;
     dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.firstAxisAlign;
-    for (i = 0; i < tiling.secondAxisRem; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+    if constexpr (sizeof(T) == sizeof(half)) {
+      for (i = 0; i < tiling.secondAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    } else if constexpr (sizeof(T) == sizeof(float)) { 
+      for (i = 0; i < tiling.secondAxisRem * 2; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2)].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * (i / 2) + tiling.blockSize].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2) * tiling.blockSize].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2 + 1) * tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
-    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
-    }
-    for (i = 0; i < tiling.firstAxisRem; i++) {
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * i].GetPhyAddr());
-    }
-    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign + tiling.secondAxisAlign * (tiling.firstAxisRem - 1)].GetPhyAddr());
-    }
-    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
   }
 }
 
@@ -387,11 +503,22 @@ __aicore__ inline void Transpose210ConfigMatrixA(const LocalTensor<T> &dstTensor
     srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
     dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
     for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
-      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      if constexpr (sizeof(T) == sizeof(half)) {
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+      } else if constexpr (sizeof(T) == sizeof(float)) {
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2)].GetPhyAddr());
+          dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2) + tiling.blockSize].GetPhyAddr());
+        }
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
       }
-      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
   }
 }
@@ -409,15 +536,29 @@ __aicore__ inline void Transpose210ConfigMatrixB(const LocalTensor<T> &dstTensor
   for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
     srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
     dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
-    for (i = 0; i < tiling.firstAxisRem; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+    if constexpr (sizeof(T) == sizeof(half)) {
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    } else if constexpr (sizeof(T) == sizeof(float)) { 
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2)].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2) + tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
-    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
-    }
-    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
   }
 }
 
@@ -438,15 +579,30 @@ __aicore__ inline void Transpose210ConfigMatrixC(const LocalTensor<T> &dstTensor
     srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
     dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
     for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
-      for (i = 0; i < tiling.secondAxisRem; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      if constexpr (sizeof(T) == sizeof(half)) {
+        for (i = 0; i < tiling.secondAxisRem; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+      } else if constexpr (sizeof(T) == sizeof(float)) { 
+        for (i = 0; i < tiling.secondAxisRem * 2; i = i + 2) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2)].GetPhyAddr());
+          dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2) + tiling.blockSize].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2) * tiling.blockSize].GetPhyAddr());
+          dstLocalList[i + 1] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2 + 1) * tiling.blockSize].GetPhyAddr());
+        }
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
       }
-      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
-      }
-      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
   }
 }
@@ -467,20 +623,38 @@ __aicore__ inline void Transpose210ConfigMatrixD(const LocalTensor<T> &dstTensor
   for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
     srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
     dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
-    for (i = 0; i < tiling.secondAxisRem; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+    if constexpr (sizeof(T) == sizeof(half)) {
+      for (i = 0; i < tiling.secondAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    } else if constexpr (sizeof(T) == sizeof(float)) { 
+      for (i = 0; i < tiling.secondAxisRem * 2; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2)].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2) + tiling.blockSize].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2) * tiling.blockSize].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2 + 1) * tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < tiling.firstAxisRem; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
-    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-      dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
-    }
-    for (i = 0; i < tiling.firstAxisRem; i++) {
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
-    }
-    for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-      srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
-    }
-    TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
-  }
+  } 
 }
 
 /* 3维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   210 */
@@ -516,11 +690,39 @@ __aicore__ inline void ConfusionTranspose210Compute(const LocalTensor<T> &dstTen
 }
 
 template <typename T>
-__aicore__ inline void Transpose0321ConfigMatrixA(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling) { 
+__aicore__ inline void Transpose0321ConfigMatrixAInnerProc(const LocalTensor<T> &dstTensor,
+                                                           const LocalTensor<T> &srcTensor,
+                                                           const ConfusionTranspose4DTiling &tiling,
+                                                           const TransDataTo5HDParams &transParams,
+                                                           uint64_t srcMostOuterOffset, uint64_t srcOuterOffset,
+                                                           uint64_t dstMostOuterOffset, uint64_t dstOuterOffset) {
   uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
   uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
+  uint32_t loopIdx, i;
+  for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+    if constexpr (sizeof(T) == sizeof(half)) {
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    } else if constexpr (sizeof(T) == sizeof(float)) {
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2)].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2) + tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose0321ConfigMatrixA(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling) { 
   AscendC::TransDataTo5HDParams transParams;
-  uint32_t outerMostLoopIdx, outerLoopIdx, loopIdx, i;
+  uint32_t outerMostLoopIdx, outerLoopIdx;
   uint64_t srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset;
   transParams.repeatTimes = tiling.repeat;
   transParams.srcRepStride = tiling.repeat > 1 ? 1 : 0;
@@ -531,13 +733,7 @@ __aicore__ inline void Transpose0321ConfigMatrixA(const LocalTensor<T> &dstTenso
     for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
       srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
       dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
-      for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
-        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
-          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
-        }
-        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
-      }
+      Transpose0321ConfigMatrixAInnerProc(dstTensor, srcTensor, tiling, transParams, srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset);
     }
   }
 }
@@ -558,46 +754,26 @@ __aicore__ inline void Transpose0321ConfigMatrixB(const LocalTensor<T> &dstTenso
     for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
       srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
       dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
-      for (i = 0; i < tiling.firstAxisRem; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
-      }
-      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
-      }
-      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
-    }
-  }
-}
-
-template <typename T>
-__aicore__ inline void Transpose0321ConfigMatrixC(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
-  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
-  uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
-  AscendC::TransDataTo5HDParams transParams;
-  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
-  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign * tiling.height; // 矩阵 C 目的地址相对于起始地址的偏移
-  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
-  uint32_t outerMostLoopIdx, outerLoopIdx, loopIdx, i;
-  uint64_t srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset;
-  transParams.repeatTimes = 1;
-  transParams.srcRepStride = 0;
-  transParams.dstRepStride = 0;
-  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.batch; outerMostLoopIdx++) {
-    srcMostOuterOffset = outerMostLoopIdx * tiling.channel * tiling.height * tiling.secondAxisAlign;
-    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.height * tiling.firstAxisAlign;
-    for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
-      srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
-      dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
-      for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
-        for (i = 0; i < tiling.secondAxisRem; i++) {
-          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
-          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      if constexpr (sizeof(T) == sizeof(half)) {
+        for (i = 0; i < tiling.firstAxisRem; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
         }
         for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-          dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
-          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+      } else if constexpr (sizeof(T) == sizeof(float)) {
+        for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2)].GetPhyAddr());
+          dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2) + tiling.blockSize].GetPhyAddr());
+        }
+        for (i = 0; i < tiling.firstAxisRem; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
         }
         TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
       }
@@ -606,14 +782,51 @@ __aicore__ inline void Transpose0321ConfigMatrixC(const LocalTensor<T> &dstTenso
 }
 
 template <typename T>
-__aicore__ inline void Transpose0321ConfigMatrixD(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+__aicore__ inline void Transpose0321ConfigMatrixCInnerProc(const LocalTensor<T> &dstTensor,
+                                                           const LocalTensor<T> &srcTensor,
+                                                           const ConfusionTranspose4DTiling &tiling,
+                                                           const LocalTensor<T> tmpTensor,
+                                                           const TransDataTo5HDParams &transParams,
+                                                           uint64_t srcMostOuterOffset, uint64_t srcOuterOffset,
+                                                           uint64_t dstMostOuterOffset, uint64_t dstOuterOffset) {
   uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
   uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
-  AscendC::TransDataTo5HDParams transParams;
-  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
   const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign * tiling.height; // 矩阵 C 目的地址相对于起始地址的偏移
   const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
-  uint32_t outerMostLoopIdx, outerLoopIdx, i;
+  uint32_t loopIdx, i;
+  for (loopIdx = 0; loopIdx < tiling.highBlock; loopIdx++) {
+    if constexpr (sizeof(T) == sizeof(half)) {
+      for (i = 0; i < tiling.secondAxisRem; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    } else if constexpr (sizeof(T) == sizeof(float)) {
+      for (i = 0; i < tiling.secondAxisRem * 2; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2)].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + loopIdx * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2) + tiling.blockSize].GetPhyAddr());
+      }
+      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2) * tiling.blockSize].GetPhyAddr());
+        dstLocalList[i + 1] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2 + 1) * tiling.blockSize].GetPhyAddr());
+      }
+      for (i = 0; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + loopIdx * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+      }
+      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose0321ConfigMatrixC(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  uint32_t outerMostLoopIdx, outerLoopIdx;
   uint64_t srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset;
   transParams.repeatTimes = 1;
   transParams.srcRepStride = 0;
@@ -624,19 +837,59 @@ __aicore__ inline void Transpose0321ConfigMatrixD(const LocalTensor<T> &dstTenso
     for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
       srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
       dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
-      for (i = 0; i < tiling.secondAxisRem; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+      Transpose0321ConfigMatrixCInnerProc(dstTensor, srcTensor, tiling, tmpTensor, transParams, srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset);
+    }
+  }
+}
+
+template <typename T>
+__aicore__ inline void Transpose0321ConfigMatrixD(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor, const ConfusionTranspose4DTiling &tiling, const LocalTensor<uint8_t> &tmpbuf) {
+  uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE], srcLocalList[NCHW_CONV_ADDR_LIST_SIZE], srcMostOuterOffset, srcOuterOffset, dstMostOuterOffset, dstOuterOffset;
+  AscendC::TransDataTo5HDParams transParams;
+  const LocalTensor<T> tmpTensor = tmpbuf.ReinterpretCast<T>();
+  const uint64_t dstAddrOffset = tiling.repeat * tiling.blockSize * tiling.firstAxisAlign * tiling.height; // 矩阵 C 目的地址相对于起始地址的偏移
+  const uint64_t srcAddrOffset = tiling.repeat * tiling.blockSize; // 矩阵 C 源地址相对于起始地址的偏移
+  uint32_t outerMostLoopIdx, outerLoopIdx, i;
+  transParams.repeatTimes = 1;
+  transParams.srcRepStride = 0;
+  transParams.dstRepStride = 0;
+  for (outerMostLoopIdx = 0; outerMostLoopIdx < tiling.batch; outerMostLoopIdx++) {
+    srcMostOuterOffset = outerMostLoopIdx * tiling.channel * tiling.height * tiling.secondAxisAlign;
+    dstMostOuterOffset = outerMostLoopIdx  * tiling.width * tiling.height * tiling.firstAxisAlign;
+    for (outerLoopIdx = 0; outerLoopIdx < tiling.height; outerLoopIdx++) {
+      srcOuterOffset = outerLoopIdx * tiling.secondAxisAlign;
+      dstOuterOffset = outerLoopIdx * tiling.firstAxisAlign;
+      if constexpr (sizeof(T) == sizeof(half)) {
+        for (i = 0; i < tiling.secondAxisRem; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
+        }
+        for (i = 0; i < tiling.firstAxisRem; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
+      } else if constexpr (sizeof(T) == sizeof(float)) {
+        for (i = 0; i < tiling.secondAxisRem * 2; i = i + 2) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2)].GetPhyAddr());
+          dstLocalList[i + 1] = reinterpret_cast<uint64_t>(dstTensor[dstMostOuterOffset + dstOuterOffset + dstAddrOffset + tiling.highBlock * BLOCK_CUBE + tiling.firstAxisAlign * tiling.height * (i / 2) + tiling.blockSize].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i = i + 2) {
+          dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2) * tiling.blockSize].GetPhyAddr());
+          dstLocalList[i + 1] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem * 2 + 1) * tiling.blockSize].GetPhyAddr());
+        }
+        for (i = 0; i < tiling.firstAxisRem; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
+        }
+        for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
+          srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
+        }
+        TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
       }
-      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-        dstLocalList[i] = reinterpret_cast<uint64_t>(tmpTensor[(i - tiling.secondAxisRem) * tiling.blockSize].GetPhyAddr());
-      }
-      for (i = 0; i < tiling.firstAxisRem; i++) {
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * i].GetPhyAddr());
-      }
-      for (; i < NCHW_CONV_ADDR_LIST_SIZE; i++) {
-        srcLocalList[i] = reinterpret_cast<uint64_t>(srcTensor[srcMostOuterOffset + srcOuterOffset + srcAddrOffset + tiling.highBlock * BLOCK_CUBE * tiling.secondAxisAlign * tiling.height + tiling.secondAxisAlign * tiling.height * (tiling.firstAxisRem - 1)].GetPhyAddr());
-      }
-      TransDataTo5HD<T>(dstLocalList, srcLocalList, transParams);
     }
   }
 }

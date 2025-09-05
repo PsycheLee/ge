@@ -118,19 +118,19 @@ void LoadTransposeStore_AfterScheduler(ge::AscGraph &graph) {
     auto [z0T, z0t] = graph.TileSplit(z0);
     auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
 
-    uint32_t align_size = 32 / sizeof(float);
+    uint32_t align_size = 64 / sizeof(float);
 
     /* 输入轴信息 */
     vector<AxisId> vectorized_axis_input{z0t->id, z1, z2};
     vector<ge::Expression> vectorized_strides_input{One, One, One};
     vectorized_strides_input[1] = ge::sym::Align(graph.FindAxis(z2)->size, align_size);
-    vectorized_strides_input[0] = ge::sym::Align(graph.FindAxis(z1)->size, align_size) * ge::sym::Align(graph.FindAxis(z2)->size, align_size);
+    vectorized_strides_input[0] = graph.FindAxis(z1)->size * ge::sym::Align(graph.FindAxis(z2)->size, align_size);
 
     /* 输出轴信息 */
     vector<AxisId> vectorized_axis_output{z0t->id, z2, z1};
     vector<ge::Expression> vectorized_strides_output{One, One, One};
     vectorized_strides_output[1] = ge::sym::Align(graph.FindAxis(z1)->size, align_size);
-    vectorized_strides_output[0] = ge::sym::Align(graph.FindAxis(z1)->size, align_size) * ge::sym::Align(graph.FindAxis(z2)->size, align_size);
+    vectorized_strides_output[0] = ge::sym::Align(graph.FindAxis(z1)->size, align_size) * graph.FindAxis(z2)->size;
 
     auto x0 = graph.FindNode("x");
     graph.ApplySplit(x0, z0T->id, z0t->id);

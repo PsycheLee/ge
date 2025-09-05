@@ -649,7 +649,6 @@ REG_ASC_IR(Gather)
 REG_ASC_IR(Transpose)
     .Input("x", "T")
     .Output("y", "T")
-    .CalcTmpBufSize("CalcDefaultTmpSize")
     .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
     .ApiTilingDataType("ConfusionTransposeTiling")
     .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::TransposeAscIrAttImpl>(),
