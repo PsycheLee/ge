@@ -149,68 +149,6 @@ std::unordered_set<size_t> IdentifyZeroStrideAxisIndices(const ascir::ImplGraph 
   return zero_stride_axis_indices;
 }
 
-static void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_graph,
-                            std::vector<int64_t> &not_loop_axis, bool has_reduce, bool is_reduce_first_stage) {
-  for (auto output : node->outputs()) {
-    not_loop_axis.insert(not_loop_axis.end(), output->attr.vectorized_axis.begin(),
-                         output->attr.vectorized_axis.end());
-  }
-  if (!has_reduce) {
-    return;
-  }
-  ge::AxisPtr block_axis = nullptr;
-  for (auto axis : impl_graph.GetAllAxis()) {
-    if (axis != nullptr && axis->type == ascir::Axis::Type::kAxisTypeBlockOuter) {
-      block_axis = axis;
-      break;
-    }
-  }
-
-  // find reduce axis of input
-  for (auto input : node->inputs()) {
-    for (size_t i = 0; i < input->attr.repeats.size(); i++) {
-      if ((ge::SymbolicUtils::StaticCheckEq(input->attr.repeats[i], ge::sym::kSymbolOne) != ge::TriBool::kTrue) ||
-          (ge::SymbolicUtils::StaticCheckEq(input->attr.strides[i], ge::sym::kSymbolZero) != ge::TriBool::kTrue)) {
-        continue;
-      }
-      auto r = impl_graph.FindAxis(input->attr.axis[i]);
-      if (r == nullptr) {
-        continue;
-      }
-      if (is_reduce_first_stage) {
-        if (block_axis != nullptr &&
-            std::find(block_axis->from.begin(), block_axis->from.end(), r->id) != block_axis->from.end()) {
-          continue;
-        }
-      } else {
-        if (r->type == ascir::Axis::Type::kAxisTypeBlockOuter || r->type == ascir::Axis::Type::kAxisTypeBlockInner) {
-          continue;
-        }
-      }
-      not_loop_axis.push_back(input->attr.axis[i]);
-    }
-  }
-}
-
-static bool IsNotLoopAxis(ascir::ImplGraph& impl_graph, int64_t axis, std::vector<int64_t>& not_loop_axis) {
-  if (std::find(not_loop_axis.begin(), not_loop_axis.end(), axis) != not_loop_axis.end()) {
-    return true;
-  }
-  auto r = impl_graph.FindAxis(axis);
-  if (r == nullptr) {
-    return false;
-  }
-  if (r->from.empty()) {
-    return false;
-  }
-  for (auto c : r->from) {
-    if (!IsNotLoopAxis(impl_graph, c, not_loop_axis)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 Status GetDirectFatherNode(const ge::AscGraph &impl_graph, std::map<int64_t, int64_t> &dir_father_nodes) {
   for (const auto &node : impl_graph.GetAllNodes()) {
     GE_CHECK_NOTNULL(node);
@@ -454,42 +392,6 @@ Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph
     }
   }
   ascir::utils::DumpScheduleResult(fused_scheduled_result, "AutoFuseAfterOptimize");
-  return ge::SUCCESS;
-}
-
-Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs,
-                                 bool is_reduce_first_stage) const {
-  (void)graph;
-  for (auto &impl_graph : impl_graphs) {
-    bool has_reduce = false;
-    for (auto node : impl_graph.GetAllNodes()) {
-      GE_ASSERT_NOTNULL(node);
-      node->attr.sched.loop_axis = ge::kIdNone;
-      if (node->attr.api.type != ge::ApiType::kAPITypeCompute) {
-        continue;
-      }
-      if (ScheduleUtils::IsReduce(node)) {
-        has_reduce = true;
-      }
-      auto axis = node->attr.sched.axis;
-      std::vector<int64_t> not_loop_axis;
-      FindNotLoopAxis(node, impl_graph, not_loop_axis, has_reduce, is_reduce_first_stage);
-      for (auto& s : axis) {
-        if (IsNotLoopAxis(impl_graph, s, not_loop_axis)) {
-          s = ge::kIdNone;
-          continue;
-        }
-      }
-
-      auto it = std::find_if(axis.rbegin(), axis.rend(), [](const auto &val) { return val != ge::kIdNone; });
-      if (it != axis.rend()) {
-        node->attr.sched.loop_axis = *it;
-      }
-      GE_ASSERT_TRUE((node->attr.sched.loop_axis != ge::kIdNone), "Can not find loop axis for node: [%s].",
-                     node->GetNamePtr());
-    }
-  }
-
   return ge::SUCCESS;
 }
 
@@ -857,8 +759,7 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
                       grouped_graph.GetName().c_str());
     GELOGI("AutoScheduler end: %s, number of tiling cases = %zu", grouped_graph.GetName().c_str(),
            impl_graphs.size());
-    GE_CHK_STATUS_RET(SelectLoopAxis(hint_graph, impl_graphs, is_reduce_first_stage));
-    GELOGI("SelectLoopAxis end: %s", grouped_graph.GetName().c_str());
+
     if (is_reduce_first_stage) {
       std::vector<ascir::ScheduledResult> scheduled_results_tmp;
       for (size_t i = 0; i < impl_graphs.size(); i++) {

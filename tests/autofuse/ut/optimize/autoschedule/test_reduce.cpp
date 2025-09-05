@@ -250,7 +250,6 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_rara_fusion) {
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 4);
-  EXPECT_EQ(optimizer_.SelectLoopAxis(graph, impl_graphs), 0);
 }
 
 TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_axesgroup) {
@@ -309,7 +308,6 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_fusion) {
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 4);
-  EXPECT_EQ(optimizer_.SelectLoopAxis(graph, impl_graphs), 0);
 }
 
 TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_fusion_rcore) {
@@ -323,7 +321,6 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_fusion_rcore) {
   AutoSchedule autoschedule(graph, impl_graphs, true);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 4);
-  EXPECT_EQ(optimizer_.SelectLoopAxis(graph, impl_graphs, true), 0);
 }
 
 TEST_F(AutoSchedulerReduceUT, reduceSorting) {

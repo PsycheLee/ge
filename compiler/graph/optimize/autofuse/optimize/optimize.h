@@ -74,9 +74,6 @@ class Optimizer {
   Status OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph,
                                  ascir::FusedScheduledResult &fused_scheduled_result) const;
 
-  Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs,
-                        bool is_reduce_first_stage = false) const;
-
   /**
    * Buf/Que 分配
    * @param [in] graph 原始图
