@@ -39,8 +39,7 @@ Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
   stringstream ss;
   const bool x1_is_scalar_scene = (x1.is_constant) || (x1.is_ub_scalar && x1.need_gen_get_value_of_ub_scalar);
   const bool x2_is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
-  GE_CHK_BOOL_RET_STATUS(!(x1_is_scalar_scene && x2_is_scalar_scene), ge::FAILED,
-                         "Current api name %s not support all inputs are scalar inputs.", this->api_name_.c_str());
+  
   // api层面x1 x2 dtype类型一样
   std::string x1_dtype_name;
   std::string x2_dtype_name;
@@ -57,22 +56,26 @@ Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
       x2.need_gen_get_value_of_ub_scalar ? ("(" + x2_dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
 
   ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";  // 输出
-  if (x1_is_scalar_scene) {
-    ss << x1_scalar << ", ";  // 输入1
+  if (x1_is_scalar_scene && x2_is_scalar_scene) {
+    ss << x1_scalar << ", " << x2_scalar << ", " << y.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
   } else {
-    ss << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";  // 输入1
-  }
-  if (x2_is_scalar_scene) {
-    ss << x2_scalar << ", ";  // 输入2
-  } else {
-    ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
-  }
-  if (x1_is_scalar_scene) {
-    // x1为scalar, cnt为x2.actual_size
-    ss << x2.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-  } else {
-    // x2为scalar或都为tensor的场景, cnt以x1.actual_size为准
-    ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    if (x1_is_scalar_scene) {
+      ss << x1_scalar << ", ";  // 输入1
+    } else {
+      ss << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";  // 输入1
+    }
+    if (x2_is_scalar_scene) {
+      ss << x2_scalar << ", ";  // 输入2
+    } else {
+      ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
+    }
+    if (x1_is_scalar_scene) {
+      // x1为scalar, cnt为x2.actual_size
+      ss << x2.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    } else {
+      // x2为scalar或都为tensor的场景, cnt以x1.actual_size为准
+      ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    }
   }
   result = ss.str();
   return ge::SUCCESS;

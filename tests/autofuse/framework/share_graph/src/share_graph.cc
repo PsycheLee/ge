@@ -3240,4 +3240,140 @@ ge::ComputeGraphPtr ShareGraph::FloorDivMulLessEqualSelectFusedGraph(size_t dims
   return compute_graph;
 }
 
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *        Pow
+ *     /      \
+ *   brc1    brc2
+ *    |       |
+ *  load1  load2
+ *    |      |
+ * scalar0  scalar1
+ */
+static void CreateLoadPowAllInputIsScalarStoreAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  const Expression s0 = graph.CreateSizeVar(2);
+  const Expression s1 = graph.CreateSizeVar(8);
+  auto One = Symbol(1);
+  auto Zero = Symbol(0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data x1("scalar1", graph);
+  x1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {One, One};
+  *load1.y.strides = {Zero, Zero};
+  load1.y.dtype = ge::DataType::DT_FLOAT;
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Broadcast brc1("brc1");
+  brc1.x = load1.y;
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc1.attr.sched.axis = {z0.id, z1.id};
+  *brc1.y.axis = {z0.id, z1.id};
+  *brc1.y.repeats = {s0, s1};
+  *brc1.y.strides = {s1, One};
+  brc1.y.dtype = ge::DataType::DT_FLOAT;
+  brc1.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Data x2("scalar2", graph);
+  x2.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = x2.y;
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {One, One};
+  *load2.y.strides = {Zero, Zero};
+  load2.y.dtype = ge::DataType::DT_FLOAT;
+  load2.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Broadcast brc2("brc2");
+  brc2.x = load2.y;
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  brc2.attr.sched.axis = {z0.id, z1.id};
+  *brc2.y.axis = {z0.id, z1.id};
+  *brc2.y.repeats = {s0, s1};
+  *brc2.y.strides = {s1, One};
+  brc2.y.dtype = ge::DataType::DT_FLOAT;
+  brc2.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Pow pow("pow");
+  pow.x1 = brc1.y;
+  pow.x2 = brc2.y;
+  pow.attr.api.compute_type = ComputeType::kComputeElewise;
+  pow.attr.api.type = ge::ApiType::kAPITypeCompute;
+  pow.attr.sched.axis = {z0.id, z1.id};
+  *pow.y.axis = {z0.id, z1.id};
+  *pow.y.repeats = {s0, s1};
+  *pow.y.strides = {s1, One};
+  pow.y.dtype = ge::DataType::DT_FLOAT;
+  pow.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Store store("store");
+  store.x = pow.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+  store.y.dtype = ge::DataType::DT_FLOAT;
+  store.attr.api.unit = ComputeUnit::kUnitMTE3;
+
+  ge::ascir_op::Output y("output");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DataType::DT_FLOAT;
+  y.ir_attr.SetIndex(0);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *        AscBc
+ *      /     \
+ *  data0    data1
+ */
+ge::ComputeGraphPtr ShareGraph::LoadPowAllInputIsScalarStoreFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("load_pow_all_input_is_scalar_store_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_pow_all_input_is_scalar_store");
+  CreateLoadPowAllInputIsScalarStoreAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
 }

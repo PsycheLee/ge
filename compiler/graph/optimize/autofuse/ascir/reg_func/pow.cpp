@@ -14,12 +14,43 @@
  * limitations under the License.
  */
 #include "defalut_reg_func.h"
-
+#include "graph/symbolizer/symbolic_utils.h"
 namespace ge {
 namespace ascir {
+bool IsAllScalarOrUbScalar(ge::AscNodeInputs &node_inputs)
+{
+  for (uint32_t i = 0; i < node_inputs.Size(); i++) {
+    for (uint32_t j = 0; j < node_inputs[i].attr.repeats.size(); j++) {
+      if (SymbolicUtils::StaticCheckEq(node_inputs[i].attr.repeats[j], Symbol(1)) != TriBool::kTrue) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcPowTmpSize(const ge::AscNode &node)
 {
-    return GetInputDataSizeTmpBuffer(node);
+  auto node_inputs = node.inputs;
+  GE_ASSERT_TRUE(node_inputs.Size() > 0U, "Node %s[%s] inputs size is 0.", node.GetTypePtr(), node.GetNamePtr());
+  const auto input_size = GetInputSize(node_inputs);
+  uint32_t input_id = GetNonScalarAxisId(node_inputs);
+  if (input_id == UINT32_MAX) {
+    input_id = node_inputs.Size() - 1U;
+  }
+  const auto data_type_size = GetSizeByDataType(node_inputs[input_id].attr.dtype);
+  GELOGD("Node %s[%s] inputs[%u] data type size is: %d", node.GetTypePtr(), node.GetNamePtr(),
+    input_id, data_type_size);
+  if (IsAllScalarOrUbScalar(node_inputs)) {
+    // 当两个输入都为scalar，或都为ub scalar，或一个scalar，一个ub scalar时，需要额外分配2个blockSize的tmp buffer
+    const Expression total_size = ge::Symbol(data_type_size) * input_size + ge::Symbol(32 * 2);
+    GELOGD("Node %s[%s] inputs are all scalar or ub scalar, return size= %s.", node.GetTypePtr(), node.GetNamePtr(), total_size.Str().get());
+    return GetTmpBuffer(total_size);
+  } else {
+    const Expression total_size = ge::Symbol(data_type_size) * input_size;
+    GELOGD("Node %s[%s] inputs are not all scalar or ub scalar, return size= %s.", node.GetTypePtr(), node.GetNamePtr(), total_size.Str().get());
+    return GetTmpBuffer(total_size);
+  }
 }
 }
 }
