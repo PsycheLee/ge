@@ -22,9 +22,6 @@ enum class ExecutorType {
   // 基于拓扑的优先级执行器，在`kTopological`的基础上，将ready节点做优先级排序，总是优先执行优先级高的节点
   kTopologicalPriority,
 
-  // 基于host缓存的执行器，在`kTopologicalPriority`的基础上，支持按照冻结后的图执行，被冻结的节点不再执行
-  kHostCache,
-
   // 基于拓扑的多线程执行器
   kTopologicalMultiThread,
 

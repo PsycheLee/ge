@@ -20,19 +20,16 @@
 #include "core/executor/topological/executor/topological_executor.h"
 #include "core/executor/priority_topological/executor/priority_topological_executor.h"
 #include "core/executor/sequential/executor/sequential_executor.h"
-#include "core/executor/host_cache/execution_data/cached_execution_data_builder.h"
-#include "core/executor/host_cache/executor/cached_executor.h"
 #include "core/executor/multi_thread_topological/execution_data/multi_thread_execution_data_builder.h"
 #include "core/executor/multi_thread_topological/executor/multi_thread_topological_executor.h"
-#include "framework/runtime/executor_option/rt_cache_executor_option.h"
 #include "framework/runtime/executor_option/multi_thread_executor_option.h"
 
 namespace gert {
 namespace {
 const char_t *GetExecutorTypeStr(ExecutorType e_type) {
   constexpr static const char_t *kTypeNames[static_cast<size_t>(ExecutorType::kEnd) + 1U] = {
-      "sequential-executor", "general-topo-executor", "priority-topo-executor",
-      "host-cache-executor", "multi-thread-topo-executor", "unknown"};
+      "sequential-executor", "general-topo-executor", "priority-topo-executor", "multi-thread-topo-executor",
+      "unknown"};
   if (e_type > ExecutorType::kEnd) {
     e_type = ExecutorType::kEnd;
   }
@@ -85,8 +82,6 @@ std::unique_ptr<ExecutionDataBuilder> CreateExecutionDataBuilder(ExecutorType ex
       return ge::MakeUnique<TopologicalExecutionDataBuilder>(executor_builder);
     case ExecutorType::kTopologicalPriority:
       return ge::MakeUnique<PriorityTopologicalExecutionDataBuilder>(executor_builder);
-    case ExecutorType::kHostCache:
-      return ge::MakeUnique<ExecutionDataWithCacheBuilder>(executor_builder);
     case ExecutorType::kTopologicalMultiThread:
       return ge::MakeUnique<MultiThreadExecutionDataBuilder>(executor_builder);
     default:

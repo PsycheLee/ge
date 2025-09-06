@@ -9,7 +9,6 @@
 #include "core/executor/sequential/execution_data/sequential_execution_data_builder.h"
 #include "core/executor/topological/execution_data/topological_execution_data_builder.h"
 #include "core/executor/priority_topological/execution_data/priority_topological_execution_data_builder.h"
-#include "core/executor/host_cache/execution_data/cached_execution_data_builder.h"
 #include "core/executor/multi_thread_topological/execution_data/multi_thread_execution_data_builder.h"
 #include <gtest/gtest.h>
 #include <memory>
@@ -41,12 +40,7 @@ TEST_F(ExecutionDataBuilderUT, PriorityTopologicalBuilder_GetExecuteFunc_Correct
   EXPECT_EQ(funcs.first, PriorityTopologicalExecute);
   EXPECT_EQ(funcs.second, PriorityTopologicalExecuteWithCallback);
 }
-TEST_F(ExecutionDataBuilderUT, CachedBuilder_GetExecuteFunc_Correct) {
-  ExecutionDataWithCacheBuilder execution_data_builder(*executor_builder);
-  auto funcs = execution_data_builder.GetExecuteFunc();
-  EXPECT_EQ(funcs.first, ExecuteWithCache);
-  EXPECT_EQ(funcs.second, ExecuteWithCacheWithCallback);
-}
+
 TEST_F(ExecutionDataBuilderUT, MultiThreadBuilder_GetExecuteFunc_Correct) {
   MultiThreadExecutionDataBuilder execution_data_builder(*executor_builder);
   auto funcs = execution_data_builder.GetExecuteFunc();
