@@ -673,6 +673,25 @@ TEST_F(UtestOnnxParser, onnx_test_SetExternalPath)
   ge::onnx::StringStringEntryProto *string_proto = tensor_proto->add_external_data();
   string_proto->set_key("location");
   string_proto->set_value("if.onnx");
+
+  ge::onnx::NodeProto* node_const = graph_proto.add_node();
+  node_const->set_op_type(kOpTypeConstant);
+  ge::onnx::AttributeProto* attr = node_const->add_attribute();
+  attr = node_const->add_attribute();
+  attr->set_name(kAttrNameValue);
+  tensor_proto = attr->mutable_t();
+  tensor_proto->set_data_location(ge::onnx::TensorProto_DataLocation::TensorProto_DataLocation_DEFAULT);
+
+  ge::onnx::NodeProto* node_const_1 = graph_proto.add_node();
+  node_const_1->set_op_type(kOpTypeConstant);
+  attr = node_const_1->add_attribute();
+  attr->set_name(kAttrNameValue);
+  tensor_proto = attr->mutable_t();
+  tensor_proto->set_data_location(ge::onnx::TensorProto_DataLocation::TensorProto_DataLocation_EXTERNAL);
+  tensor_proto->add_external_data();
+  string_proto = tensor_proto->add_external_data();
+  string_proto->set_key("location");
+  string_proto->set_value("const.onnx");
   ret = modelParser.SetExternalPath("/usr/local", model_proto);
   EXPECT_EQ(ret, SUCCESS);
 }

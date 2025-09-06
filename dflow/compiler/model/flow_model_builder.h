@@ -66,8 +66,6 @@ class FlowModelBuilder {
                     const std::vector<GeTensor> &input_tensors,
                     FlowModelPtr &flow_model);
 
-  Status SetDefaultHcclOptions() const;
-
  private:
   struct CacheParam {
     bool enable_cache;

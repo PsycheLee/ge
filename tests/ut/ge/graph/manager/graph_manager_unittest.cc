@@ -2335,6 +2335,114 @@ TEST_F(UtestGraphManagerTest, test_BuildGraph_with_fileconst) {
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
+ge::ComputeGraphPtr CreateGraphWithHcom() {
+  ge::ut::GraphBuilder builder("graph");
+  auto data = builder.AddNode("data1", "Data", 1, 1);
+  auto hcom1 = builder.AddNode("hcom1", "HcomBroadcast", 1, 1);
+  auto hcom2 = builder.AddNode("hcom2", "HcomBroadcast", 1, 1);
+  auto netoutput = builder.AddNode("Node_Output", "NetOutput", 1, 0);
+  ge::AttrUtils::SetStr(hcom1->GetOpDesc(), "group", "group_a");
+  ge::AttrUtils::SetStr(hcom2->GetOpDesc(), "group", "group_a");
+  builder.AddDataEdge(data, 0, hcom1, 0);
+  builder.AddDataEdge(hcom1, 0, hcom2, 0);
+  builder.AddDataEdge(hcom2, 0, netoutput, 0);
+  return builder.GetGraph();
+}
+
+ge::ComputeGraphPtr CreateGraphWithHcomReverse() {
+  ge::ut::GraphBuilder builder("graph");
+  auto data = builder.AddNode("data1", "Data", 1, 1);
+  auto hcom1 = builder.AddNode("hcom1", "HcomBroadcast", 1, 1);
+  auto hcom2 = builder.AddNode("hcom2", "HcomBroadcast", 1, 1);
+  auto netoutput = builder.AddNode("Node_Output", "NetOutput", 1, 0);
+  ge::AttrUtils::SetStr(hcom1->GetOpDesc(), "group", "group_a");
+  ge::AttrUtils::SetStr(hcom2->GetOpDesc(), "group", "group_a");
+  builder.AddDataEdge(data, 0, hcom2, 0);
+  builder.AddDataEdge(hcom2, 0, hcom1, 0);
+  builder.AddDataEdge(hcom1, 0, netoutput, 0);
+  return builder.GetGraph();
+}
+
+TEST_F(UtestGraphManagerTest, test_SaveOriginCommunicationNodes) {
+  InitGeLib();
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  ComputeGraphPtr compute_graph = CreateGraphWithHcom();
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  auto first_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  std::map<string, string> options = {{ge::SOC_VERSION, "Ascend910A"}};
+  GetThreadLocalContext().SetGraphOption(options);
+  EXPECT_EQ(graph_manager.AddGraph(graph_id, *first_graph, options, domi::GetContext()), SUCCESS);
+  const std::vector<GeTensor> inputs;
+  uint64_t session_id = 1;
+  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
+  bool async = false;
+  (void)graph_manager.BuildGraph(graph_id, inputs, ge_root_model, session_id, async);
+  GraphNodePtr graph_node = nullptr;
+  graph_manager.GetGraphNode(graph_id, graph_node);
+  EXPECT_NE(graph_node, nullptr);
+  auto hcom_nodes = graph_node->GetCommunicationNodes();
+  EXPECT_EQ(hcom_nodes.size(), 1);
+  EXPECT_EQ(hcom_nodes["group_a"].size(), 2);
+  FinalizeGeLib();
+}
+
+TEST_F(UtestGraphManagerTest, test_VerifyCommNodesOrderAfterEngineAssigned) {
+  InitGeLib();
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  ComputeGraphPtr compute_graph = CreateGraphWithHcom();
+  compute_graph->SetGraphID(graph_id);
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  EXPECT_NE(graph_node, nullptr);
+  EXPECT_EQ(graph_manager.SaveOriginCommunicationNodes(compute_graph), domi::SUCCESS);
+  auto hcom_nodes = graph_node->GetCommunicationNodes();
+  EXPECT_EQ(hcom_nodes.size(), 1);
+  EXPECT_EQ(hcom_nodes["group_a"].size(), 2);
+  EXPECT_EQ(graph_manager.VerifyCommNodesOrderAfterEngineAssigned(compute_graph), domi::SUCCESS);
+  hcom_nodes = graph_node->GetCommunicationNodes();
+  EXPECT_EQ(hcom_nodes.size(), 0);
+  auto hcom2 = compute_graph->FindNode("hcom2");
+  EXPECT_NE(hcom2, nullptr);
+  hcom2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameHccl);
+  EXPECT_EQ(graph_manager.VerifyCommNodesOrderAfterEngineAssigned(compute_graph), domi::SUCCESS);
+  hcom_nodes = graph_node->GetCommunicationNodes();
+  EXPECT_EQ(hcom_nodes.size(), 1);
+  EXPECT_EQ(hcom_nodes["group_a"].size(), 1);
+
+  auto hcom1 = compute_graph->FindNode("hcom1");
+  EXPECT_NE(hcom1, nullptr);
+  hcom1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameHccl);
+  EXPECT_EQ(graph_manager.VerifyCommNodesOrderAfterEngineAssigned(compute_graph), domi::SUCCESS);
+  hcom_nodes = graph_node->GetCommunicationNodes();
+  EXPECT_EQ(hcom_nodes.size(), 1);
+  EXPECT_EQ(hcom_nodes["group_a"].size(), 2);
+  EXPECT_EQ(hcom_nodes["group_a"][0], "hcom1");
+  EXPECT_EQ(hcom_nodes["group_a"][1], "hcom2");
+
+  ComputeGraphPtr compute_graph_reverse = CreateGraphWithHcomReverse();
+  compute_graph_reverse->SetGraphID(graph_id);
+  hcom1 = compute_graph_reverse->FindNode("hcom1");
+  EXPECT_NE(hcom1, nullptr);
+  hcom1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameHccl);
+  hcom2 = compute_graph_reverse->FindNode("hcom2");
+  EXPECT_NE(hcom2, nullptr);
+  hcom2->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameHccl);
+  EXPECT_EQ(graph_manager.VerifyCommNodesOrderAfterEngineAssigned(compute_graph_reverse), domi::SUCCESS);
+  hcom_nodes = graph_node->GetCommunicationNodes();
+  EXPECT_EQ(hcom_nodes.size(), 1);
+  EXPECT_EQ(hcom_nodes["group_a"].size(), 2);
+  EXPECT_EQ(hcom_nodes["group_a"][0], "hcom2");
+  EXPECT_EQ(hcom_nodes["group_a"][1], "hcom1");
+  FinalizeGeLib();
+}
+
 TEST_F(UtestGraphManagerTest, test_check_incre_build_and_pre_run_1) {
   // no need to build
   GraphId graph_id = 1;

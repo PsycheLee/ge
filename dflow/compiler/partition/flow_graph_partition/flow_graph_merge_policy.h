@@ -10,7 +10,7 @@
 #ifndef D_GE_COMPILE_PNE_PARTITION_FLOW_GRAPH_MERGE_POLICY_H
 #define D_GE_COMPILE_PNE_PARTITION_FLOW_GRAPH_MERGE_POLICY_H
 
-#include "dflow/base/graph/partition/merge_adjacent_policy.h"
+#include "dflow/compiler/partition/base/merge_adjacent_policy.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/debug/log.h"
 #include "common/checker.h"

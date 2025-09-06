@@ -247,6 +247,14 @@ class GraphNode {
     return origin_graph_id_ != INVALID_GRAPH_ID;
   }
 
+  void SetCommunicationNodes(const std::map<std::string, std::vector<std::string>> &group_2_comm_nodes) {
+    group_2_communication_nodes_ = group_2_comm_nodes;
+  }
+
+  std::map<std::string, std::vector<std::string>> GetCommunicationNodes() const {
+    return group_2_communication_nodes_;
+  }
+
   std::shared_ptr<GraphNode> Fork(uint32_t forked_graph_id);
  private:
   GraphId graph_id_;
@@ -292,6 +300,7 @@ class GraphNode {
   std::vector<GeTensorDescPtr> ge_tensor_descs_;
   std::unordered_set<uint32_t> frozen_input_indexes_;
   std::map<uint32_t, std::pair<uint64_t, uint64_t>> frozen_index_to_node_info_; // input_index-<addr,len>
+  std::map<std::string, std::vector<std::string>> group_2_communication_nodes_;
 };
 
 using GraphNodePtr = std::shared_ptr<GraphNode>;

@@ -28,7 +28,6 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "graph/ge_global_options.h"
 #include "framework/common/ge_types.h"
-#include "graph/preprocess/hccl_offline_option_builder.h"
 #include "init_ge.h"
 #include "macro_utils/dt_public_scope.h"
 #include "exec_runtime/execution_runtime.h"
@@ -1110,7 +1109,6 @@ cd -
       global_options[OPTION_NUMA_CONFIG] =
           R"({"cluster":[{"cluster_nodes":[{"is_local":true, "item_list":[{"item_id":0}], "node_id":0, "node_type":"ATLAS300"}]}],"item_def":[{"aic_type":"[DAVINCI_V100:10]","item_type":"","memory":"[DDR:80GB]","resource_type":"Ascend"}],"node_def":[{"item_type":"","links_mode":"TCP:128Gb","node_type":"ATLAS300","resource_type":"X86","support_links":"[ROCE]"}]})";
     }
-    HcclOfflineOptionBuilder::Instance().Finalize();
     unsetenv("RESOURCE_CONFIG_PATH");
     auto path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/st/config_file/right_json/host"});
     setenv("HELPER_RES_FILE_PATH", path.c_str(), MMPA_MAX_PATH);

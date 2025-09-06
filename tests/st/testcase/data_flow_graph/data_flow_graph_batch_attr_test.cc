@@ -16,7 +16,6 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/ge_global_options.h"
 #include "framework/common/ge_types.h"
-#include "graph/preprocess/hccl_offline_option_builder.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "dflow/compiler/udf/udf_process_node_engine.h"
 #include "init_ge.h"
@@ -133,7 +132,6 @@ class ConvertBatchAttrToUdfPassTest : public testing::Test {
       global_options[OPTION_NUMA_CONFIG] =
           R"({"cluster":[{"cluster_nodes":[{"is_local":true, "item_list":[{"item_id":0}], "node_id":0, "node_type":"ATLAS300"}]}],"item_def":[{"aic_type":"[DAVINCI_V100:10]","item_type":"","memory":"[DDR:80GB]","resource_type":"Ascend"}],"node_def":[{"item_type":"","links_mode":"TCP:128Gb","node_type":"ATLAS300","resource_type":"X86","support_links":"[ROCE]"}]})";
     }
-    HcclOfflineOptionBuilder::Instance().Finalize();
     ReInitGe();
   }
   void TearDown() {

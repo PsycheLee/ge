@@ -278,6 +278,9 @@ class GraphManager {
   Status RunCustomPass(ConstGraphPtr const_graph) const;
   Status PreRun(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
                 uint64_t session_id = INVALID_SESSION_ID);
+  Status SaveOriginCommunicationNodes(const ComputeGraphPtr &compute_graph) const;
+  Status VerifyCommNodesOrderAfterEngineAssigned(const ComputeGraphPtr &compute_graph) const;
+  Status VerifyCommNodesOrderAfterBuild(const ComputeGraphPtr &compute_graph) const;
   Status BuildModel(const GraphNodePtr &graph_node, const std::vector<GeTensor> &input_tensors,
                     ComputeGraphPtr &root_graph, GeRootModelPtr &ge_root_model);
   Status DoBuildModel(ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &input_tensors,

@@ -8,11 +8,11 @@
  * ===================================================================================================================*/
 
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_merge_policy.h"
-#include "dflow/base/graph/partition/graph_partitioner_cluster_dict.h"
+#include "dflow/compiler/partition/base/graph_partitioner_cluster_dict.h"
 #include "common/checker.h"
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
-#include "dflow/base/graph/partition/partition_utils.h"
+#include "dflow/compiler/partition/base/partition_utils.h"
 
 namespace ge {
 graphStatus HeterogeneousMergePolicy::OnTurnBegin(const GraphPartitionerClusterDict &cluster_dict) {
