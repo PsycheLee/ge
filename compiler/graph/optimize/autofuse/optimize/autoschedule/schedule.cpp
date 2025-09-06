@@ -391,7 +391,7 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
     AppendAxisOrder(axes_order, group_axis_size, prev_ub_size, current_ub_size, vectorized_axes_order);
 
     // 带reduce 需要在ub内确保向量化轴是RA或者AR排布
-    const size_t offset = axes_order.size();
+    const size_t offset = axes_order.size() + axes_group_.n_group.size();
     if (is_last_axis_reduce_) {
       AdjustAxisOrderOffsets(vectorized_axes_order, prev_ub_size, current_ub_size, offset);
     } else {
@@ -413,7 +413,7 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
       vectorized_axes_order.push_back(i);
     }
 
-    const size_t offset = axes_order.size();
+    const size_t offset = axes_order.size() + axes_group_.n_group.size();
     if (is_last_axis_reduce_) {
       AdjustAxisOrderOffsets(vectorized_axes_order, prev_ub_size, current_ub_size, offset);
     } else {

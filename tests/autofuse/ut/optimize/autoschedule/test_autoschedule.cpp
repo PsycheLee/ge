@@ -4293,4 +4293,39 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_static_not_support)
   EXPECT_EQ(impl_graphs.size(), 2);
   EXPECT_EQ("Autoschedule_autoschedule_brc_inline_static_not_support_general_0_nil_1_nil", impl_graphs[1].GetName());
 }
+
+TEST_F(AutoSchedulerUT, test_vectorized_reduce_ra) {
+  ge::AscGraph graph("test");
+  auto s0 = ge::Symbol(20);
+  auto s1 = ge::Symbol(32);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data arg4_1("arg4_1", graph);
+  arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Max max("max");
+  max.x = arg4_1.y;
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+  max.attr.api.type = ge::ApiType::kAPITypeCompute;
+  max.y.dtype = ge::DT_FLOAT;
+
+  AxisGroup axis_group;
+  axis_group.y_group = {z1.id};
+  axis_group.n_group = {z0.id};
+  axis_group.axes_order = {1};
+  TilingCase tiling_case;
+  tiling_case.ub_tiling_id_y = z1.id;
+  tiling_case.ub_tiling_y = graph.TileSplit(z1.id, "z1T", "z1t");
+  Scheduler scheduler(graph, axis_group, tiling_case, false);
+  std::vector<int64_t> vectorized_axes;
+  std::vector<size_t> vectorized_axes_order;
+  scheduler.Vectorize(vectorized_axes, vectorized_axes_order);
+
+  std::vector<int64_t> golden_axes{3, 0};
+  std::vector<size_t> golden_axes_order{3, 1};
+  EXPECT_EQ(vectorized_axes, golden_axes);
+  EXPECT_EQ(vectorized_axes_order, golden_axes_order);
+}
 }  // namespace optimize
