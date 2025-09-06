@@ -1084,7 +1084,7 @@ bool DynamicShapePartitioner::IsNodeSupportNoTiling(const ConstNodePtr &node) {
   }
 
   // Data/NetOutput不需要标记has_no_tiling,其他算子需要标记has_no_tiling
-  has_no_tiling_ = !is_data_or_net_output;
+  has_no_tiling_ = has_no_tiling_ || (!is_data_or_net_output);
   GELOGD("Op[%s] check no tiling ok, has_no_tiling[%d], data_or_net_output[%d].", op_desc->GetName().c_str(),
          has_no_tiling_, is_data_or_net_output);
   return true;
