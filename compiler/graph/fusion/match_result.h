@@ -10,7 +10,7 @@
 #ifndef GE_GRAPH_FUSION_MATCH_RESULT_H
 #define GE_GRAPH_FUSION_MATCH_RESULT_H
 
-#include "inc/external/ge/fusion/pattern.h"
+#include "inc/framework/fusion/pattern.h"
 #include "ge_common/ge_api_types.h"
 #include "graph/node.h"
 
