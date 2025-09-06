@@ -73,8 +73,8 @@ ge::Status LoadStoreStrideFunc(const std::map<std::string, float> &param_map, co
   return ge::SUCCESS;
 }
 
-ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map,
-                         const std::vector<Expr> &dims, const Expr &stride, Expr &res) {
+ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map, const std::vector<Expr> &dims,
+                         const Expr &stride, Expr &res, bool expand_data) {
   (void)stride;
   GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
   GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
@@ -92,6 +92,10 @@ ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map,
   Expr blockdim = CreateExpr("block_dim");
   Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
   Expr data_size = ge::sym::Mul(dim_product, data_type_size);
+  if (expand_data) {
+    Expr blocklen = ge::sym::Mul(dims[dims.size() - 1UL], data_type_size);
+    data_size = ge::sym::Mul(ge::sym::Div(data_size, blocklen), kMte2UbStrideAlignSize);
+  }
   auto cycles = ge::sym::Div(data_size, t);
   // 32B非对齐的惩罚项，hl=1时需要加该惩罚项
   // penalty = (512 / 2 - (h + 512 / t)) * hl
@@ -99,6 +103,17 @@ ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map,
   res = ge::sym::Add(ge::sym::Add(cycles, h), penalty);
   return ge::SUCCESS;
 }
+
+ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map, const std::vector<Expr> &dims,
+                         const Expr &stride, Expr &res) {
+  return LoadStoreFunc(param_map, dims, stride, res, false);
+}
+
+ge::Status LoadUbStride(const std::map<std::string, float> &param_map, const std::vector<Expr> &dims,
+                        const Expr &stride, Expr &res) {
+  return LoadStoreFunc(param_map, dims, stride, res, true);
+}
+
 ge::Status StoreFunc(const std::map<std::string, float> &param_map,
                      const std::vector<Expr> &dims, const Expr &stride, Expr &res) {
   (void)stride;
@@ -126,6 +141,7 @@ ge::Status StoreFunc(const std::map<std::string, float> &param_map,
 }
 const std::map<std::string, AscendCApiPerfFunc> kModelMap = {
     {"SimpleLinear", LinearFunc},
+    {"LoadUbStride", LoadUbStride},
     {"LoadStoreFunc", LoadStoreFunc},
     {"LoadStoreStrideFunc", LoadStoreStrideFunc},
     {"StoreFunc", StoreFunc},
@@ -184,32 +200,41 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   return ge::SUCCESS;
 }
 
-ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, NodeDetail &node_info,
+Expr CalculateStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, const NodeDetail &node_info,
                      bool need_swap) {
   GELOGD("%s(%s): strides=[%s], repeats=[%s], need_swap=%d", node_info.name.c_str(), node_info.optype.c_str(),
          GetVecString(strides).c_str(), GetVecString(repeats).c_str(), need_swap);
   size_t total_len = repeats.size();
   if (total_len <= kNumTwo && need_swap) {
-    node_info.gm_stride = CreateExpr(0);
     GELOGW("%s, can't swap stride. total_len=%zu", node_info.ToString().c_str(), total_len);
-    return ge::SUCCESS;
+    return CreateExpr(0);
   }
   if (total_len == 1 || strides.empty()) {
-    node_info.gm_stride = CreateExpr(0);
     GELOGW("%s, total len is %zu.", node_info.ToString().c_str(), total_len);
-    return ge::SUCCESS;
+    return CreateExpr(0);
   }
   size_t block_count_idx = need_swap ? (total_len - kNumThree) : (total_len - kNumTwo);
+  if (block_count_idx >= strides.size()) {
+    GELOGW("%s, block_count_idx is %zu over size(%zu).", node_info.ToString().c_str(), block_count_idx, strides.size());
+    return CreateExpr(0);
+  }
   if (ge::SymbolicUtils::StaticCheckEq(strides[block_count_idx], ge::sym::kSymbolZero) == ge::TriBool::kTrue ||
       ge::SymbolicUtils::StaticCheckEq(strides[block_count_idx], ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
     GELOGW("%s, strides[%zu] is 0 or 1", node_info.ToString().c_str(), block_count_idx, total_len);
-    node_info.gm_stride = CreateExpr(0);
-    return ge::SUCCESS;
+    return CreateExpr(0);
   }
 
-  node_info.gm_stride = ge::sym::Sub(strides[block_count_idx], repeats[total_len - 1]);
+  auto expr = ge::sym::Sub(strides[block_count_idx], repeats[total_len - 1]);
   GELOGD("%s, block_count_idx=%zu, stride=[%s]", node_info.ToString().c_str(), block_count_idx,
-         Str(node_info.gm_stride).c_str());
+         Str(expr).c_str());
+  return expr;
+}
+
+ge::Status SetStride(const TensorShapeInfo &shape_info, NodeDetail &node_info, bool need_swap) {
+  node_info.gm_stride = CalculateStride(shape_info.gm_strides, shape_info.repeats, node_info, need_swap);
+  node_info.ub_stride = CalculateStride(shape_info.strides, shape_info.origin_repeats, node_info, need_swap);
+  GELOGD("%s: repeats=%s, origin_repeats=%s, need_swap=%d", node_info.ToString().c_str(),
+         GetVecString(shape_info.repeats).c_str(), GetVecString(shape_info.origin_repeats).c_str(), need_swap);
   return ge::SUCCESS;
 }
 

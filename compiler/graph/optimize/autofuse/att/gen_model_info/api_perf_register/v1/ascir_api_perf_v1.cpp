@@ -79,6 +79,7 @@ void UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr>
   for (size_t i = (repeats.size() - 1UL); i >= 1UL; --i) {
     // 判断哪些轴是非连续轴
     if (strides[i] == 0) {
+      is_continuous[i] = false;
       continue;
     }
     UpdateContinuousIdx(i, strides, repeats, is_continuous);
@@ -365,6 +366,7 @@ ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &repeat, con
   NodeDetail cur_node = NodeDetail{node_info.name, node_info.optype, {node_info.input_dtype[0]},
                                    {node_info.output_dtype[0]}};
   cur_node.gm_stride = node_info.gm_stride;
+  cur_node.ub_stride = node_info.ub_stride;
   GE_ASSERT_SUCCESS(SetDims(dims, cur_node));
   if (cur_node.optype == kMoveUbToGm) {
     ascendcperf::StorePerf(cur_node, perf);
@@ -385,16 +387,16 @@ ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info,
   size_t dim_size = node_info.input_dims.size();
   if (dim_size <= kNumTwo) {
     GELOGD("Dim size [%zu] without dma optimize, node name[%s].", dim_size, node_info.name.c_str());
-    GE_ASSERT_SUCCESS(SetStride(tensor_info.gm_strides, tensor_info.repeats, node_info));
+    GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, ge::sym::kSymbolOne, node_info.input_dims, non_swap_perf));
     GE_ASSERT_SUCCESS(UpdateTenary(non_swap_perf, perf_res));
   } else {
     GELOGD("Dim size [%zu] with dma optimize, node name[%s].", dim_size, node_info.name.c_str());
     GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, non_swap_outer_repeat, used_dims));
-    GE_ASSERT_SUCCESS(SetStride(tensor_info.gm_strides, tensor_info.repeats, node_info));
+    GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, non_swap_outer_repeat, used_dims, non_swap_perf));
     GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, swap_outer_repeat, used_dims, true));
-    GE_ASSERT_SUCCESS(SetStride(tensor_info.gm_strides, tensor_info.repeats, node_info, true));
+    GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info, true));
     GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, swap_outer_repeat, used_dims, swap_perf));
     GELOGD("The last two dim is [%s], the last three dim is [%s]", Str(node_info.input_dims[dim_size - kNumTwo]).c_str(),
            Str(node_info.input_dims[dim_size - kNumThree]).c_str());

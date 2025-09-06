@@ -1334,7 +1334,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.dims = {CreateExpr(10), CreateExpr(20)};
-  input.repeats = {CreateExpr(100), CreateExpr(400)};
+  input.repeats = {CreateExpr(100), CreateExpr(400)};  
   input.strides = {CreateExpr(400), CreateExpr(1)};
   input.gm_strides = {CreateExpr(800), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
@@ -1344,7 +1344,7 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
   att::TensorShapeInfo output;
   output.data_type = "float16";
   output.dims = {CreateExpr(10), CreateExpr(20)};
-  output.repeats = {CreateExpr(100), CreateExpr(200)};
+  output.repeats = {CreateExpr(100), CreateExpr(200)};  
   output.strides = {CreateExpr(400), CreateExpr(1)};
   output.gm_strides = {CreateExpr(800), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
@@ -1366,6 +1366,44 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
   auto tenary_ops = perf_res.tenary_ops;
   EXPECT_TRUE(tenary_ops.empty());
   EXPECT_EQ(Str(res), Str(cycles));
+}
+
+// 测试 MoveGmToUb 非连续搬运API，gm和ub非连续
+TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride2) {  
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  // 构造输入形状
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(10), CreateExpr(20)};
+  input.repeats = {CreateExpr(200), CreateExpr(1)};
+  input.origin_repeats = {CreateExpr(200), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(5), CreateExpr(1)};
+  input.strides = {CreateExpr(5), CreateExpr(1)};
+  input.loc = att::HardwareDef::GM;
+  input_shapes.push_back(input);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(10), CreateExpr(20)};
+  output.repeats = {CreateExpr(200), CreateExpr(1)};
+  output.origin_repeats = {CreateExpr(200), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(5), CreateExpr(1)};
+  output.strides = {CreateExpr(5), CreateExpr(1)};
+  output.loc = att::HardwareDef::UB;
+  output_shapes.push_back(output);
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Load";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+
+  Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
+  EXPECT_EQ(Str(res), "((102400 / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)");
 }
 
 // 测试 MoveUbToGm 非连续搬运API
@@ -6042,7 +6080,7 @@ TEST_F(UTestAscendcApiPerf, TestLoadApiForTypev1) {
   auto iter = replace_vars.find(res);
   EXPECT_TRUE(iter != replace_vars.end());
   EXPECT_EQ(Str(iter->second),
-            "TenaryOp(z1t_size < z0t_size, (TenaryOp((256 * z0t_size) < 25000, ((256 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((0.0700000002980232 * Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (256 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0t_size))");
+            "TenaryOp(z1t_size < z0t_size, (TenaryOp((256 * z0t_size) < 25000, TenaryOp(IsEqual(False, 0), ((256 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((512 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((0.0700000002980232 * Mod(((64 * z0t_size) + -64), 256) * z0t_size) + (256 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, TenaryOp(IsEqual(False, 0), ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((512 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0t_size))");
 }
 
 TEST_F(UTestAscendcApiPerf, TestLoadApiForTypev2) {
@@ -6078,7 +6116,7 @@ TEST_F(UTestAscendcApiPerf, TestLoadApiForTypev2) {
   auto tenary_ops = perf_res.tenary_ops;
   auto ret = ConcursiveReplaceVars(tenary_ops);
   EXPECT_EQ(Str(res.Replace(ret)), 
-            "(7 * TenaryOp((1904 * z4t_size) < 25000, ((1904 * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((1904 * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0z1t_size)");
+            "(7 * TenaryOp((1904 * z4t_size) < 25000, TenaryOp(IsEqual(False, 0), ((1904 * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((17408 / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818)), ((1904 * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0z1t_size)");
 }
 
 TEST_F(UTestAscendcApiPerf, TestStoreApiForType) {

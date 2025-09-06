@@ -28,6 +28,7 @@ struct NodeDetail {
   std::vector<Expr> input_dims{};
   std::vector<Expr> output_dims{};
   Expr gm_stride{CreateExpr(0)};
+  Expr ub_stride{CreateExpr(0)};
 
   std::string ToString() const {
      std::string res = name + "[" + optype + "]";
@@ -41,14 +42,15 @@ struct NodeDetail {
      }
      res += "], dim_info[";
      res += GetVecString(input_dims);
-     res += "], stride[" + std::string(gm_stride.Str().get()) + "]";
+     res += "], gm_stride[" + std::string(gm_stride.Str().get()) + "]";
+     res += "], ub_stride[" + std::string(ub_stride.Str().get()) + "]";
      return res;
   }
 };
 
  ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res);
  ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes, const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info);
- ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats, NodeDetail &node_info, bool need_swap = false);
+ ge::Status SetStride(const TensorShapeInfo &shape_info, NodeDetail &node_info, bool need_swap = false);
  ge::Status SetDims(const std::vector<Expr> &dims, NodeDetail &node_info);
  ge::Status SetDims(const std::vector<Expr> &input_dims, const std::vector<Expr> &output_dims, NodeDetail &node_info);
  NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> &dims);

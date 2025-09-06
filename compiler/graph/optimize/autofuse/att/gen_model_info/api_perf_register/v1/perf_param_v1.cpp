@@ -479,6 +479,16 @@ const std::string kParamV1Info = R"(
             "bfloat16tobfloat16": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 2}
         }
     },
+    "LoadUbStride": {
+        "model_type": "LoadUbStride",
+        "model_params": {
+            "int64toint64": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 8},
+            "float16tofloat16": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 2},
+            "float32tofloat32": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 4},
+            "uint8touint8": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 2}
+        }
+    },
     "Load": {
         "model_type": "LoadStoreFunc",
         "model_params": {

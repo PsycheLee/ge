@@ -1734,7 +1734,24 @@ static TilingOption tiling_option_default{};
    }
    return ge::SUCCESS;
  }
- 
+
+ ge::Status TilingCodeGenImpl::GenExpressionMacro() {
+   tiling_head_.AddLine("#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))");
+   tiling_head_.AddLine("#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))");
+   tiling_head_.AddLine("#define Log(a) (log((double)(a)))");
+   tiling_head_.AddLine("#define Pow(a, b) pow(a, b)");
+   tiling_head_.AddLine("#define Rational(a, b) ((double)(a) / (double)(b))");
+   tiling_head_.AddLine("#define ExpectEq(a, b) ((a) == (b))");
+   tiling_head_.AddLine("#define ExpectNe(a, b) ((a) != (b))");
+   tiling_head_.AddLine("#define ExpectLe(a, b) ((a) <= (b))");
+   tiling_head_.AddLine("#define ExpectLt(a, b) ((a) < (b))");
+   tiling_head_.AddLine("#define LogicAnd(a, b) ((a) && (b))");
+   tiling_head_.AddLine("#define LogicOr(a, b) ((a) || (b))");
+   tiling_head_.AddLine("#define True true");
+   tiling_head_.AddLine("#define False false");
+   return ge::SUCCESS;
+ }
+
  ge::Status TilingCodeGenImpl::GenMacroInclude() {
    tiling_head_.AddLine("#include <cstdint>");
    tiling_head_.AddLine("#include <memory>");
@@ -1777,11 +1794,7 @@ static TilingOption tiling_option_default{};
    if (config_.with_tiling_ctx) {
      tiling_head_.AddLine("#include \"runtime2_util.h\"");
    }
-   tiling_head_.AddLine("#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))");
-   tiling_head_.AddLine("#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))");
-   tiling_head_.AddLine("#define Log(a) (log((double)(a)))");
-   tiling_head_.AddLine("#define Pow(a, b) pow(a, b)");
-   tiling_head_.AddLine("#define Rational(a, b) ((double)(a) / (double)(b))");
+   GenExpressionMacro();
    tiling_head_.AddLine("#define MAX_SOLUTION 50");
    tiling_head_.AddLine("#define OP_NAME \"" + op_name_ + "\"");
    tiling_head_.AddLine("");

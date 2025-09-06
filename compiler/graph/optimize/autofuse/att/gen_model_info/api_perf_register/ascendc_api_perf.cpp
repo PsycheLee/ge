@@ -28,6 +28,7 @@ const int32_t kCaseOne = 1;
 const int32_t kCaseTwo = 2;
 const int32_t kCaseThree = 3;
 const int32_t kCaseFour = 4;
+const int32_t kOneBlkSize = 32U;
 const uint64_t kRptSize = 512U;
 const uint64_t kLoadSizeThres = 25000U;
 const auto kLoadExprThres = CreateExpr(25000U);
@@ -117,6 +118,22 @@ ge::Status GetStoreCase(const NodeDetail &node_info, Expr &case1, Expr &case2, E
   return ge::SUCCESS;
 }
 
+bool HasSmallBlockLenWithUbStride(const NodeDetail &node_info) {
+  uint32_t ub_stride_val = 0;
+  uint32_t block_len_val = kOneBlkSize;
+  auto data_type_size = kBlkEleMap.find(node_info.input_dtype[0]);
+  GE_ASSERT_TRUE(data_type_size != kBlkEleMap.end());
+  Expr blocklen = Mul(node_info.input_dims[node_info.input_dims.size() - 1UL], data_type_size->second);
+  if (blocklen.GetConstValue(block_len_val) && node_info.ub_stride.GetConstValue(ub_stride_val)) {
+    if (block_len_val < static_cast<uint32_t>(kOneBlkSize) && ub_stride_val > 0U) {
+      GELOGD("%s: ub stride(%u) and block len(%u) less than %d", node_info.ToString().c_str(), ub_stride_val,
+             block_len_val, kOneBlkSize);
+      return true;
+    }
+  }
+  return false;
+}
+
 ge::Status GetLoadCase(const NodeDetail &node_info, Expr &data_size, int32_t &use_case) {
   auto dims = node_info.input_dims;
   Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
@@ -128,6 +145,8 @@ ge::Status GetLoadCase(const NodeDetail &node_info, Expr &data_size, int32_t &us
     data_size.GetConstValue(datasize);
     if (datasize >= kLoadSizeThres) {
       use_case = kCaseOne;
+    } else if (HasSmallBlockLenWithUbStride(node_info)) {
+      use_case = kCaseThree;
     } else {
       use_case = kCaseTwo;
     }
@@ -144,30 +163,45 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_stride;
   Expr res_continuous;
   Expr res_small_blk;
+  Expr res_ub_stride;
   Expr data_size;
   int32_t use_case;
 
   GELOGD("Dma with Load: %s", node_info.ToString().c_str());
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0], node_info.output_dtype[0],
-                            node_info.input_dims, node_info.gm_stride},
-                            res_continuous));
+                            node_info.input_dims, CreateExpr(0)}, res_continuous));
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
-                            node_info.input_dims, node_info.gm_stride},
-                            res_stride));
+                            node_info.input_dims, node_info.gm_stride}, res_stride));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "UbStride", node_info.input_dtype[0], node_info.output_dtype[0],
+                            node_info.input_dims, CreateExpr(0)}, res_ub_stride));
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0],
-                            node_info.input_dims, node_info.gm_stride},
-                            res_small_blk));
+                            node_info.input_dims, CreateExpr(0)}, res_small_blk));
   GE_ASSERT_SUCCESS(GetLoadCase(node_info, data_size, use_case));
   res_normal = res_continuous + res_stride;
-  GELOGD("continuous[%s], stride[%s], normal[%s]", res_continuous.Str().get(), res_stride.Str().get(),
-         res_normal.Str().get());
+  GELOGD("%s: continuous[%s], stride[%s], ub_stride[%s], normal[%s]", node_info.ToString().c_str(),
+         res_continuous.Str().get(), res_stride.Str().get(), res_ub_stride.Str().get(), res_normal.Str().get());
   if (use_case == kCaseOne) {
     perf.pipe_res[PipeType::AIV_MTE2] = res_normal;
   } else if (use_case == kCaseTwo) {
     perf.pipe_res[PipeType::AIV_MTE2] = res_small_blk;
+  } else if (use_case == kCaseThree) {
+    perf.pipe_res[PipeType::AIV_MTE2] = res_ub_stride;
   } else {
     Expr res = CreateExpr("load_node");
-    TenaryOp tenary_op = TenaryOp(CondType::K_LT, data_size, kLoadExprThres, res_small_blk, res_normal);
+    auto data_type_size = kBlkEleMap.find(node_info.input_dtype[0]);
+    GE_ASSERT_TRUE(data_type_size != kBlkEleMap.end());
+    Expr block_len = Mul(node_info.input_dims[node_info.input_dims.size() - 1UL], data_type_size->second);
+    Expr block_len_checker = LogicalAnd({Gt(node_info.ub_stride, CreateExpr(0)), Lt(block_len, kBlkSize)});
+    auto normal_case = std::make_shared<IfCase>(res_normal);
+    GE_ASSERT_NOTNULL(normal_case);
+    auto ub_stride_case = std::make_shared<IfCase>(res_ub_stride);
+    GE_ASSERT_NOTNULL(ub_stride_case);
+    auto small_blk_case = std::make_shared<IfCase>(res_small_blk);
+    GE_ASSERT_NOTNULL(small_blk_case);
+    auto res_case = std::make_shared<IfCase>(CondType::K_EQ, block_len_checker, CreateExpr(false),
+                                             std::move(small_blk_case), std::move(ub_stride_case));
+    GE_ASSERT_NOTNULL(res_case);
+    TenaryOp tenary_op = TenaryOp(CondType::K_LT, data_size, kLoadExprThres, std::move(res_case), std::move(normal_case));
     tenary_op.SetVariable(res);
     perf.tenary_ops[res] = tenary_op;
     perf.pipe_res[PipeType::AIV_MTE2] = res;

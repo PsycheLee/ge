@@ -230,6 +230,7 @@ class TilingCodeGenImpl {
   std::string arrange_code_;
 
  private:
+  ge::Status GenExpressionMacro();
   // 用于获取不同硬件信息的获取代码
   ge::Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);
 

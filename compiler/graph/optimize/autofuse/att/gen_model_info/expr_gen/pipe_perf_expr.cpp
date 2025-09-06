@@ -233,6 +233,7 @@ ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_s
   tensor_shape_info.data_type_size = tensor->data_type_size;
   tensor_shape_info.strides = tensor->stride;
   tensor_shape_info.gm_strides = tensor->gm_stride;
+  tensor_shape_info.origin_repeats = tensor->repeat;
   return ge::SUCCESS;
 }
 

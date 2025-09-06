@@ -43,6 +43,7 @@ const auto kSymFifteen = CreateExpr(15U);
 const auto kSymSixteen = CreateExpr(16U);
 const auto kSymPowerofSeven = CreateExpr(128U);
 const auto kSymPowerofEight = CreateExpr(256U);
+const auto kMte2UbStrideAlignSize = CreateExpr(512U);
 const uint64_t kNumZero = 0U;
 const uint64_t kNumOne = 1U;
 const uint64_t kNumTwo = 2U;
