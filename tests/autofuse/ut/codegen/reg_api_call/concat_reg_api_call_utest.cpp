@@ -14,7 +14,7 @@
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 #include "codegen_kernel.h"
-#include "api_call_factory.h"
+#include "utils/api_call_factory.h"
 #include "concat_reg_api_call.h"
 
 namespace codegen {

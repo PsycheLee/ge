@@ -1,8 +1,8 @@
 #include "gtest/gtest.h"
 #include "ascir_ops.h"
-#include "api_call_factory.h"
+#include "utils/api_call_factory.h"
 #include "codegen_kernel.h"
-#include "where_api_call.h"
+#include "elewise/where_api_call.h"
 
 using namespace ge::ops;
 using namespace codegen;

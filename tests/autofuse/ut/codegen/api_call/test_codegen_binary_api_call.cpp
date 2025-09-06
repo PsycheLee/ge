@@ -9,8 +9,8 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
-#include "api_call_factory.h"
-#include "binary_api_call.h"
+#include "utils/api_call_factory.h"
+#include "elewise/binary_api_call.h"
 
 using namespace std;
 using namespace ascir;

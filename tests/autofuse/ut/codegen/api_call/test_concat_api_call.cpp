@@ -18,8 +18,8 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
-#include "api_call_factory.h"
-#include "api_call/concat_api_call.h"
+#include "utils/api_call_factory.h"
+#include "concat/concat_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;

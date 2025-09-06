@@ -9,9 +9,9 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
-#include "api_call_factory.h"
-#include "leaky_relu_api_call.h"
-#include "cast_api_call.h"
+#include "utils/api_call_factory.h"
+#include "elewise/leaky_relu_api_call.h"
+#include "elewise/cast_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;

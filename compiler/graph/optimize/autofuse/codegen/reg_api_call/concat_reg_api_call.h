@@ -11,7 +11,7 @@
 #define ASCGEN_DEV_CODEGEN_REG_API_CALL_CONCAT_REG_API_CALL_H_
 
 #include "codegen_kernel.h"
-#include "api_call/concat_api_call.h"
+#include "api_call/concat/concat_api_call.h"
 
 namespace codegen {
 class ConcatRegApiCall : public ConcatApiCall {

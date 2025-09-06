@@ -9,8 +9,8 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
-#include "api_call_factory.h"
-#include "unary_api_tmp_v2_call.h"
+#include "utils/api_call_factory.h"
+#include "elewise/unary_api_tmp_v2_call.h"
 
 using namespace ge;
 using namespace ge::ops;

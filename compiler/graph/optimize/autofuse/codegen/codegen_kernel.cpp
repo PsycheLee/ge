@@ -9,7 +9,7 @@
 #include "common/ge_common/debug/log.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
-#include "api_call/api_call_factory.h"
+#include "api_call/utils/api_call_factory.h"
 #include "ascir_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 

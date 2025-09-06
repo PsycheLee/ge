@@ -1,7 +1,7 @@
 #include "gtest/gtest.h"
 #include "ascir_ops.h"
 #include "codegen_kernel.h"
-#include "api_call_utils.h"
+#include "utils/api_call_utils.h"
 
 using namespace std;
 using namespace ge::ops;

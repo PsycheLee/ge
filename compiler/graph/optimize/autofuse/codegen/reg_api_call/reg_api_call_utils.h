@@ -2,7 +2,7 @@
 #define __AUTOFUSE_REG_API_CALL_UTILS_H__
 
 #include "../codegen_kernel.h"
-#include "../api_call/api_call_utils.h"
+#include "../api_call/utils/api_call_utils.h"
 
 namespace codegen {
 /*

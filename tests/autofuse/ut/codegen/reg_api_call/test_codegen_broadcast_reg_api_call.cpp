@@ -13,8 +13,8 @@
 #include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
-#include "api_call_factory.h"
-#include "broadcast_api_call.h"
+#include "utils/api_call_factory.h"
+#include "broadcast/broadcast_api_call.h"
 #include "reg_broadcast_api_call.h"
 
 using namespace std;

@@ -7,8 +7,8 @@
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 #include "codegen_kernel.h"
-#include "api_call_factory.h"
-#include "rsqrt_api_call.h"
+#include "utils/api_call_factory.h"
+#include "elewise/rsqrt_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;

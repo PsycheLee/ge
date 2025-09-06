@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "concat_reg_api_call.h"
-#include "api_call/api_call_factory.h"
+#include "api_call/utils/api_call_factory.h"
 
 namespace codegen {
 Status ConcatRegApiCall::ParseAttr(const ascir::NodeView &node) {

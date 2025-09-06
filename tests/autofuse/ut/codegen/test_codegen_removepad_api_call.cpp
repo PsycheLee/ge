@@ -1,7 +1,7 @@
 #include "gtest/gtest.h"
 #include "ascir_ops.h"
 #include "codegen_kernel.h"
-#include "remove_pad_api_call.h"
+#include "elewise/remove_pad_api_call.h"
 
 using namespace ge::ops;
 using namespace codegen;

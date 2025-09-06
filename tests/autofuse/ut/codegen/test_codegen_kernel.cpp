@@ -9,12 +9,12 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
-#include "api_call_factory.h"
-#include "compare_api_call.h"
-#include "unary_bitwidth_change_api_call.h"
-#include "unary_tmp_api_call.h"
-#include "neg_api_call.h"
-#include "unary_api_call.h"
+#include "utils/api_call_factory.h"
+#include "elewise/compare_api_call.h"
+#include "elewise/unary_bitwidth_change_api_call.h"
+#include "elewise/unary_tmp_api_call.h"
+#include "elewise/neg_api_call.h"
+#include "elewise/unary_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;

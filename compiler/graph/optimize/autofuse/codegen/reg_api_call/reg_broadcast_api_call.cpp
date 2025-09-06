@@ -10,9 +10,9 @@
 #include <sstream>
 #include "ascir_ops.h"
 #include "common/ge_common/debug/log.h"
-#include "api_call_utils.h"
-#include "api_call_factory.h"
-#include "../api_call/broadcast_api_call.h"
+#include "../api_call/utils/api_call_utils.h"
+#include "../api_call/utils/api_call_factory.h"
+#include "../api_call/broadcast/broadcast_api_call.h"
 
 namespace codegen {
 using namespace std;

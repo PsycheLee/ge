@@ -196,32 +196,32 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/reg_api_call/reg_load_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_broadcast_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_nddma_api_call.cpp
-    ${CODEGEN_DIR}/api_call/leaky_relu_api_call.cpp
-    ${CODEGEN_DIR}/api_call/axpy_api_call.cpp
-    ${CODEGEN_DIR}/api_call/clip_by_value_api_call.cpp
-    ${CODEGEN_DIR}/api_call/broadcast_api_call.cpp
-    ${CODEGEN_DIR}/api_call/gather_api_call.cpp
-    ${CODEGEN_DIR}/api_call/pow_api_call.cpp
-    ${CODEGEN_DIR}/api_call/pad_api_call.cpp
-    ${CODEGEN_DIR}/api_call/binary_api_call.cpp
-    ${CODEGEN_DIR}/api_call/transpose_api_call.cpp
-    ${CODEGEN_DIR}/api_call/binary_tmp_api_call.cpp
-    ${CODEGEN_DIR}/api_call/unary_api_tmp_v2_call.cpp
-    ${CODEGEN_DIR}/api_call/load_api_call.cpp
-    ${CODEGEN_DIR}/api_call/store_api_call.cpp
-    ${CODEGEN_DIR}/api_call/api_call_utils.cpp
-    ${CODEGEN_DIR}/api_call/concat_api_call.cpp
-    ${CODEGEN_DIR}/api_call/where_api_call.cpp
-    ${CODEGEN_DIR}/api_call/rsqrt_api_call.cpp
-    ${CODEGEN_DIR}/api_call/logical_not_api_call.cpp
-    ${CODEGEN_DIR}/api_call/reduce_api_call.cpp
-    ${CODEGEN_DIR}/api_call/cast_api_call.cpp
-    ${CODEGEN_DIR}/api_call/unary_bitwidth_change_api_call.cpp
-    ${CODEGEN_DIR}/api_call/compare_api_call.cpp
-    ${CODEGEN_DIR}/api_call/neg_api_call.cpp
-    ${CODEGEN_DIR}/api_call/remove_pad_api_call.cpp
-    ${CODEGEN_DIR}/api_call/unary_api_call.cpp
-    ${CODEGEN_DIR}/api_call/unary_tmp_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/leaky_relu_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/axpy_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/clip_by_value_api_call.cpp
+    ${CODEGEN_DIR}/api_call/broadcast/broadcast_api_call.cpp
+    ${CODEGEN_DIR}/api_call/gather/gather_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/pow_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/pad_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/binary_api_call.cpp
+    ${CODEGEN_DIR}/api_call/transpose/transpose_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/binary_tmp_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/unary_api_tmp_v2_call.cpp
+    ${CODEGEN_DIR}/api_call/datacopy/load_api_call.cpp
+    ${CODEGEN_DIR}/api_call/datacopy/store_api_call.cpp
+    ${CODEGEN_DIR}/api_call/utils/api_call_utils.cpp
+    ${CODEGEN_DIR}/api_call/concat/concat_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/where_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/rsqrt_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/logical_not_api_call.cpp
+    ${CODEGEN_DIR}/api_call/reduce/reduce_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/cast_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/unary_bitwidth_change_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/compare_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/neg_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/remove_pad_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/unary_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/unary_tmp_api_call.cpp
     ${CODEGEN_DIR}/vec_func_call/vec_func_call.cpp
     ${CODEGEN_DIR}/vec_func_call/vf_loop.cpp
     ${CODEGEN_DIR}/micro_api_call/micro_api_call.cpp

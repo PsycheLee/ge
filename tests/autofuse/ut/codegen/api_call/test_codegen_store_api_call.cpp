@@ -14,8 +14,8 @@
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 #include "codegen_kernel.h"
-#include "api_call_factory.h"
-#include "store_api_call.h"
+#include "utils/api_call_factory.h"
+#include "datacopy/store_api_call.h"
 
 using namespace std;
 using namespace ascir;
