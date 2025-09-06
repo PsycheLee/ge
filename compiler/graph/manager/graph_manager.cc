@@ -145,6 +145,7 @@ const char *const kVectorCore = "VectorCore";
 const int32_t kDynamicDimsTypeIsGetNext = 0;
 const int32_t kDynamicDimsTypeIsData = 1;
 const int32_t kBase = 10;
+const int32_t kInvalidDeviceId = -1;
 const char *const kGetNextName = "IteratorV2";
 const uint32_t kInitGraphCount = 1;
 const uint32_t kNotAdded = 0;
@@ -916,6 +917,9 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
   std::string op_compile_strategy;
   (void)AttrUtils::GetStr(compute_graph, ATTR_NAME_OP_COMPILE_STRATEGY, op_compile_strategy);
   GELOGD("OptimizeSubGraphWithMultiThreads Process op_compile_strategy:%s", op_compile_strategy.c_str());
+  int32_t device_id = kInvalidDeviceId;
+  // 离线场景不会SetDevice，所以离线场景GetDevice会报错，可以通过device id是否是-1判断是在线or离线。在线场景需要给子线程SetDevice
+  (void)rtGetDevice(&device_id);
   for (const auto &subgraph : root_subgraph_list) {
     GE_CHECK_NOTNULL(subgraph);
     if (!op_compile_strategy.empty()) {
@@ -925,7 +929,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
                                             compute_graph->GetGraphID(), subgraph,
                                             compute_graph->GetName(), session_id,
                                             error_message::GetErrMgrContext(),
-                                            GetThreadLocalContext());
+                                            GetThreadLocalContext(), device_id);
     if (!f.valid()) {
       GELOGE(FAILED, "[Call][Commit] failed, Future is invalid, session_id:%lu", session_id);
       return FAILED;
@@ -943,7 +947,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
                                               compute_graph->GetGraphID(), subgraph,
                                               compute_graph->GetName(), session_id,
                                               error_message::GetErrMgrContext(),
-                                              GetThreadLocalContext());
+                                              GetThreadLocalContext(), device_id);
       if (!f.valid()) {
         GELOGE(FAILED, "[Call][Commit] failed, Future is invalid, session_id:%lu", session_id);
         return FAILED;
@@ -3341,10 +3345,9 @@ void GraphManager::ChangeConstTypeWhenTraining(const ComputeGraphPtr &compute_gr
 
 Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager, GraphId root_graph_id,
                                                      const SubGraphInfoPtr &sub_graph_info_ptr,
-                                                     const std::string &root_graph_name,
-                                                     uint64_t session_id,
+                                                     const std::string &root_graph_name, uint64_t session_id,
                                                      const struct error_message::ErrorManagerContext &error_context,
-                                                     const GEThreadLocalContext &ge_context) {
+                                                     const GEThreadLocalContext &ge_context, int32_t device_id) {
   GE_CHECK_NOTNULL(graph_manager, ", Param of graph_manager is null");
   GE_CHECK_NOTNULL(sub_graph_info_ptr, ", Param of sub_graph_info is null");
   error_message::SetErrMgrContext(error_context);
@@ -3352,6 +3355,14 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
   GetThreadLocalContext() = ge_context;
 
   {
+    if (device_id != kInvalidDeviceId) {
+      GE_CHK_RT_RET(rtSetDevice(device_id));
+    }
+    GE_MAKE_GUARD(reset_device, [device_id]() {
+      if (device_id != kInvalidDeviceId) {
+        GE_CHK_RT(rtDeviceReset(device_id));
+      }
+    });
     graph_manager->UpdateLocalOmgContext(root_graph_id);
     ComputeGraphPtr compute_graph_tmp = sub_graph_info_ptr->GetSubGraph();
     GE_CHECK_NOTNULL(compute_graph_tmp);
