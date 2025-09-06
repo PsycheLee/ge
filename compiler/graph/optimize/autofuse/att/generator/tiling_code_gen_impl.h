@@ -201,7 +201,7 @@ class TilingCodeGenImpl {
   // 生成基于基本tiling参数计算其他参数的逻辑，如外轴大小等
   virtual ge::Status GenExtraTilingData(const ModelInfo &model_info);
   // 生成tiling评估打印
-  virtual ge::Status GenExtraSummaryInfo(const ArgsManager &args_manager);
+  virtual ge::Status GenExtraSummaryInfo(const ArgsManager &args_manager, std::string &case_info_str);
   // 生成不同pipe的obj
   virtual ge::Status GenPipeTypeObj(const ModelInfo &model_info);
   //该函数用于生成memory tiling的相关参数

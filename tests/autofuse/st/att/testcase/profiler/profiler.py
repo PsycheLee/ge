@@ -29,7 +29,7 @@ cycle_ref = {
 
 def GetCase(info):
     res = dict()
-    pattern_getcase = r"\[INFO\][^\n]*\[([^\n\[\]]*?)\]\[PROF\]Start GetTiling\.(.*?)(\[INFO\][^\n]*\[([^\n\[\]]*?)\]\[PROF\]End GetTiling\.|\[ERROR\])"
+    pattern_getcase = r"\[INFO\][^\n]*\[([^\n\[\]]*?)\]Start GetTiling\.(.*?)(\[INFO\][^\n]*\[([^\n\[\]]*?)\]End GetTiling\.|\[ERROR\])"
     matches = re.findall(pattern_getcase, info, re.DOTALL)
     for match in matches:
         op_name = match[0]
@@ -40,7 +40,7 @@ def GetCase(info):
 
 def GetSchedGroup(op_name, infos):
     res = dict()
-    pattern_getgraph = r"\[INFO\][^\n]*\[{}\]\[PROF\]Start tiling for sched group (.*?)\.(.*?)\[INFO\][^\n]*\[{}\]\[PROF\]End tiling for sched group\.".format(op_name, op_name)
+    pattern_getgraph = r"\[INFO\][^\n]*\[{}\]Start tiling for sched group (.*?)\.(.*?)\[INFO\][^\n]*\[{}\]End tiling for sched group\.".format(op_name, op_name)
     matches = re.findall(pattern_getgraph, infos, re.DOTALL)
     if len(matches) > 0:
         for match in matches:
@@ -65,7 +65,7 @@ def IsSchedResult(sched_group, sched_result):
 
 def GetGraph(op_name, infos):
     res = dict()
-    pattern_getgraph = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Calculating the tiling data for tilingCaseId (\d*?)\.(.*?)\[DEBUG\][^\n]*\[{}\]\[PROF\]Finish calculating the tiling data for tilingCaseId (\d*?)\.".format(op_name, op_name)
+    pattern_getgraph = r"\[DEBUG\][^\n]*\[{}\]Calculating the tiling data for tilingCaseId (\d*?)\.(.*?)\[DEBUG\][^\n]*\[{}\]Finish calculating the tiling data for tilingCaseId (\d*?)\.".format(op_name, op_name)
     matches = re.findall(pattern_getgraph, infos, re.DOTALL)
     res_getgraph = r"\[INFO\][^\n]*\[{}\]\[PROF\]Among the templates, tiling case (\d*?) of (.*?) is the best choice\.".format(op_name)
     result = re.findall(res_getgraph, infos, re.DOTALL)
@@ -120,7 +120,7 @@ def ObtainErrorLog(op_name, info):
 
 def GetHardwareInfo(op_name, info):
     params = dict()
-    pattern_getstatus = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Set hardware params. (.*?)\n".format(op_name)
+    pattern_getstatus = r"\[DEBUG\][^\n]*\[{}\]Set hardware params. (.*?)\n".format(op_name)
     pattern_getparams = r"(.*?) = (\d*?)\."
     matches = re.findall(pattern_getstatus, info)
     if len(matches) > 0:
@@ -136,10 +136,10 @@ def SolutionAnalysis(op_name, tiling_key, tiling_info, tiling_res, df):
     real_cost = dict()
     occupy = dict()
     cycle_map = dict()
-    pattern_getsolution = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Filling tilingdata for case{}\.\n(.*?)\[DEBUG\][^\n]*\[{}\]\[PROF\]Objective value for case{} is (\d*?\.*?\d*?)\.\n".format(op_name, tiling_key, op_name, tiling_key)
-    pattern_getstatus = r"\[DEBUG\][^\n]*\[{}\]\[PROF\](.*?) = (\d*?\.*?\d*?)\n".format(op_name)
-    pattern_split = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Simulate the cost\.\n".format(op_name)
-    pattern_expr = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]The expression of (.*?) is (.*?)\n".format(op_name)
+    pattern_getsolution = r"\[DEBUG\][^\n]*\[{}\]Filling tilingdata for case{}\.\n(.*?)\[DEBUG\][^\n]*\[{}\]Objective value for case{} is (\d*?\.*?\d*?)\.\n".format(op_name, tiling_key, op_name, tiling_key)
+    pattern_getstatus = r"\[DEBUG\][^\n]*\[{}\](.*?) = (\d*?\.*?\d*?)\n".format(op_name)
+    pattern_split = r"\[DEBUG\][^\n]*\[{}\]Simulate the cost\.\n".format(op_name)
+    pattern_expr = r"\[DEBUG\][^\n]*\[{}\]The expression of (.*?) is (.*?)\n".format(op_name)
     matches = re.findall(pattern_getsolution, tiling_info, re.DOTALL)[0]
     split_strs = re.split(pattern_split, matches[0], re.DOTALL)
     status = re.findall(pattern_getstatus, split_strs[0])
@@ -157,7 +157,7 @@ def SolutionAnalysis(op_name, tiling_key, tiling_info, tiling_res, df):
     exprs = re.findall(pattern_expr, split_strs[1])
     for item in exprs:
         sim_expr[item[0]] = item[1]
-    pattern_res = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]The output of the solver for tilingCaseId case{} is:\n(.*?)\[DEBUG\][^\n]*\[{}\]\[PROF\]The solver executed successfully\.".format(op_name, tiling_key, op_name)
+    pattern_res = r"\[DEBUG\][^\n]*\[{}\]The output of the solver for tilingCaseId case{} is:\n(.*?)\[DEBUG\][^\n]*\[{}\]The solver executed successfully\.".format(op_name, tiling_key, op_name)
     res_info = re.findall(pattern_res, tiling_info, re.DOTALL)[0]
     val_res = re.findall(pattern_getstatus, res_info)
     for item in val_res:

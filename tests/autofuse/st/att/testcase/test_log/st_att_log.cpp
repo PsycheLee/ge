@@ -74,7 +74,7 @@ TEST_F(TestAttLog, test_att_logd)
   EXPECT_EQ(ret, 0);
 
   EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]Start initializing the input."));
-  EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]\\[PROF\\]The solver executed successfully."));
+  EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest6\\]The solver executed successfully."));
 }
 
 TEST_F(TestAttLog, test_att_logi)

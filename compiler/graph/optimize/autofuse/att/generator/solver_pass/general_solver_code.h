@@ -1749,7 +1749,7 @@ inline std::string GenRun(bool open_dt=false) {
   general_solver += "    while (iter <= solver_config_.iterations)\n";
   general_solver += "    {\n";
   general_solver += "        Initialize(iter);\n";
-  general_solver += "        OP_LOGD(OP_NAME, \"[PROF]iter : %lu\", iter);\n";
+  general_solver += "        OP_LOGD(OP_NAME, \"iter : %lu\", iter);\n";
   general_solver += "        static_cast<SpecificCase*>(this)->DisplayVarVal(var_info_->cur_vars);\n";
   general_solver += "        if (!is_feasible_)\n";
   general_solver += "        {\n";
