@@ -150,7 +150,7 @@ class LLMDataDist(object):
         self._check_is_cache_mgr_mode('link')
         check_isinstance("comm_name", comm_name, str, allow_none=False)
         raise_if_true(len(comm_name) == 0, "comm_name can not be empty")
-        raise_if_false(len(comm_name) < _MAX_CLUSTER_NAME, "cluster_name length should be smaller than 128.")
+        raise_if_false(len(comm_name) < _MAX_CLUSTER_NAME, "comm_name length should be smaller than 128.")
         check_isinstance("cluster_rank_info", cluster_rank_info, dict)
         check_dict("cluster_rank_info", cluster_rank_info, int, int)
         raise_if_false(len(cluster_rank_info) <= _MAX_NODE_NUM, "cluster_rank_info size can not be greater than 4.")
