@@ -28,7 +28,7 @@ class Pattern {
    * 获取pattern中的pattern graph
    * @return
    */
-  const Graph &GetPatternGraph() const;
+  const Graph &GetGraph() const;
 
   ~Pattern();
 

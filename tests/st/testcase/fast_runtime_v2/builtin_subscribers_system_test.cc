@@ -694,6 +694,38 @@ TEST_F(BuiltinSubscribersST, DataDump_Ok)  {
   rtStreamDestroy(stream);
 }
 
+TEST_F(BuiltinSubscribersST, DataDumpWithOpRange_Ok)  {
+  ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
+  auto model_executor = BuildExecutor();
+  RtSession session;
+  session.SetSessionId(9);
+  ModelExecuteArg exec_args;
+  gert::OuterWeightMem weight = {nullptr, 0};
+  ModelLoadArg load_arg(&session, weight);
+  EXPECT_EQ(model_executor->Load(exec_args, load_arg), ge::GRAPH_SUCCESS);
+  auto mem_block_1 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
+  auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
+  auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
+  auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
+
+  GertRuntimeStub stub;
+  stub.GetRtsRuntimeStub().Clear();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
+  ge::diagnoseSwitch::EnableDataDump();
+  ge::DumpProperties dump_properties;
+  std::vector<std::pair<std::string, std::string>> op_ranges = {{"add1", "add1"}};
+  dump_properties.SetOpDumpRange("g1", op_ranges);
+  dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance().AddDumpProperties(session.GetSessionId(), dump_properties);
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+                                    ge::GRAPH_SUCCESS);
+}
+
 TEST_F(BuiltinSubscribersST, DataDumpByOriginalName_Ok) {
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(1UL);
   auto executor = BuildExecutorFromSingleNodeForDump();

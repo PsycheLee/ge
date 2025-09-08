@@ -625,25 +625,6 @@ TEST_F(ExecutorUnitTest, test_ExecuteSync_with_rtStreamSynchronize_timeout_run_f
   unsetenv(kTimeoutEnvPath);
 }
 
-TEST_F(ExecutorUnitTest, TestHostCacheCapacityEnv_nook) {
-  const char_t *const kEnableHostCache = "HOST_CACHE_CAPACITY";
-  char_t record_path[MMPA_MAX_PATH] = "aa";
-  mmSetEnv(kEnableHostCache, &record_path[0U], MMPA_MAX_PATH);
-
-  GertRuntimeStub stub;
-  stub.GetKernelStub().AllKernelRegisteredAndSuccess();
-
-  auto model_executor = BuildExecutorFromSingleNode().executor;
-  ASSERT_NE(model_executor, nullptr);
-  
-
-  char_t record_path1[MMPA_MAX_PATH] = "0";
-  mmSetEnv(kEnableHostCache, &record_path1[0U], MMPA_MAX_PATH);
-  auto model_executor2 = BuildExecutorFromSingleNode().executor;
-  ASSERT_NE(model_executor2, nullptr);
-  unsetenv(kEnableHostCache);
-}
-
 TEST_F(ExecutorUnitTest, ExecutorArg_IndexCorrect) {
   ASSERT_EQ(static_cast<int32_t>(ExecuteArgIndex::kNum), 4);
   ASSERT_EQ(static_cast<int32_t>(ExecuteArgIndex::kNotifies), -4);

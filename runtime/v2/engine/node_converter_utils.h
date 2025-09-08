@@ -81,7 +81,6 @@ std::vector<bg::ValueHolderPtr> GetOrCreateInputFeeds(LoweringGlobalData *global
     const ge::ComputeGraphPtr &graph);
 bool IsDataDumpOpen();
 bool IsExceptionDumpOpen();
-bool EnableHostCache();
 bool GetDfxOptFlagByType(const ge::NodePtr node, OpDfxOpt opt_type);
 } // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_NODE_CONVERTER_NODE_CONVERTER_UTILS_H_

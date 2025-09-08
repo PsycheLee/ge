@@ -413,6 +413,7 @@ target_link_libraries(npu_executor_main PRIVATE
         ge_common_base
         graph
         graph_base
+        metadef
         ge_executor_shared
         davinci_executor
         hybrid_executor
@@ -508,6 +509,7 @@ target_link_libraries(host_cpu_executor_main PRIVATE
         ge_common_base
         graph
         graph_base
+        metadef
         gert
         ge_executor_shared
         davinci_executor

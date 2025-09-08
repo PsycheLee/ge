@@ -319,9 +319,7 @@ TEST_F(MixL2LoweringST, lowering_output_shapes_empty_mix_l2_2_kernel_success) {
   std::vector<std::pair<int64_t, int64_t>> in_shape_range = {{0, -1}, {0, -1}, {0, 3}, {0, 4}};
   //out_desc->SetShapeRange(in_shape_range);
   out_desc->SetDataType(DT_FLOAT);
-  setenv("HOST_CACHE_CAPACITY", "19", 1);
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   TestMixL2SingleLowering(root_model, global_data, true);
-  unsetenv("HOST_CACHE_CAPACITY");
 }
 }  // namespace gert

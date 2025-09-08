@@ -646,6 +646,24 @@ Status DumpProperties::SetDumpDebugOptions() {
   return SUCCESS;
 }
 
+void DumpProperties::SetOpDumpRange(const std::string &model,
+                                    const std::vector<std::pair<std::string, std::string>> &op_ranges) {
+  if (op_ranges.empty() || model.empty()) {
+    return;
+  }
+
+  model_dump_op_ranges_map_[model].clear();
+  model_dump_op_ranges_map_[model].assign(op_ranges.begin(), op_ranges.end());
+  for (const auto &model_range : model_dump_op_ranges_map_) {
+    const std::string &model_name = model_range.first;
+    const auto &ranges = model_range.second;
+    for (const auto &range : ranges) {
+      GELOGI("Model name[%s] opname range begin[%s] range end[%s].",
+        model_name.c_str(), range.first.c_str(), range.second.c_str());
+    }
+  }
+}
+
 /*
   * |           | kRangeStart | kRangeEnd | kOutofRange
   * |-----------|------------ |-----------|-------------|
@@ -677,24 +695,6 @@ DumpProcState DumpProperties::DumpProcFsmTransition(DumpProcState current, DumpP
   return kTable[st][ev];
 }
 
-void DumpProperties::SetOpDumpRange(const std::string &model,
-                                    const std::vector<std::pair<std::string, std::string>> &op_ranges) {
-  if (op_ranges.empty() || model.empty()) {
-    return;
-  }
-
-  model_dump_op_ranges_map_[model].clear();
-  model_dump_op_ranges_map_[model].assign(op_ranges.begin(), op_ranges.end());
-  for (const auto &model_range : model_dump_op_ranges_map_) {
-    const std::string &model_name = model_range.first;
-    const auto &ranges = model_range.second;
-    for (const auto &range : ranges) {
-      GELOGI("Model name[%s] op range begin[%s] op range end[%s].",
-        model_name.c_str(), range.first.c_str(), range.second.c_str());
-    }
-  }
-}
-
 std::string DumpProperties::GetDumpOpRangeModelName(const std::string &model, const std::string &om_name) const {
   std::string model_name;
   const auto model_iter = model_dump_op_ranges_map_.find(model);
@@ -710,12 +710,12 @@ std::string DumpProperties::GetDumpOpRangeModelName(const std::string &model, co
 size_t DumpProperties::GetDumpOpRangeSize(const std::string &model, const std::string &om_name) const {
   std::string model_name = GetDumpOpRangeModelName(model, om_name);
   if (model_name.empty()) {
-    GELOGD("Model[%s] om name[%s] no config op range.", model.c_str(), om_name.c_str());
+    GELOGD("Model[%s] om name[%s] no config opname range.", model.c_str(), om_name.c_str());
     return 0U;
   }
 
   const auto range_iter = model_dump_op_ranges_map_.find(model_name);
-  GELOGD("Model name[%s] model[%s] om name[%s] op range size[%zu].",
+  GELOGD("Model name[%s] model[%s] om name[%s] opname range size[%zu].",
     model_name.c_str(), model.c_str(), om_name.c_str(), range_iter->second.size());
   return range_iter->second.size();
 }
@@ -744,7 +744,7 @@ Status DumpProperties::SetDumpFsmState(const std::string &model,
 
   const auto range_iter = model_dump_op_ranges_map_.find(model_name);
   if (range_iter->second.size() != dump_fsm_state.size()) {
-    GELOGE(FAILED, "Model name[%s], op range size[%u], dump fsm state size[%u] is not equal.",
+    GELOGE(FAILED, "Model name[%s], opname range size[%u], dump fsm state size[%u] is not equal.",
     model_name.c_str(), range_iter->second.size(), dump_fsm_state.size());
     return FAILED;
   }
@@ -758,20 +758,20 @@ Status DumpProperties::SetDumpFsmState(const std::string &model,
     DumpProcState next_state = DumpProcFsmTransition(cur_state, event);
     if (next_state == DumpProcState::kStart || next_state == DumpProcState::kStop) {
       GELOGD("Model name[%s] model[%s] om name[%s] op[%s] cur state[%d] event[%d] next state[%d] "
-        "range id[%zu] need dump[%d].", model_name.c_str(), model.c_str(), om_name.c_str(), op_name.c_str(),
+        "opname range id[%zu] need dump[%d].", model_name.c_str(), model.c_str(), om_name.c_str(), op_name.c_str(),
         static_cast<int32_t>(cur_state), static_cast<int32_t>(event),
         static_cast<int32_t>(next_state), index, is_update_dump_op_range);
       if (is_update_dump_op_range) {
         dump_op_in_range.insert(op_name);
       }
     } else if (next_state == DumpProcState::kError) {
-      GELOGW("Model name[%s] op range[%s, %s] range id[%zu] is invalid.",
+      GELOGW("Model name[%s] opname range[%s, %s] range id[%zu] is invalid.",
         model_name.c_str(), range_iter->second[index].first.c_str(),
         range_iter->second[index].second.c_str(), index);
     } else {
       GELOGD(
         "Model name[%s] model[%s] om name[%s] op[%s] cur state[%d] event[%d] "
-        "next state[%d] range id[%zu] no need dump.",
+        "next state[%d] opname range id[%zu] no need dump.",
         model_name.c_str(), model.c_str(), om_name.c_str(), op_name.c_str(),
         static_cast<int32_t>(cur_state), static_cast<int32_t>(event), static_cast<int32_t>(next_state), index);
     }
@@ -780,7 +780,7 @@ Status DumpProperties::SetDumpFsmState(const std::string &model,
       (range_iter->second[index].first == range_iter->second[index].second)) {
       next_state = DumpProcState::kStop;
       GELOGD(
-        "Model name[%s] model[%s] om name[%s] op[%s] next state[%d] range id[%zu] range begin[%s] "
+        "Model name[%s] model[%s] om name[%s] op[%s] next state[%d] opname range id[%zu] range begin[%s] "
         "is same with range end[%s].", model_name.c_str(), model.c_str(), om_name.c_str(), op_name.c_str(),
         static_cast<int32_t>(next_state), index, range_iter->second[index].first.c_str(),
         range_iter->second[index].second.c_str());

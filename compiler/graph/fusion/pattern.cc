@@ -6,7 +6,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-#include "external/ge/fusion/pattern.h"
+#include "framework/fusion/pattern.h"
 #include "base/common/plugin/ge_util.h"
 namespace ge {
 namespace fusion {
@@ -28,7 +28,7 @@ Pattern::Pattern(Graph &&pattern_graph) {
 
 Pattern::~Pattern() = default;
 
-const Graph &Pattern::GetPatternGraph() const {
+const Graph &Pattern::GetGraph() const {
   if (impl_ == nullptr) {
     static Graph invalid_graph("invalid_graph");
     return invalid_graph;

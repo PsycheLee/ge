@@ -12,7 +12,8 @@
 #include <memory>
 
 #include "eager_style_graph_builder/esb_funcs_cpp.h"
-#include "external/ge/fusion/pattern.h"
+#include "framework/fusion/pattern.h"
+
 #include "graph/utils/graph_utils_ex.h"
 
 namespace ge {
@@ -34,7 +35,7 @@ TEST_F(UtestPatternGraph, CreatePattern) {
   auto graph = graph_builder.Build();
 
   auto pattern = std::make_shared<Pattern>(std::move(*graph));
-  auto pattern_graph = pattern->GetPatternGraph();
+  auto pattern_graph = pattern->GetGraph();
   auto pattern_compute_graph = GraphUtilsEx::GetComputeGraph(pattern_graph);
   EXPECT_EQ(pattern_compute_graph->GetDirectNodesSize(), 4);
 }

@@ -491,14 +491,7 @@ ge::Status AllocMixL2AllMem(const ge::NodePtr &node, const LowerInput &lower_inp
   }
 
   GELOGD("Allocate mix l2 total size: %zu.", all_mem_para.total_size);
-  if (!EnableHostCache()) {
-    all_mem_para.host_addr_base = bg::AllocMemOnInit(kOnHost, all_mem_para.total_size, *lower_input.global_data);
-  } else {
-    GELOGD("Allocated L2 memory on the main graph.");
-    auto args_size = bg::ValueHolder::CreateConst(&all_mem_para.total_size, sizeof(all_mem_para.total_size));
-    all_mem_para.host_addr_base = bg::AllocMem(kOnHost, {args_size}, *lower_input.global_data,
-                                               node->GetOpDesc()->GetStreamId());
-  }
+  all_mem_para.host_addr_base = bg::AllocMemOnInit(kOnHost, all_mem_para.total_size, *lower_input.global_data);
   FE_ASSERT_NOTNULL(all_mem_para.host_addr_base);
   all_mem_para.dev_addr_base = bg::AllocMemOnInit(kOnDeviceHbm, all_mem_para.total_size, *lower_input.global_data);
   FE_ASSERT_NOTNULL(all_mem_para.dev_addr_base);
@@ -708,10 +701,7 @@ LowerResult LoweringFFTSPlusMixL2(const ge::NodePtr &node, const LowerInput &low
   if (if_outputs.size() != proc_args.output_shapes.size() || if_outputs.empty()) {
     return {HyperStatus::ErrorStatus(static_cast<const char*>("Lowering with flag failed")), {}, {}, {}};
   }
-  if (EnableHostCache()) {
-    bg::ValueHolder::AddDependency(proc_args.launch_arg[static_cast<size_t>(AllocFFTSArgOutputs::kTilingDataBase)],
-                                   if_outputs[0]);
-  }
+
   return {HyperStatus::Success(), {if_outputs[0]}, proc_args.output_shapes, if_outputs};
 }
 REGISTER_NODE_CONVERTER_PLACEMENT(ge::kFFTSMixL2LowerFunc.c_str(), kOnDeviceHbm, LoweringFFTSPlusMixL2);

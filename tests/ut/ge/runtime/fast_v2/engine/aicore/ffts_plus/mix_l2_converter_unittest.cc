@@ -693,46 +693,6 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_dynamic_new_kernel_success) {
   (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kInputInsertOptPosList, insert_pos_vec);
   TestMixL2Lowering(root_graph, global_data, true);
 }
-TEST_F(MixL2LoweringUT, lowering_mix_l2_dynamic_new_kernel_with_host_cache_success) {
-  ComputeGraphPtr root_graph;
-  ge::NodePtr node = nullptr;
-  BuildMixL2NewDynNodeGraph(root_graph, node);
-  // Build FftsTaskDef.
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
-  auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
-
-  auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
-  ctx_def_0.set_context_id(0);
-  ctx_def_0.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
-
-  uint32_t data_type = 0;
-  domi::AdditionalDataDef *additional_data_def = ffts_plus_task_def.add_additional_data();
-  additional_data_def->set_data_type(data_type);
-  additional_data_def->add_context_id(0);
-
-  domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def.mutable_ffts_plus_sqe();
-  ffts_plus_sqe->set_ready_context_num(1);
-  ffts_plus_sqe->set_total_context_num(1);
-
-  LoweringGlobalData global_data;
-  global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
-  IMPL_OP(IFA_T);
-  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);
-  std::vector<std::vector<int64_t>> dyn_in_vv = {{2,3}, {4,5,6}};
-  (void)ge::AttrUtils::SetListListInt(node->GetOpDesc(), kDynamicInputsIndexes, dyn_in_vv);
-  std::vector<std::vector<int64_t>> dyn_out_vv = {{1}};
-  (void)ge::AttrUtils::SetListListInt(node->GetOpDesc(), kDynamicOutputsIndexes, dyn_out_vv);
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalInputMode, kGenPlaceHolder);
-  (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllInputSize, 10);
-  NodeUtils::AppendInputAnchor(node, 3);
-  setenv("HOST_CACHE_CAPACITY", "19", 1);
-  TestMixL2Lowering(root_graph, global_data, true);
-  unsetenv("HOST_CACHE_CAPACITY");
-}
 
 TEST_F(MixL2LoweringUT, lowering_mix_l2_mix_ratio_kernel_success) {
   ComputeGraphPtr root_graph;

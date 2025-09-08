@@ -1146,7 +1146,7 @@ ge::Status ExecutorDumper::SetDumpFsmState(const Node *node, const char *const n
   bool is_update_dump_op_range = true;
   if (IsLaunchFFTSPlusTaskNode(node_type)) {
     is_update_dump_op_range = false;
-    GELOGW("op[%s] node type[%s] no support dump with op range", compute_node_info->GetNodeName(), node_type);
+    GELOGW("op[%s] node type[%s] no support dump with opname range", compute_node_info->GetNodeName(), node_type);
   }
   GE_ASSERT_SUCCESS(dump_properties.SetDumpFsmState(extend_info_->model_name, extend_info_->model_data.om_name,
     compute_node_info->GetNodeName(), dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range));
