@@ -24,6 +24,7 @@
 #include "ops_store/ops_kernel_manager.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
+#include "external/base/err_msg.h"
 
 namespace fe {
 namespace {
@@ -161,11 +162,11 @@ int GetDataTypeBits(const ge::DataType data_type) {
   return data_type_size * ge::kBitNumOfOneByte;
 }
 
-void SaveErrorMessage(const std::string &graph_name, const std::map<std::string, std::string> &args_map) {
+void SaveErrorMessage(const std::string &error_code, const std::string &key, const std::string &value) {
   std::lock_guard<std::mutex> lock_guard(g_report_error_msg_mutex);
-  int result = ErrorManager::GetInstance().ReportMstuneCompileFailedMsg(graph_name, args_map);
-
-  FE_LOGE_IF(result != 0, "Faild to call ErrorManager::GetInstance().SaveErrMessage.");
+  std::vector<const char*> keys = {key.c_str()};
+  std::vector<const char*> values = {value.c_str()};
+  REPORT_PREDEFINED_ERRMSG_3PARAMS(error_code.c_str(), keys, values);
 }
 
 bool IsHeavyFormatMatmul(const ge::NodePtr &node) {
