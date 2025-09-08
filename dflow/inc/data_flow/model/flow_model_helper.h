@@ -30,11 +30,9 @@ class GE_FUNC_VISIBILITY FlowModelHelper {
   static Status MergeFlowModels(const std::vector<ge::FlowModelPtr> &flow_models, ge::FlowModelPtr &root_flow_model);
 
   static PneModelPtr ToPneModel(const GeRootModelPtr &root_model, const std::string &model_type = "");
+  static Status EnsureWithModelRelation(const FlowModelPtr &flow_model);
  private:
   static Status LoadGeRootModelToFlowModel(const ModelData &model, FlowModelPtr &flow_model);
-  static Status UpdateSessionGraphId(const ComputeGraphPtr &graph,
-                                     const std::string &session_graph_id,
-                                     bool &refreshed);
   static Status TransModelDataToFlowModel(const ge::ModelData &model_data, ge::FlowModelPtr &flow_model);
 };
 

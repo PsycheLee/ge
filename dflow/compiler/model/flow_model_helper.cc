@@ -255,4 +255,20 @@ PneModelPtr FlowModelHelper::ToPneModel(const GeRootModelPtr &root_model, const 
   graph_model->SetModelType(model_type);
   return graph_model;
 }
+
+Status FlowModelHelper::EnsureWithModelRelation(const FlowModelPtr &flow_model) {
+  if (flow_model->GetModelRelation() != nullptr) {
+    GELOGD("Model[%s] has model relation.", flow_model->GetModelName().c_str());
+    return SUCCESS;
+  }
+  auto graph = flow_model->GetRootGraph();
+  GE_CHECK_NOTNULL(graph);
+  auto model_relation = MakeUnique<ModelRelation>();
+  GE_CHECK_NOTNULL(model_relation);
+  GE_CHK_STATUS_RET(ModelRelationBuilder().BuildForSingleModel(*graph, *model_relation),
+                    "Failed to build ModelRelation from root graph: %s.", graph->GetName().c_str());
+  flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));
+  GELOGD("Make model relation for graph[%s] success.", graph->GetName().c_str());
+  return SUCCESS;
+}
 }  // namespace ge

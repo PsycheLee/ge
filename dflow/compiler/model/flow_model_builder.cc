@@ -26,6 +26,7 @@
 #include "dflow/compiler/model/pne_model_builder.h"
 #include "dflow/compiler/npu/npu_process_node_engine.h"
 #include "dflow/compiler/npu/npu_process_node_engine_impl.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "graph/common_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -389,10 +390,21 @@ Status FlowModelBuilder::BuildFlowSubgraph(ComputeGraphPtr &graph, const std::ve
   GELOGD("Begin to build flow subgraph[%s].", graph->GetName().c_str());
   // use subgraph options
   GetThreadLocalContext().SetGraphOption(options);
-  // Normalize graph
-  GE_CHK_STATUS_RET(GraphPrepare().NormalizeGraph(graph, options, input_tensors), "[Normalize] failed, graph_name = %s",
-                    graph->GetName().c_str());
+  return BuildGraph(graph, input_tensors, options, true, flow_model);
+}
 
+Status FlowModelBuilder::BuildGraph(ComputeGraphPtr &graph, const vector<GeTensor> &input_tensors,
+                                    const map<std::string, std::string> &options, bool is_engine_partitioned,
+                                    const FlowModelPtr &flow_model) {
+  if (is_engine_partitioned) {
+    // dflow subgraph use temp graph prepare to Normalize graph
+    GE_CHK_STATUS_RET(GraphPrepare().NormalizeGraph(graph, options, input_tensors),
+                      "[Normalize] failed, graph_name = %s", graph->GetName().c_str());
+  } else {
+    // Normalize graph
+    GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(graph, options, input_tensors),
+                      "[Normalize] failed, graph_name = %s", graph->GetName().c_str());
+  }
   // Infer shape
   GE_CHK_STATUS_RET(InferShapeUtils::InferShapeBeforePartition(graph),
                     "Failed to InferShapeBeforePartition, graph[%s].", graph->GetName().c_str());
@@ -403,17 +415,10 @@ Status FlowModelBuilder::BuildFlowSubgraph(ComputeGraphPtr &graph, const std::ve
                     graph->GetName().c_str());
   if (!partitioned) {
     GELOGD("Graph[%s] was NOT partitioned according to engines.", graph->GetName().c_str());
-    GE_CHK_STATUS_RET(DoBuildGraph(graph, options, input_tensors, true, flow_model),
+    GE_CHK_STATUS_RET(DoBuildGraph(graph, options, input_tensors, is_engine_partitioned, flow_model),
                       "Failed to build graph, graph[%s].", graph->GetName().c_str());
-    if (flow_model->GetModelRelation() != nullptr) {
-      GELOGD("Graph[%s] was build success with relation.", graph->GetName().c_str());
-      return SUCCESS;
-    }
-    auto model_relation = MakeUnique<ModelRelation>();
-    GE_CHECK_NOTNULL(model_relation);
-    GE_CHK_STATUS_RET(ModelRelationBuilder().BuildForSingleModel(*graph, *model_relation),
-                      "Failed to build ModelRelation from root graph: %s.", graph->GetName().c_str());
-    flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));
+    GE_CHK_STATUS_RET(FlowModelHelper::EnsureWithModelRelation(flow_model),
+                      "Graph[%s] ensure with model relation failed.", graph->GetName().c_str());
     GELOGD("Graph[%s] was build success.", graph->GetName().c_str());
     return SUCCESS;
   }
@@ -421,7 +426,7 @@ Status FlowModelBuilder::BuildFlowSubgraph(ComputeGraphPtr &graph, const std::ve
   GELOGD("Graph[%s] was partitioned according to engines.", graph->GetName().c_str());
   // Build pne models
   GE_CHK_STATUS_RET(BuildWithPartitions(graph, options, flow_model), "Failed to BuildWithPartitions");
-  GELOGD("subgraph[%s] was build success.", graph->GetName().c_str());
+  GELOGD("graph[%s] was build success.", graph->GetName().c_str());
   return SUCCESS;
 }
 
@@ -651,13 +656,8 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
           GE_CHK_STATUS_RET(this->DoBuildGraph(graph, options, {}, true, sub_flow_model),
                             "Failed to build graph, graph[%s].", graph_name.c_str());
           sub_flow_model->SetModelName(graph_name);
-          if (sub_flow_model->GetModelRelation() == nullptr) {
-            auto sub_model_relation = MakeUnique<ModelRelation>();
-            GE_CHECK_NOTNULL(sub_model_relation);
-            GE_CHK_STATUS_RET(ModelRelationBuilder().BuildForSingleModel(*graph, *sub_model_relation),
-                              "Failed to build model relation for graph[%s].", graph_name.c_str());
-            sub_flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(sub_model_relation.release()));
-          }
+          GE_CHK_STATUS_RET(FlowModelHelper::EnsureWithModelRelation(sub_flow_model),
+                            "Ensure with model relation failed, model name=%s.", graph_name.c_str());
         } else {
           const auto iter_ret = invoked_deploy_infos.find(graph_name);
           if (iter_ret != invoked_deploy_infos.end()) {
@@ -746,33 +746,13 @@ Status FlowModelBuilder::RemoveDataFlowSubgraphs(const FlowModelPtr &flow_model,
   return SUCCESS;
 }
 
-Status FlowModelBuilder::BuildPneModels(const ComputeGraphPtr &root_graph,
-                                        const std::map<std::string, std::string> &options,
-                                        const FlowModelPtr &flow_model) {
-  GE_CHK_STATUS_RET(BuildWithPartitions(root_graph, options, flow_model), "Failed to BuildWithPartitions");
-  return BuildModelEschedPriority(flow_model);
-}
-
 Status FlowModelBuilder::BuildHeterogeneousModel(ComputeGraphPtr &root_graph,
                                                  const std::vector<GeTensor> &input_tensors,
                                                  const std::map<std::string, std::string> &options,
                                                  const FlowModelPtr &flow_model) {
-  // 1. Normalize graph, convert fileconstant to const
-  GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(root_graph, options, input_tensors),
-                    "[Normalize] failed, graph_name = %s", root_graph->GetName().c_str());
-  // 3. Infer shape
-  GE_CHK_STATUS_RET_NOLOG(InferShapeUtils::InferShapeBeforePartition(root_graph));
-  bool is_partitioned = false;
-  // 5. or Partition by PNE
-  GE_CHK_STATUS_RET_NOLOG(PartitionByPne(root_graph, is_partitioned));
-  if (!is_partitioned) {
-    GELOGD("Graph[%s] was NOT partitioned according to engines.", root_graph->GetName().c_str());
-    const auto ret = DoBuildGraph(root_graph, options, input_tensors, false, flow_model);
-    GE_CHK_STATUS_RET(ret, "Failed to build graph[%s].", root_graph->GetName().c_str());
-    return BuildModelEschedPriority(flow_model);
-  }
-  // 6. Build pne models
-  return BuildPneModels(root_graph, options, flow_model);
+  GE_CHK_STATUS_RET(BuildGraph(root_graph, input_tensors, options, false, flow_model), "Failed to build graph[%s].",
+                    root_graph->GetName().c_str());
+  return BuildModelEschedPriority(flow_model);
 }
 
 void FlowModelBuilder::AssignDefaultEngine(const ComputeGraphPtr &compute_graph) {
@@ -871,7 +851,7 @@ Status FlowModelBuilder::BuildSubgraphs(const ComputeGraphPtr &root_graph,
     pne_compute_graph->SetGraphID(root_graph->GetGraphID());
     pne_compute_graph->SetSessionID(root_graph->GetSessionID());
     NodePtr original_parent_node = pne_compute_graph->GetParentNode();
-    GE_CHECK_NOTNULL(original_parent_node);                
+    GE_CHECK_NOTNULL(original_parent_node);
     GELOGI("Begin to build pne compute graph:%s", pne_compute_graph->GetName().c_str());
     GE_CHK_GRAPH_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(pne_compute_graph),
                             "PreProcessSubgraphAttrs failed. graph = %s", pne_compute_graph->GetName().c_str());
