@@ -22,7 +22,7 @@
 
 namespace fe {
 // Save error message to error manager
-void SaveErrorMessage(const std::string &graph_name, const std::map<std::string, std::string> &args_map);
+void SaveErrorMessage(const std::string &error_code, const std::string &key, const std::string &value);
 
 int64_t GetMicroSecondTime();
 

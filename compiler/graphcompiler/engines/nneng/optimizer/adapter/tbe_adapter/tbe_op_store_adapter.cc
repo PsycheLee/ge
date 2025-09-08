@@ -1038,13 +1038,9 @@ void TbeOpStoreAdapter::SaveMsTuneErrorMsg(CompileTaskPara &task_para) const {
     }
     FE_LOGI("Nodes {%s} compile not successfully.", node_name.c_str());
 
-    std::map<std::string, std::string> op_build_mapArgs = {
-        {"S40000", nodes_iter->second.at(0)->GetName()}};
     ge::ComputeGraphPtr owner_graph = nodes_iter->second.at(0)->GetOwnerComputeGraph();
-    std::string owner_graph_name;
-    owner_graph_name = owner_graph->GetName();
-    FE_LOGD("Graph name is %s.", owner_graph_name.c_str());
-    SaveErrorMessage(owner_graph_name, op_build_mapArgs);
+    FE_LOGD("Graph name is %s.", owner_graph->GetName().c_str());
+    SaveErrorMessage("S40000", "op_name", nodes_iter->second.at(0)->GetName());
   }
 }
 
