@@ -83,7 +83,7 @@ class MatchResultImpl {
   std::string ToString() const {
     std::stringstream ss;
     AscendString pattern_name;
-    pattern_->GetPatternGraph().GetName(pattern_name);
+    pattern_->GetGraph().GetName(pattern_name);
     ss << "[PatternName:" << pattern_name.GetString() << "]";
     ss << "[MatchNodesPair]{";
     for (const auto &pnode_2_tnode : pattern_node_2_target_node_) {

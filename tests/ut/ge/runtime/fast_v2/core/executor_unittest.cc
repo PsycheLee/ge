@@ -10,7 +10,6 @@
 #include "core/builder/graph_executor_builder.h"
 #include <gtest/gtest.h>
 #include "exe_graph/runtime/extended_kernel_context.h"
-#include "framework/runtime/executor_option/rt_cache_executor_option.h"
 
 #include "common/bg_test.h"
 #include "common/exe_graph.h"

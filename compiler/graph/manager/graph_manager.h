@@ -270,14 +270,16 @@ class GraphManager {
   void WarningForDeprecatedOptions(const std::map<std::string, std::string> &options) const;
   static Status ProcessSubGraphWithMultiThreads(GraphManager *graph_manager, GraphId root_graph_id,
                                                 const SubGraphInfoPtr &sub_graph_info_ptr,
-                                                const std::string &root_graph_name,
-                                                uint64_t session_id,
+                                                const std::string &root_graph_name, uint64_t session_id,
                                                 const struct error_message::ErrorManagerContext &error_context,
-                                                const GEThreadLocalContext &ge_context);
+                                                const GEThreadLocalContext &ge_context, int32_t device_id);
   Status CheckGraphExisted(const GraphId &graph_id, bool &is_added);
   Status RunCustomPass(ConstGraphPtr const_graph) const;
   Status PreRun(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
                 uint64_t session_id = INVALID_SESSION_ID);
+  Status SaveOriginCommunicationNodes(const ComputeGraphPtr &compute_graph) const;
+  Status VerifyCommNodesOrderAfterEngineAssigned(const ComputeGraphPtr &compute_graph) const;
+  Status VerifyCommNodesOrderAfterBuild(const ComputeGraphPtr &compute_graph) const;
   Status BuildModel(const GraphNodePtr &graph_node, const std::vector<GeTensor> &input_tensors,
                     ComputeGraphPtr &root_graph, GeRootModelPtr &ge_root_model);
   Status DoBuildModel(ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &input_tensors,

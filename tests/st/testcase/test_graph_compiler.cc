@@ -126,6 +126,38 @@ class FakeAicoreMemSetOptimizer : public FakeGraphOptimizer {
   }
 };
 
+bool test_origin_hcom_unordered = false;
+bool test_subgraph_hcom_unordered = false;
+
+class FakeHcclOptimizer : public FakeGraphOptimizer {
+ public:
+  Status OptimizeWholeGraph(ComputeGraph &graph) override {
+    if (test_subgraph_hcom_unordered) {
+      auto reduce_2 = graph.FindNode("allreduce2");
+      auto gather_1 = graph.FindNode("allgather1");
+      if ((reduce_2 != nullptr) && (gather_1 != nullptr)) {
+        GraphUtils::AddEdge(reduce_2->GetOutControlAnchor(), gather_1->GetInControlAnchor());
+      }
+    }
+    return SUCCESS;
+  }
+
+  Status OptimizeOriginalGraph(ComputeGraph &graph) override {
+    if (test_origin_hcom_unordered) {
+      auto reduce_2 = graph.FindNode("allreduce2");
+      auto gather_1 = graph.FindNode("allgather1");
+      if ((reduce_2 != nullptr) && (gather_1 != nullptr)) {
+        GraphUtils::AddEdge(reduce_2->GetOutControlAnchor(), gather_1->GetInControlAnchor());
+      }
+    }
+    return SUCCESS;
+  }
+  Status GetAttributes(GraphOptimizerAttribute &attrs) const override {
+    attrs.engineName = "DNN_HCCL";
+    return 0;
+  }
+};
+
 struct FakeCompilerOpsKernelInfoStore : public FakeOpsKernelInfoStore {
   FakeCompilerOpsKernelInfoStore() : FakeOpsKernelInfoStore() {}
   bool CheckSupported(const NodePtr &node, std::string &reason, CheckSupportFlag &flag) const override {
@@ -148,6 +180,7 @@ class MockGraphOptimizer {
     };
     auto ge_env = GeRunningEnvFaker();
     auto fake_aicore_memset_optimizer = MakeShared<FakeAicoreMemSetOptimizer>();
+    auto fake_hccl_optimizer = MakeShared<FakeHcclOptimizer>();
     ge_env.Reset()
         .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
         .Install(FakeEngine(kAIcoreEngine)
@@ -158,7 +191,8 @@ class MockGraphOptimizer {
         .Install(FakeEngine(kEngineNameAiCpuTf).KernelInfoStore(kEngineNameAiCpuTf))
         .Install(FakeEngine("DNN_VM_HOST_CPU").KernelInfoStore("DNN_VM_HOST_CPU_OP_STORE"))
         .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("DNN_VM_RTS_OP_STORE"))
-        .Install(FakeEngine("DNN_HCCL").KernelInfoStore("DNN_VM_HCCL_OP_STORE"))
+        .Install(FakeEngine("DNN_HCCL").KernelInfoStore("ops_kernel_info_hccl").
+                 GraphOptimizer("DNN_HCCL", fake_hccl_optimizer))
         .Install(FakeOp(RELU).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(CONV2D).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(CAST).InfoStoreAndBuilder(kAIcoreEngine).InferShape(cast_infer_fun))
@@ -176,7 +210,8 @@ class MockGraphOptimizer {
         .Install(FakeOp(ASSIGN).InfoStoreAndBuilder("DNN_VM_HOST_CPU_OP_STORE"))
         .Install(FakeOp(ADD).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(MEMSET).InfoStoreAndBuilder(kAIcoreEngine))
-        .Install(FakeOp(HCOMALLGATHER).InfoStoreAndBuilder("DNN_VM_HCCL_OP_STORE").InferShape(infer_fun))
+        .Install(FakeOp(HCOMALLGATHER).InfoStoreAndBuilder("ops_kernel_info_hccl").InferShape(infer_fun))
+        .Install(FakeOp(HCOMALLREDUCE).InfoStoreAndBuilder("ops_kernel_info_hccl").InferShape(infer_fun))
         .Install(FakeOp("SuperKernel").InfoStoreAndBuilder(kAIcoreEngine))
         .Install(FakeOp(MATMUL).InfoStoreAndBuilder(kAIcoreEngine))
         .Install(FakeOp(DEQUANTIZE).InfoStoreAndBuilder(kAIcoreEngine))
@@ -813,6 +848,47 @@ Graph BuildSwitchMergeGraph() {
   return ToGeGraph(g1);
 }
 
+Graph BuildGraphWithHcclOrderNode() {
+  auto relu1 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("relu1");
+  auto relu2 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("relu2");
+  auto relu3 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("relu3");
+  auto allreduce1 = OP_CFG(HCOMALLREDUCE).InCnt(1).OutCnt(1).Attr("group", "group_a").Build("allreduce1");
+
+  auto allreduce2 = OP_CFG(HCOMALLREDUCE).InCnt(1).OutCnt(1).Attr("group", "group_a").Build("allreduce2");
+
+  auto var1 = OP_CFG(VARIABLE).TensorDesc(FORMAT_NCHW, DT_INT32, {2,3,4,5}).InCnt(0).OutCnt(1).Build("var1");
+  auto var2 = OP_CFG(VARIABLE).TensorDesc(FORMAT_NCHW, DT_INT32, {2,3,4,5}).InCnt(0).OutCnt(1).Build("var2");
+  auto identity = OP_CFG(READVARIABLEOP).TensorDesc(FORMAT_NCHW, DT_INT32, {2,3,4,5}).InCnt(1).OutCnt(1).Build("read_var");
+
+  auto data1 = OP_CFG(DATA).Build("data1");
+  auto broadcast1 = OP_CFG(HCOMBROADCAST).InCnt(1).OutCnt(1).Attr("group", "group_a").Build("broadcast1");
+
+  auto data2 = OP_CFG(DATA).Build("data2");
+  auto broadcast2 = OP_CFG(HCOMBROADCAST).InCnt(1).OutCnt(1).Attr("group", "group_a").Build("broadcast2");
+
+  auto broadcast3 = OP_CFG(HCOMBROADCAST).InCnt(2).OutCnt(2).
+      Attr(ATTR_NAME_MODIFY_INPUT, true).
+      Attr("group", "group_a").
+      Attr(ATTR_NAME_CONTINUOUS_INPUT, true).Build("broadcast3");
+  std::vector<int64_t> shape = {2,2,3,2};  // HWCN
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(2).OutCnt(1).Build("add1");
+  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(2).OutCnt(1).Build("add2");
+
+  auto allgather1 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
+      Attr(ATTR_NAME_MODIFY_INPUT, true).Attr("group", "group_a").Build("allgather1");
+  auto allgather2 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
+      Attr(ATTR_NAME_MODIFY_INPUT, true).Attr("group", "group_a").Build("allgather2");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(allreduce1)->EDGE(0, 0)->NODE(allgather1));
+    CHAIN(NODE(data2)->EDGE(0, 0)->NODE(allreduce2)->EDGE(0, 0)->NODE(allgather2));
+    CHAIN(NODE(allgather1)->EDGE(0, 0)->NODE(add1));
+    CHAIN(NODE(allgather2)->EDGE(0, 1)->NODE(add1));
+  };
+  auto graph = ToGeGraph(g1);
+  return graph;
+}
+
 Graph BuildGraphWithHcclNode() {
 
   int64_t dims_size = 1;
@@ -832,9 +908,9 @@ Graph BuildGraphWithHcclNode() {
   auto relu1 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("relu1");
   auto relu2 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("relu2");
   auto relu3 = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("relu3");
-  auto allreduce1 = OP_CFG(HCOMALLREDUCE).InCnt(1).OutCnt(1).Attr("_input_mutable", true).Build("allreduce1");
+  auto allreduce1 = OP_CFG(HCOMALLREDUCE).InCnt(1).OutCnt(1).Attr("group", "group_a").Attr("_input_mutable", true).Build("allreduce1");
 
-  auto allreduce2 = OP_CFG(HCOMALLREDUCE).InCnt(1).OutCnt(1).Attr("_input_mutable", true).Build("allreduce2");
+  auto allreduce2 = OP_CFG(HCOMALLREDUCE).InCnt(1).OutCnt(1).Attr("group", "group_a").Attr("_input_mutable", true).Build("allreduce2");
 
   auto var1 = OP_CFG(VARIABLE).TensorDesc(FORMAT_NCHW, DT_INT32, {2,3,4,5}).InCnt(0).OutCnt(1).Build("var1");
   auto var2 = OP_CFG(VARIABLE).TensorDesc(FORMAT_NCHW, DT_INT32, {2,3,4,5}).InCnt(0).OutCnt(1).Build("var2");
@@ -842,10 +918,10 @@ Graph BuildGraphWithHcclNode() {
 
   auto data1 = OP_CFG(DATA).Build("data1");
   auto assign1 = OP_CFG(ASSIGN).TensorDesc(FORMAT_NCHW, DT_INT32, {2,3,4,5}).InCnt(2).OutCnt(1).Build("data1_Assign");
-  auto broadcast1 = OP_CFG(HCOMBROADCAST).InCnt(1).OutCnt(1).Attr("_input_mutable", true).Build("broadcast1");
+  auto broadcast1 = OP_CFG(HCOMBROADCAST).InCnt(1).OutCnt(1).Attr("group", "group_a").Attr("_input_mutable", true).Build("broadcast1");
 
   auto data2 = OP_CFG(DATA).Build("data2");
-  auto broadcast2 = OP_CFG(HCOMBROADCAST).InCnt(1).OutCnt(1).Attr("_input_mutable", true).Build("broadcast2");
+  auto broadcast2 = OP_CFG(HCOMBROADCAST).InCnt(1).OutCnt(1).Attr("group", "group_a").Attr("_input_mutable", true).Build("broadcast2");
 
   auto split = OP_CFG("SplitD").InCnt(2).OutCnt(2).TensorDesc(FORMAT_NCHW, DT_FLOAT, {2,3,4,5})
       .Attr("split_dim", 0)
@@ -857,6 +933,7 @@ Graph BuildGraphWithHcclNode() {
   vector<int64_t> mem_type = {0x11, 0x11};
   auto broadcast3 = OP_CFG(HCOMBROADCAST).InCnt(2).OutCnt(2).
                     Attr(ATTR_NAME_MODIFY_INPUT, true).
+                    Attr("group", "group_a").
                     Attr(ATTR_NAME_CONTINUOUS_INPUT, true).
                     Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, mem_type).Build("broadcast3");
 
@@ -880,19 +957,19 @@ Graph BuildGraphWithHcclNode() {
   auto add4 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(2).OutCnt(1).Build("add4");
 
   auto allgather1 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
-    Attr(ATTR_NAME_MODIFY_INPUT, true).
+    Attr(ATTR_NAME_MODIFY_INPUT, true).Attr("group", "group_a").
     Attr(ATTR_NAME_BUFFER_POOL_ID, 0).
     Attr(ATTR_NAME_BUFFER_POOL_SIZE, 5600).Build("allgather1");
   auto allgather2 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
-      Attr(ATTR_NAME_MODIFY_INPUT, true).
+      Attr(ATTR_NAME_MODIFY_INPUT, true).Attr("group", "group_a").
       Attr(ATTR_NAME_BUFFER_POOL_ID, 1).
       Attr(ATTR_NAME_BUFFER_POOL_SIZE, 2560).Build("allgather2");
   auto allgather3 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
-      Attr(ATTR_NAME_MODIFY_INPUT, true).
+      Attr(ATTR_NAME_MODIFY_INPUT, true).Attr("group", "group_a").
       Attr(ATTR_NAME_BUFFER_POOL_ID, 0).
       Attr(ATTR_NAME_BUFFER_POOL_SIZE, 5600).Build("allgather3");
   auto allgather4 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
-      Attr(ATTR_NAME_MODIFY_INPUT, true).
+      Attr(ATTR_NAME_MODIFY_INPUT, true).Attr("group", "group_a").
       Attr(ATTR_NAME_BUFFER_POOL_ID, 0).
       Attr(ATTR_NAME_BUFFER_POOL_SIZE, 5600).Build("allgather4");
 
@@ -1429,7 +1506,6 @@ TEST_F(GraphCompilerTest, test_build_super_kernel_strict_check) {
 }
 
 TEST_F(GraphCompilerTest, test_build_select_sk_non_hccl_stream) {
-  dlog_setlevel(1,1,0);
   MockAIcoreEngineEnGenerateTask();
   auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
   DEF_GRAPH(g1) {
@@ -2672,13 +2748,116 @@ TEST_F(GraphCompilerTest, test_switch_dead_branch_merge_pass) {
   };
 }
 
+TEST_F(GraphCompilerTest, test_origin_hccl_order) {
+  Graph graph = BuildGraphWithHcclOrderNode();
+  const auto& compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->TopologicalSorting();
+  // new session & add graph
+  map<AscendString, AscendString> options;
+  options[ge::OPTION_TOPOSORTING_MODE] = "3";
+  Session session(options);
+  auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
+  DUMP_GRAPH_WHEN("PreRunAfterBuild", "PreRunBegin")
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(PreRunBegin) {
+    auto allgather1 = graph->FindNode("allgather1");
+    EXPECT_NE(allgather1, nullptr);
+    auto allreduce2 = graph->FindNode("allreduce2");
+    EXPECT_NE(allreduce2, nullptr);
+    EXPECT_TRUE(allreduce2->GetOpDesc()->GetId() > allgather1->GetOpDesc()->GetId());
+  };
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto allgather1 = graph->FindNode("allgather1");
+    EXPECT_NE(allgather1, nullptr);
+    auto allreduce2 = graph->FindNode("allreduce2");
+    EXPECT_NE(allreduce2, nullptr);
+    EXPECT_TRUE(allreduce2->GetOpDesc()->GetId() > allgather1->GetOpDesc()->GetId());
+  };
+}
+
+TEST_F(GraphCompilerTest, test_origin_hccl_unorder) {
+  Graph graph = BuildGraphWithHcclOrderNode();
+  const auto& compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->TopologicalSorting();
+  // new session & add graph
+  map<AscendString, AscendString> options;
+  options[ge::OPTION_TOPOSORTING_MODE] = "3";
+  Session session(options);
+  auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
+  DUMP_GRAPH_WHEN("PreRunAfterOptimizeSubgraph", "PreRunBegin")
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  test_origin_hcom_unordered = true;
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  test_origin_hcom_unordered = false;
+  CHECK_GRAPH(PreRunBegin) {
+    auto allgather1 = graph->FindNode("allgather1");
+    EXPECT_NE(allgather1, nullptr);
+    auto allreduce2 = graph->FindNode("allreduce2");
+    EXPECT_NE(allreduce2, nullptr);
+    EXPECT_TRUE(allreduce2->GetOpDesc()->GetId() > allgather1->GetOpDesc()->GetId());
+  };
+  CHECK_GRAPH(PreRunAfterOptimizeSubgraph) {
+    auto allgather1 = graph->FindNode("allgather1");
+    EXPECT_NE(allgather1, nullptr);
+    auto allreduce2 = graph->FindNode("allreduce2");
+    EXPECT_NE(allreduce2, nullptr);
+    EXPECT_TRUE(allreduce2->GetOpDesc()->GetId() < allgather1->GetOpDesc()->GetId());
+  };
+}
+
+TEST_F(GraphCompilerTest, test_subgraph_hccl_unorder) {
+  Graph graph = BuildGraphWithHcclOrderNode();
+  const auto& compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->TopologicalSorting();
+  // new session & add graph
+  map<AscendString, AscendString> options;
+  options[ge::OPTION_TOPOSORTING_MODE] = "3";
+  Session session(options);
+  auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
+  DUMP_GRAPH_WHEN("PreRunAfterOptimizeSubgraph", "PreRunAfterBuild")
+  auto ret = session.AddGraph(0, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  test_subgraph_hcom_unordered = true;
+  ret = session.BuildGraph(0, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  test_subgraph_hcom_unordered = false;
+  CHECK_GRAPH(PreRunAfterOptimizeSubgraph) {
+    auto allgather1 = graph->FindNode("allgather1");
+    EXPECT_NE(allgather1, nullptr);
+    auto allreduce2 = graph->FindNode("allreduce2");
+    EXPECT_NE(allreduce2, nullptr);
+    EXPECT_TRUE(allreduce2->GetOpDesc()->GetId() > allgather1->GetOpDesc()->GetId());
+  };
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto allgather1 = graph->FindNode("allgather1");
+    EXPECT_NE(allgather1, nullptr);
+    auto allreduce2 = graph->FindNode("allreduce2");
+    EXPECT_NE(allreduce2, nullptr);
+    EXPECT_TRUE(allreduce2->GetOpDesc()->GetId() < allgather1->GetOpDesc()->GetId());
+  };
+}
+
 TEST_F(GraphCompilerTest, test_compile_var_read_first_then_write_var) {
   Graph graph = BuildRWGraph();
   const auto& compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   EXPECT_NE(compute_graph->FindNode("read_var"), nullptr);
   DUMP_GRAPH_WHEN("PrepareAfterProcessAippStage2", "PrepareAfterPrepareOptimize")
   // new session & add graph
-  map<AscendString, AscendString> options;
+  map<AscendString, AscendString> options{{ge::OPTION_TOPOSORTING_MODE, "3"}};
   Session session(options);
   auto ret = session.AddGraph(0, graph, options);
   EXPECT_EQ(ret, SUCCESS);

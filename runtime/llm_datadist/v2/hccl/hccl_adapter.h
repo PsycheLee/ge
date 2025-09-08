@@ -71,7 +71,6 @@ class HcclAdapter {
 
   std::mutex mutex_;
   void *so_handle_ = nullptr;
-  void *hetero_so_handle_ = nullptr;
   HcclExchangeMemDescFunc hccl_exchange_mem_desc_func_{};
   HcclCommInitClusterInfoMemConfigFunc hccl_comm_init_cluster_info_mem_func_{};
   HcclCommDestroyFunc hccl_comm_destroy_func_{};

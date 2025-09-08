@@ -35,7 +35,6 @@
 #include "framework/common/helper/model_helper.h"
 #include "graph/utils/op_type_utils.h"
 #include "nlohmann/json.hpp"
-#include "graph/preprocess/hccl_offline_option_builder.h"
 #include "utils/file_utils.h"
 #include "register/optimization_option_registry.h"
 #include "register/op_lib_register_impl.h"
@@ -1383,7 +1382,6 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
   GE_CHK_STATUS_EXEC(CallAmctInterface(graph, options),
                      GELOGE(FAILED, "[Call][AmctInterface]ATC Generate call AmctInterface ret fail");
                      return FAILED);
-  GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(FLAGS_soc_version, FLAGS_cluster_config));
   ret = GenerateOfflineModel(ge_generator, graph, output, inputs);
   if (ret != SUCCESS) {
     REPORT_PREDEFINED_ERR_MSG("E10042", std::vector<const char *>({}), std::vector<const char *>({}));
@@ -1415,7 +1413,6 @@ Status GenerateModel(std::map<std::string, std::string> &options, const std::str
     (void)GELib::GetInstance()->Finalize();
   };
   GE_MAKE_GUARD(release, callback);
-  GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(FLAGS_soc_version, FLAGS_cluster_config));
   GELOGD("Current input is single graph to generate model.");
   return GenerateModelBySingleGraph(ge_generator, output, options);
   return SUCCESS;

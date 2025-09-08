@@ -42,7 +42,6 @@ bool TopoOrderCompare(const NodePtr &n0, const NodePtr &n1) {
 Status DynamicStreamAllocator::AssignStreamsForDynamicShapeGraph(const ComputeGraphPtr &root_graph,
                                                                  const Graph2SubGraphInfoList &subgraph_map) {
   GE_CHECK_NOTNULL(root_graph);
-  GE_DUMP(root_graph, "BeforeAssignStreamsForDynamicShapeGraph");
 
   GE_ASSERT_SUCCESS(GetAcParallelEnableConfig());
 
@@ -50,7 +49,6 @@ Status DynamicStreamAllocator::AssignStreamsForDynamicShapeGraph(const ComputeGr
 
   GE_ASSERT_SUCCESS(InsertEvents(root_graph));
 
-  GE_DUMP(root_graph, "AfterAssignStreamsForDynamicShapeGraph");
   GELOGI("Graph: %s, stream num: %lld, event num: %lld.", root_graph->GetName().c_str(), stream_num_, event_num_);
 
   return SUCCESS;

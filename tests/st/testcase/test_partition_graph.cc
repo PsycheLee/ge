@@ -43,7 +43,7 @@
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_build_policy.h"
 #include "graph/partition/stage_partitioner.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "dflow/base/graph/partition/nodes_cluster.h"
+#include "dflow/compiler/partition/base/nodes_cluster.h"
 #include "common/env_path.h"
 #include "dflow/deployer/deploy/heterogeneous_execution_runtime.h"
 #include "dflow/inc/data_flow/partition/graph_deployment_optimizer.h"

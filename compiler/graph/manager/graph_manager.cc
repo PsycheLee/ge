@@ -145,6 +145,7 @@ const char *const kVectorCore = "VectorCore";
 const int32_t kDynamicDimsTypeIsGetNext = 0;
 const int32_t kDynamicDimsTypeIsData = 1;
 const int32_t kBase = 10;
+const int32_t kInvalidDeviceId = -1;
 const char *const kGetNextName = "IteratorV2";
 const uint32_t kInitGraphCount = 1;
 const uint32_t kNotAdded = 0;
@@ -286,6 +287,79 @@ Status GetValidGraphNodeForBuild(const GraphManager *const graph_manager, const 
 
 bool IsGelocalOp(const OpDescPtr &op_desc) {
   return op_desc->GetOpKernelLibName() == kGeLocalOpKernelLibName;
+}
+
+void PrintCommunicationNodes(const uint32_t graph_id, const std::string &graph_name,
+    const std::string &stage, const std::map<std::string, std::vector<std::string>> &group_2_comm_nodes) {
+  if (group_2_comm_nodes.empty()) {
+    return;
+  }
+  std::stringstream ss;
+  ss << stage << ", record graph[" << graph_name << "], graph_id[" << graph_id <<"] communication nodes, ";
+  for (const auto &it : group_2_comm_nodes) {
+    ss << "group[" << it.first << "]: ";
+    for (const auto &op_name : it.second) {
+      ss << op_name << ", ";
+    }
+  }
+  ss << "end.";
+  // in case of being truncated out of log limit 1024, set up limit 800
+  const size_t max_log_string_len = 800U;
+  size_t index = 0U;
+  while (index < ss.str().length()) {
+    GEEVENT("%s", ss.str().substr(index, max_log_string_len).c_str());
+    index += max_log_string_len;
+  }
+}
+
+Status GetCommunicationNodes(const ComputeGraphPtr &compute_graph, bool is_engine_assigned,
+                             std::map<std::string, std::vector<std::string>> &comm_nodes) {
+  for (const auto &node : compute_graph->GetAllNodesPtr()) {
+    GE_ASSERT_NOTNULL(node);
+    auto op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    // only support hccl engine node currently after engine assigned
+    if (is_engine_assigned && (op_desc->GetOpKernelLibName() != ge::kEngineNameHccl)) {
+      continue;
+    }
+    std::string group_attr;
+    if (AttrUtils::GetStr(op_desc, "group", group_attr)) {
+      comm_nodes[group_attr].emplace_back(op_desc->GetName());
+    }
+  }
+  return SUCCESS;
+}
+
+Status VerifyCommNodesOrder(const std::map<std::string, std::vector<std::string>> &base_nodes,
+                            const std::map<std::string, std::vector<std::string>> &compare_nodes) {
+  for (const auto &base_ele : base_nodes) {
+    const auto group = base_ele.first;
+    const auto &base_nodes_vec = base_ele.second;
+    auto it = compare_nodes.find(group);
+    if (it == compare_nodes.end()) {
+      continue;
+    }
+    const auto &compare_nodes_vec = it->second;
+    std::map<std::string, size_t> compare_nodes_map;
+    // use tmp map record compare nodes name and position
+    for (size_t i = 0U; i < compare_nodes_vec.size(); ++i) {
+      compare_nodes_map[compare_nodes_vec[i]] = i;
+    }
+    for (size_t i = 0U; (i < base_nodes_vec.size() && ((i + 1) < base_nodes_vec.size())); ++i) {
+      const auto &left_node = base_nodes_vec[i];
+      const auto &right_node = base_nodes_vec[i + 1];
+      const auto it_left = compare_nodes_map.find(left_node);
+      const auto it_right = compare_nodes_map.find(right_node);
+      if ((it_left != compare_nodes_map.end()) && (it_right != compare_nodes_map.end())) {
+        if (it_left->second > it_right->second) {
+          GELOGW("In group %s, communication op %s[%zu] and communication op %s[%zu] is verify unordered, "
+                 "please check if ge.topoSortingMode option is set StableRDFS",
+                 group.c_str(), left_node.c_str(), it_left->second, right_node.c_str(), it_right->second);
+        }
+      }
+    }
+  }
+  return SUCCESS;
 }
 }  // namespace
 GraphManager::~GraphManager() {
@@ -843,6 +917,9 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
   std::string op_compile_strategy;
   (void)AttrUtils::GetStr(compute_graph, ATTR_NAME_OP_COMPILE_STRATEGY, op_compile_strategy);
   GELOGD("OptimizeSubGraphWithMultiThreads Process op_compile_strategy:%s", op_compile_strategy.c_str());
+  int32_t device_id = kInvalidDeviceId;
+  // 离线场景不会SetDevice，所以离线场景GetDevice会报错，可以通过device id是否是-1判断是在线or离线。在线场景需要给子线程SetDevice
+  (void)rtGetDevice(&device_id);
   for (const auto &subgraph : root_subgraph_list) {
     GE_CHECK_NOTNULL(subgraph);
     if (!op_compile_strategy.empty()) {
@@ -852,7 +929,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
                                             compute_graph->GetGraphID(), subgraph,
                                             compute_graph->GetName(), session_id,
                                             error_message::GetErrMgrContext(),
-                                            GetThreadLocalContext());
+                                            GetThreadLocalContext(), device_id);
     if (!f.valid()) {
       GELOGE(FAILED, "[Call][Commit] failed, Future is invalid, session_id:%lu", session_id);
       return FAILED;
@@ -870,7 +947,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
                                               compute_graph->GetGraphID(), subgraph,
                                               compute_graph->GetName(), session_id,
                                               error_message::GetErrMgrContext(),
-                                              GetThreadLocalContext());
+                                              GetThreadLocalContext(), device_id);
       if (!f.valid()) {
         GELOGE(FAILED, "[Call][Commit] failed, Future is invalid, session_id:%lu", session_id);
         return FAILED;
@@ -1113,7 +1190,6 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
   }
   auto &graph_preparer = GetCompilerStages(graph_id).preparer;
   flow_model_builder_.Initialize(&graph_preparer, graph_rebuild_state_ctrl_.get());
-  GE_CHK_STATUS_RET_NOLOG(flow_model_builder_.SetDefaultHcclOptions());
   if (ExecutionRuntime::IsHeterogeneous()) {
     GE_TRACE_START(BuildModel);
     GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),
@@ -1178,9 +1254,50 @@ Status GraphManager::BuildModel(const GraphNodePtr &graph_node, const std::vecto
   return SUCCESS;
 }
 
+Status GraphManager::SaveOriginCommunicationNodes(const ComputeGraphPtr &compute_graph) const {
+  GE_ASSERT_NOTNULL(compute_graph);
+  std::map<std::string, std::vector<std::string>> group_2_comm_nodes;
+  GE_ASSERT_SUCCESS(GetCommunicationNodes(compute_graph, false, group_2_comm_nodes));
+  const uint32_t graph_id = compute_graph->GetGraphID();
+  PrintCommunicationNodes(graph_id, compute_graph->GetName(), "Before build", group_2_comm_nodes);
+  if (!group_2_comm_nodes.empty()) {
+    GraphNodePtr graph_node = nullptr;
+    GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph node fail, graph_id is %u", graph_id);
+    graph_node->SetCommunicationNodes(group_2_comm_nodes);
+  }
+  return SUCCESS;
+}
+
+Status GraphManager::VerifyCommNodesOrderAfterEngineAssigned(const ComputeGraphPtr &compute_graph) const  {
+  GE_ASSERT_NOTNULL(compute_graph);
+  std::map<std::string, std::vector<std::string>> group_2_comm_nodes;
+  GE_ASSERT_SUCCESS(GetCommunicationNodes(compute_graph, true, group_2_comm_nodes));
+  const uint32_t graph_id = compute_graph->GetGraphID();
+  PrintCommunicationNodes(graph_id, compute_graph->GetName(), "After engine assigned", group_2_comm_nodes);
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph node fail, graph_id is %u", graph_id);
+  GE_ASSERT_SUCCESS(VerifyCommNodesOrder(graph_node->GetCommunicationNodes(), group_2_comm_nodes));
+  // need refresh base communication nodes to graph node
+  graph_node->SetCommunicationNodes(group_2_comm_nodes);
+  return SUCCESS;
+}
+
+Status GraphManager::VerifyCommNodesOrderAfterBuild(const ComputeGraphPtr &compute_graph) const  {
+  GE_ASSERT_NOTNULL(compute_graph);
+  std::map<std::string, std::vector<std::string>> group_2_comm_nodes;
+  GE_ASSERT_SUCCESS(GetCommunicationNodes(compute_graph, true, group_2_comm_nodes));
+  const uint32_t graph_id = compute_graph->GetGraphID();
+  PrintCommunicationNodes(graph_id, compute_graph->GetName(), "After build", group_2_comm_nodes);
+  GraphNodePtr graph_node = nullptr;
+  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "get graph node fail, graph_id is %u", graph_id);
+  GE_ASSERT_SUCCESS(VerifyCommNodesOrder(graph_node->GetCommunicationNodes(), group_2_comm_nodes));
+  return SUCCESS;
+}
+
 Status GraphManager::DoBuildModel(ComputeGraphPtr &compute_graph,
                                   const std::vector<GeTensor> &input_tensors,
                                   GeRootModelPtr &ge_root_model) {
+  GE_ASSERT_SUCCESS(SaveOriginCommunicationNodes(compute_graph));
   GE_CHK_STATUS_RET(OptimizeGraph(input_tensors, compute_graph),
                     "[Optimize][Graph] failed, graph = %s", compute_graph->GetName().c_str());
   auto graph_stage = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
@@ -3228,10 +3345,9 @@ void GraphManager::ChangeConstTypeWhenTraining(const ComputeGraphPtr &compute_gr
 
 Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager, GraphId root_graph_id,
                                                      const SubGraphInfoPtr &sub_graph_info_ptr,
-                                                     const std::string &root_graph_name,
-                                                     uint64_t session_id,
+                                                     const std::string &root_graph_name, uint64_t session_id,
                                                      const struct error_message::ErrorManagerContext &error_context,
-                                                     const GEThreadLocalContext &ge_context) {
+                                                     const GEThreadLocalContext &ge_context, int32_t device_id) {
   GE_CHECK_NOTNULL(graph_manager, ", Param of graph_manager is null");
   GE_CHECK_NOTNULL(sub_graph_info_ptr, ", Param of sub_graph_info is null");
   error_message::SetErrMgrContext(error_context);
@@ -3239,6 +3355,14 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
   GetThreadLocalContext() = ge_context;
 
   {
+    if (device_id != kInvalidDeviceId) {
+      GE_CHK_RT_RET(rtSetDevice(device_id));
+    }
+    GE_MAKE_GUARD(reset_device, [device_id]() {
+      if (device_id != kInvalidDeviceId) {
+        GE_CHK_RT(rtDeviceReset(device_id));
+      }
+    });
     graph_manager->UpdateLocalOmgContext(root_graph_id);
     ComputeGraphPtr compute_graph_tmp = sub_graph_info_ptr->GetSubGraph();
     GE_CHECK_NOTNULL(compute_graph_tmp);
@@ -3601,7 +3725,7 @@ Status GraphManager::OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGra
   GE_COMPILE_TRACE_TIMESTAMP_END(SubgraphPartitionAndOptimization_AtomicEngine,
                          "OptimizeSubgraph::SubgraphPartitionAndOptimization::AtomicEngine");
   GE_DUMP(compute_graph, "MergedComputeGraphAfterAtomicEnginePartition");
-
+  GE_ASSERT_SUCCESS(VerifyCommNodesOrderAfterEngineAssigned(compute_graph));
   return SUCCESS;
 }
 
@@ -3827,6 +3951,7 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
 
   GraphUtils::DumpGEGraph(compute_graph, "Build", is_always_dump);
   GraphUtils::DumpGEGraphToOnnx(*compute_graph, "Build");
+  GE_ASSERT_SUCCESS(VerifyCommNodesOrderAfterBuild(compute_graph));
   return SetRunContext(graph_node);
 }
 

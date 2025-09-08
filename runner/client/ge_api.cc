@@ -517,7 +517,7 @@ Session::~Session() {
     // call DestroySession
     GELOGT(TRACE_RUNNING, "Session id is %lu", session_id);
     ret = g_session_manager->DestroySession(session_id);
-  } catch (google::protobuf::FatalException &e) {
+  } catch (std::exception &e) {
     (void)e;
     GELOGE(GE_CLI_SESS_DESTROY_FAILED, "[Destructor][Session]Failed: an exception occurred");
     REPORT_CALL_ERROR("E19999", "Failed to destroy session: an exception occurred");

@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_merge_policy.h"
-#include "dflow/base/graph/partition/graph_partitioner_cluster_dict.h"
+#include "dflow/compiler/partition/base/graph_partitioner_cluster_dict.h"
 #include "common/plugin/ge_util.h"
 #include "common/util/mem_utils.h"
 #include "graph/utils/anchor_utils.h"

@@ -1649,19 +1649,22 @@ TEST_F(DavinciModelTest, davinci_model_execute_dumpok_with_op_range) {
   InitProfilerTaskDef(graph, *model_task_def);
   InitModelExitTaskDef(graph, *model_task_def);
 
+  const uint64_t session_id = graph->GetSessionID();
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("all");
   // model.om_name_ = "test";
   std::vector<std::pair<std::string, std::string>> op_ranges = {{"add", "add"}, {"hcom_reduce","add"}};
+  dump_properties.SetOpDumpRange("", op_ranges);
   dump_properties.SetOpDumpRange("test", op_ranges);
-  DumpManager::GetInstance().RemoveDumpProperties(0);
-  DumpManager::GetInstance().AddDumpProperties(0, dump_properties);
+  DumpManager::GetInstance().RemoveDumpProperties(session_id);
+  DumpManager::GetInstance().AddDumpProperties(session_id, dump_properties);
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_model->SetModelTaskDef(model_task_def);
   SetGeModelAttrs(ge_model);
   EXPECT_NE(ge_model, nullptr);
   ge_model->SetName("test");
+  GetContext().SetSessionId(session_id);
   {
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
     ge_root_model->Initialize(graph);
@@ -1676,7 +1679,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_dumpok_with_op_range) {
     graph_node->SetAsync(true);
 
     ModelExecutor model_executor;
-    EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+    EXPECT_EQ(model_executor.Initialize({}, graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
     EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
@@ -2774,7 +2777,7 @@ TEST_F(DavinciModelTest, load_model_with_extending_static_memory) {
   // if previous VarManager is removed, memory leak occurs when VarResource is destroyed
   // VarManagerPool::Instance().RemoveVarManager(session_id);
   (void)BuildGraphNode(graph_id2, graph_node2, flow_root_model2, ge_model2);
-  
+
   EXPECT_TRUE(AttrUtils::SetInt(ge_model2, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model2, graph_node2), SUCCESS);
   auto &model_mgr = ModelManager::GetInstance();
@@ -2839,7 +2842,7 @@ TEST_F(DavinciModelTest, load_model_with_no_extending_static_memory) {
   FlowModelPtr flow_root_model2;
   GeModelPtr ge_model2;
   (void)BuildGraphNode(graph_id2, graph_node2, flow_root_model2, ge_model2);
-  
+
   EXPECT_TRUE(AttrUtils::SetInt(ge_model2, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 128));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model2, graph_node2), SUCCESS);
   auto &model_mgr = ModelManager::GetInstance();
@@ -2890,7 +2893,7 @@ TEST_F(DavinciModelTest, heterogeneous_load_model_with_extending_static_memory) 
   FlowModelPtr flow_root_model2;
   GeModelPtr ge_model2;
   // VarManagerPool::Instance().RemoveVarManager(session_id);
-  
+
   (void)BuildGraphNode(graph_id2, graph_node2, flow_root_model2, ge_model2);
   AttrUtils::SetBool(flow_root_model2->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, false);
   EXPECT_TRUE(AttrUtils::SetInt(ge_model2, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 0));

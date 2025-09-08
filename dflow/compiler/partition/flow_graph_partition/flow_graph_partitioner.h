@@ -10,8 +10,8 @@
 #ifndef D_GE_COMPILE_PNE_PARTITION_FLOW_GRAPH_PARTITIONER_H
 #define D_GE_COMPILE_PNE_PARTITION_FLOW_GRAPH_PARTITIONER_H
 
-#include "dflow/base/graph/partition/graph_partitioner.h"
-#include "dflow/base/graph/partition/graph_partitioner_builder.h"
+#include "dflow/compiler/partition/base/graph_partitioner.h"
+#include "dflow/compiler/partition/base/graph_partitioner_builder.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_merge_policy.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_build_policy.h"
 namespace ge {

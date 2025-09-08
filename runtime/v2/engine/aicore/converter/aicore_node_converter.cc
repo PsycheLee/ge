@@ -115,13 +115,6 @@ bg::ValueHolderPtr CreateVectorHolder(const std::vector<int64_t> &workspaces) {
   return bg::ValueHolder::CreateConst(vec, total_size);
 }
 
-// 确保两个value holder所属node中间最多连一条控制边
-void EnsureAddDependencyOnce(const bg::ValueHolderPtr &src, const bg::ValueHolderPtr &dst) {
-  if (bg::ValueHolderUtils::IsDirectlyControlled(src, dst)) {
-    return;
-  }
-  (void)bg::ValueHolder::AddDependency(src, dst);
-}
 RunCfg CollectRunConfig(const ge::NodePtr &node, const LowerInput &lower_input, const domi::TaskDef *task_def,
                         std::vector<bg::ValueHolderPtr> &output_shapes, std::vector<bg::ValueHolderPtr>& launch_arg)
 {
@@ -136,10 +129,6 @@ RunCfg CollectRunConfig(const ge::NodePtr &node, const LowerInput &lower_input, 
         node, lower_input.input_shapes, output_shapes,
         {platform_info, *(lower_input.global_data), launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
     run_cfg.tiling_input_launch_arg = tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)];
-    if (EnableHostCache()) {
-      EnsureAddDependencyOnce(launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)],
-                              tiling_ret[TilingContext::kOutputTilingData]);
-    }
     run_cfg.block_dim = tiling_ret[TilingContext::kOutputBlockDim];
     run_cfg.schedule_mode = tiling_ret[TilingContext::kOutputScheduleMode];
     run_cfg.local_mem_size = tiling_ret[TilingContext::kOutputLocalMemorySize];
@@ -791,10 +780,6 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithHandle(const ge::Node
       },
       proc_arg.tiling_ret[TilingContext::kOutputTilingKey], node_info_holder, lower_input.input_addrs, output_addrs);
   FE_ASSERT_NOTNULL(launch_arg_ref);
-
-  if (EnableHostCache()) {
-    EnsureAddDependencyOnce(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)], launch_arg_ref);
-  }
   proc_arg.ordered_holders.emplace_back(launch_arg_ref);
 
   // 8. Set output shape from shape buffer for third class op, and add dependency
@@ -859,10 +844,6 @@ static std::vector<bg::DevMemValueHolderPtr> LoweringWithHandleProc(const ge::No
   FE_ASSERT_TRUE(!proc_arg.tiling_ret.empty());
   FE_ASSERT_NOTNULL(proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
 
-  if (EnableHostCache()) {
-    EnsureAddDependencyOnce(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)],
-                            proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
-  }
   return output_addrs;
 }
 
@@ -879,12 +860,6 @@ static LowerResult LoweringAiCoreNodeWithHandle(const ge::NodePtr &node, const L
   CONVERTER_CHECK_HOLDERS_ALL_OK(proc_arg.launch_arg, static_cast<size_t>(AllocLaunchArgOutputs::kNum));
   // 1. infer shape
   auto output_shapes = InferAiCoreStorageShape(node, lower_input.input_shapes, *(lower_input.global_data));
-  if (EnableHostCache()) {
-    for (const auto &input_shape : lower_input.input_shapes) {
-      EnsureAddDependencyOnce(input_shape, proc_arg.launch_arg[0]);
-    }
-  }
-
   if (!NeedCheckEmptyOutput(node)) {
     std::vector<bg::DevMemValueHolderPtr> output_addrs =
         LoweringWithHandleProc(node, lower_input, proc_arg, output_shapes);
@@ -953,10 +928,6 @@ static std::vector<bg::DevMemValueHolderPtr> AicoreProcWithFlag(const ge::NodePt
        proc_arg.tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)]},
       lower_input.input_addrs, output_addrs);
   FE_ASSERT_NOTNULL(launch_holder);
-
-  if (EnableHostCache()) {
-    EnsureAddDependencyOnce(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)], launch_holder);
-  }
   proc_arg.ordered_holders.emplace_back(launch_holder);
 
   // 8. Set output shape from shape buffer for third class op, and add dependency
@@ -1052,10 +1023,6 @@ static std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::Node
   }
   FE_ASSERT_NOTNULL(proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
 
-  if (EnableHostCache()) {
-    EnsureAddDependencyOnce(proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kTilingDataBase)],
-                            proc_arg.tiling_ret[TilingContext::kOutputTilingData]);
-  }
   return output_addrs;
 }
 
@@ -1072,12 +1039,6 @@ static LowerResult LoweringAiCoreNodeWithFlag(const ge::NodePtr &node, const Low
   CONVERTER_CHECK_HOLDERS_ALL_OK(proc_arg.launch_arg, static_cast<size_t>(AllocLaunchArgOutputs::kNum));
   // 1. infer shape
   auto output_shapes = InferAiCoreStorageShape(node, lower_input.input_shapes, *(lower_input.global_data));
-  if (EnableHostCache()) {
-    for (const auto &input_shape : lower_input.input_shapes) {
-      EnsureAddDependencyOnce(input_shape, proc_arg.launch_arg[0]);
-    }
-  }
-
   if (!NeedCheckEmptyOutput(node)) {
     std::vector<bg::DevMemValueHolderPtr> output_addrs =
         LoweringWithFlagProc(node, lower_input, proc_arg, output_shapes);
@@ -1160,9 +1121,6 @@ LowerResult LoweringStaticAicoreNode(const ge::NodePtr &node, const LowerInput &
        run_cfg.schedule_mode, run_cfg.local_mem_size, workspaces_addr, shapebuffer_addr, qos, lower_input.input_shapes,
        output_shapes, node, lower_input.global_data, dfx_holder, run_cfg.tiling_input_launch_arg},
        lower_input.input_addrs, output_addrs);
-  if (EnableHostCache()) {
-    EnsureAddDependencyOnce(launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)], launch_holder);
-  }
   std::vector<bg::ValueHolderPtr> order_holders = {launch_holder};
   // 7. free memory, add dependency
   auto free_holder = bg::FreeWorkspaceMem(kOnDeviceHbm, workspaces_addr);

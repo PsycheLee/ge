@@ -44,7 +44,6 @@
 #include "common/single_op_parser.h"
 #include "framework/common/helper/model_helper.h"
 #include "graph/utils/op_type_utils.h"
-#include "graph/preprocess/hccl_offline_option_builder.h"
 #include "dflow/base/model/flow_model_om_saver.h"
 #include "dflow/base/model/flow_model_om_loader.h"
 #include "common/file_constant_utils.h"
@@ -284,18 +283,6 @@ static void LoadOpsProto() {
   OppSoManager::GetInstance().LoadOppPackage();
 }
 
-graphStatus InitializeHcclOfflineOption() {
-  std::string soc_version;
-  (void)GetThreadLocalContext().GetOption(SOC_VERSION, soc_version);
-  std::string target_numa_config;
-  (void)GetThreadLocalContext().GetOption(CLUSTER_CONFIG, target_numa_config);
-  GELOGD("Start initial hccl offline option by soc version: [%s], target numa config path: [%s]",
-         soc_version.c_str(), target_numa_config.c_str());
-  GE_ASSERT_SUCCESS(HcclOfflineOptionBuilder::Instance().Initialize(soc_version, target_numa_config),
-                    "Hccl offline option build failed.");
-  return GRAPH_SUCCESS;
-}
-
 static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string> &global_options) {
   GELOGD("Enter aclgrphInitialize start!");
   SetDefaultHostEnvOsAndHostEnvCpu(global_options[OPTION_HOST_ENV_OS], global_options[OPTION_HOST_ENV_CPU]);
@@ -341,7 +328,6 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
   GELOGW("gelib has been initialized!");
   Status ret = static_cast<uint32_t>(error_message::ErrMgrInit(error_message::ErrorMessageMode::INTERNAL_MODE));
   GE_ASSERT_SUCCESS(ret, "ErrorManager init failed!");
-  GE_ASSERT_SUCCESS(InitializeHcclOfflineOption());
   return GRAPH_SUCCESS;
 }
 

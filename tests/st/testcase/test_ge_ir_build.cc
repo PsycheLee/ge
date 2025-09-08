@@ -50,7 +50,6 @@
 #include "tests/depends/mmpa/src/mmpa_stub.h"
 #include "faker/space_registry_faker.h"
 #include "init_ge.h"
-#include "graph/preprocess/hccl_offline_option_builder.h"
 #include "inc/framework/common/host_resource_center/tiling_resource_manager.h"
 #include "init/gelib.h"
 #include "utils/mock_ops_kernel_builder.h"
@@ -1899,8 +1898,6 @@ TEST_F(GeIrBuildTest, TestSocVersionCheck_ok) {
 TEST_F(GeIrBuildTest, TestSocVersionCheck_ok_Nano) {
   BenchEnv::Init();
   ge::GEFinalize();
-  HcclOfflineOptionBuilder::Instance().Finalize();
-  HcclOfflineOptionBuilder::Instance().Initialize("Ascend035","");
   GeRunningEnvFaker ge_env;
   ge_env.InstallDefault();
   std::map<AscendString, AscendString> init_options;

@@ -246,32 +246,6 @@ bool IsExceptionDumpOpen() {
   return false;
 }
 
-// todo 临时方案。需要完成ref属性转换为mutable input后，删除该判断
-// 本文件中涉及EnableHostCache的判断后加控制边为临时方案，等ref关系支持在执行图上表现为mutalbe input的时候删除。
-/**
-   * 规避方案：规避ge组件因ref输入没在图上表达的问题，因迭代结项原因合入规避方案。
-   * 方案详述：tiling节点的输出是ref自AllocRtArgs的输出，
-   *          该问题导致host cache特性把tiling节点冻结了，但是数据在init图上没有被冻结。多份缓存覆写同一个tiling data。
-   *          正式方案：去掉ref的属性表达，使用数据边在图上表达。
-  */
-bool EnableHostCache() {
-  int32_t host_cache_capacity = 0;
-  const char_t *enable_host_cache_env = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_HOST_CACHE_CAPACITY, enable_host_cache_env);
-  if (enable_host_cache_env == nullptr) {
-    GELOGD("HOST_CACHE_CAPACITY env does not exist. Turn off HOST CACHE");
-    return false;
-  }
-  GELOGD("HOST_CACHE_CAPACITY env is %s.", enable_host_cache_env);
-  if (ge::ConvertToInt32(std::string(enable_host_cache_env), host_cache_capacity) != ge::SUCCESS) {
-    return false;
-  }
-  if (host_cache_capacity <= 0) {
-    return false;
-  }
-  return true;
-}
-
 bool GetDfxOptFlagByType(const ge::NodePtr node, OpDfxOpt opt_type) {
   std::vector<std::string> dfx_opts;
   (void)ge::AttrUtils::GetListStr(node->GetOpDesc(), gert::kOpDfxOptions, dfx_opts);

@@ -95,9 +95,7 @@ std::vector<bg::ValueHolderPtr> FFTSTaskAndArgsLaunch(FFTSLuanchArg launch_arg, 
     return {};
   }
   bg::ValueHolder::AddDependency(h2d_ret, launch_ret);
-  if (EnableHostCache()) {
-    all_mem_para.host_addr_base->ReleaseAfter(launch_ret);
-  }
+
   return {h2d_ret, launch_ret};
 }
 

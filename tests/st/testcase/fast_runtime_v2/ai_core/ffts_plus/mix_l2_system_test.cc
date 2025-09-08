@@ -886,60 +886,6 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_success) {
   TestMixL2SingleLowering(root_model, global_data, judge_v, true, false, 7, 3);
 }
 
-TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_with_host_cache_success) {
-  ComputeGraphPtr root_graph;
-  ge::NodePtr node = nullptr;
-  TBEKernelStore tbe_kernel_store;
-  BuildMixL2NewDynNodeGraph(root_graph, node);
-  // Build FftsTaskDef.
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
-  auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
-
-  auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
-  ctx_def_0.set_context_id(0);
-  ctx_def_0.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
-  (void)ctx_def_0.mutable_label_ctx();
-
-  uint32_t data_type = 0;
-  domi::AdditionalDataDef *additional_data_def = ffts_plus_task_def.add_additional_data();
-  additional_data_def->set_data_type(data_type);
-  additional_data_def->add_context_id(0);
-
-  domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def.mutable_ffts_plus_sqe();
-  ffts_plus_sqe->set_ready_context_num(1);
-  ffts_plus_sqe->set_total_context_num(1);
-
-  auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
-  LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
-  global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["IFA_T"].infer_shape = InferShapeTest1;
-  registry_holder->GetTypesToImpl()["IFA_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["IFA_T"].tiling_parse = TilingParseTEST;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
-  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-  _check_kernel_map.clear();
-  _check_kernel_map.emplace("IFA_T", "TilingLegacy");
-  _check_kernel_map.emplace("IFA_T", "FFTSUpdateMixL2Args");
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);
-  std::vector<std::vector<int64_t>> dyn_in_vv = {{2,3}, {4,5,6}};
-  (void)ge::AttrUtils::SetListListInt(node->GetOpDesc(), kDynamicInputsIndexes, dyn_in_vv);
-  std::vector<std::vector<int64_t>> dyn_out_vv = {{1}};
-  (void)ge::AttrUtils::SetListListInt(node->GetOpDesc(), kDynamicOutputsIndexes, dyn_out_vv);
-  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalInputMode, kGenPlaceHolder);
-  (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllInputSize, 10);
-  NodeUtils::AppendInputAnchor(node, 3);
-  std::vector<JudgeInfo> judge_v;
-  JudgeInfo info = {"IFA_NODE", "FFTSUpdateMixL2Args", "IFA_NODE", "LaunchFFTSPlusTaskNoCopy"};
-  judge_v.emplace_back(info);
-  setenv("HOST_CACHE_CAPACITY", "19", 1);
-  TestMixL2SingleLowering(root_model, global_data, judge_v, true, false, 7, 3);
-  unsetenv("HOST_CACHE_CAPACITY");
-}
-
 TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_success1) {
   ComputeGraphPtr root_graph;
   ge::NodePtr node = nullptr;
@@ -1261,64 +1207,6 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_2_kernel_dump_success) {
   (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kAtomicCtxIdList, atomic_ctx_id_vec);
   TestMixL2Lowering(root_graph, global_data, true);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
-}
-
-TEST_F(MixL2LoweringST, lowering_output_shapes_empty_mix_l2_2_kernel_success) {
-  ComputeGraphPtr root_graph;
-  ge::NodePtr node = nullptr;
-  BuildMixL2NodeGraph(root_graph, node, false);
-  // Build FftsTaskDef.
-  std::shared_ptr<domi::ModelTaskDef> model_task_def= MakeShared<domi::ModelTaskDef>();
-  auto &task_def = *model_task_def->add_task();
-  task_def.set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
-
-  auto &ctx_def_0 = *ffts_plus_task_def.add_ffts_plus_ctx();
-  ctx_def_0.set_context_id(0);
-  ctx_def_0.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_MIX_AIC));
-  (void)ctx_def_0.mutable_label_ctx();
-
-  uint32_t data_type = 0;
-  domi::AdditionalDataDef *additional_data_def = ffts_plus_task_def.add_additional_data();
-  additional_data_def->set_data_type(data_type);
-  additional_data_def->add_context_id(0);
-
-  domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def.mutable_ffts_plus_sqe();
-  ffts_plus_sqe->set_ready_context_num(1);
-  ffts_plus_sqe->set_total_context_num(1);
-
-  auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
-  LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
-  global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
-  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
-  registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
-  registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
-  registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
-
-  auto infer_fun = [](Operator &op) -> graphStatus {
-    const char_t *name = "__output0";
-    op.UpdateOutputDesc(name, op.GetInputDesc(0));
-    return GRAPH_SUCCESS;
-  };
-  OperatorFactoryImpl::RegisterInferShapeFunc("CONV2D_T", infer_fun);
-  OperatorFactoryImpl::RegisterInferShapeFunc("SQRT_T", infer_fun);
-  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
-
-  auto out_desc = node->GetOpDesc()->MutableOutputDesc(0);
-  std::vector<std::pair<int64_t, int64_t>> in_shape_range = {{0, -1}, {0, -1}, {0, 3}, {0, 4}};
-  out_desc->SetShapeRange(in_shape_range);
-  out_desc->SetDataType(DT_FLOAT);
-
-  _check_kernel_map.clear();
-  _check_kernel_map.emplace("CONV2D_T", "FFTSUpdateMixL2Args");
-  std::vector<JudgeInfo> judge_v;
-  setenv("HOST_CACHE_CAPACITY", "19", 1);
-  TestMixL2SingleLowering(root_model, global_data, judge_v, true, false);
-  unsetenv("HOST_CACHE_CAPACITY");
 }
 
 TEST_F(MixL2LoweringST, test_mix_ratio_update_context) {
