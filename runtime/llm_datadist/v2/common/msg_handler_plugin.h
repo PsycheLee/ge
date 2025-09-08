@@ -17,7 +17,6 @@
 #include "acl/acl.h"
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_thread_pool.h"
-#include "common/llm_inner_types.h"
 
 namespace llm {
 using ConnectedProcess = std::function<void(int32_t conn_fd, bool &keep_fd)>;
@@ -35,6 +34,7 @@ class MsgHandlerPlugin {
   static void Disconnect(int32_t conn_fd);
   static ge::Status SendMsg(int32_t fd, int32_t msg_type, const std::string &msg_str);
   static ge::Status RecvMsg(int32_t fd, int32_t &msg_type, std::vector<char> &msg);
+  static ge::Status RecvMsg(int32_t fd, int32_t &msg_type, std::vector<char> &msg, uint64_t length);
 
  private:
   void ListenClose();

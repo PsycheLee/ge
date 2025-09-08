@@ -21,7 +21,7 @@
 #include "common/common.h"
 #include "cache_mgr/cache_manager.h"
 #include "hccl/hccl_adapter.h"
-#include "cache_mgr/llm_mem_pool.h"
+#include "common/llm_mem_pool.h"
 #include "statistic_manager.h"
 #include "utils/cache_access_table.h"
 

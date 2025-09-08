@@ -14,7 +14,7 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "common/llm_inner_types.h"
-#include "cache_mgr/llm_mem_pool.h"
+#include "common/llm_mem_pool.h"
 #include "link_mgr/comm_entity_manager.h"
 
 namespace llm {

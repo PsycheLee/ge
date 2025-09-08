@@ -2257,6 +2257,7 @@ set(LLM_DATADIST_TEST_FILES
         "runtime/llm_datadist/data_cache_engine_unittest.cc"
         "runtime/llm_datadist/aligned_ptr_unittest.cc"
         "runtime/llm_datadist/adxl_engine_api_unittest.cc"
+        "runtime/llm_datadist/segment_table_unittest.cc"
 )
 
 file(GLOB LLM_V2_SRC_LIST

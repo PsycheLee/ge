@@ -337,11 +337,7 @@ target_compile_definitions(llm_datadist_test PRIVATE
         google=ascend_private
         )
 target_compile_options(llm_datadist_test PRIVATE
-        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
-        -fno-access-control
-        --coverage -fprofile-arcs -ftest-coverage
-        -O0
-        -g
+        ${AIR_COMMON_COMPILE_OPTION}
         -Wno-deprecated-declarations
         -Wall -Wfloat-equal -Werror
         )
@@ -363,6 +359,7 @@ target_include_directories(llm_datadist_test PRIVATE
 set_target_properties(llm_datadist_test PROPERTIES CXX_STANDARD 17)
 
 target_link_libraries(llm_datadist_test
+        ${AIR_COMMON_LINK_OPTION}
         intf_pub
         # -Wl,--whole-archive
         graphengine
