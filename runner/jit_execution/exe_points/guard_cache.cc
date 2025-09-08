@@ -14,6 +14,7 @@
 #include "guard_cache.h"
 #include "execution_point.h"
 #include "inc/common/ge_common/util.h"
+#include "base/err_msg.h"
 
 
 using namespace ge;
@@ -53,6 +54,7 @@ GuardedExecutionPoint *GuardCheckCache::FindOrCreateGuarded(const std::vector<ge
     }
     // 第一个GEP依然是Guard Miss，走下面及CompileAndLoad流程进行编译
   }
+  REPORT_INNER_ERR_MSG("W18888", "There is no hint GEP, cache size(%lu). Guard miss reason in info log", cache_models_.size());
   gep = new GuardedExecutionPoint(owner_point_);
   GE_ASSERT_SUCCESS(AddCompiledCompiledGraph(gep));
 
