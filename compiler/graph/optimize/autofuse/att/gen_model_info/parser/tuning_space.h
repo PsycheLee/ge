@@ -93,7 +93,7 @@ struct SubAxis {
 
   // 轴基本信息
   std::string name;
-  AxisPosition axis_type; // 轴类型
+  AxisPosition axis_type{}; // 轴类型
   bool is_bind_multi_core = false; // 该轴是否block切分，是否要技术block inner
   bool enable_tail = false; // 是否能做不对齐tail
   bool is_split = false; // outer轴允许split，目前未被使用
