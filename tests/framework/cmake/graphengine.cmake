@@ -139,6 +139,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_process_node_engine.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/passes/*.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/session/*.cc"
     "${AIR_CODE_DIR}/dflow/executor/*.cc"
     "${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc"
     "${AIR_CODE_DIR}/runtime/v1/*.cc"

@@ -1013,7 +1013,7 @@ Status FlowModelBuilder::AllocateRankId(const ComputeGraphPtr &compute_graph,
   graph_options[OPTION_EXEC_HCOM_RANK_MAPPING] = hcom_rank_mapping;
   graph_options[OPTION_EXEC_HCOM_GROUPLIST] = hcom_group_list;
   GetThreadLocalContext().SetGraphOption(graph_options);
-  GELOGI("Set %s = %s, %s = %s, %s = %s",
+  GELOGI("Set %s = %s, %s = %s",
          OPTION_EXEC_HCOM_RANK_MAPPING, hcom_rank_mapping.c_str(),
          OPTION_EXEC_HCOM_GROUPLIST, hcom_group_list.c_str());
   flow_model.SetDeviceToRankIds(device_id_to_rank_ids);
