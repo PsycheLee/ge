@@ -67,7 +67,7 @@ target_link_libraries(aicpu_engine_common PRIVATE
     datagw_headers
     mmpa_headers
     c_sec
-    slog
+    slog_headers
     error_manager
     graph
     register
