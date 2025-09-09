@@ -1007,6 +1007,13 @@ TEST_F(UtestMain, MainImplTest_single_air_graph) {
   std::string model_1 = "model1";
   auto compute_graph = MakeGraph();
   compute_graph->TopologicalSorting();
+  auto data = compute_graph->FindNode("data");
+  EXPECT_NE(data, nullptr);
+  EXPECT_NE(data->GetOpDesc()->MutableInputDesc(0), nullptr);
+  data->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({1,2,3,4,5}));
+  data->GetOpDesc()->MutableInputDesc(0)->SetOriginFormat(FORMAT_NC1HWC0);
+  bool is_origin_format_set = true;
+  (void)AttrUtils::SetBool(data->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, is_origin_format_set);
   Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   graph.SaveToFile(model_1.c_str());
   std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
