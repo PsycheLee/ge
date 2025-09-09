@@ -79,7 +79,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/executor/event_handler.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/executor_context.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/model_events_builder.cc
-    ${AIR_CODE_DIR}/dflow/deployer/executor/incremental_model_parser.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/engine_daemon.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/engine_thread.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/server_model_executor.cc

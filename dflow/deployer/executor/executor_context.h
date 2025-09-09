@@ -20,7 +20,6 @@
 #include "framework/common/types.h"
 #include "framework/common/helper/om_file_helper.h"
 #include "common/model/ge_root_model.h"
-#include "executor/incremental_model_parser.h"
 #include "executor/dynamic_model_executor.h"
 #include "executor/server_model_executor.h"
 #include "executor/proxy_dynamic_model_executor.h"
@@ -90,7 +89,6 @@ class ExecutorContext {
 
    private:
     static Status CheckAicpuAlignTask(const InputAlignAttrs &input_align_attrs);
-    IncrementalModelParser model_parser_;
     uint32_t inner_model_id_ = UINT32_MAX;
     std::unique_ptr<DynamicModelExecutor> dynamic_model_executor_;
     std::unique_ptr<ServerModelExecutor> server_model_executor_;

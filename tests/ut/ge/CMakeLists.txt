@@ -863,7 +863,6 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/deployer/executor/engine_thread.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/event_handler.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/executor_context.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/executor/incremental_model_parser.cc"
         #   "${AIR_CODE_DIR}/runtime/deploy/daemon/executor_manager.cc"
         #   "${AIR_CODE_DIR}/runtime/deploy/daemon/grpc_server.cc"
         #   "${AIR_CODE_DIR}/runtime/deploy/executor/npu_executor.cc"
@@ -1389,7 +1388,6 @@ SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/executor/engine_daemon_unittest.cc
         runtime/heterogeneous/executor/event_handler_unittest.cc
         runtime/heterogeneous/executor/executor_context_unittest.cc
-        runtime/heterogeneous/executor/incremental_model_parser_unittest.cc
         runtime/heterogeneous/executor/proxy_dynamic_model_executor_unittest.cc
         runtime/heterogeneous/stub/dgw_client_stub.cc
         runtime/heterogeneous/stub/tsd_client_stub.cc
