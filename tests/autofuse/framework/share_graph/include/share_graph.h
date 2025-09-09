@@ -36,6 +36,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadBrcFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr CastCastFusedGraph(size_t dims_size, ge::DataType in_dtype, ge::DataType out_dtype);
   static ge::ComputeGraphPtr LoadLeakyReluStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadSigmoidStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AddAbsScalarFusedGraph(size_t dims_size, ge::DataType dtype);
   static ge::ComputeGraphPtr AbsBrcAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr UbScalarBrcAbsAddFusedGraph(size_t dims_size);

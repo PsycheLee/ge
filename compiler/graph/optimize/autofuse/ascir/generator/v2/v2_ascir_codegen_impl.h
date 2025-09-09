@@ -342,18 +342,11 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegen {
 
 class RsqrtAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcRsqrtTmpSize(node);
-  }
-
   virtual std::string GetApiCallName() const {
-    return "RsqrtApiCall";
+    return "UnaryApiCall";
   }
   virtual std::string GetApiName() const {
-    return "RsqrtExtend";
-  }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"rsqrt.h"};
+    return "Rsqrt";
   }
 };
 
@@ -749,13 +742,10 @@ class SigmoidAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "UnaryTmpApiCall";
+    return "UnaryApiTmpV2Call";
   }
   virtual std::string GetApiName() const {
-    return "SigmoidExtend";
-  }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"sigmoid.h"};
+    return "Sigmoid";
   }
 };
 
