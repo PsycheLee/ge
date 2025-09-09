@@ -18,13 +18,12 @@
 
 namespace adxl {
 const uint32_t kMagicNumber = 0xA1B2C3D4;
-// 协议头结构
 struct ProtocolHeader {
   uint32_t magic;
   uint64_t body_size;
 };
 
-enum class ControlMsgType : int32_t { kHeartBeat = 1, kBufferReq = 2, kBufferResp = 3, kReverseTransferReq = 4, kEnd };
+enum class ControlMsgType : int32_t { kHeartBeat = 1, kBufferReq = 2, kBufferResp = 3, kEnd };
 
 struct HeartbeatMsg {
   char msg;
@@ -40,86 +39,69 @@ enum class TransferType : int32_t {
   kEnd
 };
 
-struct ReverseTransferReq {
-  uint64_t timeout{0};
-  uint64_t req_id{0};
-  TransferType transfer_type{TransferType::kEnd};  // reverse client type
-  std::vector<uintptr_t> src_addrs{};
-  std::vector<uintptr_t> dst_addrs{};
-  std::vector<size_t> lens{};
-};
-
 struct BufferReq {
-  std::vector<uintptr_t> buffer_addrs{};
+  TransferType transfer_type{TransferType::kEnd};
+  uint64_t req_id{0};
+  uint64_t timeout{0};
+  std::vector<uintptr_t> src_addrs{};
+  uintptr_t buffer_addr{};
   std::vector<uintptr_t> dst_addrs{};
   std::vector<size_t> buffer_lens{};
-  uint64_t timeout{0};
-  uint64_t req_id{0};
-  TransferType transfer_type{TransferType::kEnd};
-  uintptr_t resp_buffer_addr{0};
+  uint64_t total_buffer_len{0};
+  // just use for local process
+  uintptr_t local_buffer_addr{0};
   std::chrono::steady_clock::time_point recv_start_time{};
 };
 
 struct BufferResp {
-  uintptr_t buffer_addr{0};
+  TransferType transfer_type{TransferType::kEnd};
   uint64_t req_id{0};
-  uint32_t status{0};
+  uint64_t timeout{0};
+  std::vector<uintptr_t> src_addrs{};
+  uintptr_t buffer_addr{0};
+  std::vector<size_t> buffer_lens{};
 };
 
-static inline void from_json(const nlohmann::json &j, TransferOpDesc &op_desc) {
-  j.at("local_addr").get_to(op_desc.local_addr);
-  j.at("remote_addr").get_to(op_desc.remote_addr);
-  j.at("len").get_to(op_desc.len);
-}
-
-static inline void to_json(nlohmann::json &j, const TransferOpDesc &op_desc) {
-  j = nlohmann::json{{"local_addr", op_desc.local_addr}, {"remote_addr", op_desc.remote_addr}, {"len", op_desc.len}};
-}
-
-static inline void from_json(const nlohmann::json &j, ReverseTransferReq &req) {
-  j.at("timeout").get_to(req.timeout);
-  j.at("req_id").get_to(req.req_id);
-  req.transfer_type = static_cast<TransferType>(j.at("transfer_type").get<int32_t>());
-  j.at("src_addrs").get_to(req.src_addrs);
-  j.at("lens").get_to(req.lens);
-  j.at("dst_addrs").get_to(req.dst_addrs);
-}
-
-static inline void to_json(nlohmann::json &j, const ReverseTransferReq &req) {
-  j = nlohmann::json{
-      {"timeout", req.timeout},     {"req_id", req.req_id}, {"transfer_type", static_cast<int32_t>(req.transfer_type)},
-      {"src_addrs", req.src_addrs}, {"lens", req.lens},     {"dst_addrs", req.dst_addrs}};
-}
-
 static inline void from_json(const nlohmann::json &j, BufferReq &req) {
-  j.at("timeout").get_to(req.timeout);
-  j.at("req_id").get_to(req.req_id);
   req.transfer_type = static_cast<TransferType>(j.at("transfer_type").get<int32_t>());
-  j.at("buffer_addrs").get_to(req.buffer_addrs);
+  j.at("req_id").get_to(req.req_id);
+  j.at("timeout").get_to(req.timeout);
+  j.at("src_addrs").get_to(req.src_addrs);
+  j.at("buffer_addr").get_to(req.buffer_addr);
   j.at("dst_addrs").get_to(req.dst_addrs);
   j.at("buffer_lens").get_to(req.buffer_lens);
+  j.at("total_buffer_len").get_to(req.total_buffer_len);
 }
 
 static inline void to_json(nlohmann::json &j, const BufferReq &req) {
-  j = nlohmann::json{
-      {"timeout", req.timeout},
-      {"req_id", req.req_id},
-      {"transfer_type", static_cast<int32_t>(req.transfer_type)},
-      {"buffer_addrs", req.buffer_addrs},
-      {"dst_addrs", req.dst_addrs},
-      {"buffer_lens", req.buffer_lens},
-  };
+  j = nlohmann::json{{"transfer_type", static_cast<int32_t>(req.transfer_type)},
+                     {"req_id", req.req_id},
+                     {"timeout", req.timeout},
+                     {"src_addrs", req.src_addrs},
+                     {"buffer_addr", req.buffer_addr},
+                     {"dst_addrs", req.dst_addrs},
+                     {"buffer_lens", req.buffer_lens},
+                     {"total_buffer_len", req.total_buffer_len}};
 }
 
 static inline void to_json(nlohmann::json &j, const BufferResp &resp) {
   j = nlohmann::json{
-      {"req_id", resp.req_id}, {"buffer_addr", resp.buffer_addr}, {"status", static_cast<int32_t>(resp.status)}};
+      {"transfer_type", static_cast<int32_t>(resp.transfer_type)},
+      {"req_id", resp.req_id},
+      {"timeout", resp.timeout},
+      {"src_addrs", resp.src_addrs},
+      {"buffer_addr", resp.buffer_addr},
+      {"buffer_lens", resp.buffer_lens},
+  };
 }
 
 static inline void from_json(const nlohmann::json &j, BufferResp &resp) {
-  j.at("buffer_addr").get_to(resp.buffer_addr);
+  resp.transfer_type = static_cast<TransferType>(j.at("transfer_type").get<int32_t>());
   j.at("req_id").get_to(resp.req_id);
-  j.at("status").get_to(resp.status);
+  j.at("timeout").get_to(resp.timeout);
+  j.at("src_addrs").get_to(resp.src_addrs);
+  j.at("buffer_addr").get_to(resp.buffer_addr);
+  j.at("buffer_lens").get_to(resp.buffer_lens);
 }
 
 static inline void to_json(nlohmann::json &j, const HeartbeatMsg &msg) {
@@ -132,8 +114,6 @@ static inline void from_json(const nlohmann::json &j, HeartbeatMsg &msg) {
 
 class ControlMsgHandler {
  public:
-  static Status SendMsgByProtocol(int32_t fd, ControlMsgType msg_type, const std::string &msg_str, uint64_t timeout);
-
   template <typename T>
   static Status Deserialize(const char *msg_str, T &msg) {
     try {
@@ -167,6 +147,7 @@ class ControlMsgHandler {
   }
 
  private:
+  static Status SendMsgByProtocol(int32_t fd, ControlMsgType msg_type, const std::string &msg_str, uint64_t timeout);
   static Status Write(int32_t fd, const void *buf, size_t len, uint64_t timeout,
                       std::chrono::steady_clock::time_point &start);
 };

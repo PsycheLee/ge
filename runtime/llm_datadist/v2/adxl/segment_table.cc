@@ -29,6 +29,7 @@ SegmentPtr SegmentTable::FindSegment(const std::string &channel_id, uint64_t sta
   if (channel_it == channel_2_segment_.end()) {
     return nullptr;
   }
+  // only two segments: MEM_DEVICE and MEM_HOST
   for (const auto &segment : channel_it->second) {
     if (segment->Contains(start, end)) {
       return segment;
