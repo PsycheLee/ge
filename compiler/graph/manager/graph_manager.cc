@@ -1164,7 +1164,7 @@ Status GraphManager::RunCustomPass(ConstGraphPtr const_graph) const {
   GE_CHK_STATUS_RET(CustomPassHelper::Instance().Run(graph, context, CustomPassStage::kBeforeInferShape),
                     "Run custom pass for graph [%s] failed.", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(RunCustomPass, "GraphManager::RunCustomPass");
-  GE_DUMP(comp_graph, "RunCustomPassEnd");
+  GE_DUMP(comp_graph, "RunCustomPassBeforeInfershape");
   return SUCCESS;
 }
 
