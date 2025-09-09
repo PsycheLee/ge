@@ -11,8 +11,12 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_ADXL_INNER_ENGINE_H_
 
 #include <mutex>
+#include <map>
 #include "channel_msg_handler.h"
 #include "channel_manager.h"
+#include "common/llm_mem_pool.h"
+#include "buffer_transfer_service.h"
+#include "segment_table.h"
 
 namespace adxl {
 class AdxlInnerEngine {
@@ -44,11 +48,20 @@ class AdxlInnerEngine {
                       int32_t timeout_in_millis);
 
  private:
+  Status GetTransferType(const ChannelPtr &channel, TransferOp operation, const std::vector<TransferOpDesc> &op_descs,
+                         bool &need_buffer, TransferType &type);
+  Status InitBufferTransferService(const std::map<ge::AscendString, ge::AscendString> &options);
+
   std::string local_engine_;
   ChannelManager channel_manager_;
   ChannelMsgHandler msg_handler_;
   std::mutex mutex_;
   std::atomic<bool> is_initialized_;
+  std::unique_ptr<llm::LlmMemPool> npu_mem_pool_ = nullptr;
+  void *npu_pool_memory_{};
+  MemHandle pool_mem_handle_{};
+  std::unique_ptr<BufferTransferService> buffer_transfer_service_ = nullptr;
+  std::unique_ptr<SegmentTable> segment_table_ = nullptr;
 };
 }  // namespace adxl
 

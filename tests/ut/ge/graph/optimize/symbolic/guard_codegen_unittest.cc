@@ -364,7 +364,7 @@ TEST_F(GuardCodeGenUT, Guard_Miss_Has_Dfx_Info_When_Set_Guard_Context) {
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
   EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4)"), std::string::npos);
-  EXPECT_NE(reason1.find("Context Info: Test Dfx For UT failed"), std::string::npos);
+  EXPECT_NE(reason1.find("Context Info: Test Dfx For UT missed"), std::string::npos);
   close(so_fd);
   dlclose(handle);
 }
@@ -428,7 +428,7 @@ TEST_F(GuardCodeGenUT, Guard_Miss_Has_No_Dfx_Info_When_Clear_Guard_Context) {
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
   EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s1, s5)"), std::string::npos);
-  EXPECT_EQ(reason1.find("Context Info: Test Dfx For UT failed"), std::string::npos);
+  EXPECT_EQ(reason1.find("Context Info: Test Dfx For UT missed"), std::string::npos);
 
   inputs[0]->MutableOriginShape().SetDim(0, 81); // 构造第一个guard失败，仍然有dfx
   char_t reason0[1024];
@@ -438,7 +438,7 @@ TEST_F(GuardCodeGenUT, Guard_Miss_Has_No_Dfx_Info_When_Clear_Guard_Context) {
   EXPECT_EQ(ret, false);
   std::string reason2(reason0);
   EXPECT_NE(reason2.find("Check Symbol Check Expression: ExpectEq(s0, s4)"), std::string::npos);
-  EXPECT_NE(reason2.find("Context Info: Test Dfx For UT failed"), std::string::npos);
+  EXPECT_NE(reason2.find("Context Info: Test Dfx For UT missed"), std::string::npos);
 
   close(so_fd);
   dlclose(handle);
@@ -503,7 +503,7 @@ TEST_F(GuardCodeGenUT, Guard_Miss_Has_New_Dfx_Info_When_Set_Guard_Context_Twice)
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
   EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4)"), std::string::npos);
-  EXPECT_NE(reason1.find("Context Info: Test Dfx For UT failed"), std::string::npos);
+  EXPECT_NE(reason1.find("Context Info: Test Dfx For UT missed"), std::string::npos);
 
   inputs[0]->MutableOriginShape().SetDim(0, 3);
   inputs[0]->MutableOriginShape().SetDim(1, 3); // 构造第二个guard miss
@@ -514,7 +514,7 @@ TEST_F(GuardCodeGenUT, Guard_Miss_Has_New_Dfx_Info_When_Set_Guard_Context_Twice)
   EXPECT_EQ(ret, false);
   std::string reason2(reason0);
   EXPECT_NE(reason2.find("Check Symbol Check Expression: ExpectEq(s1, s5)"), std::string::npos);
-  EXPECT_NE(reason2.find("Context Info: Test Dfx For UT Second failed"), std::string::npos);
+  EXPECT_NE(reason2.find("Context Info: Test Dfx For UT Second missed"), std::string::npos);
 
   close(so_fd);
   dlclose(handle);

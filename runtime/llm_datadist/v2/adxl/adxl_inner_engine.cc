@@ -10,20 +10,82 @@
 #include "adxl_inner_engine.h"
 #include "runtime/rt.h"
 #include "hccl/hccl_adapter.h"
+#include "common/llm_utils.h"
 
 namespace adxl {
+namespace {
+constexpr uint64_t kBufferConfigSize = 2U;
+constexpr uint64_t kBaseBufferSize = 1024 * 1024U;
+constexpr size_t kDefaultPageShift = 16U;
+constexpr const char OPTION_BUFFER_POOL[] = "adxl.BufferPool";
+}
 Status AdxlInnerEngine::Initialize(const std::map<AscendString, AscendString> &options) {
   std::lock_guard<std::mutex> lk(mutex_);
   ADXL_CHK_LLM_RET(llm::HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
-  ADXL_CHK_STATUS_RET(msg_handler_.Initialize(options), "Faild to init msg handler.");
-  ADXL_CHK_STATUS_RET(channel_manager_.Initialize(), "Faild to init channel manager.");
+  segment_table_ = llm::MakeUnique<SegmentTable>();
+  ADXL_CHK_STATUS_RET(msg_handler_.Initialize(options, segment_table_.get()), "Faild to init msg handler.");
+  ADXL_CHK_STATUS_RET(InitBufferTransferService(options), "Faild to init buffer memory pool.");
+  ADXL_CHK_STATUS_RET(channel_manager_.Initialize(buffer_transfer_service_.get()), "Faild to init channel manager.");
   is_initialized_ = true;
+  return SUCCESS;
+}
+
+Status AdxlInnerEngine::InitBufferTransferService(const std::map<ge::AscendString, ge::AscendString> &options) {
+  auto it = options.find(OPTION_BUFFER_POOL);
+  if (it != options.cend()) {
+    uint64_t buffer_num;
+    uint64_t buffer_size;
+    GEEVENT("Buffer pool config is:%s.", it->second.GetString());
+    auto pool_config = it->second.GetString();
+    const auto buffer_configs = llm::LLMUtils::Split(pool_config, ':');
+    ADXL_CHK_BOOL_RET_STATUS(buffer_configs.size() == kBufferConfigSize, PARAM_INVALID,
+                             "Option adxl.BufferPool is invalid: %s, expect ${BUFFER_NUM}:${BUFFER_SIZE}.",
+                             pool_config);
+    ADXL_CHK_LLM_RET(llm::LLMUtils::ToNumber(buffer_configs[0], buffer_num), "Buffer num is invalid, value = %s.",
+                     buffer_configs[0].c_str());
+    ADXL_CHK_BOOL_RET_STATUS(buffer_num > 0, PARAM_INVALID, "Buffer num should be bigger than 0.");
+    auto &buffer_size_str = buffer_configs[1];
+    ADXL_CHK_LLM_RET(llm::LLMUtils::ToNumber(buffer_size_str, buffer_size), "Buffer size is invalid, value = %s",
+                     buffer_size_str.c_str());
+    ADXL_CHK_BOOL_RET_STATUS(buffer_size > 0, PARAM_INVALID, "Buffer size should be bigger than 0.");
+    ADXL_CHK_BOOL_RET_STATUS(buffer_size % kBaseBufferSize == 0, PARAM_INVALID,
+                             "Buffer size:%lu must be a multiple of %lu.", buffer_size, kBaseBufferSize);
+    const auto npu_pool_size = buffer_size * buffer_num;
+    llm::ScalableConfig config{};
+    config.page_idem_num = kDefaultPageShift;
+    config.page_mem_size_total_threshold = npu_pool_size;
+    npu_mem_pool_ = llm::MakeUnique<llm::LlmMemPool>(config);
+    ADXL_CHECK_NOTNULL(npu_mem_pool_, "Failed to create memory pool");
+    ADXL_CHK_BOOL_RET_STATUS(aclrtMalloc(&npu_pool_memory_, npu_pool_size, ACL_MEM_MALLOC_HUGE_FIRST) == ACL_ERROR_NONE,
+                             FAILED, "Failed to allocate memory for memory_pool, pool config = %s.",
+                             pool_config);
+    GE_DISMISSABLE_GUARD(failed_guard, [this]() { aclrtFree(npu_pool_memory_); });
+    ADXL_CHK_STATUS_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size),
+                        "Failed to initialize memory pool, pool size = %lu.", npu_pool_size);
+    buffer_transfer_service_ = llm::MakeUnique<BufferTransferService>(npu_mem_pool_.get(), buffer_size);
+    ADXL_CHK_STATUS_RET(buffer_transfer_service_->Initialize(), "Failed to initialize buffer transfer service.");
+    MemDesc pool_mem_desc{};
+    pool_mem_desc.addr = reinterpret_cast<uintptr_t>(npu_pool_memory_);
+    pool_mem_desc.len = npu_pool_size;
+    ADXL_CHK_STATUS_RET(msg_handler_.RegisterMem(pool_mem_desc, MemType::MEM_DEVICE, pool_mem_handle_),
+                        "Failed to register mem");
+    GELOGI("Init buffer transfer service suc.");
+    GE_DISMISS_GUARD(failed_guard);
+  }
   return SUCCESS;
 }
 
 void AdxlInnerEngine::Finalize() {
   channel_manager_.Finalize();
   msg_handler_.Finalize();
+  if (npu_pool_memory_ != nullptr) {
+    (void)msg_handler_.DeregisterMem(pool_mem_handle_);
+    auto ret = aclrtFree(npu_pool_memory_);
+    GELOGI("Call aclrtFree ret:%d.", ret);
+  }
+  if (buffer_transfer_service_ != nullptr) {
+    buffer_transfer_service_->Finalize();
+  }
 }
 
 bool AdxlInnerEngine::IsInitialized() const {
@@ -41,6 +103,8 @@ Status AdxlInnerEngine::DeregisterMem(MemHandle mem_handle) {
 }
 
 Status AdxlInnerEngine::Connect(const AscendString &remote_engine, int32_t timeout_in_millis) {
+  GEEVENT("Start to connect, local engine:%s, remote engine:%s, timeout:%d ms.",
+          local_engine_.c_str(), remote_engine.GetString(), timeout_in_millis);
   ADXL_CHK_STATUS_RET(msg_handler_.Connect(remote_engine.GetString(), timeout_in_millis),
                       "Failed to connect, remote engine:%s, timeout:%d ms",
                       remote_engine.GetString(), timeout_in_millis);
@@ -54,6 +118,46 @@ Status AdxlInnerEngine::Disconnect(const AscendString &remote_engine, int32_t ti
   return SUCCESS;
 }
 
+Status AdxlInnerEngine::GetTransferType(const ChannelPtr &channel, TransferOp operation,
+                                        const std::vector<TransferOpDesc> &op_descs, bool &need_buffer,
+                                        TransferType &type) {
+  for (size_t i = 0; i < op_descs.size(); i++) {
+    auto &op_desc = op_descs[i];
+    auto local_segment =
+        segment_table_->FindSegment(local_engine_, op_desc.local_addr, op_desc.local_addr + op_desc.len);
+    MemType local_mem_type = local_segment != nullptr ? local_segment->GetMemType() : MemType::MEM_HOST;
+    auto remote_segment =
+        segment_table_->FindSegment(channel->GetChannelId(), op_desc.remote_addr, op_desc.remote_addr + op_desc.len);
+    MemType remote_mem_type = remote_segment != nullptr ? remote_segment->GetMemType() : MemType::MEM_HOST;
+    need_buffer = (local_segment == nullptr) || (remote_segment == nullptr);
+
+    TransferType cur_type = TransferType::kEnd;
+    if (operation == TransferOp::READ) {
+      if (local_mem_type == MemType::MEM_HOST && remote_mem_type == MemType::MEM_HOST) {
+        cur_type = TransferType::kReadRH2H;
+      } else if (local_mem_type == MemType::MEM_HOST && remote_mem_type == MemType::MEM_DEVICE) {
+        cur_type = TransferType::kReadRD2H;
+      } else if (local_mem_type == MemType::MEM_DEVICE && remote_mem_type == MemType::MEM_HOST) {
+        cur_type = TransferType::kReadRH2D;
+      }
+    } else {
+      if (local_mem_type == MemType::MEM_HOST && remote_mem_type == MemType::MEM_HOST) {
+        cur_type = TransferType::kWriteH2RH;
+      } else if (local_mem_type == MemType::MEM_HOST && remote_mem_type == MemType::MEM_DEVICE) {
+        cur_type = TransferType::kWriteH2RD;
+      } else if (local_mem_type == MemType::MEM_DEVICE && remote_mem_type == MemType::MEM_HOST) {
+        cur_type = TransferType::kWriteD2RH;
+      }
+    }
+    if (i > 0) {
+      ADXL_CHK_BOOL_RET_STATUS(!need_buffer || (need_buffer && cur_type == type), PARAM_INVALID,
+                               "Transfer type need be same when addr is not registered.");
+    }
+    type = cur_type;
+  }
+  return SUCCESS;
+}
+
 Status AdxlInnerEngine::TransferSync(const AscendString &remote_engine,
                                      TransferOp operation,
                                      const std::vector<TransferOpDesc> &op_descs,
@@ -61,6 +165,21 @@ Status AdxlInnerEngine::TransferSync(const AscendString &remote_engine,
   auto channel = channel_manager_.GetChannel(ChannelType::kClient, remote_engine.GetString());
   ADXL_CHK_BOOL_RET_STATUS(channel != nullptr, NOT_CONNECTED,
                            "Failed to get channel, remote_engine:%s", remote_engine.GetString());
+  if (buffer_transfer_service_ != nullptr) {
+    const auto start = std::chrono::steady_clock::now();
+    bool need_buffer = false;
+    TransferType type;
+    ADXL_CHK_STATUS_RET(GetTransferType(channel, operation, op_descs, need_buffer, type),
+                        "Failed to get transfer type.");
+    GELOGI("Transfer type is:%d, cost:%lu us.", type,
+           std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count());
+    if (need_buffer) {
+      ADXL_CHK_BOOL_RET_STATUS(type != TransferType::kEnd, PARAM_INVALID, "Transfer type is invalid.");
+      ADXL_CHK_BOOL_RET_STATUS(buffer_transfer_service_ != nullptr, PARAM_INVALID,
+                               "adxl.BufferNum option is not cofigured correctly.");
+      return buffer_transfer_service_->Transfer(channel, type, op_descs, timeout_in_millis);
+    }
+  }
   ADXL_CHK_STATUS_RET(channel->TransferSync(operation, op_descs, timeout_in_millis),
                       "Failed to transfer sync, remote_engine:%s", remote_engine.GetString());
   return SUCCESS;

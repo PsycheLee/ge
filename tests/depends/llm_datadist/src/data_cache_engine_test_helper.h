@@ -170,9 +170,14 @@ class AutoCommResRuntimeMock : public ge::AclRuntimeStub, public ge::RuntimeStub
     device_id_ = device_id;
   }
 
-  aclError aclrtGetDevice(int32_t *deviceId) {
+  aclError aclrtGetDevice(int32_t *deviceId) override {
     *deviceId = device_id_;
     return ACL_ERROR_NONE;
+  }
+
+  rtError_t rtsMemcpyBatch(void **dsts, void **srcs, size_t *sizes, size_t count, rtMemcpyBatchAttr *attrs,
+                                   size_t *attrs_idxs, size_t num_attrs, size_t *fail_idx) override {
+    return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;
   }
 
  private:

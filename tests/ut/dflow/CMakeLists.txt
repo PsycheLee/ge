@@ -12,7 +12,7 @@ set(CMAKE_CXX_STANDARD 17)
 include_directories(${CMAKE_SOURCE_DIR})
 add_compile_definitions(TOP_DIR=\"${CMAKE_SOURCE_DIR}\")
 file(GLOB_RECURSE DFLOW_UT_FILES CONFIGURE_DEPENDS
-        "${CMAKE_SOURCE_DIR}/tests/ut/dflow/**.cc"
+        "${CMAKE_SOURCE_DIR}/tests/ut/dflow/flow_graph/**.cc"
         ${DFLOW_CODE_DIR}/flow_graph/**.cc
 )
 message("DFLOW_UT_FILES=${DFLOW_UT_FILES}")

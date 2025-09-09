@@ -356,6 +356,7 @@ else ()
                                         gert
                                         llm_engine
                                         llm_datadist
+                                        dflow_runner
                                         llm_datadist_python
                                         llm_datadist_python_v1)
     endif ()
@@ -372,7 +373,7 @@ endif ()
 if (NOT BUILD_OPEN_PROJECT)
     # blue zone for ge
     if (ENABLE_OPEN_SRC)
-        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
+        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner dflow_runner
                 ge_compiler slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
                 LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
@@ -381,7 +382,7 @@ if (NOT BUILD_OPEN_PROJECT)
                 )
     # yellow zone for ge/fe/others
     else ()
-        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
+        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner dflow_runner
                 ge_compiler aicore_utils slice air_headers
                 # 黄区某些没有下载parser目录
                 # _caffe_parser fmk_onnx_parser fmk_parser parser_common

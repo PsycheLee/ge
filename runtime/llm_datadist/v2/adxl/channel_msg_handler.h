@@ -14,6 +14,7 @@
 #include <mutex>
 #include "channel_manager.h"
 #include "common/msg_handler_plugin.h"
+#include "segment_table.h"
 
 namespace adxl {
 enum class ChannelMsgType : int32_t {
@@ -23,11 +24,18 @@ enum class ChannelMsgType : int32_t {
   kEnd
 };
 
+struct AddrInfo {
+  uintptr_t start_addr{0};
+  uintptr_t end_addr{0};
+  MemType mem_type{MemType::MEM_DEVICE};
+};
+
 struct ChannelConnectInfo {
   std::string channel_id;
   std::string comm_res;
   std::string comm_name;
   int32_t timeout;
+  std::vector<AddrInfo> addrs;
 };
 
 struct ChannelStatus {
@@ -49,7 +57,7 @@ class ChannelMsgHandler {
         comm_config_{} {};
 
   ~ChannelMsgHandler() = default;
-  Status Initialize(const std::map<AscendString, AscendString> &options);
+  Status Initialize(const std::map<AscendString, AscendString> &options, SegmentTable *segment_table);
   void Finalize();
 
   Status RegisterMem(const MemDesc &mem, MemType type, MemHandle &mem_handle);
@@ -62,7 +70,7 @@ class ChannelMsgHandler {
   static Status ParseListenInfo(const std::string &listen_info, std::string &listen_ip, int32_t &listen_port);
   Status StartDaemon(uint32_t listen_port);
   Status StopDaemon();
-  Status CreateChannel(const ChannelInfo &channel_info, bool is_client);
+  Status CreateChannel(const ChannelInfo &channel_info, bool is_client, const std::vector<AddrInfo> &remote_addrs);
   Status ConnectInfoProcess(const ChannelConnectInfo &peer_channel_info,
                             int32_t timeout, bool is_client);
   Status ProcessConnectRequest(int32_t fd, const std::vector<char> &msg, bool &keep_fd);
@@ -88,9 +96,14 @@ class ChannelMsgHandler {
   std::mutex mutex_;
   std::map<MemHandle, void *> handle_to_addr_;
 
+  std::mutex addr_info_mutex_;
+  std::vector<AddrInfo> addr_infos_;
+
   std::string local_comm_name_;
   std::string local_comm_res_;
   HcclCommConfig comm_config_;
+
+  SegmentTable *segment_table_ = nullptr;
 };
 }  // namespace adxl
 

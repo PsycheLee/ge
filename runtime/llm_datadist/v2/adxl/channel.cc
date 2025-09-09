@@ -9,15 +9,18 @@
 
 #include "channel.h"
 #include <mutex>
-#include <fcntl.h> 
+#include <fcntl.h>
+#include <unistd.h>
+#include "adxl/adxl_utils.h"
+#include "common/llm_inner_types.h"
 
 namespace adxl {
 namespace {
 // hccl HcclCommInitClusterInfoMemConfig not support parallel call, so use mutex to protect it
 std::mutex g_mutex_;
-constexpr size_t kMaxOpDescNum = 64U;
+constexpr uint32_t kMaxOpDescNum = 256U;
 constexpr int64_t kHeartbeatTimeoutInMillis = 120000;
-constexpr char kHeartbeatMsg[] = "H";
+constexpr int32_t kMillisToMicros = 1000;
 }
 
 int64_t Channel::timeout_in_millis_ = kHeartbeatTimeoutInMillis;
@@ -85,26 +88,24 @@ Status Channel::Finalize() {
   }
 
   std::lock_guard<std::mutex> lock(mutex_);
-  if (heartbeat_fd_ > 0) {
-    close(heartbeat_fd_);
-    heartbeat_fd_ = -1;
+  if (fd_ > 0) {
+    close(fd_);
+    fd_ = -1;
   }
   with_heartbeat_ = false;
   return ret;
 }
 
-Status Channel::TransferSync(TransferOp operation,
-                             const std::vector<TransferOpDesc> &op_descs,
-                             int32_t timeout_in_millis) {
-  const auto start = std::chrono::steady_clock::now();
-  auto trans_func = [this, operation](HcclOneSideOpDesc *descs, uint32_t desc_num) -> Status {
+Status Channel::TransferAsync(TransferOp operation, const std::vector<TransferOpDesc> &op_descs,
+                              aclrtStream stream) {
+  auto trans_func = [this, operation, &stream](HcclOneSideOpDesc *descs, uint32_t desc_num) -> Status {
     HcclResult ret = HCCL_SUCCESS;
     if (operation == READ) {
       ret = llm::HcclAdapter::GetInstance().HcclBatchGet(channel_info_.comm, channel_info_.peer_rank_id,
-                                                         descs, desc_num, stream_);
+                                                         descs, desc_num, stream);
     } else {
       ret = llm::HcclAdapter::GetInstance().HcclBatchPut(channel_info_.comm, channel_info_.peer_rank_id,
-                                                         descs, desc_num, stream_);
+                                                         descs, desc_num, stream);
     }
     ADXL_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS,
                              HcclError2AdxlStatus(ret),
@@ -114,6 +115,14 @@ Status Channel::TransferSync(TransferOp operation,
   };
   BufferedTransfer transfer(trans_func);
   ADXL_CHK_STATUS_RET(transfer.Put(op_descs), "Failed to batch transfer");
+  return SUCCESS;
+}
+
+Status Channel::TransferSync(TransferOp operation,
+                             const std::vector<TransferOpDesc> &op_descs,
+                             int32_t timeout_in_millis) {
+  const auto start = std::chrono::steady_clock::now();
+  TransferAsync(operation, op_descs, stream_);
 
   ADXL_CHK_ACL_RET(aclrtSynchronizeStreamWithTimeout(stream_, timeout_in_millis));
   const auto end = std::chrono::steady_clock::now();
@@ -123,16 +132,15 @@ Status Channel::TransferSync(TransferOp operation,
   return SUCCESS;
 }
 
-Status Channel::StartHeartbeat(int32_t fd) {
+Status Channel::SetSocketNonBlocking(int32_t fd) {
   std::lock_guard<std::mutex> lock(mutex_);
-
   int flags = fcntl(fd, F_GETFL, 0);
   ADXL_CHK_BOOL_RET_STATUS(flags != -1, FAILED, "Failed to get fd flags: %s", strerror(errno));
   ADXL_CHK_BOOL_RET_STATUS(fcntl(fd, F_SETFL, flags | O_NONBLOCK) != -1,
                            FAILED, "Failed to set fd to non-blocking: %s", strerror(errno));
 
   with_heartbeat_ = true;
-  heartbeat_fd_ = fd;
+  fd_ = fd;
   last_heartbeat_time_ = std::chrono::steady_clock::now();
   return SUCCESS;
 }
@@ -142,41 +150,30 @@ void Channel::StopHeartbeat() {
   with_heartbeat_ = false;
 }
 
-void Channel::SendHeartbeat() {
+Status Channel::SendControlMsg(const std::function<Status(int32_t)> &func) {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (with_heartbeat_ && heartbeat_fd_ >= 0) {
-    ssize_t bytes_written = write(heartbeat_fd_, kHeartbeatMsg, strlen(kHeartbeatMsg));
-    GELOGI("send heartbeat on fd:%d, ret:%zd, %s",
-           heartbeat_fd_, bytes_written, bytes_written <= 0 ? strerror(errno) : "send success.");
+  if (fd_ < 0) {
+    return FAILED;
   }
+  return func(fd_);
 }
 
 void Channel::SetHeartbeatTimeout(int64_t timeout_in_millis) {
   timeout_in_millis_ = timeout_in_millis;
 }
 
-bool Channel::CheckAlive() {
-  std::lock_guard<std::mutex> lock(mutex_);
-  if (with_heartbeat_ && heartbeat_fd_ >= 0) {
-    char buf[strlen(kHeartbeatMsg)] = {};
-    while (true) {
-      ssize_t bytes_read = read(heartbeat_fd_, buf, strlen(kHeartbeatMsg));
-      GELOGI("recv heartbeat on fd:%d, ret:%zd, %s",
-             heartbeat_fd_, bytes_read, bytes_read <= 0 ? strerror(errno) : "recv success.");
-      if (bytes_read > 0) {
-        last_heartbeat_time_ = std::chrono::steady_clock::now();
-      } else {
-        break;
-      }
-    }
-    auto now = std::chrono::steady_clock::now();
-    const auto cost = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_heartbeat_time_).count();
-    if (cost >= timeout_in_millis_) {
-      GELOGW("recv heartbeat timeout, cost:%ld s, channel_id:%s", cost, channel_info_.channel_id.c_str());
-      return false;
-    }
+void Channel::UpdateHeartbeatTime() {
+  last_heartbeat_time_ = std::chrono::steady_clock::now();
+}
+
+bool Channel::IsHeartbeatTimeout() const {
+  auto now = std::chrono::steady_clock::now();
+  const auto cost = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_heartbeat_time_).count();
+  if (cost >= timeout_in_millis_) {
+    GELOGW("Channel heartbeat timeout detected, cost:%ld ms, channel_id:%s", cost, channel_info_.channel_id.c_str());
+    return true;
   }
-  return true;
+  return false;
 }
 
 BufferedTransfer::BufferedTransfer(
@@ -213,4 +210,5 @@ Status BufferedTransfer::Flush() {
   }
   return SUCCESS;
 }
+
 }  // namespace adxl

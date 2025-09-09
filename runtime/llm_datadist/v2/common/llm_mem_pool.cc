@@ -14,7 +14,7 @@
 
 namespace llm {
 ge::MemBlock *LlmMemPool::LlmMemAllocator::Malloc(size_t size) {
-  GELOGI("Malloc size:%zu.", size);
+  GELOGD("Try malloc size:%zu.", size);
   return scalable_allocator_->Alloc(*this, size);
 }
 

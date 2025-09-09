@@ -14,6 +14,7 @@
 #include "graph/utils/graph_utils.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "init/gelib.h"
+#include "base/err_msg.h"
 
 namespace {
 constexpr const char_t *kHcomParallelGroupName = "-1";
@@ -314,8 +315,8 @@ Status SingleStreamPass::Run(ComputeGraphPtr graph, const std::vector<SubgraphPt
     if (!StreamUtils::HasAssignedStream(*subgraph)) {
       const std::string &stream_label = subgraph->subgraph_info.GetStreamLabel();
       if (!stream_label.empty()) {
-        REPORT_INNER_ERROR("E19999", "Stream labels are not supported in SingleStream mode "
-                           "(subgraph: %s, stream label: %s)", subgraph->name.c_str(), stream_label.c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Stream labels are not supported in SingleStream mode "
+                             "(subgraph: %s, stream label: %s)", subgraph->name.c_str(), stream_label.c_str());
         GELOGE(INTERNAL_ERROR, "[Get][Label] Stream labels are not supported (subgraph: %s, stream label: %s).",
                subgraph->name.c_str(), stream_label.c_str());
         return INTERNAL_ERROR;

@@ -217,7 +217,7 @@ int ErrorManager::Init() {
 
 int ErrorManager::ReportInterErrMessage(std::string error_code, const std::string &error_msg) {
   std::lock_guard<std::mutex> lock(mutex_);
-  ErrorItem item = {error_code, error_msg};
+  ErrorItem item = {error_code, "", error_msg};
   error_message_process_.emplace_back(item);
   return 0;
 }

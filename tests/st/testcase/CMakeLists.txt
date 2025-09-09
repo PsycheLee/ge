@@ -158,7 +158,7 @@ target_link_libraries(graph_engine_test
 add_executable(helper_runtime_test
     test_main.cc
     test_helper_runtime.cc
-        test_helper_planner.cc
+    test_helper_planner.cc
     test_deployer_daemon.cc
     test_memory_statistic.cc
     data_flow_graph/data_flow_graph_test.cc
@@ -166,6 +166,7 @@ add_executable(helper_runtime_test
     data_flow_graph/inner_pp_test.cc
     data_flow_runtime/test_data_flow_runtime.cc
     data_flow_runtime/test_npu_sched_model.cc
+    data_flow_session/test_data_flow_api.cc
 )
 
 target_compile_definitions(helper_runtime_test PRIVATE
@@ -336,11 +337,7 @@ target_compile_definitions(llm_datadist_test PRIVATE
         google=ascend_private
         )
 target_compile_options(llm_datadist_test PRIVATE
-        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
-        -fno-access-control
-        --coverage -fprofile-arcs -ftest-coverage
-        -O0
-        -g
+        ${AIR_COMMON_COMPILE_OPTION}
         -Wno-deprecated-declarations
         -Wall -Wfloat-equal -Werror
         )
@@ -362,6 +359,7 @@ target_include_directories(llm_datadist_test PRIVATE
 set_target_properties(llm_datadist_test PROPERTIES CXX_STANDARD 17)
 
 target_link_libraries(llm_datadist_test
+        ${AIR_COMMON_LINK_OPTION}
         intf_pub
         # -Wl,--whole-archive
         graphengine
