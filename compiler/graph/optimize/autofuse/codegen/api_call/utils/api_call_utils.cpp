@@ -20,6 +20,9 @@ void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<
   merge_info.merge_repeats_str.emplace_back(ss.str());
   merge_info.merge_repeats.emplace_back(inputs[tensor_idx].axis_size[axis_pos]);
 
+  std::vector<ascir::AxisId> merge_axis = {inputs[tensor_idx].axis[axis_pos]};
+  merge_info.merge_axis_ids.emplace_back(merge_axis);
+
   for (size_t i = 0; i < inputs.size(); i++) {
     merge_info.inputs_strides[i].emplace_back(inputs[i].vectorized_strides[vec_cur_idx]);
     axis_info.prev_input_axis_stride[i] = inputs[i].vectorized_strides[vec_cur_idx];
@@ -373,6 +376,7 @@ bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const 
     axis_info.prev_repeat = product;
     merge_info.merge_repeats.pop_back();
     merge_info.merge_repeats.push_back(product);
+    merge_info.merge_axis_ids.back().emplace_back(inputs[tensor_idx].axis[axis_pos]);
 
     for (size_t i = 0; i < inputs.size(); i++) {
       axis_info.prev_input_axis_stride[i] = inputs[i].vectorized_strides[vec_cur_idx];
@@ -386,6 +390,10 @@ bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const 
   }
   std::reverse(merge_info.merge_repeats.begin(), merge_info.merge_repeats.end());
   std::reverse(merge_info.merge_repeats_str.begin(), merge_info.merge_repeats_str.end());
+  std::reverse(merge_info.merge_axis_ids.begin(), merge_info.merge_axis_ids.end());
+  for (size_t i = 0; i < merge_info.merge_axis_ids.size(); i++) {
+    std::reverse(merge_info.merge_axis_ids[i].begin(), merge_info.merge_axis_ids[i].end());
+  }
   for (size_t i = 0; i < merge_info.inputs_strides.size(); i++) {
     std::reverse(merge_info.inputs_strides[i].begin(), merge_info.inputs_strides[i].end());
   }

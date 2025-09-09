@@ -51,6 +51,7 @@ struct VectorizedAixsLoopStatus {
 struct VectorizedAixsLoopMergeStatus {
   std::vector<std::string> merge_repeats_str;
   std::vector<ascir::SizeExpr> merge_repeats;
+  std::vector<std::vector<ascir::AxisId>> merge_axis_ids;
   std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
   std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
 };
