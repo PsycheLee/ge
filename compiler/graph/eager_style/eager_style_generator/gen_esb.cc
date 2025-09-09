@@ -12,205 +12,161 @@
 
 #include "ge_ir_collector.h"
 #include "utils.h"
+#include "generator_manager.h"
+#include "py_generator.h"
 #include "c_generator.h"
 #include "cpp_generator.h"
 
 namespace fs = std::experimental::filesystem;
 namespace ge {
 namespace es {
-void HandleGenerationError(const std::string &reason, const OpDescPtr &op, CGenerator &c_gen, CppGenerator &cpp_gen,
-                           std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops) {
-  unsupported_reasons_to_ops[reason].push_back(op->GetType());
-  c_gen.ResetWhenGenFailed(op);
-  cpp_gen.ResetWhenGenFailed(op);
+
+/**
+ * 创建并配置所有代码生成器
+ * @param module_name 模块名
+ * @param guard_prefix 保护宏前缀
+ * @return 配置好的生成器管理器
+ */
+std::unique_ptr<GeneratorManager> CreateGenerators(const std::string &module_name, const std::string &guard_prefix) {
+  // 外部统一捕获make_unique失败等异常
+  auto manager = std::make_unique<GeneratorManager>();
+
+  // 创建C生成器
+  auto c_gen = std::make_unique<CGenerator>();
+  c_gen->SetModuleName(module_name);
+  c_gen->SetHGuardPrefix(guard_prefix);
+  manager->AddGenerator(std::move(c_gen));
+
+  // 创建C++生成器
+  auto cpp_gen = std::make_unique<CppGenerator>();
+  cpp_gen->SetModuleName(module_name);
+  cpp_gen->SetHGuardPrefix(guard_prefix);
+  manager->AddGenerator(std::move(cpp_gen));
+
+  // 创建Python生成器
+  auto py_gen = std::make_unique<PyGenerator>();
+  py_gen->SetModuleName(module_name);
+  manager->AddGenerator(std::move(py_gen));
+
+  return manager;
 }
 
-void GenBody(CGenerator &c_gen, CppGenerator &cpp_gen,
-             std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops,
-             size_t &supported_num) {
+/**
+ * 生成所有算子的代码
+ * @param manager 生成器管理器
+ * @param unsupported_reasons_to_ops 不支持的算子及原因
+ * @param supported_num 支持的算子数量
+ */
+void GenAllOps(GeneratorManager &manager,
+               std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops,
+               size_t &supported_num) {
   auto env_opp_path = std::getenv("ASCEND_OPP_PATH");
   std::cout << "ASCEND_OPP_PATH is: " << env_opp_path << std::endl;
+
   auto all_ops = GeIrCollector::CollectAndCreateAllOps();
   std::cout << "Get ops num: " << all_ops.size() << std::endl;
+
   if (all_ops.empty()) {
     std::cerr << "ERROR: no ops to generate, please check the ops proto path constructed from env ASCEND_OPP_PATH:"
               << env_opp_path << std::endl;
     return;
   }
+
   std::sort(all_ops.begin(), all_ops.end(),
             [](const OpDescPtr &a, const OpDescPtr &b) { return a->GetType() < b->GetType(); });
-  for (const auto &op : all_ops) {
-    // 非空
-    if (IsOpSkip(op->GetType())) {
-      continue;
+
+  manager.GenAllOps(all_ops, unsupported_reasons_to_ops, supported_num);
+}
+
+/**
+ * 生成不支持的算子信息到所有生成器
+ * @param manager 生成器管理器
+ * @param unsupported_reasons_to_ops 不支持的算子及原因
+ */
+void GenUnsupportedOpsInfo(
+    GeneratorManager &manager,
+    const std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops) {
+  for (auto &generator : manager.GetGenerators()) {
+    auto &content_stream = generator->GetAggregateContentStream();
+    content_stream << std::endl << generator->GetCommentStart() << " Unsupported ops and reasons: " << std::endl;
+
+    for (const auto &iter : unsupported_reasons_to_ops) {
+      content_stream << generator->GetCommentLinePrefix() << iter.first << "(" << iter.second.size() << "): [";
+      for (const auto &op : iter.second) {
+        content_stream << op << ", ";
+      }
+      content_stream << ']' << std::endl;
     }
-    const char *reason = nullptr;
-    if (!IsOpSupport(op, &reason)) {
-      unsupported_reasons_to_ops[reason].push_back(op->GetType());
-      continue;
-    }
-    try {
-      /**
-       * 需要处理如下几种场景：
-       * 1. 单输入单输出
-       * 2. 无输入
-       * 3. 带属性
-       * 4. 多输出
-       * 5. 无输出
-       * 6. 动态输入
-       *
-       * CPP， python要额外支持：
-       * 1. 属性可以不填，则使用默认值
-       * 2. optional输入可以不填
-       *
-       * 暂时不支持如下：
-       * 1. 动态输出
-       */
-      c_gen.GenOp(op);
-      cpp_gen.GenOp(op);
-    } catch (const NotSupportException &e) {
-      HandleGenerationError(e.what(), op, c_gen, cpp_gen, unsupported_reasons_to_ops);
-      continue;
-    } catch (const std::runtime_error &e) {
-      HandleGenerationError(e.what(), op, c_gen, cpp_gen, unsupported_reasons_to_ops);
-      continue;
-    }
-    ++supported_num;
+    content_stream << generator->GetCommentEnd() << std::endl;
   }
 }
 
-void Gen(CGenerator &c_gen, CppGenerator &cpp_gen) {
+/**
+ * 生成代码的主要流程
+ * @param manager 生成器管理器
+ */
+void Gen(GeneratorManager &manager) {
   std::unordered_map<std::string, std::vector<std::string>> unsupported_reasons_to_ops;
   size_t supported_num = 0U;
-  GenBody(c_gen, cpp_gen, unsupported_reasons_to_ops, supported_num);
+
+  GenAllOps(manager, unsupported_reasons_to_ops, supported_num);
+
   std::cout << "Generate done, generated num " << supported_num << ", unsupported: " << std::endl;
-  c_gen.GetHss() << std::endl << "/** Unsupported ops and reasons: " << std::endl;
-  cpp_gen.GetHss() << std::endl << "/** Unsupported ops and reasons: " << std::endl;
+
+  // 输出不支持的算子信息到控制台
   for (const auto &iter : unsupported_reasons_to_ops) {
     std::cout << iter.first << "(" << iter.second.size() << "): [";
-    c_gen.GetHss() << " * " << iter.first << "(" << iter.second.size() << "): [";
-    cpp_gen.GetHss() << " * " << iter.first << "(" << iter.second.size() << "): [";
     for (const auto &op : iter.second) {
       std::cout << op << ", ";
-      c_gen.GetHss() << op << ", ";
-      cpp_gen.GetHss() << op << ", ";
     }
     std::cout << ']' << std::endl;
-    c_gen.GetHss() << ']' << std::endl;
-    cpp_gen.GetHss() << ']' << std::endl;
   }
-  c_gen.GetHss() << " */" << std::endl;
-  cpp_gen.GetHss() << " */" << std::endl;
+
+  // 输出不支持的算子信息到所有生成器的注释中
+  GenUnsupportedOpsInfo(manager, unsupported_reasons_to_ops);
 }
 
 /**
  * 生成每个op的单独文件
  * @param output_dir 输出目录
- * @param c_gen C代码生成器
- * @param cpp_gen C++代码生成器
+ * @param manager 生成器管理器
  */
-void GeneratePerOpFiles(const std::string &output_dir, const CGenerator &c_gen, const CppGenerator &cpp_gen) {
-  std::vector<std::string> op_types;
-  op_types.reserve(c_gen.GetPerOpHeaders().size());
-  for (const auto &kv : c_gen.GetPerOpHeaders()) {
-    op_types.emplace_back(kv.first);
-  }
-  std::sort(op_types.begin(), op_types.end());
-
-  // 生成C头文件和cc源文件
-  for (const auto &op_type : op_types) {
-    const auto &h_it = c_gen.GetPerOpHeaders().at(op_type);
-    const auto &cc_it = c_gen.GetPerOpCCSources().at(op_type);
-
-    const auto h_name = output_dir + CGenerator::PerOpHeaderFileName(op_type);
-    const auto s_name = output_dir + CGenerator::PerOpSourceFileName(op_type);
-    {
-      std::ofstream f(h_name);
-      f << h_it.str();
-    }
-    {
-      std::ofstream f(s_name);
-      f << cc_it.str();
-    }
-  }
-
-  // 生成C++头文件
-  for (const auto &kv : cpp_gen.GetPerOpHeaders()) {
-    const auto &op_type = kv.first;
-    const auto &ss = kv.second;
-    const auto h_name = output_dir + CppGenerator::PerOpHeaderFileName(op_type);
-    std::ofstream f(h_name);
-    f << ss.str();
-  }
+void GeneratePerOpFiles(const std::string &output_dir, GeneratorManager &manager) {
+  manager.GenPerOpFiles(output_dir);
 }
 
 /**
  * 生成聚合头文件
  * @param output_dir 输出目录
- * @param c_header_name C头文件名称
- * @param cpp_header_name C++头文件名称
- * @param c_gen C代码生成器
- * @param cpp_gen C++代码生成器
+ * @param manager 生成器管理器
  */
-void GenerateAggregateFiles(const std::string &output_dir, const std::string &c_header_name,
-                            const std::string &cpp_header_name, CGenerator &c_gen, CppGenerator &cpp_gen) {
-  std::vector<std::string> op_types;
-  op_types.reserve(c_gen.GetPerOpHeaders().size());
-  for (const auto &kv : c_gen.GetPerOpHeaders()) {
-    op_types.emplace_back(kv.first);
-  }
-  std::sort(op_types.begin(), op_types.end());
-
-  c_gen.GenAggregateIncludes(op_types);
-  cpp_gen.GenAggregateIncludes(op_types);
-
-  // 生成聚合头文件，直接使用传入的文件名
-  auto GetAggregateHeaderFilePath = [](const std::string &dir, const std::string &filename) -> std::string {
-    return dir + filename;
-  };
-
-  const std::string header_file_path = GetAggregateHeaderFilePath(output_dir, c_header_name);
-  const std::string cpp_header_file_path = GetAggregateHeaderFilePath(output_dir, cpp_header_name);
-
-  WriteOut(header_file_path.c_str(), c_gen.GetHss());
-  WriteOut(cpp_header_file_path.c_str(), cpp_gen.GetHss());
+void GenerateAggregateFiles(const std::string &output_dir, GeneratorManager &manager) {
+  manager.GenAggregateFiles(output_dir);
 
   std::cout << "Generated aggregate files:" << std::endl;
-  std::cout << "  C header: " << header_file_path << std::endl;
-  std::cout << "  C++ header: " << cpp_header_file_path << std::endl;
+  for (const auto &generator : manager.GetGenerators()) {
+    std::cout << "  " << generator->GetGeneratorName() << ": " << output_dir << generator->GetAggregateFileName()
+              << std::endl;
+  }
 }
-}  // namespace es
-}  // namespace ge
 
 /**
  * 初始化代码生成器
  * @param module_name 模块名
- * @param h_guard_prefix 保护宏前缀
- * @return 初始化后的C和C++生成器
+ * @param guard_prefix 保护前缀
+ * @return 初始化后的生成器管理器
  */
-std::pair<ge::es::CGenerator, ge::es::CppGenerator> InitializeGenerators(const std::string &module_name,
-                                                                         const std::string &h_guard_prefix) {
-  ge::es::CGenerator c_gen;
-  ge::es::CppGenerator cpp_gen;
-
-  c_gen.SetModuleName(module_name);
-  cpp_gen.SetModuleName(module_name);
-
-  c_gen.SetHGuardPrefix(h_guard_prefix);
-  cpp_gen.SetHGuardPrefix(h_guard_prefix);
-
-  return {std::move(c_gen), std::move(cpp_gen)};
+std::unique_ptr<GeneratorManager> InitializeGenerators(const std::string &module_name,
+                                                       const std::string &guard_prefix) {
+  return CreateGenerators(module_name, guard_prefix);
 }
 
 /**
  * 生成聚合头文件头部
- * @param c_gen C代码生成器
- * @param cpp_gen C++代码生成器
+ * @param manager 生成器管理器
  */
-void GenerateAggregateHeaders(ge::es::CGenerator &c_gen, ge::es::CppGenerator &cpp_gen) {
-  c_gen.GenAggregateHHead();
-  const auto &c_header_name = c_gen.GetAggregateHFileName();
-  cpp_gen.GenAggregateHHead(c_header_name);
+void GenerateAggregateHeaders(GeneratorManager &manager) {
+  manager.GenAggregateHeaders();
 }
 
 /**
@@ -238,21 +194,21 @@ void ProcessOutputDirectory(std::string &output_dir) {
 
   std::cout << "Output directory: " << output_dir << std::endl;
 }
+
 /**
  * 执行完整的代码生成流程
  * @param output_dir 输出目录
- * @param c_gen C代码生成器
- * @param cpp_gen C++代码生成器
+ * @param manager 生成器管理器
  */
-void ExecuteCodeGeneration(const std::string &output_dir, ge::es::CGenerator &c_gen, ge::es::CppGenerator &cpp_gen) {
+void ExecuteCodeGeneration(const std::string &output_dir, GeneratorManager &manager) {
   // 生成所有算子的代码
-  Gen(c_gen, cpp_gen);
+  Gen(manager);
 
   // 生成每个算子的单独文件
-  GeneratePerOpFiles(output_dir, c_gen, cpp_gen);
+  GeneratePerOpFiles(output_dir, manager);
 
-  // 生成聚合头文件
-  GenerateAggregateFiles(output_dir, c_gen.GetAggregateHFileName(), cpp_gen.GetAggregateHFileName(), c_gen, cpp_gen);
+  // 生成聚合文件
+  GenerateAggregateFiles(output_dir, manager);
 
   std::cout << "Generated files in: " << output_dir << std::endl;
 }
@@ -268,21 +224,23 @@ void DisplayGenerationParameters(const std::string &module_name, const std::stri
     std::cout << "Header guard prefix: " << h_guard_prefix << std::endl;
   }
 }
+}  // namespace es
+}  // namespace ge
 
 void GenEsImpl(const std::string &output_dir, const std::string &module_name, const std::string &h_guard_prefix) {
   // 1. 处理输出目录路径和创建目录
   std::string processed_output_dir = output_dir;
-  ProcessOutputDirectory(processed_output_dir);
+  ge::es::ProcessOutputDirectory(processed_output_dir);
 
   // 2. 显示生成参数信息
-  DisplayGenerationParameters(module_name, h_guard_prefix);
+  ge::es::DisplayGenerationParameters(module_name, h_guard_prefix);
 
   // 3. 初始化代码生成器
-  auto [c_gen, cpp_gen] = InitializeGenerators(module_name, h_guard_prefix);
+  auto manager = ge::es::InitializeGenerators(module_name, h_guard_prefix);
 
-  // 4. 生成聚合头文件头部
-  GenerateAggregateHeaders(c_gen, cpp_gen);
+  // 4. 生成聚合文件头部
+  ge::es::GenerateAggregateHeaders(*manager);
 
   // 5. 执行完整的代码生成流程
-  ExecuteCodeGeneration(processed_output_dir, c_gen, cpp_gen);
+  ge::es::ExecuteCodeGeneration(processed_output_dir, *manager);
 }

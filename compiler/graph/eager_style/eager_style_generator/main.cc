@@ -24,10 +24,12 @@ void GenEsImpl(const std::string &output_dir, const std::string &module_name, co
  * ES (Eager Style) Graph Builder Code Generator
  *
  * 功能说明：
- * 本程序用于生成ES图构建器的C和C++代码，包括：
+ * 本程序用于生成ES图构建器的C和C++,Python代码，包括：
  * - 所有支持的算子(ops)的C接口
  * - 所有支持的算子的C++接口
+ * - 所有支持的算子的Python接口
  * - 聚合头文件，方便用户一次性包含所有算子
+ * - 聚合Python文件，方便用户一次性导入所有算子
  *
  * 使用方法：
  * ./gen_esb [--output_dir=DIR] [--module_name=NAME] [--h_guard_prefix=PREFIX]
@@ -35,13 +37,13 @@ void GenEsImpl(const std::string &output_dir, const std::string &module_name, co
  * --output_dir：可选参数，指定代码生成的目标目录
  *   如果不指定，默认输出到当前目录
  * --module_name：可选参数，控制聚合头文件的命名
- *   - "math" -> es_math_ops_c.h, es_math_ops.h
- *   - "all" -> es_all_ops_c.h, es_all_ops.h
+ *   - "math" -> es_math_ops_c.h, es_math_ops.h, es_math_ops.py
+ *   - "all" -> es_all_ops_c.h, es_all_ops.h, es_all_ops.py
  *   - 不传递 -> 默认为"all"
  * --h_guard_prefix：可选参数，控制生成的头文件保护宏前缀，用于可能的内外部算子同名情况的区分
  *   - 如果不指定，使用默认前缀
  *   - 指定时，拼接默认前缀
- *
+ *   - python文件不感知此参数，同名场景通过不同的路径避免冲突
  * 环境变量要求：
  * - ASCEND_OPP_PATH：必须设置，指向CANN安装目录下的ops路径
  *   例如：export ASCEND_OPP_PATH=<cann-install-path>/ops
@@ -51,9 +53,11 @@ void GenEsImpl(const std::string &output_dir, const std::string &module_name, co
  * 输出文件说明：
  * - es_<module>_ops_c.h：C接口聚合头文件
  * - es_<module>_ops.h：C++接口聚合头文件
+ * - es_<module>_ops.py：Python接口聚合文件
  * - es_<op_type>_c.h：单个算子的C接口头文件
  * - es_<op_type>.cpp：单个算子的C接口实现文件
  * - es_<op_type>.h：单个算子的C++接口头文件
+ * - es_<op_type>.py：单个算子的Python接口文件
  *
  * 使用示例：
  * # 生成到当前目录，使用默认模块名"all"，默认保护宏前缀
