@@ -176,12 +176,60 @@ Status Scheduler::ReduceBlockTiling(std::vector<ascir::AxisId> &tile_out_axes,
   return ge::SUCCESS;
 }
 
-Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
-  // split ub
-  TileTiling(tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
-  TileTiling(tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
-  TileTiling(tiling_case_.ub_tiling_id_r, tiling_case_.ub_tiling_r);
+void Scheduler::FuseTileOutAxes(const std::vector<ascir::AxisId> &non_reduce_outer_axes,
+                                std::vector<ascir::AxisId> &reduce_outer_axes) {
+  // fuse r group外轴
+  if (reduce_outer_axes.size() > 1UL) {
+    tiling_case_.reduce_outer_id = graph_.MergeAxis(reduce_outer_axes)->id;
+    reduce_outer_axes = {tiling_case_.reduce_outer_id};
+  } else if (reduce_outer_axes.size() == 1UL) {
+    tiling_case_.reduce_outer_id = reduce_outer_axes.front();
+  }
 
+  // fuse非r_group外轴
+  if (non_reduce_outer_axes.size() <= 1UL) {
+    if (!non_reduce_outer_axes.empty()) {
+      tiling_case_.block_tiling_id = non_reduce_outer_axes[0UL];
+    }
+    return;
+  }
+
+  int64_t attr_axis = -1L;
+  int64_t params_size = -1L;
+  bool has_gather = ScheduleUtils::GetGatherParams(graph_, attr_axis, params_size);
+  if (has_gather) {
+    // Gather方案：尾轴(非单轴)和非尾轴场景使用外轴切B、内轴切T的方案
+    if (!(attr_axis == params_size - 1 && attr_axis == 0)) {
+      tiling_case_.block_tiling_id = non_reduce_outer_axes[0];
+    }
+  } else {
+    auto new_axis = graph_.MergeAxis(non_reduce_outer_axes);
+    tiling_case_.block_tiling_id = new_axis->id;
+  }
+}
+
+void Scheduler::HandleBlockSplitting(std::vector<ascir::AxisId> &tile_out_axes,
+                                     const std::vector<ascir::AxisId> &non_reduce_outer_axes,
+                                     const std::vector<ascir::AxisId> &reduce_outer_axes) {
+  if (tiling_case_.block_tiling_id == kDefaultAxisId) {
+    return;
+  }
+
+  tiling_case_.block_tling = graph_.BlockSplit(tiling_case_.block_tiling_id);
+  tile_out_axes.push_back(tiling_case_.block_tling.first->id);
+  tile_out_axes.push_back(tiling_case_.block_tling.second->id);
+
+  bool has_gather = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeGather);
+  if (has_gather && non_reduce_outer_axes.size() > 1UL) {
+    tile_out_axes.insert(tile_out_axes.end(), non_reduce_outer_axes.begin() + 1, non_reduce_outer_axes.end());
+  }
+
+  if (HasRGroup()) {
+    tile_out_axes.insert(tile_out_axes.end(), reduce_outer_axes.begin(), reduce_outer_axes.end());
+  }
+}
+
+Status Scheduler::BlockSplit(std::vector<ascir::AxisId> &tile_out_axes) {
   // reorder axes to original order, x group和y group都有值的时候才需要reorder
   std::vector<ascir::AxisId> non_reduce_outer_axes;
   std::vector<ascir::AxisId> reduce_outer_axes;
@@ -208,90 +256,12 @@ Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
     return ReduceBlockTiling(tile_out_axes, reduce_outer_axes, non_reduce_outer_axes);
   }
 
-  // fuse outer non reduce axes and reduce axes
-  int64_t attr_axis = -1L;
-  int64_t params_size = -1L;
-  bool has_gather = ScheduleUtils::GetGatherParams(graph_, attr_axis, params_size);
-  if (non_reduce_outer_axes.size() > 1UL) {
-    if (has_gather) {
-      // gather方案，尾轴(非单轴)和非尾轴场景暂时都使用同样的外轴切B、内轴切T的方案。
-      if (!(attr_axis == params_size - 1 && attr_axis == 0)) {
-        tiling_case_.block_tiling_id = non_reduce_outer_axes[0];
-      }
-    } else {
-      auto new_axis = graph_.MergeAxis(non_reduce_outer_axes);
-      tiling_case_.block_tiling_id = new_axis->id;
-    }
-  } else {
-    GE_ASSERT_TRUE((non_reduce_outer_axes.size() == 1UL), "No block axis.");
-    tiling_case_.block_tiling_id = non_reduce_outer_axes[0UL];
-  }
+  // 对所有tile out轴先进行fuse
+  FuseTileOutAxes(non_reduce_outer_axes, reduce_outer_axes);
+  // 对fuse后的外轴进行block切分
+  HandleBlockSplitting(tile_out_axes, non_reduce_outer_axes, reduce_outer_axes);
 
-  // fuse reduce axis
-  if (reduce_outer_axes.size() > 1) {
-    tiling_case_.reduce_outer_id = graph_.MergeAxis(reduce_outer_axes)->id;
-    reduce_outer_axes = {tiling_case_.reduce_outer_id};
-  } else if (reduce_outer_axes.size() == 1) {
-    tiling_case_.reduce_outer_id = reduce_outer_axes.front();
-  }
-
-  // split block
-  if (tiling_case_.block_tiling_id != kDefaultAxisId) {
-    tiling_case_.block_tling = graph_.BlockSplit(tiling_case_.block_tiling_id);
-    tile_out_axes.push_back(tiling_case_.block_tling.first->id);
-    tile_out_axes.push_back(tiling_case_.block_tling.second->id);
-    // todo only for gather
-    if (has_gather) {
-      if (non_reduce_outer_axes.size() > 1) {
-        tile_out_axes.insert(tile_out_axes.end(), non_reduce_outer_axes.begin() + 1, non_reduce_outer_axes.end());
-      }
-    }
-    if (HasRGroup()) {
-      tile_out_axes.insert(tile_out_axes.end(), reduce_outer_axes.begin(), reduce_outer_axes.end());
-    }
-  }
   return ge::SUCCESS;
-}
-
-void Scheduler::ReorderAndAppendVectorizedAxes(const ascir::NodeView &node,
-                                               const std::vector<ascir::AxisId> &vectorized_axes,
-                                               const std::vector<size_t> &vectorized_axes_order,
-                                               std::vector<ascir::AxisId> &node_new_sched_axes) const {
-  std::vector<ascir::AxisId> node_vectorized_axes = vectorized_axes;
-  std::vector<size_t> node_vectorized_axes_order = vectorized_axes_order;
-
-  auto axes = node->attr.sched.axis;
-  const auto &n_group = this->axes_group_.n_group;
-  if (reduce_template_ != optimize::ReduceTemplateType::kAllLoad) {
-    for (size_t i = 0UL; i < axes.size(); ++i) {
-      if (std::find(n_group.begin(), n_group.end(), axes[i]) != n_group.end()) {
-        node_vectorized_axes.push_back(axes[i]);
-        node_vectorized_axes_order.push_back(i);
-      }
-    }
-  }
-
-  // reorder vectorized axis by original node axis order
-  std::vector<size_t> base_order(node_vectorized_axes_order.size());
-  std::iota(base_order.begin(), base_order.end(), 0UL);
-  std::sort(base_order.begin(), base_order.end(), [&node_vectorized_axes_order](size_t a, size_t b) {
-    return node_vectorized_axes_order[a] < node_vectorized_axes_order[b];
-  });
-
-  std::vector<ascir::AxisId> sorted_node_vectorized_axes;
-  sorted_node_vectorized_axes.reserve(base_order.size());
-  for (const size_t index : base_order) {
-    sorted_node_vectorized_axes.push_back(node_vectorized_axes[index]);
-  }
-  node_new_sched_axes.insert(node_new_sched_axes.end(), sorted_node_vectorized_axes.begin(),
-                             sorted_node_vectorized_axes.end());
-  for (auto &output : node->outputs()) {
-    output->attr.vectorized_axis = sorted_node_vectorized_axes;
-  }
-
-  if (!sorted_node_vectorized_axes.empty()) {
-    node->attr.sched.loop_axis = sorted_node_vectorized_axes[0UL];
-  }
 }
 
 // R 切多核场景，reduce_block_id 是R用于切多核部分
@@ -319,11 +289,7 @@ Status Scheduler::ModifyStoreAfterReduce(ascir::NodeView &node, ascir::AxisId re
   return ge::SUCCESS;
 }
 
-Status Scheduler::ApplyTilingOneNode(ascir::NodeView &node, bool is_store_after_reduce) {
-  ApplyTiling(node, tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
-  ApplyTiling(node, tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
-  ApplyTiling(node, tiling_case_.ub_tiling_id_r, tiling_case_.ub_tiling_r);
-
+Status Scheduler::ApplyBlockSplitToNode(ascir::NodeView &node, bool is_store_after_reduce) {
   if (tiling_case_.merge_reduce_id != kDefaultAxisId) {
     auto merged_axes = graph_.FindAxis(tiling_case_.merge_reduce_id);
     GE_ASSERT_NOTNULL(merged_axes, "Cannot find merged axis with id:[%ld].", tiling_case_.merge_reduce_id);
@@ -362,7 +328,8 @@ Status Scheduler::ApplyTilingOneNode(ascir::NodeView &node, bool is_store_after_
   return ge::SUCCESS;
 }
 
-void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order) {
+void Scheduler::FindVectorizedAxes(std::vector<ascir::AxisId> &vectorized_axes,
+                                   std::vector<size_t> &vectorized_axes_order) {
   size_t last_ub_size = 0UL;
   size_t group_axis_size = 0UL;
   const auto &axes_order = axes_group_.axes_order;
@@ -457,42 +424,83 @@ Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_grap
   return ge::SUCCESS;
 }
 
-Status Scheduler::DoScheduler() {
-  RemoveDuplicatedAxisFromGroup();
-  std::vector<ascir::AxisId> new_sched_axes;
+Status Scheduler::TileSplit() {
+  // split ub
+  TileTiling(tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
+  TileTiling(tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
+  TileTiling(tiling_case_.ub_tiling_id_r, tiling_case_.ub_tiling_r);
+
   std::vector<ascir::AxisId> vectorized_axes;
   std::vector<size_t> vectorized_axes_order;
-  GE_CHK_STATUS_RET(Tiling(new_sched_axes), "Failed to gen outer axis, graph:[%s].", graph_.GetName().c_str());
-  Vectorize(vectorized_axes, vectorized_axes_order);
-  GE_CHK_STATUS_RET(ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order));
+  FindVectorizedAxes(vectorized_axes, vectorized_axes_order);
+
+  // reorder vectorized axis by original node axis order
+  std::vector<size_t> base_order(vectorized_axes.size());
+  std::iota(base_order.begin(), base_order.end(), 0UL);
+  std::sort(base_order.begin(), base_order.end(), [&vectorized_axes_order](size_t a, size_t b) {
+    return vectorized_axes_order[a] < vectorized_axes_order[b];
+  });
+
+  std::vector<ascir::AxisId> sorted_node_vectorized_axes;
+  sorted_node_vectorized_axes.reserve(base_order.size());
+  for (const size_t index : base_order) {
+    sorted_node_vectorized_axes.push_back(vectorized_axes[index]);
+  }
+
+  bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
+  for (auto node : graph_.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    ApplyTiling(node, tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
+    ApplyTiling(node, tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
+    ApplyTiling(node, tiling_case_.ub_tiling_id_r, tiling_case_.ub_tiling_r);
+
+    auto axes = node->attr.sched.axis;
+    const auto &n_group = this->axes_group_.n_group;
+
+    auto node_vectorized_axes = sorted_node_vectorized_axes;
+    if (reduce_template_ != optimize::ReduceTemplateType::kAllLoad) {
+      for (int64_t axis_id : axes) {
+        if (std::find(n_group.begin(), n_group.end(), axis_id) != n_group.end()) {
+          node_vectorized_axes.push_back(axis_id);
+        }
+      }
+    }
+
+    // 非reduce场景应该将向量化轴调整为tensor中的相对顺序, 带reduce场景由于tiling策略已经做了特别的reorder,需要跳过
+    // tiling策略暂时无法支持具有reduce和transpose融合的场景
+    for (auto &output : node->outputs()) {
+      output->attr.vectorized_axis = node_vectorized_axes;
+      if (!has_reduce) {
+        auto tensor_axis = output->attr.axis;
+        std::sort(output->attr.vectorized_axis.begin(), output->attr.vectorized_axis.end(),
+                  [&tensor_axis](const int64_t &lhs, const int64_t &rhs) {
+                    return CompareByOrderInTensorAxis(lhs, rhs, tensor_axis);
+                  });
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status Scheduler::DoScheduler() {
+  RemoveDuplicatedAxisFromGroup();
+  // Tile Split
+  TileSplit();
+  // Block Split
+  std::vector<ascir::AxisId> new_sched_axes;
+  GE_CHK_STATUS_RET(BlockSplit(new_sched_axes), "Failed to gen tile outer axis, graph:[%s].", graph_.GetName().c_str());
+  // Appy block split for node
+  GE_CHK_STATUS_RET(ApplyBlockSplit(new_sched_axes));
   GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
   GE_ASSERT_SUCCESS(AlignmentHandler::AlignVectorizedStrides(graph_));
   ascir::utils::DumpGraph(graph_, "AfterDoTiling");
   return ge::SUCCESS;
 }
 
-// 非reduce场景应该将向量化轴调整为tensor中的相对顺序, 带reduce场景由于tiling策略已经做了特别的reorder,需要跳过
-// tiling策略暂时无法支持具有reduce和transpose融合的场景
-void Scheduler::ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) {
-  if (has_reduce) {
-    return;
-  }
-  for (auto &output : node->outputs()) {
-    auto origin_vectorized_axes = output->attr.vectorized_axis;
-    auto tensor_axis = output->attr.axis;
-    std::sort(origin_vectorized_axes.begin(), origin_vectorized_axes.end(),
-              [&tensor_axis](const int64_t &lhs, const int64_t &rhs) {
-                return CompareByOrderInTensorAxis(lhs, rhs, tensor_axis);
-              });
-    output->attr.vectorized_axis = origin_vectorized_axes;
-  }
-}
-
-Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
-                              const std::vector<ascir::AxisId> &vectorized_axes,
-                              const std::vector<size_t> &vectorized_axes_order) {
+Status Scheduler::ApplyBlockSplit(const std::vector<ascir::AxisId> &new_sched_axes) {
   bool is_reduce_after = false;
-  bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
   for (auto node : graph_.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
@@ -502,11 +510,12 @@ Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
     }
 
     std::vector<ascir::AxisId> node_new_sched_axes = new_sched_axes;
-    ReorderAndAppendVectorizedAxes(node, vectorized_axes, vectorized_axes_order, node_new_sched_axes);
+    GE_ASSERT_TRUE(!node->outputs.operator()().empty());
+    auto &vectorized_axis = node->outputs[0].attr.vectorized_axis;
+    node_new_sched_axes.insert(node_new_sched_axes.end(), vectorized_axis.begin(), vectorized_axis.end());
     bool is_store_after_reduce = is_reduce_after && ScheduleUtils::IsStore(node);
-    GE_ASSERT_SUCCESS(ApplyTilingOneNode(node, is_store_after_reduce));
+    GE_ASSERT_SUCCESS(ApplyBlockSplitToNode(node, is_store_after_reduce));
     graph_.ApplySchedAxisReorder(node, node_new_sched_axes);
-    ReorderVectorizeAxes(node, has_reduce);
   }
   return ge::SUCCESS;
 }

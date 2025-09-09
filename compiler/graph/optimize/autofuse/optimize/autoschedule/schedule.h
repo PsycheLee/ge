@@ -19,12 +19,6 @@
 namespace optimize::autoschedule {
 constexpr int64_t kDefaultAxisId = -1;
 
-enum class SchedulePattern : char {
-  SCHEDULE_GENERAL,     // 通用模板
-  SCHEDULE_ALIGN,       // 对齐模板
-  SCHEDULE_INNER_ALIGN  // UB对齐模板
-};
-
 struct TilingCase {
   ascir::AxisId ub_tiling_id_x = kDefaultAxisId;
   ascir::AxisId ub_tiling_id_y = kDefaultAxisId;
@@ -42,7 +36,6 @@ struct TilingCase {
   std::pair<ge::AxisPtr, ge::AxisPtr> reduce_block_tiling;
   ge::Expression rm_org_size;  // R轴切多核时，R轴用于分核的轴大小
   ge::Expression a_org_size;   // R轴切多核时，A轴大小
-  SchedulePattern schedule_pattern = SchedulePattern::SCHEDULE_GENERAL;
 };
 
 class Scheduler {
@@ -61,21 +54,23 @@ class Scheduler {
   Status ReduceBlockTiling(std::vector<ascir::AxisId> &tile_out_axes,
                            const std::vector<ascir::AxisId> &reduce_outer_axes,
                            const std::vector<ascir::AxisId> &non_reduce_outer_axes);
-  Status Tiling(std::vector<ascir::AxisId> &tile_out_axes);
-  Status ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
-                     const std::vector<ascir::AxisId> &vectorized_axes,
-                     const std::vector<size_t> &vectorized_axes_order);
-  void Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order);
+  Status ApplyBlockSplit(const std::vector<ascir::AxisId> &new_sched_axes);
+  void FindVectorizedAxes(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order);
   static Status RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_graph);
 
  private:
+  // ub 切分
+  Status TileSplit();
+  // block 切分
+  Status BlockSplit(std::vector<ascir::AxisId> &tile_out_axes);
+  void FuseTileOutAxes(const std::vector<ascir::AxisId> &non_reduce_outer_axes,
+                       std::vector<ascir::AxisId> &reduce_outer_axes);
+  void HandleBlockSplitting(std::vector<ascir::AxisId> &tile_out_axes,
+                            const std::vector<ascir::AxisId> &non_reduce_outer_axes,
+                            const std::vector<ascir::AxisId> &reduce_outer_axes);
   void RemoveDuplicatedAxisFromGroup();
   Status ModifyStoreAfterReduce(ascir::NodeView &node, ascir::AxisId reduce_block_id);
-  Status ApplyTilingOneNode(ascir::NodeView &node, bool is_store_after_reduce = false);
-  void ReorderAndAppendVectorizedAxes(const ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
-                                      const std::vector<size_t> &vectorized_axes_order,
-                                      std::vector<ascir::AxisId> &node_new_sched_axes) const;
-  static void ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce);
+  Status ApplyBlockSplitToNode(ascir::NodeView &node, bool is_store_after_reduce);
   void TileTiling(ascir::AxisId tile_id, std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) const {
     if (tile_id != kDefaultAxisId) {
       tiled_axes = graph_.TileSplit(tile_id);

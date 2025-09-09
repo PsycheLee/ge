@@ -1737,8 +1737,7 @@ void Construct_Normal_Struct(ge::AscGraph &graph) {
 namespace optimize {
 class AutoSchedulerUT : public ::testing::Test {
  protected:
-  void SetUp() override {
-  }
+  void SetUp() override {}
 };
 TEST_F(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {
   ge::AscGraph graph("LoadAbsStore");
@@ -1806,7 +1805,7 @@ TEST_F(AutoSchedulerUT, AutoSchedule_Tiling) {
   tiling_case.block_tiling_id = 0;
   Scheduler scheduler(graph, axes_group, tiling_case);
   std::vector<ge::AxisId> new_axis_order;
-  scheduler.Tiling(new_axis_order);
+  scheduler.DoScheduler();
 
   EXPECT_EQ(scheduler.tiling_case_.ub_tiling_id_x, -1);
   EXPECT_EQ(scheduler.tiling_case_.ub_tiling_id_y, 1);
@@ -2606,18 +2605,17 @@ TEST_F(AutoSchedulerUT, merge_axis_load_reduce) {
 
 TEST_F(AutoSchedulerUT, reorder_vectorized_axes_ok) {
   ge::AscGraph graph("reorder_vectorized_axes");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
-  auto s3 = graph.CreateSizeVar("s3");
-  auto s4 = graph.CreateSizeVar("s4");
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-  auto z2 = graph.CreateAxis("z2", s2);
-  auto z3 = graph.CreateAxis("z3", s3);
-  auto z4 = graph.CreateAxis("z4", s4);
-  auto z0_out = graph.CreateAxis("z0_out", ge::Axis::Type::kAxisTypeBlockOuter, s0, {z0.id}, {});
-  auto z0_in = graph.CreateAxis("z0_in", ge::Axis::Type::kAxisTypeBlockInner, One, {z0.id}, {});
+  auto size2 = ge::Symbol(2);
+  auto z0 = graph.CreateAxis("z0", size2);
+  auto z1 = graph.CreateAxis("z1", size2);
+  auto z2 = graph.CreateAxis("z2", size2);
+  auto z3 = graph.CreateAxis("z3", size2);
+  auto z4 = graph.CreateAxis("z4", size2);
+  auto z5 = graph.CreateAxis("z5", size2);
+  auto z6 = graph.CreateAxis("z6", size2);
+  auto z7 = graph.CreateAxis("z7", size2);
+  auto z8 = graph.CreateAxis("z8", size2);
+  auto z9 = graph.CreateAxis("z9", size2);
 
   ge::ascir_op::Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT16;
@@ -2626,52 +2624,109 @@ TEST_F(AutoSchedulerUT, reorder_vectorized_axes_ok) {
 
   ge::ascir_op::Load load("load_i");
   load.x = data.y;
-  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *load.y.repeats = {s0, s1, s2, s3, s4};
-  *load.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id, z8.id, z9.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id, z8.id, z9.id};
+  *load.y.repeats = {size2, size2, size2, size2, size2, size2, size2, size2, size2, size2};
+  *load.y.strides = {ge::Symbol(512), ge::Symbol(256), ge::Symbol(128), ge::Symbol(64), ge::Symbol(32),
+                     ge::Symbol(16),  ge::Symbol(8),   ge::Symbol(4),   ge::Symbol(2),  ge::ops::One};
   load.attr.api.compute_type = ComputeType::kComputeLoad;
 
   ge::ascir_op::Max max("max");
   max.x = load.y;
-  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *max.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *max.y.repeats = {s0, ge::ops::One, s2, One, s4};
-  *max.y.strides = {s2 * s4, ge::ops::Zero, s4, Zero, ge::ops::One};
+  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id, z8.id, z9.id};
+  *max.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id, z8.id, z9.id};
+  *max.y.repeats = {size2, One, size2, One, size2, One, size2, One, size2, One};
+  *max.y.strides = {ge::Symbol(16), ge::ops::Zero, ge::Symbol(8), ge::ops::Zero, ge::Symbol(4),
+                    ge::ops::Zero,  ge::Symbol(2), ge::ops::Zero, ge::ops::One,  ge::ops::Zero};
   max.attr.api.compute_type = ComputeType::kComputeReduce;
 
-  // mock: group:{()(z0, z4)(z1, z3)(z2)}, cut z0&z1
   AxisGroup axes_group;
-  axes_group.y_group = {z0.id, z4.id};
-  axes_group.r_group = {z1.id, z3.id};
-  axes_group.n_group = {z2.id};
-  axes_group.axes_order = {0, 4, 1, 3};
+  axes_group.y_group = {z0.id, z2.id, z4.id, z6.id, z8.id};
+  axes_group.r_group = {z1.id, z3.id, z5.id, z7.id, z9.id};
+  axes_group.axes_order = {0, 2, 4, 6, 8, 1, 3, 5, 7, 9};
 
   TilingCase tiling_case;
-  tiling_case.block_tiling_id = z0.id;
+  tiling_case.ub_tiling_id_y = z0.id;
+  tiling_case.ub_tiling_id_r = z9.id;
 
-  tiling_case.block_tling = {graph.GetAllAxis()[z0_out.id], graph.GetAllAxis()[z0_in.id]};
-  tiling_case.ub_tiling_id_x = -1;
-  tiling_case.ub_tiling_id_y = -1;
-  tiling_case.ub_tiling_id_r = -1;
-  Scheduler schedule(graph, axes_group, tiling_case);
+  Scheduler schedule(graph, axes_group, tiling_case, true, optimize::ReduceTemplateType::kRCore);
+  EXPECT_EQ(schedule.DoScheduler(), 0);
 
-  std::vector<int64_t> new_sched_axes{z0_out.id, z0_in.id, z1.id};
-  std::vector<int64_t> vectorized_axes{z4.id, z3.id};
-  const std::vector<size_t> vectorized_axes_order{4, 3};
-  EXPECT_EQ(schedule.ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order), 0);
-
-  std::vector<int64_t> golden_axis{z0_out.id, z0_in.id, z1.id, z2.id, z3.id, z4.id};
-  std::vector<int64_t> golden_vectorized_axis{z2.id, z3.id, z4.id};
+  std::vector<int64_t> golden_axis{15, 16, 14, 11, 2, 4, 6, 8, 13};
+  std::vector<int64_t> golden_output{15, 16, 11, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13};
+  std::vector<int64_t> golden_vectorized_axis{11, 2, 4, 6, 8, 13};
 
   auto load_node = graph.FindNode("load_i");
   EXPECT_EQ(load_node->attr.sched.axis, golden_axis);
-  EXPECT_EQ(load_node->outputs[0].attr.axis, golden_axis);
+  EXPECT_EQ(load_node->outputs[0].attr.axis, golden_output);
   EXPECT_EQ(load_node->outputs[0].attr.vectorized_axis, golden_vectorized_axis);
 
   auto max_node = graph.FindNode("max");
   EXPECT_EQ(max_node->attr.sched.axis, golden_axis);
-  EXPECT_EQ(max_node->outputs[0].attr.axis, golden_axis);
+  EXPECT_EQ(max_node->outputs[0].attr.axis, golden_output);
+  EXPECT_EQ(max_node->outputs[0].attr.vectorized_axis, golden_vectorized_axis);
+}
+
+TEST_F(AutoSchedulerUT, reorder_vectorized_reduce_full_load) {
+  ge::AscGraph graph("reorder_vectorized_axes");
+  auto size2 = ge::Symbol(2);
+  auto z0 = graph.CreateAxis("z0", size2);
+  auto z1 = graph.CreateAxis("z1", size2);
+  auto z2 = graph.CreateAxis("z2", size2);
+  auto z3 = graph.CreateAxis("z3", size2);
+  auto z4 = graph.CreateAxis("z4", size2);
+  auto z5 = graph.CreateAxis("z5", size2);
+  auto z6 = graph.CreateAxis("z6", size2);
+  auto z7 = graph.CreateAxis("z7", size2);
+  auto z8 = graph.CreateAxis("z8", size2);
+  auto z9 = graph.CreateAxis("z9", size2);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load_i");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id, z8.id, z9.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id, z8.id, z9.id};
+  *load.y.repeats = {size2, size2, size2, size2, size2, size2, size2, size2, size2, size2};
+  *load.y.strides = {ge::Symbol(512), ge::Symbol(256), ge::Symbol(128), ge::Symbol(64), ge::Symbol(32),
+                     ge::Symbol(16),  ge::Symbol(8),   ge::Symbol(4),   ge::Symbol(2),  ge::ops::One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Max max("max");
+  max.x = load.y;
+  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id, z8.id, z9.id};
+  *max.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id, z8.id, z9.id};
+  *max.y.repeats = {size2, One, size2, One, size2, One, size2, One, size2, One};
+  *max.y.strides = {ge::ops::Zero, ge::Symbol(16), ge::ops::Zero, ge::Symbol(8), ge::ops::Zero,
+                    ge::Symbol(4), ge::ops::Zero,  ge::Symbol(2), ge::ops::Zero, ge::ops::One};
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+
+  AxisGroup axes_group;
+  axes_group.y_group = {z1.id, z3.id, z5.id, z7.id, z9.id};
+  axes_group.n_group = {z0.id, z2.id, z4.id, z6.id, z8.id};
+  axes_group.axes_order = {1, 3, 5, 7, 9};
+
+  TilingCase tiling_case;
+  tiling_case.ub_tiling_id_y = z5.id;
+
+  Scheduler schedule(graph, axes_group, tiling_case, false, optimize::ReduceTemplateType::kAllLoad);
+  EXPECT_EQ(schedule.DoScheduler(), 0);
+
+  std::vector<int64_t> golden_axis{13, 14, 0, 2, 4, 6, 8, 11, 7, 9};
+  std::vector<int64_t> golden_output{0, 1, 2, 3, 4, 10, 11, 6, 7, 8, 9};
+  std::vector<int64_t> golden_vectorized_axis{0, 2, 4, 6, 8, 11, 7, 9};
+
+  auto load_node = graph.FindNode("load_i");
+  EXPECT_EQ(load_node->attr.sched.axis, golden_axis);
+  EXPECT_EQ(load_node->outputs[0].attr.axis, golden_output);
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_axis, golden_vectorized_axis);
+
+  auto max_node = graph.FindNode("max");
+  EXPECT_EQ(max_node->attr.sched.axis, golden_axis);
+  EXPECT_EQ(max_node->outputs[0].attr.axis, golden_output);
   EXPECT_EQ(max_node->outputs[0].attr.vectorized_axis, golden_vectorized_axis);
 }
 
@@ -2808,15 +2863,15 @@ TEST_F(AutoSchedulerUT, AutoSchedulerUT_reorder_vectorized_axes_ok) {
 
   auto transpose_node = graph.FindNode("transpose");
   ASSERT_NE(transpose_node, nullptr);
-  EXPECT_EQ(transpose_node->attr.sched.axis[2], z0t_id);
-  EXPECT_EQ(transpose_node->attr.sched.axis[3], z1t_id);
+  EXPECT_EQ(transpose_node->attr.sched.axis[2], z1t_id);
+  EXPECT_EQ(transpose_node->attr.sched.axis[3], z0t_id);
   EXPECT_EQ(transpose_node->outputs[0].attr.vectorized_axis[0], z1t_id);
   EXPECT_EQ(transpose_node->outputs[0].attr.vectorized_axis[1], z0t_id);
 
   auto store_node = graph.FindNode("store");
   ASSERT_NE(store_node, nullptr);
-  EXPECT_EQ(store_node->attr.sched.axis[2], z0t_id);
-  EXPECT_EQ(store_node->attr.sched.axis[3], z1t_id);
+  EXPECT_EQ(store_node->attr.sched.axis[2], z1t_id);
+  EXPECT_EQ(store_node->attr.sched.axis[3], z0t_id);
   EXPECT_EQ(store_node->outputs[0].attr.vectorized_axis[0], z1t_id);
   EXPECT_EQ(store_node->outputs[0].attr.vectorized_axis[1], z0t_id);
 }
@@ -3529,8 +3584,10 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 3);
   EXPECT_EQ(impl_graphs[0].GetName(), "Autoschedule_autoschedule_removepad_support_broadcast_general_0_nil_3_nil");
-  EXPECT_EQ(impl_graphs[1].GetName(), "Autoschedule_autoschedule_removepad_support_broadcast_general_0_nil_0_nil_unaligned");
-  EXPECT_EQ(impl_graphs[2].GetName(), "Autoschedule_autoschedule_removepad_support_broadcast_general_0_nil_0_nil_inline");
+  EXPECT_EQ(impl_graphs[1].GetName(),
+            "Autoschedule_autoschedule_removepad_support_broadcast_general_0_nil_0_nil_unaligned");
+  EXPECT_EQ(impl_graphs[2].GetName(),
+            "Autoschedule_autoschedule_removepad_support_broadcast_general_0_nil_0_nil_inline");
 
   EXPECT_NE(impl_graphs[1].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[1].FindNode("brc2"), nullptr);
@@ -4321,7 +4378,7 @@ TEST_F(AutoSchedulerUT, test_vectorized_reduce_ra) {
   Scheduler scheduler(graph, axis_group, tiling_case, false);
   std::vector<int64_t> vectorized_axes;
   std::vector<size_t> vectorized_axes_order;
-  scheduler.Vectorize(vectorized_axes, vectorized_axes_order);
+  scheduler.FindVectorizedAxes(vectorized_axes, vectorized_axes_order);
 
   std::vector<int64_t> golden_axes{3, 0};
   std::vector<size_t> golden_axes_order{3, 1};

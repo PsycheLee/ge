@@ -262,7 +262,6 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
         continue;
       }
       TilingCase tiling_case;
-      tiling_case.schedule_pattern = SchedulePattern::SCHEDULE_GENERAL;
       set_tiling_id(tiling_case.ub_tiling_id_y, y_id);
       tiling_case.block_tiling_id = 0;
       tiling_cases.push_back(tiling_case);
@@ -276,7 +275,6 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
     for (const auto &y_id : axes_group_.y_group) {
       for (const auto &r_id : axes_group_.r_group) {
         TilingCase tiling_case;
-        tiling_case.schedule_pattern = SchedulePattern::SCHEDULE_GENERAL;
         set_tiling_id(tiling_case.ub_tiling_id_x, x_id);
         set_tiling_id(tiling_case.ub_tiling_id_y, y_id);
         set_tiling_id(tiling_case.ub_tiling_id_r, r_id);
