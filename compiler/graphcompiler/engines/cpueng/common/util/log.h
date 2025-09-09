@@ -15,7 +15,7 @@
 #include <unistd.h>
 
 #include "common/util/error_manager/error_manager.h"
-#include "toolchain/slog.h"
+#include "log_weak.h"
 
 inline uint64_t GetTid() {
   thread_local static const uint64_t Tid = static_cast<uint64_t>(syscall(__NR_gettid));
@@ -38,9 +38,6 @@ namespace aicpu {
 #define AICPUE_LOGE(fmt, ...)                                             \
   printf("[ERROR] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
          ##__VA_ARGS__)
-#define AICPUE_LOGEVENT(fmt, ...)                                         \
-  printf("[EVENT] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
-         ##__VA_ARGS__)
 #define AICPUE_LOG_RUN_INFO(fmt, ...)                                         \
   printf("[INFO] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
          ##__VA_ARGS__)
@@ -53,28 +50,32 @@ namespace aicpu {
 #define AICPU_MODULE_NAME static_cast<int32_t>(AICPU)
 #define AICPU_RUN_MODULE_NAME static_cast<int32_t>(static_cast<uint32_t>(AICPU) | static_cast<uint32_t>(RUN_LOG_MASK))
 #define AICPUE_LOGD(fmt, ...)                                      \
-  dlog_debug(AICPU_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
-             ##__VA_ARGS__)
+  if ((&CheckLogLevel != nullptr) && (&DlogRecord != nullptr)) {   \
+    dlog_debug(AICPU_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), ##__VA_ARGS__); \
+  }
 #define AICPUE_LOGI(fmt, ...)                                     \
-  dlog_info(AICPU_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
-            ##__VA_ARGS__)
+  if ((&CheckLogLevel != nullptr) && (&DlogRecord != nullptr)) {   \
+    dlog_info(AICPU_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), ##__VA_ARGS__); \
+  }
 #define AICPUE_LOGW(fmt, ...)                                     \
-  dlog_warn(AICPU_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
-            ##__VA_ARGS__)
+  if ((&CheckLogLevel != nullptr) && (&DlogRecord != nullptr)) {   \
+    dlog_warn(AICPU_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), ##__VA_ARGS__); \
+  }
 #define AICPUE_LOGE(fmt, ...)                                      \
   do {                                                             \
-    dlog_error(AICPU_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), \
-        ErrorManager::GetInstance().GetLogHeader().c_str(), ##__VA_ARGS__);   \
+    if (&DlogRecord != nullptr) {   \
+      dlog_error(AICPU_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), \
+                 ErrorManager::GetInstance().GetLogHeader().c_str(), ##__VA_ARGS__);   \
+    } \
   } while(0)
-#define AICPUE_LOGEVENT(fmt, ...)                                  \
-  dlog_event(AICPU_RUN_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
-             ##__VA_ARGS__)
 #define AICPUE_LOG_RUN_INFO(fmt, ...)                                  \
-  dlog_info(AICPU_RUN_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
-             ##__VA_ARGS__)
+  if ((&CheckLogLevel != nullptr) && (&DlogRecord != nullptr)) {   \
+    dlog_info(AICPU_RUN_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), ##__VA_ARGS__); \
+  }
 #define AICPUE_LOG_RUN_WARN(fmt, ...)                                  \
-  dlog_warn(AICPU_RUN_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), \
-             ##__VA_ARGS__)
+  if ((&CheckLogLevel != nullptr) && (&DlogRecord != nullptr)) {   \
+    dlog_warn(AICPU_RUN_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), ##__VA_ARGS__); \
+  }
 
 #define AICPU_REPORT_INNER_ERROR(fmt, ...) \
   do { \

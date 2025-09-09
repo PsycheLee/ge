@@ -73,8 +73,8 @@ target_link_libraries(aicpu_tf_engine PRIVATE
     -Wl,--no-as-needed
     ascend_protobuf
     aicpu_engine_common
-    slog
     json
+    slog_headers
     graph
 #    graph_base
     error_manager
