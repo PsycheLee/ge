@@ -23,9 +23,9 @@ Status AdxlInnerEngine::Initialize(const std::map<AscendString, AscendString> &o
   std::lock_guard<std::mutex> lk(mutex_);
   ADXL_CHK_LLM_RET(llm::HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
   segment_table_ = llm::MakeUnique<SegmentTable>();
-  ADXL_CHK_STATUS_RET(msg_handler_.Initialize(options, segment_table_.get()), "Faild to init msg handler.");
-  ADXL_CHK_STATUS_RET(InitBufferTransferService(options), "Faild to init buffer memory pool.");
-  ADXL_CHK_STATUS_RET(channel_manager_.Initialize(buffer_transfer_service_.get()), "Faild to init channel manager.");
+  ADXL_CHK_STATUS_RET(msg_handler_.Initialize(options, segment_table_.get()), "Failed to init msg handler.");
+  ADXL_CHK_STATUS_RET(InitBufferTransferService(options), "Failed to init buffer memory pool.");
+  ADXL_CHK_STATUS_RET(channel_manager_.Initialize(buffer_transfer_service_.get()), "Failed to init channel manager.");
   is_initialized_ = true;
   return SUCCESS;
 }
