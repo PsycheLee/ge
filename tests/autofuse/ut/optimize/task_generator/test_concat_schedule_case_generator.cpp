@@ -529,7 +529,7 @@ TEST_F(ConcatScheduleCaseGeneratorTest, concat_data_to_different_axis) {
   std::vector<AscGraph> generated_graphs;
   std::vector<std::string> score_functions;
   EXPECT_EQ(generator.Generate(graph, generated_graphs, score_functions), ge::SUCCESS);
-  ASSERT_EQ(generated_graphs.size(), 2UL);
+  ASSERT_EQ(generated_graphs.size(), 3UL);
 
   auto cg0 = ge::AscGraphUtils::GetComputeGraph(generated_graphs[0]);
   auto cg1 = ge::AscGraphUtils::GetComputeGraph(generated_graphs[1]);
@@ -596,6 +596,12 @@ TEST_F(ConcatScheduleCaseGeneratorTest, ConcatScoreFunc_concat_dim_dynamic) {
   EXPECT_EQ(generator.Generate(score_func), ge::SUCCESS);
   // 验证生成实际的函数
   EXPECT_TRUE(score_func.find("graph0_result0_g0_tiling_data") != std::string::npos);
+
+  score_func = "";
+  optimize::ConcatScoreFunctionGenerator generator_1(graph, concat_node, 1);
+  EXPECT_EQ(generator_1.GenerateForCheckSmallTail(score_func), ge::SUCCESS);
+  std::cout << score_func << std::endl;
+  EXPECT_TRUE(score_func.find("graph0_result1_g0_tiling_data") != std::string::npos);
 }
 
 TEST_F(ConcatScheduleCaseGeneratorTest, UseSmallTailConcatApi_TailDim_NotAligned) {

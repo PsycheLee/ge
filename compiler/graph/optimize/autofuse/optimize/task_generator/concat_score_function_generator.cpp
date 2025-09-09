@@ -51,9 +51,11 @@ ge::Status ConcatScoreFunctionGenerator::ParseStride() {
   const auto num_dims = static_cast<int32_t>(input_attr.repeats.size());
   stride_ = ge::Symbol(dtype_size);
   ge::Expression const_part_stride = stride_;
+  elt_num_after_concat_dim_ = ge::Symbol(1);
   for (int32_t i = num_dims - 1; i > static_cast<int32_t>(concat_dim_); --i) {
     const auto dim_expr = input_attr.repeats[i];
     stride_ = stride_ * dim_expr;
+    elt_num_after_concat_dim_ = elt_num_after_concat_dim_ * dim_expr;
     if (dim_expr.IsConstExpr()) {
       const_part_stride = const_part_stride * dim_expr;
     }
@@ -148,6 +150,43 @@ Status ConcatScoreFunctionGenerator::GenerateForUnaligned() {
   ss_ << "  return 1;" << std::endl;
   ss_ << "}" << std::endl;
   GELOGI("code generated: %s", ss_.str().c_str());
+  return ASCCOMMON_SUC;
+}
+
+Status ConcatScoreFunctionGenerator::GenerateForCheckSmallTail(std::string &score_func) {
+  ss_ << "int32_t CalcScore(const AutofuseTilingData &tiling_data) {" << std::endl;
+  GE_CHK_STATUS_RET(ParseStride());
+  if (const_part_stride_ % kAlignment_ == 0U) {
+    GenerateReturnValue(-1); // 使用default 模板即可
+    score_func = ss_.str();
+    return ASCCOMMON_SUC;
+  }
+
+  // 该模板必然为第1个result的第0个group
+  const auto &tiling_data = "tiling_data.graph0_result1_g0_tiling_data";
+  std::vector<std::pair<ge::Expression, ge::Expression>> replacements;
+  for (const auto &size_var : graph_->GetAllSizeVar()) {
+    if (!size_var->expr.IsConstExpr()) {
+      replacements.emplace_back(size_var->expr, ge::Symbol((std::string("t.") + size_var->expr.Str().get()).c_str()));
+    }
+  }
+
+  auto dst_cols = concat_node_->outputs[0].attr.repeats[concat_dim_] * elt_num_after_concat_dim_;
+  ss_ << "  const auto &t = " << tiling_data << ";" << std::endl;
+  ss_ << "  auto stride = static_cast<int64_t>(" << stride_.Replace(replacements).Str().get() << ");" << std::endl;
+  ss_ << "  if (stride % 32 == 0) { return -1; }" << std::endl;
+  ss_ << "  auto dst_cols = " << dst_cols.Replace(replacements).Str().get() << ";" << std::endl;
+  ss_ << "  if (dst_cols > 96) { return -1; }" << std::endl;
+  for (uint32_t i = 0U; i < concat_node_->inputs.Size(); ++i) {
+    std::string src_col_name = "src_cols_" + std::to_string(i);
+    auto src_col_expr = concat_node_->inputs[i].attr.repeats[concat_dim_] * elt_num_after_concat_dim_;
+    ss_ << "  auto " << src_col_name << " = " << src_col_expr.Replace(replacements).Str().get() << ";" << std::endl;
+    ss_ << "  if (" << src_col_name << " > 64) { return -1; }" << std::endl;
+  }
+  ss_ << "  return 1;" << std::endl;
+  ss_ << "}" << std::endl;
+  GELOGI("code generated: %s", ss_.str().c_str());
+  score_func = ss_.str();
   return ASCCOMMON_SUC;
 }
 }  // optimize

@@ -30,6 +30,12 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                   std::vector<std::string> &score_functions) override;
 
  private:
+  Status AddTemplateForSplitConcat(const ascir::HintGraph &graph, size_t concat_dim, std::vector<ascir::ImplGraph> &graphs);
+  Status AddTemplateForSmallTail(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs);
+  bool NeedDynSmallTailTemplate(const ge::AscNodePtr &concat_node, size_t concat_dim) const;
+  Status GenerateScoreFunctions(const std::vector<ascir::ImplGraph> &graphs,
+                                size_t concat_dim,
+                                std::vector<std::string> &score_functions) const;
   static std::vector<ge::AscNodePtr> FindConcatNodes(const ascir::HintGraph &owner_graph);
   static Status ResolveConcatDim(const ge::AscNodePtr &concat_node, size_t &concat_dim, bool &is_first_dim);
   Status ConvertConcatToStores(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, size_t concat_dim);
@@ -47,10 +53,6 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                                  ge::AscNodePtr &node,
                                  uint32_t concat_dim,
                                  size_t start_index);
-  static Status GenerateScoreFuncForUbConcat(const ascir::HintGraph &graph,
-                                             const ge::AscNodePtr &concat_node,
-                                             size_t concat_dim,
-                                             std::string &score_func);
   static Status SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph,
                                                size_t concat_dim,
                                                bool is_first_dim_concat);
@@ -67,6 +69,7 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   ge::AscNodePtr ori_store_node_;
   ge::AscNodePtr ori_output_node_;
   std::map<ge::AscNodePtr, size_t> concat_node_to_start_index_;
+  bool support_small_tail_ = false;
 };
 }  // namespace optimize
 

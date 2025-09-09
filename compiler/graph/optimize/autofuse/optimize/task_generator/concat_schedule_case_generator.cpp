@@ -26,6 +26,7 @@ namespace optimize {
 namespace {
 constexpr uint32_t kMaxInputNum = 48U;
 constexpr int32_t kAlignment = 32;
+constexpr size_t kTemplateSizeAll = 3UL;
 }  // namespace
 
 Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
@@ -52,23 +53,34 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
 
   auto platform = PlatformFactory::GetInstance().GetPlatform();
   GE_ASSERT_NOTNULL(platform);
-
-  // 改轴之前，备份图用于ub不全载case
-  ascir::ImplGraph optimized_graph((graph.GetName() + "_group_concat").c_str());
-  optimized_graph.CopyFrom(graph);
-
+  support_small_tail_ = platform->IsConcatSupportSmallTailKernel();
   // case2. 生成ub内concat的case
   if (concat_node->inputs.Size() <= kMaxInputNum) {
     graphs.emplace_back(graph);
     // 如果匹配小尾轴, UB能全载，则不需要生成case3模板
-    if (platform->IsConcatSupportSmallTailKernel() && ascir::utils::UseSmallTailConcatApi(*concat_node)) {
+    if (support_small_tail_ && ascir::utils::UseSmallTailConcatApi(*concat_node)) {
       GELOGI("match small tail pattern, 1 template was generated");
       return ge::SUCCESS;
     }
   }
 
   // case3. 在ub不全载的case的图中, 对concat进行分组
-  concat_node = FindConcatNodes(optimized_graph).front();
+  GE_ASSERT_SUCCESS(AddTemplateForSplitConcat(graph, concat_dim, graphs));
+
+  // 如果是动态shape, 添加small tail模板，运行时通过score func选择
+  if (NeedDynSmallTailTemplate(concat_node, concat_dim)) {
+    GE_ASSERT_SUCCESS(AddTemplateForSmallTail(graph, graphs));
+  }
+
+  // 多模板, 为ub concat模板提供打分函数
+  GE_ASSERT_SUCCESS(GenerateScoreFunctions(graphs, concat_dim, score_functions));
+  return ge::SUCCESS;
+}
+
+Status ConcatFusionCaseGenerator::AddTemplateForSplitConcat(const ascir::HintGraph &graph, size_t concat_dim, std::vector<ascir::ImplGraph> &graphs) {
+  ascir::ImplGraph optimized_graph((graph.GetName() + "_group_concat").c_str());
+  optimized_graph.CopyFrom(graph);
+  auto concat_node = FindConcatNodes(optimized_graph).front();
   bool split = false;
   GE_CHK_STATUS_RET(SplitConcats(optimized_graph, concat_node, concat_dim, split), "SplitConcats failed");
   GELOGI("Concat on non-first dim, split concat into groups templates generated, split = %d",
@@ -82,12 +94,43 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
     GE_CHK_STATUS_RET(ConvertConcatToStores(optimized_graph, concat_node, concat_dim), "ConvertConcatToStores failed");
   }
   graphs.emplace_back(optimized_graph);
-  // 多模板, 为ub concat模板提供打分函数
-  if ((graphs.size() > 1U) && platform->IsConcatSupportSmallTailKernel()) {
-    concat_node = FindConcatNodes(graphs[0]).front();
-    score_functions.resize(2U); // ub_concat + concat_2_store
-    GE_CHK_STATUS_RET(GenerateScoreFuncForUbConcat(graph, concat_node, concat_dim, score_functions[0]),
-                      "Failed to generate score func");
+  return ge::SUCCESS;
+}
+
+bool ConcatFusionCaseGenerator::NeedDynSmallTailTemplate(const ge::AscNodePtr &concat_node, size_t concat_dim) const {
+  const auto dtype_size = GetSizeByDataType(concat_node->outputs[0].attr.dtype);
+  GE_WARN_ASSERT(dtype_size > 0);
+  return support_small_tail_ &&
+      ((dtype_size == sizeof(uint16_t)) || (dtype_size == sizeof(uint32_t))) &&
+      (concat_node->inputs.Size() <= kMaxInputNum) &&
+      (!concat_node->outputs[0].attr.strides[concat_dim - 1].IsConstExpr());
+}
+
+Status ConcatFusionCaseGenerator::AddTemplateForSmallTail(const ascir::HintGraph &graph,
+                                                          std::vector<ascir::ImplGraph> &graphs) {
+  GELOGI("exits dynamic dim after concat_dim, generate force small tail template");
+  ascir::ImplGraph force_small_tail_graph((graph.GetName() + "_force_small_tail").c_str());
+  force_small_tail_graph.CopyFrom(graph);
+  auto force_small_tail_node = FindConcatNodes(force_small_tail_graph).front();
+  GE_ASSERT_TRUE(ge::AttrUtils::SetBool(force_small_tail_node->GetOpDesc(), "_concat_small_tail", true));
+  graphs.emplace_back(force_small_tail_graph);
+  return ge::SUCCESS;
+}
+
+Status ConcatFusionCaseGenerator::GenerateScoreFunctions(const std::vector<ascir::ImplGraph> &graphs,
+                                                         size_t concat_dim,
+                                                         std::vector<std::string> &score_functions) const {
+  if (support_small_tail_ && (graphs.size() > 1U)) {
+    score_functions.resize(graphs.size());
+    auto concat_node = FindConcatNodes(graphs.front()).front();
+    GE_CHK_STATUS_RET(ConcatScoreFunctionGenerator(graphs.back(), concat_node, concat_dim)
+                          .Generate(score_functions.front()),
+                      "Failed to generate score func for ub_concat");
+    if (graphs.size() == kTemplateSizeAll) {
+      GE_CHK_STATUS_RET(ConcatScoreFunctionGenerator(graphs.back(), concat_node, concat_dim)
+                            .GenerateForCheckSmallTail(score_functions.back()),
+                        "Failed to generate score func for small_tail_concat");
+    }
   }
   return ge::SUCCESS;
 }
@@ -382,13 +425,6 @@ Status ConcatFusionCaseGenerator::UpdateConcatAxis(ascir::ImplGraph &owner_graph
     output_path_nodes.pop();
   }
   return ge::SUCCESS;
-}
-
-Status ConcatFusionCaseGenerator::GenerateScoreFuncForUbConcat(const ascir::HintGraph &graph,
-                                                               const ge::AscNodePtr &concat_node,
-                                                               size_t concat_dim,
-                                                               std::string &score_func) {
-  return ConcatScoreFunctionGenerator(graph, concat_node, concat_dim).Generate(score_func);
 }
 
 Status ConcatFusionCaseGenerator::SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph,

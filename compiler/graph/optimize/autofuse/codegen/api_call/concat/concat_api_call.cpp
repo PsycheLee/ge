@@ -20,6 +20,22 @@ using namespace ascgen_utils;
 namespace {
 constexpr uint32_t kDataBlockSize = 32;
 constexpr uint32_t kAddrListSize = 16;
+constexpr size_t kOffsetSecondLastStride = 2;
+
+Status FindNonZeroStride(const std::vector<ascir::SizeExpr> &vectorized_strides,
+                         int32_t index,
+                         ge::Expression &stride) {
+  for (int32_t i = index; i >= 0; --i) {
+    stride = vectorized_strides[i];
+    if (ge::SymbolicUtils::StaticCheckEq(stride, ge::ops::Zero) != ge::TriBool::kTrue) {
+      break;
+    }
+  }
+  GE_ASSERT_TRUE(stride != ge::ops::Zero,
+                 "Failed to find non-zero v_stride before index = %d, v_strides = %s",
+                 index, ge::ToString(vectorized_strides).c_str());
+  return ge::SUCCESS;
+}
 }  // namespace
 
 Status ConcatApiCall::ParseAttr(const ascir::NodeView &node) {
@@ -50,11 +66,18 @@ Status ConcatApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   GE_ASSERT_SUCCESS(InitializeTiling(concat_dim, inputs, y, concat_tiling));
   std::stringstream ss;
   if (use_concat_small_tail_api_) {
-    GE_ASSERT_SUCCESS(CalcTiling(concat_dim, inputs, concat_tiling));
-    DefineInputList(concat_tiling, dtype_name, inputs, ss);
-    DefineConcatContext(concat_tiling, dtype_name, tpipe.tiler, ss);
-    DefineConcatTiling(concat_tiling, ss);
-    ss << "ConcatExtendV2(concat_context, tiling, " << y << ", " << tpipe.tmp_buf << ");" << std::endl;
+    if (concat_tiling.dst_col_size_expr.IsConstExpr()) {
+      GE_ASSERT_SUCCESS(CalcTiling(concat_dim, inputs, concat_tiling));
+      DefineInputList(concat_tiling, dtype_name, inputs, ss);
+      DefineConcatContext(concat_tiling, dtype_name, tpipe.tiler, ss);
+      DefineConcatTiling(concat_tiling, ss);
+      ss << "ConcatExtendV2(concat_context, tiling, " << y << ", " << tpipe.tmp_buf << ");" << std::endl;
+    } else {
+      DefineInputList(concat_tiling, dtype_name, inputs, ss);
+      DefineConcatContext(concat_tiling, dtype_name, tpipe.tiler, ss);
+      DefineConcatShape(concat_tiling, tpipe.tiler, ss);
+      ss << "ConcatExtendV2Dyn(concat_context, concat_shape, " << y << ", " << tpipe.tmp_buf << ");" << std::endl;
+    }
   } else {
     if (IsAllAligned(concat_tiling)) {
       GE_ASSERT_SUCCESS(GenerateForAllAligned(inputs, y, concat_tiling, tpipe.tiler, ss));
@@ -178,19 +201,38 @@ Status ConcatApiCall::InitializeTiling(size_t concat_dim, const vector<std::refe
       tiling.dst_col_size_expr = tiling.dst_col_size_expr * axis_size_expr;
     }
   }
-  auto concat_dim_stride = y.vectorized_strides[concat_dim];
+  const auto &concat_dim_stride = y.vectorized_strides[concat_dim];
   tiling.dst_col_actual_size_expr = y.axis_size[y.vectorized_axis_pos[concat_dim]] * concat_dim_stride;
   tiling.src_col_size_exprs.resize(inputs.size());
   tiling.src_col_actual_size_exprs.resize(inputs.size());
+  tiling.src_non_zero_strides.resize(inputs.size(), ge::ops::Zero);
+  tiling.src_concat_dim_strides.resize(inputs.size(), ge::ops::Zero);
+  tiling.last_dim_size_exprs.resize(inputs.size());
   for (size_t input_index = 0; input_index < inputs.size(); ++input_index) {
     auto &x = inputs[input_index].get();
     tiling.src_col_size_exprs[input_index] = ge::ops::One;
+    tiling.last_dim_size_exprs[input_index] = x.axis_size[x.vectorized_axis_pos[x.vectorized_axis.size() - 1]];;
     for (size_t i = concat_dim; i < x.vectorized_axis.size(); ++i) {
       auto pos = x.vectorized_axis_pos[i];
       auto axis_size_expr = x.axis_size[pos];
       tiling.src_col_size_exprs[input_index] = tiling.src_col_size_exprs[input_index] * axis_size_expr;
     }
     tiling.src_col_actual_size_exprs[input_index] = x.axis_size[x.vectorized_axis_pos[concat_dim]] * concat_dim_stride;
+    // 检查是否存在padding, 当前padding只会在最后一维, RemovePadding与concat dim无关
+    GE_ASSERT_SUCCESS(FindNonZeroStride(x.vectorized_strides,
+                                        static_cast<int32_t>(x.vectorized_strides.size()) - kOffsetSecondLastStride,
+                                        tiling.src_non_zero_strides[input_index]));
+    GE_ASSERT_SUCCESS(FindNonZeroStride(x.vectorized_strides,
+                                        static_cast<int32_t>(concat_dim) - 1,
+                                        tiling.src_concat_dim_strides[input_index]));
+    auto is_padded = ge::SymbolicUtils::StaticCheckEq(tiling.src_non_zero_strides[input_index],
+                                                      tiling.last_dim_size_exprs[input_index]) != ge::TriBool::kTrue;
+    GE_CHK_BOOL_ONLY_LOG(is_padded,
+                         "Input[%zu] is_padded = %d, axes = %s, strides = %s",
+                         input_index, static_cast<int32_t>(is_padded),
+                         VectorToStr(x.vectorized_axis).c_str(), VectorToStr(x.vectorized_strides).c_str());
+    tiling.is_padded.emplace_back(is_padded);
+    tiling.any_padded = (tiling.any_padded || is_padded);
   }
   return ge::SUCCESS;
 }
@@ -233,38 +275,17 @@ Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim, const vector<std::r
   for (size_t input_index = 0; input_index < inputs.size(); ++input_index) {
     auto &x = inputs[input_index].get();
     int64_t concat_dim_stride = -1;
-    for (int32_t i = static_cast<int32_t>(concat_dim) - 1; i >= 0; --i) {
-      GE_ASSERT_TRUE(x.vectorized_strides[i].GetConstValue(concat_dim_stride));
-      if (concat_dim_stride != 0) {
-        break;
-      }
-    }
-
-    GE_ASSERT_TRUE(concat_dim_stride >= 0, "Failed to get stride before concat dim");
+    GE_ASSERT_TRUE(concat_tiling.src_concat_dim_strides[input_index].GetConstValue(concat_dim_stride));
     concat_tiling.src_strides.emplace_back(concat_tiling.max_orig_row_num * concat_dim_stride);
     concat_tiling.src_buffer_offsets.emplace_back(buffer_offset);
     buffer_offset +=
         (concat_tiling.max_repeat_times * (concat_tiling.src_col_sizes[input_index] / concat_tiling.gcd) * block_size);
 
-    // 检查是否存在padding, 当前padding只会在最后一维, RemovePadding与concat dim无关
     int64_t second_last_stride = -1;
-    for (int32_t i = static_cast<int32_t>(x.vectorized_axis.size()) - 2; i >= 0; --i) {
-      GE_ASSERT_TRUE(x.vectorized_strides[i].GetConstValue(second_last_stride));
-      if (second_last_stride != 0) {
-        break;
-      }
-    }
-
-    auto last_dim_size_expr = x.axis_size[x.vectorized_axis_pos[x.vectorized_axis.size() - 1]];
+    GE_ASSERT_TRUE(concat_tiling.src_non_zero_strides[input_index].GetConstValue(second_last_stride));
     int64_t last_dim_size = -1;
-    GE_ASSERT_TRUE(last_dim_size_expr.GetConstValue(last_dim_size));
-    GE_ASSERT_TRUE(second_last_stride >= 0, "Failed to get second last stride");
-    bool is_padded = (last_dim_size != second_last_stride);
-    GE_CHK_BOOL_ONLY_LOG(is_padded,
-                         "Input[%zu] tensor is not continuous, axes = %s, strides = %s", input_index,
-                         VectorToStr(x.vectorized_axis).c_str(), VectorToStr(x.vectorized_strides).c_str());
-    concat_tiling.is_padded.emplace_back(is_padded);
-    concat_tiling.any_padded = (concat_tiling.any_padded || is_padded);
+    GE_ASSERT_TRUE(concat_tiling.last_dim_size_exprs[input_index].GetConstValue(last_dim_size));
+    GE_ASSERT_TRUE(second_last_stride > 0, "Failed to get second last stride");
     concat_tiling.second_last_dim_strides.emplace_back(second_last_stride);
     concat_tiling.gather_mask_dim_sizes.emplace_back(last_dim_size);
   }
@@ -313,21 +334,51 @@ void ConcatApiCall::DefineConcatTiling(const ConcatApiCall::ConcatTiling &tiling
   ss << "};" << std::endl;
 }
 
+void ConcatApiCall::DefineConcatShape(const ConcatApiCall::ConcatTiling &tiling,
+                                      const Tiler &tiler,
+                                      std::stringstream &ss) {
+  ss << "const ConcatShape<" << tiling.src_col_size_exprs.size() << "> concat_shape {" << std::endl;
+  ss << "  .dst_cols = " << tiler.Size(tiling.dst_col_size_expr) << ", " << std::endl;
+  ss << "  .src_cols = {";
+  for (const auto &src_dim_size : tiling.src_col_size_exprs) {
+    ss << tiler.Size(src_dim_size) << ", ";
+  }
+  ss << "}," << std::endl;
+  if (tiling.any_padded) {
+    ss << "  .src_concat_dim_strides = {";
+    for (const auto &src_concat_dim_stride : tiling.src_concat_dim_strides) {
+      ss << tiler.Size(src_concat_dim_stride) << ", ";
+    }
+    ss << "}," << std::endl;
+
+    ss << "  .src_second_last_dim_strides = {";
+    for (const auto &second_last_dim_stride : tiling.src_non_zero_strides) {
+      ss << tiler.Size(second_last_dim_stride) << ", ";
+    }
+    ss << "}," << std::endl;
+
+    ss << "  .gather_mask_dim_sizes = {";
+    for (const auto &last_dim_size_expr : tiling.last_dim_size_exprs) {
+      ss << tiler.Size(last_dim_size_expr) << ", ";
+    }
+    ss << "}," << std::endl;
+  }
+  ss << "};" << std::endl;
+}
+
 void ConcatApiCall::DefineConcatContext(ConcatApiCall::ConcatTiling &tiling, const std::string &dtype_name,
                                         const Tiler &tiler, std::stringstream &ss) {
-  size_t index = 0;
+  std::string sub_type = "DiffDim";
+  bool concat_same_dim = false;
   std::set<int64_t> concat_axis_sizes;
-  bool any_padded = false;
-  for (size_t i = 0U; i < tiling.src_col_sizes.size(); ++i) {
-    concat_axis_sizes.emplace(tiling.src_col_sizes[i]);
-    auto input_is_padded = tiling.is_padded[i];
-    any_padded = any_padded || input_is_padded;
-    ++index;
+  if (tiling.dst_col_size_expr.IsConstExpr()) {
+    concat_axis_sizes.insert(tiling.src_col_sizes.cbegin(), tiling.src_col_sizes.cend());
+    concat_same_dim = (concat_axis_sizes.size() == 1) && (*concat_axis_sizes.cbegin() == 1);
+    if (concat_same_dim) {
+      sub_type = "SameDim";
+    }
   }
-
-  bool concat_same_dim = (concat_axis_sizes.size() == 1) && (*concat_axis_sizes.cbegin() == 1);
-  const auto &sub_type = (concat_same_dim ? "SameDim" : "DiffDim");
-  const auto &padding_type = (any_padded ? "Padded" : "");
+  const auto &padding_type = (tiling.any_padded ? "Padded" : "");
   const auto &concat_type = std::string("ConcatContext") + sub_type + padding_type;
   GELOGI("Concat type = %s", concat_type.c_str());
   ss << concat_type << "<" << dtype_name << ", " << tiling.src_col_size_exprs.size();

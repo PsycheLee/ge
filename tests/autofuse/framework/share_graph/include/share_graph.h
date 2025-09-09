@@ -10,6 +10,7 @@
 #ifndef INC_SHARE_GRAPH_H
 #define INC_SHARE_GRAPH_H
 #include "graph/compute_graph.h"
+#include "ascendc_ir.h"
 
 namespace ascir {
 struct ShareGraph {
@@ -45,6 +46,9 @@ struct ShareGraph {
   static ge::ComputeGraphPtr AxpyAbsFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AxpyAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadPowAllInputIsScalarStoreFusedGraph(size_t dims_size);
+  static void ConcatAscGraph(ge::AscGraph &graph,
+                             const std::vector<std::string> &dim_sizes,
+                             bool align = false);
 };
 }  // namespace ascir
 #endif

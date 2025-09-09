@@ -3440,4 +3440,94 @@ ge::ComputeGraphPtr ShareGraph::LoadPowAllInputIsScalarStoreFusedGraph(size_t di
   return compute_graph;
 }
 
+static void ConstructVVAscGraphAxisInfo(ge::AscGraph &graph,
+                                        const std::vector<std::string> &dim_sizes,
+                                        bool align) {
+  std::vector<int64_t> axis;
+  std::vector<ge::Expression> repeats;
+  std::vector<ge::Expression> strides;
+  auto ONE = ge::Symbol(1);
+
+  // 构造符号、轴信息
+  for (size_t i = 0; i < dim_sizes.size(); i++) {
+    ge::Symbol sym_s;
+    if (dim_sizes[i][0] == 's') {
+      sym_s = ge::Symbol(dim_sizes[i].c_str());
+      graph.CreateSizeVar(dim_sizes[i]);
+    } else {
+      sym_s = ge::Symbol(std::atoi(dim_sizes[i].c_str()));
+    }
+    std::string sym_str = "s" + std::to_string(i);
+    std::string axis_str = "z" + std::to_string(i);
+    auto aixs_z = graph.CreateAxis(axis_str.c_str(), sym_s);
+    axis.push_back(aixs_z.id);
+    repeats.push_back(sym_s);
+    strides.push_back(ONE);
+  }
+  // 计算每个轴的stride
+  // s0, s1
+  if (align) {
+    strides[dim_sizes.size() - 2] = ge::sym::Align(repeats[dim_sizes.size() - 1], 32 / sizeof(int32_t));
+  } else {
+    strides[dim_sizes.size() - 2] = repeats[dim_sizes.size() - 1];
+  }
+  for (int32_t i = static_cast<int32_t>(dim_sizes.size()) - 3; i >= 0; i--) {
+    strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
+  }
+  // 将原始轴信息设置到图中所有节点上
+  for (auto node : graph.GetAllNodes()) {
+    node->attr.sched.axis = axis;
+    for (auto output_attr : node->outputs()) {
+      output_attr->attr.axis = axis;
+      output_attr->attr.repeats = repeats;
+      output_attr->attr.strides = strides;
+    }
+  }
+}
+
+void ShareGraph::ConcatAscGraph(AscGraph &graph, const vector<std::string> &dim_sizes, bool align) {
+  ge::ascir_op::Data x1("concat_data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_INT32;
+
+  ge::ascir_op::Data x2("concat_data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DT_INT32;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype =  ge::DT_INT32;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype =  ge::DT_INT32;
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {x1Local.y, x2Local.y};
+  concat.y.dtype = ge::DT_INT32;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = concat.y;
+  x_out.y.dtype = ge::DT_INT32;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DT_INT32;
+
+  ConstructVVAscGraphAxisInfo(graph, dim_sizes, align);
+  auto concat_node = graph.FindNode("concat");
+  auto size = concat_node->attr.sched.axis.size();
+  auto repeats = concat_node->outputs()[0]->attr.repeats;
+  repeats[size - 1] = repeats[size - 1] + repeats[size - 1];
+  auto strides = concat_node->outputs()[0]->attr.strides;
+  for (int i = dim_sizes.size() - 2; i >= 0; i--) {
+    strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
+  }
+  concat_node->outputs()[0]->attr.strides = strides;
+  concat_node->outputs()[0]->attr.repeats = repeats;
+  auto store_node = graph.FindNode("store");
+  store_node->outputs()[0]->attr.strides = strides;
+  store_node->outputs()[0]->attr.repeats = repeats;
+}
 }

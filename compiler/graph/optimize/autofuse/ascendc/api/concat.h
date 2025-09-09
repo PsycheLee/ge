@@ -1150,4 +1150,60 @@ inline __aicore__ void ConcatAllAligned(uint32_t num_rows, const ConcatTilingAll
   }
 }
 
+template<uint32_t INPUT_NUM>
+struct ConcatShape {
+  uint32_t dst_cols;
+  uint32_t src_cols[INPUT_NUM];
+  uint32_t src_concat_dim_strides[INPUT_NUM];
+  uint32_t src_second_last_dim_strides[INPUT_NUM];
+  uint32_t gather_mask_dim_sizes[INPUT_NUM];
+};
+
+template<typename ConcatContextType>
+inline __aicore__ void ConcatExtendV2Dyn(ConcatContextType &concat_context,
+                                         const ConcatShape<ConcatContextType::kInputNum> &concat_shape,
+                                         LocalTensor<typename ConcatContextType::DataType> &dst_tensor,
+                                         LocalTensor<uint8_t> &tmp_buf) {
+  using T = typename ConcatContextType::DataType;
+  constexpr uint32_t kScaleToB16 = sizeof(T) / sizeof(half);
+  constexpr uint32_t kRowEltNum = kDataBlockSize / sizeof(T);
+  constexpr auto kRowNumPerTrans = kAddrListSize;
+  constexpr uint32_t kEltNumPerBlock = kRowNumPerTrans * kRowEltNum;
+  auto tmp_buf_size = (tmp_buf.GetSize() / (16 * 1024) * (16 * 1024));
+  auto max_repeat_times = (tmp_buf_size >> 10U) / concat_shape.dst_cols;
+  auto max_element_num = max_repeat_times * concat_shape.dst_cols * kEltNumPerBlock;
+  auto max_orig_row_num = max_element_num / concat_shape.dst_cols;
+  ConcatTiling<ConcatContextType::kInputNum> concat_tiling {
+    .gcd = 1,
+    .tmp_buf_size = tmp_buf_size,
+    .dst_dim_size = concat_shape.dst_cols,
+    .dst_row_num_unit = concat_shape.dst_cols * kScaleToB16,
+    .max_repeat_times = max_repeat_times,
+    .max_element_num = max_element_num,
+    .max_orig_row_num = max_orig_row_num,
+    .per_repeat_size = concat_shape.dst_cols * kEltNumPerBlock,
+    .first_copy_repeat_times = static_cast<uint16_t>(max_repeat_times * kAddrListSize / kScaleToB16),
+    .last_trans_repeat_times = static_cast<uint8_t>(max_repeat_times * concat_shape.dst_cols),
+    .gather_mask_repeat_strides = {},
+  };
+
+  uint32_t buffer_offset = 0;
+  for (uint32_t i = 0U; i < ConcatContextType::kInputNum; ++i) {
+    concat_tiling.src_dim_sizes[i] = concat_shape.src_cols[i];
+    concat_tiling.src_buffer_offsets[i] = buffer_offset;
+    buffer_offset += (max_repeat_times * concat_shape.src_cols[i]) * kEltNumPerBlock;
+    if constexpr (ConcatContextType::kIsPadded) {
+      concat_tiling.src_strides[i] = max_orig_row_num * concat_shape.src_concat_dim_strides[i];
+      if (concat_shape.src_second_last_dim_strides[i] != concat_shape.gather_mask_dim_sizes[i]) {
+        concat_tiling.gather_mask_repeat_strides[i] =
+            static_cast<uint16_t>(concat_shape.src_second_last_dim_strides[i] * sizeof(T) / kDataBlockSize);
+      }
+      concat_tiling.gather_mask_dim_sizes[i] = concat_shape.gather_mask_dim_sizes[i];
+    } else {
+      concat_tiling.src_strides[i] = max_orig_row_num * concat_shape.src_cols[i];
+    }
+  }
+  ConcatExtendV2(concat_context, concat_tiling, dst_tensor, tmp_buf);
+}
+
 #endif  // __ASCENDC_API_CONCAT_H__

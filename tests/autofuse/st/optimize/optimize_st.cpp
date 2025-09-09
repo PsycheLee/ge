@@ -1482,7 +1482,7 @@ TEST_F(OptimizerSt, TestPackGraph_OptimizeSuccess) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   ASSERT_EQ(optimizer.Optimize(compute_graph, fused_scheduled_result), 0);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
 
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
@@ -4619,7 +4619,7 @@ TEST_F(OptimizerSt, TestVecoutNotReusable) {
   ::ascir::FusedScheduledResult fused_scheduled;
   int res = optimizer.Optimize(graph, fused_scheduled);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(fused_scheduled.node_idx_to_scheduled_results[0].size(), 2);
+  EXPECT_EQ(fused_scheduled.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
   // EXPECT_EQ(fused_scheduled.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 5);
 }

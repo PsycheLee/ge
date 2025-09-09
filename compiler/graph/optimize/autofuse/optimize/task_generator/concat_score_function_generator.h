@@ -19,6 +19,7 @@ class ConcatScoreFunctionGenerator {
   ConcatScoreFunctionGenerator(const ascir::HintGraph &graph, ge::AscNodePtr concat_node, uint32_t concat_dim);
   ~ConcatScoreFunctionGenerator() = default;
   Status Generate(std::string &score_func);
+  Status GenerateForCheckSmallTail(std::string &score_func);
 
  private:
   Status ParseStride();
@@ -33,6 +34,7 @@ class ConcatScoreFunctionGenerator {
   ge::AscNodePtr concat_node_;
   uint32_t concat_dim_;
   ge::Expression stride_;
+  ge::Expression elt_num_after_concat_dim_;
   size_t const_part_stride_ = 0U;
   uint32_t num_inputs_ = 0U;
   std::stringstream ss_;

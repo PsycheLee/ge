@@ -851,7 +851,7 @@ TEST_F(TestOptimizer, ConcatTailDim) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   ASSERT_EQ(res, 0);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   auto &schedule_result = fused_scheduled_result.node_idx_to_scheduled_results[0][1];
 
   std::vector<Expression> offsets;
@@ -960,7 +960,7 @@ TEST_F(TestOptimizer, ConcatTailDim_OutputOrderReversed) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   auto &schedule_result = fused_scheduled_result.node_idx_to_scheduled_results[0][1];
 
   std::vector<Expression> offsets;
@@ -1063,7 +1063,7 @@ TEST_F(TestOptimizer, ConcatTailDim_sharing_input) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   auto &schedule_result = fused_scheduled_result.node_idx_to_scheduled_results[0][1];
 
   std::vector<Expression> offsets;
@@ -1813,7 +1813,7 @@ TEST_F(TestOptimizer, OptimizeWithFusedMidPack) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   ASSERT_EQ(optimizer.Optimize(compute_graph, fused_scheduled_result), 0);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2UL);

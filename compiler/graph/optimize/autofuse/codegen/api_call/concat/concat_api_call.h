@@ -40,6 +40,9 @@ class ConcatApiCall : public ApiCall {
     ge::Expression dst_col_actual_size_expr;
     std::vector<ge::Expression> src_col_size_exprs;
     std::vector<ge::Expression> src_col_actual_size_exprs;
+    std::vector<ge::Expression> src_non_zero_strides;
+    std::vector<ge::Expression> src_concat_dim_strides;
+    std::vector<ge::Expression> last_dim_size_exprs;
     std::vector<int64_t> src_col_sizes;
     std::vector<ge::Expression> dst_offsets;
     std::vector<uint32_t> src_strides;
@@ -82,6 +85,7 @@ class ConcatApiCall : public ApiCall {
                                     size_t block_size,
                                     ConcatTiling &concat_tiling);
   static void DefineConcatTiling(const ConcatTiling &tiling, std::stringstream &ss);
+  static void DefineConcatShape(const ConcatTiling &tiling, const Tiler &tiler, std::stringstream &ss);
   static void DefineConcatContext(ConcatTiling &tiling,
                                   const std::string &dtype_name,
                                   const Tiler &tiler,

@@ -626,6 +626,9 @@ void DumpScheduleResult(const ascir::FusedScheduledResult &fused_scheduled_resul
 }
 
 bool UseSmallTailConcatApi(const ge::AscNode &node) {
+  bool force_small_tail = false;
+  (void)ge::AttrUtils::GetBool(node.GetOpDesc(), "_concat_small_tail", force_small_tail);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(force_small_tail, true, "[%s] marked use small tail kernel", node.GetNamePtr());
   auto node_inputs = node.inputs;
   GE_CHK_BOOL_RET_SPECIAL_STATUS(node_inputs.Size() <= 1U,
                                  false, "input num = %u, do not use small tail concat api", node_inputs.Size());
