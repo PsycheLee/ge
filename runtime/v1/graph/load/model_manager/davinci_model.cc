@@ -8256,7 +8256,7 @@ bool DavinciModel::NeedUpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFo
 
   if (need_update) {
     addr_key_out = aic_cnt_value + "|" + vec_core_cnt_value;
-    GELOGD("Need to update, build addr_key with op_desc, addr_key is [%s]", addr_key_out.c_str());
+    GELOGD("Need to update, build addr_key with op desc, addr_key is [%s]", addr_key_out.c_str());
   } else {
     addr_key_out = ai_core_cnt_global + "|" + vector_core_cnt_global;
     GELOGD("Not need to update, build addr_key with existing platform infos, addr_key is [%s]", addr_key_out.c_str());
@@ -8284,7 +8284,7 @@ bool DavinciModel::UpdateCoreCountWithOpDesc(const NodePtr &node, fe::PlatFormIn
   }
 
   platform_infos.SetPlatformResWithLock(soc_info, res);
-  GELOGD("Update core count with op_desc to: ai_core_cnt[%s], vector_core_cnt[%s]", aic_cnt_value.c_str(), vec_core_cnt_value.c_str());
+  GELOGD("Update core count with op desc to: ai_core_cnt[%s], vector_core_cnt[%s]", aic_cnt_value.c_str(), vec_core_cnt_value.c_str());
   return true;
 }
 
@@ -8305,6 +8305,10 @@ Status DavinciModel::LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_p
       return SUCCESS;
     }
 
+    if (need_update_with_op_desc) {
+      GE_ASSERT_TRUE(UpdateCoreCountWithOpDesc(node, platform_infos_to_load));
+    }
+
     it = cust_platform_infos_addr_to_launch_.find(addr_key);
     if (it != cust_platform_infos_addr_to_launch_.end()) {
       GELOGD("Found existing custom platform infos address to launch [%p] for [%s]", it->second, addr_key.c_str());
@@ -8318,7 +8322,7 @@ Status DavinciModel::LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_p
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
   const size_t total_size = copy_size + launched_size;
 
-  if (need_update_with_op_desc == true) {
+  if (need_update_with_op_desc) {
     // 算子级控核场景使用模型级的PlatFormInfo内存，在DavinciModel析构时候释放
     dev_addr = MallocDynamicMemory(total_size);
   } else {
@@ -8392,7 +8396,7 @@ Status DavinciModel::LaunchCustPlatformInfos() {
     GELOGI("Launch custom platform infos: so_name[%s], kernel_name[%s], stream[%" PRIu64 "].", so_name.c_str(),
            kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
-    GELOGI("Succeed to launch custom platform info task.");
+    GELOGI("Succeed to launch custom platform infos task.");
   }
   cust_platform_infos_addr_to_launch_.clear();
   return SUCCESS;
@@ -8423,11 +8427,11 @@ Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodeP
   // rtcpulaunch
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
   void *const args_addr = ValueToPtr(PtrToValue(dev_addr) + copy_size);
-  GE_ASSERT_RT_OK(rtAicpuInfoLoad(args_addr, launched_size), "Init device platform info failed.");
+  GE_ASSERT_RT_OK(rtAicpuInfoLoad(args_addr, launched_size), "Init device platform infos failed.");
 
   platform_infos_addr_[addr_key] = dev_addr;
   platform_infos_addr = dev_addr;
-  GELOGI("Succeed to launch platform info load task.");
+  GELOGI("Succeed to launch platform infos load task.");
 
   return SUCCESS;
 }
