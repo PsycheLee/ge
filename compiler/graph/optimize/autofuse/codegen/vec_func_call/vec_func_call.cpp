@@ -198,7 +198,44 @@ void GetVFCallFuncBody(const std::string &params, const std::string &vf_body, st
   ss << "}\n" << std::endl;
 }
 
+size_t GeOriginLastAxisPos(const Tiler &tiler, const std::vector<ascir::AxisId> &current_axis_ids,
+                           const std::vector<std::vector<ascir::AxisId>> &origin_axis_ids) {
+  size_t axis_num = current_axis_ids.size();
+  if (origin_axis_ids.size() != axis_num) {
+    return axis_num - static_cast<size_t>(1);
+  }
+  const auto &origin_last_axis = origin_axis_ids.back();
+  for (size_t i = 0; i < current_axis_ids.size(); i++) {
+    const auto &axis = tiler.GetAxis(current_axis_ids[i]);
+    if (axis.type == ascir::Axis::Type::kAxisTypeMerged) {
+      std::set<ascir::AxisId> current_ids;
+      for (const auto &from : axis.from) {
+        current_ids.insert(from);
+      }
+      size_t match_count = 0;
+      for (size_t j = 0; j < origin_last_axis.size(); j++) {
+        match_count = current_ids.count(origin_last_axis[j]) ? match_count + 1 : match_count;
+      }
+      if (match_count == origin_last_axis.size()) {
+        return i;
+      }
+      continue;
+    }
+    if (origin_last_axis.size() == 1 && origin_last_axis.back() == current_axis_ids[i]) {
+      return i;
+    }
+  }
+  return axis_num - static_cast<size_t>(1);
+}
+
 }  // namespace
+
+void VfCall::SetNodeAxisIds(const std::vector<ascir::AxisId> &origin_axis_ids) {
+  if (origin_axis_ids.size() < axis_ids_.size()) {
+    return;
+  }
+  axis_ids_ = origin_axis_ids;
+}
 
 Status VfCall::ParseAttr(const ascir::NodeView &node) {
   vf_call_name_ = "VFCall" + node->GetName();
@@ -223,7 +260,8 @@ Status VfCall::ParseSubGraph(const ascir::NodeView &vf_node, const ascir::ImplGr
     if (IsOps<Output>(node) || IsOps<Data>(node) || IsOps<Scalar>(node)) {
       continue;
     }
-
+    // broadcast inline场景,子图内会对轴进行重排序,生成vf代码时,需要找到原始最内层轴所在的位置,用于生成UpdateMask动作
+    SetNodeAxisIds(node->attr.sched.axis);
     auto desc = node->GetOpDesc();
     for (auto output : node->outputs()) {
       auto output_index = ge::ascir::AscTensorUtils::Index(*output);
@@ -290,7 +328,7 @@ Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, st
   // func body
   std::stringstream params;
   std::stringstream vf_body;
-
+  (void)GeOriginLastAxisPos(tiler, axis_ids_, merge_info.merge_axis_ids);
   int32_t stride_depth = static_cast<int32_t>(merge_info.outputs_strides[0].size()) - 1;
   params << "  constexpr static uint32_t VECTOR_LENGTH = AscendC::GetVecLen();\n";
   params << "  constexpr static uint32_t SIZE_OF_DTYPE = sizeof(" << max_dtype_size_ << ");\n";

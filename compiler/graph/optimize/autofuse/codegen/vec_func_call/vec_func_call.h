@@ -33,12 +33,14 @@ class VfCall final : public ApiCall {
 
  private:
   Status ParseInputOutputInfo(const TPipe &tpipe) const;
+  void SetNodeAxisIds(const std::vector<ascir::AxisId> &origin_axis_ids);
 
  private:
   std::string vf_call_name_;
   TensorManager tensor_mgr_;
   VFLoop root_loop_;
   std::string max_dtype_size_;
+  std::vector<ascir::AxisId> axis_ids_;
   mutable std::vector<Tensor> ub_inputs_;
   mutable std::vector<Tensor> ub_outputs_;
   mutable std::vector<Tensor> scalar_inputs_;
