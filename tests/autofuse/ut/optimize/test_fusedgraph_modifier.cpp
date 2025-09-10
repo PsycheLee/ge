@@ -25,7 +25,7 @@
 #include "graph_utils.h"
 #include "ascir_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "ge_op_types.h"
+#include "graph/debug/ge_op_types.h"
 #include "ascgen_log.h"
 #include "schedule_utils.h"
 #include "autofuse/utils/autofuse_attrs.h"

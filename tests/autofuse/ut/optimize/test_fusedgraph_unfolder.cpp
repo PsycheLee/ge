@@ -23,7 +23,7 @@
 #include "fused_graph/fused_graph_unfolder.h"
 #undef private
 #include "ascgraph_info_complete.h"
-#include "ge_op_types.h"
+#include "graph/debug/ge_op_types.h"
 #include "ascgen_log.h"
 #include "schedule_utils.h"
 #include "platform_context.h"
