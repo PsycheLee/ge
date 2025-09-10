@@ -53,6 +53,10 @@ class PerfParamTable {
     constexpr uint32_t kDefaultVectorLen = 256;
     return kDefaultVectorLen;
   }
+  // 获取注册的关键字名
+  [[nodiscard]] virtual std::string GetApiRegisterVerName() const {
+    return "";
+  }
 
  private:
   std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;

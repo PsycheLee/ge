@@ -17,8 +17,6 @@
 #ifndef ATT_API_PERF_REGISTER_ASCIR_API_PERF_V2_H_
 #define ATT_API_PERF_REGISTER_ASCIR_API_PERF_V2_H_
 
-// V2暂时使用V1的参数及策略
-#include "../v1/ascir_api_perf_v1.h"
 namespace att {
 }  // namespace att
 #endif  // ATT_API_PERF_REGISTER_ASCIR_API_PERF_V2_H_

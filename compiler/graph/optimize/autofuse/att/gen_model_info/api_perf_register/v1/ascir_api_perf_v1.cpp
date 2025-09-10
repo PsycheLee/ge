@@ -28,6 +28,7 @@
 using namespace ge::sym;
 namespace att {
 namespace {
+constexpr int32_t kMaxDmaLen = 2;
 // bandwidth
 inline const std::map<std::string, Expr> kBandwidthMap = {
     {kMoveGmToL1, CreateExpr(32U)},
@@ -47,132 +48,6 @@ ge::Status GetBlkEleNum(const std::string &data_type, Expr &one_block_ele_num) {
   return ge::SUCCESS;
 }
 
-void UpdateContinuousIdx(size_t idx, const std::vector<Expr> &strides, const std::vector<Expr> &repeats,
-                         std::vector<bool> &is_continuous) {
-  size_t cur = idx - 1UL;
-  Expr cur_axis_stride = repeats[idx] * strides[idx];
-  while (cur >= 1UL && strides[cur] == 0) {
-    --cur;
-  }
-  if (strides[cur] != 0 && cur_axis_stride != strides[cur]) {
-    is_continuous[idx] = false;
-  }
-}
-
-bool IsLoadStore(const std::string &op_type) {
-  static const std::set<std::string> kOpType = {
-      kMoveGmToUb,
-      kMoveUbToGm
-  };
-  return kOpType.find(op_type) != kOpType.end();
-}
-
-std::string GetNodeOutTensorName(const ge::AscNodePtr &node, const uint32_t tensor_index) {
-  return (node != nullptr) ? (node->GetName() + "_output_" + std::to_string(tensor_index)) : "nil_out";
-}
-
-
-void UpdateIsContinous(const std::vector<Expr> &repeats, const std::vector<Expr> &strides,
-                       std::vector<bool> &is_continuous) {
-  GELOGD("tensor repeats is {%s}.", GetVecString(repeats).c_str());
-  GELOGD("tensor strides is {%s}.", GetVecString(strides).c_str());
-  for (size_t i = (repeats.size() - 1UL); i >= 1UL; --i) {
-    // 判断哪些轴是非连续轴
-    if (strides[i] == 0) {
-      is_continuous[i] = false;
-      continue;
-    }
-    UpdateContinuousIdx(i, strides, repeats, is_continuous);
-  }
-}
-
-void UpdateTensorDim(const std::string &op_type, const std::vector<bool> &is_continuous,
-                     const std::vector<Expr> &org_dims, TensorShapeInfo &tensor) {
-  for (size_t i = 1UL; i <= (tensor.repeats.size() - 1UL); ++i) {
-    Expr product = tensor.dims.back();
-    if (is_continuous[i]) {
-      // 连续轴的dim使用合并原始轴后的两个dim乘积
-      product = org_dims[i] * product;
-      GELOGD("Got continuous axis[%zu], dim[%s] * [%s] = [%s]", i, ge::SymbolicUtils::ToString(org_dims[i]).c_str(),
-             ge::SymbolicUtils::ToString(tensor.dims.back()).c_str(),
-             ge::SymbolicUtils::ToString(product).c_str());
-      tensor.dims.pop_back();
-    } else {
-      // 非连续轴的dim使用stride
-      size_t cur = i - 1UL;
-      while (cur >= 1UL && tensor.strides[cur] == 0) {
-        --cur;
-      }
-      if (IsLoadStore(op_type)) {
-        product = org_dims[i];
-      } else {
-        product = tensor.strides[cur];
-      }
-      GELOGD("Got non-continuous axis[%zu], dim[%s]", i, ge::SymbolicUtils::ToString(product).c_str());
-    }
-    tensor.dims.emplace_back(product);
-  }
-}
-
-/** 举例:
-  repeats为{z0Tb_size, z0t_size, 2, 10,};
-  strides为{(20 * z0t_size, 20, 10, 1,};
-  vectorized_axis为{z0t, z2, z3};
-  考虑非连续场景:
-  vectorized_stride为{32, 16, 1}  非连续场景
-  连续标记为{true, true, false} {跳过,    32等于16*2,        16不等于10*2}
-                                        z0t_size与z1合轴  z1与z2不合轴
-  考虑连续场景:
-  vectorized_stride为{20, 10, 1}  连续场景
-  连续标记为{true, true, true}  {跳过     20等于10*2,        10不等于1*2}
-                                        z0t_size与z1合轴  z1与z2合轴
-  reduce场景:reduce轴会断掉连续轴的合并
- **/
-ge::Status MergeTensorContinuousDims(const std::string &op_type, const std::string &tensor_name,
-                                     TensorShapeInfo &tensor) {
-  Expr axis_size;
-  std::vector<Expr> org_dims; // 原始的dim
-  GE_ASSERT_TRUE(!tensor.repeats.empty());
-  GE_ASSERT_TRUE(tensor.repeats.size() == tensor.strides.size());
-  // 使用repeat和stride重新初始化dims
-  tensor.dims.clear();
-  size_t vectorized_size = tensor.repeats.size();
-  std::vector<bool> is_continuous(vectorized_size, true);
-  for (size_t i = 0UL; i < vectorized_size; ++i) {
-    org_dims.emplace_back(tensor.repeats[i]);
-  }
-  if (org_dims.empty()) {
-    org_dims.emplace_back(ge::sym::kSymbolOne);
-  } else {
-    UpdateIsContinous(tensor.repeats, tensor.strides, is_continuous);
-    if (IsLoadStore(op_type)) {
-      UpdateIsContinous(tensor.repeats, tensor.gm_strides, is_continuous);
-    }
-    tensor.dims.emplace_back(org_dims[0]);
-    UpdateTensorDim(op_type, is_continuous, org_dims, tensor);
-  }
-  GELOGD("Tensor[%s] shape info: merge dims:%s, org dims:%s, continuous:%s", tensor_name.c_str(),
-         tensor.GetDimExpr().c_str(), GetVecString(org_dims).c_str(), ge::ToString(is_continuous).c_str());
-  return ge::SUCCESS;
-}
-
-ge::Status UpdateTenary(PerfOutputInfo &perf_res, PerfOutputInfo &output_res) {
-  Expr cur_var;
-  std::vector<std::pair<Expr, Expr>> replace_vars;
-  for (const auto &pair : perf_res.tenary_ops) {
-    std::string cur_name = Str(pair.first);
-    GetPerfVar(cur_name, cur_var, output_res.tenary_ops);
-    replace_vars.emplace_back(std::make_pair(pair.first, cur_var));
-    output_res.tenary_ops[cur_var] = pair.second;
-    output_res.tenary_ops[cur_var].SetVariable(cur_var);
-  }
-  for (const auto &pair : perf_res.pipe_res) {
-    output_res.pipe_res[pair.first] = pair.second.Replace(replace_vars);
-  }
-  perf_res.pipe_res = output_res.pipe_res;
-  return ge::SUCCESS;
-}
-}
 ge::Status CopyPerf(const std::string &op_type, uint32_t data_type_size, const std::vector<Expr> &dims,
                     const Expr &dim_product, Expr &res) {
   GE_ASSERT_TRUE(!dims.empty());
@@ -186,10 +61,13 @@ ge::Status CopyPerf(const std::string &op_type, uint32_t data_type_size, const s
   res = Mul(cycles, weight);
   return ge::SUCCESS;
 }
-namespace ascir  {
+}
+
+namespace ascir_v1 {
 ge::Status MoveGmtoL1Api([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
                          [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
                          [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  const auto kNd2NzStartCost = CreateExpr(210U);
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   auto data_type_size = input_shapes[0].data_type_size;
   auto dims = output_shapes[0].dims;
@@ -221,6 +99,7 @@ ge::Status MoveL2ToL1Api([[maybe_unused]] const std::vector<TensorShapeInfo> &in
 
 ge::Status MovefromL1Perf(const std::string &op_type, uint32_t data_type_size, const std::vector<Expr> &dims,
                           Expr &res) {
+  const auto kMte1StartCost = CreateExpr(26U);
   GE_ASSERT_TRUE(!dims.empty());
   Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
   Expr data_size = Mul(dim_product, CreateExpr(data_type_size));
@@ -301,131 +180,6 @@ ge::Status SoftmaxFlashV2([[maybe_unused]] const std::vector<TensorShapeInfo> &i
   return ge::SUCCESS;
 }
 
-ge::Status GetDmaParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Expr> &used_dims,
-                        bool need_swap = false) {
-  used_dims.clear();
-  GE_ASSERT_TRUE(!dims.empty());
-  if (dims.size() <= kDmaMaxLen) {
-    used_dims = dims;
-    outer_repeat = ge::sym::kSymbolOne;
-    GELOGD("Got outer loop %s, used dims %s", outer_repeat.Serialize().get(), GetVecString(used_dims).c_str());
-  } else {
-    size_t dim_size = dims.size();
-    outer_repeat = accumulate(dims.begin(), (dims.end() - kNumThree), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-    if (need_swap) {
-      used_dims.emplace_back(dims[dim_size - kNumThree]);
-      outer_repeat = outer_repeat * dims[dim_size - kDmaMaxLen];
-    } else {
-      used_dims.emplace_back(dims[dim_size - kDmaMaxLen]);
-      outer_repeat = outer_repeat * dims[dim_size - kNumThree];
-    }
-    used_dims.emplace_back(dims[dim_size - kNumOne]);
-    GELOGD("Got dima outer loop %s, used dims %s", outer_repeat.Serialize().get(), GetVecString(used_dims).c_str());
-  }
-  return ge::SUCCESS;
-}
-
-ge::Status GetOuterParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Expr> &used_dims,
-                          const uint32_t dma_max_len = kDmaMaxLen) {
-  // 若dma_max_len为2:
-  // (2, 2, 2)
-  //     used_dims = {2, 2}
-  // repeat=2
-  GE_ASSERT_TRUE(!dims.empty());
-  if (dims.size() == 1) {
-    used_dims = {dims[0]};
-    outer_repeat = ge::sym::kSymbolOne;
-  } else {
-    size_t dim_size = dims.size();
-    for (int64_t i = 0L; i < static_cast<int64_t>(dma_max_len); ++i) {
-      used_dims.emplace_back(dims[dim_size - static_cast<int64_t>(dma_max_len) + i]);
-    }
-    outer_repeat =
-        accumulate(dims.begin(), (dims.end() - dma_max_len), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-    GELOGD("Got outer loop %s, used dims %s", outer_repeat.Serialize().get(), GetVecString(used_dims).c_str());
-  }
-  return ge::SUCCESS;
-}
-
-ge::Status VectorSingleOutWithOuterApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
-                                       [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
-                                       [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
-  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
-  Expr res;
-  Expr outer_repeat(ge::sym::kSymbolZero);
-  vector<Expr> used_dims;
-  auto merged_output_shapes = output_shapes[0];
-  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kUnitVector, GetNodeOutTensorName(node, 0), merged_output_shapes));
-  GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims, 1U));
-  GE_ASSERT_SUCCESS(GetPerf({kCast, input_shapes[0].data_type, merged_output_shapes.data_type, used_dims, CreateExpr(0)}, res));
-  perf_res.pipe_res[PipeType::AIV_VEC] = outer_repeat * res;
-  return ge::SUCCESS;
-}
-
-ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &repeat, const std::vector<Expr> &dims, PerfOutputInfo &perf) {
-  NodeDetail cur_node = NodeDetail{node_info.name, node_info.optype, {node_info.input_dtype[0]},
-                                   {node_info.output_dtype[0]}};
-  cur_node.gm_stride = node_info.gm_stride;
-  cur_node.ub_stride = node_info.ub_stride;
-  GE_ASSERT_SUCCESS(SetDims(dims, cur_node));
-  if (cur_node.optype == kMoveUbToGm) {
-    ascendcperf::StorePerf(cur_node, perf);
-    perf.pipe_res[PipeType::AIV_MTE3] = repeat * GetPipeCost(perf, PipeType::AIV_MTE3);
-  } else {
-    ascendcperf::LoadPerf(cur_node, perf);
-    perf.pipe_res[PipeType::AIV_MTE2] = repeat * GetPipeCost(perf, PipeType::AIV_MTE2);
-  }
-  return ge::SUCCESS;
-}
-
-ge::Status GetDmaPerf(const TensorShapeInfo &tensor_info, NodeDetail &node_info, PerfOutputInfo &perf_res) {
-  PerfOutputInfo non_swap_perf;
-  vector<Expr> used_dims;
-  PerfOutputInfo swap_perf;
-  Expr non_swap_outer_repeat;
-  Expr swap_outer_repeat;
-  size_t dim_size = node_info.input_dims.size();
-  if (dim_size <= kNumTwo) {
-    GELOGD("Dim size [%zu] without dma optimize, node name[%s].", dim_size, node_info.name.c_str());
-    GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info));
-    GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, ge::sym::kSymbolOne, node_info.input_dims, non_swap_perf));
-    GE_ASSERT_SUCCESS(UpdateTenary(non_swap_perf, perf_res));
-  } else {
-    GELOGD("Dim size [%zu] with dma optimize, node name[%s].", dim_size, node_info.name.c_str());
-    GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, non_swap_outer_repeat, used_dims));
-    GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info));
-    GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, non_swap_outer_repeat, used_dims, non_swap_perf));
-    GE_ASSERT_SUCCESS(GetDmaParams(node_info.input_dims, swap_outer_repeat, used_dims, true));
-    GE_ASSERT_SUCCESS(SetStride(tensor_info, node_info, true));
-    GE_ASSERT_SUCCESS(GetDMAActualPerf(node_info, swap_outer_repeat, used_dims, swap_perf));
-    GELOGD("The last two dim is [%s], the last three dim is [%s]", Str(node_info.input_dims[dim_size - kNumTwo]).c_str(),
-           Str(node_info.input_dims[dim_size - kNumThree]).c_str());
-    GELOGD("Perf with swap is [%s]", swap_perf.ToString().c_str());
-    GELOGD("Perf without swap is [%s]", non_swap_perf.ToString().c_str());
-    if (node_info.input_dims[dim_size - kNumTwo].IsConstExpr() &&
-        node_info.input_dims[dim_size - kNumThree].IsConstExpr()) {
-      if (ge::SymbolicUtils::StaticCheckLt(node_info.input_dims[dim_size - kNumTwo],
-                                           node_info.input_dims[dim_size - kNumThree]) == ge::TriBool::kTrue) {
-        GE_ASSERT_SUCCESS(UpdateTenary(swap_perf, perf_res));
-      } else {
-        GE_ASSERT_SUCCESS(UpdateTenary(non_swap_perf, perf_res));
-      }
-    } else {
-      Expr res;
-      PipeType pipe_type = node_info.optype == kMoveUbToGm ? PipeType::AIV_MTE3 : PipeType::AIV_MTE2;
-      GE_ASSERT_SUCCESS(UpdateTenary(swap_perf, perf_res));
-      GE_ASSERT_SUCCESS(UpdateTenary(non_swap_perf, perf_res));
-      GetPerfVar(node_info.name, res, perf_res.tenary_ops);
-      perf_res.tenary_ops[res] = TenaryOp(CondType::K_LT, node_info.input_dims[dim_size - kNumTwo], node_info.input_dims[dim_size - kNumThree],
-                                          GetPipeCost(swap_perf, pipe_type),
-                                          GetPipeCost(non_swap_perf, pipe_type));
-      perf_res.tenary_ops[res].SetVariable(res);
-      perf_res.pipe_res[pipe_type] = res;
-    }
-  }
-  return ge::SUCCESS;
-}
-
 /*
 Loadapi(DataCopy from GM to UB)的性能公式：
   1. 单次MTE2 = S(数据量Byte)/T + h(指令头开销)，针对非连续搬运场景会增加stride建模值(k*(stride%(256)*block_count))
@@ -450,7 +204,7 @@ ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
   NodeDetail dma_info =
       NodeDetail{node_name, kMoveGmToUb, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
-  GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res));
+  GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen, true));
   return ge::SUCCESS;
 }
 
@@ -475,7 +229,7 @@ ge::Status StoreApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
   NodeDetail dma_info =
       NodeDetail{node_name, kMoveUbToGm, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
-  GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res));
+  GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen, true));
   return ge::SUCCESS;
 }
 
@@ -686,6 +440,7 @@ ge::Status BrcbToOneBlockPerf(const std::string &data_type, Expr first_dim, Expr
                  data_type.c_str());
   PerfOutputInfo brcb_repeat_perf;
   PerfOutputInfo brcb_tail_perf;
+  const auto kBrcbSize = CreateExpr(8U);
   Expr brcb_rpt_times = ge::sym::Ceiling(first_dim / kBrcbSize) * kBrcbSize;
   Expr ele_per_order = iter1->second;
   Expr brcb_max_rpt_times = iter2->second;
@@ -1457,7 +1212,7 @@ inline ge::Status CompareScalarEqNePerf(const NodeDetail &node_info, const std::
   return ge::SUCCESS;
 }
 
-inline Expr CompareInt64EqNeBranchA(const std::string &mode, Expr repeat_times) {
+inline Expr CompareInt64EqNeBranchA(const std::string &mode, const Expr &repeat_times) {
   PerfOutputInfo sub_perf;
   ascendcperf::SubPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), sub_perf);
   Expr sub_cost = GetPipeCost(sub_perf, PipeType::AIV_VEC);
@@ -1476,7 +1231,7 @@ inline Expr CompareInt64EqNeBranchA(const std::string &mode, Expr repeat_times) 
   return sub_cost + cast_cost + compare_scalar_cost + select_cost + cast_cost2;
 }
 
-inline Expr CompareInt64EqNeBranchB1(const std::string &mode, Expr repeat_times, Expr element_extent) {
+inline Expr CompareInt64EqNeBranchB1(const std::string &mode, const Expr &repeat_times, const Expr &element_extent) {
   PerfOutputInfo sub_perf;
   ascendcperf::SubPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), sub_perf);
   Expr sub_cost = GetPipeCost(sub_perf, PipeType::AIV_VEC);
@@ -1484,12 +1239,12 @@ inline Expr CompareInt64EqNeBranchB1(const std::string &mode, Expr repeat_times,
   ascendcperf::CastPerf(GenNodeDetail("int64", "int32", {repeat_times * kRptSizeInt64}), cast_perf);
   Expr cast_cost = GetPipeCost(cast_perf, PipeType::AIV_VEC);
   PerfOutputInfo compare_scalar_perf;
-  CompareScalarEqNePerf(GenNodeDetail("float32", "float32",
-                                          {ge::sym::Ceiling(repeat_times / kSymTwo) * kRptSizeFloat}), mode, compare_scalar_perf);
+  CompareScalarEqNePerf(GenNodeDetail("float32", "float32", {ge::sym::Ceiling(repeat_times / kSymTwo) * kRptSizeFloat}),
+                        mode, compare_scalar_perf);
   Expr compare_scalar_cost = GetPipeCost(compare_scalar_perf, PipeType::AIV_VEC);
   PerfOutputInfo select_perf;
-  ascendcperf::SelectPerf(GenNodeDetail("float16", "float16",
-                                        {ge::sym::Ceiling(repeat_times / kSymFour) * kRptSizeHalf}), select_perf);
+  ascendcperf::SelectPerf(
+      GenNodeDetail("float16", "float16", {ge::sym::Ceiling(repeat_times / kSymFour) * kRptSizeHalf}), select_perf);
   Expr select_cost = GetPipeCost(select_perf, PipeType::AIV_VEC);
   PerfOutputInfo cast_perf2;
   ascendcperf::CastPerf(GenNodeDetail("float16", "uint8", {repeat_times * kRptSizeHalf}), cast_perf2);
@@ -1497,7 +1252,7 @@ inline Expr CompareInt64EqNeBranchB1(const std::string &mode, Expr repeat_times,
   return element_extent * (sub_cost + cast_cost + compare_scalar_cost + select_cost + cast_cost2);
 }
 
-inline Expr CompareInt64EqNeBranchB2(const std::string &mode, Expr repeat_times, Expr element_extent) {
+inline Expr CompareInt64EqNeBranchB2(const std::string &mode, const Expr &repeat_times, const Expr &element_extent) {
   PerfOutputInfo sub_perf;
   ascendcperf::SubPerf(GenNodeDetail("float32", "float32", {element_extent * kRptSizeFloat}), sub_perf);
   Expr sub_cost = GetPipeCost(sub_perf, PipeType::AIV_VEC);
@@ -1505,12 +1260,13 @@ inline Expr CompareInt64EqNeBranchB2(const std::string &mode, Expr repeat_times,
   ascendcperf::CastPerf(GenNodeDetail("int64", "int32", {element_extent * kRptSizeInt64}), cast_perf);
   Expr cast_cost = GetPipeCost(cast_perf, PipeType::AIV_VEC);
   PerfOutputInfo compare_scalar_perf;
-  CompareScalarEqNePerf(GenNodeDetail("float32", "float32",
-                                          {ge::sym::Ceiling(element_extent / kSymTwo) * kRptSizeFloat}), mode, compare_scalar_perf);
+  CompareScalarEqNePerf(
+      GenNodeDetail("float32", "float32", {ge::sym::Ceiling(element_extent / kSymTwo) * kRptSizeFloat}), mode,
+      compare_scalar_perf);
   Expr compare_scalar_cost = GetPipeCost(compare_scalar_perf, PipeType::AIV_VEC);
   PerfOutputInfo select_perf;
-  ascendcperf::SelectPerf(GenNodeDetail("float16", "float16",
-                                        {ge::sym::Ceiling(element_extent / kSymFour) * kRptSizeHalf}), select_perf);
+  ascendcperf::SelectPerf(
+      GenNodeDetail("float16", "float16", {ge::sym::Ceiling(element_extent / kSymFour) * kRptSizeHalf}), select_perf);
   Expr select_cost = GetPipeCost(select_perf, PipeType::AIV_VEC);
   PerfOutputInfo cast_perf2;
   ascendcperf::CastPerf(GenNodeDetail("float16", "uint8", {element_extent * kRptSizeHalf}), cast_perf2);
@@ -1518,8 +1274,9 @@ inline Expr CompareInt64EqNeBranchB2(const std::string &mode, Expr repeat_times,
   return repeat_times * (sub_cost + cast_cost + compare_scalar_cost + select_cost + cast_cost2);
 }
 
-inline ge::Status CompareInt64EqNePerf(const std::string &mode, Expr repeat_times, Expr element_extent,
-                                       Expr one_rpt_size, Expr last_axis, PerfOutputInfo &perf) {
+inline ge::Status CompareInt64EqNePerf(const std::string &mode, const Expr &repeat_times, const Expr &element_extent,
+                                       const Expr &one_rpt_size, const Expr &last_axis,
+                                       PerfOutputInfo &perf) {
   PerfOutputInfo duplicate_perf;
   ascendcperf::DuplicatePerf(GenNodeDetail("float16", "float16", {kRptSizeHalf}), duplicate_perf);
   Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC);
@@ -1546,7 +1303,7 @@ inline ge::Status CompareInt64EqNePerf(const std::string &mode, Expr repeat_time
   return ge::SUCCESS;
 }
 
-inline Expr GetSignBitTensorNormalCost(Expr double_cal_cnt, Expr repeat_times) {
+inline Expr GetSignBitTensorNormalCost(const Expr &double_cal_cnt, const Expr &repeat_times) {
   PerfOutputInfo duplicate_perf;
   ascendcperf::DuplicatePerf(GenNodeDetail("float32", "float32", {double_cal_cnt}), duplicate_perf);
   Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC) * kSymTwo;
@@ -1562,7 +1319,7 @@ inline Expr GetSignBitTensorNormalCost(Expr double_cal_cnt, Expr repeat_times) {
   return duplicate_cost + and_cost + maxs_cost + duplicate_cost2;
 }
 
-inline Expr CastTensorToHalfNormalCost(Expr double_cal_cnt, Expr repeat_times) {
+inline Expr CastTensorToHalfNormalCost(const Expr &double_cal_cnt, const Expr &repeat_times) {
   PerfOutputInfo duplicate_perf;
   ascendcperf::DuplicatePerf(GenNodeDetail("float32", "float32", {double_cal_cnt}), duplicate_perf);
   Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC) * kSymThree;
@@ -1581,7 +1338,7 @@ inline Expr CastTensorToHalfNormalCost(Expr double_cal_cnt, Expr repeat_times) {
   return duplicate_cost + and_cost + sub_cost + or_cost + pairreducesum_cost;
 }
 
-inline Expr CalcWeightedTensorNormalCost(Expr double_cal_cnt, Expr repeat_times) {
+inline Expr CalcWeightedTensorNormalCost(const Expr &double_cal_cnt, const Expr &repeat_times) {
   PerfOutputInfo duplicate_perf;
   ascendcperf::DuplicatePerf(GenNodeDetail("float16", "float16", {double_cal_cnt * kSymTwo}), duplicate_perf);
   Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC);
@@ -1597,8 +1354,8 @@ inline Expr CalcWeightedTensorNormalCost(Expr double_cal_cnt, Expr repeat_times)
   return duplicate_cost + duplicate_cost2 + mul_cost + pairreducesum_cost;
 }
 
-inline ge::Status CompareInt64GtGeLePerf(const std::string &mode, Expr repeat_times, Expr element_extent,
-                                         Expr one_rpt_size, Expr last_axis, PerfOutputInfo &perf) {
+inline ge::Status CompareInt64GtGeLePerf(const std::string &mode, const Expr &repeat_times, const Expr &element_extent,
+                                         const Expr &one_rpt_size, const Expr &last_axis, PerfOutputInfo &perf) {
   Expr double_cal_cnt = kSymTwo * repeat_times * ge::sym::Max(last_axis, one_rpt_size);
   GELOGD("CompareInt64GtGeLe double_cal_cnt: [%s]", ge::SymbolicUtils::ToString(double_cal_cnt).c_str());
   Expr get_sign_bit_tensor_normal_cost = GetSignBitTensorNormalCost(double_cal_cnt, repeat_times) * kSymTwo;
@@ -1640,29 +1397,31 @@ inline ge::Status CompareInt64GtGeLePerf(const std::string &mode, Expr repeat_ti
 }
 
 inline Expr CompareBranchInputRepeatTimeCost(const NodeDetail &node_info, const std::string &mode,
-                           Expr repeat_times, Expr one_rpt_size, Expr element_extent, TenaryOpMap &tenary_ops_map) {
+                                             const Expr &repeat_times, const Expr &one_rpt_size,
+                                             const Expr &element_extent, TenaryOpMap &tenary_ops_map) {
   PerfOutputInfo compare_perf;
-  CompareSpecificPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                    {repeat_times * one_rpt_size}), mode, compare_perf, tenary_ops_map);
+  CompareSpecificPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0], {repeat_times * one_rpt_size}),
+                      mode, compare_perf, tenary_ops_map);
   Expr compare_cost = GetPipeCost(compare_perf, PipeType::AIV_VEC);
   PerfOutputInfo duplicate_perf;
-  ascendcperf::DuplicatePerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                           {repeat_times * one_rpt_size}), duplicate_perf);
+  ascendcperf::DuplicatePerf(
+      GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0], {repeat_times * one_rpt_size}), duplicate_perf);
   Expr duplicate_cost = GetPipeCost(duplicate_perf, PipeType::AIV_VEC);
   PerfOutputInfo select_perf;
-  ascendcperf::SelectPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0],
-                                        {repeat_times * one_rpt_size}), select_perf);
+  ascendcperf::SelectPerf(
+      GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0], {repeat_times * one_rpt_size}), select_perf);
   Expr select_cost = GetPipeCost(select_perf, PipeType::AIV_VEC);
   PerfOutputInfo cast_perf;
-  ascendcperf::CastPerf(GenNodeDetail(node_info.input_dtype[0], node_info.output_dtype[0],
-                                      {repeat_times * one_rpt_size}), cast_perf);
+  ascendcperf::CastPerf(
+      GenNodeDetail(node_info.input_dtype[0], node_info.output_dtype[0], {repeat_times * one_rpt_size}), cast_perf);
   Expr cast_cost = GetPipeCost(cast_perf, PipeType::AIV_VEC);
   Expr one_cycle_total = compare_cost + duplicate_cost + select_cost + cast_cost;
   return element_extent * one_cycle_total;
 }
 
 inline Expr CompareBranchInputLastAxisCost(const NodeDetail &node_info, const std::string &mode,
-                           Expr repeat_times, Expr last_axis, TenaryOpMap &tenary_ops_map) {
+                                           const Expr &repeat_times, const Expr &last_axis,
+                                           TenaryOpMap &tenary_ops_map) {
   PerfOutputInfo compare_perf;
   CompareSpecificPerf(GenNodeDetail(node_info.input_dtype[0], node_info.input_dtype[0], {last_axis}),
                       mode, compare_perf, tenary_ops_map);
@@ -1682,10 +1441,11 @@ inline Expr CompareBranchInputLastAxisCost(const NodeDetail &node_info, const st
   return repeat_times * (compare_cost + duplicate_cost + select_cost + cast_cost);
 }
 
-inline ge::Status CompareNormalPerf(const NodeDetail &node_info, const std::string &mode, Expr repeat_times, Expr element_extent,
-                                         Expr one_rpt_size, Expr last_axis, PerfOutputInfo &perf) {
-  Expr branch_input_repeat_time_cost = CompareBranchInputRepeatTimeCost(node_info, mode, repeat_times, one_rpt_size,
-                                                                        element_extent,perf.tenary_ops);
+inline ge::Status CompareNormalPerf(const NodeDetail &node_info, const std::string &mode, const Expr &repeat_times,
+                                    const Expr &element_extent, const Expr &one_rpt_size, const Expr &last_axis,
+                                    PerfOutputInfo &perf) {
+  Expr branch_input_repeat_time_cost =
+      CompareBranchInputRepeatTimeCost(node_info, mode, repeat_times, one_rpt_size, element_extent, perf.tenary_ops);
   GELOGD("CompareNormal branch_1: [%s]", ge::SymbolicUtils::ToString(branch_input_repeat_time_cost).c_str());
   Expr branch_input_last_axis_cost = CompareBranchInputLastAxisCost(node_info, mode, repeat_times, last_axis,
                                                                     perf.tenary_ops);
@@ -1712,7 +1472,7 @@ ge::Status CompareExtendPerf(const NodeDetail &node_info, const std::string &mod
   }
   GE_ASSERT_TRUE(one_rpt_size != ge::sym::kSymbolZero);
   Expr element_extent = ge::sym::Ceiling(last_axis / one_rpt_size);
-  Expr repeat_times = first_axis;
+  const Expr &repeat_times = first_axis;
   GELOGD("CompareExtend input_dtype is {%s}, compare mode is {%s}, element_extent is [%s], repeat_times is [%s].",
          node_info.input_dtype[0].c_str(), mode.c_str(), ge::SymbolicUtils::ToString(element_extent).c_str(),
          ge::SymbolicUtils::ToString(repeat_times).c_str());
@@ -1818,55 +1578,55 @@ ge::Status ZerosLikeApi([[maybe_unused]] const std::vector<TensorShapeInfo> &inp
   GE_ASSERT_SUCCESS(ascendcperf::DuplicatePerf(node_info, perf_res));
   return ge::SUCCESS;
 }
-}  // namespace ascir
-REGISTER_EVAL_FUNC(kMoveGmToL1, ascir::MoveGmtoL1Api);
-REGISTER_EVAL_FUNC(kMoveL2ToL1, ascir::MoveL2ToL1Api);
-REGISTER_EVAL_FUNC(kMoveL1ToL0a, ascir::MoveL1toL0aApi);
-REGISTER_EVAL_FUNC(kMoveL1ToL0b, ascir::MoveL1toL0bApi);
-REGISTER_EVAL_FUNC(kMoveL0cToL2, ascir::MoveL0cToL2Api);
-REGISTER_EVAL_FUNC(kMoveL0cToGm, ascir::MoveL0cToGmApi);
-REGISTER_EVAL_FUNC(kMoveUbToGm, ascir::StoreApi);
-REGISTER_EVAL_FUNC(kMoveGmToUb, ascir::LoadApi);
-REGISTER_EVAL_FUNC(kAbs, ascir::AbsApi);
-REGISTER_EVAL_FUNC(kAdd, ascir::AddApi);
-REGISTER_EVAL_FUNC(kBroadcast, ascir::BroadcastApi);
-REGISTER_EVAL_FUNC(kCast, ascir::CastApi);
-REGISTER_EVAL_FUNC(kUb2ub, ascir::CopyUbtoUbApi);
-REGISTER_EVAL_FUNC(kDiv, ascir::DivApi);
-REGISTER_EVAL_FUNC(kErf, ascir::ErfApi);
-REGISTER_EVAL_FUNC(kExp, ascir::ExpApi);
-REGISTER_EVAL_FUNC(kGather, ascir::GatherApi);
-REGISTER_EVAL_FUNC(kLogicalAnd, ascir::LogicalAndApi);
-REGISTER_EVAL_FUNC(kLogicalOr, ascir::LogicalOrApi);
-REGISTER_EVAL_FUNC(kLogicalNot, ascir::LogicalNotApi);
-REGISTER_EVAL_FUNC(kMaximum, ascir::MaxApi);
-REGISTER_EVAL_FUNC(kMinimum, ascir::MinApi);
-REGISTER_EVAL_FUNC(kReciprocal, ascir::ReciprocalApi);
-REGISTER_EVAL_FUNC(kRelu, ascir::ReluApi);
-REGISTER_EVAL_FUNC(kReduceAll, ascir::ReduceAllApi);
-REGISTER_EVAL_FUNC(kReduceAny, ascir::ReduceAnyApi);
-REGISTER_EVAL_FUNC(kReduceMax, ascir::ReduceMaxApi);
-REGISTER_EVAL_FUNC(kReduceMean, ascir::ReduceMeanApi);
-REGISTER_EVAL_FUNC(kReduceMin, ascir::ReduceMinApi);
-REGISTER_EVAL_FUNC(kReduceSum, ascir::ReduceSumApi);
-REGISTER_EVAL_FUNC(kReduceProd, ascir::ReduceProdApi);
-REGISTER_EVAL_FUNC(kRemovePad, ascir::RemovePadApi);
-REGISTER_EVAL_FUNC(kRsqrt, ascir::RsqrtApi);
-REGISTER_EVAL_FUNC(kSign, ascir::SignApi);
-REGISTER_EVAL_FUNC(kSqrt, ascir::SqrtApi);
-REGISTER_EVAL_FUNC(kSub, ascir::SubApi);
-REGISTER_EVAL_FUNC(kTanh, ascir::TanhApi);
-REGISTER_EVAL_FUNC(kSelect, ascir::WhereApi);
-REGISTER_EVAL_FUNC(kWhere, ascir::WhereApi);
-REGISTER_EVAL_FUNC(kGe, ascir::CompareGeApi);
-REGISTER_EVAL_FUNC(kEq, ascir::CompareEqApi);
-REGISTER_EVAL_FUNC(kNe, ascir::CompareNeApi);
-REGISTER_EVAL_FUNC(kGt, ascir::CompareGtApi);
-REGISTER_EVAL_FUNC(kLe, ascir::CompareLeApi);
-REGISTER_EVAL_FUNC(kLt, ascir::CompareLtApi);
-REGISTER_EVAL_FUNC(kZerosLike, ascir::ZerosLikeApi);
+}  // namespace ascir_v1
+REGISTER_EVAL_FUNC(kMoveGmToL1, ascir_v1::MoveGmtoL1Api);
+REGISTER_EVAL_FUNC(kMoveL2ToL1, ascir_v1::MoveL2ToL1Api);
+REGISTER_EVAL_FUNC(kMoveL1ToL0a, ascir_v1::MoveL1toL0aApi);
+REGISTER_EVAL_FUNC(kMoveL1ToL0b, ascir_v1::MoveL1toL0bApi);
+REGISTER_EVAL_FUNC(kMoveL0cToL2, ascir_v1::MoveL0cToL2Api);
+REGISTER_EVAL_FUNC(kMoveL0cToGm, ascir_v1::MoveL0cToGmApi);
+REGISTER_EVAL_FUNC(kStore, ascir_v1::StoreApi);
+REGISTER_EVAL_FUNC(kLoad, ascir_v1::LoadApi);
+REGISTER_EVAL_FUNC(kAbs, ascir_v1::AbsApi);
+REGISTER_EVAL_FUNC(kAdd, ascir_v1::AddApi);
+REGISTER_EVAL_FUNC(kBroadcast, ascir_v1::BroadcastApi);
+REGISTER_EVAL_FUNC(kCast, ascir_v1::CastApi);
+REGISTER_EVAL_FUNC(kUb2ub, ascir_v1::CopyUbtoUbApi);
+REGISTER_EVAL_FUNC(kDiv, ascir_v1::DivApi);
+REGISTER_EVAL_FUNC(kErf, ascir_v1::ErfApi);
+REGISTER_EVAL_FUNC(kExp, ascir_v1::ExpApi);
+REGISTER_EVAL_FUNC(kGather, ascir_v1::GatherApi);
+REGISTER_EVAL_FUNC(kLogicalAnd, ascir_v1::LogicalAndApi);
+REGISTER_EVAL_FUNC(kLogicalOr, ascir_v1::LogicalOrApi);
+REGISTER_EVAL_FUNC(kLogicalNot, ascir_v1::LogicalNotApi);
+REGISTER_EVAL_FUNC(kMaximum, ascir_v1::MaxApi);
+REGISTER_EVAL_FUNC(kMinimum, ascir_v1::MinApi);
+REGISTER_EVAL_FUNC(kReciprocal, ascir_v1::ReciprocalApi);
+REGISTER_EVAL_FUNC(kRelu, ascir_v1::ReluApi);
+REGISTER_EVAL_FUNC(kReduceAll, ascir_v1::ReduceAllApi);
+REGISTER_EVAL_FUNC(kReduceAny, ascir_v1::ReduceAnyApi);
+REGISTER_EVAL_FUNC(kReduceMax, ascir_v1::ReduceMaxApi);
+REGISTER_EVAL_FUNC(kReduceMean, ascir_v1::ReduceMeanApi);
+REGISTER_EVAL_FUNC(kReduceMin, ascir_v1::ReduceMinApi);
+REGISTER_EVAL_FUNC(kReduceSum, ascir_v1::ReduceSumApi);
+REGISTER_EVAL_FUNC(kReduceProd, ascir_v1::ReduceProdApi);
+REGISTER_EVAL_FUNC(kRemovePad, ascir_v1::RemovePadApi);
+REGISTER_EVAL_FUNC(kRsqrt, ascir_v1::RsqrtApi);
+REGISTER_EVAL_FUNC(kSign, ascir_v1::SignApi);
+REGISTER_EVAL_FUNC(kSqrt, ascir_v1::SqrtApi);
+REGISTER_EVAL_FUNC(kSub, ascir_v1::SubApi);
+REGISTER_EVAL_FUNC(kTanh, ascir_v1::TanhApi);
+REGISTER_EVAL_FUNC(kSelect, ascir_v1::WhereApi);
+REGISTER_EVAL_FUNC(kWhere, ascir_v1::WhereApi);
+REGISTER_EVAL_FUNC(kGe, ascir_v1::CompareGeApi);
+REGISTER_EVAL_FUNC(kEq, ascir_v1::CompareEqApi);
+REGISTER_EVAL_FUNC(kNe, ascir_v1::CompareNeApi);
+REGISTER_EVAL_FUNC(kGt, ascir_v1::CompareGtApi);
+REGISTER_EVAL_FUNC(kLe, ascir_v1::CompareLeApi);
+REGISTER_EVAL_FUNC(kLt, ascir_v1::CompareLtApi);
+REGISTER_EVAL_FUNC(kZerosLike, ascir_v1::ZerosLikeApi);
 // Cube
-REGISTER_EVAL_FUNC(kFlashSoftmax, ascir::SoftmaxFlashV2);
+REGISTER_EVAL_FUNC(kFlashSoftmax, ascir_v1::SoftmaxFlashV2);
 namespace {
 PerfParamTableV1 perf_param_table_v1;
 ApiPerfRegister<ApiPerf> add_api_perf(kAdd, GetPerfFunc(kAdd), nullptr, &perf_param_table_v1);

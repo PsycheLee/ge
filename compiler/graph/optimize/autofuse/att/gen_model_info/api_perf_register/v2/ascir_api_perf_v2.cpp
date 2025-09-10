@@ -13,12 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ascir_api_perf_v2.h"
+#include "api_perf_register/v1/ascir_api_perf_v1.h"
 #include "perf_param_v2.h"
 #include "api_perf_register/api_perf_factory.h"
 #include "api_perf_register/ascendc_api_perf.h"
 namespace att {
 namespace {
+constexpr int32_t kMaxDmaLen = 4;
 PerfParamTableV2 perf_param_table_v2;
 ApiPerfRegister<ApiPerf> ApiPerfRegisterV2(const std::string &api_name,
                                                   Perf perf_func,
@@ -26,6 +27,62 @@ ApiPerfRegister<ApiPerf> ApiPerfRegisterV2(const std::string &api_name,
                                                   const PerfParamTable *perf_param) {
   return ApiPerfRegister<ApiPerf>(api_name + "V2", perf_func, micro_perf_func, perf_param);
 }
+namespace ascir_v2 {
+/*
+LoadApi(DataCopy from GM to UB)的性能公式：（其中a-b-c-d-e为待拟合参数）
+  1. 单次MTE2 = S(数据量Byte)/T + h(指令头开销)，针对非连续搬运场景会增加stride建模值(k*(stride%(256)*block_count))
+  2. 总MTE2 = 单次MTE2 * 调用次数 + H(pipe启动头开销)
+  3. H = a * blockdim + b
+  4. h = c
+  5. T = d + e/blockdim
+     (单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值)
+  6. mte2 = S/T + h
+  7. overall_mte2 = mte2 * mte2_count + H
+  8. 外抛for循环：最外侧4个维度丢到循环次数里面去
+*/
+ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                   [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty());
+  GE_ASSERT_TRUE(!output_shapes.empty());
+  std::string node_name = node != nullptr ? node->GetName() : "LoadNode";
+  auto merged_output_shapes = output_shapes[0];
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kLoad, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  NodeDetail dma_info =
+      NodeDetail{node_name, kLoad, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
+  GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
+  GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen));
+  return ge::SUCCESS;
+}
+
+/*
+StoreApi(DataCopy from UB to GM)的性能公式：（其中a-b-c-d为待拟合参数）
+  1. 单次MTE3 = S(数据量Byte)/T + h(指令头开销)，针对非连续搬运场景会增加stride建模值(k*(stride%(256)*block_count))
+  2. 总MTE3 = 单次MTE3 * 调用次数 + H(pipe启动头开销)
+  3. H = a
+  4. h = b
+  5. T = c + d/blockdim(单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值)
+  6. mte3 = S/T + h
+  7. overall_mte3 = mte3 * mte3_count + H
+  8. 外抛for循环：最外侧4个维度丢到循环次数里面去
+*/
+ge::Status StoreApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                    [[maybe_unused]] const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
+  std::string node_name = node != nullptr ? node->GetName() : "StoreNode";
+  auto merged_output_shapes = output_shapes[0];
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kStore, GetNodeOutTensorName(node, 0), merged_output_shapes));
+  NodeDetail dma_info =
+      NodeDetail{node_name, kStore, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
+  GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
+  GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen));
+  return ge::SUCCESS;
+}
+}  // namespace ascir_v2
+
+REGISTER_EVAL_FUNC_TAG(kStore, V2, ascir_v2::StoreApi);
+REGISTER_EVAL_FUNC_TAG(kLoad, V2, ascir_v2::LoadApi);
 ApiPerfRegister<ApiPerf> add_api_perf_v2(ApiPerfRegisterV2(kAdd, GetPerfFunc(kAdd), nullptr, &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> gather_api_perf_v2(ApiPerfRegisterV2(kGather, GetPerfFunc(kGather), nullptr,
                                                               &perf_param_table_v2));
@@ -72,8 +129,9 @@ ApiPerfRegister<ApiPerf> le_api_perf_v2(ApiPerfRegisterV2(kLe, GetPerfFunc(kLe),
 ApiPerfRegister<ApiPerf> lt_api_perf_v2(ApiPerfRegisterV2(kLt, GetPerfFunc(kLt), nullptr, &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> ub2ub_api_perf_v2(ApiPerfRegisterV2(kUb2ub, GetPerfFunc(kUb2ub), nullptr,
                                                              &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> load_api_perf_v2(ApiPerfRegisterV2(kLoad, GetPerfFunc(kLoad), nullptr, &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> store_api_perf_v2(ApiPerfRegisterV2(kStore, GetPerfFunc(kStore), nullptr,
+ApiPerfRegister<ApiPerf> load_api_perf_v2(ApiPerfRegisterV2(kLoad, GetPerfFunc(kLoad + "V2"), nullptr,
+                                                            &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> store_api_perf_v2(ApiPerfRegisterV2(kStore, GetPerfFunc(kStore + "V2"), nullptr,
                                                              &perf_param_table_v2));
 // 暂时使用UnitVector，后续修改为对应Reduce的性能公式
 ApiPerfRegister<ApiPerf> reduce_all_api_perf_v2(ApiPerfRegisterV2(kAll, GetPerfFunc(kUnitVector), nullptr,

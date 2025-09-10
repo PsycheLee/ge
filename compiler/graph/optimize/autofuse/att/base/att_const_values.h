@@ -21,15 +21,17 @@
 #include "base_types.h"
 
 namespace att {
+const int32_t kCaseDefault = 0;
+const int32_t kCaseOne = 1;
+const int32_t kCaseTwo = 2;
+const int32_t kCaseThree = 3;
+const int32_t kCaseFour = 4;
 const int32_t kBaseTwo = 2;
 const int32_t kMinDimLength = 1;
-const auto kNd2NzStartCost = CreateExpr(210U);
-const auto kMte1StartCost = CreateExpr(26U);
-const auto kHeadCost = CreateExpr(4U);
 const auto kInitA = CreateExpr(1U);
 const auto kInitB = CreateExpr(1U);
 const auto kTempBufSize = CreateExpr(8192U);
-const auto kBrcbSize = CreateExpr(8U);
+const auto kBlkSize = CreateExpr(32U);
 const auto kMaxRepeatTime = CreateExpr(255U);
 const auto kSymOneRepeatByteSize = CreateExpr(256U);
 const auto kSymTwo = CreateExpr(2U);
@@ -52,6 +54,7 @@ const uint64_t kDmaMaxLen = 2U;
 const double kCompareInt64EqNeAdjustmentFactor = 1.276;
 const double kCompareInt64GtGeLeAdjustmentFactor = 1.18;
 const double kCompareNormalAdjustmentFactor = 1.245;
+
 // 数据类型字符串定义
 inline const std::string kInt8 = "int8";
 inline const std::string kUInt8 = "uint8";
@@ -269,6 +272,7 @@ inline const std::string kNop = "Nop";
 inline const std::string kTranspose = "Transpose";
 inline const std::string kNddma = "Nddma";
 #define JOIN(a, b) a##b
+#define JOIN_A_B_C(a, b, c) a##b##c
 }  // namespace att
 
 #endif  // ATT_BASE_ATT_CONST_VALUE_H_

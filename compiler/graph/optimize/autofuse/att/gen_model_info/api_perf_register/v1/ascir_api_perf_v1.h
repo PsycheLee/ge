@@ -20,5 +20,5 @@
 #include "base/att_const_values.h"
 #include "ascir_registry.h"
 namespace att {
-}
+}  // namespace att
 #endif // ATT_API_PERF_REGISTER_ASCIR_API_PERF_V1_H_

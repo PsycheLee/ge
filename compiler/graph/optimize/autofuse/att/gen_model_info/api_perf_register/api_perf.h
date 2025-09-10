@@ -22,6 +22,33 @@
 #include "perf_param.h"
 
 namespace att {
+struct NodeDetail {
+  std::string name;
+  std::string optype;
+  std::vector<std::string> input_dtype{};
+  std::vector<std::string> output_dtype{};
+  std::vector<Expr> input_dims{};
+  std::vector<Expr> output_dims{};
+  Expr gm_stride{CreateExpr(0)};
+  Expr ub_stride{CreateExpr(0)};
+
+  std::string ToString() const {
+    std::string res = name + "[" + optype + "]";
+    res += ", input_dtype[";
+    if (!input_dtype.empty()) {
+      res += input_dtype[0];
+    }
+    res += "], output_dtype[";
+    if (!output_dtype.empty()) {
+      res += output_dtype[0];
+    }
+    res += "], dim_info[";
+    res += GetVecString(input_dims);
+    res += "], gm_stride[" + std::string(gm_stride.Str().get()) + "]";
+    res += "], ub_stride[" + std::string(ub_stride.Str().get()) + "]";
+    return res;
+  }
+};
 using TenaryOpMap = std::map<Expr, TenaryOp, ExprCmp>;
 struct PerfOutputInfo {
   std::map<PipeType, Expr> pipe_res;
@@ -39,6 +66,7 @@ using MicroPerfFunc = ge::Status (*)(const std::vector<NodePerfInfo> &node_perf_
 using Perf = ge::Status (*)(const std::vector<TensorShapeInfo> &input_shapes,
                             const std::vector<TensorShapeInfo> &output_shapes, const ge::AscNodePtr &node,
                             PerfOutputInfo &res);
+using AscendCPerf = ge::Status (*)(const NodeDetail &node_info, PerfOutputInfo &perf);
 class ApiPerf {
  public:
   ApiPerf(const std::string &api_name, Perf perf_func, MicroPerfFunc micro_perf_func, const PerfParamTable *perf_param)

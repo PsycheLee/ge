@@ -204,4 +204,8 @@ Expr PerfParamTableV2::GetVectorFunctionHeadCost() const {
   constexpr int32_t kVectorFunctionHeadCost = 20;
   return CreateExpr(kVectorFunctionHeadCost);
 }
+
+std::string PerfParamTableV2::GetApiRegisterVerName() const {
+  return "V2";
+}
 }  // namespace att

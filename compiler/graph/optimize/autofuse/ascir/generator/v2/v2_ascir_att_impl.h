@@ -18,6 +18,7 @@
 #define __V2_ASCIR_ATT_IMPL__
 
 #include "ascendc_ir.h"
+#include "ascir_registry.h"
 #include "graph/def_types.h"
 
 namespace ge {

@@ -23,6 +23,7 @@
 #include "api_perf_register/v1/perf_param_v1.h"
 
 namespace att {
+constexpr ge::char_t kAscendCApiRegKeyName[] = "V2";
 // TTODO 暂时使用V1的参数，待后续完成性能测试后，刷新为V2的参
 class PerfParamTableV2 : public PerfParamTableV1 {
  public:
@@ -31,6 +32,7 @@ class PerfParamTableV2 : public PerfParamTableV1 {
   [[nodiscard]] const std::vector<MicroApiPerf> &GetMicroApiPerfTable(
       [[maybe_unused]] const std::string &micro_api_type) const override;
   [[nodiscard]] Expr GetVectorFunctionHeadCost() const override;
+  [[nodiscard]] std::string GetApiRegisterVerName() const override;
 
  private:
   std::map<std::string, std::vector<MicroApiPerf>> micro_type_2_api_perf_;
