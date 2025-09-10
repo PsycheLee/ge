@@ -416,6 +416,7 @@ add_dependencies(graphengine local_engine nnengine engine_conf_json optimizer_pr
 
 stub_module(graph metadef_graph)
 stub_module(graph_base metadef_graph)
+stub_module(metadef metadef_graph)
 stub_module(error_manager metadef_graph)
 stub_module(register metadef_graph)
 stub_module(exe_graph metadef_graph)

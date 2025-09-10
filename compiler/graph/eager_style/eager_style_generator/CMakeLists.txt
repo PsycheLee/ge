@@ -14,10 +14,11 @@ add_library(geir_collector STATIC
 target_compile_options(geir_collector PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 
 
-target_link_libraries(geir_collector PUBLIC
+target_link_libraries(geir_collector PRIVATE
         intf_pub
         graph
         graph_base
+        metadef
         error_manager
         c_sec
         slog_headers
@@ -29,6 +30,7 @@ target_link_libraries(geir_collector PUBLIC
 add_library(gen_esb_impl STATIC
         gen_esb.cc
         utils.cc
+        generator_manager.cc
         )
 
 target_compile_options(gen_esb_impl PRIVATE ${AIR_COMMON_COMPILE_OPTION})

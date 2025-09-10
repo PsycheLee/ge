@@ -17,7 +17,6 @@
 
 namespace ge {
 namespace {
-REG_OP(ES_PHONY_HEAD).OUTPUT(y, TesorType()).OP_END_FACTORY_REG(ES_PHONY_HEAD);
 const std::unordered_set<std::string> kDataOpSet = {"Data", "RefData", "AippData", "AnyData"};
 
 template <typename Iterator>

@@ -103,7 +103,6 @@ TEST_F(AdxlEngineSTest, TestAdxlEngineH2HWithBuffer) {
   }
 
   // still 16M data.
-  dst.assign(size, 2);
   size_t block_size = 256 * 1024;
   size_t block_num = 4 * 16;
   std::vector<TransferOpDesc> descs;
@@ -111,14 +110,15 @@ TEST_F(AdxlEngineSTest, TestAdxlEngineH2HWithBuffer) {
     descs.emplace_back(TransferOpDesc{reinterpret_cast<uintptr_t>(src.data()) + i * block_size,
                                       reinterpret_cast<uintptr_t>(dst.data()) + i * block_size, block_size});
   }
-  EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", READ, descs), SUCCESS);
-  for (size_t i = 0; i < size; ++i) {
-    EXPECT_EQ(src[i], 2);
-  }
   src.assign(size, 1);
   EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", WRITE, descs), SUCCESS);
   for (size_t i = 0; i < size; ++i) {
     EXPECT_EQ(dst[i], 1);
+  }
+  dst.assign(size, 2);
+  EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", READ, descs), SUCCESS);
+  for (size_t i = 0; i < size; ++i) {
+    EXPECT_EQ(src[i], 2);
   }
 
   EXPECT_EQ(engine1.Disconnect("127.0.0.1:26001"), SUCCESS);
@@ -126,7 +126,7 @@ TEST_F(AdxlEngineSTest, TestAdxlEngineH2HWithBuffer) {
   engine2.Finalize();
 }
 
-TEST_F(AdxlEngineSTest, TestAdxlEngineRD2HWithBuffer) {
+TEST_F(AdxlEngineSTest, TestAdxlEngineD2HWithBuffer) {
   llm::AutoCommResRuntimeMock::SetDevice(0);
   AdxlEngine engine1;
   std::map<AscendString, AscendString> options1;
@@ -157,6 +157,12 @@ TEST_F(AdxlEngineSTest, TestAdxlEngineRD2HWithBuffer) {
   for (size_t i = 0; i < size; ++i) {
     EXPECT_EQ(src[i], 2);
   }
+  src.assign(size, 1);
+  EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", WRITE, {desc}), SUCCESS);
+  for (size_t i = 0; i < size; ++i) {
+    EXPECT_EQ(dst[i], 1);
+  }
+
 
   // still 16M data.
   dst.assign(size, 2);
@@ -170,6 +176,11 @@ TEST_F(AdxlEngineSTest, TestAdxlEngineRD2HWithBuffer) {
   EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", READ, descs), SUCCESS);
   for (size_t i = 0; i < size; ++i) {
     EXPECT_EQ(src[i], 2);
+  }
+  src.assign(size, 1);
+  EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", WRITE, {desc}), SUCCESS);
+  for (size_t i = 0; i < size; ++i) {
+    EXPECT_EQ(dst[i], 1);
   }
 
   EXPECT_EQ(engine1.Disconnect("127.0.0.1:26001"), SUCCESS);

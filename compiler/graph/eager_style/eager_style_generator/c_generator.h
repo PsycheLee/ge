@@ -13,6 +13,8 @@
 #include <cstring>
 #include "utils.h"
 #include "graph/op_desc.h"
+#include "generator_interface.h"
+
 namespace {
 inline constexpr const char *const kIndentFour = "    ";       // 4个空格
 inline constexpr const char *const kIndentSix = "      ";      // 6个空格
@@ -22,14 +24,74 @@ inline constexpr const char *const kIndentTen = "          ";  // 10个空格
 
 namespace ge {
 namespace es {
-class CGenerator {
+class CGenerator : public ICodeGenerator {
  public:
-  std::stringstream &GetHss() {
+  void GenOp(const OpDescPtr &op) override {
+    auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
+    auto header_stream = GenOpHeaderStream(op, ir_and_dts);
+    auto cc_stream = GenOpCCStream(op, ir_and_dts);
+    op_type_to_hss_[op->GetType()] = std::move(header_stream);
+    op_type_to_css_[op->GetType()] = std::move(cc_stream);
+  }
+
+  void ResetWhenGenFailed(const OpDescPtr &op) override {
+    op_type_to_hss_.erase(op->GetType());
+    op_type_to_css_.erase(op->GetType());
+  }
+
+  void GenAggregateHeader() override {
+    GenAggregateHHead();
+  }
+
+  void GenAggregateIncludes(const std::vector<std::string> &sorted_op_types) override {
+    for (const auto &op_type : sorted_op_types) {
+      hss_ << "#include \"" << PerOpHeaderFileName(op_type) << "\"\n";
+    }
+    GenAggregateHTail();
+  }
+
+  std::string GetAggregateFileName() const override {
+    return "es_" + module_name_ + "_ops_c.h";
+  }
+
+  std::stringstream &GetAggregateContentStream() override {
     return hss_;
   }
-  const std::unordered_map<std::string, std::stringstream> &GetPerOpHeaders() const {
+
+  std::string GetPerOpFileName(const std::string &op_type) const override {
+    return PerOpHeaderFileName(op_type);
+  }
+
+  const std::unordered_map<std::string, std::stringstream> &GetPerOpContents() const override {
     return op_type_to_hss_;
   }
+
+  void GenPerOpFiles(const std::string &output_dir, const std::vector<std::string> &op_types) override {
+    // 生成 .h 文件
+    WritePerOpFiles(output_dir, op_types, GetPerOpContents(),
+                    [this](const std::string &op_type) { return GetPerOpFileName(op_type); });
+
+    // 生成 .cpp 文件
+    WritePerOpFiles(output_dir, op_types, GetPerOpCCSources(),
+                    [](const std::string &op_type) { return PerOpSourceFileName(op_type); });
+  }
+
+  std::string GetGeneratorName() const override {
+    return "C generator";
+  }
+
+  std::string GetCommentStart() const override {
+    return "/**";
+  }
+
+  std::string GetCommentEnd() const override {
+    return " */";
+  }
+
+  std::string GetCommentLinePrefix() const override {
+    return " * ";
+  }
+
   const std::unordered_map<std::string, std::stringstream> &GetPerOpCCSources() const {
     return op_type_to_css_;
   }
@@ -49,16 +111,11 @@ class CGenerator {
   void SetHGuardPrefix(const std::string &h_guard_prefix) {
     h_guard_prefix_ = h_guard_prefix;
   }
-  std::string GetAggregateHFileName() {
-    return "es_" + module_name_ + "_ops_c.h";
-  }
+
   void GenAggregateHHead() {
     GenCopyright(hss_);
     hss_ << "\n#ifndef " << MakeGuardFromModule() << "\n";
     hss_ << "#define " << MakeGuardFromModule() << "\n";
-    hss_ << "#include \"esb_funcs.h\"\n";
-    hss_ << "#include <stdint.h>\n";
-    hss_ << "#include \"graph/types.h\"\n";
     hss_ << "#ifdef __cplusplus\nextern \"C\" {\n#endif\n";
   }
   void GenAggregateHTail() {
@@ -68,24 +125,6 @@ class CGenerator {
 #endif
 #endif
 )";
-  }
-  void GenAggregateIncludes(const std::vector<std::string> &sorted_op_types) {
-    for (const auto &op_type : sorted_op_types) {
-      hss_ << "#include \"" << PerOpHeaderFileName(op_type) << "\"\n";
-    }
-    GenAggregateHTail();
-  }
-
-  void GenOp(const OpDescPtr &op) {
-    auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
-    auto header_stream = GenOpHeaderStream(op, ir_and_dts);
-    auto cc_stream = GenOpCCStream(op, ir_and_dts);
-    op_type_to_hss_[op->GetType()] = std::move(header_stream);
-    op_type_to_css_[op->GetType()] = std::move(cc_stream);
-  }
-  void ResetWhenGenFailed(const OpDescPtr &op) {
-    op_type_to_hss_.erase(op->GetType());
-    op_type_to_css_.erase(op->GetType());
   }
   static std::string FuncName(const std::string &op_type) {
     return "Es" + op_type;

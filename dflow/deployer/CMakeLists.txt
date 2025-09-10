@@ -163,7 +163,6 @@ set(HELPER_EXECUTOR_SRC_LIST
         executor/event_handler.cc
         executor/executor_context.cc
         executor/model_events_builder.cc
-        executor/incremental_model_parser.cc
         executor/server_model_executor.cc
         executor/proxy_dynamic_model_executor.cc)
 
@@ -355,7 +354,6 @@ set(NPU_EXECUTOR_SRC_LIST
         executor/event_handler.cc
         executor/executor_context.cc
         executor/model_events_builder.cc
-        executor/incremental_model_parser.cc
         executor/server_model_executor.cc
         executor/npu_executor.cc
         executor/proxy_dynamic_model_executor.cc
@@ -451,7 +449,6 @@ set(HOST_CPU_EXECUTOR_SRC_LIST
         executor/event_handler.cc
         executor/executor_context.cc
         executor/model_events_builder.cc
-        executor/incremental_model_parser.cc
         executor/server_model_executor.cc
         executor/host_cpu_executor.cc
         executor/proxy_dynamic_model_executor.cc

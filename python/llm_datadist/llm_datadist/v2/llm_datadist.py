@@ -292,6 +292,10 @@ class LLMDataDist(object):
         if self._enable_cache_mgr:
             cluster_list = []
             for cluster in clusters:
+                if not self._enable_local_comm_res or not self._engine_options['llm.LocalCommRes']:
+                    raise_if_false(cluster.local_ip_info_list,
+                                   "local_ip_info_list is empty. Call append_local_ip_info to add local_ip_info "
+                                   "when local_comm_res option is unspecified or empty.")
                 check_uint64("remote_cluster_id", cluster.remote_cluster_id)
                 cluster_list.append((cluster.remote_cluster_id, 0, cluster.local_ip_info_list, cluster.remote_ip_info_list))
             ret, rets = self._llm_datadist.link_clusters_v2(cluster_list, timeout)
