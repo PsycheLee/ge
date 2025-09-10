@@ -10,6 +10,7 @@
 #include "ops_store/sub_op_info_store.h"
 #include <dirent.h>
 #include <fstream>
+#include <algorithm>
 #include "common/fe_log.h"
 #include "common/aicore_util_types.h"
 #include "common/string_utils.h"
@@ -89,6 +90,14 @@ Status SubOpInfoStore::LoadOpInfo(const string &real_path) {
     return SUCCESS;
   }
 
+  auto CompareByLength = [](const std::string &a, const std::string &b) {
+    return a.length() < b.length();
+  };
+
+  if (ops_cfg_files.size() > 1) {
+    FE_LOGD("Begin to sort the files of op info json.");
+    std::sort(ops_cfg_files.begin(), ops_cfg_files.end(), CompareByLength);
+  }
   for (std::string json_file_path : ops_cfg_files) {
     if (LoadOpJsonFile(json_file_path) != SUCCESS) {
       REPORT_FE_ERROR("[GraphOpt][Init][LoadOpInfo] Failed to load JSON file [%s].", json_file_path.c_str());
@@ -139,7 +148,7 @@ Status SubOpInfoStore::LoadOpJsonFile(const std::string &json_file_path) {
         string key_out = elem_out.key();
         op_content.map_kernel_info_.emplace(std::make_pair(StringUtils::Trim(key_out), map_temp));
       }
-      op_content_map_.emplace(std::make_pair(op_type, op_content));
+      op_content_map_[op_type] = op_content;
     }
   } catch (const std::exception &e) {
     REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Failed to conv file[%s] to Json. Error message is %s",
