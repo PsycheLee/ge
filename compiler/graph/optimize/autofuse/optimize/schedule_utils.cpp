@@ -811,5 +811,4 @@ Status ScheduleUtils::RemoveNodeDst(const ascir::ImplGraph &impl_graph, const ge
   ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(impl_graph), node);
   return ge::SUCCESS;
 }
-
 }  // namespace optimize

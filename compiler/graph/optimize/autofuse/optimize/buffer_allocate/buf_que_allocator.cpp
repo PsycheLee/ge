@@ -16,21 +16,17 @@
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "graph_utils.h"
 #include "common_utils.h"
-#include "symbolizer/symbolic_utils.h"
 #include "platform/platform_factory.h"
 
 using namespace ge::ascir_op;
 using namespace ge::ops;
 
 namespace {
-constexpr int32_t kQueueSize = 4;
 constexpr int32_t kDefaultGid = 0;
 constexpr int32_t kBeforeBrcGid = 1;
 constexpr int32_t kAfterReduceGid = 2;
 constexpr int32_t kDefaultGroup = -1;
-constexpr size_t kTQueReuseThreshold = 2UL;
 constexpr size_t kMaxVecQueNum = 4UL;
-constexpr size_t kVecOutReuseThreshold = 2UL;
 
 bool PreHasReduce(ge::AscNode &node) {
   if (node.attr.api.compute_type == ge::ComputeType::kComputeReduce) {
@@ -49,37 +45,10 @@ bool PreHasReduce(ge::AscNode &node) {
   return false;
 }
 
-int64_t SetReuseIdByPriority(std::queue<int64_t> &free_budget, int64_t &cur_id, const ge::AscTensorAttr *attr,
-                             const optimize::MemReuseAttr &reuse_attr) {
-  if (reuse_attr.reusable && attr != nullptr && attr->buf.id != ge::kIdNone) {
-    return attr->buf.id;
-  }
-  int64_t reuse_id;
-  if (!free_budget.empty()) {
-    reuse_id = free_budget.front();
-    free_budget.pop();
-    return reuse_id;
-  }
-  reuse_id = cur_id++;
-  return reuse_id;
-}
-
-int64_t SetReuseIdByDB(std::queue<int64_t> &free_budget, size_t occupied_size, int64_t &cur_id, const bool reusable) {
-  int64_t reuse_id;
-  if (reusable && (free_budget.size() >= kVecOutReuseThreshold ||
-                   (!free_budget.empty() && occupied_size >= kVecOutReuseThreshold))) {
-    reuse_id = free_budget.front();
-    free_budget.pop();
-    return reuse_id;
-  }
-  reuse_id = cur_id++;
-  return reuse_id;
-}
-
 const std::set<std::string> kApiSupportInplaceInfo = {
-    Neg::Type,     Abs::Type,     Exp::Type,     Sqrt::Type, Rsqrt::Type,     Relu::Type,    Reciprocal::Type,
-    Erf::Type,     Tanh::Type,    Add::Type,     Sub::Type,  Mul::Type,       TrueDiv::Type, Div::Type,
-    Minimum::Type, Maximum::Type, Sigmoid::Type, LeakyRelu::Type,
+    Neg::Type,        Abs::Type, Exp::Type,     Sqrt::Type,    Rsqrt::Type,   Relu::Type,
+    Reciprocal::Type, Erf::Type, Tanh::Type,    Add::Type,     Sub::Type,     Mul::Type,
+    TrueDiv::Type,    Div::Type, Minimum::Type, Maximum::Type, Sigmoid::Type, LeakyRelu::Type,
 };
 
 bool IsSupportInplace(const ge::AscNodePtr &node) {
@@ -89,12 +58,12 @@ bool IsSupportInplace(const ge::AscNodePtr &node) {
     return false;
   }
   // 2. 当前节点如果是多输出，不支持复用（白名单可保证没有多输出节点，但是还是加一个校验）
-  GE_WARN_ASSERT(node->GetAllOutDataAnchorsSize() == 1U, "%s[%s] not support output anchor size=%u.", // 单输出
-    node->GetTypePtr(), node->GetNamePtr(), node->GetAllOutDataAnchorsSize());
-  GE_WARN_ASSERT(node->GetInDataNodesSize() > 0UL,    // 多输入
-    "%s[%s] not support input size=0.", node->GetTypePtr(), node->GetNamePtr());
+  GE_WARN_ASSERT(node->GetAllOutDataAnchorsSize() == 1U, "%s[%s] not support output anchor size=%u.",  // 单输出
+                 node->GetTypePtr(), node->GetNamePtr(), node->GetAllOutDataAnchorsSize());
+  GE_WARN_ASSERT(node->GetInDataNodesSize() > 0UL,  // 多输入
+                 "%s[%s] not support input size=0.", node->GetTypePtr(), node->GetNamePtr());
   GE_WARN_ASSERT(node->GetOutDataNodesSize() > 0UL,  // 单输出，多引用
-    "%s[%s] not support output size=0.", node->GetTypePtr(), node->GetNamePtr());
+                 "%s[%s] not support output size=0.", node->GetTypePtr(), node->GetNamePtr());
 
   // 3. 若节点的任一输入是个单输出多引用，则不支持复用（存在优化空间，当前先不细化）
   for (const auto &input_node : node->GetInDataNodes()) {
@@ -142,15 +111,6 @@ ge::AscTensorAttr *GetInplaceReuseInputAttr(const ge::AscNodePtr &node) {
     }
   }
   return nullptr;
-}
-
-bool IsScalarTensor(const ge::AscTensorAttr &tensor_attr) {
-  for (const auto &repeat : tensor_attr.repeats) {
-    if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
-      return false;
-    }
-  }
-  return true;
 }
 }  // namespace
 
@@ -211,7 +171,7 @@ static std::list<LifecycleSet> FindOverlappingNodeSets(const std::vector<NodeLif
 }
 
 static void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeType stop_type,
-                            std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+                            TensorReuseAttrMap &tensor_attr_to_sch_attr) {
   if (node.attr.api.compute_type == stop_type) {
     return;
   }
@@ -224,7 +184,7 @@ static void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeT
 }
 
 static void UpdateDownGroupId(const ascir::NodeView &node, int32_t group_id, ascir::ComputeType stop_type,
-                              std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+                              TensorReuseAttrMap &tensor_attr_to_sch_attr) {
   if (ScheduleUtils::GetComputeType(node) == stop_type) {
     return;
   }
@@ -237,15 +197,14 @@ static void UpdateDownGroupId(const ascir::NodeView &node, int32_t group_id, asc
   }
 }
 
-static void SetGroupId(const ascir::NodeView &node, int32_t group_id,
-                       std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+static void SetGroupId(const ascir::NodeView &node, int32_t group_id, TensorReuseAttrMap &tensor_attr_to_sch_attr) {
   for (const auto &output : node->outputs()) {
     tensor_attr_to_sch_attr[&output->attr].group_id = group_id;
   }
 }
 
 static void HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id,
-                       std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+                       TensorReuseAttrMap &tensor_attr_to_sch_attr) {
   for (const auto &output : node->outputs()) {
     if (tensor_attr_to_sch_attr[&output->attr].group_id == kDefaultGroup) {
       has_mark_group_id = false;
@@ -430,9 +389,10 @@ Status BufQueAllocator::SetOutputTensorAttr(const ge::AscGraph &impl_graph) cons
 Status BufQueAllocator::GetAndSetNodeTempBuffer(const ge::AscNodePtr &node) {
   auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
   GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = impl->CalcTmpBufSize(*node); // 新注册方式获取路径，在impl里注册
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers =
+      impl->CalcTmpBufSize(*node);  // 新注册方式获取路径，在impl里注册
   if (buffers.empty()) {
-    buffers = ge::ascir::CalcAscNodeTmpSize(*node); // 老注册方式获取路径，后续废弃
+    buffers = ge::ascir::CalcAscNodeTmpSize(*node);  // 老注册方式获取路径，后续废弃
   }
   GE_LOGI_IF(buffers.empty(), "Node(%s/%s) temporary buffers are empty.", node->GetTypePtr(), node->GetNamePtr());
   for (const auto &b : buffers) {
@@ -474,152 +434,92 @@ void BufQueAllocator::SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tens
   tensor.attr.que.id = ge::kIdNone;
 }
 
-static int64_t TryReuseOrShareVecInQueId(std::queue<int64_t> &vecin_free, const size_t vecin_occupied_size,
-                                         int64_t &cur_que_id, std::map<int64_t, int64_t> &shared_reuse_id_to_que_id,
-                                         ge::AscTensor *&output, const bool reusable) {
-  const int64_t buf_num = reusable ? 2 : 1;  // brc 缓存场景,不开启db
-  int64_t used_que_id;
-  auto iter = shared_reuse_id_to_que_id.find(output->attr.mem.reuse_id);
-  if (iter != shared_reuse_id_to_que_id.end()) {
-    // 共用tque
-    used_que_id = iter->second;
-  } else {
-    // 没有共用的id 则尝试DB复用
-    if (reusable && (vecin_free.size() >= kTQueReuseThreshold ||
-                     (!vecin_free.empty() && vecin_occupied_size >= kTQueReuseThreshold))) {
-      used_que_id = vecin_free.front();
-      vecin_free.pop();
-    } else {
-      used_que_id = cur_que_id++;
-    }
-    shared_reuse_id_to_que_id[output->attr.mem.reuse_id] = used_que_id;
-  }
-  output->attr.que = {.id = used_que_id, .depth = 2, .buf_num = buf_num};
-  return used_que_id;
-}
-
-void BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
-                                       std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
+void BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph, TensorReuseAttrMap &tensor_attr_to_sch_attr,
                                        size_t &total_vecin_nums, size_t &total_vecout_nums) {
-  std::queue<int64_t> vecin_free;
-  std::queue<int64_t> vecout_free;
-  std::set<int64_t> vecout_occupied;
-  std::array<std::queue<int64_t>, kQueueSize> vec_free;
-
-  std::map<int64_t, int64_t> occupied_que_id_to_ref;
-  std::set<int64_t> vecin_total;
-  std::set<int64_t> vecout_total;
-  int64_t cur_buf_id = 0;
-  int64_t cur_que_id = 0;
-  std::map<int64_t, int64_t> shared_id_to_que_id;
+  BufferPool pool;
   for (const auto &node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
-    bool inplace_able = IsSupportInplace(node);
-    const auto &inplace_input_attr = inplace_able ? GetInplaceReuseInputAttr(node) : nullptr;
-    const auto &inplace_reuse_attr = tensor_attr_to_sch_attr[inplace_input_attr];
+    const auto &reuse_input_attr = IsSupportInplace(node) ? GetInplaceReuseInputAttr(node) : nullptr;
+    const auto &reuse_sch_attr = tensor_attr_to_sch_attr[reuse_input_attr];
+    const auto input_buf_id = reuse_input_attr == nullptr ? ge::kIdNone : reuse_input_attr->buf.id;
 
+    // 遍历输出，申请空间
     for (auto &output : node->outputs()) {
+      const auto ref_count = output->anchor.GetPeerInDataNodesSize();
       if (ScheduleUtils::IsStore(node)) {
         continue;
       }
       auto &sch_attr = tensor_attr_to_sch_attr[&output->attr];
-      sch_attr.depends = output->anchor.GetPeerInDataNodesSize();
-      auto group = sch_attr.group_id;
+      const auto group = sch_attr.group_id;
+      const auto pos = output->attr.mem.position;
 
-      if (output->attr.mem.position == ge::Position::kPositionVecIn) {
+      if (pos == ge::Position::kPositionVecIn) {
         // vecin复用vecin
-        int64_t used_que_id = TryReuseOrShareVecInQueId(vecin_free, occupied_que_id_to_ref.size(), cur_que_id,
-                                                        shared_id_to_que_id, output, sch_attr.reusable);
-        occupied_que_id_to_ref[used_que_id]++;
-        vecin_total.emplace(used_que_id);
-      } else if (output->attr.mem.position == ge::Position::kPositionVecOut) {
+        const int64_t que_id = pool.AllocateTQue(pos, sch_attr.can_be_reused, output->attr.mem.reuse_id, ref_count);
+        const int64_t buf_num = sch_attr.can_be_reused ? 2 : 1;
+        output->attr.que = {.id = que_id, .depth = 2, .buf_num = buf_num};
+      } else if (pos == ge::Position::kPositionVecOut) {
         // vecout复用vecout
-        int64_t buf_num = ((ScheduleUtils::IsBroadcast(node) || IsOps<RemovePad>(node)) && !sch_attr.reusable) ? 1 : 2;
-        const int64_t used_que_id = SetReuseIdByDB(vecout_free, vecout_occupied.size(), cur_que_id, sch_attr.reusable);
-        vecout_occupied.emplace(used_que_id);
-        output->attr.que = {.id = used_que_id, .depth = 2, .buf_num = buf_num};
-        vecout_total.emplace(used_que_id);
+        const int64_t que_id = pool.AllocateTQue(pos, sch_attr.can_be_reused, output->attr.mem.reuse_id, ref_count);
+        const int64_t buf_num = ascgen_utils::IsNodeCacheable(node) && !sch_attr.can_be_reused ? 1 : 2;
+        output->attr.que = {.id = que_id, .depth = 2, .buf_num = buf_num};
       } else {
         // vec复用vec
-        output->attr.buf.id = sch_attr.reusable ? SetReuseIdByPriority(vec_free[group], cur_buf_id, inplace_input_attr,
-                                                                       inplace_reuse_attr)
-                                                : cur_buf_id++;
+        output->attr.buf.id =
+            pool.AllocateTBuf(group, sch_attr.can_be_reused, reuse_sch_attr.can_be_reused, input_buf_id, ref_count);
       }
     }
-    for (const auto &input : node->inputs()) {
-      if (&input->attr == inplace_input_attr) {
+
+    // 遍历输入，释放空间
+    for (const auto &input_tensor : node->inputs()) {
+      const auto &sch_attr = tensor_attr_to_sch_attr[&input_tensor->attr];
+      // 仅释放可复用的空间
+      if (!sch_attr.can_be_reused) {
         continue;
       }
-      auto &sch_attr = tensor_attr_to_sch_attr[&input->attr];
-      sch_attr.depends--;
-      if (sch_attr.depends != 0 || !sch_attr.reusable) {
-        continue;
-      }
-      auto group = sch_attr.group_id;
-      if (input->attr.mem.position == ge::Position::kPositionVecIn) {
-        occupied_que_id_to_ref[input->attr.que.id]--;
-        if (occupied_que_id_to_ref[input->attr.que.id] <= 0) {
-          vecin_free.push(input->attr.que.id);
-          occupied_que_id_to_ref.erase(input->attr.que.id);
-        }
-      } else if (input->attr.mem.position == ge::Position::kPositionVecOut) {
-        vecout_free.push(input->attr.que.id);
-        vecout_occupied.erase(input->attr.que.id);
-      } else {
-        vec_free[group].push(input->attr.buf.id);
+      const auto pos = input_tensor->attr.mem.position;
+      if (pos == ge::Position::kPositionVecCalc) {
+        pool.ReleaseTBuf(sch_attr.group_id, input_tensor->attr.buf.id);
+      } else if (pos == ge::Position::kPositionVecIn || pos == ge::Position::kPositionVecOut) {
+        pool.ReleaseTQue(pos, input_tensor->attr.que.id);
       }
     }
   }
-  total_vecin_nums = vecin_total.size();
-  total_vecout_nums = vecout_total.size();
+  total_vecin_nums = pool.GetTQueAllocatedIdCount(ge::Position::kPositionVecIn);
+  total_vecout_nums = pool.GetTQueAllocatedIdCount(ge::Position::kPositionVecOut);
 }
 
-// brc缓存场景产生的不可复用内存,当前做的不够精细
-static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<int64_t> &axis_ids,
-                                 std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
+static void MarkUnReusableTensor(const ascir::NodeView &node, TensorReuseAttrMap &tensor_attr_to_sch_attr,
                                  bool is_reduce_mem_reuse) {
-  if (ScheduleUtils::IsLoad(node) && node->GetOutNodesSize() > 1UL &&
-      ScheduleUtils::IsAxisStrideAllZero(node->outputs[0].attr.axis, node->outputs[0].attr.strides, axis_ids)) {
-    tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
-    return;
-  }
-
-  for (auto &output : node->outputs()) {
-    if ((output->attr.mem.alloc_type == ge::AllocType::kAllocTypeBuffer) && IsScalarTensor(output->attr)) {
-      tensor_attr_to_sch_attr[&output->attr].reusable = false;
+  for (const auto &output : node->outputs()) {
+    if (output->attr.mem.alloc_type == ge::AllocType::kAllocTypeBuffer &&
+        ascgen_utils::IsScalarInput(output->attr.repeats)) {
+      tensor_attr_to_sch_attr[&output->attr].can_be_reused = false;
     }
-  }
-
-  if (ScheduleUtils::IsBroadcast(node)) {  // TTODO 不应该判断brc,而是brc输入链路
-    bool mem_unique = ScheduleUtils::IsBroadcastNeedMemUnique(node, axis_ids);
-    bool is_compute = ScheduleUtils::IsComputeNodes(node);
-    // 若Brc+RemovePad场景，缓存的是RemovePad结果，所以Brc的空间可以被复用(reusable=true)
-    bool out_nodes_are_remove_pad = ScheduleUtils::IsNextNodeRemovePad(node);
-    if (mem_unique && is_compute && !out_nodes_are_remove_pad) {
-      tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
-    }
-  }
-
-  if (IsOps<RemovePad>(node)) {
-    // 如果是Brc + RemovePad场景，且Broadcast支持缓存，则RemovePad也支持缓存。
-    const auto &pre_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(0U));
-    if (ScheduleUtils::IsBroadcastNeedMemUnique(pre_node, axis_ids)) {
-      tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
+    // Reduce节点是VecOut的时候，其不可复用其他空间
+    if (ScheduleUtils::IsReduce(node) && output->attr.mem.position == ge::Position::kPositionVecOut) {
+      tensor_attr_to_sch_attr[&output->attr].can_reuse_other_mem = false;
     }
   }
 
   if (!is_reduce_mem_reuse && !ScheduleUtils::IsStore(node)) {
-    tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
+    tensor_attr_to_sch_attr[&node->outputs[0].attr].can_be_reused = false;
   }
 
-  const int32_t index = ascgen_utils::GetBrcInlineIndex(node);
-  if (index != ascgen_utils::NOT_SUPPORT_BRC_INLINE) {
-    GELOGD("Node %s(%s) supports brc inline, index=%d", node->GetTypePtr(), node->GetNamePtr(), index);
-    const auto &pre_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(index));
-    if (ScheduleUtils::IsBroadcastNeedMemUnique(pre_node, axis_ids)) {
-      tensor_attr_to_sch_attr[&pre_node->outputs[0].attr].reusable = false;
+  if (!ascgen_utils::IsNodeCacheable(node)) {
+    return;
+  }
+  for (const auto &out_tensor : node->outputs()) {
+    const auto &next_in_anchors = out_tensor->anchor.GetPeerInDataAnchors();
+    if (next_in_anchors.empty()) {
+      continue;
+    }
+    const auto &next_in_node = next_in_anchors.at(0)->GetOwnerNode();
+    // 当前节点缓存，子节点不缓存，那当前节点输出空间不可被复用
+    if (next_in_node != nullptr && !ascgen_utils::IsNodeCacheable(next_in_node)) {
+      tensor_attr_to_sch_attr[&out_tensor->attr].can_be_reused = false;
     }
   }
 }
@@ -631,8 +531,7 @@ static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<
 // 定义一个数据结构，重新遍历所有节点，根据节点的size，将节点分为不同的group
 // 从输入开始遍历图，找到节点所属的组，然后从那个组中获取编号，每个组维护一个队列。
 // 按照节点顺序遍历计算图，通过GetAllNodes得到的即为此顺序。
-static void GroupAllNodes(const ge::AscGraph &graph,
-                          std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
+static void GroupAllNodes(const ge::AscGraph &graph, TensorReuseAttrMap &tensor_attr_to_sch_attr,
                           bool is_reduce_mem_reuse) {
   // 默认：0
   // broadcast前：1
@@ -640,13 +539,12 @@ static void GroupAllNodes(const ge::AscGraph &graph,
   // gather和scatter的index：3
 
   bool is_reduce_after = false;
-  auto axis_ids = ScheduleUtils::GetAxisIdByAxisType(graph.GetAllAxis(), ascir::Axis::Type::kAxisTypeTileInner);
   for (const auto &node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsReduce(node)) {
       is_reduce_after = true;
     }
     SetGroupId(node, kDefaultGroup, tensor_attr_to_sch_attr);
-    MarkUnReusableTensor(node, axis_ids, tensor_attr_to_sch_attr, !is_reduce_after || is_reduce_mem_reuse);
+    MarkUnReusableTensor(node, tensor_attr_to_sch_attr, !is_reduce_after || is_reduce_mem_reuse);
   }
 
   for (const auto &node : graph.GetAllNodes()) {
@@ -672,8 +570,7 @@ static void GroupAllNodes(const ge::AscGraph &graph,
 }
 
 // reuse id 和que id 是独立编码，分reuse id时只区分复用和共用, 不考虑是否在一个que内。reuse id相同表示共用，否则表示复用
-static void AllocateReuseId(const ge::AscGraph &graph,
-                            std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+static void AllocateReuseId(const ge::AscGraph &graph, TensorReuseAttrMap &tensor_attr_to_sch_attr) {
   int64_t reuse_id = 0;
   std::map<int64_t, int64_t> out_id_to_reuse_id;
   for (const auto &node : graph.GetAllNodes()) {
@@ -687,7 +584,7 @@ static void AllocateReuseId(const ge::AscGraph &graph,
       auto &sch_attr = tensor_attr_to_sch_attr[&output->attr];
       if (output->attr.mem.position == ge::Position::kPositionVecIn) {
         auto output_nodes = node->GetOutNodes();
-        if ((output_nodes.size() != 1UL) || !sch_attr.reusable) {
+        if ((output_nodes.size() != 1UL) || !sch_attr.can_be_reused) {
           output->attr.mem.reuse_id = reuse_id++;
           continue;
         }
@@ -710,7 +607,7 @@ static void AllocateReuseId(const ge::AscGraph &graph,
 void BufQueAllocator::AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums,
                                           bool is_reduce_mem_reuse) const {
   (void)SetOutputTensorAttr(graph);
-  std::map<ge::AscTensorAttr *, MemReuseAttr> tensor_attr_to_sch_attr;
+  TensorReuseAttrMap tensor_attr_to_sch_attr;
   GroupAllNodes(graph, tensor_attr_to_sch_attr, is_reduce_mem_reuse);
   AllocateReuseId(graph, tensor_attr_to_sch_attr);
   DoBufQueAllocate(graph, tensor_attr_to_sch_attr, total_vecin_nums, total_vecout_nums);

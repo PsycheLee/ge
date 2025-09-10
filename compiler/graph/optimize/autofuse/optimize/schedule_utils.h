@@ -231,17 +231,6 @@ class ScheduleUtils {
     return asc_node->attr.ir_attr->GetAttrValue("offset", offset);
   }
 
-  static std::vector<ascir::AxisId> GetAxisIdByAxisType(const std::vector<ge::AxisPtr> &axes,
-                                                        const ascir::Axis::Type &axis_type) {
-    std::vector<ascir::AxisId> targets;
-    for (auto axis : axes) {
-      if (axis->type == axis_type) {
-        targets.emplace_back(axis->id);
-      }
-    }
-    return targets;
-  }
-
   static bool IsAxisStrideAllZero(const std::vector<ascir::AxisId> &origin_ids,
                                   const std::vector<ascir::SizeExpr> &axis_strides,
                                   const std::vector<ascir::AxisId> &axis_ids) {

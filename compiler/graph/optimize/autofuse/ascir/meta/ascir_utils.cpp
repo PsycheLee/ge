@@ -218,6 +218,20 @@ static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
   return "unknown";
 }
 
+static std::string ExecConditionToStr(ge::ExecuteCondition condition) {
+  static const std::map<ge::ExecuteCondition, std::string> kTypeToStr = {
+    {ge::ExecuteCondition::kNoCache, "no_cache"},
+    {ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis, "cache_block_split_fused_brc_axis"},
+    {ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis, "cache_block_split_origin_brc_axis"},
+    {ge::ExecuteCondition::kConditionInvalid, "invalid"}};
+
+  auto it = kTypeToStr.find(condition);
+  if (it != kTypeToStr.end()) {
+    return it->second;
+  }
+  return "unknown";
+}
+
 static std::string ApiTypeToStr(ge::ApiType compute_type) {
   const char *kTypeName[] = {
       [static_cast<int32_t>(ge::ApiType::kAPITypeBuffer)] = "Buffer",
@@ -397,6 +411,9 @@ static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph 
     ss << axis_id_to_name[axis_id] << ", ";
   }
   ss << "}" << std::endl;
+
+  // Node sched exec_condition
+  ss << "    .exec_condition = " << ExecConditionToStr(node->attr.sched.exec_condition) << std::endl;
 
   if (verbose) {
     const auto loop_axis = node->attr.sched.loop_axis;

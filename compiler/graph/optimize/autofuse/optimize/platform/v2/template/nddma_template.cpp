@@ -27,6 +27,7 @@ Status NddmaTemplate::GenNddmaNode(const ge::AscNodePtr &node_load, const ge::As
   GE_CHECK_NOTNULL(node_load);
   GE_CHECK_NOTNULL(node_load->GetOpDesc());
   GE_CHECK_NOTNULL(node_brc);
+  // 继承自Load节点，把Load节点的offset信息和是否brc缓存信息同步继承过来
   node_load->GetOpDesc()->SetType("Nddma");
   node_load->attr.type = "Nddma";
   const auto brc_output_attr = node_brc->outputs[0].attr;

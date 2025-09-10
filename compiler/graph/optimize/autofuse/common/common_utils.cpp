@@ -581,4 +581,10 @@ bool IsLinkToBrdcst(const ascir::NodeView &node) {
   }
   return false;
 }
+
+bool IsNodeCacheable(const ge::NodePtr &node) {
+  const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
+  return asc_node != nullptr &&
+         asc_node->attr.sched.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+}
 }  // namespace ascgen_utils

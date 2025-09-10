@@ -11,6 +11,7 @@
 #include <numeric>
 #include "alignment_handler.h"
 #include "schedule_utils.h"
+#include "node_cache_marker.h"
 
 namespace {
 bool CompareByOrderInTensorAxis(const int64_t &lhs, const int64_t &rhs, const std::vector<int64_t> &tensor_axes) {
@@ -495,6 +496,7 @@ Status Scheduler::DoScheduler() {
   GE_CHK_STATUS_RET(ApplyBlockSplit(new_sched_axes));
   GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
   GE_ASSERT_SUCCESS(AlignmentHandler::AlignVectorizedStrides(graph_));
+  GE_ASSERT_SUCCESS(NodeCacheMarker(graph_).MarkIfNodeNeedsCache());
   ascir::utils::DumpGraph(graph_, "AfterDoTiling");
   return ge::SUCCESS;
 }

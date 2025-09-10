@@ -7,21 +7,25 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef ASCGEN_DEV_SRC_OPTIMIZE_BUF_QUE_ALLOCATOR_H_
-#define ASCGEN_DEV_SRC_OPTIMIZE_BUF_QUE_ALLOCATOR_H_
+#ifndef OPTIMIZE_BUFFER_ALLOCATE_BUF_QUE_ALLOCATOR_H_
+#define OPTIMIZE_BUFFER_ALLOCATE_BUF_QUE_ALLOCATOR_H_
 
+#include <queue>
+#include "buffer_pool.h"
 #include "ascir.h"
 #include "schedule_result.h"
 #include "ascgen_log.h"
-
-#include <queue>
 
 namespace optimize {
 struct MemReuseAttr {
   int64_t group_id{-1};
   int64_t depends{std::numeric_limits<int64_t>::max()};
-  bool reusable{true};
+  bool can_be_reused{true};        // 输出空间是否可以被复用
+  bool can_reuse_other_mem{true};  // 输出空间是否可以复用其他空间
 };
+
+using TensorReuseAttrMap = std::map<ge::AscTensorAttr *, MemReuseAttr>;
+
 class BufQueAllocator {
  public:
   Status AllocBufQue(::ascir::FusedScheduledResult &fused_scheduled_result);
@@ -35,8 +39,7 @@ class BufQueAllocator {
   static bool IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output);
   void AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums,
                            bool is_reduce_mem_reuse = false) const;
-  static void DoBufQueAllocate(const ge::AscGraph &graph,
-                               std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
+  static void DoBufQueAllocate(const ge::AscGraph &graph, TensorReuseAttrMap &tensor_attr_to_sch_attr,
                                size_t &total_vecin_nums, size_t &total_vecout_nums);
   static Status ShortenVecinLifetime(ge::AscGraph &graph);
   static Status ShortenVecoutLifetime(ge::AscGraph &graph);
@@ -51,4 +54,4 @@ class BufQueAllocator {
 };
 }  // namespace optimize
 
-#endif  // ASCGEN_DEV_SRC_OPTIMIZE_BUF_QUE_ALLOCATOR_H_
+#endif  // OPTIMIZE_BUFFER_ALLOCATE_BUF_QUE_ALLOCATOR_H_

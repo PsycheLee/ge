@@ -4740,6 +4740,22 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Not_Output) {
   *brc1.y.repeats = {s0, One, s2};
   *brc1.y.strides = {s2, Zero, One};
 
+  ge::ascir_op::Store store("store");
+  store.x = brc1.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, One, s2};
+  *store.y.strides = {s2, Zero, One};
+
+  ge::ascir_op::Output y("y");
+  y.ir_attr.SetIndex(0);
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);

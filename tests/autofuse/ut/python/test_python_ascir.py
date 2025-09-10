@@ -121,6 +121,7 @@ class TestAscir():
             "  x: Data (0)\n",
             "    .ir_attr =  {    }\n"
             "    .axis = {}\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .y.dtype = float32\n",
@@ -180,6 +181,7 @@ class TestAscir():
             "  x: Scalar (0)\n",
             "    .ir_attr =  {.value = s: \"11.1\"\n    }\n",
             "    .axis = {}\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .y.dtype = float32\n",
@@ -226,6 +228,7 @@ class TestAscir():
             "  x: Data (0)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {z0, z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .y.dtype = float16\n",
@@ -258,6 +261,7 @@ class TestAscir():
             "  x: Data (0)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {}\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .y.dtype = int64_t\n"
@@ -269,6 +273,7 @@ class TestAscir():
             "  load: Load (1)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {}\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = x.y\n"
@@ -298,6 +303,7 @@ class TestAscir():
             "  x: Data (0)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {}\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .y.dtype = float32\n"
@@ -309,6 +315,7 @@ class TestAscir():
             "  load: Load (1)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {}\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = x.y\n"
@@ -436,6 +443,7 @@ class TestAutofuseLoadAbsStore():
             "  arg3_1: Data (0)\n",
             "    .ir_attr =  {.index = i: 0\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .y.dtype = float16\n"
@@ -447,6 +455,7 @@ class TestAutofuseLoadAbsStore():
             "  load: Load (1)\n",
             "    .ir_attr =  {.offset = expression: \"0\"\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = arg3_1.y\n"
@@ -458,6 +467,7 @@ class TestAutofuseLoadAbsStore():
             "    .y.vectorized_strides = {}\n"
             "  abs: Abs (2)\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = load.y\n"
@@ -470,6 +480,7 @@ class TestAutofuseLoadAbsStore():
             "  store: Store (3)\n",
             "    .ir_attr =  {.offset = expression: \"1\"\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = abs.y\n"
@@ -482,6 +493,7 @@ class TestAutofuseLoadAbsStore():
             "  buf1: Output (4)\n",
             "    .ir_attr =  {.index = i: 0\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = store.y\n"
@@ -596,6 +608,7 @@ class TestAutofuseGatherAbsStore():
             "  data_0: Data (0)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {z0, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .y.dtype = float32\n",
@@ -607,6 +620,7 @@ class TestAutofuseGatherAbsStore():
             "  data_1: Data (1)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .y.dtype = int64_t\n",
@@ -619,6 +633,7 @@ class TestAutofuseGatherAbsStore():
             "    .ir_attr =  {.axis = i: 0\n",
             "    }\n",
             "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = gather\n",
             "    .x1 = data_0.y\n",
@@ -631,6 +646,7 @@ class TestAutofuseGatherAbsStore():
             "    .y.vectorized_strides = {}\n",
             "  abs_0: Abs (3)\n",
             "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .x = gather_0.y\n",
@@ -643,6 +659,7 @@ class TestAutofuseGatherAbsStore():
             "  store_0: Store (4)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .x = abs_0.y\n",
@@ -655,6 +672,7 @@ class TestAutofuseGatherAbsStore():
             "  output_0: Output (5)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {z1, z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .x = store_0.y\n",
@@ -906,6 +924,7 @@ class TestCodeGenLoadAbsStore():
             "  arg3_1: Data (0)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .y.dtype = float16\n"
@@ -917,6 +936,7 @@ class TestCodeGenLoadAbsStore():
             "  load: Load (1)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = arg3_1.y\n"
@@ -928,6 +948,7 @@ class TestCodeGenLoadAbsStore():
             "    .y.vectorized_strides = {}\n"
             "  abs: Abs (2)\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = load.y\n"
@@ -940,6 +961,7 @@ class TestCodeGenLoadAbsStore():
             "  store: Store (3)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = abs.y\n"
@@ -952,6 +974,7 @@ class TestCodeGenLoadAbsStore():
             "  buf1: Output (4)\n",
             "    .ir_attr =  {    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = store.y\n"
@@ -1573,6 +1596,7 @@ class TestAutofuseLoadTransposeStore():
             "    .ir_attr =  {.index = i: 0\n",
             "    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .y.dtype = float16\n",
@@ -1585,6 +1609,7 @@ class TestAutofuseLoadTransposeStore():
             "    .ir_attr =  {.offset = expression: \"0\"\n",
             "    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .x = arg3_1.y\n",
@@ -1596,6 +1621,7 @@ class TestAutofuseLoadTransposeStore():
             "    .y.vectorized_strides = {}\n",
             "  Transpose0: Transpose (2)\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .x = load.y\n",
@@ -1609,6 +1635,7 @@ class TestAutofuseLoadTransposeStore():
             "    .ir_attr =  {.offset = expression: \"1\"\n",
             "    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .x = Transpose0.y\n",
@@ -1622,6 +1649,7 @@ class TestAutofuseLoadTransposeStore():
             "    .ir_attr =  {.index = i: 0\n",
             "    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .exec_condition = no_cache\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
             "    .x = store.y\n",

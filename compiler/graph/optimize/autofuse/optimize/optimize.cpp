@@ -19,7 +19,7 @@
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "task_generator/schedule_task_generator.h"
 #include "autofuse/utils/autofuse_attrs.h"
-#include "buf_que_allocator.h"
+#include "buffer_allocate/buf_que_allocator.h"
 #include "ascgraph_info_complete.h"
 #include "schedule_utils.h"
 #include "common_utils.h"

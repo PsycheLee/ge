@@ -104,6 +104,8 @@ namespace ascgen_utils {
   inline bool ExpressEq(const ge::Expression &e1, const ge::Expression &e2) {
     return ge::SymbolicUtils::StaticCheckEq(e1, e2) == ge::kTrue;
   }
+
+  bool IsNodeCacheable(const ge::NodePtr &node);
 }  // ascgen_utils
 
 #endif
