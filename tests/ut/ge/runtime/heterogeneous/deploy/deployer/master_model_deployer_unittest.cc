@@ -1483,4 +1483,25 @@ TEST_F(MasterModelDeployerTest, TestUpdateProf_OtherRank) {
   graph_options.clear();
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
+
+TEST_F(MasterModelDeployerTest, TestGetRemoteGroupCacheConfig) {
+  MasterModelDeployer model_deployer;
+  std::string remote_group_cache_config;
+  std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
+  graph_options.erase(OPTION_FLOW_GRAPH_MEMORY_MAX_SIZE);
+  EXPECT_EQ(model_deployer.GetRemoteGroupCacheConfig(remote_group_cache_config), SUCCESS);
+  EXPECT_EQ(remote_group_cache_config, "");
+
+  graph_options[OPTION_FLOW_GRAPH_MEMORY_MAX_SIZE] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  EXPECT_NE(model_deployer.GetRemoteGroupCacheConfig(remote_group_cache_config), SUCCESS);
+
+  std::string expect_config_value = "99999999";
+  graph_options[OPTION_FLOW_GRAPH_MEMORY_MAX_SIZE] = expect_config_value;
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  EXPECT_EQ(model_deployer.GetRemoteGroupCacheConfig(remote_group_cache_config), SUCCESS);
+  EXPECT_EQ(remote_group_cache_config, expect_config_value);
+  graph_options.clear();
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
 }  // namespace ge

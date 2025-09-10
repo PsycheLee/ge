@@ -203,9 +203,11 @@ Status MasterModelDeployer::InitFlowGwInfo() {
   bool ret = rank_builder.GetRankTable(rank_table_json_str);
   GE_CHK_BOOL_RET_STATUS(ret, FAILED, "failed to get rank table");
   GELOGI("[InitFlowGwInfo] rank_table is %s", rank_table_json_str.c_str());
-
-  GE_CHK_STATUS_RET(MemoryGroupManager::GetInstance().SetRemoteGroupCacheConfig(),
-                    "Failed to set remote group cache config.");
+  std::string remote_group_cache_config;
+  GE_CHK_STATUS_RET(GetRemoteGroupCacheConfig(remote_group_cache_config), "Get remote group cache config failed.");
+  GE_CHK_STATUS_RET(MemoryGroupManager::GetInstance().SetRemoteGroupCacheConfig(remote_group_cache_config),
+                    "Failed to set remote group cache config, remote_group_cache_config=%s.",
+                    remote_group_cache_config.c_str());
 
   std::map<std::string, DeployFlowGwInfo> deploy_flowgw_infos;
   GE_CHK_STATUS_RET(PrepareFlowGwInfos(rank_table_json_str, deploy_flowgw_infos),
@@ -215,8 +217,8 @@ Status MasterModelDeployer::InitFlowGwInfo() {
   std::vector<std::future<Status>> fut_rets;
   for (const auto &it : deploy_flowgw_infos) {
     const auto &deploy_flowgw_info = it.second;
-    auto fut = pool.commit([this, &deploy_flowgw_info]() -> Status {
-      GE_CHK_STATUS_RET(InitProcessResourceRequest(deploy_flowgw_info), "Failed to deploy rank table");
+    auto fut = pool.commit([this, &deploy_flowgw_info, &remote_group_cache_config]() -> Status {
+      GE_CHK_STATUS_RET(InitProcessResourceRequest(deploy_flowgw_info, remote_group_cache_config), "Failed to deploy rank table");
       return SUCCESS;
     });
     fut_rets.emplace_back(std::move(fut));
@@ -518,7 +520,8 @@ Status MasterModelDeployer::GetDynamicSchedModelIoQueueIds(const DeployPlan &dep
   return SUCCESS;
 }
 
-Status MasterModelDeployer::InitProcessResourceRequest(const DeployFlowGwInfo &flowgw_info) const {
+Status MasterModelDeployer::InitProcessResourceRequest(const DeployFlowGwInfo &flowgw_info,
+                                                       const std::string &remote_group_cache_config) const {
   deployer::DeployerRequest request;
   request.set_type(deployer::kInitProcessResource);
   auto init_process_resource = request.mutable_init_process_resource_request();
@@ -526,8 +529,7 @@ Status MasterModelDeployer::InitProcessResourceRequest(const DeployFlowGwInfo &f
   init_process_resource->set_device_id(device_info.GetDeviceId());
   init_process_resource->set_device_type(static_cast<int32_t>(device_info.GetDeviceType()));
   init_process_resource->set_profiling_on(flowgw_info.profiling_on);
-  init_process_resource->set_remote_group_cache_alloc_config(
-      MemoryGroupManager::GetInstance().GetRemoteGroupCacheConfig());
+  init_process_resource->set_remote_group_cache_alloc_config(remote_group_cache_config);
   if (device_info.SupportHcom()) {
     init_process_resource->set_rank_table(flowgw_info.rank_table);
     init_process_resource->set_rank_id(flowgw_info.rank_id);
@@ -646,6 +648,15 @@ Status MasterModelDeployer::NotifyException(uint32_t root_model_id, const UserEx
   for (auto node_id : deploy_nodes) {
     deployer::DeployerResponse response;
     (void)DeployerProxy::GetInstance().SendRequest(node_id, request, response);
+  }
+  return SUCCESS;
+}
+Status MasterModelDeployer::GetRemoteGroupCacheConfig(std::string &remote_group_cache_config) {
+  if (ge::GetContext().GetOption(OPTION_FLOW_GRAPH_MEMORY_MAX_SIZE, remote_group_cache_config) == GRAPH_SUCCESS) {
+    if (remote_group_cache_config.empty()) {
+      GELOGE(PARAM_INVALID, "option[%s] config value is empty.", OPTION_FLOW_GRAPH_MEMORY_MAX_SIZE);
+      return PARAM_INVALID;
+    }
   }
   return SUCCESS;
 }
