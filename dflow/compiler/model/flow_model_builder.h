@@ -159,8 +159,10 @@ class FlowModelBuilder {
                                         const ComputeGraphPtr &subgraph, const FlowModelPtr &sub_flow_model);
   static Status UpdateDeployInfo(const ComputeGraphPtr &graph, const FlowModelPtr &flow_model);
 
-  Status BuildPneModels(const ComputeGraphPtr &root_graph, const std::map<std::string, std::string> &options,
-                        const FlowModelPtr &flow_model);
+  Status BuildGraph(ComputeGraphPtr &graph, const vector<GeTensor> &input_tensors,
+                    const map<std::string, std::string> &options, bool is_engine_partitioned,
+                    const FlowModelPtr &flow_model);
+
   Status CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
                                               const ComputeGraphPtr &added_graph) const;
   Status FindInvokesAndGetSubDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,

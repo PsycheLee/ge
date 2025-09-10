@@ -56,6 +56,7 @@ include_directories(${AIR_CODE_DIR}/base)
 include_directories(${AIR_CODE_DIR}/compiler)
 include_directories(${AIR_CODE_DIR}/runtime/v1)
 include_directories(${AIR_CODE_DIR}/runner)
+include_directories(${AIR_CODE_DIR}/dflow/compiler/session)
 include_directories(${AIR_CODE_DIR}/inc)
 include_directories(${AIR_CODE_DIR}/inc/external)
 include_directories(${AIR_CODE_DIR}/inc/framework)
@@ -334,6 +335,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/plugin/engine/dnnengines.cc"
     "${AIR_CODE_DIR}/compiler/plugin/engine/engine_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_builder.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/model/dflow_graph_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_cache.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_helper.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/pne_model_builder.cc"
@@ -492,9 +494,12 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
 
 set(GRAPH_BUILD_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/runner/client/ge_api.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/session/dflow_api.cc"
     "${AIR_CODE_DIR}/runner/common/plugin/tbe_plugin_manager.cc"
     "${AIR_CODE_DIR}/runner/session/inner_session.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_impl.cc"
     "${AIR_CODE_DIR}/runner/session/session_manager.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_manager.cc"
     "${AIR_CODE_DIR}/dflow/base/manager/process_node_engine_manager.cc"
     "${AIR_CODE_DIR}/base/exec_runtime/execution_runtime.cc"
 )
@@ -1327,6 +1332,12 @@ set(SINGLE_OP_TEST_FILES
     "single_op/task/tbe_task_builder_unittest.cc"
 )
 
+SET(DFLOW_SESSION_TEST_FILES
+        ${AIR_CODE_DIR}/tests/ut/dflow/session/dflow_api_unittest.cc
+        ${AIR_CODE_DIR}/tests/ut/dflow/session/dflow_graph_manager_unittest.cc
+        ${AIR_CODE_DIR}/tests/ut/dflow/session/dflow_session_manager_unittest.cc
+)
+
 SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/common/config/config_parser_unittest.cc
         runtime/heterogeneous/common/config/rank_table_file_unittest.cc
@@ -2042,6 +2053,7 @@ add_executable(ut_libge_helper_utest
     ${COMMON_TEST_FILES}
     ${HELPER_RUNTIME_TEST_FILES}
     ${JIT_EXECUTION_SRC_FILES}
+    ${DFLOW_SESSION_TEST_FILES}
 )
 
 target_include_directories(ut_libge_helper_utest PRIVATE
@@ -2050,6 +2062,9 @@ target_include_directories(ut_libge_helper_utest PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/tests
+        ${AIR_CODE_DIR}/tests/ut
+        ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/heterogeneous/
         ${AIR_CODE_DIR}/tests/depends/runtime/src
         ${AIR_CODE_DIR}/tests/depends/ascendcl/src
@@ -2082,6 +2097,7 @@ target_link_libraries(ut_libge_helper_utest
     ge_common_base eager_graph_builder_lib
     ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format
     helper_ut_runtime ge_runtime_stub
+    ge_running_env
     -Wl,--no-whole-archive
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov
 )
@@ -2241,6 +2257,7 @@ set(LLM_DATADIST_TEST_FILES
         "runtime/llm_datadist/data_cache_engine_unittest.cc"
         "runtime/llm_datadist/aligned_ptr_unittest.cc"
         "runtime/llm_datadist/adxl_engine_api_unittest.cc"
+        "runtime/llm_datadist/segment_table_unittest.cc"
 )
 
 file(GLOB LLM_V2_SRC_LIST

@@ -17,10 +17,23 @@
 #include "channel.h"
 
 namespace adxl {
+
+static inline void from_json(const nlohmann::json &j, AddrInfo &op_desc) {
+  j.at("mem_type").get_to(op_desc.mem_type);
+  j.at("start_addr").get_to(op_desc.start_addr);
+  j.at("end_addr").get_to(op_desc.end_addr);
+}
+
+static inline void to_json(nlohmann::json &j, const AddrInfo &op_desc) {
+  j = nlohmann::json{
+      {"mem_type", op_desc.mem_type}, {"start_addr", op_desc.start_addr}, {"end_addr", op_desc.end_addr}};
+}
+
 static void from_json(const nlohmann::json &j, ChannelConnectInfo &c) {
   j.at("channel_id").get_to(c.channel_id);
   j.at("comm_res").get_to(c.comm_res);
   j.at("timeout").get_to(c.timeout);
+  j.at("addrs").get_to(c.addrs);
 }
 
 static void to_json(nlohmann::json &j, const ChannelConnectInfo &c) {
@@ -28,6 +41,7 @@ static void to_json(nlohmann::json &j, const ChannelConnectInfo &c) {
   j["channel_id"] = c.channel_id;
   j["comm_res"] = c.comm_res;
   j["timeout"] = c.timeout;
+  j["addrs"] = c.addrs;
 }
 
 static void from_json(const nlohmann::json &j, ChannelStatus &c) {
@@ -96,7 +110,7 @@ Status ChannelMsgHandler::RecvMsg(int32_t fd, ChannelMsgType msg_type, T &msg) {
   return SUCCESS;
 }
 
-Status ChannelMsgHandler::Initialize(const std::map<AscendString, AscendString> &options) {
+Status ChannelMsgHandler::Initialize(const std::map<AscendString, AscendString> &options, SegmentTable *segment_table) {
   ADXL_CHECK_NOTNULL(channel_manager_);
   ADXL_CHK_ACL_RET(aclrtGetDevice(&device_id_));
   ADXL_CHK_STATUS_RET(ParseListenInfo(listen_info_, local_ip_, listen_port_), "Failed to parse listen info");
@@ -126,6 +140,7 @@ Status ChannelMsgHandler::Initialize(const std::map<AscendString, AscendString> 
     ADXL_CHK_STATUS_RET(StartDaemon(listen_port_), "Faild to start listen deamon, port = %u", listen_port_);
     GEEVENT("start daemon success, listen on port:%u", listen_port_);
   }
+  segment_table_ = segment_table;
   return SUCCESS;
 }
 
@@ -160,6 +175,12 @@ Status ChannelMsgHandler::RegisterMem(const MemDesc &mem, MemType type, MemHandl
   hccl_mem.addr = reinterpret_cast<void *>(mem.addr);
   hccl_mem.size = mem.len;
   ADXL_CHK_HCCL_RET(llm::HcclAdapter::GetInstance().HcclRegisterGlobalMem(&hccl_mem, &mem_handle));
+  {
+    std::lock_guard<std::mutex> lock(addr_info_mutex_);
+    addr_infos_.emplace_back(AddrInfo{mem.addr, mem.addr + mem.len, type});
+  }
+  GELOGI("Add local mem range start:%lu, end:%lu, type:%d.", mem.addr, mem.addr + mem.len, type);
+  segment_table_->AddRange(listen_info_, mem.addr, mem.addr + mem.len, type);
   std::lock_guard<std::mutex> lock(mutex_);
   handle_to_addr_[mem_handle] = reinterpret_cast<void *>(mem.addr);
   return SUCCESS;
@@ -190,7 +211,8 @@ Status ChannelMsgHandler::StopDaemon() {
   return SUCCESS;
 }
 
-Status ChannelMsgHandler::CreateChannel(const ChannelInfo &channel_info, bool is_client) {
+Status ChannelMsgHandler::CreateChannel(const ChannelInfo &channel_info, bool is_client,
+                                        const std::vector<AddrInfo> &remote_addrs) {
   GELOGI("Start to create channel, channel_id:%s, local_rank:%u, peer_rank:%u, is_client:%d",
          channel_info.channel_id.c_str(), channel_info.local_rank_id,
          channel_info.peer_rank_id, static_cast<int32_t>(is_client));
@@ -204,6 +226,13 @@ Status ChannelMsgHandler::CreateChannel(const ChannelInfo &channel_info, bool is
   }
   ChannelPtr channel = nullptr;
   ADXL_CHK_STATUS_RET(channel_manager_->CreateChannel(channel_info, channel));
+  // add remote addr to segment table
+  for (const auto &remote_addr : remote_addrs) {
+    GELOGI("Add remote mem range start:%lu, end:%lu, type:%d.", remote_addr.start_addr, remote_addr.end_addr,
+           remote_addr.mem_type);
+    segment_table_->AddRange(channel->GetChannelId(), remote_addr.start_addr, remote_addr.end_addr,
+                             remote_addr.mem_type);
+  }
   GELOGI("Success to create channel, channel_id:%s, local_rank:%u, peer_rank:%u, is_client:%d",
          channel_info.channel_id.c_str(), channel_info.local_rank_id,
          channel_info.peer_rank_id, static_cast<int32_t>(is_client));
@@ -242,7 +271,7 @@ Status ChannelMsgHandler::ConnectInfoProcess(const ChannelConnectInfo &peer_chan
   constexpr uint32_t kTimeInSec = 1000;
   auto left_time = timeout % kTimeInSec == 0 ? 0 : 1;
   channel_info.timeout_sec = timeout / kTimeInSec + left_time;
-  ADXL_CHK_STATUS_RET(CreateChannel(channel_info, is_client), "Failed to create channel");
+  ADXL_CHK_STATUS_RET(CreateChannel(channel_info, is_client, peer_channel_info.addrs), "Failed to create channel");
   return SUCCESS;
 }
 
@@ -250,6 +279,10 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
   ChannelConnectInfo channel_connect_info = {};
   channel_connect_info.channel_id = listen_info_;
   channel_connect_info.comm_res = local_comm_res_;
+  {
+    std::lock_guard<std::mutex> lock(addr_info_mutex_);
+    channel_connect_info.addrs = addr_infos_;
+  }
   ADXL_CHK_STATUS_RET(SendMsg(fd, ChannelMsgType::kConnect, channel_connect_info),
                       "Failed to send connect msg");
 
@@ -275,8 +308,11 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
     ADXL_CHK_BOOL_RET_STATUS(channel != nullptr, FAILED,
                              "Faield to get channel, local engine:%s, remote engine:%s.",
                              listen_info_.c_str(), peer_connect_info.channel_id.c_str());
-    ADXL_CHK_STATUS_RET(channel->StartHeartbeat(fd),
+    ADXL_CHK_STATUS_RET(channel->SetSocketNonBlocking(fd),
                         "Failed to start heartbeat, local engine:%s, remote engine:%s.",
+                        listen_info_.c_str(), peer_connect_info.channel_id.c_str());
+    ADXL_CHK_STATUS_RET(channel_manager_->AddSocketToEpoll(fd, channel),
+                        "Failed to add fd to epoll, local engine:%s, remote engine:%s.",
                         listen_info_.c_str(), peer_connect_info.channel_id.c_str());
     keep_fd = true;
   }
@@ -338,8 +374,6 @@ Status ChannelMsgHandler::Connect(const std::string &remote_engine, int32_t time
   int32_t remote_port = -1;
   ADXL_CHK_STATUS_RET(ParseListenInfo(remote_engine, remote_ip, remote_port), "Failed to parse listen info");
   int32_t conn_fd = 0;
-  GEEVENT("Start to connect, local engine:%s, remote engine:%s, timeout:%d ms.",
-          listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
   ADXL_CHK_LLM_RET(llm::MsgHandlerPlugin::Connect(remote_ip, static_cast<uint32_t>(remote_port),
                                                   conn_fd, timeout_in_millis, FAILED),
                    "Failed to connect, local engine:%s, remote engine:%s, timeout:%d ms.",
@@ -373,8 +407,11 @@ Status ChannelMsgHandler::Connect(const std::string &remote_engine, int32_t time
   ADXL_CHK_BOOL_RET_STATUS(channel != nullptr, FAILED,
                            "Faield to get channel, local engine:%s, remote engine:%s, timeout:%d ms.",
                            listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
-  ADXL_CHK_STATUS_RET(channel->StartHeartbeat(conn_fd), "Failed to start heartbeat, remote_engine:%s.",
+  ADXL_CHK_STATUS_RET(channel->SetSocketNonBlocking(conn_fd), "Failed to start heartbeat, remote_engine:%s.",
                       remote_engine.c_str());
+  ADXL_CHK_STATUS_RET(channel_manager_->AddSocketToEpoll(conn_fd, channel),
+                      "Failed to add fd to epoll, local engine:%s, remote engine:%s.",
+                      listen_info_.c_str(), peer_connect_info.channel_id.c_str());
   GE_DISMISS_GUARD(close_fd);
   GEEVENT("Connect success, local engine:%s, remote engine:%s, timeout:%d ms.",
           listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);

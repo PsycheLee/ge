@@ -14,7 +14,6 @@
 #include "acl/acl.h"
 #include "llm_datadist/llm_error_codes.h"
 #include "hccl_mem_comm.h"
-#include "common/common.h"
 
 namespace llm {
 using HcclExchangeMemDescFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclMemDescs *local, int timeout,

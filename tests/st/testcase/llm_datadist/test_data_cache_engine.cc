@@ -22,7 +22,7 @@
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/llm_datadist/src/data_cache_engine_test_helper.h"
-#include "cache_mgr/llm_mem_pool.h"
+#include "common/llm_mem_pool.h"
 #include "acl/acl.h"
 
 #define private public

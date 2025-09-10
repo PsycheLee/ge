@@ -17,7 +17,7 @@
 #include "common/llm_inner_types.h"
 #include "link_mgr/comm_entity_manager.h"
 #include "cache_manager.h"
-#include "llm_mem_pool.h"
+#include "common/llm_mem_pool.h"
 
 namespace llm {
 using TimePoint = std::chrono::time_point<std::chrono::steady_clock>;

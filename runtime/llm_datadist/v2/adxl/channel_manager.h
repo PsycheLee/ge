@@ -14,35 +14,56 @@
 #include <mutex>
 #include <thread>
 #include <condition_variable>
+#include <queue>
+#include <atomic>
 #include "channel.h"
+#include "common/llm_mem_pool.h"
+#include "buffer_transfer_service.h"
 
 namespace adxl {
 class ChannelManager {
  public:
   ChannelManager() = default;
   ~ChannelManager() = default;
-  Status Initialize();
+  Status Initialize(BufferTransferService *buffer_transfer_service);
   Status Finalize();
   Status CreateChannel(const ChannelInfo &channel_info, ChannelPtr &channel_ptr);
   ChannelPtr GetChannel(ChannelType channel_type, const std::string &channel_id);
   Status DestroyChannel(ChannelType channel_type, const std::string &channel_id);
   static void SetHeartbeatWaitTime(int32_t time_in_millis);
 
+  Status AddSocketToEpoll(int32_t fd, ChannelPtr channel);
+
  private:
   std::vector<ChannelPtr> GetAllClientChannel();
   std::vector<ChannelPtr> GetAllServerChannel();
+
   void SendHeartbeats();
-  void CheckAlive();
+  void CheckHeartbeatTimeouts();
+
+  Status HandleEpoolEvents();
+  Status HandleSocketEvent(int32_t fd);
+  Status HandleReadEvent(const ChannelPtr &channel);
+  Status ProcessReceivedData(const ChannelPtr &channel);
+  Status HandleControlMessage(const ChannelPtr &channel);
+  Status RemoveFd(int32_t fd);
+
+  std::atomic<bool> stop_signal_{false};
 
   std::thread heartbeat_sender_;
-  std::thread heartbeat_receiver_;
-  std::atomic<bool> stop_signal_{false};
   std::mutex cv_mutex_;
   std::condition_variable cv_;
 
   std::mutex mutex_;
   std::map<std::pair<ChannelType, std::string>, ChannelPtr> channels_;
+
+  int epoll_fd_ = -1;
   static int64_t wait_time_in_millis_;
+  BufferTransferService *buffer_transfer_service_ = nullptr;
+  std::mutex fd_mutex_;
+  std::map<int32_t, ChannelPtr> fd_to_channel_map_;
+
+  std::thread msg_receiver_;
 };
 }  // namespace adxl
 

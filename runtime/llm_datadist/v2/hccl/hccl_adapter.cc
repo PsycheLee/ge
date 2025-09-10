@@ -10,6 +10,7 @@
 #include "hccl/hccl_adapter.h"
 #include <map>
 #include "mmpa/mmpa_api.h"
+#include "common/common.h"
 #include "statistic_manager.h"
 
 namespace llm {

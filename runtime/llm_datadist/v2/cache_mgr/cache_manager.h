@@ -18,7 +18,7 @@
 // for rtMemcpyEx
 #include "runtime/rt.h"
 #include "common/common.h"
-#include "llm_mem_pool.h"
+#include "common/llm_mem_pool.h"
 #include "utils/cache_access_table.h"
 
 namespace llm {

@@ -11,12 +11,16 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_CHANNEL_H_
 
 #include <mutex>
+#include <utility>
+#include "nlohmann/json.hpp"
 #include "runtime/rt.h"
 #include "adxl/adxl_types.h"
 #include "adxl_checker.h"
 #include "hccl/hccl_adapter.h"
+#include "control_msg_handler.h"
 
 namespace adxl {
+
 enum class ChannelType {
   kClient = 0,
   kServer = 1,
@@ -46,34 +50,49 @@ class BufferedTransfer {
   std::function<Status(HcclOneSideOpDesc *descs, uint32_t desc_num)> trans_func_;
 };
 
+enum RecvState {
+  WAITING_FOR_HEADER,  // 等待接收协议头
+  WAITING_FOR_BODY     // 已收到头，等待接收完整数据体
+};
+
 class Channel {
  public:
-  explicit Channel(const ChannelInfo &info)
-      : channel_info_(info),
+  explicit Channel(ChannelInfo info)
+      : channel_info_(std::move(info)),
         stream_(nullptr),
         with_heartbeat_(false),
-        heartbeat_fd_(-1) {};
+        fd_(-1) {};
   Status Initialize();
   Status Finalize();
   std::string GetChannelId() const;
   Status TransferSync(TransferOp operation,
                       const std::vector<TransferOpDesc> &op_descs,
                       int32_t timeout_in_millis);
+  Status TransferAsync(TransferOp operation, const std::vector<TransferOpDesc> &op_descs,
+                       aclrtStream stream);
 
-  Status StartHeartbeat(int32_t fd);
+  Status SetSocketNonBlocking(int32_t fd);
   void StopHeartbeat();
-  void SendHeartbeat();
-  bool CheckAlive();
+  Status SendControlMsg(const std::function<Status(int32_t fd)> &func);
   static void SetHeartbeatTimeout(int64_t timeout_in_millis);
+  int32_t GetFd() const { return fd_; }
+  void UpdateHeartbeatTime();
+  bool IsHeartbeatTimeout() const;
 
  private:
   ChannelInfo channel_info_;
   aclrtStream stream_;
   std::mutex mutex_;
   bool with_heartbeat_;
-  int32_t heartbeat_fd_;
   std::chrono::steady_clock::time_point last_heartbeat_time_;
   static int64_t timeout_in_millis_;
+
+  int32_t fd_;
+  RecvState recv_state_ = WAITING_FOR_HEADER;
+  std::vector<char> recv_buffer_;
+  size_t expected_body_size_ = 0;
+  size_t bytes_received_ = 0;
+  friend class ChannelManager;
 };
 using ChannelPtr = std::shared_ptr<Channel>;
 }  // namespace adxl

@@ -8,16 +8,33 @@
  * ===================================================================================================================*/
 
 #include "channel_manager.h"
+#include <sys/epoll.h>
+#include <netinet/tcp.h>
+#include <cstring>
+#include <utility>
+#include "nlohmann/json.hpp"
 #include "common/mem_utils.h"
+#include "common/ge_common/scope_guard.h"
 
 namespace adxl {
 namespace {
 constexpr int64_t kWaitTimeInMillis = 10000;
+constexpr int64_t kSendMsgTimeout = 1000000;
+constexpr int32_t kMaxEvents = 1024;
+const size_t kRecvChunkSize = 4096;
+constexpr int64_t kEpollWaitTimeInMillis = 1000;
 }
 
 int64_t ChannelManager::wait_time_in_millis_ = kWaitTimeInMillis;
 
-Status ChannelManager::Initialize() {
+Status ChannelManager::Initialize(BufferTransferService *buffer_transfer_service) {
+  buffer_transfer_service_ = buffer_transfer_service;
+  epoll_fd_ = epoll_create1(0);
+  if (epoll_fd_ == -1) {
+    GELOGE(FAILED, "Failed to create epoll fd.");
+    return FAILED;
+  }
+  // send heartbeat periodically
   heartbeat_sender_ = std::thread([this]() {
     std::unique_lock<std::mutex> lock(cv_mutex_);
     while (!stop_signal_.load()) {
@@ -25,28 +42,170 @@ Status ChannelManager::Initialize() {
       cv_.wait_for(lock, std::chrono::milliseconds(wait_time_in_millis_), [this] { return stop_signal_.load(); });
     }
   });
-
-  heartbeat_receiver_ = std::thread([this]() {
-    std::unique_lock<std::mutex> lock(cv_mutex_);
+  // receive msg thread
+  msg_receiver_ = std::thread([this]() {
     while (!stop_signal_.load()) {
-      CheckAlive();
-      cv_.wait_for(lock, std::chrono::milliseconds(wait_time_in_millis_), [this] { return stop_signal_.load(); });
+      HandleEpoolEvents();
+      CheckHeartbeatTimeouts();
     }
   });
   return SUCCESS;
 }
 
+Status ChannelManager::AddSocketToEpoll(int32_t fd, ChannelPtr channel) {
+  epoll_event event{};
+  event.events = EPOLLIN;
+  event.data.fd = fd;
+  if (epoll_ctl(epoll_fd_, EPOLL_CTL_ADD, fd, &event) == -1) {
+    GELOGE(FAILED, "Failed to add fd %d to epoll: %s", fd, strerror(errno));
+    return FAILED;
+  }
+
+  std::lock_guard<std::mutex> lock(fd_mutex_);
+  fd_to_channel_map_[fd] = std::move(channel);
+  GELOGI("Successfully added fd %d to epoll", fd);
+  return SUCCESS;
+}
+
+Status ChannelManager::HandleEpoolEvents() {
+  struct epoll_event events[kMaxEvents];
+  int nfds = epoll_wait(epoll_fd_, events, kMaxEvents, kEpollWaitTimeInMillis);
+  if (nfds == -1) {
+    GELOGE(FAILED, "epoll_wait error: %s", strerror(errno));
+    return FAILED;
+  }
+  if (nfds == 0) {
+    return SUCCESS;
+  }
+  for (int i = 0; i < nfds; ++i) {
+    ADXL_CHK_STATUS_RET(HandleSocketEvent(events[i].data.fd), "Failed to handle socket event.");
+  }
+  return SUCCESS;
+}
+
+Status ChannelManager::HandleSocketEvent(int32_t fd) {
+  ChannelPtr channel;
+  {
+    std::lock_guard<std::mutex> lock(fd_mutex_);
+    auto it = fd_to_channel_map_.find(fd);
+    if (it == fd_to_channel_map_.end()) {
+      GELOGW("Channel not found for fd: %d", fd);
+      return SUCCESS;
+    }
+    channel = it->second;
+  }
+  return HandleReadEvent(channel);
+}
+
+Status ChannelManager::HandleReadEvent(const ChannelPtr &channel) {
+  int fd = channel->GetFd();
+  if (channel->recv_buffer_.size() < channel->bytes_received_ + kRecvChunkSize) {
+    channel->recv_buffer_.resize(channel->bytes_received_ + kRecvChunkSize);
+  }
+  ssize_t n = recv(fd, channel->recv_buffer_.data() + channel->bytes_received_,
+                   channel->recv_buffer_.size() - channel->bytes_received_, 0);
+  if (n == 0) {
+    GELOGE(FAILED, "Connection closed by peer, fd: %d, channel:%s.", fd, channel->GetChannelId().c_str());
+    return RemoveFd(fd);
+  }
+  if (n < 0) {
+    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
+      return SUCCESS;
+    }
+    GELOGE(FAILED, "recv error on channel:%s, errno:%s", channel->GetChannelId().c_str(), strerror(errno));
+    return RemoveFd(fd);
+  }
+  channel->bytes_received_ += n;
+  return ProcessReceivedData(channel);
+}
+
+Status ChannelManager::ProcessReceivedData(const ChannelPtr &channel) {
+  while (true) {
+    if (channel->recv_state_ == RecvState::WAITING_FOR_HEADER) {
+      if (channel->bytes_received_ < sizeof(ProtocolHeader)) {
+        break;
+      }
+      auto *header = reinterpret_cast<ProtocolHeader *>(channel->recv_buffer_.data());
+      if (header->magic != kMagicNumber) {
+        GELOGE(FAILED, "Invalid magic number received on channel:%s.", channel->GetChannelId().c_str());
+        return RemoveFd(channel->GetFd());
+      }
+      channel->expected_body_size_ = header->body_size;
+      channel->recv_state_ = RecvState::WAITING_FOR_BODY;
+
+      if (channel->bytes_received_ > sizeof(ProtocolHeader)) {
+        size_t remaining = channel->bytes_received_ - sizeof(ProtocolHeader);
+        memmove_s(channel->recv_buffer_.data(), remaining, channel->recv_buffer_.data() + sizeof(ProtocolHeader),
+                  remaining);
+        channel->bytes_received_ = remaining;
+      } else {
+        channel->bytes_received_ = 0;
+      }
+    }
+    if (channel->recv_state_ == RecvState::WAITING_FOR_BODY) {
+      if (channel->bytes_received_ < channel->expected_body_size_) {
+        break;
+      }
+      ADXL_CHK_STATUS_RET(HandleControlMessage(channel),
+                          "Failed to handle control message");
+
+      if (channel->bytes_received_ > channel->expected_body_size_) {
+        size_t remaining = channel->bytes_received_ - channel->expected_body_size_;
+        memmove_s(channel->recv_buffer_.data(), remaining, channel->recv_buffer_.data() + channel->expected_body_size_,
+                  remaining);
+        channel->bytes_received_ = remaining;
+        channel->recv_state_ = RecvState::WAITING_FOR_HEADER;
+      } else {
+        channel->bytes_received_ = 0;
+        channel->recv_state_ = RecvState::WAITING_FOR_HEADER;
+        break;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status ChannelManager::HandleControlMessage(const ChannelPtr &channel) {
+  ADXL_CHK_BOOL_RET_STATUS(channel->expected_body_size_ > sizeof(ControlMsgType), FAILED,
+                           "Received msg invalid, channel:%s.", channel->GetChannelId().c_str());
+  auto data = channel->recv_buffer_.data();
+  auto *msg_type = reinterpret_cast<ControlMsgType *>(data);
+  std::string msg_str(data + sizeof(ControlMsgType), channel->expected_body_size_ - sizeof(ControlMsgType));
+  if (*msg_type == ControlMsgType::kHeartBeat) {
+    channel->UpdateHeartbeatTime();
+    GELOGI("Heartbeat received from channel %s", channel->GetChannelId().c_str());
+  } else if (*msg_type == ControlMsgType::kBufferReq) {
+    BufferReq buffer_req{};
+    ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), buffer_req), "Failed to deserialize msg");
+    GELOGI("Recv BufferReq for channel:%s", channel->GetChannelId().c_str());
+    buffer_transfer_service_->PushBufferReq(channel, buffer_req);
+  } else if (*msg_type == ControlMsgType::kBufferResp) {
+    BufferResp buffer_resp{};
+    ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), buffer_resp), "Failed to deserialize msg");
+    GELOGI("Recv BufferResp for channel:%s", channel->GetChannelId().c_str());
+    buffer_transfer_service_->PushBufferResp(buffer_resp);
+  } else if (*msg_type == ControlMsgType::kReverseTransferReq) {
+    ReverseTransferReq transfer_req{};
+    ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), transfer_req), "Failed to deserialize msg");
+    GELOGI("Recv ReverseTransferReq for channel:%s", channel->GetChannelId().c_str());
+    buffer_transfer_service_->PushReverseTransferReq(channel, transfer_req);
+  } else {
+    GELOGW("Unsupported msg type: %d", *msg_type);
+  }
+  return SUCCESS;
+}
+
 Status ChannelManager::Finalize() {
-  std::lock_guard<std::mutex> lock(mutex_);
   stop_signal_.store(true);
   cv_.notify_all();
   if (heartbeat_sender_.joinable()) {
     heartbeat_sender_.join();
   }
-  if (heartbeat_receiver_.joinable()) {
-    heartbeat_receiver_.join();
+  if (msg_receiver_.joinable()) {
+    msg_receiver_.join();
   }
 
+  std::lock_guard<std::mutex> lock(mutex_);
   for (const auto &it : channels_) {
     (void) it.second->Finalize();
   }
@@ -82,17 +241,12 @@ std::vector<ChannelPtr> ChannelManager::GetAllServerChannel() {
 
 void ChannelManager::SendHeartbeats() {
   auto channels = GetAllClientChannel();
-  for (auto channel : channels) {
-    (void) channel->SendHeartbeat();
-  }
-}
-
-void ChannelManager::CheckAlive() {
-  auto channels = GetAllServerChannel();
-  for (auto channel : channels) {
-    if (!channel->CheckAlive()) {
-      (void) DestroyChannel(ChannelType::kServer, channel->GetChannelId());
-    }
+  for (const auto &channel : channels) {
+    HeartbeatMsg msg{};
+    msg.msg = 'H';
+    GELOGI("Start to send heartbeat msg to:%s.", channel->GetChannelId().c_str());
+    (void)channel->SendControlMsg(
+        [&msg](int32_t fd) { return ControlMsgHandler::SendMsg(fd, ControlMsgType::kHeartBeat, msg, kSendMsgTimeout);});
   }
 }
 
@@ -122,6 +276,19 @@ Status ChannelManager::CreateChannel(const ChannelInfo &channel_info, ChannelPtr
   return SUCCESS;
 }
 
+void ChannelManager::CheckHeartbeatTimeouts() {
+  std::vector<ChannelPtr> timeout_channels;
+  auto channels = GetAllServerChannel();
+  for (const auto &it : channels) {
+    if (it->IsHeartbeatTimeout()) {
+      timeout_channels.push_back(it);
+    }
+  }
+  for (const auto &timeout_channel : timeout_channels) {
+    (void) DestroyChannel(ChannelType::kServer, timeout_channel->GetChannelId());
+  }
+}
+
 ChannelPtr ChannelManager::GetChannel(ChannelType channel_type, const std::string &channel_id) {
   std::lock_guard<std::mutex> lock(mutex_);
   const auto &it = channels_.find(std::make_pair(channel_type, channel_id));
@@ -132,16 +299,41 @@ ChannelPtr ChannelManager::GetChannel(ChannelType channel_type, const std::strin
 }
 
 Status ChannelManager::DestroyChannel(ChannelType channel_type, const std::string &channel_id) {
-  std::lock_guard<std::mutex> lock(mutex_);
   auto ret = SUCCESS;
-  const auto &it = channels_.find(std::make_pair(channel_type, channel_id));
-  if (it != channels_.cend()) {
-    auto channel_ret = it->second->Finalize();
-    ret = channel_ret != SUCCESS ? channel_ret : ret;
-    channels_.erase(it);
-    GELOGI("Destroy channel end, channel_type = %d, channel_id = %s",
-           static_cast<int32_t>(channel_type), channel_id.c_str());
+  int32_t fd = -1;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto &it = channels_.find(std::make_pair(channel_type, channel_id));
+    if (it != channels_.cend()) {
+      auto channel = it->second;
+      fd = channel->GetFd();
+      auto channel_ret = channel->Finalize();
+      ret = channel_ret != SUCCESS ? channel_ret : ret;
+      channels_.erase(it);
+      GELOGI("Destroy channel end, channel_type = %d, channel_id = %s",
+             static_cast<int32_t>(channel_type), channel_id.c_str());
+    }
+  }
+  if (fd != -1) {
+    return RemoveFd(fd);
   }
   return ret;
 }
+
+Status ChannelManager::RemoveFd(int32_t fd) {
+  auto ret = SUCCESS;
+  if (fd != -1) {
+    std::lock_guard<std::mutex> fd_lock(fd_mutex_);
+    auto fd_it = fd_to_channel_map_.find(fd);
+    if (fd_it != fd_to_channel_map_.end()) {
+      fd_to_channel_map_.erase(fd_it);
+      auto epoll_ret = epoll_ctl(epoll_fd_, EPOLL_CTL_DEL, fd, nullptr);
+      if (epoll_ret == -1) {
+        GELOGW("Failed to remove fd %d from epoll: %s", fd, strerror(errno));
+      }
+    }
+  }
+  return ret;
+}
+
 }  // namespace adxl

@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <netinet/tcp.h>
 #include "msg_handler_plugin.h"
 #include "common/llm_utils.h"
 #include "common/checker.h"
@@ -75,6 +76,11 @@ ge::Status MsgHandlerPlugin::DoConnect(struct ::addrinfo *addr, int32_t &conn_fd
   socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_RCVTIMEO,  &socket_timeout, sizeof(socket_timeout));
   GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
                                  "Try to setsockopt(SO_RCVTIMEO), socket_ret:%d, error msg:%s, errno:%d",
+                                 socket_ret, strerror(errno), errno);
+  int32_t flag = 1;
+  socket_ret = setsockopt(conn_fd, IPPROTO_TCP, TCP_NODELAY,  &flag, sizeof(flag));
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+                                 "Try to setsockopt(TCP_NODELAY), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_SNDTIMEO,  &socket_timeout, sizeof(socket_timeout));
   GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
@@ -157,6 +163,11 @@ ge::Status MsgHandlerPlugin::DoConnectedProcess(int32_t conn_fd) {
   GE_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
                          "Failed to setsockopt(SO_RCVTIMEO), socket_ret:%d, error msg:%s, errno:%d",
                          socket_ret, strerror(errno), errno);
+  int32_t flag = 1;
+  socket_ret = setsockopt(conn_fd, IPPROTO_TCP, TCP_NODELAY,  &flag, sizeof(flag));
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::FAILED,
+                                 "Try to setsockopt(TCP_NODELAY), socket_ret:%d, error msg:%s, errno:%d",
+                                 socket_ret, strerror(errno), errno);
   bool keep_fd = false;
   connected_process_(conn_fd, keep_fd);
   if (keep_fd) {
@@ -274,6 +285,22 @@ ge::Status MsgHandlerPlugin::RecvMsg(int32_t fd, int32_t &msg_type, std::vector<
                          length, sizeof(int32_t), kMaxLength);
   int32_t type = 0;
   n = Read(fd, &type, sizeof(type));
+  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(type)),
+                         ge::FAILED, "Failed to recv msg type len:%zd, expect len:%zu", n, sizeof(type));
+  msg_type = type;
+  size_t msg_len = static_cast<size_t>(length) - sizeof(int32_t);
+  msg.resize(msg_len + 1U);
+  n = Read(fd, msg.data(), msg_len);
+  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(msg_len),
+                         ge::FAILED, "Failed to check recv msg type:%d, recv msg len:%zd, expect len:%zu",
+                         type, n, msg_len);
+  msg[msg_len] = '\0';
+  return ge::SUCCESS;
+}
+
+ge::Status MsgHandlerPlugin::RecvMsg(int32_t fd, int32_t &msg_type, std::vector<char> &msg, uint64_t length) {
+  int32_t type = 0;
+  auto n = Read(fd, &type, sizeof(type));
   GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(type)),
                          ge::FAILED, "Failed to recv msg type len:%zd, expect len:%zu", n, sizeof(type));
   msg_type = type;
