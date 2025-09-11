@@ -153,6 +153,8 @@ TEST_F(LLMCommLinkManagerUTest, LINK_REGISTER_FAILED_AND_NOUNLINK) {
   LLMDataDistV2 llm_datadist(1U);
   std::map<ge::AscendString, ge::AscendString> options{};
   options["llm.Role"] = "Decoder";
+  options["llm.LinkTotalTime"] = "30";
+  options["llm.LinkRetryCount"] = "2";
   EXPECT_EQ(llm_datadist.LLMDataDistInitialize(options), ge::SUCCESS);
 
   CacheDesc cache_desc{};

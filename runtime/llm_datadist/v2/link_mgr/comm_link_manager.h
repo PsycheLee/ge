@@ -29,6 +29,8 @@ struct PrepareMemArg {
   HcclComm comm;
   std::map<uint64_t, uint32_t> cluster2rank;
   vector<void *> mem_handles;
+  int32_t link_total_time = 0;
+  int32_t link_retry_count = 1;
 };
 struct CommStatus {
   EntityCommInfoPtr comm_ptr;
@@ -78,6 +80,7 @@ class CommLinkManager {
   void CheckUnlink(PrepareMemArg &req, bool &check_unlink_flag);
   ge::Status PrepareMem(PrepareMemArg &req);
   ge::Status ExchangeMem(const EntityPtr &entity, uint32_t local_rank, uint32_t remote_rank);
+  static void SetMemAttribute(const ExchangeMemInfo &remote_mem_info, std::vector<HcclMem> &remote_mems, HcclMem &mem);
   ge::Status DestroyRes(EntityCommInfoPtr comm_ptr, std::vector<EntityPtr> &comm_entities) const;
   ge::Status PrepareComm(const PrepareMemArg &req, EntityCommInfoPtr &comm_info_ptr);
   uint64_t GenerateCommId();
@@ -86,6 +89,8 @@ class CommLinkManager {
   LLMThreadPool thread_pool_{kLinkThreadNamePrefix, kLinkThreadNum};
   std::atomic_uint64_t comm_id_gen_{1UL};
   uint64_t cluster_id_;
+  int32_t link_total_time_ = 0;
+  int32_t link_retry_count_ = 1;
   CommEntityManager *comm_entity_manager_{};
   CommMemManager *comm_mem_manager_{};
   CacheManager *cache_manager_{};
