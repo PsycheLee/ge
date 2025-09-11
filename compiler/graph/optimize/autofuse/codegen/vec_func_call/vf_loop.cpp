@@ -16,8 +16,43 @@
 
 using namespace ge::ops;
 using namespace ge::ascir_op;
-
 namespace codegen {
+
+namespace {
+std::string GetUbAddrOffset(const TPipe &tpipe, const MicroApiTensor *&reg_tensor, const Tensor *&ub_tensor) {
+  std::stringstream offset_expr;
+  offset_expr << "0";
+  for (size_t i = 0; i < reg_tensor->vectorized_strides_.size(); i++) {
+    auto current_stride = reg_tensor->vectorized_strides_[i];
+    current_stride = current_stride.Simplify();
+    auto current_axis_id = reg_tensor->vectorized_axis_[i];
+    const auto &axis = tpipe.tiler.GetAxis(current_axis_id);
+    bool current_stride_is_one =
+        (ge::SymbolicUtils::StaticCheckEq(current_stride, ge::sym::kSymbolOne) == ge::TriBool::kTrue);
+    bool current_stride_is_zero =
+        (ge::SymbolicUtils::StaticCheckEq(current_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue);
+    if (current_stride_is_one) {
+      offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
+    } else if (!current_stride_is_zero) {
+      offset_expr << " + " << axis.Variable::name << " * " << ub_tensor->name << "_stride_" << i;
+    }
+  }
+  return offset_expr.str();
+}
+
+void GetUbStorePreg(const Tensor *&ub_tensor, std::string &preg_name) {
+  bool all_zero = true;
+  for (size_t i = 0; i < ub_tensor->vectorized_strides.size(); i++) {
+    bool stride_is_zero = (ge::SymbolicUtils::StaticCheckEq(ub_tensor->vectorized_strides[i], ge::sym::kSymbolZero) ==
+                           ge::TriBool::kTrue);
+    if (!stride_is_zero) {
+      all_zero = false;
+      return;
+    }
+  }
+  preg_name = "preg_vl1";
+}
+}  // namespace
 
 VFLoop::VFLoop(const ascir::AxisId axis) {
   axis_id_ = axis;
@@ -45,12 +80,7 @@ void VFLoop::AddCall(MicroApiCall *call) {
 Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir::NodeView &vf_node) {
   auto current_loop = this;
   std::vector<ascir::AxisId> current_axis;
-
   std::map<ascir::TensorId, MicroApiCall *> tensor_calls;
-  map<ascir::BufId, MicroApiTensor *> buf_last_use;
-  map<ascir::QueId, MicroApiTensor *> que_last_use;
-  map<ascir::QueId, map<ascir::ReuseId, MicroApiTensor *>> que_last_share;
-
   for (auto node : nodes) {
     // Loop enter or create
     GELOGI("node:%s, ComputeUnit:%u\r\n", node->GetNamePtr(), static_cast<uint32_t>(node->attr.api.unit));
@@ -112,7 +142,7 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
       }
     }
 
-    if (ge::ops::IsOps<ge::ascir_op::Output>(node)) {
+    if (IsOps<Output>(node)) {
       continue;
     }
 
@@ -196,96 +226,31 @@ Status VFLoop::GenerateLoop(const TPipe &tpipe, const TensorManager &tensor_mgr,
   current_axis.pop_back();
   return ge::SUCCESS;
 }
+
 Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr, int32_t depth,
                             std::vector<ascir::AxisId> &current_axis, std::stringstream &ss,
                             std::stringstream &loop_size_ss) const {
   for (const auto &body : this->bodys_) {
     if (body.type_ == LoopType::LOOP) {
-      GE_CHK_STATUS_RET(body.loop_->GenerateLoop(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss), "Generate loop for body failed");
+      GE_CHK_STATUS_RET(body.loop_->GenerateLoop(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss),
+                        "Generate loop for body failed");
     } else if (body.type_ == LoopType::CALL) {
       std::string preg_name = current_axis.empty() ? "preg_main" : "preg_" + std::to_string(depth);
+      std::string ub_offset = "";
       if (body.call_->GetMicroApiName() == "Load") {
-        std::stringstream offset_expr;
-        offset_expr << "0";
-        ascir::TensorId out_tensor_id = body.call_->GetOutputTensorIdByIndex(0);
-        const MicroApiTensor *out_tensor_ptr = tensor_mgr.GetTensor(out_tensor_id);
-        ascir::TensorId in_tensor_id = body.call_->GetInputTensorIdByIndex(0);
-        const Tensor *in_tensor_ptr = tpipe.GetTensor(in_tensor_id);
-
-        for (size_t i = 0; i < out_tensor_ptr->vectorized_strides_.size(); i++) {
-          auto current_stride = out_tensor_ptr->vectorized_strides_[i];
-          current_stride = current_stride.Simplify();
-          auto current_axis_id = out_tensor_ptr->vectorized_axis_[i];
-          const auto &axis = tpipe.tiler.GetAxis(current_axis_id);
-          bool current_stride_is_one = (ge::SymbolicUtils::StaticCheckEq(current_stride,
-                                        ge::sym::kSymbolOne) == ge::TriBool::kTrue);
-          bool current_stride_is_zero = (ge::SymbolicUtils::StaticCheckEq(current_stride,
-                                         ge::sym::kSymbolZero) == ge::TriBool::kTrue);
-          if (current_stride_is_one) {
-            offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
-          } else if (!current_stride_is_zero) {
-            offset_expr << " + " << axis.Variable::name << " * " << in_tensor_ptr->name << "_stride_" << i;
-          } else {
-            // do nothing
-          }
-        }
-
-        std::string offset = offset_expr.str();
-        std::string micro_api_call_str;
-        CallParam param = {preg_name, offset};
-        body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
-        ss << micro_api_call_str;
+        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
+        const Tensor *ub_tensor_ptr = tpipe.GetTensor(body.call_->GetInputTensorIdByIndex(0));
+        ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
       } else if (body.call_->GetMicroApiName() == "Store") {
-        std::stringstream offset_expr;
-        offset_expr << "0";
-        ascir::TensorId out_tensor_id = body.call_->GetOutputTensorIdByIndex(0);
-        const Tensor *out_tensor_ptr = tpipe.GetTensor(out_tensor_id);
-        ascir::TensorId in_tensor_id = body.call_->GetInputTensorIdByIndex(0);
-        const MicroApiTensor *in_tensor_ptr = tensor_mgr.GetTensor(in_tensor_id);
-
-        for (size_t i = 0; i < in_tensor_ptr->vectorized_strides_.size(); i++) {
-          auto current_stride = in_tensor_ptr->vectorized_strides_[i];
-          current_stride = current_stride.Simplify();
-          auto current_axis_id = in_tensor_ptr->vectorized_axis_[i];
-          const auto &axis = tpipe.tiler.GetAxis(current_axis_id);
-          bool current_stride_is_one = (ge::SymbolicUtils::StaticCheckEq(current_stride,
-                                        ge::sym::kSymbolOne) == ge::TriBool::kTrue);
-          bool current_stride_is_zero = (ge::SymbolicUtils::StaticCheckEq(current_stride,
-                                         ge::sym::kSymbolZero) == ge::TriBool::kTrue);
-          if (current_stride_is_one) {
-            offset_expr << " + " << axis.Variable::name << " * " << "ELEMENT_PER_VECTOR_LENGTH";
-          } else if (!current_stride_is_zero) {
-            offset_expr << " + " << axis.Variable::name << " * " << out_tensor_ptr->name << "_stride_" << i;
-          } else {
-            // do nothing
-          }
-        }
-
-        // 判断out_tensor_ptr->vectorized_strides如果全都是0，就把preg_name赋值为"preg_vl1"
-        bool all_zero = true;
-        for (size_t i = 0; i < out_tensor_ptr->vectorized_strides.size(); i++) {
-          bool stride_is_zero = (ge::SymbolicUtils::StaticCheckEq(out_tensor_ptr->vectorized_strides[i],
-                                 ge::sym::kSymbolZero) == ge::TriBool::kTrue);
-          if (!stride_is_zero) {
-            all_zero = false;
-            break;
-          }
-        }
-        if (all_zero) {
-          preg_name = "preg_vl1";
-        }
-
-        std::string offset = offset_expr.str();
-        std::string micro_api_call_str;
-        CallParam param = {preg_name, offset};
-        body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
-        ss << micro_api_call_str;
-      } else {
-        std::string micro_api_call_str;
-        CallParam param = {preg_name, ""};
-        body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
-        ss << micro_api_call_str;
+        const Tensor *ub_tensor_ptr = tpipe.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
+        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetInputTensorIdByIndex(0));
+        ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
+        GetUbStorePreg(ub_tensor_ptr, preg_name);
       }
+      std::string micro_api_call_str;
+      CallParam param = {preg_name, ub_offset};
+      body.call_->Generate(tensor_mgr, tpipe, param, micro_api_call_str);
+      ss << micro_api_call_str;
     }
   }
   return ge::SUCCESS;
