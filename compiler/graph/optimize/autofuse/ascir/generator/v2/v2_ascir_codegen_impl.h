@@ -157,8 +157,9 @@ class BroadcastAscIrCodegenImplV2 : public AscIrCodegen {
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
     AscNodeInputs node_inputs = node.inputs;
-    auto repeats = node_inputs[0].attr.repeats;
-    return std::all_of(repeats.begin(), repeats.end(), [](const Expression &i) { return i == ge::sym::kSymbolOne; });
+    auto vectorized_strides = node_inputs[0].attr.vectorized_strides;
+    return std::all_of(vectorized_strides.begin(), vectorized_strides.end(), [](const Expression &i)
+                       { return ge::SymbolicUtils::StaticCheckEq(i, ge::sym::kSymbolZero) == ge::TriBool::kTrue; });
   }
 };
 
