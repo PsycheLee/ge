@@ -120,6 +120,15 @@ inline Status ApplySwapTensorInfo(std::vector<int64_t> &axis, std::vector<ge::Ex
   return SUCCESS;
 }
 
+inline Status ApplySwapTensorInfoInOrder(std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats,
+                                         std::vector<ge::Expression> &strides, bool need_update_repeats,
+                                         const std::vector<std::pair<int64_t, int64_t>> &swaps) {
+  for (auto it = swaps.begin(); it != swaps.end(); ++it) {
+    GE_ASSERT_SUCCESS(ApplySwapTensorInfo(axis, repeats, strides, need_update_repeats, *it));
+  }
+  return SUCCESS;
+}
+
 inline Status UpdateOneNodeTensorInfo(const NodePtr &node, std::vector<std::pair<int64_t, int64_t>> &transpose_info,
                                       std::unordered_set<NodePtr> &updated_tensor_info_nodes) {
   const auto &op_desc = node->GetOpDesc();
@@ -293,6 +302,31 @@ inline Status FindSomePreNode(const NodePtr &cur_node, NodePtr &first_pre_mul_in
   return SUCCESS;
 }
 
+// 1、从当前节点向上找到第一个transpose支持的dtype的节点后面插入transpose
+inline Status FindDtypeSupportedNodeForward(const NodePtr &cur_node, NodePtr &dtype_supported_node,
+                                            std::vector<NodePtr> &nodes_need_update_tensor) {
+  NodePtr pre_node = cur_node;
+  while (!IsTerminalNode(pre_node)) {
+    AscTensorAttr *output_attr;
+    GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(pre_node, output_attr));
+    if (asc_adapt::CheckTransposeDtype(output_attr->dtype)) {
+      dtype_supported_node = pre_node;
+      return SUCCESS;
+    }
+    if (!IsSingleInAndOutNode(pre_node)) {
+      GELOGI("node %s %s has multiple peer out/in nodes, can't find dtype supported place to insert transpose.",
+             pre_node->GetName().c_str(), pre_node->GetType().c_str());
+      return SUCCESS;
+    } else {
+      std::vector<NodePtr> peer_out_nodes;
+      GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(pre_node, peer_out_nodes));
+      nodes_need_update_tensor.push_back(pre_node);
+      pre_node = peer_out_nodes[0];
+    }
+  }
+  return SUCCESS;
+}
+
 inline Status InsertTransposePro(AscGraph &asc_graph, const NodePtr &node_need_transpose,
                                  std::vector<std::pair<int64_t, int64_t>> &transpose_info,
                                  std::unordered_set<NodePtr> &updated_tensor_info_nodes,
@@ -391,6 +425,52 @@ inline Status TransposeBackwardPro(
   return SUCCESS;
 }
 
+inline Status TransposePlaceUpdateForDtype(AscGraph &asc_graph) {
+  std::vector<std::pair<int64_t, int64_t>> transpose_info;
+  std::vector<NodePtr> nodes_need_update_tensor;
+  NodePtr dtype_supported_node = nullptr;
+  for (const auto &node : asc_graph.GetAllNodes()) {
+    if (node->GetType() != kTransposeType) {
+      continue;
+    }
+    // 当前transpose的dtype是支持的直接返回
+    AscTensorAttr *output_attr;
+    GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(node, output_attr));
+    if (asc_adapt::CheckTransposeDtype(output_attr->dtype)) {
+      GELOGI("node %s %s is with supported dtype in graph.", node->GetName().c_str(), node->GetType().c_str(),
+             asc_graph.GetName().c_str());
+      return SUCCESS;
+    }
+    // 往前找transpose的dtype是支持的节点后面插
+    GE_ASSERT_SUCCESS(FindDtypeSupportedNodeForward(node, dtype_supported_node, nodes_need_update_tensor));
+    if (dtype_supported_node != nullptr) {
+      AscTensorAttr *dtype_supported_output_attr;
+      int64_t swap_count = 0;
+      GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(dtype_supported_node, dtype_supported_output_attr));
+      AscTensorAttr *output_attr;
+      GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(node, output_attr));
+      GE_ASSERT_SUCCESS(
+          BackendUtils::MinSwapCount(dtype_supported_output_attr->axis, output_attr->axis, swap_count, transpose_info));
+      GE_ASSERT_SUCCESS(asc_adapt::DelNode(asc_graph, node));
+      break;
+    }
+    nodes_need_update_tensor.clear();
+  }
+  if (dtype_supported_node == nullptr) {
+    GELOGI("graph %s can not find a place to insert transpose with supported dtype.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
+  // 找到后插入transpose，并更新原transpose和找到的位置之间的节点tensor信息
+  GE_ASSERT_SUCCESS(InsertTransposeToNode(asc_graph, dtype_supported_node, transpose_info));
+  for (auto &node_need_update_tensor : nodes_need_update_tensor) {
+    AscTensorAttr *output_attr;
+    GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(node_need_update_tensor, output_attr));
+    GE_ASSERT_SUCCESS(ApplySwapTensorInfoInOrder(output_attr->axis, output_attr->repeats, output_attr->strides, true,
+                                                 transpose_info));
+  }
+  return SUCCESS;
+}
+
 inline Status TransposeBackward(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   bool has_only_one_transpose = false;
   std::unordered_map<NodePtr, std::vector<std::pair<int64_t, int64_t>>> fallback_node_to_transpose_info;
@@ -399,11 +479,15 @@ inline Status TransposeBackward(AscGraph &asc_graph, [[maybe_unused]] const Node
   if (fallback_node_to_transpose_info.empty()) {
     GELOGI("graph %s fuse type has no transpose, don't transpose backward.", asc_graph.GetName().c_str());
     return SUCCESS;
-  }else if (has_only_one_transpose) {  // 只有一个transpose，不需要后移
+  } else if (has_only_one_transpose) {  // 只有一个transpose，不需要后移
     GELOGI("graph %s has only one transpose, don't transpose backward.", asc_graph.GetName().c_str());
     GE_ASSERT_SUCCESS(InsertTranspose(asc_graph, fallback_node_to_transpose_info));
+    // transpose有些dtype不支持，如果当前的transpose不支持例如uint64_t，则往前或者往后找dtype不是uint64_t的位置
+    GE_ASSERT_SUCCESS(TransposePlaceUpdateForDtype(asc_graph));
   } else {
     GE_ASSERT_SUCCESS(TransposeBackwardPro(asc_graph, fallback_node_to_transpose_info));
+    // transpose有些dtype不支持，如果当前的transpose不支持例如uint64_t，则往前或者往后找dtype不是uint64_t的位置
+    GE_ASSERT_SUCCESS(TransposePlaceUpdateForDtype(asc_graph));
   }
 
   // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序

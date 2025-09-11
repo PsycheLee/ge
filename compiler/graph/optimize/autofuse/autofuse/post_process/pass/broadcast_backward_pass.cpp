@@ -31,28 +31,6 @@ Status GetSingleNextNode(NodePtr &node, NodePtr &peer_in_node) {
   return SUCCESS;
 }
 
-bool IsSingleInNode(const NodePtr &node) {
-  // 判断单输入
-  return node->GetAllInDataAnchorsSize() == 1U;
-}
-
-bool IsSingleOutNode(const NodePtr &node) {
-  // 判断单输出
-  auto out_data_anchor_size = node->GetAllOutDataAnchorsSize();
-  if (out_data_anchor_size != 1U) {
-    return false;
-  }
-  // 判断输出单引用
-  std::vector<NodePtr> peer_in_nodes;
-  GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
-  return peer_in_nodes.size() == 1U;
-}
-
-bool IsSingleInAndOutNode(const NodePtr &node) {
-  // 判断单输入且单输出且输出单引用
-  return IsSingleInNode(node) && IsSingleOutNode(node);
-}
-
 bool IsNextViewOp(const NodePtr &cur_node, const NodePtr &next_node) {
   // 通过判断当前节点的类型进行判断
   std::string type = next_node->GetType();
@@ -61,7 +39,7 @@ bool IsNextViewOp(const NodePtr &cur_node, const NodePtr &next_node) {
 
 Status ReverseCollectBrcNodes(const NodePtr &node, vector<NodePtr> &bro_nodes) {
   NodePtr cur_node = node;
-  while ((cur_node->GetType() == kBroadcastType) && IsSingleInAndOutNode(cur_node)) {
+  while ((cur_node->GetType() == kBroadcastType) && asc_adapt::IsSingleInAndOutNode(cur_node)) {
     bro_nodes.push_back(cur_node);
     // 获取前驱节点
     GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(cur_node, cur_node, 0));
@@ -316,12 +294,13 @@ bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nod
     // 下一节点是View类算子时不在后移
     return false;
   }
-  if (!IsSingleOutNode(next_node)) {
+  if (!asc_adapt::IsSingleOutNode(next_node)) {
     // 下一节点多输出或者输出多引用时不在后移
     return false;
   }
 
-  if (!IsSingleInNode(next_node) && !IsMulInputsCanBackward(cur_node, next_node, bro_nodes, graph, mul_input_nodes)) {
+  if (!asc_adapt::IsSingleInNode(next_node) &&
+      !IsMulInputsCanBackward(cur_node, next_node, bro_nodes, graph, mul_input_nodes)) {
     // 多输入场景若且不存在同样的Brc节点能支持后移
     return false;
   }
@@ -330,13 +309,13 @@ bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nod
 
 Status CollectBroNodes(NodePtr &cur_node, NodePtr &next_node, std::vector<NodePtr> &nodes,
                        std::vector<int64_t> &topo_list) {
-  if (IsSingleInAndOutNode(cur_node) && (cur_node->GetType() == kBroadcastType)) {
+  if (asc_adapt::IsSingleInAndOutNode(cur_node) && (cur_node->GetType() == kBroadcastType)) {
     nodes.push_back(cur_node);
     const auto &op_desc = cur_node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
     topo_list.push_back(op_desc->GetId());
   }
-  while (IsSingleInAndOutNode(next_node) && (next_node->GetType() == kBroadcastType)) {
+  while (asc_adapt::IsSingleInAndOutNode(next_node) && (next_node->GetType() == kBroadcastType)) {
     nodes.push_back(next_node);
     const auto &op_desc = next_node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
@@ -511,7 +490,7 @@ Status BroadcastBackwardReally(std::vector<NodePtr> &compute_nodes, std::vector<
 Status CollectBackwardStartNodes(const AscGraph &graph, std::vector<NodePtr> &pre_brc_nodes) {
   for (const auto &node : graph.GetAllNodes()) {
     NodePtr cur_node = node;
-    while ((cur_node->GetType() == kBroadcastType) && IsSingleOutNode(cur_node)) {
+    while ((cur_node->GetType() == kBroadcastType) && asc_adapt::IsSingleOutNode(cur_node)) {
       // 循环经过单输出单引用的Brc节点链
       GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(cur_node, cur_node, 0));
     }

@@ -401,6 +401,14 @@ inline bool CheckCastDtype(DataType input_dtype, DataType output_dtype) {
   return ascir_op::Cast::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS;
 }
 
+inline bool CheckTransposeDtype(DataType dtype) {
+  std::vector<DataType> input_dtypes;
+  std::vector<DataType> expect_output_dtypes;
+  input_dtypes.push_back(dtype);
+  expect_output_dtypes.push_back(dtype);
+  return ascir_op::Transpose::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS;
+}
+
 inline Status GetTensorInfoFromAscgraph(TensorInfo &tensor_info, const AscGraph &asc_graph) {
   const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
@@ -461,6 +469,30 @@ inline Status SetGatherAxis(const NodePtr &node, const int64_t &axis) {
 
 inline bool IsGatherData(const NodePtr &node) {
   return (node->GetType() == kDataType) && IsNextGatherNode(node);
+}
+
+inline bool IsSingleInNode(const NodePtr &node) {
+  // 判断单输入
+  return node->GetAllInDataAnchorsSize() == 1U;
+}
+
+inline bool IsSingleOutNode(const NodePtr &node) {
+  // 判断单输出
+  auto out_data_anchor_size = node->GetAllOutDataAnchorsSize();
+  if (out_data_anchor_size != 1U) {
+    return false;
+  }
+  // 判断输出单引用
+  std::vector<NodePtr> peer_in_nodes;
+  if (asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0) != SUCCESS) {
+    return false;
+  }
+  return peer_in_nodes.size() == 1U;
+}
+
+inline bool IsSingleInAndOutNode(const NodePtr &node) {
+  // 判断单输入且单输出且输出单引用
+  return IsSingleInNode(node) && IsSingleOutNode(node);
 }
 
 }  // namespace asc_adapt
