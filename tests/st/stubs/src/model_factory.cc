@@ -93,8 +93,16 @@ const std::string &ge::ModelFactory::GenerateModel_1(bool is_dynamic, const bool
     CHAIN(NODE(data1)->NODE(conv2d1)->NODE(relu1))->NODE(netoutput1);
     CHAIN(NODE(const1)->EDGE(0, 1)->NODE(conv2d1));
   };
-
-  return SaveAsModel(name, ToGeGraph(dynamic_op), with_fusion);
+  auto graph = ToGeGraph(dynamic_op);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data = compute_graph->FindNode("data1");
+  if (data != nullptr && data->GetOpDesc()->MutableInputDesc(0) != nullptr) {
+    data->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({1,2,3,4,5}));
+    data->GetOpDesc()->MutableInputDesc(0)->SetOriginFormat(FORMAT_NC1HWC0);
+    bool is_origin_format_set = true;
+    (void)AttrUtils::SetBool(data->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, is_origin_format_set);
+  }
+  return SaveAsModel(name, graph, with_fusion);
 }
 
 const std::string &ge::ModelFactory::GenerateModel_2(bool is_dynamic, const bool with_fusion) {

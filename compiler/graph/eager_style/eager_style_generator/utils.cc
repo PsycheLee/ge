@@ -143,7 +143,7 @@ bool IsOpSupport(const OpDescPtr &op, const char **reason) {
   }
   return true;
 }
-void WriteOut(const char *file_path, std::stringstream &ss) {
+void WriteOut(const char *file_path, const std::stringstream &ss) {
   if (file_path == nullptr) {
     std::cout << "File content: " << std::endl;
     std::cout << ss.str() << std::endl;

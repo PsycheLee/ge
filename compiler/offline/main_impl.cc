@@ -27,6 +27,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/type_utils_inner.h"
+#include "graph/utils/tensor_adapter.h"
 #include "init/gelib.h"
 #include "ir_build/option_utils.h"
 #include "mmpa/mmpa_api.h"
@@ -1156,7 +1157,7 @@ Status ConstructAndUpdateInputTensors(const NodePtr input_node, int64_t &index, 
     }
     index++;
     GELOGI("Data op inputDesc size is: %zu", op->GetAllInputsSize());
-    GeTensorDesc tensor = op->GetInputDesc(0);
+    GeTensorDesc data_tensor_desc = op->GetInputDesc(0);
     const std::string &data_op_name = op->GetName();
     GELOGI("Data op name is: %s", data_op_name.c_str());
     GeShape data_shape;
@@ -1169,18 +1170,45 @@ Status ConstructAndUpdateInputTensors(const NodePtr input_node, int64_t &index, 
       GE_CHECK_NOTNULL(op->MutableOutputDesc(0));
       op->MutableOutputDesc(0)->SetShape(data_shape);
     } else {
-      data_shape = tensor.GetShape();
+      data_shape = data_tensor_desc.GetShape();
       GELOGI("Data op get shape from InputDesc in geir graph.");
     }
 
-    DataType data_type = tensor.GetDataType();
+    DataType data_type = data_tensor_desc.GetDataType();
     std::string data_type_str = TypeUtils::DataTypeToSerialString(data_type);
     GELOGI("Data op get data type:%s from InputDesc in geir graph.", data_type_str.c_str());
 
+    GeTensorDesc desc;
+    bool is_origin_format_set = false;
+    (void)AttrUtils::GetBool(data_tensor_desc, ATTR_NAME_ORIGIN_FORMAT_IS_SET, is_origin_format_set);
+    if (data_tensor_desc.IsOriginShapeInitialized() && is_origin_format_set) {
+      GELOGI(
+          "Input %s[%ld] enable running format. StorageFormat[%s], OriginFormat[%s], StorageShape[%s], OriginShape[%s]",
+          input_node->GetNamePtr(), index,
+          ge::TypeUtils::FormatToSerialString(data_tensor_desc.GetFormat()).c_str(),
+          ge::TypeUtils::FormatToSerialString(data_tensor_desc.GetOriginFormat()).c_str(),
+          data_shape.ToString().c_str(),
+          data_tensor_desc.GetOriginShape().ToString().c_str());
+      desc.SetShape(data_shape);
+      desc.SetOriginShape(data_tensor_desc.GetOriginShape());
+      desc.SetFormat(data_tensor_desc.GetFormat());
+      desc.SetOriginFormat(data_tensor_desc.GetOriginFormat());
+      (void)AttrUtils::SetBool(desc, ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+      desc.SetDataType(data_type);
+    } else {
+      desc.SetShape(data_shape);
+      desc.SetFormat(Format(domi::GetContext().format));
+      desc.SetDataType(data_type);
+    }
     GeTensor input_tensor;
-    GeTensorDesc desc(data_shape, Format(domi::GetContext().format), data_type);
     input_tensor.SetTensorDesc(desc);
-    inputs.push_back(input_tensor);
+    auto normalized_tensor = TensorAdapter::NormalizeGeTensor(input_tensor);
+    GELOGI("Normalize input %s[index:%ld] %s[%s] -> %s[%s]", input_node->GetNamePtr(), index,
+           ge::TypeUtils::FormatToSerialString(input_tensor.GetTensorDesc().GetFormat()).c_str(),
+           input_tensor.GetTensorDesc().GetShape().ToString().c_str(),
+           ge::TypeUtils::FormatToSerialString(normalized_tensor.MutableTensorDesc().GetFormat()).c_str(),
+           normalized_tensor.MutableTensorDesc().GetShape().ToString().c_str());
+    inputs.push_back(normalized_tensor);
   }
   return SUCCESS;
 }

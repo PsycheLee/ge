@@ -23,9 +23,9 @@ Status AdxlInnerEngine::Initialize(const std::map<AscendString, AscendString> &o
   std::lock_guard<std::mutex> lk(mutex_);
   ADXL_CHK_LLM_RET(llm::HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
   segment_table_ = llm::MakeUnique<SegmentTable>();
-  ADXL_CHK_STATUS_RET(msg_handler_.Initialize(options, segment_table_.get()), "Faild to init msg handler.");
-  ADXL_CHK_STATUS_RET(InitBufferTransferService(options), "Faild to init buffer memory pool.");
-  ADXL_CHK_STATUS_RET(channel_manager_.Initialize(buffer_transfer_service_.get()), "Faild to init channel manager.");
+  ADXL_CHK_STATUS_RET(msg_handler_.Initialize(options, segment_table_.get()), "Failed to init msg handler.");
+  ADXL_CHK_STATUS_RET(InitBufferTransferService(options), "Failed to init buffer memory pool.");
+  ADXL_CHK_STATUS_RET(channel_manager_.Initialize(buffer_transfer_service_.get()), "Failed to init channel manager.");
   is_initialized_ = true;
   return SUCCESS;
 }
@@ -60,8 +60,8 @@ Status AdxlInnerEngine::InitBufferTransferService(const std::map<ge::AscendStrin
                              FAILED, "Failed to allocate memory for memory_pool, pool config = %s.",
                              pool_config);
     GE_DISMISSABLE_GUARD(failed_guard, [this]() { aclrtFree(npu_pool_memory_); });
-    ADXL_CHK_STATUS_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size),
-                        "Failed to initialize memory pool, pool size = %lu.", npu_pool_size);
+    ADXL_CHK_LLM_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size),
+                     "Failed to initialize memory pool, pool size = %lu.", npu_pool_size);
     buffer_transfer_service_ = llm::MakeUnique<BufferTransferService>(npu_mem_pool_.get(), buffer_size);
     ADXL_CHK_STATUS_RET(buffer_transfer_service_->Initialize(), "Failed to initialize buffer transfer service.");
     MemDesc pool_mem_desc{};
@@ -79,6 +79,7 @@ void AdxlInnerEngine::Finalize() {
   channel_manager_.Finalize();
   msg_handler_.Finalize();
   if (npu_pool_memory_ != nullptr) {
+    // hccl need all mems is deregistered, user registered mems are all deregistered in msg_handler_
     (void)msg_handler_.DeregisterMem(pool_mem_handle_);
     auto ret = aclrtFree(npu_pool_memory_);
     GELOGI("Call aclrtFree ret:%d.", ret);

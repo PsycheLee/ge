@@ -1,0 +1,67 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_GENERATOR_MANAGER_H_
+#define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_GENERATOR_MANAGER_H_
+
+#include <memory>
+#include <vector>
+#include <string>
+#include <unordered_map>
+#include "generator_interface.h"
+
+namespace ge {
+namespace es {
+
+/**
+ * 代码生成器管理器
+ * 统一管理所有代码生成器
+ */
+class GeneratorManager {
+ public:
+  // 添加生成器
+  void AddGenerator(std::unique_ptr<ICodeGenerator> generator);
+
+  // 生成所有算子的代码
+  void GenAllOps(const std::vector<OpDescPtr> &all_ops,
+                 std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops,
+                 size_t &supported_num);
+
+  // 生成聚合文件头部
+  void GenAggregateHeaders();
+
+  // 生成聚合文件
+  void GenAggregateFiles(const std::string &output_dir);
+
+  // 生成单个算子文件
+  void GenPerOpFiles(const std::string &output_dir);
+
+  // 获取所有生成器
+  const std::vector<std::unique_ptr<ICodeGenerator>> &GetGenerators() const {
+    return generators_;
+  }
+
+ private:
+  // 收集已生成的算子类型（排序）
+  std::vector<std::string> CollectGeneratedOpTypes() const;
+
+  // 重置所有生成器的失败状态
+  void ResetAllGeneratorsOnFailure(const OpDescPtr &op);
+
+  // 处理生成异常
+  void HandleGenerationException(const std::exception &e, const OpDescPtr &op,
+                                 std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops);
+
+  std::vector<std::unique_ptr<ICodeGenerator>> generators_;
+};
+
+}  // namespace es
+}  // namespace ge
+
+#endif  // AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_EAGER_STYLE_GRAPH_BUILDER_GENERATOR_MANAGER_H_

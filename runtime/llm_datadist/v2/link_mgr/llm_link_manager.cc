@@ -26,7 +26,7 @@ ge::Status LLMLinkManager::Initialize(const std::map<ge::AscendString, ge::Ascen
   GE_ASSERT_RT_OK(aclrtSetDevice(device_id_));
   GE_ASSERT_RT_OK(aclrtGetCurrentContext(&rt_context_));
   CommLinkManager::Initialize(options);
-  GE_CHK_STATUS_RET(msg_handler_.Initialize(options), "Faild to init msg handler");
+  GE_CHK_STATUS_RET(msg_handler_.Initialize(options), "Failed to init msg handler");
   const auto &iter = options.find(kLlmOptionListenPort);
   if (iter != options.cend()) {
     uint32_t port = 0U;
@@ -34,7 +34,7 @@ ge::Status LLMLinkManager::Initialize(const std::map<ge::AscendString, ge::Ascen
                       "Option %s is invalid: [%s]",
                       kLlmOptionListenPort,
                       iter->second.GetString());
-    GE_CHK_STATUS_RET(msg_handler_.StartDaemon(port), "Faild to start listen deamon, port = %u", port);
+    GE_CHK_STATUS_RET(msg_handler_.StartDaemon(port), "Failed to start listen deamon, port = %u", port);
     listen_port_ = iter->second.GetString();
     GEEVENT("start daemon success, listen on port:%u", port);
   }
@@ -123,7 +123,7 @@ ge::Status LLMLinkManager::SwitchRole(const string &role, const std::map<std::st
       }
     }
 
-    GE_CHK_STATUS_RET(msg_handler_.StartDaemon(port), "Faild to start listen deamon, port = %u", port);
+    GE_CHK_STATUS_RET(msg_handler_.StartDaemon(port), "Failed to start listen deamon, port = %u", port);
     GEEVENT("start daemon success, listen on port:%u", port);
     listen_port_ = iter->second;
   } else {

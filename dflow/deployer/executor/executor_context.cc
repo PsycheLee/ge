@@ -29,6 +29,8 @@
 #include "common/checker.h"
 #include "common/thread_pool.h"
 #include "common/utils/deploy_location.h"
+#include "common/helper/model_parser_base.h"
+#include "framework/common/helper/model_helper.h"
 #include "toolchain/prof_api.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
 
@@ -589,15 +591,8 @@ Status ExecutorContext::UpdateProfInfo(const deployer::ExecutorRequest &request)
 }
 
 Status ExecutorContext::ModelHandle::GetModel(GeRootModelPtr &root_model) {
-  if (root_model_ != nullptr) {
-    root_model = root_model_;
-    GELOGD("Get model from context successfully.");
-    return SUCCESS;
-  }
-
-  GE_CHK_STATUS_RET(model_parser_.GetModel(root_model_), "Failed to get model from parser");
+  GE_ASSERT_NOTNULL(root_model_);
   root_model = root_model_;
-  GELOGD("Get model from file successfully.");
   return SUCCESS;
 }
 
@@ -636,7 +631,21 @@ Status ExecutorContext::ModelHandle::ExceptionNotify(uint32_t type, uint64_t tra
 }
 Status ExecutorContext::ModelHandle::ParseModel(const std::string &model_path) {
   GELOGD("Begin to to parse model[%s].", model_path.c_str());
-  return model_parser_.ParseModel(model_path);
+  ge::ModelData model{};
+  GE_CHK_STATUS_RET(ModelParserBase::LoadFromFile(model_path.c_str(), 0, model),
+                    "Load model from file[%s] failed.", model_path.c_str());
+  GE_MAKE_GUARD(model_guard, [&model]() {
+    if (model.model_data != nullptr) {
+      delete[] static_cast<char_t *>(model.model_data);
+      model.model_data = nullptr;
+    }
+  });
+  ModelHelper model_helper;
+  const auto ret = model_helper.LoadRootModel(model);
+  GE_CHK_STATUS_RET(ret, "load ge root model failed, file=%s.", model_path.c_str());
+  root_model_ = model_helper.GetGeRootModel();
+  GE_CHECK_NOTNULL(root_model_);
+  return SUCCESS;
 }
 
 Status ExecutorContext::ModelHandle::LoadModel(const LoadParam &param) {

@@ -137,7 +137,7 @@ Status ChannelMsgHandler::Initialize(const std::map<AscendString, AscendString> 
     GELOGI("set rdma service level to %u.", service_level);
   }
   if (listen_port_ > 0) {
-    ADXL_CHK_STATUS_RET(StartDaemon(listen_port_), "Faild to start listen deamon, port = %u", listen_port_);
+    ADXL_CHK_STATUS_RET(StartDaemon(listen_port_), "Failed to start listen deamon, port = %u", listen_port_);
     GEEVENT("start daemon success, listen on port:%u", listen_port_);
   }
   segment_table_ = segment_table;

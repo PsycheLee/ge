@@ -22,7 +22,7 @@ constexpr int64_t kWaitTimeInMillis = 10000;
 constexpr int64_t kSendMsgTimeout = 1000000;
 constexpr int32_t kMaxEvents = 1024;
 const size_t kRecvChunkSize = 4096;
-constexpr int64_t kEpollWaitTimeInMillis = 1000;
+constexpr int32_t kEpollWaitTimeInMillis = 1000;
 }
 
 int64_t ChannelManager::wait_time_in_millis_ = kWaitTimeInMillis;
@@ -105,7 +105,7 @@ Status ChannelManager::HandleReadEvent(const ChannelPtr &channel) {
   ssize_t n = recv(fd, channel->recv_buffer_.data() + channel->bytes_received_,
                    channel->recv_buffer_.size() - channel->bytes_received_, 0);
   if (n == 0) {
-    GELOGE(FAILED, "Connection closed by peer, fd: %d, channel:%s.", fd, channel->GetChannelId().c_str());
+    GELOGI("Connection closed by peer, fd: %d, channel:%s.", fd, channel->GetChannelId().c_str());
     return RemoveFd(fd);
   }
   if (n < 0) {
@@ -177,18 +177,13 @@ Status ChannelManager::HandleControlMessage(const ChannelPtr &channel) {
   } else if (*msg_type == ControlMsgType::kBufferReq) {
     BufferReq buffer_req{};
     ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), buffer_req), "Failed to deserialize msg");
-    GELOGI("Recv BufferReq for channel:%s", channel->GetChannelId().c_str());
+    GELOGI("Recv buffer req for channel:%s", channel->GetChannelId().c_str());
     buffer_transfer_service_->PushBufferReq(channel, buffer_req);
   } else if (*msg_type == ControlMsgType::kBufferResp) {
     BufferResp buffer_resp{};
     ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), buffer_resp), "Failed to deserialize msg");
-    GELOGI("Recv BufferResp for channel:%s", channel->GetChannelId().c_str());
+    GELOGI("Recv buffer resp for channel:%s", channel->GetChannelId().c_str());
     buffer_transfer_service_->PushBufferResp(buffer_resp);
-  } else if (*msg_type == ControlMsgType::kReverseTransferReq) {
-    ReverseTransferReq transfer_req{};
-    ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), transfer_req), "Failed to deserialize msg");
-    GELOGI("Recv ReverseTransferReq for channel:%s", channel->GetChannelId().c_str());
-    buffer_transfer_service_->PushReverseTransferReq(channel, transfer_req);
   } else {
     GELOGW("Unsupported msg type: %d", *msg_type);
   }
@@ -307,15 +302,13 @@ Status ChannelManager::DestroyChannel(ChannelType channel_type, const std::strin
     if (it != channels_.cend()) {
       auto channel = it->second;
       fd = channel->GetFd();
+      (void)RemoveFd(fd);
       auto channel_ret = channel->Finalize();
       ret = channel_ret != SUCCESS ? channel_ret : ret;
       channels_.erase(it);
       GELOGI("Destroy channel end, channel_type = %d, channel_id = %s",
              static_cast<int32_t>(channel_type), channel_id.c_str());
     }
-  }
-  if (fd != -1) {
-    return RemoveFd(fd);
   }
   return ret;
 }

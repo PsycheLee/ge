@@ -882,6 +882,17 @@ TEST_F(AtcCommonSTest, mindspore_model_common) {
 
   CHECK_GRAPH(PreRunBegin) {
     EXPECT_EQ(graph->GetDirectNodesSize(), 5);
+    auto data = graph->FindNode("data1");
+    EXPECT_NE(data, nullptr);
+    EXPECT_NE(data->GetOpDesc()->MutableInputDesc(0), nullptr);
+
+    auto origin_shape = data->GetOpDesc()->MutableInputDesc(0)->GetOriginShape();
+    auto origin_format = data->GetOpDesc()->MutableInputDesc(0)->GetOriginFormat();
+    bool is_origin_format_set = false;
+    (void)AttrUtils::GetBool(data->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, is_origin_format_set);
+    EXPECT_EQ(origin_format, FORMAT_NC1HWC0);
+    EXPECT_TRUE(is_origin_format_set);
+    EXPECT_EQ(origin_shape.GetDims(), std::vector<int64_t>({1,2,3,4,5}));
   };
 }
 

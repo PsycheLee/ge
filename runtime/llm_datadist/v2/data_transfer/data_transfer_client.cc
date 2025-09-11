@@ -79,8 +79,8 @@ ge::Status SetBufferInfo(const PullCacheParam &pull_cache_param, const CacheEntr
       dst_buffer_info.block_start_index = 0U;
       src_buffer_info.buffer_len = pull_size;
       src_buffer_info.block_start_index = 0U;
-      GELOGI("request:[] buffer_len is:%lu, block_start_index is:%lu", dst_buffer_info.buffer_len,
-             dst_buffer_info.block_start_index);
+      GELOGI("request buffer_len is:%lu, block_start_index is:%lu",
+             dst_buffer_info.buffer_len, dst_buffer_info.block_start_index);
       break;
     }
     const auto &contiguous_block_pair = contiguous_blocks_pair[i];
@@ -88,13 +88,14 @@ ge::Status SetBufferInfo(const PullCacheParam &pull_cache_param, const CacheEntr
     const int64_t dst_end_index = contiguous_block_pair.back().second;
     GE_CHK_BOOL_RET_STATUS((static_cast<uint64_t>(dst_index) < cache_entry.num_blocks) &&
                                (static_cast<uint64_t>(dst_end_index) < cache_entry.num_blocks),
-                           ge::LLM_PARAM_INVALID, "dst block index[%ld] or [%ld] is out of range[0, %lu)", dst_index,
-                           dst_end_index, cache_entry.num_blocks);
+                           ge::LLM_PARAM_INVALID,
+                           "dst block begin index[%ld] or dst block end index[%ld] is out of range[0, %lu)",
+                           dst_index, dst_end_index, cache_entry.num_blocks);
     src_buffer_info.buffer_len = contiguous_block_pair.size() * cache_entry.stride;
     src_buffer_info.block_start_index = contiguous_blocks_pair[i].front().first;
     dst_buffer_info.buffer_len = contiguous_block_pair.size() * cache_entry.stride;
     dst_buffer_info.block_start_index = contiguous_blocks_pair[i].front().second;
-    GELOGI("request: buffer_len is:%lu, src block_start_index is:%lu, dst block_start_index is:%lu",
+    GELOGI("request buffer_len is:%lu, src block start index is:%lu, dst block start index is:%lu",
            src_buffer_info.buffer_len, src_buffer_info.block_start_index, dst_buffer_info.block_start_index);
   }
   return ge::SUCCESS;

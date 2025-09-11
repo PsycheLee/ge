@@ -160,7 +160,7 @@ DFlowSession::~DFlowSession() {
     // call DestroySession
     GELOGT(TRACE_RUNNING, "DFlowSession id is %lu", session_id);
     ret = g_dflow_session_manager->DestroySession(session_id);
-  } catch (google::protobuf::FatalException &e) {
+  } catch (std::exception &e) {
     (void)e;
     GELOGE(GE_CLI_SESS_DESTROY_FAILED, "[Destructor][DFlowSession]Failed: an exception occurred");
     REPORT_CALL_ERROR("E19999", "Failed to destroy session: an exception occurred");

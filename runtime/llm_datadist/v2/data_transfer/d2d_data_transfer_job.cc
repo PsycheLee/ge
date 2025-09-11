@@ -42,8 +42,8 @@ ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &re
       const auto dst_buffer_info = request.transfer_infos[dst_addr_count + buffer_info_count + j].buffer_info;
       const uint64_t dst_block_index = dst_buffer_info.block_start_index;
       GE_CHK_BOOL_RET_STATUS(src_block_index < batch_or_block_num, ge::LLM_PARAM_INVALID,
-                             "req_id[%lu], model_id[%lu], block index[%lu] is out of range[0, %lu)", request.req_id,
-                             request.model_id, src_block_index, batch_or_block_num);
+                             "req_id[%lu], model_id[%lu], src block index[%lu] is out of range[0, %lu)",
+                             request.req_id, request.model_id, src_block_index, batch_or_block_num);
       GE_CHK_BOOL_RET_STATUS(src_buffer_info.buffer_len == dst_buffer_info.buffer_len, ge::LLM_PARAM_INVALID,
                              "req_id[%lu], model_id[%lu], src buffer_len[%lu] not equal dst buffer_len[%lu]",
                              request.req_id, request.model_id, src_buffer_info.buffer_len, dst_buffer_info.buffer_len);

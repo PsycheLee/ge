@@ -12,7 +12,9 @@
 #include "utils.h"
 #include <sstream>
 #include "graph/op_desc.h"
+#include "generator_interface.h"
 #include "c_generator.h"
+
 namespace ge {
 namespace es {
 class DefaultValueHelper {
@@ -50,8 +52,72 @@ class DefaultValueHelper {
   std::unordered_map<std::string, bool> input_names_to_default_;
   std::unordered_map<std::string, bool> attr_names_to_default_;
 };
-class CppGenerator {
+
+class CppGenerator : public ICodeGenerator {
  public:
+  void GenOp(const OpDescPtr &op) override {
+    // 只有一个hpp
+    std::stringstream h_stream("");
+    GenPerOpHHead(op->GetType(), h_stream);
+    GenDeclaration(op, h_stream);
+    GenFuncBody(op, h_stream);
+    GenPerOpHTail(h_stream);
+    op_type_to_hss_[op->GetType()] = std::move(h_stream);
+  }
+
+  void ResetWhenGenFailed(const OpDescPtr &op) override {
+    op_type_to_hss_.erase(op->GetType());
+  }
+
+  void GenAggregateHeader() override {
+    GenAggregateHHead();
+  }
+
+  void GenAggregateIncludes(const std::vector<std::string> &sorted_op_types) override {
+    for (const auto &opType : sorted_op_types) {
+      hss_ << "#include \"" << PerOpHeaderFileName(opType) << "\"\n";
+    }
+    GenAggregateHTail();
+  }
+
+  std::string GetAggregateFileName() const override {
+    return "es_" + module_name_ + "_ops.h";
+  }
+
+  std::stringstream &GetAggregateContentStream() override {
+    return hss_;
+  }
+
+  std::string GetPerOpFileName(const std::string &op_type) const override {
+    return PerOpHeaderFileName(op_type);
+  }
+
+  const std::unordered_map<std::string, std::stringstream> &GetPerOpContents() const override {
+    return op_type_to_hss_;
+  }
+
+  void GenPerOpFiles(const std::string &output_dir, const std::vector<std::string> &op_types) override {
+    // 生成hpp
+    WritePerOpFiles(output_dir, op_types, GetPerOpContents(),
+                    [this](const std::string &op_type) { return GetPerOpFileName(op_type); });
+  }
+
+  std::string GetGeneratorName() const override {
+    return "C++ generator";
+  }
+
+  std::string GetCommentStart() const override {
+    return "/**";
+  }
+
+  std::string GetCommentEnd() const override {
+    return " */";
+  }
+
+  std::string GetCommentLinePrefix() const override {
+    return " * ";
+  }
+
   // 设置模块名，用于生成保护宏
   void SetModuleName(const std::string &module_name) {
     module_name_ = module_name;
@@ -62,50 +128,18 @@ class CppGenerator {
     h_guard_prefix_ = h_guard_prefix;
   }
 
-  std::stringstream &GetHss() {
-    return hss_;
-  }
-  const std::unordered_map<std::string, std::stringstream> &GetPerOpHeaders() const {
-    return op_type_to_hss_;
-  }
   static std::string PerOpHeaderFileName(const std::string &op_type) {
     return std::string("es_") + op_type + ".h";
   }
-  std::string GetAggregateHFileName() {
-    return "es_" + module_name_ + "_ops.h";
-  }
-  void GenAggregateHHead(const std::string &c_header_name) {
+
+  void GenAggregateHHead() {
     GenCopyright(hss_);
     hss_ << "#ifndef " << MakeGuardFromModule() << std::endl;
     hss_ << "#define " << MakeGuardFromModule() << std::endl;
-    hss_ << R"(#include <utility>
-#include "es_tensor_holder.h"
-#include "es_graph_builder.h"
-)";
-    // 包含对应的C头文件
-    hss_ << "#include \"" << c_header_name << "\"" << std::endl;
     hss_ << std::endl;
   }
   void GenAggregateHTail() {
     hss_ << "#endif  // " << MakeGuardFromModule() << std::endl;
-  }
-  void GenAggregateIncludes(const std::vector<std::string> &sorted_op_types) {
-    for (const auto &op_type : sorted_op_types) {
-      hss_ << "#include \"" << PerOpHeaderFileName(op_type) << "\"\n";
-    }
-    GenAggregateHTail();
-  }
-  void GenOp(const OpDescPtr &op) {
-    // 只有一个hpp
-    std::stringstream h_stream("");
-    GenPerOpHHead(op->GetType(), h_stream);
-    GenDeclaration(op, h_stream);
-    GenFuncBody(op, h_stream);
-    GenPerOpHTail(h_stream);
-    op_type_to_hss_[op->GetType()] = std::move(h_stream);
-  }
-  void ResetWhenGenFailed(const OpDescPtr &op) {
-    op_type_to_hss_.erase(op->GetType());
   }
 
  private:
