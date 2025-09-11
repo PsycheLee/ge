@@ -76,7 +76,8 @@ class MasterModelDeployer : public ModelDeployer {
   Status InitFlowGwInfo();
   Status PrepareFlowGwInfos(const std::string &rank_table_str,
                             std::map<std::string, DeployFlowGwInfo> &deploy_flowgw_infos) const;
-  Status InitProcessResourceRequest(const DeployFlowGwInfo &flowgw_info) const;
+  Status InitProcessResourceRequest(const DeployFlowGwInfo &flowgw_info,
+                                    const std::string &remote_group_cache_config) const;
   int32_t GetRankTableOrder();
   Status CreateRankTable(HcomRankTable &rank_table);
   static Status GetReplicaNum(const DeployState &state, size_t &replica_num);
@@ -100,6 +101,7 @@ class MasterModelDeployer : public ModelDeployer {
   void AddDeployedModelInfo(uint32_t root_model_id);
   void DelDeployedModelInfo(uint32_t root_model_id);
   Status NotifyException(uint32_t root_model_id, const UserExceptionNotify &user_exception_notify);
+  static Status GetRemoteGroupCacheConfig(std::string &remote_group_cache_config);
 
   std::mutex mu_;
   std::map<uint32_t, DeployedModel> deployed_models_;

@@ -1546,7 +1546,7 @@ Status ModelHelper::HandleDeviceInfo(fe::PlatFormInfos &platform_infos) const {
 
   GE_CHK_STATUS_RET(SetPlatformInfos(soc_version, platform_info, platform_infos), "Set platform infos failed.");
 
-  GELOGD("Success to handle device info, device id: %d, soc_version: %s, virtual_type: %d.", device_id, soc_version,
+  GELOGD("Succeed to handle device info, device id: %d, soc_version: %s, virtual_type: %d.", device_id, soc_version,
          virtual_type);
   return SUCCESS;
 }

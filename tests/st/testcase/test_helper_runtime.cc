@@ -5967,34 +5967,21 @@ TEST_F(STEST_helper_runtime, CheckDevPidStatusStartByFork) {
 
 TEST_F(STEST_helper_runtime, TestRemoteMemGroupSize) {
   ge::MemoryGroupManager group_manager;
-  auto old_session = GetThreadLocalContext().GetAllSessionOptions();
-  std::map<std::string, std::string> session_options;
-  session_options["ge.flowGraphMemMaxSize"] = "";
-  GetThreadLocalContext().SetGlobalOption(session_options);
-  auto ret = group_manager.SetRemoteGroupCacheConfig();
+  auto ret = group_manager.SetRemoteGroupCacheConfig("99999999999999999999");
   ASSERT_NE(ret, SUCCESS);
 
-  session_options["ge.flowGraphMemMaxSize"] = "99999999999999999999";
-  GetThreadLocalContext().SetGlobalOption(session_options);
-  ret = group_manager.SetRemoteGroupCacheConfig();
+  std::string remote_group_cache_config = std::to_string(15 * 1024 * 1024 * 1024UL) + ":," +
+                                          std::to_string(2 * 1024 * 1024 * 1024UL) + ":" +
+                                          std::to_string(2 * 1024 * 1024);
+  ret = group_manager.SetRemoteGroupCacheConfig(remote_group_cache_config);
   ASSERT_NE(ret, SUCCESS);
 
-  session_options["ge.flowGraphMemMaxSize"] = std::to_string(15 * 1024 * 1024 * 1024UL) + ":," +
-                                              std::to_string(2 * 1024 * 1024 * 1024UL) + ":" +
-                                              std::to_string(2 * 1024 * 1024);
-  GetThreadLocalContext().SetGlobalOption(session_options);
-  ret = group_manager.SetRemoteGroupCacheConfig();
-  ASSERT_NE(ret, SUCCESS);
-
-  session_options["ge.flowGraphMemMaxSize"] = std::to_string(15 * 1024 * 1024 * 1024UL) + "," +
-                                              std::to_string(2 * 1024 * 1024 * 1024UL) + ":" +
-                                              std::to_string(2 * 1024 * 1024);
-  GetThreadLocalContext().SetGlobalOption(session_options);
-  ret = group_manager.SetRemoteGroupCacheConfig();
+  remote_group_cache_config = std::to_string(15 * 1024 * 1024 * 1024UL) + "," +
+                              std::to_string(2 * 1024 * 1024 * 1024UL) + ":" + std::to_string(2 * 1024 * 1024);
+  ret = group_manager.SetRemoteGroupCacheConfig(remote_group_cache_config);
   ASSERT_EQ(ret, SUCCESS);
   EXPECT_EQ(group_manager.remote_group_cache_alloc_size_, 15 * 1024 * 1024 + 2 * 1024 * 1024);
   EXPECT_EQ(group_manager.remote_group_cache_pool_list_.size(), 2);
-  GetThreadLocalContext().SetGlobalOption(old_session);
 }
 
 TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Success) {
