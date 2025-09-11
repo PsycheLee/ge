@@ -70,6 +70,16 @@ std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
   if (kHeavyOps.count(node->GetType()) > 0U) {
     return "is heavy op";
   }
+  auto outdataanchor_size = node->GetAllOutDataAnchorsSize();
+  auto outdatanode_size = node->GetOutDataNodesSize();
+  auto recomputation_threshold = AutoFuseConfig::LoweringConfig().recomputation_threshold;
+  if (outdataanchor_size == 1U && outdatanode_size > recomputation_threshold) {
+    GELOGD(
+        "single anchor outdatanodes has more than recomputation_threshold %zu, "
+        "node name: %s, anchors: %zu, nodes: %zu",
+        recomputation_threshold, node->GetNamePtr(), outdataanchor_size, outdatanode_size);
+    return "single anchor outdatanodes has more than recomputation threshold";
+  }
   return "";
 }
 

@@ -124,7 +124,7 @@ graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
     return GRAPH_SUCCESS;
   }
   if (ge::AutoFuseConfig::LoweringConfig().experimental_disable_lifting) {
-    GELOGI("Skip lifting for graph %s as disable lifting", graph->GetName().c_str());
+    GELOGI("Skip lifting for graph %s as params disable_lifting is true", graph->GetName().c_str());
     return GRAPH_SUCCESS;
   }
   GE_ASSERT_GRAPH_SUCCESS(LowerConcatHelper::LiftingPoorPerfFusedAscBackendOps(graph));

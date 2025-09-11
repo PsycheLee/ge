@@ -148,6 +148,7 @@ class AutoFuseConfig {
     size_t max_fused_loop_loads{4U};     // loop融合循环节点的最大load数
     size_t max_buffer_readers{4U};       // kernel box最大允许的读取node数量，超过该数量则会终止融合
     size_t max_k_for_vectorize_mm{32U};  // 在n=1时，k小于等于该值，则触发将mm转换为mul+reduce的vector计算
+    size_t recomputation_threshold{1U};  // 单输出节点重计算阈值，节点输出output个数大于该值将realize
     bool experimental_lowering_reduce{false};
     bool experimental_lowering_concat{false};
     bool experimental_lowering_slice{false};
@@ -222,6 +223,23 @@ class AutoFuseConfig {
     }
   }
 
+  void LoweringRecomputationThresholdConfigUpdate(size_t &recomputation_threshold,
+    const std::unordered_map<std::string, std::string> &all_flags) {
+    auto recomputation_threshold_flag = all_flags.find("--recomputation_threshold");
+    if (recomputation_threshold_flag != all_flags.end()) {
+      std::stringstream ss(recomputation_threshold_flag->second);
+      unsigned long long value;
+      ss >> value;
+      if (ss.fail() || !ss.eof() || value > std::numeric_limits<size_t>::max()) {
+        GELOGW("Recomputation threshold value is out of range");
+        recomputation_threshold = 1U;
+        return;
+      }
+      recomputation_threshold = static_cast<size_t>(value);
+      return;
+    }
+    recomputation_threshold = 1U;
+  }
   void UpdateAutoFuseConfigByEnv() {
     std::unordered_map<std::string, std::string> all_flags;
     (void)ReadAutoFuseEnv(all_flags);
@@ -230,12 +248,14 @@ class AutoFuseConfig {
     bool enable_lowering_slice = false;
     bool enable_lowering_transpose = false;
     bool enable_lowering_gather = false;
+    size_t recomputation_threshold = 1U;
 
     LoweringEnableConfigUpdate(enable_lowering_concat, "concat", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_reduce, "reduce", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_slice, "slice", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_transpose, "transpose", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_gather, "gather", all_flags);
+    LoweringRecomputationThresholdConfigUpdate(recomputation_threshold, all_flags);
     // remove old env soon
     this->lowering_strategy_config_.experimental_lowering_concat =
         enable_lowering_concat || ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
@@ -246,7 +266,7 @@ class AutoFuseConfig {
     this->lowering_strategy_config_.experimental_lowering_transpose =
         enable_lowering_transpose || (std::getenv("ENABLE_LOWER_TRANSPOSE") != nullptr);
     this->lowering_strategy_config_.experimental_lowering_gather = enable_lowering_gather;
-
+    this->lowering_strategy_config_.recomputation_threshold = recomputation_threshold;
     UpdateImprovePrecisionBlacklist(all_flags);
     return;
   }
@@ -254,7 +274,8 @@ class AutoFuseConfig {
   void UpdateAutoFuseDfxConfigByEnv() {
     std::unordered_map<std::string, std::string> all_flags;
     (void)ReadAutoFuseDfxEnv(all_flags);
-    bool disable_lifting = all_flags.find("--disable_lifting") != all_flags.end();
+    bool disable_lifting =
+        all_flags.find("--disable_lifting") != all_flags.end() && all_flags["--disable_lifting"] == "true";
     this->lowering_strategy_config_.experimental_disable_lifting = disable_lifting;
     return;
   }

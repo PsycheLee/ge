@@ -993,7 +993,7 @@ REGISTER_LOWERING(BatchMatMulV2) {
   const auto &m_size = x_dims[1];
   const auto &k_size = y_dims[1];
   const auto &n_size = y_dims[2];
-  GE_WARN_ASSERT(n_size == Symbol(1), "Skip lowering node %s, as: n %s is not 1",
+  GE_WARN_ASSERT(EXPECT_SYMBOL_EQ(Symbol(1), n_size), "Skip lowering node %s, as: n %s is not 1",
                  node->GetName().c_str(), n_size.Str().get());
   int64_t const_k = 0U;
   GE_WARN_ASSERT(k_size.GetConstValue(const_k), "Skip lowering node %s, as: k %s not const",
@@ -1164,12 +1164,18 @@ REGISTER_LOWERING(RsqrtGrad) {
   auto dy = loop::Load(node->GetInDataAnchor(1));
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
   vector<Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
                  "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
+  GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_WARN_ASSERT(desc != nullptr,
+               "Skip lowering node %s, as: Input opdesc is nullptr.", node->GetNamePtr());
+  auto dtype = desc->GetDataType();
 
-  auto scalar_num = loop::Scalar("-0.5", DT_FLOAT);
+  auto scalar_num = loop::Scalar("-0.5", dtype);
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   scalar_num = loop::Broadcast(scalar_num, status);

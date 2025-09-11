@@ -1144,9 +1144,10 @@ TEST_F(LoopGraphLoweringStrategyUT, NotTriggerRealizeAsUnreachNumReaders) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Abs, [tmp0])
-tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs_Abs, [tmp0])
-[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs, [tmp1])
+tmp3 = ge.AscBackend(autofuse_pointwise_2_Abs, [tmp1])
+[tmp4, tmp5] = ge.NetOutput(NetOutput, [tmp2, tmp3])
 )");
 }
 
