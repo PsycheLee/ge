@@ -26,14 +26,14 @@ Status LabelSetTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   const domi::LabelSetDef &label_set = task_def.label_set();
   const OpDescPtr op_desc = davinci_model->GetOpByIndex(label_set.op_index());
   if (op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Can't get op_desc from davinci_model by index:%u", label_set.op_index());
+    REPORT_INNER_ERR_MSG("E19999", "Can't get op_desc from davinci_model by index:%u", label_set.op_index());
     GELOGE(INTERNAL_ERROR, "[Get][Op] Task op index:%u out of range!", label_set.op_index());
     return INTERNAL_ERROR;
   }
 
   uint32_t label_index = 0U;
   if (!AttrUtils::GetInt(op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, label_index)) {
-    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail",
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail",
                        ATTR_NAME_LABEL_SWITCH_INDEX.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][Attr] LabelSetTaskInfo:%s attr [%s] does not exist.",
@@ -43,7 +43,7 @@ Status LabelSetTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
 
   const std::vector<rtLabel_t> &label_list = davinci_model->GetLabelList();
   if (label_index >= label_list.size()) {
-    REPORT_INNER_ERROR("E19999", "lable_index:%u >= label_list.size():%zu in model, op:%s(%s), "
+    REPORT_INNER_ERR_MSG("E19999", "lable_index:%u >= label_list.size():%zu in model, op:%s(%s), "
                        "check invalid", label_index, label_list.size(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] LabelSetTaskInfo: Invalid label id:%u, label size:%zu, op:%s(%s)",
@@ -61,7 +61,7 @@ Status LabelSetTaskInfo::Distribute() {
   GELOGI("LabelSetTaskInfo Distribute Start.");
   const rtError_t rt_ret = rtLabelSet(label_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtLabelSet failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtLabelSet failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtLabelSet] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

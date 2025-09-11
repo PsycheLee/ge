@@ -87,7 +87,7 @@ Status HybridModelExecutor::PrepareDynamicInput(HybridModelExecutor::ExecuteArgs
                "[Check][Range]Dim out of range, shape idx = %zu, dim idx = %zu,"
                "dim = %ld, range = [%ld, %ld], model_id = %u.",
                input_index, k, shape.GetDim(k), range[k].first, range[k].second, model_id_);
-        REPORT_INNER_ERROR("E19999",
+        REPORT_INNER_ERR_MSG("E19999",
                            "Dim out of range, shape idx = %zu, dim idx = %zu, dim = %" PRId64 ","
                            "range = [%" PRId64 ", %" PRId64 "], model_id = %u.",
                            input_index, k, shape.GetDim(k), range[k].first, range[k].second, model_id_);
@@ -117,7 +117,7 @@ Status HybridModelExecutor::CopyDataToExecutArgs(const int64_t tensor_size, Hybr
                                                  const size_t input_index, const DataBuffer &data_buf) const {
   const auto mem_size = static_cast<uint64_t>(tensor_size);
   if (mem_size < data_buf.length) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "input data size(%" PRIu64 ") does not match model required size(%" PRIu64 "), "
 		                   "ret failed, model_id = %u.", data_buf.length, mem_size, model_id_);
     GELOGE(PARAM_INVALID,
@@ -163,7 +163,7 @@ Status HybridModelExecutor::PrepareExecuteArgs(const InputData &current_data,
     GELOGE(PARAM_INVALID,
            "[Check][Size]Blob size mismatches, expect at least %zu, but got %zu, model_id = %u",
            index_to_tensor_desc_.size(), current_data.blobs.size(), model_id_);
-    REPORT_INNER_ERROR("E19999", "Blob size mismatches, expect at least %zu, but got %zu, model_id = %u.",
+    REPORT_INNER_ERR_MSG("E19999", "Blob size mismatches, expect at least %zu, but got %zu, model_id = %u.",
                        index_to_tensor_desc_.size(), current_data.blobs.size(), model_id_);
     return PARAM_INVALID;
   }
@@ -177,7 +177,7 @@ Status HybridModelExecutor::PrepareExecuteArgs(const InputData &current_data,
         GELOGE(PARAM_INVALID,
                "[Check][Range]Shape index out of range, index = %zu, shape size = "
 	             "%zu model_id = %u.", input_index, current_data.shapes.size(), model_id_);
-        REPORT_INNER_ERROR("E19999", "Shape index out of range, index = %zu, shape size = %zu, model_id = %u.",
+        REPORT_INNER_ERR_MSG("E19999", "Shape index out of range, index = %zu, shape size = %zu, model_id = %u.",
                            input_index, current_data.shapes.size(), model_id_);
         return PARAM_INVALID;
       }
@@ -215,7 +215,7 @@ Status HybridModelExecutor::CopyOutputs(HybridModelExecutor::ExecuteArgs &args, 
     GELOGE(INTERNAL_ERROR,
            "[Check][Size]Output sizes mismatch. From op_desc = %zu, and from output tensors = %zu, model_id = %u.",
            output_tensor_desc_list.size(), output_tensors.size(), model_id_);
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "Output sizes mismatch. From op_desc = %zu, and from output tensors = %zu, model_id = %u.",
                        output_tensor_desc_list.size(), output_tensors.size(), model_id_);
     return INTERNAL_ERROR;
@@ -253,7 +253,7 @@ Status HybridModelExecutor::CopyOutputs(HybridModelExecutor::ExecuteArgs &args, 
       GELOGE(INTERNAL_ERROR,
              "[Check][Size]output[%zu] tensor size(%zu) is not enough for output shape [%s], model_id = %u.",
              i, output_tensor.GetSize(), tensor_desc->GetShape().ToString().c_str(), model_id_);
-      REPORT_INNER_ERROR("E19999", "output[%zu] tensor size(%zu) is not enough for output shape [%s] model_id = %u",
+      REPORT_INNER_ERR_MSG("E19999", "output[%zu] tensor size(%zu) is not enough for output shape [%s] model_id = %u",
                          i, output_tensor.GetSize(), tensor_desc->GetShape().ToString().c_str(), model_id_);
       return INTERNAL_ERROR;
     }
@@ -312,7 +312,7 @@ Status HybridModelExecutor::HandleResult(const Status exec_ret,
 
   if (exec_ret != SUCCESS) {
     GELOGE(exec_ret, "[Check][Param:Status] failed to execute graph. model_id = %u", model_id_);
-    REPORT_INNER_ERROR("E19999", "failed to execute graph. model_id = %u", model_id_);
+    REPORT_INNER_ERR_MSG("E19999", "failed to execute graph. model_id = %u", model_id_);
     return OnComputeDone(data_id, INTERNAL_ERROR, output_tensor_info_list, listener);
   }
 

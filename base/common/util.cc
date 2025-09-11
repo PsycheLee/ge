@@ -40,10 +40,10 @@ const char_t *const kPathValidReason =
 
 void PathValidErrReport(const std::string &file_path, const std::string &atc_param, const std::string &reason) {
   if (!atc_param.empty()) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({atc_param, file_path, reason}));
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                              std::vector<const char *>({atc_param.c_str(), file_path.c_str(), reason.c_str()}));
   } else {
-    REPORT_INNER_ERROR("E19999", "Path[%s] invalid, reason:%s", file_path.c_str(), reason.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Path[%s] invalid, reason:%s", file_path.c_str(), reason.c_str());
   }
 }
 }  // namespace
@@ -70,8 +70,8 @@ int64_t GetFileLength(const std::string &input_file) {
            "Open file[%s] failed. errmsg:%s", input_file.c_str(), err_msg);
   }
   if (file_length == 0U) {
-    REPORT_INPUT_ERROR("E19015", std::vector<std::string>({"file", "size", "maxsize"}),
-      std::vector<std::string>({input_file.c_str(), std::to_string(file_length), std::to_string(kMaxFileSizeLimit)}));
+    REPORT_PREDEFINED_ERR_MSG("E19015", std::vector<const char *>({"file", "size", "maxsize"}),
+      std::vector<const char *>({input_file.c_str(), std::to_string(file_length).c_str(), std::to_string(kMaxFileSizeLimit).c_str()}));
     GELOGE(FAILED, "File[%s] size is 0, not valid.", input_file.c_str());
     return -1;
   }
@@ -106,7 +106,7 @@ bool ReadBytesFromBinaryFile(const char_t *const file_name, char_t **const buffe
   std::ifstream file(real_path.c_str(), std::ios::binary | std::ios::ate);
   if (!file.is_open()) {
     GELOGE(ge::FAILED, "[Read][File]Failed, file %s", file_name);
-    REPORT_CALL_ERROR("E19999", "Read file %s failed", file_name);
+    REPORT_INNER_ERR_MSG("E19999", "Read file %s failed", file_name);
     return false;
   }
 
@@ -121,7 +121,7 @@ bool ReadBytesFromBinaryFile(const char_t *const file_name, char_t **const buffe
 
   *buffer = new (std::nothrow) char[length]();
   if (*buffer == nullptr) {
-    REPORT_INNER_ERROR("E19999", "new an object failed.");
+    REPORT_INNER_ERR_MSG("E19999", "new an object failed.");
     GELOGE(FAILED, "new an object failed.");
     file.close();
     return false;
@@ -139,7 +139,7 @@ std::string CurrentTimeInStr() {
     char_t err_buf[kMaxErrorStrLength + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLength);
     GELOGE(ge::FAILED, "[Check][Param]Localtime incorrect, errmsg %s", err_msg);
-    REPORT_CALL_ERROR("E19999", "Localtime incorrect, errmsg %s", err_msg);
+    REPORT_INNER_ERR_MSG("E19999", "Localtime incorrect, errmsg %s", err_msg);
     return "";
   }
 
@@ -189,11 +189,11 @@ bool CheckInputPathValid(const std::string &file_path, const std::string &atc_pa
     if (!atc_param.empty()) {
       std::string para = atc_param;
       RemoveDoubleHyphen(para);
-      REPORT_INPUT_ERROR("E10004", std::vector<std::string>({"parameter"}), std::vector<std::string>({para}));
+      REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}), std::vector<const char *>({para.c_str()}));
     } else {
       const std::string &err_msg = "File path is invalid.";
-      REPORT_INPUT_ERROR("E19000", std::vector<std::string>({"patch", "errmsg"}),
-                         std::vector<std::string>({file_path, err_msg}));
+      REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"patch", "errmsg"}),
+                         std::vector<const char *>({file_path.c_str(), err_msg.c_str()}));
     }
     GELOGW("Input parameter %s is empty.", file_path.c_str());
     return false;
@@ -240,9 +240,9 @@ bool CheckOutputPathValid(const std::string &file_path, const std::string &atc_p
   // The specified path is empty
   if (file_path.empty()) {
     if (!atc_param.empty()) {
-      REPORT_INPUT_ERROR("E10004", std::vector<std::string>({"parameter"}), std::vector<std::string>({atc_param}));
+      REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char_t *>({"parameter"}), std::vector<const char_t *>({atc_param.c_str()}));
     } else {
-      REPORT_INNER_ERROR("E19999", "Param file_path is empty, check invalid.");
+      REPORT_INNER_ERR_MSG("E19999", "Param file_path is empty, check invalid.");
     }
     REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}),
                               std::vector<const char *>({atc_param.c_str()}));
@@ -328,7 +328,7 @@ FMK_FUNC_HOST_VISIBILITY bool ValidateStr(const std::string &file_path, const st
   if (static_cast<bool>(ret)) {
     (void)regerror(ret, &reg, &ebuff[0], static_cast<size_t>(kMaxBuffSize));
     GELOGE(ge::PARAM_INVALID, "[Rgexec][Param]Failed, reason %s", &ebuff[0]);
-    REPORT_CALL_ERROR("E19999", "Rgexec failed, reason %s", &ebuff[0]);
+    REPORT_INNER_ERR_MSG("E19999", "Rgexec failed, reason %s", &ebuff[0]);
     regfree(&reg);
     return false;
   }
@@ -359,15 +359,15 @@ Status ConvertToInt32(const std::string &str, int32_t &val) {
     val = std::stoi(str);
   } catch (std::invalid_argument &) {
     GELOGE(FAILED, "[Parse][Param]Failed, digit str:%s is invalid", str.c_str());
-    REPORT_CALL_ERROR("E19999", "Parse param failed, digit str:%s is invalid", str.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Parse param failed, digit str:%s is invalid", str.c_str());
     return FAILED;
   } catch (std::out_of_range &) {
     GELOGE(FAILED, "[Parse][Param]Failed, digit str:%s cannot change to int", str.c_str());
-    REPORT_CALL_ERROR("E19999", "Parse param failed, digit str:%s cannot change to int", str.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Parse param failed, digit str:%s cannot change to int", str.c_str());
     return FAILED;
   } catch (...) {
     GELOGE(FAILED, "[Parse][Param]Failed, digit str:%s cannot change to int", str.c_str());
-    REPORT_CALL_ERROR("E19999", "Parse param failed, digit str:%s cannot change to int", str.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Parse param failed, digit str:%s cannot change to int", str.c_str());
     return FAILED;
   }
 
@@ -379,11 +379,11 @@ Status ConvertToInt64(const std::string &str, int64_t &val) {
     val = std::stoll(str);
   } catch (std::invalid_argument &) {
     GELOGE(FAILED, "[Parse][Param]Failed, digit str:%s is invalid", str.c_str());
-        REPORT_CALL_ERROR("E19999", "Parse param failed, digit str:%s is invalid", str.c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Parse param failed, digit str:%s is invalid", str.c_str());
     return FAILED;
   } catch (std::out_of_range &) {
     GELOGE(FAILED, "[Parse][Param]Failed, digit str:%s cannot change to int", str.c_str());
-        REPORT_CALL_ERROR("E19999", "Parse param failed, digit str:%s cannot change to int", str.c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Parse param failed, digit str:%s cannot change to int", str.c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -394,11 +394,11 @@ Status ConvertToUint64(const std::string &str, uint64_t &val) {
     val = std::stoull(str);
   } catch (std::invalid_argument &) {
     GELOGE(FAILED, "[Parse][Param]Failed, digit str:%s is invalid", str.c_str());
-        REPORT_CALL_ERROR("E19999", "Parse param failed, digit str:%s is invalid", str.c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Parse param failed, digit str:%s is invalid", str.c_str());
     return FAILED;
   } catch (std::out_of_range &) {
     GELOGE(FAILED, "[Parse][Param]Failed, digit str:%s cannot change to uint64 result of out of range", str.c_str());
-        REPORT_CALL_ERROR("E19999", "Parse param failed, digit str:%s cannot change to uint64", str.c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Parse param failed, digit str:%s cannot change to uint64", str.c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -412,8 +412,8 @@ std::string GetErrorNumStr(const int32_t errorNum) {
 
 Status CheckCoreNumValidAndConvertToInt32(const std::string &key, const std::string &core_num_str, int32_t &core_num) {
   if (ge::ConvertToInt32(core_num_str, core_num) != ge::SUCCESS || std::to_string(core_num) != core_num_str || core_num < 0) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({key, core_num_str, "invalid core num"}));
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                       std::vector<const char *>({key.c_str(), core_num_str.c_str(), "invalid core num"}));
     GELOGE(ge::PARAM_INVALID, "Invalid %s: %s", key.c_str(), core_num_str.c_str());
     return ge::PARAM_INVALID;
   }

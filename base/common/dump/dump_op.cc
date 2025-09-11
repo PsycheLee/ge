@@ -29,6 +29,7 @@
 #include "graph/utils/attr_utils.h"
 #include "external/ge/ge_error_codes.h"
 #include "checker.h"
+#include "base/err_msg.h"
 
 namespace {
 constexpr uint32_t kAiCpuLoadFlag = 1U;
@@ -170,7 +171,7 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
     if (TensorUtils::GetTensorSizeInBytes(output_descs.at(i), output_size) != SUCCESS) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Get][TensorSize]Failed, output %zu, node %s(%s),",
              i, op_desc->GetName().c_str(), op_desc->GetType().c_str());
-      REPORT_CALL_ERROR("E19999", "Get output %zu tensor size of node %s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Get output %zu tensor size of node %s(%s) failed",
                         i, op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
@@ -235,7 +236,7 @@ Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_d
     if (TensorUtils::GetTensorSizeInBytes(*input_descs, input_size) != SUCCESS) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Get][TensorSize]Failed, input %zu, node %s(%s)",
              i, op_desc->GetName().c_str(), op_desc->GetType().c_str());
-      REPORT_CALL_ERROR("E19999", "Get input %zu tensor size of node %s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Get input %zu tensor size of node %s(%s) failed",
                         i, op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
@@ -265,14 +266,14 @@ Status DumpOp::ProtoMallocAndMemcpy(const size_t proto_size, const std::string &
   rtError_t rt_ret = rtMalloc(&proto_dev_mem_, proto_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtMalloc]Failed, ret: %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, ret: %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMalloc failed, ret: %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
   rt_ret = rtMemcpy(proto_dev_mem_, proto_size, proto_msg.c_str(), proto_size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtMemcpy]Failed, ret: %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, ret: %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, ret: %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
@@ -280,13 +281,13 @@ Status DumpOp::ProtoMallocAndMemcpy(const size_t proto_size, const std::string &
   rt_ret = rtMalloc(&proto_size_dev_mem_, sizeof(size_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtMalloc]Failed, ret: %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, ret: %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMalloc failed, ret: %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   rt_ret = rtMemcpy(proto_size_dev_mem_, sizeof(size_t), &proto_size, sizeof(size_t), RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtMemcpy]Failed, ret %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   return SUCCESS;
@@ -299,7 +300,7 @@ Status DumpOp::ExecutorDumpOp(bool need_device_args) {
   if ((!ret) || (proto_size == 0U)) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Serialize][Protobuf]Failed, proto_size is %zu",
            proto_size);
-    REPORT_CALL_ERROR("E19999", "[Serialize][Protobuf]Failed, proto_size is %zu", proto_size);
+    REPORT_INNER_ERR_MSG("E19999", "[Serialize][Protobuf]Failed, proto_size is %zu", proto_size);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
 
@@ -337,7 +338,7 @@ Status DumpOp::ExecutorDumpOp(bool need_device_args) {
                                                      &args_for_launch, nullptr, stream_, RT_KERNEL_DEFAULT);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtCpuKernelLaunch]Failed, ret %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtCpuKernelLaunch failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtCpuKernelLaunch failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   GELOGI("Kernel launch dump op %s success", op_desc_->GetName().c_str());
@@ -386,7 +387,7 @@ Status DumpOp::UpdateAddrs(const std::vector<uintptr_t> &input_addrs,
       if (ret != SUCCESS) {
         GELOGE(ret, "[Dump][Input]Update dump input Failed, node %s(%s), ret 0x%X",
               op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
-        REPORT_CALL_ERROR("E19999", "Update dump input failed, node %s(%s), ret 0x%X",
+        REPORT_INNER_ERR_MSG("E19999", "Update dump input failed, node %s(%s), ret 0x%X",
                           op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
         return ret;
       }
@@ -397,7 +398,7 @@ Status DumpOp::UpdateAddrs(const std::vector<uintptr_t> &input_addrs,
       if (ret != SUCCESS) {
         GELOGE(ret, "[Dump][Input]Update dump output Failed, node %s(%s), ret 0x%X",
               op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
-        REPORT_CALL_ERROR("E19999", "Update dump output failed, node %s(%s), ret 0x%X",
+        REPORT_INNER_ERR_MSG("E19999", "Update dump output failed, node %s(%s), ret 0x%X",
                           op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
         return ret;
       }
@@ -413,19 +414,19 @@ Status DumpOp::UpdateAddrs(const std::vector<uintptr_t> &input_addrs,
   if (!ret) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Serialize][Protobuf]Failed, proto_size is %zu",
            proto_size);
-    REPORT_CALL_ERROR("E19999", "[Serialize][Protobuf]Failed, proto_size is %zu", proto_size);
+    REPORT_INNER_ERR_MSG("E19999", "[Serialize][Protobuf]Failed, proto_size is %zu", proto_size);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
   auto rt_ret = rtMemcpy(proto_dev_mem_, proto_size, proto_msg.c_str(), proto_size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtMemcpy]Failed, ret: %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, ret: %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, ret: %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   rt_ret = rtMemcpy(proto_size_dev_mem_, sizeof(size_t), &proto_size, sizeof(size_t), RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtMemcpy]Failed, ret %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   return SUCCESS;
@@ -615,12 +616,12 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
   const rtError_t rt_ret = rtGetDevice(&device_id);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_ERROR_TO_GE_STATUS(rt_ret), "[Call][rtGetDevice]Failed, ret %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "[Call][rtGetDevice]Failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "[Call][rtGetDevice]Failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   if (device_id < 0) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Check][DeviceId]Failed, device_id %d", device_id);
-    REPORT_INNER_ERROR("E19999", "Check device_id %d failed", device_id);
+    REPORT_INNER_ERR_MSG("E19999", "Check device_id %d failed", device_id);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
   const auto dump_path = dump_properties_.GetDumpPath() + std::to_string(device_id) + "/";
@@ -654,7 +655,7 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
   const auto ret = ExecutorDumpOp(need_device_args);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Dump][Op]Failed, ret 0x%X", ret);
-    REPORT_CALL_ERROR("E19999", "Executor dump op failed, ret 0x%X", ret);
+    REPORT_INNER_ERR_MSG("E19999", "Executor dump op failed, ret 0x%X", ret);
     return ret;
   }
   GELOGI("Dump %s success", op_desc_->GetName().c_str());
@@ -667,7 +668,7 @@ Status DumpOp::LaunchDump(toolkit::aicpu::dump::Task &task) {
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Output]Failed, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
-      REPORT_CALL_ERROR("E19999", "Dump Output failed, node %s(%s), ret 0x%X",
+      REPORT_INNER_ERR_MSG("E19999", "Dump Output failed, node %s(%s), ret 0x%X",
                         op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }
@@ -676,7 +677,7 @@ Status DumpOp::LaunchDump(toolkit::aicpu::dump::Task &task) {
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Input]Failed, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
-      REPORT_CALL_ERROR("E19999", "Dump Input failed, node %s(%s), ret 0x%X",
+      REPORT_INNER_ERR_MSG("E19999", "Dump Input failed, node %s(%s), ret 0x%X",
                         op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }
@@ -686,7 +687,7 @@ Status DumpOp::LaunchDump(toolkit::aicpu::dump::Task &task) {
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Output]Failed when in dumping all, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
-      REPORT_CALL_ERROR("E19999", "Dump Output failed when in dumping all, node %s(%s), ret 0x%X",
+      REPORT_INNER_ERR_MSG("E19999", "Dump Output failed when in dumping all, node %s(%s), ret 0x%X",
                         op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }
@@ -694,7 +695,7 @@ Status DumpOp::LaunchDump(toolkit::aicpu::dump::Task &task) {
     if (ret != SUCCESS) {
       GELOGE(ret, "[Dump][Input]Failed when in dumping all, node %s(%s), ret 0x%X",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
-      REPORT_CALL_ERROR("E19999", "Dump Input failed when in dumping all, node %s(%s), ret 0x%X",
+      REPORT_INNER_ERR_MSG("E19999", "Dump Input failed when in dumping all, node %s(%s), ret 0x%X",
                         op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), ret);
       return ret;
     }

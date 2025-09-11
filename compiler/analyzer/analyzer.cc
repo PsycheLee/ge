@@ -19,6 +19,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
 #include "mmpa/mmpa_api.h"
+#include "base/err_msg.h"
 
 namespace ge {
 using json = nlohmann::json;
@@ -96,7 +97,7 @@ ge::Status Analyzer::Initialize() {
   std::string real_path = RealPath(kFilePath.c_str());
   if (real_path.empty()) {
     GELOGE(FAILED, "[Check][AnalyzeFilePath]File path is empty, Path invalid.");
-    REPORT_CALL_ERROR("E19999", "Analyze file path check invalid, it is empty");
+    REPORT_INNER_ERR_MSG("E19999", "Analyze file path check invalid, it is empty");
     return FAILED;
   }
   json_file_name_ = real_path + "/" + kAnalyzeFile;
@@ -151,7 +152,7 @@ std::shared_ptr<GraphInfo> Analyzer::GetJsonObject(uint64_t session_id, uint64_t
   if (iter == graph_infos_.end()) {
     GELOGE(PARAM_INVALID, "[Check][SessionId]session_id:%lu does not exist! "
            "graph_id:%lu", session_id, graph_id);
-    REPORT_INNER_ERROR("E19999", "Sessin_id %lu does not exist, graph_id %lu",
+    REPORT_INNER_ERR_MSG("E19999", "Sessin_id %lu does not exist, graph_id %lu",
                        session_id, graph_id);
     return nullptr;
   } else {
@@ -159,7 +160,7 @@ std::shared_ptr<GraphInfo> Analyzer::GetJsonObject(uint64_t session_id, uint64_t
     if (iter1 == (iter->second).end()) {
       GELOGE(PARAM_INVALID, "[Check][GraphId]graph_id:%lu does not exist! "
              "session_id:%lu.", graph_id, session_id);
-      REPORT_INNER_ERROR("E19999", "Graph_id %lu does not exist, session_id %lu",
+      REPORT_INNER_ERR_MSG("E19999", "Graph_id %lu does not exist, session_id %lu",
                          graph_id, session_id);
       return nullptr;
     }
@@ -188,13 +189,13 @@ ge::Status Analyzer::CreateAnalyzerFile() {
   if (fd < 0) {
     GELOGE(INTERNAL_ERROR, "[FileOpen][AnalyzeFile]Fail to open the analyze file: %s.",
            json_file_name_.c_str());
-    REPORT_INNER_ERROR("E19999", "Failed to open analyze file %s", json_file_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to open analyze file %s", json_file_name_.c_str());
     return INTERNAL_ERROR;
   }
   if (close(fd) != 0) {
     GELOGE(INTERNAL_ERROR, "[FileClose][AnalyzeFile]Fail to close the analyze file: %s.",
            json_file_name_.c_str());
-    REPORT_INNER_ERROR("E19999", "Failed to clsoe analyze file %s", json_file_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to clsoe analyze file %s", json_file_name_.c_str());
     return INTERNAL_ERROR;
   }
   is_json_file_create_ = true;
@@ -217,7 +218,7 @@ ge::Status Analyzer::SaveAnalyzerDataToFile(uint64_t session_id, uint64_t graph_
   if (!json_file_.is_open()) {
     GELOGE(FAILED, "[Check][AnalyzeFile]analyze file does not exist[%s]",
            json_file_name_.c_str());
-    REPORT_INNER_ERROR("E19999", "Analyze file %s does not exist", json_file_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Analyze file %s does not exist", json_file_name_.c_str());
     return PARAM_INVALID;
   }
 
@@ -231,7 +232,7 @@ ge::Status Analyzer::SaveAnalyzerDataToFile(uint64_t session_id, uint64_t graph_
            "[Json.dump][GraphInfo]Dump analyze file [%s] failed because [%s],"
            "session_id:%lu, graph_id:%lu",
            json_file_name_.c_str(), e.what(), session_id, graph_id);
-    REPORT_INNER_ERROR("E19999", "Dump analyze file %s failed because %s, "
+    REPORT_INNER_ERR_MSG("E19999", "Dump analyze file %s failed because %s, "
                        "session_id %lu, graph_id %lu",
                        json_file_name_.c_str(), e.what(), session_id, graph_id);
     ret_failed = true;
@@ -256,7 +257,7 @@ ge::Status Analyzer::DoAnalyze(const DataInfo &data_info) {
     GELOGE(status,
            "[Check][SaveOpInfo]save op info: desc_name [%s] desc_type [%s] failed!",
            desc->GetName().c_str(), desc->GetType().c_str());
-    REPORT_CALL_ERROR("E19999", "Save op info: desc_name %s, desc_type %s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Save op info: desc_name %s, desc_type %s failed",
                       desc->GetName().c_str(), desc->GetType().c_str());
     return FAILED;
   }

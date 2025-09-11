@@ -9,7 +9,7 @@
 
 #include "graph/passes/shape_optimize/infer_value_range_pass.h"
 #include "formats/utils/formats_trans_utils.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/ge_common/ge_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/debug/ge_attr_define.h"
@@ -236,7 +236,7 @@ void InferValueRangePass::CheckInputValueRange(const NodePtr &node, bool &has_un
 
 graphStatus InferValueRangePass::UpdateTensorDesc(const GeTensorDescPtr &src, GeTensorDescPtr &dst, bool &changed) {
   if (src == nullptr || dst == nullptr) {
-    REPORT_CALL_ERROR("E19999", "While updating tensor desc, input desc is null.");
+    REPORT_INNER_ERR_MSG("E19999", "While updating tensor desc, input desc is null.");
     GELOGE(GRAPH_FAILED, "[Param][check] While updating tensor desc, input desc is null.");
     return GRAPH_FAILED;
   }
@@ -288,7 +288,7 @@ graphStatus InferValueRangePass::UpdateOutputFromSubgraphs(const std::vector<GeT
 graphStatus InferValueRangePass::UpdateOutputFromSubgraphsForMultiDims(const std::vector<GeTensorDescPtr> &src,
                                                                        const GeTensorDescPtr &dst) {
   (void)src;
-  REPORT_INNER_ERROR("E19999",
+  REPORT_INNER_ERR_MSG("E19999",
                      "Update TensorDesc %s failed. In dynamic multi-dims size scene, there should be no value range.",
                      dst->GetName().c_str());
   GELOGE(GRAPH_FAILED,
@@ -355,7 +355,7 @@ graphStatus InferValueRangePass::ConstructData(const GeTensorDesc &tensor_desc, 
 
   unique_ptr<T[]> buf(new (std::nothrow) T[value_range_data_num]());
   if (buf == nullptr) {
-    REPORT_INNER_ERROR("E19999", "New buf failed");
+    REPORT_INNER_ERR_MSG("E19999", "New buf failed");
     GELOGE(MEMALLOC_FAILED, "New buf failed");
     return GRAPH_FAILED;
   }
@@ -445,7 +445,7 @@ vector<ConstGeTensorPtr> InferValueRangePass::ConstructInputTensors(const NodePt
     const auto &input_tensor_desc = cur_op_desc->GetInputDesc(i);
     GeTensorPtr tmp_tensor_ptr = MakeShared<GeTensor>(input_tensor_desc);
     if (tmp_tensor_ptr == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Make shared failed");
+      REPORT_INNER_ERR_MSG("E19999", "Make shared failed");
       GELOGE(MEMALLOC_FAILED, "Make shared failed");
       return std::vector<ConstGeTensorPtr>();
     }

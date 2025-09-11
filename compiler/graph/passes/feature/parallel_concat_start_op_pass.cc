@@ -36,7 +36,7 @@ Status ParallelConcatStartOpPass::Run(NodePtr &node) {
   GELOGI("Start to replace operator _ParallelConcatStart with Constant, node name: %s.", node_name.c_str());
 
   if (node_op_desc->GetOutputsSize() != kParallelConcatStartOutputSize) {
-    REPORT_INNER_ERROR("E19999", "Output tensor num:%zu of node:%s(%s) != %zu, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Output tensor num:%zu of node:%s(%s) != %zu, check invalid",
                        node_op_desc->GetOutputsSize(), node_op_desc->GetName().c_str(),
                        node_op_desc->GetType().c_str(), kParallelConcatStartOutputSize);
     GELOGE(PARAM_INVALID, "[Check][Param] Node[%s] output size is unexpected, the value is %zu, expected valude:%zu.",
@@ -46,14 +46,14 @@ Status ParallelConcatStartOpPass::Run(NodePtr &node) {
   auto output_tensor_desc = node_op_desc->GetOutputDesc(kParallelConcatStartOutputDataIndex);
   GeTensorPtr output_ptr = MakeShared<GeTensor>(output_tensor_desc);
   if (output_ptr == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New GeTensor failed");
+    REPORT_INNER_ERR_MSG("E19999", "New GeTensor failed");
     GELOGE(MEMALLOC_FAILED, "[New][GeTensor] failed");
     return FAILED;
   }
 
   ge::DataType attr_dtype;
   if (!ge::AttrUtils::GetDataType(node_op_desc, kAttrDtype, attr_dtype)) {
-    REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) failed", kAttrDtype,
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) failed", kAttrDtype,
                       node_op_desc->GetName().c_str(), node_op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Get][Attr] %s from op:%s(%s) failed", kAttrDtype,
            node_op_desc->GetName().c_str(), node_op_desc->GetType().c_str());
@@ -63,7 +63,7 @@ Status ParallelConcatStartOpPass::Run(NodePtr &node) {
 
   std::vector<int64_t> attr_shape_list;
   if (!ge::AttrUtils::GetListInt(node_op_desc, kAttrShape, attr_shape_list)) {
-    REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) failed", kAttrShape,
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) failed", kAttrShape,
                       node_op_desc->GetName().c_str(), node_op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Get][Attr] %s from op:%s(%s) failed", kAttrShape,
            node_op_desc->GetName().c_str(), node_op_desc->GetType().c_str());

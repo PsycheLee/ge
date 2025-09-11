@@ -23,6 +23,7 @@
 #include "runtime/dev.h"
 #include "common/checker.h"
 #include "formats/utils/formats_trans_utils.h"
+#include "base/err_msg.h"
 
 namespace ge {
 VarResource::VarResource(const uint64_t session_id) : session_id_(session_id) {}
@@ -43,7 +44,7 @@ VarResource::~VarResource() {
 ge::Status VarResource::GetVarAddr(const std::string &var_name, const ge::GeTensorDesc &tensor_desc,
                                    uint8_t **const dev_ptr, rtMemType_t &memory_type) const {
   if (dev_ptr == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param dev_ptr is nullptr, var_name:%s, session_id:%" PRIu64 ", "
+    REPORT_INNER_ERR_MSG("E19999", "Param dev_ptr is nullptr, var_name:%s, session_id:%" PRIu64 ", "
                        "check invalid", var_name.c_str(), session_id_);
     GELOGE(FAILED, "[Check][Param] Param dev_ptr is nullptr, var_name:%s, session_id:%" PRIu64 "",
            var_name.c_str(), session_id_);
@@ -54,7 +55,7 @@ ge::Status VarResource::GetVarAddr(const std::string &var_name, const ge::GeTens
 
   const auto iter = var_addr_mgr_map_.find(var_key);
   if (iter == var_addr_mgr_map_.end()) {
-    REPORT_INNER_ERROR("E19999", "var_key:%s can't find in var_addr_mgr_map_, var_name:%s, session_id:%" PRIu64 ", "
+    REPORT_INNER_ERR_MSG("E19999", "var_key:%s can't find in var_addr_mgr_map_, var_name:%s, session_id:%" PRIu64 ", "
                        "check invalid", var_key.c_str(), var_name.c_str(), session_id_);
     GELOGE(FAILED, "[Check][Param] var_key:%s can't find in var_addr_mgr_map_, var_name:%s, session_id:%" PRIu64 "",
            var_key.c_str(), var_name.c_str(), session_id_);
@@ -219,7 +220,7 @@ ge::Status VarResource::SaveVarAddr(const std::string &var_name, const ge::GeTen
     return SUCCESS;
   }
 
-  REPORT_INNER_ERROR("E19999", "var_key:%s conflict in var_addr_mgr_map_, var_name:%s, session_id:%" PRIu64 ", "
+  REPORT_INNER_ERR_MSG("E19999", "var_key:%s conflict in var_addr_mgr_map_, var_name:%s, session_id:%" PRIu64 ", "
                      "check invalid", var_key.c_str(), var_name.c_str(),
                      session_id_);
   GELOGE(FAILED, "[Check][Param] var_key:%s conflict in var_addr_mgr_map_, var_name:%s, session_id:%" PRIu64 "",
@@ -331,7 +332,7 @@ ge::Status VarResource::RenewCurVarDesc(const std::string &var_name, const ge::O
   }
 
   if (op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param op_desc is nullptr, var_name:%s, session_id:%" PRIu64 ", check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Param op_desc is nullptr, var_name:%s, session_id:%" PRIu64 ", check invalid",
                        var_name.c_str(), session_id_);
     GELOGE(FAILED, "[Check][Param] input opdesc is nullptr, var_name:%s, session_id:%" PRIu64 "",
            var_name.c_str(), session_id_);
@@ -353,7 +354,7 @@ ge::Status VarResource::RenewCurVarDesc(const std::string &var_name, const ge::O
   cur_var_tensor_desc_map_[var_key_name] = curr_desc;
   const auto iter = var_addr_mgr_map_.find(key);
   if (iter == var_addr_mgr_map_.end()) {
-    REPORT_INNER_ERROR("E19999", "var_key:%s can't find in var_addr_mgr_map_, var_name:%s, "
+    REPORT_INNER_ERR_MSG("E19999", "var_key:%s can't find in var_addr_mgr_map_, var_name:%s, "
                        "session_id:%" PRIu64 ", op:%s(%s), check invalid", key.c_str(), var_name.c_str(),
                        session_id_, op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] var_key:%s can't find in var_addr_mgr_map_, var_name:%s, "
@@ -724,7 +725,7 @@ Status RdmaMemResource::AssignVarMem(const std::string &var_name, const uint64_t
   GE_CHECK_NOTNULL(VarManager::Instance(session_id));
   uint8_t *const buffer = VarManager::Instance(session_id)->GetRdmaPoolMemory(RT_MEMORY_HBM, size);
   if (buffer == nullptr) {
-    REPORT_CALL_ERROR("E19999", "malloc rdma memory fail, var_size:%" PRIu64 ", var_name:%s",
+    REPORT_INNER_ERR_MSG("E19999", "malloc rdma memory fail, var_size:%" PRIu64 ", var_name:%s",
                       size, var_name.c_str());
     GELOGE(MEMALLOC_FAILED, "[Malloc][RdmaMemory] for node %s failed, size = %" PRIu64 "", var_name.c_str(), size);
     return MEMALLOC_FAILED;
@@ -744,7 +745,7 @@ Status HostMemResource::AssignVarMem(const std::string &var_name, const uint64_t
   GE_CHECK_NOTNULL(VarManager::Instance(session_id));
   uint8_t *const buffer = VarManager::Instance(session_id)->GetHostPoolMemory(RT_MEMORY_HBM, size);
   if (buffer == nullptr) {
-    REPORT_CALL_ERROR("E19999", "malloc host memory fail, var_size:%" PRIu64 ", var_name:%s",
+    REPORT_INNER_ERR_MSG("E19999", "malloc host memory fail, var_size:%" PRIu64 ", var_name:%s",
                       size, var_name.c_str());
     GELOGE(MEMALLOC_FAILED, "[Malloc][HostMemory] for node %s failed, size = %" PRIu64 "", var_name.c_str(), size);
     return MEMALLOC_FAILED;
@@ -869,7 +870,7 @@ int64_t VarManager::GetVarMemSize(const rtMemType_t memory_type) const {
   }
 
   if (mem_resource == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Find no mem_resource in map, memory_type:%u, session_id:%" PRIu64 "",
+    REPORT_INNER_ERR_MSG("E19999", "Find no mem_resource in map, memory_type:%u, session_id:%" PRIu64 "",
                        memory_type, session_id_);
     GELOGE(ge::INTERNAL_ERROR, "[Check][Param] MemResource is invalid, memory_type:%u, session_id:%" PRIu64 "",
            memory_type, session_id_);
@@ -907,7 +908,7 @@ ge::Status VarManager::AssignVarMem(const std::string &var_name, const OpDescPtr
   int64_t tensor_desc_size = 0;
   ge::Status result = TensorUtils::GetSize(tensor_desc, tensor_desc_size);
   if (result != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get size from tensor fail, var_name:%s, memory_type:%u, session_id:%" PRIu64 "",
+    REPORT_INNER_ERR_MSG("E19999", "Get size from tensor fail, var_name:%s, memory_type:%u, session_id:%" PRIu64 "",
                       var_name.c_str(), memory_type, session_id_);
     GELOGE(result, "[Get][Size] from tensor fail, var_name:%s, memory_type:%u, session_id:%" PRIu64 "",
            var_name.c_str(), memory_type, session_id_);
@@ -1124,7 +1125,7 @@ ge::Status VarManager::VarManagerToSerial(const uint64_t session_id, deployer::V
   for (auto &mem_resource : mem_resource_map_) {
     deployer::MemResourceInfo source_info;
     if (mem_resource.second == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Find no mem_resource in map, memory_type:%u, session_id:"
+      REPORT_INNER_ERR_MSG("E19999", "Find no mem_resource in map, memory_type:%u, session_id:"
 		         "%" PRIu64 ".", mem_resource.first, session_id_);
       GELOGE(ge::INTERNAL_ERROR, "[Check][Param] MemResource is invalid, memory_type:%u, "
 		                 "session_id:%" PRIu64 ".", mem_resource.first, session_id_);
@@ -1201,7 +1202,7 @@ ge::Status VarManager::RenewCurVarDesc(const std::string &var_name, const GeTens
   GELOGD("Begin to renew current var desc, var_name = %s.", var_name.c_str());
 
   if (var_resource_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "VarManager has not been init, session_id:%" PRIu64 ", check invalid", session_id_);
+    REPORT_INNER_ERR_MSG("E19999", "VarManager has not been init, session_id:%" PRIu64 ", check invalid", session_id_);
     GELOGE(ge::INTERNAL_ERROR, "[Check][Param] VarManager has not been init, session_id:%" PRIu64 "", session_id_);
     return ge::INTERNAL_ERROR;
   }
@@ -1215,7 +1216,7 @@ ge::Status VarManager::RecordStagedVarDesc(const uint32_t graph_id,
   GELOGD("Begin to record staged var desc, var_name = %s.", var_name.c_str());
 
   if (var_resource_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "VarManager has not been init, session_id:%" PRIu64 ", check invalid", session_id_);
+    REPORT_INNER_ERR_MSG("E19999", "VarManager has not been init, session_id:%" PRIu64 ", check invalid", session_id_);
     GELOGE(ge::INTERNAL_ERROR, "[Check][Param] VarManager has not been init, session_id:%" PRIu64 "", session_id_);
     return ge::INTERNAL_ERROR;
   }
@@ -1226,7 +1227,7 @@ const std::map<std::string, GeTensorDesc> &VarManager::GetStagedVarDescs(const u
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (var_resource_ == nullptr) {
     static std::map<std::string, GeTensorDesc> empty;
-    REPORT_INNER_ERROR("E19999", "VarManager has not been init, session_id:%" PRIu64 ", check invalid", session_id_);
+    REPORT_INNER_ERR_MSG("E19999", "VarManager has not been init, session_id:%" PRIu64 ", check invalid", session_id_);
     GELOGE(ge::INTERNAL_ERROR, "[Check][Param] VarManager has not been init, session_id:%" PRIu64 "", session_id_);
     return empty;
   }
@@ -1238,7 +1239,7 @@ ge::Status VarManager::RenewCurVarDesc(const std::string &var_name, ge::OpDescPt
   GELOGD("VarManager::RenewCurVarDesc var_name = %s.", var_name.c_str());
 
   if (var_resource_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "VarManager has not been init, op:%s(%s), session_id:%" PRIu64 ", check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "VarManager has not been init, op:%s(%s), session_id:%" PRIu64 ", check invalid",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                        session_id_);
     GELOGE(ge::INTERNAL_ERROR, "[Check][Param] VarManager has not been init, op:%s(%s), session_id:%" PRIu64 "",
@@ -1317,7 +1318,7 @@ uint8_t *VarManager::GetVarMemoryAddr(const std::string &graph_name,
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (mem_manager_ == nullptr) {
     GELOGE(FAILED, "[Check][Param] MemManager has not been init.");
-    REPORT_INNER_ERROR("E19999", "MemManager has not been init, session_id: %" PRIu64 "", session_id_);
+    REPORT_INNER_ERR_MSG("E19999", "MemManager has not been init, session_id: %" PRIu64 "", session_id_);
     return nullptr;
   }
 
@@ -1396,7 +1397,7 @@ uint8_t *VarManager::GetAutoMallocVarAddr(const std::string &graph_name,
     var_dev_addr = mem_manager_->MallocMemory(memory_type, purpose, static_cast<size_t>(variable_size), device_id);
   }
   if (var_dev_addr == nullptr) {
-    REPORT_INNER_ERROR("E19999", "[Malloc] Malloc var caching mem failed. size:%" PRId64 "", variable_size);
+    REPORT_INNER_ERR_MSG("E19999", "[Malloc] Malloc var caching mem failed. size:%" PRId64 "", variable_size);
     GELOGE(FAILED, "[Malloc] Malloc var caching mem failed. size:%ld", variable_size);
     return nullptr;
   }
@@ -1467,7 +1468,7 @@ uint8_t *VarManager::GetRdmaPoolMemory(const rtMemType_t memory_type, const size
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (mem_manager_ == nullptr) {
     GELOGE(FAILED, "[Check][Param] MemManager has not been init.");
-    REPORT_INNER_ERROR("E19999", "MemManager has not been init, session_id: %" PRIu64 "", session_id_);
+    REPORT_INNER_ERR_MSG("E19999", "MemManager has not been init, session_id: %" PRIu64 "", session_id_);
     return nullptr;
   }
 
@@ -1478,7 +1479,7 @@ uint8_t *VarManager::GetHostPoolMemory(const rtMemType_t memory_type, const size
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (mem_manager_ == nullptr) {
     GELOGE(FAILED, "[Check][Param] MemManager has not been init.");
-    REPORT_INNER_ERROR("E19999", "MemManager has not been init, session_id: %" PRIu64 "", session_id_);
+    REPORT_INNER_ERR_MSG("E19999", "MemManager has not been init, session_id: %" PRIu64 "", session_id_);
     return nullptr;
   }
 
@@ -1550,7 +1551,7 @@ Status VarManager::SetAllMemoryMaxValue(const std::map<std::string, std::string>
   FMK_SIZET_ADDCHECK(graph_mem_max_size_, var_mem_max_size_);
   use_max_mem_size_ = graph_mem_max_size_ + var_mem_max_size_;
   if (use_max_mem_size_ > kMaxMemorySize) {
-    REPORT_INNER_ERROR("E19999", "all mem_use size:%" PRIu64 " can not exeed limit:%" PRIu64 ", "
+    REPORT_INNER_ERR_MSG("E19999", "all mem_use size:%" PRIu64 " can not exeed limit:%" PRIu64 ", "
 		       "session_id:%" PRIu64 ", check invalid", use_max_mem_size_, kMaxMemorySize, session_id_);
     GELOGE(ge::GE_GRAPH_OPTIONS_INVALID, "[Check][Param] kUseMaxMemorySize:%zu can not exceed "
            "max memory size:%zu, session_id:%" PRIu64 ".", use_max_mem_size_, kMaxMemorySize, session_id_);
@@ -1672,7 +1673,7 @@ std::shared_ptr<VarManager> VarManagerPool::GetVarManager(const uint64_t session
 
   const std::shared_ptr<VarManager> var_manager = MakeShared<VarManager>(session_id);
   if (var_manager == nullptr) {
-    REPORT_INNER_ERROR("E19999", "New VarManager fail, session_id:%" PRIu64 "", session_id);
+    REPORT_INNER_ERR_MSG("E19999", "New VarManager fail, session_id:%" PRIu64 "", session_id);
     GELOGE(INTERNAL_ERROR, "[New][VarManager] fail, session_id:%" PRIu64 "", session_id);
     return nullptr;
   }

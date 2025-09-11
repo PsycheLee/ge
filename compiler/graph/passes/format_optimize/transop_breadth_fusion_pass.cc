@@ -87,7 +87,7 @@ Status CopyInDataEdgeToPeerOutAsCtrlEdge(const NodePtr &src_node) {
 
     const auto ret = GraphUtils::AddEdge(in_node->GetOutControlAnchor(), dst_ctrl);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E18888", "Add ControlEdge from %s to %s failed, when copy control dependencies from %s to %s",
+      REPORT_INNER_ERR_MSG("E18888", "Add ControlEdge from %s to %s failed, when copy control dependencies from %s to %s",
                         in_node->GetName().c_str(), dst_node->GetName().c_str(), src_node->GetName().c_str(),
                         dst_node->GetName().c_str());
       GELOGE(GRAPH_FAILED, "[Add][ControlEdge] from %s to %s failed, when copy control dependencies from %s to %s",
@@ -126,7 +126,7 @@ Status TransOpBreadthFusionPass::Run(ge::ComputeGraphPtr graph) {
   // breadth fusion pass requires new topologic
   Status ret_topo = graph->TopologicalSorting();
   if (ret_topo != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Topological sorting for graph:%s failed", graph->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Topological sorting for graph:%s failed", graph->GetName().c_str());
     GELOGE(ret_topo, "[Call][TopologicalSorting] for graph:%s failed.", graph->GetName().c_str());
     return ret_topo;
   }
@@ -158,7 +158,7 @@ std::string TransOpBreadthFusionPass::GetNodeId(const int32_t anchor_index, cons
   vector<int64_t> perm;
 
   GE_IF_BOOL_EXEC((node == nullptr) || (node->GetOpDesc() == nullptr),
-                  REPORT_INNER_ERROR("E19999", "Param node or its op_desc is nullptr, check invalid");
+                  REPORT_INNER_ERR_MSG("E19999", "Param node or its op_desc is nullptr, check invalid");
                   GELOGE(FAILED, "[Check][Param] Param node or its op_desc is nullptr"); return "");
 
   std::set<std::string> trans_shapes = { RESHAPE, EXPANDDIMS, SQUEEZE, SQUEEZEV2, SQUEEZEV3, UNSQUEEZEV3};

@@ -42,6 +42,7 @@
 #include "common/tbe_handle_store/kernel_store.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "graph/utils/attr_utils.h"
+#include "base/err_msg.h"
 
 namespace optiling {
 class TilingSymbolEvalContext;
@@ -90,7 +91,7 @@ ge::graphStatus FindImplFuncs(const char * const op_type, const gert::OpImplKern
     GELOGD("funcs/tiling/tiling_parse is null. op type is %s. Try auto tiling", op_type);
     if ((funcs == nullptr) || (funcs->tiling == nullptr) || (funcs->tiling_parse == nullptr)) {
       GELOGE(ge::GRAPH_FAILED, "auto funcs/tiling/tiling_parse is null. op type is %s.", op_type);
-      REPORT_CALL_ERROR("E19999", "auto funcs/tiling/tiling_parse is null. op type is %s.", op_type);
+      REPORT_INNER_ERR_MSG("E19999", "auto funcs/tiling/tiling_parse is null. op type is %s.", op_type);
       return ge::GRAPH_FAILED;
     }
   }
@@ -284,7 +285,7 @@ ge::Status AssembleAtomicCompileInfoJson(const ge::OpDescPtr &op_desc, std::stri
   try {
     compile_info_json = nlohmann::json::parse(op_compile_info_json);
   } catch (nlohmann::json::parse_error &ex) {
-    REPORT_CALL_ERROR("E19999", "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
+    REPORT_INNER_ERR_MSG("E19999", "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
                       op_desc->GetName().c_str(), op_compile_info_json.c_str());
     GELOGE(ge::FAILED, "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
            op_desc->GetName().c_str(), op_compile_info_json.c_str());
@@ -302,7 +303,7 @@ ge::graphStatus UpdateNodeShapeBySliceInfo(const ffts::ThreadSliceMapDyPtr &slic
                                            const uint32_t thread_id, vector<int64_t> &ori_shape, bool &same_shape) {
   if ((thread_id >= slice_info_ptr->input_tensor_slice.size()) ||
       (thread_id >= slice_info_ptr->output_tensor_slice.size())) {
-    REPORT_CALL_ERROR("E19999", "Update node shape thread id(%u) err.", thread_id);
+    REPORT_INNER_ERR_MSG("E19999", "Update node shape thread id(%u) err.", thread_id);
     return ge::GRAPH_FAILED;
   }
   ge::GeTensorDescPtr tensor_ptr = nullptr;
@@ -347,7 +348,7 @@ ge::graphStatus UpdateNodeShapeBack(const ge::OpDescPtr &op_desc, const ffts::Th
                                     const vector<int64_t> &ori_shape) {
   if (ori_shape.size() !=
       (slice_info_ptr->input_tensor_indexes.size() + slice_info_ptr->output_tensor_indexes.size())) {
-    REPORT_CALL_ERROR("E19999", "Update back node shape size err.");
+    REPORT_INNER_ERR_MSG("E19999", "Update back node shape size err.");
     return ge::GRAPH_FAILED;
   }
   size_t idx = 0;
@@ -812,7 +813,7 @@ ge::graphStatus FftsRtParseAndTiling(const ge::Operator &op, const fe::PlatFormI
   GE_CHECK_NOTNULL(slice_info_ptr);
   if (slice_info_ptr->slice_instance_num != slice_info_ptr->input_tensor_slice.size() ||
       slice_info_ptr->slice_instance_num != slice_info_ptr->output_tensor_slice.size()) {
-    REPORT_CALL_ERROR("E19999", "Slice num not equal.");
+    REPORT_INNER_ERR_MSG("E19999", "Slice num not equal.");
     return ge::GRAPH_FAILED;
   }
   vector<int64_t> ori_shape; // save original shape
@@ -822,13 +823,13 @@ ge::graphStatus FftsRtParseAndTiling(const ge::Operator &op, const fe::PlatFormI
   for (size_t i = 0U; i < static_cast<size_t>(ffts::kSgtTillingNum); i++) {
     // update node shape by thread slice info
     if (UpdateNodeShapeBySliceInfo(slice_info_ptr, op_desc, thread_id, ori_shape, same_shape) == ge::GRAPH_FAILED) {
-      REPORT_CALL_ERROR("E19999", "Update shape failed.");
+      REPORT_INNER_ERR_MSG("E19999", "Update shape failed.");
       return ge::GRAPH_FAILED;
     }
     // call original interface
     const ge::graphStatus rc = AicoreRtParseAndTiling(op, platform_infos, op_run_infos[i]);
     if (rc != ge::GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "OpParaCalculateV2 failed, op_type:%s, op_name:%s", op_desc->GetType().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "OpParaCalculateV2 failed, op_type:%s, op_name:%s", op_desc->GetType().c_str(),
                         op_desc->GetName().c_str());
       return rc;
     }

@@ -51,7 +51,7 @@ Status SubgraphContext::InitNodeStates() {
     if ((node_state == nullptr) || (node_state->Init() != SUCCESS)) {
       GELOGE(INTERNAL_ERROR, "[Create][NodeState] failed for node:[%s(%s)].", node_item->NodeName().c_str(),
              node_item->NodeType().c_str());
-      REPORT_CALL_ERROR("E19999", "Create NodeState failed for node:%s(%s).", node_item->NodeName().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Create NodeState failed for node:%s(%s).", node_item->NodeName().c_str(),
                         node_item->NodeType().c_str());
       return INTERNAL_ERROR;
     }
@@ -80,7 +80,7 @@ Status SubgraphContext::SetInput(const int32_t index, const TensorValue &tensor)
     GELOGE(INTERNAL_ERROR,
            "[Check][Param:index]input index out of range. all input num = %zu, input index = %d",
            all_inputs_.size(), index);
-    REPORT_INNER_ERROR("E19999", "input param index out of range, all input num = %zu, input index = %d.",
+    REPORT_INNER_ERR_MSG("E19999", "input param index out of range, all input num = %zu, input index = %d.",
                        all_inputs_.size(), index);
     return INTERNAL_ERROR;
   }
@@ -99,7 +99,7 @@ Status SubgraphContext::SetOutput(const NodeItem &node_item, const int32_t outpu
     GELOGE(INTERNAL_ERROR, "[Check][Param:output_index]output index out of range. all output num = %zu,"
            "node_item = %s, output index = %d.",
            all_outputs_.size(), node_item.DebugString().c_str(), output_index);
-    REPORT_INNER_ERROR("E19999", "output index out of range. all output num = %zu, node_item = %s, output index = %d.",
+    REPORT_INNER_ERR_MSG("E19999", "output index out of range. all output num = %zu, node_item = %s, output index = %d.",
                        all_outputs_.size(), node_item.DebugString().c_str(), output_index);
     return INTERNAL_ERROR;
   }
@@ -157,7 +157,7 @@ void SubgraphContext::OnError(const Status error) {
   if (error != END_OF_SEQUENCE) {
     GELOGE(error, "[Check][Param:error][%s] Error:%X occurred while executing graph.",
            graph_item_->GetName().c_str(), error);
-    REPORT_INNER_ERROR("E19999", "[%s] Error:%X occurred while executing graph.",
+    REPORT_INNER_ERR_MSG("E19999", "[%s] Error:%X occurred while executing graph.",
                        graph_item_->GetName().c_str(), error);
   }
   node_done_manager_.Destroy();

@@ -13,6 +13,7 @@
 #include "graph/utils/node_utils.h"
 #include "omg/omg_inner_types.h"
 #include "parser/common/pass_manager.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace parser {
@@ -60,7 +61,7 @@ Status PassManager::Run(const ComputeGraphPtr &graph,
       if (status == SUCCESS) {
         not_changed = false;
       } else if (status != NOT_CHANGED) {
-        REPORT_CALL_ERROR("E19999", "Pass Run failed on subgraph %s, pass name:%s",
+        REPORT_INNER_ERR_MSG("E19999", "Pass Run failed on subgraph %s, pass name:%s",
                           subgraph->GetName().c_str(), subgraph_pass_name.c_str());
         GELOGE(status, "[Invoke][Run]Pass Run failed on subgraph %s, pass name:%s",
                subgraph->GetName().c_str(), subgraph_pass_name.c_str());

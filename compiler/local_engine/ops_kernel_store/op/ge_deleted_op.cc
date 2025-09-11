@@ -13,6 +13,7 @@
 #include "local_engine/ops_kernel_store/op/op_factory.h"
 #include "ge_context.h"
 #include "ge_local_context.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace ge_local {
@@ -47,7 +48,7 @@ Status GeDeletedOp::Run() {
            "Please check if the [" + option_name + "] optimization option relevant passes are working correctly.";
     }
   }
-  REPORT_INNER_ERROR("E19999", "%s", reason.c_str());
+  REPORT_INNER_ERR_MSG("E19999", "%s", reason.c_str());
   GELOGE(FAILED, "[Delete][Node] %s", reason.c_str());
   // Do nothing
   return FAILED;

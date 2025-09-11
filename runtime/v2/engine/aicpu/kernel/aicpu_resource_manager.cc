@@ -53,7 +53,7 @@ ge::graphStatus GetLibPath(std::string &lib_path) {
   if (GetRealPath(lib_path) != ge::GRAPH_SUCCESS) {
     lib_path = std::string(path_env) + kHostCpuLibRelativePathOld;
     if (GetRealPath(lib_path) != ge::GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "GetLibPath failed, lib_path = %s", lib_path.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "GetLibPath failed, lib_path = %s", lib_path.c_str());
       GELOGE(ge::INTERNAL_ERROR, "[Invoke][GetLibPath] failed. path = %s", lib_path.c_str());
       return ge::INTERNAL_ERROR;
     }
@@ -92,7 +92,7 @@ ge::graphStatus AicpuResourceManager::LoadConstantFoldingLib() {
   if (so_handle_ == nullptr) {
     const ge::char_t *error = mmDlerror();
     error = (error == nullptr) ? "" : error;
-    REPORT_CALL_ERROR("E19999", "mmDlopen failed, path = %s, error = %s", lib_path.c_str(), error);
+    REPORT_INNER_ERR_MSG("E19999", "mmDlopen failed, path = %s, error = %s", lib_path.c_str(), error);
     GELOGE(ge::INTERNAL_ERROR, "[Invoke][DlOpen] failed. path = %s, error = %s", lib_path.c_str(), error);
     return ge::INTERNAL_ERROR;
   }

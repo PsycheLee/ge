@@ -116,14 +116,14 @@ Status ModelExecutor::Initialize(const std::map<std::string, std::string> &optio
     const Status status = var_manager->SetMemoryMallocSize(options, total_mem_size);
     if (status != SUCCESS) {
       GELOGE(status, "[Set][MemoryMallocSize] failed.");
-      REPORT_CALL_ERROR("E19999", "VarManager SetMemoryMallocSize failed, InnerSession:%" PRIu64 ".", session_id_);
+      REPORT_INNER_ERR_MSG("E19999", "VarManager SetMemoryMallocSize failed, InnerSession:%" PRIu64 ".", session_id_);
       return status;
     }
   } else {
     const Status status = var_manager->SetAllMemoryMaxValue(options);
     if (status != SUCCESS) {
       GELOGE(status, "[Set][MemoryMallocSize] failed.");
-      REPORT_CALL_ERROR("E19999", "VarManager SetAllMemoryMaxValue failed, InnerSession:%" PRIu64 ".", session_id_);
+      REPORT_INNER_ERR_MSG("E19999", "VarManager SetAllMemoryMaxValue failed, InnerSession:%" PRIu64 ".", session_id_);
       return status;
     }
   }
@@ -851,7 +851,7 @@ Status ModelExecutor::GetMemorySizeAfterReuse(const std::vector<GeModelPtr> &ge_
     int64_t non_zero_copy_mem_size = memory_size;
     if (is_reuse_zero_copy_memory) {
       if (memory_size < zero_copy_size) {
-            REPORT_CALL_ERROR("E19999", "total mem size[%" PRId64 "] is less than zero copy size[%" PRId64 "] ",
+            REPORT_INNER_ERR_MSG("E19999", "total mem size[%" PRId64 "] is less than zero copy size[%" PRId64 "] ",
                               memory_size, zero_copy_size);
         GELOGE(FAILED, "[Check] failed, total mem size[%" PRId64 "] is less than zero copy size[%" PRId64 "]",
                memory_size, zero_copy_size);

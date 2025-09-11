@@ -255,7 +255,7 @@ Status WhileOpNodeTask::Init(const NodePtr &node, const HybridModel &model) {
 
 Status WhileOpNodeTask::DoExecuteAsync(TaskContext &task_context, const std::function<void()> &done_callback) {
   if (task_context.NumInputs() != task_context.NumOutputs()) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "[%s(%s)] Invalid while args. num_inputs = %d not equal num_outputs = %d",
                        task_context.GetNodeName(), task_context.GetNodeItem().NodeType().c_str(),
                        task_context.NumInputs(), task_context.NumOutputs());
@@ -322,7 +322,7 @@ Status WhileOpNodeTask::ExecuteCond(const TaskContext &task_context, bool &is_co
                     task_context.GetNodeItem().NodeType().c_str());
 
   if ((cond_outputs.size() != kCondOutputSize) || (cond_output_desc_list.size() != kCondOutputSize)) {
-    REPORT_INNER_ERROR("E19999", "[%s(%s)] Number of cond outputs(%zu) or size of cond output desc(%zu)"
+    REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Number of cond outputs(%zu) or size of cond output desc(%zu)"
                        "not equal %zu, check invalid", task_context.GetNodeName(),
                        task_context.GetNodeItem().NodeType().c_str(), cond_outputs.size(),
                        cond_output_desc_list.size(), kCondOutputSize);
@@ -442,7 +442,7 @@ Status ControlOpNodeExecutor::LoadTask(const HybridModel &model,
   } else if ((node_type == WHILE) || (node_type == STATELESSWHILE)) {
     node_task = MakeUnique<WhileOpNodeTask>();
   } else {
-    REPORT_INNER_ERROR("E19999", "[%s] Unsupported type: %s", node->GetName().c_str(), node_type.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "[%s] Unsupported type: %s", node->GetName().c_str(), node_type.c_str());
     GELOGE(PARAM_INVALID, "[Check][NodeType][%s] Unsupported type: %s", node->GetName().c_str(), node_type.c_str());
     return PARAM_INVALID;
   }

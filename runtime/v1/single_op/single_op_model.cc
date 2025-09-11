@@ -57,7 +57,7 @@ Status CheckHostMem(const std::vector<std::string> &dependencies, const NodePtr 
     if (input_index < 0) {
       GELOGE(INTERNAL_ERROR, "[Get][InputIndex]failed, node:[%s] inputname: %s.",
              node->GetName().c_str(), input_name.c_str());
-      REPORT_CALL_ERROR("E19999", "GetInputIndexByName failed, node:[%s] inputname: %s.",
+      REPORT_INNER_ERR_MSG("E19999", "GetInputIndexByName failed, node:[%s] inputname: %s.",
                         node->GetName().c_str(), input_name.c_str());
       return INTERNAL_ERROR;
     }
@@ -140,7 +140,7 @@ Status GetAicoreTask(const std::vector<domi::TaskDef> &task_defs, std::vector<do
   if (aicore_task_defs.empty()) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size]Node size must larger then 0, but get %zu.",
            aicore_task_defs.size());
-    REPORT_INNER_ERROR("E19999", "[Check][Size]task_defs size must larger then 0, but get %zu.",
+    REPORT_INNER_ERR_MSG("E19999", "[Check][Size]task_defs size must larger then 0, but get %zu.",
                        aicore_task_defs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
@@ -164,7 +164,7 @@ Status SingleOpModel::InitModel() {
   const auto ret = model_helper_.LoadRootModel(model);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Load][Model] failed.");
-    REPORT_CALL_ERROR("E19999", "InitModel fail for ModelHelper LoadModel failed.");
+    REPORT_INNER_ERR_MSG("E19999", "InitModel fail for ModelHelper LoadModel failed.");
     return ret;
   }
   const std::shared_ptr<GeRootModel> &root_model = model_helper_.GetGeRootModel();
@@ -233,7 +233,7 @@ Status SingleOpModel::ParseInputNode(const OpDescPtr &op_desc) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Parse][InputNode]Data op should have only one output, but got %zu, op_name:%s, op_type:%s.",
            op_desc->GetOutputOffset().size(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
-    REPORT_INNER_ERROR("E19999", "ParseInputNode fail for Data op should have only one output, but got %zu,"
+    REPORT_INNER_ERR_MSG("E19999", "ParseInputNode fail for Data op should have only one output, but got %zu,"
                        "op_name:%s, op_type:%s.", op_desc->GetOutputOffset().size(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return ACL_ERROR_GE_PARAM_INVALID;
@@ -444,7 +444,7 @@ Status SingleOpModel::BuildKernelAndExTask(const domi::TaskDef &task_def, OpTask
   } else {
     GELOGE(ACL_ERROR_GE_OP_KERNEL_TYPE_INVALID,
            "[Check][KernelType]Only TBE, AI_CPU, CUST_AI_CPU kernel are supported, but got %u", context.kernel_type());
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "BuildTaskList fail for %u not supported, Only TBE, AI_CPU, CUST_AI_CPU kernel are supported.",
                        context.kernel_type());
     return ACL_ERROR_GE_OP_KERNEL_TYPE_INVALID;
@@ -509,7 +509,7 @@ Status SingleOpModel::BuildTaskList(StreamResource &stream_resource, SingleOpImp
 void SingleOpModel::ParseArgTable(OpTask *const task, SingleOpImpl &op) {
   if (task == nullptr) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Parse][ArgTable] fail for input OpTask is nullptr.");
-    REPORT_INNER_ERROR("E19999", "ParseArgTable fail for input OpTask is nullptr.");
+    REPORT_INNER_ERR_MSG("E19999", "ParseArgTable fail for input OpTask is nullptr.");
     return;
   }
   // for exception dump
@@ -549,14 +549,14 @@ Status SingleOpModel::BuildKernelTask(const domi::TaskDef &task_def, TbeOpTask *
   const auto &iter = op_list_.find(context.op_index());
   if (iter == op_list_.cend()) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Check][Param:TaskDef]op desc not found. op index = %u", context.op_index());
-    REPORT_INNER_ERROR("E19999", "BuildKernelTask fail for op desc not found. op index = %u", context.op_index());
+    REPORT_INNER_ERR_MSG("E19999", "BuildKernelTask fail for op desc not found. op index = %u", context.op_index());
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
 
   std::unique_ptr<TbeOpTask> tbe_task = MakeUnique<TbeOpTask>(iter->second);
   if (tbe_task == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][TbeOpTask]failed.");
-    REPORT_INNER_ERROR("E19999", "BuildKernelTask fail for new TbeOpTask.");
+    REPORT_INNER_ERR_MSG("E19999", "BuildKernelTask fail for new TbeOpTask.");
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
 
@@ -575,7 +575,7 @@ Status SingleOpModel::BuildKernelTask(const domi::TaskDef &task_def, TbeOpTask *
   const auto ret = builder.BuildTask(*tbe_task, model_params_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][TbeOpTask]failed.");
-    REPORT_INNER_ERROR("E19999", "[Build][TbeOpTask]failed.");
+    REPORT_INNER_ERR_MSG("E19999", "[Build][TbeOpTask]failed.");
     return ret;
   }
 
@@ -595,14 +595,14 @@ Status SingleOpModel::BuildAtomicTask(const domi::TaskDef &task_def, AtomicAddrC
   const auto &iter = op_list_.find(context.op_index());
   if (iter == op_list_.cend()) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Check][Param:TaskDef]op desc not found. op index = %u", context.op_index());
-    REPORT_INNER_ERROR("E19999", "BuildKernelTask fail for op desc not found. op index = %u", context.op_index());
+    REPORT_INNER_ERR_MSG("E19999", "BuildKernelTask fail for op desc not found. op index = %u", context.op_index());
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
 
   std::unique_ptr<AtomicAddrCleanOpTask> atomic_task = MakeUnique<AtomicAddrCleanOpTask>();
   if (atomic_task == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][AtomicAddrCleanOpTask]failed.");
-    REPORT_INNER_ERROR("E19999", "BuildKernelTask fail for new AtomicAddrCleanOpTask.");
+    REPORT_INNER_ERR_MSG("E19999", "BuildKernelTask fail for new AtomicAddrCleanOpTask.");
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
 
@@ -611,7 +611,7 @@ Status SingleOpModel::BuildAtomicTask(const domi::TaskDef &task_def, AtomicAddrC
   const auto ret = builder.BuildTask(*atomic_task, model_params_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][AtomicAddrCleanOpTask]failed.");
-    REPORT_INNER_ERROR("E19999", "[Build][AtomicAddrCleanOpTask]failed.");
+    REPORT_INNER_ERR_MSG("E19999", "[Build][AtomicAddrCleanOpTask]failed.");
     return ret;
   }
 
@@ -625,7 +625,7 @@ Status SingleOpModel::BuildKernelExTask(const domi::KernelExDef &kernel_def, AiC
   if (iter == op_list_.cend()) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR,
         "[Check][Param:KernelExDef]op not found. op index = %u", kernel_def.op_index());
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
         "BuildKernelExTask fail for param kernel_def, because op of kernel_def not found, op index:%u.",
         kernel_def.op_index());
     return ACL_ERROR_GE_INTERNAL_ERROR;
@@ -634,7 +634,7 @@ Status SingleOpModel::BuildKernelExTask(const domi::KernelExDef &kernel_def, AiC
   std::unique_ptr<AiCpuTask> aicpu_task = MakeUnique<AiCpuTask>();
   if (aicpu_task == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][AiCpuTask] failed.");
-    REPORT_INNER_ERROR("E19999", "BuildKernelExTask fail for new AiCpuTask, model_name:%s.", model_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "BuildKernelExTask fail for new AiCpuTask, model_name:%s.", model_name_.c_str());
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
   SetHostMemInputFlagToTask(iter->second->GetOpDesc(), *aicpu_task);
@@ -656,7 +656,7 @@ Status SingleOpModel::BuildCpuKernelTask(const domi::KernelDef &kernel_def, AiCp
   if (iter == op_list_.cend()) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR,
         "[Check][Param:KernelDef] op desc not found. op index = %u", context.op_index());
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
         "BuildCpuKernelTask fail for kernel_def is invalid, because op of kernel_def not found, op index:%u.",
         context.op_index());
     return ACL_ERROR_GE_INTERNAL_ERROR;
@@ -664,7 +664,7 @@ Status SingleOpModel::BuildCpuKernelTask(const domi::KernelDef &kernel_def, AiCp
   std::unique_ptr<AiCpuCCTask> aicpucc_task = MakeUnique<AiCpuCCTask>();
   if (aicpucc_task == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][AiCpuCCTask] failed");
-    REPORT_INNER_ERROR("E19999", "BuildCpuKernelTask fail for new AiCpuCCTask, model_name:%s.", model_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "BuildCpuKernelTask fail for new AiCpuCCTask, model_name:%s.", model_name_.c_str());
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
 
@@ -673,7 +673,7 @@ Status SingleOpModel::BuildCpuKernelTask(const domi::KernelDef &kernel_def, AiCp
   const auto ret = builder.BuildTask(*aicpucc_task, kernel_id, model_params_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][AiCpuCCTask]failed, kernel_id:%" PRIu64 ".", kernel_id);
-    REPORT_CALL_ERROR("E19999", "BuildCpuKernelTask fail for build AiCpuTask, kernel_id:%" PRIu64 ".", kernel_id);
+    REPORT_INNER_ERR_MSG("E19999", "BuildCpuKernelTask fail for build AiCpuTask, kernel_id:%" PRIu64 ".", kernel_id);
     return ret;
   }
   *task = aicpucc_task.release();
@@ -710,7 +710,7 @@ Status SingleOpModel::BuildTaskListForDynamicOp(StreamResource &stream_resource,
 
   if (node_tasks_.size() != 1U) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size]Node size must be 1, but get %" PRIu64 ".", node_tasks_.size());
-    REPORT_INNER_ERROR("E19999", "[Check][Size]Node size must be 1, but get %zu.", node_tasks_.size());
+    REPORT_INNER_ERR_MSG("E19999", "[Check][Size]Node size must be 1, but get %zu.", node_tasks_.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -719,7 +719,7 @@ Status SingleOpModel::BuildTaskListForDynamicOp(StreamResource &stream_resource,
   const auto &task_defs = iter->second;
   if (task_defs.size() <= 0U) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size]Node size must larger then 0, but get %zu.", task_defs.size());
-    REPORT_INNER_ERROR("E19999", "[Check][Size]task_defs size must larger then 0, but get %zu.", task_defs.size());
+    REPORT_INNER_ERR_MSG("E19999", "[Check][Size]task_defs size must larger then 0, but get %zu.", task_defs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -769,7 +769,7 @@ Status SingleOpModel::BuildTaskListForDynamicOp(StreamResource &stream_resource,
     if (task->GetUnknownType() == DEPEND_COMPUTE) {
       if (task_defs.size() < kNumTaskWithMemCpyTask) {
         GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Task]The copy task of the fourth operator was not found.");
-        REPORT_INNER_ERROR("E19999", "The copy task of the fourth operator was not found.");
+        REPORT_INNER_ERR_MSG("E19999", "The copy task of the fourth operator was not found.");
         return ACL_ERROR_GE_PARAM_INVALID;
       }
       const domi::TaskDef &copy_task_def = task_defs[1U];
@@ -788,7 +788,7 @@ Status SingleOpModel::BuildTaskListForDynamicOp(StreamResource &stream_resource,
     if (aicpu_task->GetUnknownType() == DEPEND_COMPUTE) {
       if (task_defs.size() < kNumTaskWithMemCpyTask) {
         GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Task]The copy task of the fourth operator was not found.");
-        REPORT_INNER_ERROR("E19999", "The copy task of the fourth operator was not found.");
+        REPORT_INNER_ERR_MSG("E19999", "The copy task of the fourth operator was not found.");
         return ACL_ERROR_GE_PARAM_INVALID;
       }
       const domi::TaskDef &copy_task_def = task_defs[1U];
@@ -831,7 +831,7 @@ Status SingleOpModel::ParseTasks() {
     const auto iter = op_list_.find(op_index);
     if (iter == op_list_.end()) {
       GELOGE(INTERNAL_ERROR, "[Find][Node]Failed to get node by op_index = %u", op_index);
-      REPORT_INNER_ERROR("E19999", "Failed to get node by op_index = %u.", op_index);
+      REPORT_INNER_ERR_MSG("E19999", "Failed to get node by op_index = %u.", op_index);
       return INTERNAL_ERROR;
     }
     auto &node = iter->second;

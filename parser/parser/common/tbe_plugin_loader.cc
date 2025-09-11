@@ -26,7 +26,7 @@
 
 #include "external/ge/ge_api_types.h"
 #include "common/plugin/plugin_manager.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/string_util.h"
 #include "framework/common/util.h"

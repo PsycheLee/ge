@@ -31,14 +31,14 @@ namespace gert {
 LowerResult LoweringSequenceAt(const ge::NodePtr &node, const LowerInput &lower_input) {
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
     GELOGE(ge::PARAM_INVALID, "[Check][Op]Can not find op.");
-    REPORT_INNER_ERROR("E39999", "Can not find op.");
+    REPORT_INNER_ERR_MSG("E39999", "Can not find op.");
     return {HyperStatus::ErrorStatus(static_cast<const char*>("Can not find op")), {}, {}, {}};
   }
   auto ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess() || (lower_input.input_addrs.size() < kAtIndexNum)) {
     GELOGE(ge::PARAM_INVALID, "[Check][LowerInput]Op %s type %s lower_input is invalid.", node->GetName().c_str(),
            ge::NodeUtils::GetNodeType(node).c_str());
-    REPORT_INNER_ERROR("E39999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E39999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
                        ge::NodeUtils::GetNodeType(node).c_str());
     return {ret, {}, {}, {}};
   }
@@ -75,14 +75,14 @@ LowerResult LoweringSequenceAt(const ge::NodePtr &node, const LowerInput &lower_
 LowerResult LoweringSequenceEmpty(const ge::NodePtr &node, const LowerInput &lower_input) {
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
     GELOGE(ge::PARAM_INVALID, "[Check][Op]Can not find op.");
-    REPORT_INNER_ERROR("E39999", "Can not find op.");
+    REPORT_INNER_ERR_MSG("E39999", "Can not find op.");
     return {HyperStatus::ErrorStatus(static_cast<const char*>("Can not find op")), {}, {}, {}};
   }
   auto ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess()) {
     GELOGE(ge::PARAM_INVALID, "[Check][LowerInput]Op %s type %s lower_input is invalid.", node->GetName().c_str(),
            ge::NodeUtils::GetNodeType(node).c_str());
-    REPORT_INNER_ERROR("E39999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E39999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
                        ge::NodeUtils::GetNodeType(node).c_str());
     return {ret, {}, {}, {}};
   }
@@ -124,14 +124,14 @@ LowerResult LoweringSequenceEmpty(const ge::NodePtr &node, const LowerInput &low
 LowerResult LoweringSequenceLength(const ge::NodePtr &node, const LowerInput &lower_input) {
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
     GELOGE(ge::PARAM_INVALID, "[Check][Op]Can not find op.");
-    REPORT_INNER_ERROR("E39999", "Can not find op.");
+    REPORT_INNER_ERR_MSG("E39999", "Can not find op.");
     return {HyperStatus::ErrorStatus(static_cast<const char*>("Can not find op")), {}, {}, {}};
   }
   auto ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess() || (lower_input.input_addrs.size() < kLengthIndexNum)) {
     GELOGE(ge::PARAM_INVALID, "[Check][LowerInput]Op %s type %s lower_input is invalid.", node->GetName().c_str(),
            ge::NodeUtils::GetNodeType(node).c_str());
-    REPORT_INNER_ERROR("E39999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E39999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
                        ge::NodeUtils::GetNodeType(node).c_str());
     return {ret, {}, {}, {}};
   }

@@ -95,7 +95,7 @@ Status ParseInputMapping(const Node &node, const OpDesc &op_desc, FusedSubgraph 
   if (!AttrUtils::GetInt(op_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
     GELOGE(FAILED, "[Get][Attr][%s(%s)] Failed to get attr [%s]",
            op_desc.GetName().c_str(), op_desc.GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
-    REPORT_CALL_ERROR("E19999", "[%s(%s)] Failed to get attr [%s]",
+    REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Failed to get attr [%s]",
                       op_desc.GetName().c_str(), op_desc.GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
     return FAILED;
   }
@@ -118,7 +118,7 @@ Status ParseOutputMapping(const OpDescPtr &op_desc, FusedSubgraph &fused_subgrap
     if (!AttrUtils::GetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
       GELOGE(FAILED, "[Get][Attr][%s(%s)] Failed to get attr [%s]", op_desc->GetName().c_str(),
              op_desc->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
-      REPORT_CALL_ERROR("E19999", "[%s(%s)] Failed to get attr [%s].", op_desc->GetName().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Failed to get attr [%s].", op_desc->GetName().c_str(),
                         op_desc->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
       return FAILED;
     }
@@ -150,7 +150,7 @@ Status ReplaceRetValByNetOutput(ComputeGraphPtr &fused_graph) {
     if (!AttrUtils::GetInt(ret_val_op_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
       GELOGE(FAILED, "[Get][Attr][%s(%s)] Failed to get attr [%s]", ret_val_op_desc->GetName().c_str(),
              ret_val_op_desc->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
-      REPORT_CALL_ERROR("E19999", "[%s(%s)] Failed to get attr [%s]", ret_val_op_desc->GetName().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Failed to get attr [%s]", ret_val_op_desc->GetName().c_str(),
                         ret_val_op_desc->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
       return FAILED;
     }
@@ -307,7 +307,7 @@ Status NodeItem::ResolveOutputMemType() {
   std::vector<int64_t> v_memory_type;
   const bool has_mem_type_attr = AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
   if (has_mem_type_attr && (v_memory_type.size() != outputs_size)) {
-    REPORT_INNER_ERROR("E19999", "Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s), check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s), check invalid",
                        ATTR_NAME_OUTPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), outputs_size,
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s)",
@@ -518,7 +518,7 @@ GeTensorDescPtr NodeItem::DoGetInputDesc(const int32_t index) const {
   if ((index < 0) || (index >= num_inputs)) {
     GELOGE(PARAM_INVALID, "[Check][Param:index][%s(%s)] Invalid input index, num inputs = %d, index = %d",
            node_name.c_str(), node_type.c_str(), num_inputs, index);
-    REPORT_INNER_ERROR("E19999", "Invalid input index, node:%s(%s) num inputs = %d, index = %d",
+    REPORT_INNER_ERR_MSG("E19999", "Invalid input index, node:%s(%s) num inputs = %d, index = %d",
                        node_name.c_str(), node_type.c_str(), num_inputs, index);
     return nullptr;
   }
@@ -563,7 +563,7 @@ Status NodeItem::GetCanonicalInputIndex(const uint32_t index, int32_t &canonical
     GELOGE(INTERNAL_ERROR,
            "[Check][Param:index]input index:%u not in input_desc_indices_, check Invalid, node:%s(%s)",
            index, node_name.c_str(), node_type.c_str());
-    REPORT_INNER_ERROR("E19999", "input index:%u not in input_desc_indices_, check Invalid, node:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "input index:%u not in input_desc_indices_, check Invalid, node:%s(%s)",
                        index, node_name.c_str(), node_type.c_str());
     return INTERNAL_ERROR;
   }

@@ -13,5 +13,6 @@
 #include "framework/common/util.h"
 #include "framework/common/debug/ge_log.h"
 #include "mmpa/mmpa_api.h"
+#include "base/err_msg.h"
 
 #endif  // PARSER_COMMON_UTIL_H_

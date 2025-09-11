@@ -13,6 +13,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/tensor_utils.h"
 #include "framework/common/types.h"
+#include "base/err_msg.h"
 
 namespace ge {
 static constexpr uint32_t UINT32_SIZE = static_cast<uint32_t>(sizeof(uint32_t));
@@ -226,7 +227,7 @@ Status ModelIntroduction::GetDynamicInfoFromCase(int32_t &dynamic_type, std::vec
     std::vector<int64_t> batch_shape;
     const std::string attr_name = ATTR_NAME_PRED_VALUE + "_" + std::to_string(i);
     GE_IF_BOOL_EXEC(!AttrUtils::GetListInt(case_desc_, attr_name, batch_shape),
-                    REPORT_INNER_ERROR("E19999", "Get Attr:%s from op:%s(%s) fail", attr_name.c_str(),
+                    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail", attr_name.c_str(),
                                        case_desc_->GetName().c_str(), case_desc_->GetType().c_str());
                     return FAILED);
     batch_info.emplace_back(batch_shape);

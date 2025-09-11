@@ -23,6 +23,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils.h"
 #include "register/optimization_option_registry.h"
+#include "base/err_msg.h"
 
 namespace ge {
 enum NodePassOption {

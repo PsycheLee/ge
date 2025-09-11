@@ -946,7 +946,7 @@ Status CreateTbeTensor(const ge::OpDesc &op_desc, const TensorDescAndIndex &tens
   std::string dtype_str = "";
   Status ret = TransDtypeToString(dtype, dtype_str);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERROR(EM_INNER_ERROR, "Current data type[%d] of %s %u of op (name [%s], type [%s]) is not found.",
+    REPORT_INNER_ERR_MSG(EM_INNER_ERROR.c_str(), "Current data type[%d] of %s %u of op (name [%s], type [%s]) is not found.",
                        dtype, IS_INPUT_TO_STRING(tensor_info.is_input), tensor_info.index_in_opdesc,
                        op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return FAILED;

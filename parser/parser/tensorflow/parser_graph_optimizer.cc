@@ -16,6 +16,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph_to_function_def.h"
 #include "parser/common/acl_graph_parser_util.h"
+#include "base/err_msg.h"
 #include "register/op_registry.h"
 
 namespace ge {
@@ -204,7 +205,7 @@ Status ParserGraphOptimizer::UpdateGraph(vector<NodePtr> &nodes) {
   GE_CHECK_NOTNULL(func_def_lib);
   // convert graph to FunctionDef
   if (nodes.size() == 0) {
-    REPORT_INNER_ERROR("E19999", "Param nodes size must greater than 0");
+    REPORT_INNER_ERR_MSG("E19999", "Param nodes size must greater than 0");
     GELOGE(FAILED, "node size must greater than 0 .");
     return PARAM_INVALID;
   }
@@ -216,12 +217,12 @@ Status ParserGraphOptimizer::UpdateGraph(vector<NodePtr> &nodes) {
   string funcdefStr;
 
   GE_IF_BOOL_EXEC(!node_def->SerializeToString(&nodefStr),
-                  REPORT_CALL_ERROR("E19999", "Serialize nodedef to string failed");
+                  REPORT_INNER_ERR_MSG("E19999", "Serialize nodedef to string failed");
                   GELOGE(PARAM_INVALID, "Serialize nodedef to string failed.");
                   return PARAM_INVALID);
 
   GE_IF_BOOL_EXEC(!func_def_lib->SerializeToString(&funcdefStr),
-                  REPORT_CALL_ERROR("E19999", "Serialize func_def to string failed, ");
+                  REPORT_INNER_ERR_MSG("E19999", "Serialize func_def to string failed, ");
                   GELOGE(PARAM_INVALID, "Serialize func_def to string failed.");
                   return PARAM_INVALID);
 
@@ -337,7 +338,7 @@ Status ParserGraphOptimizer::LinkInnerAnchor(unordered_map<string, ge::NodePtr> 
 
       GE_IF_BOOL_EXEC(ge::GraphUtils::AddEdge(src->GetOutDataAnchor(peer_out_anchor->GetIdx()),
                                               dst->GetInDataAnchor(in_anchor->GetIdx())) != GRAPH_SUCCESS,
-                      REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
+                      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
                                         src->GetName().c_str(), src->GetType().c_str(), peer_out_anchor->GetIdx(),
                                         dst->GetName().c_str(), dst->GetType().c_str(), in_anchor->GetIdx());
                       GELOGE(FAILED,
@@ -355,7 +356,7 @@ Status ParserGraphOptimizer::LinkInnerAnchor(unordered_map<string, ge::NodePtr> 
           NodePtr src_ctrl = node_map[peer_out_ctl_anchor->GetOwnerNode()->GetName()];
           GE_IF_BOOL_EXEC(
               ge::GraphUtils::AddEdge(src_ctrl->GetOutControlAnchor(), dst->GetInControlAnchor()) != GRAPH_SUCCESS,
-              REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+              REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                                 src_ctrl->GetName().c_str(), src_ctrl->GetType().c_str(),
                                 dst->GetName().c_str(), dst->GetType().c_str());
               GELOGE(FAILED,
@@ -388,7 +389,7 @@ Status ParserGraphOptimizer::RebuildOutputAnchors(vector<ge::OutDataAnchorPtr> &
         GE_TENSORFLOW_DATA_TYPE_MAP.find(static_cast<int32_t>(data_type));
     GE_IF_BOOL_EXEC(
         iter == GE_TENSORFLOW_DATA_TYPE_MAP.cend(),
-        REPORT_INNER_ERROR("E19999", "datatype:%d of output:%d in node:%s:%s is not supported",
+        REPORT_INNER_ERR_MSG("E19999", "datatype:%d of output:%d in node:%s:%s is not supported",
                            data_type, out_anchor->GetIdx(), src_node->GetName().c_str(), src_node->GetName().c_str());
         GELOGE(PARAM_INVALID, "data_type %s not supported", ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
         return PARAM_INVALID);
@@ -415,7 +416,7 @@ Status ParserGraphOptimizer::RebuildInputAnchors(vector<ge::InDataAnchorPtr> &in
     GE_CHECK_NOTNULL_EXEC(tensorDescPtr, return domi::FAILED);
 
     if (fusion_op_desc->AddInputDesc(*tensorDescPtr) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed",
                         fusion_op_desc->GetName().c_str(), fusion_op_desc->GetType().c_str());
       GELOGE(FAILED, "Add fusion_op_desc AddInputDesc failed");
       return FAILED;
@@ -425,7 +426,7 @@ Status ParserGraphOptimizer::RebuildInputAnchors(vector<ge::InDataAnchorPtr> &in
         GE_TENSORFLOW_DATA_TYPE_MAP.find(static_cast<int32_t>(data_type));
     GE_IF_BOOL_EXEC(
         iter == GE_TENSORFLOW_DATA_TYPE_MAP.cend(),
-        REPORT_INNER_ERROR("E19999", "datatype:%d of input:%d in node:%s:%s is not supported",
+        REPORT_INNER_ERR_MSG("E19999", "datatype:%d of input:%d in node:%s:%s is not supported",
                            data_type, in_anchor->GetIdx(), dst_node->GetName().c_str(), dst_node->GetName().c_str());
         GELOGE(PARAM_INVALID, "data_type %s not supported", ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
         return PARAM_INVALID);

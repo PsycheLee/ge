@@ -61,13 +61,13 @@ Status TransposeTransDataPass::FusionTranspose(NodePtr &node) {
 
 Status TransposeTransDataPass::Run(NodePtr &node) {
   if (node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] param [node] must not be null.");
     return PARAM_INVALID;
   }
   auto op_desc = node->GetOpDesc();
   if (op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param node's op_desc is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param node's op_desc is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Get][OpDesc] failed, OpDesc of param [node] must not be null.");
     return PARAM_INVALID;
   }
@@ -124,7 +124,7 @@ Status TransposeTransDataPass::CheckInOutDataAnchorValid(const NodePtr &node, ui
   uint32_t in_data_node_nums = node->GetInDataNodes().size();
   if (in_data_anchor_nums != input_data_num || out_data_anchor_nums != output_data_num ||
       in_data_node_nums != input_data_num) {
-    REPORT_INNER_ERROR("E19999", "In data anchor num:%u should be %u, out data anchor num:%u should be %u,"
+    REPORT_INNER_ERR_MSG("E19999", "In data anchor num:%u should be %u, out data anchor num:%u should be %u,"
                        "in data node num:%u should be %u, node is:%s(%s), check invalid", in_data_anchor_nums,
                        input_data_num, out_data_anchor_nums, output_data_num, in_data_node_nums, input_data_num,
                        node->GetName().c_str(), node->GetType().c_str());
@@ -141,7 +141,7 @@ Status TransposeTransDataPass::RemoveTranspose(const NodePtr &node) {
   GE_CHECK_NOTNULL(node);
   ComputeGraphPtr graph = node->GetOwnerComputeGraph();
   if (graph == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Owner graph of node:%s(%s) is nullptr, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Owner graph of node:%s(%s) is nullptr, check invalid",
                        node->GetName().c_str(), node->GetType().c_str());
     GELOGE(FAILED, "[Get][OwnerComputeGraph] failed, The owner graph of node:%s(%s) must not be null.",
            node->GetName().c_str(), node->GetType().c_str());
@@ -170,7 +170,7 @@ Status TransposeTransDataPass::RemoveTranspose(const NodePtr &node) {
   }
   AddNodeDeleted(node);
   if (GraphUtils::RemoveNodeWithoutRelink(graph, node) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
                       node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
     GELOGE(FAILED, "[Remove][Node] %s(%s) without relink in graph:%s failed",
            node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());

@@ -13,7 +13,7 @@
 
 #include <memory>
 #include "parser/common/op_parser_factory.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "framework/omg/parser/parser_types.h"
 #include "graph/def_types.h"
 
@@ -70,13 +70,13 @@ Status CaffeOpParser::ConvertWeight(const BlobProto &proto, const string &lay_na
   for (size_t i = 0; i < shape.GetDimNum(); ++i) {
     int32_t dim = static_cast<int32_t>(shape.GetDim(i));
     if (dim <= 0) {
-      REPORT_INNER_ERROR("E19999", "Convert weight fail, dim:%d of layer:%s <=0, check invalid", dim, lay_name.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Convert weight fail, dim:%d of layer:%s <=0, check invalid", dim, lay_name.c_str());
       GELOGE(FAILED, "[Check][Size]Convert weight fail, dim:%d of layer:%s <=0, check invalid", dim, lay_name.c_str());
       return FAILED;
     }
 
     if (dim >= INT32_MAX / count) {
-      REPORT_INNER_ERROR("E19999", "Convert weight fail, shape:%s of layer:%s will overflow after multi",
+      REPORT_INNER_ERR_MSG("E19999", "Convert weight fail, shape:%s of layer:%s will overflow after multi",
                          shape.ToString().c_str(), lay_name.c_str());
       GELOGE(FAILED, "[Check][Size]Convert weight fail, Blob size exceeds INT64_MAX, dim:%d, count:%d, layer name:%s",
              dim, count, lay_name.c_str());

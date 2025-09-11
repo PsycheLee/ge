@@ -45,7 +45,7 @@ Status ByPassTransNode(NodePtr &trans_node, NodePtr &ref_node) {
   GELOGD("Begin to bypass trans node %s", trans_node->GetName().c_str());
   auto ret = GraphUtils::CopyInCtrlEdges(trans_node, ref_node);
   if (ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Copy in control edge from node:%s(%s) to node:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Copy in control edge from node:%s(%s) to node:%s(%s) failed",
                       trans_node->GetName().c_str(), trans_node->GetType().c_str(),
                       ref_node->GetName().c_str(), ref_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Copy][InCtrlEdges] from node:%s(%s) to node:%s(%s) failed",
@@ -55,7 +55,7 @@ Status ByPassTransNode(NodePtr &trans_node, NodePtr &ref_node) {
   }
   auto ref_in_anchor = ref_node->GetInDataAnchor(0);
   if (ref_in_anchor == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Node:%s(%s) has no input anchor, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) has no input anchor, check invalid",
                        ref_node->GetName().c_str(), ref_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][InDataAnchor] failed, The variable ref node %s does not have an input anchor",
            ref_node->GetName().c_str());
@@ -64,7 +64,7 @@ Status ByPassTransNode(NodePtr &trans_node, NodePtr &ref_node) {
   ref_in_anchor->UnlinkAll();
   auto trans_in_anchor = trans_node->GetInDataAnchor(0);
   if (trans_in_anchor == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Node:%s(%s) has no input anchor, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) has no input anchor, check invalid",
                        trans_node->GetName().c_str(), trans_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][InDataAnchor] failed, Node:%s(%s) has no input anchor",
            trans_node->GetName().c_str(), trans_node->GetType().c_str());
@@ -79,7 +79,7 @@ Status ByPassTransNode(NodePtr &trans_node, NodePtr &ref_node) {
   } else {
     ret = GraphUtils::AddEdge(prev_trans_node_out_anchor, ref_in_anchor);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:0) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:0) failed",
                         prev_trans_node_out_anchor->GetOwnerNode()->GetName().c_str(),
                         prev_trans_node_out_anchor->GetOwnerNode()->GetType().c_str(),
                         prev_trans_node_out_anchor->GetIdx(),
@@ -128,7 +128,7 @@ bool IsTransSupport(const TransNodeInfo &trans_info) {
 
 Status VariableOpPass::Run(ge::ComputeGraphPtr graph) {
   if (graph == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
     GELOGE(INTERNAL_ERROR, "[Check][Param] Failed to run variable op pass, null graph");
     return INTERNAL_ERROR;
   }
@@ -147,7 +147,7 @@ Status VariableOpPass::Run(ge::ComputeGraphPtr graph) {
          GetContext().SessionId(), graph_id);
 
   if (var_accelerate_ctrl_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "The variable accelerate control is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "The variable accelerate control is nullptr, check invalid");
     GELOGE(INTERNAL_ERROR, "[Check][Param] Failed to run var op pass, the variable accelerate control is null");
     return INTERNAL_ERROR;
   }
@@ -197,7 +197,7 @@ Status VariableOpPass::Run(ge::ComputeGraphPtr graph) {
 
     ret = VarManager::Instance(graph->GetSessionID())->SetTransRoad(var_to_refs.first->var_name, fusion_road);
     if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Set Trans road for node:%s(Variable) failed, session_id:%lu",
+      REPORT_INNER_ERR_MSG("E19999", "Set Trans road for node:%s(Variable) failed, session_id:%lu",
                         var_to_refs.first->var_name.c_str(), graph->GetSessionID());
       GELOGE(INTERNAL_ERROR, "[Set][TransRoad] for node:%s(Variable) failed, session_id:%lu",
              var_to_refs.first->var_name.c_str(), graph->GetSessionID());
@@ -205,7 +205,7 @@ Status VariableOpPass::Run(ge::ComputeGraphPtr graph) {
     }
     ret = VarManager::Instance(graph->GetSessionID())->SetChangedGraphId(var_to_refs.first->var_name, graph_id);
     if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Update graph_id:%u for node:%s(Variable) failed, session_id:%lu",
+      REPORT_INNER_ERR_MSG("E19999", "Update graph_id:%u for node:%s(Variable) failed, session_id:%lu",
                         graph_id, var_to_refs.first->var_name.c_str(), graph->GetSessionID());
       GELOGE(INTERNAL_ERROR, "[Update][GraphId] %u for node:%s(Variable) failed, session_id:%lu",
              graph_id, var_to_refs.first->var_name.c_str(), graph->GetSessionID());
@@ -241,7 +241,7 @@ Status VariableOpPass::DealFusion(const SameVarPtr &same_vars) {
              trans_node->GetType().c_str(), var_node->GetName().c_str());
 
       if (GraphUtils::IsolateNode(trans_node, {0}) != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Isolate node:%s(%s) failed",
+        REPORT_INNER_ERR_MSG("E19999", "Isolate node:%s(%s) failed",
                           trans_node->GetName().c_str(), trans_node->GetType().c_str());
         GELOGE(GE_GRAPH_VARIABLE_OP_PASS_FAILED, "[Isolate][Node] %s(%s) failed",
                trans_node->GetName().c_str(), trans_node->GetType().c_str());
@@ -249,7 +249,7 @@ Status VariableOpPass::DealFusion(const SameVarPtr &same_vars) {
       }
 
       if (GraphUtils::RemoveNodeWithoutRelink(graph, trans_node) != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
+        REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
                           trans_node->GetName().c_str(), trans_node->GetType().c_str(), graph->GetName().c_str());
         GELOGE(GE_GRAPH_VARIABLE_OP_PASS_FAILED, "[Remove][Node] %s(%s) without relink in graph:%s failed",
                trans_node->GetName().c_str(), trans_node->GetType().c_str(), graph->GetName().c_str());
@@ -280,14 +280,14 @@ Status VariableOpPass::DealFusion(const SameVarPtr &same_vars) {
             " one output data nodes, isolate and remove it.",
             trans_node->GetName().c_str(), trans_node->GetType().c_str(), ref_node->GetName().c_str());
         if (GraphUtils::IsolateNode(trans_node, {0}) != SUCCESS) {
-          REPORT_CALL_ERROR("E19999", "Isolate node:%s(%s) failed",
+          REPORT_INNER_ERR_MSG("E19999", "Isolate node:%s(%s) failed",
                             trans_node->GetName().c_str(), trans_node->GetType().c_str());
           GELOGE(GE_GRAPH_VARIABLE_OP_PASS_FAILED, "[Isolate][Node] %s(%s) failed",
                  trans_node->GetName().c_str(), trans_node->GetType().c_str());
           return GE_GRAPH_VARIABLE_OP_PASS_FAILED;
         }
         if (GraphUtils::RemoveNodeWithoutRelink(graph, trans_node) != SUCCESS) {
-          REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
+          REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
                             trans_node->GetName().c_str(), trans_node->GetType().c_str(), graph->GetName().c_str());
           GELOGE(GE_GRAPH_VARIABLE_OP_PASS_FAILED, "[Remove][Node] %s(%s) without relink in graph:%s failed",
                  trans_node->GetName().c_str(), trans_node->GetType().c_str(), graph->GetName().c_str());
@@ -410,7 +410,7 @@ Status VariableOpPass::CheckVariableRefLegally(const SameVarPtr &same_vars, bool
 Status VariableOpPass::UpdateVarAndRefOutputFormatInfo(const GeTensorDesc &final_output, const ge::NodePtr &node,
                                                        const SameVarPtr &same_vars) {
   if (node == nullptr || node->GetOpDesc() == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param node or its op_desc is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param node or its op_desc is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] node or its opdesc is nullptr");
     return FAILED;
   }
@@ -423,7 +423,7 @@ Status VariableOpPass::UpdateVarAndRefOutputFormatInfo(const GeTensorDesc &final
   auto node_desc = node->GetOpDesc()->GetOutputDesc(0);
   CopyVariableFormatDataTypeAndShape(final_output, node_desc);
   if (node->GetOpDesc()->UpdateOutputDesc(0, node_desc) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Update ouput:0 desc in op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Update ouput:0 desc in op:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(FAILED, "[Update][OutputDesc] in op:%s(%s) failed, index:0",
            node->GetName().c_str(), node->GetType().c_str());
@@ -511,7 +511,7 @@ Status VariableOpPass::CheckVarAndVarRefAreAlike(const NodePtr &var_node, const 
   GELOGD("var_ref_node_trans_nodes size is %zu.", var_ref_node_trans_nodes.size());
 
   if (var_ref_node_trans_nodes.size() > 1) {
-    REPORT_INNER_ERROR("E19999", "In data node num:%zu of node:%s(%s) bigger than 1, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "In data node num:%zu of node:%s(%s) bigger than 1, check invalid",
                        var_ref_node_trans_nodes.size(),
                        var_ref_node->GetName().c_str(), var_ref_node->GetType().c_str());
 
@@ -682,7 +682,7 @@ Status VariableOpPass::RenewVarDesc(const ge::ComputeGraphPtr &graph) const {
       GE_CHECK_NOTNULL(node->GetOpDesc());
       ret = var_manager->RenewCurVarDesc(node->GetName(), node->GetOpDesc());
       if (ret != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Renew descriptor for node:%s(%s) failed, session_id:%lu",
+        REPORT_INNER_ERR_MSG("E19999", "Renew descriptor for node:%s(%s) failed, session_id:%lu",
                           node->GetName().c_str(), node->GetType().c_str(), graph->GetSessionID());
         GELOGE(FAILED, "[Renew][Descriptor] for node:%s(%s) failed, session_id:%lu",
                node->GetName().c_str(), node->GetType().c_str(), graph->GetSessionID());
@@ -693,7 +693,7 @@ Status VariableOpPass::RenewVarDesc(const ge::ComputeGraphPtr &graph) const {
                                                                                  node->GetName(),
                                                                                  node->GetOpDesc()->GetOutputDesc(0U));
       if (ret != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Record staged descriptor for node:%s(%s) failed, session_id:%lu",
+        REPORT_INNER_ERR_MSG("E19999", "Record staged descriptor for node:%s(%s) failed, session_id:%lu",
                           node->GetName().c_str(), node->GetType().c_str(), graph->GetSessionID());
         GELOGE(FAILED, "[Record][Descriptor] for node:%s(%s) failed, session_id:%lu",
                node->GetName().c_str(), node->GetType().c_str(), graph->GetSessionID());
@@ -720,7 +720,7 @@ Status VariableOpPass::RenewVarDesc(uint64_t session_id, const NodePtr &node, co
   GE_CHECK_NOTNULL(node->GetOpDesc());
   Status ret = ge::VarManager::Instance(session_id)->RenewCurVarDesc(node->GetName(), node->GetOpDesc());
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Renew descriptor for node:%s(%s) failed, session_id:%lu",
+    REPORT_INNER_ERR_MSG("E19999", "Renew descriptor for node:%s(%s) failed, session_id:%lu",
                       node->GetName().c_str(), node->GetType().c_str(), session_id);
     GELOGE(FAILED, "[Renew][Descriptor] for node:%s(%s) failed, session_id:%lu",
            node->GetName().c_str(), node->GetType().c_str(), session_id);

@@ -34,7 +34,7 @@ Status AicpuExtInfoHandler::Parse(const std::string &ext_info) {
   if (ext_info.empty()) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Check][Param:ext_info]Node[%s] parse ext info failed as ext info is empty.", node_name_.c_str());
-    REPORT_INNER_ERROR("E19999", "Node[%s] parse ext info failed as ext info is empty.", node_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Node[%s] parse ext info failed as ext info is empty.", node_name_.c_str());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -44,7 +44,7 @@ Status AicpuExtInfoHandler::Parse(const std::string &ext_info) {
 
   if (memcpy_s(ext_info_.get(), ext_info_len_, ext_info.c_str(), ext_info.size()) != EOK) {
     GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Update][ext_info_][%s] Failed to copy ext info", node_name_.c_str());
-    REPORT_CALL_ERROR("E19999", "[%s] Failed to copy ext info.", node_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "[%s] Failed to copy ext info.", node_name_.c_str());
     return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
   }
 
@@ -96,7 +96,7 @@ Status AicpuExtInfoHandler::Parse(const std::string &ext_info) {
   }
 
   GE_IF_BOOL_EXEC(offset != ext_info_len_,
-                  REPORT_INNER_ERROR("E19999", "Node[%s] ext_info format error, parse not reach end,"
+                  REPORT_INNER_ERR_MSG("E19999", "Node[%s] ext_info format error, parse not reach end,"
                                      "offset=%zu, ext_info_len=%zu.", node_name_.c_str(), offset, ext_info_len_);
                   GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size]Node[%s] ext_info format error,"
                          "parse not reach end, offset=%zu, ext_info_len=%zu.",
@@ -108,7 +108,7 @@ Status AicpuExtInfoHandler::Parse(const std::string &ext_info) {
 
 Status AicpuExtInfoHandler::ParseExtWorkSpaceInfo(AicpuExtInfo &aicpu_ext_info) {
   if (aicpu_ext_info.infoLen != sizeof(WorkSpaceInfo)) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "Node[%s] parse ext workspace info failed as infoLen must be %zu but %u.",
                        node_name_.c_str(), sizeof(WorkSpaceInfo), aicpu_ext_info.infoLen);
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -137,7 +137,7 @@ Status AicpuExtInfoHandler::UpdateWorkSpaceInfo(const uint64_t workspace_length,
 
 Status AicpuExtInfoHandler::ParseExtAsyncWait(AicpuExtInfo &aicpu_ext_info) {
   if (aicpu_ext_info.infoLen != sizeof(AsyncWaitInfo)) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "Node[%s] parse ext async wait info failed as infoLen must be %zu but %u.",
                        node_name_.c_str(), sizeof(AsyncWaitInfo), aicpu_ext_info.infoLen);
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -153,7 +153,7 @@ Status AicpuExtInfoHandler::ParseExtAsyncWait(AicpuExtInfo &aicpu_ext_info) {
 
 Status AicpuExtInfoHandler::ParseExtShapeType(AicpuExtInfo &aicpu_ext_info) const {
   GE_IF_BOOL_EXEC(aicpu_ext_info.infoLen != sizeof(int32_t),
-                  REPORT_INNER_ERROR("E19999", "Node[%s] parse ext shape type failed as infoLen must be %zu but %u.",
+                  REPORT_INNER_ERR_MSG("E19999", "Node[%s] parse ext shape type failed as infoLen must be %zu but %u.",
                                      node_name_.c_str(), sizeof(int32_t), aicpu_ext_info.infoLen);
                   GELOGE(ACL_ERROR_GE_PARAM_INVALID,
                          "[Check][Size]Node[%s] parse ext shape type failed as infoLen must be %zu but %u.",
@@ -163,7 +163,7 @@ Status AicpuExtInfoHandler::ParseExtShapeType(AicpuExtInfo &aicpu_ext_info) cons
   const auto type = PtrToPtr<char, const int32_t>(aicpu_ext_info.infoMsg);
 
   GE_IF_BOOL_EXEC(*type != unknown_type_,
-                  REPORT_INNER_ERROR("E19999", "Node[%s] parse ext shape type failed as need %d but %d.",
+                  REPORT_INNER_ERR_MSG("E19999", "Node[%s] parse ext shape type failed as need %d but %d.",
                                      node_name_.c_str(), unknown_type_, *type);
                   GELOGE(ACL_ERROR_GE_PARAM_INVALID,
                          "[Check][Type]Node[%s] parse ext shape type failed as need %d but %d.",
@@ -175,7 +175,7 @@ Status AicpuExtInfoHandler::ParseExtShapeType(AicpuExtInfo &aicpu_ext_info) cons
 
 Status AicpuExtInfoHandler::ParseExtInputShape(AicpuExtInfo &aicpu_ext_info) {
   GE_IF_BOOL_EXEC(aicpu_ext_info.infoLen != (input_num_ * sizeof(AicpuShapeAndType)),
-                  REPORT_INNER_ERROR("E19999", "Node[%s] parse ext input shape failed as infoLen must be "
+                  REPORT_INNER_ERR_MSG("E19999", "Node[%s] parse ext input shape failed as infoLen must be "
                                      "input_num[%u]*sizeof(ShapeAndType)[%zu] but %u.",
                                      node_name_.c_str(), input_num_, sizeof(AicpuShapeAndType),
                                      aicpu_ext_info.infoLen);
@@ -197,7 +197,7 @@ Status AicpuExtInfoHandler::ParseExtInputShape(AicpuExtInfo &aicpu_ext_info) {
 
 Status AicpuExtInfoHandler::ParseExtOutputShape(AicpuExtInfo &aicpu_ext_info) {
   GE_IF_BOOL_EXEC(aicpu_ext_info.infoLen != (output_num_ * sizeof(AicpuShapeAndType)),
-                  REPORT_INNER_ERROR("E19999", "Node[%s] parse ext output shape failed as infoLen must be "
+                  REPORT_INNER_ERR_MSG("E19999", "Node[%s] parse ext output shape failed as infoLen must be "
                                      "output_num[%u]*sizeof(ShapeAndType)[%zu] but %u.",
                                      node_name_.c_str(), output_num_, sizeof(AicpuShapeAndType),
                                      aicpu_ext_info.infoLen);
@@ -218,7 +218,7 @@ Status AicpuExtInfoHandler::ParseExtOutputShape(AicpuExtInfo &aicpu_ext_info) {
 
 Status AicpuExtInfoHandler::ParseExtSessionInfo(AicpuExtInfo &aicpu_ext_info) {
   GE_IF_BOOL_EXEC(aicpu_ext_info.infoLen != sizeof(AicpuSessionInfo),
-                  REPORT_INNER_ERROR("E19999",
+                  REPORT_INNER_ERR_MSG("E19999",
                                      "Node[%s] parse ext session info failed as infoLen must be %zu but %u.",
                                      node_name_.c_str(), sizeof(SessionInfo), aicpu_ext_info.infoLen);
                   GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -233,7 +233,7 @@ Status AicpuExtInfoHandler::ParseExtSessionInfo(AicpuExtInfo &aicpu_ext_info) {
 
 Status AicpuExtInfoHandler::ParseExtBitMap(AicpuExtInfo &aicpu_ext_info) {
   GE_IF_BOOL_EXEC(aicpu_ext_info.infoLen != sizeof(uint64_t),
-                  REPORT_INNER_ERROR("E19999",
+                  REPORT_INNER_ERR_MSG("E19999",
                                      "Node[%s] parse bit_map info failed as infoLen must be %zu but %u.",
                                      node_name_.c_str(), sizeof(uint64_t), aicpu_ext_info.infoLen);
                   GELOGE(PARAM_INVALID,
@@ -248,7 +248,7 @@ Status AicpuExtInfoHandler::ParseExtBitMap(AicpuExtInfo &aicpu_ext_info) {
 
 Status AicpuExtInfoHandler::ParseExtUpdateAddr(AicpuExtInfo &aicpu_ext_info) {
   GE_IF_BOOL_EXEC(aicpu_ext_info.infoLen != sizeof(uint32_t),
-                  REPORT_INNER_ERROR("E19999",
+                  REPORT_INNER_ERR_MSG("E19999",
                                      "Node[%s] parse update_addr info failed as infoLen must be %zu but %u.",
                                      node_name_.c_str(), sizeof(uint32_t), aicpu_ext_info.infoLen);
                   GELOGE(PARAM_INVALID,
@@ -263,7 +263,7 @@ Status AicpuExtInfoHandler::ParseExtUpdateAddr(AicpuExtInfo &aicpu_ext_info) {
 
 Status AicpuExtInfoHandler::ParseExtTopicType(AicpuExtInfo &aicpu_ext_info) {
   if (aicpu_ext_info.infoLen != sizeof(int32_t)) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "Node[%s] parse topic_type info failed as infoLen must be %zu but %u.",
                        node_name_.c_str(), sizeof(int32_t), aicpu_ext_info.infoLen);
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -284,7 +284,7 @@ Status AicpuExtInfoHandler::ParseExtTopicType(AicpuExtInfo &aicpu_ext_info) {
   // xxxxxxxx xxxxxxxx xxxx1111 xxxxxxxx: qos on, level=7(max level)
   deploy_type_flag_ = TopicTypeToRtsFlag(type);
   if (deploy_type_flag_ == -1) {
-    REPORT_INNER_ERROR("E19999", "Node[%s] parse ext topic type failed as need %d %d %d %d but %d.",
+    REPORT_INNER_ERR_MSG("E19999", "Node[%s] parse ext topic type failed as need %d %d %d %d but %d.",
                        node_name_.c_str(),
                        aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_ONLY,
                        aicpu::FWKAdapter::FWK_ADPT_TOPIC_DEVICE_FIRST,
@@ -335,7 +335,7 @@ Status AicpuExtInfoHandler::UpdateSessionInfo(const uint64_t session_id, const u
 
 Status AicpuExtInfoHandler::UpdateEventId(const uint32_t event_id) const {
   if (async_wait_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "async_wait_ is nullptr.");
+    REPORT_INNER_ERR_MSG("E19999", "async_wait_ is nullptr.");
     GELOGE(FAILED, "[Check][Param] async_wait_ is nullptr.");
     return FAILED;
   }
@@ -358,7 +358,7 @@ Status AicpuExtInfoHandler::UpdateSessionInfoId(const uint64_t session_id) const
 
 Status AicpuExtInfoHandler::UpdateInputShapeAndType(const uint32_t input_index, const GeTensorDesc &input_desc) {
   if (input_index >= input_num_) {
-    REPORT_INNER_ERROR("E19999", "[Update][Input] Node[%s] index out of range! index = %u, input_num = %u",
+    REPORT_INNER_ERR_MSG("E19999", "[Update][Input] Node[%s] index out of range! index = %u, input_num = %u",
                        node_name_.c_str(), input_index, input_num_);
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Update][Input] Node[%s] index out of range! index = %u, input_num = %u",
            node_name_.c_str(), input_index, input_num_);
@@ -375,7 +375,7 @@ Status AicpuExtInfoHandler::UpdateInputShapeAndType(const uint32_t input_index, 
 
 Status AicpuExtInfoHandler::UpdateOutputShapeAndType(const uint32_t output_index, const GeTensorDesc &output_desc) {
   if (output_index >= output_num_) {
-    REPORT_INNER_ERROR("E19999", "[Update][Output] Node[%s] index out of range! index = %u, output_num = %u",
+    REPORT_INNER_ERR_MSG("E19999", "[Update][Output] Node[%s] index out of range! index = %u, output_num = %u",
                        node_name_.c_str(), output_index, output_num_);
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Update][Output] Node[%s] index out of range! index = %u, output_num = %u",
            node_name_.c_str(), output_index, output_num_);
@@ -388,7 +388,7 @@ Status AicpuExtInfoHandler::UpdateOutputShapeAndType(const uint32_t output_index
     std::vector<std::pair<int64_t, int64_t>> range;
     const auto range_ret = output_desc.GetShapeRange(range);
     GE_IF_BOOL_EXEC(range_ret != GRAPH_SUCCESS,
-                    REPORT_INNER_ERROR("E19999", "Node[%s] is shape range type but get GetShapeRange failed, ret=%u",
+                    REPORT_INNER_ERR_MSG("E19999", "Node[%s] is shape range type but get GetShapeRange failed, ret=%u",
                                        node_name_.c_str(), range_ret);
                     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR,
                            "[Invoke][GetShapeRange]Node[%s] is shape range type but get GetShapeRange failed, ret=%u",
@@ -410,7 +410,7 @@ Status AicpuExtInfoHandler::UpdateOutputShapeAndType(const uint32_t output_index
 Status AicpuExtInfoHandler::UpdateInputShapeAndType(const size_t input_index, const GeTensorDesc &input_desc,
                                                     const std::vector<int64_t> &input_dims) {
   if (input_index >= input_num_) {
-    REPORT_INNER_ERROR("E19999", "[Update][Input] Node[%s] index out of range! index = %zu, input_num = %u",
+    REPORT_INNER_ERR_MSG("E19999", "[Update][Input] Node[%s] index out of range! index = %zu, input_num = %u",
                        node_name_.c_str(), input_index, input_num_);
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Update][Input] Node[%s] index out of range! index = %zu, input_num = %u",
            node_name_.c_str(), input_index, input_num_);
@@ -423,7 +423,7 @@ Status AicpuExtInfoHandler::UpdateInputShapeAndType(const size_t input_index, co
 Status AicpuExtInfoHandler::UpdateOutputShapeAndType(const size_t output_index, const GeTensorDesc &output_desc,
                                                      const std::vector<int64_t> &output_dims) {
   if (output_index >= output_num_) {
-    REPORT_INNER_ERROR("E19999", "[Update][Output] Node[%s] index out of range! index = %zu, output_num = %u",
+    REPORT_INNER_ERR_MSG("E19999", "[Update][Output] Node[%s] index out of range! index = %zu, output_num = %u",
                        node_name_.c_str(), output_index, output_num_);
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Update][Output] Node[%s] index out of range! index = %zu, output_num = %u",
            node_name_.c_str(), output_index, output_num_);
@@ -440,7 +440,7 @@ Status AicpuExtInfoHandler::UpdateShapeAndType(const std::vector<int64_t> &dims,
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Check][DimNum]Node[%s] Update shape and type failed, as dim_num %zu is over max shape dims %u.",
            node_name_.c_str(), dim_num, aicpu::FWKAdapter::kMaxShapeDims);
-    REPORT_INNER_ERROR("E19999", "Node[%s] Update shape and type failed, as dim_num %zu is over max shape dims %u.",
+    REPORT_INNER_ERR_MSG("E19999", "Node[%s] Update shape and type failed, as dim_num %zu is over max shape dims %u.",
                        node_name_.c_str(), dim_num, aicpu::FWKAdapter::kMaxShapeDims);
     return ACL_ERROR_GE_PARAM_INVALID;
   }
@@ -459,7 +459,7 @@ Status AicpuExtInfoHandler::UpdateShapeAndType(const std::vector<int64_t> &dims,
 
 Status AicpuExtInfoHandler::GetOutputShapeAndType(const uint32_t output_index, GeShape &shape, DataType &data_type) {
   if (output_index >= output_num_) {
-    REPORT_INNER_ERROR("E19999", "[Get][Output] Node[%s] index out of range! index = %u, output_num = %u",
+    REPORT_INNER_ERR_MSG("E19999", "[Get][Output] Node[%s] index out of range! index = %u, output_num = %u",
                        node_name_.c_str(), output_index, output_num_);
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Get][Output] Node[%s] index out of range! index = %u, output_num = %u",
            node_name_.c_str(), output_index, output_num_);
@@ -478,7 +478,7 @@ Status AicpuExtInfoHandler::UpdateShapeAndType(const GeShape &shape, const DataT
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Check][DimNum]Update shape and type failed, as dim_num %zu is over max shape dims %u.",
            dim_num, aicpu::FWKAdapter::kMaxShapeDims);
-    REPORT_INNER_ERROR("E19999", "Update shape and type failed, as dim_num %zu is over max shape dims %u.",
+    REPORT_INNER_ERR_MSG("E19999", "Update shape and type failed, as dim_num %zu is over max shape dims %u.",
                        dim_num, aicpu::FWKAdapter::kMaxShapeDims);
     return ACL_ERROR_GE_PARAM_INVALID;
   }

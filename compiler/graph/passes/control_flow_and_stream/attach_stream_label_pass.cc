@@ -11,6 +11,7 @@
 #include "external/ge/ge_api_types.h"
 #include "common/omg_util.h"
 #include "common/checker.h"
+#include "base/err_msg.h"
 
 namespace ge {
 const char *const kCmoDefaultStreamLabel = "_Cmo";
@@ -145,7 +146,7 @@ Status AttachStreamLabelPass::AttachFlag(const NodePtr &node, std::string &strea
   const std::string &type = node->GetType();
   if (type == STREAMSWITCH) {
     if (node->GetInDataNodes().empty()) {
-      REPORT_INNER_ERROR("E19999", "In data nodes is empty of op:%s(%s), check invalid",
+      REPORT_INNER_ERR_MSG("E19999", "In data nodes is empty of op:%s(%s), check invalid",
                          node->GetName().c_str(), node->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Get][InDataNodes] node %s has no input_data_node.", node->GetName().c_str());
       return INTERNAL_ERROR;
@@ -155,7 +156,7 @@ Status AttachStreamLabelPass::AttachFlag(const NodePtr &node, std::string &strea
     OpDescPtr op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
     GE_CHK_BOOL_EXEC(AttrUtils::GetBool(op_desc, ATTR_NAME_SWITCH_TRUE_BRANCH_FLAG, value),
-                     REPORT_CALL_ERROR("E19999", "Get Attr:%s of op:%s(%s) failed",
+                     REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s of op:%s(%s) failed",
                                        ATTR_NAME_SWITCH_TRUE_BRANCH_FLAG.c_str(),
                                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
                      return FAILED,
@@ -213,7 +214,7 @@ Status AttachStreamLabelPass::UpdateEnterNode(const std::vector<NodePtr> &enter_
     bool get_attr = AttrUtils::GetListStr(active_node->GetOpDesc(), ATTR_NAME_ACTIVE_LABEL_LIST, active_label_list) &&
                     (active_label_list.size() == 1) && !active_label_list[0].empty();
     if (!get_attr) {
-      REPORT_CALL_ERROR("E19999", "Get Attr:%s of op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s of op:%s(%s) failed",
                         ATTR_NAME_ACTIVE_LABEL_LIST.c_str(),
                         active_node->GetName().c_str(), active_node->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Get][Attr] %s of op:%s(%s) failed.", ATTR_NAME_ACTIVE_LABEL_LIST.c_str(),

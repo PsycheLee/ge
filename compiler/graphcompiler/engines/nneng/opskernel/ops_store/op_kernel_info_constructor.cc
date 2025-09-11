@@ -17,7 +17,7 @@
 #include "ops_store/ops_kernel_constants.h"
 #include "ops_store/ops_kernel_utils.h"
 #include "ops_store/ops_kernel_error_codes.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/fe_error_code.h"
 #include "transfer_shape_utils.h"
 #include "common/configuration.h"

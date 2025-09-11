@@ -17,6 +17,7 @@
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "framework/common/debug/log.h"
 #include "mmpa/mmpa_api.h"
+#include "base/err_msg.h"
 
 namespace ge {
 void OpTilingManager::ClearHandles() noexcept {
@@ -25,7 +26,7 @@ void OpTilingManager::ClearHandles() noexcept {
       const char_t *error = mmDlerror();
       GE_IF_BOOL_EXEC(error == nullptr, error = "");
       GELOGE(FAILED, "[Close][Handle]Failed, handle of %s: %s", handle.first.c_str(), error);
-      REPORT_CALL_ERROR("E19999", "Failed to close handle of %s: %s",
+      REPORT_INNER_ERR_MSG("E19999", "Failed to close handle of %s: %s",
                         handle.first.c_str(), error);
     }
   }

@@ -86,21 +86,21 @@ bg::ValueHolderPtr GetHandleShape() {
 LowerResult LoweringSplitToSeuqnece(const ge::NodePtr &node, const LowerInput &lower_input) {
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
     GELOGE(ge::PARAM_INVALID, "[Check][Op]Can not find op.");
-    REPORT_INNER_ERROR("E19999", "Can not find op.");
+    REPORT_INNER_ERR_MSG("E19999", "Can not find op.");
     return {HyperStatus::ErrorStatus(static_cast<const char*>("Can not find op")), {}, {}, {}};
   }
   auto ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess()) {
     GELOGE(ge::PARAM_INVALID, "[Check][LowerInput]Op %s type %s lower_input is invalid.", node->GetName().c_str(),
            ge::NodeUtils::GetNodeType(node).c_str());
-    REPORT_INNER_ERROR("E19999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
                        ge::NodeUtils::GetNodeType(node).c_str());
     return {ret, {}, {}, {}};
   }
   auto input_num = lower_input.input_addrs.size();
   if (input_num < 1) {
     GELOGE(ge::PARAM_INVALID, "[Check][Op]Input num err, it is at least 1.");
-    REPORT_INNER_ERROR("E19999", "Input num err, it is at least 1.");
+    REPORT_INNER_ERR_MSG("E19999", "Input num err, it is at least 1.");
     return {HyperStatus::ErrorStatus(static_cast<const char*>("Input num err, it is at least 1")), {}, {}, {}};
   }
   auto input_num_holder = bg::ValueHolder::CreateConst(&input_num, sizeof(input_num));

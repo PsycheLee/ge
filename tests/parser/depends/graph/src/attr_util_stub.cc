@@ -20,6 +20,7 @@
 #include "proto/ge_ir.pb.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "graph/debug/ge_attr_define.h"
+#include "base/err_msg.h"
 #include "debug/ge_log.h"
 #include "debug/ge_util.h"
 #include "graph/utils/tensor_utils.h"
@@ -68,7 +69,7 @@ bool AttrUtils::GetInt(ConstAttrHolderAdapter &&obj, const string &name, int32_t
     return false;
   }
   if (int64_val > INT32_MAX) {
-    REPORT_INNER_ERROR("E19999", "%ld int64_t value cannot cast to int32_t", int64_val);
+    REPORT_INNER_ERR_MSG("E19999", "%ld int64_t value cannot cast to int32_t", int64_val);
     GELOGE(GRAPH_FAILED, "[Check][Param] %ld int64_t value cannot cast to int32_t", int64_val);
     return false;
   }
@@ -83,7 +84,7 @@ bool AttrUtils::GetInt(ConstAttrHolderAdapter &&obj, const string &name, uint32_
     return false;
   }
   if (int64_val > UINT32_MAX) {
-    REPORT_INNER_ERROR("E19999", "%ld int64_t value cannot cast to uint32_t", int64_val);
+    REPORT_INNER_ERR_MSG("E19999", "%ld int64_t value cannot cast to uint32_t", int64_val);
     GELOGE(GRAPH_FAILED, "[Check][Param] %ld int64_t value cannot cast to uint32_t", int64_val);
     return false;
   }
@@ -95,14 +96,14 @@ bool AttrUtils::GetInt(ConstAttrHolderAdapter &&obj, const string &name, uint32_
 
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OpDescPtr AttrUtils::CloneOpDesc(const ConstOpDescPtr &org_op_desc) {
   if (org_op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "org_op_desc is null, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "org_op_desc is null, check invalid");
     GELOGE(GRAPH_FAILED, "[Check][Param] org_op_desc is null");
     return nullptr;
   }
   std::shared_ptr<proto::OpDef> op_def;
   op_def = ComGraphMakeShared<proto::OpDef>();
   if (op_def == nullptr) {
-    REPORT_CALL_ERROR("E19999", "create proto::OpDef failed.");
+    REPORT_INNER_ERR_MSG("E19999", "create proto::OpDef failed.");
     GELOGE(GRAPH_FAILED, "[Create][OpDef] proto::OpDef make shared failed");
     return nullptr;  // lint !e665
   }
@@ -112,13 +113,13 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OpDescPtr AttrUtils::CloneOpDesc(
   imp.SetProtobufOwner(op_def);
   OpDescPtr op_desc = nullptr;
   GE_CHK_BOOL_EXEC(imp.UnserializeOpDesc(op_desc, *op_def),
-                   REPORT_CALL_ERROR("E19999", "UnserializeOpDesc failed");
+                   REPORT_INNER_ERR_MSG("E19999", "UnserializeOpDesc failed");
                    return op_desc, "[Call][UnserializeOpDesc] op_desc unserialize failed");
   op_desc->ext_attrs_ = org_op_desc->ext_attrs_;
 
   // This function may be called by some passes of fusion engine, in this condition, do not need these attribute
   if (op_desc->impl_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "op_desc impl is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "op_desc impl is nullptr, check invalid");
     GELOGE(GRAPH_FAILED, "[Check][Param] Op desc impl is nullptr.");
     return nullptr;
   }
@@ -135,13 +136,13 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OpDescPtr AttrUtils::CloneOpDesc(
 
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OpDescPtr AttrUtils::CopyOpDesc(const ConstOpDescPtr &org_op_desc) {
   if (org_op_desc == nullptr || org_op_desc->impl_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "org_op_desc is null, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "org_op_desc is null, check invalid");
     GELOGE(GRAPH_FAILED, "[Check][Param] org_op_desc is null");
     return nullptr;
   }
   std::shared_ptr<proto::OpDef> op_def = ComGraphMakeShared<proto::OpDef>();
   if (op_def == nullptr) {
-    REPORT_CALL_ERROR("E19999", "create proto::OpDef failed");
+    REPORT_INNER_ERR_MSG("E19999", "create proto::OpDef failed");
     GELOGE(GRAPH_FAILED, "[Create][OpDef] proto::OpDef make shared failed");
     return nullptr;
   }
@@ -151,14 +152,14 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY OpDescPtr AttrUtils::CopyOpDesc(c
   imp.SetProtobufOwner(op_def);
   OpDescPtr op_desc = nullptr;
   if (!imp.UnserializeOpDesc(op_desc, *op_def)) {
-    REPORT_CALL_ERROR("E19999", "UnserializeOpDesc failed.");
+    REPORT_INNER_ERR_MSG("E19999", "UnserializeOpDesc failed.");
     return nullptr;
   }
 
   op_desc->ext_attrs_ = org_op_desc->ext_attrs_;
 
   if (op_desc->impl_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "op desc impl is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "op desc impl is nullptr, check invalid");
     GELOGE(GRAPH_FAILED, "[Check][Param] op desc impl is null.");
     return nullptr;
   }
@@ -238,7 +239,7 @@ bool AttrUtils::GetListInt(ConstAttrHolderAdapter &&obj, const string &name, vec
 
   for (size_t i = 0; i < int64_list.size(); ++i) {
     if (int64_list[i] > INT32_MAX) {
-      REPORT_INNER_ERROR("E19999", "index %zu %ld int64_t value cannot cast to int32_t", i, int64_list[i]);
+      REPORT_INNER_ERR_MSG("E19999", "index %zu %ld int64_t value cannot cast to int32_t", i, int64_list[i]);
       GELOGE(GRAPH_FAILED, "[Check][Param] index %zu %ld int64_t value cannot cast to int32_t", i, int64_list[i]);
       return false;
     }
@@ -256,7 +257,7 @@ bool AttrUtils::GetListInt(ConstAttrHolderAdapter &&obj, const string &name, vec
 
   for (size_t i = 0; i < int64_list.size(); ++i) {
     if (int64_list[i] > UINT32_MAX) {
-      REPORT_INNER_ERROR("E19999", "index %zu %ld int64_t value cannot cast to uint32_t", i, int64_list[i]);
+      REPORT_INNER_ERR_MSG("E19999", "index %zu %ld int64_t value cannot cast to uint32_t", i, int64_list[i]);
       GELOGE(GRAPH_FAILED, "[Check][Param] index %zu %ld int64_t value cannot cast to uint32_t", i, int64_list[i]);
       return false;
     }
@@ -402,7 +403,7 @@ bool AttrUtils::SetGraph(AttrUtils::AttrHolderAdapter &&obj, const string &name,
   }
   ModelSerializeImp imp;
   if (!imp.SerializeGraph(value, graph_def)) {
-    REPORT_CALL_ERROR("E19999", "SerializeGraph failed when add ComputeGraph to attr %s", name.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "SerializeGraph failed when add ComputeGraph to attr %s", name.c_str());
     GELOGE(GRAPH_FAILED, "[Serialize][Graph] Failed when add ComputeGraph to attr %s", name.c_str());
     obj->MutableAttrMap().Delete(name);
     return false;
@@ -423,7 +424,7 @@ bool AttrUtils::SetListGraph(AttrUtils::AttrHolderAdapter &&obj, const string &n
   for (size_t i = 0; i < value.size(); ++i) {
     ModelSerializeImp imp;
     if (!imp.SerializeGraph(value[i], &attr_graphs->at(i))) {
-          REPORT_CALL_ERROR("E19999", "SerializeGraph failed when add ComputeGraph to attr %s", name.c_str());
+          REPORT_INNER_ERR_MSG("E19999", "SerializeGraph failed when add ComputeGraph to attr %s", name.c_str());
       GELOGE(GRAPH_FAILED, "[Serialize][Graph] Failed when add ComputeGraph to attr %s", name.c_str());
       obj->MutableAttrMap().Delete(name);
       return false;
@@ -441,7 +442,7 @@ bool AttrUtils::GetGraph(AttrUtils::ConstAttrHolderAdapter &&obj, const string &
   // 下一步对这里做整改，直接传入attr_graph_def，避免这一次拷贝
   auto graph_def = ComGraphMakeShared<proto::GraphDef>(*attr_graph_def);
   if (graph_def == nullptr) {
-    REPORT_CALL_ERROR("E19999", "create proto::GraphDef failed.");
+    REPORT_INNER_ERR_MSG("E19999", "create proto::GraphDef failed.");
     GELOGE(GRAPH_FAILED, "[Create][GraphDef] proto::GraphDef make shared failed");
     return false;
   }
@@ -449,7 +450,7 @@ bool AttrUtils::GetGraph(AttrUtils::ConstAttrHolderAdapter &&obj, const string &
   ModelSerializeImp imp;
   imp.SetProtobufOwner(graph_def);
   if (!imp.UnserializeGraph(value, *graph_def)) {
-    REPORT_CALL_ERROR("E19999", "UnserializeGraph failed when get attr ComputeGraph by name %s", name.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "UnserializeGraph failed when get attr ComputeGraph by name %s", name.c_str());
     GELOGE(GRAPH_FAILED, "[Unserialize][Graph] Failed when get attr ComputeGraph by name %s", name.c_str());
     return false;
   }
@@ -469,7 +470,7 @@ bool AttrUtils::GetListGraph(AttrUtils::ConstAttrHolderAdapter &&obj, const stri
     std::shared_ptr<proto::GraphDef> graph_def;
     graph_def = ComGraphMakeShared<proto::GraphDef>(graph_defs->at(i));
     if (graph_def == nullptr) {
-      REPORT_CALL_ERROR("E19999", "create proto::GraphDef failed.");
+      REPORT_INNER_ERR_MSG("E19999", "create proto::GraphDef failed.");
       GELOGE(GRAPH_FAILED, "[Create][GraphDef] proto::GraphDef make shared failed");
       graph_def = nullptr;
       return false;  // lint !e665
@@ -478,7 +479,7 @@ bool AttrUtils::GetListGraph(AttrUtils::ConstAttrHolderAdapter &&obj, const stri
       ModelSerializeImp imp;
       imp.SetProtobufOwner(static_cast<const ProtoMsgOwner &>(graph_def));
       if (!imp.UnserializeGraph(graph, *graph_def)) {
-        REPORT_CALL_ERROR("E19999", "UnserializeGraph failed.");
+        REPORT_INNER_ERR_MSG("E19999", "UnserializeGraph failed.");
         GELOGE(GRAPH_FAILED, "[Unserialize][Graph] Failed");
         return false;
       }  // lint !e514

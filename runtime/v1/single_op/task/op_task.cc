@@ -109,7 +109,7 @@ Status OpTask::OpenDump(rtStream_t const stream) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR,
           "[Check][Size]io_addrs_for_dump_ size %zu is not equal input and output size %zu",
           arg_num, input_size + output_size);
-      REPORT_INNER_ERROR("E19999", "io_addrs_for_dump_ size %zu is not equal input and output size %zu",
+      REPORT_INNER_ERR_MSG("E19999", "io_addrs_for_dump_ size %zu is not equal input and output size %zu",
           arg_num, input_size + output_size);
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
@@ -292,8 +292,8 @@ Status OpTask::DoUpdateArgTable(const SingleOpModelParam &param, const bool keep
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR,
         "[Check][Size][%s] arg number mismatches, expect at least = %zu, but got = %zu.",
         op_desc_->GetName().c_str(), all_addresses.size(), arg_num);
-    REPORT_INNER_ERROR("E19999", "%s arg number mismatches, expect at least = %zu, but got = %zu.",
-        op_desc_->GetName().c_str(), all_addresses.size(), arg_num);
+    REPORT_INNER_ERR_MSG("E19999", "%s arg number mismatches, expect at least = %zu, but got = %zu.",
+                         op_desc_->GetName().c_str(), all_addresses.size(), arg_num);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
 
@@ -398,7 +398,7 @@ Status TbeOpTask::LaunchKernel(rtStream_t const stream) {
   const auto ret = DoLaunchKernel(stream);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Invoke][RtKernelLaunch] failed. ret = %u, task = %s", ret, this->stub_name_.c_str());
-    REPORT_INNER_ERROR("E19999", "invoke rtKernelLaunch failed, ret = %u, task = %s", ret, this->stub_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "invoke rtKernelLaunch failed, ret = %u, task = %s", ret, this->stub_name_.c_str());
     return ret;
   }
   GELOGI("[TASK_INFO] %s", this->stub_name_.c_str());
@@ -428,7 +428,7 @@ Status TbeOpTask::CalcTilingInfo() {
   const auto ret = optiling::OpParaCalculateV2(*op_, *run_info_);
   if (ret != GRAPH_SUCCESS) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Invoke][OpParaCalculate] failed, ret = %u.", ret);
-    REPORT_INNER_ERROR("E19999", "invoke OpParaCalculate failed, ret = %u.", ret);
+    REPORT_INNER_ERR_MSG("E19999", "invoke OpParaCalculate failed, ret = %u.", ret);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
   return SUCCESS;
@@ -573,7 +573,7 @@ Status TbeOpTask::ExtendArgSizeIfNeed(size_t new_size) {
   GE_CHECK_NOTNULL(args);
   if (memcpy_s(args.get(), new_size, args_.get(), arg_size_) != EOK) {
     GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Update][KernelArgs] failed for [%s].", node_->GetName().c_str());
-    REPORT_INNER_ERROR("E19999", "update kernel args failed for %s.", node_->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "update kernel args failed for %s.", node_->GetName().c_str());
     return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
   }
 
@@ -625,7 +625,7 @@ Status TbeOpTask::UpdateTilingArgs() {
     if (memmove_s(tiling_data, static_cast<size_t>(max_tiling_size_),
                   tiling_data_old, static_cast<size_t>(max_tiling_size_)) != EOK) {
       GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Update][Args] failed of %s.", node_->GetName().c_str());
-      REPORT_INNER_ERROR("E19999", "update kernel args failed of %s.", node_->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "update kernel args failed of %s.", node_->GetName().c_str());
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     // must after tiling data copy
@@ -686,7 +686,7 @@ Status TbeOpTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs, const std:
   if (arg_index_.size() != inputs.size()) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size] Args size is %zu, but get input size is %zu.",
            arg_index_.size(), inputs.size());
-    REPORT_INNER_ERROR("E19999", "[Check][Size] Args size is %zu, but get input size is %zu.",
+    REPORT_INNER_ERR_MSG("E19999", "[Check][Size] Args size is %zu, but get input size is %zu.",
                        arg_index_.size(), inputs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
@@ -807,7 +807,7 @@ Status AtomicAddrCleanOpTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs
   for (const int32_t atomic_output_index : atomic_output_indices_) {
     if (atomic_output_index >= static_cast<int32_t>(outputs.size())) {
       GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Update][Args] failed, atomic index must smaller then data size.");
-      REPORT_INNER_ERROR("E19999", "[Update][Args] failed, atomic index must smaller then data size.");
+      REPORT_INNER_ERR_MSG("E19999", "[Update][Args] failed, atomic index must smaller then data size.");
       return ACL_ERROR_GE_PARAM_INVALID;
     }
     auto &output_buffer = outputs[static_cast<size_t>(atomic_output_index)];
@@ -819,7 +819,7 @@ Status AtomicAddrCleanOpTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs
     int64_t size = 0;
     const graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(*tensor_desc, size);
     if (graph_status != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Get tensor size in bytes failed!");
+      REPORT_INNER_ERR_MSG("E19999", "Get tensor size in bytes failed!");
       GELOGE(graph_status, "[Get][TensorMemorySize] In Bytes failed!");
       return FAILED;
     }
@@ -829,7 +829,7 @@ Status AtomicAddrCleanOpTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs
     if (atomic_ws_index >= static_cast<int32_t>(workspaces_.size())) {
       GELOGE(ACL_ERROR_GE_PARAM_INVALID,
              "[Update][Args] failed, workspace atomic index must smaller then workspace size.");
-      REPORT_INNER_ERROR("E19999", "[Update][Args] failed, workspace atomic index must smaller then workspace size.");
+      REPORT_INNER_ERR_MSG("E19999", "[Update][Args] failed, workspace atomic index must smaller then workspace size.");
       return ACL_ERROR_GE_PARAM_INVALID;
     }
     *arg_base = static_cast<uintptr_t>(PtrToValue(workspaces_[static_cast<size_t>(atomic_ws_index)]));
@@ -851,7 +851,7 @@ Status AtomicAddrCleanOpTask::CalcTilingInfo() {
   const auto ret = optiling::OpAtomicCalculateV2(*node_, *run_info_);
   if (ret != GRAPH_SUCCESS) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Invoke][OpAtomicCalculate] failed, ret = %u.", ret);
-    REPORT_INNER_ERROR("E19999", "invoke OpAtomicCalculate failed, ret = %u.", ret);
+    REPORT_INNER_ERR_MSG("E19999", "invoke OpAtomicCalculate failed, ret = %u.", ret);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
   return SUCCESS;
@@ -870,7 +870,7 @@ Status AtomicAddrCleanOpTask::InitAtomicAddrCleanIndices() {
   if (arg_count > max_arg_size) {
     GELOGE(INTERNAL_ERROR, "[Check][Size][%s] atomic_output_indices invalid. atomic_output_indices size is %zu,"
            "arg size is %zu.", op_desc_->GetName().c_str(), arg_count, arg_size_);
-    REPORT_INNER_ERROR("E19999", "[%s] atomic_output_indices invalid. atomic_output_indices size is %zu,"
+    REPORT_INNER_ERR_MSG("E19999", "[%s] atomic_output_indices invalid. atomic_output_indices size is %zu,"
                        "arg size is %zu.", op_desc_->GetName().c_str(), arg_count, arg_size_);
     return INTERNAL_ERROR;
   }
@@ -909,18 +909,18 @@ Status AiCpuBaseTask::UpdateEventIdForBlockingAicpuOp() {
   uint32_t event_id = 0U;
   auto rt_ret = rtEventCreateWithFlag(&rt_event_, RT_EVENT_WITH_FLAG);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtEventCreateWithFlag failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtEventCreateWithFlag failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][rtEventCreateWithFlag] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   rt_ret = rtGetEventID(rt_event_, &event_id);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetEventID failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtGetEventID failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][rtGetEventID] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   if (aicpu_ext_handle_->UpdateEventId(event_id) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Update event id=%u failed.", event_id);
+    REPORT_INNER_ERR_MSG("E19999", "Update event id=%u failed.", event_id);
     GELOGE(FAILED, "[Update][EventId] Update event id=%u failed", event_id);
     return FAILED;
   }
@@ -953,7 +953,7 @@ Status AiCpuBaseTask::SetExtInfoAndType(const std::string &kernel_ext_info, cons
   const Status ret = aicpu_ext_handle_->Parse(kernel_ext_info);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Parse][Param:kernel_ext_info] failed, kernel_ext_info_size=%zu.", kernel_ext_info.size());
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
         "Parse Param:kernel_ext_info failed, kernel_ext_info_size=%zu.", kernel_ext_info.size());
     return ret;
   }
@@ -1155,19 +1155,19 @@ Status AiCpuBaseTask::CheckDeviceSupportBlockingAicpuOpProcess(bool &is_support)
   int32_t device_id = 0;
   auto rt_ret = rtGetDevice(&device_id);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetDevice failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtGetDevice failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][rtGetDevice] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   int32_t value = 0;
   rt_ret = rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &value);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetDeviceCapability failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtGetDeviceCapability failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][rtGetDeviceCapability] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   if ((value != RT_AICPU_BLOCKING_OP_NOT_SUPPORT) && (value != RT_AICPU_BLOCKING_OP_SUPPORT)) {
-    REPORT_INNER_ERROR("E19999", "Value should be %d or %d but %d",
+    REPORT_INNER_ERR_MSG("E19999", "Value should be %d or %d but %d",
                        RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);
     GELOGE(FAILED, "[Check][Value] Value should be %d or %d but %d",
            RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);
@@ -1189,21 +1189,21 @@ Status AiCpuBaseTask::DistributeWaitTaskForAicpuBlockingOp(rtStream_t const stre
   }
   GELOGI("Distribute queue task begin");
   if (rt_event_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "rt_event_ is nullptr");
+    REPORT_INNER_ERR_MSG("E19999", "rt_event_ is nullptr");
     GELOGE(FAILED, "[Check][rt_event_] rt_event_ is nullptr");
     return FAILED;
   }
   SetTaskTag();
   auto rt_ret = rtStreamWaitEvent(stream, rt_event_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtApi] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   SetTaskTag();
   rt_ret = rtEventReset(rt_event_, stream);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtApi] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -1247,7 +1247,7 @@ Status AiCpuTask::LaunchKernel(rtStream_t const stream) {
   }
   if (ret != RT_ERROR_NONE) {
     GELOGE(FAILED, "[MemcpyAsync][Date] failed. ret = %d, task = %s", ret, this->op_type_.c_str());
-    REPORT_CALL_ERROR("E19999", "rtMemcpyAsync data failed, ret = %d, task = %s", ret, this->op_type_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "rtMemcpyAsync data failed, ret = %d, task = %s", ret, this->op_type_.c_str());
     return RT_ERROR_TO_GE_STATUS(ret);
   }
 
@@ -1256,7 +1256,7 @@ Status AiCpuTask::LaunchKernel(rtStream_t const stream) {
   ret = rtKernelLaunchEx(args_, static_cast<uint32_t>(arg_size_), static_cast<uint32_t>(deploy_type_flag_), stream);
   if (ret != RT_ERROR_NONE) {
     GELOGE(FAILED, "[Invoke][rtKernelLaunch] failed. ret = %d, task = %s", ret, this->op_type_.c_str());
-    REPORT_CALL_ERROR("E19999", "invoke rtKernelLaunchEx failed, ret = %d, task = %s", ret, this->op_type_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "invoke rtKernelLaunchEx failed, ret = %d, task = %s", ret, this->op_type_.c_str());
     return RT_ERROR_TO_GE_STATUS(ret);
   }
   GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId());
@@ -1460,7 +1460,7 @@ Status AiCpuTask::SetMemCopyTask(const domi::KernelExDef &kernel_def) {
   if (kernel_def.args_size() > sizeof(STR_FWK_OP_KERNEL)) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size]sizeof STR_FWK_OP_KERNEL is: %" PRIu64 ", but args_size is: %u",
         sizeof(STR_FWK_OP_KERNEL), kernel_def.args_size());
-    REPORT_INNER_ERROR("E19999", "[sizeof STR_FWK_OP_KERNEL is: %" PRIu64 ", but args_size is: %u",
+    REPORT_INNER_ERR_MSG("E19999", "[sizeof STR_FWK_OP_KERNEL is: %" PRIu64 ", but args_size is: %u",
         static_cast<uint64_t>(sizeof(STR_FWK_OP_KERNEL)), kernel_def.args_size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
@@ -1476,7 +1476,7 @@ Status AiCpuTask::SetMemCopyTask(const domi::KernelExDef &kernel_def) {
                                 kernel_def.args().data(), kernel_def.args().size());
   if (sec_ret != EOK) {
     GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Update][TaskArgs] failed, ret: %d", sec_ret);
-    REPORT_INNER_ERROR("E19999", "update STR_FWK_OP_KERNEL args failed because memcpy_s return %d.", sec_ret);
+    REPORT_INNER_ERR_MSG("E19999", "update STR_FWK_OP_KERNEL args failed because memcpy_s return %d.", sec_ret);
     return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
   }
 
@@ -1585,14 +1585,14 @@ Status AiCpuCCTask::SetMemCopyTask(const domi::KernelDef &kernel_def) {
   memcpy_so_name_ = kernel_def.so_name();
   memcpy_kernel_name_ = kernel_def.kernel_name();
   if (memcpy_args.size() != memcpy_args_size_) {
-    REPORT_INNER_ERROR("E19999", "MemCopy task def args.size=%zu, but args_size=%u not equal.",
+    REPORT_INNER_ERR_MSG("E19999", "MemCopy task def args.size=%zu, but args_size=%u not equal.",
                        memcpy_args.size(), memcpy_args_size_);
     GELOGE(FAILED, "[Check][Size]MemCopy task def args.size=%zu, but args_size=%u not equal.",
            memcpy_args.size(), memcpy_args_size_);
     return FAILED;
   }
   if (memcpy_args_size_ < sizeof(aicpu::AicpuParamHead)) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "Task def args_size=%u is less than aicpu param head len=%zu.",
                        memcpy_args_size_, sizeof(aicpu::AicpuParamHead));
     GELOGE(FAILED,
@@ -1603,7 +1603,7 @@ Status AiCpuCCTask::SetMemCopyTask(const domi::KernelDef &kernel_def) {
 
   memcpy_args_ = MakeUnique<uint8_t[]>(static_cast<size_t>(memcpy_args_size_));
   if (memcpy_args_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "new memory failed for Node[MemCopy], task_size[%u].",
+    REPORT_INNER_ERR_MSG("E19999", "new memory failed for Node[MemCopy], task_size[%u].",
                        memcpy_args_size_);
     GELOGE(FAILED, "[Malloc][Memory] failed for Node[MemCopy], task_size[%u].",
            memcpy_args_size_);
@@ -1613,7 +1613,7 @@ Status AiCpuCCTask::SetMemCopyTask(const domi::KernelDef &kernel_def) {
   const errno_t sec_ret = memcpy_s(memcpy_args_.get(), static_cast<size_t>(memcpy_args_size_),
                                    memcpy_args.c_str(), memcpy_args.size());
   if (sec_ret != EOK) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "memcpy_s argc_ failed for Node[MemCopy], ret: %d", sec_ret);
     GELOGE(INTERNAL_ERROR,
            "[Update][args] failed for Node[MemCopy], ret: %d", sec_ret);
@@ -1628,7 +1628,7 @@ Status AiCpuCCTask::SetMemCopyTask(const domi::KernelDef &kernel_def) {
                                    static_cast<size_t>(memcpy_args_size_ - sizeof(aicpu::AicpuParamHead)),
                                    &copy_io_addr_[0U], sizeof(uint64_t) * memcpy_io_num);
   if (cpy_ret != 0) {
-    REPORT_INNER_ERROR("E19999", "Node[Memcpoy] memcpy io addr to AicpuParamHead failed,"
+    REPORT_INNER_ERR_MSG("E19999", "Node[Memcpoy] memcpy io addr to AicpuParamHead failed,"
         "ret=%d, args_size=%u, io nums=%u.", cpy_ret, memcpy_args_size_, memcpy_io_num);
     GELOGE(INTERNAL_ERROR, "[Update][io_addr]Node[MemCopy] memcpy io addr to AicpuParamHead failed,"
         "ret=%d, args_size=%u, io nums=%u.", cpy_ret, memcpy_args_size_, memcpy_io_num);
@@ -1704,7 +1704,7 @@ Status AiCpuCCTask::LaunchKernel(rtStream_t const stream) {
                                              sm_desc, stream, dump_flag_);
   if (ret != RT_ERROR_NONE) {
     GELOGE(FAILED, "[Invoke][rtCpuKernelLaunchWithFlag] failed. ret = %d.", ret);
-    REPORT_CALL_ERROR("E19999", "invoke rtCpuKernelLaunchWithFlag failed, ret:%d.", ret);
+    REPORT_INNER_ERR_MSG("E19999", "invoke rtCpuKernelLaunchWithFlag failed, ret:%d.", ret);
     return RT_ERROR_TO_GE_STATUS(ret);
   }
   GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId());
@@ -1843,7 +1843,7 @@ Status MixL2OpTask::UpdateHostMemInputArgs(const std::vector<DataBuffer> &inputs
         GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED,
                "[Update][HostMemInputArgs]failed, dst length is %zu, src length is %zu.",
                max_dst_len, inputs[i].length);
-        REPORT_INNER_ERROR("E19999", "update kernel args failed");
+        REPORT_INNER_ERR_MSG("E19999", "update kernel args failed");
         return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
       }
       // Update addr for host memory
@@ -1862,7 +1862,7 @@ Status MixL2OpTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs,
   if (data_size != inputs.size()) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size] Args size is %zu, but get input size is %zu.",
            data_size, inputs.size());
-    REPORT_INNER_ERROR("E19999", "[Check][Size] Args size is %zu, but get input size is %zu.",
+    REPORT_INNER_ERR_MSG("E19999", "[Check][Size] Args size is %zu, but get input size is %zu.",
                        data_size, inputs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
@@ -1904,7 +1904,7 @@ Status MixL2OpTask::LaunchKernel(const std::vector<GeTensorDesc> &input_desc,
   (void)output_desc;
   (void)output_buffers;
   (void)stream;
-  REPORT_CALL_ERROR("E19999", "V1 dynamic shape process does not support mixl2.");
+  REPORT_INNER_ERR_MSG("E19999", "V1 dynamic shape process does not support mixl2.");
   GELOGE(ge::PARAM_INVALID, "V1 dynamic shape process does not support mixl2.");
   return FAILED;
 };

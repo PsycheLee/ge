@@ -15,6 +15,7 @@
 #include "runtime/kernel.h"
 #include "common/plugin/ge_util.h"
 #include "common/checker.h"
+#include "base/err_msg.h"
 
 namespace ge {
 TbeHandleInfo::~TbeHandleInfo() {
@@ -26,7 +27,7 @@ TbeHandleInfo::~TbeHandleInfo() {
 
 void TbeHandleInfo::used_inc(const uint32_t num) {
   if (used_ > (std::numeric_limits<uint32_t>::max() - num)) {
-    REPORT_INNER_ERROR("E19999", "Used:%u reach numeric max", used_);
+    REPORT_INNER_ERR_MSG("E19999", "Used:%u reach numeric max", used_);
     GELOGE(INTERNAL_ERROR, "[Check][Param] Used[%u] reach numeric max.", used_);
     return;
   }
@@ -36,7 +37,7 @@ void TbeHandleInfo::used_inc(const uint32_t num) {
 
 void TbeHandleInfo::used_dec(const uint32_t num) {
   if (used_ < (std::numeric_limits<uint32_t>::min() + num)) {
-    REPORT_INNER_ERROR("E19999", "Used:%u reach numeric min", used_);
+    REPORT_INNER_ERR_MSG("E19999", "Used:%u reach numeric min", used_);
     GELOGE(INTERNAL_ERROR, "[Check][Param] Used[%u] reach numeric min.", used_);
     return;
   }
@@ -129,7 +130,7 @@ void TBEHandleStore::ReferTBEHandle(const std::string &name) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   const auto it = bin_key_to_handle_.find(name);
   if (it == bin_key_to_handle_.end()) {
-    REPORT_INNER_ERROR("E19999", "Kernel:%s not found in stored check invalid", name.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Kernel:%s not found in stored check invalid", name.c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] Kernel[%s] not found in stored.", name.c_str());
     return;
   }
@@ -147,7 +148,7 @@ void TBEHandleStore::EraseTBEHandle(const std::map<std::string, uint32_t> &names
   for (auto &item : names) {
     const auto it = bin_key_to_handle_.find(item.first);
     if (it == bin_key_to_handle_.end()) {
-      REPORT_INNER_ERROR("E19999", "Kernel:%s not found in stored check invalid", item.first.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Kernel:%s not found in stored check invalid", item.first.c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] Kernel[%s] not found in stored.", item.first.c_str());
       continue;
     }

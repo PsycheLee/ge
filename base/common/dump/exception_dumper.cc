@@ -39,6 +39,7 @@
 
 #include "adump_opinfo_builder.h"
 #include "exe_graph/runtime/tensor.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -537,7 +538,7 @@ void ExceptionDumper::LogExceptionArgs(const OpDescInfo &op_desc_info) const {
   rtError_t ret = rtMallocHost(PtrToPtr<uint8_t *, void *>(&host_addr), static_cast<uint64_t>(op_desc_info.args_size),
                                GE_MODULE_NAME_U16);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMallocHost failed, size:%zu, ret:%d", op_desc_info.args_size,
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMallocHost failed, size:%zu, ret:%d", op_desc_info.args_size,
                       ret);
     GELOGE(FAILED, "[Call][RtMallocHost] failed, size:%zu, ret:%d", op_desc_info.args_size, ret);
     return;
@@ -546,7 +547,7 @@ void ExceptionDumper::LogExceptionArgs(const OpDescInfo &op_desc_info) const {
   ret = rtMemcpy(host_addr, static_cast<uint64_t>(op_desc_info.args_size), reinterpret_cast<void *>(op_desc_info.args),
                  static_cast<uint64_t>(op_desc_info.args_size), RT_MEMCPY_DEVICE_TO_HOST);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", op_desc_info.args_size, ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", op_desc_info.args_size, ret);
     GELOGE(FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:%d", op_desc_info.args_size, ret);
     return;
   }
@@ -670,7 +671,7 @@ Status ExceptionDumper::DumpNodeInfo(const OpDescInfo &op_desc_info, const std::
   GE_CHECK_NOTNULL(proto_msg);
   const bool ret = dump_data.SerializeToArray(proto_msg.get(), static_cast<int32_t>(proto_size));
   if ((!ret) || (proto_size == 0U)) {
-    REPORT_INNER_ERROR("E19999", "Serialize proto to std::string fail");
+    REPORT_INNER_ERR_MSG("E19999", "Serialize proto to std::string fail");
     GELOGE(PARAM_INVALID, "[Dump][Exception] Dump data proto serialize failed");
     return PARAM_INVALID;
   }
@@ -762,14 +763,14 @@ Status ExceptionDumper::DumpDevMem(const ge::char_t *const file, const void *con
   uint8_t *host_addr = nullptr;
   rtError_t ret = rtMallocHost(PtrToPtr<uint8_t *, void *>(&host_addr), size, GE_MODULE_NAME_U16);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMallocHost failed, size:%" PRIu64 ", ret:%d", size, ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMallocHost failed, size:%" PRIu64 ", ret:%d", size, ret);
     GELOGE(FAILED, "[Call][RtMallocHost] failed, size:%zu, ret:%d", size, ret);
     return FAILED;
   }
   GE_MAKE_GUARD_RTMEM(host_addr);
   ret = rtMemcpy(host_addr, size, addr, size, RT_MEMCPY_DEVICE_TO_HOST);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", size, ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", size, ret);
     GELOGE(FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:%d", size, ret);
     return FAILED;
   }

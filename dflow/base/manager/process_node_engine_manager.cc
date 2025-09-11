@@ -14,7 +14,7 @@
 
 #include "framework/common/debug/log.h"
 #include "common/plugin/ge_util.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/graph_utils.h"
@@ -40,7 +40,7 @@ Status ProcessNodeEngineManager::Initialize(const std::map<std::string, std::str
   const Status status = plugin_mgr_.Load(path, so_func);
   if (status != SUCCESS) {
     GELOGE(status, "[Load][EngineSo]Failed, lib path %s", path.c_str());
-    REPORT_CALL_ERROR("E19999", "Load engine so failed, lib path %s", path.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Load engine so failed, lib path %s", path.c_str());
     return status;
   }
 
@@ -63,7 +63,7 @@ Status ProcessNodeEngineManager::Initialize(const std::map<std::string, std::str
             (iter->first).c_str(), (end - start));
     if (init_status != SUCCESS) {
       GELOGE(init_status, "[Init][Engine]Failed, ProcessNodeEngine:%s", (iter->first).c_str());
-      REPORT_CALL_ERROR("E19999", "Initialize ProcessNodeEngine:%s failed", (iter->first).c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Initialize ProcessNodeEngine:%s failed", (iter->first).c_str());
       return init_status;
     }
   }
@@ -86,7 +86,7 @@ Status ProcessNodeEngineManager::Finalize() {
       const Status status = iter->second->Finalize();
       if (status != SUCCESS) {
         GELOGE(status, "[Finalize][Engine]Failed, ProcessNodeEngine:%s", (iter->first).c_str());
-        REPORT_CALL_ERROR("E19999", "Finalize ProcessNodeEngine:%s failed", (iter->first).c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Finalize ProcessNodeEngine:%s failed", (iter->first).c_str());
         return status;
       }
     }

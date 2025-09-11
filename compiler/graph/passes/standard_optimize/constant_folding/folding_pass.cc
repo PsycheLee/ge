@@ -32,7 +32,7 @@ namespace ge {
 namespace folding_pass {
 shared_ptr<Kernel> GetKernelByType(const NodePtr &node) {
   if (node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] parameter node is nullptr.");
     return nullptr;
   }
@@ -40,7 +40,7 @@ shared_ptr<Kernel> GetKernelByType(const NodePtr &node) {
   std::string type = node->GetType();
   if (type == FRAMEWORKOP) {
     if (!ge::AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE, type)) {
-      REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) failed",
                         ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE.c_str(),
                         node->GetName().c_str(), node->GetType().c_str());
       return nullptr;
@@ -89,7 +89,7 @@ IndexsToAnchors GetIndexAndPeerInDataAnchors(NodePtr &node) {
 NodePtr AddConstNodeToGraph(GeTensorPtr &tensor, ComputeGraphPtr &graph) {
   auto const_desc = OpDescUtils::CreateConstOpZeroCopy(tensor);
   if (const_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Create Const op failed");
+    REPORT_INNER_ERR_MSG("E19999", "Create Const op failed");
     GELOGE(OUT_OF_MEMORY, "[Create][ConstOp] failed");
     return nullptr;
   }
@@ -102,14 +102,14 @@ NodePtr AddConstNodeToGraph(GeTensorPtr &tensor, ComputeGraphPtr &graph) {
 NodePtr AddIdentityNodeToGraph(const std::string &name, const GeTensorDesc &tensor, ComputeGraphPtr &graph,
                                const NodePtr &in_node) {
   if (graph == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
     GELOGE(INTERNAL_ERROR, "[Check][Param] Compute graph ptr is null in creating identity node.");
     return nullptr;
   }
 
   OpDescPtr desc = MakeShared<OpDesc>("", "");
   if (desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
     GELOGE(MEMALLOC_FAILED, "[New][OpDesc] failed.");
     return nullptr;
   }
@@ -119,7 +119,7 @@ NodePtr AddIdentityNodeToGraph(const std::string &name, const GeTensorDesc &tens
   auto ret = desc->AddInputDesc(tensor);
   auto ret2 = desc->AddOutputDesc(tensor);
   if ((ret != GRAPH_SUCCESS) || (ret2 != GRAPH_SUCCESS)) {
-    REPORT_CALL_ERROR("E19999", "Add input or output desc to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add input or output desc to op:%s(%s) failed",
                       desc->GetName().c_str(), desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][GeTensorDesc] to op:%s(%s) failed",
            desc->GetName().c_str(), desc->GetType().c_str());
@@ -148,7 +148,7 @@ Status FoldingPass::Folding(NodePtr &node, std::vector<GeTensorPtr> &outputs) {
   auto in_data_nodes = node->GetInDataNodes();
   OrderedNodeSet in_data_nodes_set(in_data_nodes.begin(), in_data_nodes.end());
   if (IsolateAndDeleteNode(node, {}) != SUCCESS) {
-    REPORT_INNER_ERROR("E19999", "Isolate and delete node:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Isolate and delete node:%s(%s) failed",
                        node->GetName().c_str(), node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[IsolateAndDelete][Node] %s(%s) failed.",
            node->GetName().c_str(), node->GetType().c_str());
@@ -162,7 +162,7 @@ Status FoldingPass::Folding(NodePtr &node, std::vector<GeTensorPtr> &outputs) {
         continue;
       }
       if (IsolateAndDeleteNode(pre_node, {}) != SUCCESS) {
-        REPORT_INNER_ERROR("E19999", "Isolate and delete node:%s(%s) failed",
+        REPORT_INNER_ERR_MSG("E19999", "Isolate and delete node:%s(%s) failed",
                            pre_node->GetName().c_str(), pre_node->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[IsolateAndDelete][Node] %s(%s) failed.",
                pre_node->GetName().c_str(), pre_node->GetType().c_str());
@@ -192,7 +192,7 @@ Status FoldingPass::DealWithInNodes(const NodePtr &node) const {
       GELOGI("The in_node name is %s, and node type is %s.", in_node->GetName().c_str(), in_node->GetType().c_str());
       auto ret = in_node_anchor->Unlink(in_data_anchor);
       if (ret != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Op:%s(%s) out index:%d unlink from op:%s(%s) in index:%d failed",
+        REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) out index:%d unlink from op:%s(%s) in index:%d failed",
                           in_node->GetName().c_str(), in_node->GetType().c_str(), in_node_anchor->GetIdx(),
                           node->GetName().c_str(), node->GetType().c_str(), in_data_anchor->GetIdx());
         GELOGE(INTERNAL_ERROR, "[Unlink][Anchor] between const node:%s and constant-folding-node:%s(%s) failed.",
@@ -214,7 +214,7 @@ Status FoldingPass::DealWithInNodes(const NodePtr &node) const {
       (void)AttrUtils::SetBool(identity->GetOpDesc(), ATTR_NAME_IS_INSERTED_BY_GE, true);
       ret = GraphUtils::AddEdge(in_node_anchor, identity->GetInDataAnchor(0));
       if (ret != GRAPH_SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:0) failed",
+        REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:0) failed",
                           in_node->GetName().c_str(), in_node->GetType().c_str(), in_node_anchor->GetIdx(),
                           identity->GetName().c_str(), identity->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(index:%d) and op:%s(%s)(index:0) failed",
@@ -225,7 +225,7 @@ Status FoldingPass::DealWithInNodes(const NodePtr &node) const {
       GELOGI("Create new identity node success.");
       ret = GraphUtils::AddEdge(identity->GetOutControlAnchor(), node->GetInControlAnchor());
       if (ret != GRAPH_SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+        REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                           identity->GetName().c_str(), identity->GetType().c_str(),
                           node->GetName().c_str(), node->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
@@ -242,7 +242,7 @@ Status FoldingPass::DealWithInNodes(const NodePtr &node) const {
 Status FoldingPass::AddConstNode(const NodePtr &node, IndexsToAnchors indexes_to_anchors,
                                  std::vector<GeTensorPtr> &v_weight) {
   if (node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] node is nullptr");
     return FAILED;
   }
@@ -250,7 +250,7 @@ Status FoldingPass::AddConstNode(const NodePtr &node, IndexsToAnchors indexes_to
   for (auto &index_to_anchors : indexes_to_anchors) {
     auto index = static_cast<size_t>(index_to_anchors.first);
     if (index >= v_weight.size()) {
-      REPORT_INNER_ERROR("E19999", "Index:%lu in param index_to_anchors >= param v_weight.size:%zu, "
+      REPORT_INNER_ERR_MSG("E19999", "Index:%lu in param index_to_anchors >= param v_weight.size:%zu, "
                          "check invalid", index, v_weight.size());
       GELOGE(INTERNAL_ERROR, "[Check][Param] Failed to constant fold on node %s type %s, "
              "the out nodes num %lu calculated is less than the node out anchor index %zu",
@@ -259,7 +259,7 @@ Status FoldingPass::AddConstNode(const NodePtr &node, IndexsToAnchors indexes_to
     }
     GeTensorPtr weight = v_weight[index];
     if (weight == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Index:%lu in param v_weight is nullptr check invalid", index);
+      REPORT_INNER_ERR_MSG("E19999", "Index:%lu in param v_weight is nullptr check invalid", index);
       GELOGE(INTERNAL_ERROR,
              "[Check][Param] Failed to constant fold on node %s type %s, the %lust node calculated is null",
              node->GetName().c_str(), node->GetType().c_str(), index);
@@ -278,7 +278,7 @@ Status FoldingPass::AddConstNode(const NodePtr &node, IndexsToAnchors indexes_to
     // add new const to re-pass node
     for (auto &in_anchor : index_to_anchors.second) {
       if (in_anchor == nullptr) {
-        REPORT_INNER_ERROR("E19999", "Index:%lu in param index_to_anchors has nullptr member in_anchor, "
+        REPORT_INNER_ERR_MSG("E19999", "Index:%lu in param index_to_anchors has nullptr member in_anchor, "
                            "check invalid", index);
         GELOGE(INTERNAL_ERROR,
                "[Check][Param] Index:%lu in param index_to_anchors has nullptr member in_anchor", index);
@@ -292,7 +292,7 @@ Status FoldingPass::AddConstNode(const NodePtr &node, IndexsToAnchors indexes_to
     }
     Status ret = GraphUtils::AddEdge(node->GetOutControlAnchor(), const_node->GetInControlAnchor());
     if (ret != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                         node->GetName().c_str(), node->GetType().c_str(),
                         const_node->GetName().c_str(), const_node->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Add][ControlEdge] failed, from node %s to const node %s.", node->GetName().c_str(),
@@ -304,7 +304,7 @@ Status FoldingPass::AddConstNode(const NodePtr &node, IndexsToAnchors indexes_to
     if (AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, stream_label)) {
       GE_CHECK_NOTNULL(const_node->GetOpDesc());
       if (!AttrUtils::SetStr(const_node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, stream_label)) {
-        REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_STREAM_LABEL.c_str(),
+        REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_STREAM_LABEL.c_str(),
                           const_node->GetName().c_str(), const_node->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_STREAM_LABEL.c_str(),
                const_node->GetName().c_str(), const_node->GetType().c_str());
@@ -322,7 +322,7 @@ Status FoldingPass::RemoveNodeKeepingCtrlEdges(const NodePtr &node) {
   GE_IF_BOOL_EXEC(node == nullptr, GELOGE(PARAM_INVALID, "node is null"); return PARAM_INVALID);
   auto ret = GraphUtils::IsolateNode(node, {});
   if (ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Isolate node:%s(%s) in graph failed",
+    REPORT_INNER_ERR_MSG("E19999", "Isolate node:%s(%s) in graph failed",
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Isolate][Node] %s type %s failed", node->GetName().c_str(),
            node->GetType().c_str());
@@ -332,7 +332,7 @@ Status FoldingPass::RemoveNodeKeepingCtrlEdges(const NodePtr &node) {
   auto graph = node->GetOwnerComputeGraph();
   ret = GraphUtils::RemoveNodeWithoutRelink(graph, node);
   if (ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
                       node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Remove][Node] %s(%s) without relink in graph:%s failed",
            node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
@@ -345,7 +345,7 @@ Status FoldingPass::RemoveNodeKeepingCtrlEdges(const NodePtr &node) {
 Status FoldingPass::ConnectNodeToInAnchor(const InDataAnchorPtr &in_anchor, const NodePtr &node, int32_t node_index) {
   // the origin edge must be removed before add
   if (in_anchor == nullptr || node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param node or in_anchor is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param node or in_anchor is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] in anchor or node is null");
     return PARAM_INVALID;
   }
@@ -358,7 +358,7 @@ Status FoldingPass::ConnectNodeToInAnchor(const InDataAnchorPtr &in_anchor, cons
 
   auto new_out_anchor = node->GetOutDataAnchor(node_index);
   if (new_out_anchor == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param out index:%d data anchor of node:%s(%s) is nullptr, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Param out index:%d data anchor of node:%s(%s) is nullptr, check invalid",
                        node_index, node->GetName().c_str(), node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] Failed to add node to in anchor,"
            " the index %d for node %s, type %s is invalid",
@@ -366,7 +366,7 @@ Status FoldingPass::ConnectNodeToInAnchor(const InDataAnchorPtr &in_anchor, cons
     return INTERNAL_ERROR;
   }
   if (GraphUtils::AddEdge(new_out_anchor, in_anchor) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
                       node->GetName().c_str(), node->GetType().c_str(), node_index,
                       in_anchor->GetOwnerNode()->GetName().c_str(), in_anchor->GetOwnerNode()->GetType().c_str(),
                       in_anchor->GetIdx());

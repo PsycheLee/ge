@@ -59,7 +59,7 @@ Status PotentialFoldingPass::FoldingConstByComputeRet(const Status compute_ret, 
     return SUCCESS;
   }
   if (outputs.empty()) {
-    REPORT_INNER_ERROR("E19999", "After calculate for node %s(%s), output weight is empty, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "After calculate for node %s(%s), output weight is empty, check invalid",
                        node->GetName().c_str(), node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] After calculate for node %s(%s), output weight is empty",
            node->GetName().c_str(), node->GetType().c_str());
@@ -92,7 +92,7 @@ Status PotentialFoldingPass::UpdatePotentialConstMark(const Status compute_ret, 
     }
     case SUCCESS: {
       if (outputs.empty()) {
-        REPORT_INNER_ERROR("E19999", "After calculate for node %s(%s), output weight is empty, check invalid",
+        REPORT_INNER_ERR_MSG("E19999", "After calculate for node %s(%s), output weight is empty, check invalid",
                            node->GetName().c_str(), node->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Check][Param] After calculate for node %s(%s), output weight is empty",
                node->GetName().c_str(), node->GetType().c_str());
@@ -151,7 +151,7 @@ Status PotentialFoldingPass::UpdatePeerShapeIfChanged(const NodePtr &node,
 
   for (size_t i = 0; i < outputs.size(); ++i) {
     if (outputs[i] == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Index:%lu in param v_weight is nullptr check invalid", i);
+      REPORT_INNER_ERR_MSG("E19999", "Index:%lu in param v_weight is nullptr check invalid", i);
       GELOGE(INTERNAL_ERROR,
              "[Check][Param] Failed to constant fold on node %s type %s, the %lust node calculated is null",
              node->GetName().c_str(), node->GetType().c_str(), i);

@@ -185,15 +185,15 @@ Status ReuseChecker::CheckReuseNodes(OffsetReuseNodes &offset_reuse_nodes_map) {
         ++print_count;
         auto reason =
             deps_analyzer_.WhyACannotReuseB(iter_next->node, iter_next->out_index, iter->node, iter->out_index);
-        REPORT_INNER_ERROR("E19999", "can not reuse memory, %s and %s", NodeOutMemStr(*iter).c_str(),
+        REPORT_INNER_ERR_MSG("E19999", "can not reuse memory, %s and %s", NodeOutMemStr(*iter).c_str(),
                            NodeOutMemStr(*iter_next).c_str());
         GELOGE(FAILED, "can not reuse memory, %s and %s", NodeOutMemStr(*iter).c_str(),
                NodeOutMemStr(*iter_next).c_str());
-        REPORT_INNER_ERROR("E19999", "reason: %s", reason.c_str());
+        REPORT_INNER_ERR_MSG("E19999", "reason: %s", reason.c_str());
         GELOGE(FAILED, "reason: %s", reason.c_str());
 
         reason = deps_analyzer_.WhyACannotReuseB(iter->node, iter->out_index, iter_next->node, iter_next->out_index);
-        REPORT_INNER_ERROR("E19999", "reason: %s", reason.c_str());
+        REPORT_INNER_ERR_MSG("E19999", "reason: %s", reason.c_str());
         GELOGE(FAILED, "reason: %s", reason.c_str());
         if (print_count > kPrintErrorReuseMaxNum) {
           break;
@@ -207,7 +207,7 @@ Status ReuseChecker::CheckReuseNodes(OffsetReuseNodes &offset_reuse_nodes_map) {
   }
   if (!check_success) {
     deps_analyzer_.Debug();
-    REPORT_INNER_ERROR("E19999", "Memory reuse does not satisfy dependency relationships");
+    REPORT_INNER_ERR_MSG("E19999", "Memory reuse does not satisfy dependency relationships");
     GELOGE(FAILED, "Memory reuse does not satisfy dependency relationships");
     return FAILED;
   }

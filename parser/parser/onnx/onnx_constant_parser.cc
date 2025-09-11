@@ -17,6 +17,7 @@
 #include "graph/utils/tensor_adapter.h"
 #include "parser/common/op_parser_factory.h"
 #include "parser/onnx/onnx_util.h"
+#include "base/err_msg.h"
 
 using ge::onnx::NodeProto;
 using ge::onnx::TensorProto;
@@ -32,7 +33,7 @@ namespace {
 Status OnnxConstantParser::ParseConvertData(const ge::onnx::TensorProto &tensor_proto, ge::Tensor &tensor, int count) {
   int64_t data_type = tensor_proto.data_type();
   if (ge::OnnxUtil::ConvertOnnxDataType(data_type) == ge::DataType::DT_UNDEFINED) {
-    REPORT_INNER_ERROR("E19999", "data_type %ld not support.", data_type);
+    REPORT_INNER_ERR_MSG("E19999", "data_type %ld not support.", data_type);
     GELOGE(FAILED, "[Check][Param] data_type %ld not support.", data_type);
     return FAILED;
   }
@@ -66,7 +67,7 @@ Status OnnxConstantParser::ParseConvertData(const ge::onnx::TensorProto &tensor_
   if (iter != datatype_val_size_map.end()) {
     datatype_val_size = iter->second;
   } else {
-    REPORT_INNER_ERROR("E19999", "data_type %ld not support.", data_type);
+    REPORT_INNER_ERR_MSG("E19999", "data_type %ld not support.", data_type);
     GELOGE(domi::PARAM_INVALID, "[Find][DataType]data_type %ld not support.", data_type);
     return FAILED;
   }
@@ -74,7 +75,7 @@ Status OnnxConstantParser::ParseConvertData(const ge::onnx::TensorProto &tensor_
   // find raw data
   if (datatype_val_size == 0) {
     if (tensor_proto.raw_data().empty()) {
-      REPORT_INNER_ERROR("E19999", "tensor_proto has no elements or raw_data");
+      REPORT_INNER_ERR_MSG("E19999", "tensor_proto has no elements or raw_data");
       GELOGE(domi::PARAM_INVALID, "[Check][Param]tensor_proto has no elements or raw_data");
       return FAILED;
     }
@@ -156,7 +157,7 @@ Status OnnxConstantParser::ParseConvertTensor(const ge::onnx::TensorProto &tenso
     int64_t dim = tmp_shape[i];
     // support weights shape [0],have no weights
     if (dim < 0 || (count != 0 && (dim >= INT64_MAX / count))) {
-      REPORT_INNER_ERROR("E19999", "Dim size is invalid, dim is less than zero or dim size exceeds INT64_MAX.");
+      REPORT_INNER_ERR_MSG("E19999", "Dim size is invalid, dim is less than zero or dim size exceeds INT64_MAX.");
       GELOGE(FAILED, "[Check][Param] Dim size is invalid, dim is less than zero or dim size exceeds INT64_MAX.");
       return FAILED;
     }
@@ -178,7 +179,7 @@ Status OnnxConstantParser::ParseConvertDataType(const ge::onnx::TensorProto &ten
   int64_t data_type = tensor_proto.data_type();
   ge::DataType type = ge::OnnxUtil::ConvertOnnxDataType(data_type);
   if (type == ge::DataType::DT_UNDEFINED) {
-    REPORT_INNER_ERROR("E19999", "tensor_proto date type %ld is undefined.", data_type);
+    REPORT_INNER_ERR_MSG("E19999", "tensor_proto date type %ld is undefined.", data_type);
     GELOGE(domi::PARAM_INVALID, "[Check][Param] tensor_proto date type %ld is undefined.", data_type);
     return FAILED;
   }

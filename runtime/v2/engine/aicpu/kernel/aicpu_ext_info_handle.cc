@@ -120,7 +120,7 @@ ge::Status AicpuExtInfoHandler::Parse(const std::string &ext_info, uint8_t *host
 
   if (memcpy_s(ext_info_, ext_info_len_, ext_info.c_str(), ext_info_len_) != EOK) {
     GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Update][ext_info_][%s] Failed to copy ext info", node_name_.c_str());
-    REPORT_CALL_ERROR("E19999", "[%s] Failed to copy ext info.", node_name_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "[%s] Failed to copy ext info.", node_name_.c_str());
     return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
   }
 
@@ -271,7 +271,7 @@ ge::Status AicpuExtInfoHandler::ParseExtTopicType(AicpuExtInfo &aicpu_ext_info) 
 
 ge::Status AicpuExtInfoHandler::UpdateEventId(const uint32_t event_id) {
   if (async_wait_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "async_wait_ is nullptr.");
+    REPORT_INNER_ERR_MSG("E19999", "async_wait_ is nullptr.");
     GELOGE(ge::FAILED, "[Check][Param] async_wait_ is nullptr.");
     return ge::FAILED;
   }
