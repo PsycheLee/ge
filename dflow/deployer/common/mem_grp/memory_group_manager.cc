@@ -23,7 +23,6 @@ namespace ge {
 namespace {
 constexpr int32_t kTimeout = 3000;
 constexpr uint64_t kNpuMaxGroupMemSize = 35337011UL;  // 33.7 * 1024 * 1024 KB
-constexpr uint64_t kNpuMaxStdMemSize = 8388608UL;  // 8* 1024 * 1024 kb
 constexpr uint64_t kDefaultRemoteGroupCacheAllocSize = 10 * 1024 * 1024UL;  // 10 * 1024 * 1024 KB
 constexpr uint32_t kAddGroupTimeout = 10000;
 }  // namespace
@@ -66,14 +65,6 @@ Status MemoryGroupManager::MemGrpAddProc(const std::string &group_name, const pi
   return SUCCESS;
 }
 
-uint64_t MemoryGroupManager::GetNpuMaxGroupMemSize() {
-  return kNpuMaxGroupMemSize;
-}
-
-uint64_t MemoryGroupManager::GetNpuMaxStdMemSize() {
-  return kNpuMaxStdMemSize;
-}
-
 Status MemoryGroupManager::MemGroupCacheAlloc(const std::string &group_name,
                                               int32_t device_count,
                                               uint64_t mem_size) {
@@ -94,7 +85,7 @@ Status MemoryGroupManager::MemGroupCacheAlloc(const std::string &group_name,
 Status MemoryGroupManager::MemGroupCacheAlloc(const std::string &group_name, uint64_t pre_alloc_size) {
   int32_t device_count = 1;
   GE_CHK_RT_RET(rtGetDeviceCount(&device_count));
-  GE_CHK_STATUS_RET_NOLOG(MemGroupCacheAlloc(group_name.c_str(), device_count, pre_alloc_size));
+  GE_CHK_STATUS_RET_NOLOG(MemGroupCacheAlloc(group_name, device_count, pre_alloc_size));
   GELOGD("[Alloc][Cache] success, group name = %s.", group_name.c_str());
   return SUCCESS;
 }
@@ -114,17 +105,6 @@ Status MemoryGroupManager::MemGroupInit(const NodeConfig &node_config, const std
     }
   }
   return SUCCESS;
-}
-
-Status MemoryGroupManager::SetRemoteGroupCacheConfig() {
-  std::string remote_group_cache_config;
-  if (ge::GetContext().GetOption(OPTION_FLOW_GRAPH_MEMORY_MAX_SIZE, remote_group_cache_config) == GRAPH_SUCCESS) {
-    if (remote_group_cache_config.empty()) {
-      GELOGE(PARAM_INVALID, "option[%s] config value is empty.", OPTION_FLOW_GRAPH_MEMORY_MAX_SIZE);
-      return PARAM_INVALID;
-    }
-  }
-  return SetRemoteGroupCacheConfig(remote_group_cache_config);
 }
 
 void MemoryGroupManager::SetDefaultRemoteGroupCacheConfig() {
@@ -188,7 +168,6 @@ Status MemoryGroupManager::ParseRemoteGroupCacheConfig(const std::string &remote
 
 Status MemoryGroupManager::SetRemoteGroupCacheConfig(const std::string &remote_group_cache_config) {
   GEEVENT("Remote graph cache config is %s.", remote_group_cache_config.c_str());
-  remote_group_cache_config_ = remote_group_cache_config;
   if (remote_group_cache_config.empty()) {
     SetDefaultRemoteGroupCacheConfig();
     return SUCCESS;
@@ -203,10 +182,6 @@ Status MemoryGroupManager::SetRemoteGroupCacheConfig(const std::string &remote_g
   return ParseRemoteGroupCacheConfig(remote_group_cache_config);
 }
 
-const std::string &MemoryGroupManager::GetRemoteGroupCacheConfig() const {
-  return remote_group_cache_config_;
-}
-
 Status MemoryGroupManager::Initialize(const NodeConfig &node_config) {
   qs_mem_group_name_ = std::string("DM_QS_GROUP_") + std::to_string(mmGetPid());
   if (DuplicateGrp(getpid()) == SUCCESS) {
@@ -214,7 +189,7 @@ Status MemoryGroupManager::Initialize(const NodeConfig &node_config) {
     return SUCCESS;
   }
 
-  GE_CHK_STATUS_RET(MemGroupInit(node_config, qs_mem_group_name_.c_str()),
+  GE_CHK_STATUS_RET(MemGroupInit(node_config, qs_mem_group_name_),
                     "Failed to init group, group name = %s.", qs_mem_group_name_.c_str());
   return SUCCESS;
 }
@@ -281,7 +256,7 @@ Status MemoryGroupManager::MemGroupInit(const std::string &group_name, uint64_t 
     GE_CHK_STATUS_RET(MemGrpAddProc(group_name, pid, true, true),
                       "[Add][Pid] add leader pid[%d] into memory group[%s] error.", pid, group_name.c_str());
     GE_CHK_RT_RET(rtMemGrpAttach(group_name.c_str(), kTimeout));
-    GE_CHK_STATUS_RET(MemGroupCacheAlloc(group_name.c_str(), pre_alloc_size),
+    GE_CHK_STATUS_RET(MemGroupCacheAlloc(group_name, pre_alloc_size),
                       "[Alloc][Cache] failed, group name = %s", group_name.c_str());
     GELOGD("[PreAlloc][MemoryGrp] success.");
     inited_groups_.emplace(group_name);

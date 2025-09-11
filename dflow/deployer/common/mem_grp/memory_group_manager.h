@@ -86,8 +86,6 @@ class MemoryGroupManager {
    */
   static Status MemGrpAddProc(const std::string &group_name, const pid_t pid, bool is_admin, bool is_alloc);
 
-  static uint64_t GetNpuMaxGroupMemSize();
-  static uint64_t GetNpuMaxStdMemSize();
    /*
    *  @ingroup ge
    *  @brief   add process into remote memory group
@@ -106,9 +104,7 @@ class MemoryGroupManager {
    */
   Status MemGroupInit(const NodeConfig &node_config, const std::string &group_name);
 
-  Status SetRemoteGroupCacheConfig();
   Status SetRemoteGroupCacheConfig(const std::string &remote_group_cache_config);
-  const std::string &GetRemoteGroupCacheConfig() const;
  private:
   MemoryGroupManager() = default;
 
@@ -169,7 +165,6 @@ class MemoryGroupManager {
   std::mutex map_mutex_;
   std::map<int32_t, std::mutex> device_mutexs_;
   std::set<std::string> inited_groups_;
-  std::string remote_group_cache_config_;
 
   // guard size and pool list
   std::mutex group_cache_mutex_;
