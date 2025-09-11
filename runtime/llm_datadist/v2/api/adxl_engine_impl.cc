@@ -156,7 +156,7 @@ Status AdxlEngine::Connect(const AscendString &remote_engine, int32_t timeout_in
   ADXL_CHK_BOOL_RET_STATUS(timeout_in_millis > 0, PARAM_INVALID, "timeout_in_millis:%d must > 0", timeout_in_millis);
   const auto ret = impl_->Connect(remote_engine, timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
-                           "Failed to connet, remote engine:%s, timeout:%d ms",
+                           "Failed to connect, remote engine:%s, timeout:%d ms",
                            remote_engine.GetString(), timeout_in_millis);
   GELOGI("Connect success, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
   return SUCCESS;
