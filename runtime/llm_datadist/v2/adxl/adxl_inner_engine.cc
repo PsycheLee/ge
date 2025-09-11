@@ -17,7 +17,6 @@ namespace {
 constexpr uint64_t kBufferConfigSize = 2U;
 constexpr uint64_t kBaseBufferSize = 1024 * 1024U;
 constexpr size_t kDefaultPageShift = 16U;
-constexpr const char OPTION_BUFFER_POOL[] = "adxl.BufferPool";
 }
 Status AdxlInnerEngine::Initialize(const std::map<AscendString, AscendString> &options) {
   std::lock_guard<std::mutex> lk(mutex_);
