@@ -719,7 +719,7 @@ Status FusionConfigParser::CheckFusionConfigJsonLastLayerFormat(string type_elem
       string value = StringUtils::Trim(value_inner);
 
       if (value != kSwitchOn && value != kSwitchOff) {
-        REPORT_FE_ERROR("[GraphOpt][FusionConfig][ChkFusCfgJsLyrFmt] The pass's switch %s should be on/off.",
+        REPORT_FE_ERROR("[GraphOpt][FusionConfig][ChkFusCfgJsLyrFmt] Illegal switch value: [%s]. Must be 'on' or 'off'.",
                         value.c_str());
         return FAILED;
       }
