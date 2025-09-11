@@ -190,11 +190,16 @@ Status BufferTransferService::FlushBatch(const ChannelPtr &channel, const std::v
     total_buffer_len += op_desc.len;
   }
   buffer_req.total_buffer_len = total_buffer_len;
+  uint64_t time_cost =
+      std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+  ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
+  auto left_timeout = timeout - time_cost;
   if (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H || type == TransferType::kReadRH2D) {
     buffer_req.src_addrs = std::move(src_addrs);
   } else {
     auto kind = (type == TransferType::kWriteD2RH) ? ACL_MEMCPY_DEVICE_TO_DEVICE : ACL_MEMCPY_HOST_TO_DEVICE;
-    ADXL_CHK_STATUS_RET(ProcessCopy(src_addrs, buffer_addrs, buffer_req.buffer_lens, kind, timeout), "Copy failed");
+    ADXL_CHK_STATUS_RET(ProcessCopy(src_addrs, buffer_addrs, buffer_req.buffer_lens, kind, left_timeout),
+                        "Copy failed");
   }
   ADXL_CHK_STATUS_RET(SendBufferReq(channel, buffer_req, timeout, start), "Send req failed.");
   return SUCCESS;
@@ -206,11 +211,8 @@ Status BufferTransferService::TransferLargeData(const ChannelPtr &channel, const
   auto left_size = op_desc.len;
   auto addr = op_desc.local_addr;
   auto remote_addr = op_desc.remote_addr;
+  auto left_timeout = timeout;
   while (left_size > 0) {
-    uint64_t time_cost =
-        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
-    ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
-    auto left_timeout = timeout - time_cost;
     void *dev_buffer;
     ADXL_CHK_STATUS_RET(TryGetBuffer(dev_buffer, left_timeout), "Failed to get buffer.");
     {
@@ -218,46 +220,55 @@ Status BufferTransferService::TransferLargeData(const ChannelPtr &channel, const
       req_id_buffers_[req_id].emplace(dev_buffer);
     }
     auto count = std::min(buffer_size_, left_size);
-    BufferReq buffer_req{};
-    buffer_req.req_id = req_id;
     auto dev_buffer_addr = llm::PtrToValue(dev_buffer);
-    buffer_req.buffer_addr = dev_buffer_addr;
-    buffer_req.transfer_type = type;
-    buffer_req.total_buffer_len = count;
-
-    std::vector<uintptr_t> buffer_addrs;
-    if (count > kBlockSize) {
-      auto src_addr = addr;
-      auto dst_addr = remote_addr;
-      while (count > 0) {
-        auto block_count = std::min(kBlockSize, count);
-        buffer_req.src_addrs.emplace_back(src_addr);
-        buffer_req.buffer_lens.emplace_back(block_count);
-        buffer_req.dst_addrs.emplace_back(dst_addr);
-        buffer_addrs.emplace_back(dev_buffer_addr);
-        count -= block_count;
-        src_addr += block_count;
-        dst_addr += block_count;
-        dev_buffer_addr += block_count;
-      }
-    } else {
-      buffer_req.src_addrs = {addr};
-      buffer_req.buffer_lens = {count};
-      buffer_req.dst_addrs = {remote_addr};
-      buffer_addrs = {dev_buffer_addr};
-    }
-
+    BufferReq buffer_req{type,  req_id,          0,    {addr}, dev_buffer_addr, {dev_buffer_addr}, {count},
+                         count, dev_buffer_addr, start};
+    auto buffer_addrs = GenerateBufferReq(buffer_req, addr, remote_addr, dev_buffer_addr, count);
+    uint64_t time_cost =
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+    ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
+    left_timeout = timeout - time_cost;
     if (type == TransferType::kWriteH2RH || type == TransferType::kWriteH2RD || type == TransferType::kWriteD2RH) {
       auto kind = (type == TransferType::kWriteD2RH) ? ACL_MEMCPY_DEVICE_TO_DEVICE : ACL_MEMCPY_HOST_TO_DEVICE;
-      ADXL_CHK_STATUS_RET(ProcessCopy(buffer_req.src_addrs, buffer_addrs, buffer_req.buffer_lens, kind, timeout), "Copy failed");
+      ADXL_CHK_STATUS_RET(ProcessCopy(buffer_req.src_addrs, buffer_addrs, buffer_req.buffer_lens, kind, left_timeout),
+                          "Copy failed");
       buffer_req.src_addrs = {};
     }
     ADXL_CHK_STATUS_RET(SendBufferReq(channel, buffer_req, timeout, start), "Send req failed.");
     left_size -= buffer_size_;
     addr += buffer_size_;
     remote_addr += buffer_size_;
+    time_cost = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+    ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
+    left_timeout = timeout - time_cost;
   }
   return SUCCESS;
+}
+
+std::vector<uintptr_t> BufferTransferService::GenerateBufferReq(BufferReq &buffer_req, uintptr_t addr,
+                                                                uintptr_t remote_addr, uintptr_t dev_buffer_addr,
+                                                                uint64_t count) {
+  std::vector<uintptr_t> buffer_addrs = {dev_buffer_addr};
+  if (count > kBlockSize) {
+    buffer_addrs.clear();
+    buffer_req.src_addrs.clear();
+    buffer_req.dst_addrs.clear();
+    buffer_req.buffer_lens.clear();
+    auto src_addr = addr;
+    auto dst_addr = remote_addr;
+    while (count > 0) {
+      auto block_count = std::min(kBlockSize, count);
+      buffer_req.src_addrs.emplace_back(src_addr);
+      buffer_req.buffer_lens.emplace_back(block_count);
+      buffer_req.dst_addrs.emplace_back(dst_addr);
+      buffer_addrs.emplace_back(dev_buffer_addr);
+      count -= block_count;
+      src_addr += block_count;
+      dst_addr += block_count;
+      dev_buffer_addr += block_count;
+    }
+  }
+  return buffer_addrs;
 }
 
 void BufferTransferService::ProcessBufferReqFirstStep() {
@@ -415,7 +426,7 @@ Status BufferTransferService::ProcessCopy(const std::vector<uintptr_t> &src_addr
   if (src_addrs.size() == 1U) {
     ADXL_CHK_ACL_RET(
         aclrtMemcpy(llm::ValueToPtr(dst_addrs[0]), sizes[0], llm::ValueToPtr(src_addrs[0]), sizes[0], kind));
-  } else if (kind == ACL_MEMCPY_DEVICE_TO_DEVICE) {
+  } else if ((kind == ACL_MEMCPY_DEVICE_TO_DEVICE) || !support_batch_copy_batch_) {
     return ProcessCopyWithAsync(src_addrs, dst_addrs, sizes, kind, timeout);
   } else {
     std::vector<void *> void_dst_addrs(dst_addrs.size());
@@ -440,6 +451,7 @@ Status BufferTransferService::ProcessCopy(const std::vector<uintptr_t> &src_addr
                               attrs.data(), attrsIds.data(), attrs.size(), &fail_idx);
     if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
       // fallback
+      support_batch_copy_batch_ = false;
       return ProcessCopyWithAsync(src_addrs, dst_addrs, sizes, kind, timeout);
     }
     return ret == RT_ERROR_NONE ? SUCCESS : FAILED;
