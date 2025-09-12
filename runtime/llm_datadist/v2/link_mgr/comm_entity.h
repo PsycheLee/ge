@@ -105,11 +105,12 @@ class EntityCommInfo {
     HcclCommConfig comm_config;
     std::string rank_table;
     vector<void *> mem_handles;
-    int32_t timeout;
+    int32_t timeout = 0;
+    int32_t link_retry_count = 1;
   };
 
   explicit EntityCommInfo(const CommParams &comm_params);
-  EntityCommInfo(const HcclComm &comm, vector<void *> mem_handles, int32_t timeout);
+  EntityCommInfo(const HcclComm &comm, vector<void *> mem_handles, int32_t link_total_time, int32_t link_retry_count);
   ~EntityCommInfo();
   ge::Status Initialize();
   ge::Status Finalize();
@@ -117,6 +118,8 @@ class EntityCommInfo {
  private:
   friend class CommEntity;
   friend class CommLinkManager;
+
+  ge::Status PrepareHcclComm() const;
 
   CommParams params_;
   HcclComm comm_;

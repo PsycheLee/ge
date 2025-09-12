@@ -20,6 +20,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/tensor_adapter.h"
 
 namespace {
 using namespace ge;
@@ -194,6 +195,12 @@ bool IsSubgraphOutputNode(const NodePtr &node) {
   return true;
 }
 
+GeTensorDesc GetCleanTensorDesc(const NodePtr &node, int32_t out_anchor_idx) {
+  auto data_desc = node->GetOpDesc()->GetOutputDesc(out_anchor_idx);
+  auto temp = TensorAdapter::GeTensorDesc2TensorDesc(data_desc);
+  return TensorAdapter::TensorDesc2GeTensorDesc(temp);
+}
+
 OpDescPtr CreateIdentityOpDesc(const NodePtr &src_node, int32_t out_anchor_idx) {
   if (src_node->GetOpDesc() == nullptr) {
     REPORT_INNER_ERROR("E19999", "Param src_node is invalid, which has no opdesc");
@@ -207,7 +214,8 @@ OpDescPtr CreateIdentityOpDesc(const NodePtr &src_node, int32_t out_anchor_idx) 
   OpDescBuilder op_desc_builder(identity_name, IDENTITY);
   auto data_desc = src_node->GetOpDesc()->GetOutputDesc(out_anchor_idx);
   ge::TensorUtils::SetReuseInput(data_desc, false);
-  auto identity_op_desc = op_desc_builder.AddInput("x", data_desc).AddOutput("y", data_desc).Build();
+  auto desc = GetCleanTensorDesc(src_node, out_anchor_idx);
+  auto identity_op_desc = op_desc_builder.AddInput("x", desc).AddOutput("y", desc).Build();
   std::string batch_label;
   if ((AttrUtils::GetStr(src_node->GetOpDesc(), ATTR_NAME_BATCH_LABEL, batch_label)) && (!batch_label.empty())) {
     (void)AttrUtils::SetStr(identity_op_desc, ATTR_NAME_BATCH_LABEL, batch_label);

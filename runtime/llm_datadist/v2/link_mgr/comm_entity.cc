@@ -26,6 +26,8 @@ constexpr uint64_t kDefaultRespBufferSize = 16U * 1024U;
 constexpr uint32_t kFlagSize = 8U;
 constexpr size_t kMaxOpDescNum = 64U;
 constexpr size_t kMinRemoteMemSize = 3U;
+constexpr int32_t kRetryCountMin = 1;
+constexpr int32_t kRetryCountMax = 10;
 // hccl HcclCommInitClusterInfoMemConfig not support parallel call, so use mutex to protect it
 std::mutex g_mutex_;
 }  // namespace
@@ -156,8 +158,8 @@ EntityMemInfo::~EntityMemInfo() {
 EntityCommInfo::EntityCommInfo(const CommParams &params)
     : params_(params), comm_{}, comm_inited_(false) {};
 
-EntityCommInfo::EntityCommInfo(const HcclComm &comm, vector<void *> mem_handles, int32_t timeout)
-    : params_({0, {}, "", mem_handles, timeout}), comm_(comm), comm_inited_(true) {};
+EntityCommInfo::EntityCommInfo(const HcclComm &comm, vector<void *> mem_handles, int32_t link_total_time, int32_t link_retry_count)
+    : params_({0, {}, "", mem_handles, link_total_time, link_retry_count}), comm_(comm), comm_inited_(true) {};
 
 ge::Status EntityCommInfo::Initialize() {
   GELOGI("HcclCommInitClusterInfoMemConfig begin, comm_name=%s, local rank_id=%u, rank_table=%s",
@@ -195,16 +197,34 @@ ge::Status EntityCommInfo::Initialize() {
                           "Call HcclCommBindMem failed, ret:%d.", bind_ret);
     bind_handles_.emplace_back(reg_handle);
   }
+  GE_CHK_STATUS_RET(PrepareHcclComm(), "Failed to prepare hccl comm");
+  GE_CHK_BOOL_RET_STATUS(params_.timeout >= 0, ge::LLM_PARAM_INVALID, 
+                         "timeout should be greater than or equal 0, given value is %d", params_.timeout);
+  GE_CHK_BOOL_RET_STATUS(params_.link_retry_count >= kRetryCountMin && params_.link_retry_count <= kRetryCountMax,
+                         ge::LLM_PARAM_INVALID,
+                         "link_retry_count should be an integer between [1, 10], given value is %d", params_.link_retry_count);
+  GE_DISMISS_GUARD(fail_guard);
+  return ge::SUCCESS;
+}
 
+ge::Status EntityCommInfo::PrepareHcclComm() const {
   const auto start = std::chrono::steady_clock::now();
   HcclPrepareConfig prepareConfig{};
-  HcclResult prepare_ret = HcclAdapter::GetInstance().HcclCommPrepare(comm_, &prepareConfig, params_.timeout);
+  int32_t avg_timeout = params_.timeout / params_.link_retry_count;
+  HcclResult prepare_ret = HcclResult::HCCL_SUCCESS;
+  for (int32_t i = 0; i < params_.link_retry_count; i++) {
+    prepare_ret = HcclAdapter::GetInstance().HcclCommPrepare(comm_, &prepareConfig, avg_timeout);
+    if (prepare_ret != HcclResult::HCCL_SUCCESS) {
+      GELOGI("Retrying, retry times:%d, returned value this time:%d", i + 1, prepare_ret);
+    } else {
+      break;
+    }
+  }
   auto cost = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
   GE_CHK_BOOL_RET_STATUS(prepare_ret == HcclResult::HCCL_SUCCESS,
                          HcclUtils::ConvertHcclErrorCode(prepare_ret, ge::LLM_LINK_FAILED),
                         "Call HcclCommPrepare failed, ret:%d, cost:%ld ms.", prepare_ret, cost);
   GELOGI("HcclCommPrepare success, cost=%ld ms.", cost);
-  GE_DISMISS_GUARD(fail_guard);
   return ge::SUCCESS;
 }
 

@@ -58,6 +58,8 @@ class BufferTransferService {
                               std::chrono::steady_clock::time_point start);
   Status TransferLargeData(const ChannelPtr &channel, const TransferOpDesc &op_desc, uint64_t timeout, uint64_t req_id,
                            TransferType type);
+  static std::vector<uintptr_t> GenerateBufferReq(BufferReq &buffer_req, uintptr_t addr, uintptr_t remote_addr,
+                                                  uintptr_t dev_buffer_addr, uint64_t count);
   Status CheckReqFinishStatus(uint64_t timeout, uint64_t req_id);
 
   void PushSecondStepReq(const ChannelPtr &channel, BufferReq &buffer_req);
@@ -83,6 +85,7 @@ class BufferTransferService {
   aclrtStream copy_stream_{nullptr};
   aclrtContext rt_context_{nullptr};
   int32_t device_id_{-1};
+  bool support_batch_copy_batch_ = true;
 
   std::thread reverse_transfer_req_processor_;
   std::thread buffer_req_processor_;

@@ -1252,7 +1252,8 @@ Status DynamicShapePartitioner::IsUnknownShapeNode(NodePtr node, bool &is_unknow
   GELOGD("node: %s, engine_name: %s.", node->GetNamePtr(), opdesc->GetOpEngineName().c_str());
   if (opdesc->GetOpEngineName() == kHostCpuEngineName) {
     is_unknown = true;
-    GELOGD("Mark host cpu node %s unknown as shape unknown.", node->GetName().c_str());
+    GELOGD("Mark host cpu node %s unknown as host engine as it relies on the runtime scheduler for execution.",
+           node->GetName().c_str());
     return SUCCESS;
   }
 

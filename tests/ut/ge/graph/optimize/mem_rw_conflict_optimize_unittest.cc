@@ -647,6 +647,7 @@ TEST(UtestGraphPassesHcclMemcpyPass, TestMulRefNode2ScopeWriteNode2) {
   auto mul_ref = builder.AddNode("mul_ref", MUL, 2, 1);
   mul_ref->GetOpDesc()->UpdateInputName({{"ref", 0}, {"value", 1}});
   mul_ref->GetOpDesc()->UpdateOutputName({{"ref", 0}});
+  AttrUtils::SetStr(mul_ref->GetOpDesc()->MutableOutputDesc(0), REF_VAR_SRC_VAR_NAME, "ref"); 
   auto allreduce = builder.AddNode("allreduce", HCOMALLREDUCE, 1, 0);
   AttrUtils::SetBool(allreduce->GetOpDesc(), "_input_mutable", true);
 
@@ -655,7 +656,9 @@ TEST(UtestGraphPassesHcclMemcpyPass, TestMulRefNode2ScopeWriteNode2) {
   auto graph = builder.GetGraph();
   GraphOptimize graph_optimizer;
   EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(graph), SUCCESS);
-  EXPECT_EQ(allreduce->GetInDataNodes().at(0)->GetType(), IDENTITY);
+  auto temp_node = allreduce->GetInDataNodes().at(0);
+  EXPECT_EQ(temp_node->GetType(), IDENTITY);
+  EXPECT_TRUE(!AttrUtils::HasAttr(temp_node->GetOpDesc()->GetInputDesc(0), REF_VAR_SRC_VAR_NAME));
 }
 
 TEST(UtestGraphPassesHcclMemcpyPass, TestConst2ScopeWriteNode) {
