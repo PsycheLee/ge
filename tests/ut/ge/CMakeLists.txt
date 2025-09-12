@@ -490,6 +490,7 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/dflow/executor/inner_process_msg_forwarding.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_exception_handler.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_data_aligner.cc"
+    "${AIR_CODE_DIR}/dflow/executor/flow_model_manager.cc"
 )
 
 set(GRAPH_BUILD_COMMON_SRC_FILES
@@ -904,6 +905,7 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/aipp_utils_unittest.cc"
     "graph/load/data_dumper_unittest.cc"
     "graph/load/model_manager_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/dflow/executor/flow_model_manager_unittest.cc"
     "graph/load/new_model_manager_model_manager_aicpu_unittest.cc"
     "graph/load/end_graph_task_unittest.cc"
     "graph/load/event_record_task_unittest.cc"

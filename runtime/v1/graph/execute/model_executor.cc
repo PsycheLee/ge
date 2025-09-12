@@ -23,6 +23,7 @@
 #include "graph/utils/tensor_adapter.h"
 #include "graph/execute/model_executor.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
+#include "dflow/executor/flow_model_manager.h"
 namespace ge {
 namespace {
 constexpr uint8_t kNeverLoaded = 0U;
@@ -219,9 +220,8 @@ Status ModelExecutor::UnloadGraph(const FlowModelPtr &flow_model, const uint32_t
 }
 
 Status ModelExecutor::UnloadModel(const FlowModelPtr &flow_model, const uint32_t graph_id) {
-  if (ModelManager::GetInstance().IsHeterogeneous(flow_model->GetModelId())) {
-    const auto ret = GraphLoader::UnloadModel(flow_model->GetModelId());
-    return ret;
+  if (IsNeedHeterogeneousLoad()) {
+    return FlowModelManager::GetInstance().Unload(flow_model->GetModelId());
   }
 
   for (auto &pne_model_pair : flow_model->GetSubmodels()) {
@@ -342,9 +342,9 @@ void ModelExecutor::RunThread() {
       args->input_tensor.clear();
     };
 
-    if (ModelManager::GetInstance().IsHeterogeneous(model_id)) {
+    if (IsNeedHeterogeneousLoad()) {
       GELOGD("Execute by HeterogeneousModelExecutor, graph id = %u, model_id = %u", args->graph_id, model_id);
-      const auto executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+      const auto executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
       if (executor != nullptr) {
         ret = executor->ExecuteAsync(args->graph_id, args->input_tensor, wrapper_callback);
       }
@@ -385,9 +385,9 @@ Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId gra
 
   Status ret = SUCCESS;
   const auto model_id = flow_model->GetModelId();
-  if (ModelManager::GetInstance().IsHeterogeneous(model_id)) {
+  if (IsNeedHeterogeneousLoad()) {
     GELOGI("[ExecuteGraph] SyncExecuteModel via heterogeneous model executor, modelId=%u", model_id);
-    ret = ModelManager::GetInstance().ExecuteHeterogeneousModel(graph_id, model_id, inputs, outputs);
+    ret = FlowModelManager::GetInstance().ExecuteFlowModel(graph_id, model_id, inputs, outputs);
   } else {
     auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
     GE_CHECK_NOTNULL(graph_model);
@@ -419,9 +419,9 @@ Status ModelExecutor::RunGraphDistribute(const GraphNodePtr &graph_node, const G
                  graph_id);
 
   const auto model_id = flow_model->GetModelId();
-  if (ModelManager::GetInstance().IsHeterogeneous(model_id)) {
+  if (IsNeedHeterogeneousLoad()) {
     GE_ASSERT_SUCCESS(
-        ModelManager::GetInstance().ExecuteHeterogeneousModel(graph_id, model_id, device_to_inputs, device_to_outputs));
+        FlowModelManager::GetInstance().ExecuteFlowModel(graph_id, model_id, device_to_inputs, device_to_outputs));
   } else {
     auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
     GE_CHECK_NOTNULL(graph_model);
@@ -702,7 +702,7 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
 
 void ModelExecutor::ReleaseFlowModelMemory(const GraphNodePtr &loaded_graph_node) const {
   const uint32_t model_id = loaded_graph_node->GetFlowModel()->GetModelId();
-  const auto &heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  const auto &heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
   if (heterogeneous_executor != nullptr) {
     (void)heterogeneous_executor->SynchronizeFlowModel();
     const uint32_t graph_id = loaded_graph_node->GetGraphId();
@@ -1190,8 +1190,8 @@ Status ModelExecutor::CheckAndReleaseEvent(const FlowModelPtr &flow_model, const
 
 Status ModelExecutor::FlowModelLoad(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node) {
   uint32_t model_id = INVALID_MODEL_ID;
-  auto &model_mgr = ModelManager::GetInstance();
-  GE_CHK_STATUS_RET(model_mgr.LoadFlowModelOnline(model_id, flow_model, graph_node),
+  auto &model_mgr = FlowModelManager::GetInstance();
+  GE_CHK_STATUS_RET(model_mgr.LoadFlowModel(model_id, flow_model, graph_node),
                     "Failed to load model: %s", flow_model->GetModelName().c_str());
   flow_model->SetModelId(model_id);
   const auto ret = model_mgr.Start(model_id);

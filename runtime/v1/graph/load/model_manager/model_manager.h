@@ -32,7 +32,6 @@
 #include "exec_runtime/deploy/model_deployer.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/load/model_manager/davinci_model.h"
-#include "dflow/executor/heterogeneous_model_executor.h"
 #include "hybrid/hybrid_davinci_model.h"
 #include "mmpa/mmpa_api.h"
 #include "runtime/context.h"
@@ -70,19 +69,7 @@ class ModelManager {
   Status LoadModelOffline(const ModelData &model, const ModelParam &model_param, uint32_t &model_id,
                           const gert::RtSession *rt_session = nullptr);
 
-  /// @ingroup domi_ome
-  /// @brief load and init model
-  /// @param [in] model offline model data
-  /// @param [out] model_id model id
-  /// @param [in] session_id current session id
-  /// @param [in] graph_id current graph id
-  /// @param [in/out] info model task generate info
-  /// @return Status run result
-  /// @author
-  Status LoadFlowModelOffline(const ModelData &model, uint32_t &model_id,
-                              const uint64_t session_id, const uint32_t graph_id);
-
-  /// @ingroup domi_ome
+   /// @ingroup domi_ome
   /// @brief load and init model and this function may be used in multi-threaded scenarios, so pay attention
   /// @param [out] model_id model id
   /// @param [in] model modeldef datatype
@@ -92,8 +79,6 @@ class ModelManager {
   /// @author @
   Status LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &ge_root_model, const GraphNodePtr &graph_node,
                          const uint32_t device_id, const int64_t die_id, const rtStream_t stream = nullptr);
-
-  Status LoadFlowModelOnline(uint32_t &model_id, const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
 
   Status DoLoadHybridModelOnline(const uint32_t model_id,
                                  const ModelData &model,
@@ -328,19 +313,6 @@ class ModelManager {
 
   void SetSocketCloseStatus(const bool status) { is_socket_close_ = status; }
 
-  bool IsHeterogeneous(const uint32_t model_id) const;
-
-  std::shared_ptr<HeterogeneousModelExecutor> GetHeterogeneousModelExecutor(const uint32_t model_id);
-
-  Status ExecuteHeterogeneousModel(const GraphId graph_id,
-                                   const uint32_t model_id,
-                                   const std::vector<GeTensor> &inputs,
-                                   std::vector<GeTensor> &outputs);
-
-  Status ExecuteHeterogeneousModel(const GraphId graph_id, const uint32_t model_id,
-                                   const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                   std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
-
   uint32_t GetRunningFlag(const uint32_t model_id);
   uint32_t GetDataInputerSize(const uint32_t model_id);
 
@@ -355,9 +327,6 @@ class ModelManager {
 
   Status PaRemapped(const uint32_t model_id, const uint64_t va, const uint64_t new_pa, const uint64_t len,
                     std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges);
-
-  // 配合临时方案 loadGraph接口使用，不建议其他场景使用
-  FlowModelPtr GetFlowModelByModelId(const uint32_t model_id);
 
   Status GetRuntimeModelId(const uint32_t model_id, uint32_t &model_runtime_id);
 
@@ -403,12 +372,6 @@ class ModelManager {
 
   static Status GetModelIdByCmd(const Command &cmd_info, uint32_t &model_id);
 
-  Status LoadAsHeterogeneousModel(const uint32_t model_id,
-                                  const FlowModelPtr &flow_model,
-                                  const OmeContext &ome_context);
-
-  bool UnloadHeterogeneousModel(const uint32_t model_id);
-
   Status ProfModelSubscribe(const uint64_t module, const uint32_t model_id, const uint32_t graph_id);
 
   void CreateMonitorThread();
@@ -420,7 +383,7 @@ class ModelManager {
   void SetDumpProperties(const std::shared_ptr<DavinciModel> &davinci_model);
 
   static void getDevMsgCallback(const char_t *const msg, const uint32_t len);
-  static bool HasLogicalDeviceId(const FlowModelPtr &flow_model);
+
   void GenDataInputOutputData(const uint32_t model_id, const std::vector<Tensor> &inputs, InputData &input_data,
                               OutputData &output_data);
   Status DataInputTensorHybrid(const uint32_t model_id, std::shared_ptr<hybrid::HybridDavinciModel> hybrid_model,
@@ -434,7 +397,6 @@ class ModelManager {
 
   std::map<uint32_t, std::shared_ptr<DavinciModel>> model_map_;
   std::map<uint32_t, std::shared_ptr<hybrid::HybridDavinciModel>> hybrid_model_map_;
-  std::map<uint32_t, std::shared_ptr<HeterogeneousModelExecutor>> heterogeneous_model_map_;
   std::map<std::string, std::vector<uint64_t>> model_aicpu_kernel_;
   uint32_t max_model_id_ = 0U;
   std::recursive_mutex map_mutex_;
