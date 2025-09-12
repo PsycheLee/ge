@@ -119,7 +119,6 @@ target_link_libraries(atc_static PRIVATE
         error_manager
         ge_compiler
         amctacl
-        ge_runner
         parser_common
         json
         runtime

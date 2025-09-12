@@ -24,5 +24,4 @@ target_link_libraries(ascendcl_stub
         ascendcl_headers
 )
 
-stub_module(ascendcl_static ascendcl_stub)
 stub_module(ascendcl ascendcl_stub)

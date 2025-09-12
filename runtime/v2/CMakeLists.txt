@@ -59,8 +59,6 @@ target_link_libraries(gert_static PRIVATE
         mmpa_headers
         metadef_headers
         runtime_headers
-        ascendcl_headers
-        ascendcl_static
         datagw_headers
         qos_manager
         ascend_dump
@@ -89,8 +87,6 @@ target_link_libraries(gert PRIVATE
         ge_common
         ge_common_base
         runtime
-        ascendcl_headers
-        ascendcl_static
         slog
         graph
         register
@@ -102,7 +98,7 @@ target_link_libraries(gert PRIVATE
         exe_graph
         lowering
         ascend_dump
-        ge_executor_shared # known_subgraph use davinci model
+        ge_executor_shared 
         davinci_executor
         hybrid_executor
         -Wl,--as-needed
