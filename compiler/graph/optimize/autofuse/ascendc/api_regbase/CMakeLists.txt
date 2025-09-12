@@ -4,7 +4,6 @@ set(ascendc_api_regbase_extend_src
         broadcast.h
         datacopy_nddma.h
         utils.h
-        reduce.h
 )
 
 set(generated_regbase_files)

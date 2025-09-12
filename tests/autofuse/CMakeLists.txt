@@ -214,7 +214,9 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/elewise/where_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/rsqrt_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/logical_not_api_call.cpp
+    ${CODEGEN_DIR}/api_call/reduce/reduce_api_call_base.cpp
     ${CODEGEN_DIR}/api_call/reduce/reduce_api_call.cpp
+    ${CODEGEN_DIR}/reg_api_call/reg_reduce_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/cast_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/unary_bitwidth_change_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/compare_api_call.cpp

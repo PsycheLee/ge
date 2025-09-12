@@ -489,7 +489,7 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ReduceApiCall";
+    return "RegReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Max";
@@ -506,13 +506,13 @@ class SumAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ReduceApiCall";
+    return "RegReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Sum";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"reduce_init.h", "reduce_reg_base.h"};
+    return {"reduce_init.h"};
   }
 };
 
@@ -523,7 +523,7 @@ class MinAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ReduceApiCall";
+    return "RegReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Min";
@@ -540,7 +540,7 @@ class MeanAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ReduceApiCall";
+    return "RegReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Mean";
@@ -557,7 +557,7 @@ class ProdAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ReduceApiCall";
+    return "RegReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Prod";
@@ -574,7 +574,7 @@ class AnyAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ReduceApiCall";
+    return "RegReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Any";
@@ -591,7 +591,7 @@ class AllAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ReduceApiCall";
+    return "RegReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "All";
