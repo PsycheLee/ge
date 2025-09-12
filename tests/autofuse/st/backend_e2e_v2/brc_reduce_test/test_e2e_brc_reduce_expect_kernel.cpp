@@ -30,10 +30,8 @@ TEST_P(E2E_BrcReduce_Code, CalculateCorrect) {
   auto test_shape = GetParam();
   uint64_t block_dim = 48;
 
-  // (1, 1, 7) -> (2, 2, 7) -> (2, 2, 1)
-  //          brc          max
-  int input_size = test_shape[2]; // (1, 7)
-  int output_size = test_shape[0] * test_shape[1]; // (1, 7)
+  int input_size = test_shape[0] * test_shape[2];
+  int output_size = test_shape[0] * test_shape[2];
 
   AutofuseTilingData tiling_data;
   float *x = (float *)AscendC::GmAlloc(input_size * sizeof(float) + 32);
@@ -47,23 +45,15 @@ TEST_P(E2E_BrcReduce_Code, CalculateCorrect) {
     std::cout << x[i] << " ";
   }
   std::cout << std::endl;
-  for (int i = 0; i < test_shape[0]; ++i) {
-    for (int j = 0; j < test_shape[1]; ++j) {
-      float max = -100;
-      for (int k = 0; k < test_shape[2]; ++k) {
-        if(max < x[k]) {
-          max = x[k];
-        }
-      }
-      expect[i * test_shape[1] + j] = max;
-    }
+
+  for (int i = 0; i < output_size; ++i) {
+    expect[i] = x[i];
   }
 
   // Launch
   uint32_t ws_size = 0;
   AutofuseTiling(&tiling_data, &ws_size, &block_dim, 48, 192 * 1024);
   //  printf("tiling key: %d, core_num: %d\n", tiling_data.tiling_key, tiling_data.block_dim);
-  //  tiling_data.block_dim = input_size;
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
   ICPU_RUN_KF(brc_reduce_test, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y,  nullptr, (uint8_t *)&tiling_data);
 

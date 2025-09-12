@@ -17,8 +17,12 @@ class UnAlignmentStrategy : public BaseAlignmentStrategy {
   ~UnAlignmentStrategy() override = default;
   UnAlignmentStrategy() = default;
 
+  ge::Status BackPropagateAlignment(const ge::AscNodePtr &node, AlignmentType aligned_type) override;
+
  private:
   AlignmentType GetDefaultAlignmentType() override;
+  ge::Status SetAlignInfoForTailBrcNodes(AlignmentType aligned_type, ge::AscNode *node, std::set<ge::Node *> &visited_nodes,
+                                   std::queue<ge::Node *> &node_queue);
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_V2_UN_ALIGNMENT_STRATEGY_H

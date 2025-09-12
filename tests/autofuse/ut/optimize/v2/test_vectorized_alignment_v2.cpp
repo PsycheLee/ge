@@ -425,4 +425,174 @@ TEST_F(VectorizedAlignmentUTV2, align_vectorized_strides_by_repeat) {
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "9");
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
 }
+
+TEST_F(VectorizedAlignmentUTV2, tail_brc_tail_reduce_alignment) {
+  ge::AscGraph graph("tail_brc_tail_reduce");
+  auto s0 = ge::Symbol(7);
+  auto s1 = ge::Symbol(8);
+  auto s2 = ge::Symbol(9);
+  auto s3 = ge::Symbol(10);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load");
+  load.y.dtype = ge::DT_FLOAT16;
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.repeats = {s0, s1, s2, One};
+  *load.y.strides = {s1 * s2, s2, One, Zero};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+  *load.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.y.dtype = ge::DT_FLOAT16;
+  brc.x = load.y;
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc.y.repeats = {s0, s1, s2, s3};
+  *brc.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+  brc.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  *brc.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Abs abs("abs");
+  graph.AddNode(abs);
+  abs.x = brc.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs.y.repeats = {s0, s1, s2, s3};
+  *abs.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+  *abs.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Max max("max");
+  max.x = brc.y;
+  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *max.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *max.y.repeats = {s0, s1, s2, One};
+  *max.y.strides = {s1 * s2, s2, One, Zero};
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+  *max.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Max max1("max1");
+  max1.x = brc.y;
+  max1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *max1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *max1.y.repeats = {s0, s1, s2, One};
+  *max1.y.strides = {s1 * s2, s2, One, Zero};
+  max1.attr.api.compute_type = ComputeType::kComputeReduce;
+  *max1.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ascir_op::Add add("add");
+  add.x1 = max.y;
+  add.x2 = max1.y;
+  add.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add.y.repeats = {s0, s1, s2, One};
+  *add.y.strides = {s1 * s2, s2, One, Zero};
+  *add.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Store store("store");
+  store.y.dtype = ge::DT_FLOAT16;
+  store.x = add.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.repeats = {s0, s1, s2, One};
+  *store.y.strides = {s1 * s2, s2, One, Zero};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  *store.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  EXPECT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), SUCCESS);
+
+  auto s16 = Symbol(16);
+  std::vector<Expression> load_golden_stride = {s2, One, Zero};
+  std::vector<Expression> brc_golden_stride = {s2 * s16, s16, One};
+  std::vector<Expression> max_golden_stride = {s2, One, Zero};
+
+  auto load_node = graph.FindNode("load");  // (9, 1, 0)
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, load_golden_stride);
+
+  auto brc_node = graph.FindNode("brc");  // (9 * 16, 16, 1)
+  EXPECT_EQ(brc_node->outputs[0].attr.vectorized_strides, brc_golden_stride);
+
+  auto reduce_node = graph.FindNode("max");
+  EXPECT_EQ(reduce_node->outputs[0].attr.vectorized_strides, max_golden_stride);
+
+  auto store_node = graph.FindNode("store");
+  EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, max_golden_stride);
+}
+
+TEST_F(VectorizedAlignmentUTV2, scalar_brc_tail_reduce_alignment) {
+  ge::AscGraph graph("scalar_brc_tail_reduce");
+  auto s0 = ge::Symbol(7);
+  auto s1 = ge::Symbol(8);
+  auto s2 = ge::Symbol(9);
+  auto s3 = ge::Symbol(10);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ascir_op::Scalar scalar0("data0", graph);
+  scalar0.ir_attr.SetValue("0");
+  scalar0.y.dtype = ge::DT_FLOAT16;
+  scalar0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.y.dtype = ge::DT_FLOAT16;
+  brc.x = scalar0.y;
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc.y.repeats = {s0, s1, s2, s3};
+  *brc.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+  brc.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  *brc.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Max max("max");
+  max.x = brc.y;
+  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *max.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *max.y.repeats = {s0, s1, s2, One};
+  *max.y.strides = {s1 * s2, s2, One, Zero};
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+  *max.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Store store("store");
+  store.y.dtype = ge::DT_FLOAT16;
+  store.x = max.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.repeats = {s0, s1, s2, One};
+  *store.y.strides = {s1 * s2, s2, One, Zero};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  *store.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  EXPECT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), SUCCESS);
+
+  auto s16 = Symbol(16);
+  std::vector<Expression> load_golden_stride = {s2, One, Zero};
+  std::vector<Expression> brc_golden_stride = {s2 * s16, s16, One};
+  std::vector<Expression> max_golden_stride = {s2, One, Zero};
+
+  auto brc_node = graph.FindNode("brc");  // (9 * 16, 16, 1)
+  EXPECT_EQ(brc_node->outputs[0].attr.vectorized_strides, brc_golden_stride);
+
+  auto reduce_node = graph.FindNode("max");
+  EXPECT_EQ(reduce_node->outputs[0].attr.vectorized_strides, max_golden_stride);
+
+  auto store_node = graph.FindNode("store");
+  EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, max_golden_stride);
+}
 }  // namespace optimize

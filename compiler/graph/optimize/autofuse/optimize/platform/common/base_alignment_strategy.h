@@ -67,12 +67,13 @@ class BaseAlignmentStrategy {
   // 当前tensor的对齐行为只会出现在尾轴,如果没有新的对齐行为或者类型,该函数不应该修改
   ge::Status SetVectorizedStridesForOneNode(const ge::AscNodePtr &node);
   // 反向推导对齐逻辑
-  ge::Status BackPropagateAlignment(const ge::AscNodePtr &node, AlignmentType aligned_type = AlignmentType::kAligned);
+  virtual ge::Status BackPropagateAlignment(const ge::AscNodePtr &node,
+                                            AlignmentType aligned_type = AlignmentType::kAligned);
   void SetAlignInfoForNodeInputs(AlignmentType aligned_type, ge::AscNode *node, std::set<ge::Node *> &visited_nodes,
                                  std::queue<ge::Node *> &node_queue);
   bool SetAlignInfoForNodeOutputs(AlignmentType aligned_type, ge::AscNode *node, std::set<ge::Node *> &visited_nodes,
                                   std::queue<ge::Node *> &node_queue);
-  
+
   ge::Status AddRemovePadForTailAxisDiscontinuousLoad(ascir::ImplGraph &impl_graph);
   ge::Status CheckIsNoNeedPad(const ge::AscNodePtr &node, ge::AscTensorAttr &out_attr, bool &is_no_need_pad);
   ge::Status AddPadForAlignmentConflictNode(ascir::ImplGraph &impl_graph);
@@ -83,5 +84,5 @@ class BaseAlignmentStrategy {
   std::map<ge::ComputeType, AlignInferFunc> compute_type_to_infer_func_;
   inline static uint32_t align_width_ = 32U;
 };
-}
-#endif //OPTIMIZE_PLATFORM_COMMON_BASE_ALIGNMENT_STRATEGY_H
+}  // namespace optimize
+#endif  // OPTIMIZE_PLATFORM_COMMON_BASE_ALIGNMENT_STRATEGY_H
