@@ -109,8 +109,10 @@ class TilingCodeGenImpl {
                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                             const std::map<std::string, std::set<std::string>> &hardware_map);
   void GenPGOGetAllSchedulesResults(const size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
-  void GenPGOByCoreNumGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id, 
-    const std::map<size_t, std::pair<std::string, std::string>> &graph_info,const std::map<std::string, std::set<std::string>> &hardware_map);
+  void GenPGOByCoreNumGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
+                                        const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                                        const std::map<std::string, std::set<std::string>> &hardware_map,
+                                        const std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> &var_relation);
   std::string GenLaunchLikeInputOutputDef(bool is_define = true);
   ge::Status GenCastReuseTilingDataCode(const ReuseScheduleGroupInfo &reuse_info, const ReuseScheduleGroupInfo &info);
   // -----------------------小shape优化相关---------------------------
@@ -177,7 +179,8 @@ class TilingCodeGenImpl {
   virtual ge::Status GenPGOByCoreNumSearchTilingKeySingleGroup();
   virtual ge::Status GenPGOByCoreNumSearchTilingKey();
   virtual ge::Status GenPGOByCoreNumTilingForAll();
-  void GenPGOByCoreNumDoTiling(std::pair<size_t, std::pair<std::string, std::string>> group_info, uint32_t& index, const size_t asc_graph_id, const size_t impl_graph_id);
+  void GenPGOByCoreNumDoTiling(const std::pair<size_t, std::pair<std::string, std::string>> &group_info,
+                               const uint32_t group_index, const size_t asc_graph_id, const size_t impl_graph_id);
   void GenPGOByCoreNumGetAllSchedulesResults(const size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
   //该函数用于构造tiling data的set与get内容
   virtual ge::Status GenExtraParamCode(const ModelInfo &model_info, std::string &pass_code);

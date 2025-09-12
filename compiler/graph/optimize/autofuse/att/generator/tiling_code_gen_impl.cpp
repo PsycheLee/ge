@@ -2879,6 +2879,20 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
     return src_var_expr.Replace(var_replacement);
  }
 
+ inline ge::Expression GetInputVarFromSrcVarExprWithPrefix(const ge::Expression &src_var_expr, const std::string &src_tiling_data_name) {
+    std::unordered_set<std::string> contain_vars;
+    for (const auto &arg : src_var_expr.FreeSymbols()) {
+      if (arg.GetExprType() == ge::ExprType::kExprVariable) {
+        contain_vars.insert(Str(arg));
+      }
+    }
+    std::vector<std::pair<Expr, Expr>> var_replacement;
+    for (auto &var : contain_vars) {
+      var_replacement.emplace_back(std::make_pair(CreateExpr(var.c_str()), CreateExpr(("static_cast<double>(tiling_data." + src_tiling_data_name + "_tiling_data.get_" + var +"())").c_str())));
+    }
+    return src_var_expr.Replace(var_replacement);
+ }
+
   inline std::pair<std::string, bool> ProcessVarRelations(const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
       const std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> &var_relation, size_t group_id) {
     std::string input_vars_set_code;
@@ -2895,6 +2909,30 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
             auto dst_expr = GetInputVarFromSrcVarExpr(pair.second, src_it->second.second);
             input_vars_set_code += dst_it->second.second + "_tiling_data.set_" + pair.first + "(" +
             Str(dst_expr) + "), ";
+          }
+        }
+      }
+    }
+    return {input_vars_set_code, need_update};
+  }
+
+  inline std::pair<std::string, bool> ProcessVarRelationsStatement(const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                                                                   const std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> &var_relation,
+                                                                   size_t group_id, const std::string &prefix) {
+    std::string input_vars_set_code;
+    bool need_update = false;
+    auto it = var_relation.find(group_id);
+    if (it != var_relation.end()) {
+      for (const auto &var_expr_pair : it->second) {
+        size_t src_id = var_expr_pair.first;
+        for (const auto &pair : var_expr_pair.second) {
+          auto src_it = graph_info.find(src_id);
+          auto dst_it = graph_info.find(group_id);
+          if (src_it != graph_info.end() && dst_it != graph_info.end()) {
+            auto dst_expr = GetInputVarFromSrcVarExprWithPrefix(pair.second, src_it->second.second);
+            input_vars_set_code += prefix + dst_it->second.second + "_tiling_data.set_" + pair.first + "(" +
+            Str(dst_expr) + ");\n";
+            need_update = true;
           }
         }
       }
@@ -2976,72 +3014,86 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    GenGetScheduleResultTail(graph_info);
  }
 
-  void TilingCodeGenImpl::GenPGOByCoreNumDoTiling(std::pair<size_t, std::pair<std::string, std::string>> group_info, uint32_t& index,
-    const size_t asc_graph_id, const size_t impl_graph_id) {
-      auto hard_ware_param = group_info.second.second;
-      auto schedule_result_prefex = group_info.second.first;
-      auto group_id = group_info.first;
+ void TilingCodeGenImpl::GenPGOByCoreNumDoTiling(const std::pair<size_t, std::pair<std::string, std::string>> &group_info,
+                                                 const uint32_t group_index, const size_t asc_graph_id, const size_t impl_graph_id) {
+   auto hard_ware_param = group_info.second.second;
+   auto schedule_result_prefex = group_info.second.first;
+   auto group_id = group_info.first;
+   uint32_t index = 0U;
 
-      for (auto &model_info : tiling_model_info_) {
-      if (model_info.schedule_group_ident.asc_graph_id != asc_graph_id || model_info.schedule_group_ident.impl_graph_id != impl_graph_id || model_info.schedule_group_ident.group_id != group_id) {
-          continue;
-        }
+   for (auto &model_info : tiling_model_info_) {
+     if (model_info.schedule_group_ident.asc_graph_id != asc_graph_id || model_info.schedule_group_ident.impl_graph_id != impl_graph_id || model_info.schedule_group_ident.group_id != group_id) {
+       continue;
+     }
 
-      tiling_func_.AddLine("  "+ config_.tiling_data_type_name +" tiling_data_tmp" + std::to_string(index) + "= tiling_data;");
-      tiling_func_.AddLine("  auto sub_tiling_data_tmp" + std::to_string(index) + "= tiling_data_tmp" + std::to_string(index) + "." + hard_ware_param + "_tiling_data" + ";");
-      tiling_func_.AddLine("  sub_tiling_data_tmp" + std::to_string(index) + ".set_tiling_key(" + std::to_string(model_info.tiling_case_id) + ");");
-      tiling_func_.AddLine("  if (" + schedule_result_prefex + "::GetTiling(sub_tiling_data_tmp" + std::to_string(index) + ", " +std::to_string(model_info.tiling_case_id) + ")) { ");
-      std::string tiling_data_add("    ");
-      tiling_data_add.append("tiling_data_tmp" + std::to_string(index) + ".").append(hard_ware_param).append("_tiling_data=sub_tiling_data_tmp" + std::to_string(index) +";");
-      tiling_func_.AddLine(tiling_data_add);
-      if (enable_group_parallels_[asc_graph_id][impl_graph_id]) {
-        std::stringstream ss;
-        ss << "    if (tiling_data_tmp" << std::to_string(index) << ".get_graph" << asc_graph_id
-           << "_tiling_key() == " << impl_graph_id << ") {" << std::endl;
-        ss << "      ArrangeBlockOffsetsAscGraph" << asc_graph_id << "Result" << impl_graph_id << "(tiling_data_tmp"
-           << std::to_string(index) << ", tiling_data_tmp" << std::to_string(index) << ".get_block_dim());"
-           << std::endl;
-        ss << "    }" << std::endl;
-        tiling_func_.AddLine(ss.str());
-      }
-      tiling_func_.AddLine("    tiling_data_list.push_back(tiling_data_tmp" + std::to_string(index) + ");");
-      tiling_func_.AddLine("  }");
-      tiling_func_.AddLine(" ");
-      index += 1;
-    }
-  }
+     tiling_func_.AddLine("    "+ config_.tiling_data_type_name +" tiling_data_tmp" + std::to_string(index) + "= tiling_data;");
+     tiling_func_.AddLine("    auto sub_tiling_data_tmp" + std::to_string(index) + "= tiling_data_tmp" + std::to_string(index) + "." + hard_ware_param + "_tiling_data" + ";");
+     tiling_func_.AddLine("    sub_tiling_data_tmp" + std::to_string(index) + ".set_tiling_key(" + std::to_string(model_info.tiling_case_id) + ");");
+     tiling_func_.AddLine("    if (" + schedule_result_prefex + "::GetTiling(sub_tiling_data_tmp" + std::to_string(index) + ", " +std::to_string(model_info.tiling_case_id) + ")) { ");
+     std::string tiling_data_add("      ");
+     tiling_data_add.append("tiling_data_tmp" + std::to_string(index) + ".").append(hard_ware_param).append("_tiling_data=sub_tiling_data_tmp" + std::to_string(index) +";");
+     tiling_func_.AddLine(tiling_data_add);
+     if (enable_group_parallels_[asc_graph_id][impl_graph_id]) {
+       std::stringstream ss;
+       ss << "      if (tiling_data_tmp" << std::to_string(index) << ".get_graph" << asc_graph_id
+          << "_tiling_key() == " << impl_graph_id << ") {" << std::endl;
+       ss << "        ArrangeBlockOffsetsAscGraph" << asc_graph_id << "Result" << impl_graph_id << "(tiling_data_tmp"
+          << std::to_string(index) << ", tiling_data_tmp" << std::to_string(index) << ".get_block_dim());"
+          << std::endl;
+       ss << "      }" << std::endl;
+       tiling_func_.AddLine(ss.str());
+     }
+     tiling_func_.AddLine("      tiling_data_list_tmp" + std::to_string(group_index) + ".push_back(tiling_data_tmp" + std::to_string(index) + ");");
+     tiling_func_.AddLine("    }");
+     index++;
+   }
+ }
 
-  void TilingCodeGenImpl::GenPGOByCoreNumGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id, 
-    const std::map<size_t, std::pair<std::string, std::string>> &graph_info,const std::map<std::string, std::set<std::string>> &hardware_map) {
-      std::string func_define(kInlineStr);
-      func_define.append("bool GetScheduleResult")
-        .append(std::to_string(impl_graph_id) + "PGOByCoreNum")
-        .append("(std::vector<" + config_.tiling_data_type_name +">& tiling_data_list, ")
-        .append(config_.tiling_data_type_name + " tiling_data")
-        .append(") {");
-      
-      tiling_func_.AddLine(func_define);
-      uint32_t index = 0;
-    
-      for (const auto &group_info : graph_info) {
-        std::string tiling_item_name = group_info.second.second + "_tiling_data";
-        tiling_func_.AddLine("  auto &" + tiling_item_name + " = tiling_data." + tiling_item_name + ";");
-        const auto &hardware_iter = hardware_map.find(group_info.second.second);
-        if (hardware_iter != hardware_map.cend()) {
-          for (const auto &hardware_name : hardware_iter->second) {
-            std::string set_hardware_code("  ");
-            set_hardware_code.append(tiling_item_name).append(".set_").append(hardware_name);
-            bool is_block_dim = (hardware_name == "block_dim");
-            // std::string hardware_val = is_block_dim ? "(ori_block_dim);" : "(tiling_data.get_" + hardware_name + "());";
-            std::string hardware_val = "(tiling_data.get_" + hardware_name  + "());";
-            tiling_func_.AddLine(set_hardware_code.append(hardware_val));
-          }
-          GenPGOByCoreNumDoTiling(group_info, index, asc_graph_id, impl_graph_id);
-        }
-      }
-      tiling_func_.AddLine("  return true;");
-      tiling_func_.AddLine("}");
-  }
+ void TilingCodeGenImpl::GenPGOByCoreNumGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id, 
+                                                          const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                                                          const std::map<std::string, std::set<std::string>> &hardware_map,
+                                                          const std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> &var_relation) {
+   std::string func_define(kInlineStr);
+   func_define.append("bool GetScheduleResult")
+       .append(std::to_string(impl_graph_id) + "PGOByCoreNum")
+       .append("(std::vector<" + config_.tiling_data_type_name +">& tiling_data_list, ")
+       .append(config_.tiling_data_type_name + " tiling_data")
+       .append(") {");
+
+   tiling_func_.AddLine(func_define);
+   uint32_t group_index = 0U;
+   tiling_func_.AddLine("  std::vector<" + config_.tiling_data_type_name +"> tiling_data_list_tmp0 = {tiling_data};");
+
+   for (const auto &group_info : graph_info) {
+     group_index++;
+     tiling_func_.AddLine("  std::vector<" + config_.tiling_data_type_name +"> tiling_data_list_tmp" + std::to_string(group_index) + ";");
+     tiling_func_.AddLine("  for (auto &tiling_data : tiling_data_list_tmp" + std::to_string(group_index - 1) + ") {");
+     auto [input_vars_set_code, need_update_second_group_input_vars] =
+         ProcessVarRelationsStatement(graph_info, var_relation, group_info.first, "    ");
+     std::string tiling_item_name = group_info.second.second + "_tiling_data";
+     tiling_func_.AddLine("    auto &" + tiling_item_name + " = tiling_data." + tiling_item_name + ";");
+     const auto &hardware_iter = hardware_map.find(group_info.second.second);
+     if (hardware_iter != hardware_map.cend()) {
+       for (const auto &hardware_name : hardware_iter->second) {
+         std::string set_hardware_code("    ");
+         set_hardware_code.append(tiling_item_name).append(".set_").append(hardware_name);
+         std::string hardware_val = "(tiling_data.get_" + hardware_name  + "());";
+         tiling_func_.AddLine(set_hardware_code.append(hardware_val));
+       }
+       if (need_update_second_group_input_vars) {
+         tiling_func_.AddLine(input_vars_set_code);
+       }
+       GenPGOByCoreNumDoTiling(group_info, group_index, asc_graph_id, impl_graph_id);
+     }
+     tiling_func_.AddLine("  }");
+     tiling_func_.AddLine("");
+   }
+   tiling_func_.AddLine("  tiling_data_list.insert(tiling_data_list.end(), tiling_data_list_tmp" +
+                        std::to_string(group_index) + ".begin(), tiling_data_list_tmp" + std::to_string(group_index) +
+                        ".end());");
+   tiling_func_.AddLine("  return true;");
+   tiling_func_.AddLine("}");
+ }
 
  void TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
                                               const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
@@ -3337,7 +3389,6 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
     tiling_func_.AddLine("    tiling_data.set_" + tiling_key_prefix + "tiling_key(index);");
     tiling_func_.AddLine("    TilingOption option;");
     tiling_func_.AddLine("    option.tiling_case_id = index;");
-    tiling_func_.AddLine("    AscGraph" + std::to_string(asc_graph_id) + "::GetTiling(tiling_data, &option);");
     tiling_func_.AddLine("    (void)kScheduleResultFunctionsPGOByCoreNum[index](tiling_data_list, tiling_data);");
     tiling_func_.AddLine("  }");
   } 
@@ -3467,7 +3518,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
       size_t asc_graph_id = asc_graph_map_iter.first;
       tiling_func_.AddLine("namespace AscGraph" + std::to_string(asc_graph_id) + " {");
       for (const auto &graph_info : asc_graph_map) {
-        GenPGOByCoreNumGetScheduleResult(asc_graph_id, graph_info.first, graph_info.second, hardware_map);
+        GenPGOByCoreNumGetScheduleResult(asc_graph_id, graph_info.first, graph_info.second, hardware_map, var_relations_[graph_info.first]);
       }
       tiling_func_.AddLine(GenPGOByCoreNumScheduleResultFuncTypeDefine());
       tiling_func_.AddLine(GenScheduleResultFuncsDefine(asc_graph_map, "PGOByCoreNum"));
