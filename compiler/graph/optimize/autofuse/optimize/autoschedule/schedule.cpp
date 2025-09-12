@@ -370,22 +370,17 @@ void Scheduler::FindVectorizedAxes(std::vector<ascir::AxisId> &vectorized_axes,
 
   bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
   if (has_reduce && !HasRGroup()) {
+    const size_t non_reduce_axis_size = vectorized_axes.size();
     vectorized_axes.insert(vectorized_axes.end(), axes_group_.n_group.begin(), axes_group_.n_group.end());
-
-    const size_t prev_ub_size = last_ub_size;
-    group_axis_size += axes_group_.n_group.size();
-    const size_t current_ub_size = vectorized_axes.size();
-    const auto axis_count = static_cast<int64_t>(current_ub_size - prev_ub_size);
-    const auto inner_axis_begin_idx = static_cast<int64_t>(group_axis_size) - axis_count;
-    for (int64_t i = inner_axis_begin_idx; i < inner_axis_begin_idx + axis_count; ++i) {
-      vectorized_axes_order.push_back(i);
+    for (size_t i = 0UL; i < axes_group_.n_group.size(); ++i) {
+      vectorized_axes_order.push_back(i + axes_order.size());
     }
 
-    const size_t offset = axes_order.size() + axes_group_.n_group.size();
+    const size_t offset = axes_order.size() + vectorized_axes.size();
     if (is_last_axis_reduce_) {
-      AdjustAxisOrderOffsets(vectorized_axes_order, prev_ub_size, current_ub_size, offset);
+      AdjustAxisOrderOffsets(vectorized_axes_order, non_reduce_axis_size, vectorized_axes.size(), offset);
     } else {
-      AdjustAxisOrderOffsets(vectorized_axes_order, 0, prev_ub_size, offset);
+      AdjustAxisOrderOffsets(vectorized_axes_order, 0, non_reduce_axis_size, offset);
     }
   }
 }
