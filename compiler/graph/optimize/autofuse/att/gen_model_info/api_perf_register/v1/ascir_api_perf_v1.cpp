@@ -1664,14 +1664,14 @@ ApiPerfRegister<ApiPerf> lt_api_perf(kLt, GetPerfFunc(kLt), nullptr, &perf_param
 ApiPerfRegister<ApiPerf> ub2ub_api_perf(kUb2ub, GetPerfFunc(kUb2ub), nullptr, &perf_param_table_v1);
 ApiPerfRegister<ApiPerf> load_api_perf(kLoad, GetPerfFunc(kLoad), nullptr, &perf_param_table_v1);
 ApiPerfRegister<ApiPerf> store_api_perf(kStore, GetPerfFunc(kStore), nullptr, &perf_param_table_v1);
-// 暂时使用UnitVector，后续修改为对应Reduce的性能公式
+
 ApiPerfRegister<ApiPerf> reduce_all_api_perf(kAll, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
 ApiPerfRegister<ApiPerf> reduce_any_api_perf(kAny, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
-ApiPerfRegister<ApiPerf> reduce_max_api_perf(kMax, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reduce_max_api_perf(kMax, GetPerfFunc(kMax), nullptr, &perf_param_table_v1);
 ApiPerfRegister<ApiPerf> reduce_mean_api_perf(kMean, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
-ApiPerfRegister<ApiPerf> reduce_min_api_perf(kMin, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reduce_min_api_perf(kMin, GetPerfFunc(kMin), nullptr, &perf_param_table_v1);
 ApiPerfRegister<ApiPerf> reduce_prod_api_perf(kProd, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
-ApiPerfRegister<ApiPerf> reduce_sum_api_perf(kSum, GetPerfFunc(kUnitVector), nullptr, &perf_param_table_v1);
+ApiPerfRegister<ApiPerf> reduce_sum_api_perf(kSum, GetPerfFunc(kSum), nullptr, &perf_param_table_v1);
 // 不需要建模的ASCIR
 ApiPerfRegister<ApiPerf> data_api_perf(kData, DefaultGetPerf, nullptr, &perf_param_table_v1);
 ApiPerfRegister<ApiPerf> scalar_api_perf(kScalar, DefaultGetPerf, nullptr, &perf_param_table_v1);
