@@ -43,8 +43,8 @@
 #include "exe_graph/lowering/value_holder_utils.h"
 #include "ge/ge_api_types.h"
 #include "kernel/common_kernel_impl/tiling.h"
-#include "acl.h"
 #include "base/err_msg.h"
+
 
 namespace gert {
 namespace {
@@ -280,7 +280,7 @@ ge::Status GetQosInfo(const ge::NodePtr &node, bg::ValueHolderPtr &qos) {
   }
 
   int32_t device_id = 0;
-  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
+  GE_CHK_RT_RET(rtGetDevice(&device_id));
 
   QosConfig qos_cfg;
   if (RT_GET_QOS_CONFIG(parallel_group_id, device_id, &qos_cfg) !=

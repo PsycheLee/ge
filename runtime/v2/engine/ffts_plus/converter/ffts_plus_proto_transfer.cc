@@ -18,7 +18,6 @@
 #include "engine/aicore/fe_rt2_common.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "ffts_plus_proto_transfer.h"
-#include "acl.h"
 
 namespace {
 constexpr int32_t kSrcSlotNum = 4;
@@ -1331,7 +1330,7 @@ template <typename T>
 ge::Status FftsPlusProtoTransfer::SetQos2Ctx(const domi::FftsPlusCtxDef &task_def, uint32_t &parallel_group_id,
                                             string &op_type, T *const ctx) const {
   int32_t device_id = 0;
-  GE_CHK_RT_RET(aclrtGetDevice(&device_id));
+  GE_CHK_RT_RET(rtGetDevice(&device_id));
   QosConfig qos_cfg;
   if (RT_GET_QOS_CONFIG(parallel_group_id, device_id, &qos_cfg) != QosErrorCode::QOS_SUCCESS) {
     return ge::FAILED;
