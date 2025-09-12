@@ -1,11 +1,11 @@
-// /* Copyright (c) 2025 Huawei Technologies Co., Ltd.
-// * This file is a part of the CANN Open Software.
-// * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
-// * Please refer to the License for details. You may not use this file except in compliance with the License.
-// * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-// * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-// * See LICENSE in the root of the software repository for the full text of the License.
-// * ===================================================================================================================*
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+* This file is a part of the CANN Open Software.
+* Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+* Please refer to the License for details. You may not use this file except in compliance with the License.
+* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+* See LICENSE in the root of the software repository for the full text of the License.
+* ===================================================================================================================*/
 
 #include <stack>
 #include <queue>
@@ -13,6 +13,7 @@
 #include "framework/fusion/pattern_matcher.h"
 #include "graph/compute_graph.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/node_adapter.h"
 #include "common/checker.h"
 #include "node_matcher.h"
 #include "base/common/plugin/ge_util.h"
@@ -22,6 +23,19 @@ namespace fusion {
 using OpType2Nodes = std::unordered_map<std::string, std::vector<Node *>>;
 using PDataAnchor2TDataAnchor = std::pair<OutDataAnchorPtr, OutDataAnchorPtr>;
 namespace {
+bool IsGraphData(const NodePtr &node) {
+  return strcmp(node->GetTypePtr(), DATA) == 0;
+}
+
+bool IsGraphNetOutput(const NodePtr &node) {
+  return strcmp(node->GetTypePtr(), NETOUTPUT) == 0;
+}
+
+NodeIo ToNodeIo(const OutDataAnchorPtr &out_data_anchor) {
+  GNode owner_node = NodeAdapter::Node2GNode(out_data_anchor->GetOwnerNode());
+  return {owner_node, out_data_anchor->GetIdx()};
+}
+
 // pattern output匹配到的node称为匹配坐标MatchCoordinate
 struct MatchCoordinate {
   NodePtr node;
@@ -60,14 +74,6 @@ struct MatchCoordinateSeq {
   std::vector<MatchCoordinate> coordinates_;
   size_t sliding_cursor_;
 };
-
-bool IsGraphData(const NodePtr &node) {
-  return strcmp(node->GetTypePtr(), DATA) == 0;
-}
-
-bool IsGraphNetOutput(const NodePtr &node) {
-  return strcmp(node->GetTypePtr(), NETOUTPUT) == 0;
-}
 
 std::vector<OutDataAnchorPtr> GetAllOutDataAnchors(const ComputeGraphPtr &compute_graph) {
   std::vector<OutDataAnchorPtr> output_anchors;
@@ -152,10 +158,11 @@ bool ElectQualifiedInputsCandidate(const NodePtr &p_node, const NodePtr &t_node,
   return true;
 }
 
-bool MatchBranchByOutTensor(const NodePtr &t_out_node, const OutDataAnchorPtr &p_out_anchor, size_t output_idx,
-                            MatchResult &match_ret) {
+bool MatchBranchByOutTensor(const NodePtr &t_out_node, const OutDataAnchorPtr &p_out_anchor, MatchResult &match_ret) {
   auto p_out_node = p_out_anchor->GetOwnerNode();
   if(!IsNodeMatchWith(p_out_node, t_out_node)) {
+    GELOGD("[MATCH][MISS] pattern node [%s][%s], target node [%s][%s].", p_out_node->GetNamePtr(),
+           p_out_node->GetTypePtr(), t_out_node->GetNamePtr(), t_out_node->GetTypePtr());
     return false;
   }
   // 本函数为回溯算法中的一次尝试，因此需要将match_ret备份
@@ -165,9 +172,7 @@ bool MatchBranchByOutTensor(const NodePtr &t_out_node, const OutDataAnchorPtr &p
   if (t_out_anchor == nullptr) {
     return false;
   }
-  GE_ASSERT_SUCCESS(tmp_match.AppendPatternOutputMatchPair({p_out_anchor->GetOwnerNode(), p_out_anchor->GetIdx()},
-                                                           {t_out_anchor->GetOwnerNode(), t_out_anchor->GetIdx()},
-                                                           output_idx));
+  GE_ASSERT_SUCCESS(tmp_match.AppendNodeMatchPair(ToNodeIo(p_out_anchor), ToNodeIo(t_out_anchor)));
   std::queue<PDataAnchor2TDataAnchor> node_pairs_queue;
   node_pairs_queue.emplace(p_out_anchor, t_out_anchor);
   while (!node_pairs_queue.empty()) {
@@ -176,20 +181,24 @@ bool MatchBranchByOutTensor(const NodePtr &t_out_node, const OutDataAnchorPtr &p
     const auto p_node = p_anchor_2_t_anchor.first->GetOwnerNode();
     const auto t_node = p_anchor_2_t_anchor.second->GetOwnerNode();
     // 若pnode已被匹配过，说明pnode为图中汇点，若与当前匹配不一致，说明本次逆序匹配的match与之前的output tensor的逆序匹配match不是同一个
-    if (tmp_match.HasPatternNodeMatched(p_node) && (tmp_match.GetTargetNode(p_node) != t_node)) {
-      return false;
+    GNode matched_node;
+    if (tmp_match.GetMatchedNode(NodeAdapter::Node2GNode(p_node), matched_node) == SUCCESS) {
+      if (NodeAdapter::GNode2Node(matched_node) != t_node) {
+        return false;
+      }
     }
 
-    if(!IsNodeMatchWith(p_node, t_node)) {
+    if (!IsNodeMatchWith(p_node, t_node)) {
+      GELOGD("[MATCH][MISS] pattern node [%s][%s], target node [%s][%s].", p_node->GetNamePtr(), p_node->GetTypePtr(),
+             t_node->GetNamePtr(), t_node->GetTypePtr());
       return false;
     }
-    const TensorAnchorDesc pnode_out_tensor_anchor = {p_anchor_2_t_anchor.first->GetOwnerNode(),
-                                                      p_anchor_2_t_anchor.first->GetIdx()};
-    const TensorAnchorDesc tnode_out_tensor_anchor = {p_anchor_2_t_anchor.second->GetOwnerNode(),
-                                                      p_anchor_2_t_anchor.second->GetIdx()};
+    const NodeIo pnode_out_tensor_anchor = ToNodeIo(p_anchor_2_t_anchor.first);
+    const NodeIo tnode_out_tensor_anchor = ToNodeIo(p_anchor_2_t_anchor.second);
     GE_ASSERT_SUCCESS(tmp_match.AppendNodeMatchPair(pnode_out_tensor_anchor, tnode_out_tensor_anchor));
 
     if (IsGraphData(p_node)) {
+      GELOGD("[MATCH] pattern node [%s][%s] is pattern input", p_node->GetNamePtr(), p_node->GetTypePtr());
       continue;
     }
     if (!ElectQualifiedInputsCandidate(p_node, t_node, node_pairs_queue)) {
@@ -259,12 +268,12 @@ class PatternMatcherImpl {
     std::stack<MatchCoordinate> candidates;
     const auto &cur_main_coordinate = main_coordinate_seq.CurrentMatchCoordinate();
     candidates.emplace(cur_main_coordinate);
-    GELOGD("[MATCH]Start match output [0] [%s][%s]", cur_main_coordinate.node->GetNamePtr(),
+    GELOGD("[MATCH]Start match main coordinate [%s][%s]", cur_main_coordinate.node->GetNamePtr(),
            cur_main_coordinate.node->GetTypePtr());
     while (!candidates.empty()) {
       const auto &match_coordinate = candidates.top();
       const auto curr_out_idx = match_coordinate.pattern_output_idx;  // 当前pattern图的图输出id
-      if (MatchBranchByOutTensor(match_coordinate.node, pattern_out_anchors_[curr_out_idx], curr_out_idx, *match)) {
+      if (MatchBranchByOutTensor(match_coordinate.node, pattern_out_anchors_[curr_out_idx], *match)) {
         if (static_cast<size_t>(curr_out_idx + 1) < p_output_count) {
           // has next output anchor
           const size_t next_out_idx = curr_out_idx + 1;
@@ -274,7 +283,7 @@ class PatternMatcherImpl {
           // 校验stack里node个数符合pattern中输出个数
           GE_ASSERT_TRUE(candidates.size() == p_output_count);
           main_coordinate_seq.SlideToNext();
-          GELOGD("[MATCH][FOUND] %s", match->ToString().c_str());
+          GELOGD("[MATCH][FOUND] %s", match->ToAscendString().GetString());
           return match;
         }
       } else {

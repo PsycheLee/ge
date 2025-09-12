@@ -163,6 +163,8 @@ set(COMPILER_SRC_LIST
     "graph/fusion/match_result.cc"
     "graph/fusion/node_matcher.cc"
     "graph/fusion/pattern_matcher.cc"
+    "graph/fusion/subgraph_boundary.cc"
+    "graph/fusion/graph_rewriter.cc"
     "graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "graph/label/case_op_label_maker.cc"
     "graph/label/if_op_label_maker.cc"

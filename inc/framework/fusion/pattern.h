@@ -7,11 +7,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef INC_EXTERNAL_GE_FUSION_PATTERN_H_
-#define INC_EXTERNAL_GE_FUSION_PATTERN_H_
+#ifndef INC_EXTERNAL_GE_GRAPH_FUSION_PATTERN_H_
+#define INC_EXTERNAL_GE_GRAPH_FUSION_PATTERN_H_
 
 #include <memory>
 #include "graph/graph.h"
+#include "subgraph_boundary.h"
 
 namespace ge {
 namespace fusion {
@@ -30,6 +31,21 @@ class Pattern {
    */
   const Graph &GetGraph() const;
 
+  /**
+   * 捕获pattern中一个tensor，从而在match result中可以按序获取
+   * @param node_output tensor的来源，即来自某个node的某个输出
+   *        因node_output可唯一标定一个图中tensor, 因此常用node_output指代tensor
+   * @return
+   */
+  Pattern &CaptureTensor(const NodeIo &node_output);
+
+  /**
+   * 获取pattern中捕获的所有tensor，vector中顺序为捕获顺序
+   * @param node_outputs
+   * @return
+   */
+  Status GetCapturedTensors(std::vector<NodeIo> &node_outputs) const;
+
   ~Pattern();
 
  private:
@@ -38,4 +54,4 @@ class Pattern {
 }  // namespace fusion
 } // namespace ge
 
-#endif  // INC_EXTERNAL_GE_FUSION_PATTERN_H_
+#endif  // INC_EXTERNAL_GE_GRAPH_FUSION_PATTERN_H_
