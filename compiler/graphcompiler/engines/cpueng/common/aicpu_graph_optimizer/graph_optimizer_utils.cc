@@ -48,7 +48,7 @@ ge::Status GraphOptimizerUtils::VerifyPldAndEndNode(const ComputeGraph &graph) {
       bool verify_succ =
           ((pld_format == pld_original_format) || (pld_format == ge::FORMAT_ND));
       CHECK_RES_BOOL(verify_succ, FAILED,
-          AICPU_REPORT_INNER_ERR_MSG(
+          AICPU_REPORT_INNER_ERROR(
               "Invalied format[%s], should be [FORMAT_ND] or same as original"
               " format[%s]. op[%s], op type[%s]",
               ge::TypeUtils::FormatToSerialString(pld_format).c_str(),
@@ -64,7 +64,7 @@ ge::Status GraphOptimizerUtils::VerifyPldAndEndNode(const ComputeGraph &graph) {
       bool verify_succ =
           ((end_format == end_original_format) || (end_format == ge::FORMAT_ND));
       CHECK_RES_BOOL(verify_succ, FAILED,
-          AICPU_REPORT_INNER_ERR_MSG(
+          AICPU_REPORT_INNER_ERROR(
               "Invalied format[%s], should be [FORMAT_ND] or same as original"
               " format[%s]. op[%s], op type[%s]",
               ge::TypeUtils::FormatToSerialString(end_format).c_str(),
@@ -96,7 +96,7 @@ ge::Status GraphOptimizerUtils::CheckIsFftsPlus(const ge::OpDescPtr &op_desc_ptr
   // get sgt info
   slice_info_ptr = op_desc_ptr->TryGetExtAttr(kAttrNameSgtStruct, slice_info_ptr);
   if (slice_info_ptr == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("The Node[%s][%s] has no attr _sgt_struct_info.", op_desc_ptr->GetType().c_str(),
+    AICPU_REPORT_CALL_ERROR("The Node[%s][%s] has no attr _sgt_struct_info.", op_desc_ptr->GetType().c_str(),
                             op_desc_ptr->GetName().c_str());
     return static_cast<uint32_t>(INVOKE_GRAPH_ITF_FAILED);
   }
@@ -112,7 +112,7 @@ ge::Status CacheGraph::CreateAndInsertCacheUpdate(const OutDataAnchorPtr &src_an
   AICPU_CHECK_NOTNULL(src_op)
   int32_t src_anchor_idx = AnchorUtils::GetIdx(src_anchor);
   CHECK_RES_BOOL(src_anchor_idx >= 0, FAILED,
-      AICPU_REPORT_INNER_ERR_MSG("Invalid output anchor index[%d] of op[%s]", src_anchor_idx, src_op->GetName().c_str()))
+      AICPU_REPORT_INNER_ERROR("Invalid output anchor index[%d] of op[%s]", src_anchor_idx, src_op->GetName().c_str()))
   GeTensorDesc src_tensor_desc = src_op->GetOutputDesc(static_cast<uint32_t>(src_anchor_idx));
 
   auto dst_node = dst_anchor->GetOwnerNodeBarePtr();
@@ -122,7 +122,7 @@ ge::Status CacheGraph::CreateAndInsertCacheUpdate(const OutDataAnchorPtr &src_an
   int32_t dst_anchor_idx = AnchorUtils::GetIdx(dst_anchor);
   CHECK_RES_BOOL(
       dst_anchor_idx >= 0, FAILED,
-      AICPU_REPORT_INNER_ERR_MSG("Invalid input anchor index[%d] of op[%s]", dst_anchor_idx, dst_op->GetName().c_str()))
+      AICPU_REPORT_INNER_ERROR("Invalid input anchor index[%d] of op[%s]", dst_anchor_idx, dst_op->GetName().c_str()))
   GeTensorDesc dst_tensor_desc = dst_op->GetInputDesc(static_cast<uint32_t>(dst_anchor_idx));
   // create CacheUpdate op
   auto cache_update_op = op::CacheUpdate();
@@ -174,7 +174,7 @@ Status CacheGraph::GenerateNoCacheGraph(ComputeGraph &graph) {
       CHECK_RES_BOOL(
           (pld_front_node_engine != nullptr),
           ErrorCode::GET_ATTR_FAILED,
-          AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::GetStr faield to get attr[%s], op[%s].",
+          AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetStr faield to get attr[%s], op[%s].",
                                   ge::ATTR_NAME_PLD_FRONT_NODE_ENGINE_NAME.c_str(),
                                   curr_op_desc_ptr->GetName().c_str()));
 
@@ -209,7 +209,7 @@ Status CacheGraph::GenerateNoCacheGraph(ComputeGraph &graph) {
       const string *end_rear_node_engine = AttrUtils::GetStr(curr_op_desc_ptr, ge::ATTR_NAME_END_REAR_NODE_ENGINE_NAME);
       CHECK_RES_BOOL((end_rear_node_engine != nullptr),
                      ErrorCode::GET_ATTR_FAILED,
-                     AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
+                     AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
                                              ge::ATTR_NAME_END_REAR_NODE_ENGINE_NAME.c_str(),
                                              curr_op_desc_ptr->GetName().c_str()));
 
@@ -218,7 +218,7 @@ Status CacheGraph::GenerateNoCacheGraph(ComputeGraph &graph) {
       CHECK_RES_BOOL(
           (parent_op_type != nullptr),
           ErrorCode::GET_ATTR_FAILED,
-          AICPU_REPORT_INNER_ERR_MSG(
+          AICPU_REPORT_CALL_ERROR(
               "Call ge::AttrUtils::GetStr failed to get attr[parentOpType], op[%s].",
               curr_op_desc_ptr->GetName().c_str()));
 
@@ -286,7 +286,7 @@ ge::Status AutoCastGraph::GenerateAutoCastGraph(ge::ComputeGraph &graph,
       GetDataType(cast_dst_type, input_real_name, dst_data_type);
       AICPU_IF_BOOL_EXEC(
         (src_data_type.size() != dst_data_type.size()),
-        AICPU_REPORT_INNER_ERR_MSG("Src data type size[%lu] is not equal to dst data type size[%lu], please check!",
+        AICPU_REPORT_INNER_ERROR("Src data type size[%lu] is not equal to dst data type size[%lu], please check!",
                                  src_data_type.size(), dst_data_type.size());
         return ErrorCode::SRC_DST_SIZE_ERROR)
       auto cast_size = src_data_type.size();
@@ -350,7 +350,7 @@ ge::Status AutoCastGraph::InsertCastForInput(const ge::InDataAnchorPtr &dst_anch
   AICPU_CHECK_NOTNULL(src_op)
   int32_t src_anchor_idx = AnchorUtils::GetIdx(src_anchor);
   CHECK_RES_BOOL(src_anchor_idx >= 0, FAILED,
-      AICPU_REPORT_INNER_ERR_MSG("Invalid output anchor index[%d] of op[%s]", src_anchor_idx, src_op->GetName().c_str()))
+      AICPU_REPORT_INNER_ERROR("Invalid output anchor index[%d] of op[%s]", src_anchor_idx, src_op->GetName().c_str()))
   GeTensorDesc src_tensor_desc = src_op->GetOutputDesc(static_cast<uint32_t>(src_anchor_idx));
   // get dst op desc
   auto dst_node = dst_anchor->GetOwnerNodeBarePtr();
@@ -360,7 +360,7 @@ ge::Status AutoCastGraph::InsertCastForInput(const ge::InDataAnchorPtr &dst_anch
   int32_t dst_anchor_idx = AnchorUtils::GetIdx(dst_anchor);
   CHECK_RES_BOOL(
       dst_anchor_idx >= 0, FAILED,
-      AICPU_REPORT_INNER_ERR_MSG("Invalid input anchor index[%d] of op[%s]",
+      AICPU_REPORT_INNER_ERROR("Invalid input anchor index[%d] of op[%s]",
           dst_anchor_idx, dst_op->GetName().c_str()))
   GeTensorDesc dst_tensor_desc = dst_op->GetInputDesc(static_cast<uint32_t>(dst_anchor_idx));
   // update input desc of dst node
@@ -415,7 +415,7 @@ ge::Status AutoCastGraph::InsertCastForOutput(
   int32_t src_anchor_idx = AnchorUtils::GetIdx(src_anchor);
   CHECK_RES_BOOL(
       src_anchor_idx >= 0, FAILED,
-      AICPU_REPORT_INNER_ERR_MSG("Invalid output anchor index[%d] of op[%s]",
+      AICPU_REPORT_INNER_ERROR("Invalid output anchor index[%d] of op[%s]",
           src_anchor_idx, src_op->GetName().c_str()))
   GeTensorDesc src_tensor_desc = src_op->GetOutputDesc(static_cast<uint32_t>(src_anchor_idx));
   // update output desc of src node
@@ -468,11 +468,11 @@ ge::Status AutoCastGraph::GetFrameworkOpType(const OpDescPtr &op_desc_ptr, strin
   const string *original_type = AttrUtils::GetStr(op_desc_ptr, kOriginalType);
   CHECK_RES_BOOL((original_type != nullptr),
       ErrorCode::GET_ATTR_FAILED,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
           kOriginalType.c_str(), op_desc_ptr->GetName().c_str()))
   if (original_type->empty()) {
-    AICPU_REPORT_INNER_ERR_MSG("Attr[%s] is empty, op[%s].", kOriginalType.c_str(),
+    AICPU_REPORT_INNER_ERROR("Attr[%s] is empty, op[%s].", kOriginalType.c_str(),
         op_desc_ptr->GetName().c_str());
     return ErrorCode::STR_IS_EMPTY;
   }

@@ -13,7 +13,6 @@
 
 #include "graph/utils/math_util.h"
 #include "common/util.h"
-#include "base/err_msg.h"
 
 namespace ge {
 Status BCast::GenerateBcastInfo(const kVecInt &sx, const kVecInt &sy) {
@@ -65,7 +64,7 @@ Status BCast::SetShapeDifferentInfo(const kVecInt &x, const kVecInt &y) {
       y_bcast_i = x_i;
       grad_y_reduce_idx_.push_back(n - 1 - i);
     } else {
-      REPORT_INNER_ERR_MSG("E19999", "SetShapeDifferentInfo failed. Two tensor shapes are not compatible "
+      REPORT_INNER_ERROR("E19999", "SetShapeDifferentInfo failed. Two tensor shapes are not compatible "
                          "according to the broadcasting rule.");
       GELOGE(domi::PARAM_INVALID,
              "[Check][Param] SetShapeDifferentInfo failed. Two tensor shapes are not compatible "

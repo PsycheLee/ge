@@ -83,21 +83,21 @@ const string GetSoPath(const void *instance) {
   char resoved_path[PATH_MAX] = {0x00};
   string real_file_path;
   AICPU_IF_BOOL_EXEC((dladdr(instance, &dl_info) == 0),
-      AICPU_REPORT_INNER_ERR_MSG("Call dladdr failed.");
+      AICPU_REPORT_INNER_ERROR("Call dladdr failed.");
       return real_file_path);
   string so_path = dl_info.dli_fname;
   AICPUE_LOGI("So file path=%s", so_path.c_str());
   AICPU_IF_BOOL_EXEC(so_path.empty(), AICPUE_LOGI("So file path is empty.");
                      return real_file_path);
   AICPU_IF_BOOL_EXEC(realpath(so_path.c_str(), resoved_path) == nullptr,
-      AICPU_REPORT_INNER_ERR_MSG("realpath [%s] failed, %s.",
+      AICPU_REPORT_INNER_ERROR("realpath [%s] failed, %s.",
           so_path.c_str(), strerror(errno));
       return real_file_path);
   string so_file_path = resoved_path;
   string::size_type pos_so = so_file_path.rfind('/');
   AICPU_IF_BOOL_EXEC(
       pos_so == string::npos,
-      AICPU_REPORT_INNER_ERR_MSG("Invalid path[%s] not contain /.",
+      AICPU_REPORT_INNER_ERROR("Invalid path[%s] not contain /.",
           so_file_path.c_str());
       return real_file_path);
   real_file_path = so_file_path.substr(0, pos_so + 1);
@@ -126,7 +126,7 @@ string CurrentTimeInStr() {
   time_t now = time(nullptr);
   tm *ptm = localtime(&now);
   if (ptm == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("Call localtime function failed.");
+    AICPU_REPORT_INNER_ERROR("Call localtime function failed.");
     return "";
   }
 
@@ -426,27 +426,27 @@ const string RealPath(const string &path) {
 bool ReadBytesFromBinaryFile(const std::string &file_name,
                              std::vector<char> &buffer) {
   AICPU_IF_BOOL_EXEC(file_name.empty(),
-      AICPU_REPORT_INNER_ERR_MSG("file name is empty.");
+      AICPU_REPORT_INNER_ERROR("file name is empty.");
       return false)
 
   std::string real_path = RealPath(file_name);
   AICPU_IF_BOOL_EXEC(real_path.empty(),
-      AICPU_REPORT_INNER_ERR_MSG("Invalid path[%s].", file_name.c_str());
+      AICPU_REPORT_INNER_ERROR("Invalid path[%s].", file_name.c_str());
       return false);
 
   std::ifstream file(real_path.c_str(), std::ios::binary | std::ios::ate);
   AICPU_IF_BOOL_EXEC(!file.is_open(),
-      AICPU_REPORT_INNER_ERR_MSG("open file[%s] failed.", file_name.c_str());
+      AICPU_REPORT_INNER_ERROR("open file[%s] failed.", file_name.c_str());
       return false);
 
   std::streamsize size = file.tellg();
 
   AICPU_IF_BOOL_EXEC(size <= 0, file.close();
-      AICPU_REPORT_INNER_ERR_MSG("Empty file[%s].", file_name.c_str());
+      AICPU_REPORT_INNER_ERROR("Empty file[%s].", file_name.c_str());
       return false);
 
   AICPU_IF_BOOL_EXEC(size > kMaxFileSizeLimit, file.close();
-      AICPU_REPORT_INNER_ERR_MSG("File[%s] size[%ld] is out of limit[%d].",
+      AICPU_REPORT_INNER_ERROR("File[%s] size[%ld] is out of limit[%d].",
           file_name.c_str(), size, kMaxFileSizeLimit);
       return false);
 
@@ -539,7 +539,7 @@ Status SetOutPutsSize(shared_ptr<OpDesc> &op_desc_ptr) {
     CHECK_RES_BOOL(
         AttrUtils::GetInt(op_desc_ptr, ATTR_NAME_UNKNOWN_SHAPE_TYPE, shape_type),
         INVOKE_GRAPH_ITF_FAILED,
-        AICPU_REPORT_INNER_ERR_MSG(
+        AICPU_REPORT_CALL_ERROR(
             "Call ge::AttrUtils::GetInt failed to get attr[%s], op[%s].",
             ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(), op_desc_ptr->GetName().c_str()))
     if (shape_type == DEPEND_COMPUTE && !is_no_tiling) {
@@ -563,7 +563,7 @@ Status SetOutPutsSize(shared_ptr<OpDesc> &op_desc_ptr) {
     if (!dims.empty()) {
       aicpu::State state = GetTotalSizeByDimsAndType(output_data_type, dims, output_mem_size);
       AICPU_IF_BOOL_EXEC(state.state != ge::SUCCESS,
-                         AICPU_REPORT_INNER_ERR_MSG("Overflow occurred when calculate total "
+                         AICPU_REPORT_INNER_ERROR("Overflow occurred when calculate total "
                                                   "bytes of output[%zu], %s, op[%s]",
                                                   i, state.msg.c_str(), op_desc_ptr->GetName().c_str());
                          return state.state)
@@ -589,7 +589,7 @@ Status SetOutPutsSize(shared_ptr<OpDesc> &op_desc_ptr) {
         aicpu::State state = GetTotalSizeByShapeAndType(
             output_data_type, output_shape, output_mem_size);
         AICPU_IF_BOOL_EXEC(state.state != ge::SUCCESS,
-            AICPU_REPORT_INNER_ERR_MSG("Overflow occurred when calculate total "
+            AICPU_REPORT_INNER_ERROR("Overflow occurred when calculate total "
                 "bytes of output[%zu], %s, op[%s]", i, state.msg.c_str(),
                 op_desc_ptr->GetName().c_str());
             return state.state)
@@ -599,7 +599,7 @@ Status SetOutPutsSize(shared_ptr<OpDesc> &op_desc_ptr) {
       aicpu::State state = GetTotalSizeByShapeAndType(
           output_data_type, output_shape, output_mem_size);
       AICPU_IF_BOOL_EXEC(state.state != ge::SUCCESS,
-          AICPU_REPORT_INNER_ERR_MSG("Overflow occurred when calculate total "
+          AICPU_REPORT_INNER_ERROR("Overflow occurred when calculate total "
               "bytes of output[%zu], %s, op[%s]", i, state.msg.c_str(),
               op_desc_ptr->GetName().c_str());
           return state.state)
@@ -608,7 +608,7 @@ Status SetOutPutsSize(shared_ptr<OpDesc> &op_desc_ptr) {
     AICPUE_LOGI("After the output [%zu]'s calc, the total size is [%ld]", i,
                 output_mem_size);
     if (output_mem_size > LONG_MAX) {
-      AICPU_REPORT_INNER_ERR_MSG("Overflow occured when calculate %zuth output "
+      AICPU_REPORT_INNER_ERROR("Overflow occured when calculate %zuth output "
           "total bytes, data type[%s], shape[%s], op[%s].", i,
           ge::TypeUtils::DataTypeToSerialString(output_data_type).c_str(),
           DebugString(output_tensor.GetShape().GetDims()).c_str(),
@@ -624,14 +624,14 @@ Status SetOutPutsSize(shared_ptr<OpDesc> &op_desc_ptr) {
   CHECK_RES_BOOL(
       AttrUtils::SetListInt(op_desc_ptr, kOutputMemsizeVector, output_memsize_vec),
       INVOKE_GRAPH_ITF_FAILED,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetListInt failed to set attr[%s], op[%s]",
           kOutputMemsizeVector.c_str(), op_desc_ptr->GetName().c_str()))
   CHECK_RES_BOOL(
       AttrUtils::SetListInt(op_desc_ptr, kOutputAlignmentVector,
                             output_alignment_vec),
       INVOKE_GRAPH_ITF_FAILED,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetListInt failed to set attr[%s], op[%s]",
           kOutputAlignmentVector.c_str(), op_desc_ptr->GetName().c_str()))
   return SUCCESS;
@@ -655,13 +655,13 @@ Status SetOutSizeForSummary(shared_ptr<OpDesc> &op_desc_ptr) {
   CHECK_RES_BOOL(
       AttrUtils::SetListInt(op_desc_ptr, kOutputMemsizeVector, output_memsize_vec),
       INVOKE_GRAPH_ITF_FAILED,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetListInt failed to set attr[%s], op[%s]",
           kOutputMemsizeVector.c_str(), op_desc_ptr->GetName().c_str()))
   CHECK_RES_BOOL(AttrUtils::SetListInt(op_desc_ptr, kOutputAlignmentVector,
                                        output_alignment_vec),
       INVOKE_GRAPH_ITF_FAILED,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetListInt failed to set attr[%s], op[%s]",
           kOutputAlignmentVector.c_str(), op_desc_ptr->GetName().c_str()))
 
@@ -779,7 +779,7 @@ ge::Status GetOriginalType(const ge::OpDescPtr &op_desc_ptr, std::string &type) 
   AICPU_IF_BOOL_EXEC(type != kFrameworkOp, return SUCCESS)
   const std::string *type_ptr = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
   if (type_ptr == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("Get Attr:%s fail from op:%s(%s)",
+    AICPU_REPORT_INNER_ERROR("Get Attr:%s fail from op:%s(%s)",
                              kOriginalType.c_str(), op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     AICPUE_LOGE("[Get][Attr] %s fail from op:%s(%s)",
                 kOriginalType.c_str(), op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
@@ -857,7 +857,7 @@ bool ReadConfigFile(const string &file_path, std::vector<string> &result) {
     size_t pos_of_equal = line.find('=');
     if (pos_of_equal == std::string::npos) {
       ifs.close();
-      AICPU_REPORT_INNER_ERR_MSG("[ReadConfigFile] Config format is error.");
+      AICPU_REPORT_INNER_ERROR("[ReadConfigFile] Config format is error.");
       return false;
     }
     std::string value = line.substr(pos_of_equal + 1);

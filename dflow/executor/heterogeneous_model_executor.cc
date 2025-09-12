@@ -2020,7 +2020,7 @@ Status HeterogeneousModelExecutor::StatusRun() {
   GELOGD("DynamicSched Status Run thread started, model id=%u, deployed model id=%u",
       model_id_, deployed_model_id_);
   while (run_flag_) {
-    GE_DISMISSABLE_GUARD(report_error, []() { REPORT_INNER_ERR_MSG("E19999", "Status run failed."); });
+    GE_DISMISSABLE_GUARD(report_error, []() { REPORT_CALL_ERROR("E19999", "Status run failed."); });
     GELOGD("DynamicSched start to dequeue status info, size=%zu", status_input_queue_attrs_.size());
     GE_CHK_BOOL_RET_STATUS(status_input_queue_attrs_.size() != 0, FAILED,
         "DynamicSched, status input queue size is 0!");
@@ -2227,7 +2227,7 @@ void HeterogeneousModelExecutor::Run() {
     } else if (ret == END_OF_SEQUENCE) {
       GELOGI("end of sequence is coming.");
     } else {
-      REPORT_INNER_ERR_MSG("E19999", "Failed to execute model, model id = %u, deployed model id = %u", model_id_,
+      REPORT_CALL_ERROR("E19999", "Failed to execute model, model id = %u, deployed model id = %u", model_id_,
                         deployed_model_id_);
       GELOGE(ret, "Failed to execute model, model id = %u, deployed model id = %u", model_id_, deployed_model_id_);
     }

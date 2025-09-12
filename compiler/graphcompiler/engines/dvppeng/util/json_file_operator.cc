@@ -23,7 +23,7 @@ bool JsonFileOperator::ReadJsonFile(const std::string& file_path_new,
       DVPP_ENGINE_LOG_WARNING("can not open [%s]", file_path_new.c_str());
       ifs.open(file_path);
       DVPP_CHECK_IF_THEN_DO(!ifs.is_open(),
-          DVPP_REPORT_INNER_ERR_MSG("open [%s] failed", file_path.c_str());
+          DVPP_REPORT_INNER_ERROR("open [%s] failed", file_path.c_str());
           return false));
 
   try {
@@ -31,7 +31,7 @@ bool JsonFileOperator::ReadJsonFile(const std::string& file_path_new,
     ifs.close();
   } catch (const nlohmann::json::exception& e) {
     DVPP_CHECK_IF_THEN_DO(ifs.is_open(), ifs.close());
-    DVPP_REPORT_INNER_ERR_MSG("error msg is [%s]", e.what());
+    DVPP_REPORT_INNER_ERROR("error msg is [%s]", e.what());
     return false;
   }
 
@@ -148,7 +148,7 @@ bool JsonFileOperator::ConvertJsonFormatInt32(
   std::string op_name = dvpp_op[kJsonDvppOpName];
   auto json_str = dvpp_op[kJsonDvppOpInfo][key];
   DVPP_CHECK_IF_THEN_DO(json_str.empty(),
-      DVPP_REPORT_INNER_ERR_MSG("op[%s]: %s is empty",
+      DVPP_REPORT_INNER_ERROR("op[%s]: %s is empty",
                               op_name.c_str(), key.c_str());
       return false);
 
@@ -156,7 +156,7 @@ bool JsonFileOperator::ConvertJsonFormatInt32(
   int32_t value = 0;
   auto error_code = StringToNum(value_str, value);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s]: convert %s[%s] to int failed",
+      DVPP_REPORT_INNER_ERROR("op[%s]: convert %s[%s] to int failed",
           op_name.c_str(), key.c_str(), value_str.c_str());
       return false);
 
@@ -169,7 +169,7 @@ bool JsonFileOperator::ConvertJsonFormatInt64(
   std::string op_name = dvpp_op[kJsonDvppOpName];
   auto json_str = dvpp_op[kJsonDvppOpInfo][key];
   DVPP_CHECK_IF_THEN_DO(json_str.empty(),
-      DVPP_REPORT_INNER_ERR_MSG("op[%s]: %s is empty",
+      DVPP_REPORT_INNER_ERROR("op[%s]: %s is empty",
                               op_name.c_str(), key.c_str());
       return false);
 
@@ -177,7 +177,7 @@ bool JsonFileOperator::ConvertJsonFormatInt64(
   int64_t value = 0;
   auto error_code = StringToNum(value_str, value);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s]: convert %s[%s] to int failed",
+      DVPP_REPORT_INNER_ERROR("op[%s]: convert %s[%s] to int failed",
           op_name.c_str(), key.c_str(), value_str.c_str());
       return false);
 
@@ -190,7 +190,7 @@ bool JsonFileOperator::ConvertJsonFormatBool(
   std::string op_name = dvpp_op[kJsonDvppOpName];
   auto json_str = dvpp_op[kJsonDvppOpInfo][key];
   DVPP_CHECK_IF_THEN_DO(json_str.empty(),
-      DVPP_REPORT_INNER_ERR_MSG("op[%s]: %s is empty",
+      DVPP_REPORT_INNER_ERROR("op[%s]: %s is empty",
                             op_name.c_str(), key.c_str());
       return false);
 
@@ -198,7 +198,7 @@ bool JsonFileOperator::ConvertJsonFormatBool(
   bool value = false;
   auto error_code = StringToBool(value_str, value);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s]: convert %s[%s] to bool failed",
+      DVPP_REPORT_INNER_ERROR("op[%s]: convert %s[%s] to bool failed",
           op_name.c_str(), key.c_str(), value_str.c_str());
       return false);
 

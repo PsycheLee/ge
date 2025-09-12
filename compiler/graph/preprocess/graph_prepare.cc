@@ -111,7 +111,7 @@ NodePtr CreateTransNode(const std::string &name, const std::string &node_type, c
                         const GeTensorDesc &output, NodePtr &node) {
   auto graph = node->GetOwnerComputeGraph();
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Owner graph in node is nullptr, trans_name:%s, trans_type:%s, check invalid",
+    REPORT_INNER_ERROR("E19999", "Owner graph in node is nullptr, trans_name:%s, trans_type:%s, check invalid",
                        name.c_str(), node_type.c_str());
     GELOGE(PARAM_INVALID, "[Get][OwnerGraph] in node is nullptr, trans_name:%s, trans_type:%s",
            name.c_str(), node_type.c_str());
@@ -120,7 +120,7 @@ NodePtr CreateTransNode(const std::string &name, const std::string &node_type, c
 
   auto index = TransOpUtil::GetTransOpDataIndex(node_type);
   if (index < 0) {
-    REPORT_INNER_ERR_MSG("E19999", "The trans node type %s does not exist, it must be %s",
+    REPORT_INNER_ERROR("E19999", "The trans node type %s does not exist, it must be %s",
                        node_type.c_str(), TransOpUtil::TransopMapToString().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] The trans node type %s does not exist.", node_type.c_str());
     return nullptr;
@@ -143,7 +143,7 @@ NodePtr CreateTransNode(const std::string &name, const std::string &node_type, c
   }
 
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed, trans_name:%s, trans_type:%s",
+    REPORT_CALL_ERROR("E19999", "New OpDesc failed, trans_name:%s, trans_type:%s",
                       name.c_str(), node_type.c_str());
     GELOGE(INTERNAL_ERROR, "[New][OpDesc] failed, trans_name:%s, trans_type:%s",
            name.c_str(), node_type.c_str());
@@ -160,7 +160,7 @@ NodePtr CreateTransNode(const std::string &name, const std::string &node_type, c
 
   NodePtr trans_node = graph->InsertNode(node, op_desc);
   if (trans_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                       graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][Node] %s(%s) to graph:%s failed",
@@ -180,7 +180,7 @@ Status RecoverOneTransNodeForVar(const std::string &name, const TransNodeInfo &t
 
   auto ret = GraphUtils::ReplaceNodeDataAnchors(trans_node, node, {}, {0});
   if (ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Replace out anchors of node:%s(%s) by node:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Replace out anchors of node:%s(%s) by node:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str(),
                       trans_node->GetName().c_str(), trans_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Replace][OutAnchors] of node:%s(%s) by node:%s(%s) failed",
@@ -191,7 +191,7 @@ Status RecoverOneTransNodeForVar(const std::string &name, const TransNodeInfo &t
 
   ret = GraphUtils::AddEdge(node->GetOutDataAnchor(0), trans_node->GetInDataAnchor(0));
   if (ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:0) failed",
+    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:0) failed",
                       node->GetName().c_str(), node->GetType().c_str(),
                       trans_node->GetName().c_str(), trans_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:0) failed",
@@ -202,7 +202,7 @@ Status RecoverOneTransNodeForVar(const std::string &name, const TransNodeInfo &t
 
   ret = GraphUtils::MoveOutCtrlEdges(node, trans_node);
   if (ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Move out control edges from node:%s(%s) to node:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Move out control edges from node:%s(%s) to node:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str(),
                       trans_node->GetName().c_str(), trans_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[MoveOut][ControlEdges] from node:%s(%s) to node:%s(%s) failed",
@@ -224,7 +224,7 @@ Status RecoverOneTransNodeForVarRef(const std::string &name, const TransNodeInfo
 
   auto ret = GraphUtils::ReplaceNodeDataAnchors(trans_node, node, {0}, {});
   if (ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Replace out anchors of node:%s(%s) by node:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Replace out anchors of node:%s(%s) by node:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str(),
                       trans_node->GetName().c_str(), trans_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Replace][OutAnchors] of node:%s(%s) by node:%s(%s) failed",
@@ -235,7 +235,7 @@ Status RecoverOneTransNodeForVarRef(const std::string &name, const TransNodeInfo
 
   ret = GraphUtils::AddEdge(trans_node->GetOutDataAnchor(0), node->GetInDataAnchor(0));
   if (ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:0) failed",
+    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:0) failed",
                       trans_node->GetName().c_str(), trans_node->GetType().c_str(),
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:0) failed",
@@ -246,7 +246,7 @@ Status RecoverOneTransNodeForVarRef(const std::string &name, const TransNodeInfo
 
   ret = GraphUtils::MoveInCtrlEdges(node, trans_node);
   if (ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Move in control edges from node:%s(%s) to node:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Move in control edges from node:%s(%s) to node:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str(),
                       trans_node->GetName().c_str(), trans_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[MoveIn][CtrlEdges] from node:%s(%s) to node:%s(%s) failed",
@@ -295,7 +295,7 @@ Status RecoverTransRoadForVar(const NodePtr &var, const VarTransRoad &road) {
     auto trans_name = var->GetName() + "_trans_" + std::to_string(index++);
     auto ret = RecoverOneTransNodeForVar(trans_name, *iter, last_node, last_node);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Failed to recover trans node for variable %s, index %s, type %s",
+      REPORT_CALL_ERROR("E19999", "Failed to recover trans node for variable %s, index %s, type %s",
                         var->GetName().c_str(), std::to_string(index).c_str(), iter->node_type.c_str());
       GELOGE(INTERNAL_ERROR, "[Recover][TransNode] for variable %s, index %s, type %s", var->GetName().c_str(),
              std::to_string(index).c_str(), iter->node_type.c_str());
@@ -309,7 +309,7 @@ Status RecoverTransRoadForVar(const NodePtr &var, const VarTransRoad &road) {
     if (!stream_label.empty()) {
       auto status = SetStreamLabel(last_node, stream_label);
       if (status != ge::SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Set stream_label:%s to op:%s(%s) failed",
+        REPORT_CALL_ERROR("E19999", "Set stream_label:%s to op:%s(%s) failed",
                           stream_label.c_str(), last_node->GetName().c_str(), last_node->GetType().c_str());
         GELOGE(status, "[Set][StreamLabel] %s to op:%s(%s) failed.",
                stream_label.c_str(), last_node->GetName().c_str(), last_node->GetType().c_str());
@@ -317,7 +317,7 @@ Status RecoverTransRoadForVar(const NodePtr &var, const VarTransRoad &road) {
       }
     }
     GE_CHK_BOOL_EXEC((ge::AttrUtils::SetBool(last_node->GetOpDesc(), ge::ATTR_INSERTED_BY_GE, true)),
-                     REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to node:%s(%s) failed",
+                     REPORT_CALL_ERROR("E19999", "Set Attr:%s to node:%s(%s) failed",
                                        ge::ATTR_INSERTED_BY_GE.c_str(),
                                        last_node->GetName().c_str(), last_node->GetType().c_str());
                      return INTERNAL_ERROR,
@@ -341,7 +341,7 @@ Status RecoverTransRoadForVarRef(const std::set<NodePtr> &nodes, const VarTransR
       auto trans_name = var->GetName() + "_trans_" + std::to_string(index++);
       auto ret = RecoverOneTransNodeForVarRef(trans_name, *iter, last_node, last_node);
       if (ret != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Failed to recover trans node for variable %s, index %s, type %s",
+        REPORT_CALL_ERROR("E19999", "Failed to recover trans node for variable %s, index %s, type %s",
                           var->GetName().c_str(), std::to_string(index).c_str(), iter->node_type.c_str());
         GELOGE(INTERNAL_ERROR, "[Recover][TransNode] for variable %s failed, index %s, type %s",
                var->GetName().c_str(), std::to_string(index).c_str(), iter->node_type.c_str());
@@ -355,7 +355,7 @@ Status RecoverTransRoadForVarRef(const std::set<NodePtr> &nodes, const VarTransR
       if (!stream_label.empty()) {
         auto status = SetStreamLabel(last_node, stream_label);
         if (status != ge::SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Set stream_label:%s to op:%s(%s) failed",
+          REPORT_CALL_ERROR("E19999", "Set stream_label:%s to op:%s(%s) failed",
                             stream_label.c_str(), last_node->GetName().c_str(), last_node->GetType().c_str());
           GELOGE(status, "[Set][StreamLabel] %s to op:%s(%s) failed.",
                  stream_label.c_str(), last_node->GetName().c_str(), last_node->GetType().c_str());
@@ -364,7 +364,7 @@ Status RecoverTransRoadForVarRef(const std::set<NodePtr> &nodes, const VarTransR
       }
 
       GE_CHK_BOOL_EXEC((ge::AttrUtils::SetBool(last_node->GetOpDesc(), ge::ATTR_INSERTED_BY_GE, true)),
-                       REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s of node:%s(%s) failed",
+                       REPORT_CALL_ERROR("E19999", "Set Attr:%s of node:%s(%s) failed",
                                          ge::ATTR_INSERTED_BY_GE.c_str(),
                                          last_node->GetName().c_str(), last_node->GetType().c_str());
                        return INTERNAL_ERROR,
@@ -384,7 +384,7 @@ VarNamesToRefs CollectVarNamesToRefs(const ComputeGraphPtr &graph) {
   VarNamesToRefs names_to_refs;
   std::string var_name;
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] graph is nullptr.");
     return names_to_refs;
   }
@@ -428,7 +428,7 @@ Status ModifyInputFormatAndShape(const NodePtr &node_ptr) {
   ge::DataType dt = input->GetDataType();
   std::vector<int64_t> dst_shape_dims;
   if (TransferShape2NC1HWC0(old_format, old_shape, dt, FORMAT_NC1HWC0, dst_shape_dims) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Transfer shape to NC1HWC0 failed, op:%s(%s),",
+    REPORT_CALL_ERROR("E19999", "Transfer shape to NC1HWC0 failed, op:%s(%s),",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Transfer][Shape] to NC1HWC0 failed, op:%s(%s),",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -447,7 +447,7 @@ Status ModifyInputFormatAndShape(const NodePtr &node_ptr) {
   // data node size should not 32 bytes align
   graphStatus graph_status = TensorUtils::GetTensorSizeInBytes(*output, size);
   if (graph_status != ge::GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get output tensor size failed, op:%s(%s), index:0",
+    REPORT_CALL_ERROR("E19999", "Get output tensor size failed, op:%s(%s), index:0",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(graph_status, "[Get][TensorSize] In Bytes failed, op:%s(%s), index:0",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -617,7 +617,7 @@ Status ModifyTensorDescStorageFormatAndShape(const OpDescPtr &op_desc, Idx2Tenso
     // this two storage format relyed on attrs on node, not support defined by user.
     const std::string reason = "Not support user define storage format " +
       TypeUtils::FormatToSerialString(storage_format);
-    REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E10055", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
     GELOGE(PARAM_INVALID, "Not support user define storage format %s",
            TypeUtils::FormatToSerialString(storage_format).c_str());
     return FAILED;
@@ -641,7 +641,7 @@ Status ModifyTensorDescStorageFormatAndShape(const OpDescPtr &op_desc, Idx2Tenso
     int64_t size = 0;
     graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(*idx_2_tensor_desc.second, size);
     if (graph_status != ge::GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Get output tensor size failed, op:%s(%s), index:%u", op_desc->GetName().c_str(),
+      REPORT_CALL_ERROR("E19999", "Get output tensor size failed, op:%s(%s), index:%u", op_desc->GetName().c_str(),
                         op_desc->GetType().c_str(), idx_2_tensor_desc.first);
       GELOGE(graph_status, "[Get][TensorSize] In Bytes failed, op:%s(%s), index:%u", op_desc->GetName().c_str(),
              op_desc->GetType().c_str(), idx_2_tensor_desc.first);
@@ -664,7 +664,7 @@ Status CheckIfDynamicBatchScene(const NodePtr &data_node, bool &is_dynamic_batch
   std::string related_node_name;
   if (AttrUtils::GetStr(data_node->GetOpDesc(), kMbatchSwitchnName, related_node_name)) {
     if (related_node_name.empty()) {
-      REPORT_INNER_ERR_MSG("E19999", "The data node %s has switchn node flag, but the value is empty",
+      REPORT_INNER_ERROR("E19999", "The data node %s has switchn node flag, but the value is empty",
                          data_node->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] The data node %s has switchn node flag, but the value is empty",
              data_node->GetName().c_str());
@@ -681,7 +681,7 @@ Status CheckIfDynamicBatchScene(const NodePtr &data_node, bool &is_dynamic_batch
     }
 
     if (mbatch_case_node == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "The data node %s has switchn node %s, but can not find it on the graph",
+      REPORT_INNER_ERROR("E19999", "The data node %s has switchn node %s, but can not find it on the graph",
                          data_node->GetName().c_str(), related_node_name.c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] The data node %s has switchn node %s, but can not find it on the graph",
              data_node->GetName().c_str(), related_node_name.c_str());
@@ -752,7 +752,7 @@ Status ProcessInputDtDynShape(const NodePtr &node_ptr, const DataType &dt_set) {
     ge::graphStatus input_graph_status = ge::TensorUtils::GetTensorSizeInBytes(*input, input_shape_size);
     ge::graphStatus output_graph_status = ge::TensorUtils::GetTensorMemorySizeInBytes(*input, output_shape_size);
     if (input_graph_status != ge::GRAPH_SUCCESS && output_graph_status != ge::GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Get input tensor size failed, op:%s(%s), index:0",
+      REPORT_CALL_ERROR("E19999", "Get input tensor size failed, op:%s(%s), index:0",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(GRAPH_FAILED, "[Process][InputOp] Get tensor size of op [%s] failed!", node_ptr->GetName().c_str());
       return FAILED;
@@ -786,7 +786,7 @@ Status UpdateSubgraphDataOfCase(const NodePtr &mbatch_node, const DataType &dt_s
 
   std::vector<ComputeGraphPtr> subgraphs;
   if (NodeUtils::GetDirectSubgraphs(mbatch_node, subgraphs) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get subgraphs of node %s failed", mbatch_node->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "Get subgraphs of node %s failed", mbatch_node->GetName().c_str());
     GELOGE(FAILED, "[Check][Param] Get subgraphs of node %s failed", mbatch_node->GetName().c_str());
     return FAILED;
   }
@@ -850,7 +850,7 @@ Status ProcessInputNC1HWC0DynShape(const NodePtr &node_ptr, const bool &is_dynam
   ge::GeShape old_shape = input->GetShape();
   bool support = ((old_format == FORMAT_NC1HWC0) || (old_format == FORMAT_NCHW) || (old_format == FORMAT_NHWC));
   if (!support) {
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_INNER_ERROR("E19999",
                        "The format:%s of op:%s(%s) is unsupported, only support FORMAT_NC1HWC0,FORMAT_NCHW,FORMAT_NHWC",
                        TypeUtils::FormatToSerialString(old_format).c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -868,7 +868,7 @@ Status ProcessInputNC1HWC0DynShape(const NodePtr &node_ptr, const bool &is_dynam
     GE_CHECK_NOTNULL(switchn_op_desc);
     const GeTensorDescPtr &switchn_input = switchn_op_desc->MutableInputDesc(0);
     if (ModifyFormatAndShapeForSingleTensor(switchn_input) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Modify format and shape of input:0 in op:%s(%s) failed",
+      REPORT_CALL_ERROR("E19999", "Modify format and shape of input:0 in op:%s(%s) failed",
                         switchn_op_desc->GetName().c_str(), switchn_op_desc->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Modify][FormatAndShape] of input:0 in op:%s(%s) failed",
              switchn_op_desc->GetName().c_str(), switchn_op_desc->GetType().c_str());
@@ -880,7 +880,7 @@ Status ProcessInputNC1HWC0DynShape(const NodePtr &node_ptr, const bool &is_dynam
       old_format = switchn_output->GetFormat();
       old_shape = switchn_output->GetShape();
       if (ModifyFormatAndShapeForSingleTensor(switchn_output) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Modify format and shape of output:%u in op:%s(%s) failed", i,
+        REPORT_CALL_ERROR("E19999", "Modify format and shape of output:%u in op:%s(%s) failed", i,
                           switchn_op_desc->GetName().c_str(), switchn_op_desc->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Modify][FormatAndShape] of output:%u in op:%s(%s) failed", i,
                switchn_op_desc->GetName().c_str(), switchn_op_desc->GetType().c_str());
@@ -988,7 +988,7 @@ Status ProcessNetoutputNodeFp16Nc1hwc0DynShape(GeTensorDesc &src_desc, GeTensorD
   std::vector<int64_t> dst_shape_dims;
   std::vector<int64_t> src_shape_dims = src_shape.GetDims();
   if (TransferShape2NC1HWC0(src_format, src_shape_dims, DT_FLOAT16, FORMAT_NC1HWC0, dst_shape_dims) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Transfer output:0 shape of op:%s(%s) to NC1HWC0 format failed, shape:%s, format:%s",
+    REPORT_CALL_ERROR("E19999", "Transfer output:0 shape of op:%s(%s) to NC1HWC0 format failed, shape:%s, format:%s",
                       src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str(),
                       src_shape.ToString().c_str(), TypeUtils::FormatToSerialString(src_format).c_str());
     GELOGE(INTERNAL_ERROR, "[Trans][Shape] of op:%s(%s) to NC1HWC0 format failed, shape:%s, format:%s",
@@ -1003,7 +1003,7 @@ Status ProcessNetoutputNodeFp16Nc1hwc0DynShape(GeTensorDesc &src_desc, GeTensorD
     auto merge_out = src_op_desc->MutableOutputDesc(0);
     GE_CHECK_NOTNULL(merge_out);
     if (ModifyFormatAndShapeForSingleTensor(merge_out) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Modify format and shape of output:0 in op:%s(%s) failed",
+      REPORT_CALL_ERROR("E19999", "Modify format and shape of output:0 in op:%s(%s) failed",
                         src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Modify][FormatAndShape] of output:0 in op:%s(%s) failed",
              src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str());
@@ -1013,7 +1013,7 @@ Status ProcessNetoutputNodeFp16Nc1hwc0DynShape(GeTensorDesc &src_desc, GeTensorD
       auto merge_in = src_op_desc->MutableInputDesc(i);
       GE_CHECK_NOTNULL(merge_in);
       if (ModifyFormatAndShapeForSingleTensor(merge_in) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Modify format and shape of input:%u in op:%s(%s) failed", i,
+        REPORT_CALL_ERROR("E19999", "Modify format and shape of input:%u in op:%s(%s) failed", i,
                           src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Modify][FormatAndShape] of input:%u in op:%s(%s) failed", i,
                src_op_desc->GetName().c_str(), src_op_desc->GetType().c_str());
@@ -1099,7 +1099,7 @@ Status ProcessNetoutputNodeDynShape(const NodePtr &node) {
     // check if is_output_adjust_hw_layout is set
     if (NeedUpdateFormatByOutputTypeParm(op_desc, index)) {
       if ((old_format != FORMAT_NCHW) && (old_format != FORMAT_NHWC) && (old_format != FORMAT_NC1HWC0)) {
-        REPORT_INNER_ERR_MSG("E19999", "Format:%s of op:%s(%s) is not one of NCHW, NHWC, NC1HWC0.",
+        REPORT_INNER_ERROR("E19999", "Format:%s of op:%s(%s) is not one of NCHW, NHWC, NC1HWC0.",
                            TypeUtils::FormatToSerialString(old_format).c_str(),
                            op_desc->GetName().c_str(), op_desc->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Check][Param] Format is not one of NCHW, NHWC, NC1HWC0.");
@@ -1149,9 +1149,9 @@ Status GetDynamicInputShapeRange(const std::vector<GeTensor> &user_input,
   if (range_vec.size() != user_input.size()) {
     const std::string reason = "Dynamic input shape range size is " + std::to_string(range_vec.size()) +
                                ", inputs size is " + std::to_string(user_input.size()) + ", not match.";
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-        std::vector<const char *>({ge::GetContext().GetReadableName(OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE).c_str(),
-                                   iter->second.c_str(), reason.c_str()}));
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({ge::GetContext().GetReadableName(OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE),
+                       iter->second, reason}));
     GELOGE(PARAM_INVALID, "[Check][Param] %s", reason.c_str());
     return PARAM_INVALID;
   }
@@ -1171,8 +1171,8 @@ Status UpdateDynamicInputShapeRange(const int64_t index,
 
   if (current_shape_range_vec.size() != origin_shape.GetDimNum()) {
     auto iter = graph_option.find(OPTION_EXEC_DATA_INPUTS_SHAPE_RANGE);
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                       std::vector<const char *>({"dynamic_inputs_shape_range", iter->second.c_str(),
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({"dynamic_inputs_shape_range", iter->second,
                        " is not match cur_dim_size"}));
     GELOGE(PARAM_INVALID, "[Check][Param] For node %s. Given shape_range dim num is %zu, current dim num is %zu, "
            "not match. Please Check.", op->GetName().c_str(),
@@ -1186,9 +1186,9 @@ Status UpdateDynamicInputShapeRange(const int64_t index,
     if (left_range == right_range) {
       // given shape_range is known dim, check is same as origin or not
       if (curr_dim != left_range) {
-        REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                           std::vector<const char *>(
-                           {"dynamic_inputs_shape_range", std::to_string(right_range).c_str(), " is not match current dim"}));
+        REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                           std::vector<std::string>(
+                           {"dynamic_inputs_shape_range", std::to_string(right_range), " is not match current dim"}));
         GELOGE(PARAM_INVALID, "[Check][Param] Given shape range is %ld, current dim shape is %ld, "
                "not match. Please Check.", left_range, curr_dim);
         return PARAM_INVALID;
@@ -1199,8 +1199,8 @@ Status UpdateDynamicInputShapeRange(const int64_t index,
       if ((right_range != UNKNOWN_DIM) &&
           ((curr_dim < left_range) ||
            (curr_dim > right_range))) {
-        REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                           std::vector<const char *>({"cur_dim", std::to_string(curr_dim).c_str(), " is out of range"}));
+        REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                           std::vector<std::string>({"cur_dim", std::to_string(curr_dim), " is out of range"}));
         GELOGE(PARAM_INVALID, "[Check][Param] Given shape range is [%ld~%ld], current dim shape is %ld, "
                "out of range. Please Check.", left_range, right_range, curr_dim);
         return PARAM_INVALID;
@@ -1398,27 +1398,27 @@ Status GraphPrepare::Init(const ge::Graph &graph, uint64_t session_id, GraphRebu
 
 Status GraphPrepare::CheckGraphAndUpdateOriginShape() const {
   if (compute_graph_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "compute_graph_ is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "compute_graph_ is nullptr, check invalid");
     GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] compute_graph_ is nullptr");
     return GE_GRAPH_INIT_FAILED;
   }
   auto nodes = compute_graph_->GetAllNodes();
   if (nodes.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "nodes in graph is empty, check invalid");
+    REPORT_INNER_ERROR("E19999", "nodes in graph is empty, check invalid");
     GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] Invalid graph, no nodes in this graph.");
     return GE_GRAPH_INIT_FAILED;
   }
   for (const NodePtr &node : compute_graph_->GetAllNodes()) {
     GE_CHECK_NOTNULL(node);
     if (node->GetOpDesc() == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "node without opdesc exist in graph, check invalid");
+      REPORT_INNER_ERROR("E19999", "node without opdesc exist in graph, check invalid");
       GELOGE(GE_GRAPH_INIT_FAILED, "[Get][OpDesc] failed, Check Graph node opdesc is NULL");
       return GE_GRAPH_INIT_FAILED;
     }
     if (IsInEdgeZeroNode(node)) {
       auto ret = UpdateUninitializedOriginShape(node);
       if (ret != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "update original shape for node:%s failed", node->GetName().c_str());
+        REPORT_INNER_ERROR("E19999", "update original shape for node:%s failed", node->GetName().c_str());
         GELOGE(GE_GRAPH_INIT_FAILED, "[Update][OriginalShape]update original shape for node:%s failed.",
                node->GetName().c_str());
         return ret;
@@ -1451,7 +1451,7 @@ Status GraphPrepare::CheckRefInputNode(const NodePtr &node, const std::string &i
   auto input_type = input_op_desc->GetType();
   if (input_type == ge::FRAMEWORKOP) {
     if (!ge::AttrUtils::GetStr(input_op_desc, ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE, input_type)) {
-      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s of op:%s(%s) failed",
+      REPORT_INNER_ERROR("E19999", "Get Attr:%s of op:%s(%s) failed",
                          ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE.c_str(),
                          input_op_desc->GetName().c_str(), input_op_desc->GetType().c_str());
       GELOGE(PARAM_INVALID, "[Get][Attr] %s of op:%s(%s) failed", ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE.c_str(),
@@ -1461,7 +1461,7 @@ Status GraphPrepare::CheckRefInputNode(const NodePtr &node, const std::string &i
   }
   bool is_block = (block_list.find(input_type) != block_list.cend());
   if (is_block) {
-    REPORT_INNER_ERR_MSG("E19999", "The ref input memory of ref node %s[%s] cannot be referenced from const node,"
+    REPORT_INNER_ERROR("E19999", "The ref input memory of ref node %s[%s] cannot be referenced from const node,"
                                  "but node %s[%s] is const", node->GetName().c_str(), node->GetType().c_str(),
                        node->GetOpDesc()->GetName().c_str(),
                        node->GetType().c_str());
@@ -1480,13 +1480,13 @@ Status GraphPrepare::CheckRefOp() {
   std::set<NodePtr> ref_nodes;
   for (const NodePtr &node : compute_graph_->GetDirectNode()) {
     if (node == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "nullptr node exist in graph, check invalid");
+      REPORT_INNER_ERROR("E19999", "nullptr node exist in graph, check invalid");
       GELOGE(PARAM_INVALID, "[Check][Param] param [node] must not be null.");
       return PARAM_INVALID;
     }
     auto op_desc = node->GetOpDesc();
     if (op_desc == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "node without opdesc exist in graph, check invalid");
+      REPORT_INNER_ERROR("E19999", "node without opdesc exist in graph, check invalid");
       GELOGE(PARAM_INVALID, "[Check][Param] OpDesc of param [node] must not be null.");
       return PARAM_INVALID;
     }
@@ -1508,13 +1508,13 @@ Status GraphPrepare::CheckRefOp() {
 
 Status GraphPrepare::AdjustDataOpOutput(const NodePtr &node) const {
   if (node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] Input node is nullptr");
     return GE_GRAPH_GRAPH_NODE_NULL;
   }
   OpDescPtr op_desc_ptr = node->GetOpDesc();
   if (op_desc_ptr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param node's op_desc is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param node's op_desc is nullptr, check invalid");
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Get][OpDesc] Input node opdesc is NULL");
     return GE_GRAPH_GRAPH_NODE_NULL;
   }
@@ -1528,7 +1528,7 @@ Status GraphPrepare::AdjustDataOpOutput(const NodePtr &node) const {
   int64_t tensor_size = 0;
   graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(output, tensor_size);
   if (graph_status != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "GetTensorMemorySize by ouput index:0 of op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "GetTensorMemorySize by ouput index:0 of op:%s(%s) failed",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     GELOGE(graph_status, "[Call][GetTensorMemorySizeInBytes] failed, op:%s", node->GetName().c_str());
     return FAILED;
@@ -1536,7 +1536,7 @@ Status GraphPrepare::AdjustDataOpOutput(const NodePtr &node) const {
   TensorUtils::SetSize(output, tensor_size);
   graphStatus graph_ret = op_desc_ptr->UpdateOutputDesc(0, output);
   if (graph_ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Update output desc of op:%s(%s) failed, index:0",
+    REPORT_CALL_ERROR("E19999", "Update output desc of op:%s(%s) failed, index:0",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     GELOGE(graph_ret, "[Update][OutputDesc] of op:%s(%s) failed, index:0",
            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
@@ -1557,7 +1557,7 @@ Status GraphPrepare::CheckInternalFormat(const NodePtr &input_node, const GeTens
     if (TypeUtilsInner::IsInternalFormat(origin_format)) {
       std::string reason = "Origin_format[" + TypeUtils::FormatToSerialString(origin_format) + "] of op:" +
                            input_node->GetName() + " is not support";
-      REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+      REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
       GELOGE(PARAM_INVALID, "[Check][Param] Origin_format %s is not supported.",
              TypeUtils::FormatToSerialString(origin_format).c_str());
       return FAILED;
@@ -1573,7 +1573,7 @@ Status GraphPrepare::UpdateDataInputOutputDesc(int64_t index, const OpDescPtr &o
   if (!type_ret) {
     std::string reason = "Input datatype[" + TypeUtils::DataTypeToSerialString(data_type) + "] of index:" +
                          std::to_string(index) + " input tensor is not support";
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
     GELOGE(PARAM_INVALID, "[Check][Param] Input datatype %s is not supported.",
            TypeUtils::DataTypeToSerialString(data_type).c_str());
     return FAILED;
@@ -1603,7 +1603,7 @@ Status GraphPrepare::UpdateDataInputOutputDesc(int64_t index, const OpDescPtr &o
 
   graphStatus graph_ret = op->UpdateInputDesc(0, desc);
   if (graph_ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Update input desc of op:%s(%s) failed, index:0", op->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Update input desc of op:%s(%s) failed, index:0", op->GetName().c_str(),
                       op->GetType().c_str());
     GELOGE(graph_ret, "[Update][InputDesc] of op:%s(%s) failed, index:0", op->GetName().c_str(), op->GetType().c_str());
     return graph_ret;
@@ -1612,7 +1612,7 @@ Status GraphPrepare::UpdateDataInputOutputDesc(int64_t index, const OpDescPtr &o
   ge::TensorUtils::SetSize(desc, 0);
   graph_ret = op->UpdateOutputDesc(0, desc);
   if (graph_ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Update output desc of op:%s(%s) failed, index:0", op->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Update output desc of op:%s(%s) failed, index:0", op->GetName().c_str(),
                       op->GetType().c_str());
     GELOGE(graph_ret, "[Update][OutputDesc] of op:%s(%s) failed, index:0", op->GetName().c_str(),
            op->GetType().c_str());
@@ -1707,7 +1707,7 @@ Status GraphPrepare::UpdateInput(const std::vector<GeTensor> &user_input,
       if ((index < 0) || (static_cast<size_t>(index) >= user_input.size())) {
         std::string reason = "exist data op:" + input_node->GetName() + " index " + std::to_string(index) +
                              " bigger than input tensor size[" + std::to_string(user_input.size()) + "], check invalid";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+        REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
         GELOGE(PARAM_INVALID, "[Check][Param] user_input size = %zu, graph data op index = %ld.",
                user_input.size(), index);
         return FAILED;
@@ -2133,7 +2133,7 @@ Status GraphPrepare::PrepareRunningFormatRefiner() {
 
 Status GraphPrepare::SwitchOpOptimize(ComputeGraphPtr &compute_graph) const {
   if (compute_graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param compute_graph is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param compute_graph is nullptr, check invalid");
     GELOGE(GE_GRAPH_NULL_INPUT, "[Check][Param] Input Graph is NULL");
     return GE_GRAPH_NULL_INPUT;
   }
@@ -2149,7 +2149,7 @@ Status GraphPrepare::SwitchOpOptimize(ComputeGraphPtr &compute_graph) const {
   }
   ret = compute_graph->TopologicalSorting();
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Topological sorting failed");
+    REPORT_CALL_ERROR("E19999", "Topological sorting failed");
     GELOGE(ret, "[Call][TopologicalSorting] Graph topological sort failed, ret:%u.", ret);
     return ret;
   }
@@ -2161,7 +2161,7 @@ Status GraphPrepare::SwitchOpOptimize(ComputeGraphPtr &compute_graph) const {
 
 Status GraphPrepare::GenerateInfershapeGraph(ConstGraphPtr graph) {
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
     GELOGE(GE_GRAPH_NULL_INPUT, "[Check][Param] Input Graph is NULL");
     return GE_GRAPH_NULL_INPUT;
   }
@@ -2176,7 +2176,7 @@ Status GraphPrepare::GenerateInfershapeGraph(ConstGraphPtr graph) {
   ret = GraphUtilsEx::InferOriginFormat(compute_graph_);
   GE_DUMP(compute_graph_, "AfterInferformat");
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Infer OriginFormat failed");
+    REPORT_CALL_ERROR("E19999", "Infer OriginFormat failed");
     GELOGE(ret, "[Infer][OriginFormat] failed");
     return ret;
   }
@@ -2203,7 +2203,7 @@ Status GraphPrepare::CheckConstOp() const {
     } else if (node_ptr->GetType() == FRAMEWORKOP) {
       auto op_desc = node_ptr->GetOpDesc();
       if (op_desc == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "op_desc is nullptr, check invalid");
+        REPORT_INNER_ERROR("E19999", "op_desc is nullptr, check invalid");
         GELOGE(PARAM_INVALID, "[Get][OpDesc] of node failed, op_desc is nullptr, node type:FRAMEWORKOP.");
         return PARAM_INVALID;
       }
@@ -2252,7 +2252,7 @@ Status GraphPrepare::VerifyConstOp(const NodePtr &node) const {
   GE_CHECK_NOTNULL(op_desc);
   ConstGeTensorPtr ge_tensor_ptr;
   if (!(AttrUtils::GetTensor(op_desc, ATTR_NAME_WEIGHTS, ge_tensor_ptr))) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s of op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s of op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Get][Attr] %s of op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -2314,7 +2314,7 @@ Status GraphPrepare::CheckUserInput(const std::vector<GeTensor> &user_input) {
       data_num++;
       int64_t index = 0;
       if (!(AttrUtils::GetInt(op, ATTR_NAME_INDEX, index))) {
-        REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s of op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
+        REPORT_INNER_ERROR("E19999", "Get Attr:%s of op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
                            op->GetName().c_str(), op->GetType().c_str());
         GELOGE(GE_GRAPH_INIT_FAILED, "[Get][Attr] %s of op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
                op->GetName().c_str(), op->GetType().c_str());
@@ -2323,13 +2323,13 @@ Status GraphPrepare::CheckUserInput(const std::vector<GeTensor> &user_input) {
       if ((index < 0) || (static_cast<size_t>(index) >= user_input.size())) {
         std::string reason = "The number of input tensors is: " + std::to_string(user_input.size()) +
                              +", but the graph requires at least " + std::to_string(index + 1) + " inputs.";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+        REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
         GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] %s", reason.c_str());
         return GE_GRAPH_INIT_FAILED;
       }
       if ((op->GetType() == REFDATA) && (alloc_mode == "ByGE")) {
         std::string reason = "When IO allocation mode is ByGE, RefData is not supported in the graph.";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+        REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
         GELOGE(GE_GRAPH_INIT_FAILED, "[Check][Param] %s", reason.c_str());
         return GE_GRAPH_INIT_FAILED;
       }
@@ -2343,8 +2343,8 @@ Status GraphPrepare::CheckUserInput(const std::vector<GeTensor> &user_input) {
         if (dim < UNKNOWN_DIM_NUM) {
           std::string reason = "data dim[" + std::to_string(i) + "][" + std::to_string(dim) + "] of index:" +
                                std::to_string(index) + " input tensor it need >= -2";
-          REPORT_PREDEFINED_ERR_MSG(
-              "E19025", std::vector<const char *>({"reason"}), std::vector<const char *>({reason.c_str()}));
+          REPORT_INPUT_ERROR(
+              "E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
           GELOGE(GE_GRAPH_INIT_FAILED, "[Check][InputDim]data dim %zu is not supported, need >= -2, real:%ld.", i, dim);
           return GE_GRAPH_INIT_FAILED;
         }
@@ -2417,7 +2417,7 @@ Status GraphPrepare::PrepareOptimize() {
     (void)original_graph_passes.AddPass("PrepareOptimize::ReplaceTransShapePass", new ReplaceTransShapePass);
     (void)original_graph_passes.AddPass("PrepareOptimize::MarkAgnosticPass", new MarkAgnosticPass);
   } catch (std::bad_alloc &e) {
-    REPORT_INNER_ERR_MSG("E19999", "bad memory allocation occur when add Pass");
+    REPORT_INNER_ERROR("E19999", "bad memory allocation occur when add Pass");
     GELOGE(INTERNAL_ERROR, "[Add][Pass] failed, bad memory allocation occurs.");
     return INTERNAL_ERROR;
   }
@@ -2493,7 +2493,7 @@ Status GraphPrepare::PrepareOptimize() {
       GE_CHK_STATUS_RET(graph_pass.AddPass("PrepareOptimize::RecomputePass", new (std::nothrow) RecomputePass));
     }
   } catch (std::bad_alloc &e) {
-    REPORT_INNER_ERR_MSG("E19999", "bad memory allocation occur when add Pass");
+    REPORT_INNER_ERROR("E19999", "bad memory allocation occur when add Pass");
     GELOGE(INTERNAL_ERROR, "[Add][Pass] failed, bad memory allocation occurs.");
     return INTERNAL_ERROR;
   }
@@ -2510,7 +2510,7 @@ Status GraphPrepare::PrepareOptimize() {
 
   ret = compute_graph_->TopologicalSorting();
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Topological sorting failed");
+    REPORT_CALL_ERROR("E19999", "Topological sorting failed");
     GELOGE(ret, "[Call][TopologicalSorting] Graph topological sort failed, ret:%u.", ret);
     return ret;
   }
@@ -2595,7 +2595,7 @@ Status GraphPrepare::ProcessNetOutput() const {
     graph_passes_before_infershape.AddPass("ProcessNetOutput::DataPass",
                                            new (std::nothrow) DataPass);  // Add NetOutput first.
   } catch (std::bad_alloc &) {
-    REPORT_INNER_ERR_MSG("E19999", "bad memory allocation occur when add Pass");
+    REPORT_INNER_ERROR("E19999", "bad memory allocation occur when add Pass");
     GELOGE(INTERNAL_ERROR, "[Add][Pass] failed, bad memory allocation occurs.");
     return INTERNAL_ERROR;
   }
@@ -2638,7 +2638,7 @@ Status GraphPrepare::CheckAndUpdateInput(const std::vector<GeTensor> &user_input
   } else {
     ret = compute_graph_->TopologicalSorting();
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Topological sorting failed");
+      REPORT_CALL_ERROR("E19999", "Topological sorting failed");
       GELOGE(ret, "[Call][TopologicalSorting] failed.");
       return FAILED;
     }

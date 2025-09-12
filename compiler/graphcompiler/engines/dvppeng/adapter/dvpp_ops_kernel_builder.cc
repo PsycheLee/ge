@@ -28,7 +28,7 @@ ge::Status DvppOpsKernelBuilder::Initialize(
 
   auto iter = options.find(ge::SOC_VERSION);
   DVPP_CHECK_IF_THEN_DO(iter == options.end(),
-      DVPP_REPORT_INNER_ERR_MSG("can not find [%s]", ge::SOC_VERSION.c_str());
+      DVPP_REPORT_INNER_ERROR("can not find [%s]", ge::SOC_VERSION.c_str());
       return ge::FAILED);
 
   try {
@@ -42,7 +42,7 @@ ge::Status DvppOpsKernelBuilder::Initialize(
       return ge::SUCCESS;
     }
   } catch (...) {
-    DVPP_REPORT_INNER_ERR_MSG("create dvpp ops kernel builder failed");
+    DVPP_REPORT_INNER_ERROR("create dvpp ops kernel builder failed");
     return ge::FAILED;
   }
 
@@ -59,13 +59,13 @@ ge::Status DvppOpsKernelBuilder::Finalize() {
 ge::Status DvppOpsKernelBuilder::CalcOpRunningParam(ge::Node& node) {
   DVPP_ENGINE_LOG_DEBUG("dvpp ops kernel builder CalcOpRunningParam start");
   DVPP_CHECK_IF_THEN_DO(dvpp_builder_ == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel builder is not inited, "
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel builder is not inited, "
                               "please call Initialize first");
       return ge::FAILED);
 
   auto error_code = dvpp_builder_->CalcOpRunningParam(node);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "dvpp ops kernel builder CalcOpRunningParam failed");
       return ge::FAILED);
 
@@ -77,13 +77,13 @@ ge::Status DvppOpsKernelBuilder::GenerateTask(const ge::Node& node,
     ge::RunContext& context, std::vector<domi::TaskDef>& tasks) {
   DVPP_ENGINE_LOG_DEBUG("dvpp ops kernel builder GenerateTask start");
   DVPP_CHECK_IF_THEN_DO(dvpp_builder_ == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel builder is not inited, "
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel builder is not inited, "
                               "please call Initialize first");
       return ge::FAILED);
 
   auto error_code = dvpp_builder_->GenerateTask(node, context, tasks);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel builder GenerateTask failed");
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel builder GenerateTask failed");
       return ge::FAILED);
 
   DVPP_ENGINE_LOG_DEBUG("dvpp ops kernel builder GenerateTask success");

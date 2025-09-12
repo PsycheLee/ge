@@ -814,8 +814,8 @@ class GFlagUtils {
     is_invalid_input = ((FLAGS_mode == RunMode::GEN_EXE_OM_FOR_NANO) || (FLAGS_mode == RunMode::GEN_EXE_OM)) &&
                        (FLAGS_display_model_info == "1");
     if (is_invalid_input) {
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-                         std::vector<const char_t *>({"--display_model_info", FLAGS_display_model_info.c_str(),
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                         std::vector<std::string>({"--display_model_info", FLAGS_display_model_info,
                            "display_model_info does not support execute-om for nano"}));
       GELOGE(FAILED, "[Check][Parameter]Input parameter[--display_model_info] does not support execute-om nano.");
       return FAILED;
@@ -1358,12 +1358,9 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
     Model load_model = Model("loadmodel", "version2");
     auto ret1 = load_model.LoadFromFile(FLAGS_model);
     if (ret1 != GRAPH_SUCCESS) {
-      REPORT_PREDEFINED_ERR_MSG("E10041", std::vector<const char_t *>({"parameter"}),
-                                std::vector<const char_t *>({FLAGS_model.c_str()}));
-      DOMI_LOGE(
-          "Load model from %s failed, please check model file or "
-          "input parameter[--framework] is correct",
-          FLAGS_model.c_str());
+      REPORT_INPUT_ERROR("E10041", std::vector<std::string>({"parameter"}), std::vector<std::string>({FLAGS_model}));
+      DOMI_LOGE("Load model from %s failed, please check model file or "
+                "input parameter[--framework] is correct", FLAGS_model.c_str());
       return FAILED;
     }
 
@@ -1376,7 +1373,7 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
     ret = CreateInputsForInference(graph, inputs);
     if (ret != SUCCESS) {
       GELOGE(FAILED, "[Create][InputsForInference] failed.");
-      REPORT_INNER_ERR_MSG("E19999", "CreateInputsForInference failed for input --graph and --inputs.");
+      REPORT_CALL_ERROR("E19999", "CreateInputsForInference failed for input --graph and --inputs.");
       return FAILED;
     }
   } else {
@@ -1823,7 +1820,7 @@ Status ConvertPbtxtToJson() {
   ret = ConvertPbtxtToJson(FLAGS_om.c_str(), FLAGS_json.c_str());
   if (ret != SUCCESS) {
     GELOGE(FAILED, "[Convert][PbtxtToJson] fail.");
-    REPORT_INNER_ERR_MSG("E19999", "ConvertPbtxtToJson failed, FLAGS_om:%s, FLAGS_json:%s.",
+    REPORT_CALL_ERROR("E19999", "ConvertPbtxtToJson failed, FLAGS_om:%s, FLAGS_json:%s.",
                       FLAGS_om.c_str(), FLAGS_json.c_str());
     return FAILED;
   }

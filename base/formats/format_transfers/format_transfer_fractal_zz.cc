@@ -18,7 +18,6 @@
 #include "framework/common/debug/log.h"
 #include "framework/common/types.h"
 #include "graph/utils/type_utils.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace formats {
@@ -86,7 +85,7 @@ Status TransShapeToFracZz(const ShapeVector &src_shape, const int64_t c0,
     if (!IsShapeValid(dst_shape)) {
       GELOGE(ACL_ERROR_GE_SHAPE_INVALID, "[Check][DSTShape]Failed, dst shape %s",
              ShapeToString(dst_shape).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Failed to check dst shape %s",
+      REPORT_CALL_ERROR("E19999", "Failed to check dst shape %s",
                         ShapeToString(dst_shape).c_str());
       return ACL_ERROR_GE_SHAPE_INVALID;
     }
@@ -107,7 +106,7 @@ Status TransShapeToFracZz(const ShapeVector &src_shape, const int64_t c0,
     if (!IsShapeValid(dst_shape)) {
       GELOGE(ACL_ERROR_GE_SHAPE_INVALID, "[Check][DSTShape]Failed, dst shape %s",
              ShapeToString(dst_shape).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Failed to check dst shape %s",
+      REPORT_CALL_ERROR("E19999", "Failed to check dst shape %s",
                         ShapeToString(dst_shape).c_str());
       return ACL_ERROR_GE_SHAPE_INVALID;
     }
@@ -126,7 +125,7 @@ Status CheckShapeRelation(const TransArgs &args, ShapeVector &hw_shape) {
            ShapeToString(args.dst_shape).c_str(),
            ShapeToString(args.src_shape).c_str(),
            TypeUtils::DataTypeToSerialString(args.src_data_type).c_str(), c0);
-    REPORT_INNER_ERR_MSG("E19999", "Failed to trans shape from %s to %s, shape %s to %s, data type %s, c0 is ["
+    REPORT_CALL_ERROR("E19999", "Failed to trans shape from %s to %s, shape %s to %s, data type %s, c0 is ["
                                 "%" PRId64 "] ",
                       TypeUtils::FormatToSerialString(args.dst_format).c_str(),
                       TypeUtils::FormatToSerialString(args.src_format).c_str(),
@@ -156,7 +155,7 @@ Status TransFormatFromNdToFracZz(const TransArgs &args, TransResult &result, con
            "for dst buf %" PRId64 " when trans format from %s to %s",
            dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
            TypeUtils::FormatToSerialString(args.dst_format).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to allcoate memory for dst buf %" PRId64 " "
+    REPORT_CALL_ERROR("E19999", "Failed to allcoate memory for dst buf %" PRId64 " "
                       "when trans format from %s to %s",
                       dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
                       TypeUtils::FormatToSerialString(args.dst_format).c_str());
@@ -203,7 +202,7 @@ Status TransFormatFromNdToFracZz(const TransArgs &args, TransResult &result, con
             GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Operate][DSTMemory]Failed at offset %" PRId64 ", "
                    "error-code %d",
                    dst_offset, ret);
-            REPORT_INNER_ERR_MSG("E19999", "Failed to operate dst memory at offset %" PRId64 ", error-code %d",
+            REPORT_CALL_ERROR("E19999", "Failed to operate dst memory at offset %" PRId64 ", error-code %d",
                               dst_offset, ret);
             return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
           }
@@ -227,7 +226,7 @@ Status TransFormatFromNdToFracZz(const TransArgs &args, TransResult &result, con
             GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Operate][DSTMemory]Failed at offset %" PRId64 ", "
                    "error-code %d",
                    dst_offset, ret);
-            REPORT_INNER_ERR_MSG("E19999", "Failed to operate dst memory at offset %" PRId64 ", error-code %d",
+            REPORT_CALL_ERROR("E19999", "Failed to operate dst memory at offset %" PRId64 ", error-code %d",
                               dst_offset, ret);
             return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
           }
@@ -254,7 +253,7 @@ Status TransFormatFromFracZzToNd(const TransArgs &args, TransResult &result, con
            "for dst buf %" PRId64 " when trans format from %s to %s",
            dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
            TypeUtils::FormatToSerialString(args.dst_format).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to allcoate memory for dst buf %" PRId64 " "
+    REPORT_CALL_ERROR("E19999", "Failed to allcoate memory for dst buf %" PRId64 " "
                       "when trans format from %s to %s",
                       dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
                       TypeUtils::FormatToSerialString(args.dst_format).c_str());
@@ -301,7 +300,7 @@ Status TransFormatFromFracZzToNd(const TransArgs &args, TransResult &result, con
           if (ret != EOK) {
             GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Operate][DSTMemory]Failed at offset "
 	           "%" PRId64 ", error-code %d", dst_offset, ret);
-            REPORT_INNER_ERR_MSG("E19999", "Failed to operate dst memory at offset %" PRId64 ", error-code %d",
+            REPORT_CALL_ERROR("E19999", "Failed to operate dst memory at offset %" PRId64 ", error-code %d",
                               dst_offset, ret);
             return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
           }
@@ -325,7 +324,7 @@ Status TransFormatFromFracZzToNd(const TransArgs &args, TransResult &result, con
             GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Operate][DSTMemory]Failed at offset %" PRId64 ", "
                    "error-code %d",
                    dst_offset, ret);
-            REPORT_INNER_ERR_MSG("E19999", "Failed to operate dst memory at offset %" PRId64 ", error-code %d",
+            REPORT_CALL_ERROR("E19999", "Failed to operate dst memory at offset %" PRId64 ", error-code %d",
                               dst_offset, ret);
             return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
           }
@@ -349,7 +348,7 @@ Status FormatTransferFractalZz::TransFormat(const TransArgs &args, TransResult &
            ShapeToString(args.src_shape).c_str(),
            ShapeToString(args.dst_shape).c_str(),
            TypeUtils::DataTypeToSerialString(args.src_data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Check datatype failed, not support trans format "
+    REPORT_INNER_ERROR("E19999", "Check datatype failed, not support trans format "
                        "from %s to %s, src shape %s, dst shape %s, data type %s",
                        TypeUtils::FormatToSerialString(args.src_format).c_str(),
                        TypeUtils::FormatToSerialString(args.dst_format).c_str(),
@@ -367,7 +366,7 @@ Status FormatTransferFractalZz::TransFormat(const TransArgs &args, TransResult &
            ShapeToString(args.src_shape).c_str(),
            ShapeToString(args.dst_shape).c_str(),
            TypeUtils::DataTypeToSerialString(args.src_data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999",  "Check shape failed, not support trans format from %s to %s, "
+    REPORT_CALL_ERROR("E19999",  "Check shape failed, not support trans format from %s to %s, "
                       "src shape %s, dst shape %s, data type %s",
                       TypeUtils::FormatToSerialString(args.src_primary_format).c_str(),
                       TypeUtils::FormatToSerialString(args.dst_primary_format).c_str(),
@@ -404,7 +403,7 @@ Status FormatTransferFractalZz::TransShape(const Format src_format, const std::v
            TypeUtils::FormatToSerialString(dst_format).c_str(),
            ShapeToString(src_shape).c_str(),
            TypeUtils::DataTypeToSerialString(data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Check datatype failed, not support trans format from %s to %s, "
+    REPORT_INNER_ERROR("E19999", "Check datatype failed, not support trans format from %s to %s, "
                        "src shape %s, data type %s",
                        TypeUtils::FormatToSerialString(src_format).c_str(),
                        TypeUtils::FormatToSerialString(dst_format).c_str(),
@@ -422,7 +421,7 @@ Status FormatTransferFractalZz::TransShape(const Format src_format, const std::v
            TypeUtils::FormatToSerialString(dst_primary_format).c_str(),
            ShapeToString(src_shape).c_str(),
            TypeUtils::DataTypeToSerialString(data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Check shape failed, not support trans format from %s to %s, "
+    REPORT_CALL_ERROR("E19999", "Check shape failed, not support trans format from %s to %s, "
                       "src shape %s, data type %s",
                       TypeUtils::FormatToSerialString(src_primary_format).c_str(),
                       TypeUtils::FormatToSerialString(dst_primary_format).c_str(),
@@ -445,7 +444,7 @@ Status FormatTransferFractalZzND::TransFormat(const TransArgs &args, TransResult
            ShapeToString(args.src_shape).c_str(),
            ShapeToString(args.dst_shape).c_str(),
            TypeUtils::DataTypeToSerialString(args.src_data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Check datatype Failed, not support trans format from %s to %s, "
+    REPORT_INNER_ERROR("E19999", "Check datatype Failed, not support trans format from %s to %s, "
                        "src shape %s, dst shape %s, data type %s",
                        TypeUtils::FormatToSerialString(args.src_format).c_str(),
                        TypeUtils::FormatToSerialString(args.dst_format).c_str(),
@@ -463,7 +462,7 @@ Status FormatTransferFractalZzND::TransFormat(const TransArgs &args, TransResult
            ShapeToString(args.src_shape).c_str(),
            ShapeToString(args.dst_shape).c_str(),
            TypeUtils::DataTypeToSerialString(args.src_data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Check shape failed, not support trans format from %s to %s, "
+    REPORT_CALL_ERROR("E19999", "Check shape failed, not support trans format from %s to %s, "
                       "src shape %s, dst shape %s, data type %s",
                       TypeUtils::FormatToSerialString(args.src_format).c_str(),
                       TypeUtils::FormatToSerialString(args.dst_format).c_str(),

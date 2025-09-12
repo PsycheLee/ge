@@ -63,7 +63,7 @@ Status TensorFlowConstantParser::ParseValue(const domi::tensorflow::NodeDef *nod
 
   GeTensorPtr weight = ge::parser::MakeShared<ge::GeTensor>();
   if (weight == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New GeTensor failed when parse node:%s", node->name().c_str());
+    REPORT_CALL_ERROR("E19999", "New GeTensor failed when parse node:%s", node->name().c_str());
     GELOGE(FAILED, "Create GeTensor fail when parse node:%s", node->name().c_str());
     return FAILED;
   }

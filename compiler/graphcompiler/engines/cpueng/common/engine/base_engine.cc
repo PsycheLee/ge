@@ -9,7 +9,7 @@
 
 #include "base_engine.h"
 
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "config/config_file.h"
 #include "error_code/error_code.h"
 #include "util/log.h"
@@ -35,9 +35,7 @@ Status BaseEngine::LoadConfigFile(const void *instance) const {
     err_map["filename"] = real_config_file_path;
     err_map["reason"] = real_config_file_path;
     string report_err_code_str = GetViewErrorCodeStr(LOAD_INIT_CONFIG_FILE_FAILED);
-    REPORT_PREDEFINED_ERR_MSG(report_err_code_str.c_str(),
-                              std::vector<const char *>({"filename", "reason"}),
-                              std::vector<const char *>({real_config_file_path.c_str(), ret.msg.c_str()}));
+    ErrorManager::GetInstance().ReportErrMessage(report_err_code_str, err_map);
     AICPUE_LOGE("Configuration file load failed, %s.", ret.msg.c_str());
     return LOAD_INIT_CONFIGURE_FILE_FAILED;
   }

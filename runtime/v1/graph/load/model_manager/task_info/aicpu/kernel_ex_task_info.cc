@@ -183,7 +183,7 @@ Status KernelExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   STR_FWK_OP_KERNEL fwk_op_kernel = {};
   const size_t args_size = kernel_ex_def.args().size();
   if (args_size > sizeof(STR_FWK_OP_KERNEL)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param kernel_ex_def.args().size():%zu > sizeof(STR_FWK_OP_KERNEL):%zu, check invalid",
+    REPORT_INNER_ERROR("E19999", "Param kernel_ex_def.args().size():%zu > sizeof(STR_FWK_OP_KERNEL):%zu, check invalid",
                        args_size, sizeof(STR_FWK_OP_KERNEL));
     GELOGE(FAILED, "[Check][Param] kernel_ex_def.args().size():%zu > sizeof(STR_FWK_OP_KERNEL):%zu",
            args_size, sizeof(STR_FWK_OP_KERNEL));
@@ -191,7 +191,7 @@ Status KernelExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   }
   const errno_t sec_ret = memcpy_s(&fwk_op_kernel, sizeof(STR_FWK_OP_KERNEL), kernel_ex_def.args().data(), args_size);
   if (sec_ret != EOK) {
-    REPORT_INNER_ERR_MSG("E19999", "Call memcpy_s fail, size:%zu, ret:%d", sizeof(STR_FWK_OP_KERNEL), sec_ret);
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%zu, ret:%d", sizeof(STR_FWK_OP_KERNEL), sec_ret);
     GELOGE(FAILED, "[Call][Memcpy] failed, size:%zu, ret: %d", sizeof(STR_FWK_OP_KERNEL), sec_ret);
     return FAILED;
   }
@@ -282,7 +282,7 @@ Status KernelExTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, Davinc
   const uint32_t op_index = kernel_ex_def.op_index();
   const OpDescPtr op_desc = davinci_model->GetOpByIndex(op_index);
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Can't get op_desc from davinci_model by index:%u", op_index);
+    REPORT_INNER_ERROR("E19999", "Can't get op_desc from davinci_model by index:%u", op_index);
     GELOGE(INTERNAL_ERROR, "[Get][Op] By Index, index:%u is out of range!", op_index);
     return INTERNAL_ERROR;
   }
@@ -435,7 +435,7 @@ Status KernelExTaskInfo::CheckDeviceSupportBlockingAicpuOpProcess(bool &is_suppo
   GE_CHK_RT_RET(rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &value));
 
   if ((value != RT_AICPU_BLOCKING_OP_NOT_SUPPORT) && (value != RT_AICPU_BLOCKING_OP_SUPPORT)) {
-    REPORT_INNER_ERR_MSG("E19999", "Value should be %d or %d but %d",
+    REPORT_INNER_ERROR("E19999", "Value should be %d or %d but %d",
                        RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);
     GELOGE(FAILED, "[Check][Value] Value should be %d or %d but %d",
            RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);
@@ -459,14 +459,14 @@ Status KernelExTaskInfo::UpdateEventIdForAicpuBlockingOp(const OpDescPtr &op_des
     }
     uint32_t event_id = 0U;
     if (davinci_model_->GetEventIdForBlockingAicpuOp(op_desc, stream_, event_id) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Get event id failed for op:%s(%s).", op_desc->GetName().c_str(),
+      REPORT_CALL_ERROR("E19999", "Get event id failed for op:%s(%s).", op_desc->GetName().c_str(),
                         op_desc->GetType().c_str());
       GELOGE(FAILED, "[Get][EventId] Get event id failed for op:%s(%s)", op_desc->GetName().c_str(),
              op_desc->GetType().c_str());
       return FAILED;
     }
     if (ext_handle.UpdateEventId(event_id) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Update event id failed for op:%s(%s).", op_desc->GetName().c_str(),
+      REPORT_CALL_ERROR("E19999", "Update event id failed for op:%s(%s).", op_desc->GetName().c_str(),
                         op_desc->GetType().c_str());
       GELOGE(FAILED, "[Update][EventId] Update event id failed for op:%s(%s)", op_desc->GetName().c_str(),
              op_desc->GetType().c_str());

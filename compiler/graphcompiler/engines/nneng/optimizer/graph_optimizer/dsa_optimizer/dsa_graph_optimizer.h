@@ -26,7 +26,7 @@
 #include "graph_optimizer/spacesize_calculator/spacesize_calculator.h"
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"
 #include "common/fe_error_code.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 
 namespace fe {
 using OpImplyTypeJudgePtr = std::shared_ptr<OpImplTypeJudge>;

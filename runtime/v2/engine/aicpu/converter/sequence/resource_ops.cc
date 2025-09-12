@@ -27,13 +27,13 @@ ge::graphStatus CreateSession(KernelContext* context) {
   auto session_id = context->GetInputPointer<uint64_t>(0UL);
   if (session_id == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get input session_id failed.");
-    REPORT_INNER_ERR_MSG("E39999", "Get input session_id failed.");
+    REPORT_INNER_ERROR("E39999", "Get input session_id failed.");
     return ge::PARAM_INVALID;
   }
   auto output = context->GetOutputPointer<uint64_t>(0UL);
   if (output == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get output failed.");
-    REPORT_INNER_ERR_MSG("E39999", "Get output failed.");
+    REPORT_INNER_ERROR("E39999", "Get output failed.");
     return ge::PARAM_INVALID;
   }
 
@@ -48,7 +48,7 @@ uint32_t DestroySession(KernelContext* context) {
   auto session_id = context->GetInputPointer<uint64_t>(0UL);
   if (session_id == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get input session_id failed.");
-    REPORT_INNER_ERR_MSG("E39999", "Get input session_id failed.");
+    REPORT_INNER_ERROR("E39999", "Get input session_id failed.");
     return ge::PARAM_INVALID;
   }
   GELOGD("DestroySession session_id:%llu", *session_id);
@@ -61,13 +61,13 @@ uint32_t ClearContainer(KernelContext* context) {
   auto session_id = context->GetInputPointer<uint64_t>(0UL);
   if (session_id == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get input session_id failed.");
-    REPORT_INNER_ERR_MSG("E39999", "Get input session_id failed.");
+    REPORT_INNER_ERROR("E39999", "Get input session_id failed.");
     return ge::PARAM_INVALID;
   }
   auto container_id = context->GetInputPointer<uint64_t>(1UL);
   if (container_id == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get input container_id failed.");
-    REPORT_INNER_ERR_MSG("E39999", "Get input container_id failed.");
+    REPORT_INNER_ERROR("E39999", "Get input container_id failed.");
     return ge::PARAM_INVALID;
   }
 

@@ -74,7 +74,7 @@ Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options)
     } else {
       GELOGE(PARAM_INVALID, "[CheckReuse][MemoryOption]option %s=%s is invalid",
              OPTION_EXEC_DISABLE_REUSED_MEMORY, iter->second.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "CheckReuseMemoryOption failed because option %s=%s is invalid.",
+      REPORT_INNER_ERROR("E19999", "CheckReuseMemoryOption failed because option %s=%s is invalid.",
                          OPTION_EXEC_DISABLE_REUSED_MEMORY, iter->second.c_str());
       return FAILED;
     }
@@ -85,7 +85,7 @@ Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options)
 Status CheckAutoTuneMode(const std::map<std::string, std::string> &options) {
   auto option_key = options.find("ge.autoTuneMode");
   if (option_key != options.end() && !option_key->second.empty()) {
-    REPORT_INNER_ERR_MSG(
+    REPORT_INNER_ERROR(
         "E19999",
         "Check parameter's options[%s] unsupport, The Auto Tune function has been discarded. Please use the "
         "AOE tool for tuning.",
@@ -103,9 +103,8 @@ Status CheckAutoTuneMode(const std::map<std::string, std::string> &options) {
 Status CheckOpPrecisionMode(const std::map<std::string, std::string> &options) {
   auto iter = options.find(ge::OP_PRECISION_MODE);
   if (iter != options.end() && !iter->second.empty() && !ge::CheckInputPathValid(iter->second)) {
-    REPORT_PREDEFINED_ERR_MSG(
-        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-        std::vector<const char *>({ge::OP_PRECISION_MODE.c_str(), iter->second.c_str(), "path is not found"}));
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({ge::OP_PRECISION_MODE, iter->second, "path is not found"}));
     GELOGE(PARAM_INVALID, "[Check][OP_PRECISION_MODE] %s not found", iter->second.c_str());
     return FAILED;
   }
@@ -143,7 +142,7 @@ Status InnerSession::InitializeVarManager() {
       VarManager::Instance(session_id_)->Init(version, session_id_, GetContext().DeviceId(), DEFAULT_JOB_ID);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][VarManager] failed.");
-    REPORT_INNER_ERR_MSG("E19999", "VarManager init failed, InnerSession:%lu.", session_id_);
+    REPORT_CALL_ERROR("E19999", "VarManager init failed, InnerSession:%lu.", session_id_);
     GE_CHK_STATUS(RemoveDumpProperties(), "[Remove][DumpProperties] failed.");
   }
   return ret;
@@ -161,7 +160,7 @@ Status InnerSession::Initialize() {
     char version[kSocVersionLen] = {0};
     rtError_t rt_ret = rtGetSocVersion(version, kSocVersionLen);
     GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-        REPORT_INNER_ERR_MSG("E19999", "rtGetSocVersion failed.");
+        REPORT_CALL_ERROR("E19999", "rtGetSocVersion failed.");
         GELOGE(rt_ret, "[Get][SocVersion]rtGetSocVersion failed");
         return FAILED;)
     GELOGI("Succeeded in getting SOC_VERSION[%s] from runtime in InnerSession::Initialize.", version);
@@ -182,7 +181,7 @@ Status InnerSession::Initialize() {
   Status ret = CheckReuseMemoryOption(all_options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[CheckReuse][MemoryOption] failed, [InnerSession:%lu].", session_id_);
-    REPORT_INNER_ERR_MSG("E19999", "CheckReuseMemoryOption failed, InnerSession=%lu.", session_id_);
+    REPORT_CALL_ERROR("E19999", "CheckReuseMemoryOption failed, InnerSession=%lu.", session_id_);
     return ret;
   }
 
@@ -213,7 +212,7 @@ Status InnerSession::Initialize() {
   ret = InnerInitialize();
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GraphManager] failed, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERR_MSG("E19999", "GraphManager initialize failed, InnerSession:%lu.", session_id_);
+    REPORT_CALL_ERROR("E19999", "GraphManager initialize failed, InnerSession:%lu.", session_id_);
     GE_CHK_STATUS(RemoveDumpProperties(), "[Remove][DumpProperties] failed.");
     return ret;
   }
@@ -234,7 +233,7 @@ Status InnerSession::Finalize() {
   if (ret != SUCCESS) {
     // Subsequent code execution is required, so no return is required
     GELOGE(ret, "[Finalize][GraphManager] failed, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERR_MSG("E19999", "GraphManager Finalize failed, InnerSession:%lu.", session_id_);
+    REPORT_CALL_ERROR("E19999", "GraphManager Finalize failed, InnerSession:%lu.", session_id_);
   }
 
   is_initialized_ = false;
@@ -266,7 +265,7 @@ Status InnerSession::InnerInitialize() {
   Status ret = model_executor_.Initialize(options_, session_id_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GraphExecutor] failed, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERR_MSG("E19999", "GraphExecutor initialize failed, InnerSession:%lu.", session_id_);
+    REPORT_CALL_ERROR("E19999", "GraphExecutor initialize failed, InnerSession:%lu.", session_id_);
     GE_CHK_STATUS(RemoveDumpProperties(), "[Remove][DumpProperties] failed.");
     return ret;
   }
@@ -274,7 +273,7 @@ Status InnerSession::InnerInitialize() {
   ret = graph_manager_.Initialize(options_, &model_executor_);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GraphManager] failed, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERR_MSG("E19999", "GraphManager initialize failed, InnerSession:%lu.", session_id_);
+    REPORT_CALL_ERROR("E19999", "GraphManager initialize failed, InnerSession:%lu.", session_id_);
     GE_CHK_STATUS(RemoveDumpProperties(), "[Remove][DumpProperties] failed.");
     return ret;
   }
@@ -288,14 +287,14 @@ Status InnerSession::InnerFinalize() {
   if (ret != SUCCESS) {
     // Subsequent code execution is required, so no return is required
     GELOGE(ret, "[Finalize][GraphManager] failed, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERR_MSG("E19999", "GraphManager Finalize failed, InnerSession:%lu.", session_id_);
+    REPORT_CALL_ERROR("E19999", "GraphManager Finalize failed, InnerSession:%lu.", session_id_);
   }
 
   ret = model_executor_.Finalize();
   if (ret != SUCCESS) {
     // Subsequent code execution is required, so no return is required
     GELOGE(ret, "[Finalize][GraphExecutor] failed, InnerSession:%lu.", session_id_);
-    REPORT_INNER_ERR_MSG("E19999", "GraphExecutor Finalize failed, InnerSession:%lu.", session_id_);
+    REPORT_CALL_ERROR("E19999", "GraphExecutor Finalize failed, InnerSession:%lu.", session_id_);
   }
 
   return SUCCESS;
@@ -317,7 +316,7 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
 
   auto iter = options.find("ge.autoTuneMode");
   if ((iter != options.end()) && (!iter->second.empty())) {
-    REPORT_INNER_ERR_MSG(
+    REPORT_INNER_ERROR(
         "E19999",
         "Check parameter's options[%s] unsupport, The Auto Tune function has been discarded. Please use the "
         "AOE tool for tuning.",
@@ -344,7 +343,7 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
   Status ret = graph_manager_.AddGraph(graph_id, graph, options, domi::GetContext());
   if (ret != SUCCESS) {
     GELOGE(ret, "[Add][Graph] failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "GraphManager AddGraph failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
+    REPORT_CALL_ERROR("E19999", "GraphManager AddGraph failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
     return ret;
   }
   const uint32_t device_id = GetContext().DeviceId();
@@ -363,19 +362,19 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
   GE_ASSERT_NOTNULL(graph_node, "graph_node is nullptr, graph_id:%u.", graph_id);
 
   if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
     GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
     return GE_GRAPH_ALREADY_RUNNING;
   }
 
   if (!graph_node->GetCompiledFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph must be compiled before loaded, graph_id = %u", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph must be compiled before loaded, graph_id = %u", graph_id);
     GELOGE(GE_GRAPH_NOT_BUILT, "[Check][CompileFlag] Graph must be compiled before loaded, graph_id = %u", graph_id);
     return GE_GRAPH_NOT_BUILT;
   }
 
   if (graph_node->GetLoadFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph has been loaded, graph_id = %u", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph has been loaded, graph_id = %u", graph_id);
     GELOGE(GE_GRAPH_REPEAT_OPERATION, "[Check][LoadFlag] Graph has been loaded, graph_id = %u", graph_id);
     return GE_GRAPH_REPEAT_OPERATION;
   }
@@ -454,7 +453,7 @@ Status InnerSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
   Status ret = graph_manager_.AddGraphWithCopy(graph_id, graph, options, domi::GetContext());
   if (ret != SUCCESS) {
     GELOGE(ret, "[Add][Graph] failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphManager AddGraphWithCopy failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
     return ret;
   }
@@ -478,7 +477,7 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
     domi::GetContext().user_out_nodes.clear();
     if (ret != SUCCESS) {
       GELOGE(ret, "[Run][Graph]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-      REPORT_INNER_ERR_MSG("E19999",
+      REPORT_CALL_ERROR("E19999",
                         "GraphManager RunGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
       return ret;
     }
@@ -491,7 +490,7 @@ Status InnerSession::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inpu
     return SUCCESS;
   } else {
     GELOGE(GE_SESS_ALREADY_RUNNING, "[Run][Graph]failed, InnerSession:%lu, graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_INNER_ERROR("E19999",
                        "RunGraph failed because mutex try_lock false, InnerSession:%lu, graph_id=%u.",
                        session_id_, graph_id);
     return GE_SESS_ALREADY_RUNNING;
@@ -507,7 +506,7 @@ Status InnerSession::RunGraph(uint32_t graph_id, const ContinuousTensorList &inp
     auto ret = graph_manager_.GetGraphModelId(graph_id, model_id);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Get][model] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-      REPORT_INNER_ERR_MSG("E19999", "Get model failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+      REPORT_CALL_ERROR("E19999", "Get model failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
       return FAILED;
     }
     auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
@@ -527,7 +526,7 @@ Status InnerSession::RunGraph(uint32_t graph_id, const ContinuousTensorList &inp
     domi::GetContext().user_out_nodes.clear();
     if (ret != SUCCESS) {
       GELOGE(ret, "[Run][Graph]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-      REPORT_INNER_ERR_MSG("E19999",
+      REPORT_CALL_ERROR("E19999",
                         "GraphManager RunGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
       return ret;
     }
@@ -582,7 +581,7 @@ Status InnerSession::ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStre
   if (res != SUCCESS) {
     GELOGE(res, "[Execute][GraphWithStreamAsync]failed,"
             "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
-    REPORT_INNER_ERR_MSG("E19999", "GraphManager ExecuteGrapWithStreamhAsync failed,"
+    REPORT_CALL_ERROR("E19999", "GraphManager ExecuteGrapWithStreamhAsync failed,"
                       "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
     return res;
   }
@@ -620,7 +619,7 @@ Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t strea
   if (res != SUCCESS) {
     GELOGE(res, "[Run][GraphWithStreamAsync]failed,"
             "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
-    REPORT_INNER_ERR_MSG("E19999", "GraphManager RunGrapWithStreamhAsync failed,"
+    REPORT_CALL_ERROR("E19999", "GraphManager RunGrapWithStreamhAsync failed,"
                       "session id = %lu, graph id = %u, stream = %p.", session_id_, graph_id, stream);
     return res;
   }
@@ -647,14 +646,14 @@ Status InnerSession::RunGraphDistribute(uint32_t graph_id,
     domi::GetContext().user_out_nodes.clear();
     if (ret != SUCCESS) {
       GELOGE(ret, "[Run][Graph]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-      REPORT_INNER_ERR_MSG("E19999", "GraphManager RunGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+      REPORT_CALL_ERROR("E19999", "GraphManager RunGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
       return ret;
     }
     GELOGI("[InnerSession:%lu] run graph success, graph_id=%u.", session_id_, graph_id);
     return SUCCESS;
   } else {
     GELOGE(GE_SESS_ALREADY_RUNNING, "[Run][Graph]failed, InnerSession:%lu, graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_INNER_ERROR("E19999",
                        "RunGraphDistribute failed because mutex try_lock false, InnerSession:%lu, graph_id=%u.",
                        session_id_, graph_id);
     return GE_SESS_ALREADY_RUNNING;
@@ -670,7 +669,7 @@ Status InnerSession::RemoveGraph(uint32_t graph_id) {
   const Status ret = graph_manager_.RemoveGraph(graph_id);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Remove][Graph] failed, InnerSession:%lu, graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphManager RemoveGraph failed, InnerSession:%lu, graph_id=%u.", session_id_, graph_id);
     return ret;
   }
@@ -687,7 +686,7 @@ Status InnerSession::RegisterCallBackFunc(
   const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Register][CallBackFunc] failed, InnerSession:%lu register %s.", session_id_, key.c_str());
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphManager RegisterCallBackFunc failed, InnerSession:%lu register %s.",
                       session_id_, key.c_str());
     return ret;
@@ -705,7 +704,7 @@ Status InnerSession::RegisterCallBackFunc(
   const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Register][CallBackFunc] failed, InnerSession:%lu register %s.", session_id_, key.c_str());
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphManager RegisterCallBackFunc failed, InnerSession:%lu register %s.",
                       session_id_, key.c_str());
     return ret;
@@ -733,7 +732,7 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<InputTensor
   Status ret = graph_manager_.BuildGraph(graph_id, ge_inputs, flow_model, session_id_, true);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphManager BuildGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     return ret;
   }
@@ -752,7 +751,7 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
   Status ret = graph_manager_.BuildGraph(graph_id, ge_inputs, flow_model, session_id_, true);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphManager BuildGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     return ret;
   }
@@ -767,7 +766,7 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tens
   Status ret = graph_manager_.RunGraphAsync(graph_id, inputs, session_id_, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphAsync]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphManager RunGraphAsync failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     return ret;
   }
@@ -792,7 +791,7 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const ContinuousTensorList &i
     }
     if (ret != SUCCESS) {
       GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-      REPORT_INNER_ERR_MSG("E19999",
+      REPORT_CALL_ERROR("E19999",
                         "GraphManager BuildGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
       return ret;
     }
@@ -810,7 +809,7 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList
     auto ret = graph_manager_.GetGraphModelId(graph_id, model_id);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Get][model] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-      REPORT_INNER_ERR_MSG("E19999", "Get model failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+      REPORT_CALL_ERROR("E19999", "Get model failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
       return FAILED;
     }
     auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
@@ -825,7 +824,7 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList
     Status ret = graph_manager_.RunGraphAsync(graph_id, input_list, session_id_, callback);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Run][GraphAsync]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-      REPORT_INNER_ERR_MSG("E19999",
+      REPORT_CALL_ERROR("E19999",
                         "GraphManager RunGraphAsync failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
       return ret;
     }
@@ -911,7 +910,7 @@ Status InnerSession::RemoveDumpProperties() {
   if (is_dump_server_inited_ && DumpManager::GetInstance().GetDumpPropertiesMap().empty()) {
     GE_IF_BOOL_EXEC(AdxDataDumpServerUnInit() != kDumpStatus,
                     GELOGE(PARAM_INVALID, "[UnInit][AdxDataDumpServer] failed, session_id:%lu.", session_id_);
-                    REPORT_INNER_ERR_MSG("E19999", "RemoveDumpProperties failed because AdxDataDumpServerUnInit failed,"
+                    REPORT_INNER_ERROR("E19999", "RemoveDumpProperties failed because AdxDataDumpServerUnInit failed,"
                                        "session_id:%lu", session_id_);
                     return PARAM_INVALID)
     GELOGI("UnInit adx data dump server success");
@@ -963,7 +962,7 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
   }
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphManager BuildGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     return ret;
   }
@@ -1023,7 +1022,7 @@ Status InnerSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &
   if (flow_model == nullptr) {
     GELOGE(FAILED, "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
                    "InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
+    REPORT_INNER_ERROR("E19999", "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
                        "InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     return FAILED;
   }
@@ -1047,7 +1046,7 @@ Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
   Status ret = graph_manager_.GetGraphModelId(graph_id, model_id);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Get][model] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Get model failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+    REPORT_CALL_ERROR("E19999", "Get model failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     return FAILED;
   }
 

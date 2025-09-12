@@ -75,7 +75,7 @@ Status ResourceManager::InitDataFlowResource() {
     }
     int64_t data_flow_handle;
     if (!(AttrUtils::GetInt(node_item->GetOpDesc(), ATTR_NAME_DATA_FLOW_HANDLE, data_flow_handle))) {
-      REPORT_INNER_ERR_MSG("E19999", "Failed to get handle for [%s(%s)].",
+      REPORT_CALL_ERROR("E19999", "Failed to get handle for [%s(%s)].",
                         node_item->NodeName().c_str(), node_item->NodeType().c_str());
       GELOGE(INTERNAL_ERROR, "[Get][Attr] Failed for [%s(%s)].",
              node_item->NodeName().c_str(), node_item->NodeType().c_str());
@@ -84,7 +84,7 @@ Status ResourceManager::InitDataFlowResource() {
     if (data_flow_kernels_.count(node_item->NodeType()) == 0UL) {
       const auto kernel = DataFlowKernelFactory::GetInstance().CreateKernel(node_item->NodeType());
       if (kernel == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Create data flow kernel failed for [%s(%s)], handle:%" PRId64 ".",
+        REPORT_CALL_ERROR("E19999", "Create data flow kernel failed for [%s(%s)], handle:%" PRId64 ".",
                           node_item->NodeName().c_str(), node_item->NodeType().c_str(), data_flow_handle);
         GELOGE(INTERNAL_ERROR, "[Create][Kernel] failed for [%s(%s)], handle:%ld.",
                node_item->NodeName().c_str(), node_item->NodeType().c_str(), data_flow_handle);
@@ -95,7 +95,7 @@ Status ResourceManager::InitDataFlowResource() {
     if (data_flow_resources_.count(data_flow_handle) == 0UL) {
       const auto res = MakeShared<DataFlowResource>();
       if (res == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Create res failed for [%s(%s)], handle:%" PRId64 ".",
+        REPORT_CALL_ERROR("E19999", "Create res failed for [%s(%s)], handle:%" PRId64 ".",
                           node_item->NodeName().c_str(), node_item->NodeType().c_str(), data_flow_handle);
         GELOGE(INTERNAL_ERROR, "[Create][Res] failed for [%s(%s)], handle:%ld.",
                node_item->NodeName().c_str(), node_item->NodeType().c_str(), data_flow_handle);

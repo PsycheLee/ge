@@ -433,7 +433,7 @@ void DavinciModel::Shrink() {
 
 Status DavinciModel::InitWeightMem(const uintptr_t mem_ptr, const uintptr_t weight_ptr, const size_t weight_size) {
   if (is_weight_mem_has_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "Call InitWeightMem more than once, model_id:%u, check invalid", model_id_);
+    REPORT_INNER_ERROR("E19999", "Call InitWeightMem more than once, model_id:%u, check invalid", model_id_);
     GELOGE(FAILED, "[Check][Param] call InitWeightMem more than once, model id:%u.", model_id_);
     return FAILED;
   }
@@ -444,9 +444,9 @@ Status DavinciModel::InitWeightMem(const uintptr_t mem_ptr, const uintptr_t weig
     const std::string reason = "The model[" + std::to_string(model_id_) + "](" + name_ +
                                ") need weight size: " + std::to_string(weights_size) +
                                ", but the user input is: " + std::to_string(weight_size);
-    const std::vector<const char_t *> key{"reason"};
-    const std::vector<const char_t *> val{reason.c_str()};
-    REPORT_PREDEFINED_ERR_MSG("E19025", key, val);
+    const std::vector<std::string> key{"reason"};
+    const std::vector<std::string> val{reason};
+    REPORT_INPUT_ERROR("E19025", key, val);
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] Invalid mem param. %s", reason.c_str());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
@@ -461,7 +461,7 @@ Status DavinciModel::InitWeightMem(const uintptr_t mem_ptr, const uintptr_t weig
       weights_mem_base_ = static_cast<uintptr_t>(
           PtrToValue(ModelManager::MallocWeightsMem(GetWeightsMemId(), device_id_, weights_size)));
       if (weights_mem_base_ == 0U) {
-        REPORT_INNER_ERR_MSG("E19999", "MallocWeightsMem fail, weights_size:%zu, model_id:%u, check invalid",
+        REPORT_CALL_ERROR("E19999", "MallocWeightsMem fail, weights_size:%zu, model_id:%u, check invalid",
                           weights_size, model_id_);
         GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Alloc][Memory] for weight failed. size:%zu, model_id:%u",
                weights_size, model_id_);
@@ -507,7 +507,7 @@ Status DavinciModel::InitFixedFeatureMap(const uintptr_t fixed_mem_ptr, const si
 
 Status DavinciModel::InitFeatureMapAndP2PMem(const uintptr_t mem_ptr, const size_t mem_size, void *outer_fm_mem) {
   if (is_feature_map_mem_has_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "InitFeatureMapMem is called more than once, model_id:%u, check invalid", model_id_);
+    REPORT_INNER_ERROR("E19999", "InitFeatureMapMem is called more than once, model_id:%u, check invalid", model_id_);
     GELOGE(PARAM_INVALID, "[Check][Param] InitFeatureMapMem is called more than once, model_id:%u", model_id_);
     return PARAM_INVALID;
   }
@@ -530,7 +530,7 @@ Status DavinciModel::InitFeatureMapAndP2PMem(const uintptr_t mem_ptr, const size
   }
 
   if ((mem_ptr != 0U) && (mem_size + fixed_mem_size_ < required_minimum_size)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param mem_ptr is nullptr or mem_size:%zu + fixed_size:%zu < ge_model.mem_size:%zu, "
+    REPORT_INNER_ERROR("E19999", "Param mem_ptr is nullptr or mem_size:%zu + fixed_size:%zu < ge_model.mem_size:%zu, "
                        "model_id:%u, check invalid", mem_size, fixed_mem_size_, required_minimum_size, model_id_);
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Check][Param] Invalid mem param: mem_size=%zu, fixed_mem_size=%zu, required_minimum_size=%zu, "
@@ -552,7 +552,7 @@ Status DavinciModel::InitFeatureMapAndP2PMem(const uintptr_t mem_ptr, const size
       is_inner_mem_base_ = true;
 
       if (mem_base_ == 0U) {
-        REPORT_INNER_ERR_MSG("E19999",
+        REPORT_CALL_ERROR("E19999",
                           "MallocFeatureMapMem fail, data_size:%zu, fixed data size%zu, model_id:%u, check invalid",
                           data_size, fixed_mem_size_, model_id_);
         GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION,
@@ -1462,7 +1462,7 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
       const uintptr_t real_dev_addr =
           static_cast<uintptr_t>(PtrToValue(MallocFileConstantMem(static_cast<size_t>(alloc_size))));
       if (real_dev_addr == 0U) {
-        REPORT_INNER_ERR_MSG("E19999", "MallocFileConstantMem fail, weights_size:%" PRId64 ", model_id:%u, check invalid",
+        REPORT_CALL_ERROR("E19999", "MallocFileConstantMem fail, weights_size:%" PRId64 ", model_id:%u, check invalid",
                           alloc_size, model_id_);
         GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Alloc][Memory] for weight failed. size:%" PRId64 ", model_id:%u",
                alloc_size, model_id_);
@@ -1727,7 +1727,7 @@ Status DavinciModel::InitInputZeroCopy(const OpDescPtr &op_desc,
       virtual_addr_list_no_offset.empty() ||
       (output_size_list.size() != virtual_addr_list.size()) ||
       (output_offset_list.size() != virtual_addr_list.size())) {
-    REPORT_INNER_ERR_MSG(
+    REPORT_INNER_ERROR(
         "E19999", "Check data fail in op:%s(%s), output_desc size:%zu output addr size:%zu output offset size:%zu "
         "not equal or has empty, model_id:%u",
         op_desc->GetName().c_str(), op_desc->GetType().c_str(),
@@ -2303,7 +2303,7 @@ Status DavinciModel::InitNetOutput(const ComputeGraphPtr &graph, const NodePtr &
   const std::vector<uint64_t> virtual_addr_list = ModelUtils::GetInputAddrsValue(runtime_param_, op_desc);
   const std::vector<int64_t> input_offset_list = op_desc->GetInputOffset();
   GE_IF_BOOL_EXEC(input_offset_list.size() != virtual_addr_list.size(),
-                  REPORT_INNER_ERR_MSG("E19999", "Check data fail in op:%s(%s), input addr size:%zu "
+                  REPORT_INNER_ERROR("E19999", "Check data fail in op:%s(%s), input addr size:%zu "
                                      "input offset size:%zu not equal, model_id:%u", op_desc->GetName().c_str(),
                                      op_desc->GetType().c_str(), virtual_addr_list.size(), input_offset_list.size(),
                                      model_id_);
@@ -2316,7 +2316,7 @@ Status DavinciModel::InitNetOutput(const ComputeGraphPtr &graph, const NodePtr &
     return SUCCESS;
   }
   if (input_size_list.empty() || (input_size_list.size() != virtual_addr_list.size())) {
-    REPORT_INNER_ERR_MSG("E19999", "Check data fail in op:%s(%s), input_desc size:%zu input addr size:%zu "
+    REPORT_INNER_ERROR("E19999", "Check data fail in op:%s(%s), input_desc size:%zu input addr size:%zu "
                        "not equal or has empty, model_id:%u", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                        input_size_list.size(), virtual_addr_list.size(), model_id_);
     GELOGE(PARAM_INVALID, "[Check][Param] NetOutput[%s] init failed: Input size is %zu, Input addr is %zu",
@@ -2426,7 +2426,7 @@ Status DavinciModel::GetDynamicDimsNodeInfo(const NodePtr &node) {
     const auto input_addr = ModelUtils::GetInputAddrsValue(runtime_param_, node->GetOpDesc());
     const auto input_size = ModelUtils::GetInputSize(node->GetOpDesc());
     if (input_addr.empty() || input_size.empty() || (input_addr.size() != input_size.size())) {
-      REPORT_INNER_ERR_MSG("E19999", "input addr size:%zu or input size:%zu in op:%s(%s) has empty, model_id:%u "
+      REPORT_INNER_ERROR("E19999", "input addr size:%zu or input size:%zu in op:%s(%s) has empty, model_id:%u "
                          "check invalid", input_addr.size(), input_size.size(),
                          node->GetName().c_str(), node->GetType().c_str(), model_id_);
       GELOGE(PARAM_INVALID, "[Check][Param] input addr size:%zu or input size:%zu in op:%s(%s) is empty, model_id:%u",
@@ -2436,7 +2436,7 @@ Status DavinciModel::GetDynamicDimsNodeInfo(const NodePtr &node) {
     const auto input_desc = node->GetOpDesc()->GetInputDescPtr(static_cast<uint32_t>(get_dynamic_dims_index));
     GE_CHECK_NOTNULL(input_desc);
     if (input_desc->GetShape().GetDims().empty()) {
-      REPORT_INNER_ERR_MSG("E19999", "input_desc_index:%zu in op:%s(%s) shape dim is empty, model_id:%u, check invalid",
+      REPORT_INNER_ERROR("E19999", "input_desc_index:%zu in op:%s(%s) shape dim is empty, model_id:%u, check invalid",
                          get_dynamic_dims_index, node->GetName().c_str(), node->GetType().c_str(), model_id_);
       GELOGE(PARAM_INVALID, "[Check][Param] input_desc_index:%zu in op:%s(%s) shape dim is empty, model_id:%u",
              get_dynamic_dims_index, node->GetName().c_str(), node->GetType().c_str(), model_id_);
@@ -2482,7 +2482,7 @@ Status DavinciModel::GetRealOutputSizeOfCase(const ComputeGraphPtr &graph, const
   for (const auto &name : func_desc->GetSubgraphInstanceNames()) {
     const auto &subgraph = graph->GetSubgraph(name);
     if (subgraph == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Get name:%s subgraph in graph:%s fail, model_id:%u, check invalid",
+      REPORT_INNER_ERROR("E19999", "Get name:%s subgraph in graph:%s fail, model_id:%u, check invalid",
                          name.c_str(), graph->GetName().c_str(), model_id_);
       GELOGE(GE_GRAPH_EMPTY_SUBGRAPH, "[Get][Subgraph] %s in graph:%s failed, model_id:%u.",
              name.c_str(), graph->GetName().c_str(), model_id_);
@@ -2506,7 +2506,7 @@ Status DavinciModel::GetRealOutputSizeOfCase(const ComputeGraphPtr &graph, const
           }
           GELOGD("Batch index of %s is %zu.", op_desc->GetName().c_str(), batch_index);
           if (batch_index >= all_gears_info_.size()) {
-            REPORT_INNER_ERR_MSG("E19999", "Batch_index:%zu in op:%s(%s) > all_gears_info.size:%zu, model_id:%u, "
+            REPORT_INNER_ERROR("E19999", "Batch_index:%zu in op:%s(%s) > all_gears_info.size:%zu, model_id:%u, "
                                "check invalid", batch_index, op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                                all_gears_info_.size(), model_id_);
             GELOGE(PARAM_INVALID, "[Check][Param] Batch_index:%zu in op:%s(%s) > all_gears_info.size:%zu, model_id:%u.",
@@ -2520,7 +2520,7 @@ Status DavinciModel::GetRealOutputSizeOfCase(const ComputeGraphPtr &graph, const
           GE_CHECK_NOTNULL(tensor_desc);
           int64_t data_size = 0;
           if (TensorUtils::GetTensorSizeInBytes(*tensor_desc, data_size) != GRAPH_SUCCESS) {
-            REPORT_INNER_ERR_MSG("E19999", "Get input TensorSize in op:%s(%s) failed, input_index:%zu, model_id:%u",
+            REPORT_INNER_ERROR("E19999", "Get input TensorSize in op:%s(%s) failed, input_index:%zu, model_id:%u",
                                op_desc->GetName().c_str(), op_desc->GetType().c_str(), input_index, model_id_);
             GELOGE(FAILED, "[Get][TensorSize] in op:%s(%s) failed, input_index:%zu, model_id:%u",
                    op_desc->GetName().c_str(), op_desc->GetType().c_str(), input_index, model_id_);
@@ -2611,7 +2611,7 @@ Status DavinciModel::GetLabelGotoAddr(const uint32_t label_index, const rtMemTyp
   }
 
   if (label_index >= label_list_.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "Param label index:%u >= label_list_.size:%zu in model:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "Param label index:%u >= label_list_.size:%zu in model:%u, check invalid",
                        label_index, label_list_.size(), model_id_);
     GELOGE(INTERNAL_ERROR, "[Check][Param] Param label index:%u >= label_list_.size:%zu in model:%u",
            label_index, label_list_.size(), model_id_);
@@ -2668,7 +2668,7 @@ Status DavinciModel::GetOpStream(const OpDescPtr &op_desc, const size_t stream_i
   } else if (stream_list_.size() > stream_id) {
     stream = stream_list_[stream_id];
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "stream_id:%zu in op:%s(%s) >= stream size:%zu in model:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "stream_id:%zu in op:%s(%s) >= stream size:%zu in model:%u, check invalid",
         stream_id, op_desc->GetName().c_str(), op_desc->GetType().c_str(), stream_list_.size(), model_id_);
     GELOGE(INTERNAL_ERROR, "[Check][Param] stream_id:%zu in op:%s(%s) >= stream size:%zu in model:%u",
            stream_id, op_desc->GetName().c_str(), op_desc->GetType().c_str(), stream_list_.size(), model_id_);
@@ -2684,7 +2684,7 @@ Status DavinciModel::GetOpStream(const OpDescPtr &op_desc, const size_t stream_i
 Status DavinciModel::InitLabelSet(const OpDescPtr &op_desc) {
   uint32_t label_index = 0U;
   if (!AttrUtils::GetInt(op_desc, ATTR_NAME_LABEL_SWITCH_INDEX, label_index)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail, model_id:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail, model_id:%u, check invalid",
                        ATTR_NAME_LABEL_SWITCH_INDEX.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                        model_id_);
     GELOGE(INTERNAL_ERROR, "[Get][Attr] %s in op:%s(%s) fail, model_id:%u",
@@ -2692,14 +2692,14 @@ Status DavinciModel::InitLabelSet(const OpDescPtr &op_desc) {
     return INTERNAL_ERROR;
   }
   if (label_index >= runtime_param_.label_num) {
-    REPORT_INNER_ERR_MSG("E19999", "label_switch_index:%u in Node:%s >= label_num:%u in model:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "label_switch_index:%u in Node:%s >= label_num:%u in model:%u, check invalid",
                        label_index, op_desc->GetName().c_str(), runtime_param_.label_num, model_id_);
     GELOGE(INTERNAL_ERROR, "[Check][Param] label_switch_index:%u in Node:%s >= label_num:%u in model:%u",
            label_index, op_desc->GetName().c_str(), runtime_param_.label_num, model_id_);
     return INTERNAL_ERROR;
   }
   if (label_id_indication_.count(label_index) > 0U) {
-    REPORT_INNER_ERR_MSG("E19999", "label_switch_index:%u in op:%s(%s) is already used  in model:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "label_switch_index:%u in op:%s(%s) is already used  in model:%u, check invalid",
                        label_index, op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
     GELOGE(INTERNAL_ERROR, "[Check][Param] label_switch_index:%u in op: %s(%s) is already used in model: %u",
            label_index, op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
@@ -2745,7 +2745,7 @@ Status DavinciModel::InitVariable(const OpDescPtr &op_desc, std::map<std::string
 Status DavinciModel::SetQueIds(const std::vector<QueueAttrs> &input_queue_attrs,
                                const std::vector<QueueAttrs> &output_queue_attrs) {
   if (input_queue_attrs.empty() && output_queue_attrs.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Param input_queue_attrs.size:%zu and output_queue_attrs.size:%zu is empty,"
+    REPORT_INNER_ERROR("E19999", "Param input_queue_attrs.size:%zu and output_queue_attrs.size:%zu is empty,"
                        "model_id:%u, check invalid", input_queue_attrs.size(), output_queue_attrs.size(),
                        model_id_);
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID, "[Check][Param] Param is empty, model_id:%u", model_id_);
@@ -2798,7 +2798,7 @@ Status DavinciModel::LoadWithQueue() {
   if ((!use_control_input_queue_) &&
       ((input_queue_attrs_.size() != input_data_info_.size()) ||
           (input_fusion_offsets_.size() != input_queue_attrs_.size()))) {
-    REPORT_INNER_ERR_MSG("E19999", "Param input_queue_attrs_.size:%zu != input_data_info_.size:%zu or "
+    REPORT_INNER_ERROR("E19999", "Param input_queue_attrs_.size:%zu != input_data_info_.size:%zu or "
                        "input_queue_attrs_.size:%zu != input_fusion_offsets_.size:%zu, model_id:%u, check invalid",
                        input_queue_attrs_.size(), input_data_info_.size(),
                        input_queue_attrs_.size(), input_fusion_offsets_.size(),
@@ -2810,7 +2810,7 @@ Status DavinciModel::LoadWithQueue() {
   }
 
   if ((!use_control_output_queue_) && (output_queue_attrs_.size() != output_data_info_.size())) {
-    REPORT_INNER_ERR_MSG("E19999", "Param output_queue_attrs_.size:%zu != output_data_info_.size:%zu, model_id:%u,"
+    REPORT_INNER_ERROR("E19999", "Param output_queue_attrs_.size:%zu != output_data_info_.size:%zu, model_id:%u,"
                        "check invalid", output_queue_attrs_.size(), output_data_info_.size(), model_id_);
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID,
            "[Check][Param] Output queue ids not match model: output_queue=%zu output_data=%zu, model_id:%u",
@@ -3070,7 +3070,7 @@ Status DavinciModel::BindOutputQueue() {
 
     const auto it = output_data_info_.find(static_cast<uint32_t>(i));
     if (it == output_data_info_.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "Can't find in output_data_info, size:%zu, index:%zu, model_id:%u, check invalid",
+      REPORT_INNER_ERROR("E19999", "Can't find in output_data_info, size:%zu, index:%zu, model_id:%u, check invalid",
                          output_data_info_.size(), i, model_id_);
       GELOGE(FAILED, "[Check][Param] Can't find in output_data_info, size:%zu, Index:%zu, model_id:%u",
              output_data_info_.size(), i, model_id_);
@@ -3078,7 +3078,7 @@ Status DavinciModel::BindOutputQueue() {
     }
 
     if (it->second.GetDataInfo().empty()) {
-      REPORT_INNER_ERR_MSG("E19999", "Index:%zu out_data_info in model:%u is empty, check invalid", i, model_id_);
+      REPORT_INNER_ERROR("E19999", "Index:%zu out_data_info in model:%u is empty, check invalid", i, model_id_);
       GELOGE(INTERNAL_ERROR, "[Check][Param] Index:%zu out_data_info in model:%u is empty, check invalid",
              i, model_id_);
       return INTERNAL_ERROR;
@@ -3112,7 +3112,7 @@ Status DavinciModel::BindOutputQueue() {
 Status DavinciModel::CpuModelPrepareOutput(const size_t output_idx, const uintptr_t addr, const uint32_t data_size) {
   GELOGI("Set CpuKernel model enqueue task enter.");
   if (input_mbuf_list_.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "input_mbuf_list_ is empty, model_id:%u, check invalid", model_id_);
+    REPORT_INNER_ERROR("E19999", "input_mbuf_list_ is empty, model_id:%u, check invalid", model_id_);
     GELOGE(FAILED, "[Check][Param] input_mbuf_list_ is empty, model_id:%u", model_id_);
     return FAILED;
   }
@@ -3201,7 +3201,7 @@ Status DavinciModel::CpuPostProcess() {
     }
     const auto it = output_data_info_.find(static_cast<uint32_t>(i));
     if (it == output_data_info_.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "Index:%zu can't find in output_data_info_ size:%zu in model_id:%u, check invalid",
+      REPORT_INNER_ERROR("E19999", "Index:%zu can't find in output_data_info_ size:%zu in model_id:%u, check invalid",
                          i, output_data_info_.size(), model_id_);
       GELOGE(FAILED, "[Check][Param] Index:%zu can't find in output_data_info_ size:%zu in model_id:%u",
              i, output_data_info_.size(), model_id_);
@@ -3209,7 +3209,7 @@ Status DavinciModel::CpuPostProcess() {
     }
 
     if (it->second.GetDataInfo().empty()) {
-      REPORT_INNER_ERR_MSG("E19999", "Index:%zu out_data_info in model:%u is empty, check invalid", i, model_id_);
+      REPORT_INNER_ERROR("E19999", "Index:%zu out_data_info in model:%u is empty, check invalid", i, model_id_);
       GELOGE(INTERNAL_ERROR, "[Check][Param] Index:%zu out_data_info in model:%u is empty, check invalid",
              i, model_id_);
       return INTERNAL_ERROR;
@@ -3240,7 +3240,7 @@ Status DavinciModel::CpuModelPostProcess(const size_t output_idx, const uintptr_
                                          const ProcessStage stage) {
   GELOGI("Set CpuKernel model post process task enter.");
   if (input_mbuf_list_.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "input_mbuf_list_ is empty, model_id:%u, check invalid", model_id_);
+    REPORT_INNER_ERROR("E19999", "input_mbuf_list_ is empty, model_id:%u, check invalid", model_id_);
     GELOGE(FAILED, "[Check][Param] input_mbuf_list_ is empty, model_id:%u", model_id_);
     return FAILED;
   }
@@ -3504,7 +3504,7 @@ Status DavinciModel::InitAippType(const uint32_t index, const OpDescPtr &op_desc
   } else if (data_mode == "dynamic_aipp_conf") {
     aipp_type = InputAippType::DYNAMIC_AIPP_NODE;
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Attr:%s data_mode:%s in op:%s(%s), model_id:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "Attr:%s data_mode:%s in op:%s(%s), model_id:%u, check invalid",
                        ATTR_DATA_RELATED_AIPP_MODE.c_str(), data_mode.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
     GELOGE(ACL_ERROR_GE_AIPP_MODE_INVALID, "[Get][Attr] %s data_mode:%s in op:%s(%s), model_id:%u, check invalid",
@@ -3694,7 +3694,7 @@ void DavinciModel::CreateOutput(const size_t index, const OpDescPtr &op_desc, In
   /// netoutput input tensor desc
   const auto input_desc = op_desc->GetInputDescPtr(static_cast<uint32_t>(index));
   GE_IF_BOOL_EXEC(input_desc == nullptr,
-      REPORT_INNER_ERR_MSG("E19999", "input_desc index:%zu in op:%s(%s) does not exist, model_id:%u, check invalid",
+      REPORT_INNER_ERROR("E19999", "input_desc index:%zu in op:%s(%s) does not exist, model_id:%u, check invalid",
                          index, op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
       GELOGE(FAILED, "[Get][InputDescPtr] input_desc index:%zu in op:%s(%s) does not exist, model_id:%u",
              index, op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
@@ -3830,8 +3830,7 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
     if (data_idx >= blobs.size()) {
       const std::string reason = "The required input " + std::to_string(data_idx) +
                                  " is not provided by user, total input data num is " + std::to_string(blobs.size());
-      REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                                std::vector<const char_t *>({reason.c_str()}));
+      REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
       GELOGE(FAILED, "[Check][Param] Blobs not match: blobs=%zu, model input num=%zu, required index=%u, op_name(%s)",
              blobs.size(), input_data_info_.size(), data_idx, data_info.second.GetOpName().c_str());
       return FAILED;
@@ -3894,8 +3893,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
     if (data_idx >= blobs.size()) {
       const std::string reason = "The required input " + std::to_string(data_idx) +
                                  " is not provided by user, total input data num is " + std::to_string(blobs.size());
-      REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                                std::vector<const char_t *>({reason.c_str()}));
+      REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
       GELOGE(FAILED, "[Check][Param] Blobs not match: blobs=%zu, model input num=%zu, required index=%zu, op_name(%s)",
              blobs.size(), input_data_info_.size(), data_idx, data_info.second.GetOpName().c_str());
       return FAILED;
@@ -4099,7 +4097,7 @@ Status DavinciModel::HandleInputData(InputData &input_data) {
 Status DavinciModel::InitFusionProfiling(const FusionOpInfo &fusion_op_info) {
   const auto &op_desc = GetOpByIndex(fusion_op_info.op_index);
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Get op by index failed, as index:%u out of range", fusion_op_info.op_index);
+    REPORT_INNER_ERROR("E19999", "Get op by index failed, as index:%u out of range", fusion_op_info.op_index);
     GELOGE(FAILED, "[Get][Op] failed, as index:%u out of range", fusion_op_info.op_index);
     return FAILED;
   }
@@ -4537,7 +4535,7 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
   }
 
   if (output_data.blobs.size() != output_data_info_.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "output_data.blobs.size:%zu != output_data_info.size:%zu, model_id:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "output_data.blobs.size:%zu != output_data_info.size:%zu, model_id:%u, check invalid",
                        output_data.blobs.size(), output_data_info_.size(), model_id_);
     GELOGE(FAILED, "[Check][Param] output_data.blobs.size:%zu != output_data_info.size:%zu, model_id:%u",
            output_data.blobs.size(), output_data_info_.size(), model_id_);
@@ -4548,7 +4546,7 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
   for (const auto &output : output_data_info_) {
     const size_t output_idx = output.first;
     if (output_idx >= blobs.size()) {
-      REPORT_INNER_ERR_MSG("E19999", "index:%u in output_data_info_ >= output_data.blobs.size:%zu, model_id:%u, "
+      REPORT_INNER_ERROR("E19999", "index:%u in output_data_info_ >= output_data.blobs.size:%zu, model_id:%u, "
                          "check invalid", output.first, blobs.size(), model_id_);
       GELOGE(FAILED, "[Check][Param] index:%u in output_data_info_ >= output_data.blobs.size:%zu, model_id:%u",
              output.first, blobs.size(), model_id_);
@@ -4614,7 +4612,7 @@ Status DavinciModel::InitOutputTensorInfo(const OpDescPtr &op_desc) {
     GE_CHECK_NOTNULL(input_desc);
     const auto ret = TensorUtils::GetTensorSizeInBytes(*input_desc, size);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Get input TensorSize in op:%s(%s) failed, input_index:%zu, model_id:%u",
+      REPORT_INNER_ERROR("E19999", "Get input TensorSize in op:%s(%s) failed, input_index:%zu, model_id:%u",
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), i, model_id_);
       GELOGE(ret, "[Get][InputTensorSize] in op:%s(%s) failed, input_index:%zu, model_id:%u",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), i, model_id_);
@@ -4800,7 +4798,7 @@ Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<Te
 void DavinciModel::AssembleListenerOutput(const std::shared_ptr<RunArgs> &args, const uint32_t data_id,
                                           std::vector<Tensor> &outputs, OutputData &output_data) {
   if (listener_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "listener_ is nullptr, check invalid.");
     GELOGE(PARAM_INVALID, "listener_ is nullptr, check invalid, model id: %u", model_id_);
     return;
   }
@@ -4864,7 +4862,7 @@ void DavinciModel::OnComputeDoneWithResultCallback(const std::shared_ptr<RunArgs
 
 void DavinciModel::OnComputeDoneWithResult(const uint32_t data_id, uint32_t result, std::vector<Tensor> &outputs) {
   if (listener_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "listener_ is nullptr, check invalid.");
     GELOGE(PARAM_INVALID, "[Check][Param]listener_ is nullptr, check invalid.");
     return;
   }
@@ -4875,14 +4873,14 @@ void DavinciModel::OnComputeDoneWithResult(const uint32_t data_id, uint32_t resu
 
 uint32_t DavinciModel::GetResultCode() {
   GE_CHK_BOOL_EXEC(listener_ != nullptr,
-                   REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
+                   REPORT_INNER_ERROR("E19999", "listener_ is nullptr, check invalid.");
                    return PARAM_INVALID, "[Check][Param] listener_ is null!");
   return listener_->GetResultCode();
 }
 
 Status DavinciModel::ResetResult() {
   GE_CHK_BOOL_EXEC(listener_ != nullptr,
-                   REPORT_INNER_ERR_MSG("E19999", "listener_ is nullptr, check invalid.");
+                   REPORT_INNER_ERROR("E19999", "listener_ is nullptr, check invalid.");
                    return PARAM_INVALID, "[Check][Param] listener_ is null!");
   return listener_->ResetResult();
 }
@@ -5020,7 +5018,7 @@ void DavinciModel::Run() {
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       is_stream_sync_timeout_ = true;
       GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
-      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
+      REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
                         stream_sync_timeout_, rt_ret);
       GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
              rt_ret);
@@ -5940,8 +5938,8 @@ bool DavinciModel::CheckUserAndModelSize(const int64_t size, const int64_t op_si
                          model_id_type_str+ " size=" +
                          std::to_string(size) +
                          ", op_size=" + std::to_string(op_size);
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                              std::vector<const char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
+                       std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] %s size:%" PRId64 " "
            "from user add align:%" PRId64 " < op_size:%" PRId64 " in model:%u",
            model_io_type, size, kDataMemAlignSizeCompare, op_size, model_id_);
@@ -6236,8 +6234,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
           const std::string reason = std::string("When zero copy memory is reused(ge.exec.reuseZeroCopyMemory=1), ") +
               "all model inputs and outputs must reside in device memory, but " +
               std::string(is_input ? "input[":"output[") + std::to_string(io_idx) + "] placement is host.";
-          REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                                    std::vector<const char_t *>({reason.c_str()}));
+          REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
           GELOGE(ACL_ERROR_GE_PARAM_INVALID,
               "[Check][Param] %s[%u] placement is host when ge.exec.reuseZeroCopyMemory=1, "
               "no enough memory for zero copy, mem_size:%u while required total_size:%u.",
@@ -6322,8 +6319,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
           const std::string reason = std::string("When zero copy memory is reused(ge.exec.reuseZeroCopyMemory=1), ") +
               "all model inputs and outputs must reside in device memory, but " +
               std::string(is_input ? "input[":"output[") + std::to_string(io_idx) + "] placement is host.";
-          REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                                    std::vector<const char_t *>({reason.c_str()}));
+          REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
           GELOGE(ACL_ERROR_GE_PARAM_INVALID,
                 "[Check][Param] %s[%u] placement is host when ge.exec.reuseZeroCopyMemory=1, "
                 "no enough memory for zero copy, mem_size:%u while required total_size:%u.",
@@ -6381,8 +6377,8 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
       (output_data.blobs.size() != output_index_to_allocation_ids_.size() &&
       output_data.blobs.size() != 0)) {
     const std::string reason = "The number of IO tensor from user and the number of tensor in the model are not equal.";
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                               std::vector<const char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
+                       std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
           "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal. "
           "Or output size:%zu from model and output blobs size:%zu are not equal. ",
@@ -6394,8 +6390,8 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
   if ((input_data.blobs.size() == 0 && input_tensor.size() != input_index_to_allocation_ids_.size()) ||
       (output_data.blobs.size() == 0 && output_tensor.size() != output_index_to_allocation_ids_.size())) {
     const std::string reason = "The number of IO tensor from user and the number of tensor in the model are not equal.";
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                               std::vector<const char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
+                        std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
           "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal. "
           "Or output size:%zu from model and output tensor size:%zu are not equal.",
@@ -6437,8 +6433,8 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
       (output_data.blobs.size() != output_index_to_allocation_ids_.size() &&
       output_data.blobs.size() != 0)) {
     const std::string reason = "The number of IO tensor from user and the number of tensor in the model are not equal.";
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                               std::vector<const char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
+                        std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
           "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal. "
           "Or output size:%zu from model and output blobs size:%zu are not equal. ",
@@ -6450,8 +6446,8 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
   if ((input_data.blobs.size() == 0 && input_tensor.size() != input_index_to_allocation_ids_.size()) ||
       (output_data.blobs.size() == 0 && output_tensor.size() != output_index_to_allocation_ids_.size())) {
     const std::string reason = "The number of IO tensor from user and the number of tensor in the model are not equal.";
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                               std::vector<const char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
+                        std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
           "[Check][Param] input size:%zu from model and input tensor size:%zu are not equal. "
           "Or output size:%zu from model and output tensor size:%zu are not equal.",
@@ -6641,7 +6637,7 @@ Status DavinciModel::InitConstant(const OpDescPtr &op_desc) {
   const auto v_output_size = ModelUtils::GetOutputSize(op_desc);
   const auto v_output_addr = ModelUtils::GetOutputAddrs(runtime_param_, op_desc);
   if (v_weights.empty() || v_output_size.empty() || v_output_addr.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "weight.size:%zu size.size:%zu addr.size:%zu in Node:%s has empty, check invalid",
+    REPORT_INNER_ERROR("E19999", "weight.size:%zu size.size:%zu addr.size:%zu in Node:%s has empty, check invalid",
         v_weights.size(), v_output_size.size(), v_output_addr.size(), op_desc->GetName().c_str());
     GELOGE(PARAM_INVALID, "const op:%s not set output", op_desc->GetName().c_str());
     return PARAM_INVALID;
@@ -6650,7 +6646,7 @@ Status DavinciModel::InitConstant(const OpDescPtr &op_desc) {
   const GeTensor *const tensor = v_weights[0U].get();
   GE_ASSERT_NOTNULL(tensor);
   if (static_cast<size_t>(v_output_size[0U]) < tensor->GetData().size()) {
-    REPORT_INNER_ERR_MSG("E19999", "Output size:%" PRId64 " < weight size:%zu in op:%s(%s) model_id:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "Output size:%" PRId64 " < weight size:%zu in op:%s(%s) model_id:%u, check invalid",
         v_output_size[0U], tensor->GetData().size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
     GELOGE(PARAM_INVALID, "[Check][Param] Output size:%" PRId64 " < weight size:%zu in op:%s(%s), model_id:%u",
         v_output_size[0U], tensor->GetData().size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
@@ -6800,7 +6796,7 @@ Status DavinciModel::InitStreamActive(const OpDescPtr &op_desc) {
   if (op_desc->HasAttr(ATTR_NAME_SWITCH_BRANCH_NODE_LABEL)) {
     std::vector<uint32_t> active_stream_list;
     if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list)) {
-      REPORT_INNER_ERR_MSG("E19999", "[Get][Attr] active_stream_list in op:%s(%s) failed, model_id:%u.",
+      REPORT_INNER_ERROR("E19999", "[Get][Attr] active_stream_list in op:%s(%s) failed, model_id:%u.",
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
       GELOGE(INTERNAL_ERROR, "[Get][Attr] active_stream_list in op:%s(%s) failed, model_id:%u.",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
@@ -6821,7 +6817,7 @@ Status DavinciModel::InitStreamSwitch(const OpDescPtr &op_desc) {
   GE_LOGI_IF(!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list),
              "GetInt active_stream_list failed.");
   if (active_stream_list.size() != kTrueBranchStreamCount) {
-    REPORT_INNER_ERR_MSG("E19999", "[Check][Param] Attr: active_stream_list.size:%zu in op:%s(%s) != 1, model_id:%u, "
+    REPORT_INNER_ERROR("E19999", "[Check][Param] Attr: active_stream_list.size:%zu in op:%s(%s) != 1, model_id:%u, "
         "check invalid", active_stream_list.size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
     GELOGE(INTERNAL_ERROR, "[Check][Param] Attr: active_stream_list.size:%zu in op:%s(%s) != 1, model_id:%u",
            active_stream_list.size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
@@ -6838,7 +6834,7 @@ Status DavinciModel::InitStreamSwitch(const OpDescPtr &op_desc) {
 Status DavinciModel::InitStreamSwitchN(const OpDescPtr &op_desc) {
   std::vector<uint32_t> active_stream_list;
   if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
     GELOGE(INTERNAL_ERROR, "[Get][Attr] %s from op:%s(%s) fail, model_id:%u", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
@@ -6852,7 +6848,7 @@ Status DavinciModel::InitStreamSwitchN(const OpDescPtr &op_desc) {
 
   uint32_t batch_num = 0U;
   if (!AttrUtils::GetInt(op_desc, ATTR_NAME_BATCH_NUM, batch_num)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", ATTR_NAME_BATCH_NUM.c_str(),
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", ATTR_NAME_BATCH_NUM.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
     GELOGE(FAILED, "[Get][Attr] %s from op:%s(%s) fail, model_id:%u", ATTR_NAME_BATCH_NUM.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
@@ -6872,7 +6868,7 @@ Status DavinciModel::SetDynamicBatchInfo(const OpDescPtr &op_desc, const uint32_
     std::vector<int64_t> batch_shape;
     const std::string attr_name = ATTR_NAME_PRED_VALUE + "_" + std::to_string(i);
     if (!AttrUtils::GetListInt(op_desc, attr_name, batch_shape)) {
-      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", attr_name.c_str(),
+      REPORT_INNER_ERROR("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", attr_name.c_str(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
       GELOGE(FAILED, "[Get][Attr] %s from op:%s(%s) fail, model_id:%u", attr_name.c_str(),
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
@@ -6963,7 +6959,7 @@ Status DavinciModel::CheckRtStreamSynchronize(rtError_t rt_ret) {
     GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
     GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
             rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
+    REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
                       stream_sync_timeout_, rt_ret);
     return FAILED;
   }
@@ -7127,7 +7123,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
       GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
       GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
              rt_ret);
-      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
+      REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
                         stream_sync_timeout_, rt_ret);
       return FAILED;
     }
@@ -7161,7 +7157,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
 // Add active entry stream for special env.
 Status DavinciModel::AddHeadStream() {
   if (active_stream_list_.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "active_stream_list is empty in model:%u, check invalid", model_id_);
+    REPORT_INNER_ERROR("E19999", "active_stream_list is empty in model:%u, check invalid", model_id_);
     GELOGE(INTERNAL_ERROR, "[Check][Param] active_stream_list is empty in model:%u, check invalid", model_id_);
     return INTERNAL_ERROR;
   }
@@ -7252,7 +7248,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
     }
 
     if (static_cast<size_t>(mem_allocator->MemorySize()) < data_size - fixed_mem_size_) {
-      REPORT_INNER_ERR_MSG("E19999", "Malloc feature map memory fail. malloced_memory_size[%" PRId64 "] < mem_size[%zu],"
+      REPORT_CALL_ERROR("E19999", "Malloc feature map memory fail. malloced_memory_size[%" PRId64 "] < mem_size[%zu],"
                         " device_id[%u]", mem_allocator->MemorySize(), data_size, GetDeviceId());
       GELOGE(ge::INTERNAL_ERROR, "Malloc feature map memory fail. malloced_memory_size[%" PRId64 "] < mem_size[%zu],"
                                  " device_id[%u]", mem_allocator->MemorySize(), data_size, GetDeviceId());
@@ -7539,7 +7535,7 @@ Status DavinciModel::InitL1DataDumperArgs() {
     if (rtDumpAddrSet(rt_model_handle_, l1_fusion_addr_, kModelL1FusionOpMByteSize, kModelFlagOfL1Fusion) !=
         RT_ERROR_NONE) {
       // l1_fusion_addr_ will be free when DavinciModel destruct
-      REPORT_INNER_ERR_MSG("E19999", "Call rtDumpAddrSet failed, model_id:%u", model_id_);
+      REPORT_CALL_ERROR("E19999", "Call rtDumpAddrSet failed, model_id:%u", model_id_);
       GELOGE(FAILED, "[Call][RtDumpAddrSet] failed, model_id:%u", model_id_);
       return FAILED;
     }
@@ -7604,7 +7600,7 @@ void DavinciModel::UpdateOpIOAddrs(const uint32_t task_id, const uint32_t stream
 ///
 Status DavinciModel::GetTotalMemSizeExcludeZeroCopy(int64_t &total_useful_size) {
   if (runtime_param_.mem_size < static_cast<uint64_t>(runtime_param_.zero_copy_size)) {
-    REPORT_INNER_ERR_MSG("E19999", "total mem size[%" PRIu64 "] is less than zero copy size["
+    REPORT_CALL_ERROR("E19999", "total mem size[%" PRIu64 "] is less than zero copy size["
 		      "%" PRId64 "] ", runtime_param_.mem_size, runtime_param_.zero_copy_size);
     GELOGE(FAILED, "[Check][TotalMemSizeExcludeZeroCopy] failed, total mem size[%" PRIu64 "] is less than "
       "zero copy size[%" PRId64 "]", runtime_param_.mem_size, runtime_param_.zero_copy_size);
@@ -7626,7 +7622,7 @@ Status DavinciModel::GetEventIdForBlockingAicpuOp(const OpDescPtr &op_desc, rtSt
     const rtError_t rt_ret = rtGetEventID(rt_event, &event_id);
     if (rt_ret != RT_ERROR_NONE) {
       (void)rtEventDestroy(rt_event);
-      REPORT_INNER_ERR_MSG("E19999", "Call rtGetEventID fail, ret: %d", rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtGetEventID fail, ret: %d", rt_ret);
       GELOGE(ge::RT_FAILED, "Call rtGetEventID failed, ret: %d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
@@ -7638,7 +7634,7 @@ Status DavinciModel::GetEventIdForBlockingAicpuOp(const OpDescPtr &op_desc, rtSt
 Status DavinciModel::GetEventByStream(rtStream_t const stream, rtEvent_t &rt_event) {
   const auto it = stream_2_event_.find(stream);
   if (it == stream_2_event_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Get event failed");
+    REPORT_INNER_ERROR("E19999", "Get event failed");
     GELOGE(FAILED, "[Get][Event] Get event failed");
     return FAILED;
   }
@@ -7768,8 +7764,7 @@ Status DavinciModel::GetCurDynamicDims(const std::vector<std::vector<int64_t>> &
                          std::to_string(user_input_dims.size()) +
                          ", tensor from user=" +
                          std::to_string(user_real_input_dims.size());
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                               std::vector<const char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
     GELOGE(INTERNAL_ERROR, "[Check][Param] The input count of user:%zu should be equal to the data count of graph:%zu",
            user_real_input_dims.size(), user_input_dims.size());
     return INTERNAL_ERROR;
@@ -7800,8 +7795,7 @@ Status DavinciModel::GetCurDynamicDims(const std::vector<std::vector<int64_t>> &
   }
 
   const std::string reason = "Dynamic dims of user tensor does not exist in options. dims=" + ToString(cur_dynamic_dims);
-  REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"reason"}),
-                               std::vector<const char_t *>({reason.c_str()}));
+  REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
   GELOGE(INTERNAL_ERROR, "[Check][Param] Cur dynamic dims is %s, does not exist in options.",
          ToString(cur_dynamic_dims).c_str());
   return INTERNAL_ERROR;
@@ -7827,14 +7821,14 @@ Status DavinciModel::ParseInputsDimsForGetNextNoSinkAndData(const std::vector<No
     }
     uint64_t index = 0;
     if (!AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, index)) {
-      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail", ATTR_NAME_INDEX.c_str(),
+      REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) fail", ATTR_NAME_INDEX.c_str(),
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(PARAM_INVALID, "[Get][Attr] %s from op:%s(%s) fail", ATTR_NAME_INDEX.c_str(),
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return PARAM_INVALID;
     }
     if (static_cast<size_t>(index) >= tensor_input_dims.size()) {
-      REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) index:%" PRIu64 " >= param input_tensor.size:%zu, check invalid",
+      REPORT_INNER_ERROR("E19999", "Node:%s(%s) index:%" PRIu64 " >= param input_tensor.size:%zu, check invalid",
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), index, tensor_input_dims.size());
       GELOGE(PARAM_INVALID, "[Check][Param] Node:%s(%s) index:%zu >= param input_tensor.size:%zu",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), index, tensor_input_dims.size());
@@ -8032,14 +8026,14 @@ Status DavinciModel::CpuInputCopyProcess() {
   for (size_t i = 0UL; i < input_queue_attrs_.size(); ++i) {
     const auto iter = input_data_info_.find(static_cast<uint32_t>(i));
     if (iter == input_data_info_.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "Index:%zu can't find in input_data_info_ size:%zu in model_id:%u, check invalid",
+      REPORT_INNER_ERROR("E19999", "Index:%zu can't find in input_data_info_ size:%zu in model_id:%u, check invalid",
                          i, input_data_info_.size(), model_id_);
       GELOGE(FAILED, "[Check][Param] Index:%zu can't find in input_data_info_ size:%zu in model_id:%u",
              i, input_data_info_.size(), model_id_);
       return INTERNAL_ERROR;
     }
     if (iter->second.GetDataInfo().empty() || iter->second.GetOutsideAddrs().empty()) {
-      REPORT_INNER_ERR_MSG("E19999", "Index:%zu out_data_info in model:%u is empty, check invalid", i, model_id_);
+      REPORT_INNER_ERROR("E19999", "Index:%zu out_data_info in model:%u is empty, check invalid", i, model_id_);
       GELOGE(INTERNAL_ERROR, "[Check][Param] Index:%zu out_data_info in model:%u is empty, check invalid",
              i, model_id_);
       return INTERNAL_ERROR;
@@ -8490,7 +8484,7 @@ Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const strea
     // 执行流下发event record
     rt_ret = rtEventRecord(hccl_group_ordered_event_list_[i], stream);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtEventRecord failed, ret:%d", rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtEventRecord failed, ret:%d", rt_ret);
       GELOGE(RT_FAILED, "[Call][RtEventRecord] failed, ret:%d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
@@ -8498,7 +8492,7 @@ Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const strea
     // kfc流下发event wait
     rt_ret = rtStreamWaitEvent(hccl_group_ordered_stream_list_[i], hccl_group_ordered_event_list_[i]);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
       GELOGE(RT_FAILED, "[Call][RtStreamWaitEvent] failed, ret:%d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }

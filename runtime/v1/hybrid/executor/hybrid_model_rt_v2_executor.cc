@@ -128,7 +128,7 @@ ge::Status DoRtStreamSyncWithTimeout(rtStream_t stream) {
   if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
     GELOGE(rt_ret, "[Invoke][rtStreamSynchronizeWithTimeout] failed, stream synchronize timeout:%d, ret:%d.", timeout,
            rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
+    REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
                       timeout, rt_ret);
     return ge::FAILED;
   } else if (rt_ret == ACL_ERROR_RT_END_OF_SEQUENCE) {
@@ -860,7 +860,7 @@ Status HybridModelRtV2Executor::HandleResult(const Status exec_ret,
   if (exec_ret != SUCCESS) {
     RecycleOutputs(args, stream_);
     GELOGE(exec_ret, "[Check][Param:Status] failed to execute graph. model_id = %u", model_id_);
-    REPORT_INNER_ERR_MSG("E19999", "failed to execute graph. model_id = %u", model_id_);
+    REPORT_INNER_ERROR("E19999", "failed to execute graph. model_id = %u", model_id_);
     return OnComputeDone(data_id, INTERNAL_ERROR, output_tensor_info_list, listener);
   }
 
@@ -908,7 +908,7 @@ Status HybridModelRtV2Executor::PrepareInputData(InputData &current_data,
   if (args.input_desc.size() != args.inputs.size()) {
     GELOGE(PARAM_INVALID, "[Check][Size]Input size mismatches, Input desc size %zu and input size %zu are not same",
            args.input_desc.size(), args.inputs.size());
-    REPORT_INNER_ERR_MSG("E19999", "Input size mismatches, Input desc size %zu and input size %zu are not same.",
+    REPORT_INNER_ERROR("E19999", "Input size mismatches, Input desc size %zu and input size %zu are not same.",
                        args.input_desc.size(), args.inputs.size());
     return PARAM_INVALID;
   }

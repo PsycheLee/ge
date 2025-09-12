@@ -135,7 +135,7 @@ ge::Status CheckAndSetUnknowType(ge::NodePtr &node) {
   if (IsUnknowShape(op_desc_ptr) || IsSpecialDtString(op_desc_ptr)) {
     AICPU_CHECK_FALSE_EXEC(
         ge::AttrUtils::SetBool(op_desc_ptr, kAttrNameUnknownShape, true),
-        AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetBool to set attr[%s] failed, op[%s], op type[%s].",
+        AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetBool to set attr[%s] failed, op[%s], op type[%s].",
                                 kAttrNameUnknownShape.c_str(), node_name.c_str(), op_type.c_str());
         return ErrorCode::ADD_ATTR_FAILED)
   } else {
@@ -149,7 +149,7 @@ ge::Status CheckAndSetUnknowType(ge::NodePtr &node) {
     // get unknow shape type from output desc
     ge::Status status = GetUnKnowTypeByOutDesc(node, shape_type);
     AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-                           AICPU_REPORT_INNER_ERR_MSG("Get shape type with output shape failed, op[%s], op type[%s].",
+                           AICPU_REPORT_INNER_ERROR("Get shape type with output shape failed, op[%s], op type[%s].",
                                                     node_name.c_str(), op_type.c_str());
                            return status;)
     if (IsSpecialDtString(op_desc_ptr)) {
@@ -158,7 +158,7 @@ ge::Status CheckAndSetUnknowType(ge::NodePtr &node) {
     // set unknow shape type
     AICPU_CHECK_FALSE_EXEC(
         ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, shape_type),
-        AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetInt failed to set attr[%s], op[%s], op type[%s].",
+        AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetInt failed to set attr[%s], op[%s], op type[%s].",
                                 ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(), node_name.c_str(), op_type.c_str());
         return ErrorCode::ADD_ATTR_FAILED)
     AICPUE_LOGI("Set unknow shape type[%d] for op[%s], op type[%s].", shape_type, node_name.c_str(), op_type.c_str());
@@ -175,7 +175,7 @@ ge::Status CheckAndSetUnknowType(ge::NodePtr &node) {
   OpFullInfo op_full_info;
   ge::Status status = kernel_info_ptr->GetOpInfo(op_type, op_full_info);
   AICPU_CHECK_FALSE_EXEC(status == ge::SUCCESS,
-      AICPU_REPORT_INNER_ERR_MSG("op type[%s] not support, op[%s].",
+      AICPU_REPORT_INNER_ERROR("op type[%s] not support, op[%s].",
           op_type.c_str(), node_name.c_str());
       return status;)
   if (shape_is_static && (op_full_info.shapeType == 4)) {
@@ -189,7 +189,7 @@ ge::Status CheckAndSetUnknowType(ge::NodePtr &node) {
     shape_type = ge::DEPEND_COMPUTE;
   }
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, shape_type),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetInt failed to set attr[%s], op[%s], op type[%s].",
           ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(), node_name.c_str(),
           op_type.c_str());
@@ -199,7 +199,7 @@ ge::Status CheckAndSetUnknowType(ge::NodePtr &node) {
   // set topic type
   FWKAdapter::FWKExtTopicType topic_type = op_full_info.topicType;
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetInt(op_desc_ptr, kTopicType, topic_type),
-    AICPU_REPORT_INNER_ERR_MSG(
+    AICPU_REPORT_CALL_ERROR(
        "Call ge::AttrUtils::SetInt failed to set attr[%s], op[%d], op type[%s].",
        kTopicType.c_str(), topic_type, op_type.c_str());
   return ErrorCode::ADD_ATTR_FAILED)
@@ -251,7 +251,7 @@ ge::Status UpdataOpInfo(const ge::Node &node, const map<string, OpFullInfo> &all
   std::string kernel_lib_name = GetKernelLibNameByOpType(op_type, all_op_info);
   auto iter = all_op_info.find(op_type);
   if (iter == all_op_info.end()) {
-    AICPU_REPORT_INNER_ERR_MSG("Can't find op type[%s] in KernelInfo, op[%s].",
+    AICPU_REPORT_INNER_ERROR("Can't find op type[%s] in KernelInfo, op[%s].",
                              op_type.c_str(), node.GetName().c_str());
     return ErrorCode::CREATE_NODEDEF_FAILED;
   }
@@ -277,14 +277,14 @@ ge::Status CreateNodeDef(const ge::Node &node) {
   if (op_type == kFunctionOp) {
     std::string err_msg = Stringcat("Can not create node def for function op[",
         node_name, "] in graph compile phase, op type[", op_type, "].");
-    AICPU_REPORT_INNER_ERR_MSG("%s.", err_msg.c_str());
+    AICPU_REPORT_INNER_ERROR("%s.", err_msg.c_str());
     return ErrorCode::NODE_DEF_NOT_EXIST;
   }
   if (op_type == kFrameworkOp) {
     const std::string *original_type = ge::AttrUtils::GetStr(op_desc, kOriginalType);
     CHECK_RES_BOOL((original_type != nullptr),
         ErrorCode::GET_ORIGINAL_TYPE_FAILED,
-        AICPU_REPORT_INNER_ERR_MSG(
+        AICPU_REPORT_CALL_ERROR(
             "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
             kOriginalType.c_str(), node_name.c_str()))
     ge::OpDescUtilsEx::SetType(op_desc, *original_type);
@@ -295,7 +295,7 @@ ge::Status CreateNodeDef(const ge::Node &node) {
   NodeDef node_def;
   std::shared_ptr<Ir2tfBaseParser> parser = Ir2tfParserFactory::Instance().CreateIRParser(op_type);
   if (parser == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("Create ir parser failed, op[%s], op type[%s].",
+    AICPU_REPORT_INNER_ERROR("Create ir parser failed, op[%s], op type[%s].",
         node_name.c_str(), op_type.c_str());
     return ErrorCode::GET_IR2TF_PARSER_FAILED;
   }
@@ -320,13 +320,13 @@ ge::Status InsertTfNodeDefToOp(const ge::OpDescPtr &op_desc_ptr, NodeDef &node_d
   google::protobuf::io::CodedOutputStream output_stream(&array_stream);
   output_stream.SetSerializationDeterministic(true);
   if (!(node_def.SerializeToCodedStream(&output_stream))) {
-    AICPU_REPORT_INNER_ERR_MSG("The serialization from nodedef probuf to str failed, op[%s], op type[%s].",
+    AICPU_REPORT_INNER_ERROR("The serialization from nodedef probuf to str failed, op[%s], op type[%s].",
                              op_desc_ptr->GetName().c_str(), op_type.c_str());
     return ErrorCode::CREATE_NODEDEF_FAILED;
   }
 
   if (!(ge::AttrUtils::SetZeroCopyBytes(op_desc_ptr, attr_name, std::move(buffer)))) {
-    AICPU_REPORT_INNER_ERR_MSG("Failed to call SetZeroCopyBytes to set node def, op[%s], op type[%s]..",
+    AICPU_REPORT_CALL_ERROR("Failed to call SetZeroCopyBytes to set node def, op[%s], op type[%s]..",
                             op_desc_ptr->GetName().c_str(), op_type.c_str());
     return ErrorCode::CREATE_NODEDEF_FAILED;
   }
@@ -339,7 +339,7 @@ ge::Status SerializeKernelRunParamToBuffer(const FWKAdapter::KernelRunParam &ker
   google::protobuf::io::CodedOutputStream output_stream(&array_stream);
   output_stream.SetSerializationDeterministic(true);
   if (!kernel_run_param.SerializeToCodedStream(&output_stream)) {
-    AICPU_REPORT_INNER_ERR_MSG("Serialize kernel run param to string failed, op[%s].", op_name.c_str());
+    AICPU_REPORT_INNER_ERROR("Serialize kernel run param to string failed, op[%s].", op_name.c_str());
     return ErrorCode::CREATE_NODEDEF_FAILED;
   }
   return ge::SUCCESS;
@@ -421,7 +421,7 @@ ge::Status ParseNodeDefAndFuncDef(const ge::Node &node, ge::Buffer &node_def_byt
         node.GetName().c_str())
     CHECK_RES_BOOL(ge::AttrUtils::GetBytes(op_desc, kTfNodeDef, node_def_bytes),
         ErrorCode::NODE_DEF_NOT_EXIST,
-        AICPU_REPORT_INNER_ERR_MSG(
+        AICPU_REPORT_CALL_ERROR(
             "Call ge::AttrUtils::GetBytes failed to get attr[%s], op[%s].",
             kTfNodeDef.c_str(), node_name.c_str()))
   }
@@ -469,7 +469,7 @@ ge::Status BuildKernelRunParam(const ge::OpDesc &op_desc, FWKAdapter::KernelRunP
     state = SetTensorDataInfo(ge_tensor_desc, *input_tensor, is_ref);
     if (state.state != ge::SUCCESS) {
       state.msg = Stringcat(i, "th input's ", state.msg, ", op[", op_desc.GetName(), "].");
-      AICPU_REPORT_INNER_ERR_MSG("%s", state.msg.c_str());
+      AICPU_REPORT_INNER_ERROR("%s", state.msg.c_str());
       return state.state;
     }
   }
@@ -482,7 +482,7 @@ ge::Status BuildKernelRunParam(const ge::OpDesc &op_desc, FWKAdapter::KernelRunP
     state = SetTensorDataInfo(ge_tensor_desc, *output_tensor, false, skip_dim_check, true);
     if (state.state != ge::SUCCESS) {
       state.msg = Stringcat(i, "th output's ", state.msg, ", op[", op_desc.GetName(), "].");
-      AICPU_REPORT_INNER_ERR_MSG("%s", state.msg.c_str());
+      AICPU_REPORT_INNER_ERROR("%s", state.msg.c_str());
       return state.state;
     }
   }
@@ -581,7 +581,7 @@ ge::Status CalcTfOpRunningParam(const ge::Node &node) {
       node.GetName().c_str())
   // Set workspace memory reuse flag
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListBool(op_desc_ptr, kWorkspaceReuseFlag, {false}),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetListBool Failed to set attr[%s], op[%s].",
           kWorkspaceReuseFlag.c_str(), node.GetName().c_str());
       return ErrorCode::ADD_ATTR_FAILED)

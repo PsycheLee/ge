@@ -16,7 +16,7 @@
 #include "common/string_utils.h"
 #include "common/fusion_pass_util.h"
 #include "common/fe_report_error.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "common/util/json_util.h"
 #include "common/fe_type_utils.h"
 #include "common/platform_utils.h"

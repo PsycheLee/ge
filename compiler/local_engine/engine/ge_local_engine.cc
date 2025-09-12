@@ -18,7 +18,6 @@
 #include "common/plugin/ge_util.h"
 #include "local_engine/ops_kernel_store/ge_local_ops_kernel_info_store.h"
 #include "ge_local_graph_optimizer.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace ge_local {
@@ -34,7 +33,7 @@ Status GeLocalEngine::Initialize(const std::map<std::string, std::string> &optio
   if (ops_kernel_store_ == nullptr) {
     ops_kernel_store_ = MakeShared<GeLocalOpsKernelInfoStore>();
     if (ops_kernel_store_ == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "create GeLocalOpsKernelInfoStore failed.");
+      REPORT_CALL_ERROR("E19999", "create GeLocalOpsKernelInfoStore failed.");
       GELOGE(FAILED, "[Call][MakeShared] Make GeLocalOpsKernelInfoStore failed.");
       return FAILED;
     }

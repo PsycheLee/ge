@@ -34,7 +34,7 @@ DvppErrorCode DvppOpsLib::ReadOpsInfoFromJsonFile(std::string& file_name) {
     std::string path = path_env;
     std::string file_path = RealPath(path);
     DVPP_CHECK_IF_THEN_DO(file_path.empty(),
-        DVPP_REPORT_INNER_ERR_MSG("opp file path is empty.");
+        DVPP_REPORT_INNER_ERROR("opp file path is empty.");
         return DvppErrorCode::kFailed);
     dvpp_ops_file_path_new = path + kDvppOpsJsonFilePathBaseOnEnvPathNew;
     dvpp_ops_file_path = path + kDvppOpsJsonFilePathBaseOnEnvPath;
@@ -51,7 +51,7 @@ DvppErrorCode DvppOpsLib::ReadOpsInfoFromJsonFile(std::string& file_name) {
   bool ret = JsonFileOperator::ReadJsonFile(
       dvpp_ops_file_path_new, dvpp_ops_file_path, dvpp_ops_info_json_file_);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("call ReadJsonFile failed");
+      DVPP_REPORT_INNER_ERROR("call ReadJsonFile failed");
       return DvppErrorCode::kFailed);
 
   DVPP_ENGINE_LOG_INFO("read ops info from json file success.");
@@ -79,7 +79,7 @@ DvppErrorCode DvppOpsLib::Initialize(std::string& file_name) {
   // read dvpp ops json file
   auto error_code = ReadOpsInfoFromJsonFile(file_name);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("call ReadOpsInfoFromJsonFile failed");
+      DVPP_REPORT_INNER_ERROR("call ReadOpsInfoFromJsonFile failed");
       return error_code);
 
   try {
@@ -89,7 +89,7 @@ DvppErrorCode DvppOpsLib::Initialize(std::string& file_name) {
                          dvpp_ops_info_lib.ops.size());
     return GetAllOpsInfo(dvpp_ops_info_lib);
   } catch (const nlohmann::json::exception& e) {
-    DVPP_REPORT_INNER_ERR_MSG("read json file failed, %s", e.what());
+    DVPP_REPORT_INNER_ERROR("read json file failed, %s", e.what());
     return DvppErrorCode::kFailed;
   }
 }
@@ -151,7 +151,7 @@ DvppErrorCode DvppOpsLib::CreateDvppOpDesc(
     const std::string& op_type, ge::OpDescPtr& op_desc_ptr) {
   std::string op_name = CreateDvppOpName(op_type);
   DVPP_TRY_CATCH(op_desc_ptr = std::make_shared<ge::OpDesc>(op_name, op_type),
-      DVPP_REPORT_INNER_ERR_MSG("make shared op[%s] desc failed.",
+      DVPP_REPORT_INNER_ERROR("make shared op[%s] desc failed.",
                               op_name.c_str());
       return DvppErrorCode::kFailed);
 
@@ -199,7 +199,7 @@ DvppErrorCode DvppOpsLib::CreateDvppOpDesc(
   } else if (op_type == kDvppOpRgbToGrayscale) {
     CreateRgbToGrayscaleDesc(op_desc_ptr);
   } else {
-    DVPP_REPORT_INNER_ERR_MSG("do not support create op[%s].", op_type.c_str());
+    DVPP_REPORT_INNER_ERROR("do not support create op[%s].", op_type.c_str());
     return DvppErrorCode::kFailed;
   }
 
@@ -211,7 +211,7 @@ DvppErrorCode DvppOpsLib::CreateAICpuReduceMeanDesc(
   std::string op_name = CreateDvppOpName(kAICpuOpReduceMean);
   DVPP_TRY_CATCH(op_desc_ptr =
       std::make_shared<ge::OpDesc>(op_name, kAICpuOpReduceMean),
-      DVPP_REPORT_INNER_ERR_MSG("make shared op[%s] desc failed.",
+      DVPP_REPORT_INNER_ERROR("make shared op[%s] desc failed.",
                               op_name.c_str());
       return DvppErrorCode::kFailed);
 
@@ -234,7 +234,7 @@ DvppErrorCode DvppOpsLib::CreateIfOpDesc(
     const std::string& op_type, ge::OpDescPtr& op_desc_ptr) {
   std::string op_name = CreateDvppOpName(kDvppOpIf);
   DVPP_TRY_CATCH(op_desc_ptr = std::make_shared<ge::OpDesc>(op_name, kDvppOpIf),
-      DVPP_REPORT_INNER_ERR_MSG("make shared op[%s] desc failed",
+      DVPP_REPORT_INNER_ERROR("make shared op[%s] desc failed",
                               op_name.c_str());
       return DvppErrorCode::kFailed);
 

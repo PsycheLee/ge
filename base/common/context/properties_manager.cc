@@ -20,7 +20,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "graph/utils/attr_utils.h"
-#include "base/err_msg.h"
 
 namespace ge {
 PropertiesManager::PropertiesManager() {}
@@ -61,7 +60,7 @@ bool PropertiesManager::LoadFileContent(const std::string &file_path) {
 
   if (!fs.is_open()) {
     GELOGE(PARAM_INVALID, "[Open][File]Failed, file path %s invalid", file_path.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Open file failed, path %s invalid", file_path.c_str());
+    REPORT_CALL_ERROR("E19999", "Open file failed, path %s invalid", file_path.c_str());
     return false;
   }
 
@@ -70,7 +69,7 @@ bool PropertiesManager::LoadFileContent(const std::string &file_path) {
   while (getline(fs, line)) {  // line not with \n
     if (!ParseLine(line)) {
       GELOGE(PARAM_INVALID, "[Parse][Line]Failed, content is %s", line.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Parse line failed, content is %s", line.c_str());
+      REPORT_CALL_ERROR("E19999", "Parse line failed, content is %s", line.c_str());
       fs.close();
       return false;
     }
@@ -95,7 +94,7 @@ bool PropertiesManager::ParseLine(const std::string &line) {
     if (pos == std::string::npos) {
       GELOGE(PARAM_INVALID, "[Check][Param]Incorrect line %s, it must include %s",
              line.c_str(), delimiter.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Incorrect line %s, it must include %s",
+      REPORT_CALL_ERROR("E19999", "Incorrect line %s, it must include %s",
                         line.c_str(), delimiter.c_str());
       return false;
     }
@@ -104,7 +103,7 @@ bool PropertiesManager::ParseLine(const std::string &line) {
     const std::string value = TrimStr(temp.substr(pos + 1U));
     if (map_key.empty() || value.empty()) {
       GELOGE(PARAM_INVALID, "[Check][Param]Map_key or value empty, line %s", line.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Map_key or value empty, line %s", line.c_str());
+      REPORT_CALL_ERROR("E19999", "Map_key or value empty, line %s", line.c_str());
       return false;
     }
 

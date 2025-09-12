@@ -18,7 +18,6 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/omg/parser/parser_types.h"
 #include "common/util.h"
-#include "base/err_msg.h"
 
 namespace ge {
 static void ConvertList(const std::pair<std::string, OpAttribute> &op_attr_pair, ge::OpDescPtr op_def) {
@@ -89,7 +88,7 @@ static void UpdateTensorForOpDesc(const ParserOperator &op, ge::OpDescPtr op_def
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY domi::Status ConvertToOpDesc(const ParserOperator &op,
                                                                               ge::OpDescPtr &op_def) {
   if (op_def == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param op_def is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param op_def is nullptr, check invalid.");
     GELOGE(ge::FAILED, "[Check][Param] param op_def is nullptr, check invalid.");
     return ge::FAILED;
   }
@@ -134,7 +133,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY domi::Status ConvertToOpDesc(co
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY domi::Status ConvertFromOpDesc(const ge::OpDescPtr op_def,
                                                                                 ParserOperator &op) {
   if (op_def == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param op_def is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param op_def is nullptr, check invalid.");
     GELOGE(ge::FAILED, "[Check][Param] param op_def is nullptr, check invalid.");
     return ge::FAILED;
   }

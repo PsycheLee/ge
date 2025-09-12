@@ -37,7 +37,7 @@ Status StreamSwitchTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
 
   uint32_t cond = 0U;
   if (!AttrUtils::GetInt(op_desc, ATTR_NAME_STREAM_SWITCH_COND, cond)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_STREAM_SWITCH_COND.c_str(),
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_STREAM_SWITCH_COND.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][Attr] %s in op:%s(%s) fail",
            ATTR_NAME_STREAM_SWITCH_COND.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -48,7 +48,7 @@ Status StreamSwitchTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   std::vector<uint32_t> active_stream_list;
   if ((!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list)) ||
       (active_stream_list.size() != kTrueBranchStreamNum_1)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s fail, active_stream_list.size():%zu",
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s fail, active_stream_list.size():%zu",
                        ATTR_NAME_ACTIVE_STREAM_LIST.c_str(), op_desc->GetName().c_str(), active_stream_list.size());
     GELOGE(INTERNAL_ERROR, "[Get][Attr] %s in op:%s fail, active_stream_list.size():%zu",
            ATTR_NAME_ACTIVE_STREAM_LIST.c_str(), op_desc->GetName().c_str(), active_stream_list.size());
@@ -58,7 +58,7 @@ Status StreamSwitchTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   const auto &stream_list = davinci_model_->GetStreamList();
   const size_t true_stream_index = static_cast<size_t>(active_stream_list.front());
   if (true_stream_index >= stream_list.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "active_stream_index:%zu in op:%s(%s) >= stream list size:%zu in model, check invalid",
+    REPORT_INNER_ERROR("E19999", "active_stream_index:%zu in op:%s(%s) >= stream list size:%zu in model, check invalid",
                        true_stream_index, op_desc->GetName().c_str(), op_desc->GetType().c_str(), stream_list.size());
     GELOGE(INTERNAL_ERROR, "[Check][Param] active_stream_index:%zu in op:%s(%s) >= stream list size:%zu in model",
            true_stream_index, op_desc->GetName().c_str(), op_desc->GetType().c_str(), stream_list.size());
@@ -83,7 +83,7 @@ Status StreamSwitchTaskInfo::Distribute() {
   SetTaskTag(op_desc_->GetName().c_str());
   const rtError_t rt_ret = rtStreamSwitchEx(input_ptr_, cond_, value_ptr_, true_stream_, stream_, data_type_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtStreamSwitchEx fail, ret:%d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtStreamSwitchEx fail, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtStreamSwitchEx] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -110,7 +110,7 @@ Status StreamSwitchTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, Da
   std::vector<uint64_t> mem_types;
   const auto input_data_addrs = ModelUtils::GetInputAddrsValue(davinci_model->GetRuntimeParam(), op_desc, mem_types);
   if ((input_data_addrs.size() != STREAM_SWITCH_INPUT_NUM) || (input_size != STREAM_SWITCH_INPUT_NUM)) {
-    REPORT_INNER_ERR_MSG("E19999", "Op:%s, input_data_addrs.size():%zu or input size:%zu != %u, check invalid",
+    REPORT_INNER_ERROR("E19999", "Op:%s, input_data_addrs.size():%zu or input size:%zu != %u, check invalid",
                        op_desc->GetName().c_str(), input_data_addrs.size(), input_size, STREAM_SWITCH_INPUT_NUM);
     GELOGE(FAILED, "[Check][Param] Op:%s, input_data_addrs.size():%zu, input size:%zu != %u.",
            op_desc->GetName().c_str(), input_data_addrs.size(), input_size, STREAM_SWITCH_INPUT_NUM);
@@ -132,7 +132,7 @@ Status StreamSwitchTaskInfo::InitInputValueAndType(const OpDescPtr &op_desc, con
   if (op_desc->HasAttr(ATTR_NAME_SWITCH_DATA_TYPE)) {
     int64_t data_type = 0;
     if (!AttrUtils::GetInt(op_desc, ATTR_NAME_SWITCH_DATA_TYPE, data_type)) {
-      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail, attribute value not int",
+      REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail, attribute value not int",
                          ATTR_NAME_SWITCH_DATA_TYPE.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(FAILED, "[Get][Attr] %s in op:%s(%s) fail, attribute value not int",
              ATTR_NAME_SWITCH_DATA_TYPE.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());

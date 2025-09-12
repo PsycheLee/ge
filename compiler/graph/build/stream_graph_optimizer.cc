@@ -126,7 +126,7 @@ Status StreamGraphOptimizer::OptimizeStreamedSubGraph(const ComputeGraphPtr &com
           GE_CHECK_NOTNULL(*iter);
           Status ret = (*iter)->OptimizeStreamGraph(*subgraph, run_context);
           if (ret != SUCCESS) {
-            REPORT_INNER_ERR_MSG("E19999", "Call optimize streamed subgraph failed, subgraph: %s, engine_name: %s, graph "
+            REPORT_CALL_ERROR("E19999", "Call optimize streamed subgraph failed, subgraph: %s, engine_name: %s, graph "
                               "Optimizer num: %zu, ret: %u", subgraph->GetName().c_str(), engine_name.c_str(),
                               graph_optimizers.size(), ret);
             GELOGE(ret, "[Optimize][StreamGraph] failed, subgraph: %s, engine_name: %s, graph "
@@ -150,7 +150,7 @@ Status StreamGraphOptimizer::OptimizeStreamedWholeGraph(const ComputeGraphPtr &c
   GE_CHECK_NOTNULL(comp_graph);
   std::shared_ptr<GELib> instanece_ptr = GELib::GetInstance();
   if ((instanece_ptr == nullptr) || !instanece_ptr->InitFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Gelib is not inited before, check valid, graph:%s", comp_graph->GetName().c_str());
+    REPORT_INNER_ERROR("E19999", "Gelib is not inited before, check valid, graph:%s", comp_graph->GetName().c_str());
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Get][GELib] Gelib is not inited before, graph:%s.",
            comp_graph->GetName().c_str());
     return GE_CLI_GE_NOT_INITIALIZED;

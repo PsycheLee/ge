@@ -56,14 +56,14 @@ Status NetOutputPass::GetRetvalOutputInfo(const ge::NodePtr &node,
   GE_CHECK_NOTNULL(node->GetOpDesc());
   int64_t output_index = 0;
   if (!AttrUtils::GetInt(node->GetOpDesc(), RETVAL_ATTR_NAME_INDEX, output_index)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) failed", RETVAL_ATTR_NAME_INDEX.c_str(),
+    REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) failed", RETVAL_ATTR_NAME_INDEX.c_str(),
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Get][Attr] %s from op:%s(%s) failed", RETVAL_ATTR_NAME_INDEX.c_str(),
            node->GetName().c_str(), node->GetType().c_str());
     return PARAM_INVALID;
   }
   if (retval_node_index_map.count(output_index) > 0) {
-    REPORT_INNER_ERR_MSG("E19999", "Attr:%s from op:%s(%s), value:%ld duplicate with other node, check invalid",
+    REPORT_INNER_ERROR("E19999", "Attr:%s from op:%s(%s), value:%ld duplicate with other node, check invalid",
                        RETVAL_ATTR_NAME_INDEX.c_str(), node->GetName().c_str(), node->GetType().c_str(), output_index);
     GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s from op:%s(%s), value:%ld duplicate with other node.",
            RETVAL_ATTR_NAME_INDEX.c_str(), node->GetName().c_str(), node->GetType().c_str(), output_index);
@@ -152,12 +152,12 @@ Status NetOutputPass::CheckOutputNodeInfo(const ComputeGraphPtr &graph, const st
   for (auto &item : outputs) {
     NodePtr node = item.output_node;
     if (node == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Param outputs has item which output_node is nullptr, check invalid");
+      REPORT_INNER_ERROR("E19999", "Param outputs has item which output_node is nullptr, check invalid");
       GELOGE(PARAM_INVALID, "[Check][Param] Node in outputs is nullptr.");
       return PARAM_INVALID;
     } else {
       if (graph->FindNode(node->GetName()) == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Find node:%s from graph:%s failed",
+        REPORT_INNER_ERROR("E19999", "Find node:%s from graph:%s failed",
                            node->GetName().c_str(), graph->GetName().c_str());
         GELOGE(INTERNAL_ERROR, "[Check][Param] Out node (%s) is not in graph:%s.",
                node->GetName().c_str(), graph->GetName().c_str());
@@ -167,7 +167,7 @@ Status NetOutputPass::CheckOutputNodeInfo(const ComputeGraphPtr &graph, const st
       int32_t out_size = node->GetOpDesc()->GetOutputsSize();
       int32_t index = item.node_output_index;
       if (index < 0 || index >= out_size) {
-        REPORT_INNER_ERR_MSG("E19999", "Index:%d in param outputs item, < 0 or > output size:%d of node:%s(%s)",
+        REPORT_INNER_ERROR("E19999", "Index:%d in param outputs item, < 0 or > output size:%d of node:%s(%s)",
                            index, out_size, node->GetName().c_str(), node->GetType().c_str());
         GELOGE(PARAM_INVALID, "[Check][Param] User declared out node (%s) output index:%d must be smaller "
                "than node ouput size:%d and cann't be negative!", node->GetName().c_str(), index, out_size);
@@ -196,7 +196,7 @@ Status NetOutputPass::RemoveUnusedNode(const ge::ComputeGraphPtr &graph) {
       continue;
     }
     if (graph->RemoveNode(node) != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) from graph:%s failed",
+      REPORT_INNER_ERROR("E19999", "Remove node:%s(%s) from graph:%s failed",
                          node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "[Remove][Node] %s(%s) from graph:%s failed",
              node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
@@ -209,7 +209,7 @@ Status NetOutputPass::RemoveUnusedNode(const ge::ComputeGraphPtr &graph) {
 Status NetOutputPass::UpdateNetOutputDesc(const ge::NodePtr &net_output) const {
   OpDescPtr net_output_desc = net_output->GetOpDesc();
   if (net_output_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "OpDesc in Param net_output is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "OpDesc in Param net_output is nullptr, check invalid");
     GELOGE(INTERNAL_ERROR, "[Get][OpDesc] failed, Opdesc of net output node is nullptr.");
     return INTERNAL_ERROR;
   }
@@ -217,7 +217,7 @@ Status NetOutputPass::UpdateNetOutputDesc(const ge::NodePtr &net_output) const {
   for (const auto &in_anchor : net_output->GetAllInDataAnchors()) {
     auto index = static_cast<uint32_t>(in_anchor->GetIdx());
     if (index >= net_output_desc->GetAllInputsSize()) {
-      REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) has in_anchor index:%u >= its input desc num:%zu, check invalid",
+      REPORT_INNER_ERROR("E19999", "Node:%s(%s) has in_anchor index:%u >= its input desc num:%zu, check invalid",
                          net_output_desc->GetName().c_str(), net_output_desc->GetType().c_str(), index,
                          net_output_desc->GetAllInputsSize());
       GELOGE(INTERNAL_ERROR, "[Check][Param] Node:%s(%s) has in_anchor index:%u >= its input desc num:%zu",
@@ -245,7 +245,7 @@ Status NetOutputPass::UpdateNetOutputDesc(const ge::NodePtr &net_output) const {
 
 Status NetOutputPass::AddCtrlEdgeForTargets(const ge::NodePtr &net_out_node) {
   if (net_out_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param net_out_node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param net_out_node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] net out node is nullptr.");
     return PARAM_INVALID;
   }
@@ -257,7 +257,7 @@ Status NetOutputPass::AddCtrlEdgeForTargets(const ge::NodePtr &net_out_node) {
     // no need to check null because have handled it in run SaveAndRemoveTargets function
     graphStatus status = GraphUtils::AddEdge(node->GetOutControlAnchor(), net_out_node->GetInControlAnchor());
     if (status != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+      REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                         node->GetName().c_str(), node->GetType().c_str(),
                         net_out_node->GetName().c_str(), net_out_node->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
@@ -292,7 +292,7 @@ Status NetOutputPass::AddEdgesForNetOutput(const ge::ComputeGraphPtr &graph, con
     graphStatus status = GraphUtils::AddEdge(src_node->GetOutDataAnchor(item.node_output_index),
                                              net_out_node->GetInDataAnchor(net_input_index));
     if (status != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%u) and op:%s(%s)(index:%d) failed",
+      REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%u) and op:%s(%s)(index:%d) failed",
                         src_node->GetName().c_str(), src_node->GetType().c_str(), item.node_output_index,
                         net_out_node->GetName().c_str(), net_out_node->GetType().c_str(), net_input_index);
       GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(index:%u) and op:%s(%s)(index:%d) failed",
@@ -307,14 +307,14 @@ Status NetOutputPass::AddEdgesForNetOutput(const ge::ComputeGraphPtr &graph, con
              graph->GetName().c_str());
       auto input_desc = net_out_node->GetOpDesc()->MutableInputDesc(net_input_index);
       if (input_desc == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) has no input desc index is %d, check invalid",
+        REPORT_CALL_ERROR("E19999", "Node:%s(%s) has no input desc index is %d, check invalid",
                           net_out_node->GetName().c_str(), net_out_node->GetType().c_str(), net_input_index);
         GELOGE(INTERNAL_ERROR, "[Check][Param] Can not find intput tensor desc from NetOutput:%s(%s), index %d",
                net_out_node->GetName().c_str(), net_out_node->GetType().c_str(), net_input_index);
         return INTERNAL_ERROR;
       }
       if (!AttrUtils::SetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, item.parent_node_index)) {
-        REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to input:%d tensor of op:%s(%s) failed",
+        REPORT_CALL_ERROR("E19999", "Set Attr:%s to input:%d tensor of op:%s(%s) failed",
                           ATTR_NAME_PARENT_NODE_INDEX.c_str(), net_input_index,
                           net_out_node->GetName().c_str(), net_out_node->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to input:%d tensor of op:%s(%s) failed",
@@ -335,7 +335,7 @@ Status NetOutputPass::AddEdgesForNetOutput(const ge::ComputeGraphPtr &graph, con
   }
   // Add true stream, netoutput is 0
   GE_IF_BOOL_EXEC(!ge::AttrUtils::SetInt(net_out_node->GetOpDesc(), ATTR_NAME_TRUE_BRANCH_STREAM, 0),
-                  REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
+                  REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
                                     net_out_node->GetName().c_str(), net_out_node->GetType().c_str());
                   GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
                          net_out_node->GetName().c_str(), net_out_node->GetType().c_str());
@@ -354,7 +354,7 @@ bool NetOutputPass::CheckNodeIsInOutputNodes(const ge::ComputeGraphPtr &graph, c
 }
 Status NetOutputPass::UnLinkDataAnchorOfNetoutput(const ge::ComputeGraphPtr &graph, const ge::NodePtr &net_out_node) {
   if (net_out_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param net_out_node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param net_out_node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] net out node is nullptr.");
     return PARAM_INVALID;
   }
@@ -373,7 +373,7 @@ Status NetOutputPass::UnLinkDataAnchorOfNetoutput(const ge::ComputeGraphPtr &gra
       if (!CheckNodeIsInOutputNodes(graph, node)) {
         ret = in_data_anchor->Unlink(peer_out_anchor);
         if (ret != SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) out index:%d unlink from op:%s(%s) in index:%d failed",
+          REPORT_CALL_ERROR("E19999", "Op:%s(%s) out index:%d unlink from op:%s(%s) in index:%d failed",
                             net_out_node->GetName().c_str(), net_out_node->GetType().c_str(), in_data_anchor->GetIdx(),
                             node->GetName().c_str(), node->GetType().c_str(), peer_out_anchor->GetIdx());
           GELOGE(INTERNAL_ERROR, "[Remove][Edge] Op:%s(%s) out index:%d unlink from op:%s(%s) in index:%d failed",
@@ -392,14 +392,14 @@ Status NetOutputPass::UnLinkDataAnchorOfNetoutput(const ge::ComputeGraphPtr &gra
 Status NetOutputPass::UnLinkControlAnchorOfNetoutput(const ge::ComputeGraphPtr &graph,
                                                      const ge::NodePtr &net_out_node) {
   if (net_out_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param net_out_node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param net_out_node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] net out node is nullptr.");
     return PARAM_INVALID;
   }
   Status ret = SUCCESS;
   auto in_control_anchor = net_out_node->GetInControlAnchor();
   if (in_control_anchor == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "In control anchor of param net_out_node:%s(%s) is nullptr, check invalid",
+    REPORT_INNER_ERROR("E19999", "In control anchor of param net_out_node:%s(%s) is nullptr, check invalid",
                        net_out_node->GetName().c_str(), net_out_node->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] in control anchor of net_out_node:%s(%s) is nullptr.",
            net_out_node->GetName().c_str(), net_out_node->GetType().c_str());
@@ -416,7 +416,7 @@ Status NetOutputPass::UnLinkControlAnchorOfNetoutput(const ge::ComputeGraphPtr &
         if (!(CheckNodeIsInOutputNodes(graph, node))) {
           ret = in_control_anchor->Unlink(peer_out_data_anchor);
           if (ret != SUCCESS) {
-            REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) unlink control edge from op:%s(%s) failed",
+            REPORT_CALL_ERROR("E19999", "Op:%s(%s) unlink control edge from op:%s(%s) failed",
                               net_out_node->GetName().c_str(), net_out_node->GetType().c_str(),
                               node->GetName().c_str(), node->GetType().c_str());
             GELOGE(INTERNAL_ERROR, "[Remove][Edge] Op:%s(%s) unlink control edge from op:%s(%s) failed",
@@ -510,7 +510,7 @@ Status NetOutputPass::CreateNetOutputNode(OpDescPtr &net_output_desc, const ge::
       (graph->GetParentGraph() != nullptr) ? (graph->GetName() + "_" + NODE_NAME_NET_OUTPUT) : NODE_NAME_NET_OUTPUT;
   net_output_desc = MakeShared<OpDesc>(node_name, NETOUTPUT);
   if (net_output_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
+    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
     GELOGE(MEMALLOC_FAILED, "[New][OpDesc] failed.");
     return MEMALLOC_FAILED;
   }
@@ -521,7 +521,7 @@ Status NetOutputPass::CreateNetOutputNode(OpDescPtr &net_output_desc, const ge::
 
 Status NetOutputPass::Run(ge::ComputeGraphPtr graph) {
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
     GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Check][Param] Compute graph is nullptr.");
     return GE_GRAPH_PARAM_NULLPTR;
   }
@@ -577,7 +577,7 @@ Status NetOutputPass::AddNetOutputNodeToGraph(const ge::ComputeGraphPtr &graph, 
     GE_CHK_STATUS_RET(AddCtrlEdgesBetweenLeafAndNetOutput(graph, output_node),
                       "[Add][CtrlEdges] between leaf and netoutput in graph:%s failed", graph->GetName().c_str());
     if (!ge::AttrUtils::SetInt(output_node->GetOpDesc(), ATTR_NAME_TRUE_BRANCH_STREAM, 0)) {
-      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
+      REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
                         output_node->GetName().c_str(), output_node->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
              output_node->GetName().c_str(), output_node->GetType().c_str());
@@ -591,7 +591,7 @@ Status NetOutputPass::AddNetOutputNodeToGraph(const ge::ComputeGraphPtr &graph, 
     // because retval node is contained by output_nodes_info, here means targets is non-empty
     output_node = graph->AddNode(net_output_desc);
     if (output_node == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
+      REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
                         net_output_desc->GetName().c_str(), net_output_desc->GetType().c_str(),
                         graph->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "[Add][Node] %s(%s) to graph:%s failed",
@@ -602,7 +602,7 @@ Status NetOutputPass::AddNetOutputNodeToGraph(const ge::ComputeGraphPtr &graph, 
                       "[Add][CtrlEdge] for targets failed, output node:%s", output_node->GetName().c_str());
     // Add true stream, netoutput is 0
     GE_IF_BOOL_EXEC(!ge::AttrUtils::SetInt(output_node->GetOpDesc(), ATTR_NAME_TRUE_BRANCH_STREAM, 0),
-                    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
+                    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
                                       output_node->GetName().c_str(), output_node->GetType().c_str());
                     GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_TRUE_BRANCH_STREAM.c_str(),
                            output_node->GetName().c_str(), output_node->GetType().c_str());
@@ -613,7 +613,7 @@ Status NetOutputPass::AddNetOutputNodeToGraph(const ge::ComputeGraphPtr &graph, 
   AddInOutForNetOutputOp(graph, net_output_desc, output_nodes_info);
   output_node = graph->AddNode(net_output_desc);
   if (output_node == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
+      REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
                         net_output_desc->GetName().c_str(), net_output_desc->GetType().c_str(),
                         graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][Node] %s(%s) to graph:%s failed",
@@ -651,7 +651,7 @@ void NetOutputPass::AddInOutForNetOutputOp(const ComputeGraphPtr &graph, const O
     /// Get the output attribute of src_node,
     /// and set to the input/output of net_out_node.
     if (src_node == nullptr || src_node->GetOpDesc() == nullptr || net_output_desc == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Param output_nodes_info has RetvalInfo item, which src_node is invalid; "
+      REPORT_INNER_ERROR("E19999", "Param output_nodes_info has RetvalInfo item, which src_node is invalid; "
                          "or Param net_output_desc is nullptr, check invalid");
       GELOGE(INTERNAL_ERROR, "[Check][Param] src node or net output desc is nullptr.");
       return;
@@ -751,14 +751,14 @@ Status NetOutputPass::SetUserDefDTypeAndFormatFromAtcParams(const NodePtr &outpu
     }
   }
   if (!userdef_dtypes.empty() && !ge::AttrUtils::SetListStr(op_desc, ATTR_ATC_USER_DEFINE_DATATYPE, userdef_dtypes)) {
-    REPORT_INNER_ERR_MSG("E19999", "User define datatype is empty or Set Attr:%s to op:%s(%s) failed",
+    REPORT_INNER_ERROR("E19999", "User define datatype is empty or Set Attr:%s to op:%s(%s) failed",
                        ATTR_ATC_USER_DEFINE_DATATYPE.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] User define datatype is empty or Set Attr:%s to op:%s(%s) failed",
            ATTR_ATC_USER_DEFINE_DATATYPE.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return INTERNAL_ERROR;
   }
   if (!userdef_formats.empty() && !ge::AttrUtils::SetListStr(op_desc, ATTR_ATC_USER_DEFINE_FORMAT, userdef_formats)) {
-    REPORT_INNER_ERR_MSG("E19999", "User define format is empty or Set Attr:%s to op:%s(%s) failed",
+    REPORT_INNER_ERROR("E19999", "User define format is empty or Set Attr:%s to op:%s(%s) failed",
                        ATTR_ATC_USER_DEFINE_FORMAT.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] User define format is empty or Set Attr:%s to op:%s(%s) failed",
            ATTR_ATC_USER_DEFINE_FORMAT.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());

@@ -12,8 +12,6 @@
 #include "graph/ge_context.h"
 #include "register/optimization_option_registry.h"
 
-#include <base/err_msg.h>
-
 namespace ge {
 namespace {
 std::string ValidValuesToString(const std::set<std::string> &valid_values) {
@@ -34,8 +32,8 @@ bool ExportCompileStatChecker(const std::string &opt_value) {
   if (kExportCompileStatValidValues.count(opt_value) == 0UL) {
     auto reason = "valid value is: [" + ValidValuesToString(kExportCompileStatValidValues) + "]";
     const auto opt_name = "--" + ge::GetContext().GetReadableName(OPTION_EXPORT_COMPILE_STAT);
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                              std::vector<const char *>({opt_name.c_str(), opt_value.c_str(), reason.c_str()}));
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({opt_name, opt_value, reason}));
     GELOGE(ge::PARAM_INVALID, "[Check][Option] option[%s] value[%s] invalid, %s.", opt_name.c_str(), opt_value.c_str(),
            reason.c_str());
     return false;

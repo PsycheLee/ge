@@ -10,7 +10,6 @@
 #include "omg/parser/parser_factory.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/op_registration_tbe.h"
-#include "base/err_msg.h"
 
 namespace domi {
 FMK_FUNC_HOST_VISIBILITY WeightsParserFactory *WeightsParserFactory::Instance() {
@@ -23,7 +22,7 @@ std::shared_ptr<WeightsParser> WeightsParserFactory::CreateWeightsParser(const d
   if (iter != creator_map_.end()) {
     return iter->second();
   }
-  REPORT_INNER_ERR_MSG("E19999", "param type invalid, Not supported Type: %d", type);
+  REPORT_INNER_ERROR("E19999", "param type invalid, Not supported Type: %d", type);
   GELOGE(FAILED, "[Check][Param]WeightsParserFactory::CreateWeightsParser: Not supported Type: %d", type);
   return nullptr;
 }
@@ -53,7 +52,7 @@ std::shared_ptr<ModelParser> ModelParserFactory::CreateModelParser(const domi::F
   if (iter != creator_map_.end()) {
     return iter->second();
   }
-  REPORT_INNER_ERR_MSG("E19999", "param type invalid, Not supported Type: %d", type);
+  REPORT_INNER_ERROR("E19999", "param type invalid, Not supported Type: %d", type);
   GELOGE(FAILED, "[Check][Param]ModelParserFactory::CreateModelParser: Not supported Type: %d", type);
   return nullptr;
 }

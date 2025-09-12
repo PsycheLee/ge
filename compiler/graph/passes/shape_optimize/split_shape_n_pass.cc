@@ -50,7 +50,7 @@ Status SplitShapeNPass::Run(NodePtr &node) {
   }
   auto ret = SplitShapeN(node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "SplitShapeN node:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "SplitShapeN node:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(FAILED, "[Split][ShapeN] node:%s(%s) failed",
            node->GetName().c_str(), node->GetType().c_str());
@@ -91,7 +91,7 @@ Status SplitShapeNPass::RelinkAnchors(const ComputeGraphPtr &graph, const NodePt
          new_node->GetName().c_str(), new_node->GetType().c_str());
   GE_CHECK_NOTNULL(new_node);
   if (GraphUtils::ReplaceNodeAnchors(new_node, node, index, index) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Replace node:%s(%s) by node:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Replace node:%s(%s) by node:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str(),
                       new_node->GetName().c_str(), new_node->GetType().c_str());
     GELOGE(FAILED, "[Replace][Node] %s(%s) by node:%s(%s) failed",

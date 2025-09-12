@@ -12,7 +12,6 @@
 #include "parser/common/op_parser_factory.h"
 #include "framework/omg/parser/parser_types.h"
 #include "parser/tensorflow/tensorflow_op_parser.h"
-#include "base/err_msg.h"
 #include "parser/tensorflow/tensorflow_parser_register.h"
 #include "proto/tensorflow/tensor_shape.pb.h"
 
@@ -69,7 +68,7 @@ Status ParseParams(const Message *op_src, FrameworkOpOperator *op) {
     op->TfOpDef(attr_v.s());
   } else {
     GE_CHK_BOOL_EXEC(type == "_Retval",
-                     REPORT_INNER_ERR_MSG("E19999", "In NodeDef:%s Attr:opdef does not exist, check invalid",
+                     REPORT_INNER_ERROR("E19999", "In NodeDef:%s Attr:opdef does not exist, check invalid",
                                         pkg_node->name().c_str());
                      GE_DELETE_NEW_SINGLE(pkg_node);
                      return PARAM_INVALID, "In NodeDef %s Attr opdef does not exist.", pkg_node->name().c_str());
@@ -93,7 +92,7 @@ Status ParseParams(const Message *op_src, FrameworkOpOperator *op) {
   // Serialize nodedef into string and package as a whole
   string serialized_node;
   GE_IF_BOOL_EXEC(!pkg_node->SerializeToString(&serialized_node),
-                  REPORT_INNER_ERR_MSG("E19999", "Trans NodeDef:%s(%s) to string failed",
+                  REPORT_CALL_ERROR("E19999", "Trans NodeDef:%s(%s) to string failed",
                                     pkg_node->name().c_str(), pkg_node->op().c_str());
                   GELOGE(PARAM_INVALID, "In FrameworkOp trans NodeDef to string failed.");
                   GE_DELETE_NEW_SINGLE(pkg_node);

@@ -160,7 +160,7 @@ graphStatus FlowGraphPartitioner::SupplementMismatchEdge(const DataAnchorPtr &pe
       GELOGE(FAILED, "[Check][Input] out_node:%s out:%d should be set same flow attr flag:%d to node:%s flow flag:%d",
              out_node->GetName().c_str(), AnchorUtils::GetIdx(peer_out_anchor), has_out_tensor_attr,
              node->GetName().c_str(), has_in_tensor_attr);
-      REPORT_INNER_ERR_MSG("E19999",
+      REPORT_INNER_ERROR("E19999",
                          "[Check][Input] out_node:%s out:%d should be set same flow attr flag:%d to node:%s"
                          " flow flag:%d",
                          out_node->GetName().c_str(), AnchorUtils::GetIdx(peer_out_anchor), has_out_tensor_attr,
@@ -237,7 +237,7 @@ graphStatus FlowGraphPartitioner::CheckAlignAttr() const {
     (void)AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_INPUTS_ALIGN_INTERVAL, interval);
     const bool has_offsets = AttrUtils::GetListInt(node->GetOpDesc(), ATTR_NAME_INPUTS_ALIGN_OFFSET, offsets);
     if (has_offsets && (node->GetOpDesc()->GetAllInputsSize() != offsets.size())) {
-      REPORT_INNER_ERR_MSG("E19999", "[Process][Graph] %s failed, node input size:%zu must be equal to offsets size:%zu",
+      REPORT_CALL_ERROR("E19999", "[Process][Graph] %s failed, node input size:%zu must be equal to offsets size:%zu",
                         root_graph_->GetName().c_str(), node->GetOpDesc()->GetAllInputsSize(), offsets.size());
       GELOGE(GRAPH_FAILED, "[Process][Graph] %s failed, node input size:%zu must be equal to offsets size:%zu",
              root_graph_->GetName().c_str(), node->GetOpDesc()->GetAllInputsSize(), offsets.size());
@@ -259,7 +259,7 @@ graphStatus FlowGraphPartitioner::CheckAlignAttr() const {
     }
     // need report error when not all input are flow when set aligned attr
     if (!all_inputs_has_flow_attr) {
-      REPORT_INNER_ERR_MSG("E19999",
+      REPORT_CALL_ERROR("E19999",
                         "[Process][Graph] failed, can not support aligned attr "
                         "when not all inputs has flow attr, graph_name:%s",
                         root_graph_->GetName().c_str());
@@ -270,7 +270,7 @@ graphStatus FlowGraphPartitioner::CheckAlignAttr() const {
       return GRAPH_FAILED;
     }
     if (interval < 0) {
-      REPORT_INNER_ERR_MSG("E19999",
+      REPORT_CALL_ERROR("E19999",
                         "[Check][AlignAttr] _inputs_align_interval of node %s in graph %s failed,"
                         " interval %d must be equal to -1 or greater than -1",
                         node->GetName().c_str(), root_graph_->GetName().c_str(), interval);
@@ -282,7 +282,7 @@ graphStatus FlowGraphPartitioner::CheckAlignAttr() const {
     }
     for (size_t idx = 0U; idx < offsets.size(); idx++) {
       if (offsets[idx] < 0) {
-        REPORT_INNER_ERR_MSG("E19999",
+        REPORT_CALL_ERROR("E19999",
                           "[Check][AlignAttr] _inputs_align_offset of graph %s failed, offsets %d can not be"
                           " less than 0",
                           root_graph_->GetName().c_str(), interval);

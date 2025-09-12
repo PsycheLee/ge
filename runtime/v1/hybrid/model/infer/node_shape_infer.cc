@@ -27,7 +27,7 @@ Status CalcTensorSize(const DataType data_type, const std::vector<int64_t> &shap
   if (!TypeUtils::GetDataTypeLength(data_type, type_size)) {
     GELOGE(INTERNAL_ERROR, "[Get][DataTypeLength] failed for type:%s.",
            TypeUtils::DataTypeToSerialString(data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "GetDataTypeLength failed for type:%s.",
+    REPORT_CALL_ERROR("E19999", "GetDataTypeLength failed for type:%s.",
                       TypeUtils::DataTypeToSerialString(data_type).c_str());
     return INTERNAL_ERROR;
   }
@@ -59,7 +59,7 @@ Status CanonicalizeShape(GeTensorDesc &tensor_desc, std::vector<int64_t> &shape,
              "[Is][UnknownShape] Output shape is still unknown after shape "
              "inference. shape = [%s].",
              tensor_shape.ToString().c_str());
-      REPORT_INNER_ERR_MSG(
+      REPORT_INNER_ERROR(
           "E19999",
           "Output shape is still unknown after shape inference. shape = [%s].",
           tensor_shape.ToString().c_str());
@@ -75,7 +75,7 @@ Status CanonicalizeShape(GeTensorDesc &tensor_desc, std::vector<int64_t> &shape,
              "[Check][Size] Number of shape ranges (%zu) mismatches that of "
              "dims (%zu).",
              shape_range.size(), shape.size());
-      REPORT_INNER_ERR_MSG(
+      REPORT_INNER_ERROR(
           "E19999",
           "Number of shape ranges (%zu) mismatches that of dims (%zu)",
           shape_range.size(), shape.size());
@@ -105,7 +105,7 @@ Status NodeShapeInfer::CalcOutputTensorSizes(const bool fallback_with_range) con
     auto dims = shape.GetDims();
     auto status_result = CanonicalizeShape(*tensor_desc, dims, fallback_with_range);
     if (status_result != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "CanonicalizeShape failed, node:%s(%s), output:%zu.",
+      REPORT_CALL_ERROR("E19999", "CanonicalizeShape failed, node:%s(%s), output:%zu.",
                         NodeName().c_str(), NodeType().c_str(), output_index);
       GELOGE(ge::FAILED, "[Canonicalize][Shape] failed for [%s(%s)], output %zu.",
              NodeName().c_str(), NodeType().c_str(), output_index);
@@ -114,7 +114,7 @@ Status NodeShapeInfer::CalcOutputTensorSizes(const bool fallback_with_range) con
     int64_t tensor_size;
     status_result = CalcTensorSize(tensor_desc->GetDataType(), dims, tensor_size);
     if (status_result != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Invoke CalcTensorSize failed, node:%s(%s), output:%zu.",
+      REPORT_CALL_ERROR("E19999", "Invoke CalcTensorSize failed, node:%s(%s), output:%zu.",
                         NodeName().c_str(), NodeType().c_str(), output_index);
       GELOGE(ge::FAILED, "[Calc][TensorSize] failed for [%s(%s)], output %zu.",
              NodeName().c_str(), NodeType().c_str(), output_index);
@@ -142,7 +142,7 @@ bool NodeShapeInfer::IsInputShapeStatic(const int32_t index) const {
   if (static_cast<size_t>(index) >= is_input_shape_static_.size()) {
     GELOGE(PARAM_INVALID, "[Check][Param:index]Input index(%d) out of range: [0, %zu)",
            index, is_input_shape_static_.size());
-    REPORT_INNER_ERR_MSG("E19999", "Input index(%d) out of range: [0, %zu).", index, is_input_shape_static_.size());
+    REPORT_INNER_ERROR("E19999", "Input index(%d) out of range: [0, %zu).", index, is_input_shape_static_.size());
     return false;
   }
 

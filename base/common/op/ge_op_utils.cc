@@ -19,7 +19,6 @@
 #include "framework/common/types.h"
 #include "inc/common/util/mem_utils.h"
 #include "inc/common/checker.h"
-#include "base/err_msg.h"
 
 // Get the value of key from attr
 #define AIPP_GET_ATTR_VALUE(KEY, ATTR_TYPE)                          \
@@ -180,7 +179,7 @@ Status OpUtils::SetDataByDataType(const size_t out_size, const std::vector<char_
   const unique_ptr<T[]> output_data(new (std::nothrow) T[out_size]());
   if (output_data == nullptr) {
     GELOGE(MEMALLOC_FAILED, "[Malloc][Data]New buf failed");
-    REPORT_INNER_ERR_MSG("E19999", "New buf failed");
+    REPORT_CALL_ERROR("E19999", "New buf failed");
     return INTERNAL_ERROR;
   }
 
@@ -220,7 +219,7 @@ Status OpUtils::SetOutputSliceDataByDataType(void *const data, const int64_t dat
     const int64_t stride_i = stride[i];
     if (dim_i == 0L) {
       GELOGE(PARAM_INVALID, "[Check][Param]Invalid, Dim_i of size tensor is 0");
-      REPORT_INNER_ERR_MSG("E19999", "Dim_i of size tensor is 0, invalid");
+      REPORT_INNER_ERROR("E19999", "Dim_i of size tensor is 0, invalid");
       return PARAM_INVALID;
     }
     chunk_size = chunk_size / dim_i;
@@ -298,7 +297,7 @@ Status OpUtils::GetShapeDataFromConstTensor(const ConstGeTensorPtr &tensor, cons
                                             std::vector<int64_t> &dims) {
   if (tensor == nullptr) {
     GELOGE(PARAM_INVALID, "[Check][Param]Input tensor is nullptr");
-    REPORT_INNER_ERR_MSG("E19999", "Input tensor is nullptr");
+    REPORT_INNER_ERROR("E19999", "Input tensor is nullptr");
     return PARAM_INVALID;
   }
 
@@ -306,7 +305,7 @@ Status OpUtils::GetShapeDataFromConstTensor(const ConstGeTensorPtr &tensor, cons
   if (tensor->GetTensorDesc().GetShape().GetDims().size() > 1UL) {
     GELOGE(PARAM_INVALID, "[Check][Param]The dimension of the input tensor shape cannot be more than 1, it is %zu",
            tensor->GetTensorDesc().GetShape().GetDims().size());
-    REPORT_INNER_ERR_MSG("E19999", "The dimension of the input tensor shape %zu invalid, more than 1",
+    REPORT_CALL_ERROR("E19999", "The dimension of the input tensor shape %zu invalid, more than 1",
                       tensor->GetTensorDesc().GetShape().GetDims().size());
     return PARAM_INVALID;
   }
@@ -328,7 +327,7 @@ Status OpUtils::GetShapeDataFromConstTensor(const ConstGeTensorPtr &tensor, cons
   } else {
     GELOGE(PARAM_INVALID, "[Check][DataType]Invalid, type only can be DT_INT32 or DT_INT64, type is %s",
            TypeUtils::DataTypeToSerialString(type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Data type %s check invalid, only can be DT_INT32 or DT_INT64",
+    REPORT_INNER_ERROR("E19999", "Data type %s check invalid, only can be DT_INT32 or DT_INT64",
                        TypeUtils::DataTypeToSerialString(type).c_str());
     return PARAM_INVALID;
   }

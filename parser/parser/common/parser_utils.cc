@@ -21,7 +21,6 @@
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/op_desc_utils.h"
 #include "register/op_registry.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -58,7 +57,7 @@ Status ParserUtils::ExpandOneToManyGraph(const Graph &graph, OutputMapping &outp
     Operator op = OpDescUtils::CreateOperatorFromNode(node);
     Status ret = parse_op_to_graph_func(op, subgraph);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Get one to many graph failed for op:%s.", GetOperatorName(op).c_str());
+      REPORT_CALL_ERROR("E19999", "Get one to many graph failed for op:%s.", GetOperatorName(op).c_str());
       GELOGE(FAILED, "[Invoke][ParseOpToGraphFunc]Get one to many graph failed for op:%s.",
              GetOperatorName(op).c_str());
       return FAILED;
@@ -73,7 +72,7 @@ Status ParserUtils::ExpandOneToManyGraph(const Graph &graph, OutputMapping &outp
   ComputeGraphPtr compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
   if (compute_graph->TopologicalSorting() != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "TopologicalSorting failed, graph:%s.", compute_graph->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "TopologicalSorting failed, graph:%s.", compute_graph->GetName().c_str());
     GELOGE(FAILED, "[Invoke][TopologicalSorting] failed, graph:%s.", compute_graph->GetName().c_str());
     return FAILED;
   }

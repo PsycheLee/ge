@@ -82,7 +82,7 @@ bool IsTransposeArgValid(const uint8_t *const src, const std::vector<int64_t> &s
   if (GetSizeByDataType(src_data_type) < 0) {
     GELOGE(ACL_ERROR_GE_DATATYPE_INVALID, "[Trans][Param]Failed, the data type %s is not support",
            TypeUtils::DataTypeToSerialString(src_data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to transpose, the data type %s is not support",
+    REPORT_CALL_ERROR("E19999", "Failed to transpose, the data type %s is not support",
                       TypeUtils::DataTypeToSerialString(src_data_type).c_str());
     return false;
   }
@@ -179,7 +179,7 @@ Status Transpose(const uint8_t *const src, const std::vector<int64_t> &src_shape
              "failed to write to dst offset %" PRId64 ", current dim offset %s",
              ShapeToString(src_shape).c_str(), ShapeToString(perm_arg).c_str(), ShapeToString(dst_shape).c_str(),
              dst_offset_bytes, ShapeToString(dst_indexes).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Failed to transpose, src shape %s, perm arg %s, dst shape %s, "
+      REPORT_CALL_ERROR("E19999", "Failed to transpose, src shape %s, perm arg %s, dst shape %s, "
                         "failed to write to dst offset %" PRId64 ", current dim offset %s",
                         ShapeToString(src_shape).c_str(), ShapeToString(perm_arg).c_str(),
                         ShapeToString(dst_shape).c_str(),

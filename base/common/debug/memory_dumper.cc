@@ -19,7 +19,6 @@
 #include "graph/utils/file_utils.h"
 #include "graph/def_types.h"
 #include "common/ge_common/util.h"
-#include "base/err_msg.h"
 
 namespace {
 constexpr size_t kMaxErrorStringLength = 128U;
@@ -35,7 +34,7 @@ Status MemoryDumper::DumpToFile(const char_t *const filename, const void *const 
   GE_CHECK_NOTNULL(data);
   if (len == 0) {
     GELOGE(FAILED, "[Check][Param]Failed, data length is 0.");
-    REPORT_INNER_ERR_MSG("E19999", "Check param failed, data length is 0.");
+    REPORT_INNER_ERROR("E19999", "Check param failed, data length is 0.");
     return PARAM_INVALID;
   }
 
@@ -43,7 +42,7 @@ Status MemoryDumper::DumpToFile(const char_t *const filename, const void *const 
   const int32_t fd = OpenFile(filename);
   if (fd == kInvalidFd) {
     GELOGE(FAILED, "[Open][File]Failed, filename:%s.", filename);
-    REPORT_INNER_ERR_MSG("E19999", "Opne file failed, filename:%s.", filename);
+    REPORT_INNER_ERROR("E19999", "Opne file failed, filename:%s.", filename);
     return FAILED;
   }
 
@@ -60,7 +59,7 @@ Status MemoryDumper::DumpToFile(const char_t *const filename, const void *const 
     char_t err_buf[kMaxErrorStringLength + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStringLength);
     GELOGE(FAILED, "[Close][File]Failed, error_code:%u, filename:%s errmsg:%s.", ret, filename, err_msg);
-    REPORT_INNER_ERR_MSG("E19999", "Close file failed, error_code:%u, filename:%s errmsg:%s.",
+    REPORT_INNER_ERROR("E19999", "Close file failed, error_code:%u, filename:%s errmsg:%s.",
                        ret, filename, err_msg);
     ret = FAILED;
   }

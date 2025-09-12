@@ -91,7 +91,7 @@ Status HcomOmeUtil::GetHcclDataType(const ge::ConstOpDescPtr &op_desc,
     if (op_desc->GetType() == HCOMRECEIVE) {
       const bool ret = ge::AttrUtils::GetDataType(op_desc, HCOM_ATTR_DATA_TYPE, src_data_type);
       if (!ret) {
-        REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail", HCOM_ATTR_DATA_TYPE.c_str(),
+        REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail", HCOM_ATTR_DATA_TYPE.c_str(),
                            op_desc->GetName().c_str(), op_desc->GetType().c_str());
         GELOGE(PARAM_INVALID, "[Get][Attr] %s in op:%s(%s) fail", HCOM_ATTR_DATA_TYPE.c_str(),
                op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -105,7 +105,7 @@ Status HcomOmeUtil::GetHcclDataType(const ge::ConstOpDescPtr &op_desc,
 
     const auto iter = kConstOpHcclDataType.find(static_cast<int64_t>(src_data_type));
     if (iter == kConstOpHcclDataType.end()) {
-      REPORT_INNER_ERR_MSG("E19999",
+      REPORT_INNER_ERROR("E19999",
                          "Attr:%s in op:%s(%s), value data_type:%s, not support in kConstOpHcclDataType now, "
                          "check invalid",
                          HCOM_ATTR_DATA_TYPE.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str(),
@@ -188,7 +188,7 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
   };
   GE_CHECK_NOTNULL(op_desc);
   if (!IsHCOMOp(op_desc->GetType())) {
-    REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) is not hcom op, check invalid", op_desc->GetName().c_str(),
+    REPORT_INNER_ERROR("E19999", "Op:%s(%s) is not hcom op, check invalid", op_desc->GetName().c_str(),
                        op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Op:%s(%s) is not hcom op", op_desc->GetName().c_str(),
            op_desc->GetType().c_str());
@@ -277,7 +277,7 @@ Status HcomOmeUtil::GetHorovodCount(const ge::ConstOpDescPtr &op_desc,
                                     std::vector<GETaskKernelHcclInfo> &kernel_hccl_infos) {
   GE_CHECK_NOTNULL(op_desc);
   if (!IsHorovodOp(op_desc->GetType())) {
-    REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) is not horovod op, check invalid",
+    REPORT_INNER_ERROR("E19999", "Op:%s(%s) is not horovod op, check invalid",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Call][IsHorovodOp] failed, Op:%s(%s) is not horovod op",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -286,7 +286,7 @@ Status HcomOmeUtil::GetHorovodCount(const ge::ConstOpDescPtr &op_desc,
   constexpr int64_t align_size = 512;
   int32_t size = 0;
   if (op_desc->GetInputsSize() > kernel_hccl_infos.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) input size:%zu bigger than kernel_hccl_infos.size:%zu",
+    REPORT_INNER_ERROR("E19999", "Op:%s(%s) input size:%zu bigger than kernel_hccl_infos.size:%zu",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                        op_desc->GetInputsSize(), kernel_hccl_infos.size());
     GELOGE(PARAM_INVALID, "[Call][IsHorovodOp] failed, Op:%s(%s) input size:%zu bigger than kernel_hccl_infos.size:%zu",
@@ -364,7 +364,7 @@ Status HcomOmeUtil::GetHcclOperationType(const ge::ConstOpDescPtr &op_desc, Hccl
   if (IsHCOMOp(op_desc->GetType())) {
     std::string hcom_op_type;
     GE_CHK_BOOL_EXEC(ge::AttrUtils::GetStr(op_desc, HCOM_ATTR_REDUCE_TYPE, hcom_op_type),
-                     REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail", HCOM_ATTR_REDUCE_TYPE.c_str(),
+                     REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail", HCOM_ATTR_REDUCE_TYPE.c_str(),
                                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
                      return PARAM_INVALID,
                      "[Get][Attr] %s in op:%s(%s) fail", HCOM_ATTR_REDUCE_TYPE.c_str(),
@@ -379,7 +379,7 @@ Status HcomOmeUtil::GetHcclOperationType(const ge::ConstOpDescPtr &op_desc, Hccl
     } else if (hcom_op_type == "sum") {
       op_type = HCCL_REDUCE_SUM;
     } else {
-      REPORT_INNER_ERR_MSG("E19999", "Attr:%s in Op:%s(%s), hcom_op_type value:%s is not supported now, "
+      REPORT_INNER_ERROR("E19999", "Attr:%s in Op:%s(%s), hcom_op_type value:%s is not supported now, "
                          "check invalid", HCOM_ATTR_REDUCE_TYPE.c_str(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), hcom_op_type.c_str());
       GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s in Op:%s(%s), hcom_op_type value:%s is not supported now",
@@ -392,7 +392,7 @@ Status HcomOmeUtil::GetHcclOperationType(const ge::ConstOpDescPtr &op_desc, Hccl
   if (IsHorovodOp(op_desc->GetType())) {
     int64_t horovod_op_type;
     GE_CHK_BOOL_EXEC(ge::AttrUtils::GetInt(op_desc, ATTR_HOROVOD_ATTR_REDUCE_TYPE, horovod_op_type),
-                     REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail",
+                     REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail",
                                         ATTR_HOROVOD_ATTR_REDUCE_TYPE.c_str(),
                                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
                      return PARAM_INVALID,
@@ -401,7 +401,7 @@ Status HcomOmeUtil::GetHcclOperationType(const ge::ConstOpDescPtr &op_desc, Hccl
 
     const auto iter = kHorovodRedOpToHcclRedOp.find(static_cast<HorovodReduceOp>(horovod_op_type));
     if (iter == kHorovodRedOpToHcclRedOp.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "Attr:%s in Op:%s(%s), horovod_op_type value:%" PRId64 " is not supported now, "
+      REPORT_INNER_ERROR("E19999", "Attr:%s in Op:%s(%s), horovod_op_type value:%" PRId64 " is not supported now, "
                          "check invalid", ATTR_HOROVOD_ATTR_REDUCE_TYPE.c_str(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), horovod_op_type);
       GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s in Op:%s(%s), "
@@ -419,7 +419,7 @@ Status HcomOmeUtil::GetHcclOperationType(const ge::ConstOpDescPtr &op_desc, Hccl
 Status HcomOmeUtil::GetHcclRootId(const ge::ConstOpDescPtr &op_desc, int64_t &root_id) {
   GE_CHECK_NOTNULL(op_desc);
   GE_CHK_BOOL_EXEC(ge::AttrUtils::GetInt(op_desc, HCOM_ATTR_ROOT_RANK, root_id),
-                   REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail",
+                   REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail",
                                       HCOM_ATTR_ROOT_RANK.c_str(),
                                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
                    return PARAM_INVALID,
@@ -466,7 +466,7 @@ Status HcomOmeUtil::CheckKernelHcclInfo(const ge::ConstOpDescPtr &op_desc,
                                         const std::vector<GETaskKernelHcclInfo> &kernel_hccl_infos) {
   GE_CHECK_NOTNULL(op_desc);
   if (IsHCOMOp(op_desc->GetType()) && (kernel_hccl_infos.size() != 1U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) is not hcom op or param kernel_hccl_infos.size:%zu != 1, "
+    REPORT_INNER_ERROR("E19999", "Op:%s(%s) is not hcom op or param kernel_hccl_infos.size:%zu != 1, "
                        "check invalid",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), kernel_hccl_infos.size());
     GELOGE(PARAM_INVALID, "[Check][Param] Op:%s(%s) is not hcom op or param kernel_hccl_infos.size:%zu != 1",
@@ -479,7 +479,7 @@ Status HcomOmeUtil::CheckKernelHcclInfo(const ge::ConstOpDescPtr &op_desc,
       return SUCCESS;
     }
     if (kernel_hccl_infos.empty() || (op_desc->GetInputsSize() != kernel_hccl_infos.size())) {
-      REPORT_INNER_ERR_MSG("E19999", "Param kernel_hccl_infos.size:%zu is empty or not equal to input_desc size:%zu "
+      REPORT_INNER_ERROR("E19999", "Param kernel_hccl_infos.size:%zu is empty or not equal to input_desc size:%zu "
                          "in op:%s(%s), check invalid",
                          kernel_hccl_infos.size(), op_desc->GetInputsSize(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str());

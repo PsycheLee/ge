@@ -22,7 +22,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
 #include "framework/common/op/ge_op_utils.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace ge_local {
@@ -116,7 +115,7 @@ graphStatus GeLocalOpsKernelBuilder::SetSizeForStringInput(Node &node, GeTensorD
   const auto anchor_idx = static_cast<size_t>(anchor->GetFirstPeerAnchor()->GetIdx());
   if (ge::AttrUtils::GetListInt(node_desc, "_op_max_size", op_max_size)) {
     if (op_max_size.size() <= anchor_idx) {
-      REPORT_INNER_ERR_MSG("E19999", "anchor index invalid, anchor_idx:%zu, total:%zu", anchor_idx, op_max_size.size());
+      REPORT_CALL_ERROR("E19999", "anchor index invalid, anchor_idx:%zu, total:%zu", anchor_idx, op_max_size.size());
       GELOGE(FAILED, "[MaxSize] anchor index invalid, anchor_idx:%zu, total:%zu", anchor_idx, op_max_size.size());
       return FAILED;
     }
@@ -130,7 +129,7 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
   GELOGD("[%s] CalcOpRunningParam In.", node.GetName().c_str());
   OpDescPtr op_desc = node.GetOpDesc();
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param node has no opdesc, check invalid.");
+    REPORT_CALL_ERROR("E19999", "param node has no opdesc, check invalid.");
     GELOGE(FAILED, "[Get][OpDesc] CalcOpRunningParam failed, as op desc is null");
     return FAILED;
   }
@@ -168,7 +167,7 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
     int64_t output_mem_size = 0;
     graph_status = CalcMemSizeByNodeType(op_desc, output_tensor, output_mem_size, node_type);
     if (graph_status != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "calc op[%s:%s] out[%zu] mem size failed, format=%s, data_type=%s, error=%u.",
+      REPORT_CALL_ERROR("E19999", "calc op[%s:%s] out[%zu] mem size failed, format=%s, data_type=%s, error=%u.",
                         node_name.c_str(), node_type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
                         TypeUtils::DataTypeToSerialString(data_type).c_str(), graph_status);
       GELOGE(FAILED, "[Calc][MemSize] for op[%s:%s] out[%zu] failed, format=%s, data_type=%s, error=%u.",
@@ -178,7 +177,7 @@ Status GeLocalOpsKernelBuilder::CalcOpRunningParam(Node &node) {
     }
 
     if (output_mem_size < 0) {
-      REPORT_INNER_ERR_MSG("E19999", "Calc op[%s:%s] out[%zu] mem size is negative(not support),"
+      REPORT_INNER_ERROR("E19999", "Calc op[%s:%s] out[%zu] mem size is negative(not support),"
                          " format=%s, data_type=%s, mem_size=%ld.",
                          node_name.c_str(), node_type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
                          TypeUtils::DataTypeToSerialString(data_type).c_str(), output_mem_size);
@@ -240,14 +239,14 @@ Status GeLocalOpsKernelBuilder::GenerateTask(const Node &node, RunContext &conte
 
   auto op = OpFactory::Instance().CreateOp(node, context);
   if (op == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "create op for node:%s(%s) failed.", name.c_str(), type.c_str());
+    REPORT_CALL_ERROR("E19999", "create op for node:%s(%s) failed.", name.c_str(), type.c_str());
     GELOGE(FAILED, "[Create][Op] for node:%s(%s) failed.", name.c_str(), type.c_str());
     return FAILED;
   }
 
   Status ret = op->Run();
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) op run failed.", name.c_str(), type.c_str());
+    REPORT_CALL_ERROR("E19999", "Node:%s(%s) op run failed.", name.c_str(), type.c_str());
     GELOGE(ret, "[Call][Run] for Node:%s(%s) op failed.", name.c_str(), type.c_str());
     return ret;
   }

@@ -17,7 +17,6 @@
 #include "common/checker.h"
 #include "graph/utils/tensor_utils.h"
 #include "math_util.h"
-#include "base/err_msg.h"
 
 namespace ge {
 Status ContinuousOutputNodeChecker(const NodeCheckerParam &param) {
@@ -39,7 +38,7 @@ Status ContinuousOutputNodeChecker(const NodeCheckerParam &param) {
       continue;
     }
     if (expect_offset != offset) {
-      REPORT_INNER_ERR_MSG("E19999", "continuous output node memory check failed. node: %s, out_index: %d,"
+      REPORT_INNER_ERROR("E19999", "continuous output node memory check failed. node: %s, out_index: %d,"
           " offset: %" PRId64 ", expect_offset: %" PRId64 "", NodeCheckerUtils::NodeName(param.node).c_str(), out_index,
           offset, expect_offset);
       GELOGE(FAILED, "continuous output node memory check failed. node: %s, out_index: %d, offset: %" PRId64 ", "

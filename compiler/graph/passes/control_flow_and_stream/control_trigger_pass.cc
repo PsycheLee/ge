@@ -63,7 +63,7 @@ Status ControlTriggerPass::HandleDynamicCtrlEdges(ComputeGraphPtr &graph, NodePt
       NodePtr constant = (branch_flag ? iter2->second.second : iter2->second.first);
       if ((GraphUtils::RemoveEdge(in_ctrl_node->GetOutControlAnchor(), node->GetInControlAnchor()) != GRAPH_SUCCESS) ||
           (GraphUtils::AddEdge(in_ctrl_node->GetOutControlAnchor(), constant->GetInControlAnchor()) != GRAPH_SUCCESS)) {
-        REPORT_INNER_ERR_MSG("E19999", "Remove control edge between op:%s(%s) and op:%s(%s), then "
+        REPORT_CALL_ERROR("E19999", "Remove control edge between op:%s(%s) and op:%s(%s), then "
                           "add control edge between op:%s(%s) and op:%s(%s) failed",
                           in_ctrl_node->GetName().c_str(), in_ctrl_node->GetType().c_str(),
                           node->GetName().c_str(), node->GetType().c_str(),
@@ -164,7 +164,7 @@ Status ControlTriggerPass::FindSwitchNode(const NodePtr &node, NodePtr &switch_n
 ControlNodeType ControlTriggerPass::TransferNodeType(const NodePtr &node, uint32_t index) {
   OpDescPtr merge_desc = node->GetOpDesc();
   if (merge_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "op_desc in merge node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "op_desc in merge node is nullptr, check invalid");
     GELOGE(INTERNAL_ERROR, "[Get][OpDesc] failed, merge_desc is nullptr.");
     return kInvalidType;
   }
@@ -270,14 +270,14 @@ Status ControlTriggerPass::InsertOppositeBranch(ComputeGraphPtr &graph, NodePtr 
   }
 
   if (GraphUtils::AddEdge(in_ctrl_node->GetOutControlAnchor(), orig_const->GetInControlAnchor()) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                       in_ctrl_node->GetName().c_str(), in_ctrl_node->GetType().c_str(),
                       orig_const->GetName().c_str(), orig_const->GetType().c_str());
     GELOGE(FAILED, "[Add][CtrlEdge] failed, %s->%s.", in_ctrl_node->GetName().c_str(), orig_const->GetName().c_str());
     return FAILED;
   }
   if (GraphUtils::AddEdge(switch_node->GetOutDataAnchor(new_idx), identity_node->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%u) and op:%s(%s)(index:0) failed",
+    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%u) and op:%s(%s)(index:0) failed",
                       switch_node->GetName().c_str(), switch_node->GetType().c_str(), new_idx,
                       identity_node->GetName().c_str(), identity_node->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:%u) and op:%s(%s)(index:0) failed",
@@ -286,7 +286,7 @@ Status ControlTriggerPass::InsertOppositeBranch(ComputeGraphPtr &graph, NodePtr 
     return FAILED;
   }
   if (GraphUtils::AddEdge(identity_node->GetOutControlAnchor(), new_const->GetInControlAnchor()) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                       identity_node->GetName().c_str(), identity_node->GetType().c_str(),
                       new_const->GetName().c_str(), new_const->GetType().c_str());
     GELOGE(FAILED, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
@@ -301,7 +301,7 @@ Status ControlTriggerPass::InsertOppositeBranch(ComputeGraphPtr &graph, NodePtr 
     control_trigger_map_[node] = {pred_const};
   } else {
     if (!iter->second.insert(pred_const).second) {
-      REPORT_INNER_ERR_MSG("E19999", "Insert to control_trigger_map_ failed");
+      REPORT_INNER_ERROR("E19999", "Insert to control_trigger_map_ failed");
       GELOGE(FAILED, "[Check][Param] control_trigger_map_ insert failed.");
       return FAILED;
     }
@@ -327,14 +327,14 @@ NodePtr ControlTriggerPass::InsertMergeNode(ComputeGraphPtr &graph, NodePtr &nod
   const std::string name = cond_node->GetName() + "_" + MERGE;
   OpDescPtr op_desc = MakeShared<OpDesc>(name, MERGE);
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
+    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
     GELOGE(FAILED, "[New][OpDesc] failed");
     return nullptr;
   }
 
   if ((op_desc->AddInputDesc(data_desc) != GRAPH_SUCCESS) || (op_desc->AddInputDesc(data_desc) != GRAPH_SUCCESS) ||
       (op_desc->AddOutputDesc(data_desc) != GRAPH_SUCCESS) || (op_desc->AddOutputDesc(data_desc) != GRAPH_SUCCESS)) {
-    REPORT_INNER_ERR_MSG("E19999", "Add input or ouput desc to op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Add input or ouput desc to op:%s(%s) failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][GeTensorDesc] to op:%s(%s) failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -344,7 +344,7 @@ NodePtr ControlTriggerPass::InsertMergeNode(ComputeGraphPtr &graph, NodePtr &nod
   GELOGI("Create Merge op:%s.", name.c_str());
   NodePtr merge_node = graph->AddNode(op_desc);
   if (merge_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][Node] %s(%s) to graph:%s failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
@@ -353,7 +353,7 @@ NodePtr ControlTriggerPass::InsertMergeNode(ComputeGraphPtr &graph, NodePtr &nod
 
   if ((GraphUtils::RemoveEdge(in_ctrl_node->GetOutControlAnchor(), node->GetInControlAnchor()) != GRAPH_SUCCESS) ||
       (GraphUtils::AddEdge(merge_node->GetOutControlAnchor(), node->GetInControlAnchor()) != GRAPH_SUCCESS)) {
-    REPORT_INNER_ERR_MSG("E19999", "Remove control edge between op:%s(%s) and op:%s(%s), then "
+    REPORT_CALL_ERROR("E19999", "Remove control edge between op:%s(%s) and op:%s(%s), then "
                       "add control edge between op:%s(%s) and op:%s(%s) failed",
                       in_ctrl_node->GetName().c_str(), in_ctrl_node->GetType().c_str(),
                       node->GetName().c_str(), node->GetType().c_str(),
@@ -381,7 +381,7 @@ NodePtr ControlTriggerPass::InsertConstNode(ComputeGraphPtr &graph, NodePtr &mer
   const std::string name = merge_node->GetName() + "_" + CONSTANT + (flag ? "_t" : "_f");
   OpDescPtr op_desc = MakeShared<OpDesc>(name, CONSTANT);
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
+    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
     GELOGE(FAILED, "[New][OpDesc] failed.");
     return nullptr;
   }
@@ -389,12 +389,12 @@ NodePtr ControlTriggerPass::InsertConstNode(ComputeGraphPtr &graph, NodePtr &mer
   int32_t value = 0;
   GeTensorPtr const_value = MakeShared<GeTensor>(data_desc, reinterpret_cast<uint8_t *>(&value), sizeof(int32_t));
   if (const_value == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New GeTensor failed");
+    REPORT_CALL_ERROR("E19999", "New GeTensor failed");
     GELOGE(FAILED, "[New][GeTensor] failed.");
     return nullptr;
   }
   if (!AttrUtils::SetTensor(op_desc, ATTR_NAME_WEIGHTS, const_value)) {
-    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
+    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -402,7 +402,7 @@ NodePtr ControlTriggerPass::InsertConstNode(ComputeGraphPtr &graph, NodePtr &mer
   }
 
   if (op_desc->AddOutputDesc(data_desc) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add ouput desc to op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Add ouput desc to op:%s(%s) failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][OutputDesc] to op:%s(%s) failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -412,7 +412,7 @@ NodePtr ControlTriggerPass::InsertConstNode(ComputeGraphPtr &graph, NodePtr &mer
   GELOGI("Create Const op: %s", name.c_str());
   NodePtr const_node = graph->AddNode(op_desc);
   if (const_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][Node] %s(%s) to graph:%s failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
@@ -421,7 +421,7 @@ NodePtr ControlTriggerPass::InsertConstNode(ComputeGraphPtr &graph, NodePtr &mer
 
   uint32_t out_idx = (flag ? SWITCH_TRUE_OUTPUT : SWITCH_FALSE_OUTPUT);
   if (GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), merge_node->GetInDataAnchor(out_idx)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%u) failed",
+    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%u) failed",
                       const_node->GetName().c_str(), const_node->GetType().c_str(),
                       merge_node->GetName().c_str(), merge_node->GetType().c_str(), out_idx);
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:%u) failed",
@@ -445,13 +445,13 @@ NodePtr ControlTriggerPass::InsertIdentityNode(ComputeGraphPtr &graph, const std
                                                NodePtr &switch_node) const {
   OpDescPtr op_desc = MakeShared<OpDesc>(name, IDENTITY);
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
+    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
     GELOGE(FAILED, "[New][OpDesc] failed");
     return nullptr;
   }
 
   if ((op_desc->AddInputDesc(data_desc) != GRAPH_SUCCESS) || (op_desc->AddOutputDesc(data_desc) != GRAPH_SUCCESS)) {
-    REPORT_INNER_ERR_MSG("E19999", "Add input or output desc to op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Add input or output desc to op:%s(%s) failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][GeTensorDesc] to op:%s(%s) failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -461,7 +461,7 @@ NodePtr ControlTriggerPass::InsertIdentityNode(ComputeGraphPtr &graph, const std
   GELOGI("Create Identity op:%s.", name.c_str());
   NodePtr identity_node = graph->InsertNode(switch_node, op_desc);
   if (identity_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][Node] %s(%s) to graph:%s failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
@@ -480,7 +480,7 @@ NodePtr ControlTriggerPass::InsertIdentityNode(ComputeGraphPtr &graph, const std
 ///
 Status ControlTriggerPass::FindPredInput(const NodePtr &switch_node) {
   if (switch_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param switch_node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param switch_node is nullptr, check invalid");
     GELOGE(INTERNAL_ERROR, "[Check][Param] switch_node is nullptr");
     return INTERNAL_ERROR;
   }

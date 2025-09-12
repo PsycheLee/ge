@@ -148,7 +148,7 @@ Status DeployerServiceImpl::Process(DeployContext &context,
          context.GetName().c_str(), deployer::DeployerRequestType_Name(type).c_str());
   auto it = process_fns_.find(type);
   if (it == process_fns_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Find api type[%d]  failed.", type);
+    REPORT_INNER_ERROR("E19999", "Find api type[%d]  failed.", type);
     GELOGE(FAILED, "[Find][Api] Find api type[%d] failed.", type);
     response.set_error_code(FAILED);
     response.set_error_message("Api does not exist");
@@ -157,7 +157,7 @@ Status DeployerServiceImpl::Process(DeployContext &context,
 
   auto process_fn = it->second;
   if (process_fn == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Function pointer does not exist.");
+    REPORT_INNER_ERROR("E19999", "Function pointer does not exist.");
     GELOGE(FAILED, "[Find][Function] Find pointer does not exist.");
     response.set_error_code(FAILED);
     response.set_error_message("Find pointer does not exist.");

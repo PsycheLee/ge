@@ -155,7 +155,7 @@ Status TBEKernelHandle::GetAddrAndPrefCnt(const OpDescPtr &op_desc, const std::s
   } else {
     const auto &iter = addr_and_pref_cnt_.find(kernel_name);
     if (iter == addr_and_pref_cnt_.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "Get addr and pref cnt failed, kernel_name:%s", kernel_name.c_str());
+      REPORT_INNER_ERROR("E19999", "Get addr and pref cnt failed, kernel_name:%s", kernel_name.c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] Get addr and pref cnt failed, kernel_name:%s", kernel_name.c_str());
       return INTERNAL_ERROR;
     }
@@ -194,7 +194,7 @@ Status TBEKernelHandle::RegisterAutoThreadHandle(const OpDescPtr &op_desc, const
     std::vector<std::string> thread_kernel_names;
     (void)AttrUtils::GetListStr(op_desc, kThreadKernelName, thread_kernel_names);
     if (thread_kernel_names.empty()) {
-      REPORT_INNER_ERR_MSG("E19999", "[%s] tbe kernel is empty", op_desc->GetName().c_str());
+      REPORT_INNER_ERROR("E19999", "[%s] tbe kernel is empty", op_desc->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] [%s] tbe kernel is empty", op_desc->GetName().c_str());
       return INTERNAL_ERROR;
     }
@@ -209,7 +209,7 @@ Status TBEKernelHandle::RegisterAutoThreadHandle(const OpDescPtr &op_desc, const
   std::vector<std::string> bin_file_keys;
   (void)AttrUtils::GetListStr(op_desc, kStubFuncName, bin_file_keys);
   if (tbe_kernel.size() != bin_file_keys.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "[%s] number of bin_file != number of file_name, bin_file_num=%zu, file_name_num=%zu",
+    REPORT_INNER_ERROR("E19999", "[%s] number of bin_file != number of file_name, bin_file_num=%zu, file_name_num=%zu",
                        op_desc->GetName().c_str(), tbe_kernel.size(), bin_file_keys.size());
     GELOGE(INTERNAL_ERROR,
            "[Check][Param] [%s] number of bin_file != number of file_name, bin_file_num=%zu, file_name_num=%zu",
@@ -220,7 +220,7 @@ Status TBEKernelHandle::RegisterAutoThreadHandle(const OpDescPtr &op_desc, const
   GELOGD("Kernel bin num is %zu", num);
   for (size_t i = 0U; i < num; i++) {
     if (tbe_kernel[i] == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Tbe kernel for op:%s is nullptr.", op_desc->GetName().c_str());
+      REPORT_INNER_ERROR("E19999", "Tbe kernel for op:%s is nullptr.", op_desc->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] TBE: tvm bin file of %s is nullptr when ffts.",
              op_desc->GetName().c_str());
       return INTERNAL_ERROR;
@@ -334,7 +334,7 @@ Status TBEKernelHandle::InitBinaryMagic(const OpDescPtr &op_desc, const uint32_t
 
   const std::map<std::string, uint32_t>::const_iterator it = binary_magics.find(json_string);
   if (it == binary_magics.cend()) {
-    REPORT_INNER_ERR_MSG("E19999", "Attr:%s value:%s in op:%s(%s), model_id:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "Attr:%s value:%s in op:%s(%s), model_id:%u, check invalid",
                        tvm_magic.c_str(), json_string.c_str(), op_desc->GetName().c_str(),
                        op_desc->GetType().c_str(), model_id_);
     GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s value:%s in op:%s(%s), model_id:%u, check invalid",

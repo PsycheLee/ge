@@ -40,7 +40,7 @@ Status HostAicpuNodeTask::UpdateArgs(TaskContext &context) {
     AllocationAttr attr;
     attr.SetMemType(MemStorageType::HOST_DDR);
     if (context.AllocateOutput(i, *output_desc, nullptr, &attr) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "node:%s(%s) Failed to allocate output %d",
+      REPORT_CALL_ERROR("E19999", "node:%s(%s) Failed to allocate output %d",
                         context.GetNodeName(), context.GetNodeItem().NodeType().c_str(), i);
       GELOGE(FAILED, "[Allocate][Output] for node:%s(%s) failed, output idx:%d",
              context.GetNodeName(), context.GetNodeItem().NodeType().c_str(), i);
@@ -56,7 +56,7 @@ Status HostAicpuNodeTask::UpdateArgs(TaskContext &context) {
   const int32_t cpy_ret = memcpy_s(io_addr, static_cast<size_t>(args_size_ - sizeof(aicpu::AicpuParamHead)),
       &io_addrs[0UL], sizeof(uint64_t) * io_addrs.size());
   if (cpy_ret != EOK) {
-    REPORT_INNER_ERR_MSG("E19999", "Node[%s(%s)] memcpy io addr to AicpuParamHead failed,"
+    REPORT_INNER_ERROR("E19999", "Node[%s(%s)] memcpy io addr to AicpuParamHead failed,"
                        "ret=%d, args_size=%u, io nums=%zu.",
                        node_name_.c_str(), node_type_.c_str(), cpy_ret, args_size_, io_addrs.size());
     GELOGE(INTERNAL_ERROR, "[Update][IoAddr]Node[%s(%s)] memcpy io addr to AicpuParamHead failed,"
@@ -120,7 +120,7 @@ Status HostAicpuNodeTask::Execute(void) const {
     GE_CHK_STATUS_RET(run_cpu_kernel_(args_.get()), "[Run][CpuKernel] failed for node:%s(%s).",
                       node_name_.c_str(), node_type_.c_str());
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Run cpu kernel failed node:%s(%s), cpu kernel is not initialized.",
+    REPORT_CALL_ERROR("E19999", "Run cpu kernel failed node:%s(%s), cpu kernel is not initialized.",
                       node_name_.c_str(), node_type_.c_str());
     GELOGE(INTERNAL_ERROR,
            "[Run][Kernel]Run cpu kernel failed node:%s(%s), cpu kernel is not initialized.",
@@ -152,7 +152,7 @@ Status HostCpuNodeExecutor::PrepareTask(NodeTask &task, TaskContext &context) co
 Status HostCpuNodeExecutor::ValidateTaskDef(const domi::TaskDef &task_def) {
   const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
   if (task_type != RT_MODEL_TASK_KERNEL) {
-    REPORT_INNER_ERR_MSG("E19999", "[Check][TaskType]Invalid task type (%d) in host cpu excutor.",
+    REPORT_CALL_ERROR("E19999", "[Check][TaskType]Invalid task type (%d) in host cpu excutor.",
                       static_cast<int32_t>(task_type));
     GELOGE(INTERNAL_ERROR,
            "[Check][TaskType]Invalid task type (%d) in host cpu excutor.", static_cast<int32_t>(task_type));
@@ -160,7 +160,7 @@ Status HostCpuNodeExecutor::ValidateTaskDef(const domi::TaskDef &task_def) {
   }
   const auto kernel_type = static_cast<ccKernelType>(task_def.kernel().context().kernel_type());
   if (kernel_type != ccKernelType::HOST_CPU) {
-    REPORT_INNER_ERR_MSG("E19999", "Invalid kernel type(%d) in host cpu excutor.",
+    REPORT_INNER_ERROR("E19999", "Invalid kernel type(%d) in host cpu excutor.",
                        static_cast<int32_t>(kernel_type));
     GELOGE(INTERNAL_ERROR,
            "[Check][TaskType]Invalid kernel type(%d) in host cpu excutor.", static_cast<int32_t>(kernel_type));
@@ -179,7 +179,7 @@ Status HostCpuNodeExecutor::LoadTask(const HybridModel &model, const NodePtr &no
   GE_CHECK_NOTNULL(task_defs);
 
   if ((*task_defs).size() != 1UL) {
-    REPORT_INNER_ERR_MSG("E19999", "Node[%s(%s)] task_def num[%zu] != 1",
+    REPORT_CALL_ERROR("E19999", "Node[%s(%s)] task_def num[%zu] != 1",
                       node->GetName().c_str(), node->GetType().c_str(), (*task_defs).size());
     GELOGE(PARAM_INVALID, "[Check][Size] Node[%s(%s)] task_def num[%zu] != 1",
            node->GetName().c_str(), node->GetType().c_str(), (*task_defs).size());
@@ -201,7 +201,7 @@ Status HostCpuNodeExecutor::LoadTask(const HybridModel &model, const NodePtr &no
 
   const auto handle = HostCpuEngine::GetInstance().GetConstantFoldingHandle();
   if (handle == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Get constant folding handle failed.");
+    REPORT_CALL_ERROR("E19999", "Get constant folding handle failed.");
     GELOGE(INTERNAL_ERROR, "[Get][Handle]Get constant folding handle failed.");
     return INTERNAL_ERROR;
   }
@@ -209,7 +209,7 @@ Status HostCpuNodeExecutor::LoadTask(const HybridModel &model, const NodePtr &no
   if (run_cpu_kernel != nullptr) {
     host_aicpu_task->SetRunKernel(run_cpu_kernel);
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Get run cpu kernel failed.");
+    REPORT_CALL_ERROR("E19999", "Get run cpu kernel failed.");
     GELOGE(INTERNAL_ERROR, "[Get][Kernel]Get run cpu kernel failed.");
     return INTERNAL_ERROR;
   }

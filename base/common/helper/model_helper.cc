@@ -124,13 +124,13 @@ Status ModelHelper::SaveModelPartition(std::shared_ptr<OmFileSaveHelper> &om_fil
           "E19023", std::vector<const char *>({"size", "item", "maxsize"}),
           std::vector<const char *>({std::to_string(size).c_str(), item.c_str(), std::to_string(UINT32_MAX).c_str()}));
     }
-    REPORT_INNER_ERR_MSG("E19999", "Add model partition failed, partition size %zu "
+    REPORT_INNER_ERROR("E19999", "Add model partition failed, partition size %zu "
                        "invalid", size);
     return PARAM_INVALID;
   }
   if (data == nullptr) {
     GELOGE(PARAM_INVALID, "[Add][ModelPartition]Failed, data is null");
-    REPORT_INNER_ERR_MSG("E19999", "Add model partition failed, data is null");
+    REPORT_INNER_ERROR("E19999", "Add model partition failed, data is null");
     return PARAM_INVALID;
   }
   ModelPartition partition_model;
@@ -139,7 +139,7 @@ Status ModelHelper::SaveModelPartition(std::shared_ptr<OmFileSaveHelper> &om_fil
   partition_model.type = type;
   if (om_file_save_helper->AddPartition(partition_model, model_index) != SUCCESS) {
     GELOGE(PARAM_INVALID, "[Add][ModelPartition]Failed, partition size %zu", size);
-    REPORT_INNER_ERR_MSG("E19999", "Add model partition failed, partition size %zu", size);
+    REPORT_CALL_ERROR("E19999", "Add model partition failed, partition size %zu", size);
     return PARAM_INVALID;
   }
   GELOGI("[Add][ModelPartition]Success, partition type[%d] size[%zu]", static_cast<int32_t>(type), size);
@@ -194,7 +194,7 @@ Status ModelHelper::SaveModelDef(std::shared_ptr<OmFileSaveHelper> &om_file_save
   const ModelPtr model_tmp = ge::MakeShared<ge::Model>(ge_model->GetName(), ge_model->GetPlatformVersion());
   if (model_tmp == nullptr) {
     GELOGE(FAILED, "[Creat][Model]Failed, Model %s Ptr", ge_model->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Create Model %s Ptr failed", ge_model->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "Create Model %s Ptr failed", ge_model->GetName().c_str());
     return FAILED;
   }
   model_tmp->SetGraph(ge_model->GetGraph());
@@ -203,7 +203,7 @@ Status ModelHelper::SaveModelDef(std::shared_ptr<OmFileSaveHelper> &om_file_save
   if (ret != SUCCESS) {
     GELOGE(ret, "[Save][SizeToModelDef]Failed, model %s, error_code %u",
            ge_model->GetName().c_str(), ret);
-    REPORT_INNER_ERR_MSG("E19999", "Save SizeToModelDef failed, model %s, error_code %u",
+    REPORT_CALL_ERROR("E19999", "Save SizeToModelDef failed, model %s, error_code %u",
                       ge_model->GetName().c_str(), ret);
     return ret;
   }
@@ -216,7 +216,7 @@ Status ModelHelper::SaveModelDef(std::shared_ptr<OmFileSaveHelper> &om_file_save
                            model_buffer.GetSize(), model_index) != SUCCESS) {
       GELOGE(PARAM_INVALID, "[Add][ModelPartition]Failed, model %s, model_def size %zu, model_index %zu",
              ge_model->GetName().c_str(), model_buffer.GetSize(), model_index);
-      REPORT_INNER_ERR_MSG("E19999", "Add model graph partititon failed, model %s, model_def %zu, "
+      REPORT_CALL_ERROR("E19999", "Add model graph partititon failed, model %s, model_def %zu, "
                         "model_index %zu", ge_model->GetName().c_str(), model_buffer.GetSize(), model_index);
       return PARAM_INVALID;
     }
@@ -271,7 +271,7 @@ Status ModelHelper::SaveModelIntroduction(std::shared_ptr<OmFileSaveHelper> &om_
                                           const GeModelPtr &ge_model, const bool is_dynamic) const {
   std::shared_ptr<ModelIntroduction> modelIntroduction = ge::MakeShared<ModelIntroduction>();
   GE_IF_BOOL_EXEC(modelIntroduction == nullptr,
-                  REPORT_INNER_ERR_MSG("E19999", "ModelIntroduction failed, it is nullptr, model %s",
+                  REPORT_CALL_ERROR("E19999", "ModelIntroduction failed, it is nullptr, model %s",
                   ge_model->GetName().c_str());
                   GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][ModelIntroduction]Failed, it is nullptr, "
                   "model %s", ge_model->GetName().c_str()); return ACL_ERROR_GE_MEMORY_ALLOCATION);
@@ -296,7 +296,7 @@ Status ModelHelper::SaveModelTaskDef(std::shared_ptr<OmFileSaveHelper> &om_file_
   if (model_task_def == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Creat][ModelTaskDef]Failed, it is nullptr, "
            "model %s", ge_model->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Creat model task def failed, it is nullptr, model %s",
+    REPORT_CALL_ERROR("E19999", "Creat model task def failed, it is nullptr, model %s",
                       ge_model->GetName().c_str());
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
@@ -304,7 +304,7 @@ Status ModelHelper::SaveModelTaskDef(std::shared_ptr<OmFileSaveHelper> &om_file_
   GE_IF_BOOL_EXEC((partition_task_size == 0U) || (static_cast<int32_t>(partition_task_size) > INT_MAX),
                   GELOGE(FAILED, "[Check][ModelDefSize]Invalid, size %zu, model %s",
                          partition_task_size, ge_model->GetName().c_str());
-                  REPORT_INNER_ERR_MSG("E19999", "Model def size %zu check invalid, model %s",
+                  REPORT_CALL_ERROR("E19999", "Model def size %zu check invalid, model %s",
                                     partition_task_size, ge_model->GetName().c_str());
                       return FAILED);
 
@@ -312,7 +312,7 @@ Status ModelHelper::SaveModelTaskDef(std::shared_ptr<OmFileSaveHelper> &om_file_
   if (task_buffer.GetSize() == 0U) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Allocate][ModelTaskDefBuffer]Failed, "
            "model def size %zu, model %s", partition_task_size, ge_model->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Allocate model task def buffer failed, model def size %zu "
+    REPORT_CALL_ERROR("E19999", "Allocate model task def buffer failed, model def size %zu "
                       "model %s", partition_task_size, ge_model->GetName().c_str());
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
@@ -326,7 +326,7 @@ Status ModelHelper::SaveModelTaskDef(std::shared_ptr<OmFileSaveHelper> &om_file_
     GELOGE(PARAM_INVALID, "[Add][ModelTaskDefPartition]Failed, model def size %zu, "
            "model_index %zu, model %s",
            partition_task_size, model_index, ge_model->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Add model task def partition failed, model def size %zu "
+    REPORT_CALL_ERROR("E19999", "Add model task def partition failed, model def size %zu "
                       "model_index %zu, model %s",
                       partition_task_size, model_index, ge_model->GetName().c_str());
     return PARAM_INVALID;
@@ -352,7 +352,7 @@ Status ModelHelper::SaveModelHeader(std::shared_ptr<OmFileSaveHelper> &om_file_s
            "[Save][Model]Failed while allocating memory for platform_version %s, model %s, "
            "errno %d",
            platform_version.c_str(), ge_model->GetName().c_str(), err);
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "ModelHelper save model %s failed while "
                       "allocating memory for platform_version %s, errno %d",
                       ge_model->GetName().c_str(), platform_version.c_str(), err);
@@ -372,7 +372,7 @@ Status ModelHelper::SaveModelHeader(std::shared_ptr<OmFileSaveHelper> &om_file_s
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION,
            "[Save][Model]Failed while allocating memory for model %s, errno %d",
            ge_model->GetName().c_str(), err);
-    REPORT_INNER_ERR_MSG("E19999", "ModelHelper save model failed while allocating memory "
+    REPORT_CALL_ERROR("E19999", "ModelHelper save model failed while allocating memory "
                       "for model %s,errno %d", ge_model->GetName().c_str(), err);
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
@@ -569,7 +569,7 @@ Status ModelHelper::SaveAllModelPartiton(std::shared_ptr<OmFileSaveHelper> &om_f
   if (SaveModelDef(om_file_save_helper, ge_model, model_buffer, model_index) != SUCCESS) {
     GELOGE(FAILED, "[Save][ModelDef]Failed, model %s, model index %zu",
            ge_model->GetName().c_str(), model_index);
-    REPORT_INNER_ERR_MSG("E19999", "ModelHelper save model def failed, model %s, model index %zu",
+    REPORT_CALL_ERROR("E19999", "ModelHelper save model def failed, model %s, model index %zu",
                       ge_model->GetName().c_str(), model_index);
     return FAILED;
   }
@@ -577,7 +577,7 @@ Status ModelHelper::SaveAllModelPartiton(std::shared_ptr<OmFileSaveHelper> &om_f
   if (SaveModelWeights(om_file_save_helper, ge_model, model_index) != SUCCESS) {
     GELOGE(FAILED, "[Save][ModelWeights]Failed, model %s, model index %zu",
            ge_model->GetName().c_str(), model_index);
-    REPORT_INNER_ERR_MSG("E19999", "ModelHelper save mode weights failed, model %s, model index %zu",
+    REPORT_CALL_ERROR("E19999", "ModelHelper save mode weights failed, model %s, model index %zu",
                       ge_model->GetName().c_str(), model_index);
     return FAILED;
   }
@@ -585,7 +585,7 @@ Status ModelHelper::SaveAllModelPartiton(std::shared_ptr<OmFileSaveHelper> &om_f
   if (SaveModelTbeKernel(om_file_save_helper, ge_model, model_index) != SUCCESS) {
      GELOGE(FAILED, "[Save][ModelTbeKernel]Failed, model %s, model index %zu",
             ge_model->GetName().c_str(), model_index);
-     REPORT_INNER_ERR_MSG("E19999", "ModelHelper save model tbe kernel failed, model %s, "
+     REPORT_CALL_ERROR("E19999", "ModelHelper save model tbe kernel failed, model %s, "
                        "model index %zu", ge_model->GetName().c_str(), model_index);
     return FAILED;
   }
@@ -593,7 +593,7 @@ Status ModelHelper::SaveAllModelPartiton(std::shared_ptr<OmFileSaveHelper> &om_f
   if (SaveModelCustAICPU(om_file_save_helper, ge_model, model_index) != SUCCESS) {
     GELOGE(FAILED, "[Save][ModelCustAICPU]Failed, model %s, model index %zu",
            ge_model->GetName().c_str(), model_index);
-    REPORT_INNER_ERR_MSG("E19999", "ModelHelper save model cust aicpu failed, model %s "
+    REPORT_CALL_ERROR("E19999", "ModelHelper save model cust aicpu failed, model %s "
                       "model index %zu", ge_model->GetName().c_str(), model_index);
     return FAILED;
   }
@@ -601,7 +601,7 @@ Status ModelHelper::SaveAllModelPartiton(std::shared_ptr<OmFileSaveHelper> &om_f
   if (SaveModelTaskDef(om_file_save_helper, ge_model, task_buffer, model_index) != SUCCESS) {
     GELOGE(FAILED, "[Save][TaskDef]Failed, model %s, model index %zu",
            ge_model->GetName().c_str(), model_index);
-    REPORT_INNER_ERR_MSG("E19999", "ModelHelper save task def failed, model %s, model index %zu",
+    REPORT_CALL_ERROR("E19999", "ModelHelper save task def failed, model %s, model index %zu",
                       ge_model->GetName().c_str(), model_index);
     return FAILED;
   }
@@ -614,7 +614,7 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
   if (output_file.empty()) {
     GELOGE(FAILED, "[Save][Model]GraphBuilder SaveModel received invalid file name prefix, "
            "model %s", ge_model->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "GraphBuilder SaveModel received invalid file name prefix, "
+    REPORT_CALL_ERROR("E19999", "GraphBuilder SaveModel received invalid file name prefix, "
                       "model %s", ge_model->GetName().c_str());
     return FAILED;
   }
@@ -644,14 +644,14 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
 
   GE_IF_BOOL_EXEC(SaveModelIntroduction(om_file_save_helper, ge_model) != SUCCESS,
                   GELOGE(FAILED, "[Save][ModelIntroduction]Failed");
-                  REPORT_INNER_ERR_MSG("E19999", "Save model introduction failed.");
+                  REPORT_INNER_ERROR("E19999", "Save model introduction failed.");
                   return FAILED);
 
   ret = SaveAllModelPartiton(om_file_save_helper, ge_model, model_buffer, task_buffer);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Save][AllModelPartition]Failed, model %s, error_code %u",
            ge_model->GetName().c_str(), ret);
-    REPORT_INNER_ERR_MSG("E19999", "OmFileSaveHelper save all model partition failed, model %s "
+    REPORT_CALL_ERROR("E19999", "OmFileSaveHelper save all model partition failed, model %s "
                        "error_code %u", ge_model->GetName().c_str(), ret);
     return ret;
   }
@@ -661,7 +661,7 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
   if (ret != SUCCESS) {
     GELOGE(ret, "[Save][ModelHeader]Failed, model %s, error_code %u",
            ge_model->GetName().c_str(), ret);
-    REPORT_INNER_ERR_MSG("E19999", "OmFileSaveHelper save model header failed, model %s "
+    REPORT_CALL_ERROR("E19999", "OmFileSaveHelper save model header failed, model %s "
                        "error_code %u", ge_model->GetName().c_str(), ret);
     return ret;
   }
@@ -670,7 +670,7 @@ Status ModelHelper::SaveToOmModel(const GeModelPtr &ge_model, const std::string 
   if (ret != SUCCESS) {
     GELOGE(FAILED, "[Save][Model]Failed, model %s, output file %s",
            ge_model->GetName().c_str(), output_file.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "OmFileSaveHelper save model failed, model %s, "
+    REPORT_CALL_ERROR("E19999", "OmFileSaveHelper save model failed, model %s, "
                        "output file %s", ge_model->GetName().c_str(), output_file.c_str());
     return ret;
   }
@@ -782,14 +782,14 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
 Status ModelHelper::SaveOriginalGraphToOmModel(const ge::Graph &graph, const std::string &output_file) const {
   if (output_file.empty()) {
     GELOGE(FAILED, "[Save][Model]Received invalid file name prefix, output_file %s", output_file.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Save model received invalid file name prefix, output_file %s", output_file.c_str());
+    REPORT_INNER_ERROR("E19999", "Save model received invalid file name prefix, output_file %s", output_file.c_str());
     return FAILED;
   }
   // Get computegraph from graph
   const auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
   if (compute_graph == nullptr) {
     GELOGE(FAILED, "[Save][Model]Failed for compute_graph null");
-    REPORT_INNER_ERR_MSG("E19999", "Save model failed for compute_graph null");
+    REPORT_INNER_ERROR("E19999", "Save model failed for compute_graph null");
     return FAILED;
   }
   GE_DUMP(compute_graph, "OriginalGraph");
@@ -812,7 +812,7 @@ Status ModelHelper::SaveOriginalGraphToOmModel(const ge::Graph &graph, const std
   if (status != ge::GRAPH_SUCCESS) {
     GELOGE(FAILED, "[Save][Model]Failed for save buffer fail, model %s",
            model_ptr->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Save model %s failed for save buffer fail",
+    REPORT_CALL_ERROR("E19999", "Save model %s failed for save buffer fail",
                       model_ptr->GetName().c_str());
     return FAILED;
   }
@@ -838,7 +838,7 @@ Status ModelHelper::SaveOriginalGraphToOmModel(const ge::Graph &graph, const std
   if (err != EOK) {
     GELOGE(FAILED, "[Save][Model]Failed for platform_version %s, model %s, errno %d",
            platform_version.c_str(), model_ptr->GetName().c_str(), err);
-    REPORT_INNER_ERR_MSG("E19999", "Save model %s failed for platform_version %s, errno %d",
+    REPORT_CALL_ERROR("E19999", "Save model %s failed for platform_version %s, errno %d",
                       model_ptr->GetName().c_str(), platform_version.c_str(), err);
     return FAILED;
   }
@@ -848,7 +848,7 @@ Status ModelHelper::SaveOriginalGraphToOmModel(const ge::Graph &graph, const std
   if (err != EOK) {
     GELOGE(FAILED, "[Save][Model]Failed for memory copy %s failed, errno %d",
            model_ptr->GetName().c_str(), err);
-    REPORT_INNER_ERR_MSG("E19999", "Save model failed for memory copy %s failed, errno %d",
+    REPORT_CALL_ERROR("E19999", "Save model failed for memory copy %s failed, errno %d",
                       model_ptr->GetName().c_str(), err);
     return FAILED;
   }
@@ -901,7 +901,7 @@ Status ModelHelper::LoadModel(const ge::ModelData &model_data) {
   if ((model_data.model_data == nullptr) || (model_data.model_len == 0U)) {
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
            "[Load][Model]Model_data is nullptr or model_data_size is 0");
-    REPORT_INNER_ERR_MSG("E19999", "Load model failed, "
+    REPORT_INNER_ERROR("E19999", "Load model failed, "
                        "Model_data is nullptr or model_data_size is 0");
     return ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID;
   }
@@ -950,7 +950,7 @@ Status ModelHelper::LoadPartInfoFromModel(const ge::ModelData &model_data, Model
   if ((model_data.model_data == nullptr) || (model_data.model_len == 0U)) {
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID, "[Load][RootModel] "
            "Model_data is nullptr or model data is empty.");
-    REPORT_INNER_ERR_MSG("E19999", "Load root model failed, model_data is nullptr or its size is 0");
+    REPORT_INNER_ERROR("E19999", "Load root model failed, model_data is nullptr or its size is 0");
     return ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID;
   }
 
@@ -976,7 +976,7 @@ Status ModelHelper::LoadPartInfoFromModel(const ge::ModelData &model_data, Model
   model_data_addr = nullptr;
   GE_IF_BOOL_EXEC(om_load_helper.GetModelPartition(partition.type, partition) != SUCCESS,
                   GELOGE(FAILED, "[Get][ModelPartition]Failed, partition type is %d", partition.type);
-                  REPORT_INNER_ERR_MSG("E19999", "[Get][ModelPartition]Failed, partition type is %d", partition.type);
+                  REPORT_CALL_ERROR("E19999", "[Get][ModelPartition]Failed, partition type is %d", partition.type);
                   return FAILED);
 
   is_assign_model_ = true;
@@ -1024,7 +1024,7 @@ Status ModelHelper::CheckOsCpuInfoAndOppVersion() {
     std::string cur_host_env_cpu;
     ge::PluginManager::GetCurEnvPackageOsAndCpuType(cur_host_env_os, cur_host_env_cpu);
     if ((host_env_os.compare(cur_host_env_os) != 0) || (host_env_cpu.compare(cur_host_env_cpu) != 0)) {
-      REPORT_INNER_ERR_MSG("E19999", "The os/cpu type of the model does not match the current system,"
+      REPORT_INNER_ERROR("E19999", "The os/cpu type of the model does not match the current system,"
                          "Model is[%s][%s], system is[%s][%s], please use the matching platform",
                          host_env_os.c_str(), host_env_cpu.c_str(),
                          cur_host_env_os.c_str(), cur_host_env_cpu.c_str());
@@ -1052,7 +1052,7 @@ Status ModelHelper::CheckOsCpuInfoAndOppVersion() {
     std::string cur_version;
     // opp_kernel独立升级之后，单算子动态shape离线模型记录的opp_version和算子实际选择的不同，不做强校验
     if ((GetOppVersion(cur_version) == SUCCESS) && (version.compare(cur_version) != 0)) {
-      REPORT_INNER_ERR_MSG("E19999", "The opp version of the model does not match the current opp run package,"
+      REPORT_INNER_ERROR("E19999", "The opp version of the model does not match the current opp run package,"
                          "Model is[%s], opp run package is[%s], try to convert the om again!",
                          version.c_str(), cur_version.c_str());
       GELOGE(FAILED, "The opp version of the model does not match the current opp run package,"
@@ -1258,7 +1258,7 @@ Status ModelHelper::LoadModelData(const OmFileLoadHelper &om_load_helper, const 
       static_cast<size_t>(partition_model_def.size), model) != SUCCESS) {
     GELOGE(INTERNAL_ERROR, "[Load][Model]Failed, model_def partition addr:%p, size:%" PRIu64 "",
            partition_model_def.data, partition_model_def.size);
-    REPORT_INNER_ERR_MSG("E19999", "Load model failed, model_def partition addr:%p, size:%" PRIu64 "",
+    REPORT_CALL_ERROR("E19999", "Load model failed, model_def partition addr:%p, size:%" PRIu64 "",
                       partition_model_def.data, partition_model_def.size);
     return INTERNAL_ERROR;
   }
@@ -1276,7 +1276,7 @@ Status ModelHelper::LoadWeights(const OmFileLoadHelper &om_load_helper, const Ge
   ModelPartition partition;
   if (om_load_helper.GetModelPartition(ModelPartitionType::WEIGHTS_DATA, partition, mode_index) != SUCCESS) {
     GELOGE(FAILED, "[Get][ModelPartition]Failed, GetWeight size:%" PRIu64 "", partition.size);
-    REPORT_INNER_ERR_MSG("E19999", "[Get][ModelPartition]Failed, GetWeight size:%" PRIu64 "",
+    REPORT_CALL_ERROR("E19999", "[Get][ModelPartition]Failed, GetWeight size:%" PRIu64 "",
                       partition.size);
     return FAILED;
   }
@@ -1299,7 +1299,7 @@ Status ModelHelper::LoadTask(const OmFileLoadHelper &om_load_helper, const GeMod
     GELOGE(FAILED, "Get task model partition failed.");
     GELOGE(FAILED, "[Get][ModelTaskPartition]Failed, task_partition size %" PRIu64 ", mode_index %zu",
            task_partition.size, mode_index);
-    REPORT_INNER_ERR_MSG("E19999", "Get model task partition failed, "
+    REPORT_CALL_ERROR("E19999", "Get model task partition failed, "
                        "task_partition size %" PRIu64 ", mode_index %zu", task_partition.size, mode_index);
     return FAILED;
   }
@@ -1309,7 +1309,7 @@ Status ModelHelper::LoadTask(const OmFileLoadHelper &om_load_helper, const GeMod
     if (!ReadProtoFromArray(task_partition.data, static_cast<int32_t>(task_partition.size), task.get())) {
       GELOGE(INTERNAL_ERROR, "[Read][ProtoFromArray]Failed, task_partition size %" PRIu64 "",
              task_partition.size);
-      REPORT_INNER_ERR_MSG("E19999", "Read proto from array failed, task_partition size %" PRIu64 "",
+      REPORT_CALL_ERROR("E19999", "Read proto from array failed, task_partition size %" PRIu64 "",
                         task_partition.size);
       return INTERNAL_ERROR;
     }
@@ -1794,9 +1794,9 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
     std::stringstream reason;
     reason << "The value [" << core_num << "] of [" << ge::GetContext().GetReadableName(AICORE_NUM) << "] in options is invalid."
            << "Current system maximum core count is [" << core_num_ini << "], the value should not be greater than it.";
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                       std::vector<const char *>(
-                           {ge::GetContext().GetReadableName(AICORE_NUM).c_str(), std::to_string(core_num).c_str(), reason.str().c_str()}));
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>(
+                           {ge::GetContext().GetReadableName(AICORE_NUM), std::to_string(core_num), reason.str()}));
     return ge::PARAM_INVALID;
   }
 

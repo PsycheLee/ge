@@ -32,7 +32,7 @@ Status DimensionAdjustPass::Run(ge::NodePtr &node) {
   std::string type;
   Status ret = GetOriginalType(node, type);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get OriginalType of op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Get OriginalType of op:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(ret, "[Get][OriginalType] of op:%s(%s) failed", node->GetName().c_str(), node->GetType().c_str());
     return ret;
@@ -67,7 +67,7 @@ Status DimensionAdjustPass::Run(ge::NodePtr &node) {
     if (ret == NOT_CHANGED || ret == UNSUPPORTED) {
       return SUCCESS;
     }
-    REPORT_INNER_ERR_MSG("E19999", "kernel compute for op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "kernel compute for op:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(ret, "[Call][Compute] for op:%s(%s) failed", node->GetName().c_str(), node->GetType().c_str());
     return ret;
@@ -86,14 +86,14 @@ Status DimensionAdjustPass::Run(ge::NodePtr &node) {
 NodePtr DimensionAdjustPass::AddIdentityNodeToGraph(const std::string &name, const GeTensorDesc &tensor,
                                                     ComputeGraphPtr &graph) const {
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
     GELOGE(INTERNAL_ERROR, "[Check][Param] Comput graph ptr is nullptr in creating identity node.");
     return nullptr;
   }
 
   OpDescPtr desc = MakeShared<OpDesc>("", "");
   if (desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
+    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
     GELOGE(MEMALLOC_FAILED, "[New][OpDesc] failed.");
     return nullptr;
   }
@@ -103,7 +103,7 @@ NodePtr DimensionAdjustPass::AddIdentityNodeToGraph(const std::string &name, con
   auto ret = desc->AddInputDesc(tensor);
   auto ret2 = desc->AddOutputDesc(tensor);
   if ((ret != GRAPH_SUCCESS) || (ret2 != GRAPH_SUCCESS)) {
-    REPORT_INNER_ERR_MSG("E19999", "Add input or ouput desc to op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Add input or ouput desc to op:%s(%s) failed",
                       desc->GetName().c_str(), desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][GeTensorDesc] to op:%s(%s) failed",
            desc->GetName().c_str(), desc->GetType().c_str());

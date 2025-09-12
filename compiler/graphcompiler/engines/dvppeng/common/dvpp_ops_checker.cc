@@ -195,19 +195,19 @@ bool DvppOpsChecker::CheckSupported(
     const ge::NodePtr& node, std::string& unsupported_reason) {
   // check node
   DVPP_CHECK_IF_THEN_DO(node == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("node is nullptr");
+      DVPP_REPORT_INNER_ERROR("node is nullptr");
       return false);
 
   // check op_desc_ptr
   auto op_desc_ptr = node->GetOpDesc();
   DVPP_CHECK_IF_THEN_DO(op_desc_ptr == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("op_desc_ptr is nullptr");
+      DVPP_REPORT_INNER_ERROR("op_desc_ptr is nullptr");
       return false);
 
   // check op_type
   std::string op_type = op_desc_ptr->GetType();
   DVPP_CHECK_IF_THEN_DO(op_type.empty(),
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] op type is empty",
+      DVPP_REPORT_INNER_ERROR("op[%s] op type is empty",
                               op_desc_ptr->GetName().c_str());
       return false);
 

@@ -23,7 +23,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "common/util/trace_manager/trace_manager.h"
 
 using domi::tensorflow::NodeDef;
@@ -67,7 +67,7 @@ ge::Status TfOptimizer::Initialize() {
 ge::Status TfOptimizer::InitializeIr2TfParser() const {
   ge::shared_ptr<Ir2tfBaseParser> parser = Ir2tfBaseParser::Instance();
   AICPU_IF_BOOL_EXEC(parser == nullptr,
-      AICPU_REPORT_INNER_ERR_MSG("Create Ir2tfBaseParser object failed.");
+      AICPU_REPORT_INNER_ERROR("Create Ir2tfBaseParser object failed.");
       return ErrorCode::GET_IR2TF_PARSER_FAILED)
   return parser->LoadMappingConfig();
 }
@@ -159,7 +159,7 @@ ge::Status TfOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph,
       auto op_info = iter->second;
       AICPU_CHECK_FALSE_EXEC(
           ge::AttrUtils::SetBool(curr_op_desc_ptr, kAttrName64BytesFlag, true),
-          AICPU_REPORT_INNER_ERR_MSG("TfOptimizer Call AttrUtils::SetBool failed to Set attr[%s], op[%s].",
+          AICPU_REPORT_CALL_ERROR("TfOptimizer Call AttrUtils::SetBool failed to Set attr[%s], op[%s].",
                                   kAttrName64BytesFlag.c_str(), curr_op_desc_ptr->GetName().c_str());
           return ErrorCode::ADD_ATTR_FAILED)
     }
@@ -236,7 +236,7 @@ ge::Status TfOptimizer::OptimizeFusedGraph(ge::ComputeGraph &graph,
   GraphOptimizerUtils::DumpGraph(graph, suffix);
   auto status = graph.TopologicalSorting();
   CHECK_RES_BOOL((status == ge::GRAPH_SUCCESS), ge::FAILED,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::ComputeGraph::TopologicalSorting failed, graph[%s]",
           graph_name.c_str()))
 
@@ -678,7 +678,7 @@ ge::Status TfOptimizer::FuseNodesForGraph(ge::ComputeGraph &graph, std::vector<g
 
   // step4: create new tf node
   std::unique_ptr<NodeDef> node_def(new(std::nothrow) NodeDef());
-  AICPU_IF_BOOL_EXEC(node_def == nullptr, AICPU_REPORT_INNER_ERR_MSG("Create tf node def failed. node cluster[%s].",
+  AICPU_IF_BOOL_EXEC(node_def == nullptr, AICPU_REPORT_INNER_ERROR("Create tf node def failed. node cluster[%s].",
       node_cluster_name.c_str()); return ErrorCode::FUSE_NODES_FAILED)
 
   // step5: create function def (trans sub graph to function def)
@@ -699,7 +699,7 @@ ge::Status TfOptimizer::FuseNodesForGraph(ge::ComputeGraph &graph, std::vector<g
   google::protobuf::io::CodedOutputStream node_def_output_stream(&node_def_array_stream);
   node_def_output_stream.SetSerializationDeterministic(true);
   AICPU_CHECK_FALSE_EXEC(node_def->SerializeToCodedStream(&node_def_output_stream),
-                         AICPU_REPORT_INNER_ERR_MSG("Serialize nodedef for node[%s] failed.", node_cluster_name.c_str());
+                         AICPU_REPORT_INNER_ERROR("Serialize nodedef for node[%s] failed.", node_cluster_name.c_str());
                          return ErrorCode::FUSE_NODES_FAILED)
 
   // std::string func_def_str;
@@ -710,7 +710,7 @@ ge::Status TfOptimizer::FuseNodesForGraph(ge::ComputeGraph &graph, std::vector<g
   func_def_output_stream.SetSerializationDeterministic(true);
   AICPU_CHECK_FALSE_EXEC(
       function_def_lib->SerializeToCodedStream(&func_def_output_stream),
-      AICPU_REPORT_INNER_ERR_MSG("Serialize function def library for node[%s] failed.", node_cluster_name.c_str());
+      AICPU_REPORT_INNER_ERROR("Serialize function def library for node[%s] failed.", node_cluster_name.c_str());
       return ErrorCode::FUSE_NODES_FAILED)
 
   ge::OpDescPtr fused_op_desc = std::make_shared<ge::OpDesc>(node_cluster[0]->GetOpDesc()->GetName(), kFunctionOp);
@@ -725,31 +725,31 @@ ge::Status TfOptimizer::FuseNodesForGraph(ge::ComputeGraph &graph, std::vector<g
       }
     }
     AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListStr(fused_op_desc, "needCheckTf", need_check_tf),
-        AICPU_REPORT_INNER_ERR_MSG("Set attr needCheckTf failed, op[%s].", node_cluster_name.c_str());
+        AICPU_REPORT_INNER_ERROR("Set attr needCheckTf failed, op[%s].", node_cluster_name.c_str());
         return ErrorCode::FUSE_NODES_FAILED)
   }
 
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetZeroCopyBytes(fused_op_desc, kTfFuncDef, std::move(func_def_buffer)),
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetZeroCopyBytes failed to set tf function def, op[%s].",
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetZeroCopyBytes failed to set tf function def, op[%s].",
                               node_cluster_name.c_str());
       return ErrorCode::FUSE_NODES_FAILED)
   AICPUE_LOGI("Create function def for node cluster[%s] success.", node_cluster_name.c_str());
 
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetZeroCopyBytes(fused_op_desc, kTfNodeDef, std::move(node_def_buffer)),
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetZeroCopyBytes failed to set tf node def, op[%s].",
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetZeroCopyBytes failed to set tf node def, op[%s].",
                               node_cluster_name.c_str());
       return ErrorCode::FUSE_NODES_FAILED)
   // set attr async_flag
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetBool(fused_op_desc, kAsyncFlag, false),
-      AICPU_REPORT_INNER_ERR_MSG("Set attr kAsyncFlag failed to set tf node def, op[%s].", node_cluster_name.c_str());
+      AICPU_REPORT_CALL_ERROR("Set attr kAsyncFlag failed to set tf node def, op[%s].", node_cluster_name.c_str());
       return ErrorCode::FUSE_NODES_FAILED)
 
   // set attr ops_json_path for fused Function op
   std::string ops_json_path = TfKernelInfo::Instance()->GetJsonPath();
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetStr(fused_op_desc, kAttrJsonPath, ops_json_path),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Set attr [%s] failed for tf node def [%s].",
           kAttrJsonPath.c_str(), node_cluster_name.c_str());
       return ErrorCode::ADD_ATTR_FAILED)
@@ -758,7 +758,7 @@ ge::Status TfOptimizer::FuseNodesForGraph(ge::ComputeGraph &graph, std::vector<g
 
   // value 3 represent the framework tensorflow
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetInt(fused_op_desc, kFrameworkType, 3),
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetInt failed to set framework type, op[%s].",
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetInt failed to set framework type, op[%s].",
           node_cluster_name.c_str()); return ErrorCode::FUSE_NODES_FAILED)
 
   // step 7: rebuild output and input desc for op desc of new fused node
@@ -797,14 +797,14 @@ ge::Status TfOptimizer::RebuildOutputDesc(const std::vector<ge::OutDataAnchorPtr
     AICPU_CHECK_NOTNULL(src_node);
     ge::GeTensorDesc src_out_tensor_desc = src_node->GetOpDesc()->GetOutputDesc(out_anchor->GetIdx());
     AICPU_CHECK_FALSE_EXEC(fused_op_desc->AddOutputDesc(src_out_tensor_desc) == ge::GRAPH_SUCCESS,
-        AICPU_REPORT_INNER_ERR_MSG(
+        AICPU_REPORT_INNER_ERROR(
             "Add output[%zu] tensor desc failed, op[%s], op type[%s].",
             i, op_name.c_str(), fused_op_desc->GetType().c_str());
         return ErrorCode::REBUILD_TENSORDESC_FAILED)
 
     TFDataType tf_data_type = ConvertGeDataType2TfDataType(src_out_tensor_desc.GetDataType());
     if (tf_data_type == TFDataType::DT_INVALID) {
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_INNER_ERROR(
           "Convert output[%zu] ge data type[%d] to tf data type failed,"
           " op[%s], op type[%s].", i, src_out_tensor_desc.GetDataType(),
           op_name.c_str(), fused_op_desc->GetType().c_str());
@@ -813,7 +813,7 @@ ge::Status TfOptimizer::RebuildOutputDesc(const std::vector<ge::OutDataAnchorPtr
     output_list.emplace_back(static_cast<int64_t>(tf_data_type));
   }
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListInt(fused_op_desc, kTfOutDataType, output_list),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_INNER_ERROR(
           "Call ge::AttrUtils::SetListInt failed to set attr[%s],"
           " op[%s], op type[%s].", kTfOutDataType.c_str(), op_name.c_str(),
           fused_op_desc->GetType().c_str());
@@ -832,14 +832,14 @@ ge::Status TfOptimizer::SetAsyncFlag(ge::NodePtr &node) const {
     OpFullInfo op_full_info;
     ge::Status status = kernel_info_ptr->GetOpInfo(op_type, op_full_info);
     AICPU_CHECK_FALSE_EXEC(status == ge::SUCCESS,
-        AICPU_REPORT_INNER_ERR_MSG("op type[%s] not support, op[%s].",
+        AICPU_REPORT_INNER_ERROR("op type[%s] not support, op[%s].",
             op_type.c_str(), node_name.c_str());
         return status;)
     async_flag = op_full_info.flagAsync;
   }
   AICPU_CHECK_FALSE_EXEC(
     ge::AttrUtils::SetBool(op_desc_ptr, kAsyncFlag, async_flag),
-    AICPU_REPORT_INNER_ERR_MSG("Set attr kAsyncFlag failed"
+    AICPU_REPORT_CALL_ERROR("Set attr kAsyncFlag failed"
         " op[%s] op_type[%s].", node_name.c_str(), op_type.c_str());
     return ErrorCode::ADD_ATTR_FAILED)
   return ge::SUCCESS;
@@ -893,13 +893,13 @@ ge::Status TfOptimizer::SetExceptionAbortAttr(ge::NodePtr &node) const {
       node_name.c_str(), op_type.c_str());
     return ErrorCode::FUNC_DEF_NOT_EXIST)
   AICPU_IF_BOOL_EXEC(func_def_bytes.GetSize() == 0,
-    AICPU_REPORT_INNER_ERR_MSG("Size of [%s] is out of range.", node_name.c_str());
+    AICPU_REPORT_INNER_ERROR("Size of [%s] is out of range.", node_name.c_str());
     return ErrorCode::PARSE_FUNC_DEF_FAILED)
 
   FunctionDefLibrary func_def_lib;
   AICPU_CHECK_FALSE_EXEC(
     func_def_lib.ParseFromArray(func_def_bytes.GetData(), func_def_bytes.GetSize()),
-    AICPU_REPORT_INNER_ERR_MSG(
+    AICPU_REPORT_INNER_ERROR(
       "Parse function def library failed from array, op[%s], op type[%s].",
       node_name.c_str(), op_type.c_str());
     return ErrorCode::PARSE_FUNC_DEF_FAILED)
@@ -913,7 +913,7 @@ ge::Status TfOptimizer::OptimizeIsolatedNode(ge::NodePtr &node) const {
   // if only one node, GE IR -> TF
   ge::Status status = CreateNodeDefForGeNode(node);
   if (status != ge::SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG(
+    AICPU_REPORT_CALL_ERROR(
         "Call TfOptimizer::CreateNodeDefForGeNode failed, op[%s]",
         node->GetName().c_str());
     return status;
@@ -946,7 +946,7 @@ ge::Status TfOptimizer::CreateNodeDefForGeNode(ge::NodePtr &node) const {
       need_check_tf.push_back(op_desc->GetType());
     }
     AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListStr(op_desc, "needCheckTf", need_check_tf),
-        AICPU_REPORT_INNER_ERR_MSG(
+        AICPU_REPORT_CALL_ERROR(
             "Call ge::SetListStr failed to set attr[needCheckTf], op[%s].",
             node_name.c_str());
         return ErrorCode::FUSE_NODES_FAILED)
@@ -964,7 +964,7 @@ ge::Status TfOptimizer::CreateNodeDefForGeNode(ge::NodePtr &node) const {
   NodeDef node_def;
   ge::shared_ptr<Ir2tfBaseParser> parser = Ir2tfParserFactory::Instance().CreateIRParser(op_desc->GetType());
   AICPU_IF_BOOL_EXEC(parser == nullptr,
-      AICPU_REPORT_INNER_ERR_MSG("Create ir parser failed, op[%s],"
+      AICPU_REPORT_INNER_ERROR("Create ir parser failed, op[%s],"
           " op type[%s].", node->GetName().c_str(), node->GetType().c_str());
       return ErrorCode::GET_IR2TF_PARSER_FAILED)
   AICPU_CHECK_RES_WITH_LOG(parser->ParseNodeDef(*node, &node_def),
@@ -980,7 +980,7 @@ ge::Status TfOptimizer::CreateNodeDefForGeNode(ge::NodePtr &node) const {
   }
   // value 3 represent the framework tensorflow
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetInt(op_desc, kFrameworkType, 3),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::SetInt failed to set attr[%s] to 3, op[%s], op type[%s].",
           kFrameworkType.c_str(), node_name.c_str(), node->GetType().c_str());
       return ErrorCode::CREATE_NODEDEF_FAILED)
@@ -992,7 +992,7 @@ ge::Status TfOptimizer::CreateNodeDefForGeNode(ge::NodePtr &node) const {
     auto ge_dtype = input_tensor_desc.GetDataType();
     TFDataType tf_data_type = ConvertGeDataType2TfDataType(ge_dtype);
     AICPU_IF_BOOL_EXEC(tf_data_type == TFDataType::DT_INVALID,
-        AICPU_REPORT_INNER_ERR_MSG("unsupported input data type[%s], op[%s], op type[%s]",
+        AICPU_REPORT_INNER_ERROR("unsupported input data type[%s], op[%s], op type[%s]",
             ge::TypeUtils::DataTypeToSerialString(ge_dtype).c_str(),
             node_name.c_str(),
             node->GetType().c_str());
@@ -1000,7 +1000,7 @@ ge::Status TfOptimizer::CreateNodeDefForGeNode(ge::NodePtr &node) const {
     input_type_vec.emplace_back(static_cast<int64_t>(tf_data_type));
   }
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListInt(op_desc, kTfInDataType, input_type_vec),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::SetListInt failed to set attr[%s], op[%s], op type[%s].",
           kTfInDataType.c_str(), node_name.c_str(), node->GetType().c_str());
       return ErrorCode::ADD_TF_DATATYPE_FAILED)
@@ -1012,7 +1012,7 @@ ge::Status TfOptimizer::CreateNodeDefForGeNode(ge::NodePtr &node) const {
     auto ge_dtype = output_tensor_desc.GetDataType();
     TFDataType tf_data_type = ConvertGeDataType2TfDataType(ge_dtype);
     AICPU_IF_BOOL_EXEC(tf_data_type == TFDataType::DT_INVALID,
-        AICPU_REPORT_INNER_ERR_MSG("unsupported output data type[%s], op[%s], op type[%s]",
+        AICPU_REPORT_INNER_ERROR("unsupported output data type[%s], op[%s], op type[%s]",
             ge::TypeUtils::DataTypeToSerialString(ge_dtype).c_str(),
             node_name.c_str(),
             node->GetType().c_str());
@@ -1020,7 +1020,7 @@ ge::Status TfOptimizer::CreateNodeDefForGeNode(ge::NodePtr &node) const {
     output_type_vec.emplace_back(static_cast<int64_t>(tf_data_type));
   }
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListInt(op_desc, kTfOutDataType, output_type_vec),
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetListInt failed"
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetListInt failed"
           " to set attr[%s], op[%s], op type[%s].", kTfOutDataType.c_str(),
           node_name.c_str(), node->GetType().c_str());
       return ErrorCode::ADD_TF_DATATYPE_FAILED)
@@ -1116,7 +1116,7 @@ ge::Status TfOptimizer::LinkInnerAnchorsForSubGraph(ge::ComputeGraph &original_g
       ge::graphStatus status = ge::GraphUtils::AddEdge(src_node->GetOutDataAnchor(peer_out_anchor->GetIdx()),
                                                        dst_node->GetInDataAnchor(in_data_anchor->GetIdx()));
       AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-          AICPU_REPORT_INNER_ERR_MSG("Call ge::GraphUtils::AddEdge failed to link"
+          AICPU_REPORT_CALL_ERROR("Call ge::GraphUtils::AddEdge failed to link"
               " inner data anchor, src op[%s], src op type[%s],"
               " dst op[%s], dst op type[%s]",
               src_node->GetName().c_str(), src_node->GetType().c_str(),
@@ -1137,7 +1137,7 @@ ge::Status TfOptimizer::LinkInnerAnchorsForSubGraph(ge::ComputeGraph &original_g
         ge::graphStatus status =
             ge::GraphUtils::AddEdge(src_node->GetOutControlAnchor(), dst_node->GetInControlAnchor());
         AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-            AICPU_REPORT_INNER_ERR_MSG("Call ge::GraphUtils::AddEdge failed to link"
+            AICPU_REPORT_CALL_ERROR("Call ge::GraphUtils::AddEdge failed to link"
                 " inner control anchor, src op[%s], src op type[%s],"
                 " dst op[%s], dst op type[%s].",
                 src_node->GetName().c_str(), src_node->GetType().c_str(),
@@ -1160,7 +1160,7 @@ ge::Status TfOptimizer::CollectNodeFuncs(const std::vector<ge::NodePtr> &node_cl
       FunctionDefLibrary func_lib;
       AICPU_CHECK_FALSE_EXEC(func_lib.ParseFromArray(static_cast<void*>(func_def_bytes.GetData()),
                                                      func_def_bytes.GetSize()),
-          AICPU_REPORT_INNER_ERR_MSG(
+          AICPU_REPORT_INNER_ERROR(
               "Parse function def using ParseFromArray failed, node cluster[%s].",
               node_cluster[0]->GetName().c_str());
       return ErrorCode::BUILD_FUNCDEF_FAILED)
@@ -1181,14 +1181,14 @@ ge::Status TfOptimizer::RebuildInputDesc(const std::vector<ge::InDataAnchorPtr> 
     AICPU_CHECK_NOTNULL(dst_node);
     ge::GeTensorDesc dst_in_tensor_desc = dst_node->GetOpDesc()->GetInputDesc(in_anchor->GetIdx());
     AICPU_CHECK_FALSE_EXEC(fused_op_desc->AddInputDesc(dst_in_tensor_desc) == ge::GRAPH_SUCCESS,
-        AICPU_REPORT_INNER_ERR_MSG("Call ge::OpDesc::AddInputDesc failed to rebuild"
+        AICPU_REPORT_CALL_ERROR("Call ge::OpDesc::AddInputDesc failed to rebuild"
             " input tensor dese. op[%s], op type[%s].",
             op_name.c_str(), fused_op_desc->GetType().c_str());
         return ErrorCode::REBUILD_TENSORDESC_FAILED)
 
     TFDataType tf_data_type = ConvertGeDataType2TfDataType(dst_in_tensor_desc.GetDataType());
     AICPU_IF_BOOL_EXEC(tf_data_type == TFDataType::DT_INVALID,
-      AICPU_REPORT_INNER_ERR_MSG("Invalid ge data type[%d], op[%s], op type[%s].",
+      AICPU_REPORT_INNER_ERROR("Invalid ge data type[%d], op[%s], op type[%s].",
           dst_in_tensor_desc.GetDataType(),
           op_name.c_str(), fused_op_desc->GetType().c_str());
       return ErrorCode::DATA_TYPE_UNDEFILED)
@@ -1196,7 +1196,7 @@ ge::Status TfOptimizer::RebuildInputDesc(const std::vector<ge::InDataAnchorPtr> 
   }
 
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListInt(fused_op_desc, kTfInDataType, input_list),
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetListInt failed"
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetListInt failed"
           " to set attr[%s], op[%s], op type[%s].", kTfInDataType.c_str(),
           op_name.c_str(), fused_op_desc->GetType().c_str());
       return ErrorCode::ADD_TF_DATATYPE_FAILED)
@@ -1215,7 +1215,7 @@ ge::Status TfOptimizer::RebuildFusionNode(SubGraphInfo &sub_graph_info,
       AICPU_CHECK_NOTNULL(peer_in_anchor);
       ge::graphStatus status = peer_in_anchor->Unlink(out_anchor);
       AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-          AICPU_REPORT_INNER_ERR_MSG("Call ge::InDataAnchor::Unlink failed, "
+          AICPU_REPORT_CALL_ERROR("Call ge::InDataAnchor::Unlink failed, "
               "op[%s], op type[%s], peer op[%s].", node_name.c_str(),
               fused_node->GetType().c_str(),
               peer_in_anchor->GetOwnerNode()->GetName().c_str());
@@ -1223,7 +1223,7 @@ ge::Status TfOptimizer::RebuildFusionNode(SubGraphInfo &sub_graph_info,
 
       status = ge::GraphUtils::AddEdge(fused_node->GetOutDataAnchor(src_index), peer_in_anchor);
       AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-          AICPU_REPORT_INNER_ERR_MSG("Call ge::GraphUtils::AddEdge failed,"
+          AICPU_REPORT_CALL_ERROR("Call ge::GraphUtils::AddEdge failed,"
               " op[%s], op type[%s], peer op[%s].", node_name.c_str(),
               fused_node->GetType().c_str(),
               peer_in_anchor->GetOwnerNode()->GetName().c_str());
@@ -1240,7 +1240,7 @@ ge::Status TfOptimizer::RebuildFusionNode(SubGraphInfo &sub_graph_info,
     AICPU_CHECK_NOTNULL(peer_out_anchor);
     ge::graphStatus status = peer_out_anchor->Unlink(in_anchor);
     AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-        AICPU_REPORT_INNER_ERR_MSG("Call ge::OutDataAnchor::Unlink failed,"
+        AICPU_REPORT_CALL_ERROR("Call ge::OutDataAnchor::Unlink failed,"
             " op[%s], op type[%s], peer op[%s].", node_name.c_str(),
             fused_node->GetType().c_str(),
             peer_out_anchor->GetOwnerNode()->GetName().c_str());
@@ -1248,7 +1248,7 @@ ge::Status TfOptimizer::RebuildFusionNode(SubGraphInfo &sub_graph_info,
 
     status = ge::GraphUtils::AddEdge(peer_out_anchor, fused_node->GetInDataAnchor(src_index));
     AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-        AICPU_REPORT_INNER_ERR_MSG("Call ge::GraphUtils::AddEdge failed,"
+        AICPU_REPORT_CALL_ERROR("Call ge::GraphUtils::AddEdge failed,"
             " op[%s], op type[%s], peer op[%s].", node_name.c_str(),
             fused_node->GetType().c_str(),
             peer_out_anchor->GetOwnerNode()->GetName().c_str());
@@ -1263,7 +1263,7 @@ ge::Status TfOptimizer::RebuildFusionNode(SubGraphInfo &sub_graph_info,
       AICPU_CHECK_NOTNULL(peer_in_anchor);
       ge::graphStatus status = peer_in_anchor->Unlink(out_anchor);
       AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-          AICPU_REPORT_INNER_ERR_MSG("Call ge::InControlAnchorAnchor::Unlink failed,"
+          AICPU_REPORT_CALL_ERROR("Call ge::InControlAnchorAnchor::Unlink failed,"
               " op[%s], op type[%s], peer op[%s].", node_name.c_str(),
               fused_node->GetType().c_str(),
               peer_in_anchor->GetOwnerNode()->GetName().c_str());
@@ -1271,7 +1271,7 @@ ge::Status TfOptimizer::RebuildFusionNode(SubGraphInfo &sub_graph_info,
 
       status = ge::GraphUtils::AddEdge(fused_node->GetOutControlAnchor(), peer_in_anchor);
       AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-          AICPU_REPORT_INNER_ERR_MSG("Call ge::GraphUtils::AddEdge failed, op[%s],"
+          AICPU_REPORT_CALL_ERROR("Call ge::GraphUtils::AddEdge failed, op[%s],"
               " op type[%s], peer op[%s].", node_name.c_str(),
               fused_node->GetType().c_str(),
               peer_in_anchor->GetOwnerNode()->GetName().c_str());
@@ -1286,7 +1286,7 @@ ge::Status TfOptimizer::RebuildFusionNode(SubGraphInfo &sub_graph_info,
       AICPU_CHECK_NOTNULL(peer_out_anchor);
       ge::graphStatus status = peer_out_anchor->Unlink(in_anchor);
       AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-          AICPU_REPORT_INNER_ERR_MSG("Call ge::OutControlAnchor::Unlink failed,"
+          AICPU_REPORT_CALL_ERROR("Call ge::OutControlAnchor::Unlink failed,"
               " op[%s], op type[%s], peer op[%s].", node_name.c_str(),
               fused_node->GetType().c_str(),
               peer_out_anchor->GetOwnerNode()->GetName().c_str());
@@ -1294,7 +1294,7 @@ ge::Status TfOptimizer::RebuildFusionNode(SubGraphInfo &sub_graph_info,
 
       status = ge::GraphUtils::AddEdge(peer_out_anchor, fused_node->GetInControlAnchor());
       AICPU_CHECK_FALSE_EXEC(status == ge::GRAPH_SUCCESS,
-          AICPU_REPORT_INNER_ERR_MSG("Call ge::GraphUtils::AddEdge failed,"
+          AICPU_REPORT_CALL_ERROR("Call ge::GraphUtils::AddEdge failed,"
               " op[%s], op type[%s], peer op[%s].",
                node_name.c_str(), fused_node->GetType().c_str(),
                peer_out_anchor->GetOwnerNode()->GetName().c_str());
@@ -1342,7 +1342,7 @@ ge::Status TfOptimizer::SaveFusionNodeMappingRelations(const std::vector<ge::Nod
   if (original_names_tmp.size() > 0) {
     AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListStr(mapping_op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES,
                                                      original_names_tmp),
-        AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetListStr failed "
+        AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetListStr failed "
             "to set attr[%s], op[%s], op type[%s].",
             ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES.c_str(),
             mapping_op_desc->GetName().c_str(),

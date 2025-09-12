@@ -15,18 +15,17 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/type_utils.h"
 #include "common/checker.h"
-#include "base/err_msg.h"
 
 namespace ge {
 Status CastRemovePass::Run(NodePtr &node) {
   if (node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] Param [node] must not be null.");
     return PARAM_INVALID;
   }
   OpDescPtr op_desc = node->GetOpDesc();
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param op_desc of node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param op_desc of node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Get][OpDesc] OpDesc of param [node] must not be null.");
     return PARAM_INVALID;
   }
@@ -44,7 +43,7 @@ Status CastRemovePass::Run(NodePtr &node) {
   GE_ASSERT_NOTNULL(end_node);
   OpDescPtr end_op_desc = end_node->GetOpDesc();
   if (end_op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "op_desc of end_node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "op_desc of end_node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Get][OpDesc] OpDesc of end node must not be null.");
     return PARAM_INVALID;
   }
@@ -101,7 +100,7 @@ Status CastRemovePass::RemoveCast(DataType &type, std::vector<NodePtr> &nodes_to
       GELOGI("CastRemovePass, remove Cast %s.", node->GetName().c_str());
       cast_name = node->GetName();
       if (IsolateAndDeleteNode(node, {0}) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Isolate and delete node:%s(%s) failed",
+        REPORT_CALL_ERROR("E19999", "Isolate and delete node:%s(%s) failed",
                           node->GetName().c_str(), node->GetType().c_str());
         GELOGE(FAILED, "[IsolateAndDelete][Node] %s failed.", node->GetName().c_str());
         return FAILED;
@@ -118,7 +117,7 @@ Status CastRemovePass::RemoveCast(DataType &type, std::vector<NodePtr> &nodes_to
     }
     OpDescPtr op_desc = node->GetOpDesc();
     if (op_desc == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Find nullptr op_desc in node, check invalid");
+      REPORT_INNER_ERROR("E19999", "Find nullptr op_desc in node, check invalid");
       GELOGE(FAILED, "[Get][OpDesc] OpDesc must not be null.");
       return FAILED;
     }

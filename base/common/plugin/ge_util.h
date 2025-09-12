@@ -14,7 +14,6 @@
 #include <memory>
 #include <utility>
 #include "common/util/mem_utils.h"
-#include "base/err_msg.h"
 #define GE_DELETE_ASSIGN_AND_COPY(Classname)        \
   Classname &operator=(const Classname &) & = delete; \
   Classname(const Classname &) = delete

@@ -268,7 +268,7 @@ void TransConstValue(const std::string &type_str, const Json &j, SingleOpTensorD
       default:
         GELOGE(UNSUPPORTED, "[Find][JsonAttr] name=%s, type=%s failed for Unsupported type.",
             kKeyType, type_str.c_str());
-        REPORT_INNER_ERR_MSG("E19999", "[Find][JsonAttr] name=%s, type=%s failed for Unsupported type.",
+        REPORT_INNER_ERROR("E19999", "[Find][JsonAttr] name=%s, type=%s failed for Unsupported type.",
             kKeyType, type_str.c_str());
         break;
     }
@@ -327,7 +327,7 @@ void from_json(const Json &j, SingleOpAttr &attr) {
   if (it == kAttrTypeDict.cend()) {
     GELOGE(UNSUPPORTED, "[Find][JsonAttr] name=%s, type=%s failed for Unsupported type.",
         attr.name.c_str(), attr.type.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Find jsonattr name=%s, type=%s failed for Unsupported type.",
+    REPORT_INNER_ERROR("E19999", "Find jsonattr name=%s, type=%s failed for Unsupported type.",
         attr.name.c_str(), attr.type.c_str());
     return;
   }
@@ -366,7 +366,7 @@ void from_json(const Json &j, SingleOpAttr &attr) {
     default:
       GELOGE(UNSUPPORTED, "[Find][JsonAttr] name=%s, type=%s failed for Unsupported type.",
           attr.name.c_str(), attr.type.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Find jsonattr name=%s, type=%s failed for Unsupported type.",
+      REPORT_INNER_ERROR("E19999", "Find jsonattr name=%s, type=%s failed for Unsupported type.",
           attr.name.c_str(), attr.type.c_str());
       break;
   }

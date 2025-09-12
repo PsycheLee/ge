@@ -579,7 +579,7 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(uint8_t *const v
     unmap_func(pa_list_size);
     (void)ProcPageRecordByPaList(virtual_memory_addr, pa_list, PageRecordAction::kDel);
     vapa_check_failed_ = true;
-    REPORT_INNER_ERR_MSG("E19999", "malloc failed. virtual_memory_addr: %p, pa_list_size: %zu",
+    REPORT_INNER_ERROR("E19999", "malloc failed. virtual_memory_addr: %p, pa_list_size: %zu",
                        virtual_memory_addr, pa_list_size);
     GELOGE(FAILED, "malloc failed. virtual_memory_addr: %p, pa_list_size: %zu", virtual_memory_addr, pa_list_size);
     return FAILED;
@@ -1093,7 +1093,7 @@ Status PhysicalMemoryAllocator::MallocPhysicalPage(const std::string &purpose, s
     if (prop_.pg_type == kDrvMemPropPgType1G) {
       const bool use_1g_only = VarManager::IsVariableUse1gHugePageOnly();
       const auto failed_log = use_1g_only ? k1gHugePageOnlyMallocFail : k1gHugePageFirstMallocFail;
-      REPORT_INNER_ERR_MSG("E19999", "call rtMallocPhysical failed, size:%zu, pg_type: %s, %s", page_size_,
+      REPORT_INNER_ERROR("E19999", "call rtMallocPhysical failed, size:%zu, pg_type: %s, %s", page_size_,
                          GetPgType(prop_.pg_type).c_str(), failed_log.c_str());
       GELOGE(FAILED, "call rtMallocPhysical failed, size:%zu, pg_type: %s, %s", page_size_,
              GetPgType(prop_.pg_type).c_str(), failed_log.c_str());
@@ -1105,7 +1105,7 @@ Status PhysicalMemoryAllocator::MallocPhysicalPage(const std::string &purpose, s
     }
   }
   if (ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "call rtMallocPhysical failed, size:%zu,  pg_type: %s", page_size_,
+    REPORT_INNER_ERROR("E19999", "call rtMallocPhysical failed, size:%zu,  pg_type: %s", page_size_,
                        GetPgType(prop_.pg_type).c_str());
     GELOGE(FAILED, "call rtMallocPhysical failed, size:%zu, pg_type: %s", page_size_, GetPgType(prop_.pg_type).c_str());
     return FAILED;
@@ -1223,7 +1223,7 @@ Status PhysicalMemoryAllocator::MapMem(void *const va, size_t pa_index) {
     return SUCCESS;
   }
   if (rtMapMem(va, page_size_, 0U, physical_memory.handle, 0U) != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "call rtMapMem failed, map_addr:%p.", va);
+    REPORT_INNER_ERROR("E19999", "call rtMapMem failed, map_addr:%p.", va);
     GELOGE(FAILED, "call rtMapMem failed, map_addr:%p.", va);
     return FAILED;
   }

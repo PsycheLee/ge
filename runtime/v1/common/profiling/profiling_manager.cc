@@ -245,7 +245,7 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
   rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id), tag_id, stream);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   GELOGD("[Profiling] TraceTask execute async success.");
@@ -255,7 +255,7 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
   rt_ret = rtGetTaskIdAndStreamID(&task_id, &stream_id);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Get][RtsInfo]Task_id and stream_id failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Get task_id and stream_id failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Get task_id and stream_id failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   GELOGD("[Profiling] Get args, task_id[%u], stream_id[%u]", task_id, stream_id);
@@ -322,7 +322,7 @@ void ProfilingManager::ReportProfilingData(const uint32_t model_id, const std::v
   const rtError_t rt_ret = rtGetDevice(&logic_device_id);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Get logic device id failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
     return;
   }
   GELOGD("Report profiling data device_id: %d, task desc info size: %zu", logic_device_id, task_desc_info.size());
@@ -359,7 +359,7 @@ Status ProfilingManager::ProfModelUnsubscribe(const uint32_t device, const uint3
                                                                    iter->second.module);
   } else {
     GELOGE(FAILED, "[Cancel][DeviceId]The device_id %u has not been subscribed, do not need to cancel", device);
-    REPORT_INNER_ERR_MSG("E19999", "The device_id %u has not been subscribed, do not need to cancel", device);
+    REPORT_CALL_ERROR("E19999", "The device_id %u has not been subscribed, do not need to cancel", device);
     return FAILED;
   }
 
@@ -384,7 +384,7 @@ Status ProfilingManager::ProfInit(const uint64_t module) {
   const Status cb_ret = PluginInit();
   if (cb_ret != SUCCESS) {
     GELOGE(cb_ret, "[Init][ProfilingPlugin]Failed, ret %u", cb_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Init profiling plugin failed, ret %u", cb_ret);
+    REPORT_CALL_ERROR("E19999", "Init profiling plugin failed, ret %u", cb_ret);
     return cb_ret;
   }
 
@@ -448,7 +448,7 @@ Status ProfilingManager::ProfParseDeviceId(const std::map<std::string, std::stri
     }
   } else {
     GELOGE(FAILED, "[Parse][DeviceId]Config para not contain device id list");
-    REPORT_INNER_ERR_MSG("E19999", "Parse device id failed, config para not contain device id list");
+    REPORT_CALL_ERROR("E19999", "Parse device id failed, config para not contain device id list");
     return FAILED;
   }
   return SUCCESS;
@@ -465,7 +465,7 @@ Status ProfilingManager::ProfParseParam(const std::map<std::string, std::string>
   const auto iter = config_para.find(kConfigNumsdev);
   if (iter == config_para.end()) {
     GELOGE(FAILED, "[Parse][Param]Config para not contain device num");
-    REPORT_INNER_ERR_MSG("E19999", "Parse param failed, config para not contain device num");
+    REPORT_CALL_ERROR("E19999", "Parse param failed, config para not contain device num");
     return FAILED;
   }
   GE_CHK_STATUS_RET_NOLOG(ConvertToInt32(iter->second, device_num));
@@ -473,14 +473,14 @@ Status ProfilingManager::ProfParseParam(const std::map<std::string, std::string>
   // device id
   if (ProfParseDeviceId(config_para, device_list) != SUCCESS) {
     GELOGE(FAILED, "[Parse][DeviceId]Failed");
-    REPORT_INNER_ERR_MSG("E19999", "Parse device id failed");
+    REPORT_CALL_ERROR("E19999", "Parse device id failed");
     return FAILED;
   }
 
   if ((device_num == 0) || (device_num > kMaxDeviceNum) || (device_num != static_cast<int32_t>(device_list.size()))) {
     GELOGE(FAILED, "[Parse][Param]Failed, config para device num %d not equal to "
            "device list size %zu", device_num, device_list.size());
-    REPORT_INNER_ERR_MSG("E19999", "[Parse][Param]Failed, config para device num %d "
+    REPORT_INNER_ERROR("E19999", "[Parse][Param]Failed, config para device num %d "
                        "not equal to device list size %zu", device_num, device_list.size());
     return FAILED;
   }
@@ -565,7 +565,7 @@ Status ProfilingManager::ProfStartProfiling(const uint64_t module,
   if (ProfParseParam(config_para, device_num, device_list) != SUCCESS) {
     GELOGE(FAILED, "[Parse][Param]Prof start parse param failed, device num %d, "
            "device list size %zu", device_num, device_list.size());
-    REPORT_INNER_ERR_MSG("E19999", "Prof start parse param failed, device num %d, "
+    REPORT_CALL_ERROR("E19999", "Prof start parse param failed, device num %d, "
                       "device list size %zu", device_num, device_list.size());
     return FAILED;
   }
@@ -597,7 +597,7 @@ Status ProfilingManager::ProfStopProfiling(const uint64_t module,
   if (ProfParseParam(config_para, device_num, device_list) != SUCCESS) {
     GELOGE(FAILED, "[Stop][Profiling]Prof stop parse param failed, device num %d, "
            "device list size %zu", device_num, device_list.size());
-    REPORT_INNER_ERR_MSG("E19999", "Prof stop parse param failed, device num %d, device list size %zu",
+    REPORT_CALL_ERROR("E19999", "Prof stop parse param failed, device num %d, device list size %zu",
                       device_num, device_list.size());
     return FAILED;
   }
@@ -642,7 +642,7 @@ bool ProfilingManager::ProfilingModelExecuteOn() const {
   const rtError_t rt_ret = rtGetDevice(&logic_device_id);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Get logic device id failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
   }
   GELOGI("Current logic_device_id:%d", logic_device_id);
 
@@ -666,7 +666,7 @@ Status ProfilingManager::PluginInit() {
       static_cast<uint32_t>(MsprofReporterCallbackType::MSPROF_REPORTER_INIT),
       nullptr, 0U);
   if (prof_ret != MSPROF_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Profiling reporter init failed, ret 0x%X", static_cast<uint32_t>(prof_ret));
+    REPORT_CALL_ERROR("E19999", "Profiling reporter init failed, ret 0x%X", static_cast<uint32_t>(prof_ret));
     GELOGE(INTERNAL_ERROR, "[Init][ProfilingReporter]Failed, ret 0x%X", static_cast<uint32_t>(prof_ret));
     return INTERNAL_ERROR;
   }
@@ -676,7 +676,7 @@ Status ProfilingManager::PluginInit() {
       static_cast<uint32_t>(MsprofReporterCallbackType::MSPROF_REPORTER_DATA_MAX_LEN),
       &reporter_max_len_, static_cast<uint32_t>(sizeof(uint32_t)));
   if (prof_ret != MSPROF_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Get profiling reporter data max len failed, ret 0x%X",
+    REPORT_CALL_ERROR("E19999", "Get profiling reporter data max len failed, ret 0x%X",
                       static_cast<uint32_t>(prof_ret));
     GELOGE(INTERNAL_ERROR, "[Get][ProfilingDataMaxLen]Failed, ret 0x%X", static_cast<uint32_t>(prof_ret));
     return INTERNAL_ERROR;
@@ -703,7 +703,7 @@ Status ProfilingManager::CallMsprofReport(ReporterData &reporter_data) const {
                                        static_cast<void *>(&reporter_data),
                                        static_cast<uint32_t>(sizeof(ReporterData)));
   if (ret != MSPROF_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Profiling reporter report failed, ret 0x%X", static_cast<uint32_t>(ret));
+    REPORT_CALL_ERROR("E19999", "Profiling reporter report failed, ret 0x%X", static_cast<uint32_t>(ret));
     GELOGE(INTERNAL_ERROR, "[Call][ProfilingReporter]Failed, ret 0x%X", static_cast<uint32_t>(ret));
     return INTERNAL_ERROR;
   }
@@ -766,7 +766,7 @@ Status ProfilingManager::GetDeviceIdFromGraph(const uint32_t graph_id, uint32_t 
     device_id = iter->second;
     return SUCCESS;
   }
-  REPORT_INNER_ERR_MSG("E19999", "graph_id:%u does not exist!", graph_id);
+  REPORT_CALL_ERROR("E19999", "graph_id:%u does not exist!", graph_id);
   GELOGE(PARAM_INVALID, "[Check][GraphId]graph_id:%u does not exist!", graph_id);
   return FAILED;
 }
@@ -777,7 +777,7 @@ Status ProfilingManager::GetModelIdFromGraph(const uint32_t graph_id, uint32_t &
     model_id = iter->second;
     return SUCCESS;
   }
-  REPORT_INNER_ERR_MSG("E19999", "graph_id:%u does not exist!", graph_id);
+  REPORT_CALL_ERROR("E19999", "graph_id:%u does not exist!", graph_id);
   GELOGE(PARAM_INVALID, "[Check][GraphId]graph_id:%u does not exist!", graph_id);
   return FAILED;
 }

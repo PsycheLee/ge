@@ -25,7 +25,7 @@ Status ZeroCopyOffset::InitInputDataInfo(const int64_t output_size, void *const 
   (void)ge::AttrUtils::GetListInt(op_desc, ATTR_ZERO_COPY_BASIC_OFFSET, zero_copy_basic_offset_);
   (void)ge::AttrUtils::GetListInt(op_desc, ATTR_ZERO_COPY_RELATIVE_OFFSET, zero_copy_relative_offset_);
   GE_CHK_BOOL_EXEC(zero_copy_basic_offset_.size() == zero_copy_relative_offset_.size(),
-                   REPORT_INNER_ERR_MSG("E19999", "basic offset size:%zu not equal to relative_offset_size:%zu, "
+                   REPORT_INNER_ERROR("E19999", "basic offset size:%zu not equal to relative_offset_size:%zu, "
                                       "check invalid", zero_copy_basic_offset_.size(),
                                       zero_copy_relative_offset_.size());
                    return PARAM_INVALID,
@@ -72,7 +72,7 @@ Status ZeroCopyOffset::InitOutputDataInfo(const std::vector<int64_t> &input_size
 
   int64_t size = 0L;
   if (TensorUtils::GetTensorSizeInBytes(*tensor_desc, size) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get input TensorSize in op:%s(%s) failed, input_index:%zu",
+    REPORT_INNER_ERROR("E19999", "Get input TensorSize in op:%s(%s) failed, input_index:%zu",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), idx);
     GELOGE(FAILED, "[Get][InputTensorSize] in op:%s(%s) failed, input_index:%zu",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), idx);
@@ -86,7 +86,7 @@ Status ZeroCopyOffset::InitOutputDataInfo(const std::vector<int64_t> &input_size
   (void)AttrUtils::GetListInt(op_desc, ATTR_ZERO_COPY_BASIC_OFFSET, zero_copy_basic_offset_);
   (void)AttrUtils::GetListInt(op_desc, ATTR_ZERO_COPY_RELATIVE_OFFSET, zero_copy_relative_offset_);
   if (zero_copy_basic_offset_.size() != zero_copy_relative_offset_.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "basic_offset_size:%zu not equal to relative_offset_size:%zu, check invalid",
+    REPORT_INNER_ERROR("E19999", "basic_offset_size:%zu not equal to relative_offset_size:%zu, check invalid",
                        zero_copy_basic_offset_.size(), zero_copy_relative_offset_.size());
     GELOGE(PARAM_INVALID, "[Check][Param] basic_offset_size:%zu should be equal to relative_offset_size:%zu",
            zero_copy_basic_offset_.size(), zero_copy_relative_offset_.size());

@@ -17,7 +17,6 @@
 #include "common/helper/file_saver.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/omg/omg_inner_types.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -65,7 +64,7 @@ Status PreModelHelper::SaveToExeOmModel(const GeModelPtr &ge_model, const std::s
            "[Save][Model]GraphBuilder SaveModel received invalid file name prefix, "
            "model %s",
            ge_model->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphBuilder SaveModel received invalid file name prefix, "
                       "model %s",
                       ge_model->GetName().c_str());

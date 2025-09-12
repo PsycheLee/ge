@@ -15,10 +15,9 @@
 #include <securec.h>
 #include <cstdint>
 #include <string>
-#include <cstring>
 #include "register/graph_optimizer/graph_optimize_register_error_codes.h"
 #include "toolchain/slog.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "common/fe_error_code.h"
 
 /** Assigned FE name in log */
@@ -137,13 +136,13 @@ constexpr const size_t FE_MSG_MAX_LEN = FE_MSG_LEN - 200;
 
 #define REPORT_FE_ERROR(fmt, ...)  \
   do {                                                  \
-    REPORT_INNER_ERR_MSG(EM_INNER_ERROR.c_str(), fmt, ##__VA_ARGS__);     \
+    REPORT_INNER_ERROR(EM_INNER_ERROR, fmt, ##__VA_ARGS__);     \
     FE_LOGE(fmt, ##__VA_ARGS__);                        \
   } while (0)
 
 #define REPORT_FE_WARN(fmt, ...)  \
   do {                                                  \
-    REPORT_INNER_ERR_MSG(EM_INNER_WARN.c_str(), fmt, ##__VA_ARGS__);     \
+    REPORT_INNER_ERROR(EM_INNER_WARN, fmt, ##__VA_ARGS__);     \
     FE_LOGW(fmt, ##__VA_ARGS__);                        \
   } while (0)
 #endif  // FUSION_ENGINE_INC_COMMON_FE_LOG_H_

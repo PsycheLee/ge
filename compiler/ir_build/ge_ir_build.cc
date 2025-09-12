@@ -304,8 +304,7 @@ static graphStatus aclgrphBuildInitializeImpl(std::map<std::string, std::string>
   if (iter != global_options.end() && !iter->second.empty()) {
     const std::string reason = "Check parameter's options unsupport, The Auto Tune function has been discarded. "
                                "Please use the AOE tool for tuning.";
-    REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char_t *>({"reason"}),
-                              std::vector<const char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E10055", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
     GELOGE(GRAPH_FAILED,
            "[Check][Param]Options unsupport, The Auto Tune function has been discarded. Please use the AOE tool for "
            "tuning.");
@@ -524,8 +523,8 @@ graphStatus Impl::CheckDataOpAttrIndexValid(const Graph &graph, const std::strin
       std::string situation = "Data op index";
       std::string reason = "it must be set by user, total data op num[" + std::to_string(data_num) + "], "
                            "when set input shape range by index.";
-      REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"situation", "reason"}),
-                                std::vector<const char_t *>({situation.c_str(), reason.c_str()}));
+      REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"situation", "reason"}),
+                         std::vector<std::string>({situation, reason}));
       GELOGE(GRAPH_FAILED, "[Check][AttrIndex] Data op index is not set, total data op num[%ld], "
              "when set input shape range by index.", data_num);
       return GRAPH_FAILED;
@@ -541,8 +540,8 @@ graphStatus Impl::CheckDataOpAttrIndexValid(const Graph &graph, const std::strin
         std::string situation = "Data op index[" + std::to_string(i) + "]";
         std::string reason = "it must be set by user, total data op num[" + std::to_string(data_num) + "], "
                              "when set input shape range by index";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"situation", "reason"}),
-                                  std::vector<const char_t *>({situation.c_str(), reason.c_str()}));
+        REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"situation", "reason"}),
+                           std::vector<std::string>({situation, reason}));
         GELOGE(GRAPH_FAILED, "[Check][AttrIndex] Attr index [%ld] is not set, total data op num[%ld], "
                "when set input shape range by index", i, data_num);
         return GRAPH_FAILED;
@@ -625,8 +624,8 @@ graphStatus Impl::CheckBuildModeAndBuildStep() {
   auto it = options_.find(BUILD_MODE);
   if (it != options_.end() && !(it->second.empty())) {
     if (build_mode_options.find(it->second) == build_mode_options.end()) {
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-          std::vector<const char_t *>({BUILD_MODE, it->second.c_str(), "value is unsupported. Please check!"}));
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+          std::vector<std::string>({BUILD_MODE, it->second, "value is unsupported. Please check!"}));
       GELOGE(GRAPH_PARAM_INVALID, "[Check][BuildMode]:%s is unsupported. Please check!", it->second.c_str());
       return GRAPH_PARAM_INVALID;
     }
@@ -635,15 +634,15 @@ graphStatus Impl::CheckBuildModeAndBuildStep() {
   it = options_.find(BUILD_STEP);
   if (it != options_.end() && !(it->second.empty())) {
     if (build_step_options.find(it->second) == build_step_options.end()) {
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-          std::vector<const char_t *>({BUILD_STEP, it->second.c_str(), "value is unsupported. Please check!"}));
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+          std::vector<std::string>({BUILD_STEP, it->second, "value is unsupported. Please check!"}));
       GELOGE(GRAPH_PARAM_INVALID, "[Check][BuildStep]:%s is unsupported. Please check!", it->second.c_str());
       return GRAPH_PARAM_INVALID;
     }
   } else {
     if (build_mode == BUILD_MODE_TUNING) {
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-          std::vector<const char_t *>({BUILD_STEP, "null", "tuning must specify build step. Please check!"}));
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+          std::vector<std::string>({BUILD_STEP, "null", "tuning must specify build step. Please check!"}));
       GELOGE(GRAPH_PARAM_INVALID, "[Check][BUILD_STEP] tuning must specify build step. Please check!");
       return GRAPH_PARAM_INVALID;
     }
@@ -696,8 +695,8 @@ graphStatus Impl::CheckOptions(const std::map<std::string, std::string> &options
   // Check option OP_PRECISION_MODE
   it = options_.find(ge::ir_option::OP_PRECISION_MODE);
   if (it != options_.end() && !it->second.empty() && !ge::CheckInputPathValid(it->second)) {
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-        std::vector<const char_t *>({ge::ir_option::OP_PRECISION_MODE, it->second.c_str(), "path is not found"}));
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+        std::vector<std::string>({ge::ir_option::OP_PRECISION_MODE, it->second, "path is not found"}));
     GELOGE(GRAPH_PARAM_INVALID, "[Check][OP_PRECISION_MODE] %s not found", it->second.c_str());
     return GRAPH_PARAM_INVALID;
   }
@@ -717,7 +716,7 @@ graphStatus Impl::CheckOptions(const std::map<std::string, std::string> &options
   bool mode_is_invalid = build_mode_iter != options_.cend() &&
                          build_mode_iter->second != kShapeGeneralized && build_mode_iter->second != kShapePrecise;
   if (mode_is_invalid) {
-    REPORT_INNER_ERR_MSG("E19999", "Value[%s] of SHAPE_GENERALIZED_BUILD_MODE is invalid, must be shape_generalized "
+    REPORT_INNER_ERROR("E19999", "Value[%s] of SHAPE_GENERALIZED_BUILD_MODE is invalid, must be shape_generalized "
                                  "or shape_precise.", build_mode_iter->second.c_str());
     GELOGE(GRAPH_PARAM_INVALID, "[Check][SHAPE_GENERALIZED_BUILD_MODE]Shape generalized build mode %s is invalid, "
                                 "only support shape_generalized or shape_precise", build_mode_iter->second.c_str());
@@ -905,8 +904,7 @@ graphStatus Impl::CheckAutoTuneMode(const std::map<std::string, std::string> &op
   if ((iter != options.end()) && (!iter->second.empty())) {
     const std::string reason = "Check parameter's options unsupport, The Auto Tune function has been discarded. "
                                "Please use the AOE tool for tuning.";
-    REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char_t *>({"reason"}),
-                              std::vector<const char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E10055", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
     GELOGE(
         GRAPH_FAILED,
         "[Check][Param]Options[%s] unsupport, The Auto Tune function has been discarded. Please use the AOE tool for "
@@ -1687,8 +1685,7 @@ static std::string AttrTypeToSerialString(aclgrphAttrType attr_type) {
     return it->second;
   } else {
     const std::string reason = "attr_type not suppor. ";
-    REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char_t *>({"reason"}),
-                              std::vector<const char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E10055", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
     GELOGE(GRAPH_FAILED, "[Check][AclgrphAttrType] attr_type not support %u", attr_type);
     return "UNDEFINED";
   }

@@ -26,7 +26,7 @@ const std::string kAttrIsolatedData = "_isolate_data_after_prune";
 }
 Status DataFlowGraphPrunePass::Run(ge::ComputeGraphPtr graph) {
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
     GELOGE(GE_GRAPH_ISNULL, "[Check][Param] input compute graph is NULL.");
     return GE_GRAPH_ISNULL;
   }

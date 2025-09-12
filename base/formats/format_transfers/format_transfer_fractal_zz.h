@@ -12,7 +12,6 @@
 
 #include <vector>
 #include "formats/register_format_transfer.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace formats {

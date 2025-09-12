@@ -51,7 +51,7 @@ CpuTaskInfo::~CpuTaskInfo() {
 ///
 Status CpuTaskModelDequeue::Init(const uint32_t queue_id, uintptr_t &in_mbuf) {
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -72,7 +72,7 @@ Status CpuTaskModelDequeue::Init(const uint32_t queue_id, uintptr_t &in_mbuf) {
 
 Status CpuTaskModelDequeue::Distribute() {
   if ((args_ == nullptr) || (args_size_ == 0U) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
+    REPORT_INNER_ERROR("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
                        "check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
@@ -163,7 +163,7 @@ Status CpuTaskZeroCopy::Init(std::vector<uintptr_t> &mbuf_list,
                              const std::vector<bool> &is_no_tiling_list,
                              ZeroCpyArgs &cpy_args) {
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -250,7 +250,7 @@ Status CpuTaskZeroCopy::Init(std::vector<uintptr_t> &mbuf_list,
 
 Status CpuTaskZeroCopy::Distribute() {
   if ((args_ == nullptr) || (args_size_ == 0U) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
+    REPORT_INNER_ERROR("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
                        "check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
@@ -283,7 +283,7 @@ CpuTaskZeroCopy::~CpuTaskZeroCopy() {
 Status CpuTaskProcessOutput::Init(const uintptr_t addr, const uint32_t size, const uintptr_t in_mbuf,
                                   uintptr_t &out_mbuf, const InputOutputDescInfo *const output_desc) {
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -332,7 +332,7 @@ Status CpuTaskProcessOutput::Init(const uintptr_t addr, const uint32_t size, con
 
 Status CpuTaskProcessOutput::Distribute() {
   if ((args_ == nullptr) || (args_size_ == 0U) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
+    REPORT_INNER_ERROR("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
                        "check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
@@ -366,7 +366,7 @@ Status CpuTaskProcessOutput::Distribute() {
 ///
 Status CpuTaskModelEnqueue::Init(const uint32_t queue_id, const uintptr_t out_mbuf) {
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -387,7 +387,7 @@ Status CpuTaskModelEnqueue::Init(const uint32_t queue_id, const uintptr_t out_mb
 
 Status CpuTaskModelEnqueue::Distribute() {
   if ((args_ == nullptr) || (args_size_ == 0U) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is nullptr or args_size_ is 0 or stream_ is nullptr, arg_size:%u,"
+    REPORT_INNER_ERROR("E19999", "Param args_ is nullptr or args_size_ is 0 or stream_ is nullptr, arg_size:%u,"
                        "check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
@@ -406,7 +406,7 @@ Status CpuTaskModelEnqueue::Distribute() {
 ///
 Status CpuTaskActiveEntry::Init(rtStream_t const stream) {
   if (stream == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param stream is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param stream is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] Task active stream not valid");
     return FAILED;
   }
@@ -417,7 +417,7 @@ Status CpuTaskActiveEntry::Init(rtStream_t const stream) {
 
 Status CpuTaskActiveEntry::Distribute() {
   if ((active_stream_ == nullptr) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param stream is nullptr or active_stream_ is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param stream is nullptr or active_stream_ is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
   }
@@ -431,7 +431,7 @@ Status CpuTaskActiveEntry::Distribute() {
 Status CpuTaskMarkStep::Init(const GroupInfo &group_info, const std::string &dump_step,
                              const uintptr_t step_id_addr, bool is_head) {
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -447,7 +447,7 @@ Status CpuTaskMarkStep::Init(const GroupInfo &group_info, const std::string &dum
   mark_step_info.is_head = is_head ? 0U : 1U;
   const auto ret = strcpy_s(mark_step_info.dump_step, sizeof(mark_step_info.dump_step), dump_step.c_str());
   if (ret != EOK) {
-    REPORT_INNER_ERR_MSG("E19999", "Call strcpy failed, dump_step: %s is too long", dump_step.c_str());
+    REPORT_INNER_ERROR("E19999", "Call strcpy failed, dump_step: %s is too long", dump_step.c_str());
     GELOGE(FAILED, "[Call][strcpy_s] strcpy failed, result: %d, dump_step: %s", ret, dump_step.c_str());
     return FAILED;
   }
@@ -483,7 +483,7 @@ Status CpuTaskMarkStep::Distribute() {
 ///
 Status CpuTaskWaitEndGraph::Init(const uint32_t model_id) {
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -500,7 +500,7 @@ Status CpuTaskWaitEndGraph::Init(const uint32_t model_id) {
 
 Status CpuTaskWaitEndGraph::Distribute() {
   if ((args_ == nullptr) || (args_size_ == 0U) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
+    REPORT_INNER_ERROR("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
                        "check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
@@ -514,7 +514,7 @@ Status CpuTaskModelReportStatus::Init(const uint32_t model_uuid,
                                       const QueueAttrs &status_output_queue,
                                       const std::vector<QueueAttrs> &input_queues) {
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -539,7 +539,7 @@ Status CpuTaskModelReportStatus::Init(const uint32_t model_uuid,
 
 Status CpuTaskModelReportStatus::Distribute() {
   if ((args_ == nullptr) || (args_size_ == 0U) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
+    REPORT_INNER_ERROR("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
                        "check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
@@ -557,7 +557,7 @@ Status CpuTaskModelReportStatus::Distribute() {
 ///
 Status CpuTaskModelRepeat::Init(const uint32_t model_id) {
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -574,7 +574,7 @@ Status CpuTaskModelRepeat::Init(const uint32_t model_id) {
 
 Status CpuTaskModelRepeat::Distribute() {
   if ((args_ == nullptr) || (args_size_ == 0U) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
+    REPORT_INNER_ERROR("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
                        "check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
@@ -713,7 +713,7 @@ Status CpuTaskProcessInputsMemCopy::Init(const std::vector<uintptr_t> &mbuf_list
                                          const std::vector<int32_t> &input_fusion_offset_list) {
   // check params
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -769,7 +769,7 @@ Status CpuTaskProcessInputsMemCopy::Init(const std::vector<uintptr_t> &mbuf_list
 
 Status CpuTaskProcessInputsMemCopy::Distribute() {
   if ((args_ == nullptr) || (args_size_ == 0U) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
+    REPORT_INNER_ERROR("E19999", "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
                        "check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task not initialized, distribute failed, size:%u", args_size_);
     return FAILED;
@@ -790,7 +790,7 @@ Status CpuTaskProcessInputsShapeCheck::Init(const std::vector<uintptr_t> &mbuf_l
                                             const std::vector<int32_t> &input_fusion_offset_list) {
   // check params
   if ((args_ != nullptr) || (args_size_ > 0U)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
+    REPORT_INNER_ERROR("E19999", "Param args_ is not nullptr or args_size_:%u > 0, check invalid", args_size_);
     GELOGE(FAILED, "[Check][Param] Task already initialized, size:%u", args_size_);
     return FAILED;
   }
@@ -826,7 +826,7 @@ Status CpuTaskProcessInputsShapeCheck::Init(const std::vector<uintptr_t> &mbuf_l
 
 Status CpuTaskProcessInputsShapeCheck::Distribute() {
   if ((args_ == nullptr) || (args_size_ == 0U) || (stream_ == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_INNER_ERROR("E19999",
                        "Param args_ is nullptr or args_size_:%u is 0 or stream_ is nullptr,"
                        "check invalid",
                        args_size_);

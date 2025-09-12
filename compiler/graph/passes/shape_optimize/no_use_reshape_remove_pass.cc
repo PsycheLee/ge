@@ -29,7 +29,7 @@ Status NoUseReshapeRemovePass::Run(ge::NodePtr &node) {
   GE_CHECK_NOTNULL(node);
   OpDescPtr op_desc_ptr = node->GetOpDesc();
   if (op_desc_ptr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param node's op_desc is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param node's op_desc is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] NoUseReshapeRemovePass enter. OpDesc is null.");
     return PARAM_INVALID;
   }
@@ -41,7 +41,7 @@ Status NoUseReshapeRemovePass::Run(ge::NodePtr &node) {
   bool to_be_deleted = true;
   // compare input and output dims
   if (op_desc_ptr->GetAllInputsSize() == 0U || op_desc_ptr->GetAllOutputsDescSize() == 0U) {
-    REPORT_INNER_ERR_MSG("E19999", "Input or Output desc num is zero in node:%s(%s), check invalid",
+    REPORT_INNER_ERROR("E19999", "Input or Output desc num is zero in node:%s(%s), check invalid",
                        op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] Input or output num is zero. node name:%s, input size:%zu, output size:%zu",
            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetAllInputsSize(),

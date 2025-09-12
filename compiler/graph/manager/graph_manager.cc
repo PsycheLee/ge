@@ -184,7 +184,7 @@ ge::Status CheckFpCeilingMode() {
   auto ret = ge::GetContext().GetOption("ge.fpCeilingMode", mode);
   if (ret == ge::GRAPH_SUCCESS) {
     if (kValidFpCeilingMode.count(mode) == 0) {
-      REPORT_INNER_ERR_MSG("E19999", "Option ge.fpCeilingMode is invalid, value:%s", mode.c_str());
+      REPORT_INNER_ERROR("E19999", "Option ge.fpCeilingMode is invalid, value:%s", mode.c_str());
       GELOGE(ge::GE_GRAPH_OPTIONS_INVALID, "[Get][Option] The fp_ceiling_mode %s is invalid, options are 0, 1, and 2.",
              mode.c_str());
       return ge::GE_GRAPH_OPTIONS_INVALID;
@@ -259,26 +259,26 @@ Status GetValidGraphNodeForBuild(const GraphManager *const graph_manager, const 
                                  GraphNodePtr &graph_node) {
   Status ret = graph_manager->GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
     return ret;
   }
 
   if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graphId = %u.", graph_id);
     return GE_GRAPH_GRAPH_NODE_NULL;
   }
 
   if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, "
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, "
                        "check invalid", graph_id);
     GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_node->GetGraphId());
     return GE_GRAPH_ALREADY_RUNNING;
   }
 
   if (graph_node->GetCompiledFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "BuildGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
+    REPORT_INNER_ERROR("E19999", "BuildGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
     GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][CompileFlag] Incompatible with API CompileGraph, graph_id = %u", graph_id);
     return GE_GRAPH_UNSUPPORTED;
   }
@@ -376,7 +376,7 @@ Status GraphManager::Initialize(const std::map<std::string, std::string> &option
   // graph context
   graph_context_ = MakeShared<GraphContext>();
   if (graph_context_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New GraphContext fail");
+    REPORT_CALL_ERROR("E19999", "New GraphContext fail");
     GELOGE(MEMALLOC_FAILED, "[New][GraphContext] failed.");
     return MEMALLOC_FAILED;
   }
@@ -513,7 +513,7 @@ Status GraphManager::InitDynamicParams(const ComputeGraphPtr &compute_graph,
     std::string op_type;
     auto ret = GetOriginalType(node, op_type);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "GetOriginalType from op:%s fail", node->GetName().c_str());
+      REPORT_CALL_ERROR("E19999", "GetOriginalType from op:%s fail", node->GetName().c_str());
       GELOGE(FAILED, "[Get][OriginalType] from op:%s failed.", node->GetName().c_str());
       return FAILED;
     }
@@ -631,12 +631,12 @@ Status GraphManager::CreateGraphNode(uint32_t graph_id, const Graph &graph,
                                      const std::map<std::string, std::string> &options) {
   GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
   GE_IF_BOOL_EXEC(graph_node == nullptr,
-                  REPORT_INNER_ERR_MSG("E19999", "New GraphNode fail, graph_id:%u", graph_id);
+                  REPORT_CALL_ERROR("E19999", "New GraphNode fail, graph_id:%u", graph_id);
                   GELOGE(FAILED, "[New][GraphNode] fail, graph_id:%u", graph_id);
                   return FAILED);
   std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
   GE_IF_BOOL_EXEC(graph_ptr == nullptr,
-                  REPORT_INNER_ERR_MSG("E19999", "New Graph fail, graph_id:%u", graph_id);
+                  REPORT_CALL_ERROR("E19999", "New Graph fail, graph_id:%u", graph_id);
                   GELOGE(FAILED, "[New][Graph] fail, graph_id:%u", graph_id);
                   return FAILED);
   // update option about tuning graph
@@ -695,8 +695,8 @@ Status GraphManager::ModifyDataIndex(const Graph &graph, const std::map<std::str
         // If data inputs shape range is set, user must set valid data index.
         std::string situation = "Data op index";
         std::string reason = "Data index must be set continuous from 0 when data shape range enabled!";
-        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"situation", "reason"}),
-                           std::vector<const char *>({situation.c_str(), reason.c_str()}));
+        REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"situation", "reason"}),
+                           std::vector<std::string>({situation, reason}));
         GELOGE(GRAPH_PARAM_INVALID, "[COMP][AddGraph]Input data index is invalid when data shape range enabled.");
         return GRAPH_PARAM_INVALID;
       }
@@ -828,14 +828,14 @@ Status GraphManager::CheckGraphAdded(const GraphId &graph_id, const Graph &graph
     bool graph_has_been_added = false;
     if (AttrUtils::GetBool(*compute_graph, ATTR_NAME_GRAPH_HAS_BEEN_ADDED, graph_has_been_added)
         && graph_has_been_added) {
-      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from graph:%u fail.",
+      REPORT_INNER_ERROR("E19999", "Get Attr:%s from graph:%u fail.",
                          ATTR_NAME_GRAPH_HAS_BEEN_ADDED.c_str(), graph_id);
       GELOGE(GE_GRAPH_GRAPH_ALREADY_EXIST,  "[Get][Attr] %s from graph:%u fail.",
              ATTR_NAME_GRAPH_HAS_BEEN_ADDED.c_str(), graph_id);
       return GE_GRAPH_GRAPH_ALREADY_EXIST;
     }
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "compute_graph from graph:%u is nullptr, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "compute_graph from graph:%u is nullptr, check invalid", graph_id);
     GELOGE(FAILED, "[Get][ComputeGraph] failed, compute graph from graph:%u is nullptr", graph_id);
     return FAILED;
   }
@@ -959,7 +959,7 @@ Status GraphManager::OptimizeSubGraphWithMultiThreads(ComputeGraphPtr compute_gr
   for (size_t i = 0; i < vector_future.size(); ++i) {
     Status ret_status = vector_future[i].get();
     if (ret_status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "subgraph %zu optimize failed", i);
+      REPORT_CALL_ERROR("E19999", "subgraph %zu optimize failed", i);
       GELOGE(ret_status, "[Check][Param] subgraph %zu optimize failed", i);
       return ret_status;
     }
@@ -1082,7 +1082,7 @@ Status GraphManager::PreRunAfterOptimizeSubGraph(const GraphNodePtr &graph_node,
     GM_RUN_AND_DUMP_PERF("MemConflictProc", MemConflictProc, compute_graph);
     Status ret = compute_graph->TopologicalSorting();
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "TopologicalSorting fail, graph_id:%u", compute_graph->GetGraphID());
+      REPORT_CALL_ERROR("E19999", "TopologicalSorting fail, graph_id:%u", compute_graph->GetGraphID());
       GELOGE(ret, "[Call][TopologicalSorting] fail, graph_id:%u", compute_graph->GetGraphID());
       return ret;
     }
@@ -1437,7 +1437,7 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
   Status ret = SUCCESS;
   if (IsGraphNeedBuild(graph_node)) {
     if (graph_node->GetBuildFlag()) {
-      REPORT_INNER_ERR_MSG("E19999", "Graph:%u has not build before, can't run directly, "
+      REPORT_INNER_ERROR("E19999", "Graph:%u has not build before, can't run directly, "
                          "check invalid", graph_node->GetGraphId());
       GELOGE(PARAM_INVALID,
              "[Get][BuildFlag] The graph %u need to re-build, you should remove it from GE "
@@ -1637,18 +1637,18 @@ Status GraphManager::NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph
 Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, GraphNodePtr &graph_node) const {
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "graph id = %u does not exist in graph_map, check invalid.", graph_id);
+    REPORT_INNER_ERROR("E19999", "graph id = %u does not exist in graph_map, check invalid.", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, Run graph with stream async, graph does not exist, graph id = %u.", graph_id);
     return ret;
   }
   if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph id = %u, check invalid.", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph id = %u, check invalid.", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] Run graph with stream async, graph node is NULL, "
            "graph id = %u.", graph_id);
     return GE_GRAPH_GRAPH_NODE_NULL;
   }
   if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph id = %u, "
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph id = %u, "
                        "check invalid.", graph_id);
     GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] Run graph with stream async graph already running, "
            "graph id = %u.", graph_id);
@@ -1656,14 +1656,14 @@ Status GraphManager::CheckGraphVaildBeforeExecute(const GraphId &graph_id, Graph
   }
 
   if (IsGraphNeedBuild(graph_node)) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u has not build before, can't execute directly, check invalid",
+    REPORT_INNER_ERROR("E19999", "Graph:%u has not build before, can't execute directly, check invalid",
       graph_node->GetGraphId());
     GELOGE(PARAM_INVALID, " The graph %u need to build", graph_node->GetGraphId());
     return PARAM_INVALID;
   }
 
   if (!graph_node->GetLoadFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u has not load before, can't execute directly, check invalid",
+    REPORT_INNER_ERROR("E19999", "Graph:%u has not load before, can't execute directly, check invalid",
       graph_node->GetGraphId());
     GELOGE(PARAM_INVALID, "The graph %u need to load before execute.",graph_node->GetGraphId());
     return PARAM_INVALID;
@@ -1712,18 +1712,18 @@ Status GraphManager::RunGraphWithStreamAsync(const GraphId &graph_id, const rtSt
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "graph id = %u does not exist in graph_map, check invalid.", graph_id);
+    REPORT_INNER_ERROR("E19999", "graph id = %u does not exist in graph_map, check invalid.", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, Run graph with stream async, graph does not exist, graph id = %u.", graph_id);
     return ret;
   }
   if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph id = %u, check invalid.", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph id = %u, check invalid.", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] Run graph with stream async, graph node is NULL, "
            "graph id = %u.", graph_id);
     return GE_GRAPH_GRAPH_NODE_NULL;
   }
   if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph id = %u, "
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph id = %u, "
                        "check invalid.", graph_id);
     GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] Run graph with stream async graph already running, "
            "graph id = %u.", graph_id);
@@ -1785,25 +1785,25 @@ Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTenso
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
     return ret;
   }
 
   if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graph_id = %u.", graph_id);
     return GE_GRAPH_GRAPH_NODE_NULL;
   }
 
   if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
     GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
     return GE_GRAPH_ALREADY_RUNNING;
   }
 
   if (graph_node->GetCompiledFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "RunGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
+    REPORT_INNER_ERROR("E19999", "RunGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
     GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][CompileFlag] Incompatible with API CompileGraph, graph_id = %u", graph_id);
     return GE_GRAPH_UNSUPPORTED;
   }
@@ -1817,7 +1817,7 @@ Status GraphManager::RunGraph(const GraphId &graph_id, const std::vector<GeTenso
 
   GE_IF_BOOL_EXEC(GetTrainFlag(),
                   GE_IF_BOOL_EXEC(compute_graph_tmp == nullptr,
-                                  REPORT_INNER_ERR_MSG("E19999", "compute_graph is nullptr in graph_node, graph_id:%u, "
+                                  REPORT_CALL_ERROR("E19999", "compute_graph is nullptr in graph_node, graph_id:%u, "
                                                     "check invalid", graph_id);
                                   GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Get][ComputeGraph] failed, "
                                          "compute_graph_tmp is NULL, graph id = %u.", graph_id);
@@ -1875,13 +1875,13 @@ Status GraphManager::GenerateInfershapeGraph(GraphId &graph_id) {
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
     return ret;
   }
 
   if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid",
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid",
                        graph_id);
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Get][GraphNode] graph node is NULL, graphId = %u.", graph_id);
     return GE_GRAPH_GRAPH_NODE_NULL;
@@ -1905,14 +1905,14 @@ Status GraphManager::BuildGraphForUnregisteredOp(const GraphId &graph_id, const 
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid",
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid",
                        graph_id);
     GELOGE(ret, "[Get][GraphNode] graph does not exist, graph_id = %u.", graph_id);
     return ret;
   }
 
   if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graphId = %u.", graph_id);
     return GE_GRAPH_GRAPH_NODE_NULL;
   }
@@ -1938,7 +1938,7 @@ Status GraphManager::BuildGraphForUnregisteredOp(const GraphId &graph_id, const 
 
       auto instance_ptr = ge::GELib::GetInstance();
       if (instance_ptr == nullptr || !instance_ptr->InitFlag()) {
-        REPORT_INNER_ERR_MSG("E19999", "GELib is not init before, graph_id:%u, check invalid", graph_id);
+        REPORT_INNER_ERROR("E19999", "GELib is not init before, graph_id:%u, check invalid", graph_id);
         GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Get][GELib] GELib is not init before, graph_id:%u", graph_id);
         return GE_CLI_GE_NOT_INITIALIZED;
       }
@@ -1946,7 +1946,7 @@ Status GraphManager::BuildGraphForUnregisteredOp(const GraphId &graph_id, const 
       OpsKernelInfoStorePtr kernel_info =
           instance_ptr->OpsKernelManagerObj().GetOpsKernelInfoStore(op_desc->GetOpKernelLibName());
       if (kernel_info == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "GetOpsKernelInfoStore fail for op:%s(%s), kernel_lib_name:%s, graph_id:%u, "
+        REPORT_INNER_ERROR("E19999", "GetOpsKernelInfoStore fail for op:%s(%s), kernel_lib_name:%s, graph_id:%u, "
                            "check invalid", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                            op_desc->GetOpKernelLibName().c_str(), graph_id);
         GELOGE(FAILED, "[Get][OpsKernelInfoStore] fail for op:%s(%s), kernel_lib_name:%s, graph_id:%u",
@@ -1957,7 +1957,7 @@ Status GraphManager::BuildGraphForUnregisteredOp(const GraphId &graph_id, const 
 
       ret = kernel_info->CompileOp(node_vec);
       if (ret != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Call CompileOp fail for op:%s(%s), kernel_lib_name:%s, graph_id:%u, "
+        REPORT_CALL_ERROR("E19999", "Call CompileOp fail for op:%s(%s), kernel_lib_name:%s, graph_id:%u, "
                           "check invalid", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                           op_desc->GetOpKernelLibName().c_str(), graph_id);
         GELOGE(ret, "[Compile][Op] failed, op = %s, graph_id = %u.", op_desc->GetName().c_str(), graph_id);
@@ -2045,7 +2045,7 @@ Status GraphManager::BuildGraphWithoutLoad(const GraphId &graph_id, const std::v
     return SUCCESS;
   }
   if (graph_node->GetBuildFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u has not build before, can't run directly, check invalid",
+    REPORT_INNER_ERROR("E19999", "Graph:%u has not build before, can't run directly, check invalid",
                        graph_node->GetGraphId());
     GELOGE(PARAM_INVALID,
            "[Get][BuildFlag] The graph %u need to re-build, you should remove it from GE "
@@ -2136,7 +2136,7 @@ Status GraphManager::TryUnloadModel(GraphId graph_id, const GraphNodePtr &graph_
 
     Status middle_ret = UnloadModel(flow_root_model, graph_id);
     if (middle_ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "UnloadModel for graph:%u failed, check invalid", graph_id);
+      REPORT_INNER_ERROR("E19999", "UnloadModel for graph:%u failed, check invalid", graph_id);
       GELOGE(middle_ret, "[Unload][Model] model failed, graph_id=%u.", graph_id);
       return middle_ret;
     }
@@ -2151,7 +2151,7 @@ Status GraphManager::InnerRemoveGraph(const GraphId &graph_id) {
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS || graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NOT_EXIST, "[Get][GraphNode] Id %u does not exist.", graph_id);
     return GE_GRAPH_GRAPH_NOT_EXIST;
   }
@@ -2180,7 +2180,7 @@ Status GraphManager::RemoveGraph(const GraphId &graph_id) {
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS || graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NOT_EXIST, "[Get][GraphNode] Id %u does not exist.", graph_id);
     return GE_GRAPH_GRAPH_NOT_EXIST;
   }
@@ -2382,8 +2382,8 @@ Status GraphManager::ParseOption(const std::map<std::string, std::string> &optio
     } else if (flag == "1") {
       option = true;
     } else {
-      REPORT_PREDEFINED_ERR_MSG("E10006", std::vector<const char *>({"parameter", "value"}),
-                       std::vector<const char *>({key.c_str(), flag.c_str()}));
+      REPORT_INPUT_ERROR("E10006", std::vector<std::string>({"parameter", "value"}),
+                       std::vector<std::string>({key.c_str(), flag.c_str()}));
       GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Key:%s, its value %s is invalid, it must be 0 or 1.",
              key.c_str(), flag.c_str());
       return GE_GRAPH_OPTIONS_INVALID;
@@ -2400,8 +2400,8 @@ Status GraphManager::ParseOption(const std::map<std::string, std::string> &optio
   if (iter != options.end()) {
     option = static_cast<int32_t>(std::strtol(iter->second.c_str(), &ptr, kDecimal));
     if (ptr != nullptr && *ptr != '\0') {
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                       std::vector<const char *>({key.c_str(), iter->second.c_str(), " is not be int32_t type."}));
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({key.c_str(), iter->second.c_str(), " is not be int32_t type."}));
       GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Key:%s, its value %s is invalid, must be int32_t type.",
              key.c_str(), iter->second.c_str());
       return GE_GRAPH_OPTIONS_INVALID;
@@ -2445,8 +2445,8 @@ Status GraphManager::ParseOption(const std::map<std::string, std::string> &optio
     // split engine and num by :
     size_t pos = engine_parallel.find(':');
     if (pos == std::string::npos) {
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                       std::vector<const char *>({key.c_str(), engine_parallel.c_str(),
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({key.c_str(), engine_parallel.c_str(),
                        " engine and num must be connected by :."}));
       GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine and num must be connected by :, "
              "while your input is %s", engine_parallel.c_str());
@@ -2479,8 +2479,8 @@ Status GraphManager::ParseOption(const std::map<std::string, std::string> &optio
 Status GraphManager::CheckEngineName(const std::string &engine_name, const std::string &key,
                                      const std::map<std::string, int32_t> &option) {
   if (engine_name.empty()) {
-    REPORT_PREDEFINED_ERR_MSG("E10004", std::vector<const char *>({"parameter"}),
-                       std::vector<const char *>({engine_name.c_str()}));
+    REPORT_INPUT_ERROR("E10004", std::vector<std::string>({"parameter"}),
+                       std::vector<std::string>({engine_name.c_str()}));
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine name of %s is empty", key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;
   }
@@ -2492,7 +2492,7 @@ Status GraphManager::CheckEngineName(const std::string &engine_name, const std::
 
   auto it_stream_repeat = option.find(engine_name);
   if (it_stream_repeat != option.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Option:%s, param engine_name:%s is repeated, check invalid",
+    REPORT_INNER_ERROR("E19999", "Option:%s, param engine_name:%s is repeated, check invalid",
                        ge::GetContext().GetReadableName(key).c_str(), engine_name.c_str());
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] engine:%s of %s is repeated", engine_name.c_str(), key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;
@@ -2502,15 +2502,15 @@ Status GraphManager::CheckEngineName(const std::string &engine_name, const std::
 
 Status GraphManager::ParseParallelNum(const std::string &parallel_num, const std::string &key, int32_t &num) {
   if (parallel_num.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Option:%s, param parallel num:%s is empty, check invalid",
+    REPORT_INNER_ERROR("E19999", "Option:%s, param parallel num:%s is empty, check invalid",
                        ge::GetContext().GetReadableName(key).c_str(), parallel_num.c_str());
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] parallel num of %s is empty", key.c_str());
     return GE_GRAPH_OPTIONS_INVALID;
   }
   for (char c : parallel_num) {
     if (!isdigit(c)) {
-      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                         std::vector<const char *>({key.c_str(), parallel_num.c_str(),
+      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                         std::vector<std::string>({key.c_str(), parallel_num.c_str(),
                          " param parallel num is not digit."}));
       GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] Option:%s, param parallel num:%s is not digit, check invalid",
              key.c_str(), parallel_num.c_str());
@@ -2520,8 +2520,8 @@ Status GraphManager::ParseParallelNum(const std::string &parallel_num, const std
 
   GE_CHK_STATUS_RET_NOLOG(ConvertToInt32(parallel_num, num));
   if (num < 1) {
-    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
-                       std::vector<const char *>({key.c_str(), parallel_num.c_str(),
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({key.c_str(), parallel_num.c_str(),
                        " param parallel num < 1."}));
     GELOGE(GE_GRAPH_OPTIONS_INVALID, "[Check][Param] parallel num:%s of %s must bigger than 0",
            parallel_num.c_str(), key.c_str());
@@ -2553,7 +2553,7 @@ Status GraphManager::GetGraphNode(const GraphId &graph_id, GraphNodePtr &out) co
   auto iter = graph_map_.find(graph_id);
   if (iter == graph_map_.end()) {
     out = nullptr;
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NOT_EXIST, "[Check][Param] graph does not exist, graph_id= %u.", graph_id);
     return GE_GRAPH_GRAPH_NOT_EXIST;
   }
@@ -2575,7 +2575,7 @@ Status GraphManager::SummaryHandle(const GraphId &graph_id, std::vector<GeTensor
   const std::map<uint32_t, std::map<std::string, size_t>> &whole_summary_output_indexes =
       GetCompilerStages(graph_id).optimizer.GetSummaryOutputIndexes();
   if (whole_summary_output_indexes.find(graph_id) == whole_summary_output_indexes.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in whole_summary_output_indexes, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in whole_summary_output_indexes, check invalid", graph_id);
     GELOGE(FAILED, "[Check][Param] Graph:%u does not exist in whole_summary_output_indexes", graph_id);
     return FAILED;
   }
@@ -2621,7 +2621,7 @@ Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGrap
     }
   }
   if (netoutput == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "No netoutput node in graph:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "No netoutput node in graph:%u, check invalid", graph_id);
     GELOGE(FAILED, "[Check][Param] No netoutput node in graph:%u", graph_id);
     return FAILED;
   }
@@ -2635,7 +2635,7 @@ Status GraphManager::CheckpointHandle(const GraphId &graph_id, const ComputeGrap
     // find the variable node in graph
     while (peer_node != nullptr && peer_node->GetType() != kVariable) {
       if (peer_node->GetAllInDataAnchors().size() != 1) {
-        REPORT_INNER_ERR_MSG("E19999", "More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u, "
+        REPORT_INNER_ERROR("E19999", "More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u, "
                            "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str(), graph_id);
         GELOGE(FAILED, "[Check][Param] More than one prior nodes of peer_node:%s(%s) in checkpoint Graph:%u.",
                peer_node->GetName().c_str(), peer_node->GetType().c_str(), graph_id);
@@ -2703,7 +2703,7 @@ Status GraphManager::PushSummaryData2ME(const GraphId &graph_id,
       }
       return iter->second(graph_id, tmp_summary_data);
     }
-    REPORT_INNER_ERR_MSG("E19999", "No summary callback found, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "No summary callback found, graph_id:%u, check invalid", graph_id);
     GELOGE(FAILED, "[Check][Param] No summary callback found, graph_id:%u", graph_id);
     return FAILED;
   }
@@ -2755,7 +2755,7 @@ bool GraphManager::CheckVariableForCheckpointGraph(const NodePtr &node) const {
   }
   auto out = node->GetOutDataAnchor(0);
   if (out == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "anchor index:0 of op:%s(%s) is nullptr, check invalid",
+    REPORT_INNER_ERROR("E19999", "anchor index:0 of op:%s(%s) is nullptr, check invalid",
                        node->GetName().c_str(), node->GetType().c_str());
     GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Get][OutDataAnchor] anchor index:0 of op:%s(%s) is nullptr",
            node->GetName().c_str(), node->GetType().c_str());
@@ -2795,7 +2795,7 @@ static inline bool CheckConstanOpForCheckpointGraph(const NodePtr &node) { retur
 
 bool GraphManager::IsCheckpointGraph(ComputeGraphPtr &compute_graph) {
   if (compute_graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param compute_graph is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param compute_graph is nullptr, check invalid");
     GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Check][Param] computeGraph is nullptr.");
     return false;
   }
@@ -2944,7 +2944,7 @@ Status GraphManager::RemoveIsolatedConstInThisGraph(const ge::ComputeGraphPtr &c
       if (n->GetOutAllNodes().empty() && n->GetInAllNodes().empty()) {
         // it is an isolated constant, just remove it
         if (GraphUtils::RemoveJustNode(compute_graph, n) != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Remove constant op:%s(%s) failed", n->GetName().c_str(), n->GetType().c_str());
+          REPORT_CALL_ERROR("E19999", "Remove constant op:%s(%s) failed", n->GetName().c_str(), n->GetType().c_str());
           GELOGE(FAILED, "[Call][RemoveJustNode] remove constant %s failed.", n->GetName().c_str());
           return FAILED;
         }
@@ -3371,14 +3371,14 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
            compute_graph_tmp->GetName().c_str(), engine_name.c_str(), pthread_self());
     GE_DUMP(compute_graph_tmp, engine_name + "_OptimizeSubGraphBefore");
     if (!AttrUtils::SetInt(*compute_graph_tmp, ATTR_NAME_ROOT_GRAPH_ID, root_graph_id)) {
-      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_ID.c_str(),
+      REPORT_CALL_ERROR("E19999", "Set Attr:%s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_ID.c_str(),
                         compute_graph_tmp->GetGraphID());
       GELOGE(FAILED, "[Set][Attr] %s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_ID.c_str(),
              compute_graph_tmp->GetGraphID());
       return FAILED;
     }
     if (!AttrUtils::SetStr(*compute_graph_tmp, ATTR_NAME_ROOT_GRAPH_NAME, root_graph_name)) {
-      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_NAME.c_str(),
+      REPORT_CALL_ERROR("E19999", "Set Attr:%s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_NAME.c_str(),
                         compute_graph_tmp->GetGraphID());
       GELOGE(FAILED, "[Set][Attr] %s to graph:%u failed", ATTR_NAME_ROOT_GRAPH_NAME.c_str(),
              compute_graph_tmp->GetGraphID());
@@ -3611,13 +3611,13 @@ bool GraphManager::IsGraphNeedRebuild(uint32_t graph_id) {
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id:%u.", graph_id);
     return true;
   }
 
   if (graph_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graph_id:%u.", graph_id);
     return true;
   }
@@ -3633,13 +3633,13 @@ const std::map<std::string, std::string> *GraphManager::GetGraphOptions(uint32_t
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id:%u.", graph_id);
     return nullptr;
   }
 
   if (!graph_node) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
     GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graph_id:%u.", graph_id);
     return nullptr;
   }
@@ -3995,7 +3995,7 @@ Status GraphManager::SaveVariables(const Graph &graph, const std::vector<std::st
   if (!var_names.empty()) {
     for (const auto &var_name : var_names) {
       if (var_results.count(var_name) == 0) {
-        REPORT_INNER_ERR_MSG("E19999", "Fetch Var:%s result value fail", var_name.c_str());
+        REPORT_INNER_ERROR("E19999", "Fetch Var:%s result value fail", var_name.c_str());
         GELOGE(FAILED, "[Check][Param] Fetch var[%s] value failed.", var_name.c_str());
         return FAILED;
       } else {
@@ -4020,7 +4020,7 @@ Status GraphManager::SaveVariables(const Graph &graph, const std::vector<std::st
 static Status FindVarNodeFromNetoutputIn(NodePtr &peer_node) {
   while (peer_node->GetType() != VARIABLE) {
     if (peer_node->GetAllInDataAnchors().size() != 1) {
-      REPORT_INNER_ERR_MSG("E19999", "peer node:%s(%s) of netoutput has more than 1 input in checkpoint Graph, "
+      REPORT_INNER_ERROR("E19999", "peer node:%s(%s) of netoutput has more than 1 input in checkpoint Graph, "
                          "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str());
       GELOGE(FAILED, "[Check][Param] node:%s has more than 1 input.", peer_node->GetName().c_str());
       return FAILED;
@@ -4062,7 +4062,7 @@ Status GraphManager::SaveCheckPointResult(const Graph &graph, const std::vector<
       return FAILED;
     }
     if (peer_node->GetType() != VARIABLE) {
-      REPORT_INNER_ERR_MSG("E19999", "peer node:%s(%s) of netoutput is not variable in checkpoint Graph, "
+      REPORT_INNER_ERROR("E19999", "peer node:%s(%s) of netoutput is not variable in checkpoint Graph, "
                          "check invalid", peer_node->GetName().c_str(), peer_node->GetType().c_str());
       GELOGE(FAILED, "[Check][Param] peer_node %s is not variable in checkpoint Graph.", peer_node->GetName().c_str());
       return FAILED;
@@ -4372,7 +4372,7 @@ Status GraphManager::GetGraphModelId(uint32_t graph_id, uint32_t &model_id) {
     GraphNodePtr graph_node = nullptr;
     Status ret = GetGraphNode(graph_id, graph_node);
     if ((ret != SUCCESS) || (graph_node == nullptr)) {
-      REPORT_INNER_ERR_MSG("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
+      REPORT_INNER_ERROR("E19999", "Graph:%u does not exist in graph_map, check invalid", graph_id);
       GELOGE(ret, "[Get][GraphNode] failed, graph does not exist, graph_id = %u.", graph_id);
       return ret;
     }
@@ -4608,7 +4608,7 @@ Status GraphManager::SetFixedFeatureMemoryBase(uint32_t graph_id, MemoryType typ
   std::string reason;
   if (!IsMemoryAndTypeSupport(graph_node, type, memory, size, reason)) {
     GELOGE(GE_GRAPH_UNSUPPORTED, "%s", reason.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "%s", reason.c_str());
+    REPORT_INNER_ERROR("E19999", "%s", reason.c_str());
     return GE_GRAPH_UNSUPPORTED;
   }
 
@@ -4916,13 +4916,13 @@ Status GraphManager::RunGraphDistribute(uint32_t graph_id,
 
   // todo 确认下flag
   if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
     GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
     return GE_GRAPH_ALREADY_RUNNING;
   }
 
   if (!graph_node->GetBuildFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is not build, can't be run, graph_id:%u, check invalid", graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph is not build, can't be run, graph_id:%u, check invalid", graph_id);
     GELOGE(GE_GRAPH_UNSUPPORTED, "Graph is not build, can't be run, graph_id:%u, check invalid", graph_id);
     return GE_GRAPH_UNSUPPORTED;
   }
@@ -4974,13 +4974,13 @@ Status GraphManager::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_i
   GraphNodePtr origin_graph_node = nullptr;
   Status ret = GetGraphNode(origin_graph_id, origin_graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u to fork does not exist in graph_map, check invalid", origin_graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u to fork does not exist in graph_map, check invalid", origin_graph_id);
     GELOGE(ret, "[Get][GraphNode] failed, graph to fork does not exist, graph_id = %u.", origin_graph_id);
     return ret;
   }
   bool is_compiled = origin_graph_node->GetCompiledFlag() || origin_graph_node->GetBuildFlag();
   if (!is_compiled) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph:%u to fork not compiled, check invalid", origin_graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u to fork not compiled, check invalid", origin_graph_id);
     GELOGE(GRAPH_FAILED, "[Get][GraphNode] failed, graph to fork not compiled, graph_id = %u.", origin_graph_id);
     return GRAPH_FAILED;
   }

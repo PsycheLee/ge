@@ -24,12 +24,12 @@ namespace ge {
 Status DropOutPass::Run(NodePtr &node) {
   GELOGD("DropOutPass running");
   if (node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] parameter node is nullptr.");
     return FAILED;
   }
   if (node->GetOpDesc() == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param op_desc of node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param op_desc of node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Get][OpDesc] failed, param [opDesc] must not be null.");
     return PARAM_INVALID;
   }

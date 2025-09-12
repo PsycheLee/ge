@@ -14,7 +14,7 @@
 #include "ge/ge_api_types.h"
 #include "parser/common/convert/pb2json.h"
 #include "parser/common/acl_graph_parser_util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "external/graph/operator_factory.h"
 #include "external/parser/tensorflow_parser.h"
 #include "external/register/scope/scope_fusion_pass_register.h"
@@ -106,7 +106,7 @@ graphStatus aclgrphParseTensorFlow(const char *model_file, ge::Graph &graph) {
   ge::ComputeGraphPtr compute_graph = ge::parser::MakeShared<ge::ComputeGraph>("tmpGraph" +
       std::to_string(ge::parser::GetCurrentTimestamp()));
   if (compute_graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New ComputeGraph failed");
+    REPORT_CALL_ERROR("E19999", "New ComputeGraph failed");
     GELOGE(FAILED, "Create ComputeGraph fail.");
     return FAILED;
   }
@@ -114,7 +114,7 @@ graphStatus aclgrphParseTensorFlow(const char *model_file, ge::Graph &graph) {
   graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   auto model_parser = domi::ModelParserFactory::Instance()->CreateModelParser(domi::TENSORFLOW);
   if (model_parser == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "No Model Parser for tensorflow, check invalid");
+    REPORT_CALL_ERROR("E19999", "No Model Parser for tensorflow, check invalid");
     GELOGE(GRAPH_FAILED, "No Model Parser for tensorflow, check invalid");
     return FAILED;
   }
@@ -161,7 +161,7 @@ graphStatus aclgrphParseTensorFlow(const char *model_file, const std::map<Ascend
       std::to_string(ge::parser::GetCurrentTimestamp())) : output_name;
   ge::ComputeGraphPtr compute_graph = ge::parser::MakeShared<ge::ComputeGraph>(graph_name);
   if (compute_graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New ComputeGraph failed");
+    REPORT_CALL_ERROR("E19999", "New ComputeGraph failed");
     GELOGE(FAILED, "Create ComputeGraph fail.");
     return FAILED;
   }
@@ -169,7 +169,7 @@ graphStatus aclgrphParseTensorFlow(const char *model_file, const std::map<Ascend
   graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   auto model_parser = domi::ModelParserFactory::Instance()->CreateModelParser(domi::TENSORFLOW);
   if (model_parser == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "No Model Parser for tensorflow, check invalid");
+    REPORT_CALL_ERROR("E19999", "No Model Parser for tensorflow, check invalid");
     GELOGE(GRAPH_FAILED, "No Model Parser for tensorflow, check invalid");
     return FAILED;
   }
@@ -259,13 +259,13 @@ Status GenSubgraphParseTasks(const ge::ComputeGraphPtr &parent_graph, std::deque
       ++index;
       auto subgraph = ge::parser::MakeShared<ge::ComputeGraph>(unique_name);
       if (subgraph == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "New ComputeGraph failed when create subgraph:%s", subgraph_iname.c_str());
+        REPORT_CALL_ERROR("E19999", "New ComputeGraph failed when create subgraph:%s", subgraph_iname.c_str());
         GELOGE(OUT_OF_MEMORY, "Failed to alloc subgraph %s", subgraph_iname.c_str());
         return OUT_OF_MEMORY;
       }
       auto ret = ge::NodeUtils::SetSubgraph(*node, i, subgraph);
       if (ret != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Set subgraph:%s to node:%s(%s) failed, index:%u", subgraph_iname.c_str(),
+        REPORT_CALL_ERROR("E19999", "Set subgraph:%s to node:%s(%s) failed, index:%u", subgraph_iname.c_str(),
                           node->GetName().c_str(), node->GetType().c_str(), i);
         GELOGE(ret, "Set subgraph %s to node %s failed, index %u", subgraph_iname.c_str(), node->GetName().c_str(), i);
         return ret;
@@ -317,7 +317,7 @@ Status PostOpProcessForSubgraph(const ParseArg &arg) {
     ret = parse_func_v2(arg.subgraph_name.c_str(), graph);
   }
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Call ParseSubgraphPostFunc:%s failed, subgraph:%s, node:%s(%s), ret:0x%X",
+    REPORT_CALL_ERROR("E19999", "Call ParseSubgraphPostFunc:%s failed, subgraph:%s, node:%s(%s), ret:0x%X",
                       arg.function_name.c_str(), arg.subgraph_name.c_str(), arg.parent_node->GetName().c_str(),
                       arg.parent_node->GetType().c_str(), ret);
     GELOGE(FAILED, "Failed to post-process subgraph %s on node %s type %s subgraph name %s", arg.function_name.c_str(),
@@ -348,7 +348,7 @@ Status MappingAndAddSubGraph(const NodePtr &node, const Graph &graph, const Comp
   if (status != SUCCESS) {
     GELOGE(INTERNAL_ERROR, "[Mapping][Subgraph]node:%s, sub graph name:%s.", node->GetName().c_str(),
            ParserUtils::GetGraphName(graph).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to map sub graph input and output, node:%s, sub graph name:%s.",
+    REPORT_CALL_ERROR("E19999", "Failed to map sub graph input and output, node:%s, sub graph name:%s.",
                       node->GetName().c_str(), ParserUtils::GetGraphName(graph).c_str());
     return INTERNAL_ERROR;
   }
@@ -361,7 +361,7 @@ Status MappingAndAddSubGraph(const NodePtr &node, const Graph &graph, const Comp
   if (ret != GRAPH_SUCCESS) {
     GELOGE(INTERNAL_ERROR, "[Set][Subgraph]Node:%s, sub graph name:%s.", node->GetName().c_str(),
            compute_graph->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to set sub graph, node: %s, sub graph name: %s.", node->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Failed to set sub graph, node: %s, sub graph name: %s.", node->GetName().c_str(),
                       compute_graph->GetName().c_str());
     return INTERNAL_ERROR;
   }
@@ -370,7 +370,7 @@ Status MappingAndAddSubGraph(const NodePtr &node, const Graph &graph, const Comp
     if (ret != GRAPH_SUCCESS) {
       GELOGE(INTERNAL_ERROR, "[Add][Subgraph]Node:%s, sub graph name:%s, sub sub graph name:%s.",
              node->GetName().c_str(), compute_graph->GetName().c_str(), sub_graph->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Failed to add sub graph to root graph, node:%s, sub graph name:%s.",
+      REPORT_CALL_ERROR("E19999", "Failed to add sub graph to root graph, node:%s, sub graph name:%s.",
                         node->GetName().c_str(), sub_graph->GetName().c_str());
       return INTERNAL_ERROR;
     }
@@ -414,7 +414,7 @@ Status TensorFlowModelParser::DefunToPartitionedCall(const domi::tensorflow::Nod
   for (size_t i = 0; i < input_tensor_num; ++i) {
     ge::GeTensorDesc input_tensor;
     if (op->AddInputDesc(input_tensor) != ge::GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
+      REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
       GELOGE(FAILED, "op [%s] type[%s] add input(%zu) tensor failed.", op_name.c_str(), op->GetType().c_str(), i);
       return FAILED;
     }
@@ -423,7 +423,7 @@ Status TensorFlowModelParser::DefunToPartitionedCall(const domi::tensorflow::Nod
   for (size_t i = 0; i < output_tensor_num; ++i) {
     ge::GeTensorDesc output_tensor;
     if (op->AddOutputDesc(output_tensor) != ge::GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add output desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
+      REPORT_CALL_ERROR("E19999", "Add output desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
       GELOGE(FAILED, "op [%s] type[%s] add output(%zu) tensor failed.", op_name.c_str(), op->GetType().c_str(), i);
       return FAILED;
     }
@@ -493,7 +493,7 @@ Status TensorFlowModelParser::ParseOpParams(const domi::tensorflow::NodeDef *nod
     ge::Operator op_src(node_def->name().c_str(), node_def->op().c_str());
     status = domi::OperatorAutoMapping(node_def, op_src);
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Auto mapping node_def:%s(%s) to operator failed", node_def->name().c_str(),
+      REPORT_CALL_ERROR("E19999", "Auto mapping node_def:%s(%s) to operator failed", node_def->name().c_str(),
                         node_def->op().c_str());
       GELOGE(status, "Node[%s] auto mapping failed.", node_name.c_str());
       return status;
@@ -608,7 +608,7 @@ Status TensorFlowModelParser::AddNode(const domi::tensorflow::NodeDef *node_def,
     // Find all children of the fusion operator
     std::map<string, vector<const NodeDef *>>::const_iterator iter = fusion_op_nodedef_map_.find(node_def->name());
     if (iter == fusion_op_nodedef_map_.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "FusionOp node %s has no children node, check invalid", node_name.c_str());
+      REPORT_INNER_ERROR("E19999", "FusionOp node %s has no children node, check invalid", node_name.c_str());
       GELOGE(FAILED, "FusionOp node %s has no children node!", node_name.c_str());
       return INTERNAL_ERROR;
     }
@@ -831,7 +831,7 @@ Status TensorFlowModelParser::AddEdges(ge::ComputeGraphPtr &graph) {
       ge::NodePtr dest = iter1->second;
       GE_CHECK_NOTNULL(dest);
       if (src_output_iter.second.size() != input_iter->second.size()) {
-        REPORT_INNER_ERR_MSG("E19999", "Input size of op[%s]:%zu is not equal to Output size of op[%s]:%zu.",
+        REPORT_INNER_ERROR("E19999", "Input size of op[%s]:%zu is not equal to Output size of op[%s]:%zu.",
                            src_op_name.c_str(), input_iter->second.size(), dest_op_name.c_str(),
                            src_output_iter.second.size());
         GELOGE(INTERNAL_ERROR, "Input size of op[%s]:%zu is not equal to Output size of op[%s]:%zu.",
@@ -850,7 +850,7 @@ Status TensorFlowModelParser::AddEdges(ge::ComputeGraphPtr &graph) {
           ge::InDataAnchorPtr in_archor_ptr = dest->GetInDataAnchor(outputpair.second);
           GE_CHECK_NOTNULL(in_archor_ptr);
           if (ge::GraphUtils::AddEdge(out_archor_ptr, in_archor_ptr) != ge::GRAPH_SUCCESS) {
-            REPORT_INNER_ERR_MSG("E19999", "Add link from op:%s to op:%s failed",
+            REPORT_INNER_ERROR("E19999", "Add link from op:%s to op:%s failed",
                                src->GetName().c_str(), dest->GetName().c_str());
             GELOGE(FAILED, "Add link failed from op[%s] to op[%s].", src->GetName().c_str(), dest->GetName().c_str());
             return INTERNAL_ERROR;
@@ -862,7 +862,7 @@ Status TensorFlowModelParser::AddEdges(ge::ComputeGraphPtr &graph) {
           ge::OutControlAnchorPtr out_archor_ptr = src->GetOutControlAnchor();
           GE_CHECK_NOTNULL(out_archor_ptr);
           if (ge::GraphUtils::AddEdge(out_archor_ptr, in_archor_ptr) != ge::GRAPH_SUCCESS) {
-            REPORT_INNER_ERR_MSG("E19999", "Add link from op:%s to op:%s failed",
+            REPORT_INNER_ERROR("E19999", "Add link from op:%s to op:%s failed",
                                src->GetName().c_str(), dest->GetName().c_str());
             GELOGE(FAILED, "Add link failed from op[%s] to op[%s].", src->GetName().c_str(), dest->GetName().c_str());
             return INTERNAL_ERROR;
@@ -898,7 +898,7 @@ Status TensorFlowModelParser::CheckOpShapeDim(const domi::tensorflow::NodeDef *n
       ge::TensorFlowUtil::FindAttrValue(node_def, ge::parser::ATTR_NAME_INPUT_TENSOR_DESC, input_attr_value);
   GE_IF_BOOL_EXEC(!is_attr_exist, return SUCCESS);
   GE_CHK_BOOL_EXEC(input_attr_value.has_list(),
-                   REPORT_INNER_ERR_MSG("E19999", "Attr:%s of node_def:%s(%s) is empty, check invalid",
+                   REPORT_INNER_ERROR("E19999", "Attr:%s of node_def:%s(%s) is empty, check invalid",
                                       ge::parser::ATTR_NAME_INPUT_TENSOR_DESC.c_str(), node_def->name().c_str(),
                                       node_def->op().c_str());
                    return PARAM_INVALID, "output attr value vector is empty");
@@ -981,7 +981,7 @@ Status TensorFlowModelParser::ParseNodeDef(TensorFlowModelParser *parser, ge::Co
 
   std::map<std::string, std::string>::const_iterator iterator = parser->adaptedOpTypeMap_.find(node_name);
   if (iterator == parser->adaptedOpTypeMap_.cend()) {
-    REPORT_INNER_ERR_MSG("E19999", "get adapted op type failed, node name = %s", node_name.c_str());
+    REPORT_INNER_ERROR("E19999", "get adapted op type failed, node name = %s", node_name.c_str());
     GELOGE(FAILED, "get adapted op type failed, node name = %s", node_name.c_str());
     return FAILED;
   }
@@ -1079,7 +1079,7 @@ Status TensorFlowModelParser::ParseNodeDef(TensorFlowModelParser *parser, ge::Co
   }
 
   if (node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed", op->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed", op->GetName().c_str(),
                       op->GetType().c_str(), graph->GetName().c_str());
     GELOGE(FAILED, "add node failed.");
     return INTERNAL_ERROR;
@@ -1180,7 +1180,7 @@ Status TensorFlowModelParser::AddNodeToGraphAndMarkFormat(ge::ComputeGraphPtr &g
     const string op_node_name = op_node_name_list[j];
     auto iterator = node_map_.find(op_node_name);
     if (iterator == node_map_.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "node:%s can't find in node_map_, check invalid", op_node_name.c_str());
+      REPORT_INNER_ERROR("E19999", "node:%s can't find in node_map_, check invalid", op_node_name.c_str());
       GELOGE(FAILED, "add node failed.");
       return INTERNAL_ERROR;
     }
@@ -1213,7 +1213,7 @@ Status TensorFlowModelParser::ExcuteScopeFusionPasses(domi::tensorflow::GraphDef
       ge::StringUtils::Split(ge::GetParserContext().enable_scope_fusion_passes, ',');
   auto &impl = ge::ScopeFusionPassRegistry::GetInstance().impl_;
   if (impl == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "ScopeFusionPassRegistry is not properly initialized.");
+    REPORT_INNER_ERROR("E19999", "ScopeFusionPassRegistry is not properly initialized.");
     GELOGE(ge::MEMALLOC_FAILED, "ScopeFusionPassRegistry is not properly initialized.");
     return ge::MEMALLOC_FAILED;
   }
@@ -1246,7 +1246,7 @@ Status TensorFlowModelParser::ParseFromMemory(const char *data, uint32_t size, g
 
   bool read = ge::parser::ReadProtoFromArray(data, static_cast<int>(size), &OriDef);
   if (!read) {
-    REPORT_INNER_ERR_MSG("E19999", "read graph proto from binary failed");
+    REPORT_INNER_ERROR("E19999", "read graph proto from binary failed");
     GELOGE(FAILED, "read_proto_from_binary failed.");
     return INTERNAL_ERROR;
   }
@@ -1334,7 +1334,7 @@ Status TensorFlowModelParser::ParseFromMemory(const char *data, uint32_t size, g
     const string op_node_name = op_node_name_list[i];
     const domi::tensorflow::NodeDef *node_def = nodedef_map_[op_node_name_list[i]];
     if (node_def == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Node:%s can't find in nodedef_map_, check invalid", op_node_name.c_str());
+      REPORT_INNER_ERROR("E19999", "Node:%s can't find in nodedef_map_, check invalid", op_node_name.c_str());
       GELOGE(INTERNAL_ERROR, "Node def is nullptr, name:%s.", op_node_name.c_str());
       DeleteFuisonNodeDef();
       return INTERNAL_ERROR;
@@ -1342,7 +1342,7 @@ Status TensorFlowModelParser::ParseFromMemory(const char *data, uint32_t size, g
     const string &node_op = node_def->op();
     if (tensorflow_op_map.find(node_op) == tensorflow_op_map.cend()) {
       DeleteFuisonNodeDef();
-      REPORT_INNER_ERR_MSG("E19999", "Op type %s unsupport", node_op.c_str());
+      REPORT_INNER_ERROR("E19999", "Op type %s unsupport", node_op.c_str());
       GELOGE(FAILED, "Unsupport op type %s", node_op.c_str());
       return INTERNAL_ERROR;
     }
@@ -1483,7 +1483,7 @@ Status TensorFlowModelParser::Parse(const char *model_path, ge::ComputeGraphPtr 
 
     ret = GenSubgraphParseTasks(arg.graph, tasks);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Failed to gen tasks on graph:%s for next iteration", arg.graph->GetName().c_str());
+      REPORT_CALL_ERROR("E19999", "Failed to gen tasks on graph:%s for next iteration", arg.graph->GetName().c_str());
       GELOGE(ret, "Failed to gen tasks on graph %s for next iteration", arg.graph->GetName().c_str());
       return ret;
     }
@@ -1589,7 +1589,7 @@ Status TensorFlowModelParser::ParseAllGraph(const google::protobuf::Message *pro
     const string op_node_name = op_node_name_list[i];
     const domi::tensorflow::NodeDef *node_def = nodedef_map_[op_node_name_list[i]];
     if (node_def == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Node:%s can't find in nodedef_map_, check invalid", op_node_name.c_str());
+      REPORT_INNER_ERROR("E19999", "Node:%s can't find in nodedef_map_, check invalid", op_node_name.c_str());
       GELOGE(INTERNAL_ERROR, "Cannot find [%s] in nodedef map.", op_node_name_list[i].c_str());
       DeleteFuisonNodeDef();
       return INTERNAL_ERROR;
@@ -1766,7 +1766,7 @@ Status TensorFlowModelParser::RunScopeFusionPass(const vector<string> &scope_pas
   GE_CHECK_NOTNULL(scope_graph);
   auto &impl = ge::ScopeFusionPassRegistry::GetInstance().impl_;
   if (impl == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "ScopeFusionPassRegistry is not properly initialized.");
+    REPORT_INNER_ERROR("E19999", "ScopeFusionPassRegistry is not properly initialized.");
     GELOGE(ge::MEMALLOC_FAILED, "ScopeFusionPassRegistry is not properly initialized.");
     return ge::MEMALLOC_FAILED;
   }
@@ -1774,13 +1774,13 @@ Status TensorFlowModelParser::RunScopeFusionPass(const vector<string> &scope_pas
   for (auto &pass_name : scope_passes_list) {
     auto pass = impl->CreateScopeFusionPass(pass_name);
     if (pass == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Scope fusion pass[%s] is not registered.", pass_name.c_str());
+      REPORT_INNER_ERROR("E19999", "Scope fusion pass[%s] is not registered.", pass_name.c_str());
       GELOGE(INTERNAL_ERROR, "Scope fusion pass[%s] is not registered.", pass_name.c_str());
       return INTERNAL_ERROR;
     }
     Status ret = pass_manager.AddPass(pass);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add scope fusion pass[%s] failed.", pass_name.c_str());
+      REPORT_CALL_ERROR("E19999", "Add scope fusion pass[%s] failed.", pass_name.c_str());
       GELOGE(INTERNAL_ERROR, "Add scope fusion pass[%s] failed.", pass_name.c_str());
       return INTERNAL_ERROR;
     }
@@ -1830,7 +1830,7 @@ bool TensorFlowModelParser::MaybeFusionOp(shared_ptr<ge::ScopeGraph> &scope_grap
 }
 
 bool TensorFlowModelParser::IsFusionOpChild(const string &node_name, ge::ScopeFusionOpInfo *info) {
-  GE_CHK_BOOL_EXEC(info != nullptr, REPORT_INNER_ERR_MSG("E19999", "Param info is nullptr, check invalid");
+  GE_CHK_BOOL_EXEC(info != nullptr, REPORT_CALL_ERROR("E19999", "Param info is nullptr, check invalid");
                    return false, "fusion info is null.");
   // 1.View in full match fusion strategy first
   // 2.View in scope fusion policy then
@@ -2418,7 +2418,7 @@ Status TensorFlowModelParser::ParseProtoWithSubgraph(const google::protobuf::Mes
     if (arg.proto == nullptr) {
       auto proto = callback(root_proto, arg.function_name);
       if (proto == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "callback execute failed, func_name:%s", arg.function_name.c_str());
+        REPORT_CALL_ERROR("E19999", "callback execute failed, func_name:%s", arg.function_name.c_str());
         GELOGE(FAILED, "Failed to get function by name %s", arg.function_name.c_str());
         return FAILED;
       }
@@ -2605,7 +2605,7 @@ Status TensorFlowModelParser::OptimizeSnapShot(domi::tensorflow::NodeDef *curr_m
   string curr_node_name = curr_mode_def->name();
   auto context_iter = op_node_context_map_.find(curr_node_name);
   if (context_iter == op_node_context_map_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s can't find in op_node_context_map_, check invalid", curr_node_name.c_str());
+    REPORT_INNER_ERROR("E19999", "Node:%s can't find in op_node_context_map_, check invalid", curr_node_name.c_str());
     GELOGE(FAILED, "Can't find op node context.");
     return INTERNAL_ERROR;
   }
@@ -2700,7 +2700,7 @@ Status TensorFlowModelParser::GraphDefOptimizeSnapShot(domi::tensorflow::GraphDe
       }
     }
     if (data_input_cnt != 1) {
-      REPORT_INNER_ERR_MSG("E19999", "Node:%s's input data size:%u not equal to 1, check invalid",
+      REPORT_INNER_ERROR("E19999", "Node:%s's input data size:%u not equal to 1, check invalid",
                          curr_node_def->name().c_str(), data_input_cnt);
       GELOGE(FAILED, "%s op data input size %u invalid", curr_node_def->name().c_str(), data_input_cnt);
       return FAILED;
@@ -2772,7 +2772,7 @@ void TensorFlowModelParser::OptimizeDestroyTemporaryVariable(domi::tensorflow::G
 Status TensorFlowModelParser::GraphDefOptimizeDestroyTemporaryVariable(
     domi::tensorflow::GraphDef *graph_def, domi::tensorflow::NodeDef *const nodeCurrent) const {
   if (graph_def == nullptr || nodeCurrent == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param graph_def or nodeCurrent is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param graph_def or nodeCurrent is nullptr, check invalid");
     GELOGE(FAILED, "input param is nullptr.");
     return FAILED;
   }
@@ -2806,7 +2806,7 @@ Status TensorFlowModelParser::GraphDefOptimizeDestroyTemporaryVariable(
     }
   }
   if (!clearInputFlag) {
-    REPORT_INNER_ERR_MSG("E19999", "Optimize DestroyTemporaryVariable failed, node name is :%s.",
+    REPORT_INNER_ERROR("E19999", "Optimize DestroyTemporaryVariable failed, node name is :%s.",
                        nodeCurrent->name().c_str());
     GELOGE(INTERNAL_ERROR, "Optimize DestroyTemporaryVariable failed, node name is [%s].", nodeCurrent->name().c_str());
     return FAILED;
@@ -3305,14 +3305,14 @@ Status TensorFlowModelParser::FusionNodeParseParams(shared_ptr<OpParser> &op_par
   shared_ptr<TensorFlowFusionOpParser> tensorflow_fusion_op_parser =
       std::dynamic_pointer_cast<TensorFlowFusionOpParser>(op_parser);
   GE_IF_BOOL_EXEC(tensorflow_fusion_op_parser == nullptr,
-                  REPORT_INNER_ERR_MSG("E19999", "Param op_parser is not TensorFlowFusionOpParser Type, check invalid");
+                  REPORT_INNER_ERROR("E19999", "Param op_parser is not TensorFlowFusionOpParser Type, check invalid");
                   GELOGE(FAILED, "node [%s] can not get fusion parser, please check!", node_def->name().c_str());
                   return INTERNAL_ERROR);
 
   // Find all children of the fusion operator
   auto iter = fusion_op_nodedef_map_.find(node_def->name());
   if (iter == fusion_op_nodedef_map_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s can't find in fusion_op_nodedef_map_, check invalid",
+    REPORT_INNER_ERROR("E19999", "Node:%s can't find in fusion_op_nodedef_map_, check invalid",
                        node_def->name().c_str());
     GELOGE(FAILED, "FusionOp node %s has no children node!", node_def->name().c_str());
     return INTERNAL_ERROR;
@@ -3332,7 +3332,7 @@ Status TensorFlowModelParser::FusionNodeParseParams(shared_ptr<OpParser> &op_par
       ge::Operator op_src(node_def_src->name().c_str(), node_def_src->op().c_str());
       status = domi::OperatorAutoMapping(node_def_src, op_src);
       if (status != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Auto mapping node_def:%s(%s) to operator failed", node_def_src->name().c_str(),
+        REPORT_CALL_ERROR("E19999", "Auto mapping node_def:%s(%s) to operator failed", node_def_src->name().c_str(),
                           node_def_src->op().c_str());
         GELOGE(status, "Node[%s] auto mapping failed", node_def_src->name().c_str());
         return status;
@@ -3343,7 +3343,7 @@ Status TensorFlowModelParser::FusionNodeParseParams(shared_ptr<OpParser> &op_par
         ge::GeTensorDesc tensor_desc;
         tensor_desc.SetName(node_def_src->input(i));
         if (op_desc->AddInputDesc(tensor_desc) != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed", op_desc->GetName().c_str(),
+          REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed", op_desc->GetName().c_str(),
                             op_desc->GetType().c_str());
           GELOGE(FAILED, "Op [%s] type[%s] add input(%d) tensor failed.", op_desc->GetName().c_str(),
                  op_desc->GetType().c_str(), i);
@@ -3429,7 +3429,7 @@ Status TensorFlowModelParser::OptimizeConstNodes4CustomOp(domi::tensorflow::Grap
       if (it.moveType == domi::RemoveInputType::OMG_REMOVE_TYPE_WITH_COND) {
         domi::tensorflow::AttrValue attr_value;
         GE_IF_BOOL_EXEC(!(ge::TensorFlowUtil::FindAttrValue(current_node, it.attrName, attr_value)),
-                        REPORT_INNER_ERR_MSG("E19999", "Op:%s register AttrName[%s] has no value, check invalid",
+                        REPORT_INNER_ERROR("E19999", "Op:%s register AttrName[%s] has no value, check invalid",
                                            current_op_name.c_str(), it.attrName.c_str());
                         GELOGE(INTERNAL_ERROR, "AttrName[%s] has no value!", it.attrName.c_str());
                         return PARAM_INVALID);
@@ -3441,7 +3441,7 @@ Status TensorFlowModelParser::OptimizeConstNodes4CustomOp(domi::tensorflow::Grap
       } else if (it.moveType == domi::RemoveInputType::OMG_INPUT_REORDER) {
         auto inputs = current_node->input();
         if (static_cast<size_t>(inputs.size()) != it.input_order.size()) {
-          REPORT_INNER_ERR_MSG("E19999", "Input size of node:%s(%s) is mismatched, new order size:%zu, input size:%d",
+          REPORT_INNER_ERROR("E19999", "Input size of node:%s(%s) is mismatched, new order size:%zu, input size:%d",
                              current_node->name().c_str(), current_node->op().c_str(), it.input_order.size(),
                              inputs.size());
           GELOGE(INTERNAL_ERROR, "Size of input is mismatched, new order size is %zu, input size is %d.",
@@ -3452,7 +3452,7 @@ Status TensorFlowModelParser::OptimizeConstNodes4CustomOp(domi::tensorflow::Grap
           int new_index = it.input_order[i];
           const bool is_input_invalid = (new_index < 0) || (new_index >= inputs.size());
           if (is_input_invalid) {
-            REPORT_INNER_ERR_MSG("E19999", "New order of %s has invalid index %d, out of range(0, %d)",
+            REPORT_INNER_ERROR("E19999", "New order of %s has invalid index %d, out of range(0, %d)",
                                it_node_map.first.c_str(), new_index, inputs.size());
             GELOGE(INTERNAL_ERROR, "New order of %s has invalid index %d.", it_node_map.first.c_str(), new_index);
             return INTERNAL_ERROR;
@@ -3466,7 +3466,7 @@ Status TensorFlowModelParser::OptimizeConstNodes4CustomOp(domi::tensorflow::Grap
     // 2.4 remove the input const nodes
     Status ret = RemoveInputs(graph_def, current_node, unused_inputs, all_nodedef_map);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "remove input for op:%s failed", current_op_name.c_str());
+      REPORT_CALL_ERROR("E19999", "remove input for op:%s failed", current_op_name.c_str());
       GELOGE(INTERNAL_ERROR, "Op[%s] remove input failed.", current_op_name.c_str());
       return ret;
     }
@@ -3485,7 +3485,7 @@ Status TensorFlowModelParser::AddControlEdgeAfterRemoveInputs(domi::tensorflow::
     string input_node_name = NodeNameFromInput(remove_input);
     auto it = all_node_map.find(input_node_name);
     if (it == all_node_map.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "Node:%s can't find in all_node_map, check invalid", input_node_name.c_str());
+      REPORT_INNER_ERROR("E19999", "Node:%s can't find in all_node_map, check invalid", input_node_name.c_str());
       GELOGE(FAILED, "Can not find node name:%s in all node map.", input_node_name.c_str());
       return FAILED;
     }
@@ -3633,7 +3633,7 @@ Status TensorFlowModelParser::RemoveIsolateNode(domi::tensorflow::GraphDef *grap
     domi::tensorflow::NodeDef *node = graph_def->mutable_node(i);
     const string &node_name = node->name();
     if (node_inputs_outputs_map_.find(node_name) == node_inputs_outputs_map_.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "Node:%s can't find in node_inputs_outputs_map_, check invalid", node_name.c_str());
+      REPORT_INNER_ERROR("E19999", "Node:%s can't find in node_inputs_outputs_map_, check invalid", node_name.c_str());
       GELOGE(FAILED, "Can not find input output context, node:%s.", node_name.c_str());
       return FAILED;
     }
@@ -3688,7 +3688,7 @@ Status TensorFlowModelParser::RecordFusionResult(const std::shared_ptr<ge::Scope
       }
 
       if (fusion_output.second[i] >= static_cast<int32_t>(op_desc->GetOutputsSize())) {
-        REPORT_INNER_ERR_MSG("E19999", "fusion output index:%d of node:%s(%s) must less than outputs desc size %zu.",
+        REPORT_INNER_ERROR("E19999", "fusion output index:%d of node:%s(%s) must less than outputs desc size %zu.",
                            fusion_output.second[i], op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                            op_desc->GetOutputsSize());
         GELOGE(PARAM_INVALID, "fusion output index %d must less than outputs desc size %zu.", fusion_output.second[i],
@@ -3872,7 +3872,7 @@ Status TensorFlowModelParser::UpdateInnerNodeContext(const string &fusion_op_nam
                                                      const std::vector<std::string> &inner_nodes_name) {
   auto fusion_iter = op_node_context_map_.find(fusion_op_name);
   if (fusion_iter == op_node_context_map_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s can't find in op_node_context_map_, check invalid", fusion_op_name.c_str());
+    REPORT_INNER_ERROR("E19999", "Node:%s can't find in op_node_context_map_, check invalid", fusion_op_name.c_str());
     GELOGE(INTERNAL_ERROR, "Can't find context for fusion node %s.", fusion_op_name.c_str());
     return INTERNAL_ERROR;
   }
@@ -3975,7 +3975,7 @@ Status TensorFlowModelParser::AddFusionNodeDef(shared_ptr<ge::ScopeGraph> &scope
       } else {
         Status ret = AddFusionInnerNodeDef(scope_graph, op_node_name, node_name_list_new);
         if (ret != SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999",
+          REPORT_INNER_ERROR("E19999",
                              "Failed to add fusion inner nodes for fusion op:%s, "
                              "please check FusionScopesResult set in scope fusion pass",
                              op_node_name.c_str());
@@ -4003,7 +4003,7 @@ Status TensorFlowModelParser::AddScopeInnerNode(TensorFlowModelParser *parser, g
   string node_op = node_def->op();
   auto iter = parser->scope_inner_node_map_.find(node_name);
   if (iter == parser->scope_inner_node_map_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s can't find in scope_inner_node_map_, check invalid", node_name.c_str());
+    REPORT_INNER_ERROR("E19999", "Node:%s can't find in scope_inner_node_map_, check invalid", node_name.c_str());
     GELOGE(PARAM_INVALID, "Failed to find scope inner node:%s, type:%s.", node_name.c_str(), node_op.c_str());
     return PARAM_INVALID;
   }
@@ -4016,7 +4016,7 @@ Status TensorFlowModelParser::AddScopeInnerNode(TensorFlowModelParser *parser, g
     node = graph->AddNode(op_desc);
   }
   if (node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed", op_desc->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed", op_desc->GetName().c_str(),
                       op_desc->GetType().c_str(), graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "Failed to Add scope inner node:%s, type:%s.", op_desc->GetName().c_str(),
            op_desc->GetType().c_str());
@@ -4071,7 +4071,7 @@ Status TensorFlowModelParser::CheckAndUpdateInputDesc(const ge::ComputeGraphPtr 
         ge::GeTensorDesc tensor_desc;
         auto ret = op_desc->UpdateInputDesc(static_cast<uint32_t>(in_anchor->GetIdx()), tensor_desc);
         if (ret != ge::GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Update index:%d of input desc in op:%s(%s) failed", in_anchor->GetIdx(),
+          REPORT_CALL_ERROR("E19999", "Update index:%d of input desc in op:%s(%s) failed", in_anchor->GetIdx(),
                             op_desc->GetName().c_str(), op_desc->GetType().c_str());
           GELOGE(ret, "Failed to update input desc, node:%s, index:%d.", node->GetName().c_str(), in_anchor->GetIdx());
           return ret;
@@ -4082,7 +4082,7 @@ Status TensorFlowModelParser::CheckAndUpdateInputDesc(const ge::ComputeGraphPtr 
         ge::GeTensorDesc tensor_desc(ge::GeShape(), FORMAT_RESERVED, DT_UNDEFINED);
         auto ret = op_desc->UpdateInputDesc(static_cast<uint32_t>(in_anchor->GetIdx()), tensor_desc);
         if (ret != ge::GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Update index:%d of input desc in op:%s(%s) failed", in_anchor->GetIdx(),
+          REPORT_CALL_ERROR("E19999", "Update index:%d of input desc in op:%s(%s) failed", in_anchor->GetIdx(),
                             op_desc->GetName().c_str(), op_desc->GetType().c_str());
           GELOGE(ret, "Failed to update input desc, node:%s, index:%d.", node->GetName().c_str(), in_anchor->GetIdx());
           return ret;
@@ -4116,7 +4116,7 @@ Status TensorFlowModelParser::AddExternalGraph(const ComputeGraphPtr &root_graph
       auto load_ret = ge::Model::Load(ge::PtrToPtr<char_t, const uint8_t>(model_data.data()), model_data.size(), model);
       if (load_ret != GRAPH_SUCCESS) {
         GELOGE(INTERNAL_ERROR, "[Parse][ExternalModel]Node:%s.", node->GetName().c_str());
-        REPORT_INNER_ERR_MSG("E19999", "Failed to parse external model, node:%s.", node->GetName().c_str());
+        REPORT_CALL_ERROR("E19999", "Failed to parse external model, node:%s.", node->GetName().c_str());
         return INTERNAL_ERROR;
       }
       Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(model.GetGraph());
@@ -4124,7 +4124,7 @@ Status TensorFlowModelParser::AddExternalGraph(const ComputeGraphPtr &root_graph
       Status ret = MappingAndAddSubGraph(node, graph, root_graph);
       if (ret != SUCCESS) {
         GELOGE(INTERNAL_ERROR, "[Mapping][Subgraph]Node:%s.", node->GetName().c_str());
-        REPORT_INNER_ERR_MSG("E19999", "Failed to map and add sub graph, node:%s.", node->GetName().c_str());
+        REPORT_CALL_ERROR("E19999", "Failed to map and add sub graph, node:%s.", node->GetName().c_str());
         return INTERNAL_ERROR;
       }
       (void)node->GetOpDesc()->DelAttr(kExternalModel);

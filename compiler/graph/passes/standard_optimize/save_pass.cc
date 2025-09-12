@@ -41,7 +41,7 @@ Status SavePass::Run(ge::ComputeGraphPtr graph) {
             ge::OpDescPtr op_desc = peer_node->GetOpDesc();
             GE_CHECK_NOTNULL(op_desc);
             GE_IF_BOOL_EXEC(!ge::AttrUtils::SetStr(op_desc, kVarAttrVarIsSave, kVarIsSave),
-                            REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", kVarAttrVarIsSave,
+                            REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", kVarAttrVarIsSave,
                                               op_desc->GetName().c_str(), op_desc->GetType().c_str());
                             GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", kVarAttrVarIsSave,
                                    op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -64,7 +64,7 @@ Status SavePass::Run(ge::ComputeGraphPtr graph) {
   for (auto &node_ptr : del_nodes) {
     auto ret = graph->RemoveNode(node_ptr);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) from graph:%s failed",
+      REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) from graph:%s failed",
                         node_ptr->GetName().c_str(), node_ptr->GetType().c_str(), graph->GetName().c_str());
       GELOGE(ret, "[Remove][Node] %s(%s) from graph:%s failed",
              node_ptr->GetName().c_str(), node_ptr->GetType().c_str(), graph->GetName().c_str());

@@ -10,7 +10,7 @@
 #include<mutex>
 #include "aicpu_ops_kernel_info_store.h"
 
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "config/config_file.h"
 #include "error_code/error_code.h"
 #include "kernel_info.h"
@@ -34,7 +34,7 @@ Status AicpuOpsKernelInfoStore::Initialize(const map<string, string> &options) {
   // check options
   auto iter = options.find(ge::SOC_VERSION);
   AICPU_IF_BOOL_EXEC(iter == options.end(),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_INNER_ERROR(
           "cannot find [%s] in param of aicpu op store initialize function.",
           ge::SOC_VERSION.c_str());
       return INPUT_PARAM_VALID);
@@ -51,7 +51,7 @@ Status AicpuOpsKernelInfoStore::Initialize(const map<string, string> &options) {
   string kernel_libs;
   string ops_kernel_config = Stringcat(engine_name_, "OpsKernel");
   if (!ConfigFile::GetInstance().GetValue(ops_kernel_config, kernel_libs)) {
-    AICPU_REPORT_INNER_ERR_MSG("[%s] not exist.", ops_kernel_config.c_str());
+    AICPU_REPORT_INNER_ERROR("[%s] not exist.", ops_kernel_config.c_str());
     return LOAD_PRIORITY_ITEM_FAILED;
   }
 
@@ -86,13 +86,13 @@ Status AicpuOpsKernelInfoStore::LoadKernelLibs(
     FACTORY_KERNELINFO::FactoryType kernel_info_ptr =
         FACTORY_KERNELINFO::Produce(name);
     if (kernel_info_ptr == nullptr) {
-      AICPU_REPORT_INNER_ERR_MSG("create kernel in for store[%s] failed",
+      AICPU_REPORT_INNER_ERROR("create kernel in for store[%s] failed",
           name.c_str());
       return KERNELINFOSTORE_INSTANCE_FAILED;
     }
     Status flag = kernel_info_ptr->Initialize(options);
     if (flag != SUCCESS) {
-      AICPU_REPORT_INNER_ERR_MSG("kernel in for store[%s] initialize failed",
+      AICPU_REPORT_INNER_ERROR("kernel in for store[%s] initialize failed",
           name.c_str());
       return KERNELINFOSTORE_INITIALIZE_FAILED;
     }
@@ -110,7 +110,7 @@ void AicpuOpsKernelInfoStore::FillKernelInfos() {
     // how can be null...
     AICPU_IF_BOOL_EXEC(
         kernel_lib_ptr == nullptr,
-        AICPU_REPORT_INNER_ERR_MSG("kernel lib is nullptr, kernel name[%s].",
+        AICPU_REPORT_INNER_ERROR("kernel lib is nullptr, kernel name[%s].",
             kernel_name.c_str());
         return);
     map<string, OpFullInfo> op_full_infos;
@@ -148,7 +148,7 @@ bool AicpuOpsKernelInfoStore::CheckSupported(const OpDescPtr &op_desc_ptr,
 
   string op_type = op_desc_ptr->GetType();
   if (op_type.empty()) {
-    AICPU_REPORT_INNER_ERR_MSG("op type is empty, op[%s]",
+    AICPU_REPORT_INNER_ERROR("op type is empty, op[%s]",
         op_desc_ptr->GetName().c_str());
     return false;
   }
@@ -223,7 +223,7 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
 
   string op_type = op_desc_ptr->GetType();
   if (op_type.empty()) {
-    AICPU_REPORT_INNER_ERR_MSG("op type is empty, op[%s]",
+    AICPU_REPORT_INNER_ERROR("op type is empty, op[%s]",
         op_desc_ptr->GetName().c_str());
     return false;
   }
@@ -395,7 +395,7 @@ bool AicpuOpsKernelInfoStore::CheckOutputSupported(
 void AicpuOpsKernelInfoStore::opsFlagCheck(const Node &node, string &ops_flag) {
   OpDescPtr op_desc_ptr = node.GetOpDesc();
   AICPU_IF_BOOL_EXEC(op_desc_ptr == nullptr,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_INNER_ERROR(
             "op desc is nullptr, op[%s].", node.GetName().c_str());
       return);
   string op_type = op_desc_ptr->GetType();
@@ -435,14 +435,14 @@ ge::Status AicpuOpsKernelInfoStore::CompileOp(vector<ge::NodePtr> &node_vec) {
     if ((op_type == kFunctionOp) || (op_type == kFrameworkOp)) {
       std::string err_msg = Stringcat("Can not create node def for function op and framework op[",
           node->GetName(), "] in CompileOp, op type[", op_type, "].");
-      AICPU_REPORT_INNER_ERR_MSG("%s.", err_msg.c_str());
+      AICPU_REPORT_INNER_ERROR("%s.", err_msg.c_str());
       return ErrorCode::NODE_DEF_NOT_EXIST;
     }
 
     std::string kernel_name = GetKernelLibNameByOpType(op_type, all_op_info);
     auto iter = kernel_libs_.find(kernel_name);
     if (iter == kernel_libs_.end()) {
-        AICPU_REPORT_INNER_ERR_MSG("kernel lib[%s] is not exist.", kernel_name.c_str());
+        AICPU_REPORT_INNER_ERROR("kernel lib[%s] is not exist.", kernel_name.c_str());
         return KERNEL_TYPE_INVALID;
     }
     const KernelInfoPtr &kernel_lib_ptr = iter->second;

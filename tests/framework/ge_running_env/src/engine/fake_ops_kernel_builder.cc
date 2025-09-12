@@ -15,7 +15,6 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "framework/common/debug/ge_log.h"
-#include "base/err_msg.h"
 FAKE_NS_BEGIN
 
 FakeOpsKernelBuilder::FakeOpsKernelBuilder(const std::string &info_store_name) : InfoStoreHolder(info_store_name) {}
@@ -64,7 +63,7 @@ Status FakeOpsKernelBuilder::CalcOpRunningParam(Node &ge_node) {
              "[Calc][TensorMemSize] fail for op[%s:%s] out[%zu] mem size, mem_size=%ld, format=%s, data_type=%s.",
              name.c_str(), type.c_str(), i, output_mem_size, TypeUtils::FormatToSerialString(format).c_str(),
              TypeUtils::DataTypeToSerialString(data_type).c_str());
-      REPORT_INNER_ERR_MSG(
+      REPORT_CALL_ERROR(
         "E19999", "CalcTensorMemSize failed for op[%s:%s] out[%zu] mem size, mem_size=%ld, format=%s, data_type=%s.",
         name.c_str(), type.c_str(), i, output_mem_size, TypeUtils::FormatToSerialString(format).c_str(),
         TypeUtils::DataTypeToSerialString(data_type).c_str());
@@ -81,7 +80,7 @@ Status FakeOpsKernelBuilder::CalcOpRunningParam(Node &ge_node) {
       GELOGE(FAILED, "[Update][OutputDesc] fail for op[%s:%s] out[%zu] desc , format=%s, data_type=%s.", name.c_str(),
              type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
              TypeUtils::DataTypeToSerialString(data_type).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "UpdateOutputDesc failed for op[%s:%s] out[%zu] desc , format=%s, data_type=%s.",
+      REPORT_CALL_ERROR("E19999", "UpdateOutputDesc failed for op[%s:%s] out[%zu] desc , format=%s, data_type=%s.",
                         name.c_str(), type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
                         TypeUtils::DataTypeToSerialString(data_type).c_str());
       return FAILED;

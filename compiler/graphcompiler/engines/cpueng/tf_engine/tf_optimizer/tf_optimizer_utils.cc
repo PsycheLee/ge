@@ -59,12 +59,12 @@ ge::Status TfVariableGraph::CreateAssign(ge::GeTensorDesc &first_src_tensor_desc
 
   CHECK_RES_BOOL(ge::AttrUtils::SetBool(assign_op, kValidateShapeAttr, false),
       ge::FAILED,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetBool failed to set attr[%s], op[%s]",
           kValidateShapeAttr.c_str(), assign_op->GetName().c_str()))
   CHECK_RES_BOOL(ge::AttrUtils::SetBool(assign_op, kUseLocking, false),
       ge::FAILED,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetBool failed to set attr[%s], op[%s]",
           kUseLocking.c_str(), assign_op->GetName().c_str()))
   assign_node = graph.AddNode(assign_op);
@@ -207,7 +207,7 @@ ge::Status TfVariableGraph::CreateAndInsertVariable(ge::OutDataAnchorPtr &src_an
   int idx = ge::AnchorUtils::GetIdx(src_anchor);
   // -1 is invalid index
   CHECK_RES_BOOL((idx != -1), ge::FAILED,
-      AICPU_REPORT_INNER_ERR_MSG("invalid output anchor index[%d], op[%s].",
+      AICPU_REPORT_INNER_ERROR("invalid output anchor index[%d], op[%s].",
           idx, src_op->GetType().c_str()))
   uint32_t src_anchor_idx = static_cast<uint32_t>(idx);
 
@@ -240,7 +240,7 @@ ge::Status TfVariableGraph::CreateAndInsertIdentity(ge::OutDataAnchorPtr &src_an
 
   int idx = ge::AnchorUtils::GetIdx(src_anchor);
   CHECK_RES_BOOL((idx != -1), ge::FAILED,
-      AICPU_REPORT_INNER_ERR_MSG("invalid output anchor index[%d], op[%s].",
+      AICPU_REPORT_INNER_ERROR("invalid output anchor index[%d], op[%s].",
                                idx, src_op->GetType().c_str()))
   uint32_t src_anchor_idx = static_cast<uint32_t>(idx);
   ge::GeTensorDesc src_tensor_desc = src_op->GetOutputDesc(src_anchor_idx);
@@ -276,7 +276,7 @@ ge::Status TfVariableGraph::CreateAndInsertAssign(ge::OutDataAnchorPtr &src_anch
 
   int idx = ge::AnchorUtils::GetIdx(src_anchor);
   CHECK_RES_BOOL((idx != -1), ge::FAILED,
-      AICPU_REPORT_INNER_ERR_MSG("invalid output anchor index[%d], op[%s].",
+      AICPU_REPORT_INNER_ERROR("invalid output anchor index[%d], op[%s].",
                                idx, src_op->GetType().c_str()))
   uint32_t src_anchor_idx = static_cast<uint32_t>(idx);
 
@@ -413,13 +413,13 @@ ge::NodePtr TfTransposeGraph::CreateTransposeNode(
     const ge::GeTensorDesc tensor_desc) {
   ge::OpDescPtr perm_const_desc = CreateConstNode();
   if (perm_const_desc == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("CreateConstNode failed");
+    AICPU_REPORT_CALL_ERROR("CreateConstNode failed");
     return nullptr;
   }
 
   ge::OpDescPtr op_desc = MakeShared<ge::OpDesc>(name.c_str(), "Transpose");
   if (op_desc == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("[New][OpDesc Transpose] failed");
+    AICPU_REPORT_CALL_ERROR("[New][OpDesc Transpose] failed");
     return nullptr;
   }
   op_desc->SetOpEngineName(kAICPUEngineName);
@@ -427,18 +427,18 @@ ge::NodePtr TfTransposeGraph::CreateTransposeNode(
 
   ge::Status ret = op_desc->AddInputDesc("x", tensor_desc);
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddInputDesc  x failed ret[%d]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddInputDesc  x failed ret[%d]", ret);
     return nullptr;
   }
   
   ret = op_desc->AddInputDesc("perm", perm_const_desc->GetOutputDesc(0));
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddInputDesc  x failed ret[%d]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddInputDesc  x failed ret[%d]", ret);
     return nullptr;
   }
   ret = op_desc->AddOutputDesc(tensor_desc);
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddOutputDesc failed ret[%d]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddOutputDesc failed ret[%d]", ret);
     return nullptr;
   }
   /* The output shape of reshape depends on the weight value of its
@@ -450,13 +450,13 @@ ge::NodePtr TfTransposeGraph::CreateTransposeNode(
   }
   ge::NodePtr perm_node = graph.AddNode(perm_const_desc);
   if (perm_node == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddNode const failed");
+    AICPU_REPORT_CALL_ERROR("Call ge::AddNode const failed");
     return nullptr;
   }
   ret = ge::GraphUtils::AddEdge(perm_node->GetOutDataAnchor(0),
                                 transpose->GetInDataAnchor(1));
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddOutputDesc failed ret[%d]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddOutputDesc failed ret[%d]", ret);
     return nullptr;
   }
   return transpose;

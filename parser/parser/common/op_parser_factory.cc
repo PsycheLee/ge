@@ -10,7 +10,6 @@
 #include "parser/common/op_parser_factory.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/type_utils_inner.h"
-#include "base/err_msg.h"
 
 namespace ge {
 FMK_FUNC_HOST_VISIBILITY CustomParserAdapterRegistry *CustomParserAdapterRegistry::Instance() {
@@ -48,7 +47,7 @@ FMK_FUNC_HOST_VISIBILITY std::shared_ptr<OpParserFactory> OpParserFactory::Insta
   if (iter == instances.end()) {
     std::shared_ptr<OpParserFactory> instance(new (std::nothrow) OpParserFactory());
     if (instance == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "create OpParserFactory failed");
+      REPORT_CALL_ERROR("E19999", "create OpParserFactory failed");
       GELOGE(INTERNAL_ERROR, "[Create][OpParserFactory] failed.");
       return nullptr;
     }
@@ -65,7 +64,7 @@ FMK_FUNC_HOST_VISIBILITY std::shared_ptr<OpParser> OpParserFactory::CreateOpPars
   if (iter != op_parser_creator_map_.end()) {
     return iter->second();
   }
-  REPORT_INNER_ERR_MSG("E19999", "param op_type invalid, Not supported type: %s", op_type.c_str());
+  REPORT_INNER_ERROR("E19999", "param op_type invalid, Not supported type: %s", op_type.c_str());
   GELOGE(FAILED, "[Check][Param] OpParserFactory::CreateOpParser: Not supported type: %s", op_type.c_str());
   return nullptr;
 }
@@ -76,7 +75,7 @@ FMK_FUNC_HOST_VISIBILITY std::shared_ptr<OpParser> OpParserFactory::CreateFusion
   if (iter != fusion_op_parser_creator_map_.end()) {
     return iter->second();
   }
-  REPORT_INNER_ERR_MSG("E19999", "param op_type invalid, Not supported fusion op type: %s", op_type.c_str());
+  REPORT_INNER_ERROR("E19999", "param op_type invalid, Not supported fusion op type: %s", op_type.c_str());
   GELOGE(FAILED, "[Check][Param] OpParserFactory::CreateOpParser: Not supported fusion op type: %s", op_type.c_str());
   return nullptr;
 }

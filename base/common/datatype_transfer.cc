@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/datatype_transfer.h"
-#include "base/err_msg.h"
+
 #include <cstdint>
 #include <map>
 #include <utility>
@@ -164,7 +164,7 @@ Status DataTypeTransfer::TransDataType(const CastArgs &args, TransResult &result
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION,
            "[Allocate][DSTMemory]Failed, memory for dst buf %zu, data size %zu",
            total_size, args.src_data_size);
-    REPORT_INNER_ERR_MSG("E19999", "Failed to allocate memory for dst buf %zu, data size %zu",
+    REPORT_CALL_ERROR("E19999", "Failed to allocate memory for dst buf %zu, data size %zu",
                       total_size, args.src_data_size);
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }

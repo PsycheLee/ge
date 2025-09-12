@@ -29,7 +29,7 @@ Status TransShapeNhwcToNc1hwc0(const std::vector<int64_t> &src_shape, const Data
   if (c0 <= 0) {
     GELOGE(ACL_ERROR_GE_DATATYPE_INVALID, "[Get][Cube]Failed, the data type %s is invalid",
            TypeUtils::DataTypeToSerialString(data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to get cube size, the data type %s is invalid",
+    REPORT_CALL_ERROR("E19999", "Failed to get cube size, the data type %s is invalid",
                       TypeUtils::DataTypeToSerialString(data_type).c_str());
     return ACL_ERROR_GE_DATATYPE_INVALID;
   }
@@ -42,7 +42,7 @@ Status TransShapeNhwcToNc1hwc0(const std::vector<int64_t> &src_shape, const Data
   if (!CheckShapeValid(dst_shape, kNc1hwc0DimsNum)) {
     GELOGE(ACL_ERROR_GE_SHAPE_INVALID, "[Check][Shape]Value is invalid, dst shape %s",
            ShapeToString(dst_shape).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Dst shape %s check invalid",
+    REPORT_CALL_ERROR("E19999", "Dst shape %s check invalid",
                       ShapeToString(dst_shape).c_str());
     return ACL_ERROR_GE_SHAPE_INVALID;
   }
@@ -61,21 +61,21 @@ Status CheckArgsForNhwcToNc1hwc0(const TransArgs &args) {
     GELOGE(ACL_ERROR_GE_DATATYPE_INVALID, "[Check][DataType]Failed from NHWC to NC1HWC0, "
            "invalid data type %s",
            TypeUtils::DataTypeToSerialString(args.src_data_type).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to trans shape from NHWC to NC1HWC0, invalid data type %s",
+    REPORT_INNER_ERROR("E19999", "Failed to trans shape from NHWC to NC1HWC0, invalid data type %s",
                        TypeUtils::DataTypeToSerialString(args.src_data_type).c_str());
     return ACL_ERROR_GE_DATATYPE_INVALID;
   }
   if (!CheckShapeValid(args.src_shape, kNhwcDimsNum)) {
     GELOGE(ACL_ERROR_GE_SHAPE_INVALID, "[Check][Shape]Value is invalid, src shape %s",
            ShapeToString(args.src_shape).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Src shape %s check invalid",
+    REPORT_CALL_ERROR("E19999", "Src shape %s check invalid",
                       ShapeToString(args.src_shape).c_str());
     return ACL_ERROR_GE_SHAPE_INVALID;
   }
   if (!CheckShapeValid(args.dst_shape, kNc1hwc0DimsNum)) {
     GELOGE(ACL_ERROR_GE_SHAPE_INVALID, "[Check][Shape]Value is invalid, dst shape %s",
            ShapeToString(args.dst_shape).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Dst shape %s check valid",
+    REPORT_CALL_ERROR("E19999", "Dst shape %s check valid",
                       ShapeToString(args.dst_shape).c_str());
     return ACL_ERROR_GE_SHAPE_INVALID;
   }
@@ -91,7 +91,7 @@ Status CheckArgsForNhwcToNc1hwc0(const TransArgs &args) {
            "expect dst shape %s",
            ShapeToString(args.src_shape).c_str(), ShapeToString(args.dst_shape).c_str(),
            ShapeToString(expect_dst_shape).c_str());
-    REPORT_INNER_ERR_MSG("E19999",  "Failed to trans format, the src shape %s and "
+    REPORT_CALL_ERROR("E19999",  "Failed to trans format, the src shape %s and "
                       "dst shape %s are not compatible. expect dst shape %s",
                       ShapeToString(args.src_shape).c_str(), ShapeToString(args.dst_shape).c_str(),
                       ShapeToString(expect_dst_shape).c_str());
@@ -110,7 +110,7 @@ Status GetDstDataAfterTransNhwcToNc1hwc0(const TransArgs &args, TransResult &res
            total_size, ShapeToString(args.dst_shape).c_str(),
            TypeUtils::FormatToSerialString(args.src_format).c_str(),
            TypeUtils::FormatToSerialString(args.dst_format).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to alloc the memory for dst buf %" PRId64 ", "
+    REPORT_CALL_ERROR("E19999", "Failed to alloc the memory for dst buf %" PRId64 ", "
                       "shape %s when trans format from %s to %s",
                       total_size, ShapeToString(args.dst_shape).c_str(),
                       TypeUtils::FormatToSerialString(args.src_format).c_str(),
@@ -160,7 +160,7 @@ Status GetDstDataAfterTransNhwcToNc1hwc0(const TransArgs &args, TransResult &res
                        "%" PRId64 "] " "offset %" PRId64 " to NC1HWC0[%" PRId64 ", %" PRId64 ", %" PRId64 ", "
                        "%" PRId64 ", %" PRId64 "] offset %" PRId64 " err-code %d", n_idx, h_idx, w_idx,
                        c_idx, src_offset, n_idx, c1_idx, h_idx, w_idx, c0_idx, dst_offset, ret);
-                REPORT_INNER_ERR_MSG("E19999", "Failed to copy data from NHWC[%" PRId64 ", %" PRId64 ", %" PRId64 ", "
+                REPORT_CALL_ERROR("E19999", "Failed to copy data from NHWC[%" PRId64 ", %" PRId64 ", %" PRId64 ", "
                                   "%" PRId64 "] " "offset %" PRId64 " to " "NC1HWC0[%" PRId64 ", %" PRId64 ", "
                                   "%" PRId64 ", %" PRId64 ", %" PRId64 "] offset %" PRId64 " err-code %d",
                                   n_idx, h_idx, w_idx, c_idx, src_offset,
@@ -178,7 +178,7 @@ Status GetDstDataAfterTransNhwcToNc1hwc0(const TransArgs &args, TransResult &res
                        "NC1HWC0[%" PRId64 ", %" PRId64 ", %" PRId64 ", %" PRId64 ", "
                        "%" PRId64 "] offset %" PRId64 " base err-code %d",
                        n_idx, c1_idx, h_idx, w_idx, c0_idx, dst_offset, ret);
-                REPORT_INNER_ERR_MSG("E19999", "Failed to set 0 to "
+                REPORT_CALL_ERROR("E19999", "Failed to set 0 to "
                                   "NC1HWC0[%" PRId64 ", %" PRId64 ", %" PRId64 ", "
                                   "%" PRId64 ", %" PRId64 "] offset %" PRId64 " base err-code %d",
                                   n_idx, c1_idx, h_idx, w_idx, c0_idx, dst_offset, ret);
@@ -213,7 +213,7 @@ Status FormatTransferNhwcNc1hwc0::TransFormat(const TransArgs &args, TransResult
     GELOGE(ACL_ERROR_GE_DATATYPE_INVALID, "[Get][ShapeSize]Failed, "
            "total size %" PRId64 " from dst shape %s, src shape %s", total_size,
            ShapeToString(args.dst_shape).c_str(), ShapeToString(args.src_shape).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "[Get][Shape]Failed, total size %" PRId64 " from "
+    REPORT_CALL_ERROR("E19999", "[Get][Shape]Failed, total size %" PRId64 " from "
                       "dst shape %s, src shape %s", total_size,
                       ShapeToString(args.dst_shape).c_str(), ShapeToString(args.src_shape).c_str());
     return ACL_ERROR_GE_DATATYPE_INVALID;
@@ -230,7 +230,7 @@ Status FormatTransferNhwcNc1hwc0::TransFormat(const TransArgs &args, TransResult
            ShapeToString(args.src_shape).c_str(),
            TypeUtils::DataTypeToSerialString(args.src_data_type).c_str(),
            ShapeToString(args.dst_shape).c_str(), total_size, ret);
-    REPORT_INNER_ERR_MSG("E19999", "Failed to get data after trans, src shape %s, data type %s, "
+    REPORT_CALL_ERROR("E19999", "Failed to get data after trans, src shape %s, data type %s, "
                       "dst shape %s, memory size %" PRId64 ", error_code %u",
                       ShapeToString(args.src_shape).c_str(),
                       TypeUtils::DataTypeToSerialString(args.src_data_type).c_str(),
@@ -250,7 +250,7 @@ Status FormatTransferNhwcNc1hwc0::TransShape(const Format src_format, const std:
     if (!CheckShapeValid(src_shape, kNhwcDimsNum)) {
       GELOGE(ACL_ERROR_GE_SHAPE_INVALID, "[Check][Shape]Value is invalid, src shape %s",
              ShapeToString(src_shape).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Src shape %s check invalid",
+      REPORT_CALL_ERROR("E19999", "Src shape %s check invalid",
                         ShapeToString(src_shape).c_str());
       return ACL_ERROR_GE_SHAPE_INVALID;
     }

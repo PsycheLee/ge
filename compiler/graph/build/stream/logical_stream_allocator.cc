@@ -334,7 +334,7 @@ Status NodeStreamUpdatePass::Run(ComputeGraphPtr graph, const std::vector<Subgra
     const std::string &engine_name = subgraph->engine_conf.id;
 
     if ((!StreamUtils::IsEngineSkip(*subgraph)) && (!StreamUtils::HasAssignedStream(*subgraph))) {
-      REPORT_INNER_ERR_MSG("E19999", "Subgraph %s has not yet been assigned a stream (engine: %s)",
+      REPORT_INNER_ERROR("E19999", "Subgraph %s has not yet been assigned a stream (engine: %s)",
                          subgraph->name.c_str(), engine_name.c_str());
       GELOGE(INTERNAL_ERROR, "[Check][Param] Subgraph %s has not yet been assigned a stream (engine: %s).",
              subgraph->name.c_str(), engine_name.c_str());
@@ -442,7 +442,7 @@ Status UpdateForParallelGroupPass::Run(ComputeGraphPtr graph, const std::vector<
       std::string group_name;
       if (!AttrUtils::GetStr(op_desc, ATTR_NAME_PARALLEL_GROUP, group_name)) {
         GELOGE(FAILED, "[Get][Attr] ATTR_NAME_PARALLEL_GROUP of node %s failed.", op_desc->GetName().c_str());
-        REPORT_INNER_ERR_MSG("E19999", "Get node %s ATTR_NAME_PARALLEL_GROUP failed.", op_desc->GetName().c_str());
+        REPORT_INNER_ERROR("E19999", "Get node %s ATTR_NAME_PARALLEL_GROUP failed.", op_desc->GetName().c_str());
         return FAILED;
       }
       // node type is hcom and the parallel_group_name is set to -1, then do reuse stream_id action
@@ -808,7 +808,7 @@ Status LogicalStreamAllocator::RunPasses(const ComputeGraphPtr &graph, const std
     } else if (status == NOT_CHANGED) {
       GELOGI("[Show][Status]Stream pass %s return NOT_CHANGED.", pass->GetName().c_str());
     } else {
-      REPORT_INNER_ERR_MSG("E19999", "The %s of stream pass run failed.", pass->GetName().c_str());
+      REPORT_CALL_ERROR("E19999", "The %s of stream pass run failed.", pass->GetName().c_str());
       GELOGE(status, "[Call][Run] The %s of stream pass run failed.", pass->GetName().c_str());
       return status;
     }

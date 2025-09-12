@@ -174,7 +174,7 @@ class TaskWorkerImpl : public TaskWorker {
     auto rtErr = rtGetDevice(&deviceId);
     if (rtErr != RT_ERROR_NONE) {
       GELOGW("Failed to get device id, ret %d", rtErr);
-      REPORT_INNER_ERR_MSG("E19999", "Get device id failed, ret %d", rtErr);
+      REPORT_CALL_ERROR("E19999", "Get device id failed, ret %d", rtErr);
     }
     ret = rtGetPriCtxByDeviceId(deviceId, &ctx);
     if ((ret == RT_ERROR_NONE) && (ctx != nullptr)) {
@@ -206,7 +206,7 @@ class TaskWorkerImpl : public TaskWorker {
             auto rtErr = rtCtxSetCurrent(ctx);
             if (rtErr != RT_ERROR_NONE) {
               GELOGW("Failed to set current context, ret %d", rtErr);
-              REPORT_INNER_ERR_MSG("E19999", "Set context failed, ret %d", rtErr);
+              REPORT_CALL_ERROR("E19999", "Set context failed, ret %d", rtErr);
             }
             ge::GetThreadLocalContext() = ge_context;
             error_message::SetErrMgrContext(error_context);

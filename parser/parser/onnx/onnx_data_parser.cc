@@ -15,7 +15,6 @@
 #include "parser/common/op_parser_factory.h"
 #include "framework/omg/parser/parser_inner_ctx.h"
 #include "parser/onnx/onnx_util.h"
-#include "base/err_msg.h"
 #include "parser/common/parser_utils.h"
 
 using domi::ONNX;
@@ -97,7 +96,7 @@ Status OnnxDataParser::ParseInputFromModel(const Message *op_src, ge::Operator &
   // Trans onnx type to ge type
   DataType type = OnnxUtil::ConvertOnnxDataType(data_type);
   if (type == ge::DataType::DT_UNDEFINED) {
-    REPORT_INNER_ERR_MSG("E19999", "tensor_proto date type %ld is undefined.", data_type);
+    REPORT_INNER_ERROR("E19999", "tensor_proto date type %ld is undefined.", data_type);
     GELOGE(domi::PARAM_INVALID, "[Check][Param]tensor_proto date type %ld is undefined.", data_type);
     return FAILED;
   }

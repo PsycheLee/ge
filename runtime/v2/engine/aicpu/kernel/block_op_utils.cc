@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "block_op_utils.h"
-#include "base/err_msg.h"
 namespace gert {
 ge::Status CheckDeviceSupportBlockingAicpuOpProcess(bool &is_support) {
   int32_t device_id = 0;
@@ -17,7 +16,7 @@ ge::Status CheckDeviceSupportBlockingAicpuOpProcess(bool &is_support) {
   int32_t value = 0;
   GE_ASSERT_RT_OK(rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &value));
   if ((value != RT_AICPU_BLOCKING_OP_NOT_SUPPORT) && (value != RT_AICPU_BLOCKING_OP_SUPPORT)) {
-    REPORT_INNER_ERR_MSG("E19999", "Value should be %d or %d but %d",
+    REPORT_INNER_ERROR("E19999", "Value should be %d or %d but %d",
                        RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);
     GELOGE(ge::FAILED, "[Check][Value] Value should be %d or %d but %d",
            RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);

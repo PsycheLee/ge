@@ -16,7 +16,6 @@
 #include "common/types_map.h"
 #include "common/util.h"
 #include "graph/op_desc.h"
-#include "base/err_msg.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "framework/common/ge_inner_error_codes.h"
@@ -86,7 +85,7 @@ domi::Status ComputeArgRange(const domi::tensorflow::NodeDef &node_def, const do
     GE_IF_BOOL_EXEC(
       !GraphToFunctionDef::FindAttrValue(&node_def, arg_def.number_attr(), attr_value),
       GELOGE(domi::INTERNAL_ERROR, "In NodeDef %s Attr number_attr does not exist.", node_def.name().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Attr:number_attr does not exist in node:%s, check invalid", node_def.name().c_str());
+      REPORT_INNER_ERROR("E19999", "Attr:number_attr does not exist in node:%s, check invalid", node_def.name().c_str());
       return domi::INTERNAL_ERROR);
     *num = attr_value.i();
   } else if (!arg_def.type_list_attr().empty()) {
@@ -96,14 +95,14 @@ domi::Status ComputeArgRange(const domi::tensorflow::NodeDef &node_def, const do
     GE_IF_BOOL_EXEC(
       !GraphToFunctionDef::FindAttrValue(&node_def, arg_def.type_list_attr(), attr_value),
       GELOGE(domi::INTERNAL_ERROR, "In NodeDef %s Attr type_list_attr does not exist.", node_def.name().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Attr:type_list_attr does not exist in node:%s, check invalid", node_def.name().c_str());
+      REPORT_INNER_ERROR("E19999", "Attr:type_list_attr does not exist in node:%s, check invalid", node_def.name().c_str());
       return domi::INTERNAL_ERROR);
     *num = attr_value.list().type_size();
   } else if ((!arg_def.type_attr().empty()) || (arg_def.type() != DT_INVALID)) {
     *num = 1;
   } else {
     GELOGE(domi::INTERNAL_ERROR, "In NodeDef %s Attr type_list_attr does not exist.", node_def.name().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "arg_def for node:%s is invalid, number_attr type_list_attr type_attr all empty",
+    REPORT_INNER_ERROR("E19999", "arg_def for node:%s is invalid, number_attr type_list_attr type_attr all empty",
                        node_def.name().c_str());
     return domi::INTERNAL_ERROR;
   }
@@ -141,7 +140,7 @@ domi::Status RemapFunctionDef(FunctionDef *fdef, const string &name, NameMapHelp
   for (int i = 0; i < fdef->signature().input_arg_size(); ++i) {
     const string &input_name = fdef->signature().input_arg(i).name();
     GE_IF_BOOL_EXEC(input_name.empty(),
-                    REPORT_INNER_ERR_MSG("E19999", "In fdef %s, index:%d input_name is empty, check invalid",
+                    REPORT_INNER_ERROR("E19999", "In fdef %s, index:%d input_name is empty, check invalid",
                                        fdef->signature().name().c_str(), i);
                     GELOGE(domi::INTERNAL_ERROR, "In fdef %s input_name null.", fdef->signature().name().c_str());
                     return domi::INTERNAL_ERROR);
@@ -156,7 +155,7 @@ domi::Status RemapFunctionDef(FunctionDef *fdef, const string &name, NameMapHelp
         // Control input
         const string normalized = node_names.Renormalize(node_def->input(i).substr(1));
         GE_IF_BOOL_EXEC(normalized.empty(),
-                        REPORT_INNER_ERR_MSG("E19999", "Could not remap control input %s of node %s in function %s",
+                        REPORT_INNER_ERROR("E19999", "Could not remap control input %s of node %s in function %s",
                                            node_def->input(i).c_str(), node_def->name().c_str(), name.c_str());
                         GELOGE(domi::INTERNAL_ERROR, "Could not remap control input %s of node %s in function %s .",
                                node_def->input(i).c_str(), node_def->name().c_str(), name.c_str());
@@ -166,7 +165,7 @@ domi::Status RemapFunctionDef(FunctionDef *fdef, const string &name, NameMapHelp
       } else {
         const auto iter = tensor_renaming.find(node_def->input(i));
         GE_IF_BOOL_EXEC(iter == tensor_renaming.end(),
-                        REPORT_INNER_ERR_MSG("E19999", "Could not remap input %s of node %s in function %s",
+                        REPORT_INNER_ERROR("E19999", "Could not remap input %s of node %s in function %s",
                                            node_def->input(i).c_str(), node_def->name().c_str(), name.c_str());
                         GELOGE(domi::INTERNAL_ERROR, "Could not remap input %s of node %s in function %s .",
                                node_def->input(i).c_str(), node_def->name().c_str(), name.c_str());
@@ -181,13 +180,13 @@ domi::Status RemapFunctionDef(FunctionDef *fdef, const string &name, NameMapHelp
   for (int r = 0; r < fdef->signature().output_arg_size(); ++r) {
     const string &ret_name = fdef->signature().output_arg(r).name();
     GE_IF_BOOL_EXEC(ret_name.empty(),
-                    REPORT_INNER_ERR_MSG("E19999", "Missing output %d to function %s", r, name.c_str());
+                    REPORT_INNER_ERROR("E19999", "Missing output %d to function %s", r, name.c_str());
                     GELOGE(domi::INTERNAL_ERROR, "Missing output %d to function %s .", r, name.c_str());
                     return domi::INTERNAL_ERROR);
 
     const string &return_value = return_values[ret_name];
     GE_IF_BOOL_EXEC(return_value.empty(),
-                    REPORT_INNER_ERR_MSG("E19999", "Could not remap return value %d ,%s of %s in function %s", r,
+                    REPORT_INNER_ERROR("E19999", "Could not remap return value %d ,%s of %s in function %s", r,
                                        ret_name.c_str(), return_value.c_str(), name.c_str());
                     GELOGE(domi::INTERNAL_ERROR, "Could not remap return value %d ,%s of %s in function %s .", r,
                            ret_name.c_str(), return_value.c_str(), name.c_str());
@@ -195,7 +194,7 @@ domi::Status RemapFunctionDef(FunctionDef *fdef, const string &name, NameMapHelp
 
     const auto iter = tensor_renaming.find(return_value);
     if (iter == tensor_renaming.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "can not find value[%s] in tensor_renaming map", return_value.c_str());
+      REPORT_INNER_ERROR("E19999", "can not find value[%s] in tensor_renaming map", return_value.c_str());
       GELOGE(FAILED, "can not find value[%s] in tensor_renaming map.", return_value.c_str());
       return domi::INTERNAL_ERROR;
     }
@@ -218,7 +217,7 @@ domi::Status GraphToFunctionDef::RecordResult(ge::ComputeGraphPtr graph,
     int32_t type = anchor->GetOwnerNode()->GetOpDesc()->GetOutputDesc(anchor->GetIdx()).GetDataType();
     std::map<int32_t, int32_t>::const_iterator iter = GE_TENSORFLOW_DATA_TYPE_MAP.find(type);
     GE_IF_BOOL_EXEC(iter == GE_TENSORFLOW_DATA_TYPE_MAP.cend(),
-                    REPORT_INNER_ERR_MSG("E19999", "datatype:%d of output:%d in node:%s:%s is not supported",
+                    REPORT_INNER_ERROR("E19999", "datatype:%d of output:%d in node:%s:%s is not supported",
                                        type, anchor->GetIdx(), anchor->GetOwnerNode()->GetName().c_str(),
                                        anchor->GetOwnerNode()->GetName().c_str());
                     GELOGE(PARAM_INVALID, "data_type %d not supported", type);
@@ -230,13 +229,13 @@ domi::Status GraphToFunctionDef::RecordResult(ge::ComputeGraphPtr graph,
     GE_MAKE_SHARED(op = std::make_shared<ge::OpDesc>(op_name, ge::parser::NETOUTPUT), return FAILED);
     graphStatus status = op->AddInputDesc(ge::GeTensorDesc());
     if (status != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
+      REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
       GELOGE(FAILED, "Add input desc for op:%s failed.", op->GetName().c_str());
       return FAILED;
     }
     status = op->AddOutputDesc(ge::GeTensorDesc());
     if (status != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add output desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
+      REPORT_CALL_ERROR("E19999", "Add output desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
       GELOGE(FAILED, "Add output desc for op:%s failed.", op->GetName().c_str());
       return FAILED;
     }
@@ -254,7 +253,7 @@ domi::Status GraphToFunctionDef::RecordResult(ge::ComputeGraphPtr graph,
         GE_CHECK_NOTNULL(in_archor_ptr);
         ge::graphStatus ret = ge::GraphUtils::AddEdge(out_archor_ptr, in_archor_ptr);
         if (ret != ge::GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
+          REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
                             out_archor_ptr->GetOwnerNode()->GetName().c_str(),
                             out_archor_ptr->GetOwnerNode()->GetType().c_str(), out_archor_ptr->GetIdx(),
                             in_archor_ptr->GetOwnerNode()->GetName().c_str(),
@@ -268,7 +267,7 @@ domi::Status GraphToFunctionDef::RecordResult(ge::ComputeGraphPtr graph,
     }
     GE_IF_BOOL_EXEC(!node_exists,
                     GELOGE(FAILED, "node does not exist!");
-                    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) not found in graph:%s, check invalid",
+                    REPORT_CALL_ERROR("E19999", "Node:%s(%s) not found in graph:%s, check invalid",
                                       anchor->GetOwnerNode()->GetName().c_str(),
                                       anchor->GetOwnerNode()->GetType().c_str(),
                                       graph->GetName().c_str());
@@ -295,7 +294,7 @@ domi::Status GraphToFunctionDef::RecordArg(ge::ComputeGraphPtr graph, const vect
     int32_t type = tensor_desc_ptr->GetDataType();
     std::map<int32_t, int32_t>::const_iterator iter = GE_TENSORFLOW_DATA_TYPE_MAP.find(type);
     GE_IF_BOOL_EXEC(iter == GE_TENSORFLOW_DATA_TYPE_MAP.cend(),
-                    REPORT_INNER_ERR_MSG("E19999", "datatype:%d of input:%d in node:%s:%s is not supported",
+                    REPORT_INNER_ERROR("E19999", "datatype:%d of input:%d in node:%s:%s is not supported",
                                        type, anchor->GetIdx(), anchor->GetOwnerNode()->GetName().c_str(),
                                        anchor->GetOwnerNode()->GetName().c_str());
                     GELOGE(PARAM_INVALID, "data_type %d not supported", type);
@@ -309,7 +308,7 @@ domi::Status GraphToFunctionDef::RecordArg(ge::ComputeGraphPtr graph, const vect
     GE_MAKE_SHARED(op = std::make_shared<ge::OpDesc>(op_name, ge::parser::DATA), return FAILED);
     graphStatus status = op->AddOutputDesc(ge::GeTensorDesc());
     if (status != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add output desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
+      REPORT_CALL_ERROR("E19999", "Add output desc to op:%s(%s) failed", op->GetName().c_str(), op->GetType().c_str());
       GELOGE(FAILED, "Add output desc for op:%s failed.", op->GetName().c_str());
       return FAILED;
     }
@@ -328,7 +327,7 @@ domi::Status GraphToFunctionDef::RecordArg(ge::ComputeGraphPtr graph, const vect
         (void)ge::GraphUtils::RemoveEdge(in_archor_ptr->GetPeerOutAnchor(), in_archor_ptr);
         ge::graphStatus ret = ge::GraphUtils::AddEdge(out_archor_ptr, in_archor_ptr);
         if (ret != ge::GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
+          REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%d) failed",
                             out_archor_ptr->GetOwnerNode()->GetName().c_str(),
                             out_archor_ptr->GetOwnerNode()->GetType().c_str(), out_archor_ptr->GetIdx(),
                             in_archor_ptr->GetOwnerNode()->GetName().c_str(),
@@ -341,7 +340,7 @@ domi::Status GraphToFunctionDef::RecordArg(ge::ComputeGraphPtr graph, const vect
       }
     }
     GE_IF_BOOL_EXEC(!node_exists,
-                    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) not found in graph:%s, check invalid",
+                    REPORT_CALL_ERROR("E19999", "Node:%s(%s) not found in graph:%s, check invalid",
                                       anchor->GetOwnerNode()->GetName().c_str(),
                                       anchor->GetOwnerNode()->GetType().c_str(),
                                       graph->GetName().c_str());
@@ -455,7 +454,7 @@ domi::Status GraphToFunctionDef::DavGraphToFunctionDef(ge::ComputeGraphPtr graph
     // Add regular inputs
     for (auto anchor : in_anchors) {
       GE_IF_BOOL_EXEC(anchor == nullptr,
-                      REPORT_INNER_ERR_MSG("E19999", "Nonconsecutive input edges; missing input edge for node %s",
+                      REPORT_INNER_ERROR("E19999", "Nonconsecutive input edges; missing input edge for node %s",
                                         node_def_.name().c_str());
                       GELOGE(domi::INTERNAL_ERROR, "Nonconsecutive input edges; missing input edge , for node %s .",
                              node_def_.name().c_str());

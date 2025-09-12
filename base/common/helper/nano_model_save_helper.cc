@@ -72,7 +72,7 @@ Status NanoModelSaveHelper::SaveToExeOmModel(const GeModelPtr &ge_model, const s
            "[Save][Model]GraphBuilder SaveModel received invalid file name prefix, "
            "model %s",
            ge_model->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_CALL_ERROR("E19999",
                       "GraphBuilder SaveModel received invalid file name prefix, "
                       "model %s",
                       ge_model->GetName().c_str());

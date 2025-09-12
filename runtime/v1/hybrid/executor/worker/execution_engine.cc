@@ -69,7 +69,7 @@ static void ReportModelIdMapData(const uint32_t model_id, const uint64_t session
   const rtError_t rt_ret = rtGetDevice(&logic_device_id);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Get logic device id failed, ret %d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
     return;
   }
   const std::string tag_name = "id_map_info";
@@ -103,7 +103,7 @@ Status NodeDoneCallback::PrepareConstInputs(const NodeItem &node_item) const {
           "[Check][Size] [%s(%s)] Tensor size is not enough. output index = %d, required size = %ld, tensor = %s.",
           node_item.NodeName().c_str(), node_item.NodeType().c_str(), output_idx, tensor_size,
           output_tensor->DebugString().c_str());
-      REPORT_INNER_ERR_MSG("E19999",
+      REPORT_INNER_ERROR("E19999",
                          "[%s(%s)] Tensor size is not enough. output index = %d, required size = "
 			 "%" PRId64 ", tensor = %s.", node_item.NodeName().c_str(), node_item.NodeType().c_str(),
 			 output_idx, tensor_size, output_tensor->DebugString().c_str());
@@ -163,7 +163,7 @@ Status NodeDoneCallback::ReportTaskDetailInfo(TaskContext &context,
   const auto node = context.GetNodeItem().node;
   if (node == nullptr) {
     GELOGE(PARAM_INVALID, "[Get][Node] value is nullptr.");
-    REPORT_INNER_ERR_MSG("E19999", "TaskContext GetNodeItem value is nullptr.");
+    REPORT_INNER_ERROR("E19999", "TaskContext GetNodeItem value is nullptr.");
     return PARAM_INVALID;
   }
 
@@ -182,7 +182,7 @@ Status NodeDoneCallback::ReportTaskDetailInfo(TaskContext &context,
   if (profiling_ret != static_cast<uint32_t>(RT_ERROR_NONE)) {
     GELOGE(profiling_ret, "[Get][TaskDescInfo] of node:%s(%s) failed.",
            node->GetName().c_str(), node->GetType().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "GetTaskDescInfo of node:%s(%s) failed.",
+    REPORT_CALL_ERROR("E19999", "GetTaskDescInfo of node:%s(%s) failed.",
                       node->GetName().c_str(), node->GetType().c_str());
     return profiling_ret;
   }
@@ -205,7 +205,7 @@ Status NodeDoneCallback::DumpDynamicNode() {
   const auto &node = context_->GetNodeItem().node;
   if (node == nullptr) {
     GELOGE(PARAM_INVALID, "[Get][Node] value is nullptr.");
-    REPORT_INNER_ERR_MSG("E19999", "get node value is nullptr.");
+    REPORT_INNER_ERROR("E19999", "get node value is nullptr.");
     return PARAM_INVALID;
   }
   const auto &op_desc = node->GetOpDesc();
@@ -257,12 +257,12 @@ Status NodeDoneCallback::DumpDynamicNode() {
   const auto rt_ret = rtStreamSynchronizeWithTimeout(stream, timeout);
   if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
     GELOGE(rt_ret, "[Invoke][rtStreamSynchronizeWithTimeout] failed, ret:%d.", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, ret:%d.", rt_ret);
+    REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, ret:%d.", rt_ret);
     return FAILED;
   }
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Call][RtStreamSynchronize] failed, ret = %d.", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "call rtStreamSynchronize failed, ret = %d.", rt_ret);
+    REPORT_CALL_ERROR("E19999", "call rtStreamSynchronize failed, ret = %d.", rt_ret);
     return static_cast<uint32_t>(rt_ret);
   }
   return SUCCESS;
@@ -371,7 +371,7 @@ Status ExecutionEngine::DoExecuteAsync(const NodeState &node_state,
   if (task == nullptr) {
     GELOGE(INTERNAL_ERROR, "[Get][KernelTask] of [%s(%s)] is null.",
            node_state.GetName().c_str(), node_state.GetType().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "GetKernelTask of %s(%s) failed.",
+    REPORT_INNER_ERROR("E19999", "GetKernelTask of %s(%s) failed.",
                        node_state.GetName().c_str(), node_state.GetType().c_str());
     return INTERNAL_ERROR;
   }
@@ -462,7 +462,7 @@ Status ExecutionEngine::ValidateInputTensors(const NodeState &node_state, const 
                "[Check][Size] for [%s(%s)] Input[%d]: tensor size mismatches. expected: %ld, but given %zu.",
                task_context.GetNodeName(), task_context.GetNodeItem().NodeType().c_str(),
                i, expected_size, input_tensor->GetSize());
-        REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Input[%d]: tensor size mismatches. expected: "
+        REPORT_INNER_ERROR("E19999", "[%s(%s)] Input[%d]: tensor size mismatches. expected: "
 			   "%" PRId64 ", but given %zu.", task_context.GetNodeName(),
 			   task_context.GetNodeItem().NodeType().c_str(), i, expected_size,
 			   input_tensor->GetSize());

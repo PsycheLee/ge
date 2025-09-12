@@ -61,7 +61,7 @@ Status AiCoreNodeExecutor::LoadTask(const HybridModel &model, const NodePtr &nod
       if (model.GetNodeBinMode() != fuzz_compile::kOneNodeMultipleBinsMode) {
         GELOGE(FAILED, "[Get][Task_defs]Task_defs is empty for node (%s(%s)), check invalid", node->GetName().c_str(),
                node->GetType().c_str());
-        REPORT_INNER_ERR_MSG("E19999", "Task_defs is empty for node (%s(%s)), check invalid", node->GetName().c_str(),
+        REPORT_CALL_ERROR("E19999", "Task_defs is empty for node (%s(%s)), check invalid", node->GetName().c_str(),
                           node->GetType().c_str());
         return FAILED;
       }
@@ -234,8 +234,8 @@ Status AiCoreNodeTask::UpdateTilingData(TaskContext &context) {
         aicpu_exec_ = true;
         return SUCCESS;
       } else {
-        REPORT_INNER_ERR_MSG("EZ9999", "[Update][Tilingdata] Node[%s](%s) tiling failed!", context.GetNodeName(),
-                             context.GetNodeItem().NodeType().c_str());
+        REPORT_CALL_ERROR("EZ9999", "[Update][Tilingdata] Node[%s](%s) tiling failed!", context.GetNodeName(),
+                          context.GetNodeItem().NodeType().c_str());
         GELOGE(ret, "[Update][Tilingdata] Node[%s](%s) tiling failed!", context.GetNodeName(),
                context.GetNodeItem().NodeType().c_str());
         return ret;
@@ -300,11 +300,11 @@ Status AiCoreNodeTask::CheckOverflow(TaskContext &context) const {
       return SUCCESS;
     } else if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       GELOGE(rt_ret, "[Invoke][rtStreamSynchronizeWithTimeout] failed, ret:%d.", rt_ret);
-      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, ret:%d.", rt_ret);
+      REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, ret:%d.", rt_ret);
       return FAILED;
     } else if (rt_ret != RT_ERROR_NONE) {
       GELOGE(RT_FAILED, "[Invoke][RtStreamSynchronize] failed, ret:%d.", rt_ret);
-      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronize failed, ret:%d.", rt_ret);
+      REPORT_CALL_ERROR("E19999", "rtStreamSynchronize failed, ret:%d.", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     } else {
       // add for misra rule 6-4-2

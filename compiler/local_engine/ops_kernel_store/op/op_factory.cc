@@ -11,7 +11,6 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/op_desc.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace ge_local {
@@ -25,7 +24,7 @@ std::shared_ptr<Op> OpFactory::CreateOp(const Node &node, RunContext &run_contex
   if (iter != op_creator_map_.end()) {
     return iter->second(node, run_context);
   }
-  REPORT_INNER_ERR_MSG("E19999", "Not supported OP, type = %s, name = %s",
+  REPORT_INNER_ERROR("E19999", "Not supported OP, type = %s, name = %s",
                      node.GetType().c_str(), node.GetName().c_str());
   GELOGE(FAILED, "[Check][Param] Not supported OP, type = %s, name = %s",
          node.GetType().c_str(), node.GetName().c_str());

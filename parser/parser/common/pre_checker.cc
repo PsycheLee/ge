@@ -15,7 +15,7 @@
 #include "common/model_saver.h"
 #include "common/op_map.h"
 #include "common/util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "framework/common/debug/ge_log.h"
 #include "parser/common/op_parser_factory.h"
 #include "omg/parser/parser_inner_ctx.h"

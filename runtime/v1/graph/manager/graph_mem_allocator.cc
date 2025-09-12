@@ -65,7 +65,7 @@ uint8_t *MemoryAllocator::MallocMemory(const std::string &purpose, const size_t 
   }
 
   if (memory_addr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtMalloc fail, purpose:%s, size:%zu, device_id:%u",
+    REPORT_CALL_ERROR("E19999", "Call rtMalloc fail, purpose:%s, size:%zu, device_id:%u",
                       purpose.c_str(), memory_size, device_id);
     GELOGE(ge::INTERNAL_ERROR, "[Malloc][Memory] failed, device_id = %u, size= %" PRIu64,
            device_id, memory_size);
@@ -120,7 +120,7 @@ uint8_t *MemoryAllocator::MallocMemory(const std::string &purpose, const std::st
   uint8_t *const memory_addr = MallocMemory(purpose, memory_size, device_id);
 
   if (memory_addr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Malloc Memory fail, purpose:%s, memory_key:%s, memory_size:%zu, device_id:%u",
+    REPORT_CALL_ERROR("E19999", "Malloc Memory fail, purpose:%s, memory_key:%s, memory_size:%zu, device_id:%u",
                       purpose.c_str(), memory_key.c_str(), memory_size, device_id);
     GELOGE(ge::INTERNAL_ERROR, "[Malloc][Memory] failed, memory_key[%s], size = %" PRIu64 ", device_id:%u.",
            memory_key.c_str(), memory_size, device_id);
@@ -166,7 +166,7 @@ Status MemoryAllocator::FreeMemory(const std::string &memory_key, const uint32_t
   }
 
   if (FreeMemory(it->second.memory_addr, device_id) != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Free Memory fail, memory_key:%s, device_id:%u",
+    REPORT_CALL_ERROR("E19999", "Free Memory fail, memory_key:%s, device_id:%u",
                       memory_key.c_str(), device_id);
     GELOGE(ge::INTERNAL_ERROR, "[Free][Memory] failed, memory_key[%s], device_id:%u",
            memory_key.c_str(), device_id);

@@ -27,7 +27,7 @@ Status AiCpuCCTaskBuilder::SetKernelArgs(AiCpuCCTask &task, const SingleOpModelP
   task.block_dim_ = (kernel_def_.block_dim() == 0U) ? 1U : kernel_def_.block_dim();
   if (aicpu_arg_size <= sizeof(aicpu::AicpuParamHead)) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size]aicpu_arg_size is invalid, value = %zu", aicpu_arg_size);
-    REPORT_INNER_ERR_MSG("E19999", "aicpu_arg_size is invalid, value = %zu", aicpu_arg_size);
+    REPORT_INNER_ERROR("E19999", "aicpu_arg_size is invalid, value = %zu", aicpu_arg_size);
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -43,7 +43,7 @@ Status AiCpuCCTaskBuilder::SetKernelArgs(AiCpuCCTask &task, const SingleOpModelP
   std::unique_ptr<uint8_t[]> aicpu_args = MakeUnique<uint8_t[]>(aicpu_arg_size);
   if (aicpu_args == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[New][Memory] failed, size = %zu", aicpu_arg_size);
-    REPORT_INNER_ERR_MSG("E19999", "new Memory failed, size = %zu", aicpu_arg_size);
+    REPORT_INNER_ERROR("E19999", "new Memory failed, size = %zu", aicpu_arg_size);
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
 
@@ -51,7 +51,7 @@ Status AiCpuCCTaskBuilder::SetKernelArgs(AiCpuCCTask &task, const SingleOpModelP
   const auto err = memcpy_s(aicpu_args.get(), aicpu_arg_size, kernel_def_.args().data(), kernel_def_.args().size());
   if (err != EOK) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Memcpy_s][Args] failed, size = %zu, err = %d", aicpu_arg_size, err);
-    REPORT_INNER_ERR_MSG("E19999", "memcpy_s aicpu_args failed, size = %zu, err = %d", aicpu_arg_size, err);
+    REPORT_INNER_ERROR("E19999", "memcpy_s aicpu_args failed, size = %zu, err = %d", aicpu_arg_size, err);
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
 
@@ -109,7 +109,7 @@ Status AiCpuCCTaskBuilder::BuildTask(AiCpuCCTask &task, const uint64_t kernel_id
   ret = task.SetExtInfoAndType(kernel_ext_info, kernel_id);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Set][ExtInfoAndType]failed, kernel_id=%" PRIu64 ".", kernel_id);
-    REPORT_INNER_ERR_MSG("E19999", "SetExtInfoAndType failed, kernel_id=%" PRIu64 ".", kernel_id);
+    REPORT_CALL_ERROR("E19999", "SetExtInfoAndType failed, kernel_id=%" PRIu64 ".", kernel_id);
     return ret;
   }
   GE_CHK_STATUS_RET(task.SetInputConst(), "[Set][InputConst] failed.");

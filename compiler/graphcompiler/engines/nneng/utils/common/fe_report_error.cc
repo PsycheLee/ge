@@ -10,11 +10,10 @@
 #include "common/fe_report_error.h"
 #include <sys/time.h>
 #include <algorithm>
-#include <cstring>
 #include "common/fe_log.h"
 #include "common/fe_error_code.h"
 #include "graph/ge_context.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 
 namespace fe {
 std::map<std::string, std::vector<std::string>> kFeErrorParamMap = {
@@ -68,15 +67,9 @@ void ReportErrorMessage(ErrorMessageDetail &error_detail) {
   error_detail.ModifyArgsByErrorCode();
   std::map<std::string, std::string> args_map;
   error_detail.ToParamMap(args_map);
-  std::vector<const char*> args_keys;
-  std::vector<const char*> args_values;
-  for (const auto &item : args_map) {
-    args_keys.push_back(item.first.c_str());
-    args_values.push_back(item.second.c_str());
-  }
-  int result = REPORT_PREDEFINED_ERR_MSG(error_detail.GetErrorCode().c_str(), args_keys, args_values);
+  int result = ErrorManager::GetInstance().ReportErrMessage(error_detail.GetErrorCode(), args_map);
   if (result != 0) {
-    FE_LOGE("Faild to call ReportErrMessage.");
+    FE_LOGE("Faild to call ErrorManager::GetInstance().ReportErrMessage.");
   }
   return;
 }

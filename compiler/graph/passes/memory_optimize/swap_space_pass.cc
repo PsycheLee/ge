@@ -16,7 +16,7 @@
 #define REQUIRE(cond, ...)                       \
   do {                                           \
     if (!(cond)) {                               \
-      REPORT_INNER_ERR_MSG("E19999", __VA_ARGS__); \
+      REPORT_INNER_ERROR("E19999", __VA_ARGS__); \
       GELOGE(FAILED, "[SWAP]" __VA_ARGS__);      \
       return FAILED;                             \
     }                                            \
@@ -26,7 +26,7 @@
   do {                                           \
     if (!(cond)) {                               \
       GE_DUMP(graph, "SwapFailed");              \
-      REPORT_INNER_ERR_MSG("E19999", __VA_ARGS__); \
+      REPORT_INNER_ERROR("E19999", __VA_ARGS__); \
       GELOGE(FAILED, "[SWAP]" __VA_ARGS__);      \
       return FAILED;                             \
     }                                            \
@@ -52,7 +52,7 @@ void SetCopyKind(const OpDescPtr &mem_copy_op, const rtMemcpyKind_t kind) {
 bool CheckDigitStr(const std::string &str) {
   for (const auto &c : str) {
     if (!isdigit(c)) {
-      REPORT_INNER_ERR_MSG("E19999", "param str:%s is not positive integer", str.c_str());
+      REPORT_CALL_ERROR("E19999", "param str:%s is not positive integer", str.c_str());
       GELOGE(FAILED, "[Check][Param] Value[%s] is not positive integer", str.c_str());
       return false;
     }

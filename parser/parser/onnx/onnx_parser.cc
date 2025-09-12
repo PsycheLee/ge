@@ -15,7 +15,7 @@
 #include "common/convert/message2operator.h"
 #include "common/convert/pb2json.h"
 #include "common/util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "external/graph/operator_factory.h"
 #include "external/register/register_error_codes.h"
 #include "external/parser/onnx_parser.h"
@@ -67,14 +67,14 @@ graphStatus PrepareBeforeParse(AclGraphParserUtil &acl_graph_parse_util,
   });
 
   if (init_ret != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "AclParserInitialize failed.");
+    REPORT_CALL_ERROR("E19999", "AclParserInitialize failed.");
     GELOGE(ge::FAILED, "[Init][AclParser] failed.");
     return ge::FAILED;
   }
 
   string output_name;
   if (acl_graph_parse_util.ParseParamsBeforeGraph(parser_params, output_name) != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "ParseParamsBeforeGraph failed.");
+    REPORT_CALL_ERROR("E19999", "ParseParamsBeforeGraph failed.");
     GELOGE(ge::FAILED, "[Parser][Params] before graph failed.");
     return ge::FAILED;
   }
@@ -93,13 +93,13 @@ graphStatus HandleAfterParse(AclGraphParserUtil &acl_graph_parse_util,
                              const std::map<AscendString, AscendString> &parser_params,
                              ge::Graph &graph) {
   if (acl_graph_parse_util.ParseParamsAfterGraph(graph, parser_params) != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "ParseParamsAfterGraph failed.");
+    REPORT_CALL_ERROR("E19999", "ParseParamsAfterGraph failed.");
     GELOGE(ge::FAILED, "[Parser][Params] after graph failed.");
     return ge::FAILED;
   }
 
   if (acl_graph_parse_util.SetOutputNodeInfo(graph, parser_params) != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Set graph default output node failed.");
+    REPORT_CALL_ERROR("E19999", "Set graph default output node failed.");
     GELOGE(ge::FAILED, "[Update][NodeInfo] Set graph %s default output node failed.",
            ParserUtils::GetGraphName(graph).c_str());
     return ge::FAILED;
@@ -124,7 +124,7 @@ graphStatus aclgrphParseONNX(const char *model_file,
   // parse onnx model_file to GE graph
   ge::graphStatus ret = model_parser->Parse(model_file, graph);
   if (ret != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "parse modelfile %s failed, graph:%s",
+    REPORT_CALL_ERROR("E19999", "parse modelfile %s failed, graph:%s",
                       model_file, ParserUtils::GetGraphName(graph).c_str());
     GELOGE(ret, "[Parse][ModelFile] %s failed, graph %s.", model_file, ParserUtils::GetGraphName(graph).c_str());
     return ge::FAILED;
@@ -155,7 +155,7 @@ graphStatus aclgrphParseONNXFromMem(const char *buffer, size_t size,
   // parse caffe model_file to GE graph
   ge::graphStatus ret = model_parser->ParseFromMemory(buffer, static_cast<uint32_t>(size), graph);
   if (ret != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "ParseFromMemory failed");
+    REPORT_CALL_ERROR("E19999", "ParseFromMemory failed");
     GELOGE(ret, "[Parser][Graph] %s failed.", ParserUtils::GetGraphName(graph).c_str());
     return ge::FAILED;
   }
@@ -222,7 +222,7 @@ Status BuildLinkForChildAndParentGraph(const ge::ComputeGraphPtr &sub_graph, con
   if (ret != SUCCESS) {
     GELOGE(ret, "[Set][Subgraph] Failed to set subgraph %s to node %s index %u", sub_graph->GetName().c_str(),
            parent_node->GetName().c_str(), index);
-    REPORT_INNER_ERR_MSG("E19999", "Failed to set subgraph %s to node %s index %u", sub_graph->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Failed to set subgraph %s to node %s index %u", sub_graph->GetName().c_str(),
                       parent_node->GetName().c_str(), index);
     return ret;
   }
@@ -269,7 +269,7 @@ Status PostOpProcessForSubgraph(const ParseArg &arg, ge::ComputeGraphPtr sub_gra
   if (ret != SUCCESS) {
     GELOGE(FAILED, "[PostProcess][Subgraph]Failed to post-process subgraph %s on node %s type %s",
            arg.graph_name.c_str(), arg.parent_node->GetName().c_str(), arg.parent_node->GetType().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to post-process subgraph %s on node %s type %s",
+    REPORT_CALL_ERROR("E19999", "Failed to post-process subgraph %s on node %s type %s",
                       arg.graph_name.c_str(), arg.parent_node->GetName().c_str(), arg.parent_node->GetType().c_str());
     return FAILED;
   }
@@ -280,7 +280,7 @@ Status PostOpProcessForSubgraph(const ParseArg &arg, ge::ComputeGraphPtr sub_gra
 Status OnnxModelParser::ParseOutput(ge::onnx::GraphProto &onnx_graph) {
   if (onnx_graph.output_size() == 0) {
     GELOGE(FAILED, "[Parse][Output] Onnx graph:%s has zero output", onnx_graph.name().c_str());
-    REPORT_PREDEFINED_ERR_MSG("E16001", std::vector<const char_t *>({"value"}), std::vector<const char_t *>({"output"}));
+    REPORT_INPUT_ERROR("E16001", std::vector<std::string>({"value"}), std::vector<std::string>({"output"}));
     return FAILED;
   }
 
@@ -297,7 +297,7 @@ Status OnnxModelParser::ParseInput(const std::map<std::string, ge::onnx::TensorP
                                    bool is_subgraph, ge::onnx::GraphProto &onnx_graph) {
   if (!is_subgraph && onnx_graph.input_size() == 0) {
     GELOGE(FAILED, "[Parse][Input] Root onnx graph:%s has zero input", onnx_graph.name().c_str());
-    REPORT_PREDEFINED_ERR_MSG("E16001", std::vector<const char_t *>({"value"}), std::vector<const char_t *>({"input"}));
+    REPORT_INPUT_ERROR("E16001", std::vector<std::string>({"value"}), std::vector<std::string>({"input"}));
     return FAILED;
   }
 
@@ -427,7 +427,7 @@ Status OnnxModelParser::ConstructOriType(const ge::onnx::NodeProto *node_proto, 
     if (it != domain_verseion_.end()) {
       version = it->second;
     } else {
-      REPORT_INNER_ERR_MSG("E19999", "The opset of domain[%s] has no responding version.", domain.c_str());
+      REPORT_INNER_ERROR("E19999", "The opset of domain[%s] has no responding version.", domain.c_str());
       GELOGE(PARAM_INVALID, "[Check][Param]The opset of domain[%s] has no responding version.", domain.c_str());
       return PARAM_INVALID;
     }
@@ -488,8 +488,8 @@ Status OnnxModelParser::TransNodeToOperator(const ge::onnx::NodeProto *node_prot
   string node_name = node_proto->name();
   op = ge::OperatorFactory::CreateOperator(node_name.c_str(), op_type.c_str());
   if (ParserUtils::GetOperatorName(op) != node_name) {
-    REPORT_PREDEFINED_ERR_MSG("E10501", std::vector<const char_t *>({"opname", "optype"}),
-                       std::vector<const char_t *>({node_name.c_str(), op_type.c_str()}));
+    REPORT_INPUT_ERROR("E10501", std::vector<std::string>({"opname", "optype"}),
+                       std::vector<std::string>({node_name, op_type}));
     GELOGE(INTERNAL_ERROR, "[Creat][Op] IR for op[%s] optype[%s] is not registered.",
            node_name.c_str(), op_type.c_str());
     return INTERNAL_ERROR;
@@ -535,14 +535,14 @@ Status OnnxModelParser::SetOperatorInputs() {
       for (auto out_node_index : output_node_indexs) {
         std::map<std::string, ge::Operator>::const_iterator input_op_iter = name_operator_.find(input_node_index.first);
         if (input_op_iter == name_operator_.end()) {
-          REPORT_INNER_ERR_MSG("E19999", "Node: %s can not find in name_operator map.", input_node_index.first.c_str());
+          REPORT_INNER_ERROR("E19999", "Node: %s can not find in name_operator map.", input_node_index.first.c_str());
           GELOGE(INTERNAL_ERROR, "[Check][Param] Node: %s can not find in name_operator map.",
                  input_node_index.first.c_str());
           return INTERNAL_ERROR;
         }
         std::map<std::string, ge::Operator>::const_iterator output_op_iter = name_operator_.find(out_node_index.first);
         if (output_op_iter == name_operator_.end()) {
-          REPORT_INNER_ERR_MSG("E19999", "Node: %s can not find in name_operator map.", out_node_index.first.c_str());
+          REPORT_INNER_ERROR("E19999", "Node: %s can not find in name_operator map.", out_node_index.first.c_str());
           GELOGE(INTERNAL_ERROR, "[Check][Param] Node: %s can not find in name_operator map.",
                  out_node_index.first.c_str());
           return INTERNAL_ERROR;
@@ -579,18 +579,18 @@ Status OnnxModelParser::Prechecker(ge::onnx::GraphProto &onnx_graph) {
     }
     GELOGI("Construct ori type : %s ", ori_type.c_str());
     if (ge::PreChecker::Instance().AddOp(node, node->name(), ori_type) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "AddOp failed, node:%s", node->name().c_str());
+      REPORT_CALL_ERROR("E19999", "AddOp failed, node:%s", node->name().c_str());
       GELOGE(FAILED, "[Add][NodeDef] to PreChecker failed, node name: %s.", node->name().c_str());
       return FAILED;
     }
     if (ge::PreChecker::Instance().CheckName(node) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "CheckName failed for node:%s", node->name().c_str());
+      REPORT_CALL_ERROR("E19999", "CheckName failed for node:%s", node->name().c_str());
       GELOGE(FAILED, "[Check][Name] failed, node name: %s.", node->name().c_str());
       return FAILED;
     }
     if (kOnnxOpMap.find(ori_type) == kOnnxOpMap.end()) {
       if (ge::PreChecker::Instance().CheckType(node) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "CheckType failed for node:%s", node->name().c_str());
+        REPORT_CALL_ERROR("E19999", "CheckType failed for node:%s", node->name().c_str());
         GELOGE(FAILED, "[Check][Type] failed, node name: %s.", node->name().c_str());
         return FAILED;
       }
@@ -613,7 +613,7 @@ Status OnnxModelParser::ParseOpParam(const ge::onnx::NodeProto *node_proto, ge::
     ge::Operator op_src(node_proto->name().c_str(), op_type.c_str());
     status = Message2Operator::ParseOperatorAttrs(node_proto, 1, op_src);
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Auto mapping node:%s(%s) to operator failed",
+      REPORT_CALL_ERROR("E19999", "Auto mapping node:%s(%s) to operator failed",
                         node_proto->name().c_str(), op_type.c_str());
       GELOGE(status, "Node[%s] auto mapping failed.", node_proto->name().c_str());
       return status;
@@ -645,7 +645,7 @@ Status OnnxModelParser::ParseAllNodeProto(ge::onnx::GraphProto &onnx_graph, ge::
     Status status = AdapterOpType(node_proto, ori_type, op_type);
     if (status != SUCCESS) {
       GELOGE(status, "[Adapt][OpType] Adapter op type for ori type %s failed.", ori_type.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Adapter op type for ori type %s failed.", ori_type.c_str());
+      REPORT_CALL_ERROR("E19999", "Adapter op type for ori type %s failed.", ori_type.c_str());
       return status;
     }
     node_proto->set_op_type(ori_type);
@@ -656,7 +656,7 @@ Status OnnxModelParser::ParseAllNodeProto(ge::onnx::GraphProto &onnx_graph, ge::
     status = TransNodeToOperator(node_proto, op, op_type);
     if (status != SUCCESS) {
       GELOGE(status, "[Trans][Node] Trans node to operator for %s:%s failed.", node_name.c_str(), op_type.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Trans node to operator for %s:%s failed.", node_name.c_str(), op_type.c_str());
+      REPORT_CALL_ERROR("E19999", "Trans node to operator for %s:%s failed.", node_name.c_str(), op_type.c_str());
       return status;
     }
 
@@ -678,7 +678,7 @@ Status OnnxModelParser::ParseAllNodeProto(ge::onnx::GraphProto &onnx_graph, ge::
     ge::graphStatus graph_status = graph.AddOp(op);
     if (graph_status != ge::GRAPH_SUCCESS) {
       GELOGE(FAILED, "[Add][Op] Add op:%s to graph failed.", ParserUtils::GetOperatorName(op).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Add op:%s to graph failed.", ParserUtils::GetOperatorName(op).c_str());
+      REPORT_CALL_ERROR("E19999", "Add op:%s to graph failed.", ParserUtils::GetOperatorName(op).c_str());
       return FAILED;
     }
     name_operator_[ParserUtils::GetOperatorName(op)] = op;
@@ -686,7 +686,7 @@ Status OnnxModelParser::ParseAllNodeProto(ge::onnx::GraphProto &onnx_graph, ge::
     // 8. Construct input output relation of every node
     status = ConstructInputOutputContext(node_proto);
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "ConstructInputOutputContext failed.");
+      REPORT_INNER_ERROR("E19999", "ConstructInputOutputContext failed.");
       GELOGE(status, "[Construct][RelationMap] to input and output failed.");
       return status;
     }
@@ -710,7 +710,7 @@ Status OnnxModelParser::GetGraphInputs(ge::onnx::GraphProto &onnx_graph, std::ve
     if (in_op == name_operator_.end()) {
       GELOGE(PARAM_INVALID, "[Get][Inputs] Model assigned input node name: %s can not find in graph.",
              in_name.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Model assigned input node name: %s can not find in graph.",
+      REPORT_INNER_ERROR("E19999", "Model assigned input node name: %s can not find in graph.",
                          in_name.c_str());
       return PARAM_INVALID;
     }
@@ -740,7 +740,7 @@ Status OnnxModelParser::GetGraphOutputs(std::vector<std::pair<Operator, std::vec
       outputs_map_.find(output_name);
     if (itr == outputs_map_.end()) {
       GELOGE(PARAM_INVALID, "[Get][Outputs] Can not find output:%s in graph.", output_name.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "[Get][Outputs] Can not find output:%s in graph.", output_name.c_str());
+      REPORT_INNER_ERROR("E19999", "[Get][Outputs] Can not find output:%s in graph.", output_name.c_str());
       return PARAM_INVALID;
     }
 
@@ -750,7 +750,7 @@ Status OnnxModelParser::GetGraphOutputs(std::vector<std::pair<Operator, std::vec
       std::map<std::string, ge::Operator>::const_iterator out_op_itr = name_operator_.find(node_name);
       if (out_op_itr == name_operator_.end()) {
         GELOGE(PARAM_INVALID, "[Get][Operator] Can not find operator: %s in graph.", node_name.c_str());
-        REPORT_INNER_ERR_MSG("E19999", "Can not find operator: %s in graph.", node_name.c_str());
+        REPORT_INNER_ERROR("E19999", "Can not find operator: %s in graph.", node_name.c_str());
         return PARAM_INVALID;
       }
       int index = node_name_index.second;
@@ -768,13 +768,13 @@ Status OnnxModelParser::GetModelFromFile(const char *file, ge::onnx::ModelProto 
 
   // 1. Get graph from onnx model file.
   if (!ge::parser::ReadProtoFromBinaryFile(file, &onnx_model)) {
-    REPORT_INNER_ERR_MSG("E19999", "Read onnx model file:%s failed.", file);
+    REPORT_CALL_ERROR("E19999", "Read onnx model file:%s failed.", file);
     GELOGE(PARAM_INVALID, "[Read][ModeFile] failed.");
     return FAILED;
   }
 
   if (SetExternalPath(file, onnx_model) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Set external path failed, file[%s]", file);
+    REPORT_CALL_ERROR("E19999", "Set external path failed, file[%s]", file);
     GELOGE(PARAM_INVALID, "[Set][ExternalPath] failed.");
     return PARAM_INVALID;
   }
@@ -789,7 +789,7 @@ Status OnnxModelParser::SetExternalPath(const char *file, ge::onnx::ModelProto &
 
   const auto ret = strncpy_s(tmp_file.get(), file_len + 1U, real_path.c_str(), file_len);
   if (ret != EN_OK) {
-    REPORT_INNER_ERR_MSG("E19999", "strncpy_s failed, src=%p, dst=%p, src_len=%zu, dst_len=%zu, ret=%d.",
+    REPORT_CALL_ERROR("E19999", "strncpy_s failed, src=%p, dst=%p, src_len=%zu, dst_len=%zu, ret=%d.",
                       real_path.c_str(), tmp_file.get(), file_len, file_len + 1U, ret);
     GELOGE(FAILED, "strncpy_s failed, src=%p, dst=%p, src_len=%zu, dst_len=%zu.",
            real_path.c_str(), tmp_file.get(), file_len, file_len + 1U);
@@ -854,7 +854,7 @@ Status OnnxModelParser::GetModelFromMemory(const char *data, uint32_t size, ge::
 
   // 1. Get graph from onnx model file.
   if (!ge::parser::ReadProtoFromArray(data, size, &onnx_model)) {
-    REPORT_INNER_ERR_MSG("E19999", "Read onnx model from memory failed.");
+    REPORT_CALL_ERROR("E19999", "Read onnx model from memory failed.");
     GELOGE(PARAM_INVALID, "[Read][OnnxModel] from memory failed.");
     return FAILED;
   }
@@ -906,7 +906,7 @@ Status OnnxModelParser::AdaptAndFindAllOnnxGraph(
       if (subgraph_adapter->AdaptAndFindAllSubgraphs(
           node_proto, onnx_graphs, name_to_onnx_subgraph, graph_name) != SUCCESS) {
         GELOGE(FAILED, "[Adapt][Subgraph] adapt subgraph of node:%s failed.", node_proto->name().c_str());
-        REPORT_INNER_ERR_MSG("E19999", "adapt subgraph of node:%s failed.", node_proto->name().c_str());
+        REPORT_INNER_ERROR("E19999", "adapt subgraph of node:%s failed.", node_proto->name().c_str());
         return FAILED;
       }
 
@@ -966,7 +966,7 @@ Status OnnxModelParser::ModelParseToGraph(const ge::onnx::ModelProto &onnx_model
     ret = ModelParseToGraphImpl(is_subgraph, *onnx_graph, tmp_graph);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Parse][Model] Model parse to graph failed, graph name:%s.", arg.graph_name.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Model parse to graph failed, graph name:%s.", arg.graph_name.c_str());
+      REPORT_INNER_ERROR("E19999", "Model parse to graph failed, graph name:%s.", arg.graph_name.c_str());
       return ret;
     }
     // To get the result for root graph
@@ -984,7 +984,7 @@ Status OnnxModelParser::ModelParseToGraph(const ge::onnx::ModelProto &onnx_model
     ret = PostOpProcessForSubgraph(arg, cur_compute_graph);
     if (ret != SUCCESS) {
       GELOGE(ret, "[PostProcess][Subgraph]Post Op for subgraph:%s failed.", cur_compute_graph->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Post Op for subgraph:%s failed.", cur_compute_graph->GetName().c_str());
+      REPORT_CALL_ERROR("E19999", "Post Op for subgraph:%s failed.", cur_compute_graph->GetName().c_str());
       return ret;
     }
 
@@ -992,7 +992,7 @@ Status OnnxModelParser::ModelParseToGraph(const ge::onnx::ModelProto &onnx_model
     if (ret != SUCCESS) {
       GELOGE(ret, "[BuildLink][Graph] Build link for child graph:%s and parent graph failed.",
              cur_compute_graph->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Build link for child graph:%s and parent graph failed.",
+      REPORT_CALL_ERROR("E19999", "Build link for child graph:%s and parent graph failed.",
                         cur_compute_graph->GetName().c_str());
       return ret;
     }
@@ -1001,7 +1001,7 @@ Status OnnxModelParser::ModelParseToGraph(const ge::onnx::ModelProto &onnx_model
     if (ret != SUCCESS) {
       GELOGE(ret, "[Generate][Task] Failed to gen tasks on graph %s for next iteration",
              cur_compute_graph->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Failed to gen tasks on graph %s for next iteration",
+      REPORT_CALL_ERROR("E19999", "Failed to gen tasks on graph %s for next iteration",
                         cur_compute_graph->GetName().c_str());
       return ret;
     }
@@ -1164,12 +1164,12 @@ Status OnnxModelParser::ParseFromMemory(const char *data, uint32_t size, ge::Gra
 
 Status OnnxModelParser::ToJson(const char *model_file, const char *json_file) {
   if (model_file == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param model file is nullprt, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param model file is nullprt, check invalid.");
     GELOGE(FAILED, "[Check][Param] Model file is nullptr.");
     return FAILED;
   }
   if (json_file == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param json file is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param json file is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param]Json file is nullptr.");
     return FAILED;
   }
@@ -1236,7 +1236,7 @@ Status OnnxModelParser::SetOutputsInfo(const ParserUtils::OutputMapping &final_o
         GELOGI("[UserSpecified]Add network output node[%s], index[%d], tensor name[%s].",
                iter->second.first.c_str(), iter->second.second, tensor_name.c_str());
       } else {
-        REPORT_INNER_ERR_MSG("E19999", "User specified tensor[%s] is not output of graph.", tensor_name.c_str());
+        REPORT_INNER_ERROR("E19999", "User specified tensor[%s] is not output of graph.", tensor_name.c_str());
         GELOGE(FAILED, "[Set][OutputsInfo]User specified tensor[%s] is not output of graph.", tensor_name.c_str());
         return FAILED;
       }

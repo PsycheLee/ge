@@ -51,7 +51,7 @@ bool OpsJsonFile::ConvertJsonFormat(json &json_read) const {
     bool ret = ParseInputOutput(it.value(), info);
 
     AICPU_IF_BOOL_EXEC((!ret),
-                       AICPU_REPORT_INNER_ERR_MSG("Call OpsJsonFile::ParseInputOutput failed, op[%s].", op_name.c_str());
+                       AICPU_REPORT_CALL_ERROR("Call OpsJsonFile::ParseInputOutput failed, op[%s].", op_name.c_str());
                        return false)
     new_json[kKernelConfigOpInfo][kKernelConfigFormat] = info.in_output_format;
     new_json[kKernelConfigOpInfo][kKernelConfigDataType] = info.in_output_type;
@@ -208,7 +208,7 @@ bool OpsJsonFile::ParseInputOutput(const json &json_read, InOutInfo &in_out_info
         string format = iter_format.value().get<string>();
         AICPU_IF_BOOL_EXEC(
             (format != "ND") && (format != "NHWC") && (format != "NCHW"),
-            AICPU_REPORT_INNER_ERR_MSG(
+            AICPU_REPORT_INNER_ERROR(
               "Invalid format[%s], should be ND, NHWC or NCHW.", format.c_str());
             return false)
         format_result[key] = format;
@@ -248,14 +248,14 @@ bool OpsJsonFile::CheckAndGetComputeCost(const json &buff, const string &op_name
   if (!buff.empty()) {
     aicpu::State state = StringToNum(buff.get<string>(), compute_cost);
     if (state.state != ge::SUCCESS) {
-        AICPU_REPORT_INNER_ERR_MSG("Convert %s[%s] to int for op[%s] failed, %s.",
+        AICPU_REPORT_INNER_ERROR("Convert %s[%s] to int for op[%s] failed, %s.",
             buff.get<string>().c_str(), kKernelConfigComputeCost.c_str(),
             op_name.c_str(), state.msg.c_str());
         return false;
     }
     return true;
   } else {
-    AICPU_REPORT_INNER_ERR_MSG("[%s] is empty, op[%s].",
+    AICPU_REPORT_INNER_ERROR("[%s] is empty, op[%s].",
         kKernelConfigComputeCost.c_str(), op_name.c_str());
     return false;
   }
@@ -268,7 +268,7 @@ bool OpsJsonFile::CheckAndGetOpsFlag(const json &buff, const string &op_name,
     int is_open = ops_flag.compare("OPS_FLAG_OPEN");
     int is_close = ops_flag.compare("OPS_FLAG_CLOSE");
     if ((is_open != 0) && (is_close != 0)) {
-      AICPU_REPORT_INNER_ERR_MSG("Invalid op_info.opsFlag[%s], should be "
+      AICPU_REPORT_INNER_ERROR("Invalid op_info.opsFlag[%s], should be "
           "OPS_FLAG_OPEN or OPS_FLAG_CLOSE, op[%s].",
           ops_flag.c_str(), op_name.c_str());
       return false;
@@ -307,7 +307,7 @@ bool OpsJsonFile::CheckAndGetTopicType(const nlohmann::json &buff,
     ConvertTopicType(buff.get<string>(), topic_type);
     AICPUE_LOGI("Read kernel json file, opName:[%s], topicType:[%d].", op_name.c_str(), static_cast<int>(topic_type));
     if (topic_type == FWK_ADPT_TOPIC_INVALID) {
-      AICPU_REPORT_INNER_ERR_MSG("Read kernel json file, opName:[%s], topicType:[%d] is invalid, "
+      AICPU_REPORT_INNER_ERROR("Read kernel json file, opName:[%s], topicType:[%d] is invalid, "
           "only support [DEVICE_ONLY/DEVICE_FIRST/HOST_ONLY/HOST_FIRST].",
           op_name.c_str(), static_cast<int>(topic_type));
       return false;
@@ -328,7 +328,7 @@ bool OpsJsonFile::CheckAndGetResource(const nlohmann::json &buff,
     for (size_t i = 0; i < resourceList.size(); i++) {
       if ((resourceList[i] != kResourceQueue) && (resourceList[i] != kResourceChannel) &&
           (resourceList[i] != kResourceVdecChannel)) {
-        AICPU_REPORT_INNER_ERR_MSG("Read kernel json file, opName:[%s], resource:[%s] is invalid, "
+        AICPU_REPORT_INNER_ERROR("Read kernel json file, opName:[%s], resource:[%s] is invalid, "
             "only support [%s/%s/%s].",
             op_name.c_str(), resource.c_str(), kResourceQueue.c_str(),
             kResourceChannel.c_str(), kResourceVdecChannel.c_str());
@@ -347,7 +347,7 @@ bool OpsJsonFile::CheckAndGetBoolValue(const json &buff, const string &op_name, 
       AICPUE_LOGD("op_info.%s is [%d], op[%s].", field_str.c_str(), value, op_name.c_str());
       return true;
     } else {
-      AICPU_REPORT_INNER_ERR_MSG("invalid op_info.%s[%s], should be False or True, op[%s].", field_str.c_str(),
+      AICPU_REPORT_INNER_ERROR("invalid op_info.%s[%s], should be False or True, op[%s].", field_str.c_str(),
                                buff.get<string>().c_str(), op_name.c_str());
       return false;
     }
@@ -355,7 +355,7 @@ bool OpsJsonFile::CheckAndGetBoolValue(const json &buff, const string &op_name, 
     AICPUE_LOGD("op_info.%s is empty, use default value[%d], op[%s].", field_str.c_str(), value, op_name.c_str());
     return true;
   } else {
-    AICPU_REPORT_INNER_ERR_MSG("op_info.%s is empty, op[%s].",
+    AICPU_REPORT_INNER_ERROR("op_info.%s is empty, op[%s].",
         field_str.c_str(), op_name.c_str());
     return false;
   }
@@ -367,14 +367,14 @@ bool OpsJsonFile::CheckAndGetShapeType(const json &buff, const string &op_name,
   if (!buff.empty()) {
     aicpu::State state = StringToNum(buff.get<string>(), shape_type);
     if (state.state != ge::SUCCESS) {
-        AICPU_REPORT_INNER_ERR_MSG("Convert %s[%s] to int for op[%s] failed, %s.",
+        AICPU_REPORT_INNER_ERROR("Convert %s[%s] to int for op[%s] failed, %s.",
             buff.get<string>().c_str(), kKernelConfigShapeType.c_str(),
             op_name.c_str(), state.msg.c_str());
         return false;
     }
     if ((shape_type < static_cast<int>(ge::DEPEND_IN_SHAPE)) ||
         (shape_type > static_cast<int>(ge::DEPEND_COMPUTE))) {
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_INNER_ERROR(
           "invalid shape type[%d], should be in[%d, %d], op[%s].", shape_type,
           static_cast<int>(ge::DEPEND_IN_SHAPE),
           static_cast<int>(ge::DEPEND_COMPUTE), op_name.c_str());
@@ -396,7 +396,7 @@ bool OpsJsonFile::CheckAndGetNonessentialBoolValue(const json &buff,
                                                    bool &value) const {
   if (!buff.empty()) {
     if (StringToBool(buff.get<string>(), value).state != ge::SUCCESS) {
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_INNER_ERROR(
           "invalid op_info.%s[%s], should be False or True, op[%s].",
           field_str.c_str(), buff.get<string>().c_str(), op_name.c_str());
       return false;
@@ -414,7 +414,7 @@ bool OpsJsonFile::CheckAndGetFormatAgnostic(const json &buff,
     if (state.state == ge::SUCCESS) {
       return true;
     } else {
-      AICPU_REPORT_INNER_ERR_MSG("Call StringToBool failed, %s. [%s] must be False"
+      AICPU_REPORT_CALL_ERROR("Call StringToBool failed, %s. [%s] must be False"
           " or True in op info store file, op[%s]",
           state.msg.c_str(), field_str.c_str(), op_name.c_str());
       return false;
@@ -433,14 +433,14 @@ bool OpsJsonFile::CheckAndGetWorkspaceSize(const nlohmann::json &buff,
   if (!buff.empty()) {
     aicpu::State state = StringToNum(buff.get<string>(), workspace_size);
     if (state.state != ge::SUCCESS) {
-        AICPU_REPORT_INNER_ERR_MSG("Convert %s[%s] to int for op[%s] failed, %s.",
+        AICPU_REPORT_INNER_ERROR("Convert %s[%s] to int for op[%s] failed, %s.",
             kKernelConfigWorkspaceSize.c_str(), buff.get<string>().c_str(),
             op_name.c_str(), state.msg.c_str());
         return false;
     }
     workspace_size *= 1024; // 1024 is for kb
     if (workspace_size < 0) {
-      AICPU_REPORT_INNER_ERR_MSG("invalid %s[%d] should be in (0, %d). op[%s]",
+      AICPU_REPORT_INNER_ERROR("invalid %s[%d] should be in (0, %d). op[%s]",
           kKernelConfigWorkspaceSize.c_str(), workspace_size, kMaxWorkspaceSize,
           op_name.c_str());
       return false;
@@ -462,7 +462,7 @@ bool OpsJsonFile::CheckAndGetBlockDimByIndex(const json &buff, const string &op_
   if (!buff.empty()) {
     aicpu::State state = StringToNum(buff.get<string>(), blockIndex);
     if (state.state != ge::SUCCESS) {
-        AICPU_REPORT_INNER_ERR_MSG("Convert %s[%s] to int for op[%s] failed, %s.",
+        AICPU_REPORT_INNER_ERROR("Convert %s[%s] to int for op[%s] failed, %s.",
             buff.get<string>().c_str(), kKernelConfigBlockDimByIndex.c_str(),
             op_name.c_str(), state.msg.c_str());
         return false;
@@ -479,7 +479,7 @@ bool OpsJsonFile::CheckAndGetImplementType(const json &buff, const string &op_na
   if (!buff.empty()) {
     aicpu::State state = StringToNum(buff.get<string>(), implement_type);
     if (state.state != ge::SUCCESS) {
-        AICPU_REPORT_INNER_ERR_MSG("Convert %s[%s] to int for op[%s] failed, %s.",
+        AICPU_REPORT_INNER_ERROR("Convert %s[%s] to int for op[%s] failed, %s.",
             buff.get<string>().c_str(), kKernelConfigImplementType.c_str(),
             op_name.c_str(), state.msg.c_str());
         return false;
@@ -506,7 +506,7 @@ bool OpsJsonFile::CheckAndGetSlicePattern(const nlohmann::json &buff,
   if (!buff.empty()) {
     slice_pattern = buff.get<string>();
     if (patternSet.count(slice_pattern) == 0) {
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_INNER_ERROR(
           "Read kernel json file, opName:[%s], slice_pattern:[%s] is invalid.",
           op_name.c_str(), slice_pattern.c_str());
       return false;

@@ -67,7 +67,7 @@ Status TbeTaskBuilder::DoRegisterBinary(const OpKernelBin &kernel_bin, void **co
   if (ret != RT_ERROR_NONE) {
     GELOGE(FAILED, "[DoRegister][Binary] failed, bin key = %s, core_type = %" PRId64 ", rt ret = %d", stub_name_.c_str(),
         param.core_type, static_cast<int32_t>(ret));
-    REPORT_INNER_ERR_MSG("E19999", "DoRegisterBinary failed, bin key = %s, core_type = %" PRId64 ", rt ret = %d",
+    REPORT_CALL_ERROR("E19999", "DoRegisterBinary failed, bin key = %s, core_type = %" PRId64 ", rt ret = %d",
         stub_name_.c_str(), param.core_type, static_cast<int32_t>(ret));
     return FAILED;
   }
@@ -84,7 +84,7 @@ Status TbeTaskBuilder::DoRegisterMeta(void *const bin_handle) const {
     if (rt_ret != RT_ERROR_NONE) {
       GELOGE(FAILED, "[Invoke][rtMetadataRegister] failed. bin key = %s, meta_data = %s, rt ret = %d",
           stub_name_.c_str(), meta_data.c_str(), rt_ret);
-      REPORT_INNER_ERR_MSG("E19999", "rtMetadataRegister failed, bin key = %s, meta_data = %s, rt ret = %d",
+      REPORT_CALL_ERROR("E19999", "rtMetadataRegister failed, bin key = %s, meta_data = %s, rt ret = %d",
           stub_name_.c_str(), meta_data.c_str(), rt_ret);
       return FAILED;
     }
@@ -99,7 +99,7 @@ Status TbeTaskBuilder::DoRegisterFunction(void *const bin_handle, const char_t *
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(FAILED, "[Invoke][rtFunctionRegister] failed. bin key = %s, kernel name = %s, rt ret = %d",
         stub_name, kernel_name, static_cast<int32_t>(rt_ret));
-    REPORT_INNER_ERR_MSG("E19999", "rtFunctionRegister failed. bin key = %s, kernel name = %s, rt ret = %d",
+    REPORT_CALL_ERROR("E19999", "rtFunctionRegister failed. bin key = %s, kernel name = %s, rt ret = %d",
         stub_name, kernel_name, static_cast<int32_t>(rt_ret));
     return static_cast<uint32_t>(rt_ret);
   }
@@ -158,7 +158,7 @@ Status TbeTaskBuilder::RegisterKernel(TbeOpTask &task, const SingleOpModelParam 
     if (tbe_kernel == nullptr) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Get][TbeKernel] fail for OP EXT ATTR NAME TBE_KERNEL not found. op = %s",
           op_desc_->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "GetTbeKernel fail for OP EXT ATTR NAME TBE_KERNEL not found. op = %s",
+      REPORT_CALL_ERROR("E19999", "GetTbeKernel fail for OP EXT ATTR NAME TBE_KERNEL not found. op = %s",
           op_desc_->GetName().c_str());
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
@@ -166,7 +166,7 @@ Status TbeTaskBuilder::RegisterKernel(TbeOpTask &task, const SingleOpModelParam 
     auto holder = MakeUnique<KernelHolder>(stub_func, tbe_kernel);
     if (holder == nullptr) {
       GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][KernelHodler] failed.");
-      REPORT_INNER_ERR_MSG("E19999", "Create KernelHodler failed.");
+      REPORT_INNER_ERROR("E19999", "Create KernelHodler failed.");
       return ACL_ERROR_GE_MEMORY_ALLOCATION;
     }
 
@@ -174,14 +174,14 @@ Status TbeTaskBuilder::RegisterKernel(TbeOpTask &task, const SingleOpModelParam 
     const auto ret = DoRegisterKernel(*tbe_kernel, stub_func, &bin_handle, param);
     if (ret != SUCCESS) {
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Register][Kernel] failed. stub name = %s", stub_name_.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "DoRegisterKernel failed, stub name = %s", stub_name_.c_str());
+      REPORT_CALL_ERROR("E19999", "DoRegisterKernel failed, stub name = %s", stub_name_.c_str());
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
     holder->SetBinHandle(bin_handle);
     if (!registry.AddKernel(stub_name_, std::move(holder))) {
       // should not happen. only one thread can reach here
       GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Add][Kernel] failed. stub name = %s", stub_name_.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "AddKernel failed. stub name = %s", stub_name_.c_str());
+      REPORT_CALL_ERROR("E19999", "AddKernel failed. stub name = %s", stub_name_.c_str());
       return ACL_ERROR_GE_INTERNAL_ERROR;
     }
   }
@@ -197,7 +197,7 @@ Status TbeTaskBuilder::RegisterKernelWithHandle(const SingleOpModelParam &param)
   if (tbe_kernel == nullptr) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Get][TbeKernel] fail for OP EXT ATTR NAME TBE_KERNEL not found. op = %s",
         op_desc_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "GetTbeKernel fail for OP EXT ATTR NAME TBE_KERNEL not found. op = %s",
+    REPORT_CALL_ERROR("E19999", "GetTbeKernel fail for OP EXT ATTR NAME TBE_KERNEL not found. op = %s",
         op_desc_->GetName().c_str());
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
@@ -205,19 +205,19 @@ Status TbeTaskBuilder::RegisterKernelWithHandle(const SingleOpModelParam &param)
   const auto ret = DoRegisterKernel(*tbe_kernel, nullptr, &bin_handle, param);
   if (ret != SUCCESS) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Register][Kernel] failed. node name = %s", op_desc_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "DoRegisterKernel failed, node name = %s", op_desc_->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "DoRegisterKernel failed, node name = %s", op_desc_->GetName().c_str());
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
   handle_ = bin_handle;
   auto holder = MakeUnique<HandleHolder>(handle_);
   if (holder == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Create][HandleHolder] failed.");
-    REPORT_INNER_ERR_MSG("E19999", "Create HandleHolder failed.");
+    REPORT_INNER_ERROR("E19999", "Create HandleHolder failed.");
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
   if (!registry.AddHandle(std::move(holder))) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Add][Handle] failed. node name = %s", op_desc_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "AddHandle failed, node name = %s", op_desc_->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "AddHandle failed, node name = %s", op_desc_->GetName().c_str());
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
 
@@ -361,7 +361,7 @@ Status TbeTaskBuilder::BuildTask(TbeOpTask &task, const SingleOpModelParam &para
     const auto rt_ret = rtGetFunctionByName(stub_name_.c_str(), &stub_func);
     if (rt_ret != RT_ERROR_NONE) {
       GELOGE(FAILED, "[Get][FunctionByName] failed. stub_name:%s.", stub_name_.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "rtGetFunctionByName failed, stub_name:%s.", stub_name_.c_str());
+      REPORT_CALL_ERROR("E19999", "rtGetFunctionByName failed, stub_name:%s.", stub_name_.c_str());
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
     task.SetStubFunc(stub_name_, stub_func);
@@ -379,7 +379,7 @@ Status TbeTaskBuilder::InitTilingInfo(TbeOpTask &task) {
   if (max_size < 0) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Get][Int] %s Invalid op_param_size: %" PRId64 ".",
         op_desc_->GetName().c_str(), max_size);
-    REPORT_INNER_ERR_MSG("E19999", "AttrUtils::GetInt failed, %s Invalid op_param_size: %" PRId64 ".",
+    REPORT_CALL_ERROR("E19999", "AttrUtils::GetInt failed, %s Invalid op_param_size: %" PRId64 ".",
         op_desc_->GetName().c_str(), max_size);
     return ACL_ERROR_GE_PARAM_INVALID;
   }
@@ -399,7 +399,7 @@ Status TbeTaskBuilder::GetMagic(uint32_t &magic) const {
   } else if (json_string == "RT_DEV_BINARY_MAGIC_ELF_AICUBE") {
     magic = RT_DEV_BINARY_MAGIC_ELF_AICUBE;
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Attr:%s in op:%s(%s), value:%s check invalid",
+    REPORT_INNER_ERROR("E19999", "Attr:%s in op:%s(%s), value:%s check invalid",
                        TVM_ATTR_NAME_MAGIC.c_str(), op_desc_->GetName().c_str(),
                        op_desc_->GetType().c_str(), json_string.c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s in op:%s(%s), value:%s check invalid",

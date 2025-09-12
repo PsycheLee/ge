@@ -14,7 +14,6 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/compute_graph.h"
-#include "base/err_msg.h"
 
 namespace ge {
 class PassUtils {

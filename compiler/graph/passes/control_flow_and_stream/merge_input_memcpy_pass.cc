@@ -83,7 +83,7 @@ NodePtr MergeInputMemcpyPass::CreateMemcpyAsyncNode(const ComputeGraphPtr &graph
     const OutDataAnchorPtr &out_data_anchor, bool multi_batch_flag) const {
   OpDescPtr pre_op_desc = out_data_anchor->GetOwnerNode()->GetOpDesc();
   GE_CHK_BOOL_EXEC(pre_op_desc != nullptr,
-                   REPORT_INNER_ERR_MSG("E19999", "opdesc of pre node is nullptr, check invalid");
+                   REPORT_INNER_ERROR("E19999", "opdesc of pre node is nullptr, check invalid");
                    return nullptr, "[Get][OpDesc] failed, OpDesc of pre node is invalid.");
 
   const std::string &memcpy_type = multi_batch_flag ? MEMCPYADDRASYNC : MEMCPYASYNC;
@@ -91,18 +91,18 @@ NodePtr MergeInputMemcpyPass::CreateMemcpyAsyncNode(const ComputeGraphPtr &graph
   GELOGI("Create MemcpyAsync op:%s.", node_name.c_str());
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, memcpy_type);
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Create OpDesc failed, node_name:%s", node_name.c_str());
+    REPORT_CALL_ERROR("E19999", "Create OpDesc failed, node_name:%s", node_name.c_str());
     GELOGE(FAILED, "[Create][OpDesc] failed, MemcpyAsync:%s.", node_name.c_str());
     return nullptr;
   }
 
   GE_CHK_BOOL_EXEC(op_desc->AddInputDesc(pre_op_desc->GetOutputDesc(out_data_anchor->GetIdx())) == GRAPH_SUCCESS,
-                   REPORT_INNER_ERR_MSG("E19999", "Add input to op:%s(%s) failed",
+                   REPORT_CALL_ERROR("E19999", "Add input to op:%s(%s) failed",
                                      op_desc->GetName().c_str(), op_desc->GetType().c_str());
                    return nullptr,
                    "[Add][InputDesc] to op:%s(%s) failed", op_desc->GetName().c_str(), op_desc->GetType().c_str());
   GE_CHK_BOOL_EXEC(op_desc->AddOutputDesc(pre_op_desc->GetOutputDesc(out_data_anchor->GetIdx())) == GRAPH_SUCCESS,
-                   REPORT_INNER_ERR_MSG("E19999", "Add output to op:%s(%s) failed",
+                   REPORT_CALL_ERROR("E19999", "Add output to op:%s(%s) failed",
                                      op_desc->GetName().c_str(), op_desc->GetType().c_str());
                    return nullptr,
                    "[Add][OutputDesc] to op:%s(%s) failed", op_desc->GetName().c_str(), op_desc->GetType().c_str());

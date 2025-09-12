@@ -92,7 +92,7 @@ NpuMemoryAllocator *NpuMemoryAllocator::GetAllocator() {
   const auto rt_result = rtGetDevice(&device_id);
   if (rt_result != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Get][Device] Failed, result:%d.", rt_result);
-    REPORT_INNER_ERR_MSG("E19999", "rtGetDevice failed, result:%d.", rt_result);
+    REPORT_INNER_ERROR("E19999", "rtGetDevice failed, result:%d.", rt_result);
     return nullptr;
   }
 
@@ -103,7 +103,7 @@ NpuMemoryAllocator *NpuMemoryAllocator::GetAllocator() {
   if (allocator_it == default_allocators_.cend()) {
     auto allocator = MakeUnique<NpuMemoryAllocator>(device_id, nullptr);
     if (allocator == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "New default NpuMemoryAllocator fail, device_id: %d.", device_id);
+      REPORT_CALL_ERROR("E19999", "New default NpuMemoryAllocator fail, device_id: %d.", device_id);
       GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "New default NpuMemoryAllocator fail, device_id,: %d.", device_id);
       return nullptr;
     }
@@ -119,7 +119,7 @@ NpuMemoryAllocator *NpuMemoryAllocator::GetAllocator(const rtStream_t stream) {
   const auto rt_result = rtGetDevice(&device_id);
   if (rt_result != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Get][Device] Failed, result:%d.", rt_result);
-    REPORT_INNER_ERR_MSG("E19999", "rtGetDevice failed, result:%d.", rt_result);
+    REPORT_INNER_ERROR("E19999", "rtGetDevice failed, result:%d.", rt_result);
     return nullptr;
   }
 
@@ -169,7 +169,7 @@ Status NpuMemoryAllocator::InitCachingllocator() {
   if (caching_allocator_ == nullptr) {
     caching_allocator_ = MakeUnique<CachingAllocator>(RT_MEMORY_HBM);
     if (caching_allocator_ == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "New stream allocator map fail, stream: %p.", stream_);
+      REPORT_CALL_ERROR("E19999", "New stream allocator map fail, stream: %p.", stream_);
       GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "New stream allocator map fail, stream: %p.", stream_);
       return ACL_ERROR_GE_MEMORY_ALLOCATION;
     }
@@ -211,7 +211,7 @@ void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *co
   if (allocate_size == 0U) {
     GELOGE(MEMALLOC_FAILED, "[Check][Param:size_t]Memory size is 0, device_id = %u, size = %zu.",
         device_id_, allocate_size);
-    REPORT_INNER_ERR_MSG("E19999", "Memory size is 0, device_id = %u, size = %" PRIu64 ".", device_id_, allocate_size);
+    REPORT_INNER_ERROR("E19999", "Memory size is 0, device_id = %u, size = %" PRIu64 ".", device_id_, allocate_size);
     return nullptr;
   }
 
@@ -226,7 +226,7 @@ void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *co
     if (allocate_size > kMaxHbmMemorySize) {
       GELOGE(PARAM_INVALID, "[Check][Param:size_t]Invalid HBM memory size: %zu bigger than limit:%zu, check invalid.",
              allocate_size, kMaxHbmMemorySize);
-      REPORT_INNER_ERR_MSG("E19999", "Invalid HBM memory size: %" PRIu64 " bigger than limit:%" PRIu64 ", check invalid.",
+      REPORT_CALL_ERROR("E19999", "Invalid HBM memory size: %" PRIu64 " bigger than limit:%" PRIu64 ", check invalid.",
                         allocate_size, kMaxHbmMemorySize);
       return nullptr;
     }
@@ -250,7 +250,7 @@ void *NpuMemoryAllocator::Allocate(const uint64_t size, const AllocationAttr *co
   if (buffer == nullptr) {
     GELOGE(MEMALLOC_FAILED, "[Malloc][Memory] Failed, device_id = %u, size = %zu",
            device_id_, allocate_size);
-    REPORT_INNER_ERR_MSG("E19999", "malloc memory failed, device_id = %u, size = %" PRIu64 "",
+    REPORT_CALL_ERROR("E19999", "malloc memory failed, device_id = %u, size = %" PRIu64 "",
                       device_id_, allocate_size);
     return nullptr;
   }
@@ -285,7 +285,7 @@ NpuMemoryAllocator *NpuMemoryAllocator::GetAllocator(const uint32_t device_id, c
   if (map_it == allocators_.cend()) {
     auto allocator_map = MakeUnique<DeviceidAllocatorMap>();
     if (allocator_map == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "New NpuMemoryAllocator map fail, stream: %p.", stream);
+      REPORT_CALL_ERROR("E19999", "New NpuMemoryAllocator map fail, stream: %p.", stream);
       GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "New NpuMemoryAllocator fail, stream: %p.", stream);
       return nullptr;
     }
@@ -299,7 +299,7 @@ NpuMemoryAllocator *NpuMemoryAllocator::GetAllocator(const uint32_t device_id, c
   if (allocator_it == allocator_map.end()) {
     auto allocator = MakeUnique<NpuMemoryAllocator>(device_id, stream);
     if ((allocator == nullptr) || (allocator->InitCachingllocator() != SUCCESS)) {
-      REPORT_INNER_ERR_MSG("E19999", "New NpuMemoryAllocator fail, device_id: %u, stream: %p.", device_id, stream);
+      REPORT_CALL_ERROR("E19999", "New NpuMemoryAllocator fail, device_id: %u, stream: %p.", device_id, stream);
       GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "New NpuMemoryAllocator fail, device_id,: %u, stream: %p.",
              device_id, stream);
       return nullptr;

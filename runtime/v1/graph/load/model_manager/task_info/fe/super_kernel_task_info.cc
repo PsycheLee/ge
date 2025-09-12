@@ -893,7 +893,7 @@ Status SuperKernelV2TaskInfo::SetHcomAttr(const size_t node_idx) {
 
 Status SuperKernelV2TaskInfo::InitContext(const domi::KernelContext &context) {
   if ((context.args_offset().size() / sizeof(uint16_t)) < 1U) {
-    REPORT_INNER_ERR_MSG("E19999", "args_offset().size():%zu / sizeof(uint16_t) less than 1, op:%s(%s), check invalid",
+    REPORT_INNER_ERROR("E19999", "args_offset().size():%zu / sizeof(uint16_t) less than 1, op:%s(%s), check invalid",
                        context.args_offset().size(), op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
     GELOGE(FAILED, "[Check][Param]invalid, args_offset().size():%zu / sizeof(uint16_t) less than 1, op:%s(%s)",
            context.args_offset().size(), op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
@@ -919,7 +919,7 @@ Status SuperKernelV2TaskInfo::InitTask(const domi::KernelDef &kernel_def) {
   void *tmp_stub_func = nullptr;
   const rtError_t rt_ret = rtGetFunctionByName(bin_handle_key.c_str(), &tmp_stub_func);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtGetFunctionByName failed op:%s(%s), bin_file:%s, ret:%d",
+    REPORT_CALL_ERROR("E19999", "Call rtGetFunctionByName failed op:%s(%s), bin_file:%s, ret:%d",
                       op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str(), rt_ret);
     GELOGE(RT_FAILED, "[Execute][RtGetFunctionByName] failed for op:%s(%s), bin_file:%s",
            op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str());
@@ -943,7 +943,7 @@ Status SuperKernelV2TaskInfo::InitKernel(const domi::TaskDef &task_def, const Pi
   const domi::KernelDef &kernel_def = task_def.kernel();
   const domi::KernelContext &context = kernel_def.context();
   if (context.origin_op_index_size() > CC_FUSION_OP_MAX) {
-    REPORT_INNER_ERR_MSG("E19999", "origin_op_index_size:%d is more than CC_FUSION_OP_MAX(%d), op:%s(%s), check invalid",
+    REPORT_INNER_ERROR("E19999", "origin_op_index_size:%d is more than CC_FUSION_OP_MAX(%d), op:%s(%s), check invalid",
         context.origin_op_index_size(), CC_FUSION_OP_MAX, op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]invalid, origin_op_index_size:%d is more than CC_FUSION_OP_MAX(%d), op:%s(%s)",
            context.origin_op_index_size(), CC_FUSION_OP_MAX, op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
@@ -987,7 +987,7 @@ Status SuperKernelV2TaskInfo::SetQosCfg() {
     GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
     qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
     if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
+      REPORT_INNER_ERROR("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
                          parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
       GELOGE(INTERNAL_ERROR, "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
              parallel_group_id, device_id, static_cast<int32_t>(qos_ret));

@@ -15,7 +15,6 @@
 #include <atomic>
 #include "common/ge_common/scope_guard.h"
 #include "common/def_types.h"
-#include "base/err_msg.h"
 
 namespace adxl {
 namespace {

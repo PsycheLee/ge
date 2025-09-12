@@ -79,7 +79,7 @@ Status CmoAddrTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const 
   GELOGD("[%s] got offset [%" PRId64 "], logic_addr:[%" PRIu64 "] size:[%" PRId64 "]", op_desc_->GetNamePtr(), offset,
          iow_addrs.input_logic_addrs[0U].logic_addr, shape_len);
   if ((offset < 0) || (offset >= shape_len)) {
-    REPORT_INNER_ERR_MSG("E19999", "The offset %" PRId64 " should be within the range of [0, %" PRId64 ").", offset,
+    REPORT_INNER_ERROR("E19999", "The offset %" PRId64 " should be within the range of [0, %" PRId64 ").", offset,
                        shape_len);
     GELOGE(ge::PARAM_INVALID, "The offset [%" PRId64 "] should be within the range of [0, %" PRId64 ").",
       offset, shape_len);

@@ -15,7 +15,7 @@
 #include <utility>
 #include "framework/omg/parser/parser_types.h"
 #include "common/util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/omg/parser/parser_inner_ctx.h"
 #include "parser/common/op_parser_factory.h"
@@ -56,7 +56,7 @@ Status CaffeDataParser::ParseParams(const Message *op_src, ge::OpDescPtr &op) {
     GE_CHK_STATUS_RET(ParseParamsForDummyData(*layer, op), "[Parse][Params] failed, Caffe layer name = %s, "
                       "layer type= %s", layer->name().c_str(), layer->type().c_str());
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "layer:%s(%s) type is not %s or %s, check invalid",
+    REPORT_INNER_ERROR("E19999", "layer:%s(%s) type is not %s or %s, check invalid",
                        layer->name().c_str(), layer->type().c_str(),
                        ge::parser::INPUT_TYPE.c_str(), ge::parser::DUMMY_DATA.c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Caffe prototxt has no optype [Input]");
@@ -96,7 +96,7 @@ Status CaffeDataParser::ParseParamsForInput(const domi::caffe::LayerParameter &l
     string name = layer.name();
     std::map<std::string, std::vector<int64_t>>::const_iterator search = input_dims.find(name);
     if (search == input_dims.end()) {
-      REPORT_PREDEFINED_ERR_MSG("E11005", std::vector<const char *>({"input"}), std::vector<const char *>({layer.name().c_str()}));
+      REPORT_INPUT_ERROR("E11005", std::vector<std::string>({"input"}), std::vector<std::string>({layer.name()}));
       GELOGE(PARAM_INVALID, "[Check][Param] Caffe prototxt has no input_param or user "
              "should set --input_shape in atc parameter, caffe layer name [%s], layer type [%s].",
              layer.name().c_str(), layer.type().c_str());
@@ -141,8 +141,7 @@ Status CaffeDataParser::ParseParamsForDummyData(const domi::caffe::LayerParamete
     string name = layer.name();
     std::map<std::string, std::vector<int64_t>>::const_iterator search = input_dims.find(name);
     if (search == input_dims.end()) {
-      REPORT_PREDEFINED_ERR_MSG("E11005", std::vector<const char *>({"input"}),
-                                std::vector<const char *>({layer.name().c_str()}));
+      REPORT_INPUT_ERROR("E11005", std::vector<std::string>({"input"}), std::vector<std::string>({layer.name()}));
       GELOGE(PARAM_INVALID, "[Check][Param] Caffe prototxt has no input_param or user "
              "should set --input_shape in atc parameter, caffe layer name [%s], layer type [%s].",
              layer.name().c_str(), layer.type().c_str());

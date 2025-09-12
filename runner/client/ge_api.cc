@@ -17,7 +17,7 @@
 #include "common/plugin/tbe_plugin_manager.h"
 #include "common/profiling/profiling_init.h"
 #include "common/profiling/profiling_properties.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "external/ge/ge_api_types.h"
 #include "external/runtime/rt_error_codes.h"
 #include "register/custom_pass_helper.h"
@@ -109,7 +109,7 @@ void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_i
                            ge::RunAsyncCallback callback) {
   if ((ret != ge::SUCCESS) && (ret != ge::END_OF_SEQUENCE)) {
     GELOGE(ret, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id,
+    REPORT_INNER_ERROR("E19999", "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u", ret, session_id,
                        graph_id);
   }
   if (callback != nullptr) {
@@ -141,7 +141,7 @@ namespace {
     session_id = 0U;
     if (!g_ge_initialized) {
       GELOGE(GE_CLI_GE_NOT_INITIALIZED, "Construct session failed because lack GEInitialize call before.");
-      REPORT_INNER_ERR_MSG("E19999", "Construct session failed because lack GEInitialize call before.");
+      REPORT_INNER_ERROR("E19999", "Construct session failed because lack GEInitialize call before.");
       return;
     }
     // call Initialize
@@ -155,7 +155,7 @@ namespace {
                          ([tmp_session_id]() {g_session_manager->DestroySession(tmp_session_id);}));
     if (ret != SUCCESS) {
       GELOGE(ret, "Construct session failed, error code:%u.", ret);
-      REPORT_INNER_ERR_MSG("E19999", "Construct session failed, error code:%u.", ret);
+      REPORT_CALL_ERROR("E19999", "Construct session failed, error code:%u.", ret);
       return;
     }
 
@@ -172,7 +172,7 @@ size_t SessionUtils::NumSessions() {
 static Status CheckOptionsValid(const std::map<std::string, std::string> &options) {
   const auto &iter = options.find("ge.autoTuneMode");
   if ((iter != options.end()) && (!iter->second.empty())) {
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_INNER_ERROR("E19999",
                        "Options unsupport, [ge.autoTuneMode] has been discarded. Please use AOE tool for tuning.");
     GELOGE(FAILED,
            "[Check][Param]Options unsupport, [ge.autoTuneMode] has been discarded. Please use AOE tool for tuning.");
@@ -186,9 +186,9 @@ static Status CheckOptionsValid(const std::map<std::string, std::string> &option
       GELOGE(PARAM_INVALID,
              "[Check][JobId]Failed, the job_id [%s] std::string length: %zu > max std::string length: %d",
              job_id_iter->second.c_str(), job_id_iter->second.length(), kMaxStrLen);
-      REPORT_PREDEFINED_ERR_MSG("E10051", std::vector<const char *>({"id", "length"}),
-                         std::vector<const char *>({job_id_iter->second.c_str(),
-                         std::to_string(kMaxStrLen).c_str()}));
+      REPORT_INPUT_ERROR("E10051", std::vector<std::string>({"id", "length"}),
+                         std::vector<std::string>({job_id_iter->second,
+                         std::to_string(kMaxStrLen)}));
       return FAILED;
     }
   }
@@ -260,7 +260,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   if (!is_proto_init) {
     GELOGE(GE_CLI_INIT_FAILED, "[Init][OpsProtoPath]Loading OpsProto lib plugin failed, OpsProtoPath:%s invalid.",
            opsproto_path.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Loading OpsProto lib plugin failed, OpsProtoPath:%s invalid", opsproto_path.c_str());
+    REPORT_CALL_ERROR("E19999", "Loading OpsProto lib plugin failed, OpsProtoPath:%s invalid", opsproto_path.c_str());
     return FAILED;
   }
   OppSoManager::GetInstance().LoadOppPackage();
@@ -307,7 +307,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   GE_TIMESTAMP_EVENT_END(SessionManagerInitialize, "InnerInitialize::SessionManagerInitialize");
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][SessionManager] GE session manager initial failed.");
-    REPORT_INNER_ERR_MSG("E19999", "SessionManager initialize failed.");
+    REPORT_CALL_ERROR("E19999", "SessionManager initialize failed.");
     return ret;
   }
 
@@ -317,7 +317,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   ret = GeExecutor::Initialize(options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GeExecutor] GeExecutor initialize failed.");
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor initialize failed.");
+    REPORT_CALL_ERROR("E19999", "GeExecutor initialize failed.");
     return ret;
   }
   GE_TIMESTAMP_EVENT_END(GeExecutorInitialize, "GeExecutor::Initialize");
@@ -343,7 +343,7 @@ Status GEInitialize(const std::map<std::string, std::string> &options) {
   const auto ret = GEInitializeImpl(options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[GEInit] GEInitialize failed, error code:%u.", ret);
-    REPORT_INNER_ERR_MSG("E19999", "GEInitialize failed.");
+    REPORT_INNER_ERROR("E19999", "GEInitialize failed.");
   }
   return ret;
 }
@@ -353,7 +353,7 @@ Status GEInitialize(const std::map<AscendString, AscendString> &options) {
   for (const auto &option_item : options) {
     if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "[Check][Param] GEInitialize failed, option key is empty.");
-      REPORT_INNER_ERR_MSG("E19999", "Check parameter's options invalid, option key is empty.");
+      REPORT_INNER_ERROR("E19999", "Check parameter's options invalid, option key is empty.");
       return FAILED;
     }
     const std::string &key =
@@ -370,7 +370,7 @@ Status GEInitialize(const std::map<AscendString, AscendString> &options) {
   const auto ret = GEInitializeImpl(str_options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[GEInit] GEInitialize failed, error code:%u.", ret);
-    REPORT_INNER_ERR_MSG("E19999", "GEInitialize failed.");
+    REPORT_INNER_ERROR("E19999", "GEInitialize failed.");
   }
   return ret;
 }
@@ -491,7 +491,7 @@ Session::Session(const std::map<AscendString, AscendString> &options) {
   for (auto &option_item : options) {
     if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "Construct session failed, option key is empty.");
-      REPORT_INNER_ERR_MSG("E19999", "Construct session failed, option key is empty.");
+      REPORT_INNER_ERROR("E19999", "Construct session failed, option key is empty.");
       return;
     }
     const std::string &key = option_item.first.GetString();
@@ -520,13 +520,13 @@ Session::~Session() {
   } catch (std::exception &e) {
     (void)e;
     GELOGE(GE_CLI_SESS_DESTROY_FAILED, "[Destructor][Session]Failed: an exception occurred");
-    REPORT_INNER_ERR_MSG("E19999", "Failed to destroy session: an exception occurred");
+    REPORT_CALL_ERROR("E19999", "Failed to destroy session: an exception occurred");
   }
 
   // check return status, return, update session id if success
   if (ret != SUCCESS) {
     GELOGE(ret, "[Destructor][Session]Failed, error code:%u.", ret);
-    REPORT_INNER_ERR_MSG("E19999", "Destroy session failed, error code:%u.", ret);
+    REPORT_CALL_ERROR("E19999", "Destroy session failed, error code:%u.", ret);
   }
 
   GELOGT(TRACE_STOP, "Session has been successfully destroyed");
@@ -542,7 +542,7 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph) {
 Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<std::string, std::string> &options) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -580,7 +580,7 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<s
 Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<AscendString, AscendString> &options) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -598,7 +598,7 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<A
   for (auto &option_item : options) {
     if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "Add graph failed, option key is empty.");
-      REPORT_INNER_ERR_MSG("E19999", "Add graph failed, option key is empty.");
+      REPORT_INNER_ERROR("E19999", "Add graph failed, option key is empty.");
       return FAILED;
     }
 
@@ -636,7 +636,7 @@ Status Session::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
                                  const std::map<AscendString, AscendString> &options) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -670,7 +670,7 @@ Status Session::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
 Status Session::RemoveGraph(uint32_t graph_id) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -749,7 +749,7 @@ static void PrintOutputResult(std::vector<Tensor> &outputs) {
 Status Session::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -782,7 +782,7 @@ Status Session::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, s
 Status Session::RunGraph(uint32_t graph_id, const ContinuousTensorList &inputs, std::vector<Tensor> &outputs) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Run][Graph]construct session failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -813,7 +813,7 @@ Status Session::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const s
                                         std::vector<Tensor> &outputs) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -836,7 +836,7 @@ Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, con
   RT2_PROFILING_SCOPE(gert::profiling::kUnknownName, gert::profiling::kStaticGraphExecute);
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -864,7 +864,7 @@ Status Session::RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, st
                                    std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -880,7 +880,7 @@ Status Session::RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, st
   // check return status
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GraphDistribute]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Remove graph failed, error code:%u, session_id:%lu, graph_id:%u", ret, sessionId_,
+    REPORT_CALL_ERROR("E19999", "Remove graph failed, error code:%u, session_id:%lu, graph_id:%u", ret, sessionId_,
                       graph_id);
     return FAILED;
   }
@@ -894,7 +894,7 @@ Status Session::RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, st
 Status Session::RegisterCallBackFunc(const std::string &key, const pCallBackFunc &callback) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -907,7 +907,7 @@ Status Session::RegisterCallBackFunc(const std::string &key, const pCallBackFunc
 Status Session::RegisterCallBackFunc(const char *key, const session::pCallBackFunc &callback) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -926,7 +926,7 @@ Status Session::RegisterCallBackFunc(const char *key, const session::pCallBackFu
 Status Session::BuildGraph(uint32_t graph_id, const std::vector<InputTensorInfo> &inputs) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -946,7 +946,7 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<std::string, s
                           const std::string &om_file_path) const {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -974,7 +974,7 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, 
          graph_id, sessionId_, stream);
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -1000,7 +1000,7 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, 
 Status Session::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -1031,7 +1031,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
                               RunAsyncCallback callback) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -1069,7 +1069,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inp
                               RunAsyncCallback callback) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -1096,7 +1096,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inp
 Status Session::GetVariables(const std::vector<std::string> &var_names, std::vector<Tensor> &var_values) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -1113,7 +1113,7 @@ Status Session::GetVariables(const std::vector<std::string> &var_names, std::vec
 Status Session::GetVariables(const std::vector<AscendString> &var_names, std::vector<Tensor> &var_values) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -1122,7 +1122,7 @@ Status Session::GetVariables(const std::vector<AscendString> &var_names, std::ve
   for (auto &var_name : var_names) {
     if (var_name.GetString() == nullptr) {
       GELOGE(FAILED, "[Get][Variable]Failed, variables' names are nullptr.");
-      REPORT_INNER_ERR_MSG("E19999", "GetVariables failed, variables' names are nullptr.");
+      REPORT_INNER_ERROR("E19999", "GetVariables failed, variables' names are nullptr.");
       return FAILED;
     }
     str_var_names.emplace_back(var_name.GetString());
@@ -1130,7 +1130,7 @@ Status Session::GetVariables(const std::vector<AscendString> &var_names, std::ve
   const Status ret = g_session_manager->GetVariables(sessionId_, str_var_names, var_values);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Get][Variables]Failed, error code:%u, session_id:%lu.", ret, sessionId_);
-    REPORT_INNER_ERR_MSG("E19999", "Get variables failed, error code:%u, session_id:%lu.", ret, sessionId_);
+    REPORT_CALL_ERROR("E19999", "Get variables failed, error code:%u, session_id:%lu.", ret, sessionId_);
     return FAILED;
   }
   return SUCCESS;
@@ -1140,7 +1140,7 @@ bool Session::IsGraphNeedRebuild(uint32_t graph_id) {
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kIsGraphNeedRebuild);
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return false;
   }
   if (EnableSliceSchedule()) {
@@ -1170,7 +1170,7 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
                                   const std::vector<Tensor> &inputs, const DataFlowInfo &info, int32_t timeout) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Feed][Data]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Feed data failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Feed data failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -1182,7 +1182,7 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
   const Status ret = inner_session->FeedDataFlowGraph(graph_id, indexes, inputs, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(ret, "[Feed][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
+    REPORT_CALL_ERROR("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
                       sessionId_, graph_id);
     return (ret > kExternalErrorCodeMaxValue) ? FAILED : ret;
   }
@@ -1215,7 +1215,7 @@ Status Session::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_d
                             const DataFlowInfo &info, int32_t timeout) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Feed][RawData]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Feed raw data failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Feed raw data failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -1227,7 +1227,7 @@ Status Session::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_d
   const Status ret = inner_session->FeedRawData(graph_id, raw_data_list, index, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(ret, "[Feed][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
+    REPORT_CALL_ERROR("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
                       sessionId_, graph_id);
     return (ret > kExternalErrorCodeMaxValue) ? FAILED : ret;
   }
@@ -1243,7 +1243,7 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t
                                    std::vector<Tensor> &outputs, DataFlowInfo &info, int32_t timeout) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Fetch][Data]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Fetch data failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Fetch data failed because lack GEInitialize call before.");
     return FAILED;
   }
 
@@ -1257,7 +1257,7 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(ret, "[Fetch][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Fetch data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
+    REPORT_CALL_ERROR("E19999", "Fetch data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
                       sessionId_, graph_id);
     return (ret > kExternalErrorCodeMaxValue) ? FAILED : ret;
   }
@@ -1336,7 +1336,7 @@ Status Session::SetGraphConstMemoryBase(uint32_t graph_id, const void *const mem
   if (EnableSliceSchedule()) {
     GELOGE(UNSUPPORTED, "[Construct][Session]SetGraphConstMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
            sessionId_, graph_id, memory, size);
-    REPORT_INNER_ERR_MSG("E19999", "SetGraphConstMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+    REPORT_INNER_ERROR("E19999", "SetGraphConstMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
                        sessionId_, graph_id, memory, size);
     return UNSUPPORTED;
   }
@@ -1356,7 +1356,7 @@ Status Session::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void *cons
   if (EnableSliceSchedule()) {
     GELOGE(UNSUPPORTED, "[Construct][Session]UpdateGraphFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
            sessionId_, graph_id, memory, size);
-    REPORT_INNER_ERR_MSG("E19999", "UpdateGraphFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+    REPORT_INNER_ERROR("E19999", "UpdateGraphFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
                        sessionId_, graph_id, memory, size);
     return UNSUPPORTED;
   }
@@ -1380,7 +1380,7 @@ Status Session::SetGraphFixedFeatureMemoryBaseWithType(uint32_t graph_id, Memory
   if (EnableSliceSchedule()) {
     GELOGE(UNSUPPORTED, "[Construct][Session]SetGraphFixedFeatureMemoryBaseWithType unsupport slice scheduler currently, session_id:%lu, graph_id:%u, type:%d, memory:%p, size:%zu",
            sessionId_, graph_id, type, memory, size);
-    REPORT_INNER_ERR_MSG("E19999", "SetGraphFixedFeatureMemoryBaseWithType unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+    REPORT_INNER_ERROR("E19999", "SetGraphFixedFeatureMemoryBaseWithType unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
                        sessionId_, graph_id, memory, size);
     return UNSUPPORTED;
   }
@@ -1399,7 +1399,7 @@ Status Session::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const
   if (EnableSliceSchedule()) {
     GELOGE(UNSUPPORTED, "[Construct][Session]UpdateGraphRefreshableFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
            sessionId_, graph_id, memory, size);
-    REPORT_INNER_ERR_MSG("E19999", "UpdateGraphRefreshableFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+    REPORT_INNER_ERROR("E19999", "UpdateGraphRefreshableFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
                        sessionId_, graph_id, memory, size);
     return UNSUPPORTED;
   }
@@ -1460,7 +1460,7 @@ Status GetSessionMemInfo(const uint64_t session_id, uint64_t &var_size,
                          std::map<uint32_t, std::vector<uint64_t>> &graphs_mem_info) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 

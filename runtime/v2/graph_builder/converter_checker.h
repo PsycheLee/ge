@@ -16,7 +16,6 @@
 #include "common/debug/ge_log.h"
 #include "common/checker.h"
 #include "exe_graph/lowering/dev_mem_value_holder.h"
-#include "base/err_msg.h"
 
 namespace gert {
 LowerResult CreateErrorLowerResult(const char *error_msg, ...);
@@ -47,11 +46,11 @@ HyperStatus CheckFFTSStaLowerInput(const FFTSLowerInput &lower_input);
     if (!(exp)) {                                                \
       auto msg = CreateErrorMsg(__VA_ARGS__);                    \
       if (msg.empty()) {                                         \
-        REPORT_INNER_ERR_MSG("E19999", "Assert %s failed", #exp);  \
+        REPORT_INNER_ERROR("E19999", "Assert %s failed", #exp);  \
         GELOGE(ge::FAILED, "Assert %s failed", #exp);            \
         return CreateErrorLowerResult("Assert %s failed", #exp); \
       }                                                          \
-      REPORT_INNER_ERR_MSG("E19999", "%s", msg.data());            \
+      REPORT_INNER_ERROR("E19999", "%s", msg.data());            \
       GELOGE(ge::FAILED, "%s", msg.data());                      \
       return CreateErrorLowerResult(msg.data());                 \
     }                                                            \

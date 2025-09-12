@@ -45,7 +45,7 @@ ge::Status AicpuGraphOptimizer::Initialize(const map<string, string> &options,
   // initial optimizers
   auto iter = options.find(ge::SOC_VERSION);
   AICPU_IF_BOOL_EXEC(iter == options.end(),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_INNER_ERROR(
           "cannot find [%s] in param of optimizer initialize function.",
           ge::SOC_VERSION.c_str());
       return INPUT_PARAM_VALID)
@@ -66,7 +66,7 @@ ge::Status AicpuGraphOptimizer::Initialize(const map<string, string> &options,
   std::string optimizers_config = Stringcat(engine_name_, "GraphOptimizer");
   AICPU_IF_BOOL_EXEC(
       !ConfigFile::GetInstance().GetValue(optimizers_config, optimizers_str),
-      AICPU_REPORT_INNER_ERR_MSG("[%s] not exist.", optimizers_config.c_str());
+      AICPU_REPORT_INNER_ERROR("[%s] not exist.", optimizers_config.c_str());
       return LOAD_OPTIMIZER_CONFIG_FAILED)
   vector<string> optimizers;
   ConfigFile::GetInstance().SplitValue(optimizers_str, optimizers);
@@ -74,7 +74,7 @@ ge::Status AicpuGraphOptimizer::Initialize(const map<string, string> &options,
     FACTORY_GRAPH_OPTIMIZER::FactoryType optimizers_ptr =
         FACTORY_GRAPH_OPTIMIZER::Produce(optimizer);
     AICPU_IF_BOOL_EXEC(optimizers_ptr == nullptr,
-        AICPU_REPORT_INNER_ERR_MSG("[%s] instantiate failed", optimizer.c_str());
+        AICPU_REPORT_INNER_ERROR("[%s] instantiate failed", optimizer.c_str());
         return GRAPH_OPTIMIZER_INSTANCE_FAILED)
     optimizer_map_[optimizer] = optimizers_ptr;
     AICPU_CHECK_RES(optimizers_ptr->Initialize());
@@ -150,7 +150,7 @@ ge::Status AicpuGraphOptimizer::AddTilingModeAttr(const ge::OpDescPtr &op_desc_p
   engines.emplace_back(engine_name_);
   bool ret = AttrUtils::SetListStr(op_desc_ptr, AICPU_ATTR_NAME_OP_TILING_INLINE_ENGINE, engines);
   AICPU_IF_BOOL_EXEC(!(ret),
-                      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetListStr failed to set attr[%s], op[%s]",
+                      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetListStr failed to set attr[%s], op[%s]",
                                               AICPU_ATTR_NAME_OP_TILING_INLINE_ENGINE.c_str(),
                                               op_desc_ptr->GetName().c_str());
                       return FAILED)
@@ -159,7 +159,7 @@ ge::Status AicpuGraphOptimizer::AddTilingModeAttr(const ge::OpDescPtr &op_desc_p
   engines.emplace_back(engine_name_);
   ret = AttrUtils::SetListStr(op_desc_ptr, AICPU_ATTR_NAME_OP_EXPORT_SHAPE_ENGINE, engines);
   AICPU_IF_BOOL_EXEC(!(ret),
-                      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetListStr failed to set attr[%s], op[%s]",
+                      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetListStr failed to set attr[%s], op[%s]",
                                               AICPU_ATTR_NAME_OP_EXPORT_SHAPE_ENGINE.c_str(),
                                               op_desc_ptr->GetName().c_str());
                       return FAILED)
@@ -325,7 +325,7 @@ ge::Status AicpuGraphOptimizer::OptimizeFusedGraph(ComputeGraph &graph) {
   AICPU_IF_BOOL_EXEC(
       fe::PlatformInfoManager::Instance().GetPlatformInfos(soc_version_,
           platform_infos, opt_infos) != ge::GRAPH_SUCCESS,
-      AICPU_REPORT_INNER_ERR_MSG("Call fe::PlatformInfoManager::GetPlatformInfos "
+      AICPU_REPORT_CALL_ERROR("Call fe::PlatformInfoManager::GetPlatformInfos "
           "function failed. soc version[%s]", soc_version_.c_str());
       ge::TraceManager::GetInstance().ClearTraceOwner();
       return ge::FAILED)
@@ -333,7 +333,7 @@ ge::Status AicpuGraphOptimizer::OptimizeFusedGraph(ComputeGraph &graph) {
   std::string aicpu_cache_enable;
   AICPU_IF_BOOL_EXEC(
       !platform_infos.GetPlatformRes("CPUCache", "AICPUSyncBySW", aicpu_cache_enable),
-      AICPU_REPORT_INNER_ERR_MSG("Call fe::PlatFormInfos::GetPlatformRes failed to"
+      AICPU_REPORT_CALL_ERROR("Call fe::PlatFormInfos::GetPlatformRes failed to"
           " get aicpu cache synchronous status");
       ge::TraceManager::GetInstance().ClearTraceOwner();
       return ge::FAILED)
@@ -405,7 +405,7 @@ bool AicpuGraphOptimizer::ReadOpsParallelRuleFromJsonFile()
 ge::Status AicpuGraphOptimizer::GetOpsParallelRule()
 {
   if (!ReadOpsParallelRuleFromJsonFile()) {
-    AICPU_REPORT_INNER_ERR_MSG("Call Aicpu ops_parallel_rule_file_path to read ops paralle info from json file failed.");
+    AICPU_REPORT_CALL_ERROR("Call Aicpu ops_parallel_rule_file_path to read ops paralle info from json file failed.");
     return LOAD_CONFIG_JSON_FILE_FAILED;
   }
 
@@ -419,7 +419,7 @@ ge::Status AicpuGraphOptimizer::GetOpsParallelRule()
         ops_parallel_info.rule_info.ops_list.size());
     return FillOpsParallelRuleInfos(ops_parallel_info);
   } catch (const nlohmann::json::exception &e) {
-    AICPU_REPORT_INNER_ERR_MSG("Parse ops parallel rule json file[%s] failed, %s.",
+    AICPU_REPORT_INNER_ERROR("Parse ops parallel rule json file[%s] failed, %s.",
         ops_parallel_rule_json_file_.dump().c_str(), e.what());
       return LOAD_CONFIG_JSON_FILE_FAILED;
   }
@@ -464,7 +464,7 @@ ge::Status AicpuGraphOptimizer::SetStreamLabel(const ge::NodePtr &node, const st
   AICPU_CHECK_NOTNULL(tmp_desc);
 
   if (!AttrUtils::SetStr(tmp_desc, "_stream_label", label)) {
-    REPORT_INNER_ERR_MSG("E19999", "Set Attr:fail for op:%s(%s)",
+    REPORT_INNER_ERROR("E19999", "Set Attr:fail for op:%s(%s)",
         node->GetName().c_str(), node->GetType().c_str());
     AICPUE_LOGE("[Set][Attr] fail for op:%s(%s)", node->GetName().c_str(),
         node->GetType().c_str());

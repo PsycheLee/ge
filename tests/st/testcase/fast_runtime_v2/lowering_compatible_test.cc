@@ -101,7 +101,7 @@ ge::graphStatus StubExpandDimsInferShapeV1(ge::Operator &op) {
     // Shape::GetDims().size() == 0, means it's a scalar, its shape is [].
     if (!(axis_nums == 0 && axis_desc->MutableShape().GetDims().size() == 0)) {
       string reason = "axis input must be a tensor with a single value, actually rank = " + std::to_string(axis_nums);
-      REPORT_INNER_ERR_MSG("E19999", "[Node:%s] Check input axis shape failed, as %s", op.GetName().c_str(),
+      REPORT_INNER_ERROR("E19999", "[Node:%s] Check input axis shape failed, as %s", op.GetName().c_str(),
                          reason.c_str());
       return GRAPH_PARAM_INVALID;
     }
@@ -125,7 +125,7 @@ ge::graphStatus StubExpandDimsInferShapeV1(ge::Operator &op) {
     if (x_range.size() != x_shape_size) {
       string reason = "input shape range rank should be same with input shape rank, actually shape_rank=" +
                       std::to_string(x_shape_size) + ", shape_range_rank=" + std::to_string(x_range.size());
-      REPORT_INNER_ERR_MSG("E19999", "[Node:%s] Check input x shape range failed, as %s", op.GetName().c_str(),
+      REPORT_INNER_ERROR("E19999", "[Node:%s] Check input x shape range failed, as %s", op.GetName().c_str(),
                          reason.c_str());
       return GRAPH_FAILED;
     }
@@ -143,7 +143,7 @@ ge::graphStatus StubExpandDimsInferShapeV1(ge::Operator &op) {
 
   auto pbuff = tensor_axis->GetData().GetData();
   if (pbuff == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "[Node:%s] Get attr value from axis input failed, as data buff is null",
+    REPORT_INNER_ERROR("E19999", "[Node:%s] Get attr value from axis input failed, as data buff is null",
                        op.GetName().c_str());
     return GRAPH_FAILED;
   }
@@ -159,7 +159,7 @@ ge::graphStatus StubExpandDimsInferShapeV1(ge::Operator &op) {
   if (axis < -1 - dim_num || axis > dim_num) {
     string reason = "axis[" + std::to_string(axis) + "] is not in [" + std::to_string(-1 - dim_num) + " , " +
                     std::to_string(dim_num) + "]";
-    REPORT_INNER_ERR_MSG("E19999", "[Node:%s] Check input axis failed, as %s", op.GetName().c_str(), reason.c_str());
+    REPORT_INNER_ERROR("E19999", "[Node:%s] Check input axis failed, as %s", op.GetName().c_str(), reason.c_str());
     return GRAPH_PARAM_INVALID;
   }
 
@@ -182,7 +182,7 @@ ge::graphStatus StubExpandDimsInferShapeV1(ge::Operator &op) {
     return GRAPH_SUCCESS;
   }
   if (x_range.size() != x_shape_size) {
-    REPORT_INNER_ERR_MSG("E19999", "[Node:%s] Check input x shape range failed, as input shape range size num should be "
+    REPORT_INNER_ERROR("E19999", "[Node:%s] Check input x shape range failed, as input shape range size num should be "
                        "same with input shape size, actually shape_rank=%zu, shape_range_rank=%zu",
                        op.GetName().c_str(), x_shape_size, x_range.size());
     return GRAPH_FAILED;

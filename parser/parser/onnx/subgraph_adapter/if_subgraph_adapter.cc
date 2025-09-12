@@ -12,7 +12,6 @@
 #include "subgraph_adapter_factory.h"
 #include "common/util.h"
 #include "framework/common/debug/ge_log.h"
-#include "base/err_msg.h"
 
 namespace ge {
 using parser::IF;
@@ -31,7 +30,7 @@ domi::Status IfSubgraphAdapter::AdaptAndFindAllSubgraphs(
   auto ret = ParseIfNodeSubgraphs(*parent_node, onnx_graphs, name_to_onnx_graph, parent_graph_name);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Parse][Node] Parse if node failed.");
-    REPORT_INNER_ERR_MSG("E19999", "[Parse][Node] Parse if node:%s failed.", parent_node->name().c_str());
+    REPORT_CALL_ERROR("E19999", "[Parse][Node] Parse if node:%s failed.", parent_node->name().c_str());
     return ret;
   }
 
@@ -43,7 +42,7 @@ domi::Status IfSubgraphAdapter::ParseIfNodeSubgraphs(
     std::map<std::string, ge::onnx::GraphProto *> &name_to_onnx_graph, const std::string &parent_graph_name) const {
   if (parent_node.attribute_size() != kIfNodeAttrSize) {
     GELOGE(FAILED, "[Parse][Node] Invalid graph, if node attribute size:%d must be 2.", parent_node.attribute_size());
-    REPORT_INNER_ERR_MSG("E19999", "Invalid graph, if node attribute size:%d must be 2.", parent_node.attribute_size());
+    REPORT_INNER_ERROR("E19999", "Invalid graph, if node attribute size:%d must be 2.", parent_node.attribute_size());
     return FAILED;
   }
 
@@ -58,7 +57,7 @@ domi::Status IfSubgraphAdapter::ParseIfNodeSubgraphs(
     if (itr == kAttrNameToIndex.end()) {
       GELOGE(FAILED, "[Parse][Attribute] Invalid attribute name:%s, it should be then_branch or else_branch.",
              attr_name.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Invalid attribute name:%s, it should be then_branch or else_branch.",
+      REPORT_INNER_ERROR("E19999", "Invalid attribute name:%s, it should be then_branch or else_branch.",
                          attr_name.c_str());
       return FAILED;
     }
@@ -76,7 +75,7 @@ domi::Status IfSubgraphAdapter::ParseIfNodeSubgraphs(
     auto ret = GetSubgraphsAllInputs(*onnx_graph, all_inputs);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Get][Inputs] Get subgraph all inputs failed, attr_name:%s.", attr_name.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Get subgraph all inputs failed, attr_name:%s.", attr_name.c_str());
+      REPORT_INNER_ERROR("E19999", "Get subgraph all inputs failed, attr_name:%s.", attr_name.c_str());
       return ret;
     }
   }

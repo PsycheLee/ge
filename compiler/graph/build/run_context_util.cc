@@ -13,7 +13,6 @@
 #include "framework/common/debug/ge_log.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/omg_util.h"
-#include "base/err_msg.h"
 
 namespace ge {
 Status RunContextUtil::InitMemInfo(uint8_t *data_mem_base, uint64_t data_mem_size,
@@ -21,13 +20,13 @@ Status RunContextUtil::InitMemInfo(uint8_t *data_mem_base, uint64_t data_mem_siz
                                    std::map<int64_t, uint64_t> mem_type_to_data_mem_size, uint8_t *weight_mem_base,
                                    uint64_t weight_mem_size) {
   if ((data_mem_size > 0) && (data_mem_base == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "InitMemInfo param data_mem_base is null but data_mem_size = %lu", data_mem_size);
+    REPORT_INNER_ERROR("E19999", "InitMemInfo param data_mem_base is null but data_mem_size = %lu", data_mem_size);
     GELOGE(PARAM_INVALID, "[Check][Param] InitMemInfo param data_mem_base is null but data_mem_size = %lu.",
            data_mem_size);
     return PARAM_INVALID;
   }
   if ((weight_mem_size > 0) && (weight_mem_base == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "InitMemInfo param weight_mem_base is null but weight_mem_size = %lu",
+    REPORT_INNER_ERROR("E19999", "InitMemInfo param weight_mem_base is null but weight_mem_size = %lu",
                        weight_mem_size);
     GELOGE(PARAM_INVALID, "[Check][Param] InitMemInfo param weight_mem_base is null but weight_mem_size = %lu.",
            weight_mem_size);
@@ -35,7 +34,7 @@ Status RunContextUtil::InitMemInfo(uint8_t *data_mem_base, uint64_t data_mem_siz
   }
   if (mem_type_to_data_mem_base.empty() || mem_type_to_data_mem_size.empty() ||
       mem_type_to_data_mem_base.size() != mem_type_to_data_mem_size.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "InitMemInfo param mem_type_to_data_mem_base size[%zu] "
+    REPORT_INNER_ERROR("E19999", "InitMemInfo param mem_type_to_data_mem_base size[%zu] "
                        "is not equal to the size of mem_type_to_data_mem_size[%zu].",
                        mem_type_to_data_mem_base.size(), mem_type_to_data_mem_size.size());
     GELOGE(PARAM_INVALID,
@@ -57,14 +56,14 @@ Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &gra
   GELOGD("Begin to Create RunContext, session_id = %lu", session_id);
   // check params
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Check param graph nullptr, session_id:%lu,", session_id);
+    REPORT_INNER_ERROR("E19999", "Check param graph nullptr, session_id:%lu,", session_id);
     GELOGE(PARAM_INVALID, "[Check][Param] CreateRunContext param graph is null. session_id=%lu", session_id);
     return PARAM_INVALID;
   }
 
   uint32_t notify_num = 0;
   if (!AttrUtils::GetInt(&model, ATTR_MODEL_NOTIFY_NUM, notify_num)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s failed from model, session_id:%lu,", ATTR_MODEL_NOTIFY_NUM.c_str(),
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s failed from model, session_id:%lu,", ATTR_MODEL_NOTIFY_NUM.c_str(),
                        session_id);
     GELOGE(INTERNAL_ERROR, "[Get][Attr] %s failed from model, session_id:%lu,", ATTR_MODEL_NOTIFY_NUM.c_str(),
            session_id);
@@ -74,7 +73,7 @@ Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &gra
 
   uint32_t event_num = 0;
   if (!AttrUtils::GetInt(&model, ATTR_MODEL_EVENT_NUM, event_num)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s failed from model, session_id:%lu,",
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s failed from model, session_id:%lu,",
                        ATTR_MODEL_EVENT_NUM.c_str(), session_id);
     GELOGE(INTERNAL_ERROR, "[Get][Attr] %s failed from model, session_id:%lu,",
            ATTR_MODEL_EVENT_NUM.c_str(), session_id);
@@ -84,7 +83,7 @@ Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &gra
 
   uint32_t label_num = 0;
   if (!AttrUtils::GetInt(&model, ATTR_MODEL_LABEL_NUM, label_num)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s failed from model, session_id:%lu,",
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s failed from model, session_id:%lu,",
                        ATTR_MODEL_LABEL_NUM.c_str(), session_id);
     GELOGE(INTERNAL_ERROR, "[Get][Attr] %s failed from model, session_id:%lu,",
            ATTR_MODEL_LABEL_NUM.c_str(), session_id);

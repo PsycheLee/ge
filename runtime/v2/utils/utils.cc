@@ -20,7 +20,6 @@
 #include "exe_graph/runtime/kernel_context.h"
 #include "core/builder/node_types.h"
 #include "mmpa_api.h"
-#include "base/err_msg.h"
 
 namespace gert {
 namespace {
@@ -38,7 +37,7 @@ ge::Status DoRtStreamSyncWithTimeout(rtStream_t stream) {
   if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
     GELOGE(rt_ret, "[Invoke][rtStreamSynchronizeWithTimeout] failed, stream synchronize timeout:%d, ret:%d.", timeout,
            rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
+    REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
                       timeout, rt_ret);
     return ge::FAILED;
   } else if (rt_ret == ACL_ERROR_RT_END_OF_SEQUENCE) {

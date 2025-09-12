@@ -30,7 +30,7 @@ Status FusionStartTaskInfo::Distribute() {
   GELOGI("FusionStartTaskInfo Distribute Start.");
   const rtError_t rt_ret = rtKernelFusionStart(stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtKernelFusionStart failed, ret:%d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtKernelFusionStart failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtKernelFusionStart] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

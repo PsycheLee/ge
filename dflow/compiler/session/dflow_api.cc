@@ -27,7 +27,7 @@ static void ConvertAscendStringMap(const std::map<ge::AscendString, ge::AscendSt
   for (auto &option_item : options) {
     if (option_item.first.GetLength() == 0) {
       GELOGE(ge::FAILED, "Construct session failed, option key is empty.");
-      REPORT_INNER_ERR_MSG("E19999", "Construct session failed, option key is empty.");
+      REPORT_INNER_ERROR("E19999", "Construct session failed, option key is empty.");
       return;
     }
     const std::string &key = option_item.first.GetString();
@@ -58,6 +58,7 @@ Status DFlowInitialize(const std::map<AscendString, AscendString> &options) {
   }
   // todo call GEInitialize in new so
   GE_TIMESTAMP_START(DflowInitializeAll);
+  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   GELOGI("sessionManager initial.");
   GE_TIMESTAMP_START(DflowSessionManagerInitialize);
   g_dflow_session_manager = ge::MakeShared<dflow::DFlowSessionManager>();
@@ -90,6 +91,8 @@ Status DFlowFinalize() {
     return SUCCESS;
   }
   std::lock_guard<std::mutex> lock(g_dflow_ge_release_mutex);
+  ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
+  ErrorManager::GetInstance().GenWorkStreamIdDefault();
   GELOGT(TRACE_INIT, "DFlowFinalize start.");
 
   GELOGI("DflowSessionManager finalization.");
@@ -105,11 +108,13 @@ Status DFlowFinalize() {
 
 namespace {
 void ConstructSession(const std::map<std::string, std::string> &options, SessionPtr &session_impl) {
+  ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   GELOGT(TRACE_INIT, "DFlowSession Constructor start");
+  ErrorManager::GetInstance().GenWorkStreamIdDefault();
   // check init status
   if (!g_dflow_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "Construct session failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Construct session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Construct session failed because lack GEInitialize call before.");
     return;
   }
   // call Initialize
@@ -122,7 +127,7 @@ void ConstructSession(const std::map<std::string, std::string> &options, Session
   GE_DISMISSABLE_GUARD(create_failed, ([tmp_session_id]() {g_dflow_session_manager->DestroySession(tmp_session_id);}));
   if (session_impl == nullptr) {
     GELOGE(FAILED, "Construct session failed.");
-    REPORT_INNER_ERR_MSG("E19999", "Construct session failed.");
+    REPORT_CALL_ERROR("E19999", "Construct session failed.");
     return;
   }
   GE_DISMISS_GUARD(create_failed);
@@ -137,6 +142,7 @@ DFlowSession::DFlowSession(const std::map<AscendString, AscendString> &options) 
 }
 
 DFlowSession::~DFlowSession() {
+  ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
   GELOGT(TRACE_INIT, "Start to destroy session.");
   // 0.check init status
   if (!g_dflow_ge_initialized) {
@@ -148,7 +154,7 @@ DFlowSession::~DFlowSession() {
   try {
     if (dflow_session_impl_ == nullptr) {
       GELOGE(GE_CLI_SESS_DESTROY_FAILED, "DFlow session impl is null");
-      REPORT_INNER_ERR_MSG("E19999", "Failed to destroy session: DFlow session impl is null");
+      REPORT_CALL_ERROR("E19999", "Failed to destroy session: DFlow session impl is null");
     }
     const uint64_t session_id = dflow_session_impl_->GetSessionId();
     // call DestroySession
@@ -157,13 +163,13 @@ DFlowSession::~DFlowSession() {
   } catch (std::exception &e) {
     (void)e;
     GELOGE(GE_CLI_SESS_DESTROY_FAILED, "[Destructor][DFlowSession]Failed: an exception occurred");
-    REPORT_INNER_ERR_MSG("E19999", "Failed to destroy session: an exception occurred");
+    REPORT_CALL_ERROR("E19999", "Failed to destroy session: an exception occurred");
   }
 
   // check return status, return, update session id if success
   if (ret != SUCCESS) {
     GELOGE(ret, "[Destructor][DFlowSession]Failed, error code:%u.", ret);
-    REPORT_INNER_ERR_MSG("E19999", "Destroy session failed, error code:%u.", ret);
+    REPORT_CALL_ERROR("E19999", "Destroy session failed, error code:%u.", ret);
   }
 
   GELOGT(TRACE_STOP, "DFlowSession has been successfully destroyed");
@@ -172,15 +178,17 @@ DFlowSession::~DFlowSession() {
 Status DFlowSession::AddGraph(uint32_t graph_id, const FlowGraph &graph, const std::map<AscendString, AscendString> &options) {
   if (!g_dflow_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][DFlowSession]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
   GE_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   const std::string graph_name = graph.GetName();
   GE_ASSERT_TRUE((!graph_name.empty()), "Add graph failed, get graph name failed.");
   GELOGT(TRACE_INIT, "Start to add graph in DFlowSession. graph_id: %u, graph_name: %s, session_id: %lu.", graph_id,
          graph_name.c_str(), session_id);
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(session_id, static_cast<uint64_t>(graph_id));
 
   std::map<std::string, std::string> str_options;
   ConvertAscendStringMap(options, str_options);
@@ -199,13 +207,15 @@ Status DFlowSession::AddGraph(uint32_t graph_id, const FlowGraph &graph, const s
 Status DFlowSession::RemoveGraph(uint32_t graph_id) {
   if (!g_dflow_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][DFlowSession]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
   GE_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kRemoveGraph);
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGT(TRACE_INIT, "DFlowSession RemoveGraph start, graph_id: %u", graph_id);
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(session_id, static_cast<uint64_t>(graph_id));
 
   // call RemoveGraph
   const Status ret = dflow_session_impl_->RemoveGraph(graph_id);
@@ -219,15 +229,17 @@ Status DFlowSession::RemoveGraph(uint32_t graph_id) {
 Status DFlowSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) {
   if (!g_dflow_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][DFlowSession]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
     return FAILED;
   }
 
   GE_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kBuildGraph);
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGT(TRACE_INIT, "start to build graph, session_id: %lu, graph_id: %u, input size %zu",
          session_id, graph_id, inputs.size());
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(session_id, static_cast<uint64_t>(graph_id));
 
   const Status ret = dflow_session_impl_->BuildGraph(graph_id, inputs);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Build graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
@@ -252,18 +264,19 @@ Status DFlowSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
                                   const std::vector<Tensor> &inputs, const DataFlowInfo &info, int32_t timeout) {
   if (!g_dflow_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Feed][Data]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Feed data failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Feed data failed because lack GEInitialize call before.");
     return FAILED;
   }
 
   GE_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(session_id, static_cast<uint64_t>(graph_id));
 
   GELOGI("Feed data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
   const Status ret = dflow_session_impl_->FeedDataFlowGraph(graph_id, indexes, inputs, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(ret, "[Feed][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, session_id, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
+    REPORT_CALL_ERROR("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
                       session_id, graph_id);
     return (ret > kExternalErrorCodeMaxValue) ? FAILED : ret;
   }
@@ -281,6 +294,7 @@ Status DFlowSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
 
   GE_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(session_id, static_cast<uint64_t>(graph_id));
 
   GELOGI("Feed flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);
   const Status ret = dflow_session_impl_->FeedDataFlowGraph(graph_id, indexes, inputs, timeout);
@@ -295,17 +309,18 @@ Status DFlowSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &
                             const DataFlowInfo &info, int32_t timeout) {
   if (!g_dflow_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Feed][RawData]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Feed raw data failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Feed raw data failed because lack GEInitialize call before.");
     return FAILED;
   }
   GE_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(session_id, static_cast<uint64_t>(graph_id));
 
   GELOGI("Feed raw data to data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
   const Status ret = dflow_session_impl_->FeedRawData(graph_id, raw_data_list, index, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(ret, "[Feed][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, session_id, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
+    REPORT_CALL_ERROR("E19999", "Feed data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
                       session_id, graph_id);
     return (ret > kExternalErrorCodeMaxValue) ? FAILED : ret;
   }
@@ -321,12 +336,13 @@ Status DFlowSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
                                    std::vector<Tensor> &outputs, DataFlowInfo &info, int32_t timeout) {
   if (!g_dflow_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Fetch][Data]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Fetch data failed because lack GEInitialize call before.");
+    REPORT_INNER_ERROR("E19999", "Fetch data failed because lack GEInitialize call before.");
     return FAILED;
   }
 
   GE_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(session_id, static_cast<uint64_t>(graph_id));
 
   GELOGI("Fetch data flow graph, graph_id: %u, timeout: %d ms", graph_id, timeout);
   Status ret = dflow_session_impl_->FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
@@ -334,7 +350,7 @@ Status DFlowSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
     GELOGE(ret, "[Fetch][Data]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, session_id, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Fetch data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
+    REPORT_CALL_ERROR("E19999", "Fetch data flow graph failed , error code:%u, session_id:%lu, graph_id:%u", ret,
                       session_id, graph_id);
     return (ret > kExternalErrorCodeMaxValue) ? FAILED : ret;
   }
@@ -351,6 +367,7 @@ Status DFlowSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
                          "[Fetch][FlowMsg]Failed because lack GEInitialize call before.");
   GE_CHECK_NOTNULL(dflow_session_impl_);
   const auto &session_id = dflow_session_impl_->GetSessionId();
+  ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(session_id, static_cast<uint64_t>(graph_id));
 
   GELOGI("Fetch flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);
   Status ret = dflow_session_impl_->FetchDataFlowGraph(graph_id, indexes, outputs, timeout);

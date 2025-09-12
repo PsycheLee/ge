@@ -16,7 +16,7 @@
 #include "ir_build/attr_options/attr_options.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 
 namespace ge {
 graphStatus WeightCompressFunc(const ComputeGraphPtr &graph, const std::string &cfg_path) {
@@ -27,14 +27,14 @@ graphStatus WeightCompressFunc(const ComputeGraphPtr &graph, const std::string &
   std::string real_path = RealPath(cfg_path.c_str());
   if (real_path.empty()) {
     GELOGE(GRAPH_PARAM_INVALID, "[Get][Path]Can not get real path for %s.", cfg_path.c_str());
-    REPORT_PREDEFINED_ERR_MSG("E10410", std::vector<const char_t *>({"cfgpath"}), std::vector<const char_t *>({cfg_path.c_str()}));
+    REPORT_INPUT_ERROR("E10410", std::vector<std::string>({"cfgpath"}), std::vector<std::string>({cfg_path}));
     return GRAPH_PARAM_INVALID;
   }
   std::ifstream ifs(real_path);
   if (!ifs.is_open()) {
     GELOGE(GRAPH_FAILED, "[Open][File] %s failed", cfg_path.c_str());
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char_t *>({"file", "errmsg"}),
-                       std::vector<const char_t *>({cfg_path.c_str(), "ifstream is_open failed"}));
+    REPORT_INPUT_ERROR("E19001", std::vector<std::string>({"file", "errmsg"}),
+                       std::vector<std::string>({cfg_path, "ifstream is_open failed"}));
     return GRAPH_FAILED;
   }
 
@@ -56,7 +56,7 @@ graphStatus WeightCompressFunc(const ComputeGraphPtr &graph, const std::string &
         is_find = true;
         if (!ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_COMPRESS_WEIGHT, true)) {
           GELOGE(GRAPH_FAILED, "[Set][Bool] failed, node:%s.", compress_node_vec[i].c_str());
-          REPORT_INNER_ERR_MSG("E19999", "SetBool failed, node:%s.", compress_node_vec[i].c_str());
+          REPORT_CALL_ERROR("E19999", "SetBool failed, node:%s.", compress_node_vec[i].c_str());
           return GRAPH_FAILED;
         }
       }

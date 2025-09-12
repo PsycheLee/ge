@@ -25,7 +25,7 @@
 #include "parser/common/convert/pb2json.h"
 #include "parser/common/acl_graph_parser_util.h"
 #include "common/op_map.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "common/string_util.h"
 #include "external/graph/operator_factory.h"
 #include "external/parser/caffe_parser.h"
@@ -51,7 +51,6 @@
 #include "mmpa/mmpa_api.h"
 #include "parser/common/parser_utils.h"
 #include "common/checker.h"
-#include "base/err_msg.h"
 
 using domi::caffe::ConvolutionParameter;
 using domi::caffe::InnerProductParameter;
@@ -65,7 +64,7 @@ using std::ifstream;
   do {                                                                                          \
     if ((val) == nullptr) {                                                                     \
       GELOGE(ge::PARAM_INVALID, errormsg);                                                      \
-      REPORT_INNER_ERR_MSG("E19999", errormsg);                                                   \
+      REPORT_INNER_ERROR("E19999", errormsg);                                                   \
       return ge::PARAM_INVALID;                                                                 \
     }                                                                                           \
   } while (0)
@@ -98,7 +97,7 @@ graphStatus aclgrphParseCaffe(const char *model_file, const char *weights_file, 
   // parse caffe model_file and weights_file to GE graph
   ge::graphStatus ret = model_parser->Parse(model_file, graph);
   if (ret != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "parse param:model_file %s failed, graph:%s.",
+    REPORT_CALL_ERROR("E19999", "parse param:model_file %s failed, graph:%s.",
                       model_file, ParserUtils::GetGraphName(graph).c_str());
     GELOGE(ret, "[Parser][Param]ModelFile %s failed, graph:%s.", model_file,
            ParserUtils::GetGraphName(graph).c_str());
@@ -110,7 +109,7 @@ graphStatus aclgrphParseCaffe(const char *model_file, const char *weights_file, 
   GE_CHECK_NOTNULL(weights_parser);
   ret = weights_parser->Parse(weights_file, graph);
   if (ret != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "parse param:weights_file %s failed, graph:%s",
+    REPORT_CALL_ERROR("E19999", "parse param:weights_file %s failed, graph:%s",
                       weights_file, ParserUtils::GetGraphName(graph).c_str());
     GELOGE(ret, "[Parse][Param]WeightsFile %s failed. graph: %s", weights_file,
            ParserUtils::GetGraphName(graph).c_str());
@@ -119,7 +118,7 @@ graphStatus aclgrphParseCaffe(const char *model_file, const char *weights_file, 
   GELOGI("Weights parse success. graph: %s", ParserUtils::GetGraphName(graph).c_str());
   std::map<AscendString, AscendString> parser_params;
   if (acl_graph_parse_util.SetOutputNodeInfo(graph, parser_params) != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "SetOutputNodeInfo failed, model file:%s graph:%s",
+    REPORT_CALL_ERROR("E19999", "SetOutputNodeInfo failed, model file:%s graph:%s",
                       model_file, ParserUtils::GetGraphName(graph).c_str());
     GELOGE(ret, "[Invoke][SetOutputNodeInfo]Set graph %s default output node failed, model file:%s.",
            ParserUtils::GetGraphName(graph).c_str(), model_file);
@@ -157,7 +156,7 @@ graphStatus aclgrphParseCaffe(const char *model_file, const char *weights_file,
   // parse caffe model_file and weights_file to GE graph
   ge::graphStatus ret = model_parser->Parse(model_file, graph);
   if (ret != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Parse param:model_file %s failed, graph:%s",
+    REPORT_CALL_ERROR("E19999", "Parse param:model_file %s failed, graph:%s",
                       model_file, ParserUtils::GetGraphName(graph).c_str());
     GELOGE(ret, "[Parser][Param]ModelFile %s failed, graph %s.",
            model_file, ParserUtils::GetGraphName(graph).c_str());
@@ -166,7 +165,7 @@ graphStatus aclgrphParseCaffe(const char *model_file, const char *weights_file,
   GELOGI("Parser graph %s success.", ParserUtils::GetGraphName(graph).c_str());
 
   if (acl_graph_parse_util.ParseParamsAfterGraph(graph, parser_params) != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "ParseParamsAfterGraph failed, graph:%s.", ParserUtils::GetGraphName(graph).c_str());
+    REPORT_CALL_ERROR("E19999", "ParseParamsAfterGraph failed, graph:%s.", ParserUtils::GetGraphName(graph).c_str());
     GELOGE(ge::FAILED, "[Parser][Params] after graph failed, graph:%s.", ParserUtils::GetGraphName(graph).c_str());
     return ge::FAILED;
   }
@@ -175,7 +174,7 @@ graphStatus aclgrphParseCaffe(const char *model_file, const char *weights_file,
   GE_CHECK_NOTNULL(weights_parser);
   ret = weights_parser->Parse(weights_file, graph);
   if (ret != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "parse param:weights_file %s failed, graph: %s",
+    REPORT_CALL_ERROR("E19999", "parse param:weights_file %s failed, graph: %s",
                       weights_file, ParserUtils::GetGraphName(graph).c_str());
     GELOGE(ret, "[Parse][Param]WeightsFile %s failed. graph: %s",
            weights_file, ParserUtils::GetGraphName(graph).c_str());
@@ -184,7 +183,7 @@ graphStatus aclgrphParseCaffe(const char *model_file, const char *weights_file,
   GELOGI("Weights parse success. graph: %s", ParserUtils::GetGraphName(graph).c_str());
 
   if (acl_graph_parse_util.SetOutputNodeInfo(graph, parser_params) != ge::SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "SetOutputNodeInfo failed, graph:%s", ParserUtils::GetGraphName(graph).c_str());
+    REPORT_CALL_ERROR("E19999", "SetOutputNodeInfo failed, graph:%s", ParserUtils::GetGraphName(graph).c_str());
     GELOGE(ge::FAILED, "[Invoke][SetOutputNodeInfo]Set graph %s default output node failed.",
            ParserUtils::GetGraphName(graph).c_str());
     return ge::FAILED;
@@ -344,7 +343,7 @@ Status CaffeModelParser::ParseInput(domi::caffe::NetParameter &proto_message, bo
     for (int i = 0; i < proto_message.input_size(); i++) {
       string name = proto_message.input(i);
       if (input_dims.count(name) == 0) {  // Input defined by model does not exist in input of external input
-        REPORT_PREDEFINED_ERR_MSG("E11005", std::vector<const char *>({"input"}), std::vector<const char *>({name.c_str()}));
+        REPORT_INPUT_ERROR("E11005", std::vector<std::string>({"input"}), std::vector<std::string>({name}));
         GELOGE(FAILED, "[Find][Dim]Model has no input shape.");
         return FAILED;
       }
@@ -399,8 +398,8 @@ Status CaffeModelParser::ParseNetModelByCustomProto(const char *model_path, cons
   const google::protobuf::Descriptor *layer_descriptor = importer.pool()->FindMessageTypeByName(kLayerMessageType);
   if (layer_descriptor == nullptr) {
     delete message;
-    REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                       std::vector<const char *>({"model", "LayerParameter",
+    REPORT_INPUT_ERROR("E11032", std::vector<std::string>({"message_type", "name", "reason"}),
+                       std::vector<std::string>({"model", "LayerParameter",
                            "Does not find domi.caffe.LayerParameter in google::protobuf::Descriptor"}));
     GELOGE(FAILED, "[Invoke][FindMessageTypeByName]Does not find domi.caffe.LayerParameter"
            "in google::protobuf::Descriptor");
@@ -447,7 +446,7 @@ Status CaffeModelParser::ReadModelWithoutWarning(const char *model_path, google:
   if (copy_fd < 0) {
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_INNER_ERR_MSG("E19999", "Duplicate to file STDERR_FILENO failed, errmsg:%s", err_msg);
+    REPORT_CALL_ERROR("E19999", "Duplicate to file STDERR_FILENO failed, errmsg:%s", err_msg);
     GELOGE(FAILED, "[Invoke][Dup] failed:%d, reason:%s", copy_fd, err_msg);
     return FAILED;
   }
@@ -468,7 +467,7 @@ Status CaffeModelParser::ReadModelWithoutWarning(const char *model_path, google:
     (void)mmClose(copy_fd);
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_INNER_ERR_MSG("E19999", "Duplicate to file STDERR_FILENO failed, errmsg:%s", err_msg);
+    REPORT_CALL_ERROR("E19999", "Duplicate to file STDERR_FILENO failed, errmsg:%s", err_msg);
     GELOGE(FAILED, "[Invoke][Dup2] Re-orient failed. reason:%s", err_msg);
     return FAILED;
   }
@@ -485,7 +484,7 @@ Status CaffeModelParser::ReadModelWithoutWarning(const char *model_path, google:
     (void)mmClose(copy_fd);
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_INNER_ERR_MSG("E19999", "Duplicate to file STDERR_FILENO failed, errmsg:%s", err_msg);
+    REPORT_CALL_ERROR("E19999", "Duplicate to file STDERR_FILENO failed, errmsg:%s", err_msg);
     GELOGE(FAILED, "[Invoke][Dup2] Re-orient failed. reason:%s", err_msg);
     return FAILED;
   }
@@ -542,8 +541,8 @@ Status CaffeModelParser::ParseLayerParameter(const google::protobuf::Descriptor 
       continue;
     }
     if (!field->is_repeated()) {
-      REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                         std::vector<const char *>({"model", field->name().c_str(), "LayerParameter should be repeated"}));
+      REPORT_INPUT_ERROR("E11032", std::vector<std::string>({"message_type", "name", "reason"}),
+                         std::vector<std::string>({"model", field->name(), "LayerParameter should be repeated"}));
       GELOGE(FAILED, "[Check][Param] LayerParameter should be repeated.");
       return FAILED;
     }
@@ -573,7 +572,7 @@ Status CaffeModelParser::ParseLayerParameter(const google::protobuf::Descriptor 
 Status CaffeModelParser::CreateCustomOperator(string op_name, string op_type, const google::protobuf::Message *message,
                                               int index, vector<ge::Operator> &operators) const {
   if (op_name.empty() || op_type.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "[Check][Param]Name or type of layer is empty, name: %s, type: %s.",
+    REPORT_INNER_ERROR("E19999", "[Check][Param]Name or type of layer is empty, name: %s, type: %s.",
                        op_name.c_str(), op_type.c_str());
     GELOGE(FAILED, "[Check][Param]Name or type of layer is empty, name: %s, type: %s.",
            op_name.c_str(), op_type.c_str());
@@ -583,7 +582,7 @@ Status CaffeModelParser::CreateCustomOperator(string op_name, string op_type, co
   GELOGI("Start to create new operator, name: %s, type: %s, index: %d.", op_name.c_str(), op_type.c_str(), index);
   ge::Operator ops(op_name.c_str(), op_type.c_str());
   if (ParserUtils::GetOperatorName(ops) != op_name) {
-    REPORT_INNER_ERR_MSG("E19999", "Create Operator failed, name: %s, type: %s, index: %d.",
+    REPORT_INNER_ERROR("E19999", "Create Operator failed, name: %s, type: %s, index: %d.",
                        op_name.c_str(), op_type.c_str(), index);
     GELOGE(FAILED, "[Create][Operator] failed, name: %s, type: %s, index: %d.",
            op_name.c_str(), op_type.c_str(), index);
@@ -648,8 +647,7 @@ Status CaffeModelParser::ParseOutputNodeTopInfo(const domi::caffe::NetParameter 
       }
     }
     if (!find_node_falg || layer_name.empty()) {
-      REPORT_PREDEFINED_ERR_MSG("E11017", std::vector<const char *>({"opname"}),
-                                std::vector<const char *>({top_name.c_str()}));
+        REPORT_INPUT_ERROR("E11017", std::vector<std::string>({"opname"}), std::vector<std::string>({top_name}));
         GELOGE(PARAM_INVALID, "[Check][Param]Cannot find top_name[%s], which is invalid", top_name.c_str());
         return PARAM_INVALID;
     }
@@ -785,7 +783,7 @@ Status CaffeModelParser::ParseOpParam(const domi::caffe::LayerParameter &layer, 
   }
 
   if (status != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Parse param for op:%s(%s) failed", layer.name().c_str(), op_type.c_str());
+    REPORT_CALL_ERROR("E19999", "Parse param for op:%s(%s) failed", layer.name().c_str(), op_type.c_str());
     GELOGE(status, "[Parse][Params] for op [%s] fail, optype [%s]", layer.name().c_str(), op_type.c_str());
     return status;
   }
@@ -869,7 +867,7 @@ Status CaffeModelParser::AddNode(const domi::caffe::LayerParameter &layer, ge::C
 
   ge::NodePtr node = graph->AddNode(op);
   if (node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "AddNode failed, op name:%s, type:%s", op->GetName().c_str(), op->GetType().c_str());
+    REPORT_INNER_ERROR("E19999", "AddNode failed, op name:%s, type:%s", op->GetName().c_str(), op->GetType().c_str());
     GELOGE(FAILED, "[Add][Node] failed, op name:%s, type:%s", op->GetName().c_str(), op->GetType().c_str());
     return FAILED;
   }
@@ -882,7 +880,7 @@ Status CaffeModelParser::AddNode(const domi::caffe::LayerParameter &layer, ge::C
   GE_CHECK_NOTNULL(caffe_op_parser);
   Status status = caffe_op_parser->AddConstInput(node);
   if (status != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "AddConstInput failed for node:%s", node->GetOpDesc()->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "AddConstInput failed for node:%s", node->GetOpDesc()->GetName().c_str());
     GELOGE(FAILED, "[Add][ConstInput] to node %s fail.", node->GetOpDesc()->GetName().c_str());
     return status;
   }
@@ -1033,7 +1031,7 @@ Status CaffeModelParser::AddEdges(ge::ComputeGraphPtr &graph) {
           ge::InDataAnchorPtr in_archor_ptr = bottom_node_iter->second->GetInDataAnchor(bottom_blob_layer_pair.second);
           GE_CHECK_NOTNULL(in_archor_ptr);
           GE_IF_BOOL_EXEC(ge::GraphUtils::AddEdge(out_archor_ptr, in_archor_ptr) != ge::GRAPH_SUCCESS,
-                          REPORT_INNER_ERR_MSG("E19999", "Add edge between %s and %s failed",
+                          REPORT_CALL_ERROR("E19999", "Add edge between %s and %s failed",
                                             top_node_iter->second->GetName().c_str(),
                                             bottom_node_iter->second->GetName().c_str());
                           GELOGE(INTERNAL_ERROR, "[Invoke][AddEdge]Add link failed from op[%s] to op[%s].",
@@ -1295,7 +1293,7 @@ Status CaffeModelParser::ParseFromMemory(const char *data, uint32_t size, ge::Co
     }
 
     CHECK_FALSE_EXEC(!((layer.type() == ge::parser::DATA_TYPE) && input_data_flag), has_error = true;
-                     REPORT_INNER_ERR_MSG("E19999", "net %s has input and data layer simultaneously, check invalid."
+                     REPORT_INNER_ERROR("E19999", "net %s has input and data layer simultaneously, check invalid."
                                         "layer name:%s, layer type:%s", proto_message.name().c_str(),
                                         layer.name().c_str(), layer.type().c_str());
                      GELOGE(FAILED, "[Check][Layer]net %s has input and data layer simultaneously, check invalid."
@@ -1402,7 +1400,7 @@ void CaffeModelParser::SaveOrigionLayerTops(domi::caffe::LayerParameter &layer) 
 Status CaffeModelParser::SaveDataLayerTops(const domi::caffe::LayerParameter &layer) {
   string name = layer.name();
   if (node_map.find(name) == node_map.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "layer:%s not find in node_map after AddNode, exist error before", name.c_str());
+    REPORT_INNER_ERROR("E19999", "layer:%s not find in node_map after AddNode, exist error before", name.c_str());
     GELOGE(FAILED, "[Find][Node]Node can not be found by layer name: %s", name.c_str());
     return FAILED;
   }
@@ -1488,7 +1486,7 @@ Status CaffeModelParser::Parse(const char *model_path, ge::ComputeGraphPtr &grap
   GE_RETURN_IF_ERROR(PreCheck(proto_message));
 
   if (PreChecker::Instance().HasError()) {
-    REPORT_INNER_ERR_MSG("E19999", "Precheck failed. a report of json format will be create, Please read it.");
+    REPORT_INNER_ERROR("E19999", "Precheck failed. a report of json format will be create, Please read it.");
     GELOGE(INTERNAL_ERROR, "[Has][Error]Precheck failed. a report of json format will be create, Please read it.");
     return FAILED;
   }
@@ -1654,7 +1652,7 @@ Status CaffeModelParser::ReorderInput(domi::caffe::NetParameter &net) const {
       if (it.moveType == domi::RemoveInputType::OMG_INPUT_REORDER) {
         auto inputs = layer->bottom();
         if (static_cast<size_t>(inputs.size()) != it.input_order.size()) {
-          REPORT_INNER_ERR_MSG("E19999", "Size of input is mismatched, check invalid,"
+          REPORT_INNER_ERROR("E19999", "Size of input is mismatched, check invalid,"
                              "new order size is %zu, input size is %d.", it.input_order.size(), inputs.size());
           GELOGE(INTERNAL_ERROR, "[Check][Size]Size of input is mismatched, new order size is %zu, input size is %d.",
                  it.input_order.size(), inputs.size());
@@ -1663,7 +1661,7 @@ Status CaffeModelParser::ReorderInput(domi::caffe::NetParameter &net) const {
         for (size_t j = 0; j < it.input_order.size(); ++j) {
           int new_index = it.input_order[j];
           if (new_index < 0 || new_index >= inputs.size()) {
-            REPORT_INNER_ERR_MSG("E19999", "New order of %s has invalid index %d, which is out of range, "
+            REPORT_INNER_ERROR("E19999", "New order of %s has invalid index %d, which is out of range, "
                                "inputs size:%d.", layer->name().c_str(), new_index, inputs.size());
             GELOGE(INTERNAL_ERROR, "[Check][Param]New order of %s has invalid index %d, which is out of range, "
                    "inputs size:%d.", layer->name().c_str(), new_index, inputs.size());
@@ -1680,13 +1678,13 @@ Status CaffeModelParser::ReorderInput(domi::caffe::NetParameter &net) const {
 
 Status CaffeWeightsParser::ParseFromMemory(const char *data, uint32_t size, ge::ComputeGraphPtr &graph) {
   if (data == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param data is nullptr.");
+    REPORT_INNER_ERROR("E19999", "param data is nullptr.");
     GELOGE(PARAM_INVALID, "[Check][Param]Caffe weights data is nullptr");
     return PARAM_INVALID;
   }
 
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param graph is nullptr.");
+    REPORT_INNER_ERROR("E19999", "param graph is nullptr.");
     GELOGE(PARAM_INVALID, "[Check][Param]Caffe weights graph is nullptr");
     return PARAM_INVALID;
   }
@@ -1695,7 +1693,7 @@ Status CaffeWeightsParser::ParseFromMemory(const char *data, uint32_t size, ge::
   NetParameter proto;
   bool success = ge::parser::ReadProtoFromArray(data, static_cast<int>(size), &proto);
   if (!success) {
-    REPORT_INNER_ERR_MSG("E19999", "ReadProtoFromArray failed.");
+    REPORT_CALL_ERROR("E19999", "ReadProtoFromArray failed.");
     GELOGE(domi::PARSE_WEIGHTS_FAILED, "[Read][Proto] from Memory fail");
     return domi::PARSE_WEIGHTS_FAILED;
   }
@@ -1725,13 +1723,13 @@ Status CaffeWeightsParser::Parse(const char *file, ge::Graph &graph) {
 
 Status CaffeWeightsParser::Parse(const char *file, ge::ComputeGraphPtr &graph) {
   if (file == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param file is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param file is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param]Caffe weights parse fail, Parameter file invalid");
     return PARAM_INVALID;
   }
 
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param graph is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param graph is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param]Caffe weights parse fail, Parameter graph invalid");
     return PARAM_INVALID;
   }
@@ -1746,7 +1744,7 @@ Status CaffeWeightsParser::Parse(const char *file, ge::ComputeGraphPtr &graph) {
   string fusion_proto_file;
   if (proto_file_parser.CombineProtoFileMultiCustomProto(caffe_proto_path.c_str(), custom_proto_path.c_str(),
       fusion_proto_file) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "CombineProtoFileMultiCustomProto failed, caffe_proto_path:%s, custom_proto_path:%s.",
+    REPORT_INNER_ERROR("E19999", "CombineProtoFileMultiCustomProto failed, caffe_proto_path:%s, custom_proto_path:%s.",
                        caffe_proto_path.c_str(), custom_proto_path.c_str());
     GELOGE(FAILED, "[Invoke]CombineProtoFileMultiCustomProto failed, caffe_proto_path:%s, custom_proto_path:%s.",
            caffe_proto_path.c_str(), custom_proto_path.c_str());
@@ -1756,7 +1754,7 @@ Status CaffeWeightsParser::Parse(const char *file, ge::ComputeGraphPtr &graph) {
   string fusion_proto_path = ge::parser::RealPath(fusion_proto_file.c_str());
   GELOGI("Get fusion proto file[%s]-[%s].", fusion_proto_file.c_str(), fusion_proto_path.c_str());
   if (fusion_proto_path.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Fusion proto file path [%s] is not real existed.",
+    REPORT_INNER_ERROR("E19999", "Fusion proto file path [%s] is not real existed.",
                        fusion_proto_file.c_str());
     GELOGE(FAILED, "[Invoke][RealPath]Fusion proto file path [%s]-[%s] is not real existed.",
            fusion_proto_file.c_str(), fusion_proto_path.c_str());
@@ -1796,8 +1794,8 @@ Status CaffeWeightsParser::ParseWeightByFusionProto(const char *weight_path, con
 
   const google::protobuf::Descriptor *descriptor = importer.pool()->FindMessageTypeByName(kBeginningMessageType);
   if (descriptor == nullptr) {
-    REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                       std::vector<const char *>({"weight", "NetParameter",
+    REPORT_INPUT_ERROR("E11032", std::vector<std::string>({"message_type", "name", "reason"}),
+                       std::vector<std::string>({"weight", "NetParameter",
                            "Does not find domi.caffe.NetParameter in google::protobuf::Descriptor."}));
     GELOGE(FAILED, "[Invoke][FindMessageTypeByName]Does not find domi.caffe.NetParameter in "
            "google::protobuf::Descriptor, which may be caused by problematic fusion proto.");
@@ -1812,7 +1810,7 @@ Status CaffeWeightsParser::ParseWeightByFusionProto(const char *weight_path, con
   if (!ge::parser::ReadProtoFromBinaryFile(weight_path, message)) {
     delete message;
     message = nullptr;
-    REPORT_INNER_ERR_MSG("E19999", "ReadProtoFromBinaryFile based on fusion proto failed from weight file:%s.",
+    REPORT_CALL_ERROR("E19999", "ReadProtoFromBinaryFile based on fusion proto failed from weight file:%s.",
                       weight_path);
     GELOGE(FAILED, "[Invoke][ReadProtoFromBinaryFile] %s failed.", weight_path);
     return FAILED;
@@ -1823,8 +1821,8 @@ Status CaffeWeightsParser::ParseWeightByFusionProto(const char *weight_path, con
   if (layer_descriptor == nullptr) {
     delete message;
     message = nullptr;
-    REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                       std::vector<const char *>({"weight", "NetParameter",
+    REPORT_INPUT_ERROR("E11032", std::vector<std::string>({"message_type", "name", "reason"}),
+                       std::vector<std::string>({"weight", "NetParameter",
                            "Does not find domi.caffe.LayerParameter in google::protobuf::Descriptor"}));
     GELOGE(FAILED,
            "[Invoke][FindMessageTypeByName]Does not find domi.caffe.LayerParameter in google::protobuf::Descriptor");
@@ -1840,7 +1838,7 @@ Status CaffeWeightsParser::ParseWeightByFusionProto(const char *weight_path, con
   if (ParseLayerParameter(*layer_descriptor, *message, graph) != SUCCESS) {
     delete message;
     message = nullptr;
-    REPORT_INNER_ERR_MSG("E19999", "ParseLayerParameter failed failed from weight file:%s.", weight_path);
+    REPORT_CALL_ERROR("E19999", "ParseLayerParameter failed failed from weight file:%s.", weight_path);
     GELOGE(FAILED, "[Parse][LayerParameter] failed.");
     return FAILED;
   }
@@ -1873,8 +1871,8 @@ Status CaffeWeightsParser::ParseLayerParameter(const google::protobuf::Descripto
       continue;
     }
     if (!field->is_repeated()) {
-      REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                         std::vector<const char *>({"weight", field->name().c_str(), "LayerParameter should be repeated"}));
+      REPORT_INPUT_ERROR("E11032", std::vector<std::string>({"message_type", "name", "reason"}),
+                         std::vector<std::string>({"weight", field->name(), "LayerParameter should be repeated"}));
       GELOGE(FAILED, "[Check][Param] LayerParameter should be repeated, field:%s.", field->name().c_str());
       return FAILED;
     }
@@ -2103,8 +2101,8 @@ Status CaffeWeightsParser::CheckLayersSize(const google::protobuf::Message &mess
       continue;
     }
     if (!field->is_repeated()) {
-      REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                         std::vector<const char *>({"weight", field->name().c_str(), "LayerParameter should be repeated"}));
+      REPORT_INPUT_ERROR("E11032", std::vector<std::string>({"message_type", "name", "reason"}),
+                         std::vector<std::string>({"weight", field->name(), "LayerParameter should be repeated"}));
       GELOGE(FAILED, "[Check][Param] LayerParameter should be repeated. field:%s", field->name().c_str());
       return FAILED;
     }
@@ -2183,8 +2181,8 @@ Status CaffeWeightsParser::ConvertLayerParameter(const google::protobuf::Message
     std::shared_ptr<OpParser> op_parser = factory->CreateOpParser(op_type);
 
     if (op_parser.get() == nullptr) {
-      REPORT_PREDEFINED_ERR_MSG("E11009", std::vector<const char *>({"opname", "optype"}),
-                         std::vector<const char *>({layer_name.c_str(), op_type.c_str()}));
+      REPORT_INPUT_ERROR("E11009", std::vector<std::string>({"opname", "optype"}),
+                         std::vector<std::string>({layer_name, op_type}));
       GELOGE(FAILED, "[Create][OpParser] failed for Op[%s], optype is %s", layer_name.c_str(), op_type.c_str());
       return FAILED;
     }
@@ -2192,7 +2190,7 @@ Status CaffeWeightsParser::ConvertLayerParameter(const google::protobuf::Message
     // Parsing weight information through op parser
     Status status = op_parser->ParseWeights(layer_message, node);
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Parse weight for op:%s(%s) failed", layer_name.c_str(), op_type.c_str());
+      REPORT_CALL_ERROR("E19999", "Parse weight for op:%s(%s) failed", layer_name.c_str(), op_type.c_str());
       GELOGE(FAILED, "[Parse][Weights] for op[%s] failed", layer_name.c_str());
       return status;
     }
@@ -2221,7 +2219,7 @@ Status CaffeWeightsParser::CheckNodes(ge::ComputeGraphPtr &graph) {
           PreChecker::Instance().RefreshErrorMessageByName(node->GetName(), PreChecker::ErrorCode::PARAM_INVALID,
                                                            "Node does not exist in weight file.");
         } else {
-          REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s)'s input %d is not linked, check invalid",
+          REPORT_INNER_ERROR("E19999", "Op:%s(%s)'s input %d is not linked, check invalid",
                              node->GetName().c_str(), node->GetType().c_str(), in_anchor_ptr->GetIdx());
           GELOGE(ge::GRAPH_FAILED, "[Check][Param] Op[%s]'s input %d is not linked.", node->GetName().c_str(),
                  in_anchor_ptr->GetIdx());
@@ -2315,8 +2313,8 @@ Status CaffeWeightsParser::ConvertNetParameter(const NetParameter &param, ge::Co
       std::shared_ptr<OpParser> op_parser = factory->CreateOpParser(op_type);
 
       if (op_parser.get() == nullptr) {
-        REPORT_PREDEFINED_ERR_MSG("E11009", std::vector<const char *>({"opname", "optype"}),
-                           std::vector<const char *>({layer_name.c_str(), op_type.c_str()}));
+        REPORT_INPUT_ERROR("E11009", std::vector<std::string>({"opname", "optype"}),
+                           std::vector<std::string>({layer_name, op_type}));
         GELOGE(FAILED, "[Create][OpParser] failed for Op[%s], optype is %s", layer_name.c_str(), op_type.c_str());
         return FAILED;
       }
@@ -2324,7 +2322,7 @@ Status CaffeWeightsParser::ConvertNetParameter(const NetParameter &param, ge::Co
       // Parsing weight information through op parser
       Status status = op_parser->ParseWeights(&layer, node);
       if (status != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Parse weight for op:%s(%s) failed", layer_name.c_str(), op_type.c_str());
+        REPORT_CALL_ERROR("E19999", "Parse weight for op:%s(%s) failed", layer_name.c_str(), op_type.c_str());
         GELOGE(FAILED, "[Parse][Weights] for op[%s] failed", layer_name.c_str());
         return status;
       }

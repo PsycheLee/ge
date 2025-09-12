@@ -22,7 +22,7 @@ Status SingleOpManager::GetOpFromModel(const std::string &model_name, const Mode
   GELOGI("GetOpFromModel in. model name = %s, model id = %" PRIu64, model_name.c_str(), model_id);
   if (single_op == nullptr) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Check][Param:single_op] is null.");
-    REPORT_INNER_ERR_MSG("E19999", "input param single_op is nullptr, check invalid");
+    REPORT_INNER_ERROR("E10412", "input param single_op is nullptr, check invalid");
     return ACL_ERROR_GE_INTERNAL_ERROR;
   }
 
@@ -31,7 +31,7 @@ Status SingleOpManager::GetOpFromModel(const std::string &model_name, const Mode
   StreamResource *const res = GetResource(resource_id, stream);
   if (res == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Get][Resource] failed.");
-    REPORT_INNER_ERR_MSG("E19999", "GetOpFromModel fail because GetResource return nullptr.");
+    REPORT_CALL_ERROR("E19999", "GetOpFromModel fail because GetResource return nullptr.");
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
 
@@ -95,7 +95,7 @@ Status SingleOpManager::GetDynamicOpFromModel(const std::string &model_name, con
   StreamResource *const res = GetResource(resource_id, stream);
   if (res == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Get][Resource] failed.");
-    REPORT_INNER_ERR_MSG("E19999", "GetDynamicOpFromModel fail because GetResource return nullptr.");
+    REPORT_CALL_ERROR("E19999", "GetDynamicOpFromModel fail because GetResource return nullptr.");
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
 

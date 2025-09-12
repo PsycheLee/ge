@@ -310,7 +310,7 @@ bool Crop(const DvppOpInfo& dvpp_op_info,
   int64_t attr_axis_value = 0;
   DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::GetInt(
       op_desc_ptr, "axis", attr_axis_value),
-      DVPP_REPORT_INNER_ERR_MSG("get op[%s] attr axis failed.",
+      DVPP_REPORT_INNER_ERROR("get op[%s] attr axis failed.",
                               op_desc_ptr->GetType().c_str());
       return false);
 

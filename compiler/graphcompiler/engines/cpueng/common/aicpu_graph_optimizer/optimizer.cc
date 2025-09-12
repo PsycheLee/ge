@@ -56,11 +56,11 @@ Status Optimizer::GetFrameworkOpType(const OpDescPtr &op_desc_ptr,
   const string *original_type = AttrUtils::GetStr(op_desc_ptr, kOriginalType);
   CHECK_RES_BOOL((original_type != nullptr),
       ErrorCode::GET_ATTR_FAILED,
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
           kOriginalType.c_str(), op_desc_ptr->GetName().c_str()))
   if (original_type->empty()) {
-    AICPU_REPORT_INNER_ERR_MSG("Attr[%s] is empty, op[%s].", kOriginalType.c_str(),
+    AICPU_REPORT_INNER_ERROR("Attr[%s] is empty, op[%s].", kOriginalType.c_str(),
         op_desc_ptr->GetName().c_str());
     return STR_IS_EMPTY;
   }
@@ -124,12 +124,12 @@ ge::Status Optimizer::InitSlicePattern(const std::string &slice,
   AICPUE_LOGD("op[%s], slice[%s]", node->GetName().c_str(), slice.c_str());
   auto iter = str_slice_pattern_map.find(slice);
   if (iter == str_slice_pattern_map.end()) {
-    AICPU_REPORT_INNER_ERR_MSG("slice[%s] is invalid", slice.c_str());
+    AICPU_REPORT_CALL_ERROR("slice[%s] is invalid", slice.c_str());
     return FAILED;
   }
   Status state = fe::OpSliceUtil::SetOpSliceInfo(node, iter->second, kAicpuSupportStrideWrite);
   if (state != SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("op[%s] SetOpSliceInfo[%s] fail[%u]",
+    AICPU_REPORT_CALL_ERROR("op[%s] SetOpSliceInfo[%s] fail[%u]",
                             node->GetName().c_str(), slice.c_str(), state);
     return state;
   }
@@ -168,7 +168,7 @@ Status Optimizer::OptimizeOriginalGraphJudgeInsert(
         bool b_ret = AttrUtils::SetInt(curr_op_desc_ptr, name, kFormatAgnostic);
         AICPU_IF_BOOL_EXEC(
             !(b_ret),
-            AICPU_REPORT_INNER_ERR_MSG(
+            AICPU_REPORT_CALL_ERROR(
                 "Call ge::AttrUtils::SetInt failed to set attr[%s], op[%s]",
                 name.c_str(), curr_op_desc_ptr->GetName().c_str());
             return FAILED)

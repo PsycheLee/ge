@@ -27,7 +27,6 @@
 #include "runtime/mem.h"
 #include "graph/manager/memory_manager.h"
 #include "runtime/mem_allocator.h"
-#include "base/err_msg.h"
 
 namespace ge {
 class MemManager : public MemoryManager {
@@ -102,7 +101,7 @@ class MemManager : public MemoryManager {
           allocate_map[index] = allocator;
           GELOGI("Create Allocator memory type[%u] success.", index);
         } else {
-          REPORT_INNER_ERR_MSG("E19999", "New MemoryAllocator fail, index:%u", index);
+          REPORT_CALL_ERROR("E19999", "New MemoryAllocator fail, index:%u", index);
           GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "Alloc Allocator failed.");
         }
       } else {

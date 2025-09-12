@@ -34,7 +34,7 @@ Status CaseOpLabelMaker::Run(uint32_t &label_index) {
 
   const auto graph_names = case_desc->GetSubgraphInstanceNames();
   if (graph_names.empty() || graph_names.size() > kMaxCaseBranch) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) subgraph size: %zu, check invalid", case_desc->GetName().c_str(),
+    REPORT_INNER_ERROR("E19999", "Node:%s(%s) subgraph size: %zu, check invalid", case_desc->GetName().c_str(),
                        case_desc->GetType().c_str(), graph_names.size());
     GELOGE(INTERNAL_ERROR, "[Check][Param] Node: %s has invalid subgraph, graph size: %zu.",
            case_desc->GetName().c_str(), graph_names.size());
@@ -61,7 +61,7 @@ Status CaseOpLabelMaker::Run(uint32_t &label_index) {
       parent_node_->GetName() + "/StreamActive_" + std::to_string(index);  // rtStreamActive
     NodePtr stream_active = AddStreamActive(graph, stream_active_name);
     if (stream_active == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Add StreamActive node in graph:%s fail",
+      REPORT_CALL_ERROR("E19999", "Add StreamActive node in graph:%s fail",
                         graph->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "[Add][StreamActive] in Subgraph: %s failed.", graph->GetName().c_str());
       return FAILED;
@@ -71,7 +71,7 @@ Status CaseOpLabelMaker::Run(uint32_t &label_index) {
     std::string label_set_name = parent_node_->GetName() + "/LabelSet_" + std::to_string(index);  // rtLabelSet
     NodePtr label = AddLabelSetEnter(graph, label_set_name, curr_label_index, stream_active);
     if (label == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Add LabelSetEnter node in graph:%s fail",
+      REPORT_CALL_ERROR("E19999", "Add LabelSetEnter node in graph:%s fail",
                         graph->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "[Call][AddLabelSetEnter] Subgraph: %s add label set failed.", graph->GetName().c_str());
       return FAILED;
@@ -86,7 +86,7 @@ Status CaseOpLabelMaker::Run(uint32_t &label_index) {
       // middle node, add goto node to tail.
       std::string label_goto_name = parent_node_->GetName() + "/LabelGoto_" + std::to_string(index);  // rtLabelGoto
       if (AddLabelGotoLeave(graph, label_goto_name, last_label_index) == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Add LabelGotoLeave node in graph:%s fail",
+        REPORT_CALL_ERROR("E19999", "Add LabelGotoLeave node in graph:%s fail",
                           graph->GetName().c_str());
         GELOGE(INTERNAL_ERROR, "[Call][AddLabelGotoLeave] Subgraph: %s add label goto failed.",
                graph->GetName().c_str());
@@ -96,7 +96,7 @@ Status CaseOpLabelMaker::Run(uint32_t &label_index) {
       // last node, add label node to tail.
       std::string last_label_name = parent_node_->GetName() + "/LabelSet_Last";  // rtLabelSet
       if (AddLabelSetLeave(graph, last_label_name, last_label_index) == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Add LabelSetLeave node in graph:%s fail",
+        REPORT_CALL_ERROR("E19999", "Add LabelSetLeave node in graph:%s fail",
                           graph->GetName().c_str());
         GELOGE(INTERNAL_ERROR, "[Call][AddLabelSetLeave] Subgraph: %s add label set failed.",
                graph->GetName().c_str());
@@ -114,7 +114,7 @@ Status CaseOpLabelMaker::Run(uint32_t &label_index) {
   const GeTensorDesc &pred_desc = case_desc->GetInputDesc(kCasePredIndex);
   NodePtr switch_node = AddLabelSwitchEnter(first_graph, label_switch_name, pred_desc, switch_labels);
   if (switch_node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add LabelSwitchEnter node in graph:%s fail",
+    REPORT_CALL_ERROR("E19999", "Add LabelSwitchEnter node in graph:%s fail",
                       first_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Call][AddLabelSwitchEnter] Subgraph: %s add label switch failed.",
            first_graph->GetName().c_str());
@@ -123,7 +123,7 @@ Status CaseOpLabelMaker::Run(uint32_t &label_index) {
 
   // Link control edge to then branch head.
   if (GraphUtils::AddEdge(switch_node->GetOutControlAnchor(), first_label->GetInControlAnchor()) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add ctrl edge from %s to %s in graph:%s fail", switch_node->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Add ctrl edge from %s to %s in graph:%s fail", switch_node->GetName().c_str(),
                       first_label->GetName().c_str(), first_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][CtrlEdge] to %s failed.", first_label->GetName().c_str());
     return FAILED;
@@ -132,7 +132,7 @@ Status CaseOpLabelMaker::Run(uint32_t &label_index) {
   uint32_t parent_index = 0;  // Case cond input is first.
   const std::string data_name = parent_node_->GetName() + "/SwitchIndexData";
   if (AddLabelSwitchIndex(first_graph, data_name, pred_desc, switch_node, parent_index) == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add LabelSwitchIndex node in graph:%s fail",
+    REPORT_CALL_ERROR("E19999", "Add LabelSwitchIndex node in graph:%s fail",
                       first_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Call][AddLabelSwitchIndex] Subgraph: %s add switch input failed.",
            first_graph->GetName().c_str());

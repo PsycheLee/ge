@@ -76,7 +76,7 @@ struct MemInfo {
       return ValueToPtr(PtrToValue(memory_base) + static_cast<uint64_t>(real_offset));
     }
 
-    REPORT_INNER_ERR_MSG("E19999", "Out of range, total size:%" PRId64 ", offset:%" PRId64 ", bytes:"
+    REPORT_INNER_ERROR("E19999", "Out of range, total size:%" PRId64 ", offset:%" PRId64 ", bytes:"
 		       "%" PRId64 ".", memory_size, real_offset, bytes);
     GELOGE(OUT_OF_MEMORY, "Out of range, total size:%" PRId64 ", offset:%" PRId64 ", bytes:%" PRId64 ".",
       memory_size, real_offset, bytes);

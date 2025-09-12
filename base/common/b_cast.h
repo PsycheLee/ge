@@ -21,7 +21,6 @@
 #include "graph/attr_value.h"
 #include "graph/ge_tensor.h"
 #include "graph/utils/tensor_adapter.h"
-#include "base/err_msg.h"
 
 namespace ge {
 class BCast {
@@ -64,14 +63,14 @@ class BCast {
                       const std::function<OutT(InT const &, InT const &)> &func) {
     Status ret;
     if (func == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Check param func nullptr");
+      REPORT_INNER_ERROR("E19999", "Check param func nullptr");
       GELOGE(domi::PARAM_INVALID, "Param func is null");
       return domi::PARAM_INVALID;
     }
     // Min input num is 2
     constexpr size_t kMinDimNum = 2U;
     if (input.size() < kMinDimNum) {
-      REPORT_INNER_ERR_MSG("E19999", "Param input.size():%zu < %zu, check invalid",
+      REPORT_INNER_ERROR("E19999", "Param input.size():%zu < %zu, check invalid",
                          input.size(), kMinDimNum);
       GELOGE(domi::PARAM_INVALID, "Input size is smaller than two.");
       return domi::PARAM_INVALID;
@@ -111,14 +110,14 @@ class BCast {
   Status BCastComputeCheck(const std::vector<ConstGeTensorPtr> &input, std::vector<OutT> &v_output,
                            const std::function<OutT(InT const &, InT const &, DataType &type, Status &)> &func) {
     if (func == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Check param func nullptr");
+      REPORT_INNER_ERROR("E19999", "Check param func nullptr");
       GELOGE(PARAM_INVALID, "Param func is null");
       return PARAM_INVALID;
     }
     // Min input num is 2
     constexpr size_t kMinDimNum = 2U;
     if (input.size() < kMinDimNum) {
-      REPORT_INNER_ERR_MSG("E19999", "Param input.size():%zu < %zu, check invalid",
+      REPORT_INNER_ERROR("E19999", "Param input.size():%zu < %zu, check invalid",
                          input.size(), kMinDimNum);
       GELOGE(PARAM_INVALID, "Input size is smaller than two.");
       return PARAM_INVALID;
@@ -151,7 +150,7 @@ class BCast {
                               *(PtrAdd<const InT>(ptr_x2, x2_size, y_index)), data_type, ret);
       
       if (ret != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "BCastComputeCheck func execute failed, datatype is %d.", data_type);
+        REPORT_INNER_ERROR("E19999", "BCastComputeCheck func execute failed, datatype is %d.", data_type);
         GELOGE(ret, "BCastComputeCheck func execute failed, datatype is %d.", data_type);
         return ret;
       }

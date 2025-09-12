@@ -35,7 +35,7 @@ Status KernelUtils::ConstructTensorDescWithData(const GeTensorDesc &out_desc, co
     std::vector<int32_t> buf(dim_size);
     for (size_t i = 0U; i < dim_size; i++) {
       if (data[i] >= INT_MAX) {
-        REPORT_INNER_ERR_MSG("E19999", "Param data:%s will overflow after multi", ToString(data).c_str());
+        REPORT_CALL_ERROR("E19999", "Param data:%s will overflow after multi", ToString(data).c_str());
         GELOGE(PARAM_INVALID, "[Check][Param] int32 overflow, data[%zu]:%ld", i, data[i]);
         return PARAM_INVALID;
       }
@@ -49,7 +49,7 @@ Status KernelUtils::ConstructTensorDescWithData(const GeTensorDesc &out_desc, co
     }
     ret = ConstructTensorDescWithData(out_desc, buf.data(), dim_size, v_output, scalar_output);
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Only support DT_INT32 and DT_INT64. Input data_type:%s not support",
+    REPORT_CALL_ERROR("E19999", "Only support DT_INT32 and DT_INT64. Input data_type:%s not support",
                       ToString(data).c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Only support DT_INT32 and DT_INT64. data_type:%s not support",
            TypeUtils::DataTypeToSerialString(data_type).c_str());
@@ -76,7 +76,7 @@ Status KernelUtils::ConstructTensorDescWithData(const GeTensorDesc &out_desc, co
   const GeTensorPtr output_tensor_ptr = MakeShared<GeTensor>(
       output_tensor_desc, reinterpret_cast<const uint8_t *const>(buf), sizeof(T) * len);
   if (output_tensor_ptr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New GeTensor failed");
+    REPORT_CALL_ERROR("E19999", "New GeTensor failed");
     GELOGE(MEMALLOC_FAILED, "[New][GeTensor] failed");
     return MEMALLOC_FAILED;
   }

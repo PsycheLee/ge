@@ -35,7 +35,7 @@ bool IsTargetRefNode(const NodePtr &node) {
 } // namespace
 Status PrunePass::Run(ge::ComputeGraphPtr graph) {
   if (graph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
     GELOGE(GE_GRAPH_ISNULL, "[Check][Param] input compute graph is NULL.");
     return GE_GRAPH_ISNULL;
   }
@@ -87,7 +87,7 @@ Status PrunePass::Run(ge::ComputeGraphPtr graph) {
     if (OpTypeUtils::IsDataNode(node_ptr->GetType())) {
       Status status = ge::GraphUtils::AddEdge(node_ptr->GetOutControlAnchor(), out_nodes[0]->GetInControlAnchor());
       if (status != ge::SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+        REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                           node_ptr->GetName().c_str(), node_ptr->GetType().c_str(),
                           out_nodes[0]->GetName().c_str(), out_nodes[0]->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[add][ControlEdge] failed between DATA node[%s] and NETOUTPUT node[%s]!",

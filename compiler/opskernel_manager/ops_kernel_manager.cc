@@ -129,14 +129,14 @@ Status OpsKernelManager::CheckPluginPtr() const {
   for (auto iter = ops_kernel_store_.begin(); iter != ops_kernel_store_.end(); ++iter) {
     if (iter->second == nullptr) {
       GELOGE(INTERNAL_ERROR, "[Check][PluginPtr] OpsKernelInfoStorePtr key=%s is null", iter->first.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "CheckPluginPtr OpsKernelInfoStorePtr key=%s is null", iter->first.c_str());
+      REPORT_INNER_ERROR("E19999", "CheckPluginPtr OpsKernelInfoStorePtr key=%s is null", iter->first.c_str());
       return FAILED;
     }
   }
   for (auto iter1 = graph_optimizers_.begin(); iter1 != graph_optimizers_.end(); ++iter1) {
     if (iter1->second == nullptr) {
       GELOGE(INTERNAL_ERROR, "[Check][PluginPtr] GraphOptimizerPtr key=%s is null", iter1->first.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "GraphOptimizerPtr key=%s is null", iter1->first.c_str());
+      REPORT_INNER_ERROR("E19999", "GraphOptimizerPtr key=%s is null", iter1->first.c_str());
       return FAILED;
     }
   }
@@ -156,7 +156,7 @@ Status OpsKernelManager::InitOpKernelInfoStores(const std::map<std::string, std:
     if (ret != SUCCESS) {
       GELOGE(GE_OPS_KERNEL_STORE_INIT_FAILED,
              "[Init][OpKernelLib]OpKernelInfoStore: %s initialize failed.", (it.first).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "OpKernelInfoStore: %s initialize failed.", (it.first).c_str());
+      REPORT_CALL_ERROR("E19999", "OpKernelInfoStore: %s initialize failed.", (it.first).c_str());
       return GE_OPS_KERNEL_STORE_INIT_FAILED;
     }
   }
@@ -187,7 +187,7 @@ void OpsKernelManager::InitOpsKernelInfo() {
   std::shared_ptr<GELib> instance_ptr = ge::GELib::GetInstance();
   if (instance_ptr == nullptr) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Get][GELib]malloc instance_ptr failed.");
-    REPORT_INNER_ERR_MSG("E19999", "InitOpsKernelInfo failed for new GELib.");
+    REPORT_INNER_ERROR("E19999", "InitOpsKernelInfo failed for new GELib.");
     return;
   }
   // sort op_info of ops_kernel_info_
@@ -243,7 +243,7 @@ Status OpsKernelManager::InitGraphOptimizers(const std::map<std::string, std::st
     if (it.second->Initialize(options, &graph_optimize_utility_) != SUCCESS) {
       GELOGE(GE_OPS_GRAPH_OPTIMIZER_INIT_FAILED,
              "[Init][GraphOptimizer] GraphOptimizer: %s initialize failed.", (it.first).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "InitGraphOptimizers failed. %s initialize failed.", (it.first).c_str());
+      REPORT_CALL_ERROR("E19999", "InitGraphOptimizers failed. %s initialize failed.", (it.first).c_str());
       return GE_OPS_GRAPH_OPTIMIZER_INIT_FAILED;
     }
     const uint64_t end = ge::GetCurrentTimestamp();
@@ -264,7 +264,7 @@ Status OpsKernelManager::Finalize() {
     Status status = iter->second->Finalize();
     if (status != SUCCESS) {
       GELOGE(status, "[Check][Status]OpsKernelStore finalize failed, name: %s.", (iter->first).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "OpsKernelStore finalize failed, name: %s.", (iter->first).c_str());
+      REPORT_CALL_ERROR("E19999", "OpsKernelStore finalize failed, name: %s.", (iter->first).c_str());
       return status;
     }
   }
@@ -273,7 +273,7 @@ Status OpsKernelManager::Finalize() {
     Status status = iter->second->Finalize();
     if (status != SUCCESS) {
       GELOGE(status, "[Check][Status] GraphOptimizer finalize failed, name: %s.", (iter->first).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "GraphOptimizer finalize failed, name: %s.", (iter->first).c_str());
+      REPORT_CALL_ERROR("E19999", "GraphOptimizer finalize failed, name: %s.", (iter->first).c_str());
       return status;
     }
   }
@@ -281,7 +281,7 @@ Status OpsKernelManager::Finalize() {
   Status ret = FinalizeOpsKernel();
   if (ret != SUCCESS) {
     GELOGE(ret, "[Free][Ops Kernel Resource] failed.");
-    REPORT_INNER_ERR_MSG("E19999", "FinalizeOpsKernel failed, Free Ops kernel resource failed.");
+    REPORT_CALL_ERROR("E19999", "FinalizeOpsKernel failed, Free Ops kernel resource failed.");
     return ret;
   }
   graph_optimizers_.clear();
@@ -418,7 +418,7 @@ Status OpsKernelManager::FinalizeOpsKernel() {
   Status ret = plugin_manager_.InvokeAll<Status>(kFinalize);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Finalize][Check][Status] invoke Fe finalize failed.");
-    REPORT_INNER_ERR_MSG("E19999", "PluginManager InvokeAll failed.");
+    REPORT_INNER_ERROR("E19999", "PluginManager InvokeAll failed.");
     return ret;
   }
 

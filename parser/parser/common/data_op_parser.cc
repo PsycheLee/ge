@@ -15,7 +15,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/type_utils_inner.h"
-#include "base/err_msg.h"
 
 namespace {
 const int kDataMemAlignSize = 32;
@@ -81,12 +80,12 @@ FMK_FUNC_HOST_VISIBILITY Status DataOpParser::ParseShape(const std::vector<int64
   i_tensor_desc.SetOriginFormat(ge::TypeUtilsInner::DomiFormatToFormat(GetParserContext().format));
   o_tensor_desc.SetFormat(ge::TypeUtilsInner::DomiFormatToFormat(GetParserContext().format));
   if (op->AddInputDesc(i_tensor_desc) != ge::GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "AddInputDesc failed for op %s.", op->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "AddInputDesc failed for op %s.", op->GetName().c_str());
     GELOGE(domi::INTERNAL_ERROR, "[Invoke][AddInputDesc] failed for op %s.", op->GetName().c_str());
     return FAILED;
   }
   if (op->AddOutputDesc(o_tensor_desc) != ge::GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "AddOutputDesc failed for op %s.", op->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "AddOutputDesc failed for op %s.", op->GetName().c_str());
     GELOGE(domi::INTERNAL_ERROR, "[Invoke][AddOutputDesc] failed for op %s.", op->GetName().c_str());
     return FAILED;
   }
@@ -103,7 +102,7 @@ Status DataOpParser::Init5DInputTensor(const std::vector<int64_t> &shape, ge::Ge
   int64_t tensor_size = 0;
   ge::graphStatus graph_status = ge::TensorUtils::GetTensorSizeInBytes(tensor_desc, tensor_size);
   if (graph_status != ge::GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "GetTensorSizeInBytes failed");
+    REPORT_CALL_ERROR("E19999", "GetTensorSizeInBytes failed");
     GELOGE(FAILED, "[Invoke][GetTensorSizeInBytes] failed!");
     return domi::FAILED;
   }
@@ -149,7 +148,7 @@ Status DataOpParser::Init5DOutputTensor(const std::vector<int64_t> &shape, ge::G
   int64_t output_size = 0;
   ge::graphStatus graph_status = ge::TensorUtils::GetTensorMemorySizeInBytes(output, output_size);
   if (graph_status != ge::GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "GetTensorMemorySizeInBytes failed!");
+    REPORT_CALL_ERROR("E19999", "GetTensorMemorySizeInBytes failed!");
     GELOGE(FAILED, "[Invoke][GetTensorMemorySizeInBytes] failed!");
     return domi::FAILED;
   }
@@ -190,7 +189,7 @@ Status DataOpParser::InitOutputTensor(const std::vector<int64_t> &shape, ge::GeT
 
   ge::graphStatus graph_status = ge::TensorUtils::CalcTensorMemSize(output_shape, format, data_type, output_size);
   if (graph_status != ge::GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "CalcTensorMemSize failed, shape:%s, format:%s, datatype:%s",
+    REPORT_CALL_ERROR("E19999", "CalcTensorMemSize failed, shape:%s, format:%s, datatype:%s",
                       output_shape.ToString().c_str(),
                       ge::TypeUtils::FormatToSerialString(format).c_str(),
                       ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
@@ -209,7 +208,7 @@ Status DataOpParser::InitOutputTensor(const std::vector<int64_t> &shape, ge::GeT
   int64_t size = output_size;
   auto valid_max_size = INT64_MAX - kTwoTimesAlign * kDataMemAlignSize;
   if (size > valid_max_size || size < 0) {
-    REPORT_INNER_ERR_MSG("E19999", "updated mem size is out of data range [0, %ld], shape:%s, format:%s, datatype:%s",
+    REPORT_INNER_ERROR("E19999", "updated mem size is out of data range [0, %ld], shape:%s, format:%s, datatype:%s",
                        valid_max_size, output_shape.ToString().c_str(),
                        ge::TypeUtils::FormatToSerialString(format).c_str(),
                        ge::TypeUtils::DataTypeToSerialString(data_type).c_str());

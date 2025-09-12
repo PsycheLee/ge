@@ -14,7 +14,6 @@
 #include "hybrid/executor/worker/execution_engine.h"
 #include "hybrid/node_executor/node_executor.h"
 #include "common/profiling_definitions.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace hybrid {
@@ -63,7 +62,7 @@ Status SubgraphExecutor::InitInputsForKnownShape(const std::vector<TensorValue> 
       GELOGE(INTERNAL_ERROR, "[Check][Size][%s] Number of inputs [%zu] is not sufficient for subgraph"
              "which needs at lease [%d] inputs", graph_item_->GetName().c_str(), inputs.size(),
              parent_input_index + 1);
-      REPORT_INNER_ERR_MSG("E19999", "[%s] Number of inputs [%zu] is not sufficient for subgraph"
+      REPORT_INNER_ERROR("E19999", "[%s] Number of inputs [%zu] is not sufficient for subgraph"
                          "which needs at lease [%d] inputs",
                          graph_item_->GetName().c_str(), inputs.size(), parent_input_index + 1);
       return INTERNAL_ERROR;
@@ -111,8 +110,8 @@ Status SubgraphExecutor::ExecuteAsyncForKnownShape(const std::vector<TensorValue
   (void)inputs;
   GELOGD("[%s] subgraph is not dynamic.", graph_item_->GetName().c_str());
   if (graph_item_->GetAllNodes().size() != 1U) {
-    REPORT_INNER_ERR_MSG("E19999", "[%s] Invalid known shape subgraph. node size = %zu", graph_item_->GetName().c_str(),
-                         graph_item_->GetAllNodes().size());
+    REPORT_INNER_ERROR("E19999", "[%s] Invalid known shape subgraph. node size = %zu",
+                       graph_item_->GetName().c_str(), graph_item_->GetAllNodes().size());
     GELOGE(INTERNAL_ERROR, "[Check][Size][%s] Invalid known shape subgraph. node size = %zu",
            graph_item_->GetName().c_str(), graph_item_->GetAllNodes().size());
     return INTERNAL_ERROR;
@@ -166,8 +165,8 @@ Status SubgraphExecutor::NodeEnqueue(NodeState *const node_state) {
     }
     GELOGE(INTERNAL_ERROR, "[Check][State][%s] Error occurs while launching tasks. quit from preparing nodes.",
            graph_item_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "[%s] Error occurs while launching tasks. quit from preparing nodes.",
-                         graph_item_->GetName().c_str());
+    REPORT_INNER_ERROR("E19999", "[%s] Error occurs while launching tasks. quit from preparing nodes.",
+                       graph_item_->GetName().c_str());
     return INTERNAL_ERROR;
   }
 
@@ -199,7 +198,7 @@ Status SubgraphExecutor::PrepareNode(const NodeItem &node_item) {
   if (task == nullptr) {
     GELOGE(INTERNAL_ERROR, "[Get][KernelTask] failed for[%s(%s)], NodeTask is null.", p_node_state->GetName().c_str(),
            p_node_state->GetType().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "GetKernelTask failed for %s(%s), nodetask is null.", p_node_state->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "GetKernelTask failed for %s(%s), nodetask is null.", p_node_state->GetName().c_str(),
                       p_node_state->GetType().c_str());
     return INTERNAL_ERROR;
   }
@@ -256,7 +255,7 @@ Status SubgraphExecutor::ReportTimeoutInfo(const NodeState *const node_state) co
     ss << ", num_root_ctrl_inputs = " << node_item.root_ctrl_.size();
   }
 
-  REPORT_INNER_ERR_MSG("E19999", "[Call][Pop]Await timeout, detail: %s.", ss.str().c_str());
+  REPORT_CALL_ERROR("E19999", "[Call][Pop]Await timeout, detail: %s.", ss.str().c_str());
   GELOGE(FAILED, "[Call][Pop]Await timeout, detail: %s.", ss.str().c_str());
   return FAILED;
 }
@@ -346,7 +345,7 @@ Status SubgraphExecutor::NodeScheduled(NodeState *const node_state) {
       if (!prepare_queue.Push(node_item)) {
         if (!context_->is_eos_) {
           GELOGE(INTERNAL_ERROR, "[Check][State][%s] error occurs when push to queue.", graph_item_->GetName().c_str());
-          REPORT_INNER_ERR_MSG("E19999", "[%s] error occurs when push to queue.", graph_item_->GetName().c_str());
+          REPORT_INNER_ERROR("E19999", "[%s] error occurs when push to queue.", graph_item_->GetName().c_str());
         }
       }
     };
@@ -467,7 +466,7 @@ Status SubgraphExecutor::LaunchTasks() {
     NodeState *node_state = nullptr;
     if (!ready_queue_.Pop(node_state)) {
       GELOGE(INTERNAL_ERROR, "[Invoke][Pop] failed for [%s].", graph_item_->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "invoke pop failed for %s.", graph_item_->GetName().c_str());
+      REPORT_CALL_ERROR("E19999", "invoke pop failed for %s.", graph_item_->GetName().c_str());
       return INTERNAL_ERROR;
     }
 
@@ -565,7 +564,7 @@ Status SubgraphExecutor::GetOutputs(std::vector<TensorValue> &outputs, std::vect
   if (outputs.size() != output_desc.size()) {
     GELOGE(INTERNAL_ERROR, "[Check][Size]Number of outputs(%zu) mismatch number of output_desc(%zu).",
            outputs.size(), output_desc.size());
-    REPORT_INNER_ERR_MSG("E19999", "Number of outputs(%zu) mismatch number of output_desc(%zu).",
+    REPORT_INNER_ERROR("E19999", "Number of outputs(%zu) mismatch number of output_desc(%zu).",
                        outputs.size(), output_desc.size());
     return INTERNAL_ERROR;
   }
@@ -602,8 +601,8 @@ Status SubgraphExecutor::SetOutputsToParentNode(const TaskContext &task_context)
   if (outputs.size() != output_desc_list.size()) {
     GELOGE(INTERNAL_ERROR, "[Check][Size][%s] num of output tensors = %zu, num of output tensor desc = %zu not equal",
            graph_item_->GetName().c_str(), outputs.size(), output_desc_list.size());
-    REPORT_INNER_ERR_MSG("E19999", "%s num of output tensors = %zu, num of output tensor desc = %zu not equal",
-                         graph_item_->GetName().c_str(), outputs.size(), output_desc_list.size());
+    REPORT_INNER_ERROR("E19999", "%s num of output tensors = %zu, num of output tensor desc = %zu not equal",
+                       graph_item_->GetName().c_str(), outputs.size(), output_desc_list.size());
     return INTERNAL_ERROR;
   }
 
@@ -657,8 +656,8 @@ Status SubgraphExecutor::EnableOutputZeroCopy(const std::vector<TensorValue> &ou
   if (outputs.size() != output_edges.size()) {
     GELOGE(PARAM_INVALID, "[Check][Size]Output number mismatches, expect = %zu, but given = %zu",
            output_edges.size(), outputs.size());
-    REPORT_INNER_ERR_MSG("E19999", "Output number mismatches, expect = %zu, but given = %zu", output_edges.size(),
-                         outputs.size());
+    REPORT_INNER_ERROR("E19999", "Output number mismatches, expect = %zu, but given = %zu",
+                       output_edges.size(), outputs.size());
     return PARAM_INVALID;
   }
 

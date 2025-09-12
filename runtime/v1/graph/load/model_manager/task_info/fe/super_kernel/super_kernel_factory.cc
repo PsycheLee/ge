@@ -34,14 +34,14 @@ Status SuperKernelFactory::Init() {
     }
     rtError_t rt_ret = rtGetFunctionByName(this->sk_stub_name_.c_str(), &this->func_stub_);
     GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-                    REPORT_INNER_ERR_MSG("E19999", "Call rtGetFunctionByName failed, stub_func:%s, ret:%d",
+                    REPORT_CALL_ERROR("E19999", "Call rtGetFunctionByName failed, stub_func:%s, ret:%d",
                                       this->sk_stub_name_.c_str(), rt_ret);
                     GELOGE(RT_FAILED, "[Call][RtGetFunctionByName] failed. stub_func:%s, "
                            "please export LD_LIBRARY_PATH for libcce_aicore.so", this->sk_stub_name_.c_str());
                     return RT_ERROR_TO_GE_STATUS(rt_ret);)
     rt_ret = rtGetAddrByFun(this->func_stub_, &this->func_ptr_);
     GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-                    REPORT_INNER_ERR_MSG("E19999", "Call rtGetAddrByFun failed, ret:%d", rt_ret);
+                    REPORT_CALL_ERROR("E19999", "Call rtGetAddrByFun failed, ret:%d", rt_ret);
                     GELOGE(RT_FAILED, "[Call][RtGetAddrByFun] failed, ret:%d", rt_ret);
                     return RT_ERROR_TO_GE_STATUS(rt_ret);)
     GELOGD("SKT: fuseKernels super_kernel_template subFunc %p, device func address %p",
@@ -90,7 +90,7 @@ Status SuperKernelFactory::FuseKernels(const std::vector<const void *> &stub_fun
     void *sub_device_func = nullptr;
     rt_ret = rtGetAddrByFun(stub_func_list[i], &sub_device_func);
     GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-                    REPORT_INNER_ERR_MSG("E19999", "Call rtGetAddrByFun failed, ret:%d", rt_ret);
+                    REPORT_CALL_ERROR("E19999", "Call rtGetAddrByFun failed, ret:%d", rt_ret);
                     GELOGE(RT_FAILED, "[Call][RtGetAddrByFun] failed, ret:%d", rt_ret);
                     return RT_ERROR_TO_GE_STATUS(rt_ret);)
     GELOGD("SKT: fuseKernels subFunc %p, device func address %p", stub_func_list[i], sub_device_func);

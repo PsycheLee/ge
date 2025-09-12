@@ -16,8 +16,7 @@
 
 #include "external/graph/types.h"
 #include "external/ge/ge_api_error_codes.h"
-#include "base/err_msg.h"
-#include "util/mem_utils.h"
+#include "common/plugin/ge_util.h"
 
 namespace ge {
 namespace formats {

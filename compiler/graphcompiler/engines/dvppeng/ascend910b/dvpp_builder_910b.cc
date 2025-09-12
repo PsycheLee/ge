@@ -32,7 +32,7 @@ DvppErrorCode DvppBuilder910B::GenerateTask(const ge::Node& node,
   // Check input data
   auto op_desc_ptr = node.GetOpDesc();
   DVPP_CHECK_IF_THEN_DO(op_desc_ptr == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] op_desc_ptr is nullptr",
+      DVPP_REPORT_INNER_ERROR("op[%s] op_desc_ptr is nullptr",
                               node.GetType().c_str());
       return DvppErrorCode::kInputParamNull);
 
@@ -41,14 +41,14 @@ DvppErrorCode DvppBuilder910B::GenerateTask(const ge::Node& node,
   // no need to set streamID for task, GE will reallocate stream
   domi::DvppTaskDef* dvpp_task = task.mutable_dvpp_task();
   DVPP_CHECK_IF_THEN_DO(dvpp_task == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] dvpp task is nullptr",
+      DVPP_REPORT_INNER_ERROR("op[%s] dvpp task is nullptr",
                               node.GetType().c_str());
       return DvppErrorCode::kInputParamNull);
 
   // config dvpp_task
   auto error_code = BuildDvppTask(node, dvpp_task);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] BuildDvppTask failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] BuildDvppTask failed",
                               node.GetType().c_str());
       return error_code);
 

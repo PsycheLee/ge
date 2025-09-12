@@ -25,7 +25,7 @@ Status EventWaitTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *cons
 
   const auto &eventList = davinci_model->GetEventList();
   if (task_def.event_id() >= eventList.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "Task event_id:%u > model event size:%zu, check invalid",
+    REPORT_INNER_ERROR("E19999", "Task event_id:%u > model event size:%zu, check invalid",
                        task_def.event_id(), eventList.size());
     GELOGE(INTERNAL_ERROR, "[Check][Param] event list size:%zu, cur:%u!", eventList.size(), task_def.event_id());
     return INTERNAL_ERROR;
@@ -52,7 +52,7 @@ Status EventWaitTaskInfo::Distribute() {
   SetTaskTag(op_desc_->GetName().c_str());
   rtError_t rt_ret = rtStreamWaitEvent(stream_, event_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtStreamWaitEvent] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -61,7 +61,7 @@ Status EventWaitTaskInfo::Distribute() {
   // event_wait在Distribute时下了wait和reset两个任务，所以编译时计算task时要算成2个
   rt_ret = rtEventReset(event_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtEventReset] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

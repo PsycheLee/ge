@@ -19,7 +19,7 @@
 #include "config/config_file.h"
 #include "ops_kernel_info_store/ops_kernel_info_store_stub.h"
 #include "ge/ge_api_types.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "stub.h"
 
 using namespace aicpu;

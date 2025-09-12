@@ -37,7 +37,7 @@ DvppErrorCode DvppInfoStore::InitInfoStore(std::string& file_name) {
 
   auto error_code = DvppOpsLib::Instance().Initialize(file_name);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops lib init failed");
+      DVPP_REPORT_INNER_ERROR("dvpp ops lib init failed");
       return error_code);
 
   LoadAllOpsKernelInfo();

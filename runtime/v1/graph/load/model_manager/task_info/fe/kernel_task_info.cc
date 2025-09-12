@@ -387,7 +387,7 @@ Status KernelTaskInfo::InitKernel(const domi::TaskDef &task_def, const PisToArgs
   } else if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
     ret = InitAicpuTask(op_desc_, kernel_def);
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "Node op:%s(%s) kernel type invalid", op_desc_->GetName().c_str(),
+    REPORT_INNER_ERROR("E19999", "Node op:%s(%s) kernel type invalid", op_desc_->GetName().c_str(),
                        op_desc_->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] Node op:%s(%s) kernel type invalid", op_desc_->GetName().c_str(),
            op_desc_->GetType().c_str());
@@ -436,7 +436,7 @@ Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const 
   GE_CHECK_NOTNULL(operator_);
 
   if (context.origin_op_index_size() > CC_FUSION_OP_MAX) {
-    REPORT_INNER_ERR_MSG("E19999", "origin_op_index_size:%d is more than CC_FUSION_OP_MAX(%d), op:%s(%s), check invalid",
+    REPORT_INNER_ERROR("E19999", "origin_op_index_size:%d is more than CC_FUSION_OP_MAX(%d), op:%s(%s), check invalid",
         context.origin_op_index_size(), CC_FUSION_OP_MAX, op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]invalid, origin_op_index_size:%d is more than CC_FUSION_OP_MAX(%d), op:%s(%s)",
            context.origin_op_index_size(), CC_FUSION_OP_MAX, op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
@@ -560,7 +560,7 @@ Status KernelTaskInfo::SuperKernelLaunch() {
   // Init super kernel factory
   Status ge_ret = factory->Init();
   if (ge_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Call SuperKernelFactory init fail, ret:0x%X", ge_ret);
+    REPORT_CALL_ERROR("E19999", "Call SuperKernelFactory init fail, ret:0x%X", ge_ret);
     GELOGE(ge_ret, "[Init][SuperKernelFactory] failed, ret:0x%X", ge_ret);
     return ge_ret;
   }
@@ -568,7 +568,7 @@ Status KernelTaskInfo::SuperKernelLaunch() {
   std::unique_ptr<skt::SuperKernel> superKernel = nullptr;
   ge_ret = factory->FuseKernels(skt_kernel_list, skt_arg_list, skt_info.last_block_dim, superKernel, davinci_model_);
   if (ge_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Call SuperKernelFactory FuseKernels fail, ret:0x%X", ge_ret);
+    REPORT_CALL_ERROR("E19999", "Call SuperKernelFactory FuseKernels fail, ret:0x%X", ge_ret);
     GELOGE(ge_ret, "[Call][FuseKernels] failed, ret:0x%X", ge_ret);
     return ge_ret;
   }
@@ -576,7 +576,7 @@ Status KernelTaskInfo::SuperKernelLaunch() {
   skt_dump_flag_ = GetDumpFlag();
   ge_ret = superKernel->Launch(skt_info.last_stream, skt_dump_flag_, op_desc_->GetName().c_str());
   if (ge_ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Call SuperKernelFactory Launch fail, ret:0x%X", ge_ret);
+    REPORT_CALL_ERROR("E19999", "Call SuperKernelFactory Launch fail, ret:0x%X", ge_ret);
     GELOGE(ge_ret, "[Call][Launch] failed, ret:0x%X", ge_ret);
     return ge_ret;
   }
@@ -605,13 +605,13 @@ Status KernelTaskInfo::SaveSuperKernelInfo() {
 
 bool KernelTaskInfo::IsMarkedLastNode() const {
   if (davinci_model_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Check param davinci_model nullptr");
+    REPORT_INNER_ERROR("E19999", "Check param davinci_model nullptr");
     GELOGE(PARAM_INVALID, "[Check][Param] davinci_model is null!");
     return false;
   }
   const OpDescPtr op_desc = davinci_model_->GetOpByIndex(ctx_.opIndex);
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Can't get op_desc from davinci_model by index:%u", ctx_.opIndex);
+    REPORT_INNER_ERROR("E19999", "Can't get op_desc from davinci_model by index:%u", ctx_.opIndex);
     GELOGE(INTERNAL_ERROR, "[Get][Op] by index failed, index:%u is out of range!", ctx_.opIndex);
     return false;
   }
@@ -839,7 +839,7 @@ Status KernelTaskInfo::CheckDeviceSupportBlockingAicpuOpProcess(bool &is_support
   int32_t val = 0;
   GE_CHK_RT_RET(rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &val));
   if ((val != RT_AICPU_BLOCKING_OP_NOT_SUPPORT) && (val != RT_AICPU_BLOCKING_OP_SUPPORT)) {
-    REPORT_INNER_ERR_MSG("E19999", "Value should be %d or %d but %d", RT_AICPU_BLOCKING_OP_NOT_SUPPORT,
+    REPORT_INNER_ERROR("E19999", "Value should be %d or %d but %d", RT_AICPU_BLOCKING_OP_NOT_SUPPORT,
                        RT_AICPU_BLOCKING_OP_SUPPORT, val);
     GELOGE(FAILED, "[Check][Value] Value should be %d or %d but %d", RT_AICPU_BLOCKING_OP_NOT_SUPPORT,
            RT_AICPU_BLOCKING_OP_SUPPORT, val);
@@ -889,7 +889,7 @@ Status KernelTaskInfo::DistributeWaitTaskForAicpuBlockingOp() const {
   GELOGD("Distribute wait task begin");
   rtEvent_t rt_event = nullptr;
   if (davinci_model_->GetEventByStream(stream_, rt_event) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Call GetEventByStream failed");
+    REPORT_CALL_ERROR("E19999", "Call GetEventByStream failed");
     GELOGE(FAILED, "[Call][GetEventByStream] Call GetEventByStream failed");
     return FAILED;
   }
@@ -1990,7 +1990,7 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
 
 Status KernelTaskInfo::InitTVMContext(const domi::KernelContext &context) {
   if ((context.args_offset().size() / sizeof(uint16_t)) < 1U) {
-    REPORT_INNER_ERR_MSG("E19999", "args_offset().size():%zu / sizeof(uint16_t) less than 1, op:%s(%s), check invalid",
+    REPORT_INNER_ERROR("E19999", "args_offset().size():%zu / sizeof(uint16_t) less than 1, op:%s(%s), check invalid",
                        context.args_offset().size(), op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
     GELOGE(FAILED, "[Check][Param]invalid, args_offset().size():%zu / sizeof(uint16_t) less than 1, op:%s(%s)",
            context.args_offset().size(), op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
@@ -2030,7 +2030,7 @@ Status KernelTaskInfo::InitArgsAddr(const std::vector<uint64_t> &tensor_device_a
   const size_t args_size_max = static_cast<size_t>(args_size) - io_addr_offset_;
   size_t addr_size_max = kAddressLen * tensor_device_addrs.size();
   if ((args_size <= io_addr_offset_) || (args_size_max < addr_size_max)) {
-    REPORT_INNER_ERR_MSG("E19999", "offset:%zu >= argsSize:%zu or content:%zu beyond applied memory:%zu, check invalid",
+    REPORT_INNER_ERROR("E19999", "offset:%zu >= argsSize:%zu or content:%zu beyond applied memory:%zu, check invalid",
                        io_addr_offset_, args_size, addr_size_max, args_size_max);
     GELOGE(FAILED, "[Check][Param] offset:%zu >= argsSize:%u or content:%zu beyond applied memory:%zu, check invalid",
            io_addr_offset_, args_size, addr_size_max, args_size_max);
@@ -2098,7 +2098,7 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDefWithHandle &kernel_def) 
   const errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_),
                                    kernel_def.args().data(), static_cast<size_t>(kernel_def.args().size()));
   if (sec_ret != EOK) {
-    REPORT_INNER_ERR_MSG("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
     GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:%d", args_size_, sec_ret);
     return FAILED;
   }
@@ -2129,7 +2129,7 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDef &kernel_def) {
   void *tmp_stub_func = nullptr;
   const rtError_t rt_ret = rtGetFunctionByName(bin_handle_key.c_str(), &tmp_stub_func);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtGetFunctionByName failed op:%s(%s), bin_file_key:%s, ret:%d",
+    REPORT_CALL_ERROR("E19999", "Call rtGetFunctionByName failed op:%s(%s), bin_file_key:%s, ret:%d",
                       op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str(), rt_ret);
     GELOGE(RT_FAILED, "[Execute][RtGetFunctionByName] failed for op:%s(%s), bin_file_key:%s",
            op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), bin_handle_key.c_str());
@@ -2141,7 +2141,7 @@ Status KernelTaskInfo::InitTVMTask(const domi::KernelDef &kernel_def) {
   errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_),
                              kernel_def.args().data(), static_cast<size_t>(kernel_def.args().size()));
   if (sec_ret != EOK) {
-    REPORT_INNER_ERR_MSG("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
     GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:%d", args_size_, sec_ret);
     return FAILED;
   }
@@ -2275,7 +2275,7 @@ Status KernelTaskInfo::InitAICPUCustomTask(const OpDescPtr &op_desc, const domi:
   ctx_.argsOffset.resize(kCustomAicpuArgsLen);
 
   if ((context.args_offset().size() / sizeof(uint16_t)) < kCustomAicpuArgsLen) {
-    REPORT_INNER_ERR_MSG("E19999", "context.args_offset().size():%zu / sizeof(uint16_t) is less than "
+    REPORT_INNER_ERROR("E19999", "context.args_offset().size():%zu / sizeof(uint16_t) is less than "
                        "kCustomAicpuArgsLen:%u, op:%s(%s), check invalid", context.args_offset().size(),
                        kCustomAicpuArgsLen, op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] context.args_offset().size():%zu / sizeof(uint16_t) is less than "
@@ -2297,7 +2297,7 @@ Status KernelTaskInfo::InitAICPUCustomTask(const OpDescPtr &op_desc, const domi:
   // attrHandle
   Buffer buffer;
   if (!AttrUtils::GetBytes(op_desc, ATTR_NAME_OPATTR, buffer)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_OPATTR.c_str(),
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_OPATTR.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Get][Attr] %s in op:%s(%s) fail", ATTR_NAME_OPATTR.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -2306,7 +2306,7 @@ Status KernelTaskInfo::InitAICPUCustomTask(const OpDescPtr &op_desc, const domi:
 
   const uint64_t op_attr_size = static_cast<uint64_t>(buffer.GetSize());
   if (op_attr_size == 0U) {
-    REPORT_INNER_ERR_MSG("E19999", "Attr:%s in op:%s(%s) size is 0, check invalid",
+    REPORT_INNER_ERROR("E19999", "Attr:%s in op:%s(%s) size is 0, check invalid",
                        ATTR_NAME_OPATTR.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] param op_attr_size is out of range, op:%s", op_desc->GetName().c_str());
     return PARAM_INVALID;
@@ -2321,14 +2321,14 @@ Status KernelTaskInfo::InitAICPUCustomTask(const OpDescPtr &op_desc, const domi:
   const errno_t sec_ret =
       memcpy_s(io_addrs_.data(), kernel_def.args().size(), kernel_def.args().data(), kernel_def.args().size());
   if (sec_ret != EOK) {
-    REPORT_INNER_ERR_MSG("E19999", "Call memcpy_s fail, size:%zu, ret:%d", kernel_def.args().size(), sec_ret);
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%zu, ret:%d", kernel_def.args().size(), sec_ret);
     GELOGE(FAILED, "[Call][Memcpy] failed, size:%zu, ret:%d", kernel_def.args().size(), sec_ret);
     return FAILED;
   }
 
   for (uint32_t i = 0U; i < kCustomAicpuArgsLen; ++i) {
     if (kernel_def.args().size() < (static_cast<size_t>(ctx_.argsOffset[static_cast<size_t>(i)]) + sizeof(uint64_t))) {
-      REPORT_INNER_ERR_MSG("E19999", "ctx.argsOffset[%u]: %u + sizeof(uint64_t): %zu >= kernelDef.args().size():%zu, "
+      REPORT_INNER_ERROR("E19999", "ctx.argsOffset[%u]: %u + sizeof(uint64_t): %zu >= kernelDef.args().size():%zu, "
                          "op:%s(%s) check invalid", i, static_cast<uint32_t>(ctx_.argsOffset[static_cast<size_t>(i)]),
                          sizeof(uint64_t), kernel_def.args().size(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -2394,7 +2394,7 @@ Status KernelTaskInfo::InitPreprocessTask(const OpDescPtr &op_desc) {
         ModelManager::GetInstance().LoadBuiltinAicpuSoAndUpdateSoName(davinci_model_->GetDeviceId(), so_name_),
         "[OpMasterDevice][BuiltIn]Load so failed for node: %s", op_desc->GetNamePtr());
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "kernel type:%u not supported", static_cast<uint32_t>(kernel_type_));
+    REPORT_CALL_ERROR("E19999", "kernel type:%u not supported", static_cast<uint32_t>(kernel_type_));
     GELOGE(FAILED, "kernel type:%u not supported", static_cast<uint32_t>(kernel_type_));
     return FAILED;
   }
@@ -2427,7 +2427,7 @@ Status KernelTaskInfo::InitAicpuTask(const OpDescPtr &op_desc, const domi::Kerne
   const errno_t sec_ret = memcpy_s(args_addr_.data(), static_cast<size_t>(args_size_), kernel_def.args().data(),
                                    static_cast<size_t>(kernel_def.args().size()));
   if (sec_ret != EOK) {
-    REPORT_INNER_ERR_MSG("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
+    REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, size:%u, ret:%d", args_size_, sec_ret);
     GELOGE(FAILED, "[Call][Memcpy] failed, size:%u, ret:%d", args_size_, sec_ret);
     return FAILED;
   }
@@ -2720,7 +2720,7 @@ Status KernelTaskInfo::SetQosCfg() {
     GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
     qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
     if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
+      REPORT_INNER_ERROR("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
                          parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
       GELOGE(INTERNAL_ERROR, "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
              parallel_group_id, device_id, static_cast<int32_t>(qos_ret));

@@ -74,7 +74,7 @@ ge::Status ParseNodeEventMultiplexing(
     if (ele.size() != kEventMultiplexingItemCount) {
       GELOGE(ge::PARAM_INVALID, "[Check][RawMultiplexing]Size error, node:%s, require size:%zu, actually:%zu.",
              node->GetName().c_str(), kEventMultiplexingItemCount, ele.size());
-      REPORT_INNER_ERR_MSG("E19999", "Raw event multiplexing is invalid, node:%s, require size:%zu, actually:%zu.",
+      REPORT_INNER_ERROR("E19999", "Raw event multiplexing is invalid, node:%s, require size:%zu, actually:%zu.",
                          node->GetName().c_str(), kEventMultiplexingItemCount, ele.size());
       return ge::PARAM_INVALID;
     }
@@ -84,20 +84,20 @@ ge::Status ParseNodeEventMultiplexing(
     } catch (std::invalid_argument &) {
       GELOGE(ge::PARAM_INVALID, "[Throw][Exception]Event id is invalid, node:%s, raw:%s.",
              node->GetName().c_str(), ele[kEventIdIndex].c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Event id is invalid, node:%s, raw:%s.",
+      REPORT_INNER_ERROR("E19999", "Event id is invalid, node:%s, raw:%s.",
                          node->GetName().c_str(), ele[kEventIdIndex].c_str());
       return ge::PARAM_INVALID;
     } catch (std::out_of_range &) {
       GELOGE(ge::PARAM_INVALID, "[Throw][Exception]Event id is out of range, node:%s, raw:%s.",
              node->GetName().c_str(), ele[kEventIdIndex].c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Event id is out of range, node:%s, raw:%s.",
+      REPORT_INNER_ERROR("E19999", "Event id is out of range, node:%s, raw:%s.",
                          node->GetName().c_str(), ele[kEventIdIndex].c_str());
       return ge::PARAM_INVALID;
     }
     if (value < 0) {
       GELOGE(ge::PARAM_INVALID, "[Check][EventId]Event id is out of range, node:%s, raw:%s, value:%d.",
              node->GetName().c_str(), ele[kEventIdIndex].c_str(), value);
-      REPORT_INNER_ERR_MSG("E19999", "Event id is out of range, node:%s, raw:%s, value:%d.",
+      REPORT_INNER_ERROR("E19999", "Event id is out of range, node:%s, raw:%s, value:%d.",
                          node->GetName().c_str(), ele[kEventIdIndex].c_str(), value);
       return ge::PARAM_INVALID;
     }
@@ -108,7 +108,7 @@ ge::Status ParseNodeEventMultiplexing(
     } else {
       GELOGE(ge::PARAM_INVALID, "[Check][KeyWord]Key word is not supported, node:%s, key:%s.",
              node->GetName().c_str(), ele[kEventIdIndex].c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Key word is not supported, node:%s, key:%s.",
+      REPORT_INNER_ERROR("E19999", "Key word is not supported, node:%s, key:%s.",
                          node->GetName().c_str(), ele[kEventIdIndex].c_str());
       return ge::PARAM_INVALID;
     }
@@ -131,13 +131,13 @@ ge::Status ParseAllNodeEventMultiplexing(
     bool get_attr = ge::AttrUtils::GetListStr(op_desc, ge::ATTR_NAME_EVENT_MULTIPLEXING, raw_event_multiplexing);
     if (!get_attr) {
       GELOGE(ge::PARAM_INVALID, "[Get][Attr]Node:%s.", node->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Failed to get raw event multiplexing, node:%s.", node->GetName().c_str());
+      REPORT_INNER_ERROR("E19999", "Failed to get raw event multiplexing, node:%s.", node->GetName().c_str());
       return ge::PARAM_INVALID;
     }
     auto parse_ret = ParseNodeEventMultiplexing(node, raw_event_multiplexing, node_to_send, node_to_recv);
     if (parse_ret != ge::SUCCESS) {
       GELOGE(parse_ret, "[Parse][Eventmultiplexing]Node:%s.", node->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Failed to parse node event multiplexing, node:%s.", node->GetName().c_str());
+      REPORT_INNER_ERROR("E19999", "Failed to parse node event multiplexing, node:%s.", node->GetName().c_str());
       return parse_ret;
     }
   }
@@ -352,7 +352,7 @@ Status StreamAllocator::AssignLogicalStreams(const std::map<std::string, int32_t
   GE_CHECK_NOTNULL(whole_graph_);
   auto gelib = GELib::GetInstance();
   if (gelib == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Check GELib instance nullptr, graph:%s", whole_graph_->GetName().c_str());
+    REPORT_INNER_ERROR("E19999", "Check GELib instance nullptr, graph:%s", whole_graph_->GetName().c_str());
     GELOGE(FAILED, "[Get][Instance] of GELib failed. graph:%s", whole_graph_->GetName().c_str());
     return FAILED;
   }
@@ -725,7 +725,7 @@ Status StreamAllocator::AssignSingleStream(
   }
 
   if (main_stream_num_ > 1) {
-    REPORT_INNER_ERR_MSG("E19999", "The number of ts streams is %ld, only one is supported",
+    REPORT_INNER_ERROR("E19999", "The number of ts streams is %ld, only one is supported",
                        main_stream_num_);
     GELOGE(FAILED, "[Check][Param] The number of ts streams is %ld, only one is supported.", main_stream_num_);
     return FAILED;
@@ -807,7 +807,7 @@ Status StreamAllocator::SetActiveStreamsByLabel() {
       }
     }
     GE_CHK_BOOL_EXEC(AttrUtils::SetListInt(node->GetOpDesc(), ATTR_NAME_ACTIVE_STREAM_LIST, activated_stream_list),
-                     REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s for op:%s(%s) failed",
+                     REPORT_INNER_ERROR("E19999", "Set Attr:%s for op:%s(%s) failed",
                                         ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
                                         node->GetName().c_str(), node->GetType().c_str());
                      GELOGE(FAILED, "[Set][Attr] %s for op:%s(%s) failed",
@@ -859,7 +859,7 @@ Status StreamAllocator::SetActiveStreamsForSubgraphs() {
     }
 
     if (!AttrUtils::SetListInt(first_active_node->GetOpDesc(), ATTR_NAME_ACTIVE_STREAM_LIST, active_streams)) {
-      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s for op:%s(%s) failed",
+      REPORT_INNER_ERROR("E19999", "Set Attr:%s for op:%s(%s) failed",
                          ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
                          first_active_node->GetName().c_str(), first_active_node->GetType().c_str());
       GELOGE(FAILED, "[Set][Attr] active streams for node %s failed.", first_active_node->GetName().c_str());
@@ -949,7 +949,7 @@ Status StreamAllocator::InsertOneEventInTwoNodes(const EventType insert_event_ty
       GELOGI("FFTS+ node: %s, skip inserting events.", next_desc->GetName().c_str());
       return SUCCESS;
     }
-    REPORT_INNER_ERR_MSG("E19999", "Stream id of next_node %s(%s) is invalid, need check why assign invalid stream",
+    REPORT_INNER_ERROR("E19999", "Stream id of next_node %s(%s) is invalid, need check why assign invalid stream",
                        next_node->GetName().c_str(), next_node->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] Stream id of next_node %s is invalid, need check why assign invalid stream",
            next_node->GetName().c_str());
@@ -1112,11 +1112,11 @@ Status StreamAllocator::OptimizeByStreamActivate(
 // No need to insert an event between node in stream(normal) and node in stream(stream true or false)
 bool StreamAllocator::IsRecvNodeActivatedBySendNode(const NodePtr &send_node_ptr, const NodePtr &recv_node_ptr) const {
   GE_CHECK_NOTNULL_EXEC(send_node_ptr->GetOpDesc(),
-                        REPORT_INNER_ERR_MSG("E19999", "Check param send_node_ptr nullptr");
+                        REPORT_INNER_ERROR("E19999", "Check param send_node_ptr nullptr");
                         GELOGE(FAILED, "[Check][Param] op desc is nullptr");
                         return false);
   GE_CHECK_NOTNULL_EXEC(recv_node_ptr->GetOpDesc(),
-                        REPORT_INNER_ERR_MSG("E19999", "Check param recv_node_ptr nullptr");
+                        REPORT_INNER_ERROR("E19999", "Check param recv_node_ptr nullptr");
                         GELOGE(FAILED, "[Check][Param] op desc is nullptr");
                         return false);
   auto cur_stream_id = send_node_ptr->GetOpDesc()->GetStreamId();
@@ -1522,7 +1522,7 @@ Status StreamAllocator::UpdateActiveStreamsForSwitchNode(const NodePtr &switch_n
   GE_CHECK_NOTNULL(op_desc);
 
   if (!AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, stream_ids)) {
-    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for op:%s(%s)", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
+    REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for op:%s(%s)", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Set][Attr] %s fail for op:%s(%s)", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -1539,7 +1539,7 @@ Status StreamAllocator::InsertActiveNodesAfterSwitch(const NodePtr &switch_node,
   std::vector<std::string> ori_active_label_list;
   if (!AttrUtils::GetListStr(switch_desc, ATTR_NAME_ACTIVE_LABEL_LIST, ori_active_label_list) ||
       ori_active_label_list.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s fail from op:%s(%s)", ATTR_NAME_ACTIVE_LABEL_LIST.c_str(),
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s fail from op:%s(%s)", ATTR_NAME_ACTIVE_LABEL_LIST.c_str(),
                        switch_node->GetName().c_str(), switch_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][Attr] active label list of switch %s failed.", switch_node->GetName().c_str());
     return INTERNAL_ERROR;
@@ -1564,7 +1564,7 @@ Status StreamAllocator::InsertActiveNodesAfterSwitch(const NodePtr &switch_node,
   for (auto &active_node : added_active_nodes) {
     GE_CHECK_NOTNULL(switch_node->GetOutControlAnchor());
     if (switch_node->GetOutControlAnchor()->LinkTo(active_node->GetInControlAnchor()) != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Link from %s to %s failed",
+          REPORT_CALL_ERROR("E19999", "Link from %s to %s failed",
                             switch_node->GetName().c_str(), active_node->GetName().c_str());
       GELOGE(FAILED, "[Link][Nodes] from %s to %s failed.",
              switch_node->GetName().c_str(), active_node->GetName().c_str());
@@ -1650,7 +1650,7 @@ Status StreamAllocator::UpdateActiveStreamsForSubgraphs() {
 bool StreamAllocator::IsActivated(int64_t stream_id) const {
   const auto &iter = split_stream_id_to_logic_stream_id_.find(stream_id);
   if (iter == split_stream_id_to_logic_stream_id_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Find original stream_id failed, split_stream_id=%ld", stream_id);
+    REPORT_INNER_ERROR("E19999", "Find original stream_id failed, split_stream_id=%ld", stream_id);
     GELOGE(INTERNAL_ERROR, "[CheckActivated][Check] Find original stream_id failed, split_stream_id=%ld", stream_id);
     return false;
   }
@@ -1717,14 +1717,14 @@ Status StreamAllocator::SetActiveStreamsForLoop(bool is_before_split_stream,
 
       NodePtr pre_switch_node = FindSwitchNodeBeforeLoopActiveNode(node);
       if (pre_switch_node == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Find switch node before loop active node %s fail",
+        REPORT_INNER_ERROR("E19999", "Find switch node before loop active node %s fail",
                            node->GetName().c_str());
       }
 
       if (!AttrUtils::GetListStr(node->GetOpDesc(), ATTR_NAME_ACTIVE_LABEL_LIST, activated_label_list) ||
           activated_label_list.empty()) {
         GE_CHK_BOOL_EXEC(AttrUtils::SetListInt(node->GetOpDesc(), ATTR_NAME_ACTIVE_STREAM_LIST, loop_active_streams),
-                         REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for op:%s(%s)",
+                         REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for op:%s(%s)",
                                             ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
                                             node->GetName().c_str(), node->GetType().c_str());
                              GELOGE(FAILED, "[Set][Attr] %s fail for op:%s(%s)", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
@@ -1780,7 +1780,7 @@ Status StreamAllocator::CheckStreamActived() const {
       uint32_t stream_id = static_cast<uint32_t>(node->GetOpDesc()->GetStreamId());
       auto iter = find(active_streams.begin(), active_streams.end(), stream_id);
       if (iter != active_streams.end()) {
-        REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) cannot active its own stream %u, check invalid ",
+        REPORT_INNER_ERROR("E19999", "Node:%s(%s) cannot active its own stream %u, check invalid ",
                            node->GetName().c_str(), node->GetType().c_str(), stream_id);
         GELOGE(FAILED, "[Check][Param] Node %s cannot active its own stream %u.", node->GetName().c_str(), stream_id);
         return FAILED;
@@ -1802,7 +1802,7 @@ Status StreamAllocator::ReuseEvent(
       auto peer_node_iter = name_to_node_map.find(event_pair.first);
       if (peer_node_iter == name_to_node_map.end()) {
         GELOGE(PARAM_INVALID, "[Get][Node]Name:%s.", event_pair.first.c_str());
-        REPORT_INNER_ERR_MSG("E19999", "Failed to find node, name:%s.", event_pair.first.c_str());
+        REPORT_INNER_ERROR("E19999", "Failed to find node, name:%s.", event_pair.first.c_str());
         return PARAM_INVALID;
       }
       recv_node = send_to ? peer_node_iter->second : recv_node;
@@ -1853,7 +1853,7 @@ Status StreamAllocator::RefreshEventsAndNotifiesWithReuse() {
   Status ret = ParseAllNodeEventMultiplexing(whole_graph_, name_to_node_map, node_to_send, node_to_recv);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Parse][AllNodeEventMultiplexing]Graph:%s.", whole_graph_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to parse all node event multiplexing, graph:%s.",
+    REPORT_INNER_ERROR("E19999", "Failed to parse all node event multiplexing, graph:%s.",
                        whole_graph_->GetName().c_str());
     return ret;
   }
@@ -1864,14 +1864,14 @@ Status StreamAllocator::RefreshEventsAndNotifiesWithReuse() {
   ret = ReuseEvent(true, name_to_node_map, node_to_send);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Reuse][Event]Phase:Send, graph:%s.", whole_graph_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to reuse event, phase:Send, graph:%s.", whole_graph_->GetName().c_str());
+    REPORT_INNER_ERROR("E19999", "Failed to reuse event, phase:Send, graph:%s.", whole_graph_->GetName().c_str());
     return ret;
   }
 
   ret = ReuseEvent(false, name_to_node_map, node_to_recv);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Reuse][Event]Phase:Recv, graph:%s.", whole_graph_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to reuse event, phase:Recv, graph:%s.", whole_graph_->GetName().c_str());
+    REPORT_INNER_ERROR("E19999", "Failed to reuse event, phase:Recv, graph:%s.", whole_graph_->GetName().c_str());
     return ret;
   }
 
@@ -1879,7 +1879,7 @@ Status StreamAllocator::RefreshEventsAndNotifiesWithReuse() {
   Status status = StreamUtils::RefreshContinuousEvents(event_num_, node_to_send_events_, node_to_recv_events_);
   if (status != SUCCESS) {
     GELOGE(status, "[Refresh][ContinuousEvents]Graph:%s.", whole_graph_->GetName().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to refresh continuous events, graph:%s.", whole_graph_->GetName().c_str());
+    REPORT_INNER_ERROR("E19999", "Failed to refresh continuous events, graph:%s.", whole_graph_->GetName().c_str());
     return status;
   }
   GE_ASSERT_SUCCESS(
@@ -1968,7 +1968,7 @@ Status StreamAllocator::BuildEventReuseMapOfOneDim(const ComputeGraphPtr &subgra
                                                    uint32_t &cur_event_id,
                                                    std::map<uint32_t, uint32_t> &event_seen) const {
   if (depth > kMaxSubgraphDepth) {
-    REPORT_INNER_ERR_MSG("E19999", "Check invalid depth %u, exceed max subgraph depth %u.", depth, kMaxSubgraphDepth);
+    REPORT_INNER_ERROR("E19999", "Check invalid depth %u, exceed max subgraph depth %u.", depth, kMaxSubgraphDepth);
     GELOGE(FAILED, "[Check][Param] Check invalid depth %u, exceed max subgraph depth %u.", depth, kMaxSubgraphDepth);
     return FAILED;
   }
@@ -2005,7 +2005,7 @@ Status StreamAllocator::BuildNotifyReuseMapOfOneDim(const ComputeGraphPtr &subgr
                                                     uint32_t &cur_notify_id,
                                                     std::map<uint32_t, uint32_t> &notify_seen) const {
   if (depth > kMaxSubgraphDepth) {
-    REPORT_INNER_ERR_MSG("E19999", "Check invalid depth %u, exceed max subgraph depth %u.", depth, kMaxSubgraphDepth);
+    REPORT_INNER_ERROR("E19999", "Check invalid depth %u, exceed max subgraph depth %u.", depth, kMaxSubgraphDepth);
     GELOGE(FAILED, "[Check][Param] Check invalid depth %u, exceed max subgraph depth %u.", depth, kMaxSubgraphDepth);
     return FAILED;
   }
@@ -2116,7 +2116,7 @@ Status StreamAllocator::InsertSyncSendEventNode(const NodePtr &node, const std::
     const int64_t temp_stream_id = stream_id;
     op_desc_ptr->SetStreamId(temp_stream_id);
     GE_CHK_BOOL_EXEC(AttrUtils::SetInt(op_desc_ptr, RECV_ATTR_EVENT_ID, event_id),
-                     REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s for op:%s(%s) failed, event_id:%u,",
+                     REPORT_INNER_ERROR("E19999", "Set Attr:%s for op:%s(%s) failed, event_id:%u,",
                                         RECV_ATTR_EVENT_ID.c_str(),
                                         node->GetName().c_str(), node->GetType().c_str(), event_id);
                          GELOGE(FAILED, "[Set][Attr] %s for op:%s(%s) failed, event_id:%u,",
@@ -2129,7 +2129,7 @@ Status StreamAllocator::InsertSyncSendEventNode(const NodePtr &node, const std::
     GE_CHECK_NOTNULL(recv_node->GetOutControlAnchor());
     Status status = GraphUtils::AddEdge(recv_node->GetOutControlAnchor(), node->GetInControlAnchor());
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node %s to node %s failed",
+      REPORT_INNER_ERROR("E19999", "Add edge from node %s to node %s failed",
                          recv_node->GetName().c_str(), node->GetName().c_str());
       GELOGE(status, "[Add][Edge] for node %s and node %s failed.", recv_node->GetName().c_str(),
              node->GetName().c_str());
@@ -2173,7 +2173,7 @@ Status StreamAllocator::InsertSyncRecvEventNode(const NodePtr &node, const std::
     GE_CHECK_NOTNULL(send_node->GetInControlAnchor());
     Status status = GraphUtils::AddEdge(node->GetOutControlAnchor(), send_node->GetInControlAnchor());
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node %s to node %s failed", node->GetName().c_str(),
+      REPORT_INNER_ERROR("E19999", "Add edge from node %s to node %s failed", node->GetName().c_str(),
                          send_node->GetName().c_str());
       GELOGE(status, "[Add][Edge] for node %s and node %s failed.", node->GetName().c_str(),
              send_node->GetName().c_str());
@@ -2210,7 +2210,7 @@ Status StreamAllocator::InsertSyncSendNotifyNode(const NodePtr &node, int32_t &t
     op_desc_ptr->SetStreamId(temp_stream_id);
     GE_CHK_BOOL_EXEC(
         AttrUtils::SetInt(op_desc_ptr, SEND_ATTR_NOTIFY_ID, notify_id),
-        REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s for op:%s(%s) failed, notify_id:%u,", SEND_ATTR_NOTIFY_ID.c_str(),
+        REPORT_INNER_ERROR("E19999", "Set Attr:%s for op:%s(%s) failed, notify_id:%u,", SEND_ATTR_NOTIFY_ID.c_str(),
                            node->GetName().c_str(), node->GetType().c_str(), notify_id);
             GELOGE(FAILED, "[Set][Attr] %s for op:%s(%s) failed, notify_id:%u,", SEND_ATTR_NOTIFY_ID.c_str(),
                    node->GetName().c_str(), node->GetType().c_str(), notify_id);
@@ -2222,7 +2222,7 @@ Status StreamAllocator::InsertSyncSendNotifyNode(const NodePtr &node, int32_t &t
     GE_CHECK_NOTNULL(send_node->GetInControlAnchor());
     Status status = GraphUtils::AddEdge(node->GetOutControlAnchor(), send_node->GetInControlAnchor());
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node %s to node %s failed", node->GetName().c_str(),
+      REPORT_INNER_ERROR("E19999", "Add edge from node %s to node %s failed", node->GetName().c_str(),
                          send_node->GetName().c_str());
       GELOGE(status, "[Add][Edge] for node %s and node %s failed.", node->GetName().c_str(),
              send_node->GetName().c_str());
@@ -2260,7 +2260,7 @@ Status StreamAllocator::InsertSyncRecvNotifyNode(const NodePtr &node, int32_t &t
     op_desc_ptr->SetStreamId(temp_stream_id);
     GE_CHK_BOOL_EXEC(
         AttrUtils::SetInt(op_desc_ptr, RECV_ATTR_NOTIFY_ID, notify_id),
-        REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s for op:%s(%s) failed, notify_id:%u,", RECV_ATTR_NOTIFY_ID.c_str(),
+        REPORT_INNER_ERROR("E19999", "Set Attr:%s for op:%s(%s) failed, notify_id:%u,", RECV_ATTR_NOTIFY_ID.c_str(),
                            node->GetName().c_str(), node->GetType().c_str(), notify_id);
             GELOGE(FAILED, "[Set][Attr] %s for op:%s(%s) failed, notify_id:%u,", RECV_ATTR_NOTIFY_ID.c_str(),
                    node->GetName().c_str(), node->GetType().c_str(), notify_id);
@@ -2272,7 +2272,7 @@ Status StreamAllocator::InsertSyncRecvNotifyNode(const NodePtr &node, int32_t &t
     GE_CHECK_NOTNULL(recv_node->GetOutControlAnchor());
     Status status = GraphUtils::AddEdge(recv_node->GetOutControlAnchor(), node->GetInControlAnchor());
     if (status != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node %s to node %s failed", recv_node->GetName().c_str(),
+      REPORT_INNER_ERROR("E19999", "Add edge from node %s to node %s failed", recv_node->GetName().c_str(),
                          node->GetName().c_str());
       GELOGE(status, "[Add][Edge] for node %s and node %s failed.", recv_node->GetName().c_str(),
              node->GetName().c_str());
@@ -2404,7 +2404,7 @@ Status StreamAllocator::GetMaxStreamAndTask(bool huge_stream, uint32_t &max_stre
   rtError_t ret = rtGetMaxStreamAndTask(stream_type, &max_stream_count, &max_task_count);
   if (ret != RT_ERROR_NONE) {
     if (!huge_stream) {
-      REPORT_INNER_ERR_MSG("E19999", "call rtGetMaxStreamAndTask fail, ret:%d, stream_type:%u,", static_cast<int32_t>(ret),
+      REPORT_CALL_ERROR("E19999", "call rtGetMaxStreamAndTask fail, ret:%d, stream_type:%u,", static_cast<int32_t>(ret),
                         stream_type);
       GELOGE(FAILED,
              "[Call][RtGetMaxStreamAndTask] Get max stream and task count by rts failed, ret:%d, stream_type:%u,",
@@ -2515,7 +2515,7 @@ Status StreamAllocator::AddActiveNodes(const NodePtr &switch_node,
         active_label_list.emplace_back(active_label);
         continue;
       }
-      REPORT_INNER_ERR_MSG("E19999", "can not find stream label:%s", active_label.c_str());
+      REPORT_INNER_ERROR("E19999", "can not find stream label:%s", active_label.c_str());
       GELOGE(FAILED, "[Check][Param] can not find stream label %s", active_label.c_str());
       return FAILED;
     }
@@ -2549,13 +2549,13 @@ Status StreamAllocator::AddActiveNodes(const NodePtr &switch_node,
       }
       GE_CHECK_NOTNULL(switch_node->GetOutControlAnchor());
       if (switch_node->GetOutControlAnchor()->Unlink(node->GetInControlAnchor()) != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Unlink %s to %s failed", switch_node->GetName().c_str(), node->GetName().c_str());
+        REPORT_CALL_ERROR("E19999", "Unlink %s to %s failed", switch_node->GetName().c_str(), node->GetName().c_str());
         GELOGE(FAILED, "[Unlink][Nodes] %s to %s failed.", switch_node->GetName().c_str(), node->GetName().c_str());
         return FAILED;
       }
       GE_CHECK_NOTNULL(active_node->GetOutControlAnchor());
       if (active_node->GetOutControlAnchor()->LinkTo(node->GetInControlAnchor()) != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Link %s to %s failed", active_node->GetName().c_str(), node->GetName().c_str());
+        REPORT_CALL_ERROR("E19999", "Link %s to %s failed", active_node->GetName().c_str(), node->GetName().c_str());
         GELOGE(FAILED, "[Link][Nodes] %s to %s failed.", active_node->GetName().c_str(), node->GetName().c_str());
         return FAILED;
       }
@@ -2588,7 +2588,7 @@ Status StreamAllocator::AddActiveNodes(const NodePtr &switch_node,
 
 Status StreamAllocator::SetActiveStreamList(const NodePtr &active_node, const std::string &active_label) {
   if (labeled_streams_.find(active_label) == labeled_streams_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Can not find stream label:%s", active_label.c_str());
+    REPORT_INNER_ERROR("E19999", "Can not find stream label:%s", active_label.c_str());
     GELOGE(FAILED, "[Check][Param] Can not find stream label %s.", active_label.c_str());
     return FAILED;
   }
@@ -2596,7 +2596,7 @@ Status StreamAllocator::SetActiveStreamList(const NodePtr &active_node, const st
   std::vector<int64_t> active_streams(streams.cbegin(), streams.cend());
   GE_CHECK_NOTNULL(active_node->GetOpDesc());
   if (!AttrUtils::SetListInt(active_node->GetOpDesc(), ATTR_NAME_ACTIVE_STREAM_LIST, active_streams)) {
-    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for op:%s(%s)", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
+    REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for op:%s(%s)", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
                        active_node->GetName().c_str(), active_node->GetType().c_str());
     GELOGE(FAILED, "[Set][Attr] %s failed for op:%s(%s).", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
            active_node->GetName().c_str(), active_node->GetType().c_str());

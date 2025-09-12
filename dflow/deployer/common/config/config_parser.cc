@@ -513,7 +513,7 @@ Status ConfigParser::ParseClusterInfo(const nlohmann::json &json_config, Cluster
     }
   } catch (const nlohmann::json::exception &e) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Invalid json, exception:%s", e.what());
-    REPORT_INNER_ERR_MSG("E19999", "Invalid json, exception:%s", e.what());
+    REPORT_CALL_ERROR("E19999", "Invalid json, exception:%s", e.what());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   return SUCCESS;
@@ -551,7 +551,7 @@ Status ConfigParser::ParseNodeDef(const nlohmann::json &json_config, std::vector
     }
   } catch (const nlohmann::json::exception &e) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Invalid json, exception:%s", e.what());
-    REPORT_INNER_ERR_MSG("E19999", "Invalid json, exception:%s", e.what());
+    REPORT_CALL_ERROR("E19999", "Invalid json, exception:%s", e.what());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   return SUCCESS;
@@ -572,7 +572,7 @@ Status ConfigParser::ParseItemDef(const nlohmann::json &json_config, std::vector
     }
   } catch (const nlohmann::json::exception &e) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Invalid json, exception:%s", e.what());
-    REPORT_INNER_ERR_MSG("E19999", "Invalid json, exception:%s", e.what());
+    REPORT_CALL_ERROR("E19999", "Invalid json, exception:%s", e.what());
     return ACL_ERROR_GE_PARAM_INVALID;
   }
   return SUCCESS;

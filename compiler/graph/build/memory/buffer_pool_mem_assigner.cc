@@ -14,7 +14,7 @@
 #include "graph/compute_graph.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/math/math_util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "mem_reuse_strategy.h"
 
 namespace ge {
@@ -27,7 +27,7 @@ const uint32_t kBufferPoolNodeOutputOffsetIndex = 1;
 Status BufferPoolMemAssigner::Assign() {
   if (compute_graph_ == nullptr) {
     GELOGE(PARAM_INVALID, "[Check][Graph]Graph is nullptr");
-    REPORT_INNER_ERR_MSG("E19999", "Input graph is nullptr");
+    REPORT_INNER_ERROR("E19999", "Input graph is nullptr");
     return PARAM_INVALID;
   }
   Status ret = InitAssigner(compute_graph_);
@@ -51,7 +51,7 @@ Status BufferPoolMemAssigner::GetOutputMemoryType(const NodePtr &node, size_t id
   if (has_mem_type && (type_list.size() != node->GetOpDesc()->GetOutputsSize() || idx >= type_list.size())) {
     GELOGE(PARAM_INVALID, "[Check][OutputParam]Output param invalid, output size:%zu, mem type size:%zu, index:%zu.",
            node->GetOpDesc()->GetOutputsSize(), type_list.size(), idx);
-    REPORT_INNER_ERR_MSG("E19999", "Output param invalid, output size:%zu, mem type size:%zu, index:%zu.",
+    REPORT_INNER_ERROR("E19999", "Output param invalid, output size:%zu, mem type size:%zu, index:%zu.",
                        node->GetOpDesc()->GetOutputsSize(), type_list.size(), idx);
     return PARAM_INVALID;
   }
@@ -77,7 +77,7 @@ Status BufferPoolMemAssigner::InitAssigner(const ComputeGraphPtr &graph) {
       Status ret = InitMemOffsetBase(node);
       if (ret != SUCCESS) {
         GELOGE(ret, "[Init][MemOffsetBase]Batch label:%s.", batch_label.c_str());
-        REPORT_INNER_ERR_MSG("E19999", "Failed to init offset base, batch label:%s.", batch_label.c_str());
+        REPORT_INNER_ERROR("E19999", "Failed to init offset base, batch label:%s.", batch_label.c_str());
         return ret;
       }
     }
@@ -114,14 +114,14 @@ Status BufferPoolMemAssigner::InitMemOffsetBase(const NodePtr &node) {
   Status ret = GetOutputMemoryType(node, static_cast<size_t>(kBufferPoolNodeOutIndex), mem_type);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Get][MemType]Node:%s, index:%u.", node->GetName().c_str(), kBufferPoolNodeOutIndex);
-    REPORT_INNER_ERR_MSG("E19999", "Failed to get output memory type, node:%s, index:%u.",
+    REPORT_INNER_ERROR("E19999", "Failed to get output memory type, node:%s, index:%u.",
                        node->GetName().c_str(), kBufferPoolNodeOutIndex);
     return ret;
   }
   if (mem_type_ != mem_type && init_offset_base_) {
     GELOGE(PARAM_INVALID, "[Check][MemType]The memory type of all buffer pool nodes must be the same, node:%s, "
            "required:%ld, actually: %ld", node->GetName().c_str(), mem_type_, mem_type);
-    REPORT_INNER_ERR_MSG("E19999", "The memory type of all buffer pool nodes must be the same, node:%s, "
+    REPORT_INNER_ERROR("E19999", "The memory type of all buffer pool nodes must be the same, node:%s, "
                                  "required:%ld, actually: %ld", node->GetName().c_str(), mem_type_, mem_type);
     return PARAM_INVALID;
   }
@@ -130,7 +130,7 @@ Status BufferPoolMemAssigner::InitMemOffsetBase(const NodePtr &node) {
     if (iter == mem_type_to_offset_.cend()) {
       GELOGE(PARAM_INVALID, "[Check][MemType]Memory type is not supported, node:%s, mem type:%ld.",
              node->GetName().c_str(), mem_type);
-      REPORT_INNER_ERR_MSG("E19999", "Memory type is not supported, node:%s, mem type:%ld.",
+      REPORT_INNER_ERROR("E19999", "Memory type is not supported, node:%s, mem type:%ld.",
                          node->GetName().c_str(), mem_type);
       return PARAM_INVALID;
     }
@@ -155,13 +155,13 @@ Status BufferPoolMemAssigner::AssignOutput() {
         buffer_pool_size_[batch_label].find(buffer_pool_id);
       if (iter_buffer_id_size == buffer_pool_size_[batch_label].end()) {
         GELOGE(INTERNAL_ERROR, "[Get][BufferPoolSize]Pool id:%ld.", buffer_pool_id);
-        REPORT_INNER_ERR_MSG("E19999", "Failed to get buffer pool size, pool id:%ld.", buffer_pool_id);
+        REPORT_INNER_ERROR("E19999", "Failed to get buffer pool size, pool id:%ld.", buffer_pool_id);
         return INTERNAL_ERROR;
       }
       auto iter_buffer_id_offset = buffer_pool_offset_base_[batch_label].find(buffer_pool_id);
       if (iter_buffer_id_offset == buffer_pool_offset_base_[batch_label].end()) {
         GELOGE(INTERNAL_ERROR, "[Get][BufferPoolBaseOffset]Pool id:%ld.", buffer_pool_id);
-        REPORT_INNER_ERR_MSG("E19999", "Failed to get buffer pool base offset, pool id:%ld.", buffer_pool_id);
+        REPORT_INNER_ERROR("E19999", "Failed to get buffer pool base offset, pool id:%ld.", buffer_pool_id);
         return INTERNAL_ERROR;
       }
       int64_t buffer_pool_size = iter_buffer_id_size->second;
@@ -170,7 +170,7 @@ Status BufferPoolMemAssigner::AssignOutput() {
       if (ret != SUCCESS) {
         GELOGE(ret, "[Assign][OneBufferPool]Batch label:%s, pool id:%ld, pool size:%ld, offset base:%ld.",
                batch_label.c_str(), buffer_pool_id, buffer_pool_size, output_offset_base);
-        REPORT_INNER_ERR_MSG("E19999", "Failed to assign output memory, batch label:%s, "
+        REPORT_INNER_ERROR("E19999", "Failed to assign output memory, batch label:%s, "
                            "pool id:%ld, pool size:%ld, offset base:%ld.",
                            batch_label.c_str(), buffer_pool_id, buffer_pool_size, output_offset_base);
         return ret;
@@ -190,7 +190,7 @@ Status BufferPoolMemAssigner::AssignOutputInOneBufferPool(const std::string &bat
     Status ret = GetMemorySize(node, output_size);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Get][MemSize]Node:%s.", node->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Failed to get output size, node:%s.", node->GetName().c_str());
+      REPORT_INNER_ERROR("E19999", "Failed to get output size, node:%s.", node->GetName().c_str());
       return ret;
     }
     OpDescPtr op_desc = node->GetOpDesc();
@@ -200,14 +200,14 @@ Status BufferPoolMemAssigner::AssignOutputInOneBufferPool(const std::string &bat
     if (!get_attr || memory_size_and_offset.size() != kBufferPoolNodeMemInfoLength) {
       GELOGE(PARAM_INVALID, "[Get][Attr]Node:%s, mem info size:%zu, required size:%zu.",
              node->GetName().c_str(), memory_size_and_offset.size(), kBufferPoolNodeMemInfoLength);
-      REPORT_INNER_ERR_MSG("E19999", "Failed to get pool node memory info, node:%s, info size:%zu, required size:%zu.",
+      REPORT_INNER_ERROR("E19999", "Failed to get pool node memory info, node:%s, info size:%zu, required size:%zu.",
                          node->GetName().c_str(), memory_size_and_offset.size(), kBufferPoolNodeMemInfoLength);
       return PARAM_INVALID;
     }
     if (output_size != memory_size_and_offset[kBufferPoolNodeOutputSizeIndex]) {
       GELOGE(PARAM_INVALID, "[Check][MemSize]Something wrong with memory size, pre size:%ld, curr size:%ld, node:%s.",
              memory_size_and_offset[kBufferPoolNodeOutputSizeIndex], output_size, node->GetName().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Something wrong with memory size, pre size:%ld, curr size:%ld, node:%s.",
+      REPORT_INNER_ERROR("E19999", "Something wrong with memory size, pre size:%ld, curr size:%ld, node:%s.",
                          memory_size_and_offset[kBufferPoolNodeOutputSizeIndex], output_size, node->GetName().c_str());
       return PARAM_INVALID;
     }

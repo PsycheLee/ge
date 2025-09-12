@@ -392,7 +392,7 @@ Status FlowModelSender::CreateInputStream(const std::string &constant_file_path,
   GE_CHECK_NOTNULL(file_stream);
   if (!file_stream->is_open()) {
     GELOGE(GRAPH_FAILED, "[Open][File] %s failed.", real_path.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "open file:%s failed.", real_path.c_str());
+    REPORT_INNER_ERROR("E19999", "open file:%s failed.", real_path.c_str());
     return GRAPH_FAILED;
   }
   file_stream->clear();
@@ -451,7 +451,7 @@ Status FlowModelSender::DeployDevCfg(int32_t dev_id, DeviceDebugConfig::ConfigTy
   download_config_request->set_device_id(dev_id);
   download_config_request->set_config_data(&conf_data[0], conf_data.size());
   if (DeployerProxy::GetInstance().SendRequest(dev_id, request, response) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_INNER_ERROR("E19999",
                        "Send disconnect request failed, response info:%s",
                        response.error_message().c_str());
     GELOGE(FAILED, "[Send][Request]Send disconnect request failed, response info:%s", response.error_message().c_str());
@@ -459,7 +459,7 @@ Status FlowModelSender::DeployDevCfg(int32_t dev_id, DeviceDebugConfig::ConfigTy
   }
   auto error_code = response.error_code();
   if (error_code != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Check response failed. error code =%u, error message=%s", error_code,
+    REPORT_INNER_ERROR("E19999", "Check response failed. error code =%u, error message=%s", error_code,
                        response.error_message().c_str());
     GELOGE(FAILED, "[Check][Response]Check response failed. error code =%u, error message=%s", error_code,
            response.error_message().c_str());

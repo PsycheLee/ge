@@ -446,7 +446,7 @@ Status CreateSubGraphWithScopePass::CollectScopeNodesByIndex(const ComputeGraphP
     int32_t node_index = -1;
     if (AttrUtils::GetInt(op_desc, ATTR_NAME_SUBGRAPH_MULTI_DIMS_INDEX, node_index) && node_index >= 0) {
       if (OpTypeUtils::IsDataNode(node->GetType()) || (node->GetType() == NETOUTPUT)) {
-        REPORT_INNER_ERR_MSG("E19999", "Not support DATA/NETOUTPUT node[%s] in scope.", node->GetName().c_str());
+        REPORT_INNER_ERROR("E19999", "Not support DATA/NETOUTPUT node[%s] in scope.", node->GetName().c_str());
         GELOGE(PARAM_INVALID, "Not support DATA/NETOUTPUT node[%s] in scope.", node->GetName().c_str());
         return PARAM_INVALID;
       }
@@ -631,7 +631,7 @@ Status CreateSubGraphWithScopePass::CollectIoNodes(const ComputeGraphPtr &subgra
     if (OpTypeUtils::IsDataNode(node->GetType())) {
       int32_t parent_index = -1;
       if (!AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index) || parent_index < 0) {
-        REPORT_INNER_ERR_MSG("E19999", "Data node[%s] has no parent index.", node->GetName().c_str());
+        REPORT_INNER_ERROR("E19999", "Data node[%s] has no parent index.", node->GetName().c_str());
         GELOGE(PARAM_INVALID, "Data node[%s] has no parent index.", node->GetName().c_str());
         return PARAM_INVALID;
       }
@@ -653,7 +653,7 @@ Status CreateSubGraphWithScopePass::CollectIoNodes(const ComputeGraphPtr &subgra
     int32_t parent_index = -1;
     const auto &tensor = op_desc->GetInputDescPtr(input_anchor->GetIdx());
     if (!AttrUtils::GetInt(tensor, ATTR_NAME_PARENT_NODE_INDEX, parent_index) || parent_index < 0) {
-      REPORT_INNER_ERR_MSG("E19999", "NetOutput[%s] tensor[%d] has no parent index.",
+      REPORT_INNER_ERROR("E19999", "NetOutput[%s] tensor[%d] has no parent index.",
                          output->GetName().c_str(), input_anchor->GetIdx());
       GELOGE(PARAM_INVALID, "NetOutput[%s] tensor[%d] has no parent index.",
              output->GetName().c_str(), input_anchor->GetIdx());
@@ -729,7 +729,7 @@ Status CreateSubGraphWithScopePass::MergeNodesToSubgraph(const std::vector<NodeP
     const auto &parent_graph = node->GetOwnerComputeGraph();
     GE_CHECK_NOTNULL(parent_graph);
     if (GraphUtils::RemoveJustNode(parent_graph, node) != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove node[%s] from root graph[%s] failed.",
+      REPORT_INNER_ERROR("E19999", "Remove node[%s] from root graph[%s] failed.",
                          node->GetName().c_str(), parent_graph->GetName().c_str());
       GELOGE(FAILED, "Remove node[%s] from root graph[%s] failed.",
              node->GetName().c_str(), parent_graph->GetName().c_str());
@@ -737,7 +737,7 @@ Status CreateSubGraphWithScopePass::MergeNodesToSubgraph(const std::vector<NodeP
     }
     (void)subgraph->AddNode(node);
     if (node->SetOwnerComputeGraph(subgraph) != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set owner graph[%s] to node[%s] failed.",
+      REPORT_INNER_ERROR("E19999", "Set owner graph[%s] to node[%s] failed.",
                          subgraph->GetName().c_str(), node->GetName().c_str());
       GELOGE(FAILED, "Set owner graph[%s] to node[%s] failed.", subgraph->GetName().c_str(), node->GetName().c_str());
       return FAILED;
@@ -760,7 +760,7 @@ Status CreateSubGraphWithScopePass::CopyPartitionedCallAttrToData(const ComputeG
   const std::map<NodePtr, std::map<int64_t, std::vector<int64_t>>>::const_iterator &input_shape =
     node_to_input_shape_.find(partitioned_call);
   if (input_shape == node_to_input_shape_.cend()) {
-    REPORT_INNER_ERR_MSG("E19999", "No input shape for the only node[%s] in scope.",
+    REPORT_INNER_ERROR("E19999", "No input shape for the only node[%s] in scope.",
                        partitioned_call->GetName().c_str());
     GELOGE(PARAM_INVALID, "No input shape for the only node[%s] in scope.", partitioned_call->GetName().c_str());
     return PARAM_INVALID;
@@ -769,7 +769,7 @@ Status CreateSubGraphWithScopePass::CopyPartitionedCallAttrToData(const ComputeG
   const std::map<NodePtr, std::map<int64_t, std::vector<std::vector<int64_t>>>>::const_iterator &dyn_dims =
     node_to_multi_dims_.find(partitioned_call);
   if (dyn_dims == node_to_multi_dims_.cend()) {
-    REPORT_INNER_ERR_MSG("E19999", "No dynamic dims for the only node[%s] in scope.",
+    REPORT_INNER_ERROR("E19999", "No dynamic dims for the only node[%s] in scope.",
                        partitioned_call->GetName().c_str());
     GELOGE(PARAM_INVALID, "No dynamic dims for the only node[%s] in scope.", partitioned_call->GetName().c_str());
     return PARAM_INVALID;
@@ -784,7 +784,7 @@ Status CreateSubGraphWithScopePass::CopyPartitionedCallAttrToData(const ComputeG
     GE_CHECK_NOTNULL(op_desc);
     int32_t parent_index = -1;
     if (!AttrUtils::GetInt(op_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index) || parent_index < 0) {
-      REPORT_INNER_ERR_MSG("E19999", "Invalid parent index for data node[%s].", node->GetName().c_str());
+      REPORT_INNER_ERROR("E19999", "Invalid parent index for data node[%s].", node->GetName().c_str());
       GELOGE(PARAM_INVALID, "Invalid parent index for data node[%s].", node->GetName().c_str());
       return PARAM_INVALID;
     }
@@ -824,7 +824,7 @@ Status CreateSubGraphWithScopePass::CheckCtrlAnchorInvalid(const NodePtr &node,
       }
       const auto &it = std::find(scope_nodes.begin(), scope_nodes.end(), peer_node);
       if (it == scope_nodes.end()) {
-        REPORT_INNER_ERR_MSG("E19999", "Exit control edge bwtween [%s] and [%s].",
+        REPORT_INNER_ERROR("E19999", "Exit control edge bwtween [%s] and [%s].",
                            peer_node->GetName().c_str(), node->GetName().c_str());
         GELOGE(PARAM_INVALID, "Exit control edge bwtween [%s] and [%s].",
                peer_node->GetName().c_str(), node->GetName().c_str());
@@ -853,7 +853,7 @@ Status CreateSubGraphWithScopePass::CheckCtrlAnchorInvalid(const NodePtr &node,
       }
 
       if (it == scope_nodes.end()) {
-        REPORT_INNER_ERR_MSG("E19999", "Exist control edge bwtween [%s] and [%s].",
+        REPORT_INNER_ERROR("E19999", "Exist control edge bwtween [%s] and [%s].",
                            node->GetName().c_str(), peer_node->GetName().c_str());
         GELOGE(PARAM_INVALID, "Exist control edge bwtween [%s] and [%s].",
                node->GetName().c_str(), peer_node->GetName().c_str());
@@ -933,7 +933,7 @@ Status CreateSubGraphWithScopePass::MergeInputAnchors(const ComputeGraphPtr &sub
            peer_node->GetName().c_str(), data_node->GetName().c_str(), subgraph->GetName().c_str());
 
     if (GraphUtils::RemoveEdge(peer_anchor, input_anchor) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
+      REPORT_INNER_ERROR("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
                          peer_node->GetName().c_str(), peer_anchor->GetIdx(),
                          node->GetName().c_str(), input_anchor->GetIdx());
       GELOGE(FAILED, "Remove edge from node[%s] output [%d] to node[%s] input[%d] failed.",
@@ -941,7 +941,7 @@ Status CreateSubGraphWithScopePass::MergeInputAnchors(const ComputeGraphPtr &sub
       return FAILED;
     }
     if (GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), input_anchor) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node[%s] output[0] to node[%s] input[%d] failed.",
+      REPORT_INNER_ERROR("E19999", "Add edge from node[%s] output[0] to node[%s] input[%d] failed.",
                          data_node->GetName().c_str(), node->GetName().c_str(), input_anchor->GetIdx());
       GELOGE(FAILED, "Add edge from node[%s] output[0] to node[%s] input[%d] failed.", data_node->GetName().c_str(),
              node->GetName().c_str(), input_anchor->GetIdx());
@@ -958,7 +958,7 @@ Status CreateSubGraphWithScopePass::MergeInputAnchors(const ComputeGraphPtr &sub
     auto new_anchor = new_partitioned_call_->GetInDataAnchor(parent_index);
     GE_CHECK_NOTNULL(new_anchor);
     if (GraphUtils::AddEdge(peer_anchor, new_anchor) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%d] failed.",
+      REPORT_INNER_ERROR("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%d] failed.",
                          peer_node->GetName().c_str(), peer_anchor->GetIdx(),
                          new_partitioned_call_->GetName().c_str(), new_anchor->GetIdx());
       GELOGE(FAILED, "Add edge from node[%s] output [%d] to node[%s] input[%d] failed.",
@@ -994,13 +994,13 @@ Status CreateSubGraphWithScopePass::SetDataDynDimsInfo(const NodePtr &node, cons
   const std::map<NodePtr, std::map<int64_t, std::vector<std::vector<int64_t>>>>::const_iterator &multi_dims =
     node_to_multi_dims_.find(node);
   if (multi_dims == node_to_multi_dims_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Input node[%s] has input_shape but no multi_dims.", node->GetName().c_str());
+    REPORT_INNER_ERROR("E19999", "Input node[%s] has input_shape but no multi_dims.", node->GetName().c_str());
     GELOGE(FAILED, "Input node[%s] has input_shape but no multi_dims.", node->GetName().c_str());
     return FAILED;
   }
   const auto &dims = multi_dims->second.find(input_index);
   if (dims == multi_dims->second.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Node[%s] input[%d] has input_shape but no multi_dims.",
+    REPORT_INNER_ERROR("E19999", "Node[%s] input[%d] has input_shape but no multi_dims.",
                        node->GetName().c_str(), input_index);
     GELOGE(FAILED, "Node[%s] input[%d] has input_shape but no multi_dims.",
            node->GetName().c_str(), input_index);
@@ -1055,7 +1055,7 @@ Status CreateSubGraphWithScopePass::MergeOutputAnchors(const ComputeGraphPtr &su
       GELOGI("Peer node[%s] is out of scope, add output edge into subgraph[%s].",
              peer_node->GetName().c_str(), subgraph->GetName().c_str());
       if (GraphUtils::RemoveEdge(output_anchor, peer_anchor) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
+        REPORT_INNER_ERROR("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
                            node->GetName().c_str(), output_anchor->GetIdx(),
                            peer_node->GetName().c_str(), peer_anchor->GetIdx());
         GELOGE(FAILED, "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
@@ -1072,7 +1072,7 @@ Status CreateSubGraphWithScopePass::MergeOutputAnchors(const ComputeGraphPtr &su
       const auto input_size = node_output->GetAllInDataAnchorsSize();
       (void)NodeUtils::AppendInputAnchor(node_output, input_size + 1);
       if (GraphUtils::AddEdge(output_anchor, node_output->GetInDataAnchor(input_size)) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%u] failed.",
+        REPORT_INNER_ERROR("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%u] failed.",
                            node->GetName().c_str(), output_anchor->GetIdx(),
                            node_output->GetName().c_str(), input_size);
         GELOGE(FAILED, "Add edge from node[%s] output[%d] to node[%s] input[%u] failed.",
@@ -1086,7 +1086,7 @@ Status CreateSubGraphWithScopePass::MergeOutputAnchors(const ComputeGraphPtr &su
       GE_CHECK_NOTNULL(new_anchor);
 
       if (GraphUtils::AddEdge(new_anchor, peer_anchor) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Add edge from node[%s] output[%zu] to node[%s] input[%d] failed.",
+        REPORT_INNER_ERROR("E19999", "Add edge from node[%s] output[%zu] to node[%s] input[%d] failed.",
                            new_partitioned_call_->GetName().c_str(), parent_index,
                            peer_node->GetName().c_str(), peer_anchor->GetIdx());
         GELOGE(FAILED, "Add edge from node[%s] output[%zu] to node[%s] input[%d] failed.",
@@ -1105,7 +1105,7 @@ Status CreateSubGraphWithScopePass::ProcPartitionInputAnchor(const ComputeGraphP
                                                              const InDataAnchorPtr &partition_anchor) {
   const std::map<InDataAnchorPtr, NodePtr>::const_iterator &it = anchor_to_data_nodes_.find(partition_anchor);
   if (it == anchor_to_data_nodes_.cend()) {
-    REPORT_INNER_ERR_MSG("E19999", "Can't find data node by input anchor[%d].", partition_anchor->GetIdx());
+    REPORT_INNER_ERROR("E19999", "Can't find data node by input anchor[%d].", partition_anchor->GetIdx());
     GELOGE(PARAM_INVALID, "Can't find data node by input anchor[%d].", partition_anchor->GetIdx());
     return PARAM_INVALID;
   }
@@ -1120,7 +1120,7 @@ Status CreateSubGraphWithScopePass::ProcPartitionInputAnchor(const ComputeGraphP
       const auto &peer_node = peer_anchor->GetOwnerNode();
       GE_CHECK_NOTNULL(peer_node);
       if (GraphUtils::RemoveEdge(output_anchor, peer_anchor) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
+        REPORT_INNER_ERROR("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
                            data_node->GetName().c_str(), output_anchor->GetIdx(),
                            peer_node->GetName().c_str(), peer_anchor->GetIdx());
         GELOGE(FAILED, "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
@@ -1129,7 +1129,7 @@ Status CreateSubGraphWithScopePass::ProcPartitionInputAnchor(const ComputeGraphP
         return FAILED;
       }
       if (GraphUtils::AddEdge(node_anchor, peer_anchor) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Add edge from node[%s] output[%d] to partitioned_call input[%d] failed.",
+        REPORT_INNER_ERROR("E19999", "Add edge from node[%s] output[%d] to partitioned_call input[%d] failed.",
                            node_anchor->GetOwnerNode()->GetName().c_str(), node_anchor->GetIdx(),
                            partition_anchor->GetIdx());
         GELOGE(FAILED, "Add edge from node[%s] output[%d] to partitioned_call input[%d] failed.",
@@ -1139,7 +1139,7 @@ Status CreateSubGraphWithScopePass::ProcPartitionInputAnchor(const ComputeGraphP
     }
   }
   if (GraphUtils::RemoveEdge(node_anchor, partition_anchor) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Remove edge from node[%s] output[%d] to partitioned_call input[%d].",
+    REPORT_INNER_ERROR("E19999", "Remove edge from node[%s] output[%d] to partitioned_call input[%d].",
                        node_anchor->GetOwnerNode()->GetName().c_str(), node_anchor->GetIdx(),
                        partition_anchor->GetIdx());
     GELOGE(FAILED, "Remove edge from node[%s] output[%d] to partitioned_call input[%d].",
@@ -1156,7 +1156,7 @@ Status CreateSubGraphWithScopePass::ProcPartitionOutputAnchor(const OutDataAncho
                                                               const InDataAnchorPtr &node_anchor) {
   const std::map<OutDataAnchorPtr, InDataAnchorPtr>::const_iterator &it = anchor_to_output_.find(partition_anchor);
   if (it == anchor_to_output_.cend()) {
-    REPORT_INNER_ERR_MSG("E19999", "Can't find subgraph anchor by netoutput anchor[%d].", partition_anchor->GetIdx());
+    REPORT_INNER_ERROR("E19999", "Can't find subgraph anchor by netoutput anchor[%d].", partition_anchor->GetIdx());
     GELOGE(PARAM_INVALID, "Can't find subgraph anchor by netoutput anchor[%d].", partition_anchor->GetIdx());
     return PARAM_INVALID;
   }
@@ -1169,7 +1169,7 @@ Status CreateSubGraphWithScopePass::ProcPartitionOutputAnchor(const OutDataAncho
 
   // unlink partitioned_call and current node
   if (GraphUtils::RemoveEdge(partition_anchor, node_anchor) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Remove edge from partitioned_call output[%d] to node[%s] input[%d] failed.",
+    REPORT_INNER_ERROR("E19999", "Remove edge from partitioned_call output[%d] to node[%s] input[%d] failed.",
                        partition_anchor->GetIdx(),
                        node_anchor->GetOwnerNode()->GetName().c_str(), node_anchor->GetIdx());
     GELOGE(FAILED, "Remove edge from partitioned_call output[%d] to node[%s] input[%d] failed.",
@@ -1177,7 +1177,7 @@ Status CreateSubGraphWithScopePass::ProcPartitionOutputAnchor(const OutDataAncho
     return FAILED;
   }
   if (GraphUtils::AddEdge(peer_anchor, node_anchor) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%d] failed.",
+    REPORT_INNER_ERROR("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%d] failed.",
                        peer_node->GetName().c_str(), peer_anchor->GetIdx(),
                        node_anchor->GetOwnerNode()->GetName().c_str(), node_anchor->GetIdx());
     GELOGE(FAILED, "Add edge from node[%s] output[%d] to node[%s] input[%d] failed.",
@@ -1188,7 +1188,7 @@ Status CreateSubGraphWithScopePass::ProcPartitionOutputAnchor(const OutDataAncho
   if (partition_anchor->GetPeerAnchorsSize() == 0U) {
     // unlink net_output and it's input node
     if (GraphUtils::RemoveEdge(peer_anchor, output_anchor) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
+      REPORT_INNER_ERROR("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
                          peer_node->GetName().c_str(), peer_anchor->GetIdx(),
                          output_anchor->GetOwnerNode()->GetName().c_str(), output_anchor->GetIdx());
       GELOGE(FAILED, "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
@@ -1247,7 +1247,7 @@ Status CreateSubGraphWithScopePass::CopyPartitionedCallStaticInput(const NodePtr
     GE_CHK_STATUS_RET(new_desc->AddInputDesc(input_tensor),
                       "Add input desc for [%s] fail", new_desc->GetName().c_str());
     if (GraphUtils::RemoveEdge(peer_anchor, input_anchor) != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed",
+      REPORT_CALL_ERROR("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed",
                         peer_node->GetName().c_str(), peer_anchor->GetIdx(),
                         src_node->GetName().c_str(), input_anchor->GetIdx());
       GELOGE(FAILED, "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed",
@@ -1258,7 +1258,7 @@ Status CreateSubGraphWithScopePass::CopyPartitionedCallStaticInput(const NodePtr
     (void)NodeUtils::AppendInputAnchor(new_partitioned_call_, copy_input_cnt + 1);
     const auto &new_anchor = new_partitioned_call_->GetInDataAnchor(copy_input_cnt);
     if (GraphUtils::AddEdge(peer_anchor, new_anchor) != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%zu] failed",
+      REPORT_CALL_ERROR("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%zu] failed",
                         peer_node->GetName().c_str(), peer_anchor->GetIdx(),
                         new_partitioned_call_->GetName().c_str(), copy_input_cnt);
       GELOGE(FAILED, "Add edge from node[%s] output[%d] to node[%s] input[%zu] failed",
@@ -1312,7 +1312,7 @@ Status CreateSubGraphWithScopePass::CopyPartitionedCallStaticOutput(const NodePt
       const auto &new_anchor = new_partitioned_call_->GetOutDataAnchor(copy_output_cnt);
       for (auto it : out_scope) {
         if (GraphUtils::RemoveEdge(output_anchor, it) != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed",
+          REPORT_CALL_ERROR("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed",
                             src_node->GetName().c_str(), output_anchor->GetIdx(),
                             it->GetOwnerNode()->GetName().c_str(), it->GetIdx());
           GELOGE(FAILED, "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed",
@@ -1321,7 +1321,7 @@ Status CreateSubGraphWithScopePass::CopyPartitionedCallStaticOutput(const NodePt
           return FAILED;
         }
         if (GraphUtils::AddEdge(new_anchor, it) != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "Add edge from node[%s] output[%zu] to node[%s] input[%d] failed",
+          REPORT_CALL_ERROR("E19999", "Add edge from node[%s] output[%zu] to node[%s] input[%d] failed",
                             new_partitioned_call_->GetName().c_str(), copy_output_cnt,
                             it->GetOwnerNode()->GetName().c_str(), it->GetIdx());
           GELOGE(FAILED, "Add edge from node[%s] output[%zu] to node[%s] input[%d] failed",
@@ -1395,7 +1395,7 @@ Status CreateSubGraphWithScopePass::SetParentIndexToNetOutput(const ComputeGraph
     const auto &peer_anchor = it.second->GetPeerOutAnchor();
     GE_CHECK_NOTNULL(peer_anchor);
     if (GraphUtils::RemoveEdge(peer_anchor, it.second) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
+      REPORT_INNER_ERROR("E19999", "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
                          peer_anchor->GetOwnerNode()->GetName().c_str(), peer_anchor->GetIdx(),
                          net_output->GetName().c_str(), it.second->GetIdx());
       GELOGE(FAILED, "Remove edge from node[%s] output[%d] to node[%s] input[%d] failed.",
@@ -1404,7 +1404,7 @@ Status CreateSubGraphWithScopePass::SetParentIndexToNetOutput(const ComputeGraph
       return FAILED;
     }
     if (GraphUtils::AddEdge(peer_anchor, new_anchor) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%d] failed.",
+      REPORT_INNER_ERROR("E19999", "Add edge from node[%s] output[%d] to node[%s] input[%d] failed.",
                          peer_anchor->GetOwnerNode()->GetName().c_str(), peer_anchor->GetIdx(),
                          new_net_output->GetName().c_str(), new_anchor->GetIdx());
       GELOGE(FAILED, "Add edge from node[%s] output [%d] to node[%s] input[%d] failed.",

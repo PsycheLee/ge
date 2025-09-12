@@ -15,7 +15,6 @@
 #include "parser/onnx/onnx_util.h"
 #include "framework/common/util.h"
 #include "framework/common/types.h"
-#include "base/err_msg.h"
 
 using ge::onnx::NodeProto;
 using ge::onnx::TensorProto;
@@ -41,17 +40,17 @@ Status OnnxFileConstantParser::ParseParams(const Message *op_src, ge::Operator &
 
   ge::onnx::TensorProto tensor_proto;
   if (GetTensorProto(*node, tensor_proto) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "node[%s] get tensor failed", node->name().c_str());
+    REPORT_INNER_ERROR("E19999", "node[%s] get tensor failed", node->name().c_str());
     GELOGE(domi::PARAM_INVALID, "[Get][TensorProto] node[%s] get tensor failed", node->name().c_str());
     return FAILED;
   }
   if (ParseDataType(tensor_proto, op_def) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "node[%s] parse data type failed", node->name().c_str());
+    REPORT_INNER_ERROR("E19999", "node[%s] parse data type failed", node->name().c_str());
     GELOGE(domi::PARAM_INVALID, "[Parse][Shape] node[%s] parse data type failed", node->name().c_str());
     return FAILED;
   }
   if (ParsePath(tensor_proto, op_def) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "node[%s] parse file path failed", node->name().c_str());
+    REPORT_INNER_ERROR("E19999", "node[%s] parse file path failed", node->name().c_str());
     GELOGE(domi::PARAM_INVALID, "[Parse][Shape] node[%s] parse file path failed", node->name().c_str());
     return FAILED;
   }
@@ -68,7 +67,7 @@ Status OnnxFileConstantParser::GetTensorProto(const ge::onnx::NodeProto &node_pr
     tensor_proto = it.t();
     return SUCCESS;
   }
-  REPORT_INNER_ERR_MSG("E19999", "node_proto[%s] get value failed", node_proto.name().c_str());
+  REPORT_INNER_ERROR("E19999", "node_proto[%s] get value failed", node_proto.name().c_str());
   GELOGE(ge::PARAM_INVALID, "[Get][TensorProto] node_proto[%s] get value failed", node_proto.name().c_str());
   return FAILED;
 }
@@ -85,7 +84,7 @@ Status OnnxFileConstantParser::ParseDataType(const ge::onnx::TensorProto &tensor
   int64_t data_type = tensor_proto.data_type();
   ge::DataType type = ge::OnnxUtil::ConvertOnnxDataType(data_type);
   if (type >= ge::DataType::DT_UNDEFINED) {
-    REPORT_INNER_ERR_MSG("E19999", "tensor_proto date type %ld is undefined.", data_type);
+    REPORT_INNER_ERROR("E19999", "tensor_proto date type %ld is undefined.", data_type);
     GELOGE(domi::PARAM_INVALID, "[Check][Param] tensor_proto date type %ld is undefined.", data_type);
     return FAILED;
   }
@@ -98,7 +97,7 @@ Status OnnxFileConstantParser::ParsePath(const ge::onnx::TensorProto &tensor_pro
   for (int32_t i = 0; i < tensor_proto.external_data_size(); ++i) {
     const ge::onnx::StringStringEntryProto &string_proto = tensor_proto.external_data(i);
     if (SetPathAttr(string_proto, op_def) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "external tensor proto[%s] parse attrs failed.", tensor_proto.name().c_str());
+      REPORT_INNER_ERROR("E19999", "external tensor proto[%s] parse attrs failed.", tensor_proto.name().c_str());
       GELOGE(domi::PARAM_INVALID, "external tensor proto[%s] parse attrs failed.", tensor_proto.name().c_str());
       return FAILED;
     }
@@ -107,7 +106,7 @@ Status OnnxFileConstantParser::ParsePath(const ge::onnx::TensorProto &tensor_pro
   std::string location;
   (void)op_def.GetAttr(kLocation, location);
   if (location.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "external tensor proto[%s] must contain location.", tensor_proto.name().c_str());
+    REPORT_INNER_ERROR("E19999", "external tensor proto[%s] must contain location.", tensor_proto.name().c_str());
     GELOGE(domi::PARAM_INVALID, "external tensor proto[%s] must contain location.", tensor_proto.name().c_str());
     return FAILED;
   }
@@ -124,7 +123,7 @@ Status OnnxFileConstantParser::SetPathAttr(const ge::onnx::StringStringEntryProt
     try {
       value = stol(string_proto.value());
     } catch (const std::exception &e) {
-      REPORT_INNER_ERR_MSG("E19999", "Convert %s to int64_t value failed:%s", string_proto.value().c_str(), e.what());
+      REPORT_INNER_ERROR("E19999", "Convert %s to int64_t value failed:%s", string_proto.value().c_str(), e.what());
       GELOGE(domi::PARAM_INVALID, "Convert %s to int64_t value failed:%s", string_proto.value().c_str(), e.what());
       return FAILED;
     }

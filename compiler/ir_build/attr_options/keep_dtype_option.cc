@@ -14,7 +14,7 @@
 #include "ir_build/attr_options/attr_options.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 
 namespace ge {
 namespace {
@@ -48,9 +48,9 @@ static void KeepDtypeReportError(const std::vector<std::string> &invalid_list, c
     }
   }
 
-  REPORT_PREDEFINED_ERR_MSG(
-      "E10003", std::vector<const char_t *>({"parameter", "value", "reason"}),
-      std::vector<const char_t *>({"keep_dtype", cfg_path.c_str(), err_msg.str().c_str()}));
+  REPORT_INPUT_ERROR(
+      "E10003", std::vector<std::string>({"parameter", "value", "reason"}),
+      std::vector<std::string>({"keep_dtype", cfg_path, err_msg.str()}));
   GELOGE(FAILED, "%s", err_msg.str().c_str());
 }
 
@@ -62,14 +62,14 @@ graphStatus KeepDtypeFunc(const ComputeGraphPtr &graph, const std::string &cfg_p
   std::string real_path = RealPath(cfg_path.c_str());
   if (real_path.empty()) {
     GELOGE(GRAPH_PARAM_INVALID, "[Get][Path]Can not get real path for %s.", cfg_path.c_str());
-    REPORT_PREDEFINED_ERR_MSG("E10410", std::vector<const char_t *>({"cfgpath"}), std::vector<const char_t *>({cfg_path.c_str()}));
+    REPORT_INPUT_ERROR("E10410", std::vector<std::string>({"cfgpath"}), std::vector<std::string>({cfg_path}));
     return GRAPH_PARAM_INVALID;
   }
   std::ifstream ifs(real_path);
   if (!ifs.is_open()) {
     GELOGE(GRAPH_FAILED, "[Open][File] %s failed.", cfg_path.c_str());
-    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char_t *>({"file", "errmsg"}),
-                       std::vector<const char_t *>({cfg_path.c_str(), "ifstream is_open failed"}));
+    REPORT_INPUT_ERROR("E19001", std::vector<std::string>({"file", "errmsg"}),
+                       std::vector<std::string>({cfg_path, "ifstream is_open failed"}));
     return GRAPH_FAILED;
   }
 

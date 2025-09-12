@@ -1636,7 +1636,7 @@ Status FEGraphOptimizer::OptimizeFusedGraphAfterGraphSlice(ge::ComputeGraph& gra
   }
   ret = op_compiler->PreCompileOp(graph);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG(EM_INNER_ERROR.c_str(),
+    REPORT_INNER_ERROR(EM_INNER_ERROR,
                        "[SubGraphOpt][CompileAfterSlice][Pre-Comp] Failed to precompile graph %s after slice.",
                        graph.GetName().c_str());
     return ret;

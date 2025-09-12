@@ -54,7 +54,7 @@ Status ShapeInferenceEngine::InitInferShapes(const GraphItem *const graph_item, 
     GELOGE(INTERNAL_ERROR,
            "[Check][Size][%s] Number of inputs [%zu] is not sufficient for subgraph which needs [%zu] inputs.",
            graph_item->GetName().c_str(), inputs.size(), input_nodes.size());
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_INNER_ERROR("E19999",
                        "[%s] Number of inputs [%zu] is not sufficient for subgraph which needs [%zu] inputs.",
                        graph_item->GetName().c_str(), inputs.size(), input_nodes.size());
     return INTERNAL_ERROR;
@@ -273,7 +273,7 @@ Status ShapeInferenceEngine::UpdatePeerNodeShape(const Node &node) const {
       if (peer_input_desc == nullptr) {
         GELOGE(GRAPH_FAILED, "[Call][MutableInputDesc] for %s(%s) return nullptr.",
                peer_op_desc->GetName().c_str(), peer_op_desc->GetType().c_str());
-        REPORT_INNER_ERR_MSG("E19999", "%s(%s) call MutableInputDesc return nullptr.",
+        REPORT_CALL_ERROR("E19999", "%s(%s) call MutableInputDesc return nullptr.",
                           peer_op_desc->GetName().c_str(), peer_op_desc->GetType().c_str());
         continue;
       }
@@ -304,7 +304,7 @@ Status ShapeInferenceEngine::SetDependingTensor(const FusedSubgraph &fused_subgr
       GE_CHECK_NOTNULL(dst_tensor_desc);
       GeTensorPtr tensor = nullptr;
       if (execution_context_->runtime_context_.GetTensor(src_node_id, src_output_idx, tensor) != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Failed to get tensor, node_id = %" PRId64 ", output_idx = %d.",
+        REPORT_CALL_ERROR("E19999", "Failed to get tensor, node_id = %" PRId64 ", output_idx = %d.",
                           src_node_id, src_output_idx);
         GELOGE(INTERNAL_ERROR, "[Get][Tensor]Failed to get tensor, node_id = %ld, output_idx = %d.",
                src_node_id, src_output_idx);

@@ -14,7 +14,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
 #include "runtime/rt_error_codes.h"
-#include "base/err_msg.h"
 
 namespace ge {
 constexpr uint32_t kMaxGraphOpDescInfoNum = 2048U * 2048U;
@@ -111,7 +110,7 @@ void ErrorTrackingCallback(rtExceptionInfo *const exception_data) {
     }
     GELOGE(FAILED, "Error happened, origin_op_name [%s], op_name [%s], task_id %u, stream_id %u.",
           origin_op_name.c_str(),  op_desc->GetName().c_str(), exception_data->taskid, exception_data->streamid);
-    REPORT_INNER_ERR_MSG("E18888", "Op execute failed. origin_op_name [%s], op_name [%s], "
+    REPORT_INNER_ERROR("E18888", "Op execute failed. origin_op_name [%s], op_name [%s], "
       "error_info: task_id %u, stream_id %u, tid %u, device_id %u, retcode 0x%x",
       origin_op_name.c_str(), op_desc->GetName().c_str(), exception_data->taskid, exception_data->streamid,
       exception_data->tid, exception_data->deviceid, exception_data->retcode);

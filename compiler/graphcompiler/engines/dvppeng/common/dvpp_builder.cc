@@ -29,7 +29,7 @@ DvppErrorCode DvppBuilder::CalcTotalSizeByDimsAndType(
         break);
 
     DVPP_CHECK_IF_THEN_DO(dim < -2,
-        DVPP_REPORT_INNER_ERR_MSG("dim[%ld] less than -2 is invalid", dim);
+        DVPP_REPORT_INNER_ERROR("dim[%ld] less than -2 is invalid", dim);
         return DvppErrorCode::kInvalidParam);
 
     // 芯片限制保证结果不会出现翻转
@@ -39,7 +39,7 @@ DvppErrorCode DvppBuilder::CalcTotalSizeByDimsAndType(
   int32_t data_type_size = 0;
   bool ret = GetDataTypeSize(data_type, data_type_size);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("Invalid data type[%s]",
+      DVPP_REPORT_INNER_ERROR("Invalid data type[%s]",
           ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
       return DvppErrorCode::kInvalidParam);
 
@@ -51,7 +51,7 @@ DvppErrorCode DvppBuilder::CalcTotalSizeByDimsAndType(
 DvppErrorCode DvppBuilder::CalcOutputMemorySize(
     ge::GeTensorDesc& output_desc, int64_t& output_memory_size) const {
   auto dims = output_desc.GetShape().GetDims();
-  DVPP_CHECK_IF_THEN_DO(dims.empty(), DVPP_REPORT_INNER_ERR_MSG("dims is empty");
+  DVPP_CHECK_IF_THEN_DO(dims.empty(), DVPP_REPORT_INNER_ERROR("dims is empty");
     return DvppErrorCode::kInputParamNull);
 
   // 后续YUV格式需要根据format额外计算 GE需要同步新增格式
@@ -60,7 +60,7 @@ DvppErrorCode DvppBuilder::CalcOutputMemorySize(
   auto error_code = CalcTotalSizeByDimsAndType(
       dims, output_data_type, output_memory_size);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("calculate output memory size failed");
+      DVPP_REPORT_INNER_ERROR("calculate output memory size failed");
       return error_code);
 
   // shape_range 在动态shape场景才会使用
@@ -82,7 +82,7 @@ DvppErrorCode DvppBuilder::SetOutPutMemorySize(
     int64_t output_memory_size = 0;
     auto error_code = CalcOutputMemorySize(output_desc, output_memory_size);
     DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-        DVPP_REPORT_INNER_ERR_MSG("op[%s] calculate output memory size failed",
+        DVPP_REPORT_INNER_ERROR("op[%s] calculate output memory size failed",
                                 op_desc_ptr->GetType().c_str());
         return error_code);
 
@@ -106,14 +106,14 @@ DvppErrorCode DvppBuilder::SetOutPutMemorySize(
   bool ret = ge::AttrUtils::SetListInt(
       op_desc_ptr, kOutputMemsizeVector, output_memory);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "call ge::AttrUtils::SetListInt failed to set op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), kOutputMemsizeVector.c_str()));
 
   ret = ge::AttrUtils::SetListInt(
       op_desc_ptr, kOutputAlignmentVector, output_alignment);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "call ge::AttrUtils::SetListInt failed to set op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), kOutputAlignmentVector.c_str()));
 
@@ -123,7 +123,7 @@ DvppErrorCode DvppBuilder::SetOutPutMemorySize(
 DvppErrorCode DvppBuilder::CalcOpRunningParam(ge::Node& node) const {
   auto op_desc_ptr = node.GetOpDesc();
   DVPP_CHECK_IF_THEN_DO(op_desc_ptr == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("op_desc_ptr is nullptr");
+      DVPP_REPORT_INNER_ERROR("op_desc_ptr is nullptr");
       return DvppErrorCode::kInputParamNull);
 
   // name为算子名 在GE图中需要保持唯一 但可能存在同类型算子
@@ -137,14 +137,14 @@ DvppErrorCode DvppBuilder::CalcOpRunningParam(ge::Node& node) const {
   // set outputs memory size 仅计算输出内存即可 输入内存为前面算子的输出内存
   auto error_code = SetOutPutMemorySize(op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] SetOutPutMemorySize failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] SetOutPutMemorySize failed",
                               node_type.c_str());
       return error_code);
 
   // set resource channel
   error_code = SetAttrResource(op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] SetAttrResource failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] SetAttrResource failed",
                               node_type.c_str());
       return error_code);
 

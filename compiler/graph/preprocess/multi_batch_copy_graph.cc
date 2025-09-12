@@ -15,7 +15,7 @@
 
 #include "formats/utils/formats_trans_utils.h"
 #include "common/plugin/ge_util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/string_util.h"
@@ -81,7 +81,7 @@ void GetDynamicShapeByGraph(const ComputeGraphPtr &graph, const NodePtr &node,
     for (size_t j = 0; j < dynamic_branch_names.size(); ++j) {
       const auto &subgraph = graph->GetSubgraph(dynamic_branch_names[j]);
       if (subgraph == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Get subgraph:%s from graph:%s failed",
+        REPORT_INNER_ERROR("E19999", "Get subgraph:%s from graph:%s failed",
                            dynamic_branch_names[j].c_str(), graph->GetName().c_str());
         GELOGE(GE_GRAPH_EMPTY_SUBGRAPH, "[Get][SubGraph] %s from graph:%s failed",
                dynamic_branch_names[j].c_str(), graph->GetName().c_str());
@@ -91,7 +91,7 @@ void GetDynamicShapeByGraph(const ComputeGraphPtr &graph, const NodePtr &node,
 
       const auto &out_node = subgraph->FindFirstNodeMatchType(NETOUTPUT);
       if (out_node == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "No netoutput node exist in subgraph:%s, check invalid",
+        REPORT_INNER_ERROR("E19999", "No netoutput node exist in subgraph:%s, check invalid",
                            subgraph->GetName().c_str());
         GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] No netoutput node exist in subgraph:%s",
                subgraph->GetName().c_str());
@@ -105,7 +105,7 @@ void GetDynamicShapeByGraph(const ComputeGraphPtr &graph, const NodePtr &node,
         return;
       }
       if (out_desc->GetInputsSize() <= i) {
-        REPORT_INNER_ERR_MSG("E19999",
+        REPORT_INNER_ERROR("E19999",
                            "op_desc of node in subgraph:%s is nullptr or input desc size:%zu <= %zu, check invalid",
                            subgraph->GetName().c_str(), out_desc->GetInputsSize(), i);
         GELOGE(GE_GRAPH_GRAPH_NODE_NULL,
@@ -181,7 +181,7 @@ Status GetDynamicOutputShape(const ComputeGraphPtr &graph) {
   if ((net_output != nullptr) && !dynamic_output_dims.empty()) {
     GetDirectOutputShape(graph, net_output, dynamic_output_index, dynamic_output_dims);
     if (!AttrUtils::SetListStr(net_output->GetOpDesc(), ATTR_NAME_DYNAMIC_OUTPUT_DIMS, dynamic_output_dims)) {
-      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to node:%s(%s) failed",
+      REPORT_CALL_ERROR("E19999", "Set Attr:%s to node:%s(%s) failed",
                         ATTR_NAME_DYNAMIC_OUTPUT_DIMS.c_str(),
                         net_output->GetName().c_str(), net_output->GetType().c_str());
       GELOGE(FAILED, "[Set][Attr] %s to node:%s(%s) failed", ATTR_NAME_DYNAMIC_OUTPUT_DIMS.c_str(),

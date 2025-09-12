@@ -11,7 +11,6 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/ge_tensor.h"
 #include "common/debug/log.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace hybrid {
@@ -29,7 +28,7 @@ Status ShapeUtils::CopyShapeAndTensorSize(const GeTensorDesc &from, GeTensorDesc
     if (TensorUtils::CalcTensorMemSize(shape, format, data_type, tensor_size) != GRAPH_SUCCESS) {
       GELOGE(FAILED, "CalcTensorMemSize failed for data type: [%d], format [%d], shape [%s]", data_type, format,
              shape.ToString().c_str());
-      REPORT_INNER_ERR_MSG("E19999", "CalcTensorMemSize failed for data type: [%d], format [%d], shape [%s]", data_type,
+      REPORT_CALL_ERROR("E19999", "CalcTensorMemSize failed for data type: [%d], format [%d], shape [%s]", data_type,
                         format, shape.ToString().c_str());
       return FAILED;
     }

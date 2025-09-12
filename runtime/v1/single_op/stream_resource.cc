@@ -53,13 +53,13 @@ MemBlock *InternalAllocator::Malloc(size_t size) {
   auto ret = rtMalloc(PtrToPtr<uint8_t *, void *>(&buffer), size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[RtMalloc][Memory] failed, size = %zu, ret = %d", size, ret);
-    REPORT_INNER_ERR_MSG("E19999", "rtMalloc failed, size = %zu, ret = %d.", size, ret);
+    REPORT_INNER_ERROR("E19999", "rtMalloc failed, size = %zu, ret = %d.", size, ret);
     return nullptr;
   }
   ret = rtMemset(buffer, size, 0U, size);
   if (ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[RtMemset][Memory] failed, ret = %d", ret);
-    REPORT_INNER_ERR_MSG("E19999", "rtMemset failed, ret = %d.", ret);
+    REPORT_INNER_ERROR("E19999", "rtMemset failed, ret = %d.", ret);
     const auto rt_ret = rtFree(buffer);
     GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE, GELOGE(RT_FAILED, "[RtFree][Memory] failed"));
     return nullptr;
@@ -190,7 +190,7 @@ uint8_t *StreamResource::MallocWeight(const std::string &purpose, const size_t s
   const auto ret = rtMalloc(PtrToPtr<uint8_t *, void *>(&buffer), size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[RtMalloc][Memory] failed, size = %zu, ret = %d", size, ret);
-    REPORT_INNER_ERR_MSG("E19999", "rtMalloc failed, size = %zu, ret = %d.", size, ret);
+    REPORT_INNER_ERROR("E19999", "rtMalloc failed, size = %zu, ret = %d.", size, ret);
     return nullptr;
   }
 
@@ -214,7 +214,7 @@ Status StreamResource::BuildDynamicOperator(const ModelData &model_data,
   const auto ret = model.Init();
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][SingleOpModel] failed. model = %s, ret = %u", model_name.c_str(), ret);
-    REPORT_INNER_ERR_MSG("E19999", "SingleOpModel init failed, model = %s, ret = %u", model_name.c_str(), ret);
+    REPORT_CALL_ERROR("E19999", "SingleOpModel init failed, model = %s, ret = %u", model_name.c_str(), ret);
     return ret;
   }
 
@@ -242,7 +242,7 @@ Status StreamResource::BuildOperator(const ModelData &model_data, SingleOp **con
   const auto ret = model.Init();
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][SingleOpModel] failed. model = %s, ret = %u", model_name.c_str(), ret);
-    REPORT_INNER_ERR_MSG("E19999", "SingleOpModel init failed, model = %s, ret = %u", model_name.c_str(), ret);
+    REPORT_CALL_ERROR("E19999", "SingleOpModel init failed, model = %s, ret = %u", model_name.c_str(), ret);
     return ret;
   }
 

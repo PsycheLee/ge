@@ -520,7 +520,7 @@ void CreateOutputNodesInfo(std::vector<std::pair<ge::NodePtr, int32_t>> &output_
 domi::Status GetOutputLeaf(NodePtr node, std::vector<std::pair<ge::NodePtr, int32_t>> &output_nodes_info) {
   ge::OpDescPtr tmpDescPtr = node->GetOpDesc();
   if (tmpDescPtr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param node has no opdesc.");
+    REPORT_INNER_ERROR("E19999", "param node has no opdesc.");
     GELOGE(FAILED, "[Check][Param]Get outnode op desc fail.");
     return FAILED;
   }
@@ -535,7 +535,7 @@ domi::Status GetOutputLeaf(NodePtr node, std::vector<std::pair<ge::NodePtr, int3
     for (auto in_anchor : in_anchors) {
       auto out_anchor = in_anchor->GetPeerOutAnchor();
       if (out_anchor == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "GetPeerOutAnchor return nullptr, node:%s.", node->GetName().c_str());
+        REPORT_INNER_ERROR("E19999", "GetPeerOutAnchor return nullptr, node:%s.", node->GetName().c_str());
         GELOGE(FAILED, "[Invoke][GetPeerOutAnchor]Get leaf node op desc fail.");
         return FAILED;
       }
@@ -569,7 +569,7 @@ domi::Status InitDomiOmgContext(const std::string &input_shape, const std::strin
     if (iter != ge::input_format_str_to_geformat.cend()) {
       domi::GetContext().format = iter->second;
     } else {
-      REPORT_INNER_ERR_MSG("E19999", "param input_format:%s is not supported, "
+      REPORT_INNER_ERROR("E19999", "param input_format:%s is not supported, "
                          "expect ND/NCHW/NHWC/CHWN/NC1HWC0/NHWC1C0.", input_format.c_str());
       GELOGE(PARAM_INVALID, "[Check][Param]Input format %s not support, "
              "expect ND/NCHW/NHWC/CHWN/NC1HWC0/NHWC1C0.", input_format.c_str());
@@ -587,7 +587,7 @@ domi::Status InitDomiOmgContext(const std::string &input_shape, const std::strin
 
   if (!ge::ParseInputShape(input_shape, domi::GetContext().input_dims, domi::GetContext().user_input_dims,
                            is_dynamic_input) || shape_map.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "ParseInputShape failed for %s", input_shape.c_str());
+    REPORT_CALL_ERROR("E19999", "ParseInputShape failed for %s", input_shape.c_str());
     GELOGE(PARAM_INVALID, "[Parse][InputShape] %s failed.", input_shape.c_str());
     return PARAM_INVALID;
   }
@@ -688,7 +688,7 @@ static domi::Status CheckOpNameMap(const ComputeGraphPtr &graph, const std::stri
   for (const NodePtr &node : graph->GetAllNodes()) {
     auto op_desc = node->GetOpDesc();
     if (op_desc == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "param graph's node has no opdesc.");
+      REPORT_INNER_ERROR("E19999", "param graph's node has no opdesc.");
       GELOGE(PARAM_INVALID, "[Check][Param]Invalid parameter for opDesc.");
       return PARAM_INVALID;
     }
@@ -783,7 +783,7 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ParseGraph(ge::Graph &graph, const std::ma
   // parse network model
   auto model_parser = domi::ModelParserFactory::Instance()->CreateModelParser(type);
   if (model_parser == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "CreateModelParser failed, type:%d", type);
+    REPORT_INNER_ERROR("E19999", "CreateModelParser failed, type:%d", type);
     GELOGE(FAILED, "[Create][ModelParser] ret fail, type:%d.", type);
     return FAILED;
   }
@@ -994,7 +994,7 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ConvertOm(const char *model_file, const ch
       OmFileLoadHelper om_load_helper;
       ret = om_load_helper.Init(model);
       if (ret != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Om file:%s init failed", model_file);
+        REPORT_CALL_ERROR("E19999", "Om file:%s init failed", model_file);
         GELOGE(ge::FAILED, "[Invoke][Init]Om file init failed.");
         break;
       }
@@ -1002,7 +1002,7 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ConvertOm(const char *model_file, const ch
       ModelPartition ir_part;
       ret = om_load_helper.GetModelPartition(MODEL_DEF, ir_part, 0U);
       if (ret != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Get model part of om file:%s failed", model_file);
+        REPORT_CALL_ERROR("E19999", "Get model part of om file:%s failed", model_file);
         GELOGE(ge::FAILED, "[Get][ModelPartition] failed.");
         break;
       }
@@ -1022,13 +1022,13 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ConvertOm(const char *model_file, const ch
         }
       } else {
         ret = INTERNAL_ERROR;
-        REPORT_INNER_ERR_MSG("E19999", "ReadProtoFromArray failed for om file:%s", model_file);
+        REPORT_CALL_ERROR("E19999", "ReadProtoFromArray failed for om file:%s", model_file);
         GELOGE(ret, "[Read][Proto]From Array failed.");
       }
     } while (false);
     return ret;
   } catch (const std::exception &e) {
-    REPORT_INNER_ERR_MSG("E19999", "Convert om model to json failed, exception message:%s, model_file:%s",
+    REPORT_INNER_ERROR("E19999", "Convert om model to json failed, exception message:%s, model_file:%s",
                        std::string(e.what()).c_str(), model_file);
     GELOGE(FAILED, "[Save][Model]Convert om model to json failed, exception message : %s.", e.what());
     return FAILED;
@@ -1040,7 +1040,7 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ConvertPbtxtToJson(const char *model_file,
     ge::proto::ModelDef model_def;
     const bool flag = GraphUtils::ReadProtoFromTextFile(model_file, &model_def);
     if (!flag) {
-      REPORT_INNER_ERR_MSG("E19999", "ReadProtoFromTextFile failed for model_file:%s", model_file);
+      REPORT_CALL_ERROR("E19999", "ReadProtoFromTextFile failed for model_file:%s", model_file);
       GELOGE(FAILED, "[Invoke][ReadProtoFromTextFile] failed.");
       return FAILED;
     }
@@ -1049,13 +1049,13 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ConvertPbtxtToJson(const char *model_file,
     Pb2Json::Message2Json(model_def, kOmBlackFields, j, true);
     auto ret = ModelSaver::SaveJsonToFile(json_file, j);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "SaveJsonToFile failed.");
+      REPORT_CALL_ERROR("E19999", "SaveJsonToFile failed.");
       GELOGE(ret, "[Save][Json] to file fail.");
       return ret;
     }
     return SUCCESS;
   } catch (const std::exception &e) {
-    REPORT_INNER_ERR_MSG("E19999", "ConvertPbtxtToJson failed, exception message:%s, model_file:%s",
+    REPORT_INNER_ERROR("E19999", "ConvertPbtxtToJson failed, exception message:%s, model_file:%s",
                        std::string(e.what()).c_str(), model_file);
     GELOGE(FAILED, "[Save][pbtxt]Convert pbtxt to json failed, exception message : %s.", e.what());
     return FAILED;
@@ -1067,7 +1067,7 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ConvertFwkModelToJson(const domi::Framewor
   if ((framework == domi::CAFFE) || (framework == domi::TENSORFLOW) || (framework == domi::ONNX)) {
     auto model_parser = domi::ModelParserFactory::Instance()->CreateModelParser(framework);
     if (model_parser == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "CreateModelParser failed, framework:%d.", framework);
+      REPORT_INNER_ERROR("E19999", "CreateModelParser failed, framework:%d.", framework);
       GELOGE(FAILED, "[Create][ModelParser] ret fail, framework:%d.", framework);
       return FAILED;
     }
@@ -1095,7 +1095,7 @@ FMK_FUNC_HOST_VISIBILITY domi::Status DumpInfershapeJson(const ge::Graph &graph,
   if (buffer.GetData() != nullptr) {
     std::string str(PtrToPtr<void, char>(buffer.GetData()), buffer.GetSize());
     if (!ge_proto.ParseFromString(str)) {
-      REPORT_INNER_ERR_MSG("E19999", "ParseFromString failed.");
+      REPORT_CALL_ERROR("E19999", "ParseFromString failed.");
       GELOGE(GRAPH_FAILED, "[Invoke][ParseFromString] failed.");
       return FAILED;
     }

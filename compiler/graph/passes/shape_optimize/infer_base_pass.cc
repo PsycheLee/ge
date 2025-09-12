@@ -9,7 +9,7 @@
 
 #include "infer_base_pass.h"
 #include "common/plugin/ge_util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
 #include "graph/debug/ge_attr_define.h"
@@ -26,7 +26,7 @@ graphStatus FindValidSubgraphNetoutput(const ConstNodePtr &node, const ComputeGr
     if (sub_node->GetType() == NETOUTPUT) {
       auto sub_node_opdesc = sub_node->GetOpDesc();
       if (sub_node_opdesc == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Invalid NetOutput node in subgraph %s, parent node %s, no OpDesc on it",
+        REPORT_INNER_ERROR("E19999", "Invalid NetOutput node in subgraph %s, parent node %s, no OpDesc on it",
                            sub_graph->GetName().c_str(), node->GetName().c_str());
         GELOGE(GRAPH_FAILED, "[Check][Param] Invalid NetOutput node on sub graph %s, parent node %s, no OpDesc on it",
                sub_graph->GetName().c_str(), node->GetName().c_str());
@@ -38,7 +38,7 @@ graphStatus FindValidSubgraphNetoutput(const ConstNodePtr &node, const ComputeGr
     }
   }
 
-  REPORT_INNER_ERR_MSG("E19999", "Can not find the NetOutput node in subgraph %s, parent node %s",
+  REPORT_INNER_ERROR("E19999", "Can not find the NetOutput node in subgraph %s, parent node %s",
                      sub_graph->GetName().c_str(), node->GetName().c_str());
   GELOGE(GRAPH_FAILED, "[Check][Param] Can not find the NetOutput node in subgraph %s, parent node %s",
          sub_graph->GetName().c_str(), node->GetName().c_str());
@@ -136,7 +136,7 @@ graphStatus InferBasePass::UpdateTensorDescToPeerInputs(const NodePtr &node, Ord
       bool changed = false;
       auto ret = UpdateTensorDesc(output_tensor, peer_input_desc, changed);
       if (ret != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Update peer input desc failed, node %s.", node->GetName().c_str());
+        REPORT_CALL_ERROR("E19999", "Update peer input desc failed, node %s.", node->GetName().c_str());
         GELOGE(ret, "[Update][TensorDesc] failed, node %s.", node->GetName().c_str());
         return ret;
       }
@@ -200,7 +200,7 @@ graphStatus InferBasePass::UpdateTensorDescToSubgraphData(const NodePtr &node) {
 
       const auto &data_opdesc = node_sub->GetOpDesc();
       if (data_opdesc == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Invalid data node on the sub graph %s parent node %s, no OpDesc",
+        REPORT_INNER_ERROR("E19999", "Invalid data node on the sub graph %s parent node %s, no OpDesc",
                            sub_graph->GetName().c_str(), node->GetName().c_str());
         GELOGE(GRAPH_FAILED, "[Get][OpDesc] Invalid data node on the sub graph %s parent node %s, no OpDesc",
                sub_graph->GetName().c_str(), node->GetName().c_str());
@@ -208,7 +208,7 @@ graphStatus InferBasePass::UpdateTensorDescToSubgraphData(const NodePtr &node) {
       }
       int32_t ref_i;
       if (!AttrUtils::GetInt(data_opdesc, ATTR_NAME_PARENT_NODE_INDEX, ref_i)) {
-        REPORT_INNER_ERR_MSG("E19999", "Invalid data node on the sub graph %s parent node %s, no ref-index attribute",
+        REPORT_INNER_ERROR("E19999", "Invalid data node on the sub graph %s parent node %s, no ref-index attribute",
                            sub_graph->GetName().c_str(), node->GetName().c_str());
         GELOGE(GRAPH_FAILED, "[Get][Int] Invalid data node on the sub graph %s parent node %s, no ref-index attribute",
                sub_graph->GetName().c_str(), node->GetName().c_str());
@@ -222,7 +222,7 @@ graphStatus InferBasePass::UpdateTensorDescToSubgraphData(const NodePtr &node) {
       }
       auto input_desc = op_desc->MutableInputDesc(ref_i);
       if (input_desc == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999",
+        REPORT_INNER_ERROR("E19999",
                            "The ref index(%d) on the data %s on the sub graph %s "
                            "parent node %s are incompatible, inputs num %u",
                            ref_i, node_sub->GetName().c_str(), sub_graph->GetName().c_str(), node->GetName().c_str(),
@@ -241,7 +241,7 @@ graphStatus InferBasePass::UpdateTensorDescToSubgraphData(const NodePtr &node) {
       auto data_input_td = data_opdesc->MutableInputDesc(0);
       auto ret = UpdateTensorDesc(input_desc, data_input_td, has_tensor_desc_changed);
       if (ret != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Failed to update input desc of data %s on the sub graph %s parent node %s",
+        REPORT_CALL_ERROR("E19999", "Failed to update input desc of data %s on the sub graph %s parent node %s",
                           node_sub->GetName().c_str(), sub_graph->GetName().c_str(), node->GetName().c_str());
         GELOGE(GRAPH_FAILED, "[Update][InputDesc] of data %s on the sub graph %s parent node %s failed",
                node_sub->GetName().c_str(), sub_graph->GetName().c_str(), node->GetName().c_str());
@@ -251,7 +251,7 @@ graphStatus InferBasePass::UpdateTensorDescToSubgraphData(const NodePtr &node) {
       auto data_output_td = data_opdesc->MutableOutputDesc(0);
       ret = UpdateTensorDesc(input_desc, data_output_td, has_tensor_desc_changed);
       if (ret != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Failed to update output desc of data %s on the sub graph %s parent node %s",
+        REPORT_CALL_ERROR("E19999", "Failed to update output desc of data %s on the sub graph %s parent node %s",
                           node_sub->GetName().c_str(), sub_graph->GetName().c_str(), node->GetName().c_str());
         GELOGE(GRAPH_FAILED, "[Update][OutputDesc] of data %s on the sub graph %s parent node %s failed",
                node_sub->GetName().c_str(), sub_graph->GetName().c_str(), node->GetName().c_str());
@@ -278,7 +278,7 @@ graphStatus InferBasePass::UpdateTensorDescToParentNodeOutput(const NodePtr &nod
     for (auto &netoutput_in_anchor : netoutput->GetAllInDataAnchors()) {
       auto netoutput_in_desc = netoutput_opdesc->MutableInputDesc(netoutput_in_anchor->GetIdx());
       if (netoutput_in_desc == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999",
+        REPORT_INNER_ERROR("E19999",
                            "Invalid NetOutput node on sub graph %s, parent node %s, can not find input tensor %d",
                            sub_graph->GetName().c_str(), node->GetName().c_str(), netoutput_in_anchor->GetIdx());
         GELOGE(GRAPH_FAILED,
@@ -296,7 +296,7 @@ graphStatus InferBasePass::UpdateTensorDescToParentNodeOutput(const NodePtr &nod
       }
       GELOGI("Parent node %s index of edge desc is %d", node->GetNamePtr(), ref_i);
       if (ref_i < 0 || static_cast<uint32_t>(ref_i) >= node->GetAllOutDataAnchorsSize()) {
-        REPORT_INNER_ERR_MSG("E19999",
+        REPORT_INNER_ERROR("E19999",
                            "Invalid ref_index %d of parent node %s, ref_index should less than %u.", ref_i,
                            node->GetName().c_str(), node->GetAllOutDataAnchorsSize());
         GELOGE(GRAPH_FAILED,
@@ -315,7 +315,7 @@ graphStatus InferBasePass::UpdateParentNodeContainsSubgraphs(
     const NodePtr &node, const std::vector<std::vector<GeTensorDescPtr>> &ref_out_tensors) {
   for (size_t i = 0; i < ref_out_tensors.size(); i++) {
     if (ref_out_tensors[i].empty()) {
-      REPORT_INNER_ERR_MSG("E19999", "Parent node %s ref_index %zu subgraph output tensor list is empty.",
+      REPORT_CALL_ERROR("E19999", "Parent node %s ref_index %zu subgraph output tensor list is empty.",
                         node->GetName().c_str(), i);
       GELOGE(GRAPH_FAILED, "[Param][check] Parent node %s ref_index %zu subgraph output tensor list is empty.",
              node->GetName().c_str(), i);
@@ -324,7 +324,7 @@ graphStatus InferBasePass::UpdateParentNodeContainsSubgraphs(
     auto node_op_desc = node->GetOpDesc();
     auto node_output_td = node_op_desc->MutableOutputDesc(i);
     if (node_output_td == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Node %s output %zu tensor desc is null.", node->GetName().c_str(), i);
+      REPORT_CALL_ERROR("E19999", "Node %s output %zu tensor desc is null.", node->GetName().c_str(), i);
       GELOGE(GRAPH_FAILED, "[Param][check] Node %s output %zu tensor desc is null.", node->GetName().c_str(), i);
       return GRAPH_FAILED;
     }
@@ -342,7 +342,7 @@ graphStatus InferBasePass::UpdateParentNodeContainsSubgraphs(
       ret = UpdateOutputFromSubgraphs(ref_out_tensors[i], node_output_td);
     }
     if (ret != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Node %s update output %zu tensor desc failed. ret: %u", node->GetName().c_str(), i,
+      REPORT_CALL_ERROR("E19999", "Node %s update output %zu tensor desc failed. ret: %u", node->GetName().c_str(), i,
                         ret);
       GELOGE(GRAPH_FAILED, "[Param][check] Node %s update output %zu tensor desc failed. ret: %u",
              node->GetName().c_str(), i, ret);

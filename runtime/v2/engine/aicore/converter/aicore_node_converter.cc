@@ -10,7 +10,7 @@
 #include "aicore_node_converter.h"
 #include <cinttypes>
 #include "common/checker.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "graph_builder/bg_infer_shape.h"
 #include "graph_builder/bg_infer_shape_range.h"
 #include "graph_builder/bg_memory.h"

@@ -80,7 +80,7 @@ Status SubgraphMultiDimsClonePass::Run(ComputeGraphPtr graph) {
     subgraph->SetParentNode(parent_node);
     subgraph->SetParentGraph(graph);
     if (subgraph->TopologicalSorting() != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Topological sort failed for subgraph[%s]", subgraph->GetName().c_str());
+      REPORT_INNER_ERROR("E19999", "Topological sort failed for subgraph[%s]", subgraph->GetName().c_str());
       GELOGE(FAILED, "Topological sort failed for subgraph[%s]", subgraph->GetName().c_str());
       return FAILED;
     }
@@ -169,7 +169,7 @@ Status SubgraphMultiDimsClonePass::CollectIoNodes(const ComputeGraphPtr &subgrap
   GE_CHECK_NOTNULL(output_node_);
 
   if (all_data_nodes_.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Data node num is 0 or output node num != 1, graph:%s, check invalid",
+    REPORT_INNER_ERROR("E19999", "Data node num is 0 or output node num != 1, graph:%s, check invalid",
                        subgraph->GetName().c_str());
     GELOGE(FAILED, "[Check][Param] Data node num is 0 or output node num != 1, graph:%s", subgraph->GetName().c_str());
     return FAILED;
@@ -228,7 +228,7 @@ Status SubgraphMultiDimsClonePass::CreateConcatNode(const ComputeGraphPtr &subgr
   GE_CHECK_NOTNULL(concat_node_);
 
   if (GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), concat_node_->GetInDataAnchor(0U)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
+    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
                       const_node_->GetName().c_str(), const_node_->GetType().c_str(), concat_node_->GetName().c_str(),
                       concat_node_->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between node:%s to concat_node:%s", const_node_->GetName().c_str(),
@@ -240,7 +240,7 @@ Status SubgraphMultiDimsClonePass::CreateConcatNode(const ComputeGraphPtr &subgr
   for (const auto &get_shape_node : get_shape_node_) {
     if (GraphUtils::AddEdge(get_shape_node->GetOutDataAnchor(0), concat_node_->GetInDataAnchor(node_idx)) !=
         GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
+      REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
                         get_shape_node->GetName().c_str(), get_shape_node->GetType().c_str(),
                         concat_node_->GetName().c_str(), concat_node_->GetType().c_str());
       GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
@@ -276,7 +276,7 @@ Status SubgraphMultiDimsClonePass::CreateMapIndexNode(const ComputeGraphPtr &sub
   GE_CHECK_NOTNULL(map_index_node_);
   if (GraphUtils::AddEdge(concat_node_->GetOutDataAnchor(0), map_index_node_->GetInDataAnchor(0)) !=
       GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
+    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
                       concat_node_->GetName().c_str(), concat_node_->GetType().c_str(),
                       map_index_node_->GetName().c_str(), map_index_node_->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
@@ -286,7 +286,7 @@ Status SubgraphMultiDimsClonePass::CreateMapIndexNode(const ComputeGraphPtr &sub
   }
 
   if (GraphUtils::AddEdge(const_node_->GetOutDataAnchor(0), map_index_node_->GetInDataAnchor(1)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
+    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
                       const_node_->GetName().c_str(), const_node_->GetType().c_str(),
                       map_index_node_->GetName().c_str(), map_index_node_->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between node:%s to MapIndex:%s", const_node_->GetName().c_str(),
@@ -314,7 +314,7 @@ Status SubgraphMultiDimsClonePass::CreateCaseNode(const ComputeGraphPtr &subgrap
   GE_CHECK_NOTNULL(case_node_);
 
   if (GraphUtils::AddEdge(map_index_node_->GetOutDataAnchor(0), case_node_->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
+    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
                       map_index_node_->GetName().c_str(), map_index_node_->GetType().c_str(),
                       case_node_->GetName().c_str(), case_node_->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
@@ -348,7 +348,7 @@ Status SubgraphMultiDimsClonePass::CreateSubgraphs(const ComputeGraphPtr &root_g
     const std::string postfix = "_" + kSubgraphMultiDimsNodePostfix + std::to_string(i);
     ComputeGraphPtr new_subgraph = GraphUtils::CloneGraph(branch, postfix, input_nodes, output_nodes);
     GE_IF_BOOL_EXEC(new_subgraph == nullptr,
-                    REPORT_INNER_ERR_MSG("E19999", "Clone graph from graph:%s failed", branch->GetName().c_str());
+                    REPORT_CALL_ERROR("E19999", "Clone graph from graph:%s failed", branch->GetName().c_str());
                     GELOGE(FAILED, "[Clone][Graph] from graph:%s failed", branch->GetName().c_str());
                         return FAILED);
     const std::string key_name = root_graph->GetName() + "_Subgraph_Multi_Dims_Branch_" + std::to_string(i);
@@ -379,7 +379,7 @@ Status SubgraphMultiDimsClonePass::CreateIndexConstNode(const ComputeGraphPtr &s
 
   const OpDescPtr const_desc = MakeShared<OpDesc>(GetNodeName(subgraph, kSubgraphMultiDimsConstNode), CONSTANT);
   if (const_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
+    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
     GELOGE(OUT_OF_MEMORY, "[New][OpDesc] failed");
     return FAILED;
   }
@@ -399,7 +399,7 @@ Status SubgraphMultiDimsClonePass::CreateIndexConstNode(const ComputeGraphPtr &s
   GeTensor tensor(const_tensor);
   (void)tensor.SetData(reinterpret_cast<uint8_t *>(addr.get()), count * sizeof(int32_t));
   if (!AttrUtils::SetTensor(const_desc, ATTR_NAME_WEIGHTS, tensor)) {
-    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
+    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
                       const_desc->GetName().c_str(), const_desc->GetType().c_str());
     GELOGE(OUT_OF_MEMORY, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
            const_desc->GetName().c_str(), const_desc->GetType().c_str());
@@ -407,7 +407,7 @@ Status SubgraphMultiDimsClonePass::CreateIndexConstNode(const ComputeGraphPtr &s
   }
 
   if (const_desc->AddOutputDesc(const_tensor) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add ouput desc to op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Add ouput desc to op:%s(%s) failed",
                       const_desc->GetName().c_str(), const_desc->GetType().c_str());
     GELOGE(OUT_OF_MEMORY, "[Add][OutputDesc] to op:%s(%s) failed",
            const_desc->GetName().c_str(), const_desc->GetType().c_str());
@@ -416,7 +416,7 @@ Status SubgraphMultiDimsClonePass::CreateIndexConstNode(const ComputeGraphPtr &s
 
   const_node_ = subgraph->AddNode(const_desc);
   if (const_node_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
                       const_desc->GetName().c_str(), const_desc->GetType().c_str(), subgraph->GetName().c_str());
     GELOGE(OUT_OF_MEMORY, "[Add][Node] %s(%s) to graph:%s failed",
            const_desc->GetName().c_str(), const_desc->GetType().c_str(), subgraph->GetName().c_str());
@@ -439,7 +439,7 @@ Status SubgraphMultiDimsClonePass::CreateInputNode(const ComputeGraphPtr &subgra
     GE_CHECK_NOTNULL(data_desc);
 
     if (GraphUtils::CopyTensorAttrs(data_desc, node) != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Copy tensor attr from op:%s(%s) failed",
+      REPORT_CALL_ERROR("E19999", "Copy tensor attr from op:%s(%s) failed",
                         node->GetName().c_str(), node->GetType().c_str());
       GELOGE(OUT_OF_MEMORY, "[Copy][TensorAttrs] from op:%s(%s) failed",
              node->GetName().c_str(), node->GetType().c_str());
@@ -453,7 +453,7 @@ Status SubgraphMultiDimsClonePass::CreateInputNode(const ComputeGraphPtr &subgra
     // add edge between data and case
     if (GraphUtils::AddEdge(data->GetOutDataAnchor(0), case_node_->GetInDataAnchor(case_input_index)) !=
         GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
+      REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
                         data->GetName().c_str(), data->GetType().c_str(),
                         case_node_->GetName().c_str(), case_node_->GetType().c_str(), case_input_index);
       GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
@@ -468,7 +468,7 @@ Status SubgraphMultiDimsClonePass::CreateInputNode(const ComputeGraphPtr &subgra
     if (input_tensor->GetShape().IsUnknownShape()) {
       if (GraphUtils::AddEdge(data->GetOutDataAnchor(0), get_shape_node_[get_shape_input_index]->GetInDataAnchor(0)) !=
           GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
+        REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
                           data->GetName().c_str(), data->GetType().c_str(),
                           get_shape_node_[get_shape_input_index]->GetName().c_str(),
                           get_shape_node_[get_shape_input_index]->GetType().c_str(), get_shape_input_index);
@@ -501,7 +501,7 @@ Status SubgraphMultiDimsClonePass::CreateConstNode(const ComputeGraphPtr &subgra
 
     const_desc->SetName(node->GetName());
     if (GraphUtils::CopyTensorAttrs(const_desc, node) != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Copy tensor attr from op:%s(%s) failed",
+      REPORT_CALL_ERROR("E19999", "Copy tensor attr from op:%s(%s) failed",
                         node->GetName().c_str(), node->GetType().c_str());
       GELOGE(OUT_OF_MEMORY, "[Copy][TensorAttrs] from op:%s(%s) failed",
              node->GetName().c_str(), node->GetType().c_str());
@@ -513,7 +513,7 @@ Status SubgraphMultiDimsClonePass::CreateConstNode(const ComputeGraphPtr &subgra
 
     if (GraphUtils::AddEdge(const_node->GetOutDataAnchor(0),
                             case_node_->GetInDataAnchor(arg_index + i)) != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
+      REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
                         const_node->GetName().c_str(), const_node->GetType().c_str(),
                         case_node_->GetName().c_str(), case_node_->GetType().c_str(), arg_index + i);
       GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
@@ -552,7 +552,7 @@ Status SubgraphMultiDimsClonePass::CreateOutputNode(const ComputeGraphPtr &subgr
   GE_CHECK_NOTNULL(output_desc);
 
   if (GraphUtils::CopyTensorAttrs(output_desc, output_node_) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Copy tensor attr from op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Copy tensor attr from op:%s(%s) failed",
                       output_node_->GetName().c_str(), output_node_->GetType().c_str());
     GELOGE(OUT_OF_MEMORY, "[Copy][TensorAttrs] from op:%s(%s) failed",
            output_node_->GetName().c_str(), output_node_->GetType().c_str());
@@ -570,7 +570,7 @@ Status SubgraphMultiDimsClonePass::CreateOutputNode(const ComputeGraphPtr &subgr
 
   for (size_t i = 0U; i < case_node_->GetAllOutDataAnchorsSize(); ++i) {
     if (GraphUtils::AddEdge(case_node_->GetOutDataAnchor(i), node->GetInDataAnchor(i)) != GRAPH_SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
+      REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
                         case_node_->GetName().c_str(), case_node_->GetType().c_str(), i,
                         node->GetName().c_str(), node->GetType().c_str(), i);
       GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
@@ -591,7 +591,7 @@ Status SubgraphMultiDimsClonePass::UpdateSubgraphData(const NodePtr &data, size_
   int32_t parent_index = -1;
   bool has_attr = AttrUtils::GetInt(data_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index);
   if ((!has_attr) || (parent_index < 0)) {
-    REPORT_INNER_ERR_MSG("E19999", "Subgraph data[%s] has no parent_index.", data->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "Subgraph data[%s] has no parent_index.", data->GetName().c_str());
     GELOGE(PARAM_INVALID, "Subgraph data[%s] has no parent_index.", data->GetName().c_str());
     return PARAM_INVALID;
   }
@@ -608,7 +608,7 @@ Status SubgraphMultiDimsClonePass::UpdateSubgraphData(const NodePtr &data, size_
   std::vector<int64_t> dims;
   has_attr = AttrUtils::GetListInt(data_desc, ATTR_NAME_OP_MULTI_DIMS_INPUT_DIMS, dims);
   if ((!has_attr) || dims.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Dynamic shape data node[%s] has no dyn_dims attr.", data->GetName().c_str());
+    REPORT_CALL_ERROR("E19999", "Dynamic shape data node[%s] has no dyn_dims attr.", data->GetName().c_str());
     GELOGE(PARAM_INVALID, "Dynamic shape data node[%s] has no dyn_dims attr.", data->GetName().c_str());
     return PARAM_INVALID;
   }

@@ -27,7 +27,7 @@ ge::Status DvppOpsKernelInfoStore::Initialize(
 
   auto iter = options.find(ge::SOC_VERSION);
   DVPP_CHECK_IF_THEN_DO(iter == options.end(),
-      DVPP_REPORT_INNER_ERR_MSG("can not find [%s]", ge::SOC_VERSION.c_str());
+      DVPP_REPORT_INNER_ERROR("can not find [%s]", ge::SOC_VERSION.c_str());
       return ge::FAILED);
 
   std::string json_file;
@@ -39,19 +39,19 @@ ge::Status DvppOpsKernelInfoStore::Initialize(
       dvpp_info_store_ = std::make_shared<DvppInfoStore910B>();
       json_file = kJsonFileAscend910B;
     } else {
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "dvpp ops kernel info store not support version[%s]",
           iter->second.c_str());
       return ge::FAILED;
     }
   } catch (...) {
-    DVPP_REPORT_INNER_ERR_MSG("create dvpp ops kernel info store failed");
+    DVPP_REPORT_INNER_ERROR("create dvpp ops kernel info store failed");
     return ge::FAILED;
   }
 
   auto error_code = dvpp_info_store_->InitInfoStore(json_file);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel info store Initialize failed");
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel info store Initialize failed");
       dvpp_info_store_ = nullptr; // 这里置空 避免再次调用时误以为已完成初始化
       return ge::FAILED);
 
@@ -69,7 +69,7 @@ void DvppOpsKernelInfoStore::GetAllOpsKernelInfo(
     std::map<std::string, ge::OpInfo>& infos) const {
   DVPP_ENGINE_LOG_DEBUG("dvpp ops kernel info store GetAllOpsKernelInfo start");
   DVPP_CHECK_IF_THEN_DO(dvpp_info_store_ == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel info store is not inited, "
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel info store is not inited, "
                               "please call Initialize first");
       return);
 
@@ -92,7 +92,7 @@ bool DvppOpsKernelInfoStore::CheckSupported(
     ge::CheckSupportFlag& flag) const {
   DVPP_ENGINE_LOG_DEBUG("dvpp ops kernel info store CheckSupported start");
   DVPP_CHECK_IF_THEN_DO(dvpp_info_store_ == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel info store is not inited, "
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel info store is not inited, "
                               "please call Initialize first");
       return false);
 
@@ -109,13 +109,13 @@ bool DvppOpsKernelInfoStore::CheckSupported(
 ge::Status DvppOpsKernelInfoStore::LoadTask(ge::GETaskInfo& task) {
   DVPP_ENGINE_LOG_DEBUG("dvpp ops kernel info store LoadTask start");
   DVPP_CHECK_IF_THEN_DO(dvpp_info_store_ == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel info store is not inited, "
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel info store is not inited, "
                               "please call Initialize first");
       return ge::FAILED);
 
   auto error_code = dvpp_info_store_->LoadTask(task);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel info store LoadTask failed");
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel info store LoadTask failed");
       return ge::FAILED);
 
   DVPP_ENGINE_LOG_DEBUG("dvpp ops kernel info store LoadTask success");
@@ -125,13 +125,13 @@ ge::Status DvppOpsKernelInfoStore::LoadTask(ge::GETaskInfo& task) {
 ge::Status DvppOpsKernelInfoStore::UnloadTask(ge::GETaskInfo& task) {
   DVPP_ENGINE_LOG_DEBUG("dvpp ops kernel info store UnloadTask start");
   DVPP_CHECK_IF_THEN_DO(dvpp_info_store_ == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel info store is not inited, "
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel info store is not inited, "
                               "please call Initialize first");
       return ge::FAILED);
 
   auto error_code = dvpp_info_store_->UnloadTask(task);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("dvpp ops kernel info store UnloadTask failed");
+      DVPP_REPORT_INNER_ERROR("dvpp ops kernel info store UnloadTask failed");
       return ge::FAILED);
 
   DVPP_ENGINE_LOG_DEBUG("dvpp ops kernel info store UnloadTask success");

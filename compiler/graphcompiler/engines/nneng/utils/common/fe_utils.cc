@@ -18,7 +18,7 @@
 #include "common/string_utils.h"
 #include "common/fe_inner_error_codes.h"
 #include "common/math_util.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "common/util/op_info_util.h"
 #include "runtime/rt.h"
 #include "ops_store/ops_kernel_manager.h"

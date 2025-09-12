@@ -25,7 +25,7 @@ const int32_t kDefaultInputIndex = -1;
 
 bool ParsePred(const ConstGeTensorPtr &tensor) {
   if (tensor == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param tensor is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param tensor is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] parameter tensor is nullptr.");
     return false;
   }
@@ -65,7 +65,7 @@ bool ParseOutDataAnchors(const NodePtr &node, const NodePtr &pred_node, OutDataA
                          OutDataAnchorPtr &inactive_out_data_anchor) {
   auto tensors = OpDescUtils::MutableWeights(pred_node);
   if (tensors.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) has no weight, check invalid",
+    REPORT_INNER_ERROR("E19999", "Node:%s(%s) has no weight, check invalid",
                        pred_node->GetName().c_str(), pred_node->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] Node:%s(%s) has no weight",
            pred_node->GetName().c_str(), pred_node->GetType().c_str());
@@ -76,7 +76,7 @@ bool ParseOutDataAnchors(const NodePtr &node, const NodePtr &pred_node, OutDataA
   int32_t inactive_output_index = pred_value ? 0 : 1;
 
   if (node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] parameter node is nullptr.");
     return false;
   }
@@ -96,7 +96,7 @@ bool ParseOutDataAnchors(const NodePtr &node, const NodePtr &pred_node, OutDataA
 Status SwitchDeadBranchElimination::DeleteSwitchNode(NodePtr &node, NodePtr &pred_node,
                                                      const OutDataAnchorPtr &active_out_data_anchor) {
   if (node == nullptr || active_out_data_anchor == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param node or active_out_data_anchor is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param node or active_out_data_anchor is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] parameter node or active_out_data_anchor is nullptr.");
     return FAILED;
   }
@@ -109,7 +109,7 @@ Status SwitchDeadBranchElimination::DeleteSwitchNode(NodePtr &node, NodePtr &pre
   GE_ASSERT_NOTNULL(pred_node);
   // link pred's in control nodes to switch
   if (GraphUtils::CopyInCtrlEdges(pred_node, node) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Copy in control edge from node:%s(%s) to node:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Copy in control edge from node:%s(%s) to node:%s(%s) failed",
                       pred_node->GetName().c_str(), pred_node->GetType().c_str(),
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(FAILED, "[Copy][InCtrlEdges] from node:%s(%s) to node:%s(%s) failed",
@@ -127,7 +127,7 @@ Status SwitchDeadBranchElimination::DeleteSwitchNode(NodePtr &node, NodePtr &pre
   std::vector<int32_t> switch_io_map = {kDefaultInputIndex, kDefaultInputIndex};
   size_t out_index = static_cast<size_t>(active_out_data_anchor->GetIdx());
   if (out_index >= switch_io_map.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "Out index:%zu of node:%s(%s) >= %zu, check invalid", out_index,
+    REPORT_INNER_ERROR("E19999", "Out index:%zu of node:%s(%s) >= %zu, check invalid", out_index,
                        node->GetName().c_str(), node->GetType().c_str(), switch_io_map.size());
     GELOGE(FAILED, "[Check][Param] Out index:%zu of node:%s(%s) >= %zu.", out_index,
            node->GetName().c_str(), node->GetType().c_str(), switch_io_map.size());
@@ -139,7 +139,7 @@ Status SwitchDeadBranchElimination::DeleteSwitchNode(NodePtr &node, NodePtr &pre
 
 Status SwitchDeadBranchElimination::Run(NodePtr &node) {
   if (node == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] Param [node] must not be null.");
     return PARAM_INVALID;
   }
@@ -186,7 +186,7 @@ Status SwitchDeadBranchElimination::Run(NodePtr &node) {
     std::vector<NodePtr> end_nodes;
     Status ret = PassUtils::RemoveInactiveBranchToMerge(inactive_out_data_anchor, del_nodes, end_nodes);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove inactive branch from node:%s(%s) to merge failed",
+      REPORT_CALL_ERROR("E19999", "Remove inactive branch from node:%s(%s) to merge failed",
                         node->GetName().c_str(), node->GetType().c_str());
       GELOGE(FAILED, "[Remove][InactiveBranch] from node:%s(%s) to merge failed",
              node->GetName().c_str(), node->GetType().c_str());
@@ -200,7 +200,7 @@ Status SwitchDeadBranchElimination::Run(NodePtr &node) {
     for (auto &delete_node : del_nodes) {
       if (delete_nodes_set.insert(delete_node).second &&
           IsolateAndDeleteNode(delete_node, std::vector<int32_t>()) != SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Remove inactive branch node:%s failed", delete_node->GetName().c_str());
+        REPORT_CALL_ERROR("E19999", "Remove inactive branch node:%s failed", delete_node->GetName().c_str());
         GELOGE(FAILED, "[Remove][InactiveBranch] node:%s failed", node->GetName().c_str());
         return FAILED;
       }

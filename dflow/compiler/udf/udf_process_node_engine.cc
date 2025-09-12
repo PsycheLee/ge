@@ -9,7 +9,7 @@
 
 #include "udf_process_node_engine.h"
 
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/checker.h"
 #include "common/util/trace_manager/trace_manager.h"

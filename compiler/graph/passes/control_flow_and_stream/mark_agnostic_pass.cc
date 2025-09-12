@@ -134,7 +134,7 @@ Status MarkAgnosticPass::SetContinuousAttr(const NodePtr &node, const std::vecto
   for (auto index : indexes) {
     auto out = op_desc->MutableOutputDesc(index);
     if (out == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) output:%u desc is nullptr, check invalid",
+      REPORT_INNER_ERROR("E19999", "Op:%s(%s) output:%u desc is nullptr, check invalid",
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), index);
       GELOGE(FAILED, "[Check][Param]Op:%s(%s) output:%u desc is nullptr",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), index);

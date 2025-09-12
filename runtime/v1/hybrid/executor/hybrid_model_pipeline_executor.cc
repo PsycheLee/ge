@@ -111,7 +111,7 @@ Status StageExecutor::Start(const std::vector<TensorValue> &inputs, const std::v
     GELOGD("[Executor: %d] Got task, stage = %d, iteration = %ld", id_, task_info.stage, task_info.iteration);
     if (task_info.iteration >= pipe_config_->iteration_end) {
       GELOGE(INTERNAL_ERROR, "[Check][Range][Executor: %d] Unexpected iteration: %ld.", id_, task_info.iteration);
-      REPORT_INNER_ERR_MSG("E19999", "[Executor: %d] Unexpected iteration: %" PRId64 ".", id_, task_info.iteration);
+      REPORT_INNER_ERROR("E19999", "[Executor: %d] Unexpected iteration: %" PRId64 ".", id_, task_info.iteration);
       return INTERNAL_ERROR;
     }
 
@@ -170,7 +170,7 @@ Status StageExecutor::Start(const std::vector<TensorValue> &inputs, const std::v
       GELOGE(sync_result,
              "[Invoke][Synchronize][Executor: %d] Failed to sync result:%u. iteration = %ld",
              id_, sync_result, task_info.iteration);
-      REPORT_INNER_ERR_MSG("E19999", "[Executor: %d] Failed to sync result:%u. iteration = %" PRId64 "",
+      REPORT_CALL_ERROR("E19999", "[Executor: %d] Failed to sync result:%u. iteration = %" PRId64 "",
                         id_, sync_result, task_info.iteration);
       if (context_.profiler != nullptr) {
         context_.profiler->Dump(std::cout);
@@ -240,7 +240,7 @@ Status StageSubject::Cond::Await() {
                                       std::chrono::seconds(kWaitTimeoutInSec),
                                       [this]() { return is_released_; }))) {
     GELOGE(INTERNAL_ERROR, "[Invoke][wait_for]Wait timed out.");
-    REPORT_INNER_ERR_MSG("E19999", "wait timed out[%d].", kWaitTimeoutInSec);
+    REPORT_INNER_ERROR("E19999", "wait timed out[%d].", kWaitTimeoutInSec);
     return INTERNAL_ERROR;
   }
   first_exe_ = false;
@@ -422,7 +422,7 @@ Status HybridModelPipelineExecutor::Execute(ExecuteArgs &args) {
     }
     if (ret != SUCCESS) {
       GELOGE(ret, "[Check][Result][Executor: %zu] Failed to schedule tasks.", i);
-      REPORT_INNER_ERR_MSG("E19999", "[Executor: %zu] Failed to schedule tasks.", i);
+      REPORT_INNER_ERROR("E19999", "[Executor: %zu] Failed to schedule tasks.", i);
       has_error = true;
       continue;
     }
@@ -430,7 +430,7 @@ Status HybridModelPipelineExecutor::Execute(ExecuteArgs &args) {
     ret = stage_executors_[i]->Synchronize();
     if (ret != SUCCESS) {
       GELOGE(ret, "[Invoke][Synchronize] failed for [Executor: %zu].", i);
-      REPORT_INNER_ERR_MSG("E19999", "[Executor: %zu] failed to Synchronize result.", i);
+      REPORT_CALL_ERROR("E19999", "[Executor: %zu] failed to Synchronize result.", i);
       has_error = true;
       continue;
     }
@@ -447,7 +447,7 @@ Status HybridModelPipelineExecutor::Execute(ExecuteArgs &args) {
 
   if (has_error) {
     GELOGE(FAILED, "[Check][Error]Error occurred while execution.");
-    REPORT_INNER_ERR_MSG("E19999", "Error occurred while execution.");
+    REPORT_INNER_ERROR("E19999", "Error occurred while execution.");
     return FAILED;
   }
 

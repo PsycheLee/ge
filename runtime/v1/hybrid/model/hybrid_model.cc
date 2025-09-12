@@ -139,7 +139,7 @@ GeModelPtr HybridModel::GetGeModel(const NodePtr &node) const {
   if (it == known_shape_sub_models_.end()) {
     GELOGE(INTERNAL_ERROR, "[Check][Param:node][%s(%s)] Failed to get GeModel for subgraph node,"
            "because node not in known_shape_sub_models_.", node->GetName().c_str(), node->GetType().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "%s(%s) Failed to get GeModel for subgraph node,"
+    REPORT_INNER_ERROR("E19999", "%s(%s) Failed to get GeModel for subgraph node,"
                        "because node not in known_shape_sub_models_.",
                        node->GetName().c_str(), node->GetType().c_str());
     return nullptr;
@@ -169,7 +169,7 @@ const GraphItem *HybridModel::GetSubgraphItem(const std::string &graph_name) con
 
 const GraphItem *HybridModel::GetSubgraphItem(const ComputeGraphPtr &subgraph) const {
   if (subgraph == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Input param subgraph is nullptr, Graph:%s",
+    REPORT_INNER_ERROR("E19999", "Input param subgraph is nullptr, Graph:%s",
                        root_graph_item_->GetName().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]subgraph is nullptr. graph:%s",
            root_graph_item_->GetName().c_str());
@@ -209,7 +209,7 @@ Status HybridModel::GetInputOutputDescInfo(std::vector<InputOutputDescInfo> &inp
     GE_CHECK_NOTNULL(node_item_list[0U]->node);
     GE_CHECK_NOTNULL(node_item_list[0U]->node->GetOpDesc());
     if (node_item_list[0U]->node->GetOpDesc()->GetInputsSize() != 1U) {
-      REPORT_INNER_ERR_MSG("E19999", "Input size of op is not 1, op:%s, type:%s",
+      REPORT_INNER_ERROR("E19999", "Input size of op is not 1, op:%s, type:%s",
                          node_item_list[0U]->node->GetName().c_str(),
                          node_item_list[0U]->node->GetType().c_str());
       GELOGE(FAILED, "[Check][Size]input size of op is not 1! op:%s, type:%s",
@@ -281,7 +281,7 @@ Status HybridModel::GetInputDescInfo(std::vector<InputOutputDescInfo> &input_des
              "shape:%s, format:%s, datatype:%s.", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
              shape.ToString().c_str(), TypeUtils::FormatToSerialString(format).c_str(),
              TypeUtils::DataTypeToSerialString(data_type).c_str());
-      REPORT_INNER_ERR_MSG("E19999", "CalcTensorMemSize failed for input0 desc in node:%s(%s),"
+      REPORT_CALL_ERROR("E19999", "CalcTensorMemSize failed for input0 desc in node:%s(%s),"
                         "shape:%s, format:%s, datatype:%s", op_desc->GetName().c_str(), op_desc->GetName().c_str(),
                         shape.ToString().c_str(), TypeUtils::FormatToSerialString(format).c_str(),
                         TypeUtils::DataTypeToSerialString(data_type).c_str());
@@ -303,7 +303,7 @@ Status HybridModel::GetInputDescInfo(std::vector<InputOutputDescInfo> &input_des
 void HybridModel::CreateOutput(const ConstGeTensorDescPtr &output_desc,
                                InputOutputDescInfo &output_desc_info, uint32_t &format_result) const {
   GE_IF_BOOL_EXEC(output_desc == nullptr,
-      REPORT_INNER_ERR_MSG("E19999", "param output_desc is nullptr, check invalid.");
+      REPORT_INNER_ERROR("E19999", "param output_desc is nullptr, check invalid.");
       GELOGE(FAILED, "[Check][Param:output_desc]output desc ptr is nullptr");
       return);
   const Format format = output_desc->GetFormat();
@@ -360,7 +360,7 @@ Status HybridModel::GetOutputDescInfo(std::vector<InputOutputDescInfo> &output_d
 
   const auto out_size = static_cast<uint32_t>(op_desc->GetInputsSize());
   GE_IF_BOOL_EXEC(out_size != output_desc_list.size(),
-                  REPORT_INNER_ERR_MSG("E19999", "output size[%u] not match output_desc_list size[%zu]",
+                  REPORT_INNER_ERROR("E19999", "output size[%u] not match output_desc_list size[%zu]",
                                      out_size, output_desc_list.size());
                   GELOGE(FAILED, "[Check][Size]output size[%u] not match output_desc_list size[%zu]",
                          out_size, output_desc_list.size());
@@ -394,7 +394,7 @@ Status HybridModel::GetOutputDescInfo(std::vector<InputOutputDescInfo> &output_d
 TensorValue *HybridModel::GetConstant(const NodePtr &node) const {
   if (node == nullptr) {
     GELOGE(PARAM_INVALID, "[Check][Param:node]node is null.");
-    REPORT_INNER_ERR_MSG("E19999", "param node is null, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param node is null, check invalid.");
     return nullptr;
   }
 
@@ -413,7 +413,7 @@ TensorValue *HybridModel::GetConstant(const NodePtr &node) const {
 TensorValue *HybridModel::GetTensor(const NodePtr &node) const {
   if (node == nullptr) {
     GELOGE(PARAM_INVALID, "[Check][Param:node]node is null.");
-    REPORT_INNER_ERR_MSG("E19999", "param node is null, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param node is null, check invalid.");
     return nullptr;
   }
 

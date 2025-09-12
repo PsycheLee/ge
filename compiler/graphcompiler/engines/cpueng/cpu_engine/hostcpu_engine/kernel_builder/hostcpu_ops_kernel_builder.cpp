@@ -11,7 +11,7 @@
 #include <memory>
 #include <vector>
 #include "common/config/config_file.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 #include "common/util/util.h"
 #include "error_code/error_code.h"
 #include "ge/ge_api_types.h"
@@ -31,7 +31,7 @@ ge::Status HostCpuOpsKernelBuilder::Initialize(
   FACTORY_KERNEL_BUILDER::FactoryType kernel_builder_ptr =
       FACTORY_KERNEL_BUILDER::Produce(kernel_builder);
   if (kernel_builder_ptr == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("Crate %s failed.", kernel_builder.c_str());
+    AICPU_REPORT_INNER_ERROR("Crate %s failed.", kernel_builder.c_str());
     return KERNEL_BUILDER_INSTANCE_FAILED;
   }
   kernel_builder_map_[kernel_builder] = kernel_builder_ptr;
@@ -52,11 +52,11 @@ ge::Status HostCpuOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
     const std::string *original_type = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
     AICPU_IF_BOOL_EXEC(
         (original_type == nullptr),
-        AICPU_REPORT_INNER_ERR_MSG("Get attr[%s] of op[%s] failed.",
+        AICPU_REPORT_CALL_ERROR("Get attr[%s] of op[%s] failed.",
             kOriginalType.c_str(), node.GetName().c_str());
         return ErrorCode::GET_ORIGINAL_TYPE_FAILED)
     if (original_type->empty()) {
-      AICPU_REPORT_INNER_ERR_MSG("Attr[%s] of op[%s] is empty.",
+      AICPU_REPORT_INNER_ERROR("Attr[%s] of op[%s] is empty.",
                 kOriginalType.c_str(), node.GetName().c_str());
       return STR_IS_EMPTY;
     }
@@ -80,7 +80,7 @@ ge::Status HostCpuOpsKernelBuilder::GenerateTask(
     const std::string *original_type = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
     AICPU_IF_BOOL_EXEC(
         (original_type == nullptr),
-         AICPU_REPORT_INNER_ERR_MSG("Get attr[%s] of op[%s] failed.",
+         AICPU_REPORT_CALL_ERROR("Get attr[%s] of op[%s] failed.",
             kOriginalType.c_str(), op_desc_ptr->GetName().c_str());
         return ErrorCode::GET_ORIGINAL_TYPE_FAILED)
     op_type = *original_type;

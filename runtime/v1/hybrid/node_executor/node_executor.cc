@@ -89,7 +89,7 @@ NodeExecutorManager::ExecutorType NodeExecutorManager::ResolveExecutorType(const
   const auto &lib_name = op_desc->GetOpKernelLibName();
   const auto it = engine_mapping_.find(lib_name);
   if (it == engine_mapping_.end()) {
-    REPORT_INNER_ERR_MSG("E19999", "Failed to get ExecutorType by lib_name:%s, node:%s(%s)",
+    REPORT_INNER_ERROR("E19999", "Failed to get ExecutorType by lib_name:%s, node:%s(%s)",
                        lib_name.c_str(), node.GetName().c_str(), node.GetType().c_str());
     GELOGE(UNSUPPORTED, "[Find][ExecutorType]Failed to get ExecutorType by lib_name:%s, node:%s(%s)",
            lib_name.c_str(), node.GetName().c_str(), node.GetType().c_str());
@@ -128,7 +128,7 @@ Status NodeExecutorManager::GetOrCreateExecutor(const ExecutorType executor_type
   const std::map<ExecutorType, std::function<std::unique_ptr<NodeExecutor>()>>::const_iterator it =
       builders_.find(executor_type);
   if (it == builders_.cend()) {
-    REPORT_INNER_ERR_MSG("E19999", "Create NodeExecutor failed for executor type = %d",
+    REPORT_CALL_ERROR("E19999", "Create NodeExecutor failed for executor type = %d",
                       static_cast<int32_t>(executor_type));
     GELOGE(INTERNAL_ERROR, "[Create][NodeExecutor] failed for executor type = %d", static_cast<int32_t>(executor_type));
     return INTERNAL_ERROR;
@@ -138,7 +138,7 @@ Status NodeExecutorManager::GetOrCreateExecutor(const ExecutorType executor_type
   GE_CHECK_NOTNULL(build_fn);
   auto executor = std::unique_ptr<NodeExecutor>(build_fn());
   if (executor == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Create NodeExecutor failed for executor type = %d",
+    REPORT_CALL_ERROR("E19999", "Create NodeExecutor failed for executor type = %d",
                       static_cast<int32_t>(executor_type));
     GELOGE(INTERNAL_ERROR, "[Create][NodeExecutor] failed for engine type = %d", static_cast<int32_t>(executor_type));
     return INTERNAL_ERROR;
@@ -147,7 +147,7 @@ Status NodeExecutorManager::GetOrCreateExecutor(const ExecutorType executor_type
   GELOGD("Executor of engine type = %d was created successfully", static_cast<int32_t>(executor_type));
   const auto ret = executor->Initialize();
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Initialize NodeExecutor failed for type = %d", static_cast<int32_t>(executor_type));
+    REPORT_CALL_ERROR("E19999", "Initialize NodeExecutor failed for type = %d", static_cast<int32_t>(executor_type));
     GELOGE(ret, "[Initialize][NodeExecutor] failed for type = %d", static_cast<int32_t>(executor_type));
     return ret;
   }

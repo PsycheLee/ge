@@ -55,7 +55,7 @@ Status SetInputOutputOffsetPass::SetInputOffsetForFusion(const std::vector<int64
     if ((memory_type.at(i) != RT_MEMORY_L1) && (memory_type.at(i) != static_cast<int64_t>(kRtMemoryUB))) {
       std::vector<int64_t> input_offset_of_node = op_desc->GetInputOffset();
       if (input_offset_of_node.size() < i) {
-        REPORT_INNER_ERR_MSG("E19999", "Input offsets size:%zu of node:%s(%s) < index:%zu, check invalid",
+        REPORT_INNER_ERROR("E19999", "Input offsets size:%zu of node:%s(%s) < index:%zu, check invalid",
                            input_offset_of_node.size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), i);
         GELOGE(PARAM_INVALID, "[Check][Param] Input offsets size:%zu of node:%s(%s) < index:%zu",
                input_offset_of_node.size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), i);
@@ -82,7 +82,7 @@ Status SetInputOutputOffsetPass::SetInputOffsetForFusion(const std::vector<int64
       int64_t relative_offset = input_offset - out_offset;
       zero_copy_relative_offset.emplace_back(relative_offset);
       GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListInt(data_op_desc, ATTR_ZERO_COPY_BASIC_OFFSET, zero_copy_basic_offset),
-                       REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed",
+                       REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed",
                                          ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
                                          data_op_desc->GetName().c_str(), data_op_desc->GetType().c_str());
                        GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
@@ -90,7 +90,7 @@ Status SetInputOutputOffsetPass::SetInputOffsetForFusion(const std::vector<int64
                        return FAILED);
       GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListInt(data_op_desc, ATTR_ZERO_COPY_RELATIVE_OFFSET,
                                                  zero_copy_relative_offset),
-                       REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed",
+                       REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed",
                                          ATTR_ZERO_COPY_RELATIVE_OFFSET.c_str(),
                                          data_op_desc->GetName().c_str(), data_op_desc->GetType().c_str());
                        GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_ZERO_COPY_RELATIVE_OFFSET.c_str(),
@@ -129,7 +129,7 @@ Status SetInputOutputOffsetPass::SetInputOffsetForHcom(const NodePtr &node,
         zero_copy_basic_offset.emplace_back(output_offset);
         zero_copy_relative_offset.emplace_back(relative_offset);
         GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListInt(in_op_desc, ATTR_ZERO_COPY_BASIC_OFFSET, zero_copy_basic_offset),
-                         REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed",
+                         REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed",
                                            ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
                                            in_op_desc->GetName().c_str(), in_op_desc->GetType().c_str());
                          GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
@@ -137,7 +137,7 @@ Status SetInputOutputOffsetPass::SetInputOffsetForHcom(const NodePtr &node,
                          return FAILED);
         GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListInt(in_op_desc,
                                                    ATTR_ZERO_COPY_RELATIVE_OFFSET, zero_copy_relative_offset),
-                         REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed",
+                         REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed",
                                            ATTR_ZERO_COPY_RELATIVE_OFFSET.c_str(),
                                            in_op_desc->GetName().c_str(), in_op_desc->GetType().c_str());
                          GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_ZERO_COPY_RELATIVE_OFFSET.c_str(),
@@ -183,7 +183,7 @@ Status SetInputOutputOffsetPass::SetOutputOffsetForConcat(const NodePtr &node) c
   output_offset_of_concat = op_desc->GetOutputOffset();
   // phony_concat has one output
   GE_IF_BOOL_EXEC(output_offset_of_concat.size() != 1,
-                  REPORT_INNER_ERR_MSG("E19999", "Output offsets size:%zu of node:%s(%s) not equal to 1, check invalid",
+                  REPORT_INNER_ERROR("E19999", "Output offsets size:%zu of node:%s(%s) not equal to 1, check invalid",
                                      output_offset_of_concat.size(),
                                      op_desc->GetName().c_str(), op_desc->GetType().c_str());
                   GELOGE(PARAM_INVALID, "[Check][Param] Output offsets size:%zu of node:%s(%s) not equal to 1.",
@@ -236,13 +236,13 @@ Status SetInputOutputOffsetPass::SetOutputOffsetForConcat(const NodePtr &node) c
   GELOGI("update offset to node %s, basic offset size %zu, relative offset %zu",
       out_op_desc->GetName().c_str(), zero_copy_basic_offset.size(), zero_copy_relative_offset.size());
   GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListInt(out_op_desc, ATTR_ZERO_COPY_BASIC_OFFSET, zero_copy_basic_offset),
-                   REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
+                   REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
                                      out_op_desc->GetName().c_str(), out_op_desc->GetType().c_str());
                    GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
                           out_op_desc->GetName().c_str(), out_op_desc->GetType().c_str());
                    return FAILED);
   GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListInt(out_op_desc, ATTR_ZERO_COPY_RELATIVE_OFFSET, zero_copy_relative_offset),
-                   REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed",
+                   REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed",
                                      ATTR_ZERO_COPY_RELATIVE_OFFSET.c_str(),
                                      out_op_desc->GetName().c_str(), out_op_desc->GetType().c_str());
                    GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_ZERO_COPY_RELATIVE_OFFSET.c_str(),
@@ -306,13 +306,13 @@ Status SetInputOutputOffsetPass::SetOutputOffsetForHcom(const NodePtr &node,
   }
 
   GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListInt(out_op_desc, ATTR_ZERO_COPY_BASIC_OFFSET, zero_copy_basic_offset),
-                   REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
+                   REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
                                      out_op_desc->GetName().c_str(), out_op_desc->GetType().c_str());
                    GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_ZERO_COPY_BASIC_OFFSET.c_str(),
                           out_op_desc->GetName().c_str(), out_op_desc->GetType().c_str());
                    return FAILED);
   GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListInt(out_op_desc, ATTR_ZERO_COPY_RELATIVE_OFFSET, zero_copy_relative_offset),
-                   REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed",
+                   REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed",
                                      ATTR_ZERO_COPY_RELATIVE_OFFSET.c_str(),
                                      out_op_desc->GetName().c_str(), out_op_desc->GetType().c_str());
                    GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_ZERO_COPY_RELATIVE_OFFSET.c_str(),

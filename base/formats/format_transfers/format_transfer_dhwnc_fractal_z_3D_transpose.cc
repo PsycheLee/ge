@@ -96,7 +96,7 @@ Status TransFormatDhwncToFz3DTranspose(const TransArgs &args, TransResult &resul
            "for dst buf %" PRId64 " when trans format from %s to %s",
            dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
            TypeUtils::FormatToSerialString(args.dst_format).c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Failed to allcoate memory for dst buf %" PRId64 " "
+    REPORT_CALL_ERROR("E19999", "Failed to allcoate memory for dst buf %" PRId64 " "
                       "when trans format from %s to %s",
                       dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
                       TypeUtils::FormatToSerialString(args.dst_format).c_str());
@@ -130,7 +130,7 @@ Status TransFormatDhwncToFz3DTranspose(const TransArgs &args, TransResult &resul
                 GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Operate][DSTMemory]Failed at "
                        "offset %" PRId64 ", error-code %d, pad mode %d",
 		       dst_offset, ret, static_cast<int32_t>(pad_zero));
-                REPORT_INNER_ERR_MSG("E19999", "Failed to operate dst memory at offset %" PRId64 ", "
+                REPORT_CALL_ERROR("E19999", "Failed to operate dst memory at offset %" PRId64 ", "
                                   "error-code %d, pad mode %d", dst_offset, ret, static_cast<int32_t>(pad_zero));
                 return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
               }

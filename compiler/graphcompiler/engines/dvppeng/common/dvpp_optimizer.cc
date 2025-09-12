@@ -117,7 +117,7 @@ DvppErrorCode DvppOptimizer::OptimizeGraphPrepare(ge::ComputeGraph& graph) {
 
   auto error = SetGraphDynamicShape(graph);
   DVPP_CHECK_IF_THEN_DO(error != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("set graph dynamic shape failed");
+      DVPP_REPORT_INNER_ERROR("set graph dynamic shape failed");
       return error);
   DVPP_ENGINE_LOG_DEBUG("dvpp optimizer OptimizeGraphPrepare success.");
   return DvppErrorCode::kSuccess;
@@ -140,14 +140,14 @@ DvppErrorCode DvppOptimizer::SubAndMulFusedIntoNormalizeV2(
   ge::NodePtr normalize_v2_node = InsertGraphNodeBefore(
       graph_ptr, mul_node, kDvppOpNormalizeV2);
   DVPP_CHECK_IF_THEN_DO(normalize_v2_node == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("insert NormalizeV2 node failed");
+      DVPP_REPORT_INNER_ERROR("insert NormalizeV2 node failed");
       return DvppErrorCode::kFailed);
 
   // 打上 dvpp 标签
   auto op_desc = normalize_v2_node->GetOpDesc();
   auto ret = SetDvppOpAttr(op_desc);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("NormalizeV2 set dvpp op attr failed");
+      DVPP_REPORT_INNER_ERROR("NormalizeV2 set dvpp op attr failed");
       return DvppErrorCode::kFailed);
 
   // 将const1节点和NormalizeV2连边
@@ -155,7 +155,7 @@ DvppErrorCode DvppOptimizer::SubAndMulFusedIntoNormalizeV2(
   auto normalize_v2_anchor = normalize_v2_node->GetInDataAnchor(kNum1);
   auto error = ge::GraphUtils::AddEdge(const_1_anchor, normalize_v2_anchor);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("add edge Const1 and NormalizeV2 failed,%d.",
+      DVPP_REPORT_INNER_ERROR("add edge Const1 and NormalizeV2 failed,%d.",
                               error);
       return DvppErrorCode::kFailed);
 
@@ -164,20 +164,20 @@ DvppErrorCode DvppOptimizer::SubAndMulFusedIntoNormalizeV2(
   normalize_v2_anchor = normalize_v2_node->GetInDataAnchor(kNum2);
   error = ge::GraphUtils::AddEdge(const_2_anchor, normalize_v2_anchor);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("add edge Const2 and NormalizeV2 failed, %d",
+      DVPP_REPORT_INNER_ERROR("add edge Const2 and NormalizeV2 failed, %d",
                               error);
       return DvppErrorCode::kFailed);
 
   // 删除Sub
   error = graph.RemoveNode(sub_node);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("remove Sub node failed, error:%d", error);
+      DVPP_REPORT_INNER_ERROR("remove Sub node failed, error:%d", error);
       return DvppErrorCode::kFailed);
 
   // 删除Mul
   error = graph.RemoveNode(mul_node);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("remove Mul node failed, error:%d", error);
+      DVPP_REPORT_INNER_ERROR("remove Mul node failed, error:%d", error);
       return DvppErrorCode::kFailed);
 
   return DvppErrorCode::kSuccess;
@@ -206,7 +206,7 @@ DvppErrorCode DvppOptimizer::SetMemoryType(ge::OpDescPtr& op_desc_ptr) const {
   DvppOpInfo dvpp_op_info;
   bool ret = DvppOpsLib::Instance().GetDvppOpInfo(op_type, dvpp_op_info);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("can not find op[%s] in dvpp info store.",
+      DVPP_REPORT_INNER_ERROR("can not find op[%s] in dvpp info store.",
                               op_type.c_str());
       return DvppErrorCode::kFailed);
 
@@ -221,7 +221,7 @@ DvppErrorCode DvppOptimizer::SetMemoryType(ge::OpDescPtr& op_desc_ptr) const {
   ret = ge::AttrUtils::SetListInt(
       op_desc_ptr, ge::ATTR_NAME_INPUT_MEM_TYPE_LIST, inputs_memory_type);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set input memory type failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] set input memory type failed",
                               op_type.c_str());
       return DvppErrorCode::kFailed);
 
@@ -231,7 +231,7 @@ DvppErrorCode DvppOptimizer::SetMemoryType(ge::OpDescPtr& op_desc_ptr) const {
   ret = ge::AttrUtils::SetListInt(
       op_desc_ptr, ge::ATTR_NAME_OUTPUT_MEM_TYPE_LIST, outputs_memory_type);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set output memory type failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] set output memory type failed",
                               op_type.c_str());
       return DvppErrorCode::kFailed);
 
@@ -244,7 +244,7 @@ DvppErrorCode DvppOptimizer::SetDvppOpAttr(ge::OpDescPtr& op_desc_ptr) const {
   bool ret = ge::AttrUtils::SetStr(
       op_desc_ptr, ge::ATTR_NAME_OP_SPECIFIED_ENGINE_NAME, kDvppEngineName);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set op specified engine name failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] set op specified engine name failed",
                               op_desc_ptr->GetType().c_str());
       return DvppErrorCode::kFailed);
 
@@ -252,7 +252,7 @@ DvppErrorCode DvppOptimizer::SetDvppOpAttr(ge::OpDescPtr& op_desc_ptr) const {
   ret = ge::AttrUtils::SetStr(op_desc_ptr,
       ge::ATTR_NAME_OP_SPECIFIED_KERNEL_LIB_NAME, kDvppOpsKernel);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set op specified kernel lib name failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] set op specified kernel lib name failed",
                               op_desc_ptr->GetType().c_str());
       return DvppErrorCode::kFailed);
 
@@ -260,14 +260,14 @@ DvppErrorCode DvppOptimizer::SetDvppOpAttr(ge::OpDescPtr& op_desc_ptr) const {
   ret = ge::AttrUtils::SetBool(
       op_desc_ptr, ge::ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set force unknown shape failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] set force unknown shape failed",
                               op_desc_ptr->GetType().c_str());
       return DvppErrorCode::kFailed);
 
   // set memory type
   auto error = SetMemoryType(op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(error != DvppErrorCode::kSuccess,
-        DVPP_REPORT_INNER_ERR_MSG("op[%s] set memory type failed",
+        DVPP_REPORT_INNER_ERROR("op[%s] set memory type failed",
                                 op_desc_ptr->GetType().c_str());
         return error);
 
@@ -280,7 +280,7 @@ DvppErrorCode DvppOptimizer::SetAiCpuOpAttr(ge::OpDescPtr& op_desc_ptr) const {
   bool ret = ge::AttrUtils::SetStr(
       op_desc_ptr, ge::ATTR_NAME_OP_SPECIFIED_ENGINE_NAME, kAiCpuEngineName);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set op specified engine name failed.",
+      DVPP_REPORT_INNER_ERROR("op[%s] set op specified engine name failed.",
                               op_desc_ptr->GetType().c_str());
       return DvppErrorCode::kFailed);
 
@@ -288,7 +288,7 @@ DvppErrorCode DvppOptimizer::SetAiCpuOpAttr(ge::OpDescPtr& op_desc_ptr) const {
   ret = ge::AttrUtils::SetStr(op_desc_ptr,
       ge::ATTR_NAME_OP_SPECIFIED_KERNEL_LIB_NAME, kAiCpuDecodeOpsKernel);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set op specified kernel lib name failed.",
+      DVPP_REPORT_INNER_ERROR("op[%s] set op specified kernel lib name failed.",
                               op_desc_ptr->GetType().c_str());
       return DvppErrorCode::kFailed);
 
@@ -296,7 +296,7 @@ DvppErrorCode DvppOptimizer::SetAiCpuOpAttr(ge::OpDescPtr& op_desc_ptr) const {
   ret = ge::AttrUtils::SetBool(
       op_desc_ptr, ge::ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set force unknown shape failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] set force unknown shape failed",
                               op_desc_ptr->GetType().c_str());
       return DvppErrorCode::kFailed);
 
@@ -309,7 +309,7 @@ DvppErrorCode DvppOptimizer::GetParentGraphSessionId(
   bool ret = ge::AttrUtils::GetStr(graph, ge::ATTR_NAME_SESSION_GRAPH_ID,
                                    parent_graph_session_id);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("get parent graph session id failed.");
+      DVPP_REPORT_INNER_ERROR("get parent graph session id failed.");
       return DvppErrorCode::kFailed);
 
     return DvppErrorCode::kSuccess;
@@ -321,13 +321,13 @@ DvppErrorCode DvppOptimizer::SetSubgraphParentSessionId(
   bool ret = ge::AttrUtils::SetStr(then_graph, ge::ATTR_NAME_SESSION_GRAPH_ID,
                                    parent_graph_session_id);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("set then_graph parent graph session id failed.");
+      DVPP_REPORT_INNER_ERROR("set then_graph parent graph session id failed.");
       return DvppErrorCode::kFailed);
 
   ret = ge::AttrUtils::SetStr(else_graph, ge::ATTR_NAME_SESSION_GRAPH_ID,
                               parent_graph_session_id);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("set else_graph parent graph session id failed.");
+      DVPP_REPORT_INNER_ERROR("set else_graph parent graph session id failed.");
       return DvppErrorCode::kFailed);
 
   return DvppErrorCode::kSuccess;
@@ -345,20 +345,20 @@ ge::NodePtr DvppOptimizer::InsertGraphNodeBefore(ge::ComputeGraphPtr& graph,
   }
 
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("create op[%s] failed.", op_type.c_str());
+      DVPP_REPORT_INNER_ERROR("create op[%s] failed.", op_type.c_str());
       return nullptr);
 
   // add node in graph
   ge::NodePtr insert_node = graph->AddNode(op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(insert_node == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("create node[%s] failed.", op_type.c_str());
+      DVPP_REPORT_INNER_ERROR("create node[%s] failed.", op_type.c_str());
       return nullptr);
 
   // 插到node的0号输入前，且插入时insert_node输入输出位置取默认值，即0号输入和0号输出
   auto in_data_anchor = node->GetInDataAnchor(0);
   auto error = ge::GraphUtils::InsertNodeBefore(in_data_anchor, insert_node);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("insert node[%s] before node[%s] failed.",
+      DVPP_REPORT_INNER_ERROR("insert node[%s] before node[%s] failed.",
                               op_type.c_str(), node->GetType().c_str());
       return nullptr);
 
@@ -377,7 +377,7 @@ DvppErrorCode DvppOptimizer::InsertNodeAfter(ge::NodePtr& node,
   auto error = ge::GraphUtils::InsertNodeAfter(out_anchor, in_anchors,
                                                insert_node);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("insert node[%s] after node[%s] failed",
+      DVPP_REPORT_INNER_ERROR("insert node[%s] after node[%s] failed",
                               insert_node->GetType().c_str(),
                               node->GetType().c_str());
       return DvppErrorCode::kFailed);
@@ -402,7 +402,7 @@ DvppErrorCode DvppOptimizer::SetSubgraphDataIndex(ge::NodePtr& data_node,
   bool ret = ge::AttrUtils::SetInt(data_node->GetOpDesc(),
       ge::ATTR_NAME_PARENT_NODE_INDEX, data_index);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("set node[%s] subgraph index[%u] failed.",
+      DVPP_REPORT_INNER_ERROR("set node[%s] subgraph index[%u] failed.",
                               data_node->GetType().c_str(), data_index);
       return DvppErrorCode::kFailed);
 
@@ -410,7 +410,7 @@ DvppErrorCode DvppOptimizer::SetSubgraphDataIndex(ge::NodePtr& data_node,
       output_node->GetOpDesc()->MutableInputDesc(output_index),
       ge::ATTR_NAME_PARENT_NODE_INDEX, output_index);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG("set node[%s] subgraph index[%u] failed.",
+      DVPP_REPORT_INNER_ERROR("set node[%s] subgraph index[%u] failed.",
                               output_node->GetType().c_str(), output_index);
       return DvppErrorCode::kFailed);
 
@@ -423,7 +423,7 @@ DvppErrorCode DvppOptimizer::InsertDataNodeInIfSubgraph(
   ge::OpDescPtr op_desc_ptr = nullptr;
   auto ret = DvppOpsLib::Instance().CreateDvppOpDesc(kNodeData, op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("create op[%s] failed.", kNodeData.c_str());
+      DVPP_REPORT_INNER_ERROR("create op[%s] failed.", kNodeData.c_str());
       return DvppErrorCode::kFailed);
 
   auto input_desc = op_desc_ptr->MutableInputDesc("x");
@@ -436,7 +436,7 @@ DvppErrorCode DvppOptimizer::InsertDataNodeInIfSubgraph(
   // add node in graph
   ge::NodePtr insert_node = subgraph->AddNode(op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(insert_node == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("create insert node[%s] failed.",
+      DVPP_REPORT_INNER_ERROR("create insert node[%s] failed.",
                             kNodeData.c_str());
       return DvppErrorCode::kFailed);
 
@@ -445,14 +445,14 @@ DvppErrorCode DvppOptimizer::InsertDataNodeInIfSubgraph(
   auto node_in_anchor = node->GetInDataAnchor(kNum1);
   auto error = ge::GraphUtils::AddEdge(insert_node_out_anchor, node_in_anchor);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("add edge between node[%s] and node[%s] failed.",
+      DVPP_REPORT_INNER_ERROR("add edge between node[%s] and node[%s] failed.",
                               kNodeData.c_str(), node->GetType().c_str());
       return DvppErrorCode::kFailed);
 
   bool result = ge::AttrUtils::SetInt(insert_node->GetOpDesc(),
                                       ge::ATTR_NAME_PARENT_NODE_INDEX, kNum2);
   DVPP_CHECK_IF_THEN_DO(!result,
-      DVPP_REPORT_INNER_ERR_MSG("set node[%s] subgraph index[2] failed.",
+      DVPP_REPORT_INNER_ERROR("set node[%s] subgraph index[2] failed.",
                               insert_node->GetType().c_str());
       return DvppErrorCode::kFailed);
 
@@ -466,7 +466,7 @@ DvppErrorCode DvppOptimizer::BuildIfThenGraph(
   auto ret = DvppOpsLib::Instance().CreateDvppOpDesc(kNodeData,
                                                      data_op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("create op[%s] failed", kNodeData.c_str());
+      DVPP_REPORT_INNER_ERROR("create op[%s] failed", kNodeData.c_str());
       return DvppErrorCode::kFailed);
 
   ge::NodePtr data_node = then_graph->AddNode(data_op_desc_ptr);
@@ -485,13 +485,13 @@ DvppErrorCode DvppOptimizer::BuildIfThenGraph(
   auto op_desc = decode_node->GetOpDesc();
   ret = SetDvppOpAttr(op_desc);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set dvpp op attr failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] set dvpp op attr failed",
                               op_desc->GetType().c_str());
       return DvppErrorCode::kFailed);
 
   bool result = ge::AttrUtils::SetBool(op_desc, ge::NEED_INFER, true);
   DVPP_CHECK_IF_THEN_DO(!result,
-      DVPP_REPORT_INNER_ERR_MSG("set op[%s] need infer attr failed.",
+      DVPP_REPORT_INNER_ERROR("set op[%s] need infer attr failed.",
                               op_desc->GetType().c_str());
       return DvppErrorCode::kFailed);
 
@@ -501,7 +501,7 @@ DvppErrorCode DvppOptimizer::BuildIfThenGraph(
 
   ret = SetSubgraphDataIndex(data_node, 1, output_node, 0);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("set then subgraph data index failed.");
+      DVPP_REPORT_INNER_ERROR("set then subgraph data index failed.");
       return DvppErrorCode::kFailed);
 
   if (decode_node->GetType() == kDvppOpDecodeAndCropJpeg) {
@@ -518,7 +518,7 @@ DvppErrorCode DvppOptimizer::BuildIfElseGraph(
   auto ret = DvppOpsLib::Instance().CreateDvppOpDesc(kNodeData,
                                                      data_op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("create op[%s] failed", kNodeData.c_str());
+      DVPP_REPORT_INNER_ERROR("create op[%s] failed", kNodeData.c_str());
       return DvppErrorCode::kFailed);
 
   ge::NodePtr data_node = else_graph->AddNode(data_op_desc_ptr);
@@ -536,13 +536,13 @@ DvppErrorCode DvppOptimizer::BuildIfElseGraph(
   auto decode_op_desc = decode_node->GetOpDesc();
   ret = SetAiCpuOpAttr(decode_op_desc);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set dvpp op attr failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] set dvpp op attr failed",
                               decode_op_desc->GetType().c_str());
       return DvppErrorCode::kFailed);
 
   bool result = ge::AttrUtils::SetBool(decode_op_desc, ge::NEED_INFER, true);
   DVPP_CHECK_IF_THEN_DO(!result,
-      DVPP_REPORT_INNER_ERR_MSG("set op[%s] need infer attr failed.",
+      DVPP_REPORT_INNER_ERROR("set op[%s] need infer attr failed.",
                               decode_op_desc->GetType().c_str());
       return DvppErrorCode::kFailed);
 
@@ -552,7 +552,7 @@ DvppErrorCode DvppOptimizer::BuildIfElseGraph(
 
   ret = SetSubgraphDataIndex(data_node, 1, output_node, 0);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("set else subgraph data index failed.");
+      DVPP_REPORT_INNER_ERROR("set else subgraph data index failed.");
       return DvppErrorCode::kFailed);
 
   if (decode_node->GetType() == kDvppOpDecodeAndCropJpeg) {
@@ -595,7 +595,7 @@ DvppErrorCode DvppOptimizer::InsertIfGraph(
   auto input1_anchor = if_node->GetInDataAnchor(1);
   auto error = ge::GraphUtils::AddEdge(input0_peer_anchor, input1_anchor);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("add edge DecodeJpegPre input0 and If input1");
+      DVPP_REPORT_INNER_ERROR("add edge DecodeJpegPre input0 and If input1");
       return DvppErrorCode::kFailed);
 
   if (node->GetType() == kDvppOpDecodeAndCropJpeg) {
@@ -606,13 +606,13 @@ DvppErrorCode DvppOptimizer::InsertIfGraph(
     auto data2_anchor = if_node->GetInDataAnchor(kNum2);
     error = ge::GraphUtils::AddEdge(data1_peer_anchor, data2_anchor);
     DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-        DVPP_REPORT_INNER_ERR_MSG("add edge Data node input0 and If input2");
+        DVPP_REPORT_INNER_ERROR("add edge Data node input0 and If input2");
         return DvppErrorCode::kFailed);
   }
 
   error = graph.RemoveNode(node);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("remove node failed, error:%d", error);
+      DVPP_REPORT_INNER_ERROR("remove node failed, error:%d", error);
       return DvppErrorCode::kFailed);
 
   ge::OpDescPtr new_op_desc = ge::AttrUtils::CopyOpDesc(node->GetOpDesc());
@@ -620,12 +620,12 @@ DvppErrorCode DvppOptimizer::InsertIfGraph(
   const std::string then_name = "dvpp_decode_if_then";
   ge::ComputeGraphPtr then_graph = nullptr;
   DVPP_TRY_CATCH(then_graph = std::make_shared<ge::ComputeGraph>(then_name),
-      DVPP_REPORT_INNER_ERR_MSG("make shared then subgraph failed.");
+      DVPP_REPORT_INNER_ERROR("make shared then subgraph failed.");
       return DvppErrorCode::kFailed);
 
   auto ret = BuildIfThenGraph(then_graph, node);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("build then graph failed.");
+      DVPP_REPORT_INNER_ERROR("build then graph failed.");
       return DvppErrorCode::kFailed);
   then_graph->SetParentNode(if_node);
   then_graph->SetParentGraph(graph.shared_from_this());
@@ -637,18 +637,18 @@ DvppErrorCode DvppOptimizer::InsertIfGraph(
   DVPP_CHECK_NOTNULL(root_graph);
   error = root_graph->AddSubgraph(then_graph);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("add then subgraph failed, error:%d", error);
+      DVPP_REPORT_INNER_ERROR("add then subgraph failed, error:%d", error);
       return DvppErrorCode::kFailed);
 
   const std::string else_name = "dvpp_decode_if_else";
   ge::ComputeGraphPtr else_graph = nullptr;
   DVPP_TRY_CATCH(else_graph = std::make_shared<ge::ComputeGraph>(else_name),
-      DVPP_REPORT_INNER_ERR_MSG("make shared else subgraph failed.");
+      DVPP_REPORT_INNER_ERROR("make shared else subgraph failed.");
       return DvppErrorCode::kFailed);
 
   ret = BuildIfElseGraph(else_graph, new_op_desc);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("build then graph failed.");
+      DVPP_REPORT_INNER_ERROR("build then graph failed.");
       return DvppErrorCode::kFailed);
   else_graph->SetParentNode(if_node);
   else_graph->SetParentGraph(graph.shared_from_this());
@@ -660,7 +660,7 @@ DvppErrorCode DvppOptimizer::InsertIfGraph(
 
   error = root_graph->AddSubgraph(else_graph);
   DVPP_CHECK_IF_THEN_DO(error != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("add else subgraph failed, error:%d", error);
+      DVPP_REPORT_INNER_ERROR("add else subgraph failed, error:%d", error);
       return DvppErrorCode::kFailed);
 
   std::string parent_graph_session_id{};
@@ -682,13 +682,13 @@ ge::NodePtr DvppOptimizer::GraphAddNode(ge::ComputeGraphPtr& graph,
   ge::OpDescPtr op_desc_ptr = nullptr;
   auto ret = DvppOpsLib::Instance().CreateDvppOpDesc(op_type, op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("create op[%s] failed.", op_type.c_str());
+      DVPP_REPORT_INNER_ERROR("create op[%s] failed.", op_type.c_str());
       return nullptr);
 
   // add node in graph
   ge::NodePtr insert_node = graph->AddNode(op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(insert_node == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("create insert node[%s] failed.",
+      DVPP_REPORT_INNER_ERROR("create insert node[%s] failed.",
                               op_type.c_str());
       return nullptr);
 
@@ -701,13 +701,13 @@ ge::NodePtr DvppOptimizer::GraphAddAICpuReduceMeanNode(
   ge::OpDescPtr op_desc_ptr = nullptr;
   auto ret =  DvppOpsLib::Instance().CreateAICpuReduceMeanDesc(op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-  DVPP_REPORT_INNER_ERR_MSG("create op[%s] failed.", kAICpuOpReduceMean.c_str());
+  DVPP_REPORT_INNER_ERROR("create op[%s] failed.", kAICpuOpReduceMean.c_str());
       return nullptr);
 
   // add node in graph
   ge::NodePtr new_node = graph->AddNode(op_desc_ptr);
   DVPP_CHECK_IF_THEN_DO(new_node == nullptr,
-  DVPP_REPORT_INNER_ERR_MSG("create insert node[%s] failed.",
+  DVPP_REPORT_INNER_ERROR("create insert node[%s] failed.",
       kAICpuOpReduceMean.c_str());
       return nullptr);
 
@@ -724,7 +724,7 @@ DvppErrorCode DvppOptimizer::AddAdujustContrastWithMeanEdge(
   auto output_in_anchors =
       contrast_node_out_anchor_0->GetPeerInDataAnchors();
   DVPP_CHECK_IF_THEN_DO(output_in_anchors.size() == 0,
-      DVPP_REPORT_INNER_ERR_MSG("output_in_anchors is empty.");
+      DVPP_REPORT_INNER_ERROR("output_in_anchors is empty.");
       return DvppErrorCode::kFailed);
 
   DVPP_CHECK_IF_THEN_DO(
@@ -732,7 +732,7 @@ DvppErrorCode DvppOptimizer::AddAdujustContrastWithMeanEdge(
       output_in_anchors.at(kNum0)) != ge::GRAPH_SUCCESS) ||
       (ge::GraphUtils::AddEdge(contrast_with_mean_node_out_anchor_0,
       output_in_anchors.at(kNum0)) != ge::GRAPH_SUCCESS),
-  DVPP_REPORT_INNER_ERR_MSG(
+  DVPP_REPORT_INNER_ERROR(
       "replace output edge between node[%s] and node[%s] failed.",
       kDvppOpAdjustContrastWithMean.c_str(), contrast_node->GetType().c_str());
       return DvppErrorCode::kFailed);
@@ -751,7 +751,7 @@ DvppErrorCode DvppOptimizer::AddAdujustContrastWithMeanEdge(
       contrast_with_mean_node_in_anchor_0) != ge::GRAPH_SUCCESS) ||
       (ge::GraphUtils::AddEdge(data_out_anchor,
       contrast_with_mean_node_in_anchor_1) != ge::GRAPH_SUCCESS),
-  DVPP_REPORT_INNER_ERR_MSG(
+  DVPP_REPORT_INNER_ERROR(
       "replace input image edge between node[%s] and node[%s] failed.",
       kDvppOpAdjustContrastWithMean.c_str(), contrast_node->GetType().c_str());
       return DvppErrorCode::kFailed);
@@ -766,7 +766,7 @@ DvppErrorCode DvppOptimizer::AddAdujustContrastWithMeanEdge(
       contrast_node_in_anchor_1) != ge::GRAPH_SUCCESS) ||
       (ge::GraphUtils::AddEdge(factor_out_anchor,
       contrast_with_mean_node_in_anchor_2) != ge::GRAPH_SUCCESS),
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "replace input factor edge between node[%s] and node[%s] failed.",
           kDvppOpAdjustContrastWithMean.c_str(),
           contrast_node->GetType().c_str());
@@ -791,13 +791,13 @@ ge::NodePtr DvppOptimizer::InsertAdujustContrastWithMean(
   std::string attr_data_format_value = "";
   DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::GetStr(
       contrast_node_op_desc_ptr, "data_format", attr_data_format_value),
-  DVPP_REPORT_INNER_ERR_MSG("get op[%s] data format failed.",
+  DVPP_REPORT_INNER_ERROR("get op[%s] data format failed.",
       contrast_node_op_desc_ptr->GetType().c_str());
       return nullptr);
   if (!attr_data_format_value.empty()) { // 原算子属性不为空时才需设置
     DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::SetStr(
         contrast_with_mean_op_desc_ptr, "data_format", attr_data_format_value),
-    DVPP_REPORT_INNER_ERR_MSG("set op[%s] data format failed.",
+    DVPP_REPORT_INNER_ERROR("set op[%s] data format failed.",
         contrast_with_mean_op_desc_ptr->GetType().c_str());
         return nullptr);
   }
@@ -813,7 +813,7 @@ ge::NodePtr DvppOptimizer::InsertAdujustContrastWithMean(
       (contrast_with_mean_op_desc_ptr->UpdateOutputDesc(kNum0,
       contrast_with_mean_op_desc_ptr->GetInputDesc(kNum0)) !=
       ge::GRAPH_SUCCESS),
-      DVPP_REPORT_INNER_ERR_MSG("set node[%s] input or output description failed.",
+      DVPP_REPORT_INNER_ERROR("set node[%s] input or output description failed.",
       contrast_with_mean_node->GetType().c_str());
       return nullptr);
   return contrast_with_mean_node;
@@ -825,7 +825,7 @@ ge::NodePtr DvppOptimizer::InsertAICpuReduceMean(ge::ComputeGraphPtr graph_ptr,
   ge::NodePtr reduce_mean_node = GraphAddAICpuReduceMeanNode(graph_ptr);
   // 2.1 插入算子，插入时输入输出位置取默认值，即AICpuReduceMean的0号输入和0号输出
   DVPP_CHECK_IF_THEN_DO(reduce_mean_node == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("add node[%s] to graph failed.",
+      DVPP_REPORT_INNER_ERROR("add node[%s] to graph failed.",
           kAICpuOpReduceMean.c_str());
       return nullptr);
   auto contrast_with_mean_node_in_anchor_1 = contrast_with_mean_node->
@@ -833,7 +833,7 @@ ge::NodePtr DvppOptimizer::InsertAICpuReduceMean(ge::ComputeGraphPtr graph_ptr,
   DVPP_CHECK_IF_THEN_DO(
       ge::GraphUtils::InsertNodeBefore(contrast_with_mean_node_in_anchor_1,
       reduce_mean_node) != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("insert node[%s] before node[%s] failed.",
+      DVPP_REPORT_INNER_ERROR("insert node[%s] before node[%s] failed.",
       reduce_mean_node->GetType().c_str(),
       contrast_with_mean_node->GetType().c_str());
       return nullptr);
@@ -841,12 +841,12 @@ ge::NodePtr DvppOptimizer::InsertAICpuReduceMean(ge::ComputeGraphPtr graph_ptr,
   auto reduce_mean_op_desc_ptr = reduce_mean_node->GetOpDesc();
   DVPP_CHECK_IF_THEN_DO(SetAiCpuOpAttr(reduce_mean_op_desc_ptr) !=
       DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("op[%s] set dvpp op attr failed",
+      DVPP_REPORT_INNER_ERROR("op[%s] set dvpp op attr failed",
       reduce_mean_node->GetType().c_str());
       return nullptr);
   DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::SetBool(
       reduce_mean_op_desc_ptr, ge::NEED_INFER, true),
-      DVPP_REPORT_INNER_ERR_MSG("set op[%s] need infer attr failed.",
+      DVPP_REPORT_INNER_ERROR("set op[%s] need infer attr failed.",
       reduce_mean_node->GetType().c_str());
       return nullptr);
   // 2.3 设置属性
@@ -855,13 +855,13 @@ ge::NodePtr DvppOptimizer::InsertAICpuReduceMean(ge::ComputeGraphPtr graph_ptr,
   auto contrast_node_op_desc_ptr = contrast_node->GetOpDesc();
   DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::GetStr(
       contrast_node_op_desc_ptr, "data_format", attr_data_format_value),
-  DVPP_REPORT_INNER_ERR_MSG("get op[%s] data format failed.",
+  DVPP_REPORT_INNER_ERROR("get op[%s] data format failed.",
       contrast_node_op_desc_ptr->GetType().c_str());
       return nullptr);
   if (!attr_data_format_value.empty()) { // 原算子属性不为空时才需设置
     DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::SetStr(
         reduce_mean_op_desc_ptr, "data_format", attr_data_format_value),
-        DVPP_REPORT_INNER_ERR_MSG("set op[%s] data format attr failed.",
+        DVPP_REPORT_INNER_ERROR("set op[%s] data format attr failed.",
         reduce_mean_node->GetType().c_str());
         return nullptr);
   }
@@ -871,7 +871,7 @@ ge::NodePtr DvppOptimizer::InsertAICpuReduceMean(ge::ComputeGraphPtr graph_ptr,
       contrast_node_op_desc_ptr->GetOutputDesc(kNum0)) != ge::GRAPH_SUCCESS) ||
       (reduce_mean_op_desc_ptr->UpdateOutputDesc(kNum0,
       reduce_mean_op_desc_ptr->GetInputDesc(kNum0)) != ge::GRAPH_SUCCESS),
-      DVPP_REPORT_INNER_ERR_MSG("set node[%s] input or output desc failed.",
+      DVPP_REPORT_INNER_ERROR("set node[%s] input or output desc failed.",
       reduce_mean_node->GetType().c_str());
       return nullptr);
   return reduce_mean_node;
@@ -887,7 +887,7 @@ ge::GeTensorPtr DvppOptimizer::GetConstTensorForReduceMean(
   std::string attr_data_format_value = "";
   DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::GetStr(
       contrast_node_op_desc_ptr, "data_format", attr_data_format_value),
-  DVPP_REPORT_INNER_ERR_MSG("get op[%s] data format failed.",
+  DVPP_REPORT_INNER_ERROR("get op[%s] data format failed.",
       contrast_node_op_desc_ptr->GetType().c_str());
       return nullptr);
   if (attr_data_format_value == "HWC" ||
@@ -915,7 +915,7 @@ ge::GeTensorPtr DvppOptimizer::GetConstTensorForReduceMean(
   DVPP_CHECK_IF_THEN_DO((reduce_mean_axes_tensor->
       SetData(reinterpret_cast<uint8_t *>(reduce_mean_axes_tensor_value.data()),
       reduceMeanDim * sizeof(int32_t))) != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("set reduce mean axes data failed.");
+      DVPP_REPORT_INNER_ERROR("set reduce mean axes data failed.");
       return nullptr);
   return reduce_mean_axes_tensor;
 }
@@ -931,13 +931,13 @@ ge::NodePtr DvppOptimizer::InsertConstForReduceMean(ge::ComputeGraphPtr graph_pt
   ge::OpDescPtr reduce_mean_axes_const_desc_ptr =
       ge::OpDescUtils::CreateConstOp(reduce_mean_axes_tensor);
       DVPP_CHECK_IF_THEN_DO(reduce_mean_axes_const_desc_ptr == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("create reduce mean axes description failed.");
+      DVPP_REPORT_INNER_ERROR("create reduce mean axes description failed.");
       return nullptr);
 
   auto reduce_mean_axes_const_node = graph_ptr->
       AddNode(reduce_mean_axes_const_desc_ptr);
       DVPP_CHECK_IF_THEN_DO(reduce_mean_axes_const_node == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("create reduce mean axes node failed.");
+      DVPP_REPORT_INNER_ERROR("create reduce mean axes node failed.");
       return nullptr);
 
   auto reduce_mean_axes_const_node_out_anchor_0 =
@@ -946,7 +946,7 @@ ge::NodePtr DvppOptimizer::InsertConstForReduceMean(ge::ComputeGraphPtr graph_pt
   DVPP_CHECK_IF_THEN_DO(
   (ge::GraphUtils::AddEdge(reduce_mean_axes_const_node_out_anchor_0,
       reduce_mean_in_anchor_1) != ge::GRAPH_SUCCESS),
-      DVPP_REPORT_INNER_ERR_MSG("add edge between node[%s] and node[%s] failed.",
+      DVPP_REPORT_INNER_ERROR("add edge between node[%s] and node[%s] failed.",
       reduce_mean_axes_const_node->GetType().c_str(),
       reduce_mean_node->GetType().c_str());
       return nullptr);
@@ -956,7 +956,7 @@ ge::NodePtr DvppOptimizer::InsertConstForReduceMean(ge::ComputeGraphPtr graph_pt
       (reduce_mean_op_desc_ptr->UpdateInputDesc(1,
       reduce_mean_axes_const_desc_ptr->
       GetOutputDesc(kNum0)) != ge::GRAPH_SUCCESS),
-      DVPP_REPORT_INNER_ERR_MSG("set node[%s] input 1 description failed.",
+      DVPP_REPORT_INNER_ERROR("set node[%s] input 1 description failed.",
       reduce_mean_node->GetType().c_str()); return nullptr);
   return reduce_mean_axes_const_node;
 }
@@ -967,17 +967,17 @@ ge::NodePtr DvppOptimizer::InsertRgbToGrayscale(ge::ComputeGraphPtr graph_ptr,
   ge::NodePtr rgb_to_gray_scale_node =
       InsertGraphNodeBefore(graph_ptr, reduce_mean_node, kDvppOpRgbToGrayscale);
   DVPP_CHECK_IF_THEN_DO(rgb_to_gray_scale_node == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("insert RgbToGrayscale node failed");
+      DVPP_REPORT_INNER_ERROR("insert RgbToGrayscale node failed");
       return nullptr);
 
   auto rgb_to_gray_scale_op_desc_ptr = rgb_to_gray_scale_node->GetOpDesc();
   DVPP_CHECK_IF_THEN_DO(rgb_to_gray_scale_op_desc_ptr == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("get RgbToGrayscale op description failed");
+      DVPP_REPORT_INNER_ERROR("get RgbToGrayscale op description failed");
       return nullptr);
 
   auto contrast_node_op_desc_ptr = contrast_node->GetOpDesc();
   DVPP_CHECK_IF_THEN_DO(contrast_node_op_desc_ptr == nullptr,
-      DVPP_REPORT_INNER_ERR_MSG("get contrast_node desc failed");
+      DVPP_REPORT_INNER_ERROR("get contrast_node desc failed");
       return nullptr);
 
   DVPP_CHECK_IF_THEN_DO(
@@ -985,7 +985,7 @@ ge::NodePtr DvppOptimizer::InsertRgbToGrayscale(ge::ComputeGraphPtr graph_ptr,
       contrast_node_op_desc_ptr->GetOutputDesc(kNum0)) != ge::GRAPH_SUCCESS) ||
       (rgb_to_gray_scale_op_desc_ptr->UpdateOutputDesc(kNum0,
       rgb_to_gray_scale_op_desc_ptr->GetInputDesc(kNum0)) != ge::GRAPH_SUCCESS),
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
       "set node[%s] input or output description failed.",
       rgb_to_gray_scale_node->GetType().c_str());
       return nullptr);
@@ -996,13 +996,13 @@ ge::NodePtr DvppOptimizer::InsertRgbToGrayscale(ge::ComputeGraphPtr graph_ptr,
   std::string attr_data_format_value = "";
   DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::GetStr(
       contrast_node_op_desc_ptr, "data_format", attr_data_format_value),
-  DVPP_REPORT_INNER_ERR_MSG("get op[%s] data format failed.",
+  DVPP_REPORT_INNER_ERROR("get op[%s] data format failed.",
       contrast_node_op_desc_ptr->GetType().c_str());
       return nullptr);
   if (!attr_data_format_value.empty()) { // 原算子属性不为空时才需设置
     DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::SetStr(
         rgb_to_gray_scale_op_desc_ptr, "data_format", attr_data_format_value),
-        DVPP_REPORT_INNER_ERR_MSG("set op[%s] data format attr failed.",
+        DVPP_REPORT_INNER_ERROR("set op[%s] data format attr failed.",
         kAICpuOpReduceMean.c_str());
         return nullptr);
   }
@@ -1047,7 +1047,7 @@ DvppErrorCode DvppOptimizer::InsertAdjustContrastGraph(
   auto contrast_node_op_desc_ptr = contrast_node->GetOpDesc();
   DVPP_CHECK_IF_THEN_DO(!ge::AttrUtils::GetStr(contrast_node_op_desc_ptr,
       "mean_mode", mean_mode_value),
-     DVPP_REPORT_INNER_ERR_MSG("set op[%s] mean mode attr failed.",
+     DVPP_REPORT_INNER_ERROR("set op[%s] mean mode attr failed.",
      kAICpuOpReduceMean.c_str());
      return DvppErrorCode::kFailed);
   if (mean_mode_value == "chn_y") {
@@ -1060,7 +1060,7 @@ DvppErrorCode DvppOptimizer::InsertAdjustContrastGraph(
   DVPP_ENGINE_LOG_DEBUG("mean mode : %s", mean_mode_value.c_str());
   // 5.删除contrast_node
   DVPP_CHECK_IF_THEN_DO(graph.RemoveNode(contrast_node) != ge::GRAPH_SUCCESS,
-      DVPP_REPORT_INNER_ERR_MSG("remove contrast node failed");
+      DVPP_REPORT_INNER_ERROR("remove contrast node failed");
       return DvppErrorCode::kFailed);
   return DvppErrorCode::kSuccess;
   }
@@ -1072,14 +1072,14 @@ DvppErrorCode DvppOptimizer::InsertNode(
     // 在 DecodeJpeg 或 DecodeAndCropJpeg时插入If graph
     auto ret = InsertIfGraph(graph, node);
     DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-        DVPP_REPORT_INNER_ERR_MSG("insert if graph before node[%s] failed",
+        DVPP_REPORT_INNER_ERROR("insert if graph before node[%s] failed",
                                 node->GetType().c_str());
         return ret);
   } else if (op_type == kDvppOpAdjustContrast) {
     // 在 AdjustContrast 时用 blend 算子实现
     auto ret = InsertAdjustContrastGraph(graph, node);
     DVPP_CHECK_IF_THEN_DO(ret != DvppErrorCode::kSuccess,
-        DVPP_REPORT_INNER_ERR_MSG("insert if graph before node[%s] failed",
+        DVPP_REPORT_INNER_ERROR("insert if graph before node[%s] failed",
                                 node->GetType().c_str());
         return ret);
   }
@@ -1114,7 +1114,7 @@ DvppErrorCode DvppOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
     // 打上 dvpp 相关标签
     error = SetDvppOpAttr(op_desc_ptr);
     DVPP_CHECK_IF_THEN_DO(error != DvppErrorCode::kSuccess,
-        DVPP_REPORT_INNER_ERR_MSG("op[%s] set dvpp op attr failed",
+        DVPP_REPORT_INNER_ERROR("op[%s] set dvpp op attr failed",
                                 op_desc_ptr->GetType().c_str());
         return DvppErrorCode::kFailed);
 
@@ -1124,7 +1124,7 @@ DvppErrorCode DvppOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
     // 根据情况 插入算子节点
     error = InsertNode(graph, node);
     DVPP_CHECK_IF_THEN_DO(error != DvppErrorCode::kSuccess,
-        DVPP_REPORT_INNER_ERR_MSG("op[%s] insert node failed",
+        DVPP_REPORT_INNER_ERROR("op[%s] insert node failed",
                                 op_desc_ptr->GetType().c_str());
         return error);
 

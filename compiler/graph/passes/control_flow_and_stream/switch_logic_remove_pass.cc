@@ -38,7 +38,7 @@ Status GetPredNode(const NodePtr &switch_node, PredNodeAndOut &pred_node_index) 
   GE_CHECK_NOTNULL(switch_node);
   auto pred_in_anchor = switch_node->GetInDataAnchor(kSwitchPredIndex);
   if (pred_in_anchor == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) has no index:%d in data anchor, check invalid",
+    REPORT_INNER_ERROR("E19999", "Node:%s(%s) has no index:%d in data anchor, check invalid",
                        switch_node->GetName().c_str(), switch_node->GetType().c_str(), kSwitchPredIndex);
     GELOGE(INTERNAL_ERROR, "[Get][InDataAnchor] failed, Node:%s(%s) has no index:%d in data anchor",
            switch_node->GetName().c_str(), switch_node->GetType().c_str(), kSwitchPredIndex);
@@ -46,7 +46,7 @@ Status GetPredNode(const NodePtr &switch_node, PredNodeAndOut &pred_node_index) 
   }
   auto pred_node_anchor = pred_in_anchor->GetPeerOutAnchor();
   if (pred_node_anchor == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s)'s index:%d in data anchor, its peer anchor is nullptr, check invalid",
+    REPORT_INNER_ERROR("E19999", "Node:%s(%s)'s index:%d in data anchor, its peer anchor is nullptr, check invalid",
                        switch_node->GetName().c_str(), switch_node->GetType().c_str(), kSwitchPredIndex);
     GELOGE(INTERNAL_ERROR,
            "[Get][PeerOutAnchor] failed, Node:%s(%s)'s index:%d in data anchor, its peer anchor is nullptr",
@@ -128,7 +128,7 @@ Status SwitchLogicRemovePass::RemoveSwitchNodeLogically(int32_t parent_index, No
     std::vector<NodePtr> end_nodes;
     auto ret = PassUtils::RemoveInactiveBranchToMerge(out_anchor, deleted_nodes, end_nodes);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Remove inactivate branch from node:%s(%s) to merge failed",
+      REPORT_CALL_ERROR("E19999", "Remove inactivate branch from node:%s(%s) to merge failed",
                         switch_node->GetName().c_str(), switch_node->GetType().c_str());
       GELOGE(FAILED, "[Remove][InactiveBranch] from node:%s(%s) to merge failed",
              switch_node->GetName().c_str(), switch_node->GetType().c_str());

@@ -339,7 +339,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
   do {                                            \
     ge::Status ret = (res);                       \
     if (ret != ge::SUCCESS) {                     \
-      AICPU_REPORT_INNER_ERR_MSG(err_desc);          \
+      AICPU_REPORT_CALL_ERROR(err_desc);          \
       return ret;                                 \
     }                                             \
   } while (0);
@@ -354,7 +354,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
 #define AICPU_CHECK_NOTNULL_ERRCODE(val, err_code)                 \
   do {                                                             \
     if ((val) == nullptr) {                                        \
-      AICPU_REPORT_INNER_ERR_MSG("[%s] is null.", #val);             \
+      AICPU_REPORT_INNER_ERROR("[%s] is null.", #val);             \
       return (err_code);                                           \
     }                                                              \
   } while (0);
@@ -363,7 +363,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
 #define AICPU_CHECK_GREATER_THAN_ZERO(number, err_code, err_desc...) \
   do {                                                               \
     if ((number) <= 0) {                                             \
-      AICPU_REPORT_INNER_ERR_MSG(err_desc);                            \
+      AICPU_REPORT_INNER_ERROR(err_desc);                            \
       return (err_code);                                             \
     }                                                                \
   } while (0);
@@ -372,7 +372,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
 #define AICPU_CHECK_SHAPE_RANGE_GREATER_THAN_OR_EQUAL_TO_ZERO(number, err_code, err_desc...) \
   do {                                                               \
     if ((number) < 0) {                                             \
-      AICPU_REPORT_INNER_ERR_MSG(err_desc);                            \
+      AICPU_REPORT_INNER_ERROR(err_desc);                            \
       return (err_code);                                             \
     }                                                                \
   } while (0);
@@ -381,7 +381,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
 #define CHECK_EQUAL(value1, value2, err_code, err_desc...) \
   do {                                                     \
     if ((value1) != (value2)) {                            \
-      AICPU_REPORT_INNER_ERR_MSG(err_desc);                  \
+      AICPU_REPORT_INNER_ERROR(err_desc);                  \
       return (err_code);                                   \
     }                                                      \
   } while (0);
@@ -390,7 +390,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
 #define CHECK_UINT64_ADD_OVERFLOW(a, b, err_code, err_desc...) \
   do {                                                         \
     if (CheckUint64AddOverflow((a), (b))) {                    \
-      AICPU_REPORT_INNER_ERR_MSG(err_desc);                      \
+      AICPU_REPORT_INNER_ERROR(err_desc);                      \
       return (err_code);                                       \
     }                                                          \
   } while (0);
@@ -399,7 +399,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
 #define CHECK_INT64_ADD_OVERFLOW(a, b, err_code, err_desc...) \
   do {                                                        \
     if (CheckInt64AddOverflow((a), (b))) {                    \
-      AICPU_REPORT_INNER_ERR_MSG(err_desc);                     \
+      AICPU_REPORT_INNER_ERROR(err_desc);                     \
       return (err_code);                                      \
     }                                                         \
   } while (0);
@@ -408,7 +408,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
 #define CHECK_INT64_MUL_OVERFLOW(a, b, err_code, err_desc...) \
   do {                                                        \
     if (CheckInt64MulOverflow((a), (b))) {                    \
-      AICPU_REPORT_INNER_ERR_MSG(err_desc);                     \
+      AICPU_REPORT_INNER_ERROR(err_desc);                     \
       return (err_code);                                      \
     }                                                         \
   } while (0);
@@ -417,7 +417,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
 #define CHECK_UINT32_ADD_OVERFLOW(a, b, err_code, err_desc...) \
   do {                                                         \
     if (CheckUint32AddOverflow((a), (b))) {                    \
-      AICPU_REPORT_INNER_ERR_MSG(err_desc);                      \
+      AICPU_REPORT_INNER_ERROR(err_desc);                      \
       return (err_code);                                       \
     }                                                          \
   } while (0);
@@ -441,7 +441,7 @@ static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
 #define AICPU_CHECK_NOTNULL(val)                       \
   do {                                                 \
     if ((val) == nullptr) {                            \
-      AICPU_REPORT_INNER_ERR_MSG("[%s] is null.", #val); \
+      AICPU_REPORT_INNER_ERROR("[%s] is null.", #val); \
       return OBJECT_IS_NULL;                           \
     }                                                  \
   } while (0);

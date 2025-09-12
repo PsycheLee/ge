@@ -136,14 +136,14 @@ void SetDynamicInputDataFlag(const ge::RunModelData &input_data, const std::vect
 
 bool IsDynamicBatchSizeMatchModel(const uint64_t batch_size, const std::vector<std::vector<int64_t>> &batch_info) {
   if (batch_info.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "param Dynamic batch info is empty, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param Dynamic batch info is empty, check invalid.");
     GELOGE(ge::FAILED, "[Check][Param] Dynamic batch info is empty.");
     return false;
   }
 
   for (const auto &batch : batch_info) {
     if (batch.size() != kDynamicBatchSizeVecSize) {
-      REPORT_INNER_ERR_MSG("E19999", "Dynamic batch param num is %zu, current batch size is %zu.",
+      REPORT_INNER_ERROR("E19999", "Dynamic batch param num is %zu, current batch size is %zu.",
                          kDynamicBatchSizeVecSize, batch.size());
       GELOGE(ge::FAILED, "[Check][Param] Dynamic batch param num is %zu, current batch size is %zu.",
              kDynamicBatchSizeVecSize, batch.size());
@@ -153,7 +153,7 @@ bool IsDynamicBatchSizeMatchModel(const uint64_t batch_size, const std::vector<s
       return true;
     }
   }
-  REPORT_INNER_ERR_MSG("E19999", "Dynamic batch %" PRIu64 " can not match the gear of model.", batch_size);
+  REPORT_INNER_ERROR("E19999", "Dynamic batch %" PRIu64 " can not match the gear of model.", batch_size);
   GELOGE(ge::FAILED, "[Check][Param] Dynamic batch %" PRIu64 " can not match the gear of model.", batch_size);
   return false;
 }
@@ -161,14 +161,14 @@ bool IsDynamicBatchSizeMatchModel(const uint64_t batch_size, const std::vector<s
 bool IsDynamicImageSizeMatchModel(const uint64_t image_height, const uint64_t image_width,
                                   const std::vector<std::vector<int64_t>> &batch_info) {
   if (batch_info.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "ParamDynamic batch info is empty. check invalid");
+    REPORT_INNER_ERROR("E19999", "ParamDynamic batch info is empty. check invalid");
     GELOGE(ge::FAILED, "[Check][Param] Dynamic batch info is empty.");
     return false;
   }
 
   for (const auto &resolution : batch_info) {
     if (resolution.size() != kDynamicImageSizeVecSize) {
-      REPORT_INNER_ERR_MSG("E19999", "Dynamic resolution param num is %zu, current resolution size is %zu.",
+      REPORT_INNER_ERROR("E19999", "Dynamic resolution param num is %zu, current resolution size is %zu.",
                          kDynamicImageSizeVecSize, resolution.size());
       GELOGE(ge::FAILED, "[Check][Param] Dynamic resolution param num is %zu, current resolution size is %zu.",
              kDynamicImageSizeVecSize, resolution.size());
@@ -179,7 +179,7 @@ bool IsDynamicImageSizeMatchModel(const uint64_t image_height, const uint64_t im
       return true;
     }
   }
-  REPORT_INNER_ERR_MSG("E19999", "Dynamic resolution (%" PRIu64 ",%" PRIu64 ") can not match the gear of model.",
+  REPORT_INNER_ERROR("E19999", "Dynamic resolution (%" PRIu64 ",%" PRIu64 ") can not match the gear of model.",
                      image_height, image_width);
   GELOGE(ge::FAILED, "[Check][Param]Dynamic resolution (%" PRIu64 ",%" PRIu64 ") can not match the gear of model.",
          image_height, image_width);
@@ -189,7 +189,7 @@ bool IsDynamicImageSizeMatchModel(const uint64_t image_height, const uint64_t im
 bool IsDynmaicDimsSizeMatchModel(const std::vector<uint64_t> &cur_dynamic_dims,
                                  const std::vector<std::vector<int64_t>> &batch_info) {
   if (batch_info.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "param batch_info is empty, check invalid");
+    REPORT_INNER_ERROR("E19999", "param batch_info is empty, check invalid");
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] Dynamic batch info is empty.");
     return false;
   }
@@ -197,7 +197,7 @@ bool IsDynmaicDimsSizeMatchModel(const std::vector<uint64_t> &cur_dynamic_dims,
   bool find_match = false;
   for (const auto &resolution : batch_info) {
     if (cur_dynamic_dims.size() != resolution.size()) {
-      REPORT_INNER_ERR_MSG("E19999", "Cur dynamic dims param num is %zu, current resolution size is %zu.",
+      REPORT_INNER_ERROR("E19999", "Cur dynamic dims param num is %zu, current resolution size is %zu.",
                          cur_dynamic_dims.size(), resolution.size());
       GELOGE(ACL_ERROR_GE_PARAM_INVALID,
              "[Check][Param] Cur dynamic dims param num is %zu, current resolution size is %zu.",
@@ -297,7 +297,7 @@ Status GeExecutor::Initialize(const std::map<std::string, std::string> &options)
   Status status = MemManager::Instance().Initialize(mem_type);
   if (status != SUCCESS) {
     GELOGE(status, "[Init][MemManager] MemoryAllocatorManager initialize failed.");
-    REPORT_INNER_ERR_MSG("E19999", "MemManager initialize failed.");
+    REPORT_CALL_ERROR("E19999", "MemManager initialize failed.");
     return status;
   }
 
@@ -366,7 +366,7 @@ Status GeExecutor::Finalize() {
 Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dynamic_input_addr, const uint64_t length,
                                        const uint64_t batch_size) {
   if (dynamic_input_addr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param dynamic_input_addr is nullptr, check invalid, model id:%u", model_id);
+    REPORT_INNER_ERROR("E19999", "param dynamic_input_addr is nullptr, check invalid, model id:%u", model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_ADDR_INVALID,
            "[Check][Param] Dynamic input addr is nullptr, model id:%u", model_id);
     return ACL_ERROR_GE_DYNAMIC_INPUT_ADDR_INVALID;
@@ -374,7 +374,7 @@ Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dyna
 
   uint64_t size = sizeof(uint32_t);
   if (length < size) {
-    REPORT_INNER_ERR_MSG("E19999", "Dynamic input size [%" PRIu64 "] is less than ["
+    REPORT_INNER_ERROR("E19999", "Dynamic input size [%" PRIu64 "] is less than ["
 		       "%" PRIu64 "], check invalid, model id:%u", length, size, model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
            "[Check][Param] Dynamic input size [%" PRIu64 "] is less than [%" PRIu64 "], model id:%u",
@@ -391,7 +391,7 @@ Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dyna
   int32_t dynamic_type = static_cast<int32_t>(DynamicInputType::FIXED);
   Status ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "get dynamic batch info failed, model id:%u", model_id);
+    REPORT_CALL_ERROR("E19999", "get dynamic batch info failed, model id:%u", model_id);
     GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -404,14 +404,14 @@ Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dyna
 
   ret = GraphExecutor::SetDynamicSize(model_id, batch_num, static_cast<int32_t>(DynamicInputType::DYNAMIC_BATCH));
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "set dynamic size failed, model id:%u, dynamic_type:1", model_id);
+    REPORT_CALL_ERROR("E19999", "set dynamic size failed, model id:%u, dynamic_type:1", model_id);
     GELOGE(ret, "[Set][DynamicSize] failed, model id:%u, dynamic_type:1", model_id);
     return ret;
   }
   // memcpy dynamic_batch_size from host to device
   const rtError_t rt_ret = rtMemcpy(dynamic_input_addr, length, &batch_size, size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy, size:%" PRIu64 " ret:%d", length, rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy, size:%" PRIu64 " ret:%d", length, rt_ret);
     GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic batch input data failed! size:%" PRIu64 " ret:%d",
       length, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
@@ -422,7 +422,7 @@ Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dyna
 Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dynamic_input_addr, const uint64_t length,
                                        const uint64_t image_height, const uint64_t image_width) {
   if (dynamic_input_addr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param dynamic_input_addr is nullptr, check invalid, model id:%u", model_id);
+    REPORT_INNER_ERROR("E19999", "param dynamic_input_addr is nullptr, check invalid, model id:%u", model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_ADDR_INVALID,
            "[Check][Param] Dynamic input addr is nullptr, model id:%u", model_id);
     return ACL_ERROR_GE_DYNAMIC_INPUT_ADDR_INVALID;
@@ -430,7 +430,7 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
 
   constexpr uint64_t dynamic_input_size = kDynamicImageSizeInputSize * sizeof(uint32_t);
   if (length < dynamic_input_size) {
-    REPORT_INNER_ERR_MSG("E19999", "Dynamic input size [%" PRIu64 "] is less than [%" PRIu64 "], "
+    REPORT_INNER_ERROR("E19999", "Dynamic input size [%" PRIu64 "] is less than [%" PRIu64 "], "
 		       "check invalid, model id:%u", length, dynamic_input_size, model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
            "[Check][Param] Dynamic input size [%" PRIu64 "] is less than [%" PRIu64 "], model id:%u",
@@ -447,7 +447,7 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
   int32_t dynamic_type = static_cast<int32_t>(DynamicInputType::FIXED);
   Status ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get dynamic input info failed, model id:%u.", model_id);
+    REPORT_CALL_ERROR("E19999", "Get dynamic input info failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -461,7 +461,7 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
 
   ret = GraphExecutor::SetDynamicSize(model_id, batch_num, static_cast<int32_t>(DynamicInputType::DYNAMIC_IMAGE));
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Set dynamic size failed, model id:%u,", model_id);
+    REPORT_CALL_ERROR("E19999", "Set dynamic size failed, model id:%u,", model_id);
     GELOGE(ret, "[Set][DynamicSize] failed, model id:%u", model_id);
     return ret;
   }
@@ -470,7 +470,7 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
   rtError_t rt_ret =
       rtMemcpy(dynamic_input_addr, size, &image_height, size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:%d, model id:%u",
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:%d, model id:%u",
                       size, rt_ret, model_id);
     GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%" PRIu64 ", "
       "ret:%d, model id:%u", size, rt_ret, model_id);
@@ -482,7 +482,7 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
   rt_ret = rtMemcpy(ValueToPtr(PtrToValue(dynamic_input_addr) + size), remain_size, &image_width,
                     size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:%d, model id:%u",
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:%d, model id:%u",
                       remain_size, rt_ret, model_id);
     GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%" PRIu64 ", "
       "ret:%d, model id:%u", remain_size, rt_ret, model_id);
@@ -494,7 +494,7 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
 Status GeExecutor::SetDynamicDims(const uint32_t model_id, void *const dynamic_input_addr, const uint64_t length,
                                   const std::vector<uint64_t> &dynamic_dims) {
   if (dynamic_input_addr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param dynamic_input_addr is nullptr, check invalid, "
+    REPORT_INNER_ERROR("E19999", "Param dynamic_input_addr is nullptr, check invalid, "
 		       "model id:%u", model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_ADDR_INVALID,
            "[Check][Param] Dynamic input addr is nullptr, model id:%u", model_id);
@@ -511,7 +511,7 @@ Status GeExecutor::SetDynamicDims(const uint32_t model_id, void *const dynamic_i
   int32_t dynamic_type = static_cast<int32_t>(DynamicInputType::FIXED);
   ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get dynamic input info failed, model id:%u.", model_id);
+    REPORT_CALL_ERROR("E19999", "Get dynamic input info failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -524,7 +524,7 @@ Status GeExecutor::SetDynamicDims(const uint32_t model_id, void *const dynamic_i
 
   ret = GraphExecutor::SetDynamicSize(model_id, cur_dynamic_dims, static_cast<int32_t>(DYNAMIC_DIMS));
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Set dynamic size failed, model id:%u", model_id);
+    REPORT_CALL_ERROR("E19999", "Set dynamic size failed, model id:%u", model_id);
     GELOGE(ret, "[Set][DynamicSize] failed, model id:%u", model_id);
     return ret;
   }
@@ -532,7 +532,7 @@ Status GeExecutor::SetDynamicDims(const uint32_t model_id, void *const dynamic_i
   const size_t dynamic_dim_num = cur_dynamic_dims.size();
   const uint64_t dynamic_input_size = static_cast<uint64_t>(dynamic_dim_num * sizeof(uint32_t));
   if (length < dynamic_input_size) {
-    REPORT_INNER_ERR_MSG("E19999", "input dynamic size [%" PRIu64 "] is less than [%" PRIu64 "], model id:%u",
+    REPORT_INNER_ERROR("E19999", "input dynamic size [%" PRIu64 "] is less than [%" PRIu64 "], model id:%u",
                        length, dynamic_input_size, model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
            "[Check][Param] Dynamic input size [%" PRIu64 "] is less than [%" PRIu64 "], model id:%u",
@@ -549,7 +549,7 @@ Status GeExecutor::SetDynamicDims(const uint32_t model_id, void *const dynamic_i
     rt_ret = rtMemcpy(ValueToPtr(PtrToValue(dynamic_input_addr) + (size * i)),
                       length - (size * i), &cur_dynamic_dims[i], size, RT_MEMCPY_HOST_TO_DEVICE);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", (length - (size * i)), rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", (length - (size * i)), rt_ret);
       GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%" PRIu64 ", ret:%d",
              (length - (size * i)), rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
@@ -587,7 +587,7 @@ Status GeExecutor::GetCurDynamicDims(const uint32_t model_id, const std::vector<
     }
   }
   if (dynamic_dims.size() != all_data_dims.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "Dynamic input size [%" PRIu64 "] is not equal with all data dims size [%" PRIu64 "]!",
+    REPORT_INNER_ERROR("E19999", "Dynamic input size [%" PRIu64 "] is not equal with all data dims size [%" PRIu64 "]!",
                        static_cast<uint64_t>(dynamic_dims.size()), static_cast<uint64_t>(all_data_dims.size()));
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
            "[Check][Param] Dynamic input size [%" PRIu64 "] is not equal with all data dims size [%" PRIu64 "]!",
@@ -599,7 +599,7 @@ Status GeExecutor::GetCurDynamicDims(const uint32_t model_id, const std::vector<
       cur_dynamic_dims.push_back(dynamic_dims[i]);
     } else {
       if (static_cast<uint64_t>(all_data_dims[i]) != dynamic_dims[i]) {
-        REPORT_INNER_ERR_MSG("E19999", "Static dims should be same, index:%zu value:%" PRIu64 " should be %" PRId64 "",
+        REPORT_INNER_ERROR("E19999", "Static dims should be same, index:%zu value:%" PRIu64 " should be %" PRId64 "",
                            i, dynamic_dims[i], all_data_dims[i]);
         GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
                "[Check][Param] Static dims should be same, index:%zu value:%" PRIu64 " should be %" PRId64,
@@ -614,13 +614,13 @@ Status GeExecutor::GetCurDynamicDims(const uint32_t model_id, const std::vector<
 Status GeExecutor::GetCurShape(const uint32_t model_id, std::vector<int64_t> &batch_info, int32_t &dynamic_type) {
   GELOGI("Begin to get current shape");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized, model id:%u", model_id);
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized, model id:%u", model_id);
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized, model id:%u", model_id);
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
   const Status ret = GraphExecutor::GetCurrentShape(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Cur Shape failed, model id:%u", model_id);
+    REPORT_CALL_ERROR("E19999", "Get Cur Shape failed, model id:%u", model_id);
     GELOGE(ret, "[Get][CurShape] failed, model id:%u", model_id);
     return ret;
   }
@@ -632,13 +632,13 @@ Status GeExecutor::SetDynamicAippData(const uint32_t model_id, void *const dynam
                                       const kAippDynamicPara &aipp_parms) {
   GELOGI("Enter to SetDynamicAippData.");
   if (dynamic_input_addr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param dynamic_input_addr is nullptr, check invalid, model id:%u", model_id);
+    REPORT_INNER_ERROR("E19999", "Param dynamic_input_addr is nullptr, check invalid, model id:%u", model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_ADDR_INVALID,
            "[Check][Param] Dynamic aipp input addr is nullptr, model id:%u", model_id);
     return ACL_ERROR_GE_DYNAMIC_INPUT_ADDR_INVALID;
   }
   if (aipp_batch_para.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Param aipp_batch_para is empty, check invalid, model id:%u", model_id);
+    REPORT_INNER_ERROR("E19999", "Param aipp_batch_para is empty, check invalid, model id:%u", model_id);
     GELOGE(ACL_ERROR_GE_AIPP_BATCH_EMPTY, "[Check][Param] aipp_batch_para is empty, model id:%u", model_id);
     return ACL_ERROR_GE_AIPP_BATCH_EMPTY;
   }
@@ -648,7 +648,7 @@ Status GeExecutor::SetDynamicAippData(const uint32_t model_id, void *const dynam
   GELOGI("Get acl input dynamic aipp data, model_id is %u, length is %" PRIu64 ", batch num is %" PRIu64 ", "
     "struct_len is %" PRIu64, model_id, length, batch_num, struct_len);
   if (struct_len > length) {
-    REPORT_INNER_ERR_MSG("E19999", "input dynamic aipp param len:%" PRIu64 " is larger than aipp_data size:%" PRIu64 "",
+    REPORT_INNER_ERROR("E19999", "input dynamic aipp param len:%" PRIu64 " is larger than aipp_data size:%" PRIu64 "",
                        struct_len, length);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
            "[Check][Param] input dynamic aipp param len [%" PRIu64 "] is larger than aipp_data size [%" PRIu64 "]",
@@ -658,7 +658,7 @@ Status GeExecutor::SetDynamicAippData(const uint32_t model_id, void *const dynam
   // Memcpy real kAippDynamicBatchPara from host to device
   rtError_t rt_ret = rtMemcpy(dynamic_input_addr, length, &aipp_parms, real_aippParms_size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", length, rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", length, rt_ret);
     GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy aipp_parms failed! size:%" PRIu64 ", ret:%d", length, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -670,7 +670,7 @@ Status GeExecutor::SetDynamicAippData(const uint32_t model_id, void *const dynam
                       (remain_len - (i * sizeof(kAippDynamicBatchPara))), &(aipp_batch_para[i]),
                       sizeof(kAippDynamicBatchPara), RT_MEMCPY_HOST_TO_DEVICE);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, ret:%d", rt_ret);
+      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, ret:%d", rt_ret);
       GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy kAippDynamicBatchPara input data failed! ret:%d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
@@ -682,7 +682,7 @@ Status GeExecutor::UnloadModel(const uint32_t model_id) {
   GELOGD("unload model %u begin.", model_id);
   Status ret = ModelManager::GetInstance().DestroyAicpuSessionForInfer(model_id);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Destroy Aicpu Session For Infer failed, model id:%u", model_id);
+    REPORT_CALL_ERROR("E19999", "Destroy Aicpu Session For Infer failed, model id:%u", model_id);
     GELOGE(ret, "[Destroy][AicpuSession] For Infer failed. model id:%u", model_id);
     return ret;
   }
@@ -713,7 +713,7 @@ Status GeExecutor::UnloadModel(const uint32_t model_id) {
   }
   ret = GraphLoader::UnloadModel(model_id);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "unload model failed, model id:%u", model_id);
+    REPORT_CALL_ERROR("E19999", "unload model failed, model id:%u", model_id);
     GELOGE(ret, "[Unload][Model] failed. model id:%u", model_id);
     return ret;
   }
@@ -732,7 +732,7 @@ Status GeExecutor::GetModelDescInfoFromMem(const ModelData &model_data, ModelInO
 Status GeExecutor::GetModelDescInfo(const uint32_t model_id, std::vector<TensorDesc> &input_desc,
                                     std::vector<TensorDesc> &output_desc, const bool new_model_desc) {
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized, model id:%u", model_id);
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized, model id:%u", model_id);
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized, model id:%u", model_id);
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -748,7 +748,7 @@ Status GeExecutor::GetModelDescInfo(const uint32_t model_id, std::vector<TensorD
                          "[Get][InputOutputDescInfo] failed. ret = %u, model id:%u", ret, model_id);
 
   if (input_formats.size() != input_desc_infos.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "input_formats size %zu is not equal to input_desc_infos size %zu, model id:%u.",
+    REPORT_INNER_ERROR("E19999", "input_formats size %zu is not equal to input_desc_infos size %zu, model id:%u.",
                        input_formats.size(), input_desc_infos.size(), model_id);
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Check][Param] input_formats size %zu is not equal to input_desc_infos size %zu, model id:%u.",
@@ -757,7 +757,7 @@ Status GeExecutor::GetModelDescInfo(const uint32_t model_id, std::vector<TensorD
   }
 
   if (output_formats.size() != output_desc_infos.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "output_formats size %zu is not equal to output_desc_infos size %zu, model id:%u.",
+    REPORT_INNER_ERROR("E19999", "output_formats size %zu is not equal to output_desc_infos size %zu, model id:%u.",
                        output_formats.size(), output_desc_infos.size(), model_id);
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Check][Param] output_formats size %zu is not equal to output_desc_infos size %zu, model id:%u.",
@@ -783,14 +783,14 @@ Status GeExecutor::GetModelDescInfo(const uint32_t model_id, std::vector<TensorD
 Status GeExecutor::GetDynamicBatchInfo(const uint32_t model_id, std::vector<std::vector<int64_t>> &batch_info,
                                        int32_t &dynamic_type) {
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
 
   const auto ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Dynamic BatchInfo failed, model id:%u.", model_id);
+    REPORT_CALL_ERROR("E19999", "Get Dynamic BatchInfo failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -808,14 +808,14 @@ Status GeExecutor::GetCombinedDynamicDims(const uint32_t model_id,
                                           std::vector<std::vector<int64_t>> &batch_info) {
   GELOGI("Begin to get combined dynamic dims info.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
 
   const auto ret = GraphExecutor::GetCombinedDynamicDims(model_id, batch_info);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Combined DynamicDims failed, model id:%u.", model_id);
+    REPORT_CALL_ERROR("E19999", "Get Combined DynamicDims failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][CombinedDynamicDims] failed, model id:%u.", model_id);
     return ret;
   }
@@ -834,14 +834,14 @@ Status GeExecutor::GetCombinedDynamicDims(const uint32_t model_id,
 Status GeExecutor::GetUserDesignateShapeOrder(const uint32_t model_id,
                                               std::vector<std::string> &user_designate_shape_order) {
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
 
   const auto ret = GraphExecutor::GetUserDesignateShapeOrder(model_id, user_designate_shape_order);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "GetUserDesignateShapeOrder failed, model id:%u.", model_id);
+    REPORT_CALL_ERROR("E19999", "GetUserDesignateShapeOrder failed, model id:%u.", model_id);
     GELOGE(ret, "[Call][GetUserDesignateShapeOrder] failed, model id:%u.", model_id);
     return ret;
   }
@@ -860,7 +860,7 @@ Status GeExecutor::GetUserDesignateShapeOrder(const uint32_t model_id,
 Status GeExecutor::GetAIPPInfo(const uint32_t model_id, const uint32_t index, AippConfigInfo &aipp_info) {
   GELOGI("Begin to GetAIPPInfo.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor not inited yet!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -877,7 +877,7 @@ Status GeExecutor::GetAippType(const uint32_t model_id, const uint32_t index, In
                                size_t &aipp_index) {
   GELOGI("Begin to get aipp type.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "GeExecutor has not inited yet!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -895,14 +895,14 @@ Status GeExecutor::GetOpAttr(const uint32_t model_id, const std::string &op_name
   GELOGI("Begin to get op attr.");
   if (!is_inited_) {
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Init][GeExecutor]Ge executor not inited yet!");
-    REPORT_INNER_ERR_MSG("E19999", "Ge executor not inited yet!");
+    REPORT_INNER_ERROR("E19999", "Ge executor not inited yet!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
   const auto ret = GraphExecutor::GetNodeAttr(model_id, op_name, attr_name, attr_value);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Get][OpAttr]Get op:%s attr:%s failed, model id:%u.",
            op_name.c_str(), attr_name.c_str(), model_id);
-    REPORT_INNER_ERR_MSG("E19999", "Get op:%s attr:%s failed, model id:%u",
+    REPORT_CALL_ERROR("E19999", "Get op:%s attr:%s failed, model id:%u",
                       op_name.c_str(), attr_name.c_str(), model_id);
     return ret;
   }
@@ -911,13 +911,13 @@ Status GeExecutor::GetOpAttr(const uint32_t model_id, const std::string &op_name
 
 Status GeExecutor::GetModelAttr(const uint32_t model_id, std::vector<std::string> &dynamic_output_shape_info) {
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not inited yet!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not inited yet!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not inited yet!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
   const auto ret = GraphExecutor::GetOutputShapeInfo(model_id, dynamic_output_shape_info);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Model Attr failed, model id:%u.", model_id);
+    REPORT_CALL_ERROR("E19999", "Get Model Attr failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][ModelAttr] failed, model id:%u.", model_id);
     return ret;
   }
@@ -927,7 +927,7 @@ Status GeExecutor::GetModelAttr(const uint32_t model_id, std::vector<std::string
 Status GeExecutor::CommandHandle(const Command &command) const {
   const Status ret = ModelManager::GetInstance().HandleCommand(command);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "call CommandHandle failed, ret:%u", ret);
+    REPORT_CALL_ERROR("E19999", "call CommandHandle failed, ret:%u", ret);
     GELOGE(ACL_ERROR_GE_COMMAND_HANDLE, "[Call][CommandHandle] failed, ret:%u", ret);
     return ACL_ERROR_GE_COMMAND_HANDLE;
   }
@@ -937,7 +937,7 @@ Status GeExecutor::CommandHandle(const Command &command) const {
 Status GeExecutor::GetMaxUsedMemory(const uint32_t model_id, uint32_t &max_size) {
   GELOGI("Get max used memory begin.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -958,7 +958,7 @@ Status GeExecutor::GetMaxUsedMemory(const uint32_t model_id, uint32_t &max_size)
 Status GeExecutor::LoadDataFromFile(const std::string &path, ModelData &model_data) {
   GELOGI("Load data from file begin.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -997,7 +997,7 @@ Status GeExecutor::LoadDataFromFile(const std::string &path, ModelData &model_da
 Status GeExecutor::LoadModelFromData(uint32_t &model_id, const ModelData &model_data, void *const dev_ptr,
                                      const size_t mem_size, void *const weight_ptr, const size_t weight_size) {
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not inited yet!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1011,7 +1011,7 @@ Status GeExecutor::LoadModelFromData(uint32_t &model_id, const ModelData &model_
 Status GeExecutor::LoadModelFromDataWithArgs(uint32_t &model_id, const ModelData &model_data,
                                              const ModelLoadArg &load_arg) {
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not inited yet!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1035,7 +1035,7 @@ Status GeExecutor::LoadModelWithQ(uint32_t &model_id, const ModelData &model_dat
                                   const std::vector<uint32_t> &output_queue_ids) {
   GELOGI("Load model with queue begin.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1100,7 +1100,7 @@ Status GeExecutor::ExecModel(const uint32_t model_id, void *const stream, const 
                              std::vector<GeTensorDesc> &output_desc, const bool async_mode) {
   RT2_PROFILING_SCOPE_CONST(gert::profiling::kUnknownName, gert::profiling::kModelExecute);
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1116,7 +1116,7 @@ Status GeExecutor::ExecModel(const uint32_t model_id, void *const stream, const 
     int32_t dynamic_type = static_cast<int32_t>(DynamicInputType::FIXED);
     const auto ret = GraphExecutor::GetDynamicBatchInfo(model_id, batch_info, dynamic_type);
     if (ret != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "get dynamic batch info failed, model id:%u.", model_id);
+      REPORT_CALL_ERROR("E19999", "get dynamic batch info failed, model id:%u.", model_id);
       GELOGE(ret, "[Get][DynamicBatchInfo] failed, model id:%u.", model_id);
       return ret;
     }
@@ -1147,7 +1147,7 @@ Status GeExecutor::ExecModel(const uint32_t model_id, void *const stream, const 
 Status GeExecutor::GetMemAndWeightSize(const std::string &path, size_t &mem_size, size_t &weight_size) {
   GELOGI("Get memory and weight size from file begin.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1155,7 +1155,7 @@ Status GeExecutor::GetMemAndWeightSize(const std::string &path, size_t &mem_size
   ModelData model;
   Status ret = GraphLoader::LoadDataFromFile(path, 0, model);
   if ((ret != SUCCESS) || (model.model_data == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "load data from file failed, ret = %u", ret);
+    REPORT_CALL_ERROR("E19999", "load data from file failed, ret = %u", ret);
     GELOGE(ret, "[Load][Data] from file failed. ret = %u", ret);
     return ret;
   }
@@ -1181,13 +1181,13 @@ Status GeExecutor::GetMemAndWeightSize(const void *const model_data, const size_
                                        size_t &weight_size) {
   GELOGI("Get memory and weight size from data begin.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
 
   if (model_data == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param model_data is nullptr, check invalid!");
+    REPORT_INNER_ERROR("E19999", "param model_data is nullptr, check invalid!");
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_ADDR_INVALID, "[Check][Param] invalid model data!");
     return ACL_ERROR_GE_EXEC_MODEL_ADDR_INVALID;
   }
@@ -1230,7 +1230,7 @@ Status GeExecutor::UnloadDynamicSingleOp(const uint64_t op_id) {
 Status GeExecutor::ExecuteAsync(SingleOp *const executor, const std::vector<DataBuffer> &inputs,
                                 std::vector<DataBuffer> &outputs) {
   if (executor == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param executor is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param executor is nullptr, check invalid");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] param executor is nullptr");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
@@ -1299,14 +1299,14 @@ Status GeExecutor::GetBatchInfoSize(const uint32_t model_id, size_t &shape_count
 Status GeExecutor::GetOrigInputInfo(const uint32_t model_id, const uint32_t index, OriginInputInfo &orig_input_info) {
   GELOGI("Begin to GetOrigInputInfo.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
 
   const auto ret = GraphExecutor::GetOrigInputInfo(model_id, index, orig_input_info);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Orig Input Info failed, model id:%u.", model_id);
+    REPORT_CALL_ERROR("E19999", "Get Orig Input Info failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][OrigInputInfo] failed, model id:%u.", model_id);
     return ret;
   }
@@ -1320,14 +1320,14 @@ Status GeExecutor::GetAllAippInputOutputDims(const uint32_t model_id, const uint
                                              std::vector<InputOutputDims> &output_dims) {
   GELOGI("Begin to GetAllAippInputOutputDims.");
   if (!is_inited_) {
-    REPORT_INNER_ERR_MSG("E19999", "GeExecutor has not been initialized!");
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
     GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
 
   const auto ret = GraphExecutor::GetAllAippInputOutputDims(model_id, index, input_dims, output_dims);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get All Aipp Input Output Dims failed, model id:%u.", model_id);
+    REPORT_CALL_ERROR("E19999", "Get All Aipp Input Output Dims failed, model id:%u.", model_id);
     GELOGE(ret, "[Get][AllAippInputOutputDims] failed, model id:%u.", model_id);
     return ret;
   }
@@ -1341,7 +1341,7 @@ Status GeExecutor::GetOpDescInfo(const uint32_t device_id, const uint32_t stream
   GELOGI("Begin to GetOpDescInfo.");
   const auto ret = GraphExecutor::GetOpDescInfo(device_id, stream_id, task_id, op_desc_info);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "get opdesc info failed, device_id:%u, stream_id:%u, task_id:%u.",
+    REPORT_CALL_ERROR("E19999", "get opdesc info failed, device_id:%u, stream_id:%u, task_id:%u.",
                       device_id, stream_id, task_id);
     GELOGE(ret, "[Get][OpDescInfo] failed, device_id:%u, stream_id:%u, task_id:%u.",
            device_id, stream_id, task_id);

@@ -23,7 +23,6 @@
 #include "core/utils/tensor_utils.h"
 #include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
-#include "base/err_msg.h"
 
 namespace gert {
 namespace kernel {
@@ -250,8 +249,7 @@ ge::graphStatus SplitTensorForOutputData(KernelContext *context) {
     const std::string reason = "The output tensor and tensor data must be allocated by the called";
     const std::vector<std::string> key{"reason"};
     const std::vector<std::string> val{reason};
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const ge::char_t *>({"reason"}),
-                               std::vector<const ge::char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E19025", key, val);
     return ge::PARAM_INVALID;
   }
 
@@ -267,8 +265,7 @@ ge::graphStatus SplitTensorForOutputData(KernelContext *context) {
                                "] required by tensor";
     const std::vector<std::string> key{"reason"};
     const std::vector<std::string> val{reason};
-    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const ge::char_t *>({"reason"}),
-                               std::vector<const ge::char_t *>({reason.c_str()}));
+    REPORT_INPUT_ERROR("E19025", key, val);
     return ge::PARAM_INVALID;
   }
   out_shape_tensor->SetDataType(tensor->GetDataType());

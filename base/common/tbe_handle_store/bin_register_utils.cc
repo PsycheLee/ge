@@ -17,7 +17,6 @@
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -37,7 +36,7 @@ ge::Status GetDevBinFromOpDesc(const OpDesc &op_desc, const TBEKernelPtr &tbe_ke
   } else {
     GELOGE(PARAM_INVALID, "[Check][JsonStr]Attr:%s in op:%s(%s), value:%s check invalid", TVM_ATTR_NAME_MAGIC.c_str(),
            op_desc.GetName().c_str(), op_desc.GetType().c_str(), json_string.c_str());
-    REPORT_INNER_ERR_MSG("E19999", "Attr:%s in op:%s(%s), value:%s check invalid", TVM_ATTR_NAME_MAGIC.c_str(),
+    REPORT_INNER_ERROR("E19999", "Attr:%s in op:%s(%s), value:%s check invalid", TVM_ATTR_NAME_MAGIC.c_str(),
                        op_desc.GetName().c_str(), op_desc.GetType().c_str(), json_string.c_str());
     return PARAM_INVALID;
   }
@@ -62,7 +61,7 @@ Status BinRegisterUtils::RegisterBin(const OpDesc &op_desc, const std::string &s
       GELOGI("TBE: can't find the binfile_key[%s] in HandleMap", stub_name.c_str());
       const auto tbe_kernel = op_desc_ptr->TryGetExtAttr(attr_names.kTbeKernel, TBEKernelPtr());
       if (tbe_kernel == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "%s(%s) can't find tvm bin file!", op_desc_ptr->GetName().c_str(),
+        REPORT_INNER_ERROR("E19999", "%s(%s) can't find tvm bin file!", op_desc_ptr->GetName().c_str(),
                            op_desc_ptr->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[TryGet][ExtAttr]TBE: %s(%s) can't find tvm bin file!", op_desc_ptr->GetName().c_str(),
                op_desc_ptr->GetType().c_str());
@@ -99,7 +98,7 @@ Status BinRegisterUtils::RegisterBinWithHandle(const OpDesc &op_desc, const Attr
   if (tbe_kernel == nullptr) {
     GELOGE(INTERNAL_ERROR, "[Invoke][TryGetExtAttr]TBE: %s(%s) can't find tvm bin file!", op_desc.GetName().c_str(),
            op_desc.GetType().c_str());
-    REPORT_INNER_ERR_MSG("E19999", "TBE: %s(%s) can't find tvm bin file.", op_desc.GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "TBE: %s(%s) can't find tvm bin file.", op_desc.GetName().c_str(),
                       op_desc.GetType().c_str());
     return INTERNAL_ERROR;
   }

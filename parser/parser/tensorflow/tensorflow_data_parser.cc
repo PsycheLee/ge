@@ -10,7 +10,6 @@
 #include "parser/tensorflow/tensorflow_data_parser.h"
 #include <unordered_map>
 #include "common/util.h"
-#include "base/err_msg.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/omg/parser/parser_inner_ctx.h"
 #include "parser/common/op_parser_factory.h"
@@ -63,7 +62,7 @@ Status TensorFlowDataParser::ParseInputFromModel(const Message *op_src, const ge
     domi::tensorflow::DataType tf_type = attr_value.type();
     ge::DataType type = domi::TensorAssign::ConvertTensorflowDataType(tf_type);
     CHECK_FALSE_EXEC(type != ge::DataType::DT_UNDEFINED,
-                     REPORT_INNER_ERR_MSG("E19999", "Data type %s of node %s is not supported",
+                     REPORT_CALL_ERROR("E19999", "Data type %s of node %s is not supported",
                                        DataType_Name(tf_type).c_str(),
                                        node->name().c_str());
                      GELOGE(domi::PARAM_INVALID,

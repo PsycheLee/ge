@@ -121,7 +121,7 @@ Status NoPaddingContinuousInputNodeOffsetChecker(const NodeCheckerParam &param) 
     }
 
     if (expect_offset != offset) {
-      REPORT_INNER_ERR_MSG("E19999", "nopadding continuous input node memory check failed. node: %s, input_index: %d,"
+      REPORT_INNER_ERROR("E19999", "nopadding continuous input node memory check failed. node: %s, input_index: %d,"
           " input node %s, out_index: %d, offset: %" PRId64 ", expect_offset: %" PRId64 ", use_offset_list: %d,"
           " base_offset: %" PRId64 "", NodeCheckerUtils::NodeName(param.node).c_str(), in_data_anchor->GetIdx(),
           NodeCheckerUtils::NodeName(peer_node).c_str(), out_index, offset, expect_offset, use_offset_list,
@@ -245,7 +245,7 @@ Status NoPaddingContinuousInputNodeSizeChecker(const NodeCheckerParam &param) {
   GE_ASSERT_TRUE(!AddOverflow(continuous_mem_base, continuous_mem_size, max_offset),
                  "offset: %" PRId64 ", len: %" PRId64 "", continuous_mem_base, continuous_mem_size);
   if (max_offset < out_offset_end) {
-    REPORT_INNER_ERR_MSG("E19999", "nopadding continuous input node memory size check failed. valid offset[%" PRId64 ","
+    REPORT_INNER_ERROR("E19999", "nopadding continuous input node memory size check failed. valid offset[%" PRId64 ","
         " %" PRId64 "), last real input node out_offset: %" PRId64 ", out_offset_end: %" PRId64 ", last real input"
         " node: %s, phony concat node: %s", continuous_mem_base, max_offset, out_offset, out_offset_end,
         NodeCheckerUtils::NodeName(last_in_node).c_str(), NodeCheckerUtils::NodeName(param.node).c_str());

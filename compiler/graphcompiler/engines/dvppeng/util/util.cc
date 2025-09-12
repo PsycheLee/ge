@@ -361,7 +361,7 @@ bool GetAttrValueString(const ge::OpDescPtr& op_desc_ptr,
   std::string string_value;
   bool ret = ge::AttrUtils::GetStr(op_desc_ptr, attr_name, string_value);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "Call ge::AttrUtils::GetStr function failed to get op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), attr_name.c_str());
       return false);
@@ -376,7 +376,7 @@ bool GetAttrValueBool(const ge::OpDescPtr& op_desc_ptr,
   bool bool_value = false;
   bool ret = ge::AttrUtils::GetBool(op_desc_ptr, attr_name, bool_value);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "Call ge::AttrUtils::GetBool function failed to get op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), attr_name.c_str());
       return false);
@@ -391,7 +391,7 @@ bool GetAttrValueInt(const ge::OpDescPtr& op_desc_ptr,
   int64_t int_value = 0;
   bool ret = ge::AttrUtils::GetInt(op_desc_ptr, attr_name, int_value);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "Call ge::AttrUtils::GetInt function failed to get op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), attr_name.c_str());
       return false);
@@ -437,7 +437,7 @@ bool CheckAttrValueString(const ge::OpDescPtr& op_desc_ptr,
   std::string string_value;
   bool ret = ge::AttrUtils::GetStr(op_desc_ptr, attr_name, string_value);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "Call ge::AttrUtils::GetStr function failed to get op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), attr_name.c_str());
       return false);
@@ -455,7 +455,7 @@ bool CheckAttrValueBool(const ge::OpDescPtr& op_desc_ptr,
   bool bool_value = false;
   bool ret = ge::AttrUtils::GetBool(op_desc_ptr, attr_name, bool_value);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "Call ge::AttrUtils::GetBool function failed to get op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), attr_name.c_str());
       return false);
@@ -463,7 +463,7 @@ bool CheckAttrValueBool(const ge::OpDescPtr& op_desc_ptr,
   bool check_value_bool = false;
   auto error_code = StringToBool(check_value, check_value_bool);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERR_MSG("string[%s] to bool failed", check_value.c_str());
+      DVPP_REPORT_INNER_ERROR("string[%s] to bool failed", check_value.c_str());
       return false);
 
   return (bool_value == check_value_bool);
@@ -475,7 +475,7 @@ bool CheckAttrValueInt(const ge::OpDescPtr& op_desc_ptr,
   int64_t int_value = 0;
   bool ret = ge::AttrUtils::GetInt(op_desc_ptr, attr_name, int_value);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "Call ge::AttrUtils::GetInt function failed to get op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), attr_name.c_str());
       return false);
@@ -488,7 +488,7 @@ bool CheckAttrValueInt(const ge::OpDescPtr& op_desc_ptr,
     std::vector<int64_t> result_vector;
     SplitSequence(check_value, kTilde, result_vector);
     DVPP_CHECK_IF_THEN_DO((result_vector.size() != kNum2),
-        DVPP_REPORT_INNER_ERR_MSG(
+        DVPP_REPORT_INNER_ERROR(
             "ListListInt limit value num %zu should be 2,  op[%s] attr[%s]",
             result_vector.size(), op_desc_ptr->GetType().c_str(),
             attr_name.c_str());
@@ -510,7 +510,7 @@ bool CheckAttrValueDataType(const ge::OpDescPtr& op_desc_ptr,
   bool ret = ge::AttrUtils::GetDataType(
       op_desc_ptr, attr_name, data_type_value);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "Call ge::AttrUtils::GetDataType failed to get op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), attr_name.c_str());
       return false);
@@ -528,13 +528,13 @@ bool CheckAttrValueListInt(const ge::OpDescPtr& op_desc_ptr,
   bool ret = ge::AttrUtils::GetListInt(
       op_desc_ptr, attr_name, list_int_value);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "Call ge::AttrUtils::GetListInt failed to get op[%s] attr[%s]",
           op_desc_ptr->GetType().c_str(), attr_name.c_str());
       return false);
   // 当前只有GaussianBlur算子有ListInt类型，暂且强校验
   DVPP_CHECK_IF_THEN_DO((list_int_value.size() != kNum2),
-      DVPP_REPORT_INNER_ERR_MSG(
+      DVPP_REPORT_INNER_ERROR(
           "ListInt value size not equal %u, op[%s] attr[%s].", kNum2,
           op_desc_ptr->GetType().c_str(), attr_name.c_str());
       return false);

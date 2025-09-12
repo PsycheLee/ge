@@ -195,7 +195,7 @@ Status DeviceMaintenanceClientCfg::LoadJsonData(const std::string &data) {
     config = nlohmann::json::parse(data);
   } catch (const nlohmann::json::exception &e) {
     GELOGE(FAILED, "[Check][data]Invalid json file, data:%s,exception:%s", data.c_str(), e.what());
-    REPORT_INNER_ERR_MSG("E19999", "Invalid json data, data:%s,exception:%s", data.c_str(), e.what());
+    REPORT_CALL_ERROR("E19999", "Invalid json data, data:%s,exception:%s", data.c_str(), e.what());
     return FAILED;
   }
   if (config.is_null()) {

@@ -27,7 +27,7 @@ Status GraphOptimize::HandleSummaryOp(const ComputeGraphPtr &compute_graph) {
   GE_CHECK_NOTNULL(compute_graph);
   GELOGI("HandleSummaryOp start, graph:%s", compute_graph->GetName().c_str());
   if (summary_output_indexes_.size() >= kMaxMapSize) {
-    REPORT_INNER_ERR_MSG("E19999", "Map size:%zu out of range:%d, check invalid.",
+    REPORT_INNER_ERROR("E19999", "Map size:%zu out of range:%d, check invalid.",
                        summary_output_indexes_.size(), kMaxMapSize);
     GELOGE(FAILED, "[Check][Param] Map size:%zu out of range:%d.", summary_output_indexes_.size(), kMaxMapSize);
     return FAILED;
@@ -50,7 +50,7 @@ Status GraphOptimize::HandleSummaryOp(const ComputeGraphPtr &compute_graph) {
       compute_graph->SetSummaryFlag(true);
       auto in = node_ptr->GetInDataAnchor(0);
       if (in == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "In data anchor(index:0) of node:%s is nullptr", node_ptr->GetName().c_str());
+        REPORT_INNER_ERROR("E19999", "In data anchor(index:0) of node:%s is nullptr", node_ptr->GetName().c_str());
         GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Get][InDataAnchor] of node:%s is nullptr, index:0",
                node_ptr->GetName().c_str());
         return GE_GRAPH_PARAM_NULLPTR;
@@ -58,7 +58,7 @@ Status GraphOptimize::HandleSummaryOp(const ComputeGraphPtr &compute_graph) {
 
       auto peerin = in->GetPeerOutAnchor();
       GE_IF_BOOL_EXEC(peerin == nullptr,
-                      REPORT_INNER_ERR_MSG("E19999", "peer out anchor is nullptr, node:%s, in anchor index:0",
+                      REPORT_INNER_ERROR("E19999", "peer out anchor is nullptr, node:%s, in anchor index:0",
                                          node_ptr->GetName().c_str());
                       GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Get][PeerOutAnchor] of node:%s is nullptr, in anchor index:0",
                              node_ptr->GetName().c_str());

@@ -15,8 +15,8 @@
 #include <cstdint>
 #include <string>
 #include "toolchain/slog.h"
+#include "util/error_manager/error_manager.h"
 #include "inc/ffts_error_codes.h"
-#include "base/err_msg.h"
 namespace ffts {
 /** Assigned FFTS name in log */
 const std::string FFTS_MODULE_NAME = "FFTS";
@@ -121,8 +121,8 @@ constexpr const size_t FFTS_MSG_MAX_LEN = FFTS_MSG_LEN - 200;
   } while (0)
 
 #define REPORT_FFTS_ERROR(fmt, ...)  \
-  do {                                                                \
-    REPORT_INNER_ERR_MSG(EM_INNER_ERROR.c_str(), fmt, ##__VA_ARGS__); \
+  do {                                                  \
+    REPORT_INNER_ERROR(EM_INNER_ERROR, fmt, ##__VA_ARGS__);     \
     FFTS_LOGE(fmt, ##__VA_ARGS__);                        \
   } while (0)
 #endif  // FFTS_ENGINE_INC_FFTS_LOG_H_

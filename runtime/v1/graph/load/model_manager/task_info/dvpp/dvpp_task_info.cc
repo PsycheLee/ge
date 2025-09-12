@@ -29,7 +29,7 @@ Status DvppTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
   const domi::DvppTaskDef &dvpp_task = task_def.dvpp_task();
   const OpDescPtr op_desc = davinci_model->GetOpByIndex(dvpp_task.op_index());
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Can't get op_desc from davinci_model by index:%u", dvpp_task.op_index());
+    REPORT_INNER_ERROR("E19999", "Can't get op_desc from davinci_model by index:%u", dvpp_task.op_index());
     GELOGE(INTERNAL_ERROR, "[Get][Op] Task op index:%u out of range!", dvpp_task.op_index());
     return INTERNAL_ERROR;
   }
@@ -38,7 +38,7 @@ Status DvppTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
   if ((ops_kernel_store_ == nullptr) &&
       (OpsKernelExecutorManager::GetInstance().GetExecutor(op_desc->GetOpKernelLibName(), ops_kernel_store_) !=
        SUCCESS)) {
-    REPORT_INNER_ERR_MSG("E19999", "Can't get op_desc from davinci_model by index:%u", dvpp_task.op_index());
+    REPORT_INNER_ERROR("E19999", "Can't get op_desc from davinci_model by index:%u", dvpp_task.op_index());
     GELOGE(INTERNAL_ERROR, "[Get][Op] Task op index:%u out of range!", dvpp_task.op_index());
     return INTERNAL_ERROR;
   }
@@ -55,7 +55,7 @@ Status DvppTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
   ge_task_.dvpp_info = dvpp_info_;
   const auto result = ops_kernel_store_->LoadTask(ge_task_);
   if (result != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Call ops_kernel_info_store LoadTask fail");
+    REPORT_CALL_ERROR("E19999", "Call ops_kernel_info_store LoadTask fail");
     GELOGE(INTERNAL_ERROR, "[Load][Task] fail, return ret:%u", result);
     return INTERNAL_ERROR;
   }

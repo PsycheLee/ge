@@ -15,7 +15,6 @@
 #include "nlohmann/json.hpp"
 #include "common/mem_utils.h"
 #include "common/ge_common/scope_guard.h"
-#include "base/err_msg.h"
 
 namespace adxl {
 namespace {

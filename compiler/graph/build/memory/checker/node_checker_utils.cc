@@ -294,7 +294,7 @@ Status NodeCheckerUtils::ErrorLogAllInputs(const NodeCheckerParam &param) {
   std::stringstream ss;
   GetFirstOutputShape(param.node, ss);
   GetDimIndexAttr(param.node, ss);
-  REPORT_INNER_ERR_MSG("E19999", "node: %s(%s), %s, input nodes size: %zu%s",
+  REPORT_INNER_ERROR("E19999", "node: %s(%s), %s, input nodes size: %zu%s",
                      NodeCheckerUtils::NodeName(param.node).c_str(), param.node->GetTypePtr(),
                      SpecialNodeTypeStr(param.type), param.node->GetOpDescBarePtr()->GetInputsSize(), ss.str().c_str());
   GELOGE(FAILED, "node: %s(%s), %s, input nodes size: %zu%s", NodeCheckerUtils::NodeName(param.node).c_str(),
@@ -320,7 +320,7 @@ Status NodeCheckerUtils::ErrorLogAllInputs(const NodeCheckerParam &param) {
     GE_ASSERT_SUCCESS(NodeCheckerUtils::GetOutputOffset(peer_node->GetOpDescBarePtr(), out_index, offset),
                       "peer_node: %s, out_index: %d", peer_node->GetNamePtr(), out_index);
 
-    REPORT_INNER_ERR_MSG("E19999", "input %d: [%s out %d, offset: %" PRId64 ", get size: %" PRId64 ", 512_aligned_size: "
+    REPORT_INNER_ERROR("E19999", "input %d: [%s out %d, offset: %" PRId64 ", get size: %" PRId64 ", 512_aligned_size: "
         "%" PRId64 ", no_aligned_size: %zu, shape: [%s] %s%s]", in_data_anchor->GetIdx(), NodeName(peer_node).c_str(),
         out_index, offset, size, aligned_size, no_aligned_size, out_tensor->GetShape().ToString().c_str(),
         TypeUtils::DataTypeToSerialString(out_tensor->GetDataType()).c_str(),
@@ -339,7 +339,7 @@ Status NodeCheckerUtils::ErrorLogAllOutputs(const NodeCheckerParam &param) {
   GE_ASSERT_NOTNULL(node);
   std::stringstream ss;
   GetFirstInputShape(node, ss);
-  REPORT_INNER_ERR_MSG("E19999", "node: %s(%s), %s, output nodes size: %zu%s", NodeCheckerUtils::NodeName(node).c_str(),
+  REPORT_INNER_ERROR("E19999", "node: %s(%s), %s, output nodes size: %zu%s", NodeCheckerUtils::NodeName(node).c_str(),
                      node->GetTypePtr(), SpecialNodeTypeStr(param.type), node->GetOpDescBarePtr()->GetOutputsSize(),
                      ss.str().c_str());
   GELOGE(FAILED, "node: %s(%s), %s, output nodes size: %zu%s", NodeCheckerUtils::NodeName(node).c_str(),
@@ -358,7 +358,7 @@ Status NodeCheckerUtils::ErrorLogAllOutputs(const NodeCheckerParam &param) {
                       node->GetNamePtr(), out_index);
     (void)NodeCheckerUtils::GetOutputOffset(node->GetOpDescBarePtr(), out_index, offset);
 
-    REPORT_INNER_ERR_MSG("E19999", "output %d: [offset: %" PRId64 ", get size: %" PRId64 ", 512_aligned_size: %" PRId64 ","
+    REPORT_INNER_ERROR("E19999", "output %d: [offset: %" PRId64 ", get size: %" PRId64 ", 512_aligned_size: %" PRId64 ","
         " no_aligned_size: %zu, shape: [%s] %s%s]", out_index, offset, size, aligned_size, no_aligned_size,
         out_tensor->GetShape().ToString().c_str(), TypeUtils::DataTypeToSerialString(out_tensor->GetDataType()).c_str(),
         GetAttrsForNoPaddingContinuousOutput(out_data_anchor).c_str());
@@ -397,7 +397,7 @@ Status NodeCheckerUtils::CheckNoPaddingContinuousInputNodeAttrs(const Node *cons
     const bool has_lx_fusion_attr = AttrUtils::GetListInt(
         in_node->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_for_fusion);
     if ((has_offset_list && has_lx_fusion_attr) || (first_in_node_has_attr != has_offset_list)) {
-      REPORT_INNER_ERR_MSG("E19999", "as input nodes for %s(%s), %s", NodeCheckerUtils::NodeName(node).c_str(),
+      REPORT_INNER_ERROR("E19999", "as input nodes for %s(%s), %s", NodeCheckerUtils::NodeName(node).c_str(),
                          node->GetTypePtr(), kNoPaddingContinuousInputAttrErrorLog.c_str());
       GELOGE(FAILED, "as input nodes for %s(%s), %s", NodeCheckerUtils::NodeName(node).c_str(), node->GetTypePtr(),
              kNoPaddingContinuousInputAttrErrorLog.c_str());
@@ -443,7 +443,7 @@ Status NodeCheckerUtils::CheckNoPaddingContinuousOutputNodeAttrs(const Node *con
     }
 
     if (has_offset_list != first_out_node_has_attr) {
-      REPORT_INNER_ERR_MSG("E19999", "as output nodes for %s(%s), %s", NodeCheckerUtils::NodeName(node).c_str(),
+      REPORT_INNER_ERROR("E19999", "as output nodes for %s(%s), %s", NodeCheckerUtils::NodeName(node).c_str(),
                          node->GetTypePtr(), kNoPaddingContinuousOutputAttrErrorLog.c_str());
       GELOGE(FAILED, "as output nodes for %s(%s), %s", NodeCheckerUtils::NodeName(node).c_str(), node->GetTypePtr(),
              kNoPaddingContinuousOutputAttrErrorLog.c_str());

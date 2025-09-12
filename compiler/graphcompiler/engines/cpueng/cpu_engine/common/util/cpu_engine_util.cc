@@ -45,7 +45,7 @@ ge::Status SetValueTypeString(const ge::OpDescPtr &op_desc_ptr,
   const string *string_value = ge::AttrUtils::GetStr(op_desc_ptr, attr_name);
   CHECK_RES_BOOL((string_value != nullptr),
                  ErrorCode::DATA_TYPE_UNDEFILED,
-                 AICPU_REPORT_INNER_ERR_MSG(
+                 AICPU_REPORT_CALL_ERROR(
                      "Call ge::AttrUtils::GetStr function failed to get"
                      " attr[%s], op[%s].",
                      attr_name.c_str(), op_desc_ptr->GetName().c_str()))
@@ -60,7 +60,7 @@ ge::Status SetValueTypeFloat(const ge::OpDescPtr &op_desc_ptr,
   float float_value = 0.0;
   CHECK_RES_BOOL(ge::AttrUtils::GetFloat(op_desc_ptr, attr_name, float_value),
                  ErrorCode::DATA_TYPE_UNDEFILED,
-                 AICPU_REPORT_INNER_ERR_MSG(
+                 AICPU_REPORT_CALL_ERROR(
                      "Call ge::AttrUtils::GetFloat function failed to get"
                      " attr[%s], op[%s].",
                      attr_name.c_str(), op_desc_ptr->GetName().c_str()))
@@ -74,7 +74,7 @@ ge::Status SetValueTypeBool(const ge::OpDescPtr &op_desc_ptr,
   bool bool_value = false;
   CHECK_RES_BOOL(ge::AttrUtils::GetBool(op_desc_ptr, attr_name, bool_value),
                  ErrorCode::DATA_TYPE_UNDEFILED,
-                 AICPU_REPORT_INNER_ERR_MSG(
+                 AICPU_REPORT_CALL_ERROR(
                      "Call ge::AttrUtils::GetBool function failed to get"
                      " attr[%s], op[%s].",
                      attr_name.c_str(), op_desc_ptr->GetName().c_str()))
@@ -88,7 +88,7 @@ ge::Status SetValueTypeInt(const ge::OpDescPtr &op_desc_ptr,
   int64_t int_value = 0;
   CHECK_RES_BOOL(ge::AttrUtils::GetInt(op_desc_ptr, attr_name, int_value),
                  ErrorCode::DATA_TYPE_UNDEFILED,
-                 AICPU_REPORT_INNER_ERR_MSG(
+                 AICPU_REPORT_CALL_ERROR(
                      "Call ge::AttrUtils::GetInt function failed to get"
                      " attr[%s], op[%s].",
                      attr_name.c_str(), op_desc_ptr->GetName().c_str()))
@@ -103,7 +103,7 @@ ge::Status SetValueTypeListFloat(const ge::OpDescPtr &op_desc_ptr,
   CHECK_RES_BOOL(
       ge::AttrUtils::GetListFloat(op_desc_ptr, attr_name, float_list),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::GetListFloat function failed"
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetListFloat function failed"
                               " to get attr[%s], op[%s].",
                               attr_name.c_str(),
                               op_desc_ptr->GetName().c_str()))
@@ -121,7 +121,7 @@ ge::Status SetValueTypeAicpuTensor(const ge::OpDescPtr &op_desc_ptr,
   ge::ConstGeTensorPtr ge_tensor;
   CHECK_RES_BOOL(ge::AttrUtils::GetTensor(op_desc_ptr, attr_name, ge_tensor),
                  ErrorCode::DATA_TYPE_UNDEFILED,
-                 AICPU_REPORT_INNER_ERR_MSG(
+                 AICPU_REPORT_CALL_ERROR(
                      "Call ge::AttrUtils::GetTensor function failed"
                      " to get attr[%s], op[%s].",
                      attr_name.c_str(), op_desc_ptr->GetName().c_str()))
@@ -149,7 +149,7 @@ ge::Status SetValueTypeAicpuDataType(const ge::OpDescPtr &op_desc_ptr,
   ge::DataType ge_type;
   CHECK_RES_BOOL(ge::AttrUtils::GetDataType(op_desc_ptr, attr_name, ge_type),
                  ErrorCode::DATA_TYPE_UNDEFILED,
-                 AICPU_REPORT_INNER_ERR_MSG(
+                 AICPU_REPORT_CALL_ERROR(
                      "Call ge::AttrUtils::GetDataType function failed"
                      " to get attr[%s], op[%s].",
                      attr_name.c_str(), op_desc_ptr->GetName().c_str()))
@@ -164,7 +164,7 @@ ge::Status SetValueTypeListAicpuShape(const ge::OpDescPtr &op_desc_ptr,
   CHECK_RES_BOOL(
       ge::AttrUtils::GetListListInt(op_desc_ptr, attr_name, shape_value),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::GetListListInt function"
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetListListInt function"
                               " failed to get attr[%s], op[%s].",
                               attr_name.c_str(),
                               op_desc_ptr->GetName().c_str()))
@@ -194,7 +194,7 @@ ge::Status SetValueTypeListAicpuDataType(const ge::OpDescPtr &op_desc_ptr,
   CHECK_RES_BOOL(
       ge::AttrUtils::GetListDataType(op_desc_ptr, attr_name, ge_type_list),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::GetListDataType function"
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetListDataType function"
                               " failed to get attr[%s], op[%s].",
                               attr_name.c_str(),
                               op_desc_ptr->GetName().c_str()))
@@ -215,7 +215,7 @@ ge::Status SetValueTypeListInt(const ge::OpDescPtr &op_desc_ptr,
   CHECK_RES_BOOL(
       ge::AttrUtils::GetListInt(op_desc_ptr, attr_name, list_int_value),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::GetListInt function"
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetListInt function"
                               " failed to get attr[%s], op[%s].",
                               attr_name.c_str(),
                               op_desc_ptr->GetName().c_str()))
@@ -233,7 +233,7 @@ ge::Status SetValueTypeListString(const ge::OpDescPtr &op_desc_ptr,
   CHECK_RES_BOOL(
       ge::AttrUtils::GetListStr(op_desc_ptr, attr_name, list_string_value),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::GetListStr function"
+      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetListStr function"
                               " failed to get attr[%s], op[%s].",
                               attr_name.c_str(),
                               op_desc_ptr->GetName().c_str()))
@@ -406,7 +406,7 @@ ge::Status CheckAndSetUnknowType(ge::OpDescPtr &op_desc_ptr, const map<string, O
   if (IsUnknowShape(op_desc_ptr)) {
     AICPU_CHECK_FALSE_EXEC(
         AttrUtils::SetBool(op_desc_ptr, kAttrNameUnknownShape, true),
-        AICPU_REPORT_INNER_ERR_MSG(
+        AICPU_REPORT_CALL_ERROR(
             "Call Set ge::AttrUtils::SetBool failed to set attr[%s], op[%s].",
             kAttrNameUnknownShape.c_str(), op_desc_ptr->GetName().c_str());
         return ErrorCode::ADD_ATTR_FAILED)
@@ -414,7 +414,7 @@ ge::Status CheckAndSetUnknowType(ge::OpDescPtr &op_desc_ptr, const map<string, O
 
   auto iter = all_op_info.find(op_type);
   if (iter == all_op_info.end()) {
-    AICPU_REPORT_INNER_ERR_MSG("not supported op type[%s], op[%s].",
+    AICPU_REPORT_INNER_ERROR("not supported op type[%s], op[%s].",
         op_type.c_str(), op_desc_ptr->GetName().c_str());
     return ErrorCode::NONE_KERNELINFOSTORE;
   }
@@ -425,7 +425,7 @@ ge::Status CheckAndSetUnknowType(ge::OpDescPtr &op_desc_ptr, const map<string, O
   shape_type = op_full_info.shapeType;
   AICPU_CHECK_FALSE_EXEC(
       AttrUtils::SetInt(op_desc_ptr, ATTR_NAME_UNKNOWN_SHAPE_TYPE, shape_type),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call AttrUtils::SetInt failed to set attr[%s], op[%s].",
           ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(), op_desc_ptr->GetName().c_str());
       return ErrorCode::ADD_ATTR_FAILED)
@@ -476,7 +476,7 @@ ge::Status GetAicpuFftsPlusInfo(const ge::OpDescPtr &op_desc_ptr, FftsPlusInfo &
   ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
   slice_info_ptr = op_desc_ptr->TryGetExtAttr(kAttrNameSgtStruct, slice_info_ptr);
   if (slice_info_ptr == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("The Node[%s] has no _sgt_struct_info", op_desc_ptr->GetName().c_str());
+    AICPU_REPORT_CALL_ERROR("The Node[%s] has no _sgt_struct_info", op_desc_ptr->GetName().c_str());
     return ge::FAILED;
   }
   AICPUE_LOGD("Node[%s] ffts thread mode[%u]slicenum[%u]",
@@ -501,14 +501,14 @@ ge::Status InsertAicpuNodeDefAttrToOp(const ge::OpDescPtr &op_desc_ptr, aicpuops
   // 保证序列化的接口的一致性
   output_stream.SetSerializationDeterministic(true);
   if (!(node_def.SerializeToCodedStream(&output_stream))) {
-    AICPU_REPORT_INNER_ERR_MSG(
+    AICPU_REPORT_INNER_ERROR(
         "The serialization from nodedef probuf to str failed, op[%s].",
         op_desc_ptr->GetName().c_str());
     return ErrorCode::CREATE_NODEDEF_FAILED;
   }
 
   if (!(ge::AttrUtils::SetZeroCopyBytes(op_desc_ptr, attr_name, std::move(buffer)))) {
-    AICPU_REPORT_INNER_ERR_MSG(
+    AICPU_REPORT_CALL_ERROR(
         "Failed to call SetZeroCopyBytes to set node def, op[%s].",
         op_desc_ptr->GetName().c_str());
     return ErrorCode::CREATE_NODEDEF_FAILED;
@@ -522,7 +522,7 @@ ge::Status BuildFftsPlusNodeInputShapeInfo(const ge::OpDescPtr &op_desc_ptr,
                                            const bool &is_unknow_shape) {
   size_t input_num = op_desc_ptr->GetInputsSize();
   if (dims.size() != input_num) {
-    AICPU_REPORT_INNER_ERR_MSG("op[%s] input_num[%zu] input_dims size[%zu]",
+    AICPU_REPORT_INNER_ERROR("op[%s] input_num[%zu] input_dims size[%zu]",
                              op_desc_ptr->GetName().c_str(), input_num,
                              dims.size());
     return CREATE_NODEDEF_FAILED;
@@ -552,7 +552,7 @@ ge::Status BuildFftsPlusNodeOutputShapeInfo(const ge::OpDescPtr &op_desc_ptr,
                                             const bool &is_unknow_shape) {
   size_t output_num = op_desc_ptr->GetOutputsSize();
   if (dims.size() != output_num) {
-    AICPU_REPORT_INNER_ERR_MSG("op[%s] output_num[%zu] output_dims size[%zu]",
+    AICPU_REPORT_INNER_ERROR("op[%s] output_num[%zu] output_dims size[%zu]",
                              op_desc_ptr->GetName().c_str(), output_num,
                              dims.size());
     return CREATE_NODEDEF_FAILED;
@@ -583,7 +583,7 @@ ge::Status BuildFftsPlusAicpuNodeShapeInfo(const ge::OpDescPtr &op_desc_ptr,
   node_def.set_op(op_type);
   const uint32_t index = ffts_info.slice_instance_index;
   if ((index >= ffts_info.thread_input_shape.size()) || (index >= ffts_info.thread_output_shape.size())) {
-    AICPU_REPORT_INNER_ERR_MSG(
+    AICPU_REPORT_INNER_ERROR(
         "op[%s] index[%u] input shape size[%zu], output shape size[%zu]",
         op_desc_ptr->GetName().c_str(), index,
         ffts_info.thread_input_shape.size(),
@@ -621,7 +621,7 @@ ge::Status BuildFftsPlusAicpuNodeDef(const ge::OpDescPtr &op_desc_ptr,
   ge::Status state = BuildFftsPlusAicpuNodeShapeInfo(
       op_desc_ptr, node_def, ffts_info);
   if (state != ge::SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("op[%s] build shape info fail[%u]",
+    AICPU_REPORT_INNER_ERROR("op[%s] build shape info fail[%u]",
                              op_desc_ptr->GetName().c_str(), state);
     return CREATE_NODEDEF_FAILED;
   }
@@ -631,7 +631,7 @@ ge::Status BuildFftsPlusAicpuNodeDef(const ge::OpDescPtr &op_desc_ptr,
     state = BuildFftsPlusAicpuNodeShapeInfo(
         op_desc_ptr, tail_node_def, ffts_info);
     if (state != ge::SUCCESS) {
-      AICPU_REPORT_INNER_ERR_MSG("op[%s] build shape info fail[%u]",
+      AICPU_REPORT_INNER_ERROR("op[%s] build shape info fail[%u]",
                                op_desc_ptr->GetName().c_str(), state);
       return CREATE_NODEDEF_FAILED;
     }
@@ -683,13 +683,13 @@ ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name
     ge::GeTensorDesc tensor_desc, const int insert_position) {
   ge::OpDescPtr perm_const_desc = CreateConstNode(insert_position);
   if (perm_const_desc == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("CreateConstNode failed");
+    AICPU_REPORT_CALL_ERROR("CreateConstNode failed");
     return nullptr;
   }
 
   ge::OpDescPtr transpose_op_desc = MakeShared<ge::OpDesc>(name.c_str(), "Transpose");
   if (transpose_op_desc == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("[New][OpDesc Transpose] failed");
+    AICPU_REPORT_CALL_ERROR("[New][OpDesc Transpose] failed");
     return nullptr;
   }
 
@@ -698,13 +698,13 @@ ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name
 
   ge::Status ret = transpose_op_desc->AddInputDesc("x", tensor_desc);
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddInputDesc  x failed ret[%u]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddInputDesc  x failed ret[%u]", ret);
     return nullptr;
   }
 
   ret = transpose_op_desc->AddInputDesc("perm", perm_const_desc->GetOutputDesc(0));
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddInputDesc  x failed ret[%u]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddInputDesc  x failed ret[%u]", ret);
     return nullptr;
   }
   vector<int64_t> x_shape = tensor_desc.GetShape().GetDims();
@@ -728,7 +728,7 @@ ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name
 
   ret = transpose_op_desc->AddOutputDesc(tensor_desc);
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddOutputDesc failed ret[%u]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddOutputDesc failed ret[%u]", ret);
     return nullptr;
   }
   /* The output shape of reshape depends on the weight value of its
@@ -740,13 +740,13 @@ ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name
   }
   ge::NodePtr perm_node = graph.AddNode(perm_const_desc);
   if (perm_node == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddNode const failed");
+    AICPU_REPORT_CALL_ERROR("Call ge::AddNode const failed");
     return nullptr;
   }
   ret = ge::GraphUtils::AddEdge(perm_node->GetOutDataAnchor(0),
                                 transpose_node->GetInDataAnchor(1));
   if (ret != ge::GRAPH_SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("Call ge::AddOutputDesc failed ret[%u]", ret);
+    AICPU_REPORT_CALL_ERROR("Call ge::AddOutputDesc failed ret[%u]", ret);
     return nullptr;
   }
   return transpose_node;

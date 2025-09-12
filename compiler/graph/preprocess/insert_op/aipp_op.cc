@@ -129,13 +129,13 @@ Status GetDataDimN(const ge::NodePtr &data_node, ge::Format format, int64_t &bat
         batch = shape[NHWC_DIM_N];
         return SUCCESS;
       default:
-        REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
-                           std::vector<const char_t *>({
-                               (data_node->GetName() + " format",
-                               TypeUtils::FormatToSerialString(format)).c_str(),
-                               ("only format " + TypeUtils::FormatToSerialString(FORMAT_NCHW) + " and " +
+        REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                           std::vector<std::string>({
+                               data_node->GetName() + " format",
+                               TypeUtils::FormatToSerialString(format),
+                               "only format " + TypeUtils::FormatToSerialString(FORMAT_NCHW) + " and " +
                                TypeUtils::FormatToSerialString(FORMAT_NHWC) +
-                               " supported which dynamic aipp is linked").c_str()}));
+                               " supported which dynamic aipp is linked"}));
         GELOGE(PARAM_INVALID, "[Check][Param] Not support data format:%s, node:%s",
                TypeUtils::FormatToSerialString(format).c_str(), data_node->GetName().c_str());
         return PARAM_INVALID;
@@ -185,7 +185,7 @@ Format GetAndCheckFormat() {
 Status AippOp::Init(domi::AippOpParams *aipp_params) {
   aipp_params_ = new (std::nothrow) domi::AippOpParams();
   if (aipp_params_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New AippOpParams failed");
+    REPORT_CALL_ERROR("E19999", "New AippOpParams failed");
     GELOGE(FAILED, "[New][AippOpParams] failed");
     return FAILED;
   }
@@ -223,7 +223,7 @@ Status AippOp::InsertAippToGraph(ComputeGraphPtr &graph, std::string &aippConfig
 
       auto ret = GraphUtils::InsertNodeBetweenDataAnchors(out_in_anchors.first, out_in_anchors.second, aipp);
       if (ret != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Insert aipp:%s(%s) node between op:%s(%s) and op:%s:%s failed",
+        REPORT_CALL_ERROR("E19999", "Insert aipp:%s(%s) node between op:%s(%s) and op:%s:%s failed",
                           aipp->GetName().c_str(), aipp->GetType().c_str(),
                           out_in_anchors.first->GetOwnerNode()->GetName().c_str(),
                           out_in_anchors.first->GetOwnerNode()->GetType().c_str(),
@@ -253,7 +253,7 @@ Status AippOp::InsertAippToGraph(ComputeGraphPtr &graph, std::string &aippConfig
       auto &aipp = iter->second;
       auto ret = out_in_anchors.second->LinkFrom(aipp->GetOutDataAnchor(0));
       if (ret != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "link aipp:%s(%s) to peer op:%s(%s) failed",
+        REPORT_CALL_ERROR("E19999", "link aipp:%s(%s) to peer op:%s(%s) failed",
                           aipp->GetName().c_str(), aipp->GetType().c_str(),
                           out_in_anchors.second->GetOwnerNode()->GetName().c_str(),
                           out_in_anchors.second->GetOwnerNode()->GetType().c_str());
@@ -273,7 +273,7 @@ NodePtr AippOp::CreateAipp(const OutDataAnchorPtr &out_anchor,
   std::string current_name = node->GetName() + "_" + std::to_string(out_anchor->GetIdx()) + "_aipp";
   auto aipp_opdesc_ptr = MakeShared<OpDesc>(current_name, AIPP);
   if (aipp_opdesc_ptr == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
+    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
     GELOGE(OUT_OF_MEMORY, "[New][OpDesc] failed, name %s", current_name.c_str());
     return nullptr;
   }
@@ -297,7 +297,7 @@ NodePtr AippOp::CreateAipp(const OutDataAnchorPtr &out_anchor,
   // but the InferFormat process before InferShape can not infer the format
   // if the tensor on the Aipp has an unknown shape
   if (aipp_opdesc_ptr->UpdateInputDesc(kAippImageInputIndex, opdesc_in_src_data) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Update the output desc from node:%s(%s) to aipp:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Update the output desc from node:%s(%s) to aipp:%s(%s) failed",
                       node_in_desc->GetName().c_str(), node_in_desc->GetType().c_str(),
                       aipp_opdesc_ptr->GetName().c_str(), aipp_opdesc_ptr->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Call][UpdateInputDesc] Failed to update the output desc from node %s to aipp %s",
@@ -311,7 +311,7 @@ NodePtr AippOp::CreateAipp(const OutDataAnchorPtr &out_anchor,
   auto opdesc_out_src_data = node_out_desc->GetInputDesc(in_anchor->GetIdx());
   opdesc_out_src_data.SetDataType(node_out_desc_dtype);
   if (aipp_opdesc_ptr->UpdateOutputDesc(kAippImageOuputIndex, opdesc_out_src_data) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Update the input desc from node:%s(%s) to aipp:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Update the input desc from node:%s(%s) to aipp:%s(%s) failed",
                       node_out_desc->GetName().c_str(), node_out_desc->GetType().c_str(),
                       aipp_opdesc_ptr->GetName().c_str(), aipp_opdesc_ptr->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Call][UpdateOutputDesc] Failed to update the input desc from node %s to aipp %s",
@@ -329,7 +329,7 @@ Status AippOp::AddAippAttrbutes(const OpDescPtr &op_desc, const uint32_t &index)
                          INTERNAL_ERROR, "[Set][NamedAttrs] %s for aipp node:%s failed", ATTR_NAME_AIPP.c_str(),
                          op_desc->GetName().c_str());
   if (cfg_json_.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Aipp config data of op: %s is empty when change it to json",
+    REPORT_CALL_ERROR("E19999", "Aipp config data of op: %s is empty when change it to json",
         op_desc->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "Aipp config data of op: %s is empty when change it to json",
         op_desc->GetName().c_str());
@@ -536,7 +536,7 @@ Status AippOp::GetAndCheckTarget(const ComputeGraphPtr &graph, int32_t rank, Nod
   NamedAttrs aipp_attr;
   ConvertParamToAttr(aipp_attr);
   if (!AttrUtils::SetNamedAttrs(data_opdesc, ATTR_NAME_AIPP, aipp_attr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s for op:%s(%s) failed", ATTR_NAME_AIPP.c_str(),
+    REPORT_INNER_ERROR("E19999", "Set Attr:%s for op:%s(%s) failed", ATTR_NAME_AIPP.c_str(),
                        data_opdesc->GetName().c_str(), data_opdesc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Set][Attr] %s for op:%s(%s) failed", ATTR_NAME_AIPP.c_str(),
            data_opdesc->GetName().c_str(), data_opdesc->GetType().c_str());
@@ -593,8 +593,7 @@ Status AippOp::ConvertRelatedInputNameToRank() {
     std::string error_msg = "related_input_name " + related_input_name + "convert rank failed, Please ensure it is"
                             " caffe scene or related_input_name in aipp config is the top name of data node.";
     GELOGE(PARAM_INVALID, "[Check][InputParam]%s", error_msg.c_str());
-    REPORT_PREDEFINED_ERR_MSG("E10052", std::vector<const char_t *>({"reason"}),
-                              std::vector<const char_t *>({error_msg.c_str()}));
+    REPORT_INPUT_ERROR("E10052", std::vector<std::string>({"reason"}), std::vector<std::string>({error_msg}));
     return PARAM_INVALID;
   }
 
@@ -631,7 +630,7 @@ Status AippOp::GetTargetPosition(ComputeGraphPtr graph, NodePtr &target_input,
     for (const auto &name : func_desc->GetSubgraphInstanceNames()) {
       const auto &subgraph = graph->GetSubgraph(name);
       if (subgraph == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "Subgraph:%s of op:%s(%s) not find in graph:%s, check invalid",
+        REPORT_INNER_ERROR("E19999", "Subgraph:%s of op:%s(%s) not find in graph:%s, check invalid",
                            name.c_str(), func_desc->GetName().c_str(), func_desc->GetType().c_str(),
                            graph->GetName().c_str());
         GELOGE(GE_GRAPH_EMPTY_SUBGRAPH, "[Get][Subgraph] failed, Subgraph:%s of op:%s(%s) not find in graph:%s",
@@ -842,7 +841,7 @@ Status AippOp::GenerateOpDesc(OpDescPtr op_desc) {
   // Add two InputDesc, add the second after the first one is added successfully.
   if ((op_desc->AddInputDesc(GeTensorDesc()) != GRAPH_SUCCESS) ||
       (op_desc->AddInputDesc(GeTensorDesc()) != GRAPH_SUCCESS)) {
-    REPORT_INNER_ERR_MSG("E19999", "Add input desc into op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Add input desc into op:%s(%s) failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Add][InputDesc] into op:%s(%s) failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -850,7 +849,7 @@ Status AippOp::GenerateOpDesc(OpDescPtr op_desc) {
   }
 
   if (op_desc->AddOutputDesc(GeTensorDesc()) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add output desc into op:%s(%s) failed",
+    REPORT_CALL_ERROR("E19999", "Add output desc into op:%s(%s) failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Add][OutputDesc] into op:%s(%s) failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -860,7 +859,7 @@ Status AippOp::GenerateOpDesc(OpDescPtr op_desc) {
   ConvertParamToAttr(aipp_attrs);
 
   GE_IF_BOOL_EXEC(!AttrUtils::SetNamedAttrs(op_desc, ATTR_NAME_AIPP, aipp_attrs),
-                  REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_AIPP.c_str(),
+                  REPORT_INNER_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_AIPP.c_str(),
                                      op_desc->GetName().c_str(), op_desc->GetType().c_str());
                   GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_AIPP.c_str(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -1271,7 +1270,7 @@ Status AippOp::AddNodeToGraph(const NodePtr &aipp_node, int64_t max_dynamic_aipp
   // add node desc for aipp node
   auto res_update_in = aipp_node->GetOpDesc()->UpdateInputDesc(kAippParamsInputIndex, output_tensor);
   if (res_add_in != GRAPH_SUCCESS || res_add_out != GRAPH_SUCCESS || res_update_in != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add and Update InputDesc to op:%s(%s) failed, index:%d",
+    REPORT_CALL_ERROR("E19999", "Add and Update InputDesc to op:%s(%s) failed, index:%d",
                       aipp_node->GetName().c_str(), aipp_node->GetType().c_str(), kAippParamsInputIndex);
     GELOGE(INTERNAL_ERROR, "[Update][InputDesc] to op:%s(%s) failed, index:%d",
            aipp_node->GetName().c_str(), aipp_node->GetType().c_str(), kAippParamsInputIndex);
@@ -1280,7 +1279,7 @@ Status AippOp::AddNodeToGraph(const NodePtr &aipp_node, int64_t max_dynamic_aipp
   // aipp_node should have two input data but now tbe only one input
   if (GraphUtils::AddEdge(aipp_data_node_ptr->GetOutDataAnchor(kAippDataOutputIndex),
                           aipp_node->GetInDataAnchor(kAippParamsInputIndex)) != GRAPH_SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(out_index:%d) and op:%s(%s)(in_index:%d) failed",
+    REPORT_INNER_ERROR("E19999", "Add edge between op:%s(%s)(out_index:%d) and op:%s(%s)(in_index:%d) failed",
                        aipp_data_node_ptr->GetName().c_str(), aipp_data_node_ptr->GetType().c_str(),
                        kAippDataOutputIndex, aipp_node->GetName().c_str(), aipp_node->GetType().c_str(),
                        kAippParamsInputIndex);

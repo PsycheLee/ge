@@ -17,7 +17,7 @@
 #include "common/fe_report_error.h"
 #include "common/aicore_util_constants.h"
 #include "ops_store/ops_kernel_constants.h"
-#include "base/err_msg.h"
+#include "common/util/error_manager/error_manager.h"
 
 namespace fe {
 static const int BASE = 10;

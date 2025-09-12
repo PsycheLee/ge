@@ -32,7 +32,7 @@ Status MergeToStreamMergePass::Run(ComputeGraphPtr graph) {
       GE_CHK_STATUS_RET(AddActiveNodes(graph, node), "Merge add active node failed.");
       auto status = SetStreamLabel(node, node->GetName());
       if (status != ge::SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "Set stream_label:%s to op:%s(%s) failed",
+        REPORT_CALL_ERROR("E19999", "Set stream_label:%s to op:%s(%s) failed",
                           node->GetName().c_str(), node->GetName().c_str(), node->GetType().c_str());
         GELOGE(status, "[Set][StreamLabel] %s to op:%s(%s) failed",
                node->GetName().c_str(), node->GetName().c_str(), node->GetType().c_str());
@@ -47,7 +47,7 @@ Status MergeToStreamMergePass::Run(ComputeGraphPtr graph) {
 
   for (const auto &node : bypass_nodes_) {
     GE_CHK_BOOL_EXEC(GraphUtils::RemoveNodeWithoutRelink(graph, node) == GRAPH_SUCCESS,
-                     REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
+                     REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
                                        node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
                      return FAILED,
                      "[Remove][Node] %s(%s) without relink in graph:%s failed",
@@ -80,7 +80,7 @@ Status MergeToStreamMergePass::ReplaceMergeNode(const ComputeGraphPtr &graph, co
 ///
 Status MergeToStreamMergePass::AddActiveNodes(const ComputeGraphPtr &graph, const NodePtr &node) const {
   GE_CHK_BOOL_EXEC(node != nullptr,
-                   REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
+                   REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
                    return FAILED, "[Check][Param] Param of pre node is nullptr.");
   int64_t group_index = -1;
   (void)AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_CONTROL_FLOW_GROUP, group_index);
@@ -119,20 +119,20 @@ NodePtr MergeToStreamMergePass::CreateActiveNode(const ComputeGraphPtr &graph, c
   GELOGI("Create StreamActive op:%s.", node_name.c_str());
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, STREAMACTIVE);
   if (op_desc == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed, name:%s, type:%s.", node_name.c_str(), STREAMACTIVE);
+    REPORT_CALL_ERROR("E19999", "New OpDesc failed, name:%s, type:%s.", node_name.c_str(), STREAMACTIVE);
     GELOGE(FAILED, "[New][OpDesc] failed, name:%s, type:%s.", node_name.c_str(), STREAMACTIVE);
     return nullptr;
   }
 
   NodePtr active_node = graph->InsertNode(node, op_desc);
   GE_CHK_BOOL_EXEC(active_node != nullptr,
-                   REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
+                   REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
                                      op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
                    return nullptr,
                    "[Add][Node] %s(%s) to graph:%s failed",
                    op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
   GE_IF_BOOL_EXEC(GraphUtils::AddEdge(node->GetOutControlAnchor(), active_node->GetInControlAnchor()) != SUCCESS,
-                  REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+                  REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                                     node->GetName().c_str(), node->GetType().c_str(),
                                     active_node->GetName().c_str(), active_node->GetType().c_str());
                   GELOGE(INTERNAL_ERROR, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",

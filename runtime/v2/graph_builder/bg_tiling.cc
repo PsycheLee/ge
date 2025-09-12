@@ -87,7 +87,7 @@ ge::Status AssembleCompileInfoJson(const ge::OpDesc *const op_desc, std::string 
   try {
     compile_info_json = nlohmann::json::parse(op_compile_info_json);
   } catch (nlohmann::json::parse_error &ex) {
-    REPORT_INNER_ERR_MSG("E19999", "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
+    REPORT_CALL_ERROR("E19999", "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
                       op_desc->GetName().c_str(), op_compile_info_json.c_str());
     GELOGE(ge::FAILED, "Failed to set compile_info_value to json of op[%s]. op_compile_info_json:%s",
            op_desc->GetName().c_str(), op_compile_info_json.c_str());

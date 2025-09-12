@@ -293,7 +293,7 @@ uint32_t HybridDavinciModel::GetDeviceId() const {
 
 uint64_t HybridDavinciModel::GetGlobalStepAddr() const {
   if (impl_ == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Param: impl_ is nullptr, check invalid");
+    REPORT_INNER_ERROR("E19999", "Param: impl_ is nullptr, check invalid");
     GELOGE(ge::FAILED, "[Check][Param: impl_]null is invalid");
     return 0UL;
   }

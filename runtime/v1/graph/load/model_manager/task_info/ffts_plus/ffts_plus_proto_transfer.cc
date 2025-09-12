@@ -352,7 +352,7 @@ Status FftsPlusProtoTransfer::InitAicAivCtx(const domi::FftsPlusCtxDef &task_def
     (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
     GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
     if (SetQos2Ctx(parallel_group_id, ctx) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to aic_aiv_ctx failed.");
+      REPORT_INNER_ERROR("E19999", "Set qos to aic_aiv_ctx failed.");
       GELOGE(FAILED, "[InitAicAivCtx][SetQos2Ctx] Set qos to aic_aiv_ctx failed.");
       return FAILED;
     }
@@ -410,7 +410,7 @@ Status FftsPlusProtoTransfer::InitManualAicAivCtx(const domi::FftsPlusCtxDef &ta
 
   // PcL for low 32 bits of pc, PcH for high 16 bits of pc
   if (ctx_def.kernel_name_size() != kManualAicAivCtxPcNum) {
-    REPORT_INNER_ERR_MSG("E19999", "Size of kernel_name in FftsPlusAicAivCtxDef should be %d, but %d exactly",
+    REPORT_INNER_ERROR("E19999", "Size of kernel_name in FftsPlusAicAivCtxDef should be %d, but %d exactly",
                        kManualAicAivCtxPcNum, ctx_def.kernel_name_size());
     GELOGE(FAILED, "[Check][Param] Size of kernel_name in FftsPlusAicAivCtxDef should be %d, but %d exactly",
            kManualAicAivCtxPcNum, ctx_def.kernel_name_size());
@@ -449,7 +449,7 @@ Status FftsPlusProtoTransfer::InitAutoAicAivCtx(const domi::FftsPlusAicAivCtxDef
   }
   // PcL for low 32 bits of pc, PcH for high 16 bits of pc
   if (ctx_def.kernel_name_size() != kAutoAicAivCtxPcNum) {
-    REPORT_INNER_ERR_MSG("E19999", "Size of kernel_name in FftsPlusAicAivCtxDef should be %d, but %d exactly",
+    REPORT_INNER_ERROR("E19999", "Size of kernel_name in FftsPlusAicAivCtxDef should be %d, but %d exactly",
                        kAutoAicAivCtxPcNum, ctx_def.kernel_name_size());
     GELOGE(FAILED, "[Check][Param] Size of kernel_name in FftsPlusAicAivCtxDef should be %d, but %d exactly",
            kAutoAicAivCtxPcNum, ctx_def.kernel_name_size());
@@ -545,7 +545,7 @@ Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &task_
     (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
     GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
     if (SetQos2Ctx(parallel_group_id, ctx) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to mix_aic_aiv_ctx failed.");
+      REPORT_INNER_ERROR("E19999", "Set qos to mix_aic_aiv_ctx failed.");
       GELOGE(FAILED, "[InitMixAicAivCtx][SetQos2Ctx] Set qos to mix_aic_aiv_ctx failed.");
       return FAILED;
     }
@@ -837,7 +837,7 @@ Status FftsPlusProtoTransfer::InitManualMixAicAivCtx(const domi::FftsPlusMixAicA
   const size_t prefix_size = kernel_name_prefixes.size();
   // PcL for low 32 bits of pc, PcH for high 16 bits of pc
   if (static_cast<size_t>(ctx_def.kernel_name_size()) != prefix_size) {
-    REPORT_INNER_ERR_MSG("E19999", "Size of kernel_name in FftsPlusMixAicAivCtxDef should be %zu, but %d exactly",
+    REPORT_INNER_ERROR("E19999", "Size of kernel_name in FftsPlusMixAicAivCtxDef should be %zu, but %d exactly",
                        prefix_size, ctx_def.kernel_name_size());
     GELOGE(FAILED, "[Check][Param] Size of kernel_name in FftsPlusMixAicAivCtxDef should be %zu, but %d exactly",
            prefix_size, ctx_def.kernel_name_size());
@@ -929,7 +929,7 @@ Status FftsPlusProtoTransfer::InitAutoMixAicAivCtx(const domi::FftsPlusMixAicAiv
 
   // PcL for low 32 bits of pc, PcH for high 16 bits of pc
   if (ctx_def.kernel_name_size() != kAutoMixAicAivCtxPcNum) {
-    REPORT_INNER_ERR_MSG("E19999", "Size of kernel_name in FftsPlusMixAicAivCtxDef should be %d, but %d exactly",
+    REPORT_INNER_ERROR("E19999", "Size of kernel_name in FftsPlusMixAicAivCtxDef should be %d, but %d exactly",
                        kAutoMixAicAivCtxPcNum, ctx_def.kernel_name_size());
     GELOGE(FAILED, "[Check][Param] Size of kernel_name in FftsPlusMixAicAivCtxDef should be %d, but %d exactly",
            kAutoMixAicAivCtxPcNum, ctx_def.kernel_name_size());
@@ -1013,7 +1013,7 @@ Status FftsPlusProtoTransfer::InitSdmaCtx(const domi::FftsPlusCtxDef &task_def,
     (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
     GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc_));
     if (SetQos2Ctx(parallel_group_id, ctx) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to sdma_ctx failed.");
+      REPORT_INNER_ERROR("E19999", "Set qos to sdma_ctx failed.");
       GELOGE(FAILED, "[InitSdmaCtx][SetQos2Ctx] Set qos to sdma_ctx failed.");
       return FAILED;
     }
@@ -1054,7 +1054,7 @@ Status FftsPlusProtoTransfer::InitDataCtx(const domi::FftsPlusCtxDef &task_def,
       static_cast<uint32_t>(QosStreamGroupId::STREAM_L2CACHE_PREFETCH_GROUP_ID) :
       static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
     if (SetQos2Ctx(parallel_group_id, ctx) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "Set qos to data_ctx failed.");
+      REPORT_INNER_ERROR("E19999", "Set qos to data_ctx failed.");
       GELOGE(FAILED, "[InitDataCtx][SetQos2Ctx] Set qos to data_ctx failed.");
       return FAILED;
     }
@@ -1092,7 +1092,7 @@ Status FftsPlusProtoTransfer::InitAicpuCtx(const domi::FftsPlusCtxDef &task_def,
 
   const size_t user_data_len = sizeof(ctx->usrData) / sizeof(uint32_t);
   if (user_data_len < static_cast<uint64_t>(kRequiredUserDataNum)) {
-    REPORT_INNER_ERR_MSG("E19999", "Length of user_data in rtFftsPlusAiCpuCtx_t should not < %d, but %" PRIu64 " exactly",
+    REPORT_INNER_ERROR("E19999", "Length of user_data in rtFftsPlusAiCpuCtx_t should not < %d, but %" PRIu64 " exactly",
                        kRequiredUserDataNum, static_cast<uint64_t>(user_data_len));
     GELOGE(FAILED, "[Check][Param] Length of user_data in rtFftsPlusAiCpuCtx_t should not < %d, but %" PRIu64 " exactly",
            kRequiredUserDataNum, user_data_len);
@@ -1360,7 +1360,7 @@ Status FftsPlusProtoTransfer::CheckDeviceSupportBlockingAicpuOpProcess(bool &is_
   GE_CHK_RT_RET(rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &value));
 
   if ((value != RT_AICPU_BLOCKING_OP_NOT_SUPPORT) && (value != RT_AICPU_BLOCKING_OP_SUPPORT)) {
-    REPORT_INNER_ERR_MSG("E19999", "Value should be %d or %d but %d",
+    REPORT_INNER_ERROR("E19999", "Value should be %d or %d but %d",
                        RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);
     GELOGE(FAILED, "[Check][Value] Value should be %d or %d but %d",
            RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);
@@ -1383,14 +1383,14 @@ Status FftsPlusProtoTransfer::UpdateEventIdForAicpuBlockingOp(
   }
   uint32_t event_id = 0U;
   if (get_event_id_(op_desc, event_id) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Get event id failed for op:%s(%s).", op_desc->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Get event id failed for op:%s(%s).", op_desc->GetName().c_str(),
                       op_desc->GetType().c_str());
     GELOGE(FAILED, "[Get][EventId] Get event id failed for op:%s(%s)", op_desc->GetName().c_str(),
            op_desc->GetType().c_str());
     return FAILED;
   }
   if (ext_handle->UpdateEventId(event_id) != SUCCESS) {
-    REPORT_INNER_ERR_MSG("E19999", "Update event id failed for op:%s(%s).", op_desc->GetName().c_str(),
+    REPORT_CALL_ERROR("E19999", "Update event id failed for op:%s(%s).", op_desc->GetName().c_str(),
                       op_desc->GetType().c_str());
     GELOGE(FAILED, "[Update][EventId] Update event id failed for op:%s(%s)", op_desc->GetName().c_str(),
            op_desc->GetType().c_str());
@@ -1406,7 +1406,7 @@ Status FftsPlusProtoTransfer::CopyTaskInfoToWorkspace(const OpDescPtr &op_desc, 
   const std::vector<int64_t> workspace_data_sizes = ModelUtils::GetWorkspaceSize(op_desc);
   const std::vector<void *> workspace_data_addrs = ModelUtils::GetWorkspaceDataAddrs(runtime_param_, op_desc);
   if (workspace_data_addrs.empty() || workspace_data_sizes.empty()) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) workspace addr:%zu or size:%zu empty, check invalid",
+    REPORT_INNER_ERROR("E19999", "Node:%s(%s) workspace addr:%zu or size:%zu empty, check invalid",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                        workspace_data_addrs.size(), workspace_data_sizes.size());
     GELOGE(FAILED, "[Check][Param] Node:%s invalid workspace, addrs is %zu, size is %zu.", op_desc->GetName().c_str(),
@@ -1415,7 +1415,7 @@ Status FftsPlusProtoTransfer::CopyTaskInfoToWorkspace(const OpDescPtr &op_desc, 
   }
 
   if (workspace_data_addrs[0U] == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) workspace addr is nullptr, check invalid",
+    REPORT_INNER_ERROR("E19999", "Node:%s(%s) workspace addr is nullptr, check invalid",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] Node:%s workspace addrs is null.", op_desc->GetName().c_str());
     return FAILED;
@@ -1423,7 +1423,7 @@ Status FftsPlusProtoTransfer::CopyTaskInfoToWorkspace(const OpDescPtr &op_desc, 
 
   if ((workspace_data_sizes[0U] < static_cast<int64_t>(task_info_addr_size)) ||
       (workspace_data_sizes[0U] > static_cast<int64_t>(runtime_param_.mem_size))) {
-    REPORT_INNER_ERR_MSG("E19999",
+    REPORT_INNER_ERROR("E19999",
                        "Node:%s(%s) workspace size:%" PRId64 " < task info size:%zu or workspace size > total mem "
                        "size %" PRIu64 ", check invalid",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), workspace_data_sizes[0U],
@@ -1468,7 +1468,7 @@ Status FftsPlusProtoTransfer::InitAicpuIoAddrs(const OpDescPtr &op_desc, const u
     const size_t addrs_size = sizeof(uint64_t) * io_addrs.size();
     const errno_t sec_ret = memcpy_s(ValueToPtr(io_addr), io_size, io_addrs.data(), addrs_size);
     if (sec_ret != EOK) {
-      REPORT_INNER_ERR_MSG("E19999", "Call memcpy_s fail, io_size:%zu, addrs_size:%" PRIu64 ", ret:%d",
+      REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, io_size:%zu, addrs_size:%" PRIu64 ", ret:%d",
                         io_size, static_cast<uint64_t>(addrs_size), sec_ret);
       GELOGE(FAILED, "[Call][Memcpy] failed, io_size:%zu, addrs_size:%" PRIu64 ", ret:%d", io_size, addrs_size, sec_ret);
       return FAILED;
@@ -2076,7 +2076,7 @@ Status FftsPlusProtoTransfer::SetQos2Ctx(const uint32_t parallel_group_id, T *co
   QosConfig qos_cfg = {};
   const QosErrorCode qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id_, &qos_cfg);
   if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
+    REPORT_INNER_ERROR("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
                     parallel_group_id, device_id_, static_cast<int32_t>(qos_ret));
     GELOGE(FAILED, "Call rtGetQosConfig fail, group id:0x%x, device_id:%d, ret:%d",
            parallel_group_id, device_id_, qos_ret);

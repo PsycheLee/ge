@@ -171,13 +171,13 @@ Status EngineDaemon::InitProfilingFromOption(const std::map<std::string, std::st
     struct MsprofCommandHandleParams prof_conf = {};
     if (strncpy_s(prof_conf.profData, sizeof(prof_conf.profData), cfg_data.c_str(), cfg_data.length()) != EOK) {
       GELOGE(INTERNAL_ERROR, "[copy][ProfilingConfigOption]Failed, data %s.", cfg_data.c_str());
-      REPORT_INNER_ERR_MSG("E19999", "Copy profiling data %s failed.", cfg_data.c_str());
+      REPORT_INNER_ERROR("E19999", "Copy profiling data %s failed.", cfg_data.c_str());
       return INTERNAL_ERROR;
     }
     prof_conf.profDataLen = strlen(prof_conf.profData);
     if (strncpy_s(prof_conf.path, sizeof(prof_conf.path), kProfilingPath, strlen(kProfilingPath) + 1) != EOK) {
       GELOGE(INTERNAL_ERROR, "[copy][ProfilingConfigOption]Failed, path %s.", kProfilingPath);
-      REPORT_INNER_ERR_MSG("E19999", "Copy profiling_options %s failed.", kProfilingPath);
+      REPORT_INNER_ERROR("E19999", "Copy profiling_options %s failed.", kProfilingPath);
       return INTERNAL_ERROR;
     }
     prof_conf.pathLen = strlen(prof_conf.path);
@@ -187,7 +187,7 @@ Status EngineDaemon::InitProfilingFromOption(const std::map<std::string, std::st
     const auto df_ret = MsprofInit(data_type, &prof_conf, sizeof(prof_conf));
      if (df_ret != 0) {
        GELOGE(INTERNAL_ERROR, "[Call][msprofCtrlCallback]Failed, type %u, return %d", data_type, df_ret);
-       REPORT_INNER_ERR_MSG("E19999", "Call msprofCtrlCallback failed, type %u, return %d", data_type, df_ret);
+       REPORT_INNER_ERROR("E19999", "Call msprofCtrlCallback failed, type %u, return %d", data_type, df_ret);
        return INTERNAL_ERROR;
      }
     GELOGI("Profiling init in binary, return %d.", df_ret);

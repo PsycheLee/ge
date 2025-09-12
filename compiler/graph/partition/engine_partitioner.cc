@@ -74,7 +74,7 @@ Status ge::EnginePartitioner::CheckValidIfEnd2PldEmpty(const GraphPartitionInfo 
   if (graph_info.partitions_.size() == kOneGraph) {
     const auto &partition = (*graph_info.partitions_.begin());
     if (partition.first == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "partition.first is nullptr, check invalid, engine name is %s",
+      REPORT_INNER_ERROR("E19999", "partition.first is nullptr, check invalid, engine name is %s",
                          partition.second.c_str());
       GELOGE(GE_GRAPH_EMPTY_PARTITION, "[Check][Param] partition.first is null, engine name is %s",
              partition.second.c_str());
@@ -82,7 +82,7 @@ Status ge::EnginePartitioner::CheckValidIfEnd2PldEmpty(const GraphPartitionInfo 
     }
     output_merged_compute_graph = partition.first;
   } else {  // if placeholder to end map is empty, it should be an exception condition
-    REPORT_INNER_ERR_MSG("E19999", "partitions size:%zu is not 1, check invalid.", graph_info.partitions_.size());
+    REPORT_INNER_ERROR("E19999", "partitions size:%zu is not 1, check invalid.", graph_info.partitions_.size());
     GELOGE(GE_GRAPH_EMPTY_PARTITION, "[Check][Param] placeholder to end map is empty, partitions size:%zu is not 1.",
            graph_info.partitions_.size());
     return FAILED;
@@ -566,7 +566,7 @@ Status ge::EnginePartitioner::LinkInput2EndRemoveOrginalLink(const ge::NodePtr &
                                                              const ge::ComputeGraphPtr &src_graph,
                                                              const ge::ComputeGraphPtr &dst_graph) {
   if ((input_node == nullptr) || (src_graph == nullptr) || (dst_graph == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param input_node or src_graph or dst_graph is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "Param input_node or src_graph or dst_graph is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param] parameter input_node or src_graph or dst_graph is nullptr.");
     return FAILED;
   }
@@ -575,7 +575,7 @@ Status ge::EnginePartitioner::LinkInput2EndRemoveOrginalLink(const ge::NodePtr &
     for (auto &peer_in_anchor : out_data_anchor->GetPeerAnchors()) {
       if (peer_in_anchor->GetOwnerNode()->GetType() != kEndType) {
         if (GraphUtils::RemoveEdge(out_data_anchor, peer_in_anchor) != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "RemoveEdge between %s and %s failed.",
+          REPORT_CALL_ERROR("E19999", "RemoveEdge between %s and %s failed.",
                             out_data_anchor->GetOwnerNode()->GetName().c_str(),
                             peer_in_anchor->GetOwnerNode()->GetName().c_str());
           GELOGE(FAILED, "[Remove][Edge] between %s and %s failed.",
@@ -591,21 +591,21 @@ Status ge::EnginePartitioner::LinkInput2EndRemoveOrginalLink(const ge::NodePtr &
       } else {
         auto end_node = peer_in_anchor->GetOwnerNode();
         if (GraphUtils::RemoveJustNode(src_graph, end_node) != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "RemoveJustNode %s from graph:%s failed.",
+          REPORT_CALL_ERROR("E19999", "RemoveJustNode %s from graph:%s failed.",
                             end_node->GetName().c_str(), src_graph->GetName().c_str());
           GELOGE(FAILED, "[Remove][JustNode] %s from graph:%s failed.",
                  end_node->GetName().c_str(), src_graph->GetName().c_str());
           return FAILED;
         }
         if (end_node->SetOwnerComputeGraph(dst_graph) != GRAPH_SUCCESS) {
-          REPORT_INNER_ERR_MSG("E19999", "SetOwnerComputeGraph for node:%s failed, graph:%s.",
+          REPORT_CALL_ERROR("E19999", "SetOwnerComputeGraph for node:%s failed, graph:%s.",
                             end_node->GetName().c_str(), dst_graph->GetName().c_str());
           GELOGE(FAILED, "[Set][OwnerComputeGraph] to node:%s failed, graph:%s.",
                  end_node->GetName().c_str(), dst_graph->GetName().c_str());
           return FAILED;
         }
         if (dst_graph->AddNode(end_node) == nullptr) {
-          REPORT_INNER_ERR_MSG("E19999", "AddNode %s in graph:%s failed.",
+          REPORT_CALL_ERROR("E19999", "AddNode %s in graph:%s failed.",
                             end_node->GetName().c_str(), dst_graph->GetName().c_str());
           GELOGE(FAILED, "[Add][Node] %s in graph:%s failed.",
                  end_node->GetName().c_str(), dst_graph->GetName().c_str());
@@ -624,7 +624,7 @@ Status ge::EnginePartitioner::PutInputNodesInSubGraph(const ge::ComputeGraphPtr 
   for (const auto &input_node : src_graph->GetDirectNode()) {
     if (IsDataLike(input_node)) {
       if (input_node->SetOwnerComputeGraph(dst_graph) != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "SetOwnerComputeGraph for node:%s failed, graph:%s.",
+        REPORT_CALL_ERROR("E19999", "SetOwnerComputeGraph for node:%s failed, graph:%s.",
                           input_node->GetName().c_str(), dst_graph->GetName().c_str());
         GELOGE(FAILED, "[Set][OwnerComputeGraph] for node:%s failed, graph:%s.",
                input_node->GetName().c_str(), dst_graph->GetName().c_str());
@@ -632,7 +632,7 @@ Status ge::EnginePartitioner::PutInputNodesInSubGraph(const ge::ComputeGraphPtr 
       }
       // remove input node from src_graph
       if (GraphUtils::RemoveJustNode(src_graph, input_node) != GRAPH_SUCCESS) {
-        REPORT_INNER_ERR_MSG("E19999", "RemoveJustNode %s from graph:%s failed.",
+        REPORT_CALL_ERROR("E19999", "RemoveJustNode %s from graph:%s failed.",
                           input_node->GetName().c_str(), src_graph->GetName().c_str());
         GELOGE(FAILED, "[Remove][JustNode] %s from graph:%s failed.",
                input_node->GetName().c_str(), src_graph->GetName().c_str());
@@ -640,7 +640,7 @@ Status ge::EnginePartitioner::PutInputNodesInSubGraph(const ge::ComputeGraphPtr 
       }
       // add input node to dst_graph
       if (dst_graph->AddNode(input_node) == nullptr) {
-        REPORT_INNER_ERR_MSG("E19999", "AddNode %s in graph:%s failed.",
+        REPORT_CALL_ERROR("E19999", "AddNode %s in graph:%s failed.",
                           input_node->GetName().c_str(), src_graph->GetName().c_str());
         GELOGE(FAILED, "[Add][Node] %s in graph:%s failed.",
                input_node->GetName().c_str(), src_graph->GetName().c_str());
@@ -762,7 +762,7 @@ Status ge::EnginePartitioner::AddPartitionsToGraphNode(std::vector<ge::SubGraphI
   // the output_subgraphs have topological order
   for (const auto &sub_graph : graph_info_.rank_2_partitions_) {
     if (graph_info_.partitions_.find(sub_graph) == graph_info_.partitions_.end()) {
-      REPORT_INNER_ERR_MSG("E19999", "partition is null, subgraph:%s", sub_graph->GetName().c_str());
+      REPORT_INNER_ERROR("E19999", "partition is null, subgraph:%s", sub_graph->GetName().c_str());
       GELOGE(GE_GRAPH_EMPTY_PARTITION, "[Check][Param] partition is null, subgraph:%s", sub_graph->GetName().c_str());
       return FAILED;
     }
@@ -789,7 +789,7 @@ Status ge::EnginePartitioner::AddPartitionsToGraphNode(std::vector<ge::SubGraphI
     sub_graph->SetGraphUnknownFlag(compute_graph->GetGraphUnknownFlag());
     auto sgi = MakeShared<SubGraphInfo>();
     if (SetMemberForSubGraphInfo(sgi, sub_graph, engine_name) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "set members for subgraph:%s info failed", sub_graph->GetName().c_str());
+      REPORT_INNER_ERROR("E19999", "set members for subgraph:%s info failed", sub_graph->GetName().c_str());
       GELOGE(FAILED, "set members for subgraph:%s info failed", sub_graph->GetName().c_str());
       return FAILED;
     }
@@ -812,7 +812,7 @@ Status ge::EnginePartitioner::SetMemberForSubGraphInfo(ge::SubGraphInfoPtr &sgi,
                                                        const std::string &engine_name) {
   // The caller gurantee the sub_graph parm is not null
   if (sgi == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "allocate memory for SubGraphInfo failed.");
+    REPORT_CALL_ERROR("E19999", "allocate memory for SubGraphInfo failed.");
     GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Allocate][Memory] for SubGraphInfo failed.");
     return FAILED;
   }
@@ -1075,7 +1075,7 @@ Status ge::EnginePartitioner::SplitSubGraphs(const ge::ComputeGraphPtr &compute_
     NodePtr corresponding_node = corresponding_graph->AddNode(node->GetOpDesc());
     GE_CHECK_NOTNULL(corresponding_node);
     if (!graph_info_.corresponding_node_in_partitions_.insert({node->GetName(), corresponding_node}).second) {
-      REPORT_INNER_ERR_MSG("E19999", "Node name %s already existed in graph %s", node->GetName().c_str(),
+      REPORT_CALL_ERROR("E19999", "Node name %s already existed in graph %s", node->GetName().c_str(),
                         compute_graph->GetName().c_str());
       GELOGE(FAILED, "Node name %s already existed in graph %s", node->GetName().c_str(),
              compute_graph->GetName().c_str());
@@ -1302,7 +1302,7 @@ Status ge::EnginePartitioner::SortSubGraphs(const ge::ComputeGraphPtr &compute_g
 
 AnchorPtr ge::EnginePartitioner::GetEndInAnchor(const AnchorPtr &src_anchor, const NodePtr &end_node) const {
   if ((src_anchor == nullptr) || (end_node == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param src_anchor or end_node is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "Param src_anchor or end_node is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param] parameter src_anchor or end_node is nullptr.");
     return nullptr;
   }
@@ -1317,7 +1317,7 @@ AnchorPtr ge::EnginePartitioner::GetEndInAnchor(const AnchorPtr &src_anchor, con
 
 AnchorPtr ge::EnginePartitioner::GetPldOutAnchor(const NodePtr &pld_node, const AnchorPtr &dst_anchor) const {
   if ((pld_node == nullptr) || (dst_anchor == nullptr)) {
-    REPORT_INNER_ERR_MSG("E19999", "Param pld_node or dst_anchor is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "Param pld_node or dst_anchor is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param] parameter pld_node or dst_anchor is nullptr.");
     return nullptr;
   }

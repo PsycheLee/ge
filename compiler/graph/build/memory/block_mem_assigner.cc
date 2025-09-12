@@ -2915,7 +2915,7 @@ Status BlockMemAssigner::ApplyContinuousMemory(const NodePtr &n, const std::vect
   }
 
   if (!is_all_output_ref && is_output_has_ref) {
-    REPORT_INNER_ERR_MSG("E19999", "continuous output node ref part input, not support now. node_name:%s",
+    REPORT_INNER_ERROR("E19999", "continuous output node ref part input, not support now. node_name:%s",
                        n->GetNamePtr());
     GELOGE(INTERNAL_ERROR, "[Check][OutRefStatus]continuous output node ref part input, not support, node_name:%s",
            n->GetNamePtr());
@@ -2937,7 +2937,7 @@ Status BlockMemAssigner::ApplyContinuousMemory(const NodePtr &n, const std::vect
 
     int64_t size = 0;
     if (MemReuseUtils::GetTensorSize(*output_op_desc, size, MemReuseUtils::IsNeedSplitSize(n, index)) != SUCCESS) {
-      REPORT_INNER_ERR_MSG("E19999", "get tensor_size failed, node_name:%s, output_index:%u",
+      REPORT_CALL_ERROR("E19999", "get tensor_size failed, node_name:%s, output_index:%u",
                         n->GetNamePtr(), index);
       GELOGE(INTERNAL_ERROR, "[Get][TensorSize]node_name:%s, output_index:%u", n->GetNamePtr(), index);
       return INTERNAL_ERROR;
@@ -3000,7 +3000,7 @@ Status BlockMemAssigner::ApplyContinuousMemory(const NodePtr &n, const std::vect
              GetName(*block).c_str(), block->is_fixed_addr_prior_);
     }
   } else {
-    REPORT_INNER_ERR_MSG("E19999", "apply continuousMemory failed, node_name:%s, total_size:%ld",
+    REPORT_CALL_ERROR("E19999", "apply continuousMemory failed, node_name:%s, total_size:%ld",
                       n->GetNamePtr(), total_size);
     GELOGE(INTERNAL_ERROR, "[Apply][ContinuousMemory]node_name:%s, total_size:%ld", n->GetNamePtr(), total_size);
     return INTERNAL_ERROR;
@@ -3360,7 +3360,7 @@ MemoryBlock *BlockMemAssigner::ApplyOutMemory(const NodePtr &n, uint32_t index, 
   NodeIndexIO node_index_io(n.get(), index, kOut);
   if (IsSymbolExist(node_index_io, symbol, block)) {
     GE_IF_BOOL_EXEC(block == nullptr,
-      REPORT_INNER_ERR_MSG("E19999", "get ref block failed, node_name:%s, symbol:%s",
+      REPORT_INNER_ERROR("E19999", "get ref block failed, node_name:%s, symbol:%s",
                          node_op_desc->GetNamePtr(), node_index_io.ToString().c_str());
       GELOGE(FAILED, "[Get][RefBlock]node_name:%s, symbol:%s",
              node_op_desc->GetNamePtr(), node_index_io.ToString().c_str());
@@ -3477,7 +3477,7 @@ MemoryBlock *BlockMemAssigner::ApplyOutDescMemory(const NodePtr &n, uint32_t ind
   std::string symbol;
   if (IsSymbolDescBlockExist(node_index_io, symbol, block)) {
     GE_IF_BOOL_EXEC(block == nullptr,
-      REPORT_INNER_ERR_MSG("E19999", "get ref block failed, node_name:%s, symbol:%s",
+      REPORT_INNER_ERROR("E19999", "get ref block failed, node_name:%s, symbol:%s",
                          n->GetNamePtr(), node_index_io.ToString().c_str());
       GELOGE(FAILED, "[Get][RefBlock]node_name:%s, symbol:%s",
              n->GetNamePtr(), node_index_io.ToString().c_str());
@@ -3489,7 +3489,7 @@ MemoryBlock *BlockMemAssigner::ApplyOutDescMemory(const NodePtr &n, uint32_t ind
     ApplyMemoryParam param = {block_size, size, size, kOutputDesc, index, false, false, RT_MEMORY_HBM, false};
     block = ApplyMemory(n, workspace_reuse_flag, param);
     if (block == nullptr) {
-      REPORT_INNER_ERR_MSG("E19999", "apply out desc Memory failed, node_name:%s, block_size:%ld, out_index:%u",
+      REPORT_CALL_ERROR("E19999", "apply out desc Memory failed, node_name:%s, block_size:%ld, out_index:%u",
                         n->GetNamePtr(), block_size, index);
       GELOGE(FAILED, "[Apply][Memory]node_name:%s, block_size:%ld, out_index:%u", n->GetNamePtr(),
              block_size, index);
@@ -3514,7 +3514,7 @@ MemoryBlock *BlockMemAssigner::ApplyOutDescMemory(const NodePtr &n, uint32_t ind
 bool IsOutputBlock(const ge::InDataAnchor *const in_data_anchor) {
   auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
   GE_IF_BOOL_EXEC(peer_out_anchor == nullptr,
-                  REPORT_INNER_ERR_MSG("E19999", "Peer out anchor is nullptr.");
+                  REPORT_INNER_ERROR("E19999", "Peer out anchor is nullptr.");
                   GELOGE(FAILED, "[Check][Param] Peer out anchor is nullptr."); return false);
   auto src = peer_out_anchor->GetOwnerNodeBarePtr();
   int32_t index = peer_out_anchor->GetIdx();
@@ -3805,7 +3805,7 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
   GELOGD("Assign memory node[%s], output size[%zu], output memory type size[%zu]", op_desc->GetNamePtr(),
          op_desc->GetOutputsSize(), memorys_type.size());
   if (has_mem_type_attr && (memorys_type.size() != op_desc->GetOutputsSize())) {
-    REPORT_INNER_ERR_MSG("E19999", "Attr[%s] size:%zu not equal to node output size:%zu, node_name:%s",
+    REPORT_INNER_ERROR("E19999", "Attr[%s] size:%zu not equal to node output size:%zu, node_name:%s",
                        ATTR_NAME_OUTPUT_MEM_TYPE_LIST.c_str(), memorys_type.size(),
                        op_desc->GetOutputsSize(), op_desc->GetNamePtr());
     GELOGE(
@@ -3963,7 +3963,7 @@ Status BlockMemAssigner::AssignWorkSpaceMemoryWithReuse(const NodePtr &node, std
 
   if (((has_tvm_workspace_mem_type_attr) && (temp.size() != tvm_workspace_types.size())) ||
       ((has_workspace_type_list_attr) && (temp.size() != workspace_type_list.size()))) {
-    REPORT_INNER_ERR_MSG("E19999", "Attr:%s, memory_type.size:%zu and %s, memory_type.size:%zu and workspaces "
+    REPORT_INNER_ERROR("E19999", "Attr:%s, memory_type.size:%zu and %s, memory_type.size:%zu and workspaces "
                        "num:%zu should be same, node_name:%s, check invalid", TVM_ATTR_NAME_WORKSPACE_TYPE.c_str(),
                        tvm_workspace_types.size(), ATTR_NAME_WORKSPACE_TYPE_LIST.c_str(),
                        workspace_type_list.size(), temp.size(), node->GetNamePtr());
@@ -4189,7 +4189,7 @@ void BlockMemAssigner::CheckWorkspaceReuse(const std::vector<bool> &workspace_re
 void BlockMemAssigner::GetNodeWorkSpaceSize(const NodePtr &node, std::vector<int64_t> &workspace_memory,
                                             int64_t &total_size) const {
   if (node->GetOpDescBarePtr() == nullptr) {
-    REPORT_INNER_ERR_MSG("E19999", "param node opdesc is nullptr, check invalid.");
+    REPORT_INNER_ERROR("E19999", "param node opdesc is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param] Op desc is null.");
     return;
   }
@@ -4200,7 +4200,7 @@ void BlockMemAssigner::GetNodeWorkSpaceSize(const NodePtr &node, std::vector<int
       GELOGE(FAILED, "[Check][Workspace]workspace_size:%ld is invalid, "
                      "maybe it is unknown shape node, Node_name:%s",
              byte_size, node->GetOpDescBarePtr()->GetNamePtr());
-      REPORT_INNER_ERR_MSG("E19999", "workspace_size:%ld is invalid, "
+      REPORT_INNER_ERROR("E19999", "workspace_size:%ld is invalid, "
                                    "maybe it is unknown shape node, Node_name:%s",
                          byte_size, node->GetOpDescBarePtr()->GetNamePtr());
       workspace_memory.emplace_back(byte_size);

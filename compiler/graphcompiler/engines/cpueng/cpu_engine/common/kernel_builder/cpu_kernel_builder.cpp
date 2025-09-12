@@ -91,7 +91,7 @@ ge::Status CpuKernelBuilder::CalcOpRunningParam(const ge::Node &node) const
 
     // 可以针对不同的workspace设置不同的复用类型
     AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListBool(op_desc_ptr, kWorkspaceReuseFlag, {true}),
-        AICPU_REPORT_INNER_ERR_MSG("Set workspace memory reuse flag failed, op[%s].",
+        AICPU_REPORT_INNER_ERROR("Set workspace memory reuse flag failed, op[%s].",
             node_name.c_str());
         return ErrorCode::ADD_ATTR_FAILED)
 
@@ -206,14 +206,14 @@ ge::Status CpuKernelBuilder::GenerateMemCopyTask(
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE,
                             ge::DEPEND_IN_SHAPE),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call AttrUtils::SetInt failed to set attr[%s], op[%s].",
           ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(),
           op_desc_ptr->GetName().c_str());
       return ErrorCode::ADD_ATTR_FAILED)
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetInt(op_desc_ptr, "num", data_info_size),
-      AICPU_REPORT_INNER_ERR_MSG(
+      AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetInt failed to set attr[num], op[%s].",
           node_name.c_str());
       return ErrorCode::ADD_ATTR_FAILED)
@@ -253,7 +253,7 @@ ge::Status GetAicpuFftsPlusKerneLType(const ge::OpDescPtr op_desc_ptr,
   } else if (*kernel_lib_name == kAicpuKernelInfoChoice) {
     kernel_type = kFftsAiCpuKernelType;
   } else {
-    AICPU_REPORT_INNER_ERR_MSG(
+    AICPU_REPORT_INNER_ERROR(
         "Get kernel type failed, node[%s], kernel type[%s].",
         op_desc_ptr->GetName().c_str(), kernel_lib_name->c_str());
     return ErrorCode::KERNEL_TYPE_INVALID;
@@ -279,7 +279,7 @@ ge::Status GetAicpuKernelType(const ge::OpDescPtr op_desc_ptr,
   } else if (*kernel_lib_name == kAicpuKernelInfoChoice) {
     kernel_type = kAiCpuKernelType;
   } else {
-    AICPU_REPORT_INNER_ERR_MSG(
+    AICPU_REPORT_INNER_ERROR(
         "Get kernel type failed, node[%s], kernel type[%s].",
         op_desc_ptr->GetName().c_str(), kernel_lib_name->c_str());
     return ErrorCode::KERNEL_TYPE_INVALID;
@@ -336,7 +336,7 @@ ge::Status CpuKernelBuilder::GenerateTask(const ge::Node &node,
     AICPU_CHECK_FALSE_EXEC(
         ge::AttrUtils::GetInt(op_desc_ptr, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE,
                               shape_type),
-        AICPU_REPORT_INNER_ERR_MSG(
+        AICPU_REPORT_CALL_ERROR(
             "Call AttrUtils::GetInt failed to get attr[%s], op[%s].",
             ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(),
             op_desc_ptr->GetName().c_str());
@@ -565,7 +565,7 @@ ge::Status CpuKernelBuilder::BuildFftsInfo(const ge::OpDescPtr &op_desc_ptr,
   ffts::ThreadSliceMapPtr slice_info = nullptr;
   slice_info = op_desc_ptr->TryGetExtAttr(kAttrNameSgtStruct, slice_info);
   if (slice_info == nullptr) {
-    AICPU_REPORT_INNER_ERR_MSG("The Node[%s] has no _sgt_struct_info",
+    AICPU_REPORT_CALL_ERROR("The Node[%s] has no _sgt_struct_info",
                             op_desc_ptr->GetName().c_str());
     return INVOKE_GRAPH_ITF_FAILED;
   }
@@ -712,7 +712,7 @@ ge::Status CpuKernelBuilder::GenerateFftsPlusTask(const ge::Node &node) const {
   try {
       ffts_plus_ctx_def = std::make_shared<domi::FftsPlusCtxDef>();
   } catch (...) {
-    AICPU_REPORT_INNER_ERR_MSG("op[%s] Create FftsPlusCtxDef fail",
+    AICPU_REPORT_INNER_ERROR("op[%s] Create FftsPlusCtxDef fail",
                              node.GetName().c_str());
     return MEMORY_ALLOC_FAILED;
   }
@@ -722,7 +722,7 @@ ge::Status CpuKernelBuilder::GenerateFftsPlusTask(const ge::Node &node) const {
   AICPU_CHECK_NOTNULL(aicpu_ctx);
   state = BuildAiCpuCtx(op_desc_ptr, ffts_info, aicpu_ctx);
   if (state != ge::SUCCESS) {
-    AICPU_REPORT_INNER_ERR_MSG("op[%s] call BuildAiCpuCtx fail",
+    AICPU_REPORT_INNER_ERROR("op[%s] call BuildAiCpuCtx fail",
                              node.GetName().c_str());
     return state;
   }

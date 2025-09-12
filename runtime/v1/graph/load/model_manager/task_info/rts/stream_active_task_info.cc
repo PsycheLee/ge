@@ -35,7 +35,7 @@ Status StreamActiveTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   op_desc_ = op_desc;
   std::vector<uint32_t> active_stream_index_list;
   if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_index_list)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][Attr] %s in op:%s(%s) fail", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -43,7 +43,7 @@ Status StreamActiveTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   }
 
   if (internal_index >= active_stream_index_list.size()) {
-    REPORT_INNER_ERR_MSG("E19999", "flowctrl index:%zu >= active_stream_list size:%zu in op:%s, check invalid",
+    REPORT_INNER_ERROR("E19999", "flowctrl index:%zu >= active_stream_list size:%zu in op:%s, check invalid",
                        internal_index, active_stream_index_list.size(), op_desc->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] stream id index invalid. index:%zu, list size:%zu, op:%s",
            internal_index, active_stream_index_list.size(), op_desc->GetName().c_str());
@@ -51,7 +51,7 @@ Status StreamActiveTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   }
 
   if (active_stream_index_list[internal_index] >= davinci_model_->GetStreamList().size()) {
-    REPORT_INNER_ERR_MSG("E19999", "active_stream_index:%u in op:%s(%s) >= stream size:%zu in model, check invalid",
+    REPORT_INNER_ERROR("E19999", "active_stream_index:%u in op:%s(%s) >= stream size:%zu in model, check invalid",
                        active_stream_index_list[internal_index], op_desc->GetName().c_str(),
                        op_desc->GetType().c_str(), davinci_model_->GetStreamList().size());
     GELOGE(INTERNAL_ERROR, "[Check][Param] active_stream_index:%u in op:%s(%s) >= stream size:%zu in model",
@@ -76,7 +76,7 @@ Status StreamActiveTaskInfo::Distribute() {
   SetTaskTag(op_desc_->GetName().c_str());
   const rtError_t rt_ret = rtStreamActive(active_stream_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtStreamActive failed, ret:%d", rt_ret);
+    REPORT_CALL_ERROR("E19999", "Call rtStreamActive failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtStreamActive] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

@@ -14,7 +14,6 @@
 #include "common/convert/pb2json.h"
 #include "common/util.h"
 #include "framework/common/debug/ge_log.h"
-#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -25,7 +24,7 @@ const uint32_t kInteval = 2;
 Status Message2Operator::ParseOperatorAttrs(const google::protobuf::Message *message, int depth, ge::Operator &ops) {
   GE_CHECK_NOTNULL(message);
   if (depth > kMaxParseDepth) {
-    REPORT_INNER_ERR_MSG("E19999", "Message depth:%d can not exceed %d.", depth, kMaxParseDepth);
+    REPORT_INNER_ERROR("E19999", "Message depth:%d can not exceed %d.", depth, kMaxParseDepth);
     GELOGE(FAILED, "[Check][Param]Message depth can not exceed %d.", kMaxParseDepth);
     return FAILED;
   }
@@ -92,8 +91,8 @@ Status Message2Operator::ParseField(const google::protobuf::Reflection *reflecti
       break;
     }
     default: {
-      REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                         std::vector<const char *>({"model", field->name().c_str(), "Unsupported field type"}));
+      REPORT_INPUT_ERROR("E11032", std::vector<std::string>({"message_type", "name", "reason"}),
+                         std::vector<std::string>({"model", field->name(), "Unsupported field type"}));
       GELOGE(FAILED, "[Check][FieldType]Unsupported field type, name: %s.", field->name().c_str());
       return FAILED;
     }
@@ -109,7 +108,7 @@ Status Message2Operator::ParseRepeatedField(const google::protobuf::Reflection *
   GELOGD("Start to parse field: %s.", field->name().c_str());
   int field_size = reflection->FieldSize(*message, field);
   if (field_size <= 0) {
-    REPORT_INNER_ERR_MSG("E19999", "Size of repeated field %s must bigger than 0", field->name().c_str());
+    REPORT_INNER_ERROR("E19999", "Size of repeated field %s must bigger than 0", field->name().c_str());
     GELOGE(FAILED, "[Check][Size]Size of repeated field %s must bigger than 0", field->name().c_str());
     return FAILED;
   }
@@ -140,11 +139,11 @@ Status Message2Operator::ParseRepeatedField(const google::protobuf::Reflection *
       try {
         repeated_message_str = message_json.dump(kInteval, ' ', false, Json::error_handler_t::ignore);
       } catch (std::exception &e) {
-        REPORT_INNER_ERR_MSG("E19999", "Failed to convert JSON to string, reason: %s.", e.what());
+        REPORT_INNER_ERROR("E19999", "Failed to convert JSON to string, reason: %s.", e.what());
         GELOGE(FAILED, "[Parse][JSON]Failed to convert JSON to string, reason: %s.", e.what());
         return FAILED;
       } catch (...) {
-        REPORT_INNER_ERR_MSG("E19999", "Failed to convert JSON to string.");
+        REPORT_INNER_ERROR("E19999", "Failed to convert JSON to string.");
         GELOGE(FAILED, "[Parse][JSON]Failed to convert JSON to string.");
         return FAILED;
       }
@@ -152,8 +151,8 @@ Status Message2Operator::ParseRepeatedField(const google::protobuf::Reflection *
       break;
     }
     default: {
-      REPORT_PREDEFINED_ERR_MSG("E11032", std::vector<const char *>({"message_type", "name", "reason"}),
-                         std::vector<const char *>({"model", field->name().c_str(), "Unsupported field type"}));
+      REPORT_INPUT_ERROR("E11032", std::vector<std::string>({"message_type", "name", "reason"}),
+                         std::vector<std::string>({"model", field->name(), "Unsupported field type"}));
       GELOGE(FAILED, "[Check][FieldType]Unsupported field type, name: %s.", field->name().c_str());
       return FAILED;
     }

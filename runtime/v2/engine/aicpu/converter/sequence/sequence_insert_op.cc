@@ -36,7 +36,7 @@ ge::graphStatus SequenceInsertCompute(KernelContext* context) {
   constexpr int32_t least_input_number = 2;
   if (input_num < least_input_number) {
     GELOGE(ge::PARAM_INVALID, "input num must be at least 2, but now is %u", input_num);
-    REPORT_INNER_ERR_MSG("E39999", "input num must be at least 2, but now is %u", input_num);
+    REPORT_INNER_ERROR("E39999", "input num must be at least 2, but now is %u", input_num);
     return ge::PARAM_INVALID;
   }
 
@@ -44,7 +44,7 @@ ge::graphStatus SequenceInsertCompute(KernelContext* context) {
       context->GetInputPointer<TensorData>(input_handle_idx);
   if (input_handle_data == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get input handle tensor data failed.");
-    REPORT_INNER_ERR_MSG("E39999", "Get input handle tensor data failed.");
+    REPORT_INNER_ERROR("E39999", "Get input handle tensor data failed.");
     return ge::PARAM_INVALID;
   }
 
@@ -64,7 +64,7 @@ ge::graphStatus SequenceInsertCompute(KernelContext* context) {
   auto input_value_desc = extend_ctx->GetInputDesc(1);
   if (input_value_desc == nullptr) {
     GELOGE(ge::PARAM_INVALID, "input value desc is nullptr");
-    REPORT_INNER_ERR_MSG("E39999", "input value desc is nullptr");
+    REPORT_INNER_ERROR("E39999", "input value desc is nullptr");
     return ge::PARAM_INVALID;
   }
 
@@ -81,7 +81,7 @@ ge::graphStatus SequenceInsertCompute(KernelContext* context) {
     auto insert_index_desc = extend_ctx->GetInputDesc(2);
     if (insert_index_desc == nullptr) {
       GELOGE(ge::PARAM_INVALID, "insert_index_desc is nullptr");
-      REPORT_INNER_ERR_MSG("E39999", "insert_index_desc is nullptr");
+      REPORT_INNER_ERROR("E39999", "insert_index_desc is nullptr");
       return ge::PARAM_INVALID;
     }
 
@@ -90,12 +90,12 @@ ge::graphStatus SequenceInsertCompute(KernelContext* context) {
         context->GetInputPointer<TensorData>(input_index_idx);
     if (insert_index_data == nullptr) {
       GELOGE(ge::PARAM_INVALID, "Get insert index failed.");
-      REPORT_INNER_ERR_MSG("E39999", "Get insert index failed.");
+      REPORT_INNER_ERROR("E39999", "Get insert index failed.");
       return ge::PARAM_INVALID;
     }
     if (insert_index_data->GetAddr() == nullptr) {
       GELOGE(ge::PARAM_INVALID, "TensorData is nullptr.");
-      REPORT_INNER_ERR_MSG("E39999", "TensorData is nullptr.");
+      REPORT_INNER_ERROR("E39999", "TensorData is nullptr.");
       return ge::PARAM_INVALID;
     }
 
@@ -111,7 +111,7 @@ ge::graphStatus SequenceInsertCompute(KernelContext* context) {
       default:
         GELOGE(ge::PARAM_INVALID, "Sequence Insert input index data type should be DT_INT32 "
               "or DT_INT64, [%u] not support.", insert_index_type);
-        REPORT_INNER_ERR_MSG("E39999", "Sequence Insert input index data type should be DT_INT32 "
+        REPORT_INNER_ERROR("E39999", "Sequence Insert input index data type should be DT_INT32 "
                            "or DT_INT64, [%u] not support.", insert_index_type);
         return ge::PARAM_INVALID;
     }
@@ -125,13 +125,13 @@ ge::graphStatus SequenceInsertCompute(KernelContext* context) {
   }
   if (ret != ge::GRAPH_SUCCESS) {
     GELOGE(ge::PARAM_INVALID, "insert value to sequence tensor failed.");
-    REPORT_INNER_ERR_MSG("E39999", "insert value to sequence tensor failed.");
+    REPORT_INNER_ERROR("E39999", "insert value to sequence tensor failed.");
     return ge::PARAM_INVALID;
   }
   auto output_tensor = context->MutableInputPointer<Tensor>(output_idx);
   if (output_tensor == nullptr) {
     GELOGE(ge::PARAM_INVALID, "output_tensor is nullptr");
-    REPORT_INNER_ERR_MSG("E39999", "output_tensor is nullptr");
+    REPORT_INNER_ERROR("E39999", "output_tensor is nullptr");
     return ge::PARAM_INVALID;
   }
 

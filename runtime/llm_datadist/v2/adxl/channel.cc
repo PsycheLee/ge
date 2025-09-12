@@ -14,8 +14,6 @@
 #include "adxl/adxl_utils.h"
 #include "common/llm_inner_types.h"
 
-#include <base/err_msg.h>
-
 namespace adxl {
 namespace {
 // hccl HcclCommInitClusterInfoMemConfig not support parallel call, so use mutex to protect it

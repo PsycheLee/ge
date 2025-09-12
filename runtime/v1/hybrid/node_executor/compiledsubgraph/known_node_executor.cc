@@ -51,7 +51,7 @@ Status KnownNodeTask::ExecuteAsync(TaskContext &context, const std::function<voi
   RECORD_EXECUTION_EVENT(context.GetExecutionContext(), context.GetNodeName(), "[KnownNodertModelExecute] Start");
   rt_ret = rtModelExecute(davinci_model_->GetRtModelHandle(), context.GetStream(), 0U);
   GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-                  REPORT_INNER_ERR_MSG("E19999", "rtModelExecute error, ret:%d", rt_ret);
+                  REPORT_CALL_ERROR("E19999", "rtModelExecute error, ret:%d", rt_ret);
                   GELOGE(FAILED, "[Invoke][rtModelExecute] error, ret:%d", rt_ret);
                   return FAILED;
                  );
