@@ -12,7 +12,7 @@
 #include "hybrid/model/hybrid_model.h"
 #include "graph/def_types.h"
 #include "graph/manager/mem_manager.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "mmpa/mmpa_api.h"
 

@@ -29,7 +29,7 @@
 #include "graph/opsproto_manager.h"
 #include "register/opp_so_manager.h"
 #include "register/op_lib_register_impl.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "runtime/base.h"
 #include "runtime/config.h"
 #include "common/profiling/command_handle.h"

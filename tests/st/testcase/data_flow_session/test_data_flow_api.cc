@@ -25,7 +25,7 @@
 #include "graph/utils/graph_utils.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "stub/gert_runtime_stub.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_running_env/fake_op.h"
 #include "ge_running_env/ge_running_env_faker.h"

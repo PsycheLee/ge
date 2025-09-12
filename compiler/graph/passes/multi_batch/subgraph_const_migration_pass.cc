@@ -11,7 +11,7 @@
 
 #include "graph/utils/node_utils.h"
 #include "common/checker.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "graph/passes/standard_optimize/constant_folding/folding_pass.h"
 
 #include "proto/ge_ir.pb.h"

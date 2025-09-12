@@ -26,7 +26,7 @@
 #include "graph/ge_global_options.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/manager/graph_external_weight_manager.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "opskernel_manager/ops_kernel_builder_manager.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
 

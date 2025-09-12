@@ -12,7 +12,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "dflow/compiler/npu/npu_process_node_engine.h"
 #include "dflow/compiler/cpu/cpu_process_node_engine.h"

@@ -179,7 +179,7 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/slice/data_slice_factory.cc"
     "${AIR_CODE_DIR}/base/slice/data_slice_adapter.cc"
     "${AIR_CODE_DIR}/base/slice/data_slice_helper.cc"
-    "${AIR_CODE_DIR}/base/local_engine/engine/host_cpu_engine.cc"
+    "${AIR_CODE_DIR}/base/host_cpu_engine/host_cpu_engine.cc"
     "${AIR_CODE_DIR}/base/common/error_tracking/error_tracking.cc"
     "${AIR_CODE_DIR}/base/common/op_so_store/op_so_store.cc"
     "${AIR_CODE_DIR}/base/common/op_tiling/op_tiling_rt2.cc"
