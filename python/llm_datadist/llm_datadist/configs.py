@@ -20,6 +20,8 @@ from .utils.utils import check_isinstance, check_dict, check_uint64, check_int32
 from .status import raise_if_false
 
 _INVALID_ID = 2 ** 64 - 1
+_INT32_MAX = 2 ** 32 - 1
+
 
 
 class LLMReq(object):
@@ -177,6 +179,8 @@ class LlmConfig(object):
         self._deploy_res_path = ""
         self._ge_options = {}
         self._enable_switch_role = False
+        self._link_total_time = None
+        self._link_retry_count = None
 
         # below is offline
         self._cluster_info = ""
@@ -241,6 +245,10 @@ class LlmConfig(object):
             self._options["llm.OutputMaxSize"] = str(self.output_max_size)
         if self._enable_switch_role:
             self._options["llm.EnableSwitchRole"] = "1"
+        if self._link_total_time is not None:
+            self._options["llm.LinkTotalTime"] = str(self.link_total_time)
+        if self._link_retry_count is not None:
+            self._options["llm.LinkRetryCount"] = str(self.link_retry_count)
         if self._mem_utilization is not None:
             self._options["llm.MemoryUtilization"] = str(self.mem_utilization)
         if self.rdma_traffic_class is not None:
@@ -390,6 +398,26 @@ class LlmConfig(object):
     def enable_switch_role(self, enable_switch_role: bool):
         check_isinstance("enable_switch_role", enable_switch_role, [bool])
         self._enable_switch_role = enable_switch_role
+
+    @property
+    def link_total_time(self):
+        return 0 if self._link_total_time is None else self._link_total_time
+    
+    @link_total_time.setter
+    def link_total_time(self, link_total_time: int):
+        check_isinstance("link_total_time", link_total_time, int)
+        raise_if_false(0 <= link_total_time <= _INT32_MAX, f"link_total_time should be an integer between [0, 2^32-1], given value is {link_total_time}")
+        self._link_total_time = link_total_time
+
+    @property
+    def link_retry_count(self):
+        return 1 if self._link_retry_count is None else self._link_retry_count
+    
+    @link_retry_count.setter
+    def link_retry_count(self, link_retry_count):
+        check_isinstance("link_retry_count", link_retry_count, int)
+        raise_if_false(1 <= link_retry_count <= 10, f"link_retry_count should be an integer between [1, 10], given value is {link_retry_count}")
+        self._link_retry_count = link_retry_count
 
     @property
     def enable_cache_manager(self):

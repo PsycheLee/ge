@@ -35,6 +35,10 @@ if (NOT ENABLE_TEST)
             PREFIX ""
     )
 
+    target_compile_definitions(metadef_wrapper PRIVATE
+            PYBIND11_NO_ASSERT_GIL_HELD_INCREF_DECREF
+    )
+
     target_compile_options(metadef_wrapper PRIVATE
             -O2
             -Xlinker -export-dynamic

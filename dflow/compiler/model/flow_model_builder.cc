@@ -11,15 +11,12 @@
 #include "common/debug/log.h"
 #include "common/model/model_relation.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
-#include "exec_runtime/execution_runtime.h"
 #include "graph/ge_global_options.h"
 #include "external/ge/ge_api_types.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager.h"
-#include "graph/manager/util/graph_optimize_utility.h"
-#include "graph/passes/memory_conflict/identity_pass.h"
 #include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
@@ -27,7 +24,6 @@
 #include "dflow/compiler/npu/npu_process_node_engine.h"
 #include "dflow/compiler/npu/npu_process_node_engine_impl.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
-#include "graph/common_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_type_utils.h"
@@ -853,8 +849,8 @@ Status FlowModelBuilder::BuildSubgraphs(const ComputeGraphPtr &root_graph,
     NodePtr original_parent_node = pne_compute_graph->GetParentNode();
     GE_CHECK_NOTNULL(original_parent_node);
     GELOGI("Begin to build pne compute graph:%s", pne_compute_graph->GetName().c_str());
-    GE_CHK_GRAPH_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(pne_compute_graph),
-                            "PreProcessSubgraphAttrs failed. graph = %s", pne_compute_graph->GetName().c_str());
+    GE_CHK_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(pne_compute_graph),
+                      "PreProcessSubgraphAttrs failed. graph = %s", pne_compute_graph->GetName().c_str());
     std::vector<GeTensor> input_tensors;
     GE_CHK_STATUS_RET_NOLOG(PneModelBuilder::CreateNodeInputTensor(original_parent_node, input_tensors));
     GE_CHK_STATUS_RET_NOLOG(DoBuildGraph(pne_compute_graph, options, input_tensors, true, flow_model));
@@ -1282,13 +1278,6 @@ Status InferShapeUtils::PropagateOutputDescs(const NodePtr &node) {
 }
 
 Status InferShapeUtils::InferShapeBeforePartition(ComputeGraphPtr &root_graph) {
-  // InferShape流程涉及常量折叠,Identity的常量折叠会将const折叠成另一个name，导致后续无法继承切分策略
-  // 故在常量折叠之前，将能够优化的Identity先优化掉
-  NamesToPass node_passes;
-  IdentityPass identity_pass(false);
-  node_passes.emplace_back("OptimizeBeforeInferShape::IdentityPass", &identity_pass);
-  GE_CHK_STATUS_RET(GEPass(root_graph).Run(node_passes));
-
   GE_CHK_STATUS_RET(GraphUtilsEx::InferOriginFormat(root_graph), "Failed to invoke InferOriginFormat");
   GraphRebuildStateCtrl graph_rebuild_state_ctrl;
   ResourceContextMgr resource_context_mgr;

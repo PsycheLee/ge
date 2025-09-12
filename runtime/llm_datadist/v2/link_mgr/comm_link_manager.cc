@@ -17,11 +17,12 @@ namespace llm {
 namespace {
 constexpr uint64_t kDefaultReqBufferSize = 112U * 1024U;
 constexpr uint64_t kDefaultRespBufferSize = 16U * 1024U;
-constexpr int32_t kLinkTimeout = 3000;
 constexpr int64_t kDefaultSleepTime = 1;
 constexpr uint32_t kMaxLinkNum = 512;
 constexpr const char LLM_OPTION_RDMA_TRAFFIC_CLASS[] = "llm.RdmaTrafficClass";
 constexpr const char LLM_OPTION_RDMA_SERVICE_LEVEL[] = "llm.RdmaServiceLevel";
+constexpr const char LLM_OPTION_LINK_TOTAL_TIME[] = "llm.LinkTotalTime";
+constexpr const char LLM_OPTION_LINK_RETRY_COUNT[] = "llm.LinkRetryCount";
 }  // namespace
 
 static void from_json(const nlohmann::json &j, ExchangeMemInfo &e) {
@@ -69,8 +70,9 @@ ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, uint32_t local_
   HcclMemDescs remote_descs{&remote_desc, 1U};
   uint32_t remote_mem_num = 0U;
   GELOGI("start call HcclExchangeMemDesc, remote_rank:%u", remote_rank);
+  int32_t timeout = link_total_time_ > 0 ? link_total_time_ : 30;
   HcclResult ret = HcclAdapter::GetInstance().HcclExchangeMemDesc(entity->GetComm(), remote_rank, &local_descs,
-                                                                  kLinkTimeout, &remote_descs, &remote_mem_num);
+                                                                  timeout, &remote_descs, &remote_mem_num);
   GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED,
                           "Call HcclExchangeMemDesc failed, ret:%d", ret);
   GELOGI("HcclExchangeMemDesc suc, remote num:%u", remote_mem_num);
@@ -84,6 +86,13 @@ ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, uint32_t local_
   }
   std::vector<HcclMem> &remote_mems = entity->GetRemoteMems();
   HcclMem mem{};
+  SetMemAttribute(remote_mem_info, remote_mems, mem);
+  return ge::SUCCESS;
+}
+
+void CommLinkManager::SetMemAttribute(const ExchangeMemInfo &remote_mem_info, 
+                                      std::vector<HcclMem> &remote_mems, 
+                                      HcclMem &mem) {
   mem.type = HcclMemType::HCCL_MEM_TYPE_DEVICE;
   mem.addr = ValueToPtr(remote_mem_info.cache_table_addr);
   mem.size = remote_mem_info.cache_table_size;
@@ -96,7 +105,6 @@ ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, uint32_t local_
   mem.addr = ValueToPtr(remote_mem_info.resp_addr);
   mem.size = remote_mem_info.resp_size;
   remote_mems.emplace_back(mem);
-  return ge::SUCCESS;
 }
 
 void CommLinkManager::CheckUnlink(PrepareMemArg &req, bool &check_unlink_flag) {
@@ -139,7 +147,7 @@ void CommLinkManager::FreeFlagGuard(PrepareMemArg &req) {
 
 ge::Status CommLinkManager::PrepareComm(const PrepareMemArg &req,
                                         EntityCommInfoPtr &comm_info_ptr) {
-  comm_info_ptr = MakeShared<EntityCommInfo>(req.comm, req.mem_handles, kLinkTimeout);
+  comm_info_ptr = MakeShared<EntityCommInfo>(req.comm, req.mem_handles, req.link_total_time, req.link_retry_count);
   GE_CHECK_NOTNULL(comm_info_ptr);
   GE_CHK_STATUS_RET(comm_info_ptr->Initialize(), "Failed to init comm info");
   std::lock_guard<std::mutex> lock(map_mutex_);
@@ -256,6 +264,18 @@ ge::Status CommLinkManager::Initialize(const std::map<ge::AscendString, ge::Asce
                       "llm.RdmaServiceLevel is invalid, value = %s", serviceLevelIter->second.GetString());
     hasServiceLevel_ = true;
   }
+  const auto total_time = options.find(LLM_OPTION_LINK_TOTAL_TIME);
+  if (total_time != options.end()) {
+    GE_CHK_STATUS_RET(LLMUtils::ToNumber(total_time->second.GetString(), link_total_time_),
+                      "llm.linkTotalTime is invalid, value = %s",
+                      total_time->second.GetString());
+  }
+  const auto retry_count = options.find(LLM_OPTION_LINK_RETRY_COUNT);
+  if (retry_count != options.end()) {
+    GE_CHK_STATUS_RET(LLMUtils::ToNumber(retry_count->second.GetString(), link_retry_count_),
+                      "llm.linkRetryCount is invalid, value = %s",
+                      retry_count->second.GetString());
+  }
   return ge::SUCCESS;
 }
 
@@ -306,7 +326,8 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
     comm_status.unlink_flag.store(false);
     comm_status.prepare_mem_flag.store(false);
     comm_status.status = RegisterMemoryStatus::PREPARING;
-    PrepareMemArg prepare_mem_arg{comm_id, comm, cluster2rank, comm_mem_manager_->GetAllRegisterMemHandles()};
+    PrepareMemArg prepare_mem_arg{comm_id, comm, cluster2rank, comm_mem_manager_->GetAllRegisterMemHandles(), 
+                                  link_total_time_, link_retry_count_};
     auto fut = thread_pool_.commit(&CommLinkManager::PrepareMemTask, this, prepare_mem_arg);
     comm_status.task_fut = std::move(fut);
   }

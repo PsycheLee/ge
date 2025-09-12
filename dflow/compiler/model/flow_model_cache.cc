@@ -17,20 +17,15 @@
 #include "common/debug/log.h"
 #include "common/proto_util.h"
 #include "common/helper/file_saver.h"
-#include "common/helper/model_parser_base.h"
-#include "common/compile_profiling/ge_call_wrapper.h"
-#include "framework/common/helper/model_helper.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_error_codes.h"
 #include "graph/ge_local_context.h"
 #include "graph/ge_context.h"
-#include "graph/build/memory/var_mem_assign_util.h"
 #include "graph/utils/file_utils.h"
 #include "dflow/base/model/flow_model_om_loader.h"
 #include "dflow/base/model/flow_model_om_saver.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "graph/manager/graph_external_weight_manager.h"
-#include "common/file_constant_utils.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/thread_pool.h"
 
@@ -161,7 +156,7 @@ Status FlowModelCache::Init(const ComputeGraphPtr &root_graph, GraphRebuildState
   GELOGI("Cache is enable, cache_dir=%s, graph_key=%s.", cache_dir_.c_str(), cache_index_.graph_key.c_str());
   if (!CheckFileExist(cache_dir_)) {
     REPORT_INPUT_ERROR("E19026", std::vector<std::string>({"pathname", "reason"}),
-                       std::vector<std::string>({cache_dir_.c_str(), "Cache directory does not exist."}));
+                       std::vector<std::string>({cache_dir_, "Cache directory does not exist."}));
     GELOGE(PARAM_INVALID, "Init cache failed, as cache dir[%s] does not exist.", cache_dir_.c_str());
     return PARAM_INVALID;
   }
@@ -592,7 +587,7 @@ Status FlowModelCache::CheckCacheFile(const ComputeGraphPtr &root_graph, bool &n
       }
       return SUCCESS;
     }
-    // for udf submodel, om is tar packege which should not be unserialized into memory
+    // for udf submodel, om is tar package which should not be deserialized into memory
     if (GetSubmodelPneId() == PNE_ID_UDF) {
         return SUCCESS;
     }
@@ -649,7 +644,7 @@ Status FlowModelCache::TryCacheFlowModel(const FlowModelPtr &flow_model) {
   GELOGI("cache flow model success, cache file:%s", cache_index_.cache_file_name.c_str());
 
   if (!is_subgraph_cache_) {
-    GE_CHK_STATUS_RET(SaveVarDescToFile(), "Faile to save var desc to file");
+    GE_CHK_STATUS_RET(SaveVarDescToFile(), "Failed to save var desc to file");
     GE_CHK_STATUS_RET(SaveCacheIndexFile(), "Failed to save cache file index, cache_file:%s, cache file index:%s",
                       cache_index_.cache_file_name.c_str(), index_file_.c_str());
   }
@@ -775,7 +770,7 @@ Status FlowModelCache::ReadCacheConfig(const std::string &config_file, CacheConf
     GELOGE(FAILED, "Failed to read cache config file[%s], err msg: %s", config_file.c_str(), e.what());
     return FAILED;
   }
-  GELOGI("Read cache config file success, cache manuak check = %d, cache debug mode = %d.",
+  GELOGI("Read cache config file success, cache manual check = %d, cache debug mode = %d.",
          static_cast<int32_t>(cache_config.cache_manual_check), static_cast<int32_t>(cache_config.cache_debug_mode));
   return SUCCESS;
 }

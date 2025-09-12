@@ -42,6 +42,10 @@ if (NOT ENABLE_TEST)
             PREFIX ""
     )
 
+    target_compile_definitions(llm_wrapper PRIVATE
+            PYBIND11_NO_ASSERT_GIL_HELD_INCREF_DECREF
+    )
+
     target_compile_options(llm_wrapper PRIVATE
             -O2
             -Xlinker -export-dynamic
@@ -83,6 +87,10 @@ if (NOT ENABLE_TEST)
     set_target_properties(llm_datadist_wrapper
             PROPERTIES
             PREFIX ""
+    )
+
+    target_compile_definitions(llm_datadist_wrapper PRIVATE
+            PYBIND11_NO_ASSERT_GIL_HELD_INCREF_DECREF
     )
 
     target_compile_options(llm_datadist_wrapper PRIVATE

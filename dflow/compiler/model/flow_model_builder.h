@@ -23,7 +23,6 @@
 
 namespace ge {
 class GraphManager;
-class FlowModelCache;
 struct DeviceIndex {
   std::string engine_type;
   std::vector<int32_t> indices;
