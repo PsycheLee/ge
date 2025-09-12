@@ -317,6 +317,9 @@ void BufferTransferService::ProcessBufferReqSecondStep() {
 
 Status BufferTransferService::HandleBufferD2D(const ChannelPtr &channel, BufferReq &buffer_req) {
   GELOGI("Processing BufferReq for channel:%s, type:%d", channel->GetChannelId().c_str(), buffer_req.transfer_type);
+  ADXL_CHK_BOOL_RET_STATUS(buffer_req.total_buffer_len <= buffer_size_, PARAM_INVALID,
+                           "Total buffer length:%lu is bigger than buffer size:%lu.", buffer_req.total_buffer_len,
+                           buffer_size_);
   GE_DISMISSABLE_GUARD(failed_guard,
                        ([this, &buffer_req]() { ReleaseBuffer(llm::ValueToPtr(buffer_req.local_buffer_addr)); }));
   const auto start = std::chrono::steady_clock::now();
@@ -371,6 +374,9 @@ Status BufferTransferService::D2DTransfer(const ChannelPtr &channel, TransferOp 
 }
 
 Status BufferTransferService::HandleBufferCopy(const ChannelPtr &channel, BufferReq &buffer_req) {
+  ADXL_CHK_BOOL_RET_STATUS(buffer_req.total_buffer_len <= buffer_size_, PARAM_INVALID,
+                           "Total buffer length:%lu is bigger than buffer size:%lu.", buffer_req.total_buffer_len,
+                           buffer_size_);
   GE_DISMISSABLE_GUARD(failed_guard,
                        ([this, &buffer_req]() { ReleaseBuffer(llm::ValueToPtr(buffer_req.local_buffer_addr)); }));
   auto start = std::chrono::steady_clock::now();
