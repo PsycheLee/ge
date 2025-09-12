@@ -72,7 +72,8 @@ GenTaskCallKey GetKey(const Node *const node) {
 }
 using GenTaskCall = std::function<Status(TaskGenerator *, Node *, const std::string &,
                                          std::vector<domi::TaskDef> &task_def_list_per_node,
-                                         const GEThreadLocalContext &)>;
+                                         const GEThreadLocalContext &,
+                                         const error_message::ErrorManagerContext &)>;
 uint32_t GetThreadNum() {
   const char_t *value = nullptr;
   MM_SYS_GET_ENV(MM_ENV_MAX_COMPILE_CORE_NUMBER, value);
@@ -489,8 +490,10 @@ Status TaskGenerator::PrepareForGenerateTask(const ComputeGraphPtr &graph) {
 
 Status TaskGenerator::GenerateTaskForNormalNode(Node *const node, const std::string &tag,
                                                 std::vector<domi::TaskDef> &task_def_list_per_node,
-                                                const GEThreadLocalContext &ge_context) {
+                                                const GEThreadLocalContext &ge_context,
+                                                const error_message::ErrorManagerContext &error_context) {
   GetThreadLocalContext() = ge_context;
+  error_message::SetErrMgrContext(error_context);
   return GenTaskForNormalNode(node, tag, task_def_list_per_node);
 }
 
@@ -526,8 +529,10 @@ Status TaskGenerator::GenTaskForNormalNode(Node *const node, const std::string &
 
 Status TaskGenerator::GenerateTaskForFftsNode(Node *ffts_node, const std::string &tag,
                                               std::vector<domi::TaskDef> &task_def_list_per_node,
-                                              const GEThreadLocalContext &ge_context) {
+                                              const GEThreadLocalContext &ge_context,
+                                              const error_message::ErrorManagerContext &error_context) {
   GetThreadLocalContext() = ge_context;
+  error_message::SetErrMgrContext(error_context);
   const auto &op_desc = ffts_node->GetOpDesc();  // node and op desc must not be null
   if (!op_desc->HasAttr(ATTR_NAME_FFTS_PLUS_SUB_GRAPH)) {
     return SUCCESS;
@@ -566,7 +571,8 @@ Status TaskGenerator::GenerateTaskForFftsNode(Node *ffts_node, const std::string
       }
       auto &task_defs = node_id_2_node_tasks[node->GetOpDesc()->GetId()];
       std::future<Status> f =
-          ffts_inner_thread_pool_->commit(func, this, node.get(), "FFTS INNER", std::ref(task_defs), ge_context);
+          ffts_inner_thread_pool_->commit(func, this, node.get(), "FFTS INNER", std::ref(task_defs),
+                                          ge_context, error_context);
       if (f.valid()) {
         vector_future.emplace_back(std::move(f));
       }
@@ -726,7 +732,7 @@ Status TaskGenerator::GenerateTaskForNodes(const std::vector<Node *> nodes) {
     // key must be valid
     const auto &func = handles.find(key)->second;
     std::future<Status> f = thread_pool_->commit(func, this, node, key_2_string.at(key), std::ref(task_defs),
-                                                 GetThreadLocalContext());
+                                                 GetThreadLocalContext(), error_message::GetErrMgrContext());
     if (f.valid()) {
       vector_future.emplace_back(std::move(f));
     }
