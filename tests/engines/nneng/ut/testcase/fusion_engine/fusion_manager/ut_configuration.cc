@@ -2168,6 +2168,10 @@ TEST_F(configuration_ut, test_get_opp_latest_path) {
   MM_SYS_SET_ENV(MM_ENV_ASCEND_HOME_PATH, home_path.c_str(), 1, err);
   Status ret = config.GetOppLatestPath(opp_path);
   EXPECT_EQ(ret, FAILED);
+  home_path = "  ";
+  MM_SYS_SET_ENV(MM_ENV_ASCEND_HOME_PATH, home_path.c_str(), 1, err);
+  ret = config.GetOppLatestPath(opp_path);
+  EXPECT_EQ(ret, FAILED);
   std::string path_env = "/home/jenkins/Ascend/ascend-toolkit/latest";
-   MM_SYS_SET_ENV(MM_ENV_ASCEND_HOME_PATH, path_env.c_str(), 1, err);
+  MM_SYS_SET_ENV(MM_ENV_ASCEND_HOME_PATH, path_env.c_str(), 1, err);
 }
