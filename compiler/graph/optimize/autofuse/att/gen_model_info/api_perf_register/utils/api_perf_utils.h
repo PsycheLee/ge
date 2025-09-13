@@ -51,6 +51,8 @@ inline bool IsLoadStore(const std::string &op_type);
 inline std::string GetNodeOutTensorName(const ge::AscNodePtr &node, const uint32_t tensor_index) {
   return (node != nullptr) ? (node->GetName() + "_output_" + std::to_string(tensor_index)) : "nil_out";
 }
+// 获取融合算子头开销
+[[nodiscard]] ge::Status GetOpHeadCost(Expr &head_cost);
 }
 #endif  // ATT_UTIL_TOOL_FUNC_H_
  

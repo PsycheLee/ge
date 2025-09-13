@@ -57,6 +57,10 @@ class PerfParamTable {
   [[nodiscard]] virtual std::string GetApiRegisterVerName() const {
     return "";
   }
+  // 获取算子的头开销
+  [[nodiscard]] virtual Expr GetOpHeadCost() const {
+    return CreateExpr(0);
+  }
 
  private:
   std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;

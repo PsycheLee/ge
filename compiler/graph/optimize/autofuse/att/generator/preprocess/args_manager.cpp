@@ -27,9 +27,7 @@
 #include "base/att_const_values.h"
 #include "generator/preprocess/args_replace.h"
 namespace att {
-const int32_t kDefaultPenaltyFactor = 0;
-const int32_t kDefualtAlign = 1;
-const int32_t kPenaltyFactor = kDefaultPenaltyFactor;
+const int32_t kDefaultAlign = 1;
 
 // 变量替换的约束条件：1.只支持变量整除约束以及对齐约束。例如支持x%y,不支持x%(y+1)。
 // 2.多级连场景(例如x%y, y%z),要求底层变量对齐值为2的幂次，且变量替换以后z的取值为2的幂次。例如要求z，y都是2的幂次
@@ -289,7 +287,7 @@ bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &rep
                                      const ExprExprMap ori_to_new_vars_map,
                                      const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info) {
   GE_ASSERT_TRUE(ori_to_new_vars_map.find(old_var) != ori_to_new_vars_map.cend(), "CreateExpr replacement loss");
-  new_var_info.align = kDefualtAlign;
+  new_var_info.align = kDefaultAlign;
   auto new_var = ori_to_new_vars_map.at(old_var);
   new_var_info.replacement.orig_expr = old_var;
   new_var_info.cut_leq_cons.clear();
@@ -670,7 +668,7 @@ Expr ArgsManager::GetHeadCost() const {
   const auto iter = hardware_cons_.find(HardwareDef::CORENUM);
   if (iter != hardware_cons_.end()) {
     Expr res = iter->second;
-    res = res * CreateExpr(kPenaltyFactor);
+    res = res * model_info_.head_cost;
     return res;
   }
   GELOGW("CoreNum is not found, HeadCost is zero.");

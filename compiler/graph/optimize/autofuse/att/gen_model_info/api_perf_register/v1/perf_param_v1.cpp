@@ -597,4 +597,9 @@ PerfParamTableV1::PerfParamTableV1() {
                             return kVecheadcost;
                           });
 }
+
+Expr PerfParamTableV1::GetOpHeadCost() const {
+  constexpr auto kOpHeadCost = 0;
+  return CreateExpr(kOpHeadCost);
+}
 }  // namespace att

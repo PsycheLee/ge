@@ -28,6 +28,7 @@ class PerfParamTableV1 : public PerfParamTable {
   ~PerfParamTableV1() = default;
   [[nodiscard]] const std::string *GetAscendCApiPerfTable() const override;
   [[nodiscard]] PipeHeadPerfFunc GetPipeHeadPerfFunc(PipeType pipe_type) const override;
+  [[nodiscard]] Expr GetOpHeadCost() const override;
 
  private:
   std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;

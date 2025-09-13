@@ -171,6 +171,7 @@ struct ModelInfo {
   std::vector<AttAxisPtr> arg_list;  // 用于描述轴以及轴size的信息, owner att axis ptr
   std::map<std::string, Expr> container_exprs;
   std::map<std::string, Expr> tensor_exprs;
+  Expr head_cost{CreateExpr(0)}; // 用于描述多核头开销
   GraphInputInfo graph_input_infos; // graph输入信息
   ScheduleGroupIdent schedule_group_ident; // 标记graph的schedule group信息
   ReuseScheduleGroupPtr reuse_schedule_group; // 标记reuse group信息

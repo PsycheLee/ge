@@ -304,6 +304,13 @@ ge::Status GetApiRegisterVerName(std::string &registered_key_name) {
   return ge::SUCCESS;
 }
 
+ge::Status GetOpHeadCost(Expr &head_cost) {
+  const auto param_table = GetParamPerfTable();
+  GE_ASSERT_NOTNULL(param_table);
+  head_cost = param_table->GetOpHeadCost();
+  return ge::SUCCESS;
+}
+
 ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   std::string optype = node_perf_info.optype;
   std::string input_dtype = node_perf_info.input_dtype;

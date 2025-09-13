@@ -366,7 +366,6 @@ ge::Status PipePerfExpr::AddPerf(const Expr &node_exe_times, const std::map<Pipe
 ge::Status PipePerfExpr::GetTailExeTime(const NodeInfo &node, const Expr &node_exe_times, Expr &tail_exe_times) const {
   Expr outer_axis;
   const SubAxis *cut_axis = nullptr;
-  bool found_cut_axis = false;
   bool outer_inside_loop = false;
   for (const auto &input : node.inputs) {
     for (const auto &dim : input->dim_info) {
@@ -412,7 +411,8 @@ ge::Status PipePerfExpr::UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs,
 }
 
 ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
-                                     std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+                                     std::map<Expr, TenaryOp, ExprCmp> &tenary_ops,
+                                     Expr &head_cost) {
   std::unordered_set<std::string> skip_node_types = {kData,   kWorkspace, kWorkspaceWithInput,
                                                      kOutput, kTbufData,  kScalar};
   ExeTimePassManager exe_time_mgr(tuning_space_);
@@ -455,6 +455,7 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs,
     }
   }
   GE_ASSERT_SUCCESS(UpdatePipeHead(pipe_costs, tenary_ops));
+  GE_ASSERT_SUCCESS(GetOpHeadCost(head_cost));
   return ge::SUCCESS;
 }
 }  // namespace att

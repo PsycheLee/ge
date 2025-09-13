@@ -139,7 +139,8 @@ TEST_F(TestPipePerfExpr, case0)
   PipePerfExpr pipe_perf(tuning_space);
   std::map<PipeType, Expr> pipe_costs;
   std::map<Expr, TenaryOp, ExprCmp> exe_times;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times), ge::SUCCESS);
+  Expr head_cost;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost), ge::SUCCESS);
 }
 
 TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
@@ -155,7 +156,8 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
   PipePerfExpr pipe_perf(ts);
   std::map<PipeType, Expr> pipe_costs;
   std::map<Expr, TenaryOp, ExprCmp> exe_times;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times), ge::SUCCESS);
+  Expr head_cost;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost), ge::SUCCESS);
   ASSERT_EQ(pipe_costs.size(), 3);
   std::vector<std::pair<Expr, Expr>> replace_vars;
   std::string var_name;
@@ -464,7 +466,8 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop_with_vf)
   PipePerfExpr pipe_perf(ts);
   std::map<PipeType, Expr> pipe_costs;
   std::map<Expr, TenaryOp, ExprCmp> exe_times;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times), ge::SUCCESS);
+  Expr head_cost;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times, head_cost), ge::SUCCESS);
   ASSERT_EQ(pipe_costs.size(), 3);
   std::vector<std::pair<Expr, Expr>> replace_vars;
   std::string var_name;

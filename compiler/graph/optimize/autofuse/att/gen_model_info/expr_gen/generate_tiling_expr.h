@@ -43,7 +43,8 @@ private:
                           std::map<std::string, Expr> &container_exprs);
 
   // 获取算子流水约束
-  ge::Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
+  ge::Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object,
+                                std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, Expr &head_cost);
 
   // 获取block dim约束
   ge::Status GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons);
