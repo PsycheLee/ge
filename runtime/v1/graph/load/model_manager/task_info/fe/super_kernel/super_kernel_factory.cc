@@ -10,7 +10,7 @@
 #include "graph/load/model_manager/task_info/fe/super_kernel/super_kernel_factory.h"
 
 #include "common/math/math_util.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace ge {
 namespace skt {

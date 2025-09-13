@@ -16,7 +16,7 @@
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "kernel/ge_local_kernel/multi_batch_shape_data_kernel.h"
 #include "exe_graph/runtime/continuous_vector.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace gert {
 namespace {

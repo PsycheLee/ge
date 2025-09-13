@@ -12,7 +12,7 @@
 #include "framework/fusion/subgraph_boundary.h"
 #include "ge_common/ge_api_error_codes.h"
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/anchor.h"
 #include "graph/utils/node_adapter.h"
 

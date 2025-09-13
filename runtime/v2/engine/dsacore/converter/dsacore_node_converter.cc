@@ -27,7 +27,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph_builder/converter_checker.h"
 #include "engine/node_converter_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "exe_graph/lowering/frame_selector.h"
 
 namespace gert {

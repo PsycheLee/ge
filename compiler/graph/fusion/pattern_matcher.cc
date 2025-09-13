@@ -16,7 +16,7 @@
 #include "graph/utils/node_adapter.h"
 #include "common/checker.h"
 #include "node_matcher.h"
-#include "base/common/plugin/ge_util.h"
+#include "base/common/plugin/ge_make_unique_util.h"
 
 namespace ge {
 namespace fusion {

@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/passes/control_flow_and_stream/for_pass.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"

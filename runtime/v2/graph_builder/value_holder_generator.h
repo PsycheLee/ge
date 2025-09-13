@@ -13,7 +13,7 @@
 
 #include "exe_graph/lowering/dev_mem_value_holder.h"
 #include "exe_graph/runtime/continuous_vector.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace gert {
 namespace bg {

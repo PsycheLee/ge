@@ -9,7 +9,7 @@
 
 #include "ops_kernel_executor_manager.h"
 #include "common/debug/log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "base/err_msg.h"
 
 namespace ge {

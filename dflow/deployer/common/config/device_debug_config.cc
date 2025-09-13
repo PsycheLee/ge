@@ -12,7 +12,7 @@
 #include "mmpa/mmpa_api.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/profiling/profiling_properties.h"
 #include "graph/ge_context.h"
 #include "common/ge_inner_attrs.h"

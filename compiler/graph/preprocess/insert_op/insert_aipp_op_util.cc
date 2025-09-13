@@ -16,7 +16,7 @@
 #include "common/checker.h"
 #include "common/dynamic_aipp.h"
 #include "formats/utils/formats_trans_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "framework/common/util.h"
 #include "base/err_msg.h"

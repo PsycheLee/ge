@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "infer_base_pass.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "base/err_msg.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"

@@ -10,7 +10,7 @@
 #include "graph/passes/feature/parallel_group_pass.h"
 #include <queue>
 #include "framework/common/debug/ge_log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/debug/ge_attr_define.h"

@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/passes/shape_optimize/reshape_recovery_pass.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/common/trans_op_creator.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils.h"

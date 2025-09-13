@@ -15,7 +15,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "common/checker.h"
 
-#include "base/common/plugin/ge_util.h"
+#include "base/common/plugin/ge_make_unique_util.h"
 #include "framework/common/types.h"
 
 namespace ge {

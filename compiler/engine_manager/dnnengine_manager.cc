@@ -13,7 +13,7 @@
 #include <map>
 
 #include "framework/common/debug/log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "base/err_msg.h"
 #include "framework/common/debug/ge_log.h"
 #include "analyzer/analyzer.h"

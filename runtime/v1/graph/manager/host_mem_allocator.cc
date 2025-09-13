@@ -9,7 +9,7 @@
 
 #include "graph/manager/host_mem_allocator.h"
 #include "framework/common/debug/ge_log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace ge {
 void *HostMemAllocator::Malloc(const std::shared_ptr<AlignedPtr> &aligned_ptr, const size_t size) {

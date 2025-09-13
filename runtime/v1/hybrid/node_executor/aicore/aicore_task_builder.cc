@@ -12,7 +12,7 @@
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"
 #include "hybrid/node_executor/aicpu/aicpu_node_executor.h"
 #include "hybrid/node_executor/controlop/control_op_executor.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/bin_cache/node_bin_selector_factory.h"
 
 namespace ge {

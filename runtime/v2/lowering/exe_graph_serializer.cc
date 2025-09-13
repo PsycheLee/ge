@@ -12,7 +12,7 @@
 #include <unordered_map>
 
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "core/builder/node_types.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "engine/node_converter_utils.h"

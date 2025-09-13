@@ -12,7 +12,7 @@
 #include "faker/aicpu_ext_info_faker.h"
 #include "stub/gert_runtime_stub.h"
 #include "register/kernel_registry.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/math/math_util.h"
 #include <kernel/memory/mem_block.h>
 #include "aicpu/common/aicpu_task_struct.h"

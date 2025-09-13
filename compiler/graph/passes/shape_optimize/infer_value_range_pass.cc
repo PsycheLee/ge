@@ -16,7 +16,7 @@
 #include "graph/operator_factory_impl.h"
 #include "graph/passes/standard_optimize/constant_folding/constant_folding_pass.h"
 #include "graph/utils/type_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/ge_context.h"
 #include "exe_graph/runtime/shape.h"

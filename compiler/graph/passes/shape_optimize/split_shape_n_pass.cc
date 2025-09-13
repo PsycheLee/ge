@@ -10,7 +10,7 @@
 #include "graph/passes/shape_optimize/split_shape_n_pass.h"
 
 #include <vector>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/utils/graph_utils.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/debug/ge_attr_define.h"

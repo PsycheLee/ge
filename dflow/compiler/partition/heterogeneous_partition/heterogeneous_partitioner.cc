@@ -11,7 +11,7 @@
 #include <queue>
 #include "common/checker.h"
 #include "common/debug/log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/utils/graph_utils.h"
 #include "dflow/compiler/partition/base/partition_utils.h"

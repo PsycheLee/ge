@@ -12,7 +12,7 @@
 
 #include "common/config/device_debug_config.h"
 #include "proto/deployer.pb.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/subprocess/subprocess_manager.h"
 #include "common/message_handle/message_client.h"
 #include "framework/common/ge_types.h"

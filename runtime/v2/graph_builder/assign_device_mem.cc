@@ -12,7 +12,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "exe_graph/lowering/frame_selector.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "lowering/placement/placed_lowering_register.h"
 #include "runtime/model_v2_executor.h"
 #include "kernel/memory/sink_weight_assigner.h"

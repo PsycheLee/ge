@@ -16,7 +16,7 @@
 #include <regex>
 
 #include "framework/common/debug/ge_log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/util.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"

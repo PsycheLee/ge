@@ -19,7 +19,7 @@
 #include "graph/compute_graph.h"
 #include "graph/utils/node_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "base/err_msg.h"
 
 namespace {

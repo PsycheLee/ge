@@ -13,7 +13,7 @@
 
 #include "graph/utils/math_util.h"
 #include "common/op_tiling/op_tiling_rt2.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "graph/def_types.h"
 #include "graph/debug/ge_attr_define.h"

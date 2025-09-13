@@ -25,7 +25,7 @@
 #include "graph/utils/graph_utils.h"
 #include "ge_running_env/fake_op.h"
 #include "ge_graph_dsl/graph_dsl.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "external/ge/ge_api.h"
 #include "session/session_manager.h"
 #include "init_ge.h"

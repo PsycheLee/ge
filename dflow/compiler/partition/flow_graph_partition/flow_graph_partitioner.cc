@@ -9,7 +9,7 @@
 
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "inc/common/util/trace_manager/trace_manager.h"
 #include "graph/utils/anchor_utils.h"

@@ -287,6 +287,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/build/profiling_task_utils.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/model_cache.cc"
     "${AIR_CODE_DIR}/compiler/graph/common/trans_op_creator.cc"
+    "${AIR_CODE_DIR}/compiler/graph/common/ge_utils.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/pattern.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/match_result.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/node_matcher.cc"
@@ -1218,6 +1219,7 @@ file(GLOB_RECURSE ES_GRAPH_BUILDER_TEST_SRCS CONFIGURE_DEPENDS "graph/eager_styl
 set(MULTI_PARTS_TEST_FILES
     "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
     "graph/common/trans_op_creator_unittest.cc"
+    "graph/common/ge_utils_unittest.cc"
     "graph/build/test_memory_shared_graph.cc"
     "graph/build/var_mem_assign_util_unittest.cc"
     "graph/build/buffer_pool_mem_assigner_unittest.cc"

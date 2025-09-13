@@ -12,7 +12,7 @@
 #include "framework/common/debug/log.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "graph/debug/ge_attr_define.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace ge {
 namespace {

@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/model/model_relation.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/model/endpoint.h"
 #include "framework/common/types.h"
 #include "framework/common/util.h"

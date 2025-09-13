@@ -28,7 +28,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/attr_utils.h"
 #include "framework/common/util.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "runtime/mem.h"
 #include "exception_dumper.h"
 #include "common/dump/kernel_tracing_utils.h"

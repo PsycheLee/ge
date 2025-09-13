@@ -159,6 +159,7 @@ set(COMPILER_SRC_LIST
     "graph/build/profiling_task_utils.cc"
     "graph/build/model_cache.cc"
     "graph/common/trans_op_creator.cc"
+    "graph/common/ge_utils.cc"
     "graph/fusion/pattern.cc"
     "graph/fusion/match_result.cc"
     "graph/fusion/node_matcher.cc"

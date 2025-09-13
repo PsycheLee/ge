@@ -15,7 +15,7 @@
 
 #include "framework/common/debug/log.h"
 #include "framework/common/debug/ge_log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/anchor.h"
 #include "common/omg_util.h"

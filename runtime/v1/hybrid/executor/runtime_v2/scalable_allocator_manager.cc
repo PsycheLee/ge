@@ -10,7 +10,7 @@
 #include "scalable_allocator_manager.h"
 #include "framework/runtime/gert_api.h"
 #include "framework/runtime/mem_allocator.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/model/external_allocator_manager.h"
 
 namespace ge {

@@ -10,7 +10,7 @@
 #include "graph/passes/multi_batch/subgraph_multi_dims_clone_pass.h"
 
 #include "formats/utils/formats_trans_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/context/local_context.h"
 #include "graph/preprocess/multi_batch_options.h"
 #include "graph/utils/node_utils.h"

@@ -10,7 +10,7 @@
 #include "hybrid/node_executor/controlop/control_op_executor.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "hybrid/executor/hybrid_execution_context.h"
 namespace {
 template <class T>

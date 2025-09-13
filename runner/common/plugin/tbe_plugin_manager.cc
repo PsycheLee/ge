@@ -17,7 +17,7 @@
 #include <memory>
 #include <string>
 
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/plugin/plugin_manager.h"
 #include "external/ge/ge_api_types.h"
 #include "framework/common/debug/ge_log.h"

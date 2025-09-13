@@ -14,7 +14,7 @@
 #include "exe_graph/lowering/exe_graph_attrs.h"
 #include "core/builder/node_types.h"
 #include "execution_data_builder/execution_data_builder.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "core/executor/topological/execution_data/topological_execution_data_builder.h"
 #include "core/executor/priority_topological/execution_data/priority_topological_execution_data_builder.h"
 #include "core/executor/topological/executor/topological_executor.h"

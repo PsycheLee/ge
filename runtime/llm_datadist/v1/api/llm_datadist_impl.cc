@@ -11,7 +11,7 @@
 #include "llm_datadist/llm_engine_types.h"
 #include "common/llm_inner_types.h"
 #include "common/helper/file_saver.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/common.h"
 #include "llm_datadist.h"
 #include "llm_utils.h"

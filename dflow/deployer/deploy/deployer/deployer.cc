@@ -10,7 +10,7 @@
 #include "deploy/deployer/deployer.h"
 #include "mmpa/mmpa_api.h"
 #include "common/debug/log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/config/device_debug_config.h"
 #include "common/subprocess/subprocess_manager.h"
 #include "deploy/deployer/deployer_service_impl.h"

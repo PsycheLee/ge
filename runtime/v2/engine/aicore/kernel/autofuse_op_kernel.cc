@@ -22,7 +22,7 @@
 #include "mmpa/mmpa_api.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "kernel/kernel_log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "engine/aicore/converter/autofuse_node_converter.h"
 
 namespace gert {

@@ -64,6 +64,17 @@ class TransOpCreator {
 
   static graphStatus CheckAccuracySupported(const OpDescPtr &op_desc, bool &is_supported);
 
+  /**
+   *
+   * @param op_desc
+   * @param engine_name 若传入空字符串，意味着任何一个引擎中支持即认为支持
+   * @param is_supported
+   * @param unsupported_reason
+   * @return
+   */
+  static graphStatus CheckAccuracySupported(const OpDescPtr &op_desc, const std::string &engine_name,
+                                            bool &is_supported, std::string &unsupported_reason);
+
   TransOpCreator() = default;
   TransOpCreator(TransOpCreator &&) = delete;
   TransOpCreator(const TransOpCreator &) = delete;

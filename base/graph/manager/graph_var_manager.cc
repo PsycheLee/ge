@@ -17,7 +17,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/ge_context.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/math/math_util.h"
 #include "common/const_place_holder_utils.h"
 #include "runtime/dev.h"

@@ -11,7 +11,7 @@
 #include "exe_graph/runtime/storage_shape.h"
 #include "register/kernel_registry.h"
 #include "exe_graph/lowering/exe_graph_attrs.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/node.h"
 #include "common/debug/ge_log.h"
 #include "graph/utils/math_util.h"

@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include "runtime/subscriber/global_profiler.h"
 #include "base/err_msg.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/profiling_definitions.h"
 #include "common/profiling/profiling_properties.h"
 #include "common/global_variables/diagnose_switch.h"
@@ -24,8 +25,6 @@
 #include "graph/compute_graph.h"
 #include "toolchain/prof_api.h"
 #include "graph/debug/ge_attr_define.h"
-#include "base/err_msg.h"
-#include "common/plugin/ge_util.h"
 
 namespace gert {
 const std::unordered_map<std::string, GeProfInfoType> kNamesToProfTypes = {

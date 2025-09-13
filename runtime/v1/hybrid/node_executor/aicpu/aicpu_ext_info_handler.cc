@@ -10,7 +10,7 @@
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "framework/common/util.h"
 #include "framework/common/fmk_error_codes.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "runtime/rt.h"
 #include "graph/def_types.h"
 

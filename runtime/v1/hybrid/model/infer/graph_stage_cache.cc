@@ -15,7 +15,7 @@
 #include "hybrid/model/infer/tensor_desc_holder.h"
 #include "hybrid/model/infer/shape_utils.h"
 #include "hybrid/model/infer/node_shape_infer.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace ge {
 namespace hybrid {

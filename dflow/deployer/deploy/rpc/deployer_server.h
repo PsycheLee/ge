@@ -14,7 +14,7 @@
 #include <memory>
 #include "ge/ge_api_error_codes.h"
 #include "proto/deployer.pb.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace ge {
 class DeployerSpi {

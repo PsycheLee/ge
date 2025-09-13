@@ -11,7 +11,7 @@
 #include <memory>
 #include <utility>
 #include "framework/common/debug/ge_log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/anchor.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/manager/graph_var_manager.h"

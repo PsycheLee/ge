@@ -10,7 +10,7 @@
 #include "session/session_manager.h"
 #include <memory>
 #include <utility>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/ge_context.h"
 #include "graph/manager/util/rt_context_util.h"

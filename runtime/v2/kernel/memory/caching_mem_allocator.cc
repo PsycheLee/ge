@@ -9,8 +9,8 @@
 
 #include <map>
 
+#include "common/plugin/ge_make_unique_util.h"
 #include "base/err_msg.h"
-#include "common/plugin/ge_util.h"
 #include "caching_mem_allocator.h"
 
 #include "runtime/rt.h"

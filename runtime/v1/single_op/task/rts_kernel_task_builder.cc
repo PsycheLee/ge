@@ -10,7 +10,7 @@
 #include "single_op/task/rts_kernel_task_builder.h"
 #include "graph/def_types.h"
 #include "single_op/task/build_task_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace ge {
 namespace {

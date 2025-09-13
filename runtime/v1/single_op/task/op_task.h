@@ -16,7 +16,7 @@
 #include "common/dump/dump_op.h"
 #include "common/dump/dump_properties.h"
 #include "common/dump/dump_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/profiling/profiling_properties.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "graph/op_kernel_bin.h"

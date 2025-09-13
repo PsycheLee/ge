@@ -18,7 +18,7 @@
 #include "exe_graph/lowering/shape_utils.h"
 #include "external/graph/types.h"
 #include "graph/utils/type_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "core/utils/tensor_utils.h"
 #include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"

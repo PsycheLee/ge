@@ -18,7 +18,7 @@
 #include "graph/manager/host_mem_manager.h"
 #include "graph/manager/rdma_pool_allocator.h"
 #include "graph/utils/type_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "hccl/base.h"
 #include "hccl/hccl_types.h"
 #include "graph/utils/tensor_utils.h"

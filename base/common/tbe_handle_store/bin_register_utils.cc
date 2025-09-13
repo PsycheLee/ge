@@ -10,7 +10,7 @@
 #include "common/tbe_handle_store/bin_register_utils.h"
 
 #include "runtime/rt.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/util.h"
 #include "common/tbe_handle_store/kernel_store.h"
 #include "framework/common/debug/log.h"

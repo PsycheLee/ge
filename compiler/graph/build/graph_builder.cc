@@ -9,7 +9,7 @@
 
 #include "graph/build/graph_builder.h"
 #include "graph/build/memory/graph_mem_assigner.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/helper/model_helper.h"
 #include "graph/build/run_context_util.h"
 #include "graph/build/stream_graph_optimizer.h"

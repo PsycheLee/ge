@@ -13,7 +13,7 @@
 #include <memory>
 #include "node_bin_selector.h"
 #include "bin_cache_def.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace ge {
 class NodeBinSelectorFactory {

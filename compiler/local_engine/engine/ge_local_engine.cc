@@ -15,7 +15,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "local_engine/common/constant/constant.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "local_engine/ops_kernel_store/ge_local_ops_kernel_info_store.h"
 #include "ge_local_graph_optimizer.h"
 #include "base/err_msg.h"

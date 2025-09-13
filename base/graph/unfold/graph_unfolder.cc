@@ -10,7 +10,7 @@
 #include "graph_unfolder.h"
 #include <cinttypes>
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/util.h"
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"

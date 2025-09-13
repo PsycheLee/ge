@@ -12,7 +12,7 @@
 #include <atomic>
 
 #include "analyzer/analyzer.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/file_constant_utils.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/model/ge_model.h"

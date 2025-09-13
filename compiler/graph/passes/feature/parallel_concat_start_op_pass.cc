@@ -9,7 +9,7 @@
 
 #include "graph/passes/feature/parallel_concat_start_op_pass.h"
 #include <vector>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/node.h"

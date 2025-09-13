@@ -15,7 +15,7 @@
 #include <unordered_set>
 #include <vector>
 #include "analyzer/analyzer.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "graph/utils/graph_utils.h"

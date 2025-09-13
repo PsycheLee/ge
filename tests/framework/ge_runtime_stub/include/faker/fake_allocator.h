@@ -10,7 +10,7 @@
 #ifndef TESTS_SINGLE_OP_FAKE_ALLOCATOR_H
 #define TESTS_SINGLE_OP_FAKE_ALLOCATOR_H
 #include "ge/ge_allocator.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/runtime/device_memory_recorder.h"
 #include <vector>
 namespace ge {

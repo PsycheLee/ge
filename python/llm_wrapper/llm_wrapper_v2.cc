@@ -28,7 +28,7 @@
 #include "llm_tensor.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/ge_common/util.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 #undef PYBIND11_CHECK_PYTHON_VERSION
 #define PYBIND11_CHECK_PYTHON_VERSION

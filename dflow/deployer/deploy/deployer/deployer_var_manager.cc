@@ -11,7 +11,7 @@
 #include <fstream>
 #include <thread>
 #include "common/debug/ge_log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/util.h"
 #include "common/utils/bind_cpu_utils.h"
 #include "common/config/configurations.h"

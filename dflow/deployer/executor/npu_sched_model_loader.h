@@ -12,7 +12,7 @@
 
 #include <mutex>
 #include "ge/ge_api_types.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "executor/sched_task_info.h"
 
 namespace ge {

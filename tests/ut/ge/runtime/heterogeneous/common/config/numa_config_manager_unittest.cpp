@@ -11,7 +11,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "common/config/numa_config_manager.h"
 #include "depends/mmpa/src/mmpa_stub.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/env_path.h"
 
 #include "macro_utils/dt_public_scope.h"

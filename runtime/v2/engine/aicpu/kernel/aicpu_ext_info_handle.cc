@@ -10,7 +10,7 @@
 #include "aicpu_ext_info_handle.h"
 #include "framework/common/util.h"
 #include "framework/common/fmk_error_codes.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
 #include "exe_graph/runtime/kernel_context.h"
 #include "graph/node.h"

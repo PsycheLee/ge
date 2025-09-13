@@ -9,7 +9,7 @@
 
 #include "graph/passes/standard_optimize/start_of_sequence_pass.h"
 
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/profiling/profiling_properties.h"
 
 namespace ge {

@@ -10,7 +10,7 @@
 #include "graph/passes/memory_conflict/memcpy_addr_async_pass.h"
 
 #include <unordered_set>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/ge_types.h"

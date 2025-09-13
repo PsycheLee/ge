@@ -20,7 +20,7 @@
 #include "inc/graph/utils/op_desc_utils.h"
 #include "inc/graph/utils/op_desc_utils_ex.h"
 #include "inc/graph/utils/tensor_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "runtime/rt.h"
 #include "mmpa/mmpa_api.h"
