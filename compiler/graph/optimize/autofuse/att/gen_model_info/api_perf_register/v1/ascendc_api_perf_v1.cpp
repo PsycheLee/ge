@@ -127,8 +127,10 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
                              node_info.input_dims, CreateExpr(0)}, res_small_blk));
   GE_ASSERT_SUCCESS(GetLoadCase(node_info, data_size, use_case));
   res_normal = res_continuous + res_stride;
-  GELOGD("%s: continuous[%s], stride[%s], ub_stride[%s], normal[%s]", node_info.ToString().c_str(),
-         res_continuous.Str().get(), res_stride.Str().get(), res_ub_stride.Str().get(), res_normal.Str().get());
+  res_small_blk = res_small_blk + res_stride;
+  GELOGD("%s: continuous[%s], stride[%s], ub_stride[%s], normal[%s], small_blk[%s]", node_info.ToString().c_str(),
+         res_continuous.Str().get(), res_stride.Str().get(), res_ub_stride.Str().get(), res_normal.Str().get(),
+         res_small_blk.Str().get());
   if (use_case == kCaseOne) {
     perf.pipe_res[PipeType::AIV_MTE2] = res_normal;
   } else if (use_case == kCaseTwo) {
@@ -150,9 +152,7 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
     auto res_case = std::make_shared<IfCase>(CondType::K_EQ, block_len_checker, CreateExpr(false),
                                              std::move(small_blk_case), std::move(ub_stride_case));
     GE_ASSERT_NOTNULL(res_case);
-    const auto kLoadExprThres = CreateExpr(25000U);
-    TenaryOp tenary_op = TenaryOp(CondType::K_LT, data_size, kLoadExprThres, std::move(res_case),
-                                  std::move(normal_case));
+    TenaryOp tenary_op = TenaryOp(CondType::K_LT, data_size, kLoadExprThres, std::move(res_case), std::move(normal_case));
     tenary_op.SetVariable(res);
     perf.tenary_ops[res] = tenary_op;
     perf.pipe_res[PipeType::AIV_MTE2] = res;

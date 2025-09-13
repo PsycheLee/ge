@@ -28,6 +28,7 @@ const int32_t kCaseThree = 3;
 const int32_t kCaseFour = 4;
 const int32_t kBaseTwo = 2;
 const int32_t kMinDimLength = 1;
+const auto kLoadExprThres = CreateExpr(25000U);
 const auto kInitA = CreateExpr(1U);
 const auto kInitB = CreateExpr(1U);
 const auto kTempBufSize = CreateExpr(8192U);
