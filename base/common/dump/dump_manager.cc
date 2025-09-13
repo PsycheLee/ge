@@ -18,6 +18,7 @@
 #include "adump_api.h"
 #include "common/checker.h"
 #include <regex>
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -331,7 +332,7 @@ Status DumpManager::SetNormalDumpConf(const DumpConfig &dump_config, DumpPropert
     if ((dump_op_switch == kDumpoff) && (dump_config.dump_list.empty())) {
       (void)infer_dump_properties_map_.emplace(kInferSessionId, dump_properties);
       GELOGE(PARAM_INVALID, "[Check][DumpList]Invalid, dump_op_switch is %s", dump_op_switch.c_str());
-      REPORT_INNER_ERROR("E19999", "Dump list check invalid, dump_op_switch is %s", dump_op_switch.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Dump list check invalid, dump_op_switch is %s", dump_op_switch.c_str());
       return PARAM_INVALID;
     }
 
@@ -357,7 +358,9 @@ Status DumpManager::SetNormalDumpConf(const DumpConfig &dump_config, DumpPropert
         dump_properties.SetDumpData(dump_config.dump_data);
       } else {
         GELOGE(PARAM_INVALID, "[Check][DumpData]Invalid, dump_data is %s", dump_config.dump_data.c_str());
-        REPORT_INNER_ERROR("E10001", dump_config.dump_data.c_str(), "--dump_data", "The value must be tensor or stats");
+        REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                  std::vector<const ge::char_t *>({"--dump_data", dump_config.dump_data.c_str(),
+                                                                   "The value must be tensor or stats"}));
         return PARAM_INVALID;
       }
     }
@@ -371,7 +374,7 @@ Status DumpManager::SetDumpPath(const DumpConfig &dump_config, DumpProperties &d
   std::string dump_path = dump_config.dump_path;
   if (dump_path.empty()) {
     GELOGE(PARAM_INVALID, "[Check][DumpPath]It is empty.");
-    REPORT_INNER_ERROR("E19999", "Dump path check is empty.");
+    REPORT_INNER_ERR_MSG("E19999", "Dump path check is empty.");
     return PARAM_INVALID;
   }
   if (dump_path[dump_path.size() - 1U] != '/') {
@@ -399,7 +402,7 @@ Status DumpManager::SetDumpConf(const DumpConfig &dump_config) {
     infer_dump_properties_map_[kInferSessionId] = dump_properties;
   } else if (CheckHasNpuCollectPath() && (!IsExceptionDumpOpen(dump_config))) {
     GELOGE(PARAM_INVALID, "It's not support to open Data dump and open L1 exception dump by env at once.");
-    REPORT_INNER_ERROR("E19999", "It's not support to open Data dump and open L1 exception dump by env at once.");
+    REPORT_INNER_ERR_MSG("E19999", "It's not support to open Data dump and open L1 exception dump by env at once.");
     return PARAM_INVALID;
   }
   if ((is_acl_open_before) && (dump_properties.IsDumpOpen() || dump_properties.IsOpDebugOpen())) {

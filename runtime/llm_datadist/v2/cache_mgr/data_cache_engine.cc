@@ -20,6 +20,7 @@
 #include "data_transfer/d2h_data_transfer_job.h"
 #include "data_transfer/layer_wise_transfer_job.h"
 #include "data_transfer/data_transfer_client.h"
+#include "base/err_msg.h"
 
 namespace llm {
 namespace {
@@ -40,7 +41,7 @@ ge::Status ParseMemoryPoolConfig(const std::string &mem_pool_config, size_t &poo
       page_shift = json_obj.at("page_shift").get<size_t>();
     }
   } catch (nlohmann::json::exception &e) {
-    REPORT_CALL_ERROR("E19999", "Failed to parse memory pool config: %s", json_str.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to parse memory pool config: %s", json_str.c_str());
     GELOGE(ge::LLM_PARAM_INVALID, "Failed to parse memory pool config: \"%s\", exception = %s", json_str.c_str(),
            e.what());
     return ge::LLM_PARAM_INVALID;

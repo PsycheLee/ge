@@ -12,6 +12,7 @@
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/tensor_utils.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -86,7 +87,7 @@ std::vector<std::pair<uint64_t, uint32_t>> PreModelUtils::GetInputDataAddrOffset
   const bool has_mem_type_attr = AttrUtils::GetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type);
   const bool check_failed = has_mem_type_attr && (v_memory_type.size() != inputs_size);
   if (check_failed) {
-    REPORT_INNER_ERROR("E19999", "Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s), check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s), check invalid",
                        ATTR_NAME_INPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), inputs_size,
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s)",
@@ -151,7 +152,7 @@ std::vector<std::pair<uint64_t, uint32_t>> PreModelUtils::GetOutputDataAddrOffse
   std::vector<int64_t> v_memory_type;
   const bool has_mem_type_attr = AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
   if (has_mem_type_attr && (v_memory_type.size() != outputs_size)) {
-    REPORT_INNER_ERROR("E19999", "Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s), check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s), check invalid",
                        ATTR_NAME_OUTPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), outputs_size,
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s)",
@@ -217,7 +218,7 @@ std::vector<std::pair<uint64_t, uint32_t>> PreModelUtils::GetWorkspaceDataAddrOf
       AttrUtils::GetListInt(op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, workspace_memory_type);
   if ((has_mem_type_attr && (v_memory_type.size() != v_workspace_offset.size())) ||
       (has_mem_type_workspace && (workspace_memory_type.size() != v_workspace_offset.size()))) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "Attr:%s, memory_type.size:%zu and %s, memory_type.size:%zu and workspaces num:%zu should be "
                        "same, op:%s(%s), check invalid",
                        TVM_ATTR_NAME_WORKSPACE_TYPE.c_str(), v_memory_type.size(),
@@ -317,7 +318,7 @@ bool PreModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64
   }
   const int64_t mem_range = offset + size;
   if (total_size < static_cast<uint64_t>(mem_range)) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "Node:%s(%s) memory out of range, offset:%" PRId64
                        ", size:"
                        "%" PRId64 ", exceed total size:%" PRIu64 ".",

@@ -144,7 +144,7 @@ Status MemcpyAddrAsyncTaskInfo::Distribute() {
   const auto rt_ret = rtMemcpyAsyncPtr(ValueToPtr(device_args_aligned_), dst_max_, count_, kind_,
                                        stream_, qosCfg_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpyAsyncWithCfg failed, size:%" PRIu64 ",ret:%d", dst_max_, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpyAsyncWithCfg failed, size:%" PRIu64 ",ret:%d", dst_max_, rt_ret);
     GELOGE(RT_FAILED, "[Call][rtMemcpyAsyncWithCfg] failed, size:%" PRIu64 ", ret:%d", dst_max_, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -186,7 +186,7 @@ Status MemcpyAddrAsyncTaskInfo::SetQosCfg(const std::shared_ptr<OpDesc> &op_desc
     GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc));
     qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
     if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERROR("E19999", "MemcpyAddrAsync call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
+      REPORT_INNER_ERR_MSG("E19999", "MemcpyAddrAsync call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
                          parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
       GELOGE(INTERNAL_ERROR, "MemcpyAddrAsync call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
              parallel_group_id, device_id, static_cast<int32_t>(qos_ret));

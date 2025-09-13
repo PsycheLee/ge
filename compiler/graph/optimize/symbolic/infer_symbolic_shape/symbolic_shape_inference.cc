@@ -504,7 +504,7 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
   // 推导前清理残留shape
   GE_ASSERT_SUCCESS(ClearOutputSymbol(node));
   if (!IsSupportInfer(node->GetOpDesc())) {
-    REPORT_INNER_ERROR("W18888", "op %s[%s] Check support infer symbol shape failed.",
+    REPORT_INNER_ERR_MSG("W18888", "op %s[%s] Check support infer symbol shape failed.",
                        node->GetNamePtr(), node->GetTypePtr());
     GELOGW("op %s[%s] Check support infer symbol shape failed.", node->GetNamePtr(), node->GetTypePtr());
     return ge::UNSUPPORTED;

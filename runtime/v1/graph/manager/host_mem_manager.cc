@@ -15,6 +15,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/def_types.h"
 #include "runtime/rt.h"
+#include "base/err_msg.h"
 
 namespace {
 constexpr uint32_t kMallocHostMemFlag = 0U;
@@ -33,7 +34,7 @@ Status SharedMemAllocator::Allocate(SharedMemInfo &mem_info) {
   rtMallocHostSharedMemoryOut output_para;
   const rtError_t rt_ret = rtMallocHostSharedMemory(&input_para, &output_para);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMallocHostSharedMemory fail, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMallocHostSharedMemory fail, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtMallocHostSharedMemory] failed, devid:[%u].", device_id);
     return GE_GRAPH_MEMORY_ALLOC_FAILED;
   }
@@ -53,7 +54,7 @@ Status SharedMemAllocator::DeAllocate(const SharedMemInfo &mem_info) {
                                         mem_info.host_aligned_ptr->MutableGet(), mem_info.device_address};
   const rtError_t rt_ret = rtFreeHostSharedMemory(&free_para);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtFreeHostSharedMemory fail, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtFreeHostSharedMemory fail, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtFreeHostSharedMemory] failed, ret:%d.", rt_ret);
     return RT_FAILED;
   }
@@ -69,7 +70,7 @@ Status HostMemManager::Initialize() {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   allocator_ = std::unique_ptr<SharedMemAllocator>(new (std::nothrow) SharedMemAllocator());
   if (allocator_ == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New SharedMemAllocator fail");
+    REPORT_INNER_ERR_MSG("E19999", "New SharedMemAllocator fail");
     GELOGE(GE_GRAPH_MALLOC_FAILED, "[New][SharedMemAllocator] failed!");
     return GE_GRAPH_MALLOC_FAILED;
   }
@@ -90,7 +91,7 @@ Status HostMemManager::MallocHostSharedMemory(SharedMemInfo &mem_info) {
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   const auto iter = var_memory_base_map_.find(mem_info.op_name);
   if (iter != var_memory_base_map_.end()) {
-    REPORT_INNER_ERROR("E19999", "Host shared memory for op %s has been malloced", mem_info.op_name.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Host shared memory for op %s has been malloced", mem_info.op_name.c_str());
     GELOGE(FAILED, "[Check][Param] Host shared memory for op %s has been malloced", mem_info.op_name.c_str());
     return FAILED;
   }

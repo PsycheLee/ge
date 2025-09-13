@@ -25,6 +25,7 @@
 #include "exe_graph/runtime/tensor_data.h"
 #include "graph/types.h"
 #include "framework/common/debug/ge_log.h"
+#include "base/err_msg.h"
 
 namespace gert {
 class TensorSeq;
@@ -46,7 +47,7 @@ class TensorSeq {
   ge::graphStatus SetType(ge::DataType elem_type) {
     if (!tensors_.empty()) {
       GELOGE(ge::PARAM_INVALID, "tensor sequence is not empty, so can't set the elem_type.");
-      REPORT_INNER_ERROR("E39999", "tensor sequence is not empty, so can't set the elem_type.");
+      REPORT_INNER_ERR_MSG("E39999", "tensor sequence is not empty, so can't set the elem_type.");
       return ge::PARAM_INVALID;
     }
     elem_type_ = elem_type;
@@ -56,7 +57,7 @@ class TensorSeq {
   ge::graphStatus SetElements(std::vector<TensorRef>&& tensors) {
     if (!tensors_.empty()) {
       GELOGE(ge::PARAM_INVALID, "tensor sequence is not empty, so can't set elements.");
-      REPORT_INNER_ERROR("E39999", "tensor sequence is not empty, so can't set elements.");
+      REPORT_INNER_ERR_MSG("E39999", "tensor sequence is not empty, so can't set elements.");
       return ge::PARAM_INVALID;
     }
     tensors_ = std::move(tensors);
@@ -88,7 +89,7 @@ class TensorSeq {
     if (!ret) {
       GELOGE(ge::PARAM_INVALID, "input index %lld is not valid, sequence's size %lld",
                        index, size);
-      REPORT_INNER_ERROR("E39999", "input is not valid");
+      REPORT_INNER_ERR_MSG("E39999", "input is not valid");
     }
     return ret;
   }
@@ -111,7 +112,7 @@ class TensorSeq {
       GELOGE(ge::PARAM_INVALID, "The data type of add tensor is not equal with element type "
              "of tensor sequence, the input data type is [%u] , tensor sequence's element "
              "type is [%u].", data_type, elem_type_);
-      REPORT_INNER_ERROR("E39999", "The data type of add tensor is not equal with element type "
+      REPORT_INNER_ERR_MSG("E39999", "The data type of add tensor is not equal with element type "
                          "of tensor sequence, the input data type is [%u] , tensor sequence's "
                         "element type is [%u].", data_type, elem_type_);
       return ge::PARAM_INVALID;
@@ -142,7 +143,7 @@ class TensorSeq {
       GELOGE(ge::PARAM_INVALID, "The data type of add tensor is not equal with element type "
              "of tensor sequence, the input data type is [%u] , tensor sequence's element "
              "type is [%u].", data_type, elem_type_);
-      REPORT_INNER_ERROR("E39999", "The data type of add tensor is not equal with element type "
+      REPORT_INNER_ERR_MSG("E39999", "The data type of add tensor is not equal with element type "
                          "of tensor sequence, the input data type is [%u] , tensor sequence's "
                         "element type is [%u].", data_type, elem_type_);
       return ge::PARAM_INVALID;
@@ -151,7 +152,7 @@ class TensorSeq {
     if (tensor_ref.tensor_addr_.ShareFrom(tensor.GetTensorData()) !=
         ge::GRAPH_SUCCESS) {
       GELOGE(ge::PARAM_INVALID, "Create tensor ref failed");
-      REPORT_INNER_ERROR("E39999", "Create tensor ref failed");
+      REPORT_INNER_ERR_MSG("E39999", "Create tensor ref failed");
       return ge::PARAM_INVALID;
     }
     auto shape = tensor.GetStorageShape();
@@ -172,7 +173,7 @@ class TensorSeq {
       GELOGE(ge::PARAM_INVALID, "The data type of add tensor is not equal with element type "
              "of tensor sequence, the input data type is [%u] , tensor sequence's element "
              "type is [%u].", data_type, elem_type_);
-      REPORT_INNER_ERROR("E39999", "The data type of add tensor is not equal with element type "
+      REPORT_INNER_ERR_MSG("E39999", "The data type of add tensor is not equal with element type "
                          "of tensor sequence, the input data type is [%u] , tensor sequence's "
                         "element type is [%u].", data_type, elem_type_);
       return ge::PARAM_INVALID;
@@ -180,7 +181,7 @@ class TensorSeq {
     TensorRef tensor_ref;
     if (tensor_ref.tensor_addr_.ShareFrom(tensor_data) != ge::GRAPH_SUCCESS) {
       GELOGE(ge::PARAM_INVALID, "Create tensor ref failed");
-      REPORT_INNER_ERROR("E39999", "Create tensor ref failed");
+      REPORT_INNER_ERR_MSG("E39999", "Create tensor ref failed");
       return ge::PARAM_INVALID;
     }
     auto shape = storage_shape.GetOriginShape();
@@ -201,7 +202,7 @@ class TensorSeq {
       GELOGE(ge::PARAM_INVALID, "The data type of add tensor is not equal with element type "
              "of tensor sequence, the input data type is [%u] , tensor sequence's element "
              "type is [%u].", data_type, elem_type_);
-      REPORT_INNER_ERROR("E39999", "The data type of add tensor is not equal with element type "
+      REPORT_INNER_ERR_MSG("E39999", "The data type of add tensor is not equal with element type "
                          "of tensor sequence, the input data type is [%u] , tensor sequence's "
                         "element type is [%u].", data_type, elem_type_);
       return ge::PARAM_INVALID;
@@ -219,7 +220,7 @@ class TensorSeq {
     if (tensor_ref.tensor_addr_.ShareFrom(tensor.GetTensorData()) !=
         ge::GRAPH_SUCCESS) {
       GELOGE(ge::PARAM_INVALID, "Create tensor ref failed");
-      REPORT_INNER_ERROR("E39999", "Create tensor ref failed");
+      REPORT_INNER_ERR_MSG("E39999", "Create tensor ref failed");
       return ge::PARAM_INVALID;
     }
     // optimize how to consturct shape
@@ -241,7 +242,7 @@ class TensorSeq {
       GELOGE(ge::PARAM_INVALID, "The data type of add tensor is not equal with element type "
              "of tensor sequence, the input data type is [%u] , tensor sequence's element "
              "type is [%u].", data_type, elem_type_);
-      REPORT_INNER_ERROR("E39999", "The data type of add tensor is not equal with element type "
+      REPORT_INNER_ERR_MSG("E39999", "The data type of add tensor is not equal with element type "
                          "of tensor sequence, the input data type is [%u] , tensor sequence's "
                         "element type is [%u].", data_type, elem_type_);
       return ge::PARAM_INVALID;
@@ -258,7 +259,7 @@ class TensorSeq {
     TensorRef tensor_ref;
     if (tensor_ref.tensor_addr_.ShareFrom(tensor_data) != ge::GRAPH_SUCCESS) {
       GELOGE(ge::PARAM_INVALID, "Create tensor ref failed");
-      REPORT_INNER_ERROR("E39999", "Create tensor ref failed");
+      REPORT_INNER_ERR_MSG("E39999", "Create tensor ref failed");
       return ge::PARAM_INVALID;
     }
     auto shape = storage_shape.GetOriginShape();

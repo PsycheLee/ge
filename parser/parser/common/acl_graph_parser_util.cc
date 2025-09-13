@@ -20,7 +20,7 @@
 #include "common/checker.h"
 #include "common/string_util.h"
 #include "common/util.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "external/ge/ge_api_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/omg/parser/parser_types.h"
@@ -116,7 +116,7 @@ static void GetAclParams(const std::map<ge::AscendString, ge::AscendString> &par
 static bool CheckDigitStr(std::string &str) {
   for (char c : str) {
     if (!isdigit(c)) {
-      REPORT_CALL_ERROR("E19999", "param str:%s is not positive integer", str.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "param str:%s is not positive integer", str.c_str());
       GELOGE(domi::FAILED, "[Check][Param] Value[%s] is not positive integer", str.c_str());
       return false;
     }
@@ -186,7 +186,7 @@ domi::Status AclGraphParserUtil::LoadOpsProtoLib() {
   option_tmp.emplace(std::pair<string, string>(string("ge.opsProtoLibPath"), opsproto_path));
   bool is_proto_init = manager->Initialize(option_tmp);
   if (!is_proto_init) {
-    REPORT_INNER_ERROR("E19999", "OpsProtoManager init failed because ops proto path:%s is invalid.",
+    REPORT_INNER_ERR_MSG("E19999", "OpsProtoManager init failed because ops proto path:%s is invalid.",
                        opsproto_path.c_str());
     GELOGE(FAILED, "[Invoke][Initialize] Load ops_proto lib failed, ops proto path:%s is invalid.",
            opsproto_path.c_str());
@@ -230,7 +230,7 @@ domi::Status AclGraphParserUtil::AclParserInitialize(const std::map<std::string,
 
   auto op_registry = domi::OpRegistry::Instance();
   if (op_registry == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Call OpRegistry::Instance failed, ret nullptr.");
+    REPORT_INNER_ERR_MSG("E19999", "Call OpRegistry::Instance failed, ret nullptr.");
     GELOGE(FAILED, "[Get][OpRegistry] instance failed");
     return FAILED;
   }
@@ -461,7 +461,7 @@ domi::Status AclGraphParserUtil::SetSpecifyIndexAttrByInputNames(const ComputeGr
     GELOGI("[SetSpecifyIndexAttr] set node(%s) index attr, index is %ld",
            op_desc->GetName().c_str(), iter->second);
     if (!AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, iter->second)) {
-      REPORT_CALL_ERROR("E19999", "set attr %s failed for node:%s",
+      REPORT_INNER_ERR_MSG("E19999", "set attr %s failed for node:%s",
           ATTR_NAME_INDEX.c_str(), op_desc->GetName().c_str());
       GELOGE(FAILED, "set attr %s failed for node:%s", ATTR_NAME_INDEX.c_str(), op_desc->GetName().c_str());
       return FAILED;
@@ -506,7 +506,7 @@ domi::Status AclGraphParserUtil::GetOutputLeaf(NodePtr node,
                                                std::vector<std::pair<ge::NodePtr, int32_t>> &output_nodes_info) const {
   ge::OpDescPtr tmpDescPtr = node->GetOpDesc();
   if (tmpDescPtr == nullptr) {
-    REPORT_INNER_ERROR("E19999", "param node has no opdesc.");
+    REPORT_INNER_ERR_MSG("E19999", "param node has no opdesc.");
     GELOGE(domi::FAILED, "[Get][OpDesc] param node has no opdesc.");
     return domi::FAILED;
   }
@@ -521,7 +521,7 @@ domi::Status AclGraphParserUtil::GetOutputLeaf(NodePtr node,
     for (auto in_anchor : in_anchors) {
       auto out_anchor = in_anchor->GetPeerOutAnchor();
       if (out_anchor == nullptr) {
-        REPORT_INNER_ERROR("E19999", "Get leaf node op desc fail.");
+        REPORT_INNER_ERR_MSG("E19999", "Get leaf node op desc fail.");
         GELOGE(domi::FAILED, "[Invoke][GetPeerOutAnchor] Get leaf node op desc fail.");
         return domi::FAILED;
       }
@@ -600,7 +600,7 @@ domi::Status AclGraphParserUtil::SetOutputNodeInfo(ge::Graph &graph,
   // default output node (leaf)
   if (user_out_nodes.empty()) {
     if (GetDefaultOutInfo(compute_graph, output_nodes_info) != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "GetDefaultOutInfo failed for graph:%s", compute_graph->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "GetDefaultOutInfo failed for graph:%s", compute_graph->GetName().c_str());
       GELOGE(domi::FAILED, "[Invoke][GetDefaultOutInfo] failed, graph:%s.", compute_graph->GetName().c_str());
       return domi::FAILED;
     }
@@ -787,7 +787,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY std::string RealPath(const char
 // Get file length
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY long GetFileLength(const std::string &input_file) {
   if (input_file.empty()) {
-    REPORT_INNER_ERROR("E19999", "input_file path is null, check invalid.");
+    REPORT_INNER_ERR_MSG("E19999", "input_file path is null, check invalid.");
     GELOGE(FAILED, "[Check][Param] input_file path is null.");
     return -1;
   }
@@ -796,8 +796,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY long GetFileLength(const std::s
   char_t err_buf[kMaxErrStrLen + 1U] = {};
   const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
   if (real_path.empty()) {
-    REPORT_INPUT_ERROR("E19000", std::vector<std::string>({"path", "errmsg"}),
-                       std::vector<std::string>({real_path, err_msg}));
+    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"path", "errmsg"}),
+                              std::vector<const char *>({real_path.c_str(), err_msg}));
     GELOGE(FAILED, "[Get][Path] input_file path '%s' not valid", input_file.c_str());
     return -1;
   }
@@ -829,14 +829,14 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY uint64_t GetCurrentTimestamp() 
 
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromBinaryFile(const char *file, Message *proto) {
   if ((file == nullptr) || (proto == nullptr)) {
-    REPORT_INNER_ERROR("E19999", "param file or proto is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "param file or proto is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] Input parameter file or proto is nullptr!");
     return false;
   }
 
   std::string real_path = RealPath(file);
   if (real_path.empty()) {
-    REPORT_INNER_ERROR("E19999", "file path '%s' not valid, realpath failed", file);
+    REPORT_INNER_ERR_MSG("E19999", "file path '%s' not valid, realpath failed", file);
     GELOGE(FAILED, "[Check][Param]pb file path '%s' not valid, realpath failed", file);
     return false;
   }
@@ -868,7 +868,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromBinaryFile(co
 
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromArray(const void *data, int size, Message *proto) {
   if ((proto == nullptr) || (data == nullptr) || (size == 0)) {
-    REPORT_INNER_ERROR("E19999", "param proto or data is nullptr or size is 0, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "param proto or data is nullptr or size is 0, check invalid");
     GELOGE(FAILED, "[Check][Param]incorrect parameter. proto is nullptr || data is nullptr || size is 0");
     return false;
   }
@@ -878,7 +878,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromArray(const v
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromText(const char *file,
                                                                         google::protobuf::Message *message) {
   if ((file == nullptr) || (message == nullptr)) {
-    REPORT_INNER_ERROR("E19999", "param file or message is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "param file or message is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param]incorrect parameter. nullptr == file || nullptr == message");
     return false;
   }
@@ -901,7 +901,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromText(const ch
   std::ifstream fs(real_path.c_str(), std::ifstream::in);
 
   if (!fs.is_open()) {
-    REPORT_INNER_ERROR("E19999", "open file:%s failed", real_path.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "open file:%s failed", real_path.c_str());
     GELOGE(ge::FAILED, "[Open][ProtoFile] failed, real path is '%s' when orginal file path is '%s'.",
            real_path.c_str(), file);
     return false;
@@ -921,7 +921,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromText(const ch
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromMem(const char *data, int size,
                                                                        google::protobuf::Message *message) {
   if ((data == nullptr) || (message == nullptr)) {
-    REPORT_INNER_ERROR("E19999", "param data or message is nullptr,check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "param data or message is nullptr,check invalid");
     GELOGE(FAILED, "[Check][Param] incorrect parameter. data is nullptr || message is nullptr");
     return false;
   }
@@ -930,7 +930,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY bool ReadProtoFromMem(const cha
 
   google::protobuf::io::IstreamInputStream input(&fs);
   bool ret = google::protobuf::TextFormat::Parse(&input, message);
-  GE_IF_BOOL_EXEC(!ret, REPORT_CALL_ERROR("E19999", "parse failed, please check your text file.");
+  GE_IF_BOOL_EXEC(!ret, REPORT_INNER_ERR_MSG("E19999", "parse failed, please check your text file.");
                   GELOGE(ret, "[Call][Parse] ret fail, please check your text file."));
 
   return ret;
@@ -947,7 +947,7 @@ Status GetOriginalType(const ge::NodePtr &node, string &type) {
   GE_CHECK_NOTNULL(node->GetOpDesc());
   bool ret = ge::AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE, type);
   if (!ret) {
-    REPORT_CALL_ERROR("E19999", "Get FrameWorkOp original type [%s] from node:%s failed.",
+    REPORT_INNER_ERR_MSG("E19999", "Get FrameWorkOp original type [%s] from node:%s failed.",
                       type.c_str(), node->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Invoke][GetStr] Get FrameWorkOp original type [%s] from node:%s failed",
            type.c_str(), node->GetName().c_str());

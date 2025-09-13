@@ -25,7 +25,7 @@ inline ge::Status ConvertAclError2Ge(int32_t ret) {
   do {                                                                          \
     const aclError _ret = (expr);                          \
     if (_ret != ACL_ERROR_NONE) {                                                            \
-      REPORT_CALL_ERROR("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<uint32_t>(_ret));      \
+      REPORT_INNER_ERR_MSG("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<uint32_t>(_ret));      \
       GELOGE(ge::RT_FAILED, "Call aclrt api failed, ret: 0x%X", static_cast<uint32_t>(_ret));             \
       return llm::ConvertAclError2Ge(static_cast<int32_t>(_ret));                                      \
     }                                                                           \

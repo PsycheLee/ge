@@ -44,7 +44,7 @@ Status LabelSwitchByIndexTaskInfo::Init(const domi::TaskDef &task_def, DavinciMo
 
   std::vector<uint32_t> label_idx_list;
   if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_LABEL_SWITCH_LIST, label_idx_list)) {
-    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail, attribute value not set",
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail, attribute value not set",
                        ATTR_NAME_LABEL_SWITCH_LIST.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][Attr] %s in op:%s(%s) failed, attribute value not set",
            ATTR_NAME_LABEL_SWITCH_LIST.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -57,7 +57,7 @@ Status LabelSwitchByIndexTaskInfo::Init(const domi::TaskDef &task_def, DavinciMo
                        [&label_list](const uint32_t id) -> bool { return id < label_list.size(); });
   };
   if (label_idx_list.empty() || (label_idx_list.size() != branch_max_) || (!validate_label_id(label_idx_list))) {
-    REPORT_INNER_ERROR("E19999", "label_idx_list in op:%s(%s) is empty, or size:%zu != branch_max:%u, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "label_idx_list in op:%s(%s) is empty, or size:%zu != branch_max:%u, check invalid",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), label_idx_list.size(), branch_max_);
     GELOGE(INTERNAL_ERROR, "[Check][Param] %s(%s) label index size:%zu, task branch max:%u.",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), label_idx_list.size(), branch_max_);
@@ -102,14 +102,14 @@ Status LabelSwitchByIndexTaskInfo::Distribute() {
   GE_CHECK_NOTNULL(args_);
   GE_CHECK_NOTNULL(index_value_);
   if ((branch_max_ == 0U) || (args_size_ == 0U)) {
-    REPORT_INNER_ERROR("E19999", "branch_max_:%u or args_size_:%u is 0, check invalid", branch_max_, args_size_);
+    REPORT_INNER_ERR_MSG("E19999", "branch_max_:%u or args_size_:%u is 0, check invalid", branch_max_, args_size_);
     GELOGE(PARAM_INVALID, "[Check][Param] branch max:%u, args size:%u invalid.", branch_max_, args_size_);
     return PARAM_INVALID;
   }
 
   const rtError_t rt_ret = rtLabelSwitchByIndex(index_value_, branch_max_, args_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtLabelSwitchByIndex failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtLabelSwitchByIndex failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtLabelSwitchByIndex] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -132,7 +132,7 @@ Status LabelSwitchByIndexTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_d
   std::vector<uint64_t> mem_types;
   const auto input_data_addrs = ModelUtils::GetInputAddrsValue(davinci_model->GetRuntimeParam(), op_desc, mem_types);
   if ((input_data_addrs.size() != kLabelSwitchIndexNum) || (input_size != kLabelSwitchIndexNum)) {
-    REPORT_INNER_ERROR("E19999", "Op:%s, input_data_addrs.size():%zu or input size:%zu != %u, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Op:%s, input_data_addrs.size():%zu or input size:%zu != %u, check invalid",
                        op_desc->GetName().c_str(), input_data_addrs.size(), input_size, STREAM_SWITCH_INPUT_NUM);
     GELOGE(FAILED, "[Check][Param] Op:%s, input_data_addrs.size():%zu, input size:%zu != %u.",
            op_desc->GetName().c_str(), input_data_addrs.size(), input_size, STREAM_SWITCH_INPUT_NUM);

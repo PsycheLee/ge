@@ -48,14 +48,14 @@ bg::ValueHolderPtr SequenceInsertCompute(bg::ValueHolderPtr session_id, bg::Valu
 LowerResult LoweringSequenceInsert(const ge::NodePtr &node, const LowerInput &lower_input) {
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
     GELOGE(ge::PARAM_INVALID, "[Check][Op]Can not find op.");
-    REPORT_INNER_ERROR("E39999", "Can not find op.");
+    REPORT_INNER_ERR_MSG("E39999", "Can not find op.");
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Can not find op")), {}, {}, {}};
   }
   auto ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess()) {
     GELOGE(ge::PARAM_INVALID, "[Check][LowerInput]Op %s type %s lower_input is invalid.", node->GetName().c_str(),
            ge::NodeUtils::GetNodeType(node).c_str());
-    REPORT_INNER_ERROR("E39999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E39999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
                        ge::NodeUtils::GetNodeType(node).c_str());
     return {ret, {}, {}, {}};
   }
@@ -64,7 +64,7 @@ LowerResult LoweringSequenceInsert(const ge::NodePtr &node, const LowerInput &lo
   constexpr size_t least_input_number = 2;
   if (input_num < least_input_number) {
     GELOGE(ge::PARAM_INVALID, "[Check][Op]Input num err, it is at least 2.");
-    REPORT_INNER_ERROR("E39999", "Input num err, it is at least 2.");
+    REPORT_INNER_ERR_MSG("E39999", "Input num err, it is at least 2.");
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Input num err, it is at least 2.")), {}, {}, {}};
   }
   auto input_num_holder = bg::ValueHolder::CreateConst(&input_num, sizeof(input_num));

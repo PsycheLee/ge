@@ -22,7 +22,7 @@ Status RefIdentityDeleteOpPass::Run(ComputeGraphPtr graph) {
     int32_t input_index = 0;
     NodePtr ref_node = GetRefNode(node, input_index);
     CHECK_FALSE_EXEC(GetRefNode(node, input_index) != nullptr,
-                     REPORT_CALL_ERROR("E19999", "Get Ref node of node:%s(%s) failed",
+                     REPORT_INNER_ERR_MSG("E19999", "Get Ref node of node:%s(%s) failed",
                                        node->GetName().c_str(), node->GetType().c_str());
                      GELOGE(FAILED, "[Get][RefNode] of node:%s(%s) failed",
                             node->GetName().c_str(), node->GetType().c_str());
@@ -55,14 +55,14 @@ NodePtr RefIdentityDeleteOpPass::GetRefNode(const NodePtr &node, int32_t &input_
 Status RefIdentityDeleteOpPass::DealNoOutputRef(const NodePtr &ref_identity, const ComputeGraphPtr &graph) const {
   // remove ref identity
   if (GraphUtils::IsolateNode(ref_identity, {0}) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Isolate op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Isolate op:%s(%s) failed",
                       ref_identity->GetName().c_str(), ref_identity->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Isolate][Node] %s, type:%s failed", ref_identity->GetName().c_str(),
            ref_identity->GetType().c_str());
     return FAILED;
   }
   if (GraphUtils::RemoveNodeWithoutRelink(graph, ref_identity) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
                       ref_identity->GetName().c_str(), ref_identity->GetType().c_str(), graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Remove][Node] %s, type:%s without relink in graph:%s failed",
            ref_identity->GetName().c_str(), ref_identity->GetType().c_str(), graph->GetName().c_str());

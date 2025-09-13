@@ -50,7 +50,7 @@ inline bool IsGetNextType(const NodePtr &node) {
 
 Status MultiBatchClonePass::Run(ComputeGraphPtr graph) {
   GE_IF_BOOL_EXEC(graph == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
+                  REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
                   GELOGE(FAILED, "[Check][Param] Original graph is nullptr"); return FAILED);
   if (GetLocalOmgContext().is_subgraph_multi_batch) {
     GELOGI("SubgraphMultiBatch skip the MultiBatchClonePass.");
@@ -116,7 +116,7 @@ Status MultiBatchClonePass::Run(ComputeGraphPtr graph) {
   (void)AttrUtils::GetStr(graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id_);
   ComputeGraphPtr branch = MakeShared<ComputeGraph>(graph->GetName());
   GE_IF_BOOL_EXEC(branch == nullptr,
-                  REPORT_CALL_ERROR("E19999", "New ComputeGraph failed");
+                  REPORT_INNER_ERR_MSG("E19999", "New ComputeGraph failed");
                   GELOGE(OUT_OF_MEMORY, "[New][ComputeGraph] failed"); return OUT_OF_MEMORY);
   (void)AttrUtils::SetStr(branch, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id_);
   branch->SetGraphID(graph->GetGraphID());
@@ -161,7 +161,7 @@ Status MultiBatchClonePass::CollectIoNodes(const ComputeGraphPtr &graph) {
   }
 
   if (all_data_nodes_.empty() || all_output_nodes_.size() != 1) {
-    REPORT_INNER_ERROR("E19999", "Data node num is 0 or output node num != 1, graph:%s, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Data node num is 0 or output node num != 1, graph:%s, check invalid",
                        graph->GetName().c_str());
     GELOGE(FAILED, "[Check][Param] Data node num is 0 or output node num != 1, graph:%s", graph->GetName().c_str());
     return FAILED;
@@ -359,7 +359,7 @@ Status MultiBatchClonePass::InitParamsOfGetNext(const NodePtr &node) {
 
 Status MultiBatchClonePass::GetInputAndOutputNum(uint32_t &input_num, uint32_t &output_num) {
   if (all_data_nodes_.size() + all_const_nodes_.size() > UINT32_MAX) {
-    REPORT_CALL_ERROR("E19999", "Sum of data node size[%zu] and const node size[%zu] exceed UINT32_MAX.",
+    REPORT_INNER_ERR_MSG("E19999", "Sum of data node size[%zu] and const node size[%zu] exceed UINT32_MAX.",
                       all_data_nodes_.size(), all_const_nodes_.size());
     GELOGE(FAILED, "[Exceed][UINT32_MAX] Sum of data node size[%zu] and const node size[%zu] exceed UINT32_MAX.",
            all_data_nodes_.size(), all_const_nodes_.size());
@@ -368,7 +368,7 @@ Status MultiBatchClonePass::GetInputAndOutputNum(uint32_t &input_num, uint32_t &
   input_num = all_data_nodes_.size() + all_const_nodes_.size();
   if (data_count_from_getnext_ != 0) {
     if (input_num + data_count_from_getnext_ - kNumOfGetnextNode > UINT32_MAX) {
-      REPORT_CALL_ERROR("E19999", "Sum[%zu] exceed UINT32_MAX.",
+      REPORT_INNER_ERR_MSG("E19999", "Sum[%zu] exceed UINT32_MAX.",
                         input_num + data_count_from_getnext_ - kNumOfGetnextNode);
       GELOGE(FAILED, "[Exceed][UINT32_MAX] Sum[%zu] exceed UINT32_MAX.",
              input_num + data_count_from_getnext_ - kNumOfGetnextNode);
@@ -391,7 +391,7 @@ Status MultiBatchClonePass::CreateRootGraph(const ComputeGraphPtr &graph) {
   uint32_t input_num = 0;
   uint32_t output_num = 0;
   if (GetInputAndOutputNum(input_num, output_num) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get input and output num of graph: %s failed.", graph->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Get input and output num of graph: %s failed.", graph->GetName().c_str());
     GELOGE(FAILED, "[Get][Num] Get input and output num of graph: %s failed.", graph->GetName().c_str());
     return FAILED;
   }
@@ -400,7 +400,7 @@ Status MultiBatchClonePass::CreateRootGraph(const ComputeGraphPtr &graph) {
   op_builder.AddInput("branch_index").AddDynamicInput("input", input_num).AddDynamicOutput("output", output_num);
   const OpDescPtr op_desc = op_builder.Build();
   if (op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Build op:%s(%s) failed", kMultiBatchCaseNode.c_str(), CASE);
+    REPORT_INNER_ERR_MSG("E19999", "Build op:%s(%s) failed", kMultiBatchCaseNode.c_str(), CASE);
     GELOGE(OUT_OF_MEMORY, "[Build][Op] %s(%s) failed", kMultiBatchCaseNode.c_str(), CASE);
     return OUT_OF_MEMORY;
   }
@@ -408,7 +408,7 @@ Status MultiBatchClonePass::CreateRootGraph(const ComputeGraphPtr &graph) {
   op_desc->RegisterSubgraphIrName("branches", kDynamic);
   case_node_ = graph->AddNode(op_desc);
   if (case_node_ == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
     GELOGE(OUT_OF_MEMORY, "[Add][Node] %s(%s) to graph:%s failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
@@ -418,7 +418,7 @@ Status MultiBatchClonePass::CreateRootGraph(const ComputeGraphPtr &graph) {
   // Current max batch num is 100
   uint32_t batch_num = static_cast<uint32_t>(batch_shapes_.size());
   if (!AttrUtils::SetInt(op_desc, ATTR_NAME_BATCH_NUM, batch_num)) {
-    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_BATCH_NUM.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_BATCH_NUM.c_str(),
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_BATCH_NUM.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -428,7 +428,7 @@ Status MultiBatchClonePass::CreateRootGraph(const ComputeGraphPtr &graph) {
   for (uint32_t i = 0; i < batch_num; i++) {
     const std::string &attr_name = ATTR_NAME_PRED_VALUE + "_" + std::to_string(i);
     if (!AttrUtils::SetListInt(op_desc, attr_name, batch_shapes_[i])) {
-      REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", attr_name.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", attr_name.c_str(),
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", attr_name.c_str(),
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -441,14 +441,14 @@ Status MultiBatchClonePass::CreateRootGraph(const ComputeGraphPtr &graph) {
     data_name_order.push_back(item.first);
   }
   if (!AttrUtils::SetListStr(op_desc, ATTR_USER_DESIGNEATE_SHAPE_ORDER, data_name_order)) {
-    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_USER_DESIGNEATE_SHAPE_ORDER.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_USER_DESIGNEATE_SHAPE_ORDER.c_str(),
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_USER_DESIGNEATE_SHAPE_ORDER.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
   }
   if (!AttrUtils::SetBool(op_desc, ATTR_INSERT_BY_MBATCH, true)) {
-    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_INSERT_BY_MBATCH.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_INSERT_BY_MBATCH.c_str(),
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_INSERT_BY_MBATCH.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -476,7 +476,7 @@ Status MultiBatchClonePass::CreateRootGraph(const ComputeGraphPtr &graph) {
 Status MultiBatchClonePass::CreateIndexDataNode(const ComputeGraphPtr &graph, NodePtr &shape_node) {
   const OpDescPtr data_desc = MakeShared<OpDesc>(kMultiBatchDataNode, DATA);
   if (data_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
     GELOGE(OUT_OF_MEMORY, "[New][OpDesc] failed");
     return FAILED;
   }
@@ -485,14 +485,14 @@ Status MultiBatchClonePass::CreateIndexDataNode(const ComputeGraphPtr &graph, No
   GeTensorDesc data_tensor(GeShape({static_cast<int64_t>(batch_shapes_[0].size())}), FORMAT_ND, DT_INT32);
   data_tensor.SetOriginShape(ge::GeShape(data_tensor.GetShape().GetDims()));
   if (data_desc->AddInputDesc(data_tensor) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed",
                       data_desc->GetName().c_str(), data_desc->GetType().c_str());
     GELOGE(FAILED, "[Add][InputDesc] to op:%s(%s) failed",
            data_desc->GetName().c_str(), data_desc->GetType().c_str());
     return FAILED;
   }
   if (data_desc->AddOutputDesc(data_tensor) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add ouput desc to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add ouput desc to op:%s(%s) failed",
                       data_desc->GetName().c_str(), data_desc->GetType().c_str());
     GELOGE(FAILED, "[Add][OutputDesc] to op:%s(%s) failed",
            data_desc->GetName().c_str(), data_desc->GetType().c_str());
@@ -508,7 +508,7 @@ Status MultiBatchClonePass::CreateIndexDataNode(const ComputeGraphPtr &graph, No
   (void)AttrUtils::SetBool(data_desc, ATTR_NAME_HOST_TENSOR, true);
   shape_node = graph->AddNode(data_desc);
   if (shape_node == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                       data_desc->GetName().c_str(), data_desc->GetType().c_str(), graph->GetName().c_str());
     GELOGE(OUT_OF_MEMORY, "[Add][Node] %s(%s) to graph:%s failed",
            data_desc->GetName().c_str(), data_desc->GetType().c_str(), graph->GetName().c_str());
@@ -528,7 +528,7 @@ Status MultiBatchClonePass::CreateIndexDataNode(const ComputeGraphPtr &graph, No
 Status MultiBatchClonePass::CreateIndexConstNode(const ComputeGraphPtr &graph, NodePtr &node) {
   const OpDescPtr const_desc = MakeShared<OpDesc>(kMultiBatchConstNode, CONSTANT);
   if (const_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
     GELOGE(OUT_OF_MEMORY, "[New][OpDesc] failed");
     return FAILED;
   }
@@ -549,7 +549,7 @@ Status MultiBatchClonePass::CreateIndexConstNode(const ComputeGraphPtr &graph, N
   GeTensor tensor(const_tensor);
   (void)tensor.SetData(reinterpret_cast<uint8_t *>(addr.get()), count * sizeof(int32_t));
   if (!AttrUtils::SetTensor(const_desc, ATTR_NAME_WEIGHTS, tensor)) {
-    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
                       const_desc->GetName().c_str(), const_desc->GetType().c_str());
     GELOGE(OUT_OF_MEMORY, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
            const_desc->GetName().c_str(), const_desc->GetType().c_str());
@@ -557,7 +557,7 @@ Status MultiBatchClonePass::CreateIndexConstNode(const ComputeGraphPtr &graph, N
   }
 
   if (const_desc->AddOutputDesc(const_tensor) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add ouput desc to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add ouput desc to op:%s(%s) failed",
                       const_desc->GetName().c_str(), const_desc->GetType().c_str());
     GELOGE(OUT_OF_MEMORY, "[Add][OutputDesc] to op:%s(%s) failed",
            const_desc->GetName().c_str(), const_desc->GetType().c_str());
@@ -566,7 +566,7 @@ Status MultiBatchClonePass::CreateIndexConstNode(const ComputeGraphPtr &graph, N
 
   node = graph->AddNode(const_desc);
   if (node == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                       const_desc->GetName().c_str(), const_desc->GetType().c_str(), graph->GetName().c_str());
     GELOGE(OUT_OF_MEMORY, "[Add][Node] %s(%s) to graph:%s failed",
            const_desc->GetName().c_str(), const_desc->GetType().c_str(), graph->GetName().c_str());
@@ -605,13 +605,13 @@ Status MultiBatchClonePass::CreateIndexNode(const ComputeGraphPtr &graph) {
       .AddOutput("y", GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
   const OpDescPtr op_desc = op_builder.Build();
   if (op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Build op:%s(%s) failed", kMultiBatchMapIndexNode.c_str(), "MapIndex");
+    REPORT_INNER_ERR_MSG("E19999", "Build op:%s(%s) failed", kMultiBatchMapIndexNode.c_str(), "MapIndex");
     GELOGE(OUT_OF_MEMORY, "[Build][Op] %s(MapIndex) failed", kMultiBatchMapIndexNode.c_str());
     return FAILED;
   }
   NodePtr index_node = graph->AddNode(op_desc);
   if (index_node == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
     GELOGE(OUT_OF_MEMORY, "[Add][Node] %s(%s) to graph:%s failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
@@ -621,7 +621,7 @@ Status MultiBatchClonePass::CreateIndexNode(const ComputeGraphPtr &graph) {
   GE_CHK_STATUS_RET(AddAttrForGetDynamicDims(shape_node_), "[Add][Attr] for %s failed.",
                     shape_node_->GetName().c_str());
   if (GraphUtils::AddEdge(shape_node_->GetOutDataAnchor(0), index_node->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
                       shape_node_->GetName().c_str(), shape_node_->GetType().c_str(),
                       index_node->GetName().c_str(), index_node->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
@@ -630,7 +630,7 @@ Status MultiBatchClonePass::CreateIndexNode(const ComputeGraphPtr &graph) {
     return FAILED;
   }
   if (GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), index_node->GetInDataAnchor(1)) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
                       const_node->GetName().c_str(), const_node->GetType().c_str(),
                       index_node->GetName().c_str(), index_node->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between node:%s to MapIndex:%s", const_node->GetName().c_str(),
@@ -638,7 +638,7 @@ Status MultiBatchClonePass::CreateIndexNode(const ComputeGraphPtr &graph) {
     return FAILED;
   }
   if (GraphUtils::AddEdge(index_node->GetOutDataAnchor(0), case_node_->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
                       index_node->GetName().c_str(), index_node->GetType().c_str(),
                       case_node_->GetName().c_str(), case_node_->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
@@ -653,7 +653,7 @@ Status MultiBatchClonePass::CreateIndexNode(const ComputeGraphPtr &graph) {
 Status MultiBatchClonePass::CreateGetDynamicDimsNode(const ComputeGraphPtr &graph, NodePtr &shape_node) {
   const OpDescPtr data_desc = MakeShared<OpDesc>(kMultiBatchGetDynamicDimsNode, GETDYNAMICDIMS);
   if (data_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
     GELOGE(OUT_OF_MEMORY, "[New][OpDesc] failed");
     return OUT_OF_MEMORY;
   }
@@ -668,7 +668,7 @@ Status MultiBatchClonePass::CreateGetDynamicDimsNode(const ComputeGraphPtr &grap
       tensor_desc.SetDataType(DT_INT32);
       auto ret = data_desc->AddInputDesc(tensor_desc);
       GE_IF_BOOL_EXEC(ret != GRAPH_SUCCESS,
-                      REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed",
+                      REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed",
                                         data_desc->GetName().c_str(), data_desc->GetType().c_str());
                       GELOGE(INTERNAL_ERROR, "[Add][InputDesc] to op:%s(%s) failed",
                              data_desc->GetName().c_str(), data_desc->GetType().c_str());
@@ -679,7 +679,7 @@ Status MultiBatchClonePass::CreateGetDynamicDimsNode(const ComputeGraphPtr &grap
     tensor_desc.SetOriginShape(ge::GeShape(tensor_desc.GetShape().GetDims()));
     auto ret = data_desc->AddInputDesc(tensor_desc);
     GE_IF_BOOL_EXEC(ret != GRAPH_SUCCESS,
-                    REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed",
+                    REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed",
                                       data_desc->GetName().c_str(), data_desc->GetType().c_str());
                     GELOGE(INTERNAL_ERROR, "[Add][InputDesc] to op:%s(%s) failed",
                            data_desc->GetName().c_str(), data_desc->GetType().c_str());
@@ -690,7 +690,7 @@ Status MultiBatchClonePass::CreateGetDynamicDimsNode(const ComputeGraphPtr &grap
   tensor_desc.SetOriginShape(ge::GeShape(tensor_desc.GetShape().GetDims()));
   auto ret = data_desc->AddOutputDesc(tensor_desc);
   GE_IF_BOOL_EXEC(ret != GRAPH_SUCCESS,
-                  REPORT_CALL_ERROR("E19999", "Add output desc to op:%s(%s) failed",
+                  REPORT_INNER_ERR_MSG("E19999", "Add output desc to op:%s(%s) failed",
                                     data_desc->GetName().c_str(), data_desc->GetType().c_str());
                   GELOGE(INTERNAL_ERROR, "[Add][OutputDesc] to op:%s(%s) failed",
                          data_desc->GetName().c_str(), data_desc->GetType().c_str());
@@ -700,7 +700,7 @@ Status MultiBatchClonePass::CreateGetDynamicDimsNode(const ComputeGraphPtr &grap
 
   shape_node = graph->AddNode(data_desc);
   if (shape_node == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                       data_desc->GetName().c_str(), data_desc->GetType().c_str(), graph->GetName().c_str());
     GELOGE(OUT_OF_MEMORY, "[Add][Node] %s(%s) to graph:%s failed",
            data_desc->GetName().c_str(), data_desc->GetType().c_str(), graph->GetName().c_str());
@@ -716,7 +716,7 @@ Status MultiBatchClonePass::AddAttrForGetDynamicDims(const NodePtr &shape_node) 
   }
   GELOGD("Add attr for %s, type is %s", shape_node->GetName().c_str(), shape_node->GetType().c_str());
   if (!AttrUtils::SetInt(shape_node->GetOpDesc(), ATTR_GETNEXT_SINK_DATA_COUNT, data_count_from_getnext_)) {
-    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_GETNEXT_SINK_DATA_COUNT.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_GETNEXT_SINK_DATA_COUNT.c_str(),
                       shape_node->GetName().c_str(), shape_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_GETNEXT_SINK_DATA_COUNT.c_str(),
            shape_node->GetName().c_str(), shape_node->GetType().c_str());
@@ -735,7 +735,7 @@ Status MultiBatchClonePass::AddAttrForGetDynamicDims(const NodePtr &shape_node) 
     }
   }
   if (!AttrUtils::SetListInt(shape_node->GetOpDesc(), ATTR_GETNEXT_SINK_SHAPE_INFO, shape_info)) {
-    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_GETNEXT_SINK_SHAPE_INFO.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_GETNEXT_SINK_SHAPE_INFO.c_str(),
                       shape_node->GetName().c_str(), shape_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_GETNEXT_SINK_SHAPE_INFO.c_str(),
            shape_node->GetName().c_str(), shape_node->GetType().c_str());
@@ -755,7 +755,7 @@ Status MultiBatchClonePass::LinkGetNextToGetDynamicDims(const NodePtr &getnext_n
     auto out_data_anchor =  getnext_node->GetOutDataAnchor(out_index);
     auto ret = GraphUtils::AddEdge(out_data_anchor, shape_node->GetInDataAnchor(input_index));
     GE_IF_BOOL_EXEC(ret != GRAPH_SUCCESS,
-                    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
+                    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
                                       getnext_node->GetName().c_str(), getnext_node->GetType().c_str(), out_index,
                                       shape_node->GetName().c_str(), shape_node->GetType().c_str(), input_index);
                     GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
@@ -771,7 +771,7 @@ Status MultiBatchClonePass::LinkGetDynamicDimsToNetOutput(const NodePtr &output_
     GELOGD("Start link %s to %s.", shape_node_->GetName().c_str(), output_node->GetName().c_str());
     size_t input_index = output_node->GetAllInDataAnchors().size();
     if (NodeUtils::AppendInputAnchor(output_node, input_index + 1) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Append input anchor to op:%s(%s) failed, size:%zu",
+      REPORT_INNER_ERR_MSG("E19999", "Append input anchor to op:%s(%s) failed, size:%zu",
                         output_node->GetName().c_str(), output_node->GetType().c_str(), input_index + 1);
       GELOGE(INTERNAL_ERROR, "[Append][InputAnchor] to op:%s(%s) failed, size:%zu",
              output_node->GetName().c_str(), output_node->GetType().c_str(), input_index + 1);
@@ -780,7 +780,7 @@ Status MultiBatchClonePass::LinkGetDynamicDimsToNetOutput(const NodePtr &output_
     auto ret = GraphUtils::AddEdge(shape_node_->GetOutDataAnchor(kDataOutIndex),
                                    output_node->GetInDataAnchor(input_index));
     GE_IF_BOOL_EXEC(ret != GRAPH_SUCCESS,
-                    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%zu) failed",
+                    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%zu) failed",
                                       shape_node_->GetName().c_str(), shape_node_->GetType().c_str(), kDataOutIndex,
                                       output_node->GetName().c_str(), output_node->GetType().c_str(), input_index);
                     GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(index:%d) and op:%s(%s)(index:%zu) failed",
@@ -788,7 +788,7 @@ Status MultiBatchClonePass::LinkGetDynamicDimsToNetOutput(const NodePtr &output_
                            output_node->GetName().c_str(), output_node->GetType().c_str(), input_index);
                     return INTERNAL_ERROR);
     if (!AttrUtils::SetBool(output_node->GetOpDesc(), ATTR_GETNEXT_SINK_DYNMAIC, true)) {
-      REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_GETNEXT_SINK_DYNMAIC.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_GETNEXT_SINK_DYNMAIC.c_str(),
                         output_node->GetName().c_str(), output_node->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to op:%s(%s) failed", ATTR_GETNEXT_SINK_DYNMAIC.c_str(),
              output_node->GetName().c_str(), output_node->GetType().c_str());
@@ -825,7 +825,7 @@ Status MultiBatchClonePass::CreateInputNode(const ComputeGraphPtr &graph) {
     const auto &node = all_data_nodes_[i];
     const OpDescPtr op_desc = OpDescUtils::CopyOpDesc(node->GetOpDesc());
     if (op_desc == nullptr) {
-      REPORT_CALL_ERROR("E19999", "Copy op_desc from op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Copy op_desc from op:%s(%s) failed",
                         node->GetName().c_str(), node->GetType().c_str());
       GELOGE(OUT_OF_MEMORY, "[Copy][OpDesc] from op:%s(%s) failed",
              node->GetName().c_str(), node->GetType().c_str());
@@ -833,7 +833,7 @@ Status MultiBatchClonePass::CreateInputNode(const ComputeGraphPtr &graph) {
     }
 
     if (GraphUtils::CopyTensorAttrs(op_desc, node) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Copy tensor attr from op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Copy tensor attr from op:%s(%s) failed",
                         node->GetName().c_str(), node->GetType().c_str());
       GELOGE(OUT_OF_MEMORY, "[Copy][TensorAttrs] from op:%s(%s) failed",
              node->GetName().c_str(), node->GetType().c_str());
@@ -843,7 +843,7 @@ Status MultiBatchClonePass::CreateInputNode(const ComputeGraphPtr &graph) {
     op_desc->SetName(node->GetName());
     const NodePtr &data = graph->AddNode(op_desc);
     GE_CHK_BOOL_EXEC(data != nullptr,
-                     REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+                     REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                                        op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                                        graph->GetName().c_str());
                      return FAILED,
@@ -863,7 +863,7 @@ Status MultiBatchClonePass::CreateInputNode(const ComputeGraphPtr &graph) {
       }
       if (GraphUtils::AddEdge(data->GetOutDataAnchor(0), case_node_->GetInDataAnchor(case_input_index)) !=
           GRAPH_SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
+        REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
                           data->GetName().c_str(), data->GetType().c_str(),
                           case_node_->GetName().c_str(), case_node_->GetType().c_str(), case_input_index);
         GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
@@ -913,7 +913,7 @@ Status MultiBatchClonePass::LinkEdgeForGetNext(const NodePtr &getnext_node, size
   for (size_t out_index = 0; out_index < data_count_from_getnext_; ++out_index, ++case_input_index) {
     if (GraphUtils::AddEdge(getnext_node->GetOutDataAnchor(out_index),
                             case_node_->GetInDataAnchor(case_input_index)) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
                         getnext_node->GetName().c_str(), getnext_node->GetType().c_str(), out_index,
                         case_node_->GetName().c_str(), case_node_->GetType().c_str(), case_input_index);
       GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
@@ -947,7 +947,7 @@ Status MultiBatchClonePass::CreateConstNode(const ComputeGraphPtr &graph) {
     const auto &node = all_const_nodes_[i];
     const OpDescPtr op_desc = OpDescUtils::CopyOpDesc(node->GetOpDesc());
     if (op_desc == nullptr) {
-      REPORT_CALL_ERROR("E19999", "Copy op_desc from op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Copy op_desc from op:%s(%s) failed",
                         node->GetName().c_str(), node->GetType().c_str());
       GELOGE(OUT_OF_MEMORY, "[Copy][OpDesc] from op:%s(%s) failed", node->GetName().c_str(), node->GetType().c_str());
       return FAILED;
@@ -955,7 +955,7 @@ Status MultiBatchClonePass::CreateConstNode(const ComputeGraphPtr &graph) {
 
     op_desc->SetName(node->GetName());
     if (GraphUtils::CopyTensorAttrs(op_desc, node) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Copy tensor attr from op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Copy tensor attr from op:%s(%s) failed",
                         node->GetName().c_str(), node->GetType().c_str());
       GELOGE(OUT_OF_MEMORY, "[Copy][TensorAttrs] from op:%s(%s) failed",
              node->GetName().c_str(), node->GetType().c_str());
@@ -964,14 +964,14 @@ Status MultiBatchClonePass::CreateConstNode(const ComputeGraphPtr &graph) {
 
     const NodePtr &data = graph->AddNode(op_desc);
     GE_CHK_BOOL_EXEC(data != nullptr,
-                     REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+                     REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                                        op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                                        graph->GetName().c_str());
                      return FAILED,
                      "[Add][Node] %s(%s) to graph:%s failed",
                      op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph->GetName().c_str());
     if (GraphUtils::AddEdge(data->GetOutDataAnchor(0), case_node_->GetInDataAnchor(arg_index + i)) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
                         data->GetName().c_str(), data->GetType().c_str(),
                         case_node_->GetName().c_str(), case_node_->GetType().c_str(), arg_index + i);
       GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:%zu) failed",
@@ -1026,7 +1026,7 @@ NodePtr MultiBatchClonePass::AddOutputNodeToGraph(const ComputeGraphPtr &graph) 
   const auto &output = all_output_nodes_[0];
   const OpDescPtr op_desc = OpDescUtils::CopyOpDesc(output->GetOpDesc());
   if (op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Copy op_desc from op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Copy op_desc from op:%s(%s) failed",
                       output->GetName().c_str(), output->GetType().c_str());
     GELOGE(OUT_OF_MEMORY, "[Copy][OpDesc] from op:%s(%s) failed",
            output->GetName().c_str(), output->GetType().c_str());
@@ -1034,7 +1034,7 @@ NodePtr MultiBatchClonePass::AddOutputNodeToGraph(const ComputeGraphPtr &graph) 
   }
 
   if (GraphUtils::CopyTensorAttrs(op_desc, output) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Copy tensor attr from op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Copy tensor attr from op:%s(%s) failed",
                       output->GetName().c_str(), output->GetType().c_str());
     GELOGE(OUT_OF_MEMORY, "[Copy][TensorAttrs] from op:%s(%s) failed",
            output->GetName().c_str(), output->GetType().c_str());
@@ -1044,7 +1044,7 @@ NodePtr MultiBatchClonePass::AddOutputNodeToGraph(const ComputeGraphPtr &graph) 
   op_desc->SetName(output->GetName());
   const auto node = graph->AddNode(op_desc);
   if (node == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add node:%s to graph:%s failed", op_desc->GetName().c_str(), graph->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Add node:%s to graph:%s failed", op_desc->GetName().c_str(), graph->GetName().c_str());
     GELOGE(FAILED, "[Add][Node] Node:%s, graph:%s", op_desc->GetName().c_str(), graph->GetName().c_str());
   }
   return node;
@@ -1064,7 +1064,7 @@ Status MultiBatchClonePass::CreateOutputNode(const ComputeGraphPtr &graph) {
     const auto it = direct_output_.find(i);
     if (it == direct_output_.end()) {
       if (GraphUtils::AddEdge(case_node_->GetOutDataAnchor(i), node->GetInDataAnchor(i)) != GRAPH_SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
+        REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
                           case_node_->GetName().c_str(), case_node_->GetType().c_str(), i,
                           node->GetName().c_str(), node->GetType().c_str(), i);
         GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:%zu) and op:%s(%s)(index:%zu) failed",
@@ -1075,13 +1075,13 @@ Status MultiBatchClonePass::CreateOutputNode(const ComputeGraphPtr &graph) {
     } else {
       const auto data_node = graph->FindNode(it->second);
       if (data_node == nullptr) {
-        REPORT_CALL_ERROR("E19999", "Find node:%s from graph:%s failed", it->second.c_str(), graph->GetName().c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Find node:%s from graph:%s failed", it->second.c_str(), graph->GetName().c_str());
         GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] Data node:%s not found in graph:%s",
                it->second.c_str(), graph->GetName().c_str());
         return GE_GRAPH_GRAPH_NODE_NULL;
       }
       if (GraphUtils::AddEdge(data_node->GetOutDataAnchor(kDataOutIndex), node->GetInDataAnchor(i)) != GRAPH_SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%zu) failed",
+        REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%zu) failed",
                           data_node->GetName().c_str(), data_node->GetType().c_str(), kDataOutIndex,
                           node->GetName().c_str(), node->GetType().c_str(), i);
         GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:%d) and op:%s(%s)(index:%zu) failed",
@@ -1152,7 +1152,7 @@ Status MultiBatchClonePass::SetMaxShapeToData(const NodePtr &node, size_t out_an
   }
   (void)AttrUtils::SetListInt(node->GetOpDesc(), ATTR_MBATCH_ORIGIN_INPUT_DIMS, data_shape.GetDims());
   if (!AttrUtils::SetStr(node->GetOpDesc(), kMbatchCaseName, case_node_->GetName())) {
-    REPORT_CALL_ERROR("E19999", "Set Attr:%s to node:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to node:%s(%s) failed",
                       kMbatchCaseName, node->GetName().c_str(), node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Set][Attr] %s to node:%s(%s) failed",
            kMbatchCaseName, node->GetName().c_str(), node->GetType().c_str());
@@ -1185,7 +1185,7 @@ Status MultiBatchClonePass::SetMaxShapeToData(const NodePtr &node, size_t out_an
     int64_t size = 1;
     for (auto dim : data_to_dynamic_info_.at(data_name).at(i)) {
       if ((dim == 0) || (INT64_MAX / dim < size)) {
-        REPORT_INNER_ERROR("E19999", "The shape %s size will overflow after multi",
+        REPORT_INNER_ERR_MSG("E19999", "The shape %s size will overflow after multi",
                            ToString(data_to_dynamic_info_.at(data_name).at(i)).c_str());
         GELOGE(PARAM_INVALID, "[Check][Param] The shape %s size overflow",
                ToString(data_to_dynamic_info_.at(data_name).at(i)).c_str());
@@ -1220,7 +1220,7 @@ Status MultiBatchClonePass::SetShapeToData(const std::vector<int64_t> &shapes, c
   }
 
   if (NodeUtils::UpdateOutputOriginalShapeAndShape(*data, out_anchor_index, data_shape) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Update ouput desc shape to op:%s(%s) failed, index:%zu",
+    REPORT_INNER_ERR_MSG("E19999", "Update ouput desc shape to op:%s(%s) failed, index:%zu",
                       data->GetName().c_str(), data->GetType().c_str(), out_anchor_index);
     GELOGE(INTERNAL_ERROR, "[Update][OutputShape] to op:%s(%s) failed, index:%zu",
            data->GetName().c_str(), data->GetType().c_str(), out_anchor_index);
@@ -1228,7 +1228,7 @@ Status MultiBatchClonePass::SetShapeToData(const std::vector<int64_t> &shapes, c
   }
   if (!IsGetNextType(data)) {
     if (NodeUtils::UpdateInputOriginalShapeAndShape(*data, kDataInIndex, data_shape) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Update input desc shape to op:%s(%s) failed, index:%u",
+      REPORT_INNER_ERR_MSG("E19999", "Update input desc shape to op:%s(%s) failed, index:%u",
                         data->GetName().c_str(), data->GetType().c_str(), kDataInIndex);
       GELOGE(INTERNAL_ERROR, "[Update][InputShape] to op:%s(%s) failed, index:%u",
              data->GetName().c_str(), data->GetType().c_str(), kDataInIndex);
@@ -1270,7 +1270,7 @@ Status MultiBatchClonePass::UpdateShapeOfShapeNode(const NodePtr &node, size_t o
   output_desc.SetOriginShape(output_shape);
   output_desc.SetDataType(DT_INT32);
   if (node->GetOpDesc()->UpdateOutputDesc(shape_index, output_desc) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Update ouput desc to op:%s(%s) failed, index:%zu",
+    REPORT_INNER_ERR_MSG("E19999", "Update ouput desc to op:%s(%s) failed, index:%zu",
                       node->GetName().c_str(), node->GetType().c_str(), shape_index);
     GELOGE(FAILED, "[Update][OutputDesc] to op:%s(%s) failed, index:%zu",
            node->GetName().c_str(), node->GetType().c_str(), shape_index);
@@ -1290,7 +1290,7 @@ Status MultiBatchClonePass::UpdateSubgraphData(const NodePtr &data, size_t batch
   GE_CHECK_NOTNULL(data->GetOpDesc());
   int32_t node_index = -1;
   if (!AttrUtils::GetInt(data->GetOpDesc(), ATTR_NAME_INDEX, node_index)) {
-    REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) failed", ATTR_NAME_INDEX.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) failed", ATTR_NAME_INDEX.c_str(),
                       data->GetName().c_str(), data->GetType().c_str());
     GELOGE(FAILED, "[Get][Attr] %s from op:%s(%s) failed", ATTR_NAME_INDEX.c_str(),
            data->GetName().c_str(), data->GetType().c_str());
@@ -1299,7 +1299,7 @@ Status MultiBatchClonePass::UpdateSubgraphData(const NodePtr &data, size_t batch
   const auto iter = index_to_case_input_.find(node_index);
   GE_ASSERT_TRUE(iter != index_to_case_input_.end());
   if (!AttrUtils::SetInt(data->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, iter->second)) {
-    REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                       data->GetName().c_str(), data->GetType().c_str());
     GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
            data->GetName().c_str(), data->GetType().c_str());
@@ -1324,7 +1324,7 @@ Status MultiBatchClonePass::UpdateSubgraphData(const NodePtr &data, size_t batch
   auto data_name = data->GetName();
   size_t pos = data_name.find(kMultiBatchNodePostfix);
   if (pos == std::string::npos) {
-    REPORT_INNER_ERROR("E19999", "Cannot find key std::string [%s] of multi-batch in name of virtual input node:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Cannot find key std::string [%s] of multi-batch in name of virtual input node:%s(%s)",
                        kMultiBatchNodePostfix.c_str(), data->GetName().c_str(), data->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] Cannot find key std::string [%s] of multi-batch in name of virtual input node, "
            "node name: %s.", kMultiBatchNodePostfix.c_str(), data_name.c_str());
@@ -1349,14 +1349,14 @@ Status MultiBatchClonePass::CreateOriGraph(const ComputeGraphPtr &graph) {
         GE_IF_BOOL_EXEC(out_data_anchor == nullptr, continue);
         NodePtr data_node = CreateDataNode(graph, out_data_anchor, data_index);
         GE_IF_BOOL_EXEC(data_node == nullptr,
-                        REPORT_CALL_ERROR("E19999", "Create data node in graph:%s failed", graph->GetName().c_str());
+                        REPORT_INNER_ERR_MSG("E19999", "Create data node in graph:%s failed", graph->GetName().c_str());
                         GELOGE(INTERNAL_ERROR, "[Create][DataNode] in graph:%s failed", graph->GetName().c_str());
                         return INTERNAL_ERROR);
         for (auto &in_anchor : out_data_anchor->GetPeerInDataAnchors()) {
           GE_IF_BOOL_EXEC(in_anchor == nullptr, continue);
           NodePtr dst_node = in_anchor->GetOwnerNode();
           if (GraphUtils::RemoveEdge(out_data_anchor, in_anchor) != GRAPH_SUCCESS) {
-            REPORT_CALL_ERROR("E19999", "Remove edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%d) failed",
+            REPORT_INNER_ERR_MSG("E19999", "Remove edge between op:%s(%s)(index:%zu) and op:%s(%s)(index:%d) failed",
                               node->GetName().c_str(), node->GetType().c_str(), out_index,
                               dst_node->GetName().c_str(), dst_node->GetType().c_str(), in_anchor->GetIdx());
             GELOGE(INTERNAL_ERROR, "[Remove][Edge] between op:%s(%s)(index:%zu) and op:%s(%s)(index:%d) failed",
@@ -1366,7 +1366,7 @@ Status MultiBatchClonePass::CreateOriGraph(const ComputeGraphPtr &graph) {
           }
           if (GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), dst_node->GetInDataAnchor(in_anchor->GetIdx())) !=
               GRAPH_SUCCESS) {
-            REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%d) failed",
+            REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:%d) failed",
                               data_node->GetName().c_str(), data_node->GetType().c_str(),
                               dst_node->GetName().c_str(), dst_node->GetType().c_str(), in_anchor->GetIdx());
             GELOGE(INTERNAL_ERROR, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:%d) failed",
@@ -1377,7 +1377,7 @@ Status MultiBatchClonePass::CreateOriGraph(const ComputeGraphPtr &graph) {
         }
       }
       if (graph->RemoveNode(node) != GRAPH_SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) from graph:%s failed",
+        REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) from graph:%s failed",
                           node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
         GELOGE(GRAPH_FAILED, "[Remove][Node] %s(%s) from graph:%s failed",
                node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
@@ -1395,7 +1395,7 @@ NodePtr MultiBatchClonePass::CreateDataNode(const ComputeGraphPtr &graph, const 
   std::string node_name = out_data_anchor->GetOwnerNode()->GetName() + "_" +  std::to_string(out_anchor_index);
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, DATA);
   if (op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
     GELOGE(OUT_OF_MEMORY, "[New][OpDesc] failed.");
     return nullptr;
   }
@@ -1404,19 +1404,19 @@ NodePtr MultiBatchClonePass::CreateDataNode(const ComputeGraphPtr &graph, const 
       static_cast<int32_t>(data_index + 1UL)));
   OpDescPtr getnext_op_desc = out_data_anchor->GetOwnerNode()->GetOpDesc();
   if (getnext_op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param out_data_anchor's owner node is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param out_data_anchor's owner node is nullptr, check invalid");
     GELOGE(OUT_OF_MEMORY, "[Get][OpDesc] failed, Param out_data_anchor's owner node is nullptr.");
     return nullptr;
   }
   if (op_desc->AddInputDesc(getnext_op_desc->GetOutputDesc(out_anchor_index)) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][InputDesc] to op:%s(%s) failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return nullptr;
   }
   if (op_desc->AddOutputDesc(getnext_op_desc->GetOutputDesc(out_anchor_index)) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add output desc to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add output desc to op:%s(%s) failed",
                       getnext_op_desc->GetName().c_str(), getnext_op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][OutputDesc] to op:%s(%s) failed",
            getnext_op_desc->GetName().c_str(), getnext_op_desc->GetType().c_str());
@@ -1539,7 +1539,7 @@ Status MultiBatchClonePass::UpdateSubgraphOutput() {
       GeTensorDescPtr tensor = op_desc->MutableInputDesc(index);
       GE_CHECK_NOTNULL(tensor);
       if (!AttrUtils::SetInt(tensor, ATTR_NAME_PARENT_NODE_INDEX, index)) {
-        REPORT_CALL_ERROR("E19999", "Set Attr:%s to input:%zu tensor of op:%s(%s) failed",
+        REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to input:%zu tensor of op:%s(%s) failed",
                           ATTR_NAME_PARENT_NODE_INDEX.c_str(), index,
                           op_desc->GetName().c_str(), op_desc->GetType().c_str());
         GELOGE(FAILED, "[Set][Attr] %s to input:%zu tensor of op:%s(%s) failed",

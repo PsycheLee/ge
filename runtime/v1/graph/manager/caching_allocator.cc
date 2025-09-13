@@ -126,7 +126,7 @@ Status CachingAllocator::Initialize(const uint32_t device_id) {
     }
     const auto bin_ptr = new (std::nothrow) BlockBin(&BlockComparator);
     if (bin_ptr == nullptr) {
-      REPORT_CALL_ERROR("E19999", "New BlockBin fail, device_id:%u", device_id);
+      REPORT_INNER_ERR_MSG("E19999", "New BlockBin fail, device_id:%u", device_id);
       GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Alloc][BlockBin] failed, device_id:%u", device_id);
       return ACL_ERROR_GE_MEMORY_ALLOCATION;
     }
@@ -167,7 +167,7 @@ uint8_t *CachingAllocator::Malloc(size_t size, uint8_t *const org_ptr, const uin
     ptr = block->ptr;
   }
   if (ptr == nullptr) {
-    REPORT_INNER_ERROR("E19999", "FindFreeBlock fail, size:%zu, device_id:%u", size, device_id);
+    REPORT_INNER_ERR_MSG("E19999", "FindFreeBlock fail, size:%zu, device_id:%u", size, device_id);
     GELOGE(FAILED, "[Check][Param] FindFreeBlock failed device id = %u, size= %zu", device_id, size);
   }
   return ptr;
@@ -177,7 +177,7 @@ Status CachingAllocator::Free(uint8_t *const memory_addr, const uint32_t device_
   GELOGI("Free device id = %u", device_id);
   called_free_counts_++;
   if (memory_addr == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param memory_addr is nullptr, device_id:%u, check invalid", device_id);
+    REPORT_INNER_ERR_MSG("E19999", "Param memory_addr is nullptr, device_id:%u, check invalid", device_id);
     GELOGE(PARAM_INVALID, "[Check][Param] Invalid memory pointer, device_id:%u", device_id);
     return ge::PARAM_INVALID;
   }
@@ -185,7 +185,7 @@ Status CachingAllocator::Free(uint8_t *const memory_addr, const uint32_t device_
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   const auto it = allocated_blocks_.find(memory_addr);
   if (it == allocated_blocks_.end()) {
-    REPORT_INNER_ERROR("E19999", "Param ptr not allocated before, device_id:%u, check invalid", device_id);
+    REPORT_INNER_ERR_MSG("E19999", "Param ptr not allocated before, device_id:%u, check invalid", device_id);
     GELOGE(PARAM_INVALID, "[Check][Param] Param ptr not allocated before, device_id:%u", device_id);
     return ge::PARAM_INVALID;
   }
@@ -245,7 +245,7 @@ Block *CachingAllocator::FindFreeBlock(const size_t size, uint8_t *const org_ptr
   Block key(device_id, size, org_ptr);
   BlockBin *const bin = GetBlockBin(size);
   if (bin == nullptr) {
-    REPORT_INNER_ERROR("E19999", "GetBlockBin fail, size:%zu, device_id:%u", size, device_id);
+    REPORT_INNER_ERR_MSG("E19999", "GetBlockBin fail, size:%zu, device_id:%u", size, device_id);
     GELOGE(ge::FAILED, "[Get][BlockBin] failed, size:%zu, device_id:%u", size, device_id);
     return nullptr;
   }
@@ -277,7 +277,7 @@ Block *CachingAllocator::SplitBlock(Block &block, const size_t size, BlockBin &b
   Block *const remaining = &block;
   Block *const new_block = new (std::nothrow) Block(device_id, size, &bin, block.ptr);
   if (new_block == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New Block fail, size:%zu, device_id:%u", size, device_id);
+    REPORT_INNER_ERR_MSG("E19999", "New Block fail, size:%zu, device_id:%u", size, device_id);
     GELOGE(ge::FAILED, "[Alloc][Block] failed, size:%zu, device_id:%u", size, device_id);
     return remaining;
   }
@@ -333,13 +333,13 @@ Status CachingAllocator::TryExtendCache(const size_t size, const uint32_t device
 Status CachingAllocator::AddToBlockBin(uint8_t *const ptr, const size_t size, const uint32_t device_id) {
   BlockBin *const bin = GetBlockBin(size);
   if (bin == nullptr) {
-    REPORT_INNER_ERROR("E19999", "GetBlockBin fail, size:%zu, device_id:%u", size, device_id);
+    REPORT_INNER_ERR_MSG("E19999", "GetBlockBin fail, size:%zu, device_id:%u", size, device_id);
     GELOGE(ge::FAILED, "[Get][BlockBin] failed, size:%zu, device_id:%u", size, device_id);
     return ge::FAILED;
   }
   Block *block = new (std::nothrow) Block(device_id, size, bin, nullptr);
   if (block == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New Block fail, size:%zu, device_id:%u", size, device_id);
+    REPORT_INNER_ERR_MSG("E19999", "New Block fail, size:%zu, device_id:%u", size, device_id);
     GELOGE(ge::FAILED, "[Alloc][Block] failed, size:%zu, device_id:%u", size, device_id);
     return ge::FAILED;
   }

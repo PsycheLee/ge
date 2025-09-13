@@ -15,7 +15,7 @@
 #include <string>
 #include <regex>
 #include "common/helper/file_saver.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/checker.h"
 #include "common/screen_printer.h"
@@ -144,8 +144,8 @@ static bool StringToLongNoThrow(const std::string &str, long &val) {
   std::stringstream ss(StringUtils::Trim(val_str));
   ss >> val;
   if (ss.fail() || !ss.eof()) {
-    REPORT_INPUT_ERROR("E10048", std::vector<std::string>({"shape_range", "reason", "sample"}),
-                       std::vector<std::string>({str, kShapeRangeValueConvertError, kInputShapeRangeSample5}));
+    REPORT_PREDEFINED_ERR_MSG("E10048", std::vector<const char *>({"shape_range", "reason", "sample"}),
+                       std::vector<const char *>({str.c_str(), kShapeRangeValueConvertError, kInputShapeRangeSample5}));
     GELOGE(PARAM_INVALID, "[Parse][Parameter] failed, reason: %s, str: \"%s\", correct sample is %s.",
            kShapeRangeValueConvertError, str.c_str(), kInputShapeRangeSample5);
     return false;
@@ -177,8 +177,8 @@ static bool ParseShapeRangePair(const std::string &shape_range,
       return false;
     }
     if ((range_left < 0) || (range_right < 0)) {
-      REPORT_INPUT_ERROR("E10048", std::vector<std::string>({"shape_range", "reason", "sample"}),
-                         std::vector<std::string>({shape_range, kInputShapeRangeInvalid, kInputShapeRangeSample3}));
+      REPORT_PREDEFINED_ERR_MSG("E10048", std::vector<const char *>({"shape_range", "reason", "sample"}),
+                         std::vector<const char *>({shape_range.c_str(), kInputShapeRangeInvalid, kInputShapeRangeSample3}));
       GELOGE(PARAM_INVALID,
              "[Parse][InputParameter] [--input_shape_range]'s shape range[%s] failed,"
              "reason: %s, correct sample is %s.",
@@ -187,8 +187,8 @@ static bool ParseShapeRangePair(const std::string &shape_range,
     }
     range_pair = std::make_pair(range_left, range_right);
   } else {
-    REPORT_INPUT_ERROR("E10048", std::vector<std::string>({"shape_range", "reason", "sample"}),
-                       std::vector<std::string>({shape_range, kInputShapeRangeInvalid, kInputShapeRangeSample3}));
+    REPORT_PREDEFINED_ERR_MSG("E10048", std::vector<const char *>({"shape_range", "reason", "sample"}),
+                       std::vector<const char *>({shape_range.c_str(), kInputShapeRangeInvalid, kInputShapeRangeSample3}));
     GELOGE(PARAM_INVALID, "[Parse][Parameter]shape_range:%s invalid, reason: %s, correct sample is %s.",
            shape_range.c_str(), kInputShapeRangeInvalid, kInputShapeRangeSample3);
     return false;
@@ -284,8 +284,8 @@ bool CheckDynamicImagesizeInputShapeValid(std::map<std::string, std::vector<int6
   if (!input_format.empty() && !ge::TypeUtilsInner::IsFormatValid(input_format.c_str())) {
     GELOGE(ge::PARAM_INVALID,
         "[Check][DynamicImagesizeInputShape] input_format [%s] invalid, can not support now.", input_format.c_str());
-    REPORT_INPUT_ERROR("E10003", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({"input_format", input_format, "this format is not support"}));
+    REPORT_PREDEFINED_ERR_MSG("E10003", std::vector<const char *>({"parameter", "value", "reason"}),
+                       std::vector<const char *>({"input_format", input_format.c_str(), "this format is not support"}));
     return false;
   }
   int32_t size = 0;
@@ -338,8 +338,8 @@ bool CheckDynamicImagesizeInputShapeValid(std::map<std::string, std::vector<int6
   for (auto str : split_set) {
     split_dim = StringUtils::Split(str, ',');
     if (split_dim.size() != static_cast<size_t>(kDynamicImageSizeNum)) {
-      REPORT_INPUT_ERROR("E10020", std::vector<std::string>({"dynamic_image_size"}),
-                         std::vector<std::string>({dynamic_image_size}));
+      REPORT_PREDEFINED_ERR_MSG("E10020", std::vector<const char *>({"dynamic_image_size"}),
+                         std::vector<const char *>({dynamic_image_size.c_str()}));
       GELOGE(ge::PARAM_INVALID,
           "[Check][DynamicImagesizeInputShape] invalid value:%s number of dimensions of each group must be %ld.",
           dynamic_image_size.c_str(), kDynamicImageSizeNum);
@@ -387,9 +387,9 @@ bool CheckAndParseDynamicDims(int32_t dynamic_dim_num, std::string &dynamic_dims
   // Different parameter sets are split by ';'
   std::vector<std::string> split_set = StringUtils::Split(dynamic_dims, ';');
   if (split_set.size() > kMaxDynamicDimNum) {
-    REPORT_INPUT_ERROR(
-        "E10036", std::vector<std::string>({"shapesize", "maxshapesize"}),
-        std::vector<std::string>({std::to_string(split_set.size()), std::to_string(kMaxDynamicDimNum)}));
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10036", std::vector<const char *>({"shapesize", "maxshapesize"}),
+        std::vector<const char *>({std::to_string(split_set.size()).c_str(), std::to_string(kMaxDynamicDimNum).c_str()}));
     GELOGE(ge::PARAM_INVALID,
         "[CheckAndParse][DynamicDims]dynamic_dims's num of parameter set can not exceed %zu.", kMaxDynamicDimNum);
     return false;
@@ -397,9 +397,9 @@ bool CheckAndParseDynamicDims(int32_t dynamic_dim_num, std::string &dynamic_dims
   for (auto split_dim : split_set) {
     std::vector<std::string> one_set = StringUtils::Split(split_dim, ',');
     if (one_set.size() != static_cast<size_t>(dynamic_dim_num)) {
-      REPORT_INPUT_ERROR(
-          "E10003", std::vector<std::string>({"parameter", "value", "reason"}),
-          std::vector<std::string>({"dynamic_dims", dynamic_dims,
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10003", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({"dynamic_dims", dynamic_dims.c_str(),
             "Each gear setting needs to be consistent with the number of -1 in the inputshape"}));
       GELOGE(ge::PARAM_INVALID, "[CheckAndParse][DynamicDims] --dynamic_dims:%s invalid. "
           "reason: Each gear setting needs to be consistent with the number of -1 in the inputshape.",
@@ -519,8 +519,8 @@ Status ParseInputShapeRange(const std::string &shape_range,
   GELOGD("Input shape range %s", shape_range.c_str());
 
   if (shape_range.size() < kShapeRangeSize) {
-    REPORT_INPUT_ERROR("E10048", std::vector<std::string>({"shape_range", "reason", "sample"}),
-                       std::vector<std::string>({shape_range, kInputShapeRangeSizeInvalid, kInputShapeRangeSample4}));
+    REPORT_PREDEFINED_ERR_MSG("E10048", std::vector<const char *>({"shape_range", "reason", "sample"}),
+                       std::vector<const char *>({shape_range.c_str(), kInputShapeRangeSizeInvalid, kInputShapeRangeSample4}));
     GELOGE(PARAM_INVALID, "[Parse][ShapeRange] str:%s invalid, reason: %s, correct sample is %s.",
            shape_range.c_str(), kInputShapeRangeSizeInvalid, kInputShapeRangeSample4);
     return PARAM_INVALID;
@@ -528,8 +528,8 @@ Status ParseInputShapeRange(const std::string &shape_range,
   // different shape_range of single input are split by ']'
   std::vector<std::string> shape_range_set = ge::StringUtils::Split(shape_range, ']');
   if (shape_range_set.empty()) {
-    REPORT_INPUT_ERROR("E10048", std::vector<std::string>({"shape_range", "reason", "sample"}),
-                       std::vector<std::string>({shape_range, kInputShapeRangeInvalid, kInputShapeRangeSample4}));
+    REPORT_PREDEFINED_ERR_MSG("E10048", std::vector<const char *>({"shape_range", "reason", "sample"}),
+                       std::vector<const char *>({shape_range.c_str(), kInputShapeRangeInvalid, kInputShapeRangeSample4}));
     GELOGE(PARAM_INVALID, "[Parse][ShapeRange] str:%s invalid, reason: %s, correct sample is %s.",
            shape_range.c_str(), kInputShapeRangeInvalid, kInputShapeRangeSample4);
     return PARAM_INVALID;
@@ -664,7 +664,7 @@ Status CheckAndTransferInputShapeToRange(std::string &input_shape, std::string &
 
   if ((!dynamic_batch_size.empty()) || (!dynamic_image_size.empty()) || (!dynamic_dims.empty())) {
     if (input_shape.find('~') != std::string::npos) {
-      REPORT_INPUT_ERROR("E10040", std::vector<std::string>(), std::vector<std::string>());
+      REPORT_PREDEFINED_ERR_MSG("E10040", std::vector<const char *>(), std::vector<const char *>());
       GELOGE(PARAM_INVALID, "[Check][Param] --input_shape cannot have '~' and must have -1 "
           "when user set --dynamic_batch_size, --dynamic_image_size or --dynamic_dims");
       return ge::PARAM_INVALID;
@@ -700,7 +700,7 @@ Status CheckDynamicInputParamValid(std::string &dynamic_batch_size, std::string 
       static_cast<int32_t>(!dynamic_image_size.empty()) + static_cast<int32_t>(!dynamic_dims.empty());
   // dynamicDimBatch should not use with dynamic shape
   if (param_size + static_cast<int32_t>(!input_shape_range.empty())  > 1) {
-    REPORT_INPUT_ERROR("E10009", std::vector<std::string>(), std::vector<std::string>());
+    REPORT_PREDEFINED_ERR_MSG("E10009", std::vector<const char *>(), std::vector<const char *>());
     GELOGE(ge::PARAM_INVALID, "[Parse][Parameter]These parameters are mutually exclusive: "
            "dynamic_batch_size, dynamic_image_size, dynamic_dims, input_shape_range");
     return ge::PARAM_INVALID;
@@ -1021,8 +1021,8 @@ Status CheckInsertOpConfParamValid(const std::string &insert_op_conf) {
 
 Status CheckDisableReuseMemoryParamValid(const std::string &disable_reuse_memory) {
   if ((disable_reuse_memory != "") && (disable_reuse_memory != "0") && (disable_reuse_memory != "1")) {
-    REPORT_INPUT_ERROR("E10006", std::vector<std::string>({"parameter", "value"}),
-                       std::vector<std::string>({"disable_reuse_memory", disable_reuse_memory}));
+    REPORT_PREDEFINED_ERR_MSG("E10006", std::vector<const char *>({"parameter", "value"}),
+                       std::vector<const char *>({"disable_reuse_memory", disable_reuse_memory.c_str()}));
     GELOGE(ge::PARAM_INVALID, "[Check][DisableReuseMemory]disable_reuse_memory must be 1 or 0.");
     return ge::PARAM_INVALID;
   }
@@ -1055,8 +1055,8 @@ Status CheckExternalWeightParamValid(const std::string &enable_external_weight) 
 
 Status CheckIsWeightClipParamValid(const std::string &is_weight_clip) {
   if ((is_weight_clip != "0") && (is_weight_clip != "1")) {
-    REPORT_INPUT_ERROR("E10006", std::vector<std::string>({"parameter", "value"}),
-                       std::vector<std::string>({"is_weight_clip", is_weight_clip}));
+    REPORT_PREDEFINED_ERR_MSG("E10006", std::vector<const char *>({"parameter", "value"}),
+                       std::vector<const char *>({"is_weight_clip", is_weight_clip.c_str()}));
     GELOGE(ge::PARAM_INVALID, "[Check][Param:--is_weight_clip]is_weight_clip must be 1 or 0.");
     return ge::PARAM_INVALID;
   }
@@ -1148,9 +1148,9 @@ Status CheckPrecisionModeParamValid(const std::string &precision_mode) {
       "must_keep_origin_dtype", "allow_mix_precision_fp16", "allow_mix_precision_bf16", "allow_fp32_to_bf16"};
   static const std::string reason = "valid values are: " + StringSetToString(allowed_set);
   if (allowed_set.find(precision_mode) == allowed_set.end()) {
-    REPORT_INPUT_ERROR(
-        "E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-        std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.precision_mode"), precision_mode, reason}));
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.precision_mode").c_str(), precision_mode.c_str(), reason.c_str()}));
     GELOGE(ge::PARAM_INVALID, "[Check][PrecisionMode]precision_mode is invalid, allowed value is {%s}.",
            StringSetToString(allowed_set).c_str());
     return ge::PARAM_INVALID;
@@ -1165,9 +1165,10 @@ Status CheckPrecisionModeV2ParamValid(const std::string &precision_mode_v2) {
   };
   static const std::string reason = "valid values are: " + StringSetToString(allowed_set);
   if (allowed_set.find(precision_mode_v2) == allowed_set.end()) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>(
-                           {ge::GetContext().GetReadableName("ge.exec.precision_mode_v2"), precision_mode_v2, reason}));
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.precision_mode_v2").c_str(),
+                                   precision_mode_v2.c_str(), reason.c_str()}));
     GELOGE(ge::PARAM_INVALID, "[Check][PrecisionMode]precision_mode_v2 is invalid, allowed value is {%s}.",
            StringSetToString(allowed_set).c_str());
     return ge::PARAM_INVALID;
@@ -1177,9 +1178,9 @@ Status CheckPrecisionModeV2ParamValid(const std::string &precision_mode_v2) {
 
 Status CheckPrecisionModeV2Conflict(const std::string &precision_mode, const std::string &precision_mode_v2) {
   if (precision_mode != "" && precision_mode_v2 != "") {
-    REPORT_INPUT_ERROR("E10056", std::vector<std::string>({"parameter1", "parameter2"}),
-                       std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.precision_mode"),
-                                                 ge::GetContext().GetReadableName("ge.exec.precision_mode_v2")}));
+    REPORT_PREDEFINED_ERR_MSG("E10056", std::vector<const char *>({"parameter1", "parameter2"}),
+                       std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.precision_mode").c_str(),
+                                                 ge::GetContext().GetReadableName("ge.exec.precision_mode_v2").c_str()}));
     GELOGE(ge::PARAM_INVALID,
            "Cannot config both parameters \"precision_mode=%s\" and \"precision_mode_v2=%s\""
            " simultaneously.",
@@ -1363,8 +1364,8 @@ Status UpdateDataOpShapeRange(const OpDescPtr &op,
   if ((index < 0) || (static_cast<size_t>(index) >= index_shape_range_map.size())) {
     std::string situation = "data op index[" + std::to_string(index) + "]";
     std::string reason = "it must less than user_input size[" + std::to_string(index_shape_range_map.size()) + "]";
-    REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"situation", "reason"}),
-                       std::vector<std::string>({situation, reason}));
+    REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char *>({"situation", "reason"}),
+                       std::vector<const char *>({situation.c_str(), reason.c_str()}));
     GELOGE(PARAM_INVALID, "user_input size = %zu, graph data op index = %ld.", index_shape_range_map.size(), index);
     return FAILED;
   }
@@ -1410,15 +1411,15 @@ static Status CheckInputShapeRangeNode(const ComputeGraphPtr &compute_graph,
     std::string node_name = it.first;
     ge::NodePtr node = compute_graph->FindNode(node_name);
     if (node == nullptr) {
-      REPORT_INPUT_ERROR("E10016", std::vector<std::string>({"parameter", "opname"}),
-                         std::vector<std::string>({"input_shape", node_name}));
+      REPORT_PREDEFINED_ERR_MSG("E10016", std::vector<const char *>({"parameter", "opname"}),
+                         std::vector<const char *>({"input_shape", node_name.c_str()}));
       GELOGE(PARAM_INVALID, "[Check][InputNode]Input parameter[--input_shape]'s opname[%s] does not exist in model",
              node_name.c_str());
       return PARAM_INVALID;
     }
     if (!OpTypeUtils::IsDataNode(node->GetType())) {
-      REPORT_INPUT_ERROR("E10017", std::vector<std::string>({"parameter", "opname"}),
-                         std::vector<std::string>({"input_shape", node_name}));
+      REPORT_PREDEFINED_ERR_MSG("E10017", std::vector<const char *>({"parameter", "opname"}),
+                         std::vector<const char *>({"input_shape", node_name.c_str()}));
       GELOGE(PARAM_INVALID, "[Check][InputNode]Input parameter[--input_shape]'s opname[%s] is not a input opname",
              node_name.c_str());
       return PARAM_INVALID;
@@ -1491,8 +1492,8 @@ Status CheckHostEnvOsAndHostEnvCpuValid(const std::string &host_env_os, const st
     std::stringstream reason;
     reason << "The os [" << host_env_os << "] not supported, support list is [" << opp_supported_os
            << "], the supported os type is same as opp package.";
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"value", "parameter", "reason"}),
-                       std::vector<std::string>({host_env_os, "--host_env_os", reason.str()}));
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"value", "parameter", "reason"}),
+                       std::vector<const char *>({host_env_os.c_str(), "--host_env_os", reason.str().c_str()}));
     GELOGE(FAILED, "%s", reason.str().c_str());
     return FAILED;
   }
@@ -1502,8 +1503,8 @@ Status CheckHostEnvOsAndHostEnvCpuValid(const std::string &host_env_os, const st
     std::stringstream reason;
     reason << "The cpu [" << host_env_cpu << "] not supported, support list is [" << opp_supported_cpu
            << "], the supported cpu type is same as opp package.";
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"value", "parameter", "reason"}),
-                       std::vector<std::string>({host_env_cpu, "--host_env_cpu", reason.str()}));
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"value", "parameter", "reason"}),
+                       std::vector<const char *>({host_env_cpu.c_str(), "--host_env_cpu", reason.str().c_str()}));
     GELOGE(FAILED, "%s", reason.str().c_str());
     return FAILED;
   }
@@ -1536,8 +1537,8 @@ Status CheckOptionValidValues(const std::map<std::string, std::string> &options,
   }
   if (valid_values.count(iter->second) == 0UL) {
     GELOGE(PARAM_INVALID, "[Check][Option]option %s=%s is invalid", key.c_str(), iter->second.c_str());
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({key, iter->second, "value is unsupported. Please check!"}));
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                       std::vector<const char *>({key.c_str(), iter->second.c_str(), "value is unsupported. Please check!"}));
     return FAILED;
   }
   GELOGI("Get option key[%s] value[%s].", key.c_str(), iter->second.c_str());
@@ -1665,8 +1666,8 @@ Status CheckScreenPrinterOption(const std::map<std::string, std::string> &option
     return SUCCESS;
   }
   if (kSupportedPrintMode.count(iter->second) == 0U) {
-    REPORT_INPUT_ERROR("E10003", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({OPTION_SCREEN_PRINT_MODE, iter->second, "this value is not support"}));
+    REPORT_PREDEFINED_ERR_MSG("E10003", std::vector<const char *>({"parameter", "value", "reason"}),
+                       std::vector<const char *>({OPTION_SCREEN_PRINT_MODE, iter->second.c_str(), "this value is not support"}));
     GELOGE(ge::PARAM_INVALID, "[Check][Option] option[%s] value[%s] invalid, not support.", OPTION_SCREEN_PRINT_MODE,
            iter->second.c_str());
     return FAILED;

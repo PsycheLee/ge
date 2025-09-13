@@ -63,7 +63,7 @@ std::unique_ptr<TaskContext> TaskContext::Create(NodeState *const node_state, Su
          node_item.output_start,
          node_item.num_outputs);
   if ((node_item.input_start < 0) || (node_item.output_start < 0)) {
-    REPORT_INNER_ERROR("E19999", "NodeItem:%s(%s) not property initialized."
+    REPORT_INNER_ERR_MSG("E19999", "NodeItem:%s(%s) not property initialized."
                        "input_start:%d or output_start:%d less than 0",
                        node_item.NodeName().c_str(), node_item.NodeType().c_str(),
                        node_item.input_start, node_item.output_start);
@@ -76,7 +76,7 @@ std::unique_ptr<TaskContext> TaskContext::Create(NodeState *const node_state, Su
   GE_ASSERT_NOTNULL(subgraph_context->execution_context_);
   auto task_ctx = MakeUnique<TaskContext>(subgraph_context->execution_context_, node_state, subgraph_context);
   if (task_ctx == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Create TaskContext failed for [%s(%s)].",
+    REPORT_INNER_ERR_MSG("E19999", "Create TaskContext failed for [%s(%s)].",
                       node_item.NodeName().c_str(), node_item.NodeType().c_str());
     GELOGE(MEMALLOC_FAILED, "[Create][TaskContext] failed for [%s(%s)].",
            node_item.NodeName().c_str(), node_item.NodeType().c_str());
@@ -112,7 +112,7 @@ int32_t TaskContext::NumOutputs() const {
 
 TensorValue *TaskContext::MutableInput(const int32_t idx) const {
   if ((idx < 0) || (idx >= node_item_->num_inputs)) {
-    REPORT_INNER_ERROR("E19999", "Index out of range, check invalid. index = %d, num_inputs = %d, node:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Index out of range, check invalid. index = %d, num_inputs = %d, node:%s(%s)",
                        idx, node_item_->num_inputs,
                        node_item_->NodeName().c_str(), node_item_->NodeType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]Index out of range. index = %d, num_inputs = %d, node:%s(%s)",
@@ -125,7 +125,7 @@ TensorValue *TaskContext::MutableInput(const int32_t idx) const {
 
 const TensorValue *TaskContext::GetOutput(const int32_t idx) const {
   if ((idx < 0) || (idx >= node_item_->num_outputs)) {
-    REPORT_INNER_ERROR("E19999", "Index out of range, check invalid. index = %d, num_outputs = %d, node:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Index out of range, check invalid. index = %d, num_outputs = %d, node:%s(%s)",
                        idx, node_item_->num_outputs,
                        node_item_->NodeName().c_str(), node_item_->NodeType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]Index out of range. index = %d, num_outputs = %d, node:%s(%s)",
@@ -139,7 +139,7 @@ const TensorValue *TaskContext::GetOutput(const int32_t idx) const {
 
 TensorValue *TaskContext::MutableOutput(const int32_t idx) const {
   if ((idx < 0) || (idx >= node_item_->num_outputs)) {
-    REPORT_INNER_ERROR("E19999", "Index out of range, check invalid. index = %d, num_outputs = %d, node:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Index out of range, check invalid. index = %d, num_outputs = %d, node:%s(%s)",
                        idx, node_item_->num_outputs,
                        node_item_->NodeName().c_str(), node_item_->NodeType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]Index out of range. index = %d, num_outputs = %d, node:%s(%s)",
@@ -156,7 +156,7 @@ int32_t TaskContext::NumWorkspaces() const {
 
 void *TaskContext::MutableWorkspace(const int32_t idx) const {
   if ((idx < 0) || (static_cast<size_t>(idx) >= workspaces_.size())) {
-    REPORT_INNER_ERROR("E19999", "Index:%d out of range, check invalid. number:%zu of workspaces_, node:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Index:%d out of range, check invalid. number:%zu of workspaces_, node:%s(%s)",
                        idx, workspaces_.size(), node_item_->NodeName().c_str(), node_item_->NodeType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]Index:%d out of range. number:%zu of workspaces_, node:%s(%s)",
            idx, workspaces_.size(), node_item_->NodeName().c_str(), node_item_->NodeType().c_str());
@@ -168,7 +168,7 @@ void *TaskContext::MutableWorkspace(const int32_t idx) const {
 
 const TensorValue *TaskContext::GetInput(const int32_t idx) const {
   if ((idx < 0) || (idx >= node_item_->num_inputs)) {
-    REPORT_INNER_ERROR("E19999", "Index:%d out of range, check invalid. num_inputs:%d node:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Index:%d out of range, check invalid. num_inputs:%d node:%s(%s)",
                        idx, node_item_->num_inputs, node_item_->NodeName().c_str(),
                        node_item_->NodeType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]Index:%d out of range. num_inputs:%d node:%s(%s)",
@@ -184,7 +184,7 @@ Status TaskContext::AllocateWorkspaces() {
   for (const auto work_size : workspace_sizes) {
     void *workspace = execution_context_->allocator->Allocate(static_cast<size_t>(work_size));
     if (workspace == nullptr) {
-      REPORT_CALL_ERROR("E19999", "node:%s(%s) Allocate workspace failed, size: %" PRId64 "",
+      REPORT_INNER_ERR_MSG("E19999", "node:%s(%s) Allocate workspace failed, size: %" PRId64 "",
                         node_item_->NodeName().c_str(), node_item_->NodeType().c_str(), work_size);
       GELOGE(ACL_ERROR_GE_DEVICE_MEMORY_OPERATE_FAILED, "[Allocate][workspace] failed for node:%s(%s), size: %ld",
              node_item_->NodeName().c_str(), node_item_->NodeType().c_str(), work_size);
@@ -203,7 +203,7 @@ Status TaskContext::RegisterCallback(const std::function<void()> &callback_fun) 
   }
   const auto ret = execution_context_->callback_manager->RegisterCallbackFunc(GetStream(), callback_fun);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "RegisterCallback failed for [%s]", GetNodeName());
+    REPORT_INNER_ERR_MSG("E19999", "RegisterCallback failed for [%s]", GetNodeName());
     GELOGE(ret, "[Register][Callback] failed for [%s]", GetNodeName());
     (void)execution_context_->callback_manager->Destroy();
     return ret;
@@ -230,7 +230,7 @@ Status TaskContext::AllocateTensor(const GeTensorDesc &tensor_desc_in, TensorVal
                                    const AllocationAttr * const attr) const {
   int64_t size_out = 0;
   if (ge::TensorUtils::GetSize(tensor_desc_in, size_out) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get TensorSize failed, tensor:%s", tensor_desc_in.GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Get TensorSize failed, tensor:%s", tensor_desc_in.GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][TensorSize] failed, tensor:%s", tensor_desc_in.GetName().c_str());
     return INTERNAL_ERROR;
   }
@@ -241,7 +241,7 @@ Status TaskContext::AllocateTensor(const GeTensorDesc &tensor_desc_in, TensorVal
 
   auto buffer_tensor = TensorBuffer::Create(execution_context_->allocator, static_cast<size_t>(size_out), attr);
   if (buffer_tensor == nullptr) {
-    REPORT_CALL_ERROR("E19999", "tensor:%s Allocate tensor failed, size: %" PRId64 "",
+    REPORT_INNER_ERR_MSG("E19999", "tensor:%s Allocate tensor failed, size: %" PRId64 "",
                       tensor_desc_in.GetName().c_str(), size_out);
     GELOGE(ACL_ERROR_GE_DEVICE_MEMORY_OPERATE_FAILED, "[Allocate][workspace] failed for tensor:%s, size: %ld",
            tensor_desc_in.GetName().c_str(), size_out);
@@ -277,7 +277,7 @@ Status TaskContext::AllocateOutput(const int32_t idx,
          TensorDesc2String(tensor_desc_in).c_str());
 
   if ((idx < 0) || (idx >= node_item_->num_outputs)) {
-    REPORT_INNER_ERROR("E19999", "%s(%s) output index out of range check invalid. num_output = %d, index = %d",
+    REPORT_INNER_ERR_MSG("E19999", "%s(%s) output index out of range check invalid. num_output = %d, index = %d",
                        node_item_->NodeName().c_str(), node_item_->NodeType().c_str(),
                        node_item_->num_outputs, idx);
     GELOGE(PARAM_INVALID, "[Check][Param] %s(%s) output index out of range. num_output = %d, index = %d",
@@ -380,7 +380,7 @@ const NodeItem &TaskContext::GetNodeItem() const {
 
 Status TaskContext::SetOutput(const int32_t index, const TensorValue &tensor_in) const {
   if ((index < 0) || (index >= node_item_->num_outputs)) {
-    REPORT_INNER_ERROR("E19999", "%s(%s) output index out of range check invalid. num_output = %d, index = %d",
+    REPORT_INNER_ERR_MSG("E19999", "%s(%s) output index out of range check invalid. num_output = %d, index = %d",
                        node_item_->NodeName().c_str(), node_item_->NodeType().c_str(),
                        node_item_->num_outputs, index);
     GELOGE(PARAM_INVALID, "[Check][Param]%s(%s) output index out of range. num_output = %d, index = %d",
@@ -433,7 +433,7 @@ Status TaskContext::AllocateWorkspace(const size_t alloc_size, void *&alloc_buff
   }
 
   if (alloc_buffer == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Allocate Workspace failed, size = %zu", alloc_size);
+    REPORT_INNER_ERR_MSG("E19999", "Allocate Workspace failed, size = %zu", alloc_size);
     GELOGE(MEMALLOC_FAILED, "[Allocate][Workspace] failed, size = %zu", alloc_size);
     return MEMALLOC_FAILED;
   }
@@ -466,7 +466,7 @@ Status TaskContext::PropagateOutputs() const {
              input_offset);
 
       if (subgraph_context_->all_inputs_.size() <= static_cast<size_t>(input_offset)) {
-        REPORT_INNER_ERROR("E19999",
+        REPORT_INNER_ERR_MSG("E19999",
                            "[%s(%s)] input index out of range check invalid. index = %d, total input num = %zu",
                            GetNodeName(), dst_node_item->NodeType().c_str(),
                            input_offset, subgraph_context_->all_inputs_.size());

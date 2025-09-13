@@ -107,7 +107,7 @@ Status FileConstantUtils::GetFileIdToPathMapFromOption(std::map<std::string, std
   try {
     options = nlohmann::json::parse(opt);
   } catch (nlohmann::json::exception &ex) {
-    REPORT_CALL_ERROR("E19999", "Failed to parse option FILE_CONSTANT_PATH, which [%s] is invalid, err:%s", opt.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Failed to parse option FILE_CONSTANT_PATH, which [%s] is invalid, err:%s", opt.c_str(),
                       ex.what());
     GELOGE(FAILED, "Failed to parse option FILE_CONSTANT_PATH, which [%s] is invalid, err:%s", opt.c_str(), ex.what());
     return FAILED;
@@ -135,8 +135,8 @@ Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, 
   std::ifstream ifs(real_path, std::ifstream::binary);
   if (!ifs.is_open()) {
     GELOGE(FAILED, "[Open][File] %s failed.", file_path.c_str());
-    REPORT_INPUT_ERROR("E19001", std::vector<std::string>({"file", "errmsg"}),
-                       std::vector<std::string>({file_path, "open file failed"}));
+    REPORT_PREDEFINED_ERR_MSG("E19001", std::vector<const char *>({"file", "errmsg"}),
+                       std::vector<const char *>({file_path.c_str(), "open file failed"}));
     return FAILED;
   }
   ifs.clear();
@@ -154,7 +154,7 @@ Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, 
     if (left_size < (used_memory + copy_len_once)) {
       GELOGE(GRAPH_FAILED, "copy failed for lack memory, free size is %zu, need memroy is %zu.", left_size,
              used_memory + copy_len_once);
-      REPORT_CALL_ERROR("E19999", "copy failed for lack memory, free size is %zu, need memroy is %zu.", left_size,
+      REPORT_INNER_ERR_MSG("E19999", "copy failed for lack memory, free size is %zu, need memroy is %zu.", left_size,
                         used_memory + copy_len_once);
       ret = FAILED;
       break;
@@ -165,7 +165,7 @@ Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, 
       rtMemcpy(cur_dev_ptr, left_size - used_memory, &compress_nodes[0U], copy_len_once, RT_MEMCPY_HOST_TO_DEVICE);
     if (rts_error != RT_ERROR_NONE) {
       GELOGE(GRAPH_FAILED, "copy failed, result code = %d.", rts_error);
-      REPORT_CALL_ERROR("E19999", "copy failed, result code = %d.", rts_error);
+      REPORT_INNER_ERR_MSG("E19999", "copy failed, result code = %d.", rts_error);
       ret = RT_ERROR_TO_GE_STATUS(rts_error);
       break;
     }

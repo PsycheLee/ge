@@ -19,6 +19,7 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/def_types.h"
 #include "common/math/math_util.h"
+#include "base/err_msg.h"
 
 namespace {
 constexpr int64_t kMaxFileSizeLimit = INT64_MAX;
@@ -32,8 +33,8 @@ Status ModelParserBase::LoadFromFile(const char_t *const model_path, const int32
   const std::string real_path = RealPath(model_path);
   if (real_path.empty()) {
     const std::string err_msg = "Model file path is invalid.";
-    REPORT_INPUT_ERROR("E19000", std::vector<std::string>({"patch", "errmsg"}),
-                       std::vector<std::string>({model_path, err_msg}));
+    REPORT_PREDEFINED_ERR_MSG("E19000", std::vector<const char *>({"patch", "errmsg"}),
+                       std::vector<const char *>({model_path, err_msg.c_str()}));
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID, "[Check][Param]Model file path %s is invalid",
            model_path);
     return ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID;
@@ -41,8 +42,8 @@ Status ModelParserBase::LoadFromFile(const char_t *const model_path, const int32
 
   const int64_t length = GetFileLength(model_path);
   if (length == -1) {
-    REPORT_INPUT_ERROR("E19015", std::vector<std::string>({"file", "size", "maxsize"}),
-      std::vector<std::string>({model_path, std::to_string(length), std::to_string(kMaxFileSizeLimit)}));
+    REPORT_PREDEFINED_ERR_MSG("E19015", std::vector<const char *>({"file", "size", "maxsize"}),
+      std::vector<const char *>({model_path, std::to_string(length).c_str(), std::to_string(kMaxFileSizeLimit).c_str()}));
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID, "[Check][Param]File [%s] size %lld is out if range (0, %lld].",
            model_path, length, kMaxFileSizeLimit);
     return ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID;
@@ -54,7 +55,7 @@ Status ModelParserBase::LoadFromFile(const char_t *const model_path, const int32
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStringLen);
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID, "[Open][File]Failed, file %s, error %s",
            model_path, err_msg);
-    REPORT_CALL_ERROR("E19999", "Open file %s failed, error %s", model_path, err_msg);
+    REPORT_INNER_ERR_MSG("E19999", "Open file %s failed, error %s", model_path, err_msg);
     return ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID;
   }
 
@@ -69,7 +70,7 @@ Status ModelParserBase::LoadFromFile(const char_t *const model_path, const int32
   if (data == nullptr) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "[Load][ModelFromFile]Failed, "
            "bad memory allocation occur(need %" PRIu64 "), file %s", len, model_path);
-    REPORT_CALL_ERROR("E19999", "Load model from file %s failed, "
+    REPORT_INNER_ERR_MSG("E19999", "Load model from file %s failed, "
                       "bad memory allocation occur(need %" PRIu64 ")", model_path, len);
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
   }
@@ -92,8 +93,8 @@ Status ModelParserBase::ParseModelContent(const ModelData &model, uint8_t *&mode
 
   // Model length too small
   GE_CHK_BOOL_EXEC(model.model_len >= sizeof(ModelFileHeader),
-                   REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                                      std::vector<std::string>({"om", model.om_name.c_str(), "invalid om file"}));
+                   REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                                      std::vector<const char *>({"om", model.om_name.c_str(), "invalid om file"}));
                    GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
                           "[Check][Param] Invalid model. Model data size %" PRIu64 " must be "
                           "greater than or equal to %zu.",
@@ -106,8 +107,8 @@ Status ModelParserBase::ParseModelContent(const ModelData &model, uint8_t *&mode
       (file_header->model_length == 0UL) ? static_cast<uint64_t>(file_header->length) : file_header->model_length;
   GE_CHK_BOOL_EXEC((model_len == (model.model_len - sizeof(ModelFileHeader))) &&
                    (file_header->magic == MODEL_FILE_MAGIC_NUM),
-                   REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                                      std::vector<std::string>({"om", model.om_name.c_str(), "invalid om file"}));
+                   REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
+                                      std::vector<const char_t *>({"om", model.om_name.c_str(), "invalid om file"}));
                    GELOGE(ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID,
                           "[Check][Param] Invalid model, file_header->(model)length[%" PRIu64 "]"
                           " + sizeof(ModelFileHeader)[%zu] != model->model_len[%" PRIu64 "]"

@@ -34,19 +34,19 @@ Status ModelSaver::SaveJsonToFile(const char_t *const file_path, const Json &mod
   Status ret = SUCCESS;
   if ((file_path == nullptr) || (CheckPathValid(file_path) != SUCCESS)) {
     GELOGE(FAILED, "[Check][OutputFile]Failed, file %s", file_path);
-    REPORT_CALL_ERROR("E19999", "Output file %s check invalid", file_path);
+    REPORT_INNER_ERR_MSG("E19999", "Output file %s check invalid", file_path);
     return FAILED;
   }
   std::string model_str;
   try {
     model_str = model.dump(kInteval, ' ', false, Json::error_handler_t::ignore);
   } catch (std::exception &e) {
-    REPORT_INNER_ERROR("E19999", "Failed to convert JSON to string, reason: %s, savefile:%s.", e.what(), file_path);
+    REPORT_INNER_ERR_MSG("E19999", "Failed to convert JSON to string, reason: %s, savefile:%s.", e.what(), file_path);
     GELOGE(FAILED, "[Convert][File]Failed to convert JSON to string, file %s, reason %s",
            file_path, e.what());
     return FAILED;
   } catch (...) {
-    REPORT_INNER_ERROR("E19999", "Failed to convert JSON to string, savefile:%s.", file_path);
+    REPORT_INNER_ERR_MSG("E19999", "Failed to convert JSON to string, savefile:%s.", file_path);
     GELOGE(FAILED, "[Convert][File]Failed to convert JSON to string, file %s", file_path);
     return FAILED;
   }
@@ -87,7 +87,7 @@ Status ModelSaver::SaveJsonToFile(const char_t *const file_path, const Json &mod
   if (mmClose(fd) != EN_OK) {
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLength);
     GELOGE(FAILED, "[Close][File]Failed, file %s, errmsg %s", file_path, err_msg);
-    REPORT_CALL_ERROR("E19999", "Close file %s failed, errmsg %s", file_path, err_msg);
+    REPORT_INNER_ERR_MSG("E19999", "Close file %s failed, errmsg %s", file_path, err_msg);
     ret = FAILED;
   }
   return ret;

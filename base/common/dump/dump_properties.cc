@@ -23,6 +23,7 @@
 #include "graph/utils/attr_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "base/err_msg.h"
 
 namespace {
 const std::string kEnableFlag = "1";
@@ -67,27 +68,27 @@ Status DumpProperties::CheckDumpStep(const std::string &dump_step) const {
   Status ret;
   switch (error_code) {
     case StepCheckErrorCode::kTooManySets:
-      REPORT_INPUT_ERROR(
-          "E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-          std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.dumpStep"), dump_step.c_str(),
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.dumpStep").c_str(), dump_step.c_str(),
                                     "is not supported, only support dump <= 100 sets of data."}));
       GELOGE(PARAM_INVALID, "[Check][Param] get dump_step value:%s, "
                             "dump_step only support dump <= 100 sets of data.", dump_step.c_str());
       ret = PARAM_INVALID;
       break;
     case StepCheckErrorCode::kIncorrectFormat:
-      REPORT_INPUT_ERROR(
-          "E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-          std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.dumpStep"), dump_step.c_str(),
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.dumpStep").c_str(), dump_step.c_str(),
                                     "is not supported, correct example:'0|5|10|50-100'."}));
       GELOGE(PARAM_INVALID, "[Check][Param] get dump_step value:%s, dump_step std::string style is error, "
              "correct example:'0|5|10|50-100'.", dump_step.c_str());
       ret = PARAM_INVALID;
       break;
     case StepCheckErrorCode::kReverseStep:
-      REPORT_INPUT_ERROR(
-          "E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-          std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.dumpStep"), dump_step.c_str(),
+      REPORT_PREDEFINED_ERR_MSG(
+          "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+          std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.dumpStep").c_str(), dump_step.c_str(),
                                     "is not supported, in range steps, the first step is >= second step,"
                                     " correct example:'0|5|10-20'."}));
       GELOGE(PARAM_INVALID, "[Check][Param] get dump_step value:%s, in range steps, the first step is >= second step, "
@@ -105,9 +106,9 @@ Status DumpProperties::CheckDumpMode(const std::string &dump_mode) const {
   const std::set<std::string> dump_mode_list = {"input", "output", "all"};
   const auto iter = dump_mode_list.find(dump_mode);
   if (iter == dump_mode_list.end()) {
-    REPORT_INPUT_ERROR(
-        "E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-        std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.dumpMode"), dump_mode.c_str(),
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.dumpMode").c_str(), dump_mode.c_str(),
                                   "is not supported, should be one of the following:[input, output, all]"}));
     GELOGE(PARAM_INVALID, "[Check][Param] the dump_debug_mode:%s, is is not supported,"
            "should be one of the following:[input, output, all].", dump_mode.c_str());
@@ -118,24 +119,24 @@ Status DumpProperties::CheckDumpMode(const std::string &dump_mode) const {
 
 Status DumpProperties::CheckDumpPathValid(const std::string &input) const {
   if (mmIsDir(input.c_str()) != EN_OK) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.dumpPath"), input.c_str(),
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                       std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.dumpPath").c_str(), input.c_str(),
                                                  "is not a directory."}));
     GELOGE(PARAM_INVALID, "[Check][Param] the path:%s, is not directory.", input.c_str());
     return PARAM_INVALID;
   }
   char_t trusted_path[MMPA_MAX_PATH] = {};
   if (mmRealPath(input.c_str(), &trusted_path[0], MMPA_MAX_PATH) != EN_OK) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.dumpPath"), input.c_str(),
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                       std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.dumpPath").c_str(), input.c_str(),
                                                  "dumpPath invalid."}));
     GELOGE(PARAM_INVALID, "[Check][Param] the dumpPath:%s, is invalid.", input.c_str());
     return PARAM_INVALID;
   }
   constexpr int32_t access_flag = static_cast<int32_t>(static_cast<uint32_t>(M_R_OK) | static_cast<uint32_t>(M_W_OK));
   if (mmAccess2(&trusted_path[0], access_flag) != EN_OK) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.dumpPath"), input.c_str(),
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                       std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.dumpPath").c_str(), input.c_str(),
                                                  "does't have read, write permissions."}));
     GELOGE(PARAM_INVALID, "[Check][Param] the path:%s, does't have read, write permissions.", input.c_str());
     return PARAM_INVALID;
@@ -147,8 +148,8 @@ Status DumpProperties::CheckEnableDump(const std::string &input) const {
   std::set<std::string> enable_dump_option_list = {"1", "0"};
   const auto it = enable_dump_option_list.find(input);
   if (it == enable_dump_option_list.end()) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.enableDump"), input.c_str(),
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                       std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.enableDump").c_str(), input.c_str(),
                                                  "only support 1 or 0."}));
     GELOGE(PARAM_INVALID, "[Check][Param] Not support ge.exec.enableDump or ge.exec.enableDumpDebug format:%s, "
            "only support 1 or 0.", input.c_str());
@@ -214,12 +215,12 @@ Status DumpProperties::InitByOptions() {
     enable_dump_debug_ = enable_dump_debug;
   }
   if ((enable_dump_ == kEnableFlag) && (enable_dump_debug_ == kEnableFlag)) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>(
-                           {ge::GetContext().GetReadableName("ge.exec.enableDump") + " and " +
-                                ge::GetContext().GetReadableName("ge.exec.enableDumpDebug"),
-                            enable_dump_ + ", " + enable_dump_debug,
-                            "ge.exec.enableDump and ge.exec.enableDumpDebug cannot be set to 1 at the same time."}));
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+        std::vector<const char *>(
+            {ge::GetContext().GetReadableName("ge.exec.enableDump").c_str(), enable_dump_.c_str(),
+             ge::GetContext().GetReadableName("ge.exec.enableDumpDebug").c_str(), enable_dump_debug_.c_str(),
+             "ge.exec.enableDump and ge.exec.enableDumpDebug cannot be set to 1 at the same time."}));
     GELOGE(FAILED, "ge.exec.enableDump and ge.exec.enableDumpDebug cannot be both set to 1 at the same time.");
     return FAILED;
   }
@@ -234,8 +235,8 @@ Status DumpProperties::InitByOptions() {
       GELOGI("Get dump path %s successfully", dump_path.c_str());
       SetDumpPath(dump_path);
     } else {
-      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                         std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.dumpPath"), dump_path,
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                         std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.dumpPath").c_str(), dump_path.c_str(),
                                                    "ge.exec.dumpPath is not set."}));
       GELOGE(FAILED, "[Check][dump_path] failed. Dump path is not set.");
       return FAILED;
@@ -633,9 +634,9 @@ Status DumpProperties::SetDumpDebugOptions() {
       is_train_op_debug_ = true;
       op_debug_mode_ = kAllOverflow;
     } else {
-      REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                         std::vector<std::string>({ge::GetContext().GetReadableName("ge.exec.dumpDebugMode"),
-                                                   dump_debug_mode, "ge.exec.dumpDebugMode is invalid."}));
+      REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"parameter", "value", "reason"}),
+                         std::vector<const char *>({ge::GetContext().GetReadableName("ge.exec.dumpDebugMode").c_str(),
+                                                   dump_debug_mode.c_str(), "ge.exec.dumpDebugMode is invalid."}));
       GELOGE(PARAM_INVALID, "[Set][DumpDebugOptions] failed, ge.exec.dumpDebugMode is invalid.");
       return PARAM_INVALID;
     }

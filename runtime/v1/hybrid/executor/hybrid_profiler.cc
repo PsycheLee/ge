@@ -13,6 +13,7 @@
 #include <cstdarg>
 #include "framework/common/debug/ge_log.h"
 #include "securec.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace hybrid {
@@ -35,7 +36,7 @@ void HybridProfiler::RecordEvent(const EventType event_type, const char_t *const
   if (vsnprintf_s(&buf[0], static_cast<size_t>(kEventDescMax), static_cast<size_t>(kEventDescMax - 1),
                   fmt, args) == -1) {
     GELOGE(FAILED, "[Parse][Param:fmt]Format %s failed.", fmt);
-    REPORT_CALL_ERROR("E19999", "Parse Format %s failed.", fmt);
+    REPORT_INNER_ERR_MSG("E19999", "Parse Format %s failed.", fmt);
     va_end(args);
     return;
   }
@@ -45,7 +46,7 @@ void HybridProfiler::RecordEvent(const EventType event_type, const char_t *const
   if (index >= static_cast<int32_t>(events_.size())) {
     GELOGE(INTERNAL_ERROR,
            "[Check][Range]index out of range. index = %d, max event size = %zu", index, events_.size());
-    REPORT_INNER_ERROR("E19999", "index out of range. index = %d, max event size = %zu", index, events_.size());
+    REPORT_INNER_ERR_MSG("E19999", "index out of range. index = %d, max event size = %zu", index, events_.size());
     return;
   }
   auto &evt = events_[static_cast<size_t>(index)];

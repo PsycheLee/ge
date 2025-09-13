@@ -114,7 +114,7 @@ NodePtr FlowCtrlPass::InsertOp(ComputeGraphPtr &compute_graph, const std::string
                                const std::vector<GeTensorDesc> &output_list) {
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, node_type);
   if (op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
     GELOGE(FAILED, "[New][OpDesc] failed, name:%s, type:%s.", node_name.c_str(), node_type.c_str());
     return nullptr;
   }
@@ -122,7 +122,7 @@ NodePtr FlowCtrlPass::InsertOp(ComputeGraphPtr &compute_graph, const std::string
   for (auto &input_desc : input_list) {
     graphStatus graph_status = op_desc->AddInputDesc(input_desc);
     if (graph_status != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(FAILED, "[Add][InputDesc] to op:%s(%s) failed", op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return nullptr;
@@ -132,7 +132,7 @@ NodePtr FlowCtrlPass::InsertOp(ComputeGraphPtr &compute_graph, const std::string
   for (auto &output_desc : output_list) {
     graphStatus graph_status = op_desc->AddOutputDesc(output_desc);
     if (graph_status != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add output desc to op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Add output desc to op:%s(%s) failed",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(FAILED, "[Add][OutputDesc] to op:%s(%s) failed",
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -141,12 +141,12 @@ NodePtr FlowCtrlPass::InsertOp(ComputeGraphPtr &compute_graph, const std::string
   }
 
   GE_IF_BOOL_EXEC(compute_graph == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Param compute_graph is nullptr, check invalid");
+                  REPORT_INNER_ERR_MSG("E19999", "Param compute_graph is nullptr, check invalid");
                   DOMI_LOGE("[Check][Param] compute_graph is nullptr");
                   return nullptr);
   NodePtr node = compute_graph->AddNode(op_desc);
   if (node == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), compute_graph->GetName().c_str());
     GELOGE(FAILED, "[Add][Node] %s(%s) to graph:%s failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), compute_graph->GetName().c_str());
@@ -160,11 +160,11 @@ NodePtr FlowCtrlPass::InsertOp(ComputeGraphPtr &compute_graph, const std::string
 NodePtr FlowCtrlPass::InsertStreamSwitchOp(ComputeGraphPtr &compute_graph, const std::string &switch_name,
                                            const NodePtr &loop_cond, const NodePtr &iter_per_loop) {
   GE_IF_BOOL_EXEC(loop_cond == nullptr || loop_cond->GetOpDesc() == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Param loop_cond or its op_desc is nullptr, check invalid");
+                  REPORT_INNER_ERR_MSG("E19999", "Param loop_cond or its op_desc is nullptr, check invalid");
                   GELOGE(FAILED, "[Check][Param] Param loop_cond or its op_desc is nullptr");
                   return nullptr);
   GE_IF_BOOL_EXEC(iter_per_loop == nullptr || iter_per_loop->GetOpDesc() == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Param iter_per_loop or its op_desc is nullptr, check invalid");
+                  REPORT_INNER_ERR_MSG("E19999", "Param iter_per_loop or its op_desc is nullptr, check invalid");
                   GELOGE(FAILED, "[Check][Param] Param iter_per_loop or its op_desc is nullptr");
                   return nullptr);
   std::vector<GeTensorDesc> input_desc_list = {loop_cond->GetOpDesc()->GetOutputDesc(0),
@@ -179,7 +179,7 @@ NodePtr FlowCtrlPass::InsertStreamSwitchOp(ComputeGraphPtr &compute_graph, const
   // set input 0
   graphStatus add_ret = GraphUtils::AddEdge(loop_cond->GetOutDataAnchor(0), stream_switch->GetInDataAnchor(0));
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
                       loop_cond->GetName().c_str(), loop_cond->GetType().c_str(),
                       stream_switch->GetName().c_str(), stream_switch->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
@@ -191,7 +191,7 @@ NodePtr FlowCtrlPass::InsertStreamSwitchOp(ComputeGraphPtr &compute_graph, const
   // set input 1
   add_ret = GraphUtils::AddEdge(iter_per_loop->GetOutDataAnchor(0), stream_switch->GetInDataAnchor(1));
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
                       iter_per_loop->GetName().c_str(), iter_per_loop->GetType().c_str(),
                       stream_switch->GetName().c_str(), stream_switch->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
@@ -203,7 +203,7 @@ NodePtr FlowCtrlPass::InsertStreamSwitchOp(ComputeGraphPtr &compute_graph, const
   // stream switch op need switch cond by attr.
   GE_IF_BOOL_EXEC(!AttrUtils::SetInt(stream_switch->GetOpDesc(), ATTR_NAME_STREAM_SWITCH_COND,
                                      static_cast<int64_t>(RT_LESS)),
-                  REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_STREAM_SWITCH_COND.c_str(),
+                  REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_STREAM_SWITCH_COND.c_str(),
                                     stream_switch->GetName().c_str(), stream_switch->GetType().c_str());
                   DOMI_LOGE("[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_STREAM_SWITCH_COND.c_str(),
                             stream_switch->GetName().c_str(), stream_switch->GetType().c_str());
@@ -214,7 +214,7 @@ NodePtr FlowCtrlPass::InsertStreamSwitchOp(ComputeGraphPtr &compute_graph, const
 
 NodePtr FlowCtrlPass::AddVariableNode(ComputeGraphPtr &compute_graph, const std::string &name) {
   GE_IF_BOOL_EXEC(compute_graph == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Param compute_graph is nullptr, check invalid");
+                  REPORT_INNER_ERR_MSG("E19999", "Param compute_graph is nullptr, check invalid");
                   DOMI_LOGE("[Check][Param] compute_graph is nullptr");
                   return nullptr);
   NodePtr exist_node = compute_graph->FindNode(name);
@@ -225,12 +225,12 @@ NodePtr FlowCtrlPass::AddVariableNode(ComputeGraphPtr &compute_graph, const std:
   // fetch and set tensor desc
   GeTensorDesc tensor_desc;
   if (ge::VarManager::Instance(compute_graph->GetSessionID()) == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Get VarManager by session_id:%lu failed", compute_graph->GetSessionID());
+    REPORT_INNER_ERR_MSG("E19999", "Get VarManager by session_id:%lu failed", compute_graph->GetSessionID());
     return nullptr;
   }
   Status ret = ge::VarManager::Instance(compute_graph->GetSessionID())->GetCurVarDesc(name, tensor_desc);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERROR("E19999", "Get var tensor from VarManager by name:%s failed, session_id:%lu",
+    REPORT_INNER_ERR_MSG("E19999", "Get var tensor from VarManager by name:%s failed, session_id:%lu",
                        name.c_str(), compute_graph->GetSessionID());
     GELOGE(FAILED, "[Get][CurVarDesc] failed, name:%s, session_id:%lu", name.c_str(), compute_graph->GetSessionID());
     return nullptr;
@@ -245,7 +245,7 @@ NodePtr FlowCtrlPass::InsertAssignOp(ge::ComputeGraphPtr &compute_graph, const s
                                      const std::string &node_name, const NodePtr &ref_node, const NodePtr &value_node) {
   GE_IF_BOOL_EXEC(ref_node == nullptr || value_node == nullptr ||
                   ref_node->GetOpDesc() == nullptr || value_node->GetOpDesc() == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Param ref_node or value_node or their op_desc is nullptr, "
+                  REPORT_INNER_ERR_MSG("E19999", "Param ref_node or value_node or their op_desc is nullptr, "
                                      "check invalid");
                   GELOGE(FAILED, "[Check][Param] Param ref_node or value_node or their op_desc is nullptr");
                   return nullptr);
@@ -261,7 +261,7 @@ NodePtr FlowCtrlPass::InsertAssignOp(ge::ComputeGraphPtr &compute_graph, const s
   // assign node input 0 = ref_node
   graphStatus add_ret = GraphUtils::AddEdge(ref_node->GetOutDataAnchor(0), assign_node->GetInDataAnchor(0));
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
                       ref_node->GetName().c_str(), ref_node->GetType().c_str(),
                       assign_node->GetName().c_str(), assign_node->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:0) failed",
@@ -272,7 +272,7 @@ NodePtr FlowCtrlPass::InsertAssignOp(ge::ComputeGraphPtr &compute_graph, const s
   // assign input 1 = value_node
   add_ret = GraphUtils::AddEdge(value_node->GetOutDataAnchor(0), assign_node->GetInDataAnchor(1));
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
                       value_node->GetName().c_str(), value_node->GetType().c_str(),
                       assign_node->GetName().c_str(), assign_node->GetType().c_str());
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:0) and op:%s(%s)(index:1) failed",
@@ -308,7 +308,7 @@ Status FlowCtrlPass::CreateIterCtrlTrueBranch(ComputeGraphPtr &compute_graph, co
   // add attr for stream assign model to break branch.
   auto status = SetStreamLabel(assign_add_node_in_fpbp_loop_, active_name);
   if (status != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Set stream_label:%s to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Set stream_label:%s to op:%s(%s) failed",
                       active_name.c_str(), assign_add_node_in_fpbp_loop_->GetName().c_str(),
                       assign_add_node_in_fpbp_loop_->GetType().c_str());
     GELOGE(status, "[Set][StreamLabel] %s to op:%s(%s) failed",
@@ -320,7 +320,7 @@ Status FlowCtrlPass::CreateIterCtrlTrueBranch(ComputeGraphPtr &compute_graph, co
   // used for stream assign to find true branch
   status = SetActiveLabelList(switch_node, { active_name });
   if (status != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Set active label list:%s to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Set active label list:%s to op:%s(%s) failed",
                       active_name.c_str(), switch_node->GetName().c_str(), switch_node->GetType().c_str());
     GELOGE(status, "[Set][ActiveLabelList] %s to op:%s(%s) failed",
            active_name.c_str(), switch_node->GetName().c_str(), switch_node->GetType().c_str());
@@ -335,14 +335,14 @@ Status FlowCtrlPass::CreateIterCtrlTrueBranch(ComputeGraphPtr &compute_graph, co
   }
   status = SetStreamLabel(active_node, active_name);
   if (status != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Set stream_label:%s to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Set stream_label:%s to op:%s(%s) failed",
                       active_name.c_str(), active_node->GetName().c_str(), active_node->GetType().c_str());
     GELOGE(status, "[Set][StreamLabel] %s to op:%s(%s) failed",
            active_name.c_str(), active_node->GetName().c_str(), active_node->GetType().c_str());
     return status;
   }
   GE_IF_BOOL_EXEC(!AttrUtils::SetBool(active_node->GetOpDesc(), ATTR_NAME_IS_LOOP_ACTIVE, true),
-                  REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed",
+                  REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed",
                                     ATTR_NAME_IS_LOOP_ACTIVE.c_str(),
                                     active_node->GetName().c_str(), active_node->GetType().c_str());
                   DOMI_LOGE("[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_IS_LOOP_ACTIVE.c_str(),
@@ -353,7 +353,7 @@ Status FlowCtrlPass::CreateIterCtrlTrueBranch(ComputeGraphPtr &compute_graph, co
   graphStatus add_ret = GraphUtils::AddEdge(switch_node->GetOutControlAnchor(),
                                             assign_add_node_in_fpbp_loop_->GetInControlAnchor());
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                       switch_node->GetName().c_str(), switch_node->GetType().c_str(),
                       assign_add_node_in_fpbp_loop_->GetName().c_str(),
                       assign_add_node_in_fpbp_loop_->GetType().c_str());
@@ -366,7 +366,7 @@ Status FlowCtrlPass::CreateIterCtrlTrueBranch(ComputeGraphPtr &compute_graph, co
   add_ret = GraphUtils::AddEdge(assign_add_node_in_fpbp_loop_->GetOutControlAnchor(),
                                 active_node->GetInControlAnchor());
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                       assign_add_node_in_fpbp_loop_->GetName().c_str(),
                       assign_add_node_in_fpbp_loop_->GetType().c_str(),
                       active_node->GetName().c_str(), active_node->GetType().c_str());
@@ -463,7 +463,7 @@ Status FlowCtrlPass::AddFpBpIteratorCtrl(ComputeGraphPtr &compute_graph, NodePtr
   }
   auto status = SetStreamLabel(switch_node, switch_name);
   if (status != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Set stream label:%s to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Set stream label:%s to op:%s(%s) failed",
                       switch_name.c_str(), switch_node->GetName().c_str(), switch_node->GetType().c_str());
     GELOGE(status, "[Set][StreamLabel] %s to op:%s(%s) failed",
            switch_name.c_str(), switch_node->GetName().c_str(), switch_node->GetType().c_str());
@@ -514,12 +514,12 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
    *          itersPerLoop  loopCond
    */
   GE_IF_BOOL_EXEC(loop_after_node == nullptr || compute_graph == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Param loop_after_node or compute_graph is nullptr, check invalid");
+                  REPORT_INNER_ERR_MSG("E19999", "Param loop_after_node or compute_graph is nullptr, check invalid");
                   DOMI_LOGE("[Check][Param] loop after node or compute graph is null.");
                   return FAILED);
   InDataAnchorPtr in_anchor = loop_after_node->GetInDataAnchor(0);
   if (in_anchor == nullptr || in_anchor->GetPeerOutAnchor() == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param loop_after_node:%s(%s) no in data node, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Param loop_after_node:%s(%s) no in data node, check invalid",
                        loop_after_node->GetName().c_str(), loop_after_node->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] Param loop_after_node:%s(%s) no in data node.",
            loop_after_node->GetName().c_str(), loop_after_node->GetType().c_str());
@@ -530,7 +530,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
   // 1. Get variables
   NodePtr loop_cond_node = compute_graph->FindNode(NODE_NAME_FLOWCTRL_LOOP_COND);
   if (loop_cond_node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Node:%s not found in graph:%s, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Node:%s not found in graph:%s, check invalid",
                        NODE_NAME_FLOWCTRL_LOOP_COND.c_str(), compute_graph->GetName().c_str());
     GELOGE(FAILED, "[Check][Param] Node:%s not found in graph:%s.",
            NODE_NAME_FLOWCTRL_LOOP_COND.c_str(), compute_graph->GetName().c_str());
@@ -538,7 +538,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
   }
   NodePtr iter_per_loop_node = compute_graph->FindNode(NODE_NAME_FLOWCTRL_LOOP_PER_ITER);
   if (iter_per_loop_node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Node:%s not found in graph:%s, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Node:%s not found in graph:%s, check invalid",
                        NODE_NAME_FLOWCTRL_LOOP_PER_ITER.c_str(), compute_graph->GetName().c_str());
     GELOGE(FAILED, "[Check][Param] Node:%s not found in graph:%s.",
            NODE_NAME_FLOWCTRL_LOOP_PER_ITER.c_str(), compute_graph->GetName().c_str());
@@ -547,7 +547,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
 
   // 2. Add StreamSwitch and edges to switch_node.
   GE_IF_BOOL_EXEC(loop_pre_node == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Param loop_after_node:%s(%s) no in data node, check invalid",
+                  REPORT_INNER_ERR_MSG("E19999", "Param loop_after_node:%s(%s) no in data node, check invalid",
                                      loop_after_node->GetName().c_str(), loop_after_node->GetType().c_str());
                   DOMI_LOGE("[Check][Param] Param loop_after_node:%s(%s) no in data node",
                             loop_after_node->GetName().c_str(), loop_after_node->GetType().c_str());
@@ -561,7 +561,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
 
   auto status = SetStreamLabel(switch_node, switch_name);
   if (status != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Set stream label:%s to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Set stream label:%s to op:%s(%s) failed",
                       switch_name.c_str(), switch_node->GetName().c_str(), switch_node->GetType().c_str());
     GELOGE(status, "[Set][StreamLabel] %s to op:%s(%s) failed",
            switch_name.c_str(), switch_node->GetName().c_str(), switch_node->GetType().c_str());
@@ -570,7 +570,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
 
   graphStatus add_ret = GraphUtils::AddEdge(loop_pre_node->GetOutControlAnchor(), switch_node->GetInControlAnchor());
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                       loop_pre_node->GetName().c_str(), loop_pre_node->GetType().c_str(),
                       switch_node->GetName().c_str(), switch_node->GetType().c_str());
     GELOGE(FAILED, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
@@ -580,7 +580,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
   }
   add_ret = GraphUtils::AddEdge(loop_after_node->GetOutControlAnchor(), switch_node->GetInControlAnchor());
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                       loop_after_node->GetName().c_str(), loop_after_node->GetType().c_str(),
                       switch_node->GetName().c_str(), switch_node->GetType().c_str());
     GELOGE(FAILED, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
@@ -601,7 +601,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
 
   status = SetStreamLabel(active_node, active_name);
   if (status != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Set stream label:%s to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Set stream label:%s to op:%s(%s) failed",
                       active_name.c_str(), active_node->GetName().c_str(), active_node->GetType().c_str());
     GELOGE(status, "[Set][StreamLabel] %s to op:%s(%s) failed",
            active_name.c_str(), active_node->GetName().c_str(), active_node->GetType().c_str());
@@ -609,7 +609,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
   }
 
   GE_IF_BOOL_EXEC(!AttrUtils::SetBool(active_node->GetOpDesc(), ATTR_NAME_IS_LOOP_ACTIVE, true),
-                  REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_IS_LOOP_ACTIVE.c_str(),
+                  REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_IS_LOOP_ACTIVE.c_str(),
                                     active_node->GetName().c_str(), active_node->GetType().c_str());
                   DOMI_LOGE("[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_IS_LOOP_ACTIVE.c_str(),
                             active_node->GetName().c_str(), active_node->GetType().c_str());
@@ -617,7 +617,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
 
   add_ret = GraphUtils::AddEdge(switch_node->GetOutControlAnchor(), active_node->GetInControlAnchor());
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                       switch_node->GetName().c_str(), switch_node->GetType().c_str(),
                       active_node->GetName().c_str(), active_node->GetType().c_str());
     GELOGE(FAILED, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",
@@ -629,7 +629,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
   // used for stream assign to find true branch
   status = SetActiveLabelList(switch_node, { active_name });
   if (status != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Set active label list:%s to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Set active label list:%s to op:%s(%s) failed",
                       active_name.c_str(), switch_node->GetName().c_str(), switch_node->GetType().c_str());
     GELOGE(status, "[Set][ActiveLabelList] %s to op:%s(%s) failed",
            active_name.c_str(), switch_node->GetName().c_str(), switch_node->GetType().c_str());
@@ -638,7 +638,7 @@ Status FlowCtrlPass::AddSpecialNodeIteratorCtrl(ComputeGraphPtr &compute_graph, 
   // used for stream assign to find active stream
   status = SetActiveLabelList(active_node, { loop_pre_node->GetName() });
   if (status != ge::SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Set active label list:%s to op:%s(%s) failed", loop_pre_node->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Set active label list:%s to op:%s(%s) failed", loop_pre_node->GetName().c_str(),
                       active_node->GetName().c_str(), active_node->GetType().c_str());
     GELOGE(status, "[Set][ActiveLabelList] %s to op:%s(%s) failed",
            loop_pre_node->GetName().c_str(), active_node->GetName().c_str(), active_node->GetType().c_str());

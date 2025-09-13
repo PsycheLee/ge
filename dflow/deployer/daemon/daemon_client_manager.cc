@@ -10,7 +10,7 @@
 #include "daemon/daemon_client_manager.h"
 #include <fstream>
 #include "mmpa/mmpa_api.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/plugin/ge_util.h"
 #include "common/util.h"
 #include "common/config/configurations.h"
@@ -72,7 +72,7 @@ Status DaemonClientManager::CreateAndInitClient(const std::string &peer_uri,
                                                 int64_t &client_id) {
   std::lock_guard<std::mutex> lk(mu_);
   if (clients_.size() == kMaxClientSize) {
-    REPORT_INNER_ERROR("E19999", "Client size has reached the upper limit[%zu]", kMaxClientSize);
+    REPORT_INNER_ERR_MSG("E19999", "Client size has reached the upper limit[%zu]", kMaxClientSize);
     GELOGE(FAILED, "[Create][Client]Client size has reached the upper limit[%zu]", kMaxClientSize);
     return FAILED;
   }
@@ -95,7 +95,7 @@ Status DaemonClientManager::CloseClient(const int64_t client_id) {
     std::lock_guard<std::mutex> lk(mu_);
     const auto it = clients_.find(client_id);
     if (it == clients_.cend()) {
-      REPORT_INNER_ERROR("E19999", "Client[%ld] does not exist in client manager.", client_id);
+      REPORT_INNER_ERR_MSG("E19999", "Client[%ld] does not exist in client manager.", client_id);
       GELOGE(FAILED, "[Close][Client]Client[%ld] does not exist in client manager.", client_id);
       return FAILED;
     }
@@ -112,7 +112,7 @@ DeployerDaemonClient *DaemonClientManager::GetClient(const int64_t client_id) {
   std::lock_guard<std::mutex> lk(mu_);
   auto it = clients_.find(client_id);
   if (it == clients_.end()) {
-    REPORT_INNER_ERROR("E19999", "Get client[%ld] failed.", client_id);
+    REPORT_INNER_ERR_MSG("E19999", "Get client[%ld] failed.", client_id);
     GELOGE(FAILED, "[Get][Client]Get client[%ld] failed.", client_id);
     return nullptr;
   }

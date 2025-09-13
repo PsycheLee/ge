@@ -16,6 +16,7 @@
 #include "graph/node.h"
 #include "graph/compute_graph.h"
 #include "framework/common/debug/ge_log.h"
+#include "base/err_msg.h"
 
 namespace ge {
 struct GeShapeHasher {
@@ -74,7 +75,7 @@ class TransOpCreator {
     for (const auto &input_desc : input_descs) {
       auto ret = op_desc->AddInputDesc(input_desc);
       if (ret != GRAPH_SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Add input desc into op:%s(%s) failed", op_desc->GetName().c_str(),
+        REPORT_INNER_ERR_MSG("E19999", "Add input desc into op:%s(%s) failed", op_desc->GetName().c_str(),
                           op_desc->GetType().c_str());
         GELOGE(INTERNAL_ERROR, "[Add][InputDesc] into op:%s(%s) failed", op_desc->GetName().c_str(),
                op_desc->GetType().c_str());
@@ -84,7 +85,7 @@ class TransOpCreator {
 
     auto ret = op_desc->AddOutputDesc(output_desc);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add output desc into op:%s(%s) failed", op_desc->GetName().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Add output desc into op:%s(%s) failed", op_desc->GetName().c_str(),
                         op_desc->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Add][OutputDesc] into op:%s(%s) failed", op_desc->GetName().c_str(),
              op_desc->GetType().c_str());

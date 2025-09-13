@@ -18,7 +18,7 @@
 #include "error_code/error_code.h"
 #include "ir2tf/ir2tf_parser_factory.h"
 
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 
@@ -43,7 +43,7 @@ ge::Status TfKernelInfo::Initialize(const std::map<std::string, std::string> &op
   LoadSupportedOps();
   std::shared_ptr<Ir2tfBaseParser> parser = Ir2tfBaseParser::Instance();
   if (parser == nullptr) {
-    AICPU_REPORT_INNER_ERROR("Create Ir2tfBaseParser object failed.");
+    AICPU_REPORT_INNER_ERR_MSG("Create Ir2tfBaseParser object failed.");
     return ErrorCode::GET_IR2TF_PARSER_FAILED;
   }
   return parser->LoadMappingConfig();
@@ -79,8 +79,9 @@ bool TfKernelInfo::ReadOpInfoFromJsonFile() {
     std::map<std::string, std::string> err_map;
     err_map["filename"] = real_tf_ops_file_path;
     err_map["reason"] = ret.msg;
-    ErrorManager::GetInstance().ReportErrMessage(GetViewErrorCodeStr(ViewErrorCode::LOAD_AICPU_KERNEL_INFO_ERR),
-                                                 err_map);
+    REPORT_PREDEFINED_ERR_MSG(GetViewErrorCodeStr(ViewErrorCode::LOAD_AICPU_KERNEL_INFO_ERR).c_str()),
+                              std::vector<const char *>({"filename", "reason"}),
+                              std::vector<const char *>({real_tf_ops_file_path.c_str(), ret.msg.c_str()});
     AICPUE_LOGE("load tf kernel info file[%s] failed, %s",
         real_tf_ops_file_path.c_str(), ret.msg.c_str());
   }
@@ -105,21 +106,21 @@ ge::Status TfKernelInfo::CompileOp(ge::NodePtr &node) {
   // create nodedef
   ge::Status status = CreateNodeDef(*node);
   if (status != ge::SUCCESS) {
-    AICPU_REPORT_CALL_ERROR("Call CreateNodeDef failed, op[%s]", node->GetName().c_str());
+    AICPU_REPORT_INNER_ERR_MSG("Call CreateNodeDef failed, op[%s]", node->GetName().c_str());
     return status;
   }
 
   // calc Op run para
   status = CalcTfOpRunningParam(*node);
   if (status != ge::SUCCESS) {
-    AICPU_REPORT_CALL_ERROR("Call CalcOpRunningParam failed, op[%s]", node->GetName().c_str());
+    AICPU_REPORT_INNER_ERR_MSG("Call CalcOpRunningParam failed, op[%s]", node->GetName().c_str());
     return status;
   }
 
   // set shape type
   status = CheckAndSetUnknowType(node);
   if (status != ge::SUCCESS) {
-    AICPU_REPORT_CALL_ERROR("Call CheckAndSetUnknowType failed, op[%s]", node->GetName().c_str());
+    AICPU_REPORT_INNER_ERR_MSG("Call CheckAndSetUnknowType failed, op[%s]", node->GetName().c_str());
     return status;
   }
   return ge::SUCCESS;

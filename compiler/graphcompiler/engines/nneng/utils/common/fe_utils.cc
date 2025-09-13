@@ -18,7 +18,6 @@
 #include "common/string_utils.h"
 #include "common/fe_inner_error_codes.h"
 #include "common/math_util.h"
-#include "common/util/error_manager/error_manager.h"
 #include "common/util/op_info_util.h"
 #include "runtime/rt.h"
 #include "ops_store/ops_kernel_manager.h"
@@ -166,7 +165,7 @@ void SaveErrorMessage(const std::string &error_code, const std::string &key, con
   std::lock_guard<std::mutex> lock_guard(g_report_error_msg_mutex);
   std::vector<const char*> keys = {key.c_str()};
   std::vector<const char*> values = {value.c_str()};
-  REPORT_PREDEFINED_ERRMSG_3PARAMS(error_code.c_str(), keys, values);
+  REPORT_PREDEFINED_ERR_MSG(error_code.c_str(), keys, values);
 }
 
 bool IsHeavyFormatMatmul(const ge::NodePtr &node) {

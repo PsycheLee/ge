@@ -67,7 +67,7 @@ void HybridMemAssigner::ReuseCheckerDeInit() {
 Status HybridMemAssigner::Assign() {
   if (GraphUtils::GetRefMapping(compute_graph_, mem_assist_info_.symbol_to_anchors,
                                 mem_assist_info_.anchor_to_symbol) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get ref-mapping for graph %s failed", compute_graph_->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Get ref-mapping for graph %s failed", compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Get][RefMapping] for graph %s failed.", compute_graph_->GetName().c_str());
     return FAILED;
   }

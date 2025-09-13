@@ -136,7 +136,7 @@ Status SubgraphPass::SubgraphInputNode(const ComputeGraphPtr &graph, const NodeP
 
   uint32_t parent_index = 0;
   if (!AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
-    REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(FAILED, "[Get][Attr] %s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
            node->GetName().c_str(), node->GetType().c_str());
@@ -261,7 +261,7 @@ Status SubgraphPass::WhileBodySubgraph(const ComputeGraphPtr &graph, const NodeP
   // index of body_subgraph is 1
   ComputeGraphPtr while_body = NodeUtils::GetSubgraph(*node, 1);
   if (while_body == nullptr) {
-    REPORT_INNER_ERROR("E19999", "While_body of node:%s(%s) is nullptr, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "While_body of node:%s(%s) is nullptr, check invalid",
                        node->GetName().c_str(), node->GetType().c_str());
     GELOGE(FAILED, "[Get][Subgraph] failed, while_body of %s is nullptr.", node->GetName().c_str());
     return FAILED;
@@ -298,7 +298,7 @@ Status SubgraphPass::WhileBodySubgraph(const ComputeGraphPtr &graph, const NodeP
       if (output_node == nullptr) {
         output_node = n;
       } else {
-        REPORT_INNER_ERROR("E19999", "While_body graph:%s exists multi NetOutput nodes, check invalid",
+        REPORT_INNER_ERR_MSG("E19999", "While_body graph:%s exists multi NetOutput nodes, check invalid",
                            while_body->GetName().c_str());
         GELOGE(FAILED, "[Check][Param] while_body %s exists multi NetOutput nodes.", while_body->GetName().c_str());
         return FAILED;
@@ -306,7 +306,7 @@ Status SubgraphPass::WhileBodySubgraph(const ComputeGraphPtr &graph, const NodeP
     }
   }
   if (output_node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "While_body graph:%s has no output, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "While_body graph:%s has no output, check invalid",
                        while_body->GetName().c_str());
     GELOGE(FAILED, "[Check][Param] while_body %s has no output.", while_body->GetName().c_str());
     return FAILED;
@@ -542,7 +542,7 @@ Status SubgraphPass::InsertMemcpyNode(const OutDataAnchorPtr &out_anchor,
     (void)AttrUtils::SetStr(op_desc, ATTR_NAME_BATCH_LABEL, batch_label);
   }
   if (GraphUtils::InsertNodeAfter(out_anchor, in_anchors, op_desc) == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Insert Cast node %s(%s) after %s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Insert Cast node %s(%s) after %s(%s) failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                       out_anchor->GetOwnerNode()->GetName().c_str(),
                       out_anchor->GetOwnerNode()->GetType().c_str());
@@ -568,7 +568,7 @@ Status SubgraphPass::InsertNodeBetween(const OutDataAnchorPtr &src, const std::v
                                        const NodePtr &insert_node, uint32_t input_index, uint32_t output_index) const {
   GE_ASSERT_NOTNULL(src);
   if (GraphUtils::AddEdge(src, insert_node->GetInDataAnchor(input_index)) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%u) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add edge between op:%s(%s)(index:%d) and op:%s(%s)(index:%u) failed",
                       src->GetOwnerNode()->GetName().c_str(), src->GetOwnerNode()->GetType().c_str(), src->GetIdx(),
                       insert_node->GetName().c_str(), insert_node->GetType().c_str(), input_index);
     GELOGE(FAILED, "[Add][Edge] between op:%s(%s)(index:%d) and op:%s(%s)(index:%u) failed",

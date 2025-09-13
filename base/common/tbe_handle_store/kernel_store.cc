@@ -9,6 +9,7 @@
 
 #include "common/tbe_handle_store/kernel_store.h"
 #include "graph/utils/math_util.h"
+#include "base/err_msg.h"
 
 namespace {
 constexpr uint32_t kKernelItemMagic = 0x5D776EFDU;
@@ -38,7 +39,7 @@ bool KernelStore::Build() {
     GELOGE(ge::MEMALLOC_FAILED, "All build memory failed, memory size %zu", total_len);
     GELOGE(ge::MEMALLOC_FAILED, "[Malloc][Memmory]Resize buffer failed, memory size %zu, "
            "exception %s", total_len, e.what());
-    REPORT_CALL_ERROR("E19999", "Resize buffer failed, memory size %zu, exception %s",
+    REPORT_INNER_ERR_MSG("E19999", "Resize buffer failed, memory size %zu, exception %s",
                       total_len, e.what());
     return false;
   }

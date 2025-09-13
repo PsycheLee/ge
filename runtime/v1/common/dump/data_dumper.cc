@@ -268,7 +268,7 @@ Status DataDumper::GenerateOutput(toolkit::aicpu::dump::Output &output,
   }
   int64_t output_size = 0;
   if (TensorUtils::GetTensorSizeInBytes(tensor_descs.at(index), output_size) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get tensor size fail");
+    REPORT_INNER_ERR_MSG("E19999", "Get tensor size fail");
     GELOGE(PARAM_INVALID, "[Get][OutputSize] failed");
     return PARAM_INVALID;
   }
@@ -442,7 +442,7 @@ Status DataDumper::DumpOutputWithTask(const InnerDumpInfo &inner_dump_info, tool
     }
 
     if ((output_descs.size() - no_need_dump_output_num) < output_addrs.size()) {
-      REPORT_INNER_ERROR("E19999", "The number of output does not match in op:%s(%s). The size[%zu] of output which is "
+      REPORT_INNER_ERR_MSG("E19999", "The number of output does not match in op:%s(%s). The size[%zu] of output which is "
                          "no need to dump should not greater than the size[%zu] of output descs minus the size[%zu] of "
                          "output which is need to dump.", inner_dump_info.op->GetName().c_str(),
                          inner_dump_info.op->GetType().c_str(), no_need_dump_output_num, output_descs.size(),
@@ -463,7 +463,7 @@ Status DataDumper::DumpOutputWithTask(const InnerDumpInfo &inner_dump_info, tool
         GELOGI("[L1Fusion] DumpOutputWithTask[%s] output[%zu] is l1 addr.", inner_dump_info.op->GetName().c_str(), i);
         int64_t output_size = 0;
         if (TensorUtils::GetTensorSizeInBytes(output_descs.at(i), output_size) != SUCCESS) {
-          REPORT_CALL_ERROR("E19999", "Get output tensor size fail in op:%s(%s), index:%zu",
+          REPORT_INNER_ERR_MSG("E19999", "Get output tensor size fail in op:%s(%s), index:%zu",
                             inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
           GELOGE(PARAM_INVALID, "[Get][OutputSize] failed in %s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
           return PARAM_INVALID;
@@ -517,7 +517,7 @@ Status DataDumper::DumpOutput(const InnerDumpInfo &inner_dump_info, toolkit::aic
           inner_dump_info.op->GetOutputDescPtr(static_cast<uint32_t>(inner_dump_info.output_anchor_index));
   const std::vector<void *> output_addrs = ModelUtils::GetOutputAddrs(*runtime_param_, inner_dump_info.op);
   if (output_tensor == nullptr) {
-    REPORT_INNER_ERROR("E19999", "output_desc tensor is nullptr in op:%s(%s), index:%d, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "output_desc tensor is nullptr in op:%s(%s), index:%d, check invalid",
                        inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(),
                        inner_dump_info.output_anchor_index);
     GELOGE(PARAM_INVALID, "[Get][OutputDescPtr] output_tensor is null in op:%s, index:%d, size:%zu.",
@@ -546,7 +546,7 @@ Status DataDumper::DumpOutput(const InnerDumpInfo &inner_dump_info, toolkit::aic
   output.set_original_output_data_type(static_cast<int32_t>(output_tensor->GetOriginDataType()));
   // due to lhisi virtual addr bug, cannot use args now
   if (inner_dump_info.output_anchor_index >= static_cast<int32_t>(output_addrs.size())) {
-    REPORT_INNER_ERROR("E19999", "output_anchor_index:%d >= output addr size:%zu in op:%s(%s), "
+    REPORT_INNER_ERR_MSG("E19999", "output_anchor_index:%d >= output addr size:%zu in op:%s(%s), "
                        "check invalid", inner_dump_info.output_anchor_index, output_addrs.size(),
                        inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] output_anchor_index:%d >= output addr size:%zu in op:%s(%s)",
@@ -595,7 +595,7 @@ Status DataDumper::GenerateInput(toolkit::aicpu::dump::Input &input, const OpDes
     GELOGI("Get aipp input size according to attr is %" PRId64, input_size);
   } else {
     if (TensorUtils::GetTensorSizeInBytes(tensor_descs.at(index), input_size) != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Get tensor size fail");
+      REPORT_INNER_ERR_MSG("E19999", "Get tensor size fail");
       GELOGE(PARAM_INVALID, "[Get][TensorSize] failed");
       return PARAM_INVALID;
     }
@@ -680,7 +680,7 @@ Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicp
   const auto &input_descs = inner_dump_info.op->GetAllInputsDesc();
   const std::vector<void *> input_addrs = ModelUtils::GetInputAddrs(*runtime_param_, inner_dump_info.op);
   if (input_descs.size() != input_addrs.size()) {
-    REPORT_INNER_ERROR("E19999", "input_desc size:%zu != input addr size:%zu in op:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "input_desc size:%zu != input addr size:%zu in op:%s(%s)",
                        input_descs.size(), input_addrs.size(),
                        inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Invalid input desc addrs size %zu, op %s has %zu input desc.",
@@ -728,7 +728,7 @@ Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicp
           GELOGI("Get aipp input size according to attr is %" PRId64, input_size);
         } else {
           if (TensorUtils::GetTensorSizeInBytes(input_descs.at(i), input_size) != SUCCESS) {
-            REPORT_CALL_ERROR("E19999", "Get input tensor size fail in op:%s(%s), index:%zu",
+            REPORT_INNER_ERR_MSG("E19999", "Get input tensor size fail in op:%s(%s), index:%zu",
                               inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
             GELOGE(PARAM_INVALID, "[Get][InputTensorSize] fail in op:%s(%s), index:%zu",
                    inner_dump_info.op->GetName().c_str(), inner_dump_info.op->GetType().c_str(), i);
@@ -811,7 +811,7 @@ Status DataDumper::ExecuteLoadDumpInfo(const toolkit::aicpu::dump::OpMappingInfo
   const size_t proto_size = op_mapping_info.ByteSizeLong();
   const bool ret = op_mapping_info.SerializeToString(&proto_str);
   if ((!ret) || (proto_size == 0U)) {
-    REPORT_INNER_ERROR("E19999", "Serialize proto to std::string fail");
+    REPORT_INNER_ERR_MSG("E19999", "Serialize proto to std::string fail");
     GELOGE(PARAM_INVALID, "[Call][SerializeToString] failed, proto size %zu.", proto_size);
     return PARAM_INVALID;
   }
@@ -823,7 +823,7 @@ Status DataDumper::ExecuteLoadDumpInfo(const toolkit::aicpu::dump::OpMappingInfo
 
   rtError_t rt_ret = rtMalloc(&dev_mem_load_, proto_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, size:%zu, ret:%d", proto_size, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMalloc failed, size:%zu, ret:%d", proto_size, rt_ret);
     GELOGE(RT_FAILED, "[Call][RtMalloc] failed, size:%zu, ret:%d", proto_size, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -831,14 +831,14 @@ Status DataDumper::ExecuteLoadDumpInfo(const toolkit::aicpu::dump::OpMappingInfo
 
   rt_ret = rtMemcpy(dev_mem_load_, proto_size, proto_str.c_str(), proto_size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", proto_size, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", proto_size, rt_ret);
     GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:%d", proto_size, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
   rt_ret = rtDatadumpInfoLoad(dev_mem_load_, static_cast<uint32_t>(proto_size));
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtDatadumpInfoLoad failed, length:%zu, ret:%d", proto_size, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtDatadumpInfoLoad failed, length:%zu, ret:%d", proto_size, rt_ret);
     GELOGE(RT_FAILED, "[Call][RtDatadumpInfoLoad] failed, length:%zu, ret:%d", proto_size, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -853,7 +853,7 @@ Status DataDumper::ExecuteUnLoadDumpInfo(const toolkit::aicpu::dump::OpMappingIn
   const size_t proto_size = op_mapping_info.ByteSizeLong();
   const bool ret = op_mapping_info.SerializeToString(&proto_str);
   if ((!ret) || (proto_size == 0U)) {
-    REPORT_INNER_ERROR("E19999", "Serialize proto to std::string fail");
+    REPORT_INNER_ERR_MSG("E19999", "Serialize proto to std::string fail");
     GELOGE(PARAM_INVALID, "[Call][SerializeToString] failed, proto size %zu.", proto_size);
     return PARAM_INVALID;
   }
@@ -865,7 +865,7 @@ Status DataDumper::ExecuteUnLoadDumpInfo(const toolkit::aicpu::dump::OpMappingIn
 
   rtError_t rt_ret = rtMalloc(&dev_mem_unload_, proto_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, size:%zu, ret:%d", proto_size, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMalloc failed, size:%zu, ret:%d", proto_size, rt_ret);
     GELOGE(RT_FAILED, "[Call][RtMalloc] failed, size:%zu, ret:%d", proto_size, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -873,14 +873,14 @@ Status DataDumper::ExecuteUnLoadDumpInfo(const toolkit::aicpu::dump::OpMappingIn
 
   rt_ret = rtMemcpy(dev_mem_unload_, proto_size, proto_str.c_str(), proto_size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", proto_size, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", proto_size, rt_ret);
     GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:%d", proto_size, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
   rt_ret = rtDatadumpInfoLoad(dev_mem_unload_, static_cast<uint32_t>(proto_size));
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtDatadumpInfoLoad failed, length:%zu, ret:%d", proto_size, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtDatadumpInfoLoad failed, length:%zu, ret:%d", proto_size, rt_ret);
     GELOGE(RT_FAILED, "[Call][RtDatadumpInfoLoad] failed, length:%zu, ret:%d", proto_size, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

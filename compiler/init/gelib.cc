@@ -96,7 +96,7 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
   instancePtr_ = MakeShared<GELib>();
   if (instancePtr_ == nullptr) {
     GELOGE(GE_CLI_INIT_FAILED, "[Create][GELib]GeLib initialize failed, malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "GELib Init failed for new GeLib failed.");
+    REPORT_INNER_ERR_MSG("E19999", "GELib Init failed for new GeLib failed.");
     return GE_CLI_INIT_FAILED;
   }
 
@@ -108,7 +108,7 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
   Status ret = instancePtr_->SetRTSocVersion(new_options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Set][RTSocVersion]GeLib initial: SetRTSocVersion failed.");
-    REPORT_CALL_ERROR("E19999", "SetRTSocVersion failed.");
+    REPORT_INNER_ERR_MSG("E19999", "SetRTSocVersion failed.");
     return ret;
   }
   SetJitCompileDefaultValue(new_options);
@@ -159,7 +159,7 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
   ret = instancePtr_->InnerInitialize(new_options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GeLib]GeLib initial failed.");
-    REPORT_CALL_ERROR("E19999", "GELib::InnerInitialize failed.");
+    REPORT_INNER_ERR_MSG("E19999", "GELib::InnerInitialize failed.");
     instancePtr_ = nullptr;
     return ret;
   }
@@ -209,7 +209,7 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   GE_INIT_TRACE_TIMESTAMP_END(ProcessNodeEngine, "InnerInitialize::ProcessNodeEngine");
   if (initProcessNodeEngineStatus != SUCCESS) {
     GELOGE(initProcessNodeEngineStatus, "[Init][EngineManager]GE process node engine manager initial failed.");
-    REPORT_CALL_ERROR("E19999", "Process node engine manager initial failed.");
+    REPORT_INNER_ERR_MSG("E19999", "Process node engine manager initial failed.");
     RollbackInit();
     return initProcessNodeEngineStatus;
   }
@@ -220,7 +220,7 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   GE_INIT_TRACE_TIMESTAMP_END(EngineInitialize, "InnerInitialize::EngineInitialize");
   if (initEmStatus != SUCCESS) {
     GELOGE(initEmStatus, "[Init][EngineManager]GE engine manager initial failed.");
-    REPORT_CALL_ERROR("E19999", "EngineManager initialize failed.");
+    REPORT_INNER_ERR_MSG("E19999", "EngineManager initialize failed.");
     RollbackInit();
     return initEmStatus;
   }
@@ -231,7 +231,7 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   GE_INIT_TRACE_TIMESTAMP_END(OpsManagerInitialize, "InnerInitialize::OpsManagerInitialize");
   if (initOpsStatus != SUCCESS) {
     GELOGE(initOpsStatus, "[Init][OpsManager]GE ops manager initial failed.");
-    REPORT_CALL_ERROR("E19999", "OpsManager initialize failed.");
+    REPORT_INNER_ERR_MSG("E19999", "OpsManager initialize failed.");
     RollbackInit();
     return initOpsStatus;
   }
@@ -242,7 +242,7 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   GE_INIT_TRACE_TIMESTAMP_END(OpsKernelBuilderManagerInitialize, "InnerInitialize::OpsKernelBuilderManager");
   if (initOpsBuilderStatus != SUCCESS) {
     GELOGE(initOpsBuilderStatus, "[Init][OpsKernelBuilderManager]GE ops builder manager initial failed.");
-    REPORT_CALL_ERROR("E19999", "OpsBuilderManager initialize failed.");
+    REPORT_INNER_ERR_MSG("E19999", "OpsBuilderManager initialize failed.");
     RollbackInit();
     return initOpsBuilderStatus;
   }
@@ -253,7 +253,7 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   GE_INIT_TRACE_TIMESTAMP_END(HostCpuEngineInitialize, "InnerInitialize::HostCpuEngineInitialize");
   if (initHostCpuEngineStatus != SUCCESS) {
     GELOGE(initHostCpuEngineStatus, "[Init][HostCpuEngine]Failed to initialize HostCpuEngine.");
-    REPORT_CALL_ERROR("E19999", "HostCpuEngine initialize failed.");
+    REPORT_INNER_ERR_MSG("E19999", "HostCpuEngine initialize failed.");
     RollbackInit();
     return initHostCpuEngineStatus;
   }
@@ -264,7 +264,7 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   GE_INIT_TRACE_TIMESTAMP_END(AnalyzerInitialize, "InnerInitialize::AnalyzerInitialize");
   if (init_analyzer_status != SUCCESS) {
     GELOGE(init_analyzer_status, "[Init][Analyzer]Failed to initialize Analyzer.");
-    REPORT_CALL_ERROR("E19999", "ge::Analyzer initialize failed.");
+    REPORT_INNER_ERR_MSG("E19999", "ge::Analyzer initialize failed.");
     RollbackInit();
     return init_analyzer_status;
   }
@@ -338,7 +338,7 @@ Status GELib::SetRTSocVersion(std::map<std::string, std::string> &new_options) c
     char version[kSocVersionLen] = {0};
     rtError_t rt_ret = rtGetSocVersion(version, kSocVersionLen);
     GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-        REPORT_CALL_ERROR("E19999", "rtGetSocVersion failed.");
+        REPORT_INNER_ERR_MSG("E19999", "rtGetSocVersion failed.");
         GELOGE(rt_ret, "[Get][SocVersion]rtGetSocVersion failed");
         return FAILED;)
     GELOGI("Succeeded in getting SOC_VERSION[%s] from runtime.", version);
@@ -409,7 +409,7 @@ Status GELib::Finalize() {
   init_flag_ = false;
   if (final_state != SUCCESS) {
     GELOGE(FAILED, "[Check][State]finalization failed.");
-    REPORT_INNER_ERROR("E19999", "GELib::Finalize failed.");
+    REPORT_INNER_ERR_MSG("E19999", "GELib::Finalize failed.");
     return final_state;
   }
   // clear ccm while ge finalize

@@ -30,7 +30,7 @@ void *HostMemAllocator::Malloc(const size_t size) {
   const std::lock_guard<std::mutex> lock(mutex_);
   const std::shared_ptr<AlignedPtr> aligned_ptr = MakeShared<AlignedPtr>(size);
   if (aligned_ptr == nullptr) {
-    REPORT_INNER_ERROR("E19999", "New AlignedPtr fail, size:%zu", size);
+    REPORT_INNER_ERR_MSG("E19999", "New AlignedPtr fail, size:%zu", size);
     GELOGE(INTERNAL_ERROR, "[Call][MakeShared] for AlignedPtr failed, size:%zu", size);
     return nullptr;
   }
@@ -41,7 +41,7 @@ void *HostMemAllocator::Malloc(const size_t size) {
 
 Status HostMemAllocator::Free(const void *const memory_addr) {
   if (memory_addr == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param memory_addr is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param memory_addr is nullptr, check invalid");
     GELOGE(GE_GRAPH_FREE_FAILED, "[Check][Param] Invalid memory pointer");
     return GE_GRAPH_FREE_FAILED;
   }
@@ -49,7 +49,7 @@ Status HostMemAllocator::Free(const void *const memory_addr) {
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto it = allocated_blocks_.find(memory_addr);
   if (it == allocated_blocks_.end()) {
-    REPORT_INNER_ERROR("E19999", "Memory_addr is not alloc before, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Memory_addr is not alloc before, check invalid");
     GELOGE(PARAM_INVALID, "[Check][Param] Invalid memory pointer:%p", memory_addr);
     return PARAM_INVALID;
   }

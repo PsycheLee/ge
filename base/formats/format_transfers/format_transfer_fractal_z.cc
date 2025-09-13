@@ -53,7 +53,7 @@ Status TransShapeToFz(const int64_t n, const int64_t c, const int64_t h, const i
   if (!IsShapeValid(dst_shape)) {
     GELOGE(ACL_ERROR_GE_SHAPE_INVALID, "[Check][Shape]Failed, dst shape %s",
            ShapeToString(dst_shape).c_str());
-    REPORT_CALL_ERROR("E19999", "Failed to check dst shape %s", ShapeToString(dst_shape).c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to check dst shape %s", ShapeToString(dst_shape).c_str());
     return ACL_ERROR_GE_SHAPE_INVALID;
   }
   return SUCCESS;
@@ -70,7 +70,7 @@ Status TransShapeToFzWithGroups(const int64_t n, const int64_t c, const int64_t 
   if (cout_ori == 0) {
     GELOGE(FAILED, "[Check][Param]Failed, cout_ori must not be equal 0, "
            "and current cout_ori, groups are %" PRId64 " %" PRId64 "", cout_ori, groups);
-    REPORT_CALL_ERROR("E19999", "Check graph param failed, cout_ori must not be equal 0,"
+    REPORT_INNER_ERR_MSG("E19999", "Check graph param failed, cout_ori must not be equal 0,"
                       "and current cout_ori, groups are %" PRId64 " %" PRId64 "",
                       cout_ori, groups);
     return FAILED;
@@ -90,7 +90,7 @@ Status TransShapeToFzWithGroups(const int64_t n, const int64_t c, const int64_t 
   if (!IsShapeValid(dst_shape)) {
     GELOGE(ACL_ERROR_GE_SHAPE_INVALID, "[Check][Shape]Failed, dst shape %s",
            ShapeToString(dst_shape).c_str());
-    REPORT_CALL_ERROR("E19999", "Failed to check dst shape %s", ShapeToString(dst_shape).c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to check dst shape %s", ShapeToString(dst_shape).c_str());
     return ACL_ERROR_GE_SHAPE_INVALID;
   }
   return SUCCESS;
@@ -203,7 +203,7 @@ Status TransFormatFromNchwToFz(const TransArgs &args, TransResult &result) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "Failed to allcoate memory for dst buf %" PRId64 " when trans "
            "format from %s to %s", dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
            TypeUtils::FormatToSerialString(args.dst_format).c_str());
-    REPORT_CALL_ERROR("E19999", "Failed to allcoate memory for dst buf %" PRId64 " when trans format "
+    REPORT_INNER_ERR_MSG("E19999", "Failed to allcoate memory for dst buf %" PRId64 " when trans format "
 		      "from %s to %s", dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
                       TypeUtils::FormatToSerialString(args.dst_format).c_str());
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
@@ -256,7 +256,7 @@ Status TransFormatFromNchwToFz(const TransArgs &args, TransResult &result) {
             GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED,"[Operate][DSTMemory]Failed at offset %" PRId64 ", "
                    "error-code %d pad mode %d",
                    offset, ret, static_cast<int32_t>(need_pad_zero));
-            REPORT_CALL_ERROR("E19999","Failed to operate dst memory at offset %" PRId64 ", "
+            REPORT_INNER_ERR_MSG("E19999","Failed to operate dst memory at offset %" PRId64 ", "
                               "error-code %d pad mode %d",
                               offset, ret, static_cast<int32_t>(need_pad_zero));
             return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
@@ -281,7 +281,7 @@ Status TransFormatHwcnToFzWithGroups(const TransArgs &args, TransResult &result,
   if ((cin_ori == 0) || (cout_ori == 0)) {
     GELOGE(GRAPH_FAILED, "[Check][Param]Failed, cin_ori, cout_ori must not be equal 0, "
            "and current cin_ori, cout_ori, groups are %" PRId64 " %" PRId64 " %" PRId64 "", cin_ori, cout_ori, groups);
-    REPORT_CALL_ERROR("E19999", "Check graph param failed, cin_ori, cout_ori must not be equal 0,"
+    REPORT_INNER_ERR_MSG("E19999", "Check graph param failed, cin_ori, cout_ori must not be equal 0,"
                       "and current cin_ori, cout_ori, groups are %" PRId64 " %" PRId64 " %" PRId64 "",
                       cin_ori, cout_ori, groups);
     return GRAPH_FAILED;
@@ -308,7 +308,7 @@ Status TransFormatHwcnToFzWithGroups(const TransArgs &args, TransResult &result,
              "for dst buf %" PRId64 " when trans format from %s to %s",
              size_output_data, TypeUtils::FormatToSerialString(args.src_format).c_str(),
              TypeUtils::FormatToSerialString(args.dst_format).c_str());
-      REPORT_CALL_ERROR("E19999", "Failed to allcoate memory for dst buf %" PRId64 " "
+      REPORT_INNER_ERR_MSG("E19999", "Failed to allcoate memory for dst buf %" PRId64 " "
                         "when trans format from %s to %s",
                         size_output_data, TypeUtils::FormatToSerialString(args.src_format).c_str(),
                         TypeUtils::FormatToSerialString(args.dst_format).c_str());
@@ -317,7 +317,7 @@ Status TransFormatHwcnToFzWithGroups(const TransArgs &args, TransResult &result,
   ret = memset_s(dst.get(), static_cast<size_t>(size_output_data), 0, static_cast<size_t>(size_output_data));
   if (ret != EOK) {
       GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Operate][DSTMemory]Failed, ret is %d", ret);
-      REPORT_CALL_ERROR("E19999", "Failed to operate dst memory, ret is %d", ret);
+      REPORT_INNER_ERR_MSG("E19999", "Failed to operate dst memory, ret is %d", ret);
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
   }
   for (int64_t g = 0; g < groups; g++) {
@@ -387,7 +387,7 @@ Status TransFormatHwcnToFz(const TransArgs &args, TransResult &result) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "Failed to allcoate memory for dst buf %" PRId64 " when trans "
            "format from %s to %s", dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
            TypeUtils::FormatToSerialString(args.dst_format).c_str());
-    REPORT_CALL_ERROR("E19999", "Failed to allcoate memory for dst buf %" PRId64 " when trans format "
+    REPORT_INNER_ERR_MSG("E19999", "Failed to allcoate memory for dst buf %" PRId64 " when trans format "
 		      "from %s to %s", dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
                       TypeUtils::FormatToSerialString(args.dst_format).c_str());
     return ACL_ERROR_GE_MEMORY_ALLOCATION;
@@ -429,7 +429,7 @@ Status TransFormatHwcnToFz(const TransArgs &args, TransResult &result) {
               GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Operate][DSTMemory]Failed, "
                      "at offset %" PRId64 ", error-code %d, pad mode %d", dst_offset,
 		     ret, static_cast<int32_t>(pad_zero));
-              REPORT_CALL_ERROR("E19999", "Failed to operate dst memoery at offset %" PRId64 ", "
+              REPORT_INNER_ERR_MSG("E19999", "Failed to operate dst memoery at offset %" PRId64 ", "
                                 "error-code %d, pad mode %d",
                                 dst_offset, ret, static_cast<int32_t>(pad_zero));
               return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
@@ -476,7 +476,7 @@ Status TransFormatNhwcToFz(const TransArgs &args, TransResult &result) {
     GELOGE(ACL_ERROR_GE_MEMORY_ALLOCATION, "Failed to allcoate memory for dst buf %" PRId64 " when "
 	   "trans format from %s to %s", dst_size, TypeUtils::FormatToSerialString(args.src_format).c_str(),
            TypeUtils::FormatToSerialString(args.dst_format).c_str());
-    REPORT_CALL_ERROR("E19999", "Failed to allcoate memory for dst buf %" PRId64 " when "
+    REPORT_INNER_ERR_MSG("E19999", "Failed to allcoate memory for dst buf %" PRId64 " when "
 		      "trans format from %s to %s", dst_size,
 		      TypeUtils::FormatToSerialString(args.src_format).c_str(),
                       TypeUtils::FormatToSerialString(args.dst_format).c_str());
@@ -518,7 +518,7 @@ Status TransFormatNhwcToFz(const TransArgs &args, TransResult &result) {
             if (ret != EOK) {
               GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Operate][DSTMemory]Failed at offset %" PRId64 ","
                      " error-code %d, pad mode %d", dst_offset, ret, static_cast<int32_t>(pad_zero));
-              REPORT_CALL_ERROR("E19999", "Failed to operate dst memory at offset %" PRId64 ", "
+              REPORT_INNER_ERR_MSG("E19999", "Failed to operate dst memory at offset %" PRId64 ", "
                                 "error-code %d, pad mode %d",
                                 dst_offset, ret, static_cast<int32_t>(pad_zero));
               return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;

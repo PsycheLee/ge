@@ -108,7 +108,7 @@ Status HeterogeneousExchangeService::EnsureInitialized(int32_t device_id) {
     GELOGI("[InitQueue] start, device id = %d", device_id);
     auto ret = rtMemQueueInit(device_id);
     if (ret != RT_ERROR_NONE && ret != ACL_ERROR_RT_REPEATED_INIT) {
-      REPORT_CALL_ERROR("E19999", "Call rtMemQueueInit fail, ret: 0x%X", static_cast<uint32_t>(ret));
+      REPORT_INNER_ERR_MSG("E19999", "Call rtMemQueueInit fail, ret: 0x%X", static_cast<uint32_t>(ret));
       GELOGE(RT_FAILED, "[InitQueue] failed, rt_err = %d, device id = %d", ret, device_id);
       return RT_ERROR_TO_GE_STATUS(ret);
     }
@@ -183,7 +183,7 @@ Status HeterogeneousExchangeService::EnsureEnqueueSubscribed(const int32_t devic
     GELOGI("[EnqueueSubscribe] start, queue id = %u", queue_id);
     auto ret = rtQueueSubF2NFEvent(device_id, queue_id, kEventGroupId);
     if (ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtQueueSubF2NFEvent fail, ret: 0x%X", static_cast<uint32_t>(ret));
+      REPORT_INNER_ERR_MSG("E19999", "Call rtQueueSubF2NFEvent fail, ret: 0x%X", static_cast<uint32_t>(ret));
       GELOGE(RT_FAILED, "[EnqueueSubscribe] failed, rt_err = %d, queue id = %u", ret, queue_id);
       return RT_ERROR_TO_GE_STATUS(ret);
     }
@@ -199,7 +199,7 @@ Status HeterogeneousExchangeService::EnsureDequeueSubscribed(const int32_t devic
     GELOGI("[DequeueSubscribe] start, queue id = %u", queue_id);
     auto ret = rtQueueSubscribe(device_id, queue_id, kEventGroupId, kRtQueueTypeSingle);
     if (ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtQueueSubscribe fail, ret: 0x%X", static_cast<uint32_t>(ret));
+      REPORT_INNER_ERR_MSG("E19999", "Call rtQueueSubscribe fail, ret: 0x%X", static_cast<uint32_t>(ret));
       GELOGE(RT_FAILED, "[DequeueSubscribe] failed, rt_err = %d, queue id = %d", ret, queue_id);
       return RT_ERROR_TO_GE_STATUS(ret);
     }
@@ -242,7 +242,7 @@ Status HeterogeneousExchangeService::SetTransId(const int32_t device_id, const u
   uint64_t head_size = 0U;
   auto ret = rtMbufGetPrivInfo(mbuf, &head_buf, &head_size);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMbufGetPrivInfo fail, ret: 0x%X", static_cast<uint32_t>(ret));
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMbufGetPrivInfo fail, ret: 0x%X", static_cast<uint32_t>(ret));
     GELOGE(RT_FAILED, "Set trans id failed, rt_err = %d, device id = %d, queue id = %u", ret, device_id, queue_id);
     return RT_ERROR_TO_GE_STATUS(ret);
   }
@@ -307,7 +307,7 @@ Status HeterogeneousExchangeService::CreateQueue(const int32_t device_id,
 
   auto ret = rtMemQueueCreate(device_id, &attr, &queue_id);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemQueueCreate fail, ret: 0x%X", static_cast<uint32_t>(ret));
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemQueueCreate fail, ret: 0x%X", static_cast<uint32_t>(ret));
     GELOGE(RT_FAILED, "[CreateQueue] failed, rt_err = %d, device id = %d, queue name = %s, depth = %u",
            ret,
            device_id,
@@ -334,7 +334,7 @@ Status HeterogeneousExchangeService::DestroyQueue(int32_t device_id, uint32_t qu
   GELOGD("[DestroyQueue] start, device id = %d, queue_id = %u", device_id, queue_id);
   auto ret = rtMemQueueDestroy(device_id, queue_id);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemQueueDestroy fail, ret: 0x%X", static_cast<uint32_t>(ret));
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemQueueDestroy fail, ret: 0x%X", static_cast<uint32_t>(ret));
     GELOGE(RT_FAILED, "[DestroyQueue] failed, rt_err = %d, device id = %d, queue id = %u",
            ret,
            device_id,

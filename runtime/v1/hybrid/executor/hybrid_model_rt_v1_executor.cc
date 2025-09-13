@@ -295,7 +295,7 @@ Status HybridModelRtV1Executor::CheckInputShapeByShapeRange(const GraphItem *con
     GE_CHECK_NOTNULL(model_input_desc);
     std::vector<std::pair<int64_t, int64_t>> shape_range;
     if (model_input_desc->GetShapeRange(shape_range) != SUCCESS) {
-      REPORT_INNER_ERROR("E19999", "[%s] Input[%zu] get shape range failed", graph_item->GetName().c_str(), i);
+      REPORT_INNER_ERR_MSG("E19999", "[%s] Input[%zu] get shape range failed", graph_item->GetName().c_str(), i);
       GELOGE(INTERNAL_ERROR, "[Get][ShapeRange] [%s] Input[%zu] get shape range failed",
              graph_item->GetName().c_str(), i);
       return INTERNAL_ERROR;
@@ -305,7 +305,7 @@ Status HybridModelRtV1Executor::CheckInputShapeByShapeRange(const GraphItem *con
       continue;
     }
     if (i >= args.input_desc.size()) {
-      REPORT_INNER_ERROR("E19999", "[%s] Inputs[%zu] is greater than or equal to input desc size[%zu].",
+      REPORT_INNER_ERR_MSG("E19999", "[%s] Inputs[%zu] is greater than or equal to input desc size[%zu].",
                          graph_item->GetName().c_str(), i, args.input_desc.size());
       GELOGE(INTERNAL_ERROR, "[Check][Param] [%s] inputs[%zu] is greater than or equal to input desc size[%zu].",
              graph_item->GetName().c_str(), i, args.input_desc.size());
@@ -315,7 +315,7 @@ Status HybridModelRtV1Executor::CheckInputShapeByShapeRange(const GraphItem *con
     GE_CHECK_NOTNULL(args_tensor_desc);
     const GeShape &shape = args_tensor_desc->GetShape();
     if (shape.IsUnknownShape()) {
-      REPORT_INNER_ERROR("E19999", "[%s] Input desc shape [%zu] designed by user must be static.",
+      REPORT_INNER_ERR_MSG("E19999", "[%s] Input desc shape [%zu] designed by user must be static.",
                          graph_item->GetName().c_str(), i);
       GELOGE(INTERNAL_ERROR, "[Check][Param] [%s] Input desc shape [%zu] designed by user must be static.",
              graph_item->GetName().c_str(), i);

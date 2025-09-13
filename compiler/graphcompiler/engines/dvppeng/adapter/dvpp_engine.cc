@@ -26,7 +26,7 @@ ge::Status DvppEngine::Initialize(
   // 检查当前版本，不支持的版本不进行初始化
   auto iter = options.find(ge::SOC_VERSION);
   DVPP_CHECK_IF_THEN_DO(iter == options.end(),
-      DVPP_REPORT_INNER_ERROR("can not find [%s]", ge::SOC_VERSION.c_str());
+      DVPP_REPORT_INNER_ERR_MSG("can not find [%s]", ge::SOC_VERSION.c_str());
       return ge::FAILED);
 
   DVPP_CHECK_IF_THEN_DO(!IsSocVersionSupported(iter->second),
@@ -46,7 +46,7 @@ ge::Status DvppEngine::Initialize(
       dvpp_ops_kernel_info_store_ = std::make_shared<DvppOpsKernelInfoStore>();
     }
   } catch (...) {
-    DVPP_REPORT_INNER_ERROR("dvpp engine Initialize failed");
+    DVPP_REPORT_INNER_ERR_MSG("dvpp engine Initialize failed");
     return ge::FAILED;
   }
 

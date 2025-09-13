@@ -232,7 +232,7 @@ Status SubexpressionMigrationPass::ClassifyDataNodes(
   for (const auto &name : func_desc->GetSubgraphInstanceNames()) {
     const auto &subgraph = graph->GetSubgraph(name);
     if (subgraph == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Get subgraph from graph:%s by name:%s failed",
+      REPORT_INNER_ERR_MSG("E19999", "Get subgraph from graph:%s by name:%s failed",
                          graph->GetName().c_str(), name.c_str());
       GELOGE(GE_GRAPH_EMPTY_SUBGRAPH, "[Get][SubGraph] from graph:%s by name:%s failed",
              graph->GetName().c_str(), name.c_str());
@@ -248,7 +248,7 @@ Status SubexpressionMigrationPass::ClassifyDataNodes(
       GE_CHECK_NOTNULL(data->GetOpDesc());
       uint32_t parent_index = 0;
       if (!AttrUtils::GetInt(data->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
-        REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+        REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                           data->GetName().c_str(), data->GetType().c_str());
         GELOGE(FAILED, "[Get][Attr] %s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                data->GetName().c_str(), data->GetType().c_str());
@@ -326,7 +326,7 @@ bool SubexpressionMigrationPass::IsParallelNodeSame(
     const auto &data_nodes = it->second;
     auto data_it = data_nodes.find(node_idx);
     if (data_it == data_nodes.end()) {
-      REPORT_INNER_ERROR("E19999", "Find node in data_nodes by index:%u failed", node_idx);
+      REPORT_INNER_ERR_MSG("E19999", "Find node in data_nodes by index:%u failed", node_idx);
       GELOGE(FAILED, "[Check][Param] Find node in data_nodes by index:%u failed", node_idx);
       return false;
     }
@@ -341,7 +341,7 @@ bool SubexpressionMigrationPass::IsParallelNodeSame(
     }
     const auto &in_anchor = in_anchors.at(anchor_idx);
     if (in_anchor == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
+      REPORT_INNER_ERR_MSG("E19999", "Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
                          node_idx, kDataOutIndex, work_data->GetName().c_str(), work_data->GetType().c_str());
       GELOGE(FAILED, "[Check][Param] Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
              node_idx, kDataOutIndex, work_data->GetName().c_str(), work_data->GetType().c_str());
@@ -449,14 +449,14 @@ Status SubexpressionMigrationPass::AppendParallelNode(
       OpDescBuilder op_builder(data_name, DATA);
       const OpDescPtr op_desc = op_builder.AddInput("x").AddOutput("y").Build();
       if (op_desc == nullptr) {
-        REPORT_CALL_ERROR("E19999", "Build op:%s(%s) failed", data_name.c_str(), DATA);
+        REPORT_INNER_ERR_MSG("E19999", "Build op:%s(%s) failed", data_name.c_str(), DATA);
         GELOGE(OUT_OF_MEMORY, "[Build][Op] %s(%s) failed", data_name.c_str(), DATA);
         return OUT_OF_MEMORY;
       }
 
       uint32_t data_index = item.second - kCaseInputBase;
       if (!AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, data_index)) {
-        REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_INDEX.c_str(),
+        REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_INDEX.c_str(),
                           op_desc->GetName().c_str(), op_desc->GetType().c_str());
         GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_INDEX.c_str(),
                op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -464,7 +464,7 @@ Status SubexpressionMigrationPass::AppendParallelNode(
       }
 
       if (!AttrUtils::SetInt(op_desc, ATTR_NAME_PARENT_NODE_INDEX, item.second)) {
-        REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+        REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                           op_desc->GetName().c_str(), op_desc->GetType().c_str());
         GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -515,14 +515,14 @@ Status SubexpressionMigrationPass::DetachParallelNode(
   for (uint32_t i = 0; i < detach->GetAllOutDataAnchorsSize(); ++i) {
     auto it_idx = outputs.find(i);
     if (it_idx == outputs.end()) {
-      REPORT_INNER_ERROR("E19999", "Node:%s parent index %u not found, check invalid", detach->GetName().c_str(), i);
+      REPORT_INNER_ERR_MSG("E19999", "Node:%s parent index %u not found, check invalid", detach->GetName().c_str(), i);
       GELOGE(FAILED, "[Check][Param] Node:%s parent index %u not found", detach->GetName().c_str(), i);
       return FAILED;
     }
 
     auto it_data = graph_datas.find(it_idx->second);
     if (it_data == graph_datas.end()) {
-      REPORT_INNER_ERROR("E19999", "Node:%s parent index %u not found, check invalid", detach->GetName().c_str(), i);
+      REPORT_INNER_ERR_MSG("E19999", "Node:%s parent index %u not found, check invalid", detach->GetName().c_str(), i);
       GELOGE(FAILED, "[Check][Param] Node:%s parent index %u not found", detach->GetName().c_str(), i);
       return FAILED;
     }
@@ -573,7 +573,7 @@ Status SubexpressionMigrationPass::AttachParallelNode(const ComputeGraphPtr &gra
   for (uint32_t i = 0; i < attach->GetAllInDataAnchorsSize(); ++i) {
     auto it_idx = inputs.find(i);
     if (it_idx == inputs.end()) {
-      REPORT_INNER_ERROR("E19999", "Node:%s parent index %u not found, check invalid", attach->GetName().c_str(), i);
+      REPORT_INNER_ERR_MSG("E19999", "Node:%s parent index %u not found, check invalid", attach->GetName().c_str(), i);
       GELOGE(FAILED, "[Check][Param] Node:%s parent index %u not found", attach->GetName().c_str(), i);
       return FAILED;
     }
@@ -646,7 +646,7 @@ Status SubexpressionMigrationPass::MoveNodeToParent(
     uint32_t anchor_idx, uint32_t base_index, const std::map<uint32_t, uint32_t> &inputs,
     const std::map<uint32_t, uint32_t> &outputs) const {
   if (inputs.empty()) {
-    REPORT_INNER_ERROR("E19999", "Param inputs is empty, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param inputs is empty, check invalid");
     GELOGE(FAILED, "[Check][Param] Param inputs is empty");
     return FAILED;
   }
@@ -658,7 +658,7 @@ Status SubexpressionMigrationPass::MoveNodeToParent(
     const auto &subnodes = groups.second;
     auto it = subnodes.find(base_index);
     if (it == subnodes.end()) {
-      REPORT_INNER_ERROR("E19999", "Index:%u data node not found in graph:%s, check invalid",
+      REPORT_INNER_ERR_MSG("E19999", "Index:%u data node not found in graph:%s, check invalid",
                          base_index, subgraph->GetName().c_str());
       GELOGE(FAILED, "[Check][Param] Index:%u data node not found in graph:%s",
              base_index, subgraph->GetName().c_str());
@@ -672,7 +672,7 @@ Status SubexpressionMigrationPass::MoveNodeToParent(
     const auto &in_anchors = out_anchor->GetPeerInDataAnchors();
     const auto &in_anchor = in_anchors.at(anchor_idx);
     if (in_anchor == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
+      REPORT_INNER_ERR_MSG("E19999", "Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
                          anchor_idx, kDataOutIndex, base_data->GetName().c_str(), base_data->GetType().c_str());
       GELOGE(FAILED, "[Check][Param] Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
              anchor_idx, kDataOutIndex, base_data->GetName().c_str(), base_data->GetType().c_str());

@@ -32,7 +32,7 @@ Status OpdebugRegister::RegisterDebugForModel(rtModel_t const model_handle, cons
   const auto ret = MallocMemForOpdebug();
   if (ret != SUCCESS) {
     GELOGE(ret, "[Malloc][MemForOpdebug]Failed when debug for model overflow, ret:0x%X", ret);
-    REPORT_CALL_ERROR("E19999",  "Malloc memory for opdebug failed when debug "
+    REPORT_INNER_ERR_MSG("E19999",  "Malloc memory for opdebug failed when debug "
                       "for model in overflow, ret 0x%X", ret);
     return ret;
   }
@@ -145,7 +145,7 @@ Status OpdebugRegister::MallocMemForOpdebug() {
   rtError_t rt_ret = rtMalloc(&op_debug_addr_, kOpDebugMemorySize, memory_type, GE_MODULE_NAME_U16);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Call][rtMalloc]Failed, ret %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMalloc failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
@@ -154,13 +154,13 @@ Status OpdebugRegister::MallocMemForOpdebug() {
   rt_ret = rtMalloc(&p2p_debug_addr_, kDebugP2pSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Call][rtMalloc]Failed, ret %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMalloc failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   rt_ret = rtMemcpy(p2p_debug_addr_, sizeof(uint64_t), &debug_addrs_tmp, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Call][rtMemcpy]To p2p_addr error %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy to p2p_addr error %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy to p2p_addr error %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 

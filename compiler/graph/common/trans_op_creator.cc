@@ -274,7 +274,7 @@ graphStatus TransOpCreator::CheckAccuracySupported(const OpDescPtr &op_desc, boo
   // is_supported is set to be false as default value.
   auto instance = GELib::GetInstance();
   if ((instance == nullptr) || (!instance->InitFlag())) {
-    REPORT_INNER_ERROR("E19999", "GELib is not initialized!");
+    REPORT_INNER_ERR_MSG("E19999", "GELib is not initialized!");
     GELOGE(GRAPH_FAILED, "GELib is not initialized!");
     return GRAPH_FAILED;
   }

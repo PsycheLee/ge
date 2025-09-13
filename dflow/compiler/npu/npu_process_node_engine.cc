@@ -9,7 +9,7 @@
 
 #include "npu_process_node_engine.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"

@@ -10,7 +10,7 @@
 #include <map>
 
 #include "graph/utils/math_util.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/plugin/ge_util.h"
 #include "ffts_mem_allocator.h"
 

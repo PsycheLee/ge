@@ -19,6 +19,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "base/err_msg.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/tensor_adapter.h"
 
@@ -203,7 +204,7 @@ GeTensorDesc GetCleanTensorDesc(const NodePtr &node, int32_t out_anchor_idx) {
 
 OpDescPtr CreateIdentityOpDesc(const NodePtr &src_node, int32_t out_anchor_idx) {
   if (src_node->GetOpDesc() == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param src_node is invalid, which has no opdesc");
+    REPORT_INNER_ERR_MSG("E19999", "Param src_node is invalid, which has no opdesc");
     GELOGE(GRAPH_PARAM_INVALID, "[Get][OpDesc] failed, Param src_node opdesc is nullptr.");
     return nullptr;
   }
@@ -502,7 +503,7 @@ Status MarkRWTypeForSubgraphOutput(const ComputeGraphPtr &sub_graph, const NodeP
       GE_CHECK_NOTNULL(identity_op);
       NodePtr identity_node = GraphUtils::InsertNodeAfter(pre_out_anchor, {in_data_anchor}, identity_op);
       if (identity_node == nullptr) {
-        REPORT_CALL_ERROR("E19999", "Insert Identity node %s(%s) between %s(%s) -> %s(%s) failed.",
+        REPORT_INNER_ERR_MSG("E19999", "Insert Identity node %s(%s) between %s(%s) -> %s(%s) failed.",
                           identity_op->GetName().c_str(), identity_op->GetType().c_str(),
                           pre_node->GetName().c_str(), pre_node->GetType().c_str(), node->GetName().c_str(),
                           node->GetType().c_str());
@@ -691,13 +692,13 @@ Status RemoveNoUseIdentity(const NodePtr &node) {
   GELOGI("No need insert Identity. Node %s need to remove.", node->GetName().c_str());
   auto ret = GraphUtils::IsolateNode(node, {0});
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Isolate Node:%s failed", node->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Isolate Node:%s failed", node->GetName().c_str());
     GELOGE(ret, "[Isolate][Node] %s failed.", node->GetName().c_str());
     return ret;
   }
   ret = GraphUtils::RemoveNodeWithoutRelink(node->GetOwnerComputeGraph(), node);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Call RemoveNodeWithoutRelink failed, node:%s", node->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Call RemoveNodeWithoutRelink failed, node:%s", node->GetName().c_str());
     GELOGE(ret, "[Call][RemoveNodeWithoutRelink] failed for node %s.", node->GetName().c_str());
     return ret;
   }
@@ -771,13 +772,13 @@ Status SplitIdentity(const NodePtr &node) {
   if (node->GetOutDataNodesSize() == 0) {
     Status ret = GraphUtils::IsolateNode(node, {});
     if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "IsolateNode %s failed, ret:%u", node->GetName().c_str(), ret);
+      REPORT_INNER_ERR_MSG("E19999", "IsolateNode %s failed, ret:%u", node->GetName().c_str(), ret);
       GELOGE(FAILED, "[Isolate][Node] %s failed, ret:%u", node->GetName().c_str(), ret);
       return FAILED;
     }
     ret = GraphUtils::RemoveNodeWithoutRelink(node->GetOwnerComputeGraph(), node);
     if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Call RemoveNodeWithoutRelink failed, node:%s", node->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Call RemoveNodeWithoutRelink failed, node:%s", node->GetName().c_str());
       GELOGE(FAILED, "[Call][RemoveNodeWithoutRelink] IsolateAndDelete identity node %s failed.",
              node->GetName().c_str());
       return FAILED;

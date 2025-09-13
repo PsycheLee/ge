@@ -48,7 +48,7 @@ Status RdmaRemoteRegister(const std::vector<HostVarInfo> &var_info, rtMemType_t 
   (void)path.append(file_name);
   const std::string canonical_path = RealPath(path.c_str());
   if (canonical_path.empty()) {
-    REPORT_INNER_ERROR("E19999", "canonical_path:%s is empty, check invalid", canonical_path.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "canonical_path:%s is empty, check invalid", canonical_path.c_str());
     GELOGE(FAILED, "[Call][RealPath] Failed to get realpath of %s", path.c_str());
     return FAILED;
   }
@@ -65,7 +65,7 @@ Status RdmaRemoteRegister(const std::vector<HostVarInfo> &var_info, rtMemType_t 
   const auto hcom_remote_mem_register =
       reinterpret_cast<HcclResult(*)(const MemRegisterAddr *, uint32_t)>(mmDlsym(handle, "HcomRegRemoteAccessMem"));
   if (hcom_remote_mem_register == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Symbol HcomRegRemoteAccessMem can't find in %s, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Symbol HcomRegRemoteAccessMem can't find in %s, check invalid",
                       canonical_path.c_str());
     GELOGE(FAILED, "[Check][Param] Symbol HcomRegRemoteAccessMem can't find in %s", canonical_path.c_str());
     return FAILED;
@@ -73,7 +73,7 @@ Status RdmaRemoteRegister(const std::vector<HostVarInfo> &var_info, rtMemType_t 
 
   const HcclResult hccl_ret = hcom_remote_mem_register(reg_addrs.get(), static_cast<uint32_t>(table_len));
   if (hccl_ret != HCCL_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Call hcom_remote_mem_register failed, ret:%d,", hccl_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call hcom_remote_mem_register failed, ret:%d,", hccl_ret);
     GELOGE(HCCL_E_INTERNAL, "[Call][HcomRemoteMemRegister] Rdma mem register failed, ret:0x%X", hccl_ret);
     return HCCL_E_INTERNAL;
   }

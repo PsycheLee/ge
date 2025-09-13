@@ -14,6 +14,7 @@
 #include "graph/ge_context.h"
 #include "ge/ge_api_types.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -27,8 +28,8 @@ Status IsDigitStrings(const std::vector<std::string> &input_vec) {
   for (const auto &input : input_vec) {
     for (const char ch : input) {
       if (ch != ' ' && (static_cast<bool>(isdigit(static_cast<int32_t>(ch))) == false)) {
-        REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                           std::vector<std::string>({kFrozenInputIndexes, input.c_str(),
+        REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char_t *>({"parameter", "value", "reason"}),
+                           std::vector<const char_t *>({kFrozenInputIndexes, input.c_str(),
                            " param index is not digit."}));
         return GE_GRAPH_OPTIONS_INVALID;
       }
@@ -197,7 +198,7 @@ uint32_t GraphModelListener::GetResultCode() {
   }
 
   if (!is_finished_) {
-    REPORT_CALL_ERROR("E19999", "Model not run finish");
+    REPORT_INNER_ERR_MSG("E19999", "Model not run finish");
     GELOGE(INTERNAL_ERROR, "[Check][Param] model not run finish.");
     return INTERNAL_ERROR;
   }

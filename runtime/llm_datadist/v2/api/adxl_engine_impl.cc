@@ -10,6 +10,7 @@
 #include "adxl/adxl_engine.h"
 #include <mutex>
 #include "adxl/adxl_inner_engine.h"
+#include "base/err_msg.h"
 
 namespace adxl {
 namespace {

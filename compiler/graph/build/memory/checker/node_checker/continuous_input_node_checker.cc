@@ -17,6 +17,7 @@
 #include "common/checker.h"
 #include "graph/utils/tensor_utils.h"
 #include "math_util.h"
+#include "base/err_msg.h"
 
 namespace ge {
 Status ContinuousInputNodeChecker(const NodeCheckerParam &param) {
@@ -44,7 +45,7 @@ Status ContinuousInputNodeChecker(const NodeCheckerParam &param) {
     }
 
     if (expect_offset != offset) {
-      REPORT_INNER_ERROR("E19999", "continuous input node memory check failed. node: %s, input_index: %d,"
+      REPORT_INNER_ERR_MSG("E19999", "continuous input node memory check failed. node: %s, input_index: %d,"
           " input node %s, out_index: %d, offset: %" PRId64 ", expect_offset: %" PRId64 "",
           NodeCheckerUtils::NodeName(param.node).c_str(), in_data_anchor->GetIdx(),
           NodeCheckerUtils::NodeName(peer_node).c_str(), out_index, offset, expect_offset);

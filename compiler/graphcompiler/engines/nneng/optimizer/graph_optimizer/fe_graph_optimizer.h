@@ -55,7 +55,7 @@
 #include "graph_optimizer/weight_compress_flag/weight_compress_judge.h"
 #include "ops_kernel_store/fe_ops_kernel_info_store.h"
 #include "common/fe_error_code.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "cmo/generate_cmo_type_manager.h"
 
 namespace fe {

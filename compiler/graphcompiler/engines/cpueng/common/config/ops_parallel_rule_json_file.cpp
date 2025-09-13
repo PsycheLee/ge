@@ -47,7 +47,7 @@ bool OpsParallelRuleJsonFile::ConvertOpsParallelRuleJsonFormat(json &json_read) 
     json ops_name_list;
     bool ret = ParseOpsNameList(it.value(), ops_name_list);
     AICPU_IF_BOOL_EXEC((!ret),
-        AICPU_REPORT_CALL_ERROR("Call OpsParallelRuleJsonFile::ParseOpsNameList failed.");
+        AICPU_REPORT_INNER_ERR_MSG("Call OpsParallelRuleJsonFile::ParseOpsNameList failed.");
         return false)
     new_json[kOpNameList] = ops_name_list;
     json_read = new_json;

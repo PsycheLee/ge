@@ -19,6 +19,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/enum_attr_utils.h"
+#include "base/err_msg.h"
 
 using std::set;
 using std::string;
@@ -35,7 +36,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY void Pb2Json::Message2Json(cons
                                                                             const set<string> &black_fields, Json &json,
                                                                             bool enum2str, int depth) {
   if (depth > kMaxParseDepth) {
-    REPORT_INNER_ERROR("E19999", "Message depth:%d can not exceed %d.", depth, kMaxParseDepth);
+    REPORT_INNER_ERR_MSG("E19999", "Message depth:%d can not exceed %d.", depth, kMaxParseDepth);
     GELOGE(FAILED, "[Check][Param]Message depth can not exceed %d.", kMaxParseDepth);
     return;
   }
@@ -304,7 +305,7 @@ int Pb2Json::AttrReplaceKV(Json &json, const std::vector<string> &idx2name,
     std::string attr_name;
     auto ret = EnumAttrUtils::GetAttrName(idx2name, use_string_val, key, attr_name, is_value_string);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_INNER_ERROR("E19999", "Key convert failed.");
+      REPORT_INNER_ERR_MSG("E19999", "Key convert failed.");
       return -1;
     }
     key = attr_name;
@@ -332,7 +333,7 @@ int Pb2Json::AttrReplaceKV(Json &json, const std::vector<string> &idx2name,
     }
 
     if (ret != GRAPH_SUCCESS) {
-      REPORT_INNER_ERROR("E19999", "Value of \"%s\" convert failed.", attr_name.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Value of \"%s\" convert failed.", attr_name.c_str());
       return -1;
     }
   }

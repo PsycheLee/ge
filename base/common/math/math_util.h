@@ -18,6 +18,7 @@
 #include "common/fp16_t.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/fmk_error_codes.h"
+#include "base/err_msg.h"
 
 namespace ge {
 inline size_t MemSizeAlign(const size_t bytes, const uint32_t aligns = 32U) {

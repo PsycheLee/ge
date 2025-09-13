@@ -15,6 +15,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "common/checker.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -151,7 +152,7 @@ Status AippUtils::SetAippInfoAndTypeFromOpDesc(const std::map<std::string, uint3
     error_message << "Both ATTR_NAME_AIPP and ATTR_DATA_RELATED_AIPP_MODE attributes are needed on the data node, "
                      "but only " << (get_attr_aipp ? "ATTR_NAME_AIPP" : "ATTR_DATA_RELATED_AIPP_MODE")
                   << " is obtained at the time.";
-    REPORT_INNER_ERROR("E19999", "Op:%s, index:%u, error message:%s", op_desc->GetName().c_str(), index,
+    REPORT_INNER_ERR_MSG("E19999", "Op:%s, index:%u, error message:%s", op_desc->GetName().c_str(), index,
                        error_message.str().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][Attrs]Op:%s, index:%u, error message:%s", op_desc->GetName().c_str(), index,
            error_message.str().c_str());
@@ -176,7 +177,7 @@ Status AippUtils::SetAippInfoImpl(const NamedAttrs &aipp_attr, const OpDescPtr &
   domi::AippOpParams aipp_params;
   Status ret = OpUtils::ConvertAippParams(aipp_attr, aipp_params);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERROR("E19999", "Failed to convert aipp params, op:%s.", op_desc->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to convert aipp params, op:%s.", op_desc->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Convert][AippParams] Failed to convert aipp params, op:%s.", op_desc->GetName().c_str());
     return INTERNAL_ERROR;
   }
@@ -186,7 +187,7 @@ Status AippUtils::SetAippInfoImpl(const NamedAttrs &aipp_attr, const OpDescPtr &
   AippConfigInfo aipp_info;
   ret = AippUtils::ConvertAippParams2AippInfo(aipp_params, aipp_info);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERROR("E19999", "Failed to convert params to info, op:%s.", op_desc->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to convert params to info, op:%s.", op_desc->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Convert][AippInfo]Failed to convert params to info, op:%s.", op_desc->GetName().c_str());
     return INTERNAL_ERROR;
   }
@@ -205,7 +206,7 @@ Status AippUtils::SetAippTypeImpl(const std::map<std::string, uint32_t> &data_in
   } else if (data_mode == kDataModeDynamicConf) {
     aipp_type = DYNAMIC_AIPP_NODE;
   } else {
-    REPORT_INNER_ERROR("E19999", "Get invalid mode:%s, op:%s, type:%s.", data_mode.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Get invalid mode:%s, op:%s, type:%s.", data_mode.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][Attr]Get invalid mode:%s, op:%s, type:%s.", data_mode.c_str(),
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -217,7 +218,7 @@ Status AippUtils::SetAippTypeImpl(const std::map<std::string, uint32_t> &data_in
     std::string releated_name;
     const bool ret = AttrUtils::GetStr(op_desc, ATTR_DATA_AIPP_DATA_NAME_MAP, releated_name);
     if (!ret) {
-      REPORT_INNER_ERROR("E19999", "Failed to get attr:%s, op:%s, type:%s.", ATTR_DATA_AIPP_DATA_NAME_MAP.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Failed to get attr:%s, op:%s, type:%s.", ATTR_DATA_AIPP_DATA_NAME_MAP.c_str(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Get][Attr]Failed to get attr:%s, op:%s, type:%s.", ATTR_DATA_AIPP_DATA_NAME_MAP.c_str(),
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -229,7 +230,7 @@ Status AippUtils::SetAippTypeImpl(const std::map<std::string, uint32_t> &data_in
       GELOGI("Find AippData:%s of index:%zu for op:%s, index:%u", releated_name.c_str(), aipp_data_index,
              op_desc->GetName().c_str(), index);
     } else {
-      REPORT_INNER_ERROR("E19999", "Can not find AippData node for index:%u, op:%s", index, op_desc->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Can not find AippData node for index:%u, op:%s", index, op_desc->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "[Find][AippData]Can not find AippData node for index:%u, op:%s",
              index, op_desc->GetName().c_str());
       return INTERNAL_ERROR;
@@ -268,7 +269,7 @@ Status AippUtils::ParseAIPPInfo(const std::string &in_out_info, InputOutputDims 
   GELOGI("ParseAIPPInfo: origin str: %s", in_out_info.c_str());
   const std::vector<std::string> infos = StringUtils::Split(in_out_info, ':');
   if (infos.size() != kAippInfoNum) {
-    REPORT_INNER_ERROR("E19999", "in_out_info:%s size:%zu != kAippInfoNum:%u check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "in_out_info:%s size:%zu != kAippInfoNum:%u check invalid",
         in_out_info.c_str(), infos.size(), kAippInfoNum);
     GELOGE(ACL_ERROR_GE_AIPP_MODE_INVALID, "[Check][Param] in_out_info:%s size:%zu != kAippInfoNum:%u",
         in_out_info.c_str(), infos.size(), kAippInfoNum);
@@ -351,7 +352,7 @@ Status AippUtils::GetOrigInputInfo(const std::map<uint32_t, OriginInputInfo> &or
     OriginInputInfo &orig_input_info) {
   const auto it = orig_input_info_map.find(index);
   if (it == orig_input_info_map.end()) {
-    REPORT_INNER_ERROR("E19999", "Get index:%u from orig_input_info_map fail", index);
+    REPORT_INNER_ERR_MSG("E19999", "Get index:%u from orig_input_info_map fail", index);
     GELOGE(ACL_ERROR_GE_AIPP_NOT_EXIST, "[Check][Param] Get index:%u from orig_input_info_map fail", index);
     return ACL_ERROR_GE_AIPP_NOT_EXIST;
   }
@@ -370,7 +371,7 @@ Status AippUtils::GetAllAippInputOutputDims(
       const uint32_t index, std::vector<InputOutputDims> &input_dims, std::vector<InputOutputDims> &output_dims) {
   const auto it = aipp_dims_info.find(index);
   if (it == aipp_dims_info.end()) {
-    REPORT_INNER_ERROR("E19999", "Get index:%u from aipp_dims_info fail", index);
+    REPORT_INNER_ERR_MSG("E19999", "Get index:%u from aipp_dims_info fail", index);
     GELOGE(ACL_ERROR_GE_AIPP_NOT_EXIST, "[Check][Param] Get index:%u from aipp_dims_info fail", index);
     return ACL_ERROR_GE_AIPP_NOT_EXIST;
   }

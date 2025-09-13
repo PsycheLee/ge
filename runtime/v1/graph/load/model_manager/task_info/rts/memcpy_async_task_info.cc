@@ -32,7 +32,7 @@ Status MemcpyAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
   op_index_ = memcpy_async.op_index();
   const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index_);
   if (op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Can't get op_desc from davinci_model by index:%u", memcpy_async.op_index());
+    REPORT_INNER_ERR_MSG("E19999", "Can't get op_desc from davinci_model by index:%u", memcpy_async.op_index());
     GELOGE(INTERNAL_ERROR, "[Get][Op] Task op index:%u out of range", memcpy_async.op_index());
     return INTERNAL_ERROR;
   }
@@ -101,7 +101,7 @@ Status MemcpyAsyncTaskInfo::Distribute() {
   const rtError_t rt_ret = ge::rtMemcpyAsyncWithCfg(memcpy_info, static_cast<rtMemcpyKind_t>(kind_),
                                                     stream_, qosCfg_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpyAsyncWithCfg failed, size:%" PRIu64 ", ret:%d", dst_max_, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpyAsyncWithCfg failed, size:%" PRIu64 ", ret:%d", dst_max_, rt_ret);
     GELOGE(RT_FAILED, "[Call][rtMemcpyAsyncWithCfg] failed, size:%" PRIu64 ", ret:%d", dst_max_, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -198,7 +198,7 @@ Status MemcpyAsyncTaskInfo::SetQosCfg(const std::shared_ptr<OpDesc> &op_desc) {
     QosConfig info = {};
     qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
     if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERROR("E19999", "MemcpyAsync call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
+      REPORT_INNER_ERR_MSG("E19999", "MemcpyAsync call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
                          parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
       GELOGE(INTERNAL_ERROR, "MemcpyAsync call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
              parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
