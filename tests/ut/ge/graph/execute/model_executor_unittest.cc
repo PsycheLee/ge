@@ -1798,4 +1798,48 @@ TEST_F(UtestModelExecutorTest, MallocAndFreeFixedFeatureMemoryIfNeed_UserHasSetF
   EXPECT_TRUE(ge_root_model->GetFixedFeatureMemory().empty());
   ExternalAllocatorManager::DeleteExternalAllocator(rtStream_t(0x1));
 }
+
+static void test_run_graph_distribute(ModelExecutor &model_executor) {
+  auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
+  flow_root_compute_graph->SetAllSubgraphs({compute_graph});
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  auto flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
+  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(compute_graph);
+  shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+  ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
+
+  GraphId graph_id = 1;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetLoadFlag(false);
+  graph_node->SetAsync(false);  // RunGraph is Synchronization.
+  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+
+  Tensor tensor;
+  std::vector<Tensor> inputs{tensor};
+  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
+  std::map<int32_t, std::vector<Tensor>> device_to_outputs;
+  device_to_inputs[-1] = inputs;
+  EXPECT_NE(model_executor.RunGraphDistribute(graph_node, graph_id, device_to_inputs, device_to_outputs), SUCCESS);
+  ModelManager::GetInstance().heterogeneous_model_map_[flow_root_model->GetModelId()] =
+      make_shared<HeterogeneousModelExecutor>(std::make_shared<FlowModel>(), DeployResult{});
+  EXPECT_NE(model_executor.RunGraphDistribute(graph_node, graph_id, device_to_inputs, device_to_outputs), SUCCESS);
+  EXPECT_EQ(ModelManager::GetInstance().DeleteModel(ge_root_model->GetModelId()), SUCCESS);
+}
+
+TEST_F(UtestModelExecutorTest, test_run_graph_distribute) {
+  GetThreadLocalContext().SetGlobalOption({{OPTION_GRAPH_RUN_MODE, "1"}});
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+  model_executor.StartRunThread();
+  test_run_graph_distribute(model_executor);
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+}
 } // namespace ge

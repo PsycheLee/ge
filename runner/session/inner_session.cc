@@ -38,7 +38,6 @@
 #include "graph/load/graph_loader.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/platform_info_util.h"
-#include "dflow/executor/flow_model_manager.h"
 
 #include <init/gelib.h>
 
@@ -431,10 +430,9 @@ Status InnerSession::LoadGraph(const uint32_t graph_id, const std::map<std::stri
   uint32_t model_id;
   UpdateThreadContext(options);
   // only support load FlowModel. All om should be loaded by acl interface finally
-  GE_CHK_STATUS_RET(FlowModelManager::GetInstance().LoadFlowModelOffline(model, model_id, session_id_, graph_id),
+  GE_CHK_STATUS_RET(ModelManager::GetInstance().LoadFlowModelOffline(model, model_id, session_id_, graph_id),
                     "Load flow model offline failed, model id:%u graph id:%u", model_id, graph_id);
-  return graph_manager_.CreateGraphNode(graph_id, options,
-                                        FlowModelManager::GetInstance().GetFlowModelByModelId(model_id));
+  return graph_manager_.CreateGraphNode(graph_id, options, ModelManager::GetInstance().GetFlowModelByModelId(model_id));
 }
 
 Status InnerSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
@@ -511,7 +509,7 @@ Status InnerSession::RunGraph(uint32_t graph_id, const ContinuousTensorList &inp
       REPORT_CALL_ERROR("E19999", "Get model failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
       return FAILED;
     }
-    auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+    auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
     GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
     ret = heterogeneous_executor->Execute(graph_id, inputs, ge_outputs);
     GE_CHK_STATUS_RET(ret, "[Run][Graph]failed, InnerSession:%lu, graph_id=%u, model_id=%u.", session_id_, graph_id,
@@ -814,7 +812,7 @@ Status InnerSession::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList
       REPORT_CALL_ERROR("E19999", "Get model failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
       return FAILED;
     }
-    auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+    auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
     GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
 
     ret = heterogeneous_executor->ExecuteAsync(graph_id, inputs, callback);
@@ -975,7 +973,7 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
   }
   GE_CHECK_NOTNULL(flow_model, ", InnerSession:%lu graph_id=%u.", session_id_, graph_id);
   auto model_id = flow_model->GetModelId();
-  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
   GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
   ret = heterogeneous_executor->FeedData(indexes, ge_inputs, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
@@ -1007,7 +1005,7 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
   }
   GE_CHECK_NOTNULL(flow_model, ", InnerSession:%lu graph_id=%u.", session_id_, graph_id);
   auto model_id = flow_model->GetModelId();
-  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
   GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
   ret = heterogeneous_executor->FeedFlowMsg(indexes, inputs, timeout);
   GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
@@ -1030,7 +1028,7 @@ Status InnerSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &
   }
   GE_CHECK_NOTNULL(flow_model, ", InnerSession:%lu graph_id=%u.", session_id_, graph_id);
   const auto model_id = flow_model->GetModelId();
-  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
   GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
   const auto ret = heterogeneous_executor->FeedRawData(raw_data_list, index, info, timeout);
   if (ret != SUCCESS && ret != ACL_ERROR_GE_REDEPLOYING && ret != ACL_ERROR_GE_SUBHEALTHY) {
@@ -1053,7 +1051,7 @@ Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
   }
 
   std::vector<GeTensor> ge_outputs;
-  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
   GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
 
   ret = heterogeneous_executor->FetchData(indexes, ge_outputs, info, timeout);
@@ -1078,7 +1076,7 @@ Status InnerSession::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uin
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
                          "[Get][model] failed, InnerSession:%lu graph_id=%u, ret=%u.", session_id_, graph_id, ret);
 
-  auto heterogeneous_executor = FlowModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
+  auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
   GE_CHECK_NOTNULL(heterogeneous_executor, ", model_id:%u.", model_id);
 
   ret = heterogeneous_executor->FetchFlowMsg(indexes, outputs, timeout);

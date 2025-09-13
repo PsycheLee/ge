@@ -34,7 +34,10 @@ graphengine:
       - inc/framework/pne/
       - inc/framework/runtime/
       - runner/
-      - dflow/
+      - dflow/base/
+      - dflow/compiler/
+      - dflow/deployer/
+      - dflow/flow_graph/
       - runtime/llm_datadist
       - runtime/stub
       - runtime/v1
