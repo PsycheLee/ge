@@ -56,6 +56,7 @@ TEST_P(E2E_BackendBrcInline_Code, CalculateCorrect) {
   printf("tiling key: %d, core_num: %d\n", tiling_data.tiling_key, tiling_data.block_dim);
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  std::cout << "tiling key is:" << tiling_data.tiling_key << std::endl;
   ICPU_RUN_KF(brc_inline_test, tiling_data.block_dim, (uint8_t *)input0, (uint8_t *)input1, (uint8_t *)input2, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);
 
   // Count difference

@@ -26,7 +26,7 @@
 #include "utils/not_fuse_reason_code.h"
 
 namespace ge {
-
+using namespace autofuse;
 // 子图融合流程缓存dump图和缓存当前正在融合的节点名字
 Status CacheGraphBeforeSubGraphMerge(const NodePtr &node1, const NodePtr &node2, const ComputeGraphPtr &origin_graph) {
   if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {

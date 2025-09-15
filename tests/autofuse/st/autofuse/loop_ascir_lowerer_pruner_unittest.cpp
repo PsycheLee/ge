@@ -38,6 +38,7 @@ using namespace std;
 using namespace testing;
 
 namespace ge {
+using namespace autofuse;
 namespace {
 REGISTER_LOWERING(DynamicQuantStub) {
   (void)loop::Store(node->GetOutDataAnchor(0), loop::Abs(loop::Load(node->GetInDataAnchor(0))));

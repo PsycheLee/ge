@@ -169,6 +169,8 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                           const std::unordered_map<std::string, std::string> &sym_map) const;
     std::string GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& fused_schedule_result,
                                       const std::map<std::string, std::string> &shape_info) const;
+    std::string GenFindBestTilingKeyFunc(const ascir::FusedScheduledResult &fused_schedule_result,
+                                    const std::string &tiling_data_name) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
   };
 }

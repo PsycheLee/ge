@@ -33,6 +33,7 @@ using namespace std;
 using namespace testing;
 
 namespace ge {
+using namespace autofuse;
 auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
     .OutNames({"y"}).Build("Data");
 auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})

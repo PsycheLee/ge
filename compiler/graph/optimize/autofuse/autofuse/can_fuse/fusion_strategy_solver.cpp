@@ -149,6 +149,7 @@ ge::Status CheckCycle(const ge::NodePtr &node) {
 }
 
 namespace ge {
+using namespace autofuse;
 // 内存大小符号比较结果不稳定，这里用name保证顺序稳定
 static bool CompareBuffer(const MemoryBuffer *const left, const MemoryBuffer *const right) {
   GE_ASSERT_NOTNULL(left);

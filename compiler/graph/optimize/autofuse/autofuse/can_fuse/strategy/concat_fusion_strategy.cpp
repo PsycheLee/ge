@@ -16,7 +16,7 @@
 #include "utils/not_fuse_reason_code.h"
 
 namespace ge {
-
+using namespace autofuse;;
 bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   // 1.concat不能后融合，只处理垂直融合
   const auto attr = BackendUtils::GetAscGraphOutputAttr(node1, node2);

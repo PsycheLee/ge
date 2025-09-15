@@ -24,6 +24,7 @@
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
 
 namespace ge {
+using namespace autofuse;
 namespace {
 ge::Status InitFuseGraphOpTensor(const ge::ComputeGraphPtr &graph) {
   gert::SymbolShape symbol_shape({ge::Symbol(1)});

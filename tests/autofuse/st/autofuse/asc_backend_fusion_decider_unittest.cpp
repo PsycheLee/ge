@@ -23,6 +23,7 @@
 #include "can_fuse/backend/backend_utils.h"
 
 namespace ge {
+using namespace autofuse;
 class AscBackendFusionDeciderTest : public testing::Test {
  protected:
   void SetUp() override {

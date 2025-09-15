@@ -3,6 +3,7 @@
 
 #include <string>
 #include <cstdlib>
+#include <fstream>
 
 #include "dlfcn.h"
 
@@ -21,6 +22,64 @@ using namespace ascir;
 using namespace codegen;
 using namespace ge::ops;
 using namespace ascgen_utils;
+namespace {
+void AppendTilingKeyBranch(std::stringstream &ss, const std::vector<std::vector<std::string>>& per_group_conditions,
+                           std::vector<std::string> &current, uint32_t depth, uint32_t &tiling_key, bool &first_append) {
+  if (per_group_conditions.size() == depth) {
+    ss << (first_append ? "    if " : " else if ") << "(";
+    first_append = false;
+    for (uint32_t i = 0; i < current.size(); i++) {
+      ss << current[i];
+      if (i < (current.size() - 1)) {
+        ss << " && ";
+      }
+    }
+    ss << ") {" << std::endl;
+    ss << "      return " << tiling_key << ";" << std::endl;
+    ss << "    }";
+    tiling_key++;
+    return;
+  }
+  for (const auto &condition : per_group_conditions[depth]) {
+    current.push_back(condition);
+    AppendTilingKeyBranch(ss, per_group_conditions, current, depth + 1, tiling_key, first_append);
+    current.pop_back();
+  }
+}
+
+void GenMulGroupFindBestTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
+                                  const std::string &tiling_data_name, std::stringstream &ss) {
+  uint32_t tiling_key = 0U;
+  for (size_t graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
+    auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+    for (size_t i = 0; i < scheduled_results.size(); i++) {
+      auto schedule_groups = scheduled_results[i].schedule_groups;
+      ss << (i == 0 ? "  if " : "  else if ") << "(t." << "graph" << std::to_string(graph_id)
+         << "_tiling_key == " << std::to_string(i) << ") {" << std::endl;
+      std::vector<std::vector<std::string>> per_group_conditions;
+      for (size_t j = 0; j < schedule_groups.size(); j++) {
+        std::vector<std::string> conditions;
+        auto schedule_graphs = schedule_groups[j].impl_graphs;
+        for (size_t k = 0; k < schedule_graphs.size(); k++) {
+          std::string filed_name = CamelToLowerSneak("t.graph" + std::to_string(graph_id) + "_result" +
+                                                     std::to_string(i) + "_g" + std::to_string(j) + "_tiling_data");
+          auto index = std::to_string(k);
+          std::string condition;
+          condition.append(filed_name).append(".tiling_key").append(" == ").append(index);
+          conditions.emplace_back(condition);
+        }
+        per_group_conditions.emplace_back(std::move(conditions));
+      }
+      std::vector<std::string> current;
+      bool first_append = true;
+      AppendTilingKeyBranch(ss, per_group_conditions, current, 0, tiling_key, first_append);
+      ss << std::endl;
+      ss << "  }";
+    }
+  }
+  ss << std::endl;
+}
+}
 
 TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name) {
   GELOGI("TilingLib lib_path:%s, symbol_name:%s", lib_path.c_str(), codegen_symbol_name.c_str());
@@ -838,6 +897,9 @@ std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_sc
   ss << this->GenGetWorkspaceSizeFunc(tiling_data_name, fused_schedule_result) << std::endl;
   ss << this->GenTilingFunc(shape_info, fused_schedule_result, tiling_func_name, tiling_data_name) << std::endl;
   ss << kTilingHeadCceKtTestGuard << std::endl;
+  if (ascgen_utils::CanUseTilingKey(fused_schedule_result)) {
+    ss << this->GenFindBestTilingKeyFunc(fused_schedule_result, tiling_data_name);
+  }
   ss << this->GenExternTilingFunc(fused_schedule_result, shape_info, tiling_data_name, pgo_dir, core_num) << std::endl;
   ss << this->GenTilingCacheFunc(fused_schedule_result, shape_info);
   // 生成判断是否为静态shape的接口
@@ -1728,6 +1790,15 @@ namespace gert {
     ss << "tiling_data, &workspace_size, &block_dim, &limit);" << std::endl;
     ss << "  context->SetBlockDim(block_dim);" << std::endl;
     ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
+    if (ascgen_utils::CanUseTilingKey(fused_schedule_result)) {
+      ss << R"(
+  auto tiling_key = FindBestTilingKey(*tiling_data);
+  if (tiling_key < 0) {
+    return ge::GRAPH_FAILED;
+  }
+  context->SetTilingKey(static_cast<uint64_t>(tiling_key));
+)";
+    }
     ss << "  return ret;" << std::endl;
   } else {
     ss << "  context->SetBlockDim(1);" << std::endl;
@@ -1735,6 +1806,7 @@ namespace gert {
     ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
   }
   ss << "}" << std::endl;
+
   return ss.str();
 }
 
@@ -2139,4 +2211,26 @@ std::string TilingLib::GenDfxInputSymbolInfo(const ascir::FusedScheduledResult &
 })" << std::endl;
   return ss.str();
 }
+
+std::string TilingLib::GenFindBestTilingKeyFunc(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                const std::string &tiling_data_name) const {
+  std::stringstream ss;
+  ss << "extern \"C\" int64_t FindBestTilingKey(" << tiling_data_name << " &t)" << std::endl;
+  ss << "{" << std::endl;
+  if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
+    auto schedule_graphs = fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
+    for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
+      auto tiling_key = std::to_string(i);
+      ss << (i == 0U ? "  if (" : "  } else if (") << ("t.tiling_key == " + tiling_key + ") {") << std::endl;
+      ss << "    return " + tiling_key + ";" << std::endl;
+    }
+    ss << "  }" << std::endl;
+  } else {
+    GenMulGroupFindBestTilingKey(fused_schedule_result, tiling_data_name, ss);
+  }
+  ss << "  return -1;" << std::endl;
+  ss << "}" << std::endl;
+  return ss.str();
+}
+
 }  // namespace codegen

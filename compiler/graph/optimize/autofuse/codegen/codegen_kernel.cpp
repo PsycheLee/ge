@@ -32,6 +32,8 @@ constexpr int64_t kMaxGroupPerCompileUnit = 5;
 constexpr uint32_t kFuncIdBegin = 20000000U;
 constexpr const char kInputTensorDescName[] = "input_tensor_desc";
 constexpr const char kOutputTensorDescName[] = "output_tensor_desc";
+const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
+const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
 }  // namespace
 
 std::ostream &operator<<(std::ostream &os, const Code &obj) {
@@ -3453,6 +3455,207 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
   return ss.str();
 }
 
+std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const {
+  std::stringstream string_stream;
+  string_stream << CamelToLowerSneak(impl_graph_name) << "(";
+  if (use_list_tensor_) {
+    string_stream << kInputTensorDescName << ", " << kOutputTensorDescName << ", ";
+  } else {
+    for (auto &input : this->inputs) {
+      string_stream << input.Str() << ", ";
+    }
+    for (auto &output : this->outputs) {
+      string_stream << output.Str() << ", ";
+    }
+  }
+  string_stream << this->workspace_arg.Str() << ", ";
+  string_stream << tiling_data;
+  string_stream << ");";
+  return string_stream.str();
+}
+
+Status Kernel::GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                    const CodegenConfig& config, std::stringstream &ss,
+                                                    std::stringstream &ss1, bool use_list_tensor) {
+  std::string tiling_data_type = "AutofuseTilingData";
+  std::unordered_set<const std::string *> kernel_file_ptr;
+  auto schedule_graphs = fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
+  std::vector<TilingFuncCall> func_calls;
+  uint32_t tiling_key = 0U;
+  for (size_t i = 0; i < schedule_graphs.size(); i++) {
+    Kernel kernel(schedule_graphs[i].GetName());
+    kernel.tiler.SetTilingCaseId(i);
+    kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
+    kernel.SetUseListTensor(use_list_tensor);
+    GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[i], fused_schedule_result, kernel),
+                      "Codegen parse graph failed");
+    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr));
+    std::string tmp;
+    GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, schedule_graphs[i]),
+                      "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
+    ss << tmp;
+    auto func_call = kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t");
+    func_calls.emplace_back(func_call, kernel.has_workspace_node, false);
+  }
+  std::vector<TilingFuncCall> current;
+  std::vector<std::vector<TilingFuncCall>> per_group_func_calls;
+  per_group_func_calls.emplace_back(std::move(func_calls));
+
+  Kernel::AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key);
+
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                 const CodegenConfig& config, std::stringstream &ss,
+                                                 std::stringstream &ss1, bool use_list_tensor) {
+  std::string tiling_data_type = "AutofuseTilingData";
+  std::unordered_set<const std::string *> kernel_file_ptr;
+  uint32_t tiling_key = 0U;
+  for (size_t graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
+    auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+    uint32_t function_id = kFuncIdBegin;
+    for (size_t i = 0; i < scheduled_results.size(); i++) {
+      auto schedule_groups = scheduled_results[i].schedule_groups;
+      auto enable_group_parallel = scheduled_results[i].enable_group_parallel;
+      std::vector<std::vector<TilingFuncCall>> per_group_func_calls;
+      for (size_t j = 0; j < schedule_groups.size(); j++) {
+        auto schedule_graphs = schedule_groups[j].impl_graphs;
+        std::vector<TilingFuncCall> func_calls;
+        for (size_t k = 0; k < schedule_graphs.size(); k++) {
+          std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
+                                    "G" + std::to_string(j) + "TilingData";
+          Kernel kernel(schedule_graphs[k].GetName());
+          kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
+          kernel.SetUseListTensor(use_list_tensor);
+          kernel.tiler.SetTilingCaseId(k);
+          kernel.tiler.EnableGroupParallel(enable_group_parallel);
+          GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
+                            "Codegen parse graph failed");
+          GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
+          std::string tmp;
+          GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
+                            "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
+          ss << tmp;
+          std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
+                                   std::to_string(j) + "_tiling_data";
+          bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
+          auto func_call = kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name);
+          func_calls.emplace_back(func_call, kernel.has_workspace_node, need_sync_all);
+        }
+        per_group_func_calls.emplace_back(std::move(func_calls));
+      }
+      std::vector<TilingFuncCall> current;
+      Kernel::AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key);
+    }
+  }
+
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenKernelFuncWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
+                                             const CodegenConfig& config, std::stringstream &ss, std::stringstream &ss1,
+                                             bool use_list_tensor) {
+  if (ascgen_utils::IsSingleGroup(fused_schedule_result)) {
+    GE_ASSERT_SUCCESS(GenSingleGroupKernelWithRegTilingKey(fused_schedule_result, config, ss, ss1, use_list_tensor));
+  } else {
+    GE_ASSERT_SUCCESS(GenMulGroupKernelWithRegTilingKey(fused_schedule_result, config, ss, ss1, use_list_tensor));
+  }
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenSingleGroupKernelWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                       const std::vector<ge::AscGraph> &schedule_graphs,
+                                                       const CodegenConfig& config, std::stringstream &ss,
+                                                       std::stringstream &ss1, bool use_list_tensor,
+                                                       std::unordered_set<const std::string *> &kernel_file_ptr) {
+  for (size_t i = 0; i < schedule_graphs.size(); i++) {
+    Kernel kernel(schedule_graphs[i].GetName());
+    kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
+    kernel.SetUseListTensor(use_list_tensor);
+    kernel.tiler.SetTilingCaseId(i);
+    GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[i], fused_schedule_result, kernel),
+                      "Codegen parse graph failed");
+    GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr));
+    std::string tmp;
+    GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), "AutofuseTilingData", tmp, schedule_graphs[i]),
+                      "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
+    ss << tmp;
+    ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
+  }
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                    const size_t graph_id, const CodegenConfig& config,
+                                                    std::stringstream &ss, std::stringstream &ss1, bool use_list_tensor,
+                                                    std::unordered_set<const std::string *> &kernel_file_ptr) {
+  auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+  uint32_t function_id = kFuncIdBegin;
+  for (size_t i = 0; i < scheduled_results.size(); i++) {
+    auto schedule_groups = scheduled_results[i].schedule_groups;
+    auto enable_group_parallel = scheduled_results[i].enable_group_parallel;
+    ss1 << (i == 0 ? "  if" : " else if ") << "(t." << "graph" << std::to_string(graph_id)
+        << "_tiling_key == " << std::to_string(i) << ") {" << std::endl;
+    std::vector<std::vector<std::string>> per_group_func_calls;
+    for (size_t j = 0; j < schedule_groups.size(); j++) {
+      std::vector<std::string> func_calls;
+      auto schedule_graphs = schedule_groups[j].impl_graphs;
+      for (size_t k = 0; k < schedule_graphs.size(); k++) {
+        std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
+                                  "G" + std::to_string(j) + "TilingData";
+        Kernel kernel(schedule_graphs[k].GetName());
+        kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
+        kernel.SetUseListTensor(use_list_tensor);
+        kernel.tiler.SetTilingCaseId(k);
+        kernel.tiler.EnableGroupParallel(enable_group_parallel);
+        GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
+                          "Codegen parse graph failed");
+        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
+        std::string tmp;
+        GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
+                          "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
+        ss << tmp;
+        std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
+                                 std::to_string(j) + "_tiling_data";
+        bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
+        func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k,
+                                                         enable_group_parallel, need_sync_all));
+      }
+      per_group_func_calls.emplace_back(std::move(func_calls));
+    }
+    if (per_group_func_calls.size() <= kMaxGroupPerCompileUnit) {
+      AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend());
+    } else {
+      const auto kernel_args = PackingFuncArgs("AutofuseTilingData", fused_schedule_result, use_list_tensor);
+      const auto packing_func_names = Kernel::GenPackingFunctions(ss, kernel_args, per_group_func_calls, function_id);
+      GenPackingFunctionCalls(ss1, kernel_args, packing_func_names);
+    }
+    ss1 << "  }";
+  }
+  FakeTilingIds(ss, function_id);
+  return ge::SUCCESS;
+}
+
+Status Kernel::GenKernelFuncWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                const CodegenConfig& config, std::stringstream &ss,
+                                                std::stringstream &ss1, bool use_list_tensor) {
+  std::unordered_set<const std::string *> kernel_file_ptr;
+  for (size_t graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
+    auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+    if ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) && (scheduled_results.size() == 1) &&
+        (scheduled_results[0].schedule_groups.size() == 1)) {
+      auto schedule_graphs = scheduled_results[0].schedule_groups[0].impl_graphs;
+      GE_ASSERT_SUCCESS(GenSingleGroupKernelWithParseTilingData(fused_schedule_result, schedule_graphs, config, ss,
+                                                                ss1, use_list_tensor, kernel_file_ptr));
+    } else {
+      GE_ASSERT_SUCCESS(GenMulGroupKernelWithParseTilingData(fused_schedule_result, graph_id, config, ss,
+                                                             ss1, use_list_tensor, kernel_file_ptr));
+    }
+  }
+  return ge::SUCCESS;
+}
+
 Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss,
                                         std::string &result, bool use_list_tensor, const CodegenConfig& config) {
   std::stringstream ss1;
@@ -3477,72 +3680,10 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
     ss1 << "  ListTensorDesc " << kInputTensorDescName << "((__gm__ void *)inputs);" << std::endl;
     ss1 << "  ListTensorDesc " << kOutputTensorDescName << "((__gm__ void *)outputs);" << std::endl;
   }
-  std::string tiling_data_type = "AutofuseTilingData";
-  std::unordered_set<const std::string *> kernel_file_ptr;
-  for (size_t graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
-    auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
-    if ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) && (scheduled_results.size() == 1) &&
-        (scheduled_results[0].schedule_groups.size() == 1)) {
-      auto schedule_graphs = scheduled_results[0].schedule_groups[0].impl_graphs;
-      for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
-        Kernel kernel(schedule_graphs[i].GetName());
-        kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
-        kernel.SetUseListTensor(use_list_tensor);
-        kernel.tiler.SetTilingCaseId(i);
-        GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[i], fused_schedule_result, kernel),
-                          "Codegen parse graph failed");
-        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr));
-        std::string tmp;
-        GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, schedule_graphs[i]),
-                          "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
-        ss << tmp;
-        ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
-      }
-    } else {
-      uint32_t function_id = kFuncIdBegin;
-      for (uint32_t i = 0; i < scheduled_results.size(); i++) {
-        auto schedule_groups = scheduled_results[i].schedule_groups;
-        auto enable_group_parallel = scheduled_results[i].enable_group_parallel;
-        ss1 << (i == 0 ? "  if" : " else if ") << "(t." << "graph" << std::to_string(graph_id)
-            << "_tiling_key == " << std::to_string(i) << ") {" << std::endl;
-        std::vector<std::vector<std::string>> per_group_func_calls;
-        for (uint32_t j = 0; j < schedule_groups.size(); j++) {
-          std::vector<std::string> func_calls;
-          auto schedule_graphs = schedule_groups[j].impl_graphs;
-          for (uint32_t k = 0; k < schedule_graphs.size(); k++) {
-            std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
-                                      "G" + std::to_string(j) + "TilingData";
-            Kernel kernel(schedule_graphs[k].GetName());
-            kernel.SetUsingAttCalcQBTSizeConfig(config.using_att_calc_qbt_size);
-            kernel.SetUseListTensor(use_list_tensor);
-            kernel.tiler.SetTilingCaseId(k);
-            kernel.tiler.EnableGroupParallel(enable_group_parallel);
-            GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
-                              "Codegen parse graph failed");
-            GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
-            std::string tmp;
-            GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
-                              "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
-            ss << tmp;
-            std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
-                                     std::to_string(j) + "_tiling_data";
-            bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
-            func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k,
-                                                             enable_group_parallel, need_sync_all));
-          }
-          per_group_func_calls.emplace_back(std::move(func_calls));
-        }
-        if (per_group_func_calls.size() <= kMaxGroupPerCompileUnit) {
-          AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend());
-        } else {
-          const auto kernel_args = PackingFuncArgs(tiling_data_type, fused_schedule_result, use_list_tensor);
-          const auto packing_func_names = GenPackingFunctions(ss, kernel_args, per_group_func_calls, function_id);
-          GenPackingFunctionCalls(ss1, kernel_args, packing_func_names);
-        }
-        ss1 << "  }";
-      }
-      FakeTilingIds(ss, function_id);
-    }
+  if (ascgen_utils::CanUseTilingKey(fused_schedule_result) && !config.is_inductor) {
+    GE_ASSERT_SUCCESS(GenKernelFuncWithRegTilingKey(fused_schedule_result, config, ss, ss1, use_list_tensor));
+  } else {
+    GE_ASSERT_SUCCESS(GenKernelFuncWithParseTilingData(fused_schedule_result, config, ss, ss1, use_list_tensor));
   }
   ss1 << std::endl << "}" << std::endl;
   ss << ss1.str();
@@ -3565,6 +3706,38 @@ void Kernel::AppendFuncCall(std::stringstream &ss, std::vector<std::vector<std::
       ss << call_statement;
     }
     ss << std::endl;
+  }
+}
+
+void Kernel::AppendFuncCall(std::stringstream &ss,
+                            std::vector<std::vector<TilingFuncCall>> &per_group_func_calls,
+                            std::vector<TilingFuncCall> &current, size_t depth, uint32_t &tiling_key) {
+  if (depth == per_group_func_calls.size())  {
+    ss << (tiling_key == 0U ? "  if " : " else if ") << "(TILING_KEY_IS(" << std::to_string(tiling_key) << ")) {" << std::endl;
+    bool has_workspace = false;
+    for (const auto &tiling_func_call : current) {
+      if (tiling_func_call.has_workspace_node_) {
+        has_workspace = true;
+        break;
+      }
+    }
+    if (has_workspace) {
+      ss << "    KERNEL_TASK_TYPE(" << std::to_string(tiling_key) << ", " << kKernelTaskTypeMixAIVOneZero<< ");" << std::endl;
+    }
+    for (const auto &tiling_func_call : current) {
+      ss << "    " << tiling_func_call.func_call_ << std::endl;
+      if (tiling_func_call.need_sync_all_) {
+        ss << "    SyncAll();" << std::endl;
+      }
+    }
+    ss << "  }";
+    tiling_key++;
+    return;
+  }
+  for (const auto &func_call : per_group_func_calls[depth]) {
+    current.push_back(func_call);
+    AppendFuncCall(ss, per_group_func_calls, current, depth + 1, tiling_key);
+    current.pop_back();
   }
 }
 

@@ -9,6 +9,7 @@
 
 #include "auto_fuse_config.h"
 namespace ge {
+namespace autofuse {
 AutoFuseConfig &AutoFuseConfig::Instance() {
   static AutoFuseConfig config;
   return config;
@@ -21,4 +22,5 @@ const AutoFuseConfig &AutoFuseConfig::Config() {
 AutoFuseConfig &AutoFuseConfig::MutableConfig() {
   return Instance();
 }
+} // namespace autofuse
 }  // namespace ge

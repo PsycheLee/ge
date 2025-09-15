@@ -107,6 +107,8 @@ namespace ascgen_utils {
 
   ge::ExecuteCondition GetNodeExecCondition(const ge::NodePtr &node);
   bool IsNodeCacheable(const ge::NodePtr &node);
+  bool IsSingleGroup(const ascir::FusedScheduledResult &fused_schedule_result);
+  bool CanUseTilingKey(const ascir::FusedScheduledResult &fused_schedule_result);
 }  // ascgen_utils
 
 #endif

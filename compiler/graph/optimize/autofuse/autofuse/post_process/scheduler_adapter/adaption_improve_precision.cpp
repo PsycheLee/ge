@@ -393,7 +393,7 @@ bool IsInBlackList1(const NodePtr &node) {
 // 外部配置的黑名单
 bool IsInBlackList2(const NodePtr &node) {
   auto node_type = node->GetType();
-  auto &blacklist2 = AutoFuseConfig::Config().GetFusionStrategySolver().improve_precision_blacklist;
+  auto &blacklist2 = autofuse::AutoFuseConfig::Config().GetFusionStrategySolver().improve_precision_blacklist;
   return (blacklist2.find(node_type) != blacklist2.end());
 }
 
@@ -518,7 +518,7 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
 }
 
 Status PrintImprovePrecisionBlacklist2() {
-  const auto &blacklist2 = AutoFuseConfig::Config().GetFusionStrategySolver().improve_precision_blacklist;
+  const auto &blacklist2 = autofuse::AutoFuseConfig::Config().GetFusionStrategySolver().improve_precision_blacklist;
   if (blacklist2.empty()) {
     GELOGI("improve precision blacklist is empty");
     return SUCCESS;

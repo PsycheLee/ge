@@ -26,6 +26,7 @@
 #include "common/autofuse_base_type.h"
 
 namespace ge {
+namespace autofuse {
 constexpr int AUTOFUSE_FLAGS_ENV_VALUES = 2;
 constexpr int AUTOFUSE_DFX_FLAGS_ENV_VALUES = 2;
 inline bool ReadBoolEnv(const char *env_name, const bool default_value) {
@@ -40,7 +41,7 @@ inline std::vector<std::string> Split(const std::string &s, char delimeter) {
   std::vector<std::string> tokens;
   std::string token;
   std::istringstream token_stream(s);
-  while(std::getline(token_stream, token, delimeter)) {
+  while (std::getline(token_stream, token, delimeter)) {
     tokens.push_back(token);
   }
   return tokens;
@@ -98,7 +99,7 @@ inline std::unordered_set<std::string> ReadImprovePrecisionBlacklist(std::string
   size_t end = input.find(',');
   while (end != std::string::npos) {
     std::string token = input.substr(start, end - start);
-    tokens.insert(token); // 直接插入，无空格处理
+    tokens.insert(token);  // 直接插入，无空格处理
     start = end + 1U;
     end = input.find(',', start);
   }
@@ -117,24 +118,25 @@ inline std::unordered_set<std::string> ReadImprovePrecisionBlacklist(const char 
   }
 
   // 使用 stringstream 分割字符串
-    size_t start = 0;
-    size_t end = input.find(',');
-    while (end != std::string::npos) {
-        std::string token = input.substr(start, end - start);
-        tokens.insert(token); // 直接插入，无空格处理
-        start = end + 1U;
-        end = input.find(',', start);
-    }
-    // 添加最后一个token
-    tokens.insert(input.substr(start));
-    return tokens;
+  size_t start = 0;
+  size_t end = input.find(',');
+  while (end != std::string::npos) {
+    std::string token = input.substr(start, end - start);
+    tokens.insert(token);  // 直接插入，无空格处理
+    start = end + 1U;
+    end = input.find(',', start);
+  }
+  // 添加最后一个token
+  tokens.insert(input.substr(start));
+  return tokens;
 }
 
 class AutoFuseConfig {
  public:
   struct FusionStrategySolverConfig {
-    uint32_t max_fuse_rounds = 10U;           // 尝试融合的最大次数
-    int64_t max_proximity = std::numeric_limits<int64_t>::max();  // 融合节点里原始节点的最小排序和最大排序差值，较大可能会导致内存峰值增加
+    uint32_t max_fuse_rounds = 10U;  // 尝试融合的最大次数
+    int64_t max_proximity =
+        std::numeric_limits<int64_t>::max();  // 融合节点里原始节点的最小排序和最大排序差值，较大可能会导致内存峰值增加
     uint64_t max_fusion_size = 64U;           // 融合节点里原始节点最大个数
     uint32_t max_input_nums_after_fuse = 8U;  // 融合后节点的最大输入个数
     uint32_t max_op_name_len = 140U;          // ascbackend和fusedascbackend节点名最大长度
@@ -144,9 +146,9 @@ class AutoFuseConfig {
   };
 
   struct LoweringStrategyConfig {
-    size_t max_fused_loop_ops{64U};      // loop融合循环节点的最大loop ops数
-    size_t max_fused_loop_loads{4U};     // loop融合循环节点的最大load数
-    size_t max_buffer_readers{4U};       // kernel box最大允许的读取node数量，超过该数量则会终止融合
+    size_t max_fused_loop_ops{64U};   // loop融合循环节点的最大loop ops数
+    size_t max_fused_loop_loads{4U};  // loop融合循环节点的最大load数
+    size_t max_buffer_readers{4U};    // kernel box最大允许的读取node数量，超过该数量则会终止融合
     size_t max_k_for_vectorize_mm{32U};  // 在n=1时，k小于等于该值，则触发将mm转换为mul+reduce的vector计算
     size_t recomputation_threshold{1U};  // 单输出节点重计算阈值，节点输出output个数大于该值将realize
     bool experimental_lowering_reduce{false};
@@ -203,8 +205,7 @@ class AutoFuseConfig {
   }
 
   void LoweringEnableConfigUpdate(bool &enableSwitch, const std::string &nodeName,
-                                  const std::unordered_map<std::string, std::string> &all_flags)
-  {
+                                  const std::unordered_map<std::string, std::string> &all_flags) {
     auto enable_lowering_node_types = all_flags.find("--autofuse_enable_pass");
     if (enable_lowering_node_types != all_flags.end()) {
       std::vector<std::string> autofuse_lowering_node_types = Split(enable_lowering_node_types->second, ',');
@@ -260,9 +261,10 @@ class AutoFuseConfig {
     this->lowering_strategy_config_.experimental_lowering_concat =
         enable_lowering_concat || ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
     this->lowering_strategy_config_.experimental_lowering_reduce =
-        enable_lowering_reduce|| ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);;
+        enable_lowering_reduce || ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);
+    ;
     this->lowering_strategy_config_.experimental_lowering_slice =
-        enable_lowering_slice|| ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
+        enable_lowering_slice || ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
     this->lowering_strategy_config_.experimental_lowering_transpose =
         enable_lowering_transpose || (std::getenv("ENABLE_LOWER_TRANSPOSE") != nullptr);
     this->lowering_strategy_config_.experimental_lowering_gather = enable_lowering_gather;
@@ -282,6 +284,7 @@ class AutoFuseConfig {
   LoweringStrategyConfig lowering_strategy_config_;
   FusionStrategySolverConfig fusion_strategy_solver_;
 };
+} // namespace autofuse
 }  // namespace ge
 
 #endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTO_FUSE_CONFIG_H_

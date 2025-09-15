@@ -474,6 +474,14 @@ class KernelUtils {
   static std::string GetGmOffset();
 };
 
+struct TilingFuncCall {
+  TilingFuncCall(std::string func_call, bool has_workspace_node, bool need_sync_all) :
+        func_call_(std::move(func_call)), has_workspace_node_(has_workspace_node), need_sync_all_(need_sync_all) {}
+  std::string func_call_;
+  bool has_workspace_node_;
+  bool need_sync_all_;
+};
+
 class Kernel {
  public:
   GM_ADDR workspace_arg;
@@ -505,6 +513,7 @@ class Kernel {
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
                                 uint32_t index, bool enable_group_parallel = false, bool need_sync_all = false) const;
+  std::string GenTilingFuncCall(const std::string &impl_graph_name, const std::string &tiling_data) const;
   static std::string KernelFuncDeclare(const std::string& graph_name,
                                        const ascir::FusedScheduledResult& fused_schedule_result,
                                        bool use_list_tensor = false, bool is_inductor = false);
@@ -535,6 +544,8 @@ class Kernel {
   static void AppendFuncCall(std::stringstream &ss,
                              std::vector<std::vector<std::string>>::const_iterator begin,
                              std::vector<std::vector<std::string>>::const_iterator end);
+  static void AppendFuncCall(std::stringstream &ss,std::vector<std::vector<TilingFuncCall>> &per_group_func_calls,
+                             std::vector<TilingFuncCall> &current, size_t depth, uint32_t &tiling_key);
   static std::vector<Variable> PackingFuncArgs(const std::string &tiling_data_type,
                                                const ::ascir::FusedScheduledResult& fused_schedule_result,
                                                bool use_list_tensor);
@@ -551,6 +562,27 @@ class Kernel {
   bool CollectInputDtypesForWorkspace(const ascir::NodeView &node, std::vector<ge::DataType> &input_dtypes) const;
   bool CollectInputDtypes(const ascir::NodeView &node, std::vector<ge::DataType> &input_dtypes) const;
   bool CollectOutputDtypes(const ascir::NodeView &node, std::vector<ge::DataType> &output_dtypes) const;
+  static Status GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                     const CodegenConfig& config, std::stringstream &ss,
+                                                     std::stringstream &ss1, bool use_list_tensor);
+  static Status GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                  const CodegenConfig& config, std::stringstream &ss,
+                                                  std::stringstream &ss1, bool use_list_tensor);
+  static Status GenKernelFuncWithRegTilingKey(const ascir::FusedScheduledResult &fused_schedule_result,
+                                              const CodegenConfig& config, std::stringstream &ss,
+                                              std::stringstream &ss1, bool use_list_tensor);
+  static Status GenSingleGroupKernelWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                        const std::vector<ge::AscGraph> &schedule_graphs,
+                                                        const CodegenConfig& config, std::stringstream &ss,
+                                                        std::stringstream &ss1, bool use_list_tensor,
+                                                        std::unordered_set<const std::string *> &kernel_file_ptr);
+  static Status GenMulGroupKernelWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                     const size_t graph_id, const CodegenConfig& config,
+                                                     std::stringstream &ss, std::stringstream &ss1, bool use_list_tensor,
+                                                     std::unordered_set<const std::string *> &kernel_file_ptr);
+  static Status GenKernelFuncWithParseTilingData(const ascir::FusedScheduledResult &fused_schedule_result,
+                                                 const CodegenConfig& config, std::stringstream &ss,
+                                                 std::stringstream &ss1, bool use_list_tensor);
 
   std::map<std::string, size_t> input_name_to_index_;
   std::map<std::string, size_t> output_name_to_index_;

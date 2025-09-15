@@ -28,6 +28,7 @@
 #include "ascir_ops_utils.h"
 
 namespace ge {
+using namespace autofuse;
 const std::string aiv_cnt_key = "_op_vectorcore_num";
 const std::string CONST_TYPE = "Const";
 const std::string CONSTANT_TYPE = "Constant";

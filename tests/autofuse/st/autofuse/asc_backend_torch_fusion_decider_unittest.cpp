@@ -25,6 +25,7 @@
 #include "utils/autofuse_utils.h"
 
 namespace ge {
+using namespace autofuse;
 class AscBackendTorchFusionDeciderTest : public testing::Test {
  protected:
   void SetUp() override {

@@ -9,6 +9,7 @@
 #include "codegen.h"
 #include "e2e_common.h"
 #include "platform_context.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 using namespace ascir;
 
@@ -144,6 +145,8 @@ struct AutofuseTilingDataPerf {
 
 TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 {
+  setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
+  ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph test_graph("test_graph");
   LoadAbsStore_BeforeAutofuse(test_graph);
   LoadAbsStore_AfterInferOutput(test_graph);
@@ -503,6 +506,11 @@ extern "C" int64_t PgoTilingSearch(char* search_file, char* config_file, Autofus
 }
 
 #ifndef __CCE_KT_TEST__
+extern "C" int64_t FindBestTilingKey(AutofuseTilingData &t)
+{
+
+  return -1;
+}
 
 namespace gert {
   class TilingSymbolEvalContext : public TilingContext {
@@ -573,6 +581,12 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   auto ret = PgoAutofuseTiling(config_file, tiling_data, &workspace_size, &block_dim, &limit);
   context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = workspace_size;
+
+  auto tiling_key = FindBestTilingKey(*tiling_data);
+  if (tiling_key < 0) {
+    return ge::GRAPH_FAILED;
+  }
+  context->SetTilingKey(static_cast<uint64_t>(tiling_key));
   return ret;
 }
 
@@ -686,6 +700,8 @@ struct AutofuseTilingDataPerf {
 
 )rawliteral";
  EXPECT_EQ(tiling_code, expect_code);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  ge::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }
 
 TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Set_Vector_Core_Num)

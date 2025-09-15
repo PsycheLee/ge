@@ -32,6 +32,7 @@
 #include "utils/not_fuse_reason_code.h"
 
 namespace ge {
+using namespace autofuse;
 namespace {
 template <typename Container, typename ValueType>
 size_t FindIndex(const Container &container, const ValueType &value) {

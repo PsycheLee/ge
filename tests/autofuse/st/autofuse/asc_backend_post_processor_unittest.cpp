@@ -29,6 +29,7 @@
 #include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"
 
 namespace ge {
+using namespace autofuse;
 class AscBackendPostProcessorTest : public testing::Test {
  protected:
   void SetUp() override {

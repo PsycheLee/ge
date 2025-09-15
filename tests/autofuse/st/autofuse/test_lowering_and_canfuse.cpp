@@ -34,6 +34,7 @@ using namespace std;
 using namespace testing;
 
 namespace ge {
+using namespace autofuse;
 namespace {
 template <typename T>
 es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<int64_t> &dims, std::vector<T> value) {

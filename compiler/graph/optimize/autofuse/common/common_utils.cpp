@@ -29,6 +29,7 @@
 #include "common/ge_common/debug/log.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "platform_context.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 using namespace ge::ascir_op;
 using namespace ge::ops;
@@ -36,6 +37,7 @@ namespace ascgen_utils {
 constexpr int WORKSPACE_ALIGN_SIZE = 512;
 constexpr uint32_t BRC_INLINE_INPUTS_SIZE = 2U;
 const ge::Expression ONE = ge::Symbol(1);
+constexpr int64_t kMaxGroupPerCompileUnit = 5;
 
 std::string CamelToLowerSneak(const std::string &str) {
   std::string s1 = std::regex_replace(str, std::regex("(.)([A-Z][a-z]+)"),"$1_$2");
@@ -573,5 +575,25 @@ ge::ExecuteCondition GetNodeExecCondition(const ge::NodePtr &node) {
 bool IsNodeCacheable(const ge::NodePtr &node) {
   const auto exec_condition = GetNodeExecCondition(node);
   return exec_condition != ge::ExecuteCondition::kConditionInvalid && exec_condition != ge::ExecuteCondition::kNoCache;
+}
+
+bool IsSingleGroup(const ascir::FusedScheduledResult &fused_schedule_result) {
+  return fused_schedule_result.node_idx_to_scheduled_results.size() == 1 &&
+         fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1 &&
+         fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1;
+}
+
+bool CanUseTilingKey(const ascir::FusedScheduledResult &fused_schedule_result) {
+  if (ge::AutoFuseConfig::GetAttStrategyConfig().codegen_with_tiling_key_is != "true") {
+    return false;
+  }
+  for (const auto &schedule_result_list : fused_schedule_result.node_idx_to_scheduled_results) {
+    for (const auto &schedule_result : schedule_result_list) {
+      if (schedule_result.enable_group_parallel || schedule_result.schedule_groups.size() > kMaxGroupPerCompileUnit) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 }  // namespace ascgen_utils

@@ -30,6 +30,7 @@ using namespace std;
 using namespace testing;
 
 namespace ge {
+using namespace autofuse;
 namespace {
 std::string GetAscTensorLoop(const OutDataAnchorPtr &anchor) {
   auto attr = anchor->GetOwnerNode()->GetOpDesc()->MutableOutputDesc(anchor->GetIdx())->GetAttrsGroup<AscTensorAttr>();

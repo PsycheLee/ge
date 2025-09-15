@@ -25,6 +25,7 @@
 #include "lowering_impl.h"
 
 namespace ge {
+using namespace autofuse;
 namespace {
 constexpr int gather_mode_two = 2;
 constexpr int gather_data_num_two = 2;

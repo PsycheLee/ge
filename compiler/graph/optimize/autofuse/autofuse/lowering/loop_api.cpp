@@ -24,6 +24,7 @@
 #include "loop_api.h"
 
 namespace ge {
+using namespace autofuse;
 namespace loop {
 class LoweringResultAttrs : public ge::AttrGroupsBase {
  public:

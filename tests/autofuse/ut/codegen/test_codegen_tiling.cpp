@@ -7,6 +7,7 @@
 #include "schedule_result.h"
 #include <fstream>
 #include <filesystem>
+#include "autofuse_config/auto_fuse_config.h"
 
 namespace {
 std::pair<int, std::string> execute_command(const std::string& command) {
@@ -665,4 +666,162 @@ namespace gert {
   auto dfx_func = this->GenDfxInputSymbolInfo(fused_schedule_result, shape_info);
   ss << dfx_func << std::endl;
   ASSERT_TRUE(CompileCode(ss.str()));
+}
+
+/*
+ * Codegen FindBestTilingKey测试
+ * 1、单graph，单result单group
+ * 2、多graph，仅在inductor场景下有，本轮暂不支持
+ * 3、单graph，多result组合场景
+ *    result1：单group，单graph
+ *    result2：单group，多graph
+ *    result3：多group场景组合
+ *             group1：单graph
+ *             group2：多graph
+ * 4、enable_group_parallel场景， 不支持生成
+ */
+
+TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncFor1Group) {
+  setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
+  ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
+  ge::AscGraph graph1("graph1");
+  ge::AscGraph graph2("graph2");
+  ge::AscGraph graph3("graph3");
+
+  ascir::ScheduleGroup schedule_group;
+  schedule_group.impl_graphs.push_back(graph1);
+  schedule_group.impl_graphs.push_back(graph2);
+  schedule_group.impl_graphs.push_back(graph3);
+
+  ascir::ScheduledResult schedule_result;
+  schedule_result.schedule_groups.push_back(schedule_group);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> graph0_results = {schedule_result};
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(std::move(graph0_results));
+
+  const std::map<std::string, std::string> shape_info;
+  auto res = this->Generate(fused_schedule_result, shape_info, "", "0");
+
+  std::string expect = R"(extern "C" int64_t FindBestTilingKey(AutofuseTilingData &t)
+{
+  if (t.tiling_key == 0) {
+    return 0;
+  } else if (t.tiling_key == 1) {
+    return 1;
+  } else if (t.tiling_key == 2) {
+    return 2;
+  }
+  return -1;
+}
+)";
+  auto pos = res["tiling_def_and_tiling_const"].find("extern \"C\" int64_t FindBestTilingKey(AutofuseTilingData &t)");
+  auto func = res["tiling_def_and_tiling_const"].substr(pos, expect.size());
+  ASSERT_EQ(func, expect);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  ge::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
+}
+
+TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForMultiResult) {
+  setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
+  ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
+  ge::AscGraph graph1("graph1");
+  ge::AscGraph graph2("graph2");
+
+  ascir::ScheduleGroup schedule_group1;
+  schedule_group1.impl_graphs.push_back(graph1);
+
+  ascir::ScheduleGroup schedule_group2;
+  schedule_group2.impl_graphs.push_back(graph1);
+  schedule_group2.impl_graphs.push_back(graph2);
+
+
+  // 单group，单graph
+  ascir::ScheduledResult schedule_result1;
+  schedule_result1.schedule_groups.push_back(schedule_group1);
+
+  // 单group，多graph
+  ascir::ScheduledResult schedule_result2;
+  schedule_result2.schedule_groups.push_back(schedule_group2);
+
+  // 多group
+  // group1单graph
+  // group2多graph
+  ascir::ScheduledResult schedule_result3;
+  schedule_result3.schedule_groups.push_back(schedule_group1);
+  schedule_result3.schedule_groups.push_back(schedule_group2);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> graph0_results = {schedule_result1, schedule_result2, schedule_result3};
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(std::move(graph0_results));
+
+  const std::map<std::string, std::string> shape_info;
+  auto res = this->Generate(fused_schedule_result, shape_info, "", "0");
+
+  std::string expect = R"(extern "C" int64_t FindBestTilingKey(AutofuseTilingData &t)
+{
+  if (t.graph0_tiling_key == 0) {
+    if (t.graph0_result0_g0_tiling_data.tiling_key == 0) {
+      return 0;
+    }
+  }  else if (t.graph0_tiling_key == 1) {
+    if (t.graph0_result1_g0_tiling_data.tiling_key == 0) {
+      return 1;
+    } else if (t.graph0_result1_g0_tiling_data.tiling_key == 1) {
+      return 2;
+    }
+  }  else if (t.graph0_tiling_key == 2) {
+    if (t.graph0_result2_g0_tiling_data.tiling_key == 0 && t.graph0_result2_g1_tiling_data.tiling_key == 0) {
+      return 3;
+    } else if (t.graph0_result2_g0_tiling_data.tiling_key == 0 && t.graph0_result2_g1_tiling_data.tiling_key == 1) {
+      return 4;
+    }
+  }
+  return -1;
+}
+)";
+  auto pos = res["tiling_def_and_tiling_const"].find("extern \"C\" int64_t FindBestTilingKey(AutofuseTilingData &t)");
+  auto func = res["tiling_def_and_tiling_const"].substr(pos, expect.size());
+  ASSERT_EQ(func, expect);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+  ge::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
+}
+
+TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForEnableParallel) {
+  ge::AscGraph graph1("graph1");
+  ge::AscGraph graph2("graph2");
+
+  ascir::ScheduleGroup schedule_group1;
+  schedule_group1.impl_graphs.push_back(graph1);
+
+  ascir::ScheduleGroup schedule_group2;
+  schedule_group2.impl_graphs.push_back(graph1);
+  schedule_group2.impl_graphs.push_back(graph2);
+
+
+  // 单group，单graph
+  ascir::ScheduledResult schedule_result1;
+  schedule_result1.schedule_groups.push_back(schedule_group1);
+
+  // 单group，多graph
+  ascir::ScheduledResult schedule_result2;
+  schedule_result2.schedule_groups.push_back(schedule_group2);
+
+  // 多group
+  // group1单graph
+  // group2多graph
+  ascir::ScheduledResult schedule_result3;
+  schedule_result3.enable_group_parallel = true;
+  schedule_result3.schedule_groups.push_back(schedule_group1);
+  schedule_result3.schedule_groups.push_back(schedule_group2);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> graph0_results = {schedule_result1, schedule_result2, schedule_result3};
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(std::move(graph0_results));
+
+  const std::map<std::string, std::string> shape_info;
+  auto res = this->Generate(fused_schedule_result, shape_info, "", "0");
+
+  auto pos = res["tiling_def_and_tiling_const"].find("extern \"C\" int64_t FindBestTilingKey(AutofuseTilingData &t)");
+  ASSERT_EQ(pos, std::string::npos);
 }

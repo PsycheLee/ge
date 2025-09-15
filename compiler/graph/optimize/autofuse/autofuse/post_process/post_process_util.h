@@ -35,13 +35,13 @@ struct TensorInfo {
 using AdapterFunc = std::function<Status(AscGraph &, const NodePtr &)>;
 
 inline bool IsGeType() {
-  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  const auto &config = autofuse::AutoFuseConfig::Config().GetFusionStrategySolver();
   auto fwk_type = config.fwk_type;
   return ge::AutoFuseFwkType::kGe == fwk_type;
 }
 
 inline bool IsTorchType() {
-  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  const auto &config = autofuse::AutoFuseConfig::Config().GetFusionStrategySolver();
   auto fwk_type = config.fwk_type;
   return ge::AutoFuseFwkType::kTorch == fwk_type;
 }

@@ -31,7 +31,7 @@
 using namespace std;
 using namespace testing;
 namespace ge {
-
+using namespace autofuse;
 const static bool _ = []() {
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;

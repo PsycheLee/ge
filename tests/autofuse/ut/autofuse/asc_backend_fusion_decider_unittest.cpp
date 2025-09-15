@@ -22,6 +22,7 @@
 #include "attribute_group/attr_group_shape_env.h"
 
 namespace ge {
+using namespace autofuse;
 class AscBackendFusionDeciderTest : public testing::Test {
  protected:
   void SetUp() override {

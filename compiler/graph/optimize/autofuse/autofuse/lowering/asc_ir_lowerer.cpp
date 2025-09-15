@@ -21,6 +21,7 @@
 #include "common/scope_tracing_recorder.h"
 
 namespace ge {
+using namespace autofuse;
 namespace {
 bool IsNodeShouldPrune(const NodePtr &node) {
   if (!node->GetOutNodes().empty()) {
