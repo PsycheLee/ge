@@ -676,7 +676,7 @@ class DavinciModel {
     dump_fsm_state_.clear();
     size_t num = GetDumpProperties().GetDumpOpRangeSize(dump_model_name_, om_name_);
     if (num > 0U) {
-      GELOGI("Model[%s] om name[%s] op range size[%zu].", dump_model_name_.c_str(), om_name_.c_str(), num);
+      GELOGI("Model[%s] om name[%s] opname range size[%zu].", dump_model_name_.c_str(), om_name_.c_str(), num);
       dump_fsm_state_.resize(num, DumpProcState::kInit);
     }
 
@@ -691,7 +691,8 @@ class DavinciModel {
     bool is_update_dump_op_range = true;
     if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
       is_update_dump_op_range = false;
-      GELOGW("op[%s] task type[%d] no support dump with op range", op_name.c_str(), static_cast<int32_t>(task_type));
+      GELOGW("op[%s] task type[%d] no support dump with opname range",
+        op_name.c_str(), static_cast<int32_t>(task_type));
     }
     return GetDumpProperties().SetDumpFsmState(
       dump_model_name_, om_name_, op_name, dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range);

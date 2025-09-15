@@ -1122,7 +1122,7 @@ ge::Status ExecutorDumper::ResetDumpFsmState() {
   auto dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
   size_t num = dump_properties.GetDumpOpRangeSize(extend_info_->model_name, extend_info_->model_data.om_name);
   if (num > 0U) {
-    GELOGI("Model[%s] om name[%s] op range size[%zu].",
+    GELOGI("Model[%s] om name[%s] opname range size[%zu].",
       extend_info_->model_name.c_str(), extend_info_->model_data.om_name.c_str(), num);
     dump_fsm_state_.resize(num, ge::DumpProcState::kInit);
   }

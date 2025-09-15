@@ -58,6 +58,7 @@
 #include "core/utils/tensor_utils.h"
 #include "graph/manager/graph_var_manager.h"
 #include "framework/ge_runtime_stub/include/common/dump_checker.h"
+#include "framework/runtime/gert_const_types.h"
 
 namespace gert {
 namespace {
@@ -720,10 +721,14 @@ TEST_F(BuiltinSubscribersST, DataDumpWithOpRange_Ok)  {
   std::vector<std::pair<std::string, std::string>> op_ranges = {{"add1", "add1"}};
   dump_properties.SetOpDumpRange("g1", op_ranges);
   dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance().RemoveDumpProperties(ge::kInferSessionId);
+  ge::DumpManager::GetInstance().RemoveDumpProperties(session.GetSessionId());
   ge::DumpManager::GetInstance().AddDumpProperties(session.GetSessionId(), dump_properties);
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
                                     ge::GRAPH_SUCCESS);
+  ge::DumpManager::GetInstance().RemoveDumpProperties(ge::kInferSessionId);
+  ge::DumpManager::GetInstance().RemoveDumpProperties(session.GetSessionId());
 }
 
 TEST_F(BuiltinSubscribersST, DataDumpByOriginalName_Ok) {
