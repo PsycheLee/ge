@@ -939,8 +939,14 @@ Status SuperKernelScope::LinkEventNode() {
       NodePtr real_dst_node = rcv_event_info.dst_node;
       // special process
       bool is_support = false;
-      gert::DataDependentInterpreter ddi(real_dst_node,
-                                         gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+      GE_ASSERT_NOTNULL(real_dst_node);
+      auto op_desc = real_dst_node->GetOpDesc();
+      GE_ASSERT_NOTNULL(op_desc);
+      gert::OpImplSpaceRegistryV2Array space_registry_array;
+      GE_ASSERT_TRUE(static_cast<size_t>(op_desc->GetOppImplVersion()) < space_registry_array.size());
+      space_registry_array.at(static_cast<size_t>(op_desc->GetOppImplVersion())) =
+          gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+      gert::DataDependentInterpreter ddi(op_desc, space_registry_array);
       (void)ddi.IsSupportTilingDependPlacement(static_cast<uint32_t>(gert::TilingPlacement::TILING_ON_AICPU),
                                                is_support);
       const bool is_tiling_stream = (rcv_event_info.rcv_stream_id != real_dst_node->GetOpDesc()->GetStreamId()) && is_support;

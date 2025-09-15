@@ -323,7 +323,7 @@ void ConstructTilingSinkGeModel(const std::vector<std::pair<ccKernelType, const 
   const std::vector<uint8_t> args_info(aicpu_args_size, 0);
 
   if (has_args_format) {
-    auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+    auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
     auto &types_to_impl = registry_holder->GetTypesToImpl();
     gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -1918,11 +1918,11 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   registry_holder->GetTypesToImpl()[ADD].tiling = StubTiling1;
   registry_holder->GetTypesToImpl()[ADD].tiling_parse = StubTilingParse1;
   registry_holder->GetTypesToImpl()[ADD].compile_info_creator = CompileInfoCreator1;
-  if (gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry() == nullptr) {
-    auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  if (gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry() == nullptr) {
+    auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
     ASSERT_FALSE(space_registry == nullptr);
-    gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
-    gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+    gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+    gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
   }
 
   std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
@@ -4508,7 +4508,7 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
 
 
     gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-    auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+    auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
     auto &types_to_impl = registry_holder->GetTypesToImpl();
     gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -4774,7 +4774,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success) {
   (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
 
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -4956,7 +4956,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
 
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -5135,7 +5135,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with
   (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, true);
 
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;

@@ -11,7 +11,7 @@
 #include <nlohmann/json.hpp>
 #include <iostream>
 #include <list>
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "inc/ffts_type.h"
 #include "common/sgt_slice_type.h"
 #define private public
@@ -43,8 +43,8 @@ class AICoreOpsKernelBuilderTest : public testing::Test{
   }
   // Some expensive resource shared by all tests.
   virtual void SetUp(){
-    auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-    gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+    auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
+    gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
     aicore_ops_kernel_builder_ptr = make_shared<AICoreOpsKernelBuilder>();
     std::map<std::string, std::string> options;
     aicore_ops_kernel_builder_ptr->Initialize(options);

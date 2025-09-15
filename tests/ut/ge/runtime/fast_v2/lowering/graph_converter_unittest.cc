@@ -262,7 +262,7 @@ TEST_F(GraphConverterUT, OrderedHoldersConnectOk_BothFromInitNode) {
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);

@@ -48,7 +48,9 @@ constexpr const ge::char_t *kGlobalDataRtNotifies = "ExecuteArgRtNotifies";
 
 HyperStatus CollectLowerResultOfInDataNodes(const ge::NodePtr &node, int32_t inputs_placement, LowerInput &lower_input,
                                             OrderInputs &order_inputs) {
-  DataDependentInterpreter ddi(node->GetOpDesc(), lower_input.global_data->GetSpaceRegistries());
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  DataDependentInterpreter ddi(node->GetOpDesc(), lower_input.global_data->GetSpaceRegistriesV2());
   for (const auto &peer_node_and_anchor : node->GetInDataNodesAndAnchors()) {
     const auto &peer_node = peer_node_and_anchor.first;
     auto out_index = peer_node_and_anchor.second->GetIdx();

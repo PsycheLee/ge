@@ -141,7 +141,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeReshape_LoadUnloadSuccess) {
   auto global_data = GlobalDataFaker(root_model).Build();
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -163,7 +163,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeReshape_LoadUnloadSuccess2) {
   auto global_data = GlobalDataFaker(root_model).Build();
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -261,7 +261,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, Lstmp_With_Null_Compile_Result_Test) {
           .BuildEmptyGlobalData();
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   EXPECT_EQ(exe_graph, nullptr);
@@ -357,7 +357,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeReshape_ExecuteSuccess) {
   auto global_data = GlobalDataFaker(root_model).Build();
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1018,7 +1018,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeDataDependency_ExecuteSuccess)
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1065,7 +1065,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeIdentityN_MixPlacement_Execute
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1119,7 +1119,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, Test_Control_Edge_Execute_Order_Success)
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false, false).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1574,7 +1574,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, SingleNodeReshape_rtStreamSynchronize_ti
   auto global_data = GlobalDataFaker(root_model).Build();
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1778,7 +1778,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, Test_With_Empty_Tensor_Success) {
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false, false).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1805,7 +1805,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, Test_No_Empty_Tensor_Success) {
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false, false).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);

@@ -10,7 +10,7 @@
 #include "tiling.h"
 #include "ge/ge_error_codes.h"
 #include "register/kernel_registry.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "graph/utils/math_util.h"
 #include "graph/args_format_desc.h"
 #include "common/checker.h"

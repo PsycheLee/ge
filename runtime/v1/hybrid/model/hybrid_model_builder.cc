@@ -115,12 +115,16 @@ int64_t CalcTensorSizeInBytes(const GeTensorDesc &tensor_desc) {
 
 Status CollectDependenciesForFusedGraph(const NodeItem &node_item,
                                         std::vector<std::pair<OpDesc *, std::pair<OpDesc *, int32_t>>> &data_deps) {
-  const auto &default_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  gert::OpImplSpaceRegistryV2Array space_registry_array;
+  GE_ASSERT_NOTNULL(node_item.op_desc);
+  GE_ASSERT_TRUE(static_cast<size_t>(node_item.op_desc->GetOppImplVersion()) < space_registry_array.size());
+  space_registry_array.at(static_cast<size_t>(node_item.op_desc->GetOppImplVersion())) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   for (const auto &node : node_item.fused_subgraph->nodes) {
     GE_CHECK_NOTNULL(node);
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
-    gert::DataDependentInterpreter ddi(op_desc, default_registry);
+    gert::DataDependentInterpreter ddi(op_desc, space_registry_array);
 
     for (const auto in_anchor: node->GetAllInDataAnchorsPtr()) {
       GE_ASSERT_NOTNULL(in_anchor);
@@ -426,8 +430,12 @@ Status HybridModelBuilder::ParseDependencies(NodeItem &node_item,
   if (node_item.fused_subgraph != nullptr) {
     return SUCCESS;
   }
-  auto default_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  gert::DataDependentInterpreter ddi(node_item.op_desc->shared_from_this(), default_registry);
+  GE_ASSERT_NOTNULL(node_item.op_desc);
+  gert::OpImplSpaceRegistryV2Array space_registry_array;
+  GE_ASSERT_TRUE(static_cast<size_t>(node_item.op_desc->GetOppImplVersion()) < space_registry_array.size());
+  space_registry_array.at(static_cast<size_t>(node_item.op_desc->GetOppImplVersion())) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  gert::DataDependentInterpreter ddi(node_item.op_desc->shared_from_this(), space_registry_array);
 
   for (const auto in_anchor: node_item.node->GetAllInDataAnchorsPtr()) {
     GE_ASSERT_NOTNULL(in_anchor);

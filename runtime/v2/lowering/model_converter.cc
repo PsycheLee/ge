@@ -565,7 +565,7 @@ ge::ExecuteGraphPtr ModelConverter::ConvertGeModelToExecuteGraph(const ge::GeRoo
   global_data.SetModelWeightSize(static_cast<size_t>(require_weight_size));
   auto registries = GetModelDescHolder().GetSpaceRegistries();
   GE_ASSERT_NOTNULL(registries);
-  global_data.SetSpaceRegistries(*registries);
+  global_data.SetSpaceRegistriesV2(*registries);
   global_data.SetLoweringOption(option);
   global_data.SetStaicModelWsSize(require_static_model_ws_size);
   GE_ASSERT_SUCCESS(SetFixedFeatureMemory(root_model, global_data));
@@ -614,7 +614,7 @@ ge::graphStatus ModelConverter::CreateModelDesc(const ge::GeRootModelPtr &root_m
   // calc stream num and reserve stream and event
   GE_ASSERT_GRAPH_SUCCESS(CollectAndReserveStreamResource(root_model, stream_allocator, event_allocator,
                                                           notify_allocator, model_desc_holder_));
-  std::shared_ptr<gert::OpImplSpaceRegistryArray> space_registries{nullptr};
+  std::shared_ptr<gert::OpImplSpaceRegistryV2Array> space_registries{nullptr};
   GE_ASSERT_SUCCESS(ge::ModelUtils::GetSpaceRegistries(root_model, space_registries));
   model_desc_holder_.SetSpaceRegistries(space_registries);
   model_desc_holder_.SetFileConstantWeightDir(root_model->GetFileConstantWeightDir());

@@ -747,7 +747,7 @@ TEST_F(StestScatteredCollection, ifa_aicore_with_tiling_sink_graph_load_and_succ
   op_desc->SetWorkspaceBytes({512});
 
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -874,7 +874,7 @@ void* CompileInfoCreatorMC2() {
  * 1. 执行成功
  */
 TEST_F(StestScatteredCollection, mc2kernel_runtime_tiling_success) {
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;

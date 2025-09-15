@@ -9,7 +9,9 @@
 
 #include <gtest/gtest.h>
 #include <vector>
-
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/op_desc.h"
@@ -27,8 +29,9 @@
 #include "external/register/op_tiling_registry.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_parse_context.h"
-#include "register/op_impl_registry.h"
 #include "register/op_impl_registry_base.h"
+#include "register/op_impl_registry_holder_manager.h"
+#include "register/op_impl_registry.h"
 #include "faker/space_registry_faker.h"
 #include "depends/profiler/src/profiling_test_util.h"
 #include "depends/profiler/src/profiling_auto_checker.h"
@@ -284,7 +287,7 @@ void* CompileInfoCreator() {
   return tmp.get();
 }
 
-NodePtr CreateNodeWithSoftSyncOp(ComputeGraphPtr graph, gert::OpImplSpaceRegistryPtr &space_registry) {
+NodePtr CreateNodeWithSoftSyncOp(ComputeGraphPtr graph, const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
 //  space_registry->op_impl_registries_.clear();
 //  space_registry->merged_types_to_impl_.clear();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
@@ -315,13 +318,13 @@ NodePtr CreateNodeWithSoftSyncOp(ComputeGraphPtr graph, gert::OpImplSpaceRegistr
 
 TEST_F(UtestSingleOpTask, test_soft_sync_op) {
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto graph = make_shared<ComputeGraph>("graph");
   auto node = CreateNodeWithSoftSyncOp(graph, space_registry);
   TbeOpTask tbe_task(node);
   tbe_task.op_desc_ = node->GetOpDesc();
   tbe_task.node_ = node;
-  tbe_task.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+  tbe_task.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   tbe_task.space_registries_->at(static_cast<size_t>(OppImplVersion::kOpp)) = space_registry;
   tbe_task.run_info_ = MakeUnique<optiling::utils::OpRunInfo>();
   tbe_task.args_ = MakeUnique<uint8_t[]>(512 + kMaxHostMemInputLen);
@@ -342,14 +345,14 @@ TEST_F(UtestSingleOpTask, test_soft_sync_op) {
 TEST_F(UtestSingleOpTask, TestSoftSyncExecute_SaveExceptionDumper_WithExceptionDumperOn) {
   ge::diagnoseSwitch::EnableExceptionDump();
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  const auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
   auto graph = make_shared<ComputeGraph>("graph");
   auto node = CreateNodeWithSoftSyncOp(graph, space_registry);
   TbeOpTask tbe_task(node);
   tbe_task.op_desc_ = node->GetOpDesc();
   tbe_task.node_ = node;
-  tbe_task.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+  tbe_task.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   tbe_task.space_registries_->at(static_cast<size_t>(OppImplVersion::kOpp)) = space_registry;
   tbe_task.run_info_ = MakeUnique<optiling::utils::OpRunInfo>();
   tbe_task.args_ = MakeUnique<uint8_t[]>(512 + kMaxHostMemInputLen);

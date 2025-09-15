@@ -8420,7 +8420,7 @@ TEST_F(FmMemoryRefreshTest, hcom_all_to_all_test) {
       .InferDataType(infer_data_type_func)
       .InferShapeRange(infer_shape_range_func);
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
   op_impl_func.infer_shape = infer_shape_func;
@@ -8428,8 +8428,8 @@ TEST_F(FmMemoryRefreshTest, hcom_all_to_all_test) {
   op_impl_func.infer_shape_range = infer_shape_range_func;
   registry_holder->AddTypesToImpl("HcomAllToAll", op_impl_func);
   space_registry->AddRegistry(registry_holder);
-  auto default_space_registry = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  auto default_space_registry = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
@@ -8450,7 +8450,7 @@ TEST_F(FmMemoryRefreshTest, hcom_all_to_all_test) {
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
 
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(default_space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(default_space_registry);
 }
 
 }  // namespace ge

@@ -201,7 +201,9 @@ TEST_F(FFTSGraphLoweringUT, ffts_plus_lowering_single_fail) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(part_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   TestFFTSSingleLowering(root_graph, global_data, false);
 }
 
@@ -224,7 +226,9 @@ TEST_F(FFTSGraphLoweringUT, ffts_plus_lowering_single_failed) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(part_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
 
   auto conv2d_desc = ffts_plus_graph->FindNode("sgt_graph/Conv2D")->GetOpDesc();
   conv2d_desc->SetOpKernelLibName(ge::kEngineNameDvpp);
@@ -232,7 +236,7 @@ TEST_F(FFTSGraphLoweringUT, ffts_plus_lowering_single_failed) {
 
   global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(part_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   (void)ge::AttrUtils::SetStr(conv2d_desc, ge::kAttrLowingFunc, kFFTSAiCoreLowerFuncTest);
   TestFFTSSingleLoweringFail(root_graph, global_data);
 }

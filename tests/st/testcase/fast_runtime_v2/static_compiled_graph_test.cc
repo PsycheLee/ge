@@ -214,7 +214,7 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_ExecuteSuccess) {
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -289,7 +289,7 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_WithVariable_And_SubMemInfo_Execut
   VarManager::Instance(session_id)->SetAllocatedGraphId("const1", sub_graph->GetGraphID());
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -357,7 +357,7 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_ExecuteSuccess_WithNestingSubGraph
 
   stub.GetSlogStub().Clear();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -373,7 +373,7 @@ TEST_F(StaticCompiledGraphTest, MultiKnownSubgraph_ReuseStream_LoadSuccess) {
   auto faker = GlobalDataFaker(root_model);
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -396,7 +396,7 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraph_WithGlobalWorkspace_ExecuteSuccess
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
 
   ModelDescHolder model_desc_holder;
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   global_data.SetStaicModelWsSize(0U);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
@@ -451,7 +451,7 @@ TEST_F(StaticCompiledGraphTest, KnownSubgraphWithAddNode_FakeTiling_ExecuteSucce
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).FakeWithHandleAiCore("Add", false, false).Build();
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);

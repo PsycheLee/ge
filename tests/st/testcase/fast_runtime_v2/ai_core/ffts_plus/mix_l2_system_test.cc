@@ -7,6 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "runtime/model_v2_executor.h"
 #include "framework/common/ge_types.h"
 #include "engine/aicore/fe_rt2_common.h"
@@ -154,7 +157,7 @@ class MixL2LoweringST : public testing::Test {
     ASSERT_NE(graph, nullptr);
     graph->TopologicalSorting();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
     if (expect) {
@@ -506,14 +509,16 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_1_kernel_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
   registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  space_registry_v2_array[0]->AddRegistry(registry_holder);
 
   auto infer_fun = [](Operator &op) -> graphStatus {
     const char_t *name = "__output0";
@@ -566,14 +571,16 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_2_kernel_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
   registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  space_registry_v2_array[0]->AddRegistry(registry_holder);
 
   auto infer_fun = [](Operator &op) -> graphStatus {
     const char_t *name = "__output0";
@@ -621,14 +628,16 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_with_optional_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
   registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  space_registry_v2_array[0]->AddRegistry(registry_holder);
 
   auto infer_fun = [](Operator &op) -> graphStatus {
     const char_t *name = "__output0";
@@ -680,7 +689,9 @@ TEST_F(MixL2LoweringST, lowering_static_mix_l2_2_kernel_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   auto out_desc = node->GetOpDesc()->MutableOutputDesc(0);
   ASSERT_NE(out_desc, nullptr);
   out_desc->SetShape(GeShape({4, 4, 4, 4}));
@@ -729,7 +740,9 @@ TEST_F(MixL2LoweringST, lowering_static_mix_l2_reuse_binary_kernel_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   auto out_desc = node->GetOpDesc()->MutableOutputDesc(0);
   ASSERT_NE(out_desc, nullptr);
   out_desc->SetShape(GeShape({4, 4, 4, 4}));
@@ -772,7 +785,9 @@ TEST_F(MixL2LoweringST, lowering_static_mix_l2_moe_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   auto out_desc = node->GetOpDesc()->MutableOutputDesc(0);
   ASSERT_NE(out_desc, nullptr);
   out_desc->SetShape(GeShape({4, 4, 4, 4}));
@@ -789,7 +804,7 @@ TEST_F(MixL2LoweringST, lowering_static_mix_l2_moe_success) {
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
   registry_holder->GetTypesToImpl()["DynamicAtomicAddrClean"].tiling = TilingTestSuccess;
   registry_holder->GetTypesToImpl()["DynamicAtomicAddrClean"].tiling_parse = TilingParseTEST;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  space_registry_v2_array[0]->AddRegistry(registry_holder);
   std::vector<JudgeInfo> judge_v;
   TestMixL2SingleLowering(root_model, global_data, judge_v, true, true);
 }
@@ -822,7 +837,9 @@ TEST_F(MixL2LoweringST, lowering_static_mix_l2_new_kernel_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   auto out_desc = node->GetOpDesc()->MutableOutputDesc(0);
   ASSERT_NE(out_desc, nullptr);
   out_desc->SetShape(GeShape({4, 4, 4, 4}));
@@ -861,12 +878,14 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["IFA_T"].infer_shape = InferShapeTest1;
   registry_holder->GetTypesToImpl()["IFA_T"].tiling = TilingTestSuccess;
   registry_holder->GetTypesToImpl()["IFA_T"].tiling_parse = TilingParseTEST;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  space_registry_v2_array[0]->AddRegistry(registry_holder);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   _check_kernel_map.clear();
   _check_kernel_map.emplace("IFA_T", "TilingLegacy");
@@ -914,12 +933,14 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_success1) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["IFA_T"].infer_shape = InferShapeTest1;
   registry_holder->GetTypesToImpl()["IFA_T"].tiling = TilingTestSuccess;
   registry_holder->GetTypesToImpl()["IFA_T"].tiling_parse = TilingParseTEST;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  space_registry_v2_array[0]->AddRegistry(registry_holder);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   _check_kernel_map.clear();
   _check_kernel_map.emplace("IFA_T", "TilingLegacy");
@@ -1199,7 +1220,9 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_2_kernel_dump_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
@@ -1560,7 +1583,9 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_mix_ratio_kernel_success) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(IFA_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);
@@ -1611,7 +1636,9 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_mix_ratio_kernel_failed) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(IFA_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);
@@ -1667,7 +1694,9 @@ gert::GlobalDumper::GetInstance()->SetEnableFlags(
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
@@ -1718,7 +1747,9 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_with_output_optional_anchor_null_success
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
@@ -1773,7 +1804,9 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_with_output_optional_failed) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);

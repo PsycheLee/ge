@@ -254,9 +254,11 @@ Status FftsPlusTaskInfo::HandleSoftSyncOp(const uint32_t op_index, const OpDescP
   GE_CHECK_NOTNULL(op);
   const auto run_info = MakeShared<optiling::utils::OpRunInfo>(0, false, 0);
   GE_CHECK_NOTNULL(run_info);
-  GE_CHK_STATUS_RET(optiling::SoftSyncOpRtParseAndTiling(*op, davinci_model_->MutablePlatformInfo(), *run_info,
-                                                         *davinci_model_->GetSpaceRegistries()),
-                    "Recall tiling for soft sync op: %s failed.", op_desc->GetName().c_str());
+  GE_CHK_STATUS_RET(
+      optiling::SoftSyncOpRtParseAndTiling(
+          *op, davinci_model_->MutablePlatformInfo(), *run_info,
+          davinci_model_->GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))),
+      "Recall tiling for soft sync op: %s failed.", op_desc->GetName().c_str());
   GE_ASSERT_TRUE(op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info));
   GELOGI("Success to set extra attr: %s to %s.", ATTR_NAME_OP_RUN_INFO.c_str(), op_desc->GetName().c_str());
 

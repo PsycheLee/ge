@@ -25,7 +25,6 @@
 #include "graph/execute/model_executor.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "framework/ge_runtime_stub/include/faker/global_data_faker.h"
-#include "register/op_impl_space_registry.h"
 #include "framework/ge_graph_dsl/include/ge_graph_dsl/graph_dsl.h"
 #include "ut/ge/test_tools_task_info.h"
 #include "utils/bench_env.h"
@@ -106,7 +105,7 @@ void TestLoadStaticModel() {
   auto faker = gert::GlobalDataFaker(root_model);
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
   gert::ModelDescHolder model_desc_holder;
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = gert::GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(compute_graph, global_data);
   ASSERT_NE(exe_graph, nullptr);

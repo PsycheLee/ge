@@ -10,6 +10,10 @@
 #include "macro_utils/dt_public_scope.h"
 #include "single_op/single_op.h"
 #include "macro_utils/dt_public_unscope.h"
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
+#include "register/op_impl_registry_holder_manager.h"
 #include "framework/common/profiling_definitions.h"
 #include "framework/common/ge_types.h"
 #include "framework/executor/ge_executor.h"
@@ -240,7 +244,7 @@ TEST_F(SingleOpProfilingSt, TestStaticAiCoreMemory) {
   registry_holder->GetTypesToImpl()[RELU].tiling = StubTilingPro;
   registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParsePro;
   registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreatorPro;
-  gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
 
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
   ge::diagnoseSwitch::DisableProfiling();
@@ -458,7 +462,7 @@ void TestFunc() {
   registry_holder->GetTypesToImpl()[RELU].tiling = StubTilingPro;
   registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParsePro;
   registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreatorPro;
-  gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
   RunStaticTestCast(op_desc);
 }
 
@@ -525,7 +529,7 @@ TEST_F(SingleOpProfilingSt, Test_mix_op_prof) {
   registry_holder->GetTypesToImpl()[RELU].tiling = StubTilingPro;
   registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParsePro;
   registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreatorPro;
-  gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
 
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
   EXPECT_TRUE(has_context_id == true);

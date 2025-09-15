@@ -26,7 +26,6 @@
 #include "graph/manager/graph_mem_allocator.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/tiling_parse_context.h"
-#include "register/op_impl_registry.h"
 #include "register/op_impl_registry_base.h"
 #include "graph/utils/op_desc_utils.h"
 #include "faker/space_registry_faker.h"
@@ -38,6 +37,9 @@
 #include "common/dump/dump_manager.h"
 #include "common/dump/dump_utils.h"
 #include "graph/manager/mem_manager.h"
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 
 extern std::string g_qos_manager_stub_mock;
 
@@ -2091,7 +2093,9 @@ void* CompileInfoCreator() {
 
 TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry_array = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
+  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -2103,7 +2107,7 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
 
   DavinciModel model(0, nullptr);
-  model.SetSpaceRegistries(std::make_shared<gert::OpImplSpaceRegistryArray>(space_registry_array));
+  model.SetSpaceRegistries(std::make_shared<gert::OpImplSpaceRegistryV2Array>(space_registry_array));
   model.SetFeatureBaseRefreshable(true);
   model.runtime_param_.mem_size = 2048U;
   std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
@@ -2198,7 +2202,9 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::HCOM, hcom_hidden_funcs);
 
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry_array = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
+  auto space_registry_array = gert::OpImplSpaceRegistryV2Array();
+  space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp)) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -2210,7 +2216,7 @@ TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
   space_registry_array.at(static_cast<size_t>(OppImplVersion::kOpp))->AddRegistry(registry_holder);
 
   DavinciModel model(0, nullptr);
-  model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryArray>(space_registry_array));
+  model.SetSpaceRegistries(ge::MakeShared<gert::OpImplSpaceRegistryV2Array>(space_registry_array));
   model.SetFeatureBaseRefreshable(true);
   model.runtime_param_.mem_size = 10000UL;
   std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
@@ -3237,7 +3243,7 @@ TEST_F(UtestKernelTaskInfo, super_kernel_with_args_format_graph_load_and_success
     AttrUtils::SetInt(op_desc_2, "op_para_size", 256);
 
     gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-    auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+    auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
     auto &types_to_impl = registry_holder->GetTypesToImpl();
     gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -4178,7 +4184,7 @@ TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success
 TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -4688,7 +4694,7 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_with_dfx
 
   // 增加 aicpu task
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;

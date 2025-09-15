@@ -24,7 +24,6 @@
 #include "common/ge_types.h"
 #include "mem_allocator.h"
 #include "framework/runtime/rt_session.h"
-#include "register/op_impl_space_registry.h"
 #include "framework/common/ge_types.h"
 #include "framework/runtime/executor_option/executor_option.h"
 #include "framework/runtime/stream_allocator.h"

@@ -325,9 +325,9 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithGlobalWorkspace_ConvertSu
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
@@ -352,7 +352,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithGlobalWorkspace_ConvertSu
 
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   EXPECT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   ge::GetThreadLocalContext().SetGraphOption({{}});
 }
 
@@ -365,9 +365,9 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMem_ConvertSu
   ge_root_model->MutableFixedFeatureMemory().insert(
       {RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, false, 0U, nullptr}});
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
@@ -391,7 +391,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMem_ConvertSu
 
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   EXPECT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   ge::GetThreadLocalContext().SetGraphOption({{}});
 }
 
@@ -416,9 +416,9 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNu
   ge_root_model->MutableFixedFeatureMemory().insert(
       {RT_MEMORY_P2P_DDR, {RT_MEMORY_P2P_DDR, nullptr, 0U, true, false, false, 0U, nullptr}});
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
@@ -443,7 +443,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNu
 
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   EXPECT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   ge::GetThreadLocalContext().SetGraphOption({{}});
 }
 
@@ -464,9 +464,9 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNu
     (void)AttrUtils::SetInt(ge_model_temp, ATTR_MODEL_P2P_MEMORY_SIZE, p2p_size);
   }
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
@@ -491,7 +491,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNu
 
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   EXPECT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   ge::GetThreadLocalContext().SetGraphOption({{}});
 }
 
@@ -513,9 +513,9 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_UseFix
     (void)AttrUtils::SetInt(ge_model_temp, ATTR_MODEL_P2P_MEMORY_SIZE, p2p_size);
   }
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
@@ -542,7 +542,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_UseFix
 
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
   EXPECT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   ge::GetThreadLocalContext().SetGraphOption({{}});
   mmSetEnv("GE_USE_STATIC_MEMORY", "0", 1);
 }
@@ -572,9 +572,9 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNo
     AttrUtils::SetListListInt(ge_model_temp, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_infos);
   }
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
@@ -594,7 +594,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_WithFixedFeatureMemory_AddrNo
   GertRuntimeStub runtime_stub;
   runtime_stub.GetKernelStub().StubTiling();
 
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   ge::GetThreadLocalContext().SetGraphOption({{}});
 }
 
@@ -605,9 +605,9 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_NoNeedMallocOutputMem_RefNode
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.AddTaskDef("Assign", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
 
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
   auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
@@ -635,7 +635,7 @@ TEST_F(KnownSubgraphNodeConverterUT, KnownSubgraph_NoNeedMallocOutputMem_RefNode
                                     {"MakeSureTensorAtDevice", 0},
                                     {"MakeSureTensorAtDevice", 0}}),  // output is from input
             "success");
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   ge::GetThreadLocalContext().SetGraphOption({{}});
 }
 }  // namespace gert

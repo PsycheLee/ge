@@ -35,7 +35,8 @@
 #include "runtime/rt.h"
 #include "single_op/stream_resource.h"
 #include "platform/platform_info.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
+#include "graph/load/model_manager/model_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "toolchain/prof_api.h"
 #include "framework/runtime/subscriber/global_dumper.h"
@@ -135,7 +136,7 @@ class OpTask {
   virtual void SetPlatform(fe::PlatFormInfos &platform_infos) {
     (void)platform_infos;
   }
-  virtual void SetSpaceRegistries(const std::shared_ptr<gert::OpImplSpaceRegistryArray> &space_registries) {
+  virtual void SetSpaceRegistries(const std::shared_ptr<gert::OpImplSpaceRegistryV2Array> &space_registries) {
     (void)space_registries;
   }
  protected:
@@ -227,7 +228,7 @@ class TbeOpTask : public OpTask {
   void SetPlatform(fe::PlatFormInfos &platform_infos) override {
     platform_infos_ = platform_infos;
   }
-  void SetSpaceRegistries(const std::shared_ptr<gert::OpImplSpaceRegistryArray> &space_registries) override {
+  void SetSpaceRegistries(const std::shared_ptr<gert::OpImplSpaceRegistryV2Array> &space_registries) override {
     space_registries_ = space_registries;
   }
   void GetHostArgsAndSize(uintptr_t &args, size_t &arg_size) override {
@@ -290,7 +291,7 @@ class TbeOpTask : public OpTask {
 
   std::vector<void *> workspaces_;
   fe::PlatFormInfos platform_infos_ = {};
-  std::shared_ptr<gert::OpImplSpaceRegistryArray> space_registries_;
+  std::shared_ptr<gert::OpImplSpaceRegistryV2Array> space_registries_;
 
   uint64_t tiling_key_ = 0U;
   void* handle_ = nullptr;

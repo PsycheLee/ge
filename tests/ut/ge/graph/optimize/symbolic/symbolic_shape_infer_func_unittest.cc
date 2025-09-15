@@ -42,9 +42,9 @@ std::vector<void *> GetVoidPtr(const std::vector<std::unique_ptr<T>> &outputs_ho
 
 std::pair<gert::OpImplKernelRegistry::InferSymbolShapeKernelFunc, uint64_t> GetInferFunc(const std::string &op_type) {
   const auto *const space_registry =
-      gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(OppImplVersion::kOpp).get();
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(gert::OppImplVersionTag::kOpp).get();
   GE_ASSERT_NOTNULL(space_registry);
-  const auto &functions = space_registry->GetOpImpl(op_type);
+  const auto &functions = space_registry->GetOpImpl(op_type.c_str());
   return std::make_pair(functions->infer_symbol_shape, functions->inputs_dependency);
 }
 

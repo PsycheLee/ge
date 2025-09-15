@@ -128,7 +128,7 @@ TEST_F(PlaceLoweringResultSystemTest, H2DRunAfterLaunch_PlacedLoweringResult) {
   auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").AtomicStubNum(DynamicAtomicStubName))
                            .BuildGeRootModel();
   auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
-      DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
+      DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Add"));
   ASSERT_NE(op_impl, nullptr);
   op_impl->SetInputDataDependency(1);
 

@@ -16,7 +16,7 @@
 #include "platform/platform_info.h"
 #include "exe_graph/runtime/kernel_context.h"
 #include "runtime/kernel.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 
 namespace optiling {
@@ -28,14 +28,14 @@ ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& re
                                const std::string& key_op, const ge::OpDesc::OpDescPtr &op_desc);
 ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
                                  const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback,
-                                 const gert::OpImplSpaceRegistryArray &space_registries);
+                                 const gert::OpImplSpaceRegistryV2Ptr &space_registry);
 ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
                                        OpRunInfoV2 &run_info);
 ge::graphStatus AtomicRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
                                        OpRunInfoV2 &run_info);
 ge::graphStatus SoftSyncOpRtParseAndTiling(const ge::Operator &op, fe::PlatFormInfos &platform_infos,
                                            OpRunInfoV2 &run_info,
-                                           const gert::OpImplSpaceRegistryArray &space_registries);
+                                           const gert::OpImplSpaceRegistryV2Ptr &space_registry);
 ge::graphStatus FftsRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
                                      std::vector<OpRunInfoV2> &op_run_infos);
 constexpr char_t OP_TILING_PARSE_RESULT[] = "tiling_parse_result";

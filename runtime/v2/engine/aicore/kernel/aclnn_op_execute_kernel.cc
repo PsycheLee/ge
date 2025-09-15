@@ -11,7 +11,6 @@
 #include "common/checker.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "register/kernel_registry.h"
-#include "register/op_impl_space_registry.h"
 #include "exe_graph/runtime/op_execute_context.h"
 #include "kernel/memory/multi_stream_mem_block.h"
 #include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
@@ -24,7 +23,7 @@ ge::graphStatus FindOpExeFunc(KernelContext *context) {
     GELOGE(ge::PARAM_INVALID, "Failed to find op execute func, node type is nullptr");
     return ge::GRAPH_FAILED;
   }
-  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistry *>(1);
+  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistryV2 *>(1);
   if (space_registry == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Failed to find op execute func, space registry is nullptr");
     return ge::GRAPH_FAILED;

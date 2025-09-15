@@ -16,7 +16,7 @@ ge::graphStatus GetSpaceRegistry(KernelContext *context) {
   GE_ASSERT_NOTNULL(model_desc);
   auto opp_impl_version = context->GetInputValue<size_t>(1);
   GE_ASSERT_TRUE(opp_impl_version < static_cast<size_t>(ge::OppImplVersion::kVersionEnd));
-  auto space_registry = context->GetOutputPointer<gert::OpImplSpaceRegistry *>(0);
+  auto space_registry = context->GetOutputPointer<gert::OpImplSpaceRegistryV2 *>(0);
   GE_ASSERT_NOTNULL(space_registry);
   GE_ASSERT_NOTNULL(model_desc->GetSpaceRegistries());
   *space_registry = model_desc->GetSpaceRegistries()->at(opp_impl_version).get();
@@ -26,7 +26,7 @@ ge::graphStatus GetSpaceRegistry(KernelContext *context) {
 ge::graphStatus GetSpaceRegistries(KernelContext *context) {
   auto model_desc = context->GetInputValue<ModelDesc *>(0);
   GE_ASSERT_NOTNULL(model_desc);
-  auto space_registry_array = context->GetOutputPointer<gert::OpImplSpaceRegistryArray *>(0);
+  auto space_registry_array = context->GetOutputPointer<gert::OpImplSpaceRegistryV2Array *>(0);
   GE_ASSERT_NOTNULL(space_registry_array);
   GE_ASSERT_NOTNULL(model_desc->GetSpaceRegistries());
   *space_registry_array = model_desc->GetSpaceRegistries();

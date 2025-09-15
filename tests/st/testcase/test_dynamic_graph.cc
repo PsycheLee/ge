@@ -15,6 +15,10 @@
 #include "nlohmann/json.hpp"
 #include "graph/ge_context.h"
 #include "macro_utils/dt_public_scope.h"
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
+
 #include "graph/load/model_manager/model_manager.h"
 #include "host_cpu_engine/host_cpu_engine.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"
@@ -62,10 +66,10 @@
 #include "graph/debug/ge_attr_define.h"
 #include "framework/ge_runtime_stub/include/common/share_graph.h"
 #include "register/node_converter_registry.h"
+#include "register/op_impl_registry_base.h"
 #include "depends/op_stub/op_impl/less_important_op_impl.h"
 #include "framework/ge_runtime_stub/include/faker/ge_model_builder.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "mmpa/mmpa_api.h"
 #include "faker/space_registry_faker.h"
 #include "faker/global_data_faker.h"
@@ -671,7 +675,7 @@ class DynamicGraphTest : public testing::Test {
         reinterpret_cast<gert::KernelRegistry::KernelFunc>(tiling_parse_func_rt2);
     registry_holder->GetTypesToImpl()["FakeType2Op"].compile_info_creator = CreateCompileInfo<DummyCompileInfo>;
     registry_holder->GetTypesToImpl()["FakeType2Op"].compile_info_deleter = DeleteCompileInfo<DummyCompileInfo>;
-    gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+    gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
 
     optiling::OpTilingRegistryInterf_V2("MyAdd", mock_tiling_func);
     REGISTER_OP_TILING_UNIQ_V2(MyAdd, mock_tiling_func, 1);
@@ -1405,7 +1409,7 @@ TEST_F(DynamicGraphTest, TestDynamicOfflineModel_aicore_with_atomic_workspace_on
   registry_holder->GetTypesToImpl()["MyAdd"].compile_info_creator = create_compile_info;
   registry_holder->GetTypesToImpl()["MyAdd"].compile_info_deleter = delete_compile_info;
   auto atomic_op_impl = const_cast<gert::OpImplKernelRegistry::OpImplFunctionsV2 *>(
-      gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("MemSet"));
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("MemSet"));
   ASSERT_NE(atomic_op_impl, nullptr);
   auto atomic_tiling = atomic_op_impl->tiling;
   auto atomic_tiling_parse = atomic_op_impl->tiling_parse;
@@ -1416,7 +1420,7 @@ TEST_F(DynamicGraphTest, TestDynamicOfflineModel_aicore_with_atomic_workspace_on
   atomic_op_impl->tiling_parse = tiling_parse_func_rt2;
   atomic_op_impl->compile_info_creator = create_compile_info;
   atomic_op_impl->compile_info_deleter = delete_compile_info;
-  gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
 
   BuildAndExecDynamicOfflineModel();
   // recover rt1 tiling
@@ -3417,7 +3421,7 @@ TEST_F(DynamicGraphTest, load_KnownSubgraph_WithSoftsyncop_ExecuteSuccess) {
   auto faker = gert::GlobalDataFaker(root_model);
   auto global_data = faker.FakeWithHandleAiCore("Relu", false).Build();
 
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -3467,7 +3471,7 @@ TEST_F(DynamicGraphTest, ProfilingReport_ReportValidModelId_OnModelLoad) {
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
   graph->SetGraphID(999);
   gert::ModelDescHolder model_desc_holder;
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = gert::GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);

@@ -172,9 +172,9 @@ void* CompileInfoCreatorSingleopMix() {
 
 void TestMixL2TaskBuilder(std::function<void(MixL2OpTask &)> extend_check_func = nullptr, bool dynamic_kernel = false) {
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  space_registry->impl_->impl_->op_impl_registries_.clear();
-  space_registry->impl_->impl_->merged_types_to_impl_.clear();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  space_registry->impl_->op_impl_registries_.clear();
+  space_registry->impl_->merged_types_to_impl_.clear();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -229,10 +229,10 @@ void TestMixL2TaskBuilder(std::function<void(MixL2OpTask &)> extend_check_func =
 
   MixL2TaskBuilder builder(model_name, node, task_def);
   SingleOpModelParam param;
-  param.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+  param.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   param.space_registries_->at(static_cast<size_t>(OppImplVersion::kOpp)) = space_registry;
   MixL2OpTask op_task(node);
-  op_task.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+  op_task.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   op_task.space_registries_->at(static_cast<size_t>(OppImplVersion::kOpp)) = space_registry;
   auto stream_resource = MakeUnique<StreamResource>(0);
   stream_resource->allocator_ = &stream_resource->internal_allocator_;
@@ -245,7 +245,7 @@ void TestMixL2TaskBuilder(std::function<void(MixL2OpTask &)> extend_check_func =
 
   // build dynamic op
   MixL2OpTask op_task2(node);
-  op_task2.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+  op_task2.space_registries_ = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   op_task2.space_registries_->at(static_cast<size_t>(OppImplVersion::kOpp)) = space_registry;
   op_task2.stream_resource_ = stream_resource.get();
   (void)AttrUtils::SetBool(op_desc, "support_dynamicshape", true);

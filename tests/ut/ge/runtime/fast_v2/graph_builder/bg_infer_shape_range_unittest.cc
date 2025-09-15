@@ -19,8 +19,6 @@
 #include "faker/global_data_faker.h"
 #include "common/bg_test.h"
 #include "register/op_impl_registry.h"
-#include "register/op_impl_space_registry.h"
-#include "register/op_impl_registry_api.h"
 #include "exe_graph/lowering/lowering_global_data.h"
 
 #include "graph/detail/model_serialize_imp.h"
@@ -30,7 +28,6 @@
 #include "exe_graph/lowering/exe_graph_attrs.h"
 #include "common/share_graph.h"
 #include "faker/aicpu_taskdef_faker.h"
-#include "register/op_impl_space_registry.h"
 #include "common/const_data_helper.h"
 
 namespace gert {
@@ -46,7 +43,9 @@ class BgInferShapeRangeUT : public BgTestAutoCreate3StageFrame {};
 
 TEST_F(BgInferShapeRangeUT, NodeNullFailed) {
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   auto ret = bg::InferShapeRange(nullptr, {}, global_data);
   EXPECT_FALSE(ret.IsSuccess());
 }
@@ -55,7 +54,9 @@ TEST_F(BgInferShapeRangeUT, InputNumDiffFailed) {
   auto graph = ShareGraph::AicoreGraph();
   auto add_node = graph->FindNode("add1");
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   auto ret = bg::InferShapeRange(add_node, {}, global_data);
   EXPECT_FALSE(ret.IsSuccess());
 }
@@ -108,7 +109,9 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
 
 TEST_F(BgInferShapeRangeUT, ConstructInferShapeRangeNullNodeFailed) {
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   auto result = bg::InferShapeRange(nullptr, {}, global_data);
   ASSERT_FALSE(result.IsSuccess());
 }
@@ -118,7 +121,9 @@ TEST_F(BgInferShapeRangeUT, ConstructInferShapeRangeInputsNumNotMatchFailed) {
   auto add_node = graph->FindNode("add1");
 
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   auto result = bg::InferShapeRange(add_node, {}, global_data);
   ASSERT_FALSE(result.IsSuccess());
 }
@@ -220,7 +225,9 @@ auto root_model = GeModelBuilder(graph).BuildGeRootModel();
 
 TEST_F(BgInferShapeRangeUT, InferMaxShapeNullNodeFailed) {
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   auto max_shape_holders = bg::InferMaxShape(nullptr, {}, global_data);
   ASSERT_TRUE(max_shape_holders.empty());
 }

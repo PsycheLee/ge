@@ -25,7 +25,6 @@
 #include "engine/node_converter_utils.h"
 #include <gtest/gtest.h>
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "register/op_tiling_registry.h"
 #include "graph/manager/mem_manager.h"
 #include "graph/utils/graph_dump_utils.h"
@@ -306,7 +305,7 @@ class AICoreLoweringST : public testing::Test {
     // todo 当前没有Op的打桩方法，暂时强改注册中心里面的Tiling函数了
     //    auto tiling_fun = OpImplRegistry::GetInstance().CreateOrGetOpImpl("Add").tiling;
     auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
-        DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
+        DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Add"));
     auto tiling_fun = op_impl->tiling;
     if (tiling_type == TilingType::kV4Tiling) {
       op_impl->tiling = nullptr;
@@ -331,7 +330,7 @@ class AICoreLoweringST : public testing::Test {
     }
 
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     model_desc_holder.MutableModelDesc().SetReusableStreamNum(2);
     model_desc_holder.MutableModelDesc().SetReusableNotifyNum(2);
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
@@ -408,7 +407,7 @@ class AICoreLoweringST : public testing::Test {
     // todo 当前没有Op的打桩方法，暂时强改注册中心里面的Tiling函数了
     //    auto tiling_fun = OpImplRegistry::GetInstance().CreateOrGetOpImpl("Add").tiling;
     auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
-        DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
+        DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Add"));
     auto tiling_fun = op_impl->tiling;
     if (tiling_type == TilingType::kV4Tiling) {
       op_impl->tiling = nullptr;
@@ -433,7 +432,7 @@ class AICoreLoweringST : public testing::Test {
     }
 
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     model_desc_holder.MutableModelDesc().SetReusableStreamNum(2);
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     bg::ValueHolder::PopGraphFrame();
@@ -494,13 +493,13 @@ class AICoreLoweringST : public testing::Test {
   auto global_data = GlobalDataFaker(root_model).FakeWithoutHandleAiCore("Add", false).Build();
     ASSERT_NE(graph, nullptr);
     auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
-        DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
+        DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Add"));
     auto infer_func = op_impl->infer_shape;
     if (sup_empty) {
       op_impl->infer_shape = InferShapeForAddEmpty;
     }
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
     ASSERT_NE(exe_graph, nullptr);
@@ -578,14 +577,14 @@ class AICoreLoweringST : public testing::Test {
     // todo 当前没有Op的打桩方法，暂时强改注册中心里面的Tiling函数了
     //    auto tiling_fun = OpImplRegistry::GetInstance().CreateOrGetOpImpl("Add").tiling;
     auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
-        DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
+        DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Add"));
     ASSERT_NE(op_impl, nullptr);
     auto tiling_fun = op_impl->tiling;
     op_impl->tiling = TilingAddSuccess;
     auto infer_func = op_impl->infer_shape;
     op_impl->infer_shape = InferShapeForAdd;
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     model_desc_holder.MutableModelDesc().SetReusableStreamNum(2);
     model_desc_holder.MutableModelDesc().SetReusableNotifyNum(2);
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
@@ -677,7 +676,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeBase) {
 
   // 3、图执行器
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   bg::ValueHolder::PopGraphFrame();
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
@@ -733,7 +732,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeWithTilingCacheAndInferMerge) {
 
   // 图执行器
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   bg::ValueHolder::PopGraphFrame();
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
@@ -788,7 +787,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeTilingParse) {
 
   // 3、图执行器
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   bg::ValueHolder::PopGraphFrame();
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
@@ -840,7 +839,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeDlopenAutofuseSoNodeCheck) {
 
   // 3、图执行器
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   bg::ValueHolder::PopGraphFrame();
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
@@ -893,7 +892,7 @@ TEST_F(AICoreLoweringST, AutofuseInferKernelTraceTest) {
 
   // 3、图执行器
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   bg::ValueHolder::PopGraphFrame();
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);

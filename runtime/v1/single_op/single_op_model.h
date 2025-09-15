@@ -21,7 +21,6 @@
 #include "single_op/single_op_impl.h"
 #include "single_op/stream_resource.h"
 #include "single_op/task/op_task.h"
-#include "register/op_impl_space_registry.h"
 
 namespace ge {
 struct SingleOpModelParam {
@@ -30,7 +29,7 @@ struct SingleOpModelParam {
   int64_t core_type = 0;
   bool graph_is_dynamic = false;
   fe::PlatFormInfos platform_infos;
-  std::shared_ptr<gert::OpImplSpaceRegistryArray> space_registries_;
+  std::shared_ptr<gert::OpImplSpaceRegistryV2Array> space_registries_;
 };
 
 class SingleOpModel {

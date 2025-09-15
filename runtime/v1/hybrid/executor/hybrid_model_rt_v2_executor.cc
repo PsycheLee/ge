@@ -28,7 +28,7 @@
 #include "graph/manager/trans_var_data_utils.h"
 #include "hybrid/executor/runtime_v2/rt_v2_executor_factory.h"
 #include "hybrid/executor/runtime_v2/rt_v2_utils.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "common/profiling/profiling_manager.h"
 #include "ge/ge_api_types.h"
 #include "runtime/rt_error_codes.h"

@@ -61,7 +61,7 @@ class AicpuHostInputsFusePassUT: public testing::Test {};
  *
  */
 TEST_F(AicpuHostInputsFusePassUT, TestSingleAicpuGraph) {
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   auto graph = ShareGraph::BuildSingleNodeGraph();
   (void)ge::AttrUtils::SetBool(graph, "_single_op_scene", true);
   graph->TopologicalSorting();

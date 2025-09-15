@@ -245,6 +245,7 @@ target_include_directories(metadef_graph PRIVATE
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
+    ${METADEF_DIR}/inc/external/exe_graph
     )
 
 target_link_libraries(metadef_graph PUBLIC

@@ -1814,8 +1814,10 @@ Status KernelTaskInfo::CopyTilingDataIfNeeded() {
   if (is_soft_sync_op_ && IsAllKernel(task_type_)) {
     run_info = MakeShared<optiling::utils::OpRunInfo>(0, false, 0);
     GE_CHECK_NOTNULL(run_info);
-    GE_CHK_STATUS_RET(optiling::SoftSyncOpRtParseAndTiling(*operator_, davinci_model_->MutablePlatformInfo(), *run_info,
-                                                           *davinci_model_->GetSpaceRegistries()),
+    GE_CHK_STATUS_RET(optiling::SoftSyncOpRtParseAndTiling(
+                          *operator_, davinci_model_->MutablePlatformInfo(), *run_info,
+                          davinci_model_->GetSpaceRegistry(
+                              static_cast<gert::OppImplVersionTag>(op_desc_->GetOppImplVersion()))),
                       "Recall tiling for soft sync op: %s failed.", op_desc_->GetNamePtr());
     GE_CHK_STATUS_RET(UpdateRunInfoByTilingResult(run_info.get()), "Update run info by tiling result failed.");
     // 软同步操作后会刷新runInfo，需要重新memcheck

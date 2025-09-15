@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "common/bg_test.h"
 #include "common/share_graph.h"
 #include "faker/aicore_taskdef_faker.h"
@@ -385,7 +388,9 @@ class CannProfilerST : public bg::BgTest {
     root_model = GeModelBuilder(root_graph).BuildGeRootModel();
     global_data = GlobalDataFaker(root_model).Build();
     global_data.AddCompiledResult(part_node, {{task_def}});
-    global_data.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    OpImplSpaceRegistryV2Array space_registry_v2_array;
+    space_registry_v2_array[0] = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+    global_data.SetSpaceRegistriesV2(space_registry_v2_array);
     OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
     registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
     registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
@@ -400,7 +405,7 @@ class CannProfilerST : public bg::BgTest {
     registry_holder->GetTypesToImpl()["RELU_T"].tiling = TilingTestSuccess;
     registry_holder->GetTypesToImpl()["RELU_T"].tiling_parse = TilingParseTEST;
     registry_holder->GetTypesToImpl()["Reshape"].infer_shape = InferShapeTest1;
-    gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+    space_registry_v2_array[0]->AddRegistry(registry_holder);
   }
 
   static void TestFFTSLowering(ge::GeRootModelPtr &root_model, LoweringGlobalData &global_data) {
@@ -408,7 +413,7 @@ class CannProfilerST : public bg::BgTest {
     ASSERT_NE(graph, nullptr);
     graph->TopologicalSorting();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
     ASSERT_NE(exe_graph, nullptr);
@@ -674,7 +679,7 @@ class CannProfilerST : public bg::BgTest {
     graph->TopologicalSorting();
     auto root_model = GeModelBuilder(graph).BuildGeRootModel();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
     if (expect) {
@@ -917,14 +922,16 @@ class CannProfilerST : public bg::BgTest {
 
     LoweringGlobalData global_data;
     global_data.AddCompiledResult(node, {{task_def}});
-    global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    OpImplSpaceRegistryV2Array space_registry_v2_array;
+    space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+    global_data.SetSpaceRegistriesV2(space_registry_v2_array);
     (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
     OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
     registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
     registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
     registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
     registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-    DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+    space_registry_v2_array[0]->AddRegistry(registry_holder);
 
     auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
       const char_t *name = "__output0";
@@ -960,7 +967,7 @@ class CannProfilerST : public bg::BgTest {
     GertRuntimeStub fakeRuntime;
     auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
     ASSERT_NE(exe_graph, nullptr);

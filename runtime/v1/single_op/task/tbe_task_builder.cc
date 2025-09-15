@@ -595,8 +595,11 @@ Status MixL2TaskBuilder::HandleSoftSyncOp(MixL2OpTask &task, SingleOpModelParam 
 
   const auto run_info = MakeShared<optiling::utils::OpRunInfo>(0, false, 0);
   GE_CHECK_NOTNULL(run_info);
-  GE_CHK_STATUS_RET(optiling::SoftSyncOpRtParseAndTiling(*task.op_, param.platform_infos, *run_info,
-                                                         *param.space_registries_),
+  GE_ASSERT_TRUE(static_cast<size_t>(task.op_desc_->GetOppImplVersion()) < param.space_registries_->size());
+  GE_CHK_STATUS_RET(
+      optiling::SoftSyncOpRtParseAndTiling(
+          *task.op_, param.platform_infos, *run_info,
+          param.space_registries_->at(static_cast<size_t>(task.op_desc_->GetOppImplVersion()))),
                     "Recall tiling for soft sync op: %s failed.", op_desc_->GetName().c_str());
   if (task.op_desc_->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info)) {
     GELOGI("Success to set extra attr: %s to %s.", ATTR_NAME_OP_RUN_INFO.c_str(), task.op_desc_->GetName().c_str());

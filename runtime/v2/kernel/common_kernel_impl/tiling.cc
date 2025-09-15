@@ -9,7 +9,7 @@
 
 #include "tiling.h"
 #include "register/kernel_registry.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "graph/utils/math_util.h"
 #include "graph/args_format_desc.h"
 #include "common/checker.h"
@@ -281,7 +281,7 @@ BuildTilingCacheKey FindBuildSymbolTilingCacheKeyFunc(const std::string &func_na
 
 ge::graphStatus TilingParse(KernelContext *context) {
   auto node_type = context->GetInputValue<char *>(context->GetInputNum() - 2U);
-  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistry *>(context->GetInputNum() - 1U);
+  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistryV2 *>(context->GetInputNum() - 1U);
   if (node_type == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Failed to tiling parse, the node type is nullptr");
     return ge::GRAPH_FAILED;
@@ -298,7 +298,7 @@ ge::graphStatus TilingParse(KernelContext *context) {
 ge::graphStatus BuildTilingParseOutputs(const ge::FastNode *node, KernelContext *context) {
   (void)node;
   auto node_type = context->GetInputValue<char *>(context->GetInputNum() - 2U);
-  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistry *>(context->GetInputNum() - 1U);
+  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistryV2 *>(context->GetInputNum() - 1U);
   auto av = context->GetOutput(0);
   if (node_type == nullptr || av == nullptr) {
     GELOGE(ge::GRAPH_PARAM_INVALID, "[BuildTilingParseOutputs] para check failed node_type %s", node_type);
@@ -318,7 +318,7 @@ REGISTER_KERNEL(TilingParse).RunFunc(TilingParse).OutputsCreator(BuildTilingPars
 
 ge::graphStatus FindTilingFunc(KernelContext *context) {
   auto node_type = context->GetInputValue<char *>(0);
-  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistry *>(1);
+  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistryV2 *>(1);
   auto tiling_fun_ptr = context->GetOutputPointer<OpImplKernelRegistry::TilingKernelFunc>(0);
   if (node_type == nullptr || tiling_fun_ptr == nullptr) {
     return ge::GRAPH_FAILED;
