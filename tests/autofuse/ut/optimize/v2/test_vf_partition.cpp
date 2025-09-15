@@ -1026,4 +1026,63 @@ TEST_F(VfPartition, test_scalar_brc_unsupport_vf) {
   auto sub_brc_node = sub_graphs[0].FindNode("brc0");
   ASSERT_EQ(sub_brc_node, nullptr);
 }
+
+TEST_F(VfPartition, test_scalar_brc_multi_output) {
+  ge::AscGraph graph("brc_abs");
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Broadcast brc0("brc0");
+  brc0.x = load.y;
+  brc0.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Sub sub("sub0");
+  sub.x1 = brc0.y;
+  sub.x2 = brc0.y;
+  sub.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = sub.y;
+  add0.x2 = brc0.y;
+  add0.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = data1.y;
+  load1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Mul mul("mul");
+  mul.x1 = add0.y;
+  mul.x2 = load1.y;
+  mul.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store("store");
+  store.x = mul.y;
+  store.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Output out("out");
+  out.x = store.y;
+  out.ir_attr.SetIndex(0);
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(1)});
+  eg.Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  ASSERT_EQ(sub_graphs.size(), 1UL);
+  auto brc_in_root = graph.FindNode("brc0");
+  ASSERT_EQ(brc_in_root, nullptr);
+}
 }  // namespace optimize

@@ -397,12 +397,8 @@ ge::Status VectorFuncPartitioner::MergeByPriority() {
     auto brc_cluster = cluster_dict_.GetNodeCluster(node);
     GE_ASSERT_NOTNULL(brc_cluster);
     bool merge_output = false;
-    for (const auto &out_node : node->GetOutDataNodes()) {
-      auto out_asc_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
-      GE_ASSERT_NOTNULL(out_asc_node);
-
-      auto out_cluster = cluster_dict_.GetNodeCluster(out_asc_node);
-      GE_ASSERT_NOTNULL(out_cluster);
+    const auto out_clusters = brc_cluster->Outputs();
+    for (auto &out_cluster : out_clusters) {
       if (!out_cluster->meta_data_.enable_vf) {
         continue;
       }
