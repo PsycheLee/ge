@@ -105,6 +105,7 @@ namespace ascgen_utils {
     return ge::SymbolicUtils::StaticCheckEq(e1, e2) == ge::kTrue;
   }
 
+  ge::ExecuteCondition GetNodeExecCondition(const ge::NodePtr &node);
   bool IsNodeCacheable(const ge::NodePtr &node);
 }  // ascgen_utils
 

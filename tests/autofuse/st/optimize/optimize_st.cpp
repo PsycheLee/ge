@@ -1337,7 +1337,7 @@ class OptimizerSt : public ::testing::Test {
   }
 
   class AlignmentStrategyShadow : public optimize::AlignmentStrategy {
-  public:
+   public:
     AlignmentStrategyShadow() {
       AlignmentStrategy::InitAlignmentInferFunc();
     }
@@ -1380,10 +1380,14 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   auto impl_graph1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto impl_graph2 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0];
 
-  auto impl_graph_max_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
-  auto impl_graph_max_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
-  auto impl_graph_sum_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs[0];
-  auto impl_graph_sum_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[3].impl_graphs[0];
+  auto impl_graph_max_phase1 =
+      fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
+  auto impl_graph_max_phase2 =
+      fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
+  auto impl_graph_sum_phase1 =
+      fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs[0];
+  auto impl_graph_sum_phase2 =
+      fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[3].impl_graphs[0];
   auto impl_graph_div = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[4].impl_graphs[0];
 
   auto max_phase1_workspace = impl_graph_max_phase1.FindNode("SoftmaxGraph_0_r_multicore_phase_2_graph_workspace");
@@ -5153,7 +5157,7 @@ TEST_F(OptimizerSt, LoadOpSequenceAdjustCase) {
   *load1.y.axis = {z0.id, z1.id};
   load1.y.dtype = ge::DT_FLOAT;
   *load1.y.repeats = {s0, s1};
-  *load1.y.strides = {s1 ,ge::ops::One};
+  *load1.y.strides = {s1, ge::ops::One};
 
   Abs abs("abs");
   graph.AddNode(abs);
@@ -5224,7 +5228,8 @@ TEST_F(OptimizerSt, LoadOpSequenceAdjustCase) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
 
-  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetOpDesc()->GetId() == 2) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
     }
@@ -5324,7 +5329,11 @@ TEST_F(OptimizerSt, ReduceNeedAlignment) {
 
   const auto &impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[1];
   const auto &reduce_node = impl_graph.FindNode("b0_max");
-  std::vector<Expression> golden_stride = {Zero, Symbol(16), One, };
+  std::vector<Expression> golden_stride = {
+      Zero,
+      Symbol(16),
+      One,
+  };
   EXPECT_EQ(reduce_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 
@@ -5695,7 +5704,7 @@ TEST_F(OptimizerSt, NodeCacheMarkerBroadcast) {
   EXPECT_EQ(impl0_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl0_brc0_node = impl0.FindNode("brc0");
   EXPECT_NE(impl0_brc0_node, nullptr);
-  EXPECT_EQ(impl0_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl0_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_brc1_node = impl0.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
   EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
@@ -5709,7 +5718,7 @@ TEST_F(OptimizerSt, NodeCacheMarkerBroadcast) {
   EXPECT_EQ(impl1_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl1_brc0_node = impl1.FindNode("brc0");
   EXPECT_NE(impl1_brc0_node, nullptr);
-  EXPECT_EQ(impl1_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl1_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl1_brc1_node = impl1.FindNode("brc1");
   EXPECT_NE(impl1_brc1_node, nullptr);
   EXPECT_EQ(impl1_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
@@ -5834,13 +5843,13 @@ TEST_F(OptimizerSt, NodeCacheMarkerRemovepad) {
   EXPECT_EQ(impl0_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl0_load1_node = impl0.FindNode("load1");
   EXPECT_NE(impl0_load1_node, nullptr);
-  EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_brc1_node = impl0.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
-  EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_remove_pad_node = impl0.FindNode("remove_pad");
   EXPECT_NE(impl0_remove_pad_node, nullptr);
-  EXPECT_EQ(impl0_remove_pad_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl0_remove_pad_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_add0_node = impl0.FindNode("add0");
   EXPECT_NE(impl0_add0_node, nullptr);
   EXPECT_EQ(impl0_add0_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
@@ -6001,7 +6010,7 @@ TEST_F(OptimizerSt, NodeCacheMarkerInline) {
   for (const auto &node : impl0.GetAllNodes()) {
     EXPECT_NE(node, nullptr);
     if (node->GetName() == "load1" || node->GetName() == "abs0") {
-      EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+      EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
     } else {
       EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
     }
@@ -6011,5 +6020,127 @@ TEST_F(OptimizerSt, NodeCacheMarkerInline) {
   for (const auto &node : impl1.GetAllNodes()) {
     EXPECT_NE(node, nullptr);
     EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
+  }
+}
+
+/**
+ *            reduce0
+ *               |
+ *             add0
+ *            /   \
+ *          /      \
+ *        /       brc1
+ *       |         |
+ *      load0    load1
+ *       |        |
+ *     data0    data1
+ */
+TEST_F(OptimizerSt, NodeCacheMarkerReduce) {
+  ge::AscGraph graph("NodeCacheMarkerReduce");
+  auto s0 = ge::Symbol(128);
+  auto s1 = ge::Symbol(2889);
+  auto s2 = ge::Symbol(4);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  *load0.y.repeats = {s0, s1, s2};
+  *load0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+  data1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data1.y.dtype = ge::DT_FLOAT16;
+  *data1.y.axis = {z0.id, z1.id, z2.id};
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  *load1.y.repeats = {s0, One, s2};
+  *load1.y.strides = {s2, Zero, One};
+
+  ge::ascir_op::Broadcast brc1("brc1");
+  brc1.x = load1.y;
+  brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc1.y.dtype = ge::DT_FLOAT16;
+  *brc1.y.axis = {z0.id, z1.id, z2.id};
+  *brc1.y.repeats = {s0, s1, s2};
+  *brc1.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = load0.y;
+  add0.x2 = brc1.y;
+  add0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add0.attr.api.compute_type = ComputeType::kComputeElewise;
+  add0.y.dtype = ge::DT_FLOAT16;
+  *add0.y.axis = {z0.id, z1.id, z2.id};
+  *add0.y.repeats = {s0, s1, s2};
+  *add0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Sum reduce0("reduce0");
+  reduce0.x = add0.y;
+  reduce0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  reduce0.attr.api.compute_type = ComputeType::kComputeReduce;
+  reduce0.y.dtype = ge::DT_FLOAT16;
+  *reduce0.y.axis = {z0.id, z1.id, z2.id};
+  *reduce0.y.repeats = {s0, One, s2};
+  *reduce0.y.strides = {s2, Zero, One};
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = reduce0.y;
+  store0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store0.attr.api.compute_type = ComputeType::kComputeStore;
+  store0.y.dtype = ge::DT_FLOAT16;
+  *store0.y.axis = {z0.id, z1.id, z2.id};
+  *store0.y.repeats = {s0, One, s2};
+  *store0.y.strides = {s2, Zero, One};
+
+  ge::ascir_op::Output y0("y0");
+  y0.ir_attr.SetIndex(0);
+  y0.x = store0.y;
+  y0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y0.y.dtype = ge::DT_FLOAT16;
+  *y0.y.axis = {z0.id, z1.id, z2.id};
+  *y0.y.repeats = {s0, One, s2};
+  *y0.y.strides = {s2, Zero, One};
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4UL);
+  const auto &impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
+  EXPECT_EQ(impl_graphs.size(), 2);
+
+  const auto &impl0 = impl_graphs[0];
+  for (const auto &node : impl0.GetAllNodes()) {
+    EXPECT_NE(node, nullptr);
+    if (node->GetName() == "load1" || node->GetName() == "brc1") {
+      EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+    } else {
+      EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
+    }
   }
 }

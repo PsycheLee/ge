@@ -8,9 +8,11 @@
  * ===================================================================================================================*/
 
 #include "node_cache_marker.h"
+#include <algorithm>
 #include <queue>
 #include "schedule_utils.h"
 #include "common_utils.h"
+#include "axis_type_info.h"
 
 namespace optimize::autoschedule {
 // 获取对端节点的输出attr，作为当前节点的输入attr
@@ -41,67 +43,86 @@ void NodeCacheMarker::AddToCacheStartSet(const ge::NodePtr &node) {
   cache_start_nodes_.insert(node);
 }
 
-bool NodeCacheMarker::DoesNodeNeedCache(const vector<int64_t> &in_axis, const vector<int64_t> &out_axis,
-                                        const vector<ge::Expression> &in_repeats,
-                                        const vector<ge::Expression> &out_repeats,
-                                        const vector<int64_t> &vec_axis) const {
+ge::ExecuteCondition NodeCacheMarker::DoesNodeNeedCache(const vector<int64_t> &in_axis, const vector<int64_t> &out_axis,
+                                                        const vector<ge::Expression> &in_repeats,
+                                                        const vector<ge::Expression> &out_repeats) const {
   GE_ASSERT_EQ(in_axis.size(), out_axis.size());
   GE_ASSERT_EQ(in_repeats.size(), out_repeats.size());
   GE_ASSERT_EQ(in_axis.size(), in_repeats.size());
+  GE_ASSERT_TRUE(!out_axis.empty());
 
   // 构造 <轴id，是否广播轴> Map
   std::map<int64_t, bool> axis_id_brc_map;
-  for (size_t i = 0UL; i < in_axis.size(); ++i) {
-    axis_id_brc_map[in_axis[i]] = !ascgen_utils::ExpressEq(in_repeats[i], out_repeats[i]);  // 不相等，就是广播轴
+  for (size_t i = 0UL; i < out_axis.size(); ++i) {
+    axis_id_brc_map[out_axis[i]] = !ascgen_utils::ExpressEq(in_repeats[i], out_repeats[i]);  // 不相等，就是广播轴
   }
 
-  // 若广播节点的向量化轴包含TILE_IN类型的轴，且是广播，则支持缓存
-  for (const auto &axis_id : vec_axis) {
-    const auto &axis = graph_.FindAxis(axis_id);
-    GE_ASSERT_NOTNULL(axis);
-    // 轴类型是TILE_IN
-    if (axis->type != ge::Axis::kAxisTypeTileInner) {
+  // y.axis，不含Reduce场景：ORIGINAL(不一定有)、BLOCK_OUT、BLOCK_IN、TILE_OUT、TILE_IN、ORIGINAL(不一定有)
+  // y.axis，含Reduce场景：ORIGINAL(不一定有)、BLOCK_OUT、TILE_OUT、BLOCK_IN、TILE_IN、TILE_OUT、TILE_IN、ORIGINAL(不一定有)
+  std::vector<int64_t> tile_in_axes_idx;
+  std::vector<int64_t> other_axes_idx;
+  tile_in_axes_idx.reserve(out_axis.size());
+  other_axes_idx.reserve(out_axis.size());
+  // 倒序遍历输出轴，过滤掉ORIGINAL类型的轴
+  bool skip_last_original_axis = true;
+  for (auto it = out_axis.rbegin(); it != out_axis.rend(); ++it) {
+    const auto &axis = *it;
+    const auto &axis_ptr = this->graph_.FindAxis(axis);
+    GE_ASSERT_NOTNULL(axis_ptr, "Not found axis=(%d).", axis);
+    // 跳过尾部的ORIGINAL轴
+    if (axis_ptr->type != ge::Axis::kAxisTypeOriginal) {
+      skip_last_original_axis = false;
+    }
+    if (skip_last_original_axis) {
       continue;
     }
-    // 还得是广播轴
-    if (axis_id_brc_map.find(axis_id) != axis_id_brc_map.end() && axis_id_brc_map[axis_id] == true) {
-      return true;
+    // 从最后一个TILE_IN开始，倒序处理
+    if (axis_ptr->type == ge::Axis::kAxisTypeTileInner) {
+      tile_in_axes_idx.push_back(axis);
+    } else {
+      other_axes_idx.push_back(axis);
     }
   }
-  return false;
+
+  bool is_tile_in_brc = std::any_of(tile_in_axes_idx.begin(), tile_in_axes_idx.end(),
+                                    [&axis_id_brc_map](const auto axis) { return axis_id_brc_map[axis]; });
+  bool is_origin_axes_brc = std::all_of(other_axes_idx.begin(), other_axes_idx.end(),
+                                        [&axis_id_brc_map](const auto axis) { return axis_id_brc_map[axis]; });
+  // 若TILE_IN及以前所有轴都是广播轴，则属于 kCacheBlockSplitOriginBroadcastAxis
+  if (is_origin_axes_brc && is_tile_in_brc) {
+    return ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis;
+  }
+  // 若只有TILE_IN轴是广播轴，则属于 kCacheBlockSplitFusedBroadcastAxis
+  if (is_tile_in_brc) {
+    return ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+  }
+  // 其他情况，不支持缓存
+  return ge::ExecuteCondition::kNoCache;
 }
 
-bool NodeCacheMarker::DoesNodeNeedCache(const ge::AscNodePtr &node) const {
+ge::ExecuteCondition NodeCacheMarker::DoesNodeNeedCache(const ge::AscNodePtr &node) const {
   // 各种安全校验
   GE_ASSERT_TRUE(node->GetInDataNodesSize() > 0UL);
   GE_ASSERT_TRUE(node->GetOutDataNodesSize() > 0U);
 
-  const auto &out_axis = node->outputs[0].attr.axis;
-  const auto &out_repeats = node->outputs[0].attr.repeats;
-
-  std::vector<int64_t> in_axis;
-  std::vector<ge::Expression> in_repeats;
   if (ScheduleUtils::IsBroadcast(node) && ge::ops::IsOps<ge::ascir_op::Scalar>(node->GetInDataNodes().at(0))) {
     // Scalar+Broadcast
-    in_axis.insert(in_axis.end(), out_axis.begin(), out_axis.end());
-    in_repeats.resize(out_repeats.size());
-    for (auto &in_repeat : in_repeats) {
-      in_repeat = ge::ops::One;
-    }
-  } else {
-    in_axis.insert(in_axis.end(), node->inputs[0].attr.axis.begin(), node->inputs[0].attr.axis.end());
-    in_repeats = node->inputs[0].attr.repeats;
+    return ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis;
   }
-  return DoesNodeNeedCache(in_axis, out_axis, in_repeats, out_repeats, node->outputs[0].attr.vectorized_axis);
+  const auto &in_axis = node->inputs[0].attr.axis;
+  const auto &in_repeats = node->inputs[0].attr.repeats;
+  const auto &out_axis = node->outputs[0].attr.axis;
+  const auto &out_repeats = node->outputs[0].attr.repeats;
+  return DoesNodeNeedCache(in_axis, out_axis, in_repeats, out_repeats);
 }
 
-bool NodeCacheMarker::DoesNodeNeedCache(const ge::NodePtr &node) const {
+ge::ExecuteCondition NodeCacheMarker::DoesNodeNeedCache(const ge::NodePtr &node) const {
   const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
   GE_ASSERT_NOTNULL(asc_node);
   return DoesNodeNeedCache(asc_node);
 }
 
-bool NodeCacheMarker::DoesInlineNodeNeedCache(const ge::NodePtr &node, const int32_t brc_idx) const {
+ge::ExecuteCondition NodeCacheMarker::DoesInlineNodeNeedCache(const ge::NodePtr &node, const int32_t brc_idx) const {
   ge::AscTensorAttr in_attr;
   GE_ASSERT_SUCCESS(GetAscNodeInputAttr(node, brc_idx, in_attr));
   ge::AscTensorAttr out_attr;
@@ -111,14 +132,13 @@ bool NodeCacheMarker::DoesInlineNodeNeedCache(const ge::NodePtr &node, const int
   const auto &in_repeats = in_attr.repeats;
   const auto &out_axis = out_attr.axis;
   const auto &out_repeats = out_attr.repeats;
-  const auto &vec_axis = in_attr.vectorized_axis;
-  return DoesNodeNeedCache(in_axis, out_axis, in_repeats, out_repeats, vec_axis);
+  return DoesNodeNeedCache(in_axis, out_axis, in_repeats, out_repeats);
 }
 
-void NodeCacheMarker::MarkNodeCacheable(const ge::NodePtr &node) {
+void NodeCacheMarker::MarkNodeCacheable(const ge::NodePtr &node, const ge::ExecuteCondition condition) {
   const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
   if (asc_node != nullptr) {
-    asc_node->attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+    asc_node->attr.sched.exec_condition = condition;
   }
 }
 
@@ -136,7 +156,7 @@ void NodeCacheMarker::MarkNodesCacheableBottomUp(const ge::AscNodePtr &node) {
       AddToCacheStartSet(tmp_node);
       continue;
     }
-    MarkNodeCacheable(tmp_node);
+    MarkNodeCacheable(tmp_node, node->attr.sched.exec_condition);
     for (const auto &in_node : tmp_node->GetInDataNodes()) {
       queue.push(in_node);
     }
@@ -155,6 +175,7 @@ void NodeCacheMarker::MarkNodesCacheableUpBottom(const ge::NodePtr &node) {
   queue.push(node);
   while (!queue.empty()) {
     const auto &tmp_node = queue.front();
+    const auto exec_condition = ascgen_utils::GetNodeExecCondition(tmp_node);
     queue.pop();
     for (const auto &out_node : tmp_node->GetOutDataNodes()) {
       // 若子节点为多输入，则不会缓存
@@ -164,7 +185,7 @@ void NodeCacheMarker::MarkNodesCacheableUpBottom(const ge::NodePtr &node) {
       }
       // 否则，若没有标记缓存，则将其标记为缓存，并加入队列继续遍历子节点
       if (!ascgen_utils::IsNodeCacheable(out_node)) {
-        MarkNodeCacheable(out_node);
+        MarkNodeCacheable(out_node, exec_condition);
       }
       queue.push(out_node);
     }
@@ -184,23 +205,28 @@ ge::Status NodeCacheMarker::ReverseDfsCacheNode(const ge::NodePtr &ge_node) {
   GE_ASSERT_NOTNULL(node);
   const auto &pre_in_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(0UL));
   GE_ASSERT_NOTNULL(pre_in_node);
-  // Stage1，step2: 处理RemovePad节点
-  if (ScheduleUtils::IsRemovePad(node) && ScheduleUtils::IsBroadcast(pre_in_node) && DoesNodeNeedCache(pre_in_node)) {
-    MarkNodesCacheableBottomUp(node);
-    GELOGD("Graph(%s) RemovePad(%s) supports brc cache.", graph_.GetName().c_str(), node->GetNamePtr());
-    return ge::SUCCESS;
+  // Stage1，step2: Broadcast+RemovePad 或 Broadcast场景，判断是否需要缓存
+  if (ScheduleUtils::IsRemovePad(node) && ScheduleUtils::IsBroadcast(pre_in_node) || ScheduleUtils::IsBroadcast(node)) {
+    const auto condition = DoesNodeNeedCache(node);
+    if (condition != ge::ExecuteCondition::kNoCache) {
+      MarkNodeCacheable(node, condition);
+      MarkNodesCacheableBottomUp(node);
+      GELOGD("Graph(%s) RemovePad(%s) supports brc cache.", graph_.GetName().c_str(), node->GetNamePtr());
+      return ge::SUCCESS;
+    }
   }
-  // Stage1，step3: 处理Broadcast节点
-  if (ScheduleUtils::IsBroadcast(node) && DoesNodeNeedCache(node)) {
-    MarkNodesCacheableBottomUp(node);
-    return ge::SUCCESS;
-  }
-  // Stage1，step4: 处理brc inline节点（
-  // 本功能执行是在生成通用模板之后，生成inline模板之前，因此实际暂无inline场景，此处先支持。）
+  // Stage1，step3: 处理brc
+  // inline节点（本功能执行是在生成通用模板之后，生成inline模板之前，因此实际暂无inline场景，此处先支持。）
   const int32_t brc_idx = ascgen_utils::GetBrcInlineIndex(node);
-  if (brc_idx != ascgen_utils::NOT_SUPPORT_BRC_INLINE && DoesInlineNodeNeedCache(node, brc_idx)) {
-    MarkNodesCacheableBottomUp(node->GetInDataNodes().at(brc_idx));
-    return ge::SUCCESS;
+  if (brc_idx != ascgen_utils::NOT_SUPPORT_BRC_INLINE) {
+    const auto condition = DoesInlineNodeNeedCache(node, brc_idx);
+    if (condition != ge::ExecuteCondition::kNoCache) {
+      MarkNodeCacheable(node->GetInDataNodes().at(brc_idx), condition);
+      MarkNodesCacheableBottomUp(node->GetInDataNodes().at(brc_idx));
+      GELOGD("Graph(%s) BrcInline(%s) supports brc cache.", graph_.GetName().c_str(), node->GetTypePtr(),
+             node->GetNamePtr());
+      return ge::SUCCESS;
+    }
   }
   // Stage1，其他节点
   for (const auto &in_node : node->GetInDataNodes()) {

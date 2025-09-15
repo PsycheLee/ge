@@ -14,21 +14,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
- /*
- * Copyright (c) 2025 Huawei Technologies Co. All rights reserved.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
 
 #include "common_utils.h"
 
@@ -404,7 +389,6 @@ bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor 
   return false;
 }
 
-
 bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline) {
   // 目前只支持两个输入的场景
   if (node->inputs.Size() != BRC_INLINE_INPUTS_SIZE) {
@@ -436,8 +420,7 @@ int32_t GetBrcInlineIndex(const ge::AscNodePtr &node) {
   return NOT_SUPPORT_BRC_INLINE;
 }
 
-bool IsConstExpression(const std::string &expression)
-{
+bool IsConstExpression(const std::string &expression) {
   for (char c : expression) {
     if (c < '0' || c > '9') {
       return false;
@@ -582,9 +565,13 @@ bool IsLinkToBrdcst(const ascir::NodeView &node) {
   return false;
 }
 
-bool IsNodeCacheable(const ge::NodePtr &node) {
+ge::ExecuteCondition GetNodeExecCondition(const ge::NodePtr &node) {
   const auto &asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
-  return asc_node != nullptr &&
-         asc_node->attr.sched.exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+  return asc_node != nullptr ? asc_node->attr.sched.exec_condition : ge::ExecuteCondition::kConditionInvalid;
+}
+
+bool IsNodeCacheable(const ge::NodePtr &node) {
+  const auto exec_condition = GetNodeExecCondition(node);
+  return exec_condition != ge::ExecuteCondition::kConditionInvalid && exec_condition != ge::ExecuteCondition::kNoCache;
 }
 }  // namespace ascgen_utils

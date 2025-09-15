@@ -4581,7 +4581,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_node_cache_marker_broadcast) {
   EXPECT_EQ(impl0_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl0_brc0_node = impl0.FindNode("brc0");
   EXPECT_NE(impl0_brc0_node, nullptr);
-  EXPECT_EQ(impl0_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl0_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_brc1_node = impl0.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
   EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
@@ -4595,7 +4595,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_node_cache_marker_broadcast) {
   EXPECT_EQ(impl1_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl1_brc0_node = impl1.FindNode("brc0");
   EXPECT_NE(impl1_brc0_node, nullptr);
-  EXPECT_EQ(impl1_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl1_brc0_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl1_brc1_node = impl1.FindNode("brc1");
   EXPECT_NE(impl1_brc1_node, nullptr);
   EXPECT_EQ(impl1_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
@@ -4718,13 +4718,13 @@ TEST_F(AutoSchedulerUT, Autoschedule_node_cache_marker_removepad) {
   EXPECT_EQ(impl0_scalar_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
   const auto &impl0_load1_node = impl0.FindNode("load1");
   EXPECT_NE(impl0_load1_node, nullptr);
-  EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl0_load1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_brc1_node = impl0.FindNode("brc1");
   EXPECT_NE(impl0_brc1_node, nullptr);
-  EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl0_brc1_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_remove_pad_node = impl0.FindNode("remove_pad");
   EXPECT_NE(impl0_remove_pad_node, nullptr);
-  EXPECT_EQ(impl0_remove_pad_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+  EXPECT_EQ(impl0_remove_pad_node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
   const auto &impl0_add0_node = impl0.FindNode("add0");
   EXPECT_NE(impl0_add0_node, nullptr);
   EXPECT_EQ(impl0_add0_node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
@@ -4883,7 +4883,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_node_cache_marker_inline) {
   for (const auto &node : impl0.GetAllNodes()) {
     EXPECT_NE(node, nullptr);
     if (node->GetName() == "load1" || node->GetName() == "abs0") {
-      EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis);
+      EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
     } else {
       EXPECT_EQ(node->attr.sched.exec_condition, ExecuteCondition::kNoCache);
     }
