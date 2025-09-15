@@ -145,6 +145,7 @@ Status TransposeApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
      << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
      << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << tpipe.tmp_buf << ", "
      << "transposeType, apiTilingData);" << std::endl;
+  ss << "AscendC::PipeBarrier<PIPE_ALL>();" << std::endl;
 
   result = ss.str();
   return ge::SUCCESS;

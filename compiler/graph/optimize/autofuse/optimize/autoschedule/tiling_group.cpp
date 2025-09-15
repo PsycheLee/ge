@@ -412,26 +412,44 @@ Status TilingGroup::GenTransposeTilingGroup(ge::AscNode &node, AxisGroup &axes_g
   std::set<int64_t> remaining_axis(input_axis.begin(), input_axis.end());
   GELOGD("GenTransposeTilingGroup input_axis %s, output_axis %s", ge::ViewMemberToString(input_axis).c_str(),
          ge::ViewMemberToString(output_axis).c_str());
-  for (int64_t i = static_cast<int64_t>(input_axis.size()) - 1; i >= 0; --i) {
+
+  // 1. 从尾轴向前取轴，如果轴相同，分别放入x_group和y_group,直到轴不同为止
+  int64_t i = static_cast<int64_t>(input_axis.size()) - 1;
+  for (; i >= 0; --i) {
     // 如果input和output在该位置上的轴一致 => ngroup加入此轴, 当前att不能保证Xgroup和YGroup切同一根轴的结果一样
     if (input_axis[i] == output_axis[i]) {
       axes_group.n_group.emplace(axes_group.n_group.begin(), input_axis[i]);
       remaining_axis.erase(input_axis[i]);
-      continue;
+    } else {
+      break;
     }
-    // 如果input上的轴未出现在ygroup => xgroup加入此轴 否则跳过
+  }
+
+  // 2. 从第一个不同的轴开始处理
+  for (; i >= 0; --i) {
+    // 看输入的轴是否在y_group中，如果不在，则放入x_group
     if (std::find(axes_group.y_group.begin(), axes_group.y_group.end(), input_axis[i]) == axes_group.y_group.end()) {
       axes_group.x_group.emplace(axes_group.x_group.begin(), input_axis[i]);
       remaining_axis.erase(input_axis[i]);
     }
+    // 看输出的轴是否在x_group中，如果不在则放入y_group中
     if (std::find(axes_group.x_group.begin(), axes_group.x_group.end(), output_axis[i]) == axes_group.x_group.end()) {
       axes_group.y_group.emplace(axes_group.y_group.begin(), output_axis[i]);
       remaining_axis.erase(output_axis[i]);
     }
+    // 如果都在，则停止，将剩余的轴放入y_group
+    if (std::find(axes_group.y_group.begin(), axes_group.y_group.end(), input_axis[i]) != axes_group.y_group.end() &&
+        std::find(axes_group.x_group.begin(), axes_group.x_group.end(), output_axis[i]) != axes_group.x_group.end()) {
+      // 将剩余的轴放入y_group
+      PlaceRemainingAxis(i, remaining_axis, axes_group, output_axis);
+      break;
+    }
   }
+
   for (int64_t axis : axes_group.x_group) {
     axes_group.axes_order.emplace_back(axis);
   }
+
   for (int64_t axis : axes_group.y_group) {
     axes_group.axes_order.emplace_back(axis);
   }

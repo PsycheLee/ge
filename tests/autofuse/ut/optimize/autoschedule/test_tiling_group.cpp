@@ -452,9 +452,9 @@ TEST_F(TilingGroupUT, transpose_axis_group1) {
   EXPECT_EQ(TilingGroup::GenTransposeTilingGroup(*transpose_node, res), ge::SUCCESS);
   std::vector<int64_t> golden_x{3};
   EXPECT_EQ(res.x_group, golden_x);
-  std::vector<int64_t> golden_y{1, 2};
+  std::vector<int64_t> golden_y{0, 1, 2};
   EXPECT_EQ(res.y_group, golden_y);
-  std::vector<size_t> golden_order{3, 1, 2};
+  std::vector<size_t> golden_order{3, 0, 1, 2};
   EXPECT_EQ(res.axes_order, golden_order);
 }
 
@@ -627,9 +627,9 @@ TEST_F(TilingGroupUT, transpose_axis_group4) {
 TEST_F(TilingGroupUT, transpose_axis_group5) {
   ge::AscGraph graph("test_graph");
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
+  auto s0 = graph.CreateSizeVar("512");
+  auto s1 = graph.CreateSizeVar("32");
+  auto s2 = graph.CreateSizeVar("32");
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
@@ -675,9 +675,9 @@ TEST_F(TilingGroupUT, transpose_axis_group5) {
   EXPECT_EQ(TilingGroup::GenTransposeTilingGroup(*transpose_node, res), ge::SUCCESS);
   std::vector<int64_t> golden_x{2};
   EXPECT_EQ(res.x_group, golden_x);
-  std::vector<int64_t> golden_y{1};
+  std::vector<int64_t> golden_y{0, 1};
   EXPECT_EQ(res.y_group, golden_y);
-  std::vector<int64_t> golden_n{0};
+  std::vector<int64_t> golden_n{};
   EXPECT_EQ(res.n_group, golden_n);
 }
 
