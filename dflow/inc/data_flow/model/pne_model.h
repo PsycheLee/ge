@@ -13,6 +13,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <mutex>
 
 #include "graph/compute_graph.h"
 #include "framework/common/debug/log.h"
@@ -54,7 +55,7 @@ class PneModel {
     return SUCCESS;
   }
 
-  inline const std::shared_ptr<PneModel> GetSubmodel(const std::string &name) const {
+  inline std::shared_ptr<PneModel> GetSubmodel(const std::string &name) const {
     const std::lock_guard<std::mutex> lk(pne_model_mutex_);
     const auto &it = submodels_.find(name);
     if (it == submodels_.end()) {
@@ -93,19 +94,19 @@ class PneModel {
     model_relation_ = std::move(model_relation);
   }
 
-  inline const std::shared_ptr<ModelRelation> GetModelRelation() const { return model_relation_; }
+  inline std::shared_ptr<ModelRelation> GetModelRelation() const { return model_relation_; }
 
   inline void SetDeployResource(std::shared_ptr<ModelDeployResource> deploy_resource) {
     deploy_resource_ = std::move(deploy_resource);
   }
 
-  inline const std::shared_ptr<ModelDeployResource> GetDeployResource() const { return deploy_resource_; }
+  inline std::shared_ptr<ModelDeployResource> GetDeployResource() const { return deploy_resource_; }
 
   inline void SetCompileResource(std::shared_ptr<ModelCompileResource> compile_resource) {
     compile_resource_ = std::move(compile_resource);
   }
 
-  inline const std::shared_ptr<ModelCompileResource> GetCompileResource() const { return compile_resource_; }
+  inline std::shared_ptr<ModelCompileResource> GetCompileResource() const { return compile_resource_; }
 
   inline void SetDeviceId(const int32_t device_id) { device_id_ = device_id; }
 

@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include <regex>
+#include "graph/execute/model_executor.h"
 #include <sstream>
 #include "graph/ge_context.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
@@ -21,7 +21,6 @@
 #include "hybrid/common/npu_memory_allocator.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/utils/tensor_adapter.h"
-#include "graph/execute/model_executor.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
 namespace ge {
 namespace {
@@ -49,35 +48,6 @@ ge::GeModelPtr GetGeModel(const std::shared_ptr<ge::PneModel> &pne_model) {
   const auto it = name_to_model.find(root_graph->GetName());
   const GeModelPtr ge_model = (it != name_to_model.end()) ? it->second : nullptr;
   return ge_model;
-}
-
-bool IsSetOneDevice(const std::string &device_id_list_str) {
-  const auto normalized = StringUtils::ReplaceAll(device_id_list_str, " ", "");
-  if (normalized.empty()) {
-    return false;
-  }
-
-  const std::regex remove_brackets(R"(\[?([0-9,]+)\]?)");
-  std::smatch match_result;
-  GE_CHK_BOOL_EXEC(std::regex_match(normalized, match_result, remove_brackets), return false,
-                   "Invalid logical_device_id: %s", device_id_list_str.c_str());
-  const auto id_list = StringUtils::Split(match_result.str(1), ',');
-  if (id_list.size() == 1U) {
-    return true;
-  }
-  return false;
-}
-
-bool IsOneDeviceSpmdDeployMode() {
-  std::string mode;
-  (void)GetContext().GetOption(OPTION_EXEC_MODEL_DEPLOY_MODE, mode);
-  if (mode == kModelDeployModeSpmd) {
-    GELOGI("Get deploy mode option value, %s = %s", OPTION_EXEC_MODEL_DEPLOY_MODE, mode.c_str());
-    std::string device_id_list_str;
-    (void)GetContext().GetOption(OPTION_EXEC_MODEL_DEPLOY_DEVICELIST, device_id_list_str);
-    return IsSetOneDevice(device_id_list_str);
-  }
-  return false;
 }
 
 std::string ToString(const std::vector<FeatureMemoryPtr> &all_feature_mem) {
@@ -651,9 +621,6 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
   Status ret;
   uint32_t model_id = INVALID_MODEL_ID;
   if (IsNeedHeterogeneousLoad()) {
-    if (IsOneDeviceSpmdDeployMode()) {
-      (void)CheckAndReleaseMemory(flow_model, graph_node);
-    }
     ret = FlowModelLoad(flow_model, graph_node);
   } else {
     auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
@@ -698,19 +665,6 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
   graph_node->SetLoaded();
   AddGraphNode(graph_node->GetGraphId(), graph_node);
   return SUCCESS;
-}
-
-void ModelExecutor::ReleaseFlowModelMemory(const GraphNodePtr &loaded_graph_node) const {
-  const uint32_t model_id = loaded_graph_node->GetFlowModel()->GetModelId();
-  const auto &heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
-  if (heterogeneous_executor != nullptr) {
-    (void)heterogeneous_executor->SynchronizeFlowModel();
-    const uint32_t graph_id = loaded_graph_node->GetGraphId();
-    if (GraphLoader::UnloadModel(model_id) != SUCCESS) {
-      GELOGW("[GraphExecutor:] unload model failed, modelId=%u, graphId=%u.", model_id, graph_id);
-    }
-    GELOGI("UnloadGraph[%u], model[%u] success.", graph_id, model_id);
-  }
 }
 
 bool ModelExecutor::ReleaseMemory(const FlowModelPtr &current_flow_model, const GraphNodePtr &loaded_graph_node) const {
@@ -1040,7 +994,6 @@ bool ModelExecutor::DoReleaseModel(const FlowModelPtr &current_flow_model,
   }
 
   if (IsNeedHeterogeneousLoad()) {
-    ReleaseFlowModelMemory(loaded_graph_node);
     return true;
   }
   return ReleaseMemory(current_flow_model, loaded_graph_node);

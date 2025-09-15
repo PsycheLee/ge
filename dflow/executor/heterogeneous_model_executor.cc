@@ -2724,34 +2724,6 @@ Status HeterogeneousModelExecutor::GetOrCreateDataAligner(const std::vector<uint
   return SUCCESS;
 }
 
-Status HeterogeneousModelExecutor::SynchronizeFlowModel() const {
-  std::vector<std::shared_ptr<PneModel>> pne_models;
-  ModelUtils::GetGeRootModels(flow_model_, pne_models);
-  for (const auto &pne_model : pne_models) {
-    auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model);
-    if (graph_model == nullptr) {
-      continue;
-    }
-    const auto ge_root_model = graph_model->GetGeRootModel();
-    if (ge_root_model == nullptr) {
-      continue;
-    }
-    const auto &model_ids = ge_root_model->GetAllModelId();
-    for (const auto &model_id : model_ids) {
-      const auto model = ModelManager::GetInstance().GetModel(model_id);
-      if ((model == nullptr) || !model->GetAsyncMode()) {
-        continue;
-      }
-      GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(model->GetDeviceId())));
-      GELOGI("[Release][Memory], async mode, start to synchronize stream before unload model, model_id[%u]", model_id);
-      (void)rtStreamSynchronize(model->GetModelExecuteStream());
-      GELOGI("[Release][Memory], async mode, synchronize stream finished.");
-      GE_CHK_RT_RET(rtDeviceReset(static_cast<int32_t>(model->GetDeviceId())));
-    }
-  }
-  return SUCCESS;
-}
-
 Status HeterogeneousModelExecutor::ExecuteGraphAsync(const uint32_t graph_id,
                                                      const GeRootModelPtr &ge_root_model,
                                                      const std::vector<Tensor> &input_tensor,

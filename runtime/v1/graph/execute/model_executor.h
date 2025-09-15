@@ -134,7 +134,6 @@ class ModelExecutor : public Executor {
   static Status UnloadPneModel(const uint32_t model_id, const uint64_t session_id, const uint32_t graph_id);
   bool ReleaseMemory(const FlowModelPtr &current_flow_model, const GraphNodePtr &loaded_graph_node) const;
   bool ReleaseModel(const FlowModelPtr &current_flow_model, const GraphNodePtr &loaded_graph_node) const;
-  void ReleaseFlowModelMemory(const GraphNodePtr &loaded_graph_node) const;
   Status CheckAndReleaseMemory(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
   Status CheckAndReleaseStream(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
   Status CheckAndReleaseEvent(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
