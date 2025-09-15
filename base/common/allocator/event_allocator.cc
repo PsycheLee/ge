@@ -25,7 +25,7 @@ TypedContinuousVector<rtEvent_t> *EventAllocator::AcquireEvents(const size_t eve
   auto events = Events();
   for (size_t i = events->GetSize(); i < event_num; ++i) {
     rtEvent_t event = nullptr;
-    GE_ASSERT_RT_OK(rtEventCreateWithFlag(&event, default_flag_));
+    GE_ASSERT_RT_OK(rtEventCreateExWithFlag(&event, default_flag_));
     events->MutableData()[i] = event;
     GE_ASSERT_SUCCESS(events->SetSize(i + 1U));
   }
