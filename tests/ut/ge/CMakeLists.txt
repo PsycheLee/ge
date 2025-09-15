@@ -2246,7 +2246,6 @@ target_link_libraries(ut_llm_engine_utest
         msprof_headers
         datagw_headers
         ascend_hal_headers
-        ascendcl_headers
         flow_graph
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive

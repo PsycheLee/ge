@@ -14,7 +14,7 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "common/ge_common/debug/log.h"
 #include "base/err_msg.h"
-#include "acl/acl.h"
+#include "runtime/rt_error_codes.h"
 
 namespace llm {
 inline ge::Status ConvertAclError2Ge(int32_t ret) {
@@ -30,31 +30,21 @@ inline ge::Status ConvertAclError2Ge(int32_t ret) {
 // If expr is not 0, print the log and return
 #define LLM_CHK_ACL_RET(expr)                                                   \
   do {                                                                          \
-    const aclError _ret = (expr);                          \
-    if (_ret != ACL_ERROR_NONE) {                                                            \
+    const rtError_t _ret = (expr);                          \
+    if (_ret != RT_ERROR_NONE) {                                                            \
       REPORT_INNER_ERR_MSG("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<int32_t>(_ret));      \
-      GELOGE(ge::RT_FAILED, "Call aclrt api failed, ret: 0x%X", static_cast<int32_t>(_ret));             \
+      GELOGE(ge::RT_FAILED, "Call rt api failed, ret: 0x%X", static_cast<int32_t>(_ret));             \
       return llm::ConvertAclError2Ge(static_cast<int32_t>(_ret));                                      \
     }                                                                           \
   } while (false)
+}
 
 #define LLM_CHK_ACL(expr)                                              \
   do {                                                                 \
-    const aclError _rt_err = (expr);                \
-    if (_rt_err != ACL_ERROR_NONE) {                                                 \
-      GELOGE(ge::RT_FAILED, "Call aclrt api failed, ret: 0x%X", static_cast<int32_t>(_rt_err)); \
+    const rtError_t _rt_err = (expr);                \
+    if (_rt_err != RT_ERROR_NONE) {                                                 \
+      GELOGE(ge::RT_FAILED, "Call rt api failed, ret: 0x%X", static_cast<uint32_t>(_rt_err)); \
     }                                                                  \
   } while (false)
 
-#define LLM_FREE_ACL_LOG(addr)                                        \
-  do {                                                              \
-    if ((addr) != nullptr) {                                        \
-      const aclError error = aclrtFree(addr);     \
-      if (error != ACL_ERROR_NONE) {                                 \
-        GELOGE(ge::RT_FAILED, "Call aclrtFree failed, error: %#x", static_cast<int32_t>(error)); \
-      }                                                             \
-      (addr) = nullptr;                                             \
-    }                                                               \
-  } while (false)
-}
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_LLM_LOG_H
