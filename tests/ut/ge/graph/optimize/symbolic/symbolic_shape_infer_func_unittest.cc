@@ -11,7 +11,7 @@
 #include <gtest/gtest.h>
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include <utility>
-#include <common/plugin/ge_util.h>
+#include <common/plugin/ge_make_unique_util.h>
 #include <symengine/symengine_rcp.h>
 #include "eager_style_graph_builder/compliant_op_desc_builder.h"
 #include "graph/utils/graph_utils_ex.h"

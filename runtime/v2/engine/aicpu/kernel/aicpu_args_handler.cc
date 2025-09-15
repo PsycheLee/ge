@@ -24,7 +24,7 @@
 #include "aicpu/common/aicpu_task_struct.h"
 #include "framework/common/taskdown_common.h"
 #include "proto/task.pb.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "core/debug/kernel_tracing.h"
 #include "hybrid/node_executor/aicpu/aicpu_ext_info_handler.h"
 #include "external/graph/types.h"

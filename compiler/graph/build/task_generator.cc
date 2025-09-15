@@ -72,7 +72,8 @@ GenTaskCallKey GetKey(const Node *const node) {
 }
 using GenTaskCall = std::function<Status(TaskGenerator *, Node *, const std::string &,
                                          std::vector<domi::TaskDef> &task_def_list_per_node,
-                                         const GEThreadLocalContext &)>;
+                                         const GEThreadLocalContext &,
+                                         const error_message::ErrorManagerContext &)>;
 uint32_t GetThreadNum() {
   const char_t *value = nullptr;
   MM_SYS_GET_ENV(MM_ENV_MAX_COMPILE_CORE_NUMBER, value);
@@ -125,33 +126,33 @@ Status TaskGenerator::AddModelTaskToModel(const ModelTaskDef &model_task_def, ui
                                           RunContext &run_context) const {
   GE_CHK_BOOL_EXEC(
       AttrUtils::SetInt(model, MODEL_ATTR_TASK_GEN_BASE_ADDR, reinterpret_cast<uintptr_t>(run_context.dataMemBase)),
-      REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for model:%s", MODEL_ATTR_TASK_GEN_BASE_ADDR.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for model:%s", MODEL_ATTR_TASK_GEN_BASE_ADDR.c_str(),
                          model.GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] %s fail for model:%s", MODEL_ATTR_TASK_GEN_BASE_ADDR.c_str(),
              model.GetName().c_str());
       return FAILED);
   GE_CHK_BOOL_EXEC(
       AttrUtils::SetInt(model, MODEL_ATTR_TASK_GEN_WEIGHT_ADDR, reinterpret_cast<uintptr_t>(run_context.weightMemBase)),
-      REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for model:%s", MODEL_ATTR_TASK_GEN_WEIGHT_ADDR.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for model:%s", MODEL_ATTR_TASK_GEN_WEIGHT_ADDR.c_str(),
                          model.GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] %s fail for model:%s", MODEL_ATTR_TASK_GEN_WEIGHT_ADDR.c_str(),
              model.GetName().c_str());
       return FAILED);
   GE_CHK_BOOL_EXEC(
       AttrUtils::SetInt(model, ATTR_MODEL_TASK_GEN_VAR_ADDR, reinterpret_cast<uintptr_t>(var_mem_base_)),
-      REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for model:%s", ATTR_MODEL_TASK_GEN_VAR_ADDR.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for model:%s", ATTR_MODEL_TASK_GEN_VAR_ADDR.c_str(),
                          model.GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] %s fail for model:%s", ATTR_MODEL_TASK_GEN_VAR_ADDR.c_str(), model.GetName().c_str());
       return FAILED);
   GE_CHK_BOOL_EXEC(
       AttrUtils::SetInt(model, ATTR_MODEL_VAR_SIZE, var_mem_size_),
-      REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for model:%s", ATTR_MODEL_VAR_SIZE.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for model:%s", ATTR_MODEL_VAR_SIZE.c_str(),
                          model.GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] %s fail for model:%s", ATTR_MODEL_VAR_SIZE.c_str(), model.GetName().c_str());
       return FAILED);
   GE_CHK_BOOL_EXEC(
       AttrUtils::SetInt(model, MODEL_ATTR_SESSION_ID, session_id),
-      REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for mode:%s", MODEL_ATTR_SESSION_ID.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for mode:%s", MODEL_ATTR_SESSION_ID.c_str(),
                          model.GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] %s fail for mode:%s", MODEL_ATTR_SESSION_ID.c_str(), model.GetName().c_str());
       return FAILED);
@@ -192,7 +193,7 @@ Status TaskGenerator::UpdateOpIsVarAttr(const OpDescPtr &op_desc, uint64_t sessi
       valid_input_index++;
     }
     GE_CHK_BOOL_EXEC(AttrUtils::SetListBool(op_desc, kIsInputVar, input_var),
-                     REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for op:%s(%s)", kIsInputVar,
+                     REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for op:%s(%s)", kIsInputVar,
                                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
                      GELOGE(FAILED, "[Set][Attr] %s fail for op:%s(%s)", kIsInputVar, op_desc->GetName().c_str(),
                             op_desc->GetType().c_str());
@@ -219,7 +220,7 @@ Status TaskGenerator::UpdateOpIsVarAttr(const OpDescPtr &op_desc, uint64_t sessi
       valid_output_index++;
     }
     GE_CHK_BOOL_EXEC(AttrUtils::SetListBool(op_desc, kIsOutputVar, output_var),
-                     REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for op:%s(%s)", kIsOutputVar,
+                     REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for op:%s(%s)", kIsOutputVar,
                                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
                      GELOGE(FAILED, "[Set][Attr] %s fail for op:%s(%s)", kIsOutputVar, op_desc->GetName().c_str(),
                             op_desc->GetType().c_str());
@@ -240,7 +241,7 @@ Status TaskGenerator::GenTaskForPartiallySupportedNode(const NodePtr &node, RunC
   const auto &instance_ptr = ge::GELib::GetInstance();
   if ((instance_ptr == nullptr) || (!instance_ptr->InitFlag())) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Get][GELib] GELib is not init before.");
-    REPORT_INNER_ERROR("E19999", "[Get][GELib] GELib is not init before, check invalid.");
+    REPORT_INNER_ERR_MSG("E19999", "[Get][GELib] GELib is not init before, check invalid.");
     return GE_CLI_GE_NOT_INITIALIZED;
   }
 
@@ -337,7 +338,7 @@ Status TaskGenerator::UpdateAnchorStatus(const NodePtr &node) const {
 Status TaskGenerator::MarkNodeAndSetIndex(const ComputeGraphPtr &graph) const {
   auto ge_lib = GELib::GetInstance();
   if ((ge_lib == nullptr) || !ge_lib->InitFlag()) {
-    REPORT_INNER_ERROR("E19999", "Check GELib instance not init before");
+    REPORT_INNER_ERR_MSG("E19999", "Check GELib instance not init before");
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Check][Param] GE is not initialized or is finalized.");
     return GE_CLI_GE_NOT_INITIALIZED;
   }
@@ -412,7 +413,7 @@ Status TaskGenerator::MarkFirstAndLastOps(const std::vector<Node *> &nodes, bool
       auto op_desc = node->GetOpDescBarePtr();
       std::string op_kernel_lib_name = op_desc->GetOpKernelLibName();
       if (op_kernel_lib_name.empty()) {
-        REPORT_INNER_ERROR("E19999", "Get ops kernel info store failed for op:%s(%s), op_kernel_name:%s",
+        REPORT_INNER_ERR_MSG("E19999", "Get ops kernel info store failed for op:%s(%s), op_kernel_name:%s",
                            op_desc->GetName().c_str(), op_desc->GetType().c_str(), op_kernel_lib_name.c_str());
         GELOGE(INTERNAL_ERROR, "[Check][Param] node:%s(%s) get op kernel lib failed.", op_desc->GetName().c_str(),
                op_desc->GetType().c_str());
@@ -489,8 +490,10 @@ Status TaskGenerator::PrepareForGenerateTask(const ComputeGraphPtr &graph) {
 
 Status TaskGenerator::GenerateTaskForNormalNode(Node *const node, const std::string &tag,
                                                 std::vector<domi::TaskDef> &task_def_list_per_node,
-                                                const GEThreadLocalContext &ge_context) {
+                                                const GEThreadLocalContext &ge_context,
+                                                const error_message::ErrorManagerContext &error_context) {
   GetThreadLocalContext() = ge_context;
+  error_message::SetErrMgrContext(error_context);
   return GenTaskForNormalNode(node, tag, task_def_list_per_node);
 }
 
@@ -526,8 +529,10 @@ Status TaskGenerator::GenTaskForNormalNode(Node *const node, const std::string &
 
 Status TaskGenerator::GenerateTaskForFftsNode(Node *ffts_node, const std::string &tag,
                                               std::vector<domi::TaskDef> &task_def_list_per_node,
-                                              const GEThreadLocalContext &ge_context) {
+                                              const GEThreadLocalContext &ge_context,
+                                              const error_message::ErrorManagerContext &error_context) {
   GetThreadLocalContext() = ge_context;
+  error_message::SetErrMgrContext(error_context);
   const auto &op_desc = ffts_node->GetOpDesc();  // node and op desc must not be null
   if (!op_desc->HasAttr(ATTR_NAME_FFTS_PLUS_SUB_GRAPH)) {
     return SUCCESS;
@@ -566,7 +571,8 @@ Status TaskGenerator::GenerateTaskForFftsNode(Node *ffts_node, const std::string
       }
       auto &task_defs = node_id_2_node_tasks[node->GetOpDesc()->GetId()];
       std::future<Status> f =
-          ffts_inner_thread_pool_->commit(func, this, node.get(), "FFTS INNER", std::ref(task_defs), ge_context);
+          ffts_inner_thread_pool_->commit(func, this, node.get(), "FFTS INNER", std::ref(task_defs),
+                                          ge_context, error_context);
       if (f.valid()) {
         vector_future.emplace_back(std::move(f));
       }
@@ -726,7 +732,7 @@ Status TaskGenerator::GenerateTaskForNodes(const std::vector<Node *> nodes) {
     // key must be valid
     const auto &func = handles.find(key)->second;
     std::future<Status> f = thread_pool_->commit(func, this, node, key_2_string.at(key), std::ref(task_defs),
-                                                 GetThreadLocalContext());
+                                                 GetThreadLocalContext(), error_message::GetErrMgrContext());
     if (f.valid()) {
       vector_future.emplace_back(std::move(f));
     }

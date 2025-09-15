@@ -16,7 +16,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
 #include "graph/debug/ge_attr_define.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/passes/pass_utils.h"
 #include "graph/ge_context.h"
 
@@ -28,14 +28,14 @@ NodePtr GlobalStepInsertPass::InsertOp(ComputeGraphPtr &compute_graph,
                                        const std::vector<GeTensorDesc> &output_list) const {
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, node_type);
   GE_IF_BOOL_EXEC(op_desc == nullptr,
-                  REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+                  REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
                   GELOGE(FAILED, "[New][OpDesc] failed");
                   return nullptr);
 
   for (auto &input_desc : input_list) {
     graphStatus graph_status = op_desc->AddInputDesc(input_desc);
     if (graph_status != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add input desc to op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Add input desc to op:%s(%s) failed",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(FAILED, "[Add][InputDesc] to op:%s(%s) failed",
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -46,7 +46,7 @@ NodePtr GlobalStepInsertPass::InsertOp(ComputeGraphPtr &compute_graph,
   for (auto &output_desc : output_list) {
     graphStatus graph_status = op_desc->AddOutputDesc(output_desc);
     if (graph_status != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add output desc to op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Add output desc to op:%s(%s) failed",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(FAILED, "[Add][OutputDesc] to op:%s(%s) failed, ret:%u.",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), graph_status);
@@ -57,7 +57,7 @@ NodePtr GlobalStepInsertPass::InsertOp(ComputeGraphPtr &compute_graph,
   GE_IF_BOOL_EXEC(compute_graph == nullptr, GELOGE(FAILED, "[Check][Param] compute_graph is nullptr"); return nullptr);
   NodePtr node = compute_graph->AddNode(op_desc);
   GE_IF_BOOL_EXEC(node == nullptr,
-    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), compute_graph->GetName().c_str());
     GELOGE(FAILED, "[Add][Node] %s(%s) to graph:%s failed",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), compute_graph->GetName().c_str());
@@ -103,7 +103,7 @@ Status GlobalStepInsertPass::Run(ComputeGraphPtr compute_graph) {
   // add ctrl edges
   graphStatus add_ret = GraphUtils::AddEdge(global_step->GetOutControlAnchor(), output_node->GetInControlAnchor());
   if (add_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add control edge between op:%s(%s) and op:%s(%s) failed",
                       global_step->GetName().c_str(), global_step->GetType().c_str(),
                       output_node->GetName().c_str(), output_node->GetType().c_str());
     GELOGE(FAILED, "[Add][ControlEdge] between op:%s(%s) and op:%s(%s) failed",

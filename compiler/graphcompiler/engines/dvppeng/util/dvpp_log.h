@@ -15,7 +15,7 @@
 #include <unistd.h>
 #include "slog.h"
 #include "util/dvpp_error_code.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 namespace dvpp {
 const std::string DVPP_ERROR_CODE = "EN9999";
 
@@ -57,7 +57,7 @@ inline int32_t GetTid() {
            &__func__[0], __LINE__, GetTid(), ##__VA_ARGS__); \
   } while (false)
 
-#define DVPP_REPORT_INNER_ERROR(fmt, ...)                    \
+#define DVPP_REPORT_INNER_ERR_MSG(fmt, ...)                    \
   do {                                                       \
     printf("[ERROR][DVPP][ENGINE][%s:%d][tid:%d]" fmt "\n",  \
            &__func__[0], __LINE__, GetTid(), ##__VA_ARGS__); \
@@ -66,7 +66,7 @@ inline int32_t GetTid() {
 #define DVPP_CHECK_NOTNULL(val)                       \
   do {                                                \
     if ((val) == nullptr) {                           \
-      DVPP_REPORT_INNER_ERROR("[%s] is null.", #val); \
+      DVPP_REPORT_INNER_ERR_MSG("[%s] is null.", #val); \
       return DvppErrorCode::kInputParamNull;          \
     }                                                 \
   } while (false)
@@ -104,17 +104,17 @@ inline int32_t GetTid() {
               &__func__[0], __LINE__, GetTid(), ##__VA_ARGS__);      \
   } while (false)
 
-#define DVPP_REPORT_INNER_ERROR(fmt, ...)                            \
+#define DVPP_REPORT_INNER_ERR_MSG(fmt, ...)                            \
   do {                                                               \
     dlog_error(DVPP, "[ENGINE][%s:%d][tid:%d]" fmt,                  \
                &__func__[0], __LINE__, GetTid(), ##__VA_ARGS__);     \
-    REPORT_INNER_ERROR(DVPP_ERROR_CODE.c_str(), fmt, ##__VA_ARGS__); \
+    REPORT_INNER_ERR_MSG(DVPP_ERROR_CODE.c_str(), fmt, ##__VA_ARGS__); \
   } while (false)
 
 #define DVPP_CHECK_NOTNULL(val)                       \
   do {                                                \
     if ((val) == nullptr) {                           \
-      DVPP_REPORT_INNER_ERROR("[%s] is null.", #val); \
+      DVPP_REPORT_INNER_ERR_MSG("[%s] is null.", #val); \
       return DvppErrorCode::kInputParamNull;          \
     }                                                 \
   } while (false)

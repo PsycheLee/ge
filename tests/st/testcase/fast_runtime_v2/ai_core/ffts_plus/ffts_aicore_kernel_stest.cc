@@ -14,7 +14,7 @@
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
 #include "register/ffts_node_calculater_registry.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include <kernel/memory/mem_block.h>
 #include "kernel/memory/ffts_mem_allocator.h"
 #include "kernel/memory/caching_mem_allocator.h"

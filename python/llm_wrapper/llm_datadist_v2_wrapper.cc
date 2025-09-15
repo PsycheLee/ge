@@ -9,7 +9,7 @@
 
 #include "llm_datadist_v2_wrapper.h"
 #include "llm_datadist/llm_datadist.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/util.h"
 
 namespace py = pybind11;

@@ -11,7 +11,7 @@
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
 #include "common/share_graph.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include <kernel/memory/mem_block.h>
 #include "engine/aicore/kernel/mixl2_update_kernel.h"
 #include "engine/aicore/kernel/aicore_update_kernel.h"

@@ -40,7 +40,7 @@ Status EndGraphTaskInfo::Distribute() {
     GELOGI("Start to call rtEndGraphEx");
     rt_ret = rtEndGraphEx(davinci_model_->GetRtModelHandle(), stream_, kDumpFlag);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtEndGraphEx failed, ret:%d", rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "Call rtEndGraphEx failed, ret:%d", rt_ret);
       GELOGE(RT_FAILED, "[Call][RtEndGraphEx] failed, ret:%d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
@@ -48,7 +48,7 @@ Status EndGraphTaskInfo::Distribute() {
     GELOGI("Start to call rtEndGraph");
     rt_ret = rtEndGraph(davinci_model_->GetRtModelHandle(), stream_);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtEndGraph failed, ret:%d", rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "Call rtEndGraph failed, ret:%d", rt_ret);
       GELOGE(RT_FAILED, "[Call][RtEndGraph] failed, ret:%d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
@@ -56,7 +56,7 @@ Status EndGraphTaskInfo::Distribute() {
 
   rt_ret = rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtModelGetTaskId failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtModelGetTaskId failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtModelGetTaskId] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

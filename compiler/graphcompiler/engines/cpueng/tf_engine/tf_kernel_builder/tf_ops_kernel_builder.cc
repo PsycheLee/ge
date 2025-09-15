@@ -9,7 +9,7 @@
 
 #include "util/log.h"
 #include "error_code/error_code.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "ge/ge_api_types.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "common/util/util.h"
@@ -29,7 +29,7 @@ ge::Status AicpuTfOpsKernelBuilder::Initialize(const std::map<std::string, std::
   std::string kernel_builder_str = "TFBuilder";
   FACTORY_KERNEL_BUILDER::FactoryType kernel_builder_ptr = FACTORY_KERNEL_BUILDER::Produce(kernel_builder_str);
   if (kernel_builder_ptr == nullptr) {
-    AICPU_REPORT_INNER_ERROR("[%s] instantiate failed", kernel_builder_str.c_str());
+    AICPU_REPORT_INNER_ERR_MSG("[%s] instantiate failed", kernel_builder_str.c_str());
     return KERNEL_BUILDER_INSTANCE_FAILED;
   }
   kernel_builder_map_[kernel_builder_str] = kernel_builder_ptr;
@@ -49,12 +49,12 @@ ge::Status AicpuTfOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   if (op_type == kFrameworkOp) {
     const std::string *original_type = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
     AICPU_IF_BOOL_EXEC((original_type == nullptr),
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
           kOriginalType.c_str(), node.GetName().c_str());
       return ErrorCode::GET_ORIGINAL_TYPE_FAILED)
     if (original_type->empty()) {
-      AICPU_REPORT_INNER_ERROR("Attr[%s] is empty, op[%s].",
+      AICPU_REPORT_INNER_ERR_MSG("Attr[%s] is empty, op[%s].",
           kOriginalType.c_str(), node.GetName().c_str());
       return STR_IS_EMPTY;
     }
@@ -75,7 +75,7 @@ ge::Status AicpuTfOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunCo
   if (op_type == kFrameworkOp) {
     const std::string *original_type = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
     AICPU_IF_BOOL_EXEC((original_type == nullptr),
-        AICPU_REPORT_CALL_ERROR(
+        AICPU_REPORT_INNER_ERR_MSG(
             "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
             kOriginalType.c_str(), op_desc_ptr->GetName().c_str());
         return ErrorCode::GET_ORIGINAL_TYPE_FAILED);
@@ -83,7 +83,7 @@ ge::Status AicpuTfOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunCo
   }
   string ops_json_path = TfKernelInfo::Instance()->GetJsonPath();
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetStr(op_desc_ptr, kAttrJsonPath, ops_json_path),
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::SetStr Failed to set attr[%s], op[%s].",
           kAttrJsonPath.c_str(), node.GetName().c_str());
       return ErrorCode::ADD_ATTR_FAILED)

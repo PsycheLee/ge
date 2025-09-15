@@ -249,7 +249,7 @@ NodePtr GetParentNodeOnRootGraph(const NodePtr &node) {
 Status BaseNodePass::IsolateAndDeleteNode(NodePtr &node, const std::vector<int32_t> &io_map,
                                           bool is_repass_io_immediately) {
   if (node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid.");
+    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param] parameter node is nullptr.");
     return FAILED;
   }
@@ -257,7 +257,7 @@ Status BaseNodePass::IsolateAndDeleteNode(NodePtr &node, const std::vector<int32
          node->GetType().c_str());
   ComputeGraphPtr graph = node->GetOwnerComputeGraph();
   if (graph == nullptr) {
-    REPORT_INNER_ERROR("E19999", "The owner graph of node:%s must not be null.", node->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "The owner graph of node:%s must not be null.", node->GetName().c_str());
     GELOGE(FAILED, "[Get][OwnerComputeGraph] failed, The owner graph of node:%s must not be null.",
            node->GetName().c_str());
     return FAILED;
@@ -266,13 +266,13 @@ Status BaseNodePass::IsolateAndDeleteNode(NodePtr &node, const std::vector<int32
   is_repass_io_immediately ? AddImmediateRePassNodesWithInOut(node) : AddRePassNodesWithInOut(node);
 
   if (GraphUtils::IsolateNode(node, io_map) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Isolate Node:%s failed", node->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Isolate Node:%s failed", node->GetName().c_str());
     GELOGE(FAILED, "[Isolate][Node] %s failed.", node->GetName().c_str());
     return FAILED;
   }
 
   if (GraphUtils::RemoveNodeWithoutRelink(graph, node) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "call RemoveNodeWithoutRelink for node:%s failed.", node->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "call RemoveNodeWithoutRelink for node:%s failed.", node->GetName().c_str());
     GELOGE(FAILED, "[Call][RemoveNodeWithoutRelink] for node:%s failed.", node->GetName().c_str());
     return FAILED;
   }
@@ -298,7 +298,7 @@ Status BaseNodePass::DeleteUselessConstAxisNode(NodePtr &axis_node) {
 
 Status GEPass::Run(const NamesToPass &names_to_passes) {
   if (graph_ == nullptr || repass_nodes_on_root_graph_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "graph_ or repass_nodes_on_root_graph_ is nullptr, check invalid.");
+    REPORT_INNER_ERR_MSG("E19999", "graph_ or repass_nodes_on_root_graph_ is nullptr, check invalid.");
     GELOGE(INTERNAL_ERROR, "[Check][Param] The graph or repass_nodes_on_root_graph_ is nullptr");
     return INTERNAL_ERROR;
   }
@@ -551,7 +551,7 @@ Status GEPass::RunPassesNodeOnce(NodePtr &node, const NamesToPass &names_to_pass
 Status GEPass::RunPassesOnNode(NodePtr &node, const NamesToPass &names_to_passes, GraphLevelState &graph_state,
                                RepassLevelState &rp_state) {
   if (node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid.");
+    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid.");
     GELOGE(FAILED, "[Check][Param] parameter node is nullptr.");
     return FAILED;
   }
@@ -565,7 +565,7 @@ Status GEPass::RunPassesOnNode(NodePtr &node, const NamesToPass &names_to_passes
     name_to_pass.second->MutablePerf().time_cost_ += (ge::GetCurrentTimestamp() - start_time);
     name_to_pass.second->MutablePerf().call_num_++;
     if (result != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "process pass %s on node:%s failed, ret:%u",
+      REPORT_INNER_ERR_MSG("E19999", "process pass %s on node:%s failed, ret:%u",
                         name_to_pass.first.c_str(), node->GetName().c_str(), result);
       GELOGE(INTERNAL_ERROR, "[Process][Pass] %s on node %s failed, result "
                              "%u, the passes will be terminated immediately.",

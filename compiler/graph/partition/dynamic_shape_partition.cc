@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 #include "graph/partition/optimizer/dynamic_data_flow_partitioner_pass.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/types.h"
@@ -458,7 +458,7 @@ Status DynamicShapePartitioner::Partition() {
     auto status = PartitionImpl();
     GELOGD("%s", DebugString().c_str());
     if (status != SUCCESS) {
-      REPORT_INNER_ERROR("E19999", "Call partition impl failed in dynamic shape partition, graph:%s",
+      REPORT_INNER_ERR_MSG("E19999", "Call partition impl failed in dynamic shape partition, graph:%s",
                          GetRootGraph()->GetName().c_str());
       GELOGE(status, "[Call][PartitionImpl] Failed dynamic shape partition graph:%s, ret:%s",
              GetRootGraph()->GetName().c_str(), DebugString().c_str());

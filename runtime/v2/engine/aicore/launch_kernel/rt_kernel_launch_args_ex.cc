@@ -11,7 +11,7 @@
 #include "exe_graph/runtime/kernel_context.h"
 #include "register/kernel_registry.h"
 #include "exe_graph/runtime/tiling_data.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
 #include "runtime/subscriber/global_tracer.h"
 #include "graph/def_types.h"

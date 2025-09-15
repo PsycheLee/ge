@@ -18,6 +18,7 @@
 #include "framework/common/util.h"
 #include "framework/common/types.h"
 #include "graph/utils/op_type_utils.h"
+#include "base/err_msg.h"
 
 namespace ge {
 Status StagePartitioner::Partition() {
@@ -97,7 +98,7 @@ Status StagePartitioner::SplitStageLevel() {
           continue;
         }
         if (!AttrUtils::SetInt(in_node->GetOpDesc(), ATTR_STAGE_LEVEL, cur_stage_level)) {
-          REPORT_CALL_ERROR("E19999", "Set Attr %s on node %s failed.",
+          REPORT_INNER_ERR_MSG("E19999", "Set Attr %s on node %s failed.",
                             ATTR_STAGE_LEVEL.c_str(), in_node->GetName().c_str());
           GELOGE(INTERNAL_ERROR, "[Set][Attr] %s on node %s failed.",
                  ATTR_STAGE_LEVEL.c_str(), in_node->GetName().c_str());
@@ -141,12 +142,12 @@ Status StagePartitioner::StagePartition() {
     const std::string &subgraph_name = "Subgraph_Level_" + std::to_string(stage.first);
     const auto &stage_subgraph = GraphUtils::BuildSubgraphWithNodes(root_graph_, stage.second, subgraph_name);
     if (stage_subgraph == nullptr) {
-      REPORT_CALL_ERROR("E19999", "Build subgraph %s failed.", subgraph_name.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Build subgraph %s failed.", subgraph_name.c_str());
       GELOGE(FAILED, "[Build][Subgraph] %s failed.", subgraph_name.c_str());
       return FAILED;
     }
     if (!AttrUtils::SetInt(stage_subgraph, ATTR_STAGE_LEVEL, stage.first)) {
-      REPORT_CALL_ERROR("E19999", "Set attr %s on graph %s failed.", ATTR_STAGE_LEVEL.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set attr %s on graph %s failed.", ATTR_STAGE_LEVEL.c_str(),
                         stage_subgraph->GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] %s on graph %s failed.", ATTR_STAGE_LEVEL.c_str(), stage_subgraph->GetName().c_str());
       return FAILED;
@@ -154,7 +155,7 @@ Status StagePartitioner::StagePartition() {
     const auto &parent_node = stage_subgraph->GetParentNode();
     GE_CHECK_NOTNULL(parent_node);
     if (!AttrUtils::SetInt(parent_node->GetOpDesc(), ATTR_STAGE_LEVEL, stage.first)) {
-      REPORT_CALL_ERROR("E19999", "Set attr %s on node %s failed", ATTR_STAGE_LEVEL.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set attr %s on node %s failed", ATTR_STAGE_LEVEL.c_str(),
                         parent_node->GetName().c_str());
       GELOGE(FAILED, "[Set][Attr] %s on node %s failed", ATTR_STAGE_LEVEL.c_str(), parent_node->GetName().c_str());
       return FAILED;

@@ -34,7 +34,7 @@ Status StreamSwitchNTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
   const auto &stream_switchn_def = task_def.stream_switch_n();
   const OpDescPtr op_desc = davinci_model->GetOpByIndex(stream_switchn_def.op_index());
   if (op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Can't get op_desc from davinci_model by index:%u", stream_switchn_def.op_index());
+    REPORT_INNER_ERR_MSG("E19999", "Can't get op_desc from davinci_model by index:%u", stream_switchn_def.op_index());
     GELOGE(FAILED, "[Get][Op] failed, as Index is out of range, index:%u", stream_switchn_def.op_index());
     return FAILED;
   }
@@ -45,7 +45,7 @@ Status StreamSwitchNTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
   // set value_ptr_
   const auto value = stream_switchn_def.target_value();
   if (value.size() == 0) {
-    REPORT_INNER_ERROR("E19999", "task_Def.stream_switch_n.target_value:%d in op:%s(%s) is 0,"
+    REPORT_INNER_ERR_MSG("E19999", "task_Def.stream_switch_n.target_value:%d in op:%s(%s) is 0,"
                        "check invalid", value.size(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] The number of gears in dynamic batch scenario can not be 0, op:%s.",
@@ -60,7 +60,7 @@ Status StreamSwitchNTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
 
   // set element_size_
   if (!AttrUtils::GetInt(op_desc, ATTR_NAME_BATCH_NUM, element_size_)) {
-    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_BATCH_NUM.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_BATCH_NUM.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Get][Attr] %s in op:%s(%s) fail",
            ATTR_NAME_BATCH_NUM.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -95,7 +95,7 @@ Status StreamSwitchNTaskInfo::Distribute() {
   const rtError_t rt_ret = rtStreamSwitchN(input_ptr_, input_size_, value_ptr_, true_stream_ptr_, element_size_,
                                            stream_, data_type_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtStreamSwitchN failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtStreamSwitchN failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtStreamSwitchN] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -108,7 +108,7 @@ Status StreamSwitchNTaskInfo::Distribute() {
 Status StreamSwitchNTaskInfo::GetTrueStreamPtr(const OpDescPtr &op_desc, const DavinciModel *const davinci_model) {
   std::vector<uint32_t> true_stream_id_list;
   if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, true_stream_id_list)) {
-    REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Get][Attr] %s in op:%s(%s) fail",
            ATTR_NAME_ACTIVE_STREAM_LIST.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -116,7 +116,7 @@ Status StreamSwitchNTaskInfo::GetTrueStreamPtr(const OpDescPtr &op_desc, const D
   }
 
   if (true_stream_id_list.size() > davinci_model->GetStreamList().size()) {
-    REPORT_INNER_ERROR("E19999", "active_stream_list.size:%zu in op:%s(%s) >= stream list size:%zu in model,"
+    REPORT_INNER_ERR_MSG("E19999", "active_stream_list.size:%zu in op:%s(%s) >= stream list size:%zu in model,"
                        "check invalid", true_stream_id_list.size(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), davinci_model->GetStreamList().size());
     GELOGE(FAILED,
@@ -129,7 +129,7 @@ Status StreamSwitchNTaskInfo::GetTrueStreamPtr(const OpDescPtr &op_desc, const D
   for (size_t i = 0U; i < true_stream_id_list.size(); ++i) {
     const uint32_t true_stream_id = true_stream_id_list[i];
     if (true_stream_id >= davinci_model->GetStreamList().size()) {
-      REPORT_INNER_ERROR("E19999", "active_stream_id:%u in op:%s(%s) >= stream list size:%zu in model,"
+      REPORT_INNER_ERR_MSG("E19999", "active_stream_id:%u in op:%s(%s) >= stream list size:%zu in model,"
                          "check invalid", true_stream_id,
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), davinci_model->GetStreamList().size());
       GELOGE(FAILED, " [Check][Param] stream id:%u in op:%s invalid, stream list size:%zu.",
@@ -142,7 +142,7 @@ Status StreamSwitchNTaskInfo::GetTrueStreamPtr(const OpDescPtr &op_desc, const D
   }
 
   if (true_stream_list_.empty()) {
-    REPORT_INNER_ERROR("E19999", "active_stream_list.size():%zu in op:%s(%s) is empty, "
+    REPORT_INNER_ERR_MSG("E19999", "active_stream_list.size():%zu in op:%s(%s) is empty, "
                        "check invalid", true_stream_id_list.size(),
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] true stream list is null, op:%s.", op_desc->GetName().c_str());
@@ -165,7 +165,7 @@ Status StreamSwitchNTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, D
   std::vector<uint64_t> mem_types;
   const auto input_data_addrs = ModelUtils::GetInputAddrsValue(davinci_model->GetRuntimeParam(), op_desc, mem_types);
   if ((input_data_addrs.size() != kStreamSwitchnInputNum) || (input_size != kStreamSwitchnInputNum)) {
-    REPORT_INNER_ERROR("E19999", "Op:%s, input_data_addrs.size():%zu or input size:%zu != %u, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Op:%s, input_data_addrs.size():%zu or input size:%zu != %u, check invalid",
                        op_desc->GetName().c_str(), input_data_addrs.size(), input_size, STREAM_SWITCH_INPUT_NUM);
     GELOGE(FAILED, "[Check][Param] Op:%s, input_data_addrs.size():%zu, input size:%zu != %u.",
            op_desc->GetName().c_str(), input_data_addrs.size(), input_size, STREAM_SWITCH_INPUT_NUM);
@@ -188,7 +188,7 @@ Status StreamSwitchNTaskInfo::InputPtrUpdate(const OpDescPtr &op_desc, const Dav
     const std::vector<int64_t> input_offset = op_desc->GetInputOffset();
     const std::vector<int64_t> input_legnth = ModelUtils::GetInputSize(op_desc);
     if (input_offset.empty() || input_legnth.empty()) {
-      REPORT_INNER_ERROR("E19999", "input_offset size:%zu or input_length.size:%zu in op:%s(%s) is empty,"
+      REPORT_INNER_ERR_MSG("E19999", "input_offset size:%zu or input_length.size:%zu in op:%s(%s) is empty,"
                          "check invalid", input_offset.size(), input_legnth.size(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(FAILED, "[Check][Param] op:%s input offset size %zu, input legnth size:%zu",

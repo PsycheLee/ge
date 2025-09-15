@@ -109,7 +109,7 @@ ge::graphStatus FindCompatibleTilingFunc(KernelContext *context) {
     iter = op_func_map.find(optiling::OP_TYPE_AUTO_TILING);
     if (iter == op_func_map.end()) {
       GELOGW("Optiling function old version of op type[%s] is not found by Autotiling.", node_type);
-      REPORT_CALL_ERROR("EZ9999", "Optiling function old version is not found. op_type[%s].", node_type);
+      REPORT_INNER_ERR_MSG("EZ9999", "Optiling function old version is not found. op_type[%s].", node_type);
       return ge::GRAPH_FAILED;
     }
   }

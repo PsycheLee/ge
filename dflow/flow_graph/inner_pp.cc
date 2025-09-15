@@ -12,6 +12,7 @@
 #include "common/ge_common/debug/ge_log.h"
 #include "data_flow_attr_define.h"
 #include "proto/dflow.pb.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace dflow {
@@ -41,7 +42,7 @@ InnerPp::InnerPp(const char_t *pp_name, const char_t *inner_type) : ProcessPoint
 void InnerPp::Serialize(ge::AscendString &str) const {
   if (impl_ == nullptr) {
     GELOGE(GRAPH_PARAM_INVALID, "[Check][Param] InnerPpImpl is nullptr, check failed");
-    REPORT_INNER_ERROR("E18888", "Serialize failed: InnerPp can not be used, impl is nullptr.");
+    REPORT_INNER_ERR_MSG("E18888", "Serialize failed: InnerPp can not be used, impl is nullptr.");
     return;
   }
   dataflow::ProcessPoint process_point;

@@ -10,7 +10,7 @@
 #include "llm_ge_api.h"
 #include "graph/debug/ge_log.h"
 #include "external/ge/ge_data_flow_api.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
 #include "runner/session/session_utils.h"
 

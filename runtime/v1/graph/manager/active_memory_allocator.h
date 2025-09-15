@@ -27,7 +27,7 @@
 #include "runtime/mem_allocator.h"
 #include "graph/manager/mem_manager.h"
 #include "common/util/mem_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
 
 // 提高日志级别判断性能

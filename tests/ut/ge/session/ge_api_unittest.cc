@@ -17,7 +17,7 @@
 #include "stub/gert_runtime_stub.h"
 #include "macro_utils/dt_public_scope.h"
 #include "exec_runtime/execution_runtime.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "proto/ge_ir.pb.h"
 #include "external/ge/ge_api.h"
 #include "session/session_manager.h"

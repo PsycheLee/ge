@@ -11,7 +11,7 @@
 #include <unordered_set>
 
 #include "common/checker.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/util/mem_utils.h"
 #include "analyzer/analyzer.h"
 #include "framework/common/util.h"
@@ -115,7 +115,7 @@ Status InferShapePass::Infer(NodePtr &node) {
     (void)Analyzer::GetInstance()->DoAnalyze(analyze_info);
     (void)Analyzer::GetInstance()->SaveAnalyzerDataToFile(root_graph->GetSessionID(),
                                                           root_graph->GetGraphID());
-    REPORT_CALL_ERROR("EZ9999", "Call InferShapeAndType for node:%s(%s) failed", node->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("EZ9999", "Call InferShapeAndType for node:%s(%s) failed", node->GetName().c_str(),
                       node->GetType().c_str());
     GELOGE(GE_GRAPH_INFERSHAPE_FAILED, "[Call][InferShapeAndType] for node:%s(%s) failed", node->GetName().c_str(),
            node->GetType().c_str());
@@ -128,7 +128,7 @@ Status InferShapePass::Infer(NodePtr &node) {
 graphStatus InferShapePass::InferShapeAndType(NodePtr &node) {
   GE_ASSERT_SUCCESS(SuspendV1LoopExitNodes(node), "[Call][SuspendV1LoopExitNodes] failed.");
   if (NodeUtilsEx::Verify(node) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Verifying %s failed.", node->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Verifying %s failed.", node->GetName().c_str());
     GELOGE(GRAPH_FAILED, "[Call][Verify] Verifying %s failed.", node->GetName().c_str());
     return GRAPH_FAILED;
   }
@@ -138,7 +138,7 @@ graphStatus InferShapePass::InferShapeAndType(NodePtr &node) {
   if (!is_unknown_graph) {
     InferenceContextPtr inference_context;
     if (ShapeRefiner::CreateInferenceContext(node, resource_context_mgr_, inference_context) != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "CreateInferenceContext of %s failed.", node->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "CreateInferenceContext of %s failed.", node->GetName().c_str());
       GELOGE(GRAPH_FAILED, "[Create][Context] CreateInferenceContext of %s failed.", node->GetName().c_str());
       return GRAPH_FAILED;
     }
@@ -310,7 +310,7 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphs(const std::vector<GeTensor
 
   for (auto &tensor : src) {
     if (ref_out_tensor->GetDataType() != tensor->GetDataType()) {
-      REPORT_INNER_ERROR("E19999", "Does not support diff dtype among all ref output, shape:%s",
+      REPORT_INNER_ERR_MSG("E19999", "Does not support diff dtype among all ref output, shape:%s",
                          ref_out_tensor_shape.ToString().c_str());
       GELOGE(GRAPH_FAILED, "[Check][Param] node does not support diff dtype output");
       return GRAPH_FAILED;
@@ -349,7 +349,7 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphsForMultiDims(const std::vec
   for (size_t j = 0; j < src.size(); ++j) {
     auto &tensor = src.at(j);
     if (ref_out_tensor->GetDataType() != tensor->GetDataType()) {
-      REPORT_INNER_ERROR("E19999", "node does not support diff dtype among all ref output");
+      REPORT_INNER_ERR_MSG("E19999", "node does not support diff dtype among all ref output");
       GELOGE(GRAPH_FAILED, "[Check][Param] node does not support diff dtype among all ref output");
       return GRAPH_FAILED;
     }
@@ -358,7 +358,7 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphsForMultiDims(const std::vec
     int64_t size = 1;
     for (auto dim : shape.GetDims()) {
       if (dim < 0) {
-        REPORT_INNER_ERROR("E19999",
+        REPORT_INNER_ERR_MSG("E19999",
                            "Multi-batch not support middle dynamic shape. CurrentShape: [%s]. Please "
                            "check nodes in graph which cause dynamic shape.",
                            shape.ToString().c_str());
@@ -369,7 +369,7 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphsForMultiDims(const std::vec
         return PARAM_INVALID;
       }
       if (dim != 0 && INT64_MAX / dim < size) {
-        REPORT_INNER_ERROR("E19999", "The shape:%s size overflow", shape.ToString().c_str());
+        REPORT_INNER_ERR_MSG("E19999", "The shape:%s size overflow", shape.ToString().c_str());
         GELOGE(PARAM_INVALID, "[Check][Overflow] The shape size overflow");
         return PARAM_INVALID;
       }
@@ -401,7 +401,7 @@ graphStatus InferShapePass::UpdateOutputFromSubgraphsForSubgraphMultiDims(const 
     const auto &tensor = src.at(j);
     if (ref_out_tensor->GetDataType() != tensor->GetDataType() ||
         ref_out_tensor->GetShape().GetDimNum() != tensor->GetShape().GetDimNum()) {
-      REPORT_INNER_ERROR("E19999", "node does not support diff dtype/dim num among all ref output");
+      REPORT_INNER_ERR_MSG("E19999", "node does not support diff dtype/dim num among all ref output");
       GELOGE(GRAPH_FAILED, "[Check][Param] node does not support diff dtype/dim num among all ref output");
       return GRAPH_FAILED;
     }

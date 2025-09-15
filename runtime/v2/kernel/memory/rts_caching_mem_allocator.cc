@@ -10,8 +10,8 @@
 #include <map>
 
 #include "graph/utils/math_util.h"
-#include "common/util/error_manager/error_manager.h"
-#include "common/plugin/ge_util.h"
+#include "base/err_msg.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/manager/mem_manager.h"
 #include "caching_mem_allocator.h"
 #include "rts_caching_mem_allocator.h"

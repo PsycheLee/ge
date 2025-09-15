@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "common/types.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/ge_local_context.h"
 #include "graph/passes/base_pass.h"
 #include "graph/passes/standard_optimize/constant_folding/dimension_compute_pass.h"

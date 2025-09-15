@@ -13,14 +13,14 @@
 namespace ge {
 Status StopGradientPass::Run(NodePtr &node) {
   if (node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param node is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param node is nullptr, check invalid");
     GELOGE(FAILED, "[Check][Param] parameter node is nullptr.");
     return FAILED;
   }
   std::string type;
   Status status_ret = GetOriginalType(node, type);
   if (status_ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get OriginalType of op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Get OriginalType of op:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(status_ret, "[Get][OriginalType] of op:%s(%s) failed",
            node->GetName().c_str(), node->GetType().c_str());

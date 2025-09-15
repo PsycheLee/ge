@@ -20,7 +20,7 @@
 #include "common/checker.h"
 #include "runtime/kernel.h"
 #include "proto/task.pb.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "core/debug/kernel_tracing.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
 #include "kernel/kernel_log.h"

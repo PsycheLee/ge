@@ -19,7 +19,7 @@
 #include "graph/op_kernel_bin.h"
 #include "graph/debug/ge_attr_define.h"
 #include "engine/aicore/fe_rt2_common.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "register/op_tiling_info.h"
 #include "register/op_tiling/op_tiling_constants.h"

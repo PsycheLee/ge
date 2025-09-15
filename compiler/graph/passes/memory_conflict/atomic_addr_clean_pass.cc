@@ -18,7 +18,7 @@
 #include <thread>
 
 #include "framework/common/ge_inner_error_codes.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_utils.h"
@@ -382,7 +382,7 @@ NodePtr AtomicAddrCleanPass::InsertAtomicMemsetNode(ComputeGraphPtr &graph) cons
   static std::atomic<int64_t> node_count{};
   OpDescPtr op_desc = MakeShared<OpDesc>(NODE_NAME_ATOMIC_MEMSET, MEMSET);
   if (op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
     GELOGE(INTERNAL_ERROR, "[New][OpDesc] failed.");
     return nullptr;
   }
@@ -419,14 +419,14 @@ NodePtr AtomicAddrCleanPass::InsertAtomicMemsetNode(ComputeGraphPtr &graph) cons
 
 Status AtomicAddrCleanPass::LinkToAtomicNode(const NodePtr &atomic_node, NodePtr &atomic_clean_node) const {
   GE_IF_BOOL_EXEC(atomic_node == nullptr || atomic_clean_node == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Param atomic_node or atomic_clean_node is nullptr, "
+                  REPORT_INNER_ERR_MSG("E19999", "Param atomic_node or atomic_clean_node is nullptr, "
                                      "check invalid");
                   DOMI_LOGE("[Check][Param] param [atomic_node][atomic_clean_node] must not be null.");
                   return PARAM_INVALID);
   InControlAnchorPtr in_ctrl_anchor = atomic_node->GetInControlAnchor();
   OutControlAnchorPtr out_ctrl_anchor = atomic_clean_node->GetOutControlAnchor();
   if (in_ctrl_anchor == nullptr || out_ctrl_anchor == nullptr) {
-    REPORT_INNER_ERROR("E19999", "in_ctrl_anchor of op:%s(%s) or out_ctrl_anchor of op:%s(%s) is nullptr, "
+    REPORT_INNER_ERR_MSG("E19999", "in_ctrl_anchor of op:%s(%s) or out_ctrl_anchor of op:%s(%s) is nullptr, "
                        "check invalid",
                        atomic_node->GetName().c_str(), atomic_node->GetType().c_str(),
                        atomic_clean_node->GetName().c_str(), atomic_clean_node->GetType().c_str());
@@ -564,7 +564,7 @@ Status AtomicAddrCleanPass::CallCompileOp(const std::vector<NodePtr> &atomic_nod
   std::unordered_map<std::string, std::vector<ge::NodePtr>> node_vector_map;
   std::shared_ptr<GELib> instance = ge::GELib::GetInstance();
   if ((instance == nullptr) || !instance->InitFlag()) {
-    REPORT_INNER_ERROR("E19999", "GeLib is not init before, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "GeLib is not init before, check invalid");
     GELOGE(ge::GE_CLI_GE_NOT_INITIALIZED, "[Check][Param] GeLib is not init before.");
     return ge::GE_CLI_GE_NOT_INITIALIZED;
   }
@@ -577,7 +577,7 @@ Status AtomicAddrCleanPass::CallCompileOp(const std::vector<NodePtr> &atomic_nod
     }
     std::string kernel_lib_name = op_desc->GetOpKernelLibName();
     if (kernel_lib_name.empty()) {
-      REPORT_INNER_ERROR("E19999", "Find ops kernel by name of op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Find ops kernel by name of op:%s(%s) failed",
                          op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(ge::INTERNAL_ERROR, "[Get][OpKernelLibName] of op:%s(%s) failed.", op_desc->GetName().c_str(),
              op_desc->GetType().c_str());

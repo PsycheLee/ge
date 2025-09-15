@@ -32,7 +32,7 @@ bool NodeDoneManager::Cond::Await() {
                       [this]() { return is_released_ || is_cancelled_; })) {
       if (rtGetDevMsg(RT_GET_DEV_RUNNING_STREAM_SNAPSHOT_MSG, &DevMsgCallback) != RT_ERROR_NONE) {
         GELOGE(INTERNAL_ERROR, "[Call][RTS]Call rtGetDevMsg failed.");
-        REPORT_INNER_ERROR("E19999", "[Call][RTS]Call rtGetDevMsg failed.");
+        REPORT_INNER_ERR_MSG("E19999", "[Call][RTS]Call rtGetDevMsg failed.");
         return false;
       }
       if (subject_ts_msg_ != ts_msg_) {
@@ -40,7 +40,7 @@ bool NodeDoneManager::Cond::Await() {
         continue;
       } else {
         GELOGE(INTERNAL_ERROR, "[Invoke][wait_for]Wait timed out.");
-        REPORT_INNER_ERROR("E19999", "wait timed out[%d].", kDefaultWaitTimeoutInSec);
+        REPORT_INNER_ERR_MSG("E19999", "wait timed out[%d].", kDefaultWaitTimeoutInSec);
         return false;
       }
     }

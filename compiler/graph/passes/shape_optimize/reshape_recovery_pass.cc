@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/passes/shape_optimize/reshape_recovery_pass.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/common/trans_op_creator.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils.h"
@@ -23,7 +23,7 @@ NodePtr CreateReshape(const ConstGeTensorDescPtr &src, const ConstGeTensorDescPt
   auto reshape = TransOpCreator::CreateReshapeNodeToGraph(graph, reshape_node_name, *src, *dst,
                                                           reshape_target_shape_2_const_nodes);
   if (reshape == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Create reshape node failed");
+    REPORT_INNER_ERR_MSG("E19999", "Create reshape node failed");
     GELOGE(FAILED, "[New][Node] failed");
     return nullptr;
   }
@@ -66,7 +66,7 @@ Status InsertReshapeIfNeed(const NodePtr &node,
         GE_CHECK_NOTNULL(reshape);
         auto ret = GraphUtils::InsertNodeBetweenDataAnchors(src_anchor, dst_anchor, reshape);
         if (ret != GRAPH_SUCCESS) {
-          REPORT_CALL_ERROR("E19999",
+          REPORT_INNER_ERR_MSG("E19999",
                             "Insert node:%s(%s) between node:%s(%s)(out_index:%d) and node:%s(%s)(out_index:%d) failed",
                             reshape->GetName().c_str(), reshape->GetType().c_str(),
                             node->GetName().c_str(), node->GetType().c_str(), src_anchor->GetIdx(),

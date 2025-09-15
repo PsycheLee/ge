@@ -9,7 +9,7 @@
 
 #include "framework/common/host_resource_center/host_resource_center.h"
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/compute_graph.h"
 #include "common/host_resource_center/weight_manager.h"
 #include "common/host_resource_center/tiling_resource_manager.h"

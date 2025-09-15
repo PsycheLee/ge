@@ -48,7 +48,7 @@ Status NotifyRecordTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   }
   const auto &notifyList = davinci_model_->GetNotifyList();
   if (task_def.notify_id() >= notifyList.size()) {
-    REPORT_INNER_ERROR("E19999", "Task notify_id:%u > model notify size:%zu, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Task notify_id:%u > model notify size:%zu, check invalid",
                        task_def.notify_id(), notifyList.size());
     GELOGE(INTERNAL_ERROR, "[Check][Param] notify list size:%zu, cur:%u!", notifyList.size(), task_def.notify_id());
     return INTERNAL_ERROR;
@@ -65,7 +65,7 @@ Status NotifyRecordTaskInfo::Distribute() {
   SetTaskTag(op_desc_->GetName().c_str());
   const rtError_t rt_ret = rtNotifyRecord(notify_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtNotifyRecord failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtNotifyRecord failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][rtNotifyRecord] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

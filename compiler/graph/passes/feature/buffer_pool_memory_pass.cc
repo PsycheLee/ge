@@ -28,7 +28,7 @@ constexpr const char_t *kOpNameSplitD = "SplitD";
 Status BufferPoolMemoryPass::Run(ComputeGraphPtr graph) {
   if (graph == nullptr) {
     GELOGE(PARAM_INVALID, "[Check][Graph]Graph is nullptr");
-    REPORT_INNER_ERROR("E19999", "Input graph is nullptr");
+    REPORT_INNER_ERR_MSG("E19999", "Input graph is nullptr");
     return PARAM_INVALID;
   }
   // The cache prefetching scheme is developed for very large models, which gets the weight data in advance
@@ -45,7 +45,7 @@ Status BufferPoolMemoryPass::Run(ComputeGraphPtr graph) {
   Status ret = graph->TopologicalSorting();
   if (ret != SUCCESS) {
     GELOGE(ret, "[TopologicalSort][Graph]Graph name:%s.", graph->GetName().c_str());
-    REPORT_CALL_ERROR("E19999", "Failed to topological sort for graph:%s.", graph->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to topological sort for graph:%s.", graph->GetName().c_str());
     return ret;
   }
 
@@ -64,7 +64,7 @@ Status BufferPoolMemoryPass::Run(ComputeGraphPtr graph) {
   }
   if (calc_nodes_.empty()) {
     GELOGE(FAILED, "[Check][BufferPoolNode]Graph:%s.", graph->GetName().c_str());
-    REPORT_CALL_ERROR("E19999", "All Buffer pool nodes are isolated nodes in graph:%s.", graph->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "All Buffer pool nodes are isolated nodes in graph:%s.", graph->GetName().c_str());
     return FAILED;
   }
   GroupBufferPoolNodes();
@@ -82,7 +82,7 @@ Status BufferPoolMemoryPass::Run(ComputeGraphPtr graph) {
   ret = graph->TopologicalSorting();
   if (ret != SUCCESS) {
     GELOGE(ret, "[TopologicalSort][Graph]Graph name:%s.", graph->GetName().c_str());
-    REPORT_CALL_ERROR("E19999", "Failed to topological sort for graph:%s.", graph->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to topological sort for graph:%s.", graph->GetName().c_str());
     return ret;
   }
   return SUCCESS;
@@ -119,7 +119,7 @@ Status BufferPoolMemoryPass::CheckBufferPoolSize(int64_t total_size, int64_t poo
   if (calc_total_size[pool_id] > buffer_pool_size) {
     GELOGE(INTERNAL_ERROR, "[Check][Size]The memory required at the same is greater than buffer pool size, "
           "pool id:%ld, pool size:%ld, required size:%ld.", pool_id, buffer_pool_size, calc_total_size[pool_id]);
-    REPORT_INNER_ERROR("E19999", "The memory required at the same is greater than buffer pool size, pool id:%ld,"
+    REPORT_INNER_ERR_MSG("E19999", "The memory required at the same is greater than buffer pool size, pool id:%ld,"
                        " pool size:%ld, required size:%ld.", pool_id, buffer_pool_size, calc_total_size[pool_id]);
     return INTERNAL_ERROR;
   }
@@ -140,7 +140,7 @@ Status BufferPoolMemoryPass::TryToFixNodeOrder(NodePtr &pre_node, NodePtr &curr_
     auto ret = ge::GraphUtils::AddEdge(pre_node->GetOutControlAnchor(), curr_node->GetInControlAnchor());
     if (ret != GRAPH_SUCCESS) {
       GELOGE(INTERNAL_ERROR, "[Add][Edge]Src:%s, dst:%s.", pre_node->GetName().c_str(), curr_node->GetName().c_str());
-      REPORT_CALL_ERROR("E19999", "Failed to add ctrl edge from %s to %s.", pre_node->GetName().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Failed to add ctrl edge from %s to %s.", pre_node->GetName().c_str(),
                         curr_node->GetName().c_str());
       return INTERNAL_ERROR;
     }
@@ -156,7 +156,7 @@ Status BufferPoolMemoryPass::TryToFixNodeOrder(NodePtr &pre_node, NodePtr &curr_
     if (pre_op_desc->GetId() > cur_op_desc->GetId()) {
       GELOGE(INTERNAL_ERROR, "[Check][Dependency]Invalid dependency, pre node:%s, curr node:%s.",
              pre_node->GetName().c_str(), curr_node->GetName().c_str());
-      REPORT_INNER_ERROR("E19999", "Invalid dependency, pre node:%s, curr node:%s.",
+      REPORT_INNER_ERR_MSG("E19999", "Invalid dependency, pre node:%s, curr node:%s.",
                          pre_node->GetName().c_str(), curr_node->GetName().c_str());
       return INTERNAL_ERROR;
     }
@@ -182,7 +182,7 @@ Status BufferPoolMemoryPass::InsertMemCpyNodeAfter(NodePtr &node) const {
   std::vector<InDataAnchorPtr> in_anchors(peer_in_anchors.begin(), peer_in_anchors.end());
   if (GraphUtils::InsertNodeAfter(out_anchor, in_anchors, mem_copy_op) == nullptr) {
     GELOGE(FAILED, "[Insert][Node] Node:%s.", node->GetName().c_str());
-    REPORT_CALL_ERROR("E19999", "Failed to insert mem copy node after %s.", node->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to insert mem copy node after %s.", node->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -206,7 +206,7 @@ Status BufferPoolMemoryPass::CopyOutForMultiUsedOutput(ComputeGraphPtr &graph) c
         // single input and single output.
         if (InsertMemCpyNodeAfter(node) != SUCCESS) {
           GELOGE(INTERNAL_ERROR, "[Insert][MemCpy]Node:%s.", node->GetName().c_str());
-          REPORT_INNER_ERROR("E19999", "Failed to insert mem copy node after %s.", node->GetName().c_str());
+          REPORT_INNER_ERR_MSG("E19999", "Failed to insert mem copy node after %s.", node->GetName().c_str());
           return INTERNAL_ERROR;
         }
         changed = true;
@@ -214,7 +214,7 @@ Status BufferPoolMemoryPass::CopyOutForMultiUsedOutput(ComputeGraphPtr &graph) c
       } else {
         GELOGE(PARAM_INVALID, "[Check][InputOutput]Only support single input and single output, "
                "node:%s.", node->GetName().c_str());
-        REPORT_INNER_ERROR("E19999", "Only support single input and single output, node:%s.", node->GetName().c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Only support single input and single output, node:%s.", node->GetName().c_str());
         return PARAM_INVALID;
       }
     }
@@ -223,7 +223,7 @@ Status BufferPoolMemoryPass::CopyOutForMultiUsedOutput(ComputeGraphPtr &graph) c
     Status ret = graph->TopologicalSorting();
     if (ret != SUCCESS) {
       GELOGE(ret, "[TopologicalSort][Graph]Graph name:%s.", graph->GetName().c_str());
-      REPORT_CALL_ERROR("E19999", "Failed to topological sort for graph:%s.", graph->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Failed to topological sort for graph:%s.", graph->GetName().c_str());
       return ret;
     }
   }
@@ -256,7 +256,7 @@ Status BufferPoolMemoryPass::GetBufferPoolAndPeerCalcNodes(const ComputeGraphPtr
         Status ret = SetBufferPoolSize(batch_label, buffer_pool_id, buffer_pool_size);
         if (ret != SUCCESS) {
           GELOGE(ret, "[Set][BufferPoolSize]Node:%s", in_node->GetName().c_str());
-          REPORT_INNER_ERROR("E19999", "Failed to set buffer pool size, something wrong with the info of node:%s",
+          REPORT_INNER_ERR_MSG("E19999", "Failed to set buffer pool size, something wrong with the info of node:%s",
                              in_node->GetName().c_str());
           return ret;
         }
@@ -271,7 +271,7 @@ Status BufferPoolMemoryPass::SetBufferPoolSize(const std::string &batch_label, i
   if (iter != buffer_pool_size_[batch_label].end() && iter->second != size) {
     GELOGE(PARAM_INVALID, "[Check][BufferPoolSize]Get different size with the same id, "
            "id:%ld, original size:%ld, this size:%ld.", id, iter->second, size);
-    REPORT_INNER_ERROR("E19999", "Get different size with the same id, "
+    REPORT_INNER_ERR_MSG("E19999", "Get different size with the same id, "
                        "id:%ld, original size:%ld, this size:%ld.", id, iter->second, size);
     return PARAM_INVALID;
   }
@@ -287,7 +287,7 @@ Status BufferPoolMemoryPass::AllocateAllBufferPoolSpace() {
                                       buffer_node_to_calc_[batch_label]);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Alloc][InBatch]Batch_label:%s.", batch_label.c_str());
-      REPORT_INNER_ERROR("E19999", "Failed to allocate space in batch, batch_label:%s.", batch_label.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Failed to allocate space in batch, batch_label:%s.", batch_label.c_str());
       return ret;
     }
     GELOGI("[Alloc][InBatch]Alloc space in batch successfully, batch label:%s.", batch_label.c_str());
@@ -308,7 +308,7 @@ Status BufferPoolMemoryPass::AllocateSpaceInBatch(
     Status ret = AllocateSpaceInBufferPool(buffer_pool, calc_node_in_pool.second);
     if (ret != SUCCESS) {
       GELOGE(ret, "[Alloc][InBufferPool]Pool id:%ld, pool size:%ld.", pool_id, buffer_pool_size);
-      REPORT_INNER_ERROR("E19999", "Failed to allocate space in buffer pool, id:%ld, pool size:%ld.",
+      REPORT_INNER_ERR_MSG("E19999", "Failed to allocate space in buffer pool, id:%ld, pool size:%ld.",
                          pool_id, buffer_pool_size);
       return ret;
     }
@@ -536,7 +536,7 @@ Status BufferPoolMemoryPass::SetResultOfMemoryAndEvent() {
     bool ret = AttrUtils::SetListStr(op_desc, ATTR_NAME_EVENT_MULTIPLEXING, iter.second);
     if (!ret) {
       GELOGE(INTERNAL_ERROR, "[Set][Attr]Node:%s.", node->GetName().c_str());
-      REPORT_CALL_ERROR("E19999", "Failed to set event reuse info, node:%s.", node->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Failed to set event reuse info, node:%s.", node->GetName().c_str());
       return INTERNAL_ERROR;
     }
   }

@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <mutex>
 #include "kernel_info.h"
 #include "config/ops_json_file.h"
 #include "graph/debug/ge_attr_define.h"
@@ -29,7 +30,7 @@ Status KernelInfo::Initialize(const map<string, string> &options) {
   AICPU_CHECK_RES(Finalize());
   // read kernel info json file
   if (!ReadOpInfoFromJsonFile()) {
-    AICPU_REPORT_CALL_ERROR(
+    AICPU_REPORT_INNER_ERR_MSG(
         "Call ReadOpInfoFromJsonFile to read kernel info from json file failed.");
     return LOAD_CONFIG_JSON_FILE_FAILED;
   }
@@ -47,7 +48,7 @@ Status KernelInfo::Initialize(const map<string, string> &options) {
     AICPUE_LOGI("Read json file, op size is: %lu.", info_desc.opInfos.size());
     return FillOpInfos(info_desc);
   } catch (const nlohmann::json::exception &e) {
-    AICPU_REPORT_INNER_ERROR("Parse json file[%s] failed, %s.",
+    AICPU_REPORT_INNER_ERR_MSG("Parse json file[%s] failed, %s.",
         op_info_json_file_.dump().c_str(), e.what());
     return LOAD_CONFIG_JSON_FILE_FAILED;
   }
@@ -63,7 +64,7 @@ Status KernelInfo::GetCustOpInfo() {
       OpInfoDescs info_desc = itor->second;
       FillCustOpInfos(itor->first, info_desc);
     } catch (const nlohmann::json::exception &e) {
-      AICPU_REPORT_INNER_ERROR("Parse json file[%s] failed, %s.", itor->second.dump().c_str(), e.what());
+      AICPU_REPORT_INNER_ERR_MSG("Parse json file[%s] failed, %s.", itor->second.dump().c_str(), e.what());
       return LOAD_CONFIG_JSON_FILE_FAILED;
     }
   }
@@ -124,7 +125,7 @@ const string KernelInfo::GetOpsPath(const void *instance) const {
   string real_file_path;
   string path_base = GetSoPath(instance) + "../../../..";
   AICPU_IF_BOOL_EXEC(realpath(path_base.c_str(), resoved_path) == nullptr,
-      AICPU_REPORT_INNER_ERROR("realpath [%s] failed, %s.",
+      AICPU_REPORT_INNER_ERR_MSG("realpath [%s] failed, %s.",
           path_base.c_str(), strerror(errno));
       return real_file_path);
   real_file_path = resoved_path;
@@ -160,7 +161,7 @@ Status KernelInfo::CompileOp(ge::NodePtr &node) {
   std::string kernel_lib_name = GetKernelLibNameByOpType(op_type, all_op_info);
   auto iter = all_op_info.find(op_type);
   if (iter == all_op_info.end()) {
-    AICPU_REPORT_INNER_ERROR("Can't find op type[%s] in KernelInfo, op[%s].", op_type.c_str(), node->GetName().c_str());
+    AICPU_REPORT_INNER_ERR_MSG("Can't find op type[%s] in KernelInfo, op[%s].", op_type.c_str(), node->GetName().c_str());
     return ErrorCode::CREATE_NODEDEF_FAILED;
   }
 
@@ -193,7 +194,7 @@ Status KernelInfo::CompileOp(ge::NodePtr &node) {
   aicpuops::NodeDef node_def;
   Status status = BuildAicpuNodeDef(op_desc_ptr, node_def);
   if (status != SUCCESS) {
-    AICPU_REPORT_INNER_ERROR("BuildAicpuNodeDef failed, op[%s].", node->GetName().c_str());
+    AICPU_REPORT_INNER_ERR_MSG("BuildAicpuNodeDef failed, op[%s].", node->GetName().c_str());
     return ErrorCode::CREATE_NODEDEF_FAILED;
   }
   status = InsertAicpuNodeDefAttrToOp(op_desc_ptr, node_def, kCustomizedOpDef);

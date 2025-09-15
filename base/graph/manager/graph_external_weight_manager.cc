@@ -10,12 +10,13 @@
 #include "graph/manager/graph_external_weight_manager.h"
 #include <fstream>
 #include "framework/common/util.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/file_constant_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "graph/ge_local_context.h"
+#include "base/err_msg.h"
 
 namespace ge {
 void from_json(const nlohmann::json &j, FileConstantMeta &meta) {
@@ -113,7 +114,7 @@ ExternalWeightManagerPtr ExternalWeightManagerPool::GetManager(const uint64_t se
   if (external_weight_manager == nullptr) {
     external_weight_manager = MakeShared<ExternalWeightManager>(session_id);
     if (external_weight_manager == nullptr) {
-      REPORT_INNER_ERROR("E19999", "New ExternalWeightManager fail, session_id:%" PRIu64 "", session_id);
+      REPORT_INNER_ERR_MSG("E19999", "New ExternalWeightManager fail, session_id:%" PRIu64 "", session_id);
       GELOGE(INTERNAL_ERROR, "[New][ExternalWeightManager] fail, session_id:%" PRIu64 "", session_id);
       return nullptr;
     }

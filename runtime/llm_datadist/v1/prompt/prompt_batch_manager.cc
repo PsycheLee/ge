@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "prompt/prompt_batch_manager.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "tensor_adapter.h"
 #include "tensor_utils.h"
 #include "checker.h"

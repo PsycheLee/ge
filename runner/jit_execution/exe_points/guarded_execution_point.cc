@@ -11,7 +11,7 @@
 #include <dlfcn.h>
 #include <memory>
 
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/utils/graph_utils.h"
 #include "util/mem_utils.h"
 #include "ge_common/ge_api_error_codes.h"

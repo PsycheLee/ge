@@ -14,7 +14,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "common/thread_pool.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "init/gelib.h"
 #include "graph/partition/optimizer/dynamic_data_flow_engine_reassign_pass.h"
 #include "graph/partition/optimizer/hostcpu_engine_update_pass.h"
@@ -26,13 +26,13 @@ constexpr uint32_t kDefaultThreadNum = 16;
 }
 Status EnginePlacer::Check() const {
   if (compute_graph_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "compute_graph_ is nullptr, check invalid.");
+    REPORT_INNER_ERR_MSG("E19999", "compute_graph_ is nullptr, check invalid.");
     GELOGE(GE_GRAPH_NULL_INPUT, "[Check][Param] compute_graph_ is nullptr.");
     return FAILED;
   }
   std::shared_ptr<GELib> instance_ptr = GELib::GetInstance();
   if ((instance_ptr == nullptr) || (!instance_ptr->InitFlag())) {
-    REPORT_INNER_ERROR("E19999", "GELib instance is nullptr or it is not InitFlag, check invalid.");
+    REPORT_INNER_ERR_MSG("E19999", "GELib instance is nullptr or it is not InitFlag, check invalid.");
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Get][GELib] Run enginePlacer failed, because GELib is invalid.");
     return FAILED;
   }
@@ -185,7 +185,7 @@ Status EnginePlacer::AssignCompositeEngine() {
   std::vector<ComputeGraphPtr> subgraphs;
   if (GraphUtils::GetSubgraphsRecursively(compute_graph_, subgraphs) != GRAPH_SUCCESS) {
     GE_CHECK_NOTNULL(compute_graph_);
-    REPORT_CALL_ERROR("E19999", "Get subgraphs contained in graph %s failed", compute_graph_->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Get subgraphs contained in graph %s failed", compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Get][Subgraphs] Get subgraphs contained in graph %s failed", compute_graph_->GetName().c_str());
     return FAILED;
   }
@@ -228,7 +228,7 @@ Status EnginePlacer::ReAssignEngine() {
     } else if (ret == NOT_CHANGED) {
       GELOGD("Engine reassign pass %s return NOT_CHANGED.", pass_item.first.c_str());
     } else {
-      REPORT_CALL_ERROR("E19999", "Engine reassign pass %s run failed.", pass_item.first.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Engine reassign pass %s run failed.", pass_item.first.c_str());
       GELOGE(ret, "[Call][Run] Engine reassign pass %s failed.", pass_item.first.c_str());
       return ret;
     }

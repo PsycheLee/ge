@@ -15,7 +15,7 @@
 
 #include "framework/common/debug/ge_log.h"
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/omg_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
@@ -37,7 +37,7 @@ Status MergePass::Run(NodePtr &node) {
   }
 
   if (node->GetAllOutDataAnchors().empty()) {
-    REPORT_INNER_ERROR("E19999", "Param node:%s(%s) all data anchor size is 0, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Param node:%s(%s) all data anchor size is 0, check invalid",
                        node->GetName().c_str(), node->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Param node:%s(%s) all data anchor size is 0",
            node->GetName().c_str(), node->GetType().c_str());
@@ -82,7 +82,7 @@ Status MergePass::DealWithMergeNode(NodePtr &node) {
       auto in_node = in_data_nodes.at(0);
       if (IsMergeInputNeedOptimized(in_node)) {
         if (IsolateAndDeleteNode(in_node, {0}) != SUCCESS) {
-          REPORT_CALL_ERROR("E19999", "Isolate and delete node:%s(%s) failed",
+          REPORT_INNER_ERR_MSG("E19999", "Isolate and delete node:%s(%s) failed",
                             in_node->GetName().c_str(), in_node->GetType().c_str());
           GELOGE(FAILED, "[Remove][Node] %s failed.", in_node->GetName().c_str());
           return FAILED;
@@ -128,7 +128,7 @@ Status MergePass::ChangeIndexToConstant(const NodePtr &node, int32_t value_index
   }
   NodePtr const_node = graph->InsertNode(node, constant_op_desc);
   if (const_node == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add node:%s(%s) to graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "Add node:%s(%s) to graph:%s failed",
                       constant_op_desc->GetName().c_str(), constant_op_desc->GetType().c_str(),
                       graph->GetName().c_str());
     return FAILED;
@@ -136,7 +136,7 @@ Status MergePass::ChangeIndexToConstant(const NodePtr &node, int32_t value_index
 
   // Change peer in anchors from value_index to new Constant node
   if (GraphUtils::ReplaceNodeAnchors(const_node, node, {}, {1}) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Replace node:%s(%s) by node:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Replace node:%s(%s) by node:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str(),
                       const_node->GetName().c_str(), const_node->GetType().c_str());
     GELOGE(FAILED, "[Replace][Node] %s(%s) by node:%s(%s) failed",
@@ -148,7 +148,7 @@ Status MergePass::ChangeIndexToConstant(const NodePtr &node, int32_t value_index
   GE_CHECK_NOTNULL(out_control_anchor);
   // Add control anchor between Merge and Constant
   if (out_control_anchor->LinkTo(const_node->GetInControlAnchor()) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Op:%s(%s) link control to op:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) link control to op:%s(%s) failed",
                       node->GetName().c_str(), node->GetType().c_str(),
                       const_node->GetName().c_str(), const_node->GetType().c_str());
     return FAILED;
@@ -162,7 +162,7 @@ Status MergePass::CreateConstByValue(const NodePtr &node, int32_t value_index, O
   // 1. create Constant OpDesc
   op_desc = MakeShared<OpDesc>(constant_name, CONSTANT);
   if (op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
     GELOGE(FAILED, "[New][OpDesc] failed, name:%s.", constant_name.c_str());
     return FAILED;
   }
@@ -170,7 +170,7 @@ Status MergePass::CreateConstByValue(const NodePtr &node, int32_t value_index, O
   // 2. get OpDesc of output number one of Merge(value_index)
   OpDescPtr original_op_desc = node->GetOpDesc();
   if (original_op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "OpDesc in node is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "OpDesc in node is nullptr, check invalid");
     GELOGE(FAILED, "[Get][OpDesc] failed, Op desc must not be null.");
     return FAILED;
   }
@@ -181,13 +181,13 @@ Status MergePass::CreateConstByValue(const NodePtr &node, int32_t value_index, O
   GeTensorPtr const_tensor_ptr =
       MakeShared<GeTensor>(original_out_tensor_desc, reinterpret_cast<uint8_t *>(&value_index), sizeof(int));
   if (const_tensor_ptr == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New GeTensor failed");
+    REPORT_INNER_ERR_MSG("E19999", "New GeTensor failed");
     GELOGE(FAILED, "[New][GeTensor] failed.");
     return FAILED;
   }
 
   GE_IF_BOOL_EXEC(!AttrUtils::SetTensor(op_desc, ATTR_NAME_WEIGHTS, const_tensor_ptr),
-                  REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
+                  REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
                                     op_desc->GetName().c_str(), op_desc->GetType().c_str());
                   GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_WEIGHTS.c_str(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str());

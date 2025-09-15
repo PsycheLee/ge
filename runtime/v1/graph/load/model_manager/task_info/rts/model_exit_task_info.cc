@@ -32,7 +32,7 @@ Status ModelExitTaskInfo::Distribute() {
   GELOGI("ModelExitTaskInfo Distribute Start.");
   const rtError_t rt_ret = rtModelExit(model_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtModelExit failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtModelExit failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtModelExit] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

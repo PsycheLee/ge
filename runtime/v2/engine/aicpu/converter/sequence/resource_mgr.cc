@@ -16,6 +16,7 @@
 
 #include "resource_mgr.h"
 #include "framework/common/debug/ge_log.h"
+#include "base/err_msg.h"
 
 namespace gert {
 ResourceMgr::~ResourceMgr() {
@@ -29,7 +30,7 @@ ge::graphStatus ResourceMgr::Create(const uint64_t handle, TensorSeqPtr resource
     const std::lock_guard<std::mutex> lock(mu_);
     if (handle_map_.count(handle) != 0) {
         GELOGE(ge::PARAM_INVALID, "handle [%llu] has already exist.", handle);
-        REPORT_INNER_ERROR("E39999", "handle has already exist.");
+        REPORT_INNER_ERR_MSG("E39999", "handle has already exist.");
         return ge::PARAM_INVALID;
     } else {
         handle_map_[handle] = resource;
@@ -43,7 +44,7 @@ ge::graphStatus ResourceMgr::Lookup(const uint64_t handle, TensorSeqPtr* resourc
     const auto iter = handle_map_.find(handle);
     if (iter == handle_map_.end()) {
         GELOGE(ge::PARAM_INVALID, "handle [%llu] does not exist.", handle);
-        REPORT_INNER_ERROR("E39999", "handle does not exist.");
+        REPORT_INNER_ERR_MSG("E39999", "handle does not exist.");
         return ge::PARAM_INVALID;
     }
     *resource = iter->second;
@@ -58,7 +59,7 @@ ge::graphStatus ResourceMgr::ClearSpecialStepResource(const uint64_t handle) {
             const auto iter = handle_map_.find(h);
             if (iter == handle_map_.end()) {
                 GELOGE(ge::PARAM_INVALID, "handle [%llu] does not exist.", h);
-                REPORT_INNER_ERROR("E39999", "handle does not exist.");
+                REPORT_INNER_ERR_MSG("E39999", "handle does not exist.");
                 return ge::PARAM_INVALID;
             }
             step_handle_.erase(h);
@@ -76,7 +77,7 @@ ge::graphStatus ResourceMgr::ClearStepResource() {
         if (iter == handle_map_.end()) {
             step_handle_.erase(it++);
             GELOGE(ge::PARAM_INVALID, "handle [%llu] does not exist.", *it);
-            REPORT_INNER_ERROR("E39999", "handle does not exist.");
+            REPORT_INNER_ERR_MSG("E39999", "handle does not exist.");
             continue;
         }
         step_handle_.erase(it++);
@@ -122,7 +123,7 @@ ge::graphStatus SessionMgr::CreateSession(const uint64_t session_id) {
     const auto iter = session_map_.find(session_id);
     if (iter != session_map_.end()) {
         GELOGE(ge::PARAM_INVALID, "session_id [%llu] has already exist.", session_id);
-        REPORT_INNER_ERROR("E39999", "session_id has already exist.");
+        REPORT_INNER_ERR_MSG("E39999", "session_id has already exist.");
         return ge::PARAM_INVALID;
     }
     session_map_.insert({session_id, NewSession()});
@@ -135,7 +136,7 @@ ge::graphStatus SessionMgr::GetSession(const uint64_t session_id, SessionPtr& se
     const auto iter = session_map_.find(session_id);
     if (iter == session_map_.end()) {
         GELOGE(ge::PARAM_INVALID, "session_id [%llu] does not exist.", session_id);
-        REPORT_INNER_ERROR("E39999", "session_id does not exist.");
+        REPORT_INNER_ERR_MSG("E39999", "session_id does not exist.");
         return ge::PARAM_INVALID;
     }
     session = iter->second;
@@ -148,7 +149,7 @@ ge::graphStatus SessionMgr::DestroySession(const uint64_t session_id) {
     const auto iter = session_map_.find(session_id);
     if (iter == session_map_.end()) {
         GELOGE(ge::PARAM_INVALID, "session_id [%llu] does not exist.", session_id);
-        REPORT_INNER_ERROR("E39999", "session_id does not exist.");
+        REPORT_INNER_ERR_MSG("E39999", "session_id does not exist.");
         return ge::PARAM_INVALID;
     }
     session_map_.erase(iter);
@@ -190,7 +191,7 @@ ge::graphStatus Session::CreateRm(const uint64_t container_id) {
     const auto iter = rm_map_.find(container_id);
     if (iter != rm_map_.end()) {
         GELOGE(ge::PARAM_INVALID, "container_id [%llu] has already exist.", container_id);
-        REPORT_INNER_ERROR("E39999", "container_id has already exist.");
+        REPORT_INNER_ERR_MSG("E39999", "container_id has already exist.");
         return ge::PARAM_INVALID;
     }
     rm_map_.insert({container_id, NewRm()});
@@ -203,7 +204,7 @@ ge::graphStatus Session::ClearRm(const uint64_t container_id) {
     const auto iter = rm_map_.find(container_id);
     if (iter == rm_map_.end()) {
         GELOGE(ge::PARAM_INVALID, "container_id [%llu] does not exist.", container_id);
-        REPORT_INNER_ERROR("E39999", "container_id does not exist.");
+        REPORT_INNER_ERR_MSG("E39999", "container_id does not exist.");
         return ge::PARAM_INVALID;
     } else {
         auto rm = iter->second;
@@ -218,7 +219,7 @@ ge::graphStatus Session::ClearAllRm() {
         auto ret = ClearRm(id);
         if (ret != 0) {
             GELOGE(ge::PARAM_INVALID, "clear container_id [%llu] failed.", id);
-            REPORT_INNER_ERROR("E39999", "clear container_id failed.");
+            REPORT_INNER_ERR_MSG("E39999", "clear container_id failed.");
             return ge::PARAM_INVALID;
         }
     }
@@ -231,7 +232,7 @@ ge::graphStatus Session::GetRm(const uint64_t container_id, ResourceMgrPtr &rm) 
     const auto iter = rm_map_.find(container_id);
     if (iter == rm_map_.end()) {
         GELOGE(ge::PARAM_INVALID, "container_id [%llu] does not exist.", container_id);
-        REPORT_INNER_ERROR("E39999", "container_id does not exist.");
+        REPORT_INNER_ERR_MSG("E39999", "container_id does not exist.");
         return ge::PARAM_INVALID;
     }
     rm = iter->second;

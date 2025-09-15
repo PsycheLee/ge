@@ -11,7 +11,7 @@
 #define AIR_EXECUTOR_HYBRID_EXECUTOR_CALLBACK_MANAGER_H_
 
 #include <functional>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "external/ge/ge_api_error_codes.h"
 #include "runtime/stream.h"
 

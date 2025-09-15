@@ -53,7 +53,7 @@ set(SRC_LIST
     "graph/bin_cache/node_bin_selector_factory.cc"
     "graph/bin_cache/node_compile_cache_module.cc"
     "graph/bin_cache/op_binary_cache.cc"
-    "local_engine/engine/host_cpu_engine.cc"
+    "host_cpu_engine/host_cpu_engine.cc"
     "common/option_supportion_checker.cc"
 )
 
@@ -499,7 +499,7 @@ set(STUB_HEADER_LIST
     ${AIR_CODE_DIR}/base/common/op_tiling/tiling_dfx.h
     ${AIR_CODE_DIR}/base/common/plugin/runtime_plugin_loader.h
     ${AIR_CODE_DIR}/base/common/tbe_handle_store/bin_register_utils.h
-    ${AIR_CODE_DIR}/base/local_engine/engine/host_cpu_engine.h
+    ${AIR_CODE_DIR}/base/host_cpu_engine/host_cpu_engine.h
     ${AIR_CODE_DIR}/base/common/platform_info_util.h
 )
 

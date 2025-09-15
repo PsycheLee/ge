@@ -12,12 +12,12 @@
 #include <atomic>
 
 #include "analyzer/analyzer.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/file_constant_utils.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/model/ge_model.h"
 #include "common/op_so_store/op_so_store_utils.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "graph/def_types.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
@@ -184,7 +184,7 @@ static Status AddInputs(const ComputeGraphPtr &graph, const NodePtr &node, int32
   std::string op_name = node->GetName() + "_in_" + std::to_string(index);
   OpDescPtr data_op = MakeShared<ge::OpDesc>(op_name, op_type);
   if (data_op == nullptr) {
-    REPORT_CALL_ERROR("E19999", "create OpDesc failed, name:%s", op_name.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "create OpDesc failed, name:%s", op_name.c_str());
     GELOGE(FAILED, "[Create][OpDesc] failed, name:%s", op_name.c_str());
     return FAILED;
   }
@@ -192,13 +192,13 @@ static Status AddInputs(const ComputeGraphPtr &graph, const NodePtr &node, int32
   if (is_const) {
     ConstGeTensorPtr tensor_value;
     if (!AttrUtils::GetTensor(tensor, ge::ATTR_NAME_WEIGHTS, tensor_value)) {
-      REPORT_CALL_ERROR("E19999", "get attr %s failed, tensor:%s.",
+      REPORT_INNER_ERR_MSG("E19999", "get attr %s failed, tensor:%s.",
                         ge::ATTR_NAME_WEIGHTS.c_str(), tensor.GetName().c_str());
       GELOGE(FAILED, "[Get][Attr] %s failed, tensor:%s.", ge::ATTR_NAME_WEIGHTS.c_str(), tensor.GetName().c_str());
       return FAILED;
     }
     if (!AttrUtils::SetTensor(data_op, ge::ATTR_NAME_WEIGHTS, tensor_value)) {
-      REPORT_CALL_ERROR("E19999", "set attr %s failed, op:%s.", ge::ATTR_NAME_WEIGHTS.c_str(), op_name.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "set attr %s failed, op:%s.", ge::ATTR_NAME_WEIGHTS.c_str(), op_name.c_str());
       GELOGE(FAILED, "[Set][Attr] %s failed, op:%s.", ge::ATTR_NAME_WEIGHTS.c_str(), op_name.c_str());
       return FAILED;
     }
@@ -208,14 +208,14 @@ static Status AddInputs(const ComputeGraphPtr &graph, const NodePtr &node, int32
   (void)AttrUtils::SetBool(data_op, ATTR_NAME_IS_ORIGINAL_INPUT, true);
 
   GE_CHK_BOOL_EXEC(data_op->AddInputDesc(tensor) == GRAPH_SUCCESS,
-                   REPORT_CALL_ERROR("E19999", "AddInputDesc failed for node:%s", data_op->GetName().c_str());
+                   REPORT_INNER_ERR_MSG("E19999", "AddInputDesc failed for node:%s", data_op->GetName().c_str());
                    return FAILED, "[Add][InputDesc] fail for node:%s", data_op->GetName().c_str());
   GE_CHK_BOOL_EXEC(data_op->AddOutputDesc(tensor) == GRAPH_SUCCESS,
-                   REPORT_CALL_ERROR("E19999", "AddOutputDesc failed for node:%s", data_op->GetName().c_str());
+                   REPORT_INNER_ERR_MSG("E19999", "AddOutputDesc failed for node:%s", data_op->GetName().c_str());
                    return FAILED, "[Add][OutputDesc] fail for node:%s", data_op->GetName().c_str());
   if (input_node_info.has_input_desc && !is_const) {
     GE_CHK_BOOL_EXEC(AttrUtils::SetInt(data_op, ATTR_NAME_INDEX, data_index),
-                     REPORT_CALL_ERROR("E19999", "set attr %s failed for node:%s",
+                     REPORT_INNER_ERR_MSG("E19999", "set attr %s failed for node:%s",
                                        ATTR_NAME_INDEX.c_str(), data_op->GetName().c_str());
                      return FAILED,
                      "[Set][Attr:%s] fail for node:%s", ATTR_NAME_INDEX.c_str(), data_op->GetName().c_str());
@@ -224,7 +224,7 @@ static Status AddInputs(const ComputeGraphPtr &graph, const NodePtr &node, int32
 
   ge::NodePtr arg_node = graph->AddNode(data_op);
   GE_CHK_BOOL_EXEC(arg_node != nullptr,
-                   REPORT_CALL_ERROR("E19999", "add node:%s to graph:%s failed", data_op->GetName().c_str(),
+                   REPORT_INNER_ERR_MSG("E19999", "add node:%s to graph:%s failed", data_op->GetName().c_str(),
                                      graph->GetName().c_str());
                    return FAILED, "[Add][Node] Insert Data node:%s fail", data_op->GetName().c_str());
 
@@ -237,7 +237,7 @@ static Status AddInputs(const ComputeGraphPtr &graph, const NodePtr &node, int32
 static Status AddOutputs(const ComputeGraphPtr &graph, const NodePtr &node, const std::vector<GeTensor> &outputs) {
   OpDescPtr op_desc = MakeShared<ge::OpDesc>(graph->GetName() + "_" + NODE_NAME_NET_OUTPUT, NETOUTPUT);
   if (op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "create OpDesc failed, graph:%s", graph->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "create OpDesc failed, graph:%s", graph->GetName().c_str());
     GELOGE(FAILED, "[Create][OpDesc] failed, graph:%s", graph->GetName().c_str());
     return FAILED;
   }
@@ -248,7 +248,7 @@ static Status AddOutputs(const ComputeGraphPtr &graph, const NodePtr &node, cons
     GeTensorDesc tensor = out_desc.GetTensorDesc();
     TensorUtils::SetInputTensor(tensor, true);
     GE_CHK_BOOL_EXEC(op_desc->AddInputDesc(tensor) == GRAPH_SUCCESS,
-                     REPORT_CALL_ERROR("E19999", "AddInputDesc failed for node:%s",
+                     REPORT_INNER_ERR_MSG("E19999", "AddInputDesc failed for node:%s",
                      op_desc->GetName().c_str());
                      return FAILED, "[Add][InputDesc]fail for node:%s",
                      op_desc->GetName().c_str());
@@ -256,7 +256,7 @@ static Status AddOutputs(const ComputeGraphPtr &graph, const NodePtr &node, cons
     TensorUtils::SetInputTensor(tensor, false);
     TensorUtils::SetOutputTensor(tensor, true);
     GE_CHK_BOOL_EXEC(op_desc->AddOutputDesc(tensor) == GRAPH_SUCCESS,
-                     REPORT_CALL_ERROR("E19999", "AddOutputDesc failed for node:%s",
+                     REPORT_INNER_ERR_MSG("E19999", "AddOutputDesc failed for node:%s",
                      op_desc->GetName().c_str());
                      return FAILED, "[Add][OutputDesc]fail for node:%s",
                      op_desc->GetName().c_str());
@@ -271,7 +271,7 @@ static Status AddOutputs(const ComputeGraphPtr &graph, const NodePtr &node, cons
   GE_CHECK_NOTNULL_EXEC(graph, return PARAM_INVALID);
   ge::NodePtr out_node = graph->AddNode(op_desc);
   GE_CHK_BOOL_EXEC(out_node != nullptr,
-                   REPORT_CALL_ERROR("E19999", "add node:%s to graph:%u failed.",
+                   REPORT_INNER_ERR_MSG("E19999", "add node:%s to graph:%u failed.",
                                      op_desc->GetName().c_str(),
                                      graph->GetGraphID());
                    return FAILED,
@@ -304,7 +304,7 @@ static Status ResetTensorVecShape(const std::vector<GeTensor> &inputs, std::vect
       int64_t storage_format = FORMAT_NCHW;
       if (ge::AttrUtils::GetInt(desc, ge::ATTR_NAME_STORAGE_FORMAT, storage_format) &&
           !ge::AttrUtils::SetListInt(desc, ge::ATTR_NAME_STORAGE_SHAPE, UNKNOWN_RANK)) {
-        REPORT_CALL_ERROR("E19999", "Set attr ATTR_NAME_STORAGE_SHAPE failed to op:%s.", desc.GetName().c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Set attr ATTR_NAME_STORAGE_SHAPE failed to op:%s.", desc.GetName().c_str());
         GELOGE(FAILED, "[Set][Attr] ATTR_NAME_STORAGE_SHAPE fail.");
         return FAILED;
       }
@@ -446,7 +446,7 @@ Status GeGenerator::Initialize(const std::map<std::string, std::string> &options
 Status GeGenerator::Initialize(const std::map<std::string, std::string> &options, OmgContext &context) {
   impl_ = ge::MakeShared<Impl>(context);
   if (impl_ == nullptr) {
-    REPORT_CALL_ERROR("E19999", "create Impl failed.");
+    REPORT_INNER_ERR_MSG("E19999", "create Impl failed.");
     GELOGE(MEMALLOC_FAILED, "[Create][Impl] Make shared failed");
     return MEMALLOC_FAILED;
   }
@@ -609,7 +609,7 @@ Status GeGenerator::SetModelNameForDump(const GeRootModelPtr &ge_root_model) {
   if (ret != SUCCESS) {
     GELOGE(FAILED, "[Check][IsUnknownShape]Check root model is unknown shape failed, model id:%u",
            ge_root_model->GetModelId());
-    REPORT_CALL_ERROR("E19999", "Check root model is unknown shape failed, model id:%u",
+    REPORT_INNER_ERR_MSG("E19999", "Check root model is unknown shape failed, model id:%u",
                       ge_root_model->GetModelId());
     return FAILED;
   }
@@ -853,7 +853,7 @@ Status GeGenerator::InferFormatForSingleOp(const OpDescPtr &op_desc, const Graph
       GELOGD("get op from OperatorFactory success. op type: %s", op_desc->GetType().c_str());
       auto temp_op_desc = ge::OpDescUtils::GetOpDescFromOperator(node_op);
       if (temp_op_desc == nullptr) {
-        REPORT_INNER_ERROR("E19999", "GetOpDescFromOperator failed, as return nullptr, type:%s",
+        REPORT_INNER_ERR_MSG("E19999", "GetOpDescFromOperator failed, as return nullptr, type:%s",
                            op_desc->GetType().c_str());
         GELOGE(FAILED, "[Get][OpDesc] temp op desc is null, type:%s", op_desc->GetType().c_str());
         return FAILED;
@@ -874,7 +874,7 @@ Status GeGenerator::InferFormatForSingleOp(const OpDescPtr &op_desc, const Graph
   auto op = OpDescUtils::CreateOperatorFromNode(node);
   auto ret = OpDescUtilsEx::CallInferFormatFunc(op_desc, op);
   if (ret != GRAPH_SUCCESS) {
-    REPORT_INNER_ERROR("E19999", "call InferFormatFunc for single op:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "call InferFormatFunc for single op:%s fail",
                        op_desc->GetName().c_str());
     GELOGE(FAILED, "[Call][InferFormatFunc] for single op:%s fail.", op_desc->GetName().c_str());
     return FAILED;
@@ -1088,7 +1088,7 @@ Status GeGenerator::BuildSingleOp(OpDescPtr &op_desc, const std::vector<GeTensor
   std::map<std::string, GeAttrValue> op_attrs = op_desc_tmp->GetAllAttrs();
   GE_CHECK_NOTNULL(ge_flow_root_model);
   if (ge_flow_root_model->GetSubmodels().empty()) {
-    REPORT_CALL_ERROR("E19999", "GetSubmodels failed.");
+    REPORT_INNER_ERR_MSG("E19999", "GetSubmodels failed.");
     GELOGE(PARAM_INVALID, "[Get][Submodels] is empty.");
     return PARAM_INVALID;
   }
@@ -1099,7 +1099,7 @@ Status GeGenerator::BuildSingleOp(OpDescPtr &op_desc, const std::vector<GeTensor
   GE_CHECK_NOTNULL(ge_root_model->GetRootGraph());
   std::map<std::string, GeModelPtr> name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
   if (name_to_ge_model.empty()) {
-    REPORT_CALL_ERROR("E19999", "GetSubgraphInstanceNameToModel failed.");
+    REPORT_INNER_ERR_MSG("E19999", "GetSubgraphInstanceNameToModel failed.");
     GELOGE(PARAM_INVALID, "[Get][Name] GetSubgraphInstanceNameToModel is empty.");
     return PARAM_INVALID;
   }
@@ -1136,7 +1136,7 @@ Status GeGenerator::BuildSingleOp(OpDescPtr &op_desc, const std::vector<GeTensor
     }
     if (!fuzz_build_attrs.empty()) {
       GE_CHK_BOOL_EXEC(AttrUtils::SetListNamedAttrs(ge_model, ATTR_NAME_FUZZ_BUILD_RES_ATTRS, fuzz_build_attrs),
-                       REPORT_CALL_ERROR("E19999", "Set model:%s(id:%u) attr:%s failed.",
+                       REPORT_INNER_ERR_MSG("E19999", "Set model:%s(id:%u) attr:%s failed.",
                                          ge_model->GetName().c_str(), ge_model->GetModelId(),
                                          ATTR_NAME_FUZZ_BUILD_RES_ATTRS.c_str());
                        return FAILED, "Set model:%s(id:%u) attr:%s failed.",
@@ -1234,7 +1234,7 @@ Status GeGenerator::ResetTensorDesc(const size_t index, const GeShape &data_shap
   int64_t storage_format = FORMAT_NCHW;
   if (ge::AttrUtils::GetInt(desc, ge::ATTR_NAME_STORAGE_FORMAT, storage_format) &&
       !ge::AttrUtils::SetListInt(desc, ge::ATTR_NAME_STORAGE_SHAPE, data_shape.GetDims())) {
-    REPORT_CALL_ERROR("E19999", "Set attr ATTR_NAME_STORAGE_SHAPE failed to op:%s.", desc.GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Set attr ATTR_NAME_STORAGE_SHAPE failed to op:%s.", desc.GetName().c_str());
     GELOGE(FAILED, "[Set][Attr] ATTR_NAME_STORAGE_SHAPE fail.");
     return FAILED;
   }
@@ -1403,7 +1403,7 @@ Status GeGenerator::CheckEngineTypeSupport(const NodePtr &node, OpEngineType eng
   // set op engine name and opkernelLib. when engine support
   std::shared_ptr<GELib> instance_ptr = ge::GELib::GetInstance();
   if ((instance_ptr == nullptr) || (!instance_ptr->InitFlag())) {
-    REPORT_INNER_ERROR("E19999", "get gelib failed, as get instance failed or initflag failed.");
+    REPORT_INNER_ERR_MSG("E19999", "get gelib failed, as get instance failed or initflag failed.");
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Get][GELib] CheckEngineType failed, as get gelib failed.");
     return FAILED;
   }
@@ -1511,7 +1511,7 @@ Status GeGenerator::Impl::SaveRootModel(const std::string &file_name_prefix, con
                     "root model(id:%u) CheckIsUnknownShape failed", ge_root_model->GetModelId());
   GELOGD("begin save root model, cur model is unknown shape model ? : %d", is_unknown_shape);
   GE_CHK_BOOL_EXEC(!ge_root_model->GetSubgraphInstanceNameToModel().empty(),
-                   REPORT_CALL_ERROR("E19999", "root model(id:%u) has no sub model.", ge_root_model->GetModelId());
+                   REPORT_INNER_ERR_MSG("E19999", "root model(id:%u) has no sub model.", ge_root_model->GetModelId());
                    return FAILED, "[Get][SubModel] ge root model has no sub model");
   GeModelPtr model_root = nullptr;
   if (is_unknown_shape) {
@@ -1556,7 +1556,7 @@ Status GeGenerator::Impl::BuildModel(const Graph &graph, const std::vector<GeTen
   const std::map<std::string, std::string> options = GetThreadLocalContext().GetAllGraphOptions();
   Status ret = graph_manager_.AddGraph(graph_id, graph, options, omg_context_);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "add graph(id:%u) failed, ret:%u", graph_id, ret);
+    REPORT_INNER_ERR_MSG("E19999", "add graph(id:%u) failed, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED, "[Add][Graph] fail, graph id: %u", graph_id);
     (void)graph_manager_.Finalize();
     return GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED;
@@ -1591,7 +1591,7 @@ Status GeGenerator::Impl::BuildModelWithGraphId(const GraphId &graph_id, const s
   }
 
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "build graph failed, graph id:%u, ret:%u", graph_id, ret);
+    REPORT_INNER_ERR_MSG("E19999", "build graph failed, graph id:%u, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_BUILD_GRAPH_FAILED, "[Build][Graph] fail, graph id: %u", graph_id);
   }
   if (session_id_ == UINT64_MAX) { // default session_id_ need to destroy session resource internal
@@ -1608,7 +1608,7 @@ Status GeGenerator::Impl::GenerateInfershapeGraph(const Graph &graph) {
   const std::map<std::string, std::string> options;
   Status ret = graph_manager_.AddGraph(graph_id, graph, options, omg_context_);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "add graph failed, graph id:%u, ret:%u", graph_id, ret);
+    REPORT_INNER_ERR_MSG("E19999", "add graph failed, graph id:%u, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED, "[Add][Graph] failed, graph id: %u", graph_id);
     (void)graph_manager_.Finalize();
     return GE_GENERATOR_GRAPH_MANAGER_ADD_GRAPH_FAILED;
@@ -1616,7 +1616,7 @@ Status GeGenerator::Impl::GenerateInfershapeGraph(const Graph &graph) {
 
   ret = graph_manager_.GenerateInfershapeGraph(graph_id);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "GenerateInfershapeGraph failed, graph id:%u, ret:%u", graph_id, ret);
+    REPORT_INNER_ERR_MSG("E19999", "GenerateInfershapeGraph failed, graph id:%u, ret:%u", graph_id, ret);
     GELOGE(GE_GENERATOR_GRAPH_MANAGER_BUILD_GRAPH_FAILED,
            "[Generate][Graph] failed, graph id:%u, ret:%u", graph_id, ret);
     return GE_GENERATOR_GRAPH_MANAGER_BUILD_GRAPH_FAILED;

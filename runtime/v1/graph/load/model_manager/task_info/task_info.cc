@@ -25,7 +25,7 @@ Status TaskInfo::SetStream(const uint32_t stream_id, const std::vector<rtStream_
   } else if (stream_list.size() > stream_id) {
     stream_ = stream_list[static_cast<size_t>(stream_id)];
   } else {
-    REPORT_INNER_ERROR("E19999", "index:%u >= stream_list.size(): %zu, check invalid", stream_id, stream_list.size());
+    REPORT_INNER_ERR_MSG("E19999", "index:%u >= stream_list.size(): %zu, check invalid", stream_id, stream_list.size());
     GELOGE(FAILED, "[Check][Param] index:%u >= stream_list.size():%zu.", stream_id, stream_list.size());
     return FAILED;
   }

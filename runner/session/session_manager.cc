@@ -10,7 +10,7 @@
 #include "session/session_manager.h"
 #include <memory>
 #include <utility>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/ge_context.h"
 #include "graph/manager/util/rt_context_util.h"
@@ -56,7 +56,7 @@ Status SessionManager::SetRtContext(SessionId session_id, rtContext_t rt_context
 Status SessionManager::CreateSession(const std::map<std::string, std::string> &options, SessionId &session_id) {
   if (!init_flag_) {
     GELOGE(GE_SESSION_MANAGER_NOT_INIT, "[Create][Session]fail for Session manager is not initialized.");
-    REPORT_INNER_ERROR("E19999", "CreateSession fail for Session manager is not initialized.");
+    REPORT_INNER_ERR_MSG("E19999", "CreateSession fail for Session manager is not initialized.");
     return GE_SESSION_MANAGER_NOT_INIT;
   }
 
@@ -126,14 +126,14 @@ SessionPtr SessionManager::GetSession(SessionId session_id) {
   if (!init_flag_) {
     GELOGE(GE_SESSION_MANAGER_NOT_INIT, "[Get][Session]fail for Session manager is not initialized, session_id:%lu.",
            session_id);
-    REPORT_INNER_ERROR("E19999", "GetSession fail for Session manager is not initialized, session_id:%lu.", session_id);
+    REPORT_INNER_ERR_MSG("E19999", "GetSession fail for Session manager is not initialized, session_id:%lu.", session_id);
     return nullptr;
   }
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto it = session_manager_map_.find(session_id);
   if (it == session_manager_map_.end()) {
     GELOGE(GE_SESSION_NOT_EXIST, "[Find][InnerSession] fail for %lu does not exist", session_id);
-    REPORT_INNER_ERROR("E19999", "GetSession fail for InnerSession does not exist, session_id:%lu.", session_id);
+    REPORT_INNER_ERR_MSG("E19999", "GetSession fail for InnerSession does not exist, session_id:%lu.", session_id);
     return nullptr;
   }
   return it->second;
@@ -143,14 +143,14 @@ UserGraphsManagerPtr SessionManager::GetUserGraphsManager(SessionId session_id) 
   if (!init_flag_) {
     GELOGE(GE_SESSION_MANAGER_NOT_INIT, "[Get][UserGraphsManager]fail for Session manager is not initialized, session_id:%lu.",
            session_id);
-    REPORT_INNER_ERROR("E19999", "GetUserGraphsManager fail for Session manager is not initialized, session_id:%lu.", session_id);
+    REPORT_INNER_ERR_MSG("E19999", "GetUserGraphsManager fail for Session manager is not initialized, session_id:%lu.", session_id);
     return nullptr;
   }
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto it = user_graphs_manager_map_.find(session_id);
   if (it == user_graphs_manager_map_.cend()) {
     GELOGE(GE_SESSION_NOT_EXIST, "[Find][UserGraphsManager] fail for %lu does not exist", session_id);
-    REPORT_INNER_ERROR("E19999", "GetUserGraphsManager fail for UserGraphsManager does not exist, session_id:%lu.", session_id);
+    REPORT_INNER_ERR_MSG("E19999", "GetUserGraphsManager fail for UserGraphsManager does not exist, session_id:%lu.", session_id);
     return nullptr;
   }
   return it->second;
@@ -159,7 +159,7 @@ UserGraphsManagerPtr SessionManager::GetUserGraphsManager(SessionId session_id) 
 Status SessionManager::GetNextSessionId(SessionId &next_session_id) const {
   if (!init_flag_) {
     GELOGE(GE_SESSION_MANAGER_NOT_INIT, "[Get][NextSessionId]fail for Session manager is not initialized.");
-    REPORT_INNER_ERROR("E19999", "GetNextSessionId fail for Session manager is not initialized.");
+    REPORT_INNER_ERR_MSG("E19999", "GetNextSessionId fail for Session manager is not initialized.");
     return GE_SESSION_MANAGER_NOT_INIT;
   }
 

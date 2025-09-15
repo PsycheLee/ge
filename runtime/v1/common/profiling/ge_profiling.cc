@@ -35,7 +35,7 @@ ge::Status ProfSetStepInfo(const uint64_t index_id, const uint16_t tag_id, rtStr
   const rtError_t rt_ret = rtGetDevice(&device_id);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(ge::RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Get logic device id failed, ret %d", rt_ret);
     return ge::RT_FAILED;
   }
 

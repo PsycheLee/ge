@@ -21,7 +21,7 @@
 #include "common/aicore_util_attr_define.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/attr_utils.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 
 #include "graph/utils/op_type_utils.h"
 namespace fe {

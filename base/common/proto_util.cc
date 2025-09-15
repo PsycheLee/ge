@@ -85,7 +85,7 @@ bool ReadProtoFromText(const char_t *const file, google::protobuf::Message *cons
 
   std::ifstream fs(real_path.c_str(), std::ifstream::in);
   if (!fs.is_open()) {
-    REPORT_INNER_ERROR("E19999", "open file:%s failed", real_path.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "open file:%s failed", real_path.c_str());
     GELOGE(ge::FAILED, "[Open][ProtoFile]Failed, real path %s, orginal file path %s",
            real_path.c_str(), file);
     return false;

@@ -16,7 +16,7 @@
 #include "common/debug/ge_log.h"
 #include "common/checker.h"
 #include "graph/def_types.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 #define USED_BY_JSON __attribute__((unused)) static
 namespace ge {

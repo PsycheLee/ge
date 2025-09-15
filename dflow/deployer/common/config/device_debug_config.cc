@@ -12,7 +12,7 @@
 #include "mmpa/mmpa_api.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/profiling/profiling_properties.h"
 #include "graph/ge_context.h"
 #include "common/ge_inner_attrs.h"
@@ -195,7 +195,7 @@ Status DeviceMaintenanceClientCfg::LoadJsonData(const std::string &data) {
     config = nlohmann::json::parse(data);
   } catch (const nlohmann::json::exception &e) {
     GELOGE(FAILED, "[Check][data]Invalid json file, data:%s,exception:%s", data.c_str(), e.what());
-    REPORT_CALL_ERROR("E19999", "Invalid json data, data:%s,exception:%s", data.c_str(), e.what());
+    REPORT_INNER_ERR_MSG("E19999", "Invalid json data, data:%s,exception:%s", data.c_str(), e.what());
     return FAILED;
   }
   if (config.is_null()) {

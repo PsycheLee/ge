@@ -24,7 +24,7 @@
 #include "aicpu/common/aicpu_task_struct.h"
 #include "framework/common/taskdown_common.h"
 #include "proto/task.pb.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "core/debug/kernel_tracing.h"
 #include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
 #include "aicpu_resource_manager.h"

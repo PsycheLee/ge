@@ -14,7 +14,7 @@
 #include "hybrid/model/hybrid_model.h"
 #include "inc/kernel.h"
 #include "inc/kernel_factory.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "hybrid/executor/hybrid_execution_context.h"
 
 namespace ge {
@@ -54,7 +54,7 @@ Status RefInputTask::UpdateArgs(TaskContext &context) {
 Status RefInputTask::Execute(const TaskContext &context) const {
   const auto iter = out_ref_input_index_.find(node_type_);
   if (iter == out_ref_input_index_.end()) {
-    REPORT_INNER_ERROR("E19999", "node %s type %s can not use RefInputTask.",
+    REPORT_INNER_ERR_MSG("E19999", "node %s type %s can not use RefInputTask.",
                        node_name_.c_str(), node_type_.c_str());
     GELOGE(UNSUPPORTED, "[Find][Node]node %s type %s can not use RefInputTask.",
            node_name_.c_str(), node_type_.c_str());
@@ -74,7 +74,7 @@ Status RefInputTask::RefOneByOne(const TaskContext &context) const {
   const int32_t input_num = context.NumInputs();
   const int32_t output_num = context.NumOutputs();
   if (output_num > input_num) {
-    REPORT_INNER_ERROR("E19999", "node %s type %s has %d outputs but only %d inputs, can't ref one by one.",
+    REPORT_INNER_ERR_MSG("E19999", "node %s type %s has %d outputs but only %d inputs, can't ref one by one.",
                        node_name_.c_str(), node_type_.c_str(), output_num, input_num);
     GELOGE(INTERNAL_ERROR, "[Check][Size]node %s type %s has %d outputs but only %d inputs, can't ref one by one.",
            node_name_.c_str(), node_type_.c_str(), output_num, input_num);
@@ -124,7 +124,7 @@ Status RefInputTask::RefByOrder(const std::vector<uint32_t> &ref_order, const Ta
   GELOGI("node %s type %s ref input by order begin.", node_name_.c_str(), node_type_.c_str());
   const int32_t output_num = context.NumOutputs();
   if (ref_order.size() != static_cast<size_t>(output_num)) {
-    REPORT_INNER_ERROR("E19999", "node %s type %s has %d outputs but only has %zu out ref index.",
+    REPORT_INNER_ERR_MSG("E19999", "node %s type %s has %d outputs but only has %zu out ref index.",
                        node_name_.c_str(), node_type_.c_str(), output_num, ref_order.size());
     GELOGE(INTERNAL_ERROR, "[Check][Size]node %s type %s has %d outputs but only has %zu out ref index.",
            node_name_.c_str(), node_type_.c_str(), output_num, ref_order.size());
@@ -176,7 +176,7 @@ Status DependInputShapeTask::CopyDataToOutput(const size_t output_num,
     const auto tensor_value_out = context.MutableOutput(static_cast<int32_t>(i));
     GE_CHECK_NOTNULL(tensor_value_out);
     if (tensor_data_out.GetSize() > tensor_value_out->GetSize()) {
-      REPORT_INNER_ERROR("E19999", "node:%s type:%s [%" PRIu64 "]th compute data size=%zu, but context data size=%zu."
+      REPORT_INNER_ERR_MSG("E19999", "node:%s type:%s [%" PRIu64 "]th compute data size=%zu, but context data size=%zu."
                                    "check invalid",
                          node_->GetName().c_str(), node_type.c_str(), static_cast<uint64_t>(i),
                          tensor_data_out.GetSize(), tensor_value_out->GetSize());
@@ -208,7 +208,7 @@ Status DependInputShapeTask::Execute(const TaskContext &context) const {
   const std::string node_type = node_->GetType();
   const auto compute_kernel = factory.Create(node_type);
   if (compute_kernel == nullptr) {
-    REPORT_CALL_ERROR("E19999", "create failed for node %s type %s is not supported by host kernel.",
+    REPORT_INNER_ERR_MSG("E19999", "create failed for node %s type %s is not supported by host kernel.",
                       node_->GetName().c_str(), node_type.c_str());
     GELOGE(UNSUPPORTED, "[Invoke][Create]node %s type %s is not supported by host kernel.",
            node_->GetName().c_str(), node_type.c_str());
@@ -217,14 +217,14 @@ Status DependInputShapeTask::Execute(const TaskContext &context) const {
   std::vector<GeTensorPtr> outputs;
   const Status compute_ret = compute_kernel->Compute(node_, outputs);
   if (compute_ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "node %s type %s compute failed.", node_->GetName().c_str(), node_type.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "node %s type %s compute failed.", node_->GetName().c_str(), node_type.c_str());
     GELOGE(compute_ret, "[Invoke][Compute]node %s type %s compute failed or not imply.",
            node_->GetName().c_str(), node_type.c_str());
     return compute_ret;
   }
   const auto output_num = static_cast<uint32_t>(context.NumOutputs());
   if (static_cast<size_t>(output_num) != outputs.size()) {
-    REPORT_INNER_ERROR("E19999", "node %s type %s has %u output,"
+    REPORT_INNER_ERR_MSG("E19999", "node %s type %s has %u output,"
                        "but kernel compute only has %zu output. check invalid",
                        node_->GetName().c_str(), node_type.c_str(), output_num, outputs.size());
     GELOGE(INTERNAL_ERROR, "[Check][Size]node %s type %s has %u output, but kernel compute only has %zu output.",
@@ -274,7 +274,7 @@ Status GeLocalNodeExecutor::LoadTask(const HybridModel &model,
            node->GetName().c_str(), node_type.c_str());
     task = MakeShared<RefInputTask>(node);
     if (task == nullptr) {
-      REPORT_CALL_ERROR("E19999", "Create RefInputTask failed for node %s(%s).",
+      REPORT_INNER_ERR_MSG("E19999", "Create RefInputTask failed for node %s(%s).",
                         node->GetName().c_str(), node_type.c_str());
       GELOGE(MEMALLOC_FAILED, "[Create][RefInputTask] failed for node %s(%s).",
              node->GetName().c_str(), node_type.c_str());
@@ -285,7 +285,7 @@ Status GeLocalNodeExecutor::LoadTask(const HybridModel &model,
            node->GetName().c_str(), node_type.c_str());
     task = MakeShared<DependInputShapeTask>(node);
     if (task == nullptr) {
-      REPORT_CALL_ERROR("E19999", "Create DependInputShapeTask failed for node %s type %s.",
+      REPORT_INNER_ERR_MSG("E19999", "Create DependInputShapeTask failed for node %s type %s.",
                         node->GetName().c_str(), node_type.c_str());
       GELOGE(MEMALLOC_FAILED, "[Create][DependInputShapeTask]failed for node %s type %s.",
              node->GetName().c_str(), node_type.c_str());
@@ -295,7 +295,7 @@ Status GeLocalNodeExecutor::LoadTask(const HybridModel &model,
     GELOGI("node %s type %s, use ConstantNodeTask.", node->GetName().c_str(), node_type.c_str());
     auto tensor = model.GetTensor(node);
     if (tensor == nullptr) {
-      REPORT_CALL_ERROR("E19999", "GetTensor failed for node:%s(%s)", node->GetName().c_str(), node_type.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "GetTensor failed for node:%s(%s)", node->GetName().c_str(), node_type.c_str());
       GELOGE(INTERNAL_ERROR, "[Get][Tensor] failed for node:%s(%s)", node->GetName().c_str(), node_type.c_str());
       return INTERNAL_ERROR;
     }
@@ -305,7 +305,7 @@ Status GeLocalNodeExecutor::LoadTask(const HybridModel &model,
     GELOGI("node %s type %s , use NoOpNodeTask.", node->GetName().c_str(), node_type.c_str());
     task = MakeShared<NoOpNodeTask>();
     if (task == nullptr) {
-      REPORT_CALL_ERROR("E19999", "Create NoOpNodeTask failed for NoOp node %s(%s).",
+      REPORT_INNER_ERR_MSG("E19999", "Create NoOpNodeTask failed for NoOp node %s(%s).",
                         node->GetName().c_str(), node_type.c_str());
       GELOGE(MEMALLOC_FAILED, "[Create][NoOpNodeTask]failed for NoOp node %s(%s).",
              node->GetName().c_str(), node_type.c_str());
@@ -316,7 +316,7 @@ Status GeLocalNodeExecutor::LoadTask(const HybridModel &model,
            node->GetName().c_str(), node_type.c_str());
     task = MakeShared<DataFlowNodeTask>(node_type);
     if (task == nullptr) {
-      REPORT_CALL_ERROR("E19999", "Create DataFlowNodeTask failed for node %s type %s.",
+      REPORT_INNER_ERR_MSG("E19999", "Create DataFlowNodeTask failed for node %s type %s.",
                         node->GetName().c_str(), node_type.c_str());
       GELOGE(MEMALLOC_FAILED, "[Create][DataFlowNodeTask]failed for node %s type %s.",
              node->GetName().c_str(), node_type.c_str());
@@ -410,14 +410,14 @@ Status DataFlowNodeTask::Execute(TaskContext &context) const {
   GE_CHECK_NOTNULL(context.GetExecutionContext());
   const auto kernel = context.GetExecutionContext()->res_manager.GetDataFlowKernel(node_type_);
   if (kernel == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Get kernel failed for node %s type %s.", context.GetNodeName(), node_type_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Get kernel failed for node %s type %s.", context.GetNodeName(), node_type_.c_str());
     GELOGE(INTERNAL_ERROR, "[Invoke][Get]node %s type %s kernel is nullptr.",
            context.GetNodeName(), node_type_.c_str());
     return INTERNAL_ERROR;
   }
   const Status ret = kernel->Compute(context, handle_);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "node %s type %s compute failed.", context.GetNodeName(), node_type_.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "node %s type %s compute failed.", context.GetNodeName(), node_type_.c_str());
     GELOGE(ret, "[Invoke][Compute]node %s type %s compute failed.", context.GetNodeName(), node_type_.c_str());
     return ret;
   }

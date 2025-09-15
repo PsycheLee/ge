@@ -20,7 +20,7 @@
 #include "graph_builder/converter_checker.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/load/model_manager/davinci_model.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/model/ge_model.h"
 #include "common/memory/mem_type_utils.h"
 #include "framework/common/ge_types.h"

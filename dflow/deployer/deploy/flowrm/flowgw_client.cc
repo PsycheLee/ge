@@ -211,7 +211,7 @@ Status FlowGwClient::InitFlowGwClient() const {
   }
 
   GELOGE(FAILED, "Init datagw client failed, dgw server pid=%d, device id=%u.", pid_, device_id_);
-  REPORT_CALL_ERROR("E19999", "Init datagw client failed, dgw server pid=%d, device id=%u.", pid_, device_id_);
+  REPORT_INNER_ERR_MSG("E19999", "Init datagw client failed, dgw server pid=%d, device id=%u.", pid_, device_id_);
   return FAILED;
 }
 
@@ -702,7 +702,7 @@ Status FlowGwClient::ConfigSchedInfoToDataGw(const uint32_t device_id, const int
   if (ret != 0) {
     GELOGE(FAILED, "DynamicSched cfg failed, ret = %d, device id=%u, input queue id=%u, output queue id=%u,"
            " datagw pid=%d.", ret, device_id, input, output, pid_);
-    REPORT_CALL_ERROR("E19999", "DynamicSched cfg failed, ret = %d, device id=%u, input queue id=%u, "
+    REPORT_INNER_ERR_MSG("E19999", "DynamicSched cfg failed, ret = %d, device id=%u, input queue id=%u, "
                       "output queue id=%u, datagw pid=%d.", ret, device_id, input, output, pid_);
     return FAILED;
   }

@@ -10,7 +10,7 @@
 #include "deploy/deployer/deployer.h"
 #include "mmpa/mmpa_api.h"
 #include "common/debug/log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/config/device_debug_config.h"
 #include "common/subprocess/subprocess_manager.h"
 #include "deploy/deployer/deployer_service_impl.h"
@@ -351,8 +351,8 @@ Status RemoteDeployer::Connect() {
   auto status = SendInitRequest(request, response);
   if (status != SUCCESS) {
     GELOGE(FAILED, "Failed to send init request");
-    REPORT_INPUT_ERROR("E19027", std::vector<std::string>({"address"}),
-                       std::vector<std::string>({node_config_.ipaddr + ":" + std::to_string(node_config_.port)}));
+    REPORT_PREDEFINED_ERR_MSG("E19027", std::vector<const char_t *>({"address"}),
+        std::vector<const char_t *>({(node_config_.ipaddr + ":" + std::to_string(node_config_.port)).c_str()}));
     return status;
   }
 

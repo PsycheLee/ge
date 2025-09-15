@@ -1,19 +1,19 @@
-// /* Copyright (c) 2025 Huawei Technologies Co., Ltd.
-// * This file is a part of the CANN Open Software.
-// * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
-// * Please refer to the License for details. You may not use this file except in compliance with the License.
-// * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-// * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-// * See LICENSE in the root of the software repository for the full text of the License.
-// * ===================================================================================================================*
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+* This file is a part of the CANN Open Software.
+* Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+* Please refer to the License for details. You may not use this file except in compliance with the License.
+* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+* See LICENSE in the root of the software repository for the full text of the License.
+* ===================================================================================================================*/
 
-#ifndef GE_GRAPH_FUSION_PATTERN_MATCHER_H
-#define GE_GRAPH_FUSION_PATTERN_MATCHER_H
+#ifndef INC_EXTERNAL_GE_GRAPH_FUSION_PATTERN_MATCHER_H
+#define INC_EXTERNAL_GE_GRAPH_FUSION_PATTERN_MATCHER_H
 
 #include <string>
 #include "graph/graph.h"
 #include "inc/framework/fusion/pattern.h"
-#include "graph/fusion/match_result.h"
+#include "framework/fusion/match_result.h"
 
 namespace ge {
 namespace fusion {
@@ -35,10 +35,11 @@ class PatternMatcher {
    * @return
    */
   [[nodiscard]] std::unique_ptr<MatchResult> MatchNext();
+
  private:
   std::unique_ptr<PatternMatcherImpl> impl_;
 };
 }  // namespace fusion
 } // namespace ge
 
-#endif  // GE_GRAPH_FUSION_PATTERN_MATCHER_H
+#endif  // INC_EXTERNAL_GE_GRAPH_FUSION_PATTERN_MATCHER_H

@@ -16,7 +16,7 @@
 #include <string>
 
 #include "framework/common/debug/ge_log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "runtime/rt_model.h"
 
 namespace ge {

@@ -9,7 +9,7 @@
 
 #include "hybrid/common/tensor_value.h"
 #include <sstream>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "hybrid/common/npu_memory_allocator.h"
 
@@ -29,7 +29,7 @@ std::unique_ptr<TensorBuffer> TensorBuffer::Create(NpuMemoryAllocator * const al
 
   if (allocator == nullptr) {
     GELOGE(INTERNAL_ERROR, "[Check][Param:NpuMemoryAllocator] allocator is NULL.");
-    REPORT_INNER_ERROR("E19999", "input allocator is NULL.");
+    REPORT_INNER_ERR_MSG("E19999", "input allocator is NULL.");
     return nullptr;
   }
 
@@ -40,7 +40,7 @@ std::unique_ptr<TensorBuffer> TensorBuffer::Create(NpuMemoryAllocator * const al
   buffer = allocator->Allocate(size, attr);
   if (buffer == nullptr) {
     GELOGE(MEMALLOC_FAILED, "[Allocate][Memory] Failed. size = %zu.", size);
-    REPORT_CALL_ERROR("E19999", "allocate failed, size = %zu.", size);
+    REPORT_INNER_ERR_MSG("E19999", "allocate failed, size = %zu.", size);
     return nullptr;
   }
 

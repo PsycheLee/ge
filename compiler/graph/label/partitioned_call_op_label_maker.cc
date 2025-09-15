@@ -33,7 +33,7 @@ Status PartitionedCallOpLabelMaker::Run(uint32_t &label_index) {
 
   std::string sub_graph_name = call_desc->GetSubgraphInstanceName(kSubGraphIndex);
   if (sub_graph_name.empty()) {
-    REPORT_INNER_ERROR("E19999", "Node:%s(%s) subgraph_index:%d name is empty, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) subgraph_index:%d name is empty, check invalid",
                        call_desc->GetName().c_str(), call_desc->GetType().c_str(), kSubGraphIndex);
     GELOGE(INTERNAL_ERROR, "[Check][Param] Node:%s has no subgraph name.", sub_graph_name.c_str());
     return FAILED;
@@ -41,7 +41,7 @@ Status PartitionedCallOpLabelMaker::Run(uint32_t &label_index) {
 
   ComputeGraphPtr sub_graph = parent_graph_->GetSubgraph(sub_graph_name);
   if (sub_graph == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Node:%s(%s) subgraph_name:%s does not exist in parent_graph, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) subgraph_name:%s does not exist in parent_graph, check invalid",
                        call_desc->GetName().c_str(), call_desc->GetType().c_str(),
                        sub_graph_name.c_str());
     GELOGE(INTERNAL_ERROR, "[Get][SubGraph] Node:%s has no subgraph.", sub_graph_name.c_str());
@@ -51,7 +51,7 @@ Status PartitionedCallOpLabelMaker::Run(uint32_t &label_index) {
   const std::string stream_active_name = parent_node_->GetName() + "/StreamActive"; // rtStreamActive
   NodePtr stream_active = AddStreamActive(sub_graph, stream_active_name);
   if (stream_active == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add StreamActive node in graph:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "Add StreamActive node in graph:%s fail",
                       sub_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][StreamActive] in Subgraph:%s failed.", sub_graph->GetName().c_str());
     return FAILED;

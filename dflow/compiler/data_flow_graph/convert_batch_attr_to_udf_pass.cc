@@ -10,7 +10,7 @@
 #include "dflow/compiler/data_flow_graph/convert_batch_attr_to_udf_pass.h"
 
 #include "common/compile_profiling/ge_trace_wrapper.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/types.h"

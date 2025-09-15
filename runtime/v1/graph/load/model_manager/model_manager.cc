@@ -572,7 +572,7 @@ Status ModelManager::DestroyAicpuSessionForInfer(const uint32_t model_id) {
 
   const auto it = model_map_.find(model_id);
   if (it == model_map_.end()) {
-    REPORT_INNER_ERROR("E19999", "Param model_id:%u can't find in model_map, check invalid", model_id);
+    REPORT_INNER_ERR_MSG("E19999", "Param model_id:%u can't find in model_map, check invalid", model_id);
     GELOGE(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID, "[Check][Param] model id %u does not exist.", model_id);
     return ACL_ERROR_GE_EXEC_MODEL_ID_INVALID;
   }
@@ -591,7 +591,7 @@ Status ModelManager::DestroyAicpuKernel(const uint64_t session_id, const uint32_
     const Status ret = KernelLaunchEx(aicpu::FWKAdapter::FWKOperateType::FWK_ADPT_KERNEL_DESTROY, session_id, model_id,
                                       sub_model_id);
     if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Call KernelLaunchEx fail, model_id:%u, sub_model_id:%u, session_id:%" PRIu64 "",
+      REPORT_INNER_ERR_MSG("E19999", "Call KernelLaunchEx fail, model_id:%u, sub_model_id:%u, session_id:%" PRIu64 "",
                         model_id, sub_model_id, session_id);
       GELOGE(FAILED, "[Call][KernelLaunchEx] fail, model_id:%u, sub_model_id:%u, session_id:%" PRIu64,
              model_id, sub_model_id, session_id);
@@ -850,7 +850,7 @@ Status ModelManager::DeleteModel(const uint32_t id) {
       hybrid_davinci_model_delay_destruction = hybrid_model_it->second;
       (void)hybrid_model_map_.erase(hybrid_model_it);
     } else {
-      REPORT_INNER_ERROR("E19999", "model_id:%u does not exist in model_map, check invalid", id);
+      REPORT_INNER_ERR_MSG("E19999", "model_id:%u does not exist in model_map, check invalid", id);
       GELOGE(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID, "model id %u does not exist.", id);
       return ACL_ERROR_GE_EXEC_MODEL_ID_INVALID;
     }
@@ -1110,7 +1110,7 @@ Status ModelManager::HandleCommand(const Command &cmd_info) {
 
   const auto iter = cmds.find(cmd_info.cmd_type);
   if (iter == cmds.end()) {
-    REPORT_INNER_ERROR("E19999", "Unsupported command:%s check", cmd_info.cmd_type.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Unsupported command:%s check", cmd_info.cmd_type.c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Unsupported command:%s", cmd_info.cmd_type.c_str());
     return PARAM_INVALID;
   } else {
@@ -1120,7 +1120,7 @@ Status ModelManager::HandleCommand(const Command &cmd_info) {
 
 Status ModelManager::GetModelIdByCmd(const Command &cmd_info, uint32_t &model_id) {
   if (cmd_info.cmd_params.size() < kCmdParSize) {
-    REPORT_INNER_ERROR("E19999", "Command::cmd_params.size:%zu < kCmdParSize:%zu, Command::cmd_type:%s, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Command::cmd_params.size:%zu < kCmdParSize:%zu, Command::cmd_type:%s, check invalid",
                        cmd_info.cmd_params.size(), kCmdParSize, cmd_info.cmd_type.c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] When the cmd_type is '%s', the size of cmd_params must larger than 2.",
            cmd_info.cmd_type.c_str());
@@ -1128,7 +1128,7 @@ Status ModelManager::GetModelIdByCmd(const Command &cmd_info, uint32_t &model_id
   }
 
   if (cmd_info.cmd_params[0U] != PROFILE_MODEL_ID) {
-    REPORT_INNER_ERROR("E19999", "Fisrt cmd_param not %s, check invalid", PROFILE_MODEL_ID.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Fisrt cmd_param not %s, check invalid", PROFILE_MODEL_ID.c_str());
     GELOGE(FAILED, "[Check][Param] The model_id parameter is not found in the command.");
     return FAILED;
   }
@@ -1205,14 +1205,14 @@ Status ModelManager::HandleProfStartCommand(const Command &cmd_info) {
   }
 
   if (cmd_info.cmd_params.size() < kProfStartCmdParaSize) {
-    REPORT_INNER_ERROR("E19999", "Command::cmd_params.size:%zu < %zu, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Command::cmd_params.size:%zu < %zu, check invalid",
                        cmd_info.cmd_params.size(), kProfStartCmdParaSize);
     GELOGE(PARAM_INVALID, "[Check][Param] When the cmd_type is 'profile start', "
            "the size:%zu of cmd_params must larger than 2.", cmd_info.cmd_params.size());
     return PARAM_INVALID;
   }
   if (cmd_info.cmd_params.size() > kProfCmdParaMaxSize) {
-    REPORT_INNER_ERROR("E19999", "Command::cmd_params.size:%zu > %zu, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Command::cmd_params.size:%zu > %zu, check invalid",
                        cmd_info.cmd_params.size(), kProfCmdParaMaxSize);
     GELOGE(PARAM_INVALID, "[Check][Param] Command param size[%zu] larger than max[1000].", cmd_info.cmd_params.size());
     return PARAM_INVALID;
@@ -1255,14 +1255,14 @@ Status ModelManager::HandleProfStopCommand(const Command &cmd_info) {
   }
 
   if (cmd_info.cmd_params.size() < kProfStartCmdParaSize) {
-    REPORT_INNER_ERROR("E19999", "Command::cmd_params.size:%zu < %zu, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Command::cmd_params.size:%zu < %zu, check invalid",
                        cmd_info.cmd_params.size(), kProfStartCmdParaSize);
     GELOGE(PARAM_INVALID, "[Check][Param] When the cmd_type is 'profile stop', "
            "the size:%zu of cmd_params must larger than 2.", cmd_info.cmd_params.size());
     return PARAM_INVALID;
   }
   if (cmd_info.cmd_params.size() > kProfCmdParaMaxSize) {
-    REPORT_INNER_ERROR("E19999", "Command::cmd_params.size:%zu > %zu, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Command::cmd_params.size:%zu > %zu, check invalid",
                        cmd_info.cmd_params.size(), kProfCmdParaMaxSize);
     GELOGE(PARAM_INVALID, "[Check][Param] Command param size[%zu] larger than max[1000].", cmd_info.cmd_params.size());
     return PARAM_INVALID;
@@ -1300,7 +1300,7 @@ static Status ParserPara(const Command &cmd_info, const std::string &dump_key, s
   if (iter != cmd_info.cmd_params.end()) {
     ++iter; // cmd params saved as: { key1, val1, key2, val2, key3, val3 }
     if (iter == cmd_info.cmd_params.end()) {
-      REPORT_INNER_ERROR("E19999", "dump_key:%s can't find in Command::cmd_param, check invalid", dump_key.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "dump_key:%s can't find in Command::cmd_param, check invalid", dump_key.c_str());
       GELOGE(PARAM_INVALID, "[Check][Param] dump_key:%s can't find in cmd_param, check invalid", dump_key.c_str());
       return PARAM_INVALID;
     }
@@ -1311,7 +1311,7 @@ static Status ParserPara(const Command &cmd_info, const std::string &dump_key, s
 
 Status ModelManager::HandleDumpCommand(const Command &cmd_info) {
   if ((cmd_info.cmd_params.size() % kDumpCmdPairSize) != 0U) {
-    REPORT_INNER_ERROR("E19999", "Command::cmd_params.size:%zu MOD 2 != 0, check invalid", cmd_info.cmd_params.size());
+    REPORT_INNER_ERR_MSG("E19999", "Command::cmd_params.size:%zu MOD 2 != 0, check invalid", cmd_info.cmd_params.size());
     GELOGE(PARAM_INVALID, "[Check][Param] When the cmd_type is 'dump', "
            "the size:%zu of cmd_params must be a even number.", cmd_info.cmd_params.size());
     return PARAM_INVALID;
@@ -1494,7 +1494,7 @@ Status ModelManager::GetNodeAttr(const uint32_t model_id, const std::string &op_
     return hybrid_davinci_model->GetOpAttr(op_name, attr_name, attr_info);
   }
   GELOGE(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID, "[Get][Model]Get model failed, invalid model id:%u.", model_id);
-  REPORT_INNER_ERROR("E19999", "Get model failed, invalid model id:%u.", model_id);
+  REPORT_INNER_ERR_MSG("E19999", "Get model failed, invalid model id:%u.", model_id);
   return ACL_ERROR_GE_EXEC_MODEL_ID_INVALID;
 }
 
@@ -1708,7 +1708,7 @@ Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
                                              const int32_t priority,
                                              const bool need_update_session_id) {
   if (IsNeedHybridLoad(*root_model)) {
-    REPORT_CALL_ERROR("E19999", "Dynamic shaped graphs are not currently supported by LoadModelWithQ");
+    REPORT_INNER_ERR_MSG("E19999", "Dynamic shaped graphs are not currently supported by LoadModelWithQ");
     GELOGE(UNSUPPORTED, "Dynamic shaped graphs are not currently supported by LoadModelWithQ, model_id: %u", model_id);
     return UNSUPPORTED;
   }
@@ -1716,7 +1716,7 @@ Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
   const auto &submodels = root_model->GetSubgraphInstanceNameToModel();
   const auto it = submodels.find(root_graph->GetName());
   if (it == submodels.end()) {
-    REPORT_CALL_ERROR("E19999", "Failed to get GeModel");
+    REPORT_INNER_ERR_MSG("E19999", "Failed to get GeModel");
     GELOGE(INTERNAL_ERROR, "Failed to get GeModel, name = %s", root_graph->GetName().c_str());
     return INTERNAL_ERROR;
   }
@@ -1788,7 +1788,7 @@ void ModelManager::SetDumpProperties(const std::shared_ptr<DavinciModel> &davinc
 Status ModelManager::LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr &root_model, const int32_t priority) {
   GE_CHECK_NOTNULL(root_model);
   if (IsNeedHybridLoad(*root_model)) {
-    REPORT_CALL_ERROR("E19999", "Dynamic shaped graphs are not currently supported by LoadModelWithQ");
+    REPORT_INNER_ERR_MSG("E19999", "Dynamic shaped graphs are not currently supported by LoadModelWithQ");
     GELOGE(UNSUPPORTED, "Dynamic shaped graphs are not currently supported by LoadModelWithQ, model_id: %u", model_id);
     return UNSUPPORTED;
   }
@@ -1797,7 +1797,7 @@ Status ModelManager::LoadModelWithoutQ(uint32_t &model_id, const GeRootModelPtr 
   const auto &submodels = root_model->GetSubgraphInstanceNameToModel();
   const auto it = submodels.find(root_graph->GetName());
   if (it == submodels.end()) {
-    REPORT_CALL_ERROR("E19999", "Failed to get GeModel");
+    REPORT_INNER_ERR_MSG("E19999", "Failed to get GeModel");
     GELOGE(INTERNAL_ERROR, "Failed to get GeModel, name = %s, model_id: %u", root_graph->GetName().c_str(), model_id);
     return INTERNAL_ERROR;
   }
@@ -2507,7 +2507,7 @@ Status ModelManager::SyncExecuteModel(const uint32_t model_id, const std::vector
                                       std::vector<GeTensor> &outputs) {
   const auto &model = GetHybridModel(model_id);
   if (model == nullptr) {
-    REPORT_INNER_ERROR("E19999", "partition_table num in model_data is 1, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "partition_table num in model_data is 1, check invalid");
     GELOGE(FAILED, "[Check][Param] Hybrid model not found. model id = %u.", model_id);
     return FAILED;
   }
@@ -2687,7 +2687,7 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
                      " ret code:" + std::to_string(res_ret_code_list.at(i)) + "<0: op_type, 1: format, 2: datatype>\n";
     }
     fail_reason += "not support.";
-    REPORT_INNER_ERROR("E19999", "Check aicpu op_type failed, details:%s", fail_reason.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Check aicpu op_type failed, details:%s", fail_reason.c_str());
     GELOGE(FAILED, "[Check][Param] Check aicpu op_type failed. details:%s", fail_reason.c_str());
     return FAILED;
   }

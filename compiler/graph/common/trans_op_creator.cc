@@ -19,7 +19,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/hash_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "init/gelib.h"
 
 namespace ge {
@@ -271,10 +271,16 @@ OpDescPtr TransOpCreator::CreateOtherTransOp(const std::string &op_name, const s
 }
 
 graphStatus TransOpCreator::CheckAccuracySupported(const OpDescPtr &op_desc, bool &is_supported) {
+  std::string unsupported_reason;
+  return CheckAccuracySupported(op_desc, "", is_supported, unsupported_reason);
+}
+
+graphStatus TransOpCreator::CheckAccuracySupported(const OpDescPtr &op_desc, const std::string &engine_name,
+                                                   bool &is_supported, std::string &unsupported_reason) {
   // is_supported is set to be false as default value.
   auto instance = GELib::GetInstance();
   if ((instance == nullptr) || (!instance->InitFlag())) {
-    REPORT_INNER_ERROR("E19999", "GELib is not initialized!");
+    REPORT_INNER_ERR_MSG("E19999", "GELib is not initialized!");
     GELOGE(GRAPH_FAILED, "GELib is not initialized!");
     return GRAPH_FAILED;
   }
@@ -282,15 +288,18 @@ graphStatus TransOpCreator::CheckAccuracySupported(const OpDescPtr &op_desc, boo
   OpsKernelManager &ops_kernel_manager = instance->OpsKernelManagerObj();
   std::vector<OpInfo> op_infos = ops_kernel_manager.GetOpsKernelInfo(op_desc->GetType());
   if (op_infos.empty()) {
+    unsupported_reason = "Can not get op info by op type " + op_desc->GetType();
     GELOGI("Can not get op info by op type:%s", op_desc->GetType().c_str());
     return GRAPH_FAILED;
   }
 
-  std::string unsupported_reason;
   bool real_query = true;
   for (const auto &it : op_infos) {
     auto kernel_map = ops_kernel_manager.GetAllOpsKernelInfoStores();
     auto &kernel_name = it.opKernelLib;
+    if (!engine_name.empty() && kernel_name != engine_name) {
+      continue;
+    }
     auto kernel_info_store = kernel_map.find(kernel_name);
     if (kernel_info_store != kernel_map.end()) {
       if (kernel_info_store->second != nullptr &&

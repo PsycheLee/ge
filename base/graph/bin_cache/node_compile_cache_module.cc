@@ -19,7 +19,8 @@
 #include "graph/compute_graph.h"
 #include "graph/utils/node_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
+#include "base/err_msg.h"
 
 namespace {
 constexpr ge::char_t const *kAttrSupportDynamicShape = "support_dynamicshape";
@@ -263,7 +264,7 @@ static Status GetOriginAttr(const std::string &op_type, std::set<string> &ordere
   auto temp_op_desc = ge::OpDescUtils::GetOpDescFromOperator(node_op);
   node_op.BreakConnect();
   if (temp_op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "GetOpDescFromOperator failed, return nullptr.");
+    REPORT_INNER_ERR_MSG("E19999", "GetOpDescFromOperator failed, return nullptr.");
     GELOGE(FAILED, "[Get][OpDesc] temp op desc is null");
     return FAILED;
   }

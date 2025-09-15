@@ -15,6 +15,7 @@
 #include "parser/common/parser_fp16_t.h"
 #include "parser/tensorflow/tensorflow_op_parser.h"
 #include "register/tensor_assign.h"
+#include "base/err_msg.h"
 
 using domi::tensorflow::DataType;
 using domi::tensorflow::NodeDef;
@@ -33,14 +34,14 @@ namespace ge {
       const char *buf = tensor_content.data();                                                              \
       const FIELD *buf_v = reinterpret_cast<const FIELD *>(buf);                                            \
       if (static_cast<uint32_t>(index) >= tensor_content.length() / sizeof(FIELD)) {                        \
-        REPORT_INNER_ERROR("E19999", "Const data size of node:%s is smaller than index: %d, not supported!",\
+        REPORT_INNER_ERR_MSG("E19999", "Const data size of node:%s is smaller than index: %d, not supported!",\
                            node_def->name().c_str(), index);                                                \
         GELOGE(domi::PARAM_INVALID, "Const data size is smaller than index: %d, not supported!", index);    \
         return domi::PARAM_INVALID;                                                                         \
       }                                                                                                     \
       (param) = buf_v[index];                                                                               \
     } else {                                                                                                \
-      REPORT_INNER_ERROR("E19999", "Const data size of node:%s is smaller than index: %d, not supported!",  \
+      REPORT_INNER_ERR_MSG("E19999", "Const data size of node:%s is smaller than index: %d, not supported!",  \
                          node_def->name().c_str(), index);                                                  \
       GELOGE(domi::PARAM_INVALID, "Const data size is smaller than index: %d, not supported!", index);      \
       return domi::PARAM_INVALID;                                                                           \
@@ -56,7 +57,7 @@ Status TensorFlowFusionOpParser::GetTensorFromNode(const NodeDef *node_def, Tens
   domi::tensorflow::AttrValue attr_value;
   // Check that the attribute value must exist and get the value.
   if (!TensorFlowUtil::FindAttrValue(node_def, TENSORFLOW_ATTR_VALUE, attr_value)) {
-    REPORT_CALL_ERROR("E19999", "In NodeDef:%s attr:%s does not exist, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "In NodeDef:%s attr:%s does not exist, check invalid",
                       node_def->name().c_str(), TENSORFLOW_ATTR_VALUE.c_str());
     GELOGE(domi::PARAM_INVALID, "NodeDef %s Attr %s does not exist.", node_name.c_str(), TENSORFLOW_ATTR_VALUE.c_str());
     return domi::PARAM_INVALID;
@@ -122,13 +123,13 @@ Status TensorFlowFusionOpParser::ParseHalfFromConst(const NodeDef *node_def, flo
       ge::parser::fp16_t fp16_value = static_cast<parser::fp16_t>(val_vec.Get(index));
       param = fp16_value.ToFloat();
     } else {
-      REPORT_INNER_ERROR("E19999", "Const data size:%d of node:%s <= index:%d, not supported!",
+      REPORT_INNER_ERR_MSG("E19999", "Const data size:%d of node:%s <= index:%d, not supported!",
                          val_size, node_def->name().c_str(), index);
       GELOGE(domi::PARAM_INVALID, "Const data size is smaller than index:%d, not supported.", index);
       return domi::PARAM_INVALID;
     }
   } else {
-    REPORT_INNER_ERROR("E19999", "Node %s does not have half value, index:%d.", node_def->name().c_str(), index);
+    REPORT_INNER_ERR_MSG("E19999", "Node %s does not have half value, index:%d.", node_def->name().c_str(), index);
     GELOGE(domi::PARAM_INVALID, "Node %s does not have half value, index:%d.", node_def->name().c_str(), index);
     return domi::PARAM_INVALID;
   }
@@ -141,7 +142,7 @@ Status TensorFlowFusionOpParser::ParseWeightFromConst(const NodeDef *node_def, g
   GE_CHK_STATUS_RET(GetTensorFromNode(node_def, tensor), "get tensor failed.");
   weight = ge::parser::MakeShared<ge::GeTensor>();
   if (weight == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New GeTensor failed for node:%s", node_def->name().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "New GeTensor failed for node:%s", node_def->name().c_str());
     GELOGE(domi::PARAM_INVALID, "New GeTensor failed for node:%s", node_def->name().c_str());
     return domi::PARAM_INVALID;
   }

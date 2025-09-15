@@ -11,7 +11,7 @@
 #include <map>
 #include <memory>
 #include <string>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
 #include "external/graph/graph.h"
 #include "framework/common/debug/ge_log.h"
@@ -146,7 +146,7 @@ Status VariablePrepareOpPass::DealWritableNode(const NodePtr &writable_node, int
 Status VariablePrepareOpPass::GetPeerNodeOfRefOutput(const NodePtr &node, int32_t output_index,
     std::stack<std::pair<NodePtr, std::pair<int32_t, int32_t>>> &nodes) {
   if (output_index < 0) {
-    REPORT_INNER_ERROR("E19999", "Param output_index:%d < 0, check invalid", output_index);
+    REPORT_INNER_ERR_MSG("E19999", "Param output_index:%d < 0, check invalid", output_index);
     GELOGE(PARAM_INVALID, "[Check][Param] Invalid ref output index: %s-%d.", node->GetName().c_str(), output_index);
     return PARAM_INVALID;
   }
@@ -220,7 +220,7 @@ Status VariablePrepareOpPass::AddVariableRef(NodePtr &final_writable_node, const
 
   graphStatus ret = ge::GraphUtils::AddEdge(out_anchor, variable_ref_node->GetInDataAnchor(0));
   if (ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                       "add edge between variable_ref:%s(index:0) and final_writable peer node:%s(index:%d) failed",
                       variable_ref_node->GetName().c_str(), final_writable_node->GetName().c_str(), index);
     GELOGE(FAILED, "[Add][Edge] between variable_ref:%s(index:0) and final_writable peer node:%s(index:%d) failed",
@@ -272,19 +272,19 @@ Status VariablePrepareOpPass::InsertVariableRef(ge::NodePtr &node, int32_t in_in
 
   // Insert variable ref node between two nodes and remove the original edge.
   CHECK_FALSE_EXEC(ge::GraphUtils::RemoveEdge(peer_out_anchor, in_anchor) == SUCCESS,
-                   REPORT_CALL_ERROR("E19999", "remove edge between ref node:%s and its peer node:%s failed",
+                   REPORT_INNER_ERR_MSG("E19999", "remove edge between ref node:%s and its peer node:%s failed",
                                      node->GetName().c_str(), peer_in_node->GetName().c_str());
                    GELOGE(FAILED, "[Remove][Edge] between ref node:%s and its peer node:%s failed",
                           node->GetName().c_str(), peer_in_node->GetName().c_str());
                    return FAILED);
   CHECK_FALSE_EXEC(ge::GraphUtils::AddEdge(peer_out_anchor, ref_identity_node->GetInDataAnchor(0)) == SUCCESS,
-                   REPORT_CALL_ERROR("E19999", "Add edge between pre node:%s and ref_identity:%s failed",
+                   REPORT_INNER_ERR_MSG("E19999", "Add edge between pre node:%s and ref_identity:%s failed",
                                      peer_in_node->GetName().c_str(), ref_identity_node->GetName().c_str());
                    GELOGE(FAILED, "[Add][Edge] between pre node:%s and ref_identity:%s failed",
                           peer_in_node->GetName().c_str(), ref_identity_node->GetName().c_str());
                    return FAILED);
   CHECK_FALSE_EXEC(ge::GraphUtils::AddEdge(ref_identity_node->GetOutDataAnchor(0), in_anchor) == SUCCESS,
-                   REPORT_CALL_ERROR("E19999", "Add edge between ref_identity:%s and ref node:%s failed",
+                   REPORT_INNER_ERR_MSG("E19999", "Add edge between ref_identity:%s and ref node:%s failed",
                                      ref_identity_node->GetName().c_str(), node->GetName().c_str());
                    GELOGE(FAILED, "[Add][Edge] between ref_identity:%s and ref node:%s failed",
                           ref_identity_node->GetName().c_str(), node->GetName().c_str());
@@ -293,14 +293,14 @@ Status VariablePrepareOpPass::InsertVariableRef(ge::NodePtr &node, int32_t in_in
   // Add edge from ref identity node to variable ref node.
   CHECK_FALSE_EXEC(ge::GraphUtils::AddEdge(ref_identity_node->GetOutDataAnchor(0),
                                            variable_ref_node->GetInDataAnchor(0)) == SUCCESS,
-                   REPORT_CALL_ERROR("E19999", "Add edge between ref_identity:%s and variable_ref:%s failed",
+                   REPORT_INNER_ERR_MSG("E19999", "Add edge between ref_identity:%s and variable_ref:%s failed",
                                      ref_identity_node->GetName().c_str(), variable_ref_node->GetName().c_str());
                    GELOGE(FAILED, "[Add][Edge] between ref_identity:%s and variable_ref:%s failed",
                           ref_identity_node->GetName().c_str(), variable_ref_node->GetName().c_str());
                    return FAILED);
   CHECK_FALSE_EXEC(ge::GraphUtils::AddEdge(node->GetOutControlAnchor(),
                                            variable_ref_node->GetInControlAnchor()) == SUCCESS,
-                   REPORT_CALL_ERROR("E19999", "Add control edge between ref node:%s and variable_ref:%s failed",
+                   REPORT_INNER_ERR_MSG("E19999", "Add control edge between ref node:%s and variable_ref:%s failed",
                                      node->GetName().c_str(), variable_ref_node->GetName().c_str());
                    GELOGE(FAILED, "[Add][ControlEdge] between ref node:%s and variable_ref:%s failed",
                           node->GetName().c_str(), variable_ref_node->GetName().c_str());
@@ -334,7 +334,7 @@ Status VariablePrepareOpPass::InsertIdentityNode(const NodePtr &src_node, const 
   if (ge::GraphUtils::InsertNodeBetweenDataAnchors(Anchor::DynamicAnchorCast<OutDataAnchor>(out_anchor),
                                                    Anchor::DynamicAnchorCast<InDataAnchor>(peer_in_anchor),
                                                    identity_node) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "add data edge for %s failed", identity_op_desc->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "add data edge for %s failed", identity_op_desc->GetName().c_str());
     GELOGE(FAILED, "[Insert][Identity] add data edge for %s failed", identity_op_desc->GetName().c_str());
     return FAILED;
   }
@@ -365,7 +365,7 @@ Status VariablePrepareOpPass::AddControlEdge(const ge::NodePtr &node, const ge::
         // add control edge: variable ref node --> identity
         if (ge::GraphUtils::AddEdge(variable_ref_node->GetOutControlAnchor(),
                                     identity_node->GetInControlAnchor()) != SUCCESS) {
-          REPORT_CALL_ERROR("E19999", "Add control edge between variable_ref:%s and identity node:%s failed",
+          REPORT_INNER_ERR_MSG("E19999", "Add control edge between variable_ref:%s and identity node:%s failed",
                             variable_ref_node->GetName().c_str(), identity_node->GetName().c_str());
           GELOGE(FAILED, "[Add][ControlEdge] between variable_ref:%s and identity node:%s failed",
                  variable_ref_node->GetName().c_str(), identity_node->GetName().c_str());
@@ -376,7 +376,7 @@ Status VariablePrepareOpPass::AddControlEdge(const ge::NodePtr &node, const ge::
 
       CHECK_FALSE_EXEC(ge::GraphUtils::AddEdge(variable_ref_node->GetOutControlAnchor(),
                                                peer_node->GetInControlAnchor()) == SUCCESS,
-                       REPORT_CALL_ERROR("E19999",
+                       REPORT_INNER_ERR_MSG("E19999",
                                          "Add control edge between variable_ref:%s and ref node's peer node:%s failed",
                                          variable_ref_node->GetName().c_str(), peer_node->GetName().c_str());
                        GELOGE(FAILED, "[Add][ControlEdge] between variable_ref:%s and ref node's peer node:%s failed",
@@ -391,14 +391,14 @@ ge::NodePtr VariablePrepareOpPass::CreateRefIdentity(const std::string &ref_iden
                                                      uint32_t input_index) const {
   OpDescPtr op_desc = node->GetOpDesc();
   if (op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "opdesc of param node is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "opdesc of param node is nullptr, check invalid");
     GELOGE(FAILED, "[Get][OpDesc] failed, opdesc of param node is nullptr");
     return nullptr;
   }
 
   OpDescPtr ref_identity_op_desc = MakeShared<OpDesc>(ref_identity_name.c_str(), REFIDENTITY);
   if (ref_identity_op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed.");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed.");
     GELOGE(FAILED, "[New][OpDesc] failed");
     return nullptr;
   }
@@ -418,14 +418,14 @@ ge::NodePtr VariablePrepareOpPass::CreateVariableRef(const std::string &variable
                                                      const ge::NodePtr &var_node) const {
   OpDescPtr var_op_desc = var_node->GetOpDesc();
   if (var_op_desc == nullptr) {
-    REPORT_INNER_ERROR("E19999", "param var_node's opdesc is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "param var_node's opdesc is nullptr, check invalid");
     GELOGE(FAILED, "[Get][OpDesc] failed, var opdesc is nullptr");
     return nullptr;
   }
 
   OpDescPtr var_ref_op_desc = MakeShared<OpDesc>(variable_ref_name.c_str(), var_op_desc->GetType());
   if (var_ref_op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New OpDesc failed");
+    REPORT_INNER_ERR_MSG("E19999", "New OpDesc failed");
     GELOGE(FAILED, "New OpDesc failed");
     return nullptr;
   }

@@ -64,7 +64,7 @@ ge::graphStatus StoreTensorInfoToSequence(KernelContext *context) {
         (static_cast<size_t>(SplitArgIndex::kInnerShapes));
   if (inner_tensor_shape == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get inner shape failed");
-    REPORT_INNER_ERROR("E39999", "Get inner shape failed");
+    REPORT_INNER_ERR_MSG("E39999", "Get inner shape failed");
     return ge::PARAM_INVALID;
   }
 
@@ -74,7 +74,7 @@ ge::graphStatus StoreTensorInfoToSequence(KernelContext *context) {
       static_cast<size_t>(SplitArgIndex::kInputXShape));
   if (input_x_storage_shape == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get tensor shape failed");
-    REPORT_INNER_ERROR("E39999", "Get tensor shape failed");
+    REPORT_INNER_ERR_MSG("E39999", "Get tensor shape failed");
     return ge::PARAM_INVALID;
   }
 
@@ -92,7 +92,7 @@ ge::graphStatus StoreTensorInfoToSequence(KernelContext *context) {
         static_cast<size_t>(SplitArgIndex::kInnerTensorDatas));
   if (inner_tensor_addrs == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get tensor data addrs failed");
-    REPORT_INNER_ERROR("E39999", "Get tensor data addrs failed");
+    REPORT_INNER_ERR_MSG("E39999", "Get tensor data addrs failed");
     return ge::PARAM_INVALID;
   }
 
@@ -100,7 +100,7 @@ ge::graphStatus StoreTensorInfoToSequence(KernelContext *context) {
   auto input_x_desc = extend_ctx->GetInputDesc(0);
   if (input_x_desc == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get input x desc failed");
-    REPORT_INNER_ERROR("E39999", "Get input x desc failed");
+    REPORT_INNER_ERR_MSG("E39999", "Get input x desc failed");
     return ge::PARAM_INVALID;
   }
 
@@ -108,7 +108,7 @@ ge::graphStatus StoreTensorInfoToSequence(KernelContext *context) {
   TensorSeqPtr tensor_seq = std::make_shared<TensorSeq>(data_type);
   if (tensor_seq == nullptr) {
     GELOGE(ge::PARAM_INVALID, "tensor_seq is a null pointer");
-    REPORT_INNER_ERROR("E39999", "tensor_seq is a null pointer");
+    REPORT_INNER_ERR_MSG("E39999", "tensor_seq is a null pointer");
     return ge::PARAM_INVALID;
   }
 
@@ -129,7 +129,7 @@ ge::graphStatus StoreTensorInfoToSequence(KernelContext *context) {
       store_shape.MutableStorageShape() = UpdateShape(shape_data[i], axis);
       if (inner_tensor_addrs->MutableData()[i] == nullptr) {
         GELOGE(ge::INTERNAL_ERROR, "inner addr is a null pointer");
-        REPORT_INNER_ERROR("E39999", "inner addr is a null pointer");
+        REPORT_INNER_ERR_MSG("E39999", "inner addr is a null pointer");
         return ge::INTERNAL_ERROR;
       }  
       tensor_seq->Add(data_type, *inner_tensor_addrs->MutableData()[i], store_shape);
@@ -142,7 +142,7 @@ ge::graphStatus StoreTensorInfoToSequence(KernelContext *context) {
     }
     if (inner_tensor_addrs->MutableData()[i] == nullptr) {
       GELOGE(ge::INTERNAL_ERROR, "inner addr is a null pointer");
-      REPORT_INNER_ERROR("E39999", "inner addr is a null pointer");
+      REPORT_INNER_ERR_MSG("E39999", "inner addr is a null pointer");
       return ge::INTERNAL_ERROR;
     }  
     tensor_seq->Add(data_type, *inner_tensor_addrs->MutableData()[i], store_shape);
@@ -152,7 +152,7 @@ ge::graphStatus StoreTensorInfoToSequence(KernelContext *context) {
       static_cast<size_t>(SplitArgIndex::kOutputTensor));
   if (output_tensor == nullptr) {
     GELOGE(ge::PARAM_INVALID, "rm is a null pointer");
-    REPORT_INNER_ERROR("E39999", "rm is a null pointer");
+    REPORT_INNER_ERR_MSG("E39999", "rm is a null pointer");
     return ge::PARAM_INVALID;
   }
   uint64_t* data_ptr = output_tensor->GetData<uint64_t>();

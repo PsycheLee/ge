@@ -9,6 +9,8 @@
 
 #include <securec.h>
 #include "common/util/error_manager/error_manager.h"
+#include <mutex>
+#include <map>
 #include "base/err_msg.h"
 
 using namespace error_message;
@@ -34,32 +36,6 @@ std::unique_ptr<error_message::char_t[]> CreateUniquePtrFromString(const std::st
 thread_local Context ErrorManager::error_context_ = {0, "", "", ""};
 
 namespace error_message {
-// first stage
-const std::string kInitialize   = "INIT";
-const std::string kModelCompile = "COMP";
-const std::string kModelLoad    = "LOAD";
-const std::string kModelExecute = "EXEC";
-const std::string kFinalize     = "FINAL";
-
-// SecondStage
-// INITIALIZE
-const std::string kParser               = "PARSER";
-const std::string kOpsProtoInit         = "OPS_PRO";
-const std::string kSystemInit           = "SYS";
-const std::string kEngineInit           = "ENGINE";
-const std::string kOpsKernelInit        = "OPS_KER";
-const std::string kOpsKernelBuilderInit = "OPS_KER_BLD";
-// MODEL_COMPILE
-const std::string kPrepareOptimize    = "PRE_OPT";
-const std::string kOriginOptimize     = "ORI_OPT";
-const std::string kSubGraphOptimize   = "SUB_OPT";
-const std::string kMergeGraphOptimize = "MERGE_OPT";
-const std::string kPreBuild           = "PRE_BLD";
-const std::string kStreamAlloc        = "STM_ALLOC";
-const std::string kMemoryAlloc        = "MEM_ALLOC";
-const std::string kTaskGenerate       = "TASK_GEN";
-// COMMON
-const std::string kOther = "DEFAULT";
 
 #ifdef __GNUC__
 std::string TrimPath(const std::string &str) {

@@ -9,7 +9,7 @@
 
 #include "graph/passes/standard_optimize/start_of_sequence_pass.h"
 
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/profiling/profiling_properties.h"
 
 namespace ge {
@@ -42,7 +42,7 @@ Status StartOfSequencePass::Run(ComputeGraphPtr graph) {
   for (const auto &node : target_nodes) {
     GELOGI("Add ctrl edge between %s and %s", start_of_sequence->GetName().c_str(), node->GetName().c_str());
     if (GraphUtils::AddEdge(start_of_sequence->GetOutControlAnchor(), node->GetInControlAnchor()) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Add ctrl edge between %s and %s failed", start_of_sequence->GetName().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Add ctrl edge between %s and %s failed", start_of_sequence->GetName().c_str(),
                         node->GetName().c_str());
       GELOGE(FAILED, "[Add][CtrlEdge] between %s and %s failed", start_of_sequence->GetName().c_str(),
              node->GetName().c_str());

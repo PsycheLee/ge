@@ -179,7 +179,7 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/slice/data_slice_factory.cc"
     "${AIR_CODE_DIR}/base/slice/data_slice_adapter.cc"
     "${AIR_CODE_DIR}/base/slice/data_slice_helper.cc"
-    "${AIR_CODE_DIR}/base/local_engine/engine/host_cpu_engine.cc"
+    "${AIR_CODE_DIR}/base/host_cpu_engine/host_cpu_engine.cc"
     "${AIR_CODE_DIR}/base/common/error_tracking/error_tracking.cc"
     "${AIR_CODE_DIR}/base/common/op_so_store/op_so_store.cc"
     "${AIR_CODE_DIR}/base/common/op_tiling/op_tiling_rt2.cc"
@@ -287,10 +287,13 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/build/profiling_task_utils.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/model_cache.cc"
     "${AIR_CODE_DIR}/compiler/graph/common/trans_op_creator.cc"
+    "${AIR_CODE_DIR}/compiler/graph/common/ge_utils.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/pattern.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/match_result.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/node_matcher.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/pattern_matcher.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/subgraph_boundary.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/graph_rewriter.cc"
     "${AIR_CODE_DIR}/compiler/graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "${AIR_CODE_DIR}/compiler/graph/manager/graph_context.cc"
     "${AIR_CODE_DIR}/compiler/graph/manager/graph_manager.cc"
@@ -490,6 +493,7 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/dflow/executor/inner_process_msg_forwarding.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_exception_handler.cc"
     "${AIR_CODE_DIR}/dflow/executor/data_flow_data_aligner.cc"
+    "${AIR_CODE_DIR}/dflow/executor/flow_model_manager.cc"
 )
 
 set(GRAPH_BUILD_COMMON_SRC_FILES
@@ -904,6 +908,7 @@ set(DISTINCT_GRAPH_LOAD_TEST_FILES
     "graph/load/aipp_utils_unittest.cc"
     "graph/load/data_dumper_unittest.cc"
     "graph/load/model_manager_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/dflow/executor/flow_model_manager_unittest.cc"
     "graph/load/new_model_manager_model_manager_aicpu_unittest.cc"
     "graph/load/end_graph_task_unittest.cc"
     "graph/load/event_record_task_unittest.cc"
@@ -1074,8 +1079,12 @@ set(PASS_TEST_FILES
     "graph/passes/concat_notask_pass_unittest.cc"
     "graph/passes/auto_fuse_pass_unittest.cc"
     "fusion/pattern_unittest.cc"
-    "fusion/utils/node_matcher_unittest.cc"
-    "fusion/utils/pattern_matcher_unittest.cc"
+    "fusion/subgraph_boundary_unittest.cc"
+    "fusion/graph_rewriter_unittest.cc"
+    "fusion/node_matcher_unittest.cc"
+    "fusion/pattern_matcher_unittest.cc"
+    "fusion/match_result_unittest.cc"
+    "fusion/fusion_component_test.cc"
 )
 
 set(KERNEL_TEST_FILES
@@ -1210,6 +1219,7 @@ file(GLOB_RECURSE ES_GRAPH_BUILDER_TEST_SRCS CONFIGURE_DEPENDS "graph/eager_styl
 set(MULTI_PARTS_TEST_FILES
     "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
     "graph/common/trans_op_creator_unittest.cc"
+    "graph/common/ge_utils_unittest.cc"
     "graph/build/test_memory_shared_graph.cc"
     "graph/build/var_mem_assign_util_unittest.cc"
     "graph/build/buffer_pool_mem_assigner_unittest.cc"

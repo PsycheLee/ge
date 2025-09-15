@@ -9,8 +9,8 @@
 
 #include <map>
 
-#include "common/util/error_manager/error_manager.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
+#include "base/err_msg.h"
 #include "caching_mem_allocator.h"
 
 #include "runtime/rt.h"
@@ -124,7 +124,7 @@ std::unique_ptr<CachingMemAllocator> CachingMemAllocator::GetAllocator() {
   const auto rt_result = rtGetDevice(&device_id);
   if (rt_result != RT_ERROR_NONE) {
     GELOGE(ge::RT_FAILED, "[Get][Device] Failed, result:%d.", rt_result);
-    REPORT_INNER_ERROR("E19999", "rtGetDevice failed, result:%d.", rt_result);
+    REPORT_INNER_ERR_MSG("E19999", "rtGetDevice failed, result:%d.", rt_result);
     return nullptr;
   }
   return GetAllocator(device_id);

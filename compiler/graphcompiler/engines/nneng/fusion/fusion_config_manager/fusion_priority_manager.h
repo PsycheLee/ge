@@ -16,7 +16,7 @@
 #include <string>
 #include <utility>
 
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/fe_error_code.h"
 #include "fusion_config_manager/fusion_config_parser.h"
 #include "fusion_rule_manager/fusion_rule_manager.h"

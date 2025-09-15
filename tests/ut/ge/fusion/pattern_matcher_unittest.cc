@@ -1,11 +1,13 @@
-// /* Copyright (c) 2025 Huawei Technologies Co., Ltd.
-// * This file is a part of the CANN Open Software.
-// * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
-// * Please refer to the License for details. You may not use this file except in compliance with the License.
-// * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-// * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-// * See LICENSE in the root of the software repository for the full text of the License.
-// * ===================================================================================================================*
+/*
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================
+ */
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include "common/share_graph.h"
@@ -14,11 +16,53 @@
 #include "eager_style_graph_builder/esb_funcs_cpp.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/node_adapter.h"
 
 #include "framework/fusion/pattern_matcher.h"
 #include "framework/fusion/pattern.h"
 namespace ge {
 namespace fusion {
+namespace {
+void ExpectMatchedNodeEqualWith(const std::unique_ptr<MatchResult> &match, const NodePtr &p_node,
+                                const std::string &expect_matched_node_name) {
+  GNode matched_node;
+  EXPECT_EQ(match->GetMatchedNode(NodeAdapter::Node2GNode(p_node), matched_node), SUCCESS);
+  EXPECT_STREQ(NodeAdapter::GNode2Node(matched_node)->GetNamePtr(), expect_matched_node_name.c_str());
+}
+
+void ExpectMatchedBoundaryEqualWith(const SubgraphBoundary &actual_boundary, const SubgraphBoundary &expect_boundary) {
+  std::vector<SubgraphInput> actual_inputs;
+  std::vector<SubgraphInput> expect_inputs;
+  EXPECT_EQ(actual_boundary.GetAllInputs(actual_inputs), SUCCESS);
+  EXPECT_EQ(expect_boundary.GetAllInputs(expect_inputs), SUCCESS);
+  EXPECT_EQ(actual_inputs.size(), expect_inputs.size());
+  for (size_t i = 0U; i < actual_inputs.size(); ++i) {
+    auto actual_node_inputs = actual_inputs[i].GetAllInputs();
+    auto expect_node_inputs = expect_inputs[i].GetAllInputs();
+    EXPECT_EQ(actual_node_inputs.size(), expect_node_inputs.size());
+    for (size_t j = 0U; j < actual_node_inputs.size(); ++j) {
+      EXPECT_EQ(NodeAdapter::GNode2Node(actual_node_inputs[j].node),
+                NodeAdapter::GNode2Node(expect_node_inputs[j].node));
+      EXPECT_EQ(actual_node_inputs[j].index, expect_node_inputs[j].index);
+    }
+  }
+
+  std::vector<SubgraphOutput> actual_outputs;
+  std::vector<SubgraphOutput> expect_outputs;
+  EXPECT_EQ(actual_boundary.GetAllOutputs(actual_outputs), SUCCESS);
+  EXPECT_EQ(expect_boundary.GetAllOutputs(expect_outputs), SUCCESS);
+  EXPECT_EQ(actual_outputs.size(), expect_outputs.size());
+  for (size_t i = 0U; i < actual_outputs.size(); ++i) {
+    NodeIo actual_node_output;
+    EXPECT_EQ(actual_outputs[i].GetOutput(actual_node_output), SUCCESS);
+    NodeIo expect_node_output;
+    EXPECT_EQ(expect_outputs[i].GetOutput(expect_node_output), SUCCESS);
+    EXPECT_EQ(NodeAdapter::GNode2Node(actual_node_output.node),
+              NodeAdapter::GNode2Node(expect_node_output.node));
+    EXPECT_EQ(actual_node_output.index, expect_node_output.index);
+  }
+}
+}  // namespace
 using namespace es;
 class UtestPatternMatcher : public testing::Test {
  public:
@@ -122,20 +166,24 @@ TEST_F(UtestPatternMatcher, SingleNode_1Input_1Output_Match) {
                                                      "transdata_17", "transdata_4",  "transdata_8"};
   std::vector<std::string> expect_match_node_input_name = {"cell_state_float32", "drnnv3", "drnnv3",
                                                      "drnnv3", "x_reshape",  "hidden_state_float32"};
+  GNode transdata10;
   for (size_t i = 0u; i < match_ret.size(); ++i) {
-    auto t_node = match_ret[i]->GetTargetNode(transdata->GetProducer());
-    EXPECT_STREQ(t_node->GetNamePtr(), expect_match_node_name[i].c_str());
-    auto t_nodes = match_ret[i]->GetTargetNodes();
-    EXPECT_EQ(t_nodes.size(), 1);
-
-    auto input_anchor = match_ret[i]->GetInputIdx2TargetTensorAnchor();
-    EXPECT_STREQ(input_anchor[0].node->GetNamePtr(), expect_match_node_input_name[i].c_str());
-
-    auto output_anchor = match_ret[i]->GetOutputIdx2TargetTensorAnchor();
-    EXPECT_STREQ(output_anchor[0].node->GetNamePtr(), expect_match_node_name[i].c_str());
-    EXPECT_EQ(output_anchor[0].output_idx, 0);
-    std::cout << match_ret[i]->ToString() << std::endl;
+    if (i == 0) {
+       match_ret[i]->GetMatchedNode(NodeAdapter::Node2GNode(transdata->GetProducer()), transdata10);
+    }
+    ExpectMatchedNodeEqualWith(match_ret[i], transdata->GetProducer(), expect_match_node_name[i]);
+    std::cout << match_ret[i]->ToAscendString().GetString() << std::endl;
   }
+  auto actual_boundary = match_ret[0]->ToSubgraphBoundary();
+  EXPECT_NE(actual_boundary, nullptr);
+  SubgraphBoundary expect_boundary;
+  SubgraphInput expect_subgraph_input;
+  expect_subgraph_input.AddInput({transdata10, 0});
+  expect_boundary.AddInput(0, std::move(expect_subgraph_input));
+  SubgraphOutput expect_subgraph_output;
+  expect_subgraph_output.SetOutput({transdata10, 0});
+  expect_boundary.AddOutput(0, std::move(expect_subgraph_output));
+  ExpectMatchedBoundaryEqualWith(*actual_boundary, expect_boundary);
 }
 
 /**
@@ -171,8 +219,7 @@ TEST_F(UtestPatternMatcher, SingleNode_2Input_1Output_WithConst_Match) {
   EXPECT_EQ(match_ret.size(), 2);
   std::vector<std::string> expect_match_node_name = {"x_reshape", "y_reshape"};
   for (size_t i = 0u; i < match_ret.size(); ++i) {
-    auto t_node = match_ret[i]->GetTargetNode(reshape->GetProducer());
-    EXPECT_STREQ(t_node->GetNamePtr(), expect_match_node_name[i].c_str());
+    ExpectMatchedNodeEqualWith(match_ret[i], reshape->GetProducer(), expect_match_node_name[i]);
   }
 }
 
@@ -201,7 +248,7 @@ TEST_F(UtestPatternMatcher, TwoNode_2Input_1Output_WithConst_Match) {
   auto pattern = std::make_unique<Pattern>(std::move(*graph));
 
   PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph0));
-  GraphUtils::DumpGEGraphToOnnx(*GraphUtilsEx::GetComputeGraph(target_graph0).get(), "LSTM", true);
+  GraphUtils::DumpGEGraphToOnnx(*GraphUtilsEx::GetComputeGraph(target_graph0).get(), "LSTM");
   std::vector<std::unique_ptr<MatchResult>> match_ret;
   std::unique_ptr<MatchResult> match;
   while ((match = matcher.MatchNext()), match != nullptr) {
@@ -209,10 +256,8 @@ TEST_F(UtestPatternMatcher, TwoNode_2Input_1Output_WithConst_Match) {
   }
 
   EXPECT_EQ(match_ret.size(), 1);
-  auto t_reshape_node = match_ret[0]->GetTargetNode(reshape->GetProducer());
-  EXPECT_STREQ(t_reshape_node->GetNamePtr(), "x_reshape");
-  auto t_transdata_node = match_ret[0]->GetTargetNode(transdata->GetProducer());
-  EXPECT_STREQ(t_transdata_node->GetNamePtr(), "transdata_4");
+  ExpectMatchedNodeEqualWith(match_ret[0], reshape->GetProducer(), "x_reshape");
+  ExpectMatchedNodeEqualWith(match_ret[0], transdata->GetProducer(), "transdata_4");
 }
 
 /**
@@ -250,12 +295,102 @@ TEST_F(UtestPatternMatcher, 3Node_1Input_2Output_Match) {
   }
 
   EXPECT_EQ(match_ret.size(), 1);
-  auto t_abs1_node = match_ret[0]->GetTargetNode(abs1->GetProducer());
-  EXPECT_STREQ(t_abs1_node->GetNamePtr(), "abs1");
-  auto t_exp_node = match_ret[0]->GetTargetNode(exp->GetProducer());
-  EXPECT_STREQ(t_exp_node->GetNamePtr(), "exp");
-  auto t_relu_node = match_ret[0]->GetTargetNode(relu->GetProducer());
-  EXPECT_STREQ(t_relu_node->GetNamePtr(), "relu");
+  ExpectMatchedNodeEqualWith(match_ret[0], abs1->GetProducer(), "abs1");
+  ExpectMatchedNodeEqualWith(match_ret[0], exp->GetProducer(), "exp");
+  ExpectMatchedNodeEqualWith(match_ret[0], relu->GetProducer(), "relu");
+}
+
+/**
+ * pattern graph:    target graph:
+ *
+ *                       data
+ *                        |
+ *    data                abs1
+ *   /   \               /  \
+ *  exp  relu          exp   relu
+ *                       \   /
+ *                       add
+ *                        |
+ *                     netoutput
+
+*/
+TEST_F(UtestPatternMatcher, PatternInput_MultiConsumer_Match) {
+  // build pattern graph
+  auto pattern_graph = es::Graph("pattern");
+  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto data = EsCreateGraphInput(esb_graph, 0);
+  auto exp = EsExp(data, 0 , 0, 0);
+  auto relu = EsRelu(data);
+  esb_graph->SetGraphOutput(exp, 0);
+  esb_graph->SetGraphOutput(relu, 1);
+  auto graph = pattern_graph.Build();
+  auto pattern = std::make_unique<Pattern>(std::move(*graph));
+
+  PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph1));
+  std::vector<std::unique_ptr<MatchResult>> match_ret;
+  std::unique_ptr<MatchResult> match;
+  while ((match = matcher.MatchNext()), match != nullptr) {
+    match_ret.emplace_back(std::move(match));
+  }
+
+  EXPECT_EQ(match_ret.size(), 1);
+  ExpectMatchedNodeEqualWith(match_ret[0], exp->GetProducer(), "exp");
+  ExpectMatchedNodeEqualWith(match_ret[0], relu->GetProducer(), "relu");
+
+  std::vector<std::string> expected_matched_nodes({"exp", "relu"});
+  auto matched_nodes = match_ret[0]->GetMatchedNodes();
+  EXPECT_EQ(matched_nodes.size(), expected_matched_nodes.size());
+  for (size_t i = 0; i < matched_nodes.size(); ++i) {
+    AscendString node_name;
+    matched_nodes[i].GetName(node_name);
+    EXPECT_STREQ(node_name.GetString(), expected_matched_nodes[i].c_str());
+  }
+}
+/**
+ * pattern graph:    target graph:
+ *
+ *                       data
+ *                       |   \
+ *    data             abs1  abs2
+ *   /   \              |      |
+ *  exp  relu          exp   relu
+ *                       \   /
+ *                     netoutput
+*/
+// todo check later how can this ut work
+TEST_F(UtestPatternMatcher, PatternInput_MultiConsumer_TargetNode_ProducerIsDiff_Miss) {
+  // build pattern graph
+  auto pattern_graph = es::Graph("pattern");
+  auto esb_graph = pattern_graph.GetEsbGraph();
+  auto data = EsCreateGraphInput(esb_graph, 0);
+  auto exp = EsExp(data, 0 , 0, 0);
+  auto relu = EsRelu(data);
+  esb_graph->SetGraphOutput(exp, 0);
+  esb_graph->SetGraphOutput(relu, 1);
+  auto graph = pattern_graph.Build();
+  auto pattern = std::make_unique<Pattern>(std::move(*graph));
+
+  // build target graph
+  auto target_graph_builder = es::Graph("target_graph");
+  auto target_esb_graph = target_graph_builder.GetEsbGraph();
+  auto t_data = EsCreateGraphInput(target_esb_graph, 0);
+  auto t_abs1 = EsAbs(t_data);
+  auto t_abs2 = EsAbs(t_data);
+  auto t_exp = EsExp(t_abs1, 0 , 0, 0);
+  auto t_relu = EsRelu(t_abs2);
+  target_esb_graph->SetGraphOutput(t_exp, 0);
+  target_esb_graph->SetGraphOutput(t_relu, 1);
+  auto target_graph = target_graph_builder.Build();
+
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
+  PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(*target_graph));
+  std::vector<std::unique_ptr<MatchResult>> match_ret;
+  std::unique_ptr<MatchResult> match;
+  while ((match = matcher.MatchNext()), match != nullptr) {
+    match_ret.emplace_back(std::move(match));
+  }
+
+  EXPECT_EQ(match_ret.size(), 0);
 }
 
 /**
@@ -342,15 +477,10 @@ TEST_F(UtestPatternMatcher, 2Patterns_Match) {
   }
 
   EXPECT_EQ(match_ret.size(), 2);
-  auto t_reshape_node = match_ret[0]->GetTargetNode(reshape->GetProducer());
-  EXPECT_STREQ(t_reshape_node->GetNamePtr(), "x_reshape");
-  auto t_transdata_node = match_ret[0]->GetTargetNode(transdata->GetProducer());
-  EXPECT_STREQ(t_transdata_node->GetNamePtr(), "transdata_4");
-
-  auto t_reshape_node_1 = match_ret[1]->GetTargetNode(reshape1->GetProducer());
-  EXPECT_STREQ(t_reshape_node_1->GetNamePtr(), "y_reshape");
-  auto t_transdata_node_1 = match_ret[1]->GetTargetNode(transdata1->GetProducer());
-  EXPECT_STREQ(t_transdata_node_1->GetNamePtr(), "transdata_17");
+  ExpectMatchedNodeEqualWith(match_ret[0], reshape->GetProducer(), "x_reshape");
+  ExpectMatchedNodeEqualWith(match_ret[0], transdata->GetProducer(), "transdata_4");
+  ExpectMatchedNodeEqualWith(match_ret[1], reshape1->GetProducer(), "y_reshape");
+  ExpectMatchedNodeEqualWith(match_ret[1], transdata1->GetProducer(), "transdata_17");
 }
 } // namespace fusion
 } // namespace ge

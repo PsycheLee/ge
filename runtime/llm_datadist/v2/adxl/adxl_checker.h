@@ -12,6 +12,7 @@
 
 #include "adxl/adxl_types.h"
 #include "adxl_utils.h"
+#include "base/err_msg.h"
 
 // If expr is not SUCCESS, print the log and return the same value
 #define ADXL_CHK_STATUS_RET(expr, ...)        \
@@ -37,7 +38,7 @@
   do {                                               \
     const bool b = (expr);                           \
     if (!b) {                                        \
-      REPORT_INNER_ERROR("E19999", __VA_ARGS__);     \
+      REPORT_INNER_ERR_MSG("E19999", __VA_ARGS__);     \
       GELOGE((_status), __VA_ARGS__);                \
       return (_status);                              \
     }                                                \
@@ -57,7 +58,7 @@
 #define ADXL_CHECK_NOTNULL(val, ...)                                                          \
   do {                                                                                        \
     if ((val) == nullptr) {                                                                   \
-      REPORT_INNER_ERROR("E19999", "Param:" #val " is nullptr, check invalid" __VA_ARGS__);   \
+      REPORT_INNER_ERR_MSG("E19999", "Param:" #val " is nullptr, check invalid" __VA_ARGS__);   \
       GELOGE(adxl::PARAM_INVALID, "[Check][Param:" #val "]null is invalid" __VA_ARGS__);      \
       return adxl::PARAM_INVALID;                                                             \
     }                                                                                         \
@@ -79,7 +80,7 @@
   do {                                                                                            \
     const HcclResult _ret = (expr);                                                               \
     if (_ret != HCCL_SUCCESS) {                                                                   \
-      REPORT_CALL_ERROR("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<int32_t>(_ret));  \
+      REPORT_INNER_ERR_MSG("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<int32_t>(_ret));  \
       const auto _adxl_ret = adxl::HcclError2AdxlStatus(_ret);                                    \
       GELOGE(_adxl_ret, "Call hccl api failed, ret: 0x%X", static_cast<int32_t>(_ret));           \
       return _adxl_ret;                                                                           \
@@ -91,7 +92,7 @@
   do {                                                                                            \
     const aclError _ret = (expr);                                                                 \
     if (_ret != ACL_ERROR_NONE) {                                                                 \
-      REPORT_CALL_ERROR("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<int32_t>(_ret));  \
+      REPORT_INNER_ERR_MSG("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<int32_t>(_ret));  \
       const auto _adxl_ret = adxl::AclError2AdxlStatus(_ret);                                     \
       GELOGE(_adxl_ret, "Call aclrt api failed, ret: 0x%X", static_cast<int32_t>(_ret));          \
       return _adxl_ret;                                                                           \

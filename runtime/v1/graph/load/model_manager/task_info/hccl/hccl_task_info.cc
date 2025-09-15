@@ -31,7 +31,7 @@ HcclTaskInfo::~HcclTaskInfo() {
   if (private_def_ != nullptr) {
     const rtError_t ret = rtFreeHost(private_def_);
     if (ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtFreeHost failed, ret:%d", ret);
+      REPORT_INNER_ERR_MSG("E19999", "Call rtFreeHost failed, ret:%d", ret);
       GELOGE(RT_FAILED, "[Call][RtFree] Fail, ret = %d.", ret);
     }
     private_def_ = nullptr;
@@ -78,7 +78,7 @@ Status HcclTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
   // Only in Horovod scenario should get the inputName and GeShape
   auto ret = HcomOmeUtil::GetHorovodInputs(hccl_op_desc_, kernel_hccl_infos_);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Call GetHorovodInputs fail for op:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Call GetHorovodInputs fail for op:%s(%s)",
                       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     GELOGE(ret, "[Get][HorovodInputs] fail for op:%s(%s)",
         hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
@@ -86,7 +86,7 @@ Status HcclTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
   }
   Status dmrt = HcomOmeUtil::GetHcclDataType(hccl_op_desc_, kernel_hccl_infos_);
   if (dmrt != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Call GetHcclDataType fail for op:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Call GetHcclDataType fail for op:%s(%s)",
                       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     GELOGE(dmrt, "[Get][HcomDataType] fail for op:%s(%s)",
         hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
@@ -94,7 +94,7 @@ Status HcclTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
   }
   dmrt = HcomOmeUtil::GetHcclCount(hccl_op_desc_, kernel_hccl_infos_);
   if (dmrt != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Call GetHcclCount fail for op:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Call GetHcclCount fail for op:%s(%s)",
                       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     GELOGE(dmrt, "[Get][HcomCount] fail for op:%s(%s)",
         hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
@@ -103,7 +103,7 @@ Status HcclTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
   // Only HCOMBROADCAST, HCOMGATHER and HVDCALLBACKBROADCAST need to get the rootId
   dmrt = HcomOmeUtil::GetAllRootId(hccl_op_desc_, kernel_hccl_infos_);
   if (dmrt != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Call GetAllRootId fail for op:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Call GetAllRootId fail for op:%s(%s)",
                       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
     GELOGE(dmrt, "[Get][RootId] fail for op:%s(%s)",
         hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
@@ -345,7 +345,7 @@ Status HcclTaskInfo::Distribute() {
   GELOGI("HcclTaskInfo Distribute Start, op %s, type %s",
       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
   if (ops_kernel_store_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Check param ops_kernel_store_ nullptr");
+    REPORT_INNER_ERR_MSG("E19999", "Check param ops_kernel_store_ nullptr");
     GELOGE(INTERNAL_ERROR, "[Check][Param] ops kernel store is null.");
     return INTERNAL_ERROR;
   }
@@ -354,7 +354,7 @@ Status HcclTaskInfo::Distribute() {
   TransToGETaskInfo(ge_task);
   GE_ASSERT_SUCCESS(AssembleAttachedRtStream(ge_task));
   if (InsertDumpOp(kDumpInput) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Insert hccl input dump op fail");
+    REPORT_INNER_ERR_MSG("E19999", "Insert hccl input dump op fail");
     GELOGE(INTERNAL_ERROR, "Insert hccl input dump op fail");
     return INTERNAL_ERROR;
   }
@@ -362,7 +362,7 @@ Status HcclTaskInfo::Distribute() {
   GE_CHK_BOOL_RET_STATUS((result == HCCL_SUCCESS), INTERNAL_ERROR, "call hccl op:%s(%s) load task fail",
       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
   if (InsertDumpOp(kDumpOutput) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Insert hccl output dump op fail");
+    REPORT_INNER_ERR_MSG("E19999", "Insert hccl output dump op fail");
     GELOGE(INTERNAL_ERROR, "Insert hccl input dump op fail");
     return INTERNAL_ERROR;
   }
@@ -754,7 +754,7 @@ Status HcclTaskInfo::SetOverflowAddrs(const std::shared_ptr<OpDesc> &op_desc,
 Status HcclTaskInfo::Release() {
   GELOGI("HcclTaskInfo unload Start. begin to call function unloadTask in hccl.");
   if (ops_kernel_store_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Check param ops_kernel_store_ nullptr");
+    REPORT_INNER_ERR_MSG("E19999", "Check param ops_kernel_store_ nullptr");
     GELOGE(INTERNAL_ERROR, "[Check][Param] ops kernel store is null.");
     return INTERNAL_ERROR;
   }
@@ -762,7 +762,7 @@ Status HcclTaskInfo::Release() {
   TransToGETaskInfo(ge_task);
   const auto result = ops_kernel_store_->UnloadTask(ge_task);
   if (result != HCCL_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Call ops_kernel_info_store unloadTask fail");
+    REPORT_INNER_ERR_MSG("E19999", "Call ops_kernel_info_store unloadTask fail");
     GELOGE(INTERNAL_ERROR, "[UnLoad][Task] fail, return ret:%u", result);
     return INTERNAL_ERROR;
   }
@@ -786,7 +786,7 @@ Status HcclTaskInfo::SetQosCfg(const std::shared_ptr<OpDesc> &op_desc,
     GE_ASSERT_TRUE(ModelUtils::CheckOpParallelGroupIdValid(parallel_group_id, op_desc));
     qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
     if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERROR("E19999", "Hccl call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
+      REPORT_INNER_ERR_MSG("E19999", "Hccl call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
                          parallel_group_id, device_id, static_cast<int32_t>(qos_ret));
       GELOGE(INTERNAL_ERROR, "Hccl call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
              parallel_group_id, device_id, static_cast<int>(qos_ret));

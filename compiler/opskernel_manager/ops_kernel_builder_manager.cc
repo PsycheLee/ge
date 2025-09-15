@@ -12,7 +12,7 @@
 #include "framework/common/debug/log.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "graph/debug/ge_attr_define.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace ge {
 namespace {
@@ -137,7 +137,7 @@ Status OpsKernelBuilderManager::CalcOpRunningParam(Node &node) const {
   if (it == ops_kernel_builders.end()) {
     GELOGE(INTERNAL_ERROR, "[Find][LibName] fail for libName = %s, node = %s.", lib_name.c_str(),
            op_desc->GetName().c_str());
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "find LibName for CalcOpRunningParam failed, libName = %s, node = %s does not exist.",
                        lib_name.c_str(), op_desc->GetName().c_str());
     return INTERNAL_ERROR;
@@ -165,7 +165,7 @@ Status OpsKernelBuilderManager::GenerateTask(const Node &node, RunContext &conte
   if (it == ops_kernel_builders.end()) {
     GELOGE(INTERNAL_ERROR, "[Find][LibName]fail for libName = %s, node:%s", lib_name.c_str(),
            op_desc->GetName().c_str());
-    REPORT_INNER_ERROR("E19999", "find LibName for GenerateTask failed, libName = %s, node = %s does not exist",
+    REPORT_INNER_ERR_MSG("E19999", "find LibName for GenerateTask failed, libName = %s, node = %s does not exist",
                        lib_name.c_str(), op_desc->GetName().c_str());
     return INTERNAL_ERROR;
   }

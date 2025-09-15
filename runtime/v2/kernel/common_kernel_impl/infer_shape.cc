@@ -202,7 +202,7 @@ ge::graphStatus InferShape(KernelContext *context) {
   GE_ASSERT_NOTNULL(op_infer_fun);
   auto ret = op_infer_fun(context);
   if (ret != ge::GRAPH_SUCCESS) {
-    REPORT_INNER_ERROR("E19999", "InferShape failed, node type %s, name %s, error-code %u",
+    REPORT_INNER_ERR_MSG("E19999", "InferShape failed, node type %s, name %s, error-code %u",
                        extend_context->GetNodeType(), extend_context->GetNodeName(), ret);
     KLOGE("InferShape failed, node type %s, name %s, error-code %u", extend_context->GetNodeType(),
           extend_context->GetNodeName(), ret);

@@ -10,13 +10,14 @@
 #include "graph_unfolder.h"
 #include <cinttypes>
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/util.h"
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "base/err_msg.h"
 
 namespace gert {
 namespace {
@@ -122,7 +123,7 @@ ge::Status GraphUnfolder::UnfoldSubgraph(const ge::ComputeGraphPtr &root_graph, 
                                          const uint32_t depth) {
   if (depth >= kHybridSubgraphRecursion) {
     GELOGE(ge::FAILED, "[Invoke][Unfold]There are too much recursion:%u > max:%u", depth, kHybridSubgraphRecursion);
-    REPORT_INNER_ERROR("E19999", "[Unfold]There are too much recursion:%u > max:%u", depth, kHybridSubgraphRecursion);
+    REPORT_INNER_ERR_MSG("E19999", "[Unfold]There are too much recursion:%u > max:%u", depth, kHybridSubgraphRecursion);
     return ge::FAILED;
   }
   GE_ASSERT_NOTNULL(root_graph);
@@ -237,7 +238,7 @@ ge::Status GraphUnfolder::MergeInputInData(const ge::NodePtr &node, const ge::No
   if (!ge::AttrUtils::GetInt(data_op_desc, ge::ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
     GELOGE(ge::FAILED, "[Invoke][GetInt] failed, node:[%s(%s)] attr:[%s]", data_op_desc->GetName().c_str(),
            data_op_desc->GetType().c_str(), ge::ATTR_NAME_PARENT_NODE_INDEX.c_str());
-    REPORT_CALL_ERROR("E19999", "GetInt failed, node:[%s(%s)] attr:[%s]", data_op_desc->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "GetInt failed, node:[%s(%s)] attr:[%s]", data_op_desc->GetName().c_str(),
                       data_op_desc->GetType().c_str(), ge::ATTR_NAME_PARENT_NODE_INDEX.c_str());
     return ge::FAILED;
   }
@@ -331,7 +332,7 @@ ge::Status GraphUnfolder::MergeNetOutputInData(const ge::NodePtr &parent_node, c
   if (input_desc == nullptr) {
     GELOGE(ge::INTERNAL_ERROR, "[Invoke][MutableInputDesc][%s(%s)] Failed to get input desc[%d]",
            net_output_desc->GetName().c_str(), net_output_desc->GetType().c_str(), anchor_index);
-    REPORT_CALL_ERROR("E19999", "[%s(%s)] Failed to get input desc[%d].", net_output_desc->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Failed to get input desc[%d].", net_output_desc->GetName().c_str(),
                       net_output_desc->GetType().c_str(), anchor_index);
     return ge::INTERNAL_ERROR;
   }

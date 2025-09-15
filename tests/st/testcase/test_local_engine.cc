@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "local_engine/common/constant/constant.h"
 #include "external/ge/ge_api.h"
 #include "framework/common/types.h"

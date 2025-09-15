@@ -36,7 +36,7 @@ Status WhileOpLabelMaker::Run(uint32_t &label_index) {
   std::string cond_name = while_desc->GetSubgraphInstanceName(kCondBranchIndex);
   std::string body_name = while_desc->GetSubgraphInstanceName(kBodyBranchIndex);
   if (cond_name.empty() || body_name.empty()) {
-    REPORT_INNER_ERROR("E19999", "Node:%s(%s) cond subgraph index:%d or body subgraph index:%d name is empty, "
+    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) cond subgraph index:%d or body subgraph index:%d name is empty, "
                        "check invalid", while_desc->GetName().c_str(), while_desc->GetType().c_str(),
                        kCondBranchIndex, kBodyBranchIndex);
     GELOGE(INTERNAL_ERROR, "[Check][Param] Node: %s has invalid subgraph, cond branch: %s, body branch: %s.",
@@ -62,14 +62,14 @@ Status WhileOpLabelMaker::Run(uint32_t &label_index) {
 
   NodePtr cond_stream_active = AddStreamActive(cond_graph, cond_active_name);
   if (cond_stream_active == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add StreamActive node in graph:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "Add StreamActive node in graph:%s fail",
                       cond_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][StreamActive] in Subgraph:%s failed.", cond_graph->GetName().c_str());
     return FAILED;
   }
 
   if (AddLabelSetEnter(cond_graph, cond_enter_name, cond_enter_index, cond_stream_active) == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add LabelSetEnter node in graph:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "Add LabelSetEnter node in graph:%s fail",
                       cond_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][LabelSetEnter] in Subgraph:%s failed.", cond_graph->GetName().c_str());
     return FAILED;
@@ -77,28 +77,28 @@ Status WhileOpLabelMaker::Run(uint32_t &label_index) {
 
   NodePtr body_stream_active = AddStreamActive(body_graph, body_active_name);
   if (body_stream_active == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add StreamActive node in graph:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "Add StreamActive node in graph:%s fail",
                       body_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][StreamActive] in Subgraph:%s failed.", body_graph->GetName().c_str());
     return FAILED;
   }
 
   if (AddLabelSetEnter(body_graph, body_enter_name, body_enter_index, body_stream_active) == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add LabelSetEnter node in graph:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "Add LabelSetEnter node in graph:%s fail",
                       body_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][LabelSetEnter] in Subgraph:%s failed.", body_graph->GetName().c_str());
     return FAILED;
   }
 
   if (AddLabelGotoLeave(body_graph, goto_leave_name, cond_enter_index) == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add LabelGotoLeave node in graph:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "Add LabelGotoLeave node in graph:%s fail",
                       body_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][LabelGotoLeave] in Subgraph:%s failed.", body_graph->GetName().c_str());
     return FAILED;
   }
 
   if (AddLabelSetLeave(body_graph, body_leave_name, body_leave_index) == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add LabelSetLeave node in graph:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "Add LabelSetLeave node in graph:%s fail",
                       body_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][LabelSetLeave] in Subgraph:%s failed.", body_graph->GetName().c_str());
     return FAILED;
@@ -116,7 +116,7 @@ Status WhileOpLabelMaker::Run(uint32_t &label_index) {
   const std::vector<uint32_t> switch_labels = {body_leave_index, body_enter_index};
   NodePtr switch_node = AddLabelSwitchLeave(cond_graph, cond_leave_name, pred_desc, switch_labels);
   if (switch_node == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Add LabelSwitchLeave node in graph:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "Add LabelSwitchLeave node in graph:%s fail",
                       cond_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Add][LabelSwitchLeave] in Subgraph:%s failed.", cond_graph->GetName().c_str());
     return FAILED;
@@ -134,7 +134,7 @@ Status WhileOpLabelMaker::Run(uint32_t &label_index) {
   GE_CHECK_NOTNULL(in_anchor);
   GE_CHECK_NOTNULL(in_anchor->GetPeerOutAnchor());
   if (GraphUtils::AddEdge(in_anchor->GetPeerOutAnchor(), switch_node->GetInDataAnchor(kCondOutputIndex)) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Add ctrl edge from %s to %s in graph:%s fail",
+    REPORT_INNER_ERR_MSG("E19999", "Add ctrl edge from %s to %s in graph:%s fail",
                       in_anchor->GetPeerOutAnchor()->GetOwnerNode()->GetName().c_str(),
                       switch_node->GetName().c_str(), cond_graph->GetName().c_str());
     GELOGE(FAILED, "[Add][PredDataInput] to Node:%s failed.", switch_node->GetName().c_str());

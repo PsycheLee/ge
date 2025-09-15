@@ -7,19 +7,33 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "framework/fusion/pattern.h"
-#include "base/common/plugin/ge_util.h"
+#include "base/common/plugin/ge_make_unique_util.h"
+#include "graph/anchor.h"
+#include "graph/utils/node_adapter.h"
+#include "common/ge_common/debug/ge_log.h"
+#include "common/checker.h"
 namespace ge {
 namespace fusion {
 class PatternImpl {
  public:
   explicit PatternImpl(Graph &&pattern_graph) : graph_(pattern_graph) {}
 
-  const Graph &GetPatternGraph() const {
+  const Graph &GetGraph() const {
     return graph_;
   }
 
+  void CaptureTensor(const NodeIo &node_output) {
+    GELOGD("[CAPTURE] %s[%s] output: %ld for pattern %s.", NodeAdapter::GNode2Node(node_output.node)->GetNamePtr(),
+           NodeAdapter::GNode2Node(node_output.node)->GetNamePtr(), node_output.index);
+    captured_node_outputs_.emplace_back(node_output);
+  }
+
+  std::vector<NodeIo> GetCapturedTensors() const {
+    return captured_node_outputs_;
+  }
  private:
   Graph graph_;
+  std::vector<NodeIo> captured_node_outputs_;
 };
 
 Pattern::Pattern(Graph &&pattern_graph) {
@@ -33,7 +47,20 @@ const Graph &Pattern::GetGraph() const {
     static Graph invalid_graph("invalid_graph");
     return invalid_graph;
   }
-  return impl_->GetPatternGraph();
+  return impl_->GetGraph();
+}
+
+Pattern &Pattern::CaptureTensor(const NodeIo &node_output) {
+  if (impl_ != nullptr) {
+    impl_->CaptureTensor(node_output);
+  }
+  return *this;
+}
+
+Status Pattern::GetCapturedTensors(std::vector<NodeIo> &node_outputs) const {
+  GE_ASSERT_NOTNULL(impl_);
+  node_outputs = impl_->GetCapturedTensors();
+  return SUCCESS;
 }
 }  // namespace fusion
 }  // namespace ge

@@ -10,7 +10,7 @@
 #include "parser/tensorflow/scope/scope_pass_manager.h"
 #include "parser/common/acl_graph_parser_util.h"
 #include "common/util.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "framework/common/debug/ge_log.h"
 #include "register/scope/scope_graph_impl.h"
 #include "register/scope/scope_pass_impl.h"
@@ -20,7 +20,7 @@ std::shared_ptr<ScopeGraph> ScopePassManager::BuildScopeGraph(domi::tensorflow::
   GE_CHK_BOOL_EXEC(graph_def != nullptr, return nullptr, "graph_def is nullptr");
   scope_graph_ = ge::parser::MakeShared<ScopeGraph>();
   if (scope_graph_ == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New ScopeGraph failed");
+    REPORT_INNER_ERR_MSG("E19999", "New ScopeGraph failed");
     GELOGE(FAILED, "Scope graph make shared failed.");
     return nullptr;
   }
@@ -53,7 +53,7 @@ Status ScopePassManager::Run(std::shared_ptr<ScopeGraph> &graph) {
     auto &impl = pass->impl_;
     if (impl == nullptr) {
       GELOGE(ge::MEMALLOC_FAILED, "ScopeBasePass is not properly initialized.");
-      REPORT_INNER_ERROR("E19999", "ScopeBasePass is not properly initialized");
+      REPORT_INNER_ERR_MSG("E19999", "ScopeBasePass is not properly initialized");
       continue;
     }
 
@@ -63,7 +63,7 @@ Status ScopePassManager::Run(std::shared_ptr<ScopeGraph> &graph) {
       not_changed = false;
     } else if (status != domi::SCOPE_NOT_CHANGED) {
       // exception
-      REPORT_CALL_ERROR("E19999", "Run scope fusion pass [%s] failed.", pass->PassName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Run scope fusion pass [%s] failed.", pass->PassName().c_str());
       GELOGE(FAILED, "Pass Run failed, pass name:%s", pass->PassName().c_str());
       return status;
     }
