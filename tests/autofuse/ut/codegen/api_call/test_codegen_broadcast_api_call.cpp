@@ -659,3 +659,105 @@ TEST(CodegenKernel, BroadcastApiCallNotSupportCase) {
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, "");
 }
+TEST(CodegenKernel, BroadcastApiCallScalarAfterVectorNode) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  Abs abs_op("abs");
+  ge::ascir_op::Broadcast broadcast_op("broadcast");
+  graph.AddNode(load_op);
+  graph.AddNode(broadcast_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, One};
+  *load_op.y.strides = {One, Zero};
+
+  abs_op.x = load_op.y;
+  abs_op.attr.sched.axis = {z0.id, z1.id};
+  *abs_op.y.axis = {z0.id, z1.id};
+  *abs_op.y.repeats = {s0, One};
+  *abs_op.y.strides = {One, Zero};
+
+  broadcast_op.x = abs_op.y;
+  broadcast_op.attr.sched.axis = {z0.id, z1.id};
+  *broadcast_op.y.axis = {z0.id, z1.id};
+  *broadcast_op.y.repeats = {s0, s1};
+  *broadcast_op.y.strides = {s1, One};
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z1.id};
+  load->outputs[0].attr.vectorized_strides = {Zero};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto abs = graph.FindNode("abs");
+  abs->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  abs->attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  abs->attr.sched.loop_axis = z0.id;
+  abs->outputs[0].attr.vectorized_axis = {z1.id};
+  abs->outputs[0].attr.vectorized_strides = {Zero};
+  abs->outputs[0].attr.dtype = ge::DT_FLOAT;
+  abs->outputs[0].attr.mem.position = ge::Position::kPositionVecCalc;
+  abs->outputs[0].attr.mem.tensor_id = 1;
+  abs->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  abs->outputs[0].attr.que.id = 2;
+  abs->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto broadcast = graph.FindNode("broadcast");
+  broadcast->attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  broadcast->attr.api.type = ge::ApiType::kAPITypeCompute;
+  broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  broadcast->attr.sched.loop_axis = z0.id;
+  broadcast->outputs[0].attr.vectorized_axis = {z1.id};
+  broadcast->outputs[0].attr.vectorized_strides = {One};
+  broadcast->outputs[0].attr.dtype = ge::DT_FLOAT;
+  broadcast->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  broadcast->outputs[0].attr.mem.tensor_id = 2;
+  broadcast->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  broadcast->outputs[0].attr.que.id = 3;
+  broadcast->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(abs->outputs[0]);
+  tpipe.AddTensor(broadcast->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1;
+  x1.id = abs->outputs[0].attr.mem.tensor_id;
+  codegen::BroadcastApiCall call("Broadcast");
+  EXPECT_EQ(call.Init(broadcast), 0);
+
+  call.inputs.push_back(&x1);
+
+  std::string result;
+  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  EXPECT_EQ(
+      result,
+      std::string{"event_t local_1_event_id = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));\n"
+                  "SetFlag<HardEvent::V_S>(local_1_event_id);\n"
+                  "WaitFlag<HardEvent::V_S>(local_1_event_id);\n"
+                  "Duplicate(local_2[0], local_1.GetValue(0), local_2_actual_size);\n"});
+}

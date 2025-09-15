@@ -256,6 +256,12 @@ void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &curre
          << std::endl;
       ss << "SetFlag<HardEvent::MTE2_S>(" << event_id << ");" << std::endl;
       ss << "WaitFlag<HardEvent::MTE2_S>(" << event_id << ");" << std::endl;
+    } else if (in.position == ge::Position::kPositionVecCalc) {
+      std::string event_id = in.name + "_event_id";
+      ss << "event_t " << event_id << " = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));"
+         << std::endl;
+      ss << "SetFlag<HardEvent::V_S>(" << event_id << ");" << std::endl;
+      ss << "WaitFlag<HardEvent::V_S>(" << event_id << ");" << std::endl;
     }
     ss << "Duplicate(" << out << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, out) << "], " << in
        << ".GetValue(0), " << out.actual_size << int64_tmp_buf << ");" << std::endl;
