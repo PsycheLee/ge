@@ -13,7 +13,7 @@
 #include "kernel/common_kernel_impl/tiling.h"
 #include "aicore/converter/autofuse_node_converter.h"
 #include "exe_graph/runtime/tiling_context.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/args_format_desc.h"
 #include "graph/utils/graph_utils.h"
@@ -47,11 +47,13 @@ struct TilingAppendDfxInfoInputs {
 };
 // 若算子注册了老tiling, 没注册新tiling话，走兼容模式
 // autotiling自动走新模式
-bool NeedTilingCompatible(const ge::NodePtr &node, const gert::OpImplSpaceRegistryPtr &space_registry_ptr) {
+bool NeedTilingCompatible(const ge::NodePtr &node, const gert::OpImplSpaceRegistryV2Ptr &space_registry_ptr) {
   if (space_registry_ptr == nullptr) {
     return true;
   }
-  auto op_funcs = space_registry_ptr->GetOpImpl(node->GetType());
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  auto op_funcs = space_registry_ptr->GetOpImpl(node->GetType().c_str());
   if ((op_funcs == nullptr) || (op_funcs->tiling_parse == nullptr) || (op_funcs->tiling == nullptr)) {
     auto &op_func_map = optiling::OpTilingFuncRegistry::RegisteredOpFuncInfo();
     auto iter = op_func_map.find(node->GetType());
@@ -65,6 +67,7 @@ bool NeedTilingCompatible(const ge::NodePtr &node, const gert::OpImplSpaceRegist
 bg::ValueHolderPtr BuildCompileInfo(const ge::NodePtr &node, const std::string &json_key,
                                     const ValueHolderPtr &platform_info,
                                     LoweringGlobalData &global_data) {
+  GE_ASSERT_NOTNULL(node);
   const std::string *op_compile_info_json = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), json_key);
   if (op_compile_info_json == nullptr) {
     GELOGE(ge::FAILED, "Op[%s] does not have attr[%s].", node->GetName().c_str(), json_key.c_str());
@@ -75,7 +78,7 @@ bg::ValueHolderPtr BuildCompileInfo(const ge::NodePtr &node, const std::string &
   const auto &node_type = bg::ValueHolder::CreateConst(node->GetTypePtr(), node->GetType().size() + 1, true);
   GE_ASSERT_NOTNULL(node->GetOpDesc());
   auto opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
-  const auto space_registry_addr = global_data.GetSpaceRegistry(opp_impl_version);
+  const auto space_registry_addr = global_data.GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(opp_impl_version));
   GE_ASSERT_NOTNULL(space_registry_addr);
   const auto &space_registry = bg::ValueHolder::CreateConst(&space_registry_addr, sizeof(void *), false);
   return bg::ValueHolder::CreateSingleDataOutput("TilingParse",
@@ -124,7 +127,7 @@ bg::ValueHolderPtr BuildAtomCompileInfo(const ge::NodePtr &node, const std::stri
   }
   auto opp_impl_version = op_desc->GetOppImplVersion();
   const auto &node_type_holder = bg::ValueHolder::CreateConst(node_type.c_str(), node_type.size() + 1, true);
-  const auto space_registry_addr = global_data.GetSpaceRegistry(opp_impl_version);
+  const auto space_registry_addr = global_data.GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(opp_impl_version));
   GE_ASSERT_NOTNULL(space_registry_addr);
   const auto &space_registry = bg::ValueHolder::CreateConst(&space_registry_addr, sizeof(void *), false);
   const auto &platform_info = bg::AppendCoreTypeToPlatform(node, &global_data);
@@ -624,8 +627,11 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
       return ValueHolder::CreateDataOutput("Tiling", inputs_holders, tiling_output_num);
     }
   }
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
   // To compatible with old version tiling_fun, build differnt exe graph for tiling
-  if (NeedTilingCompatible(node, lower_inputs.global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
+  if (NeedTilingCompatible(node, lower_inputs.global_data.GetSpaceRegistryV2(
+                                     static_cast<gert::OppImplVersionTag>(node->GetOpDesc()->GetOppImplVersion())))) {
     GELOGD("Node %s type %s only support compatible tiling. Try turns to tiling on compatible version.",
            node->GetNamePtr(), node->GetTypePtr());
     const auto tiling_func_ret = BuildFindCompatibleTilingFunc(node);
@@ -679,7 +685,8 @@ std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::v
   // To compatible with old version tiling_fun, build different exe graph for tiling
   GE_ASSERT_NOTNULL(node->GetOpDesc());
   ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
-  if (NeedTilingCompatible(node, lower_inputs.global_data.GetSpaceRegistry(opp_impl_version))) {
+  if (NeedTilingCompatible(
+          node, lower_inputs.global_data.GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(opp_impl_version)))) {
     GELOGD("Node %s type %s only support compatible tiling. Try turns to tiling on compatible version.",
            node->GetNamePtr(), node->GetTypePtr());
     const auto tiling_func_ret = BuildFindCompatibleTilingFunc(node);
@@ -747,7 +754,7 @@ std::vector<ValueHolderPtr> TilingLegacy(const ge::NodePtr &node, const std::vec
     return {TilingContext::kOutputNum, nullptr};
   }
   // To compatible with old version tiling_fun, build differnt exe graph for tiling
-  if (NeedTilingCompatible(node, global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
+  if (NeedTilingCompatible(node, global_data.GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(node->GetOpDesc()->GetOppImplVersion())))) {
     GELOGD("Node %s type %s only support compatible tiling. Try turns to tiling on compatible version.",
            node->GetNamePtr(), node->GetTypePtr());
     const auto tiling_func_ret = BuildFindCompatibleTilingFunc(node);

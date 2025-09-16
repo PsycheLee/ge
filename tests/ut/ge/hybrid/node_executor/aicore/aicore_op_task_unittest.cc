@@ -25,6 +25,7 @@
 #include "common/share_graph.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "register/kernel_registry.h"
+#include "register/op_impl_registry_holder_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -292,7 +293,7 @@ TEST_F(UtestAiCoreOpTask, TestUpdateTilingInfo) {
       reinterpret_cast<gert::KernelRegistry::KernelFunc>(tiling_parse_func);
   registry_holder->GetTypesToImpl()["MyAdd"].compile_info_creator = create_compile_info;
   registry_holder->GetTypesToImpl()["MyAdd"].compile_info_deleter = delete_compile_info;
-  gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
 
   ge::AttrUtils::SetStr(add_op_desc, "compile_info_key", "op_compile_info_key");
   ge::AttrUtils::SetStr(add_op_desc, "compile_info_json", "op_compile_info_json");

@@ -13,12 +13,8 @@
 #include <gmock/gmock.h>
 #include <nlohmann/json.hpp>
 
-#define private public
-#define protected public
 #include "deploy/flowrm/flow_route_planner.h"
 #include "deploy/deployer/master_model_deployer.h"
-#undef private
-#undef protected
 
 #include "exec_runtime/execution_runtime.h"
 

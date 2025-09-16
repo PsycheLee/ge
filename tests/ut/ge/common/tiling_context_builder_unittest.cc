@@ -9,8 +9,6 @@
 
 #include <gtest/gtest.h>
 #include "graph/utils/math_util.h"
-#define protected public
-#define private public
 #include "exe_graph/lowering/tiling_context_builder.h"
 #include "exe_graph/lowering/device_tiling_context_builder.h"
 #include "graph/utils/op_desc_utils.h"
@@ -19,8 +17,6 @@
 #include "common/share_graph.h"
 #include "platform/platform_infos_def.h"
 #include "framework/common/util.h"
-#undef protected
-#undef private
 
 namespace gert {
 class TilingContextBuilderUT : public testing::Test {};

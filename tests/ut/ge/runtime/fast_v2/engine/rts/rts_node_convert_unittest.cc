@@ -111,7 +111,9 @@ TEST_F(RtsNodeConvertUT, NpuOverFlowDetectionOk) {
   auto address_holder = DevMemValueHolder::CreateSingleDataOutput("Data", {}, 0);
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   LoweringGlobalData psg_lgd = GlobalDataFaker(root_model).Build();
-  psg_lgd.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  psg_lgd.SetSpaceRegistriesV2(space_registry_array);
   LowerInput lower_input{{shape_holder}, {address_holder}, &psg_lgd};
 
   auto get_float_status_v2 = graph->FindNode("GetFloatStatusV2");
@@ -154,7 +156,9 @@ TEST_F(RtsNodeConvertUT, NpuDebugOverFlowDetectionOk) {
   auto address_holder = DevMemValueHolder::CreateSingleDataOutput("Data", {}, 0);
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   LoweringGlobalData psg_lgd = GlobalDataFaker(root_model).Build();
-  psg_lgd.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  psg_lgd.SetSpaceRegistriesV2(space_registry_array);
   LowerInput lower_input{{shape_holder}, {address_holder}, &psg_lgd};
 
   auto get_float_status_v2 = graph->FindNode("GetFloatDebugStatus1");
@@ -181,7 +185,9 @@ TEST_F(RtsNodeConvertUT, LoweringCmoOk) {
   auto address_holder = DevMemValueHolder::CreateSingleDataOutput("Data", {}, 0);
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   auto cmo_node = graph->FindNode("cmo");
   EXPECT_NE(cmo_node, nullptr);
   ge::AttrUtils::SetInt(cmo_node->GetOpDesc(), "type", 6);
@@ -202,7 +208,9 @@ TEST_F(RtsNodeConvertUT, LoweringCmoOk_with_max_size) {
   auto address_holder = DevMemValueHolder::CreateSingleDataOutput("Data", {}, 0);
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   auto cmo_node = graph->FindNode("cmo");
   EXPECT_NE(cmo_node, nullptr);
   ge::AttrUtils::SetInt(cmo_node->GetOpDesc(), "type", 6);

@@ -9,6 +9,7 @@
 
 
 #include <gtest/gtest.h>
+#include "faker/space_registry_faker.h"
 #include <map>
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/utils/graph_utils.h"

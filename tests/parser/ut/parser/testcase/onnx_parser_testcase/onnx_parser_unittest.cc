@@ -22,14 +22,10 @@
 #include "depends/ops_stub/ops_stub.h"
 #include "graph/ge_local_context.h"
 #include "common/ge_common/ge_types.h"
-#define protected public
-#define private public
 #include "parser/onnx/onnx_constant_parser.h"
 #include "parser/onnx/onnx_file_constant_parser.h"
 #include "parser/onnx/onnx_util.h"
 #include "parser/onnx/onnx_parser.h"
-#undef protected
-#undef private
 
 namespace ge {
 class UtestOnnxParser : public testing::Test {

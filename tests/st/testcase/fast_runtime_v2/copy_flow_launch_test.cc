@@ -70,7 +70,9 @@ LoweringGlobalData GlobalDataWithArgsInfo(const NodePtr &aicore_node, const Lowe
     aicore_node_compile_result.task_defs.push_back(task_def);
   }
   global_data.AddCompiledResult(aicore_node, aicore_node_compile_result);
-  global_data.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   return global_data;
 }
 size_t GetTilingDataOffset(size_t l1_addr_num) {
@@ -156,7 +158,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
                          .AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").AtomicStubNum(DynamicAtomicStubName))
                          .Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -234,7 +236,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
                          .AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").AtomicStubNum(DynamicAtomicStubName))
                          .Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -306,7 +308,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_CopyFlowL
                          .Build();
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -365,7 +367,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -421,7 +423,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -479,7 +481,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -535,7 +537,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -592,7 +594,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -666,7 +668,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, CopyFlowLaunch_SingleNodeA
   std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -736,7 +738,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -804,7 +806,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -874,7 +876,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_OutOfOrde
   std::vector<std::vector<FakeArgsInfo>> args_infos{args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -968,7 +970,7 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleNodeAiCore_BinaryArg
   std::vector<std::vector<FakeArgsInfo>> args_infos{add_node_args_info, atomic_clean_node_args_info};
   auto global_data = GlobalDataWithArgsInfo(add_node, origin_global_data, args_infos);
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1026,8 +1028,8 @@ TEST_F(GraphExecutorWithCopyFlowLaunchKernelUnitTest, SingleHostCopyToTwoAiCoreN
       .AddTaskDef("Relu", AiCoreTaskDefFaker("ReluStubBin"))
       .Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  ASSERT_NE(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Shape"), nullptr);
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  ASSERT_NE(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Shape"), nullptr);
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);

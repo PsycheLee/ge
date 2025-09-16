@@ -223,7 +223,8 @@ ge::graphStatus ModelV2ExecutorBuilder::ReadInModelDesc(ModelV2Executor &executo
   auto model_desc = model_desc_buffer->Get<ModelDesc>(model_desc_buffer->GetNum() - 1);
   GE_ASSERT_NOTNULL(model_desc);
 
-  auto space_registries = exe_graph_->TryGetExtAttr<std::shared_ptr<OpImplSpaceRegistryArray>>(kSpaceRegistry, nullptr);
+  auto space_registries =
+      exe_graph_->TryGetExtAttr<std::shared_ptr<OpImplSpaceRegistryV2Array>>(kSpaceRegistry, nullptr);
   if (space_registries != nullptr) {
     model_desc->SetSpaceRegistries(space_registries.get());
   } else {

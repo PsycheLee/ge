@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
+#include "faker/space_registry_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "eager_style_graph_builder/all_ops_cpp.h"
 #include "eager_style_graph_builder/esb_graph.h"

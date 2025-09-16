@@ -163,5 +163,3 @@ void FlowModelManager::GenModelId(uint32_t &id) {
   id = max_model_id_;
 }
 }  // namespace ge
-
-#include "flow_model_manager.h"

@@ -598,7 +598,9 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto task_defs = global_data.FindCompiledResult(add_node)->GetTaskDefs();
   auto task_def_tmp = task_defs[0];
@@ -664,7 +666,9 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto task_defs = global_data.FindCompiledResult(add_node)->GetTaskDefs();
   auto task_def_tmp = task_defs[0];
@@ -727,7 +731,9 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto task_defs = global_data.FindCompiledResult(add_node)->GetTaskDefs();
   auto task_def_tmp = task_defs[0];
@@ -790,7 +796,9 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck5) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto task_defs = global_data.FindCompiledResult(add_node)->GetTaskDefs();
   auto task_def_tmp = task_defs[0];
@@ -896,7 +904,9 @@ TEST_F(BgTilingUT, BgTiling_Failed_NodeIsNullptr) {
   auto out_shape = ValueHolder::CreateFeed(2);
   auto platform = ValueHolder::CreateFeed(3);
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto tiling_rets = Tiling(nullptr, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
   ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
@@ -915,7 +925,9 @@ TEST_F(BgTilingUT, BgAtomicTiling_TopoCorrect) {
   auto output_1_size = ValueHolder::CreateFeed(2);
   auto launch_arg = ValueHolder::CreateFeed(3);
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, launch_arg, global_data);
   auto frame = ValueHolder::PopGraphFrame();
@@ -956,7 +968,9 @@ TEST_F(BgTilingUT, BgAtomicTiling_JsonConstCorrect) {
   auto output_1_size = ValueHolder::CreateFeed(2);
   auto launch_arg = ValueHolder::CreateFeed(3);
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, launch_arg, global_data);
   auto frame = ValueHolder::PopGraphFrame();
@@ -1009,7 +1023,9 @@ TEST_F(BgTilingUT, BgAtomicTiling_Failed_NoCompileJson) {
   auto output_1_size = ValueHolder::CreateFeed(2);
   auto launch_arg = ValueHolder::CreateFeed(3);
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, launch_arg, global_data);
   ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
@@ -1027,7 +1043,9 @@ TEST_F(BgTilingUT, BgAtomicTiling_Failed_InvalidJonsFormat) {
   auto output_1_size = ValueHolder::CreateFeed(2);
   auto launch_arg = ValueHolder::CreateFeed(3);
   LoweringGlobalData global_data;
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto tiling_rets = TilingForAtomic(aac_node, ws_size, {output_0_size, output_1_size}, launch_arg, global_data);
   ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));

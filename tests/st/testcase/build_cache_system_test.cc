@@ -19,7 +19,7 @@
 #include "compiler/graph/build/model_cache.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "common/util/mem_utils.h"
-#include "ge_op_types.h"
+#include "graph/debug/ge_op_types.h"
 #include "common/model/ge_root_model.h"
 #include "common/context/local_context.h"
 

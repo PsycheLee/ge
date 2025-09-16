@@ -32,8 +32,8 @@
 #include "common/context/local_context.h"
 #include "runtime/config.h"
 #include "runtime/dev.h"
-#include "register/op_impl_registry.h"
 #include "common/ge_common/ge_types.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 
 namespace {
 const std::set<std::string> kNotilingOps = {ge::MEMCPYASYNC, ge::STREAMMERGE, ge::PARTITIONEDCALL};
@@ -381,8 +381,14 @@ Status DynamicShapePartitioner::GetMultiBatchIndependCompileGraphs(
 }
 
 bool DynamicShapePartitioner::IsNeedMarkDynamicTilingDepend(const NodePtr &node) const {
-  gert::DataDependentInterpreter ddi(node,
-      gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  GE_ASSERT_NOTNULL(node);
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  gert::OpImplSpaceRegistryV2Array space_registry_array;
+  GE_ASSERT_TRUE(static_cast<size_t>(op_desc->GetOppImplVersion()) < space_registry_array.size());
+  space_registry_array.at(static_cast<size_t>(op_desc->GetOppImplVersion())) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  gert::DataDependentInterpreter ddi(op_desc, space_registry_array);
   size_t index = 0UL;
   const auto &in_anchors = node->GetAllInDataAnchors();
   for (size_t i = 0UL; i < in_anchors.size(); i++) {
@@ -1169,8 +1175,14 @@ bool DynamicShapePartitioner::IsNodeSupportAddrRefresh(const NodePtr &node) cons
 }
 
 Status DynamicShapePartitioner::JudgeUnknownShapeForTilingDependNode(const NodePtr &node, bool &is_dynamic) const {
-  gert::DataDependentInterpreter ddi(node,
-      gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  GE_ASSERT_NOTNULL(node);
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  gert::OpImplSpaceRegistryV2Array space_registry_array;
+  GE_ASSERT_TRUE(static_cast<size_t>(op_desc->GetOppImplVersion()) < space_registry_array.size());
+  space_registry_array.at(static_cast<size_t>(op_desc->GetOppImplVersion())) =
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  gert::DataDependentInterpreter ddi(op_desc, space_registry_array);
   bool is_tiling_depend = false;
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_DYNAMIC_TILING_DEPEND_OP, is_tiling_depend);
   if (!is_tiling_depend) {

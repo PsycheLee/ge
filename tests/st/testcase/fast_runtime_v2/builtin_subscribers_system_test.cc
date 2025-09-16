@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "common/bg_test.h"
 #include "common/share_graph.h"
 #include "faker/aicore_taskdef_faker.h"
@@ -58,6 +61,7 @@
 #include "core/utils/tensor_utils.h"
 #include "graph/manager/graph_var_manager.h"
 #include "framework/ge_runtime_stub/include/common/dump_checker.h"
+#include "framework/runtime/gert_const_types.h"
 
 namespace gert {
 namespace {
@@ -167,7 +171,7 @@ void TestFallibleTiling(bool rollback) {
   GertRuntimeStub stub;
   // todo 当前没有Op的打桩方法，暂时强改注册中心里面的Tiling函数了
   auto op_impl = const_cast<OpImplKernelRegistry::OpImplFunctionsV2 *>(
-      DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->GetOpImpl("Add"));
+      DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->GetOpImpl("Add"));
   auto tiling_fun = op_impl->tiling;
   if (rollback) {
     op_impl->tiling = TilingAddFail;
@@ -175,7 +179,7 @@ void TestFallibleTiling(bool rollback) {
     op_impl->tiling = TilingAddSuccess;
   }
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -299,7 +303,7 @@ std::unique_ptr<ModelV2Executor> BuildModelV2ExecutorWithStaticSubGraph(ge::GeRo
   GertRuntimeStub fakeRuntime;
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   GE_ASSERT_NOTNULL(exe_graph);
@@ -720,10 +724,14 @@ TEST_F(BuiltinSubscribersST, DataDumpWithOpRange_Ok)  {
   std::vector<std::pair<std::string, std::string>> op_ranges = {{"add1", "add1"}};
   dump_properties.SetOpDumpRange("g1", op_ranges);
   dump_properties.SetDumpMode("all");
+  ge::DumpManager::GetInstance().RemoveDumpProperties(ge::kInferSessionId);
+  ge::DumpManager::GetInstance().RemoveDumpProperties(session.GetSessionId());
   ge::DumpManager::GetInstance().AddDumpProperties(session.GetSessionId(), dump_properties);
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
                                     ge::GRAPH_SUCCESS);
+  ge::DumpManager::GetInstance().RemoveDumpProperties(ge::kInferSessionId);
+  ge::DumpManager::GetInstance().RemoveDumpProperties(session.GetSessionId());
 }
 
 TEST_F(BuiltinSubscribersST, DataDumpByOriginalName_Ok) {
@@ -1563,14 +1571,16 @@ static void BuildMixL2GraphAndTaskDef(ge::GeRootModelPtr &root_model, LoweringGl
   root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[static_cast<size_t>(OppImplVersionTag::kOpp)] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
   registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  space_registry_v2_array[0]->AddRegistry(registry_holder);
 
   auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
     const char_t *name = "__output0";
@@ -1587,7 +1597,7 @@ void TestFFTSAutoStaticLowering(ge::ComputeGraphPtr &graph, LoweringGlobalData &
   graph->TopologicalSorting();
   auto ge_root_model = GeModelBuilder(graph).BuildGeRootModel();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1634,7 +1644,7 @@ TEST_F(BuiltinSubscribersST, OverflowDumpForMixl2) {
   auto root_graph = ge_root_model->GetRootGraph();
   root_graph->TopologicalSorting();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto exe_graph = GraphConverter().SetModelDescHolder(&model_desc_holder).
                    ConvertComputeGraphToExecuteGraph(root_graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1685,7 +1695,7 @@ TEST_F(BuiltinSubscribersST, DataDumpForMixl2) {
   auto root_graph = ge_root_model->GetRootGraph();
   root_graph->TopologicalSorting();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto exe_graph = GraphConverter().SetModelDescHolder(&model_desc_holder).
       ConvertComputeGraphToExecuteGraph(root_graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
@@ -1949,7 +1959,7 @@ TEST_F(BuiltinSubscribersST, DataDump_ReloadTask) {
   GertRuntimeStub fakeRuntime;
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);

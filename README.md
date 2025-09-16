@@ -240,7 +240,7 @@ rm -rf build_ut/ build_st/ output/ build/
 - [多流并行](https://www.hiascend.com/zh/developer/techArticles/20240701-1)
 - [内存复用](https://www.hiascend.com/zh/developer/techArticles/202407005-1)
 - [模型下沉](https://www.hiascend.com/zh/developer/techArticles/20240715-1)
-- [小shape算子计算优化技术](https://www.hiascend.com/zh/developer/techArticles/20240726-1)
+- [动态shape图调度加速](https://www.hiascend.com/zh/developer/techArticles/20250911-1)
 
 ## 贡献指南
 

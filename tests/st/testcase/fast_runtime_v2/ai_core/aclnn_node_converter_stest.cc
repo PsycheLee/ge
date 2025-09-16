@@ -6,6 +6,10 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
+
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "engine/aicore/converter/aclnn_node_converter.h"
 #include "engine/node_converter_utils.h"
 #include <gtest/gtest.h>
@@ -85,15 +89,15 @@ TEST_F(AclnnNodeConverterST, TestHgl) {
   gert::GlobalDumper::GetInstance()->SetEnableFlags(
   gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
 
-  gert::OpImplSpaceRegistryPtr space_registry_stub = std::make_shared<gert::OpImplSpaceRegistry>();
+  gert::OpImplSpaceRegistryV2Ptr space_registry_stub = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
   op_impl_func.op_execute_func = OpExecuteFuncStub;
   registry_holder->AddTypesToImpl("Add", op_impl_func);
   space_registry_stub->AddRegistry(registry_holder);
-  auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+  auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOpp)) = space_registry_stub;
-  global_data.SetSpaceRegistries(*space_registry_array);
+  global_data.SetSpaceRegistriesV2(*space_registry_array);
   auto add_ret = LoweringAclnnNode(add_node, add_input);
 }
 }

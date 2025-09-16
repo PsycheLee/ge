@@ -124,7 +124,6 @@ REGISTER_KERNEL(SendEvents).RunFunc(DoEvents<SendEvent>).ConcurrentCriticalSecti
 ge::graphStatus CallRtsWaitEvent(KernelContext *context, GertEvent &event, rtEvent_t rt_event, rtStream_t stream,
                                  memory::MultiStreamL2Allocator *) {
   GE_ASSERT_RT_OK(rtStreamWaitEvent(stream, rt_event));
-  GE_ASSERT_RT_OK(rtEventReset(rt_event, stream));
   KERNEL_TRACE("Waited event %" PRId64 " RT event %p at stream %" PRId64, event.logic_id, rt_event,
                event.compile_time_event_info.logic_dst_stream);
   return ge::GRAPH_SUCCESS;

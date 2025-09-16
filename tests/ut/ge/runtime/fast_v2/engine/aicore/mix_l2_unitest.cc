@@ -7,6 +7,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
+
 #include "runtime/model_v2_executor.h"
 #include "framework/common/ge_types.h"
 #include "engine/aicore/fe_rt2_common.h"
@@ -128,7 +132,7 @@ class MixL2LoweringST : public testing::Test {
     ASSERT_NE(graph, nullptr);
     graph->TopologicalSorting();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
     if (expect) {
@@ -293,10 +297,12 @@ TEST_F(MixL2LoweringST, lowering_output_shapes_empty_mix_l2_2_kernel_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
@@ -304,7 +310,7 @@ TEST_F(MixL2LoweringST, lowering_output_shapes_empty_mix_l2_2_kernel_success) {
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
   registry_holder->GetTypesToImpl()["CONV2D_T"].compile_info_creator = StubCreateCompileInfo;
   registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry()->AddRegistry(registry_holder);
 
   auto infer_fun = [](Operator &op) -> graphStatus {
     const char_t *name = "__output0";

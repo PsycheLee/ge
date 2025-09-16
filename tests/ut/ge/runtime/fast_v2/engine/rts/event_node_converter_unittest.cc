@@ -61,7 +61,9 @@ TEST_F(EventNodeConverterUt, ConvertSend_Ok) {
 
   auto shape_holder = ValueHolder::CreateFeed(0);
   auto address_holder = ValueHolder::CreateFeed(1);
-  lgd.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  lgd.SetSpaceRegistriesV2(space_registry_array);
   LowerInput lower_input{{}, {}, &lgd};
   auto ret = LoweringEventNode(send, lower_input);
   ASSERT_TRUE(ret.result.IsSuccess());

@@ -14,9 +14,7 @@
 #include "eager_style_graph_builder/compliant_op_desc_builder.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/common/types.h"
-#define private public
 #include "jit_execution/exe_points/execution_order.h"
-#undef private
 #include <vector>
 using namespace std;
 using namespace testing;

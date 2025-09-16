@@ -12,7 +12,6 @@
 #include "mmpa/mmpa_api.h"
 #include "framework/common/taskdown_common.h"
 #include "external/graph/ge_error_codes.h"
-#include "register/op_impl_registry_holder_manager.h"
 #include "register/op_impl_registry_api.h"
 #include "register/op_impl_registry_base.h"
 #include "any_value.h"

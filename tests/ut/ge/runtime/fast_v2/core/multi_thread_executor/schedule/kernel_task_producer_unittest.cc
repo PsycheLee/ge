@@ -26,7 +26,6 @@
 #include "faker/magic_ops.h"
 #include "kernel/memory/caching_mem_allocator.h"
 #include "check/executor_statistician.h"
-#define private public
 #include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_task_producer.h"
 
 using namespace gert;

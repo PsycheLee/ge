@@ -283,7 +283,7 @@ TEST_F(BgCacheableTilingUT, BgTiling_Ok_TopoCorrectSameNodeWithDifferentOppImplV
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   auto space_registry_array = SpaceRegistryFaker().BuildRegistryArray();
-  global_data.SetSpaceRegistries(*space_registry_array);
+  global_data.SetSpaceRegistriesV2(*space_registry_array);
 
   auto launch_arg_output =
     bg::ValueHolder::CreateDataOutput("AllocLaunchArg", {}, static_cast<size_t>(AllocLaunchArgOutputs::kNum));
@@ -444,7 +444,9 @@ TEST_F(BgCacheableTilingUT, BgTiling_TopoCorrect_MemCheck2) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto task_defs = global_data.FindCompiledResult(add_node)->GetTaskDefs();
   auto task_def_tmp = task_defs[0];
@@ -510,7 +512,9 @@ TEST_F(BgCacheableTilingUT, BgTiling_TopoCorrect_MemCheck3) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto task_defs = global_data.FindCompiledResult(add_node)->GetTaskDefs();
   auto task_def_tmp = task_defs[0];
@@ -573,7 +577,9 @@ TEST_F(BgCacheableTilingUT, BgTiling_TopoCorrect_MemCheck4) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto task_defs = global_data.FindCompiledResult(add_node)->GetTaskDefs();
   auto task_def_tmp = task_defs[0];
@@ -636,7 +642,9 @@ TEST_F(BgCacheableTilingUT, BgTiling_TopoCorrect_MemCheck5) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(add_node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   bg::LowerConstDataNode(global_data);
   auto task_defs = global_data.FindCompiledResult(add_node)->GetTaskDefs();
   auto task_def_tmp = task_defs[0];

@@ -1606,7 +1606,7 @@ TEST_F(ExecutorDumperUT, DataDump_DoNotReload_WhenDavinciModelNull) {
   GertRuntimeStub fakeRuntime;
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
@@ -1636,7 +1636,7 @@ TEST_F(ExecutorDumperUT, DataDump_ReloadTask_WhenDavinciModelNotNull) {
   GertRuntimeStub fakeRuntime;
   auto global_data = faker.FakeWithoutHandleAiCore("Conv2d", false).Build();
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   auto model_executor = ModelV2Executor::Create(exe_graph, root_model);

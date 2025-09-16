@@ -32,6 +32,7 @@ target_include_directories(op_tiling_rt2_stub PRIVATE
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}
         ${CMAKE_BINARY_DIR}/proto/op_tiling_rt2_proto
 )
 

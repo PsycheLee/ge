@@ -27,11 +27,11 @@ namespace gert {
 namespace bg {
 namespace {
 constexpr size_t kMaxShapeIndex = 2U;
-bool NeedInferShapeRangeCompatible(const std::string &type, const gert::OpImplSpaceRegistryPtr &space_registry) {
+bool NeedInferShapeRangeCompatible(const std::string &type, const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
   if (space_registry == nullptr) {
     return true;
   }
-  auto op_funcs = space_registry->GetOpImpl(type);
+  auto op_funcs = space_registry->GetOpImpl(type.c_str());
   if ((op_funcs == nullptr) || (op_funcs->infer_shape_range == nullptr)) {
     return true;
   }
@@ -155,8 +155,10 @@ ShapeRangeInferenceResult InferShapeRange(const ge::NodePtr &node, const std::ve
     GELOGE(ge::FAILED, "Failed to get original type from %s(%s).", node->GetName().c_str(), node->GetType().c_str());
     return {};
   }
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
   std::vector<ValueHolderPtr> infer_shape_range_ret;
-  if (NeedInferShapeRangeCompatible(type, global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
+  if (NeedInferShapeRangeCompatible(type, global_data.GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(
+                                              node->GetOpDesc()->GetOppImplVersion())))) {
     GELOGD("Node %s type %s not support v2 infer_shape_range. Turns to v1 infer_shape_range.", node->GetNamePtr(),
            type.c_str());
     infer_shape_range_ret = BuildCompatibleInferShapeRangeGraph(node, ranges);

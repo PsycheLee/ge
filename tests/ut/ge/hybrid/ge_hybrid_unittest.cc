@@ -42,10 +42,7 @@
 #include "depends/profiler/src/profiling_test_util.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 
-#define private public
 #include "register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
-#undef private
 #include "faker/space_registry_faker.h"
 
 using namespace std;
@@ -1014,7 +1011,7 @@ TEST_F(UtestGeHybrid, TestParseDependenciesSuccessRT2) {
   data_desc->AddInputDesc(tensor_desc);
   std::set<NodePtr> dependent_for_shape_inference;
   auto space_registry = gert::SpaceRegistryFaker().Build();
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 
   ASSERT_EQ(builder.ParseDependencies(*node_item, dependent_for_shape_inference), SUCCESS);
   EXPECT_EQ(dependent_for_shape_inference.empty(), false);

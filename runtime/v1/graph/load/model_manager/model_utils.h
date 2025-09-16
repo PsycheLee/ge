@@ -17,8 +17,8 @@
 #include "graph/op_desc.h"
 #include "graph/utils/tensor_adapter.h"
 #include "common/model/ge_root_model.h"
-#include "register/op_impl_space_registry.h"
 #include "framework/common/types.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 
 namespace ge {
 enum IowMemoryType : uint64_t {
@@ -248,7 +248,7 @@ class ModelUtils {
   static bool IsFeatureMapOrModelIoType(const uint64_t mem_type);
   static bool CheckOpParallelGroupIdValid(const uint32_t parallel_group_id, const OpDescPtr &op_desc);
   static Status GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
-                                   std::shared_ptr<gert::OpImplSpaceRegistryArray> &space_registries);
+                                   std::shared_ptr<gert::OpImplSpaceRegistryV2Array> &space_registries);
   static bool IsAICoreKernel(const ge::ccKernelType kernel_type);
   static Status GetOpMasterDevice(const uint32_t &model_id, const ge::GeRootModelPtr &root_model,
                                   std::unordered_map<std::string, OpSoBinPtr> &built_in_so_bins,
@@ -256,6 +256,10 @@ class ModelUtils {
   static std::string GetOpMasterDeviceCustKey(const uint32_t &model_id, const std::string &so_path);
 
  private:
+  static Status CreateOmOppDir(std::string &opp_dir);
+  static Status RmOmOppDir(const std::string &opp_dir);
+  static Status SaveToFile(const std::shared_ptr<ge::OpSoBin> &so_bin, const std::string &opp_path);
+
   static bool ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,
                                const int64_t size);
 

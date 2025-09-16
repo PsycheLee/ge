@@ -9,11 +9,14 @@
 
 #include <gtest/gtest.h>
 
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
+#include "register/op_impl_registry_base.h"
 #include "exe_graph/runtime/infer_shape_range_context.h"
 #include "external/register/op_impl_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "mmpa/mmpa_api.h"
 #include "faker/space_registry_faker.h"
 
@@ -45,7 +48,7 @@ TEST_F(InferShapeRangeKernelTest, FindInferShapeRangeFunc_Success) {
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   types_to_impl[node_type].infer_shape_range =
       OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).infer_shape_range;
-  auto space_registry = std::make_shared<OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
   space_registry->AddRegistry(registry_holder);
 

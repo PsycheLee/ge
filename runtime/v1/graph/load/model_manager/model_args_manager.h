@@ -54,7 +54,6 @@
 #include "mmpa/mmpa_api.h"
 #include "model_args_layout_planner.h"
 #include "proto/task.pb.h"
-#include "register/op_impl_space_registry.h"
 #include "task_args_refresh_type_classifier.h"
 #include "toolchain/prof_api.h"
 #include "toolchain/prof_common.h"

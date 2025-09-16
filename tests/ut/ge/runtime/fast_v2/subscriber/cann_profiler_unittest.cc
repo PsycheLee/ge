@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include <memory>
 #include "common/bg_test.h"
 #include "kernel/common_kernel_impl/infer_shape.h"
@@ -994,14 +997,17 @@ TEST_F(CannProfilerUT, ProfilingForFftsPlusL2Mix) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
   registry_holder->GetTypesToImpl()["CONV2D_T"].infer_shape = InferShapeTest1;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling = TilingTestSuccess;
   registry_holder->GetTypesToImpl()["CONV2D_T"].tiling_parse = TilingParseTEST;
   registry_holder->GetTypesToImpl()["SQRT_T"].infer_shape = InferShapeTest2;
-  DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+  space_registry_v2_array[0]->AddRegistry(registry_holder);
 
   auto infer_fun = [](ge::Operator &op) -> ge::graphStatus {
     const char_t *name = "__output0";
@@ -1013,7 +1019,7 @@ TEST_F(CannProfilerUT, ProfilingForFftsPlusL2Mix) {
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
 
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
   auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(root_graph, global_data);
   ASSERT_NE(exe_graph, nullptr);

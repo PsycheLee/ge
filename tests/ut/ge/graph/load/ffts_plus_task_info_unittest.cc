@@ -34,10 +34,8 @@
 #include "engine/aicore/fe_rt2_common.h"
 #include "graph/args_format_desc.h"
 
-#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
-#undef private
 
 using namespace ge;
 extern std::string g_qos_manager_stub_mock;
@@ -2101,7 +2099,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_dsa_ctx) {
   ffts_plus_task_def->set_addr_size(2);
   InitTaskSQEInfo(ffts_plus_task_def);
   InitTaskAdditionalDataInfo(ffts_plus_task_def);
-  ffts_plus_task_def->addr_size_ = 2U;
+  ffts_plus_task_def->_impl_.addr_size_ = 2U;
   domi::FftsPlusCtxDef *dsa_ctx = ffts_plus_task_def->add_ffts_plus_ctx();
   dsa_ctx->set_op_index(0);
   dsa_ctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_DSA));
@@ -2188,7 +2186,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_dsa_ctx_2) {
   ffts_plus_task_def->set_addr_size(2);
   InitTaskSQEInfo(ffts_plus_task_def);
   InitTaskAdditionalDataInfo(ffts_plus_task_def);
-  ffts_plus_task_def->addr_size_ = 2U;
+  ffts_plus_task_def->_impl_.addr_size_ = 2U;
   domi::FftsPlusCtxDef *dsa_ctx = ffts_plus_task_def->add_ffts_plus_ctx();
   dsa_ctx->set_op_index(0);
   dsa_ctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_DSA));
@@ -2869,9 +2867,9 @@ void *CompileInfoCreatorFFTS() {
 // test ffts_manual ffts subgraph with slice2
 TEST_F(UtestFftsPlusTaskInfo, manual_ffts_subgraph_args_init) {
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  space_registry->impl_->impl_->op_impl_registries_.clear();
-  space_registry->impl_->impl_->merged_types_to_impl_.clear();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  space_registry->impl_->op_impl_registries_.clear();
+  space_registry->impl_->merged_types_to_impl_.clear();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   gert::OpImplKernelRegistry::OpImplFunctions funcs;
@@ -2914,7 +2912,7 @@ TEST_F(UtestFftsPlusTaskInfo, manual_ffts_subgraph_args_init) {
   ge_model->SetGraph(root_graph);
   davinci_model.ge_model_ = ge_model;
 
-  auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+  auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
   ASSERT_NE(space_registry_array, nullptr);
   space_registry_array->at(static_cast<size_t>(OppImplVersion::kOpp)) = space_registry;
   davinci_model.SetSpaceRegistries(space_registry_array);

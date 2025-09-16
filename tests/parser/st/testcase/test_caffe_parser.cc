@@ -9,8 +9,6 @@
 
 #include <gtest/gtest.h>
 
-#define protected public
-#define private public
 #include "parser/common/op_parser_factory.h"
 #include "graph/operator_reg.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -32,8 +30,6 @@
 #include "graph/operator_reg.h"
 #include "parser/common/acl_graph_parser_util.h"
 #include "common/op_map.h"
-#undef protected
-#undef private
 
 #include <google/protobuf/compiler/importer.h>
 #include <google/protobuf/io/coded_stream.h>

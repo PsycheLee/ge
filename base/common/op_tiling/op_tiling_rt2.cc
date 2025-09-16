@@ -43,6 +43,7 @@
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "graph/utils/attr_utils.h"
 #include "base/err_msg.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 
 namespace optiling {
 class TilingSymbolEvalContext;
@@ -80,7 +81,7 @@ gert::KernelContextHolder BuildTilingParseContextHolder(const ge::OpDescPtr &op_
 }
 
 ge::graphStatus FindImplFuncs(const char * const op_type, const gert::OpImplKernelRegistry::OpImplFunctions *&funcs,
-                              const gert::OpImplSpaceRegistryPtr &space_registry) {
+                              const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
   if (space_registry == nullptr) {
     GELOGE(ge::GRAPH_FAILED, "Invalid space registry!");
     return ge::GRAPH_FAILED;
@@ -119,7 +120,8 @@ ge::graphStatus ConvertFromContextToRunInfo(gert::KernelContext *kernel_context,
 
 ge::graphStatus RtTilingParse(const ge::OpDescPtr &op_desc, const char_t *const compile_info,
                               const fe::PlatFormInfos &platform_infos, ParseContextHolderPtr &context_holder,
-                              const gert::OpImplSpaceRegistryArray &space_registries) {
+                              const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
+  GE_ASSERT_NOTNULL(op_desc);
   bool is_soft_sync = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync);
   ParseContextHolderPtr default_context_holder;
@@ -129,9 +131,6 @@ ge::graphStatus RtTilingParse(const ge::OpDescPtr &op_desc, const char_t *const 
   }
 
   const gert::OpImplKernelRegistry::OpImplFunctions *funcs;
-  auto opp_impl_version = static_cast<size_t>(op_desc->GetOppImplVersion());
-  GE_ASSERT_TRUE(opp_impl_version < space_registries.size());
-  auto space_registry = space_registries.at(opp_impl_version);
   GE_ASSERT_GRAPH_SUCCESS(FindImplFuncs(op_desc->GetType().c_str(), funcs, space_registry));
 
   auto parse_context_holder = BuildTilingParseContextHolder(op_desc, compile_info, platform_infos, funcs);
@@ -386,6 +385,7 @@ void UpdateCoreNumByCoreType(const ge::OpDescPtr &op_desc, fe::PlatFormInfos &pl
 } // namespace
 
 bool EnableRt2Tiling(const ge::OpDescPtr &op_desc) {
+  GE_ASSERT_NOTNULL(op_desc);
   const std::string op_type = op_desc->GetType();
   if (op_desc->GetTilingFuncInfo() != nullptr) {
     GELOGD("RT1 optiling function is found by op type[%s].", op_type.c_str());
@@ -398,12 +398,11 @@ bool EnableRt2Tiling(const ge::OpDescPtr &op_desc) {
     GELOGD("RT1 optiling function is found by op type[%s].", op_type.c_str());
     return false;
   }
-
-  const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-    .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion());
-  if ((space_registry != nullptr) && (space_registry->GetOpImpl(op_type) != nullptr) &&
-      (space_registry->GetOpImpl(op_type)->tiling != nullptr) &&
-      (space_registry->GetOpImpl(op_type)->tiling_parse != nullptr)) {
+  const auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance()
+    .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
+  if ((space_registry != nullptr) && (space_registry->GetOpImpl(op_type.c_str()) != nullptr) &&
+      (space_registry->GetOpImpl(op_type.c_str())->tiling != nullptr) &&
+      (space_registry->GetOpImpl(op_type.c_str())->tiling_parse != nullptr)) {
     GELOGD("RT2 optiling function is found by op type[%s].", op_type.c_str());
     return true;
   }
@@ -440,6 +439,7 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
                                                    const OutputsConvertorFun &callback) {
   ParseContextHolderPtr parse_context_holder = nullptr;
   const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  GE_ASSERT_NOTNULL(op_desc);
   const std::string origin_op_type = origin_node->GetOpDesc()->GetType();
   std::string json_attr_name = optiling::ATOMIC_COMPILE_INFO_JSON;
   std::string max_size_attr_name = kMaxAtomicCleanTilingSize;
@@ -449,9 +449,10 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
   }
   auto op_compile_info_json = ge::AttrUtils::GetStr(op_desc, json_attr_name);
   GE_ASSERT_NOTNULL(op_compile_info_json);
-  const auto &space_registries = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  GE_ASSERT_GRAPH_SUCCESS(RtTilingParse(op_desc, op_compile_info_json->c_str(), platform_infos, parse_context_holder,
-                                        space_registries));
+  const auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+      static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
+  GE_ASSERT_GRAPH_SUCCESS(
+      RtTilingParse(op_desc, op_compile_info_json->c_str(), platform_infos, parse_context_holder, space_registry));
 
   // alloc tiling data & workspace
   int64_t max_size = -1;
@@ -485,10 +486,8 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
         .TilingData(tiling_data.get())
         .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
         .Build(op);
-
   const gert::OpImplKernelRegistry::OpImplFunctions *funcs;
-  GE_ASSERT_GRAPH_SUCCESS(FindImplFuncs(op_desc->GetType().c_str(), funcs,
-                                        space_registries[static_cast<size_t>(op_desc->GetOppImplVersion())]));
+  GE_ASSERT_GRAPH_SUCCESS(FindImplFuncs(op_desc->GetType().c_str(), funcs, space_registry));
   GE_CHECK_NOTNULL(tiling_context_holder.context_);
   GE_ASSERT_GRAPH_SUCCESS((funcs->tiling)(reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_)));
   GE_ASSERT_GRAPH_SUCCESS(callback(tiling_context_holder.context_));
@@ -518,10 +517,11 @@ ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& re
 
 ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
                                  const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback,
-                                 const gert::OpImplSpaceRegistryArray &space_registries) {
+                                 const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
   ParseContextHolderPtr parse_context_holder = nullptr;
   const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  GE_ASSERT_GRAPH_SUCCESS(RtTilingParse(op_desc, compile_info, platform_infos, parse_context_holder, space_registries));
+  GE_ASSERT_NOTNULL(op_desc);
+  GE_ASSERT_GRAPH_SUCCESS(RtTilingParse(op_desc, compile_info, platform_infos, parse_context_holder, space_registry));
 
   // tiling
   int64_t max_size = -1;
@@ -557,13 +557,12 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
           .TilingData(tiling_data.get())
           .Deterministic(deterministic)
           .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))
-          .SpaceRegistries(space_registries)
+          .SetSpaceRegistryV2(space_registry, static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
           .Build(op);
 
   const gert::OpImplKernelRegistry::OpImplFunctions *funcs;
   GE_ASSERT(op_desc->GetOppImplVersion() < ge::OppImplVersion::kVersionEnd);
-  GE_ASSERT_GRAPH_SUCCESS(FindImplFuncs(op_desc->GetType().c_str(), funcs,
-                                        space_registries[static_cast<size_t>(op_desc->GetOppImplVersion())]));
+  GE_ASSERT_GRAPH_SUCCESS(FindImplFuncs(op_desc->GetType().c_str(), funcs, space_registry));
   GE_CHECK_NOTNULL(tiling_context_holder.context_);
   GE_ASSERT_GRAPH_SUCCESS((funcs->tiling)(reinterpret_cast<gert::TilingContext *>(tiling_context_holder.context_)));
   GE_ASSERT_GRAPH_SUCCESS(callback(tiling_context_holder.context_));
@@ -578,8 +577,10 @@ static ge::graphStatus NormalAicoreNodeTiling(const ge::Operator &op, const fe::
     GE_LOGE("Op[%s] does not have attr[%s].", op_desc->GetName().c_str(), COMPILE_INFO_JSON.c_str());
     return ge::GRAPH_FAILED;
   }
-  const auto &space_registries = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  return RtParseAndTiling(op, op_compile_info_json->c_str(), platform_infos, callback, space_registries);
+  const auto &space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(
+      static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()));
+  GE_ASSERT_NOTNULL(space_registry);
+  return RtParseAndTiling(op, op_compile_info_json->c_str(), platform_infos, callback, space_registry);
 }
 
 static ge::graphStatus BuildGraphInputShape(const ge::GeTensorDesc &tensor_desc,
@@ -735,7 +736,7 @@ ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
 // for soft sync op
 ge::graphStatus SoftSyncOpRtParseAndTiling(const ge::Operator &op, fe::PlatFormInfos &platform_infos,
                                            OpRunInfoV2 &run_info,
-                                           const gert::OpImplSpaceRegistryArray &space_registries) {
+                                           const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
   const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   GE_CHECK_NOTNULL(op_desc);
   bool is_soft_sync = false;
@@ -757,7 +758,7 @@ ge::graphStatus SoftSyncOpRtParseAndTiling(const ge::Operator &op, fe::PlatFormI
   GE_CHECK_NOTNULL(graph);
   GE_ASSERT_GRAPH_SUCCESS(ge::RecoverIrDefinitions(graph));
 
-  return RtParseAndTiling(op, op_compile_info_json->c_str(), platform_infos, callback, space_registries);
+  return RtParseAndTiling(op, op_compile_info_json->c_str(), platform_infos, callback, space_registry);
 }
 
 ge::graphStatus AtomicRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,

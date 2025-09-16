@@ -49,7 +49,7 @@ ge::graphStatus AtomicRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
 }
 ge::graphStatus SoftSyncOpRtParseAndTiling(const ge::Operator &op, fe::PlatFormInfos &platform_infos,
                                            rtArgsEx_t &args_ex, OpRunInfoV2 &run_info,
-                                           const gert::OpImplSpaceRegistryPtr space_registry) {
+                                           const gert::OpImplSpaceRegistryV2Ptr space_registry) {
   (void)op;
   (void)platform_infos;
   (void)args_ex;

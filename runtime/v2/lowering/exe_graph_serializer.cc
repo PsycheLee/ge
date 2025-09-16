@@ -23,7 +23,7 @@
 #include "framework/runtime/model_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_type_utils.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "subscriber/profiler/dfx_extend_info.h"
 
 namespace gert {
@@ -220,10 +220,12 @@ ge::graphStatus ExeGraphSerializer::SerializeComputeNodeInfo(const std::vector<g
   for (const auto &compute_node : frame_.GetIndexesToNode()) {
     size_t total_size = 0U;
     OpImplKernelRegistry::PrivateAttrList private_attrs;
-    GE_ASSERT_NOTNULL(compute_node->GetOpDesc());
-    auto space_registry = model_desc_holder_->GetSpaceRegistry(compute_node->GetOpDesc()->GetOppImplVersion());
-    if (space_registry != nullptr) {
-      private_attrs = space_registry->GetPrivateAttrs(compute_node->GetOpDescBarePtr()->GetType());
+    GE_ASSERT_NOTNULL(compute_node);
+    GE_ASSERT_NOTNULL(compute_node->GetOpDescBarePtr());
+    auto space_registry = model_desc_holder_->GetSpaceRegistry(
+        static_cast<gert::OppImplVersionTag>(compute_node->GetOpDescBarePtr()->GetOppImplVersion()));
+    if (space_registry != nullptr && space_registry->GetOpImpl(compute_node->GetOpDescBarePtr()->GetType().c_str()) != nullptr) {
+      private_attrs = space_registry->GetOpImpl(compute_node->GetOpDescBarePtr()->GetType().c_str())->private_attrs;
     } else {
       GELOGW("Space registry is null. Private attrs is set empty.");
     }

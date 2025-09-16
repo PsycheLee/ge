@@ -384,10 +384,14 @@ Status TbeOpTask::LaunchKernel(rtStream_t const stream) {
   GELOGD("To invoke rtKernelLaunch. task = %s, block_dim = %u", this->stub_name_.c_str(), block_dim_);
 
   bool is_soft_sync = false;
+  GE_ASSERT_NOTNULL(op_desc_);
   if (AttrUtils::GetBool(op_desc_, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync) && is_soft_sync) {
     GE_CHECK_NOTNULL(op_);
-    GE_CHK_STATUS_RET(optiling::SoftSyncOpRtParseAndTiling(*op_, platform_infos_, *run_info_, *space_registries_),
-                      "Recall tiling for soft sync op: %s failed.", op_desc_->GetName().c_str());
+    GE_ASSERT_TRUE(static_cast<size_t>(op_desc_->GetOppImplVersion()) < space_registries_->size());
+    GE_CHK_STATUS_RET(
+        optiling::SoftSyncOpRtParseAndTiling(*op_, platform_infos_, *run_info_,
+                                             space_registries_->at(static_cast<size_t>(op_desc_->GetOppImplVersion()))),
+        "Recall tiling for soft sync op: %s failed.", op_desc_->GetName().c_str());
     GE_CHK_STATUS_RET(ExecutorUtils::AssembleReuseBinaryArgs(op_desc_, *run_info_, args_ex_), "Refresh Args failed.");
     GE_CHK_STATUS_RET(UpdateRunInfoByTilingResult(), "[Update][RunInfo] by tiling result failed.");
     has_overflow_attr_ = has_overflow_attr_ && (overflow_addr_ != nullptr);

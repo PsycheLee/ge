@@ -10,14 +10,10 @@
 #include "stub/heterogeneous_stub_env.h"
 #include "common/env_path.h"
 
-#define private public
-#define protected public
 #include "deploy/flowrm/flow_route_planner.h"
 #include "common/data_flow/route/rank_table_builder.h"
 #include "deploy/resource/resource_manager.h"
 #include "deploy/flowrm/network_manager.h"
-#undef private
-#undef protected
 
 namespace ge {
 void HeterogeneousStubEnv::SetupDefaultEnv() {

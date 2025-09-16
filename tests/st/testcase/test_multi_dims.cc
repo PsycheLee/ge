@@ -24,11 +24,9 @@
 #include "framework/omg/omg.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/graph_utils_ex.h"
-#define private public
 #include "framework/omg/parser/parser_factory.h"
 #include "framework/omg/parser/model_parser.h"
 #include "framework/omg/parser/weights_parser.h"
-#undef private
 
 namespace ge {
 class MultiDimsSTest : public AtcTest {};

@@ -39,7 +39,7 @@ class DavinciModelFinalizerUt : public testing::Test {
     }
   }
 
-  KernelRunContextHolder BuildContextForCreateDavinciModel(std::shared_ptr<OpImplSpaceRegistryArray> space_registry_array) {
+  KernelRunContextHolder BuildContextForCreateDavinciModel(std::shared_ptr<OpImplSpaceRegistryV2Array> space_registry_array) {
     (void)bg::ValueHolder::PushGraphFrame();
     auto graph = ShareGraph::BuildWithKnownSubgraph();
     auto parent_node = graph->FindNode(ge::PARTITIONEDCALL);

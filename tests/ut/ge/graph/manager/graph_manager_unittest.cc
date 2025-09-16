@@ -55,7 +55,6 @@
 #include "common/model/external_allocator_manager.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
-#include "register/op_impl_space_registry.h"
 #include "inc/kernel_factory.h"
 #include "inc/kernel.h"
 #include "common/env_path.h"
@@ -428,11 +427,11 @@ const char *const kKernelLibName = "DNN_VM_GE_LOCAL";
 class UtestGraphManagerTest : public testing::Test {
  protected:
   const std::string run_data_path = PathUtils::Join({EnvPath().GetAirBasePath(), "tests/st/st_run_data/"});
-  void SetUp() {
+  static void SetUpTestSuite() {
     SetLocalOmgContext(domi::GetContext());
     GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
   }
-  void TearDown() {
+  static void TearDownTestSuite() {
     ExecutionRuntime::handle_ = nullptr;
   }
 
@@ -4738,7 +4737,6 @@ REG_OP(Cast)
 TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {
   InitGeLib();
   setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
-  gert::LoadDefaultSpaceRegistry();
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -4762,7 +4760,6 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
 
-  gert::UnLoadDefaultSpaceRegistry();
   unsetenv("AUTOFUSE_FLAGS");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
@@ -4772,7 +4769,6 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {
 TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph_With_old_env) {
   InitGeLib();
   setenv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
-  gert::LoadDefaultSpaceRegistry();
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -4796,7 +4792,6 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph_With_old_env) {
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
 
-  gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
@@ -4805,7 +4800,6 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph_With_old_env) {
 TEST_F(UtestGraphManagerTest, Autofuse_GraphWithControlGraph) {
   InitGeLib();
   setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
-  gert::LoadDefaultSpaceRegistry();
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -4851,7 +4845,6 @@ TEST_F(UtestGraphManagerTest, Autofuse_GraphWithControlGraph) {
   PneModelPtr pne_model = nullptr;
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
-  gert::UnLoadDefaultSpaceRegistry();
   unsetenv("AUTOFUSE_FLAGS");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
@@ -4860,7 +4853,6 @@ TEST_F(UtestGraphManagerTest, Autofuse_GraphWithControlGraph) {
 TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_Shape) {
   InitGeLib();
   setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
-  gert::LoadDefaultSpaceRegistry();
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -4876,7 +4868,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_Shape) {
 
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
-  gert::UnLoadDefaultSpaceRegistry();
   unsetenv("AUTOFUSE_FLAGS");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
@@ -4885,7 +4876,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_Shape) {
 TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_SingleOp) {
   InitGeLib();
   setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
-  gert::LoadDefaultSpaceRegistry();
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -4902,7 +4892,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_SingleOp) {
 
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
-  gert::UnLoadDefaultSpaceRegistry();
   unsetenv("AUTOFUSE_FLAGS");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
@@ -4916,7 +4905,6 @@ REG_OP(Abs)
 TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu) {
   InitGeLib();
   setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
-  gert::LoadDefaultSpaceRegistry();
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -4933,7 +4921,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu) {
 
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
-  gert::UnLoadDefaultSpaceRegistry();
   unsetenv("AUTOFUSE_FLAGS");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
@@ -4942,7 +4929,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu) {
 TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu_Shape) {
   InitGeLib();
   setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
-  gert::LoadDefaultSpaceRegistry();
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -4959,7 +4945,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu_Shape) {
 
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
-  gert::UnLoadDefaultSpaceRegistry();
   unsetenv("AUTOFUSE_FLAGS");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
@@ -4968,7 +4953,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu_Shape) {
 TEST_F(UtestGraphManagerTest, AutoFuse_OpPrecisionHandle) {
   InitGeLib();
   setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
-  gert::LoadDefaultSpaceRegistry();
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -4984,7 +4968,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_OpPrecisionHandle) {
   inputs.emplace_back(td);
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
-  gert::UnLoadDefaultSpaceRegistry();
   unsetenv("AUTOFUSE_FLAGS");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
@@ -4996,7 +4979,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_OpPrecisionHandleWithConstInput) {
   };
   InitGeLib();
   setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
-  gert::LoadDefaultSpaceRegistry();
   auto ascend_install_path = EnvPath().GetAscendInstallPath();
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
@@ -5012,7 +4994,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_OpPrecisionHandleWithConstInput) {
   inputs.emplace_back(td);
   AutofuseOptimize autofuser;
   ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
-  gert::UnLoadDefaultSpaceRegistry();
   unsetenv("AUTOFUSE_FLAGS");
   unsetenv("ASCEND_OPP_PATH");
   unsetenv("LD_LIBRARY_PATH");
