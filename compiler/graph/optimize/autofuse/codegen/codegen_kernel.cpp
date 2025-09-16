@@ -3721,9 +3721,8 @@ void Kernel::AppendFuncCall(std::stringstream &ss,
         break;
       }
     }
-    if (has_workspace) {
-      ss << "    KERNEL_TASK_TYPE(" << std::to_string(tiling_key) << ", " << kKernelTaskTypeMixAIVOneZero<< ");" << std::endl;
-    }
+    ss << "    KERNEL_TASK_TYPE(" << std::to_string(tiling_key) << ", "
+       << (has_workspace ? kKernelTaskTypeMixAIVOneZero : kKernelTaskTypeAIVOnly) << ");" << std::endl;
     for (const auto &tiling_func_call : current) {
       ss << "    " << tiling_func_call.func_call_ << std::endl;
       if (tiling_func_call.need_sync_all_) {
