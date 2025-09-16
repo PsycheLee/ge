@@ -1178,10 +1178,10 @@ Status HeterogeneousModelExecutor::EnqueueInputTensor(const GeTensor &input, con
     rtMbufPtr_t m_buf = nullptr;
     GE_CHK_RT_RET(rtBuffGet(nullptr, buffer, static_cast<uint64_t>(tensor_size + sizeof(RuntimeTensorDesc))));
     GE_CHK_RT_RET(rtMbufBuild(buffer, static_cast<uint64_t>(tensor_size + sizeof(RuntimeTensorDesc)), &m_buf));
+    GE_DISMISSABLE_GUARD(m_buf, ([m_buf]() { GE_CHK_RT(rtMbufFree(m_buf)); }));
     // Fill RuntimeTensorDesc information
     RuntimeTensorDesc *const mbuf_tensor_desc = PtrToPtr<void, RuntimeTensorDesc>(buffer);
     GE_CHK_STATUS_RET(ExecutorUtils::FillRuntimeTensorDesc(tensor_desc, *mbuf_tensor_desc));
-    GE_DISMISSABLE_GUARD(m_buf, ([m_buf]() { GE_CHK_RT(rtMbufFree(m_buf)); }));
     GE_CHK_STATUS_RET(exchange_service_->Enqueue(device_id, queue_id,
                                                  tensor_size + sizeof(RuntimeTensorDesc), m_buf, control_info),
                       "Failed to enqueue input[%zu], model id = %u, queue id = %u", index, model_id_, queue_id);
