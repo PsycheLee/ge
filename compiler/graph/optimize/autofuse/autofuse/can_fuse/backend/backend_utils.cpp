@@ -2017,10 +2017,9 @@ bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2,
   GE_ASSERT_NOTNULL(attr2);
 
   if (attr1->GetVectorCoreNum() != attr2->GetVectorCoreNum()) {
-    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse,"
-           "the reason is [it has different vector core num scope,"
-           "node1 vector core num is %d, node2 vector core num is %d].",
-           node1->GetNamePtr(), node2->GetNamePtr(),
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][It has different vector core num scope, "
+           "node1 vector core num is %d, node2 vector core num is %d]", node1->GetNamePtr(), node1->GetType().c_str(),
+           node2->GetNamePtr(), node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kVectorCoreNumNotEqual),
            attr1->GetVectorCoreNum(), attr2->GetVectorCoreNum());
     return false;
   }

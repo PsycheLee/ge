@@ -109,8 +109,9 @@ bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePt
   }
   if (CanMergeAscGraph(graph1, graph2, node1, node2) != SUCCESS) {
     GELOGD(
-        "AscBackendGraphFuse: check fusedAscBackend graph fuse, node: %s(%s) and node %s(%s) can't loop merge, "
-        "can fuse false", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+        "AscBackendGraphFuse: node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Node1 and node2's "
+        "ascgraph can not merge]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+        node2->GetType().c_str(), ge::NotFuseReasonCode(ge::NotFuseReason::kCanNotMergeAscGraph));
     return false;
   }
   // 判断group merge是否成功

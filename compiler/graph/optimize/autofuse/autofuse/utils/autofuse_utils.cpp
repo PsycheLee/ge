@@ -75,7 +75,6 @@ bool NoNeedDumpGraphBySuffix(const std::string &suffix) {
     return false;
   }
 
-  GELOGW("DUMP_GRAPH_LEVEL %ld is invalid, no need dump.", dump_graph_level);
   return true;
 }
 

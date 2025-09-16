@@ -3861,4 +3861,44 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_Node_Get_Ascgraph_Ax
   ASSERT_EQ(decider.CanFuseHorizontal(fused_node, node3), false);
 }
 
+TEST_F(AscBackendFusionDeciderTest, Vector_Core_Num_Not_Equal) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
+                   .Build("AddN1");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+  auto node1 = graph->FindNode("AddN1");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("Shape");
+  ASSERT_NE(node2, nullptr);
+
+  const auto op_desc1 = node1->GetOpDesc();
+  ASSERT_NE(op_desc1, nullptr);
+  const auto attr1 = op_desc1->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(attr1, nullptr);
+  GetInterAttrs(attr1).vector_core_num = 16;
+
+  const auto op_desc2 = node2->GetOpDesc();
+  ASSERT_NE(op_desc2, nullptr);
+  const auto attr2 = op_desc2->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(attr2, nullptr);
+  GetInterAttrs(attr2).vector_core_num = 20;
+
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(decider.CanFuseVertical(node1, node2), false);
+}
+
 }  // namespace ge

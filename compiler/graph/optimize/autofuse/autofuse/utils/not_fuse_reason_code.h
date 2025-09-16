@@ -36,7 +36,9 @@ enum class NotFuseReason : uint32_t {
   kGatherNextNodeIsPointWiseAndInputHasViewOp,
   kReduceCanNotFuseHorizontal,
   kTransposeCanNotFuseWithNotPointWise,
-  kSliceHasOnlyHorizontalLink
+  kSliceHasOnlyHorizontalLink,
+  kCanNotMergeAscGraph,
+  kVectorCoreNumNotEqual
 };
 
 inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
@@ -87,6 +89,10 @@ inline const char* NotFuseReasonCode(NotFuseReason reason) noexcept {
       return "NF1022";
     case NotFuseReason::kSliceHasOnlyHorizontalLink:
       return "NF1023";
+    case NotFuseReason::kCanNotMergeAscGraph:
+      return "NF1024";
+    case NotFuseReason::kVectorCoreNumNotEqual:
+      return "NF1025";
   }
   return "NF9999";  // unknown
 }
