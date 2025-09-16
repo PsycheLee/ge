@@ -45,6 +45,7 @@ struct TilingCodeGenConfig {
     double ub_ratio{0.5};
     bool enable_small_shape_strategy{false};
     bool enable_multicore_ub_tradeoff{false};
+    bool enable_autofuse_pgo{false};
     bool enable_score_func{false};
     bool is_autofuse{false};
     bool is_inductor_scene{false};
@@ -72,6 +73,7 @@ struct TilingCodeGenConfig {
          << ", ub_ratio(" << ub_ratio << ")"
          << ", enable_small_shape_strategy(" << enable_small_shape_strategy << ")"
          << ", enable_multicore_ub_tradeoff(" << enable_multicore_ub_tradeoff << ")"
+         << ", enable_autofuse_pgo(" << enable_autofuse_pgo << ")"
          << ", enable_score_func(" << enable_score_func << ")"
          << ", force_tiling_case(" << force_tiling_case.Debug() << ")"
          << "]";

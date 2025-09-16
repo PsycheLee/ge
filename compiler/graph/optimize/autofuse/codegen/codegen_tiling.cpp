@@ -15,6 +15,7 @@
 #include "gen_tiling_impl.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 namespace codegen {
 using namespace ge::ascir_op;
@@ -82,6 +83,15 @@ void GenMulGroupFindBestTilingKey(const ascir::FusedScheduledResult &fused_sched
 }
 
 TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name) {
+  auto ret = att::AutoFuseConfig::MutablePgoStrategyConfig().Init();
+  if (ret == ge::SUCCESS || ret == ge::NOT_CHANGED) {
+    if (att::AutoFuseConfig::GetPgoStrategyConfig().set_env_enable_autofuse_pgo) {
+      enable_autofuse_pgo = (att::AutoFuseConfig::GetPgoStrategyConfig().enable_autofuse_pgo == "true");
+    }
+  } else {
+     GELOGE(ge::FAILED, "TilingLib function ENV init failed");
+     return;
+  }
   GELOGI("TilingLib lib_path:%s, symbol_name:%s", lib_path.c_str(), codegen_symbol_name.c_str());
   if (lib_path.empty() || codegen_symbol_name.empty()) {
     GELOGI("TilingLib using default att api: GenTilingImplAutoFuseV3");
@@ -131,15 +141,17 @@ std::string TilingLib::GenerateForPgo(const ascir::FusedScheduledResult &fused_s
                                       const std::string &pgo_dir) const {
   // 生成PGO的头文件和函数定义
   std::stringstream ss;
-  GenPgoHeaders(fused_schedule_result, ss);
-  // 生成PGO需要的工具函数
-  GenPgoToolFunction(fused_schedule_result, pgo_dir, ss);
-  // 生成PGO需要的wrapper函数
-  GenPgoWrapper(fused_schedule_result, ss);
-  // 生成PGO需要的求解代码
-  GenPgoProfiling(fused_schedule_result, ss);
-  // 生成PGO的main函数
-  GenPgoMain(fused_schedule_result, ss);
+  if (enable_autofuse_pgo) {
+    GenPgoHeaders(fused_schedule_result, ss);
+    // 生成PGO需要的工具函数
+    GenPgoToolFunction(fused_schedule_result, pgo_dir, ss);
+    // 生成PGO需要的wrapper函数
+    GenPgoWrapper(fused_schedule_result, ss);
+    // 生成PGO需要的求解代码
+    GenPgoProfiling(fused_schedule_result, ss);
+    // 生成PGO的main函数
+    GenPgoMain(fused_schedule_result, ss);
+  }
   return ss.str();
 }
 
@@ -1083,12 +1095,17 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult &f
   ss << pgo_shape_dim.tiling_set_shape_dim.str();
   ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
   ss << "  tiling->set_ub_size(limit->ub_size);" << std::endl;
-  ss << "  if (!PGOGetTilingKey(config_file, *tiling)) {" << std::endl;
-  ss << "    if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
-  ss << "      return -1;" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "  }" << std::endl;
-
+  if (enable_autofuse_pgo) {
+      ss << "  if (!PGOGetTilingKey(config_file, *tiling)) {" << std::endl;
+      ss << "    if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
+      ss << "      return -1;" << std::endl;
+      ss << "    }" << std::endl;
+      ss << "  }" << std::endl;
+  } else {
+      ss << "  if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
+      ss << "    return -1;" << std::endl;
+      ss << "  }" << std::endl;
+  }
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl;
   ss << "  using namespace optiling;" << std::endl;
   ss << "  *workspaceSize = GetWorkspaceSize(*tiling);" << std::endl;
@@ -1348,13 +1365,15 @@ std::string TilingLib::GenTilingFuncForInductor(const ascir::FusedScheduledResul
 
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
-
-  // PGOGetTilingKey
-  ss << GenPGOGetTilingKey(tiling);
-
-  // PgoAutofuseTiling
-  ss << GenPgoTilingFunc(fused_schedule_result, func, tiling, pgo_shape_dim, true);
-
+  if (enable_autofuse_pgo) {
+      // PGOGetTilingKey
+      ss << GenPGOGetTilingKey(tiling);
+      // PgoAutofuseTiling
+      ss << GenPgoTilingFunc(fused_schedule_result, func, tiling, pgo_shape_dim, true);
+  } else {
+      // 生成 PgoAutofuseTiling 函数
+      ss << GenPgoAutofuseTiling(fused_schedule_result, pgo_shape_dim, tiling, true);
+  }
   return ss.str();
 }
 
@@ -1670,11 +1689,15 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
 
-  // PGOGetTilingKey
-  ss << GenPGOGetTilingKey(tiling);
-  // PgoAutofuseTiling
-  ss << GenPgoTilingFunc(fused_schedule_result, func, tiling, pgo_shape_dim, false);
-
+  if (enable_autofuse_pgo) {
+      // PGOGetTilingKey
+      ss << GenPGOGetTilingKey(tiling);
+      // PgoAutofuseTiling
+      ss << GenPgoTilingFunc(fused_schedule_result, func, tiling, pgo_shape_dim, false);
+  } else {
+      // 生成 PgoAutofuseTiling 函数
+      ss << GenPgoAutofuseTiling(fused_schedule_result, pgo_shape_dim, tiling, false);
+  }
   return ss.str();
 }
 

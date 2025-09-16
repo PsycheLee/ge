@@ -466,9 +466,9 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   }
   codes += "  return true;\n";
   codes += "};\n";
-
-  codes += GenPGOSolverClassImpl();
-
+  if (enable_autofuse_pgo_) {
+    codes += GenPGOSolverClassImpl();
+  }
   return codes;
 }
 
@@ -720,10 +720,8 @@ std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
 
   // 仅显式指定为0时为剪枝算法，默认为控核
   bool is_pgo_by_core_num = true;
-  const ge::char_t* env_var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO");
   const ge::char_t* env_var_core = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
-  if (env_var != nullptr && std::string(env_var) == "1" &&
-       (env_var_core == nullptr || std::string(env_var_core) == "1") ) {
+  if (enable_autofuse_pgo_ && (env_var_core == nullptr || std::string(env_var_core) == "1") ) {
     is_pgo_by_core_num = true;
   } else {
     is_pgo_by_core_num = false;
@@ -921,13 +919,11 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "    " + class_name + " solver(input);\n";
   std::string high_perf_val = "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
-  const ge::char_t* env_var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO");
   const ge::char_t* env_var_core = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
 
   // 使能PGO时再修改对应代码
   // 仅显式指定为0时为剪枝算法，默认为控核
-  if (env_var != nullptr && std::string(env_var) == "1" &&
-       (env_var_core == nullptr || std::string(env_var_core) == "1")) {
+  if (enable_autofuse_pgo_ && (env_var_core == nullptr || std::string(env_var_core) == "1")) {
     codes += "    if (!solver.Run(g_enable_auto_tune, " + high_perf_val + ")) { \n";
   } else {
     if (enable_high_perf_ && hit_pattern) {
@@ -945,10 +941,10 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += GenSetTiling();
   codes += "    return true;\n";
   codes += "  }\n";
-
-  codes += GenPGOSolverFuncImpl();
-  codes += GenPGOSolverFilter();
-
+  if (enable_autofuse_pgo_) {
+    codes += GenPGOSolverFuncImpl();
+    codes += GenPGOSolverFilter();
+  }
   return codes;
 }
 

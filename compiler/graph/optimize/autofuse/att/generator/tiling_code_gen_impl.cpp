@@ -961,7 +961,7 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
        auto reordered_hardware_args = ReorderHardwareArgs(hardware_args, args_manager, pair.first);
        InitTilingUpperBound(reordered_hardware_args, args_manager, pair.first, visited);
        // 如果设置了阈值，那么ubsize不超过阈值*原始UB大小，否则ubsize不超过原始UB大小
-       if (ge::AutoFuseConfig::GetAttStrategyConfig().enable_multicore_ub_tradeoff != "true") {
+       if (AutoFuseConfig::GetAttStrategyConfig().enable_multicore_ub_tradeoff != "true") {
          tiling_func_.AddLine("    if ((Getub_size(tiling_data) < 0) || (tiling_data.get_ub_size() < static_cast<double>(Getub_size(tiling_data)))) {");
        } else {
          tiling_func_.AddLine("    if ((Getub_size(tiling_data) < 0) || (tiling_data.get_ub_size() * " + std::to_string(config_.ub_threshold) + " < static_cast<double>(Getub_size(tiling_data)))) {");
@@ -1857,10 +1857,12 @@ static TilingOption tiling_option_default{};
    } else {
      tiling_func_.AddLine("  virtual void TilingSummary(" + data_type + " &tiling_data) = 0;");
    }
-   tiling_func_.AddLine("  virtual bool ExecutePGOSolver(" + data_type +
-                        " &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* "
-                        "autofuse_tiling_data, " +
-                        GenLaunchLikeInputOutputDef() + "void* stream, uint32_t workspaceSize, std::vector<uint32_t*> block_dim_vec={}) { return false; }");
+   if (config_.enable_autofuse_pgo) {
+      tiling_func_.AddLine("  virtual bool ExecutePGOSolver(" + data_type +
+                            " &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* "
+                            "autofuse_tiling_data, " +
+                            GenLaunchLikeInputOutputDef() + "void* stream, uint32_t workspaceSize, std::vector<uint32_t*> block_dim_vec={}) { return false; }");
+   }
    return ge::SUCCESS;
  }
  
@@ -2748,6 +2750,17 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_data_.AddLine(TilingDataGenUtils::StructElementDefine(config_.tiling_data_type_name, dumper.GetOutputStr()));
    return ge::SUCCESS;
  }
+
+void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
+  std::string params = config_.tiling_data_type_name + " &tiling_data" +
+                        (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "") + ", int32_t tilingCaseId";
+  if (config_.enable_autofuse_pgo) {
+      tiling_head_.AddLine(
+          "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, " + params +
+          ", AutofuseTilingData* autofuseTilingData," + GenLaunchLikeInputOutputDef() +
+          "void* stream, uint32_t workspaceSize, double& best_perf);");
+  }
+ }
  
  ge::Status TilingCodeGenImpl::GenTilingHead(std::map<std::string, std::string> &tiling_res,
                                             const EnableGroupParallels &enable_group_parallels) {
@@ -2772,14 +2785,12 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_head_.AddLine("namespace optiling {");
    tiling_func_.AddLine("namespace optiling {");
    if (!is_uniq_group_) {
-      std::string params = config_.tiling_data_type_name + " &tiling_data" +
-                            (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "") + ", int32_t tilingCaseId";
-      tiling_head_.AddLine(
-          "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, " + params +
-          ", AutofuseTilingData* autofuseTilingData," + GenLaunchLikeInputOutputDef() +
-          "void* stream, uint32_t workspaceSize, double& best_perf);");
+      GenTilingHeadMultiGroup();
    }
-   tiling_head_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, AutofuseTilingData* tiling_data, uint32_t max_block_dim);");
+   if (config_.enable_autofuse_pgo) {
+      tiling_head_.AddLine("bool PGOByCoreNumSearchTilingKey(std::vector<AutofuseTilingData>& tiling_data_list, "
+                           "AutofuseTilingData* tiling_data, uint32_t max_block_dim);");
+   }
    tiling_head_.AddLine("using namespace std;");
    for (const auto &asc_graph_map_iter : namespace_map) {
      const auto &asc_graph_id = asc_graph_map_iter.first;
@@ -3628,8 +3639,10 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    }
    if (!is_uniq_group_) {
      GE_ASSERT_SUCCESS(GenGetTilingForScheduleResult());
-     GE_ASSERT_SUCCESS(GenPGOGetTilingForAll());
-     GE_ASSERT_SUCCESS(GenPGOByCoreNumTilingForAll());
+     if (config_.enable_autofuse_pgo) {
+        GE_ASSERT_SUCCESS(GenPGOGetTilingForAll());
+        GE_ASSERT_SUCCESS(GenPGOByCoreNumTilingForAll());
+     }
    }
    return ge::SUCCESS;
  }
@@ -3689,13 +3702,34 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    tiling_func_.AddLine("}");
    return ge::SUCCESS;
  }
+
+ ge::Status TilingCodeGenImpl::GenTilingKeyFunc()
+ {
+   GE_ASSERT_SUCCESS(GenTilingImplBaseClass(), "Generate base class failed.");
+   for (const auto &model_info : tiling_model_info_) {
+     GE_ASSERT_SUCCESS(GenSolverTiling(model_info), "Generate do op tiling failed.");
+     GE_ASSERT_SUCCESS(GenTilingCaseImpl(model_info), "Generate solver definition failed.");
+   }
+   GE_ASSERT_SUCCESS(GenImplPtr(), "Generate func call entrance failed.");
+   GE_ASSERT_SUCCESS(GenGetTilingKey(), "Generate func call entrance failed.");
+   if (config_.enable_autofuse_pgo) {
+      GE_ASSERT_SUCCESS(GenPGOSearchTilingKey(), "Generate func call entrance failed.");
+   }
+   GE_ASSERT_SUCCESS(GenTilingFuncCallEntrance(), "Generate func call entrance failed.");
+   if (config_.enable_autofuse_pgo) {
+      GE_ASSERT_SUCCESS(GenPGOByCoreNumSearchTilingKey(), "Generate pgo by core num func call entrance failed.");
+   }
+   return ge::SUCCESS;
+ }
  
  ge::Status TilingCodeGenImpl::GenTiling(std::map<std::string, std::string> &tiling_res,
                                          std::unordered_map<std::string, std::string> cache_reuse_info,
                                          uint32_t cache_capacity,
                                          const EnableGroupParallels &enable_group_parallels) {
    enable_group_parallels_ = enable_group_parallels;
-   GE_ASSERT_SUCCESS(GenEnableGroupParallelPgoInvoke("autofuse_tiling_data", "->", "      ", arrange_code_));
+   if (config_.enable_autofuse_pgo) {
+      GE_ASSERT_SUCCESS(GenEnableGroupParallelPgoInvoke("autofuse_tiling_data", "->", "      ", arrange_code_));
+   }
    cache_capacity_ = cache_capacity;
    if (!(cache_reuse_info.empty())) {
      cache_reuse_info_ = cache_reuse_info;
@@ -3718,19 +3752,12 @@ ge::Status TilingCodeGenImpl::GenGetTilingKey() {
    GELOGD("Generate tiling code for %s of %s reuse_ident is %s.", cur_ident.GetGroupPrefix().c_str(),
           op_name_.c_str(), tiling_model_info_[0].reuse_schedule_group->reuse_group_ident.GetGroupPrefix().c_str());
    if (tiling_model_info_[0].reuse_schedule_group->IsReuseGroup(cur_ident)) {
-     GE_ASSERT_SUCCESS(GenPGOReuseGroupTilingWrapper(), "Generate func call entrance failed.");
+     if (config_.enable_autofuse_pgo) {
+        GE_ASSERT_SUCCESS(GenPGOReuseGroupTilingWrapper(), "Generate func call entrance failed.");
+     }
      return GenReuseGroupTilingWrapper(tiling_res);
    }
-   GE_ASSERT_SUCCESS(GenTilingImplBaseClass(), "Generate base class failed.");
-   for (const auto &model_info : tiling_model_info_) {
-     GE_ASSERT_SUCCESS(GenSolverTiling(model_info), "Generate do op tiling failed.");
-     GE_ASSERT_SUCCESS(GenTilingCaseImpl(model_info), "Generate solver definition failed.");
-   }
-   GE_ASSERT_SUCCESS(GenImplPtr(), "Generate func call entrance failed.");
-   GE_ASSERT_SUCCESS(GenGetTilingKey(), "Generate func call entrance failed.");
-   GE_ASSERT_SUCCESS(GenPGOSearchTilingKey(), "Generate func call entrance failed.");
-   GE_ASSERT_SUCCESS(GenTilingFuncCallEntrance(), "Generate func call entrance failed.");
-   GE_ASSERT_SUCCESS(GenPGOByCoreNumSearchTilingKey(), "Generate pgo by core num func call entrance failed.");
+   GE_ASSERT_SUCCESS(GenTilingKeyFunc());
    if (!is_uniq_group_) {
      GE_ASSERT_SUCCESS(GenGetPerf(), "Generate getperf failed.");
      GE_ASSERT_SUCCESS(GenGetSummary(), "Generate getsummary failed.");

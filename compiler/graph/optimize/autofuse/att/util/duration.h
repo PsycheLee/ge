@@ -26,9 +26,9 @@ namespace att {
 extern uint32_t kg_duration_level;
 inline bool IsProfilingEnabled() {
   bool env_status = false;
-  if (ge::AutoFuseConfig::MutableAttStrategyConfig().Init() == ge::SUCCESS &&
-    ge::AutoFuseConfig::GetAttStrategyConfig().set_env_att_profiling) {
-    env_status = ge::AutoFuseConfig::GetAttStrategyConfig().att_profiling == "true";
+  if (AutoFuseConfig::MutableAttStrategyConfig().Init() == ge::SUCCESS &&
+      AutoFuseConfig::GetAttStrategyConfig().set_env_att_profiling) {
+    env_status = AutoFuseConfig::GetAttStrategyConfig().att_profiling == "true";
   }
   return env_status || kg_duration_level > 0U;
 }

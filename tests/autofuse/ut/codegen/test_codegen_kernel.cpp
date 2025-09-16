@@ -4155,7 +4155,7 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
 
 TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
   setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
+  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph graph("test_kernel");
   ge::ascir_op::Data x_op("x", graph);
   x_op.ir_attr.SetIndex(0);
@@ -4491,12 +4491,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
                              "block_dim -= block_offset;\n";
   EXPECT_TRUE(kernel_txt.find(expect_found) != std::string::npos);
   unsetenv("AUTOFUSE_DFX_FLAGS");
-  ge::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
+  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }
 
 TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
   setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
+  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph graph("test_kernel");
   ge::ascir_op::Data x_op("x", graph);
   x_op.ir_attr.SetIndex(0);
@@ -4699,7 +4699,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "  }\n"
     "}\n"});
   unsetenv("AUTOFUSE_DFX_FLAGS");
-  ge::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
+  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }
 
 TEST(CodegenKernel, DynamicInputsAndOutputs) {

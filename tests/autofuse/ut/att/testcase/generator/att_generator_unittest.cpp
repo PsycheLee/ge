@@ -382,5 +382,76 @@ TEST(GeneratorUT, TilingCodeGenImplConstruct) {
   EXPECT_EQ(config.force_template_op_name, "test");
   impl.GenGetAllSchedulesResults({});
   EXPECT_EQ(impl.tiling_func_.GetOutputStr().empty(), false);
-;}
 }
+
+TEST(GeneratorUT, TilingCodeGenImplPGO) {
+  TilingCodeGenConfig config;
+  TilingModelInfo tiling_model_info;
+  ScoreFuncs score_funcs;
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+  ModelInfo info;
+  tiling_model_info.push_back(info);
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, false);
+
+  genImpl.config_.enable_autofuse_pgo = true;
+  EXPECT_EQ(genImpl.GenTilingImplPublicFunc(), ge::SUCCESS);
+
+  std::string expectCode = R"rawliteral(  bool GetTiling(TilingData &tiling_data) {
+    OP_LOGD(OP_NAME, "Execute DoTiling.");
+    if (!DoTiling(tiling_data)) {
+      OP_LOGW(OP_NAME, "Failed to do tiling.");
+      return false;
+    }
+    DoApiTiling(tiling_data);
+    GeneralTiling(tiling_data);
+    TilingSummary(tiling_data);
+    return true;
+  }
+  virtual double GetPerf(TilingData &tiling_data) { return 0.0; }
+  virtual std::string GetScheduleName() { return ""; }
+  virtual void TilingSummary(TilingData &tiling_data) = 0;
+  virtual bool ExecutePGOSolver(TilingData &tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* autofuse_tiling_data, void* stream, uint32_t workspaceSize, std::vector<uint32_t*> block_dim_vec={}) { return false; }
+  virtual void GetTilingData(TilingDataCopy &from_tiling, TilingData &to_tiling) {};
+  virtual void SetTilingData(TilingData &from_tiling, TilingDataCopy &to_tiling) {};
+)rawliteral";
+  EXPECT_EQ(genImpl.tiling_func_.output_.str(), expectCode);
+}
+
+TEST(GeneratorUT, GenTilingHeadPGO) {
+  TilingCodeGenConfig config;
+  TilingModelInfo tiling_model_info;
+  ScoreFuncs score_funcs;
+  EnableGroupParallels enable_group_parallels;
+  std::map<std::string, std::string> tiling_res;
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+  ModelInfo info;
+  ReuseScheduleGroup reuse_schedule_group;
+  info.reuse_schedule_group = std::make_shared<ReuseScheduleGroup>();
+  tiling_model_info.push_back(info);
+  MockHighPerfTilingCodeGenImpl genImpl("test", config, tiling_model_info, score_funcs, false);
+
+  genImpl.config_.enable_autofuse_pgo = true;
+  genImpl.GenTilingHead(tiling_res, enable_group_parallels);
+  std::string expectCode = R"rawliteral(#include "autofuse_tiling_func_common.h"
+namespace optiling {
+
+} // namespace optiling
+)rawliteral";
+  EXPECT_EQ(genImpl.tiling_func_.output_.str(), expectCode);
+
+  // 第二个函数测试
+  genImpl.tiling_func_.output_.str("");
+  genImpl.config_.gen_tiling_data = false;
+  genImpl.is_uniq_group_ = false;
+  genImpl.GenScheduleGroupTilingTail();
+
+  genImpl.tiling_func_.output_.str("");
+  std::unordered_map<std::string, std::string> cache_reuse_info;
+  genImpl.GenTiling(tiling_res, cache_reuse_info, 0, enable_group_parallels);
+}
+
+}
+
+

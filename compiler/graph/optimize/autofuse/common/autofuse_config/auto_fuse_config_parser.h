@@ -30,7 +30,7 @@ class AutoFuseConfigParser {
 
  private:
   AutoFuseConfigType type_;
-  std::vector<std::unique_ptr<AutoFuseConfigBase>> configs_;
+  std::vector<std::unique_ptr<att::AutoFuseConfigBase>> configs_;
 };
 
 class AutoFuseEnvConfigParser : public AutoFuseConfigParser {

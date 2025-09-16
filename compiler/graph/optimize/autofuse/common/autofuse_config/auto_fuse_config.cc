@@ -9,7 +9,7 @@
 
 #include "auto_fuse_config.h"
 #include "auto_fuse_config_parser.h"
-namespace ge {
+namespace att {
 namespace {
 const int32_t kBaseOfIntegerValue = 10;
 template <typename T>
@@ -27,7 +27,7 @@ inline Status TrySetVal(const std::unordered_map<std::string, std::string> &conf
     result_val = config_val.GetVal();
     is_set = true;
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace
 
@@ -87,11 +87,23 @@ Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string>
                               force_template_op_name, set_force_template_op_name));
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionCodegenWithTilingKeyIs, codegen_with_tiling_key_is_val,
                               codegen_with_tiling_key_is, set_codegen_with_tiling_key_is));
-  return SUCCESS;
+  return ge::SUCCESS;
+}
+
+Status AutofuseEnvParaParse(std::unordered_map<std::string, std::string> &merged_configs,
+                            std::unordered_map<std::string, std::string> &env_configs) {
+  // 环境变量的配置属于进程级别，ini的配置属于全局级别，所以环境变量的配置优先级较高
+  for (auto &env_config : env_configs) {
+    GELOGI("Update config of env, config name=%s, config value=%s\n", env_config.first.c_str(),
+           env_config.second.c_str());
+    merged_configs[env_config.first] = env_config.second;
+  }
+
+  return ge::SUCCESS;
 }
 
 Status AttStrategyConfig::Init() {
-  AutoFuseEnvConfigParser env_config_parser({},
+  ge::AutoFuseEnvConfigParser env_config_parser({},
                                             {kExperimentalAutofusionAttTilingAlgorithm,
                                              kExperimentalAutofusionAttUbThreshold,
                                              kExperimentalAutofusionAttCorenumThreshold,
@@ -110,11 +122,7 @@ Status AttStrategyConfig::Init() {
   }
   // 环境变量的配置属于进程级别，ini的配置属于全局级别，所以环境变量的配置优先级较高
   std::unordered_map<std::string, std::string> merged_configs;
-  for (auto &env_config : env_configs) {
-    GELOGI("Update config of env, config name=%s, config value=%s\n", env_config.first.c_str(),
-           env_config.second.c_str());
-    merged_configs[env_config.first] = env_config.second;
-  }
+  GE_ASSERT_SUCCESS(AutofuseEnvParaParse(merged_configs, env_configs));
   GE_ASSERT_SUCCESS(SetEnvVal(merged_configs));
   GELOGI("Init config [%s=%s], [%s=%ld], [%s=%ld], [%s=%ld], [%s=%s], [%s=%s], [%s=%s], [%s=%ld], [%s=%s], [%s=%s], [%s=%s]",
          kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
@@ -126,6 +134,35 @@ Status AttStrategyConfig::Init() {
          force_schedule_result, kExperimentalAutofusionAttTilingCase, force_tiling_case.c_str(),
          kExperimentalAutofusionAttForceOpName, force_template_op_name.c_str(),
          kExperimentalAutofusionCodegenWithTilingKeyIs, codegen_with_tiling_key_is.c_str());
-  return SUCCESS;
+  return ge::SUCCESS;
 }
-}  // namespace ge
+
+Status PgoStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string> &merged_configs) {
+  AutoFuseConfigValue<std::string> enable_autofuse_pgo_val(
+      std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
+
+  // 解析具体的配置
+  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttEnablePGO,
+      enable_autofuse_pgo_val, enable_autofuse_pgo, set_env_enable_autofuse_pgo));
+  return ge::SUCCESS;
+}
+
+Status PgoStrategyConfig::Init() {
+  if (!is_first_init) {
+    return ge::SUCCESS;
+  }
+  ge::AutoFuseEnvConfigParser env_config_parser({kExperimentalAutofusionAttEnablePGO},
+                                                {});
+  std::unordered_map<std::string, std::string> merged_configs;
+  auto env_configs = env_config_parser.Parse();
+  if (env_configs.empty()) {
+    GELOGI("No configs found, use default configs");
+    return ge::NOT_CHANGED;
+  }
+  GE_ASSERT_SUCCESS(AutofuseEnvParaParse(merged_configs, env_configs));
+  GE_ASSERT_SUCCESS(SetEnvVal(merged_configs));
+  GELOGI("Init config [%s=%s]", kExperimentalAutofusionAttEnablePGO, enable_autofuse_pgo.c_str());
+  is_first_init = false;
+  return ge::SUCCESS;
+}
+}  // namespace att

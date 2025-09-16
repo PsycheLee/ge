@@ -57,6 +57,31 @@ def get_debug_flag():
         return False
 
 
+def get_pgo_env_flag():
+    result = {}
+    # 获取环境变量AUTOFUSE_DFX_FLAGS的值
+    dfx_flags = os.getenv('AUTOFUSE_FLAGS')
+    if not dfx_flags:
+        return result
+
+    params = dfx_flags.split(';')
+    for param in params:
+        # 检查包含等号
+        if '=' in param:
+            # 分割键值对 只分割一次 避免值存在等号场景
+            key_part, value_part = param.split('=', 1)
+            # 去除key前面的--
+            key = key_part.lstrip('-')
+            result[key] = value_part
+
+    debug_flag = result.get('autofuse_enable_pgo', "false")
+    flg = debug_flag.lower()
+    if flg == 'true':
+        return True
+    else:
+        return False
+
+
 def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str]):
     print("创建临时目录路径：", temp_dir)
     args = parse_compile_args(argv)

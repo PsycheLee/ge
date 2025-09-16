@@ -24,6 +24,7 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "gen_tiling_impl.h"
 #include "graph/utils/graph_utils.h"
+#include "autofuse_config/auto_fuse_config.h"
 using namespace ge::ascir_op;
 namespace ascir {
 constexpr int64_t ID_NONE = -1; //取多少？
@@ -92,9 +93,9 @@ class STestGenConcat : public ::testing::Test {
     // before each test).
 //     dlog_setlevel(GE, 0, 1);
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
-    ge::AutoFuseConfig::MutableAttStrategyConfig().force_template_op_name = "";
-    ge::AutoFuseConfig::MutableAttStrategyConfig().force_tiling_case = "";
-    ge::AutoFuseConfig::MutableAttStrategyConfig().force_schedule_result = -1L;
+    att::AutoFuseConfig::MutableAttStrategyConfig().force_template_op_name = "";
+    att::AutoFuseConfig::MutableAttStrategyConfig().force_tiling_case = "";
+    att::AutoFuseConfig::MutableAttStrategyConfig().force_schedule_result = -1L;
   }
 
   void TearDown() override {

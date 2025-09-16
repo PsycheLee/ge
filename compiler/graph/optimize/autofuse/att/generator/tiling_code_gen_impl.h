@@ -303,6 +303,8 @@ class TilingCodeGenImpl {
       std::map<ScheduleGroupIdent, ReuseScheduleGroupInfo>::const_iterator iter);
   ge::Status GenReuseGroupTilingWrapper(std::map<std::string, std::string> &tiling_res);
   ge::Status GenPGOReuseGroupTilingWrapper();
+  ge::Status GenTilingKeyFunc();
+  void GenTilingHeadMultiGroup();
 
   // -----------------------生成固定的入口函数---------------------------
   ge::Status GenGetTilingHeadImpl();

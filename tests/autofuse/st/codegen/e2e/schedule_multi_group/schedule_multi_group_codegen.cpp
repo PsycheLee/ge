@@ -339,7 +339,7 @@ void ConstructMultiGroupGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &
 
 TEST_F(ScheduleMultiGoupTest, ScheduleMultiGoupCodegen) {
   setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
+  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   bool gen_success = true;
   ge::AscGraph graph("schedule_multi_group");
   ascir::FusedScheduledResult fused_schedule_result;
@@ -377,5 +377,5 @@ TEST_F(ScheduleMultiGoupTest, ScheduleMultiGoupCodegen) {
 
   EXPECT_EQ(gen_success, true);
   unsetenv("AUTOFUSE_DFX_FLAGS");
-  ge::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
+  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }

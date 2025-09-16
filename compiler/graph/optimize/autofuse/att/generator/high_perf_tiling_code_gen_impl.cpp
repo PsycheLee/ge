@@ -75,10 +75,10 @@ ge::Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
   std::regex pattern(std::string(kDefaultConfigMaxIterHeader) + std::string(kDefaultConfigMaxIterValue));
   std::string result_head = std::regex_replace(
       basic_solvers_head, pattern,
-      kDefaultConfigMaxIterHeader + std::to_string(ge::AutoFuseConfig::GetAttStrategyConfig().max_iter_num));
+      kDefaultConfigMaxIterHeader + std::to_string(AutoFuseConfig::GetAttStrategyConfig().max_iter_num));
   std::string result_func = std::regex_replace(
       basic_solvers_func, pattern,
-      kDefaultConfigMaxIterHeader + std::to_string(ge::AutoFuseConfig::GetAttStrategyConfig().max_iter_num));
+      kDefaultConfigMaxIterHeader + std::to_string(AutoFuseConfig::GetAttStrategyConfig().max_iter_num));
   tiling_head_.AddLine(result_head);
   tiling_func_.AddLine(result_func);
   return ge::SUCCESS;

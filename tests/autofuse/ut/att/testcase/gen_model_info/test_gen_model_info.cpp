@@ -1051,10 +1051,10 @@ TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r_force_tiling_r)
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(ge::AutoFuseConfig::MutableAttStrategyConfig().Init(), ge::SUCCESS);
-  EXPECT_EQ(ge::AutoFuseConfig::GetAttStrategyConfig().set_force_tiling_case, true);
+  EXPECT_EQ(att::AutoFuseConfig::MutableAttStrategyConfig().Init(), ge::SUCCESS);
+  EXPECT_EQ(att::AutoFuseConfig::GetAttStrategyConfig().set_force_tiling_case, true);
   EXPECT_EQ(ge::AttStrategyConfigUtils::ParseForceTilingCase(
-                ge::AutoFuseConfig::GetAttStrategyConfig().force_tiling_case, generator_config.force_tiling_case),
+            att::AutoFuseConfig::GetAttStrategyConfig().force_tiling_case, generator_config.force_tiling_case),
             ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("FlashSoftmax_tiling_data.h", std::ios::out);

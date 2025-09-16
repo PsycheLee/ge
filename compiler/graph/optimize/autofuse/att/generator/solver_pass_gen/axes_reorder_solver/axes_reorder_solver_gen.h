@@ -112,6 +112,9 @@ namespace att {
     void SetEnableMulticoreUBTradeoff(const bool enable_multicore_ub_tradeoff) {
       enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
     }
+    void SetEnableAutofusePGO(bool enable_autofuse_pgo) {
+      enable_autofuse_pgo_ = enable_autofuse_pgo;
+    }
     void SetContainsHeavyOp(const bool enable_contains_heavy_op) {
       enable_contains_heavy_op_ = enable_contains_heavy_op;
     }
@@ -205,6 +208,7 @@ namespace att {
     double ub_threshold_{0.2};
     double corenum_threshold_{0.4};
     bool enable_multicore_ub_tradeoff_{false};
+    bool enable_autofuse_pgo_{false};
     bool enable_high_perf_{false};
     std::string input_output_def_;
     std::string input_output_call_;

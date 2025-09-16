@@ -24,6 +24,7 @@ import tbe.common.utils.log as logger
 # Python3 lib pyautofuse.so
 from .pyautofuse import Schedule, CodeGen, ascir
 from .ascbc_kernel_compile import ascbc_kernel_compile, camel_to_snake
+from .compile_adapter import get_pgo_env_flag
 
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
@@ -388,8 +389,8 @@ def asc_graph_compile(*args, temp_dir, params):
     #静态shape场景编译host so，并修改kernel代码和tiling_data代码
     if static_compile_flag:
         #PGO需要使用非const tiling编译的kernel进行调优
-        pgo_env = os.getenv("EXPERIMENTAL_AUTOFUSE_PGO")
-        if pgo_env is None or pgo_env != 0:
+        pgo_env = get_pgo_env_flag()
+        if pgo_env:
             pgo_kernel_compile(*args, temp_dir=temp_dir, params=params, op_kernel_src=op_kernel_src, code_gen=code_gen)
 
         timestamp_set(True, graph_name, "CompileHost")

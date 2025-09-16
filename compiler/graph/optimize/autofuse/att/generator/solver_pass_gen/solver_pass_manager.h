@@ -60,6 +60,9 @@ namespace att
     void SetEnableMulticoreUBTradeoff(bool enable_multicore_ub_tradeoff) {
       enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
     }
+    void SetEnableAutofusePGO(bool enable_autofuse_pgo) {
+      enable_autofuse_pgo_ = enable_autofuse_pgo;
+    }
     void SetVariableReplace(bool &do_variable_replace) {
       do_variable_replace_ = do_variable_replace;
     }
@@ -123,6 +126,7 @@ namespace att
     bool open_dt_{false};
     bool training_{false};
     bool enable_multicore_ub_tradeoff_{false};
+    bool enable_autofuse_pgo_{false};
     bool do_variable_replace_{false};
     bool enable_high_perf_{false};
     double ub_threshold_{0.5};

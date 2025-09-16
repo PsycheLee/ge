@@ -52,39 +52,50 @@ SocVersion GetSocVersion(const std::string &sov_version) {
   return SocVersion::ASCEND910B2;
 }
 
-ge::Status InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
-  // ATT的配置初始化，当前前端不支持传入配置文件的目录，所以这里直接使用默认的配置文件路径
-  const auto res = ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
-  if (res == ge::SUCCESS) {
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_tiling_algorithm) {
-      generator_config.type = GetTilingAlgorithm(ge::AutoFuseConfig::GetAttStrategyConfig().tiling_algorithm);
-    }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_solution_accuracy_level) {
-      generator_config.high_precision = (ge::AutoFuseConfig::GetAttStrategyConfig().solution_accuracy_level == 1L);
-    }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_ub_threshold) {
-      generator_config.ub_threshold = (static_cast<double>(ge::AutoFuseConfig::GetAttStrategyConfig().ub_threshold) / kPercentageDivisor);
-    }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_corenum_threshold) {
-      generator_config.corenum_threshold = (static_cast<double>(ge::AutoFuseConfig::GetAttStrategyConfig().corenum_threshold) / kPercentageDivisor);
-    }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_enable_small_shape_strategy) {
-      generator_config.enable_small_shape_strategy = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_small_shape_strategy == "true");
-    }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_enable_multicore_ub_tradeoff) {
-      generator_config.enable_multicore_ub_tradeoff = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_multicore_ub_tradeoff == "true");
-    }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_force_tiling_case) {
-      GE_ASSERT_SUCCESS(ge::AttStrategyConfigUtils::ParseForceTilingCase(
-          ge::AutoFuseConfig::GetAttStrategyConfig().force_tiling_case, generator_config.force_tiling_case));
-    }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_force_schedule_result) {
-      generator_config.force_schedule_result = ge::AutoFuseConfig::GetAttStrategyConfig().force_schedule_result;
-    }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_force_template_op_name) {
-      generator_config.force_template_op_name = ge::AutoFuseConfig::GetAttStrategyConfig().force_template_op_name;
+void PgoEnvConfigInit(TilingCodeGenConfig &generator_config)
+{
+  const auto res_pgo = AutoFuseConfig::MutablePgoStrategyConfig().Init();
+  if (res_pgo == ge::SUCCESS) {
+    if (AutoFuseConfig::GetPgoStrategyConfig().set_env_enable_autofuse_pgo) {
+      generator_config.enable_autofuse_pgo = (AutoFuseConfig::GetPgoStrategyConfig().enable_autofuse_pgo == "true");
     }
   }
+}
+
+ge::Status InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
+  // ATT的配置初始化，当前前端不支持传入配置文件的目录，所以这里直接使用默认的配置文件路径
+  const auto res = AutoFuseConfig::MutableAttStrategyConfig().Init();
+  if (res == ge::SUCCESS) {
+    if (AutoFuseConfig::GetAttStrategyConfig().set_env_tiling_algorithm) {
+      generator_config.type = GetTilingAlgorithm(AutoFuseConfig::GetAttStrategyConfig().tiling_algorithm);
+    }
+    if (AutoFuseConfig::GetAttStrategyConfig().set_env_solution_accuracy_level) {
+      generator_config.high_precision = (AutoFuseConfig::GetAttStrategyConfig().solution_accuracy_level == 1L);
+    }
+    if (AutoFuseConfig::GetAttStrategyConfig().set_env_ub_threshold) {
+      generator_config.ub_threshold = (static_cast<double>(AutoFuseConfig::GetAttStrategyConfig().ub_threshold) / kPercentageDivisor);
+    }
+    if (AutoFuseConfig::GetAttStrategyConfig().set_env_corenum_threshold) {
+      generator_config.corenum_threshold = (static_cast<double>(AutoFuseConfig::GetAttStrategyConfig().corenum_threshold) / kPercentageDivisor);
+    }
+    if (AutoFuseConfig::GetAttStrategyConfig().set_env_enable_small_shape_strategy) {
+      generator_config.enable_small_shape_strategy = (AutoFuseConfig::GetAttStrategyConfig().enable_small_shape_strategy == "true");
+    }
+    if (AutoFuseConfig::GetAttStrategyConfig().set_env_enable_multicore_ub_tradeoff) {
+      generator_config.enable_multicore_ub_tradeoff = (AutoFuseConfig::GetAttStrategyConfig().enable_multicore_ub_tradeoff == "true");
+    }
+    if (AutoFuseConfig::GetAttStrategyConfig().set_force_tiling_case) {
+      GE_ASSERT_SUCCESS(ge::AttStrategyConfigUtils::ParseForceTilingCase(
+          AutoFuseConfig::GetAttStrategyConfig().force_tiling_case, generator_config.force_tiling_case));
+    }
+    if (AutoFuseConfig::GetAttStrategyConfig().set_force_schedule_result) {
+      generator_config.force_schedule_result = AutoFuseConfig::GetAttStrategyConfig().force_schedule_result;
+    }
+    if (AutoFuseConfig::GetAttStrategyConfig().set_force_template_op_name) {
+      generator_config.force_template_op_name = AutoFuseConfig::GetAttStrategyConfig().force_template_op_name;
+    }
+  }
+  PgoEnvConfigInit(generator_config);
   return ge::SUCCESS;
 }
 

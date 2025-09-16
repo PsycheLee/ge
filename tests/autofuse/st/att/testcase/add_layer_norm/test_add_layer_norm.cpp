@@ -3040,7 +3040,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
 
   ret = std::system("./tiling_func_main_add_layer_norm");
   unsetenv("AUTOFUSE_DFX_FLAGS");
-  ge::AutoFuseConfig::MutableAttStrategyConfig().enable_multicore_ub_tradeoff = false;
-  ge::AutoFuseConfig::MutableAttStrategyConfig().enable_small_shape_strategy = false;
-  ge::AutoFuseConfig::MutableAttStrategyConfig().solution_accuracy_level = 0;
+  att::AutoFuseConfig::MutableAttStrategyConfig().enable_multicore_ub_tradeoff = false;
+  att::AutoFuseConfig::MutableAttStrategyConfig().enable_small_shape_strategy = false;
+  att::AutoFuseConfig::MutableAttStrategyConfig().solution_accuracy_level = 0;
 }

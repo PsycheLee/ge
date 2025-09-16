@@ -683,7 +683,7 @@ namespace gert {
 
 TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncFor1Group) {
   setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
+  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph graph1("graph1");
   ge::AscGraph graph2("graph2");
   ge::AscGraph graph3("graph3");
@@ -719,12 +719,12 @@ TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncFor1Group) {
   auto func = res["tiling_def_and_tiling_const"].substr(pos, expect.size());
   ASSERT_EQ(func, expect);
   unsetenv("AUTOFUSE_DFX_FLAGS");
-  ge::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
+  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }
 
 TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForMultiResult) {
   setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
+  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph graph1("graph1");
   ge::AscGraph graph2("graph2");
 
@@ -784,7 +784,7 @@ TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForMultiResult) {
   auto func = res["tiling_def_and_tiling_const"].substr(pos, expect.size());
   ASSERT_EQ(func, expect);
   unsetenv("AUTOFUSE_DFX_FLAGS");
-  ge::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
+  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }
 
 TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForEnableParallel) {

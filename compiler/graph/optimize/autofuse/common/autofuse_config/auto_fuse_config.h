@@ -16,14 +16,17 @@
 #include <memory>
 #include "common/checker.h"
 #include "ge_common/ge_api_types.h"
+#include "ascgen_log.h"
 
-namespace ge {  
+namespace att {
+using char_t = char;
 // AUTOFUSE_FLAGS
 constexpr char_t kExperimentalAutofusionAttTilingAlgorithm[] = "autofuse_att_algorithm";
 constexpr char_t kExperimentalAutofusionAttEnableSmallShapeStrategy[] = "att_enable_small_shape_strategy";//bool
 constexpr char_t kExperimentalAutofusionAttUbThreshold[] = "att_ub_threshold";
 constexpr char_t kExperimentalAutofusionAttCorenumThreshold[] = "att_corenum_threshold";
 constexpr char_t kExperimentalAutofusionAttEnableMulticoreUBTradeoff[] = "att_enable_multicore_ub_tradeoff";//bool
+constexpr char_t kExperimentalAutofusionAttEnablePGO[] = "autofuse_enable_pgo";
 // AUTOFUSE_DFX_FLAGS
 constexpr char_t kExperimentalAutofusionAttProfiling[] = "att_profiling";//bool
 constexpr char_t kExperimentalAutofusionAttSolutionAccuracyLevel[] = "att_accuracy_level";
@@ -46,7 +49,7 @@ class AutoFuseConfigValue {
     } else {
       val_ = default_val_;
     }
-    return SUCCESS;
+    return ge::SUCCESS;
   }
   T GetVal() const {
     return val_;
@@ -62,11 +65,11 @@ class AutoFuseConfigValue {
     } else if constexpr (std::is_same_v<T, std::string>) {
       if (valid_range_.empty()) { // 未设置范围表示无范围约束
         is_valid = true;
-        return SUCCESS;
+        return ge::SUCCESS;
       }
       is_valid = std::find(valid_range_.begin(), valid_range_.end(), input) != valid_range_.end();
     }
-    return SUCCESS;
+    return ge::SUCCESS;
   }
  private:
   T val_;
@@ -79,7 +82,7 @@ class AutoFuseConfigBase {
   AutoFuseConfigBase() = default;
   virtual ~AutoFuseConfigBase() = default;
   virtual Status Init() {
-    return GRAPH_SUCCESS;
+    return ge::GRAPH_SUCCESS;
   };
 };
 
@@ -135,6 +138,18 @@ class AttStrategyConfig : AutoFuseConfigBase {
   bool set_codegen_with_tiling_key_is{false};
 };
 
+class PgoStrategyConfig : AutoFuseConfigBase {
+ public:
+  PgoStrategyConfig() = default;
+  ~PgoStrategyConfig() override = default;
+  Status SetEnvVal(std::unordered_map<std::string, std::string> &merged_configs);
+  Status Init() override;
+
+  std::string enable_autofuse_pgo{"false"}; // 是否开启pgo(false:不开启，true:开启)
+  bool set_env_enable_autofuse_pgo{false};
+  bool is_first_init{true};
+};
+
 class AutoFuseConfig {
  public:
   static const AutoFuseConfig &Config();
@@ -162,6 +177,12 @@ class AutoFuseConfig {
   static AttStrategyConfig &MutableAttStrategyConfig() {
     return MutableConfig().att_strategy_config_;
   }
+  static const PgoStrategyConfig &GetPgoStrategyConfig() {
+    return Config().pgo_strategy_config_;
+  }
+  static PgoStrategyConfig &MutablePgoStrategyConfig() {
+    return MutableConfig().pgo_strategy_config_;
+  }
 
  private:
   AutoFuseConfig() = default;
@@ -169,8 +190,9 @@ class AutoFuseConfig {
   LoweringStrategyConfig lowering_strategy_config_;
   FusionStrategySolverConfig fusion_strategy_solver_;
   AttStrategyConfig att_strategy_config_;
+  PgoStrategyConfig pgo_strategy_config_;
 };
 
-}  // namespace ge
+}  // namespace att
 
 #endif  // COMMON_AUTOFUSE_CONFIG_AUTO_FUSE_CONFIG_H_

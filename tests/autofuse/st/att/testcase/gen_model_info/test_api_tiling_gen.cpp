@@ -1420,7 +1420,8 @@ TEST_F(TestApiTilingGen, gen_schedule_group_reduce_tile_r_force_r) {
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
-  setenv("EXPERIMENTAL_AUTOFUSE_PGO", "1", 1);
+  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
+  att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1487,7 +1488,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   // 校验生成的TilingApi是否可以正常执行
   ret = std::system("./tiling_func_main_softmax");
   unsetenv("AUTOFUSE_DFX_FLAGS");
-  unsetenv("EXPERIMENTAL_AUTOFUSE_PGO");
+  unsetenv("AUTOFUSE_FLAGS");
 }
 
 TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
