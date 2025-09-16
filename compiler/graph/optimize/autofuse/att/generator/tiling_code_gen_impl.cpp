@@ -1442,7 +1442,8 @@ static TilingOption tiling_option_default{};
    }
    for (const auto &pair : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
      const auto &arg_name = BaseTypeUtils::DumpHardware(pair.first);
-     tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"[PROF]The value of " + arg_name + " is %d" + case_info_str + ".\", tiling_data.get_" + arg_name + "());");
+     tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"[PROF]The value of " + arg_name + " is %d" + case_info_str +
+                          ".\", Get" + arg_name + "(tiling_data));");
    }
    for (const auto &var : model_info.container_exprs) {
      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"[PROF]The value of " + var.first + " is %u" + case_info_str + ".\", tiling_data.get_" + var.first +
@@ -2014,7 +2015,6 @@ static TilingOption tiling_option_default{};
      GELOGW("Did not apply block split.");
      tiling_func_.AddLine("    tiling_data.set_block_dim(1);");
    }
-   tiling_func_.AddLine("    tiling_data.set_ub_size(Getub_size(tiling_data));");
    tiling_func_.AddLine("    ComputeMemoryParam(tiling_data);");
    tiling_func_.AddLine("  }");
    tiling_func_.AddLine("");
