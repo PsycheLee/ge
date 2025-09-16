@@ -26,7 +26,7 @@
 #include "graph/utils/tensor_adapter.h"
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
-#include "acl/acl.h"
+#include "external/runtime/rt_error_codes.h"
 
 using namespace std;
 using namespace ge;

@@ -358,7 +358,7 @@ TEST_F(LLMFlowFuncUTest, handelDecoderNNFuncTest) {
   ret = recv_kv_proc_func->second(meta_run_context, null_kv_input_msgs);
   EXPECT_EQ(ret, FLOW_FUNC_FAILED);
 
-  // test aclrtmemcpy failed
+  // test rtmemcpy failed
   ret = recv_kv_proc_func->second(meta_run_context, kv_input_msgs);
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ret = recv_kv_proc_func->second(meta_run_context, kv_input_msgs);

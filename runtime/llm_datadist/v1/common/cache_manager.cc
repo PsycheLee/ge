@@ -9,8 +9,6 @@
 
 #include "cache_manager.h"
 #include <numeric>
-#include "acl/acl.h"
-// for rtMemcpyEx
 #include "runtime/rt.h"
 #include "common/llm_utils.h"
 #include "graph/utils/tensor_utils.h"
@@ -22,7 +20,7 @@ constexpr uint64_t kMaxBlockSize = 4UL * 1024 * 1024 * 1024; // 4GB
 
 class CopyJob {
  public:
-  explicit CopyJob(aclrtStream stream, bool mbuf_involved = false, uint64_t max_block_size = kMaxBlockSize)
+  explicit CopyJob(rtStream_t stream, bool mbuf_involved = false, uint64_t max_block_size = kMaxBlockSize)
       : stream_(stream), mbuf_involved_(mbuf_involved), max_block_size_(max_block_size) {
   }
   ~CopyJob() = default;
@@ -30,10 +28,10 @@ class CopyJob {
   ge::Status AddCopyTask(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind) {
     if (!NeedCopyAsync(kind, count)) {
       if (rt_context_ == nullptr) {
-        GE_CHK_BOOL_RET_STATUS(aclrtGetCurrentContext(&rt_context_) == ACL_ERROR_NONE, ge::FAILED, "Failed to get rt context");
+        GE_CHK_BOOL_RET_STATUS(rtCtxGetCurrent(&rt_context_) == RT_ERROR_NONE, ge::FAILED, "Failed to get rt context");
       }
       auto fut = pool_.commit([this, dst, dest_max, src, count, kind]() -> ge::Status {
-        (void) aclrtSetCurrentContext(rt_context_);
+        (void) rtCtxSetCurrent(rt_context_);
         const auto ret = mbuf_involved_ ? rtMemcpyEx(dst, dest_max, src, count, kind) :
                          rtMemcpy(dst, dest_max, src, count, kind);
         GE_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE, ge::RT_FAILED,
@@ -65,7 +63,7 @@ class CopyJob {
 
   ge::Status GetResult() {
     if (need_sync_) {
-      LLM_CHK_ACL_RET(aclrtSynchronizeStream(stream_));
+      GE_CHK_STATUS_RET(rtStreamSynchronize(stream_));
     }
     for (size_t i = 0U; i < copy_futs_.size(); ++i) {
       GE_CHK_STATUS_RET(copy_futs_[i].get(), "Failed to copy cache, index = %zu", i);
@@ -79,8 +77,8 @@ class CopyJob {
     return (kind == RT_MEMCPY_DEVICE_TO_DEVICE) && (count >= kMinBlockSize || mbuf_involved_);
   }
 
-  aclrtStream stream_ = nullptr;
-  aclrtContext rt_context_ = nullptr;
+  rtStream_t stream_ = nullptr;
+  rtContext_t rt_context_ = nullptr;
   bool need_sync_ = false;
   bool mbuf_involved_ = false;
   uint64_t max_block_size_ = 0;
@@ -116,7 +114,7 @@ ge::Status CacheManager::CopyCacheForContinuous(const CacheEntry &src_cache_entr
                       dst_id,
                       i);
   }
-  GE_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke aclrtSynchronizeStream failed", src_id, dst_id);
+  GE_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke rtStreamSynchronize failed", src_id, dst_id);
   GELOGI("[Copy][%ld->%ld] success, num_tensors = %zu, src_batch_index = %u, "
          "dst_batch_index = %u, offset = %lu, size = %ld",
          src_id, dst_id, per_device_addr_num, copy_cache_param.src_batch_index,
@@ -156,7 +154,7 @@ ge::Status CacheManager::CopyCacheForBlocks(const CacheEntry &src_cache_entry,
                         "[Copy][%ld->%ld] invoke rtMemcpy failed, index = %zu", src_id, dst_id, i);
     }
   }
-  GE_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke aclrtSynchronizeStream failed", src_id, dst_id);
+  GE_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke rtStreamSynchronize failed", src_id, dst_id);
   GELOGI("[Copy][%ld->%ld] success, num_tensors = %zu, num_blocks = %zu",
          src_id, dst_id, per_device_addr_num, copy_cache_param.copy_block_infos.size());
   return ge::SUCCESS;
@@ -209,7 +207,7 @@ rtMemcpyKind_t CacheManager::ResolveCopyKind(CachePlacement src_placement, Cache
 
 void CacheManager::DestroyCopyStream(size_t device_index) {
   if (device_index < copy_streams_.size() && (copy_streams_[device_index] != nullptr)) {
-    LLM_CHK_ACL(aclrtDestroyStream(copy_streams_[device_index]));
+    GE_CHK_RT(rtStreamDestroy(copy_streams_[device_index]));
     copy_streams_[device_index] = nullptr;
   }
 }
@@ -217,7 +215,7 @@ void CacheManager::DestroyCopyStream(size_t device_index) {
 ge::Status CacheManager::EnsureCopyStream(size_t device_index) {
   std::lock_guard<std::mutex> lk(copy_mu_);
   if (copy_streams_[device_index] == nullptr) {
-    LLM_CHK_ACL_RET(aclrtCreateStream(&copy_streams_[device_index]));
+    LLM_CHK_ACL_RET(rtStreamCreate(&copy_streams_[device_index], RT_STREAM_PRIORITY_DEFAULT));
   }
   return ge::SUCCESS;
 }

@@ -53,10 +53,11 @@ Status AdxlInnerEngine::InitBufferTransferService(const std::map<ge::AscendStrin
     config.page_mem_size_total_threshold = npu_pool_size;
     npu_mem_pool_ = llm::MakeUnique<llm::LlmMemPool>(config);
     ADXL_CHECK_NOTNULL(npu_mem_pool_, "Failed to create memory pool");
-    ADXL_CHK_BOOL_RET_STATUS(aclrtMalloc(&npu_pool_memory_, npu_pool_size, ACL_MEM_MALLOC_HUGE_FIRST) == ACL_ERROR_NONE,
+    ADXL_CHK_BOOL_RET_STATUS(rtMalloc(&npu_pool_memory_, npu_pool_size,
+                             RT_MEMORY_HBM | RT_MEM_MALLOC_HUGE_FIRST, GE_MODULE_NAME_U16) == RT_ERROR_NONE,
                              FAILED, "Failed to allocate memory for memory_pool, pool config = %s.",
                              pool_config);
-    GE_DISMISSABLE_GUARD(failed_guard, [this]() { aclrtFree(npu_pool_memory_); });
+    GE_DISMISSABLE_GUARD(failed_guard, [this]() { rtFree(npu_pool_memory_); });
     ADXL_CHK_LLM_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size),
                      "Failed to initialize memory pool, pool size = %lu.", npu_pool_size);
     buffer_transfer_service_ =
@@ -79,8 +80,8 @@ void AdxlInnerEngine::Finalize() {
   if (npu_pool_memory_ != nullptr) {
     // hccl need all mems is deregistered, user registered mems are all deregistered in msg_handler_
     (void)msg_handler_.DeregisterMem(pool_mem_handle_);
-    auto ret = aclrtFree(npu_pool_memory_);
-    GELOGI("Call aclrtFree ret:%d.", ret);
+    auto ret = rtFree(npu_pool_memory_);
+    GELOGI("Call rtFree ret:%d.", ret);
   }
   if (buffer_transfer_service_ != nullptr) {
     buffer_transfer_service_->Finalize();

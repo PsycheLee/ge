@@ -22,7 +22,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/tensor_adapter.h"
-#include "acl/acl.h"
+#include "runtime/rt.h"
 #include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
@@ -739,10 +739,11 @@ ge::Status PriorityScheduleManager::InitDeviceIdToRefDataTensors(int32_t device_
   ge::TensorUtils::GetTensorMemorySizeInBytes(ge_tensor_desc, data_size);
   GE_ASSERT_TRUE(data_size > 0L);
   void *dev_mem = nullptr;
-  GE_ASSERT_TRUE(aclrtMalloc(&dev_mem, static_cast<uint64_t>(data_size), ACL_MEM_MALLOC_HUGE_FIRST) == ACL_ERROR_NONE);
+  GE_ASSERT_TRUE(rtMalloc(&dev_mem, static_cast<uint64_t>(data_size), RT_MEMORY_HBM, GE_MODULE_NAME_U16) ==
+                 RT_ERROR_NONE);
   GE_DISMISSABLE_GUARD(dev_mem_guard, ([&dev_mem]() { LLM_FREE_ACL_LOG(dev_mem); }));
-  GE_ASSERT_TRUE(aclrtMemset(dev_mem, static_cast<uint64_t>(data_size), 0U, static_cast<uint64_t>(data_size)) ==
-                 ACL_ERROR_NONE);
+  GE_ASSERT_TRUE(rtMemset(dev_mem, static_cast<uint64_t>(data_size), 0U, static_cast<uint64_t>(data_size)) ==
+                 RT_ERROR_NONE);
   ge::Tensor tensor(tensor_desc);
   GE_ASSERT_SUCCESS(
       tensor.SetData(reinterpret_cast<uint8_t *>(dev_mem), static_cast<size_t>(data_size), [](uint8_t *ptr) {
@@ -780,8 +781,8 @@ ge::Status PriorityScheduleManager::InitDistributedRefDataTensors(
     GE_ASSERT_TRUE(iter.second.size() == kv_shapes_.size(), "kv_shape size:%zu, refdata size:%zu", kv_shapes_.size(),
                    iter.second.size());
     const auto device_id = iter.first;
-    LLM_CHK_ACL_RET(aclrtSetDevice(device_id));
-    GE_MAKE_GUARD(reset_device, [device_id]() { LLM_CHK_ACL(aclrtResetDevice(device_id)); });
+    LLM_CHK_ACL_RET(rtSetDevice(device_id));
+    GE_MAKE_GUARD(reset_device, [device_id]() { GE_CHK_RT(rtDeviceReset(device_id)); });
 
     for (size_t i = 0UL; i < iter.second.size(); ++i) {
       InitDeviceIdToRefDataTensors(device_id, iter.second[i], kv_dtypes_[i]);
@@ -799,9 +800,9 @@ ge::Status PriorityScheduleManager::FrontShardInitRefDataTensor() {
   }
   for (const auto iter : input_node_deployment_) {
     const auto device_id = iter;
-    LLM_CHK_ACL_RET(aclrtSetDevice(device_id));
+    LLM_CHK_ACL_RET(rtSetDevice(device_id));
     GE_MAKE_GUARD(reset_device, [device_id]() {
-      LLM_CHK_ACL(aclrtResetDevice(device_id));
+      GE_CHK_RT(rtDeviceReset(device_id));
     });
 
     for (size_t i = 0UL; i < kv_shapes_.size(); ++i) {
@@ -1069,9 +1070,9 @@ ge::Status PriorityScheduleManager::Finalize() {
   for (const auto &iter : device_id_to_refdata_tensors_) {
     const auto device_id = iter.first;
     if (device_id != -1) {
-      LLM_CHK_ACL_RET(aclrtSetDevice(static_cast<int32_t>(device_id)));
+      LLM_CHK_ACL_RET(rtSetDevice(static_cast<int32_t>(device_id)));
       GE_MAKE_GUARD(reset_device, [device_id]() {
-        LLM_CHK_ACL(aclrtResetDevice(static_cast<int32_t>(device_id)));
+        GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
       });
     }
 

@@ -90,7 +90,7 @@ target_include_directories(llm_engine_base PRIVATE
 target_link_libraries(llm_engine_base PRIVATE
         intf_pub
         graphengine
-        flow_graph ascendcl_stub
+        flow_graph
         gert_op_impl ge_graph_dsl ge_runtime_stub llm_mmpa_stub
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}
@@ -143,7 +143,7 @@ target_include_directories(llm_datadist_base PRIVATE
 )
 
 target_link_libraries(llm_datadist_base PRIVATE
-        intf_pub ascendcl_stub	
+        intf_pub
         gert_op_impl ge_runtime_stub llm_mmpa_stub
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}

@@ -14,30 +14,30 @@
 #include "llm_datadist_v2.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/llm_datadist/src/data_cache_engine_test_helper.h"
-#include "depends/ascendcl/src/ascendcl_stub.h"
+#include "depends/runtime/src/runtime_stub.h"
 #include "utils/task_batcher.h"
-#include "acl/acl.h"
+#include "runtime/rt_error_codes.h"
 
 namespace llm {
 class DataCacheEngineTest : public ::testing::Test {
  protected:
   void SetUp() override {
     llm::MockMmpaForHcclApi::Install();
-    ge::AclRuntimeStub::SetInstance(std::make_shared<DataCacheEngineRuntimeMock>());
+    ge::RuntimeStub::SetInstance(std::make_shared<DataCacheEngineRuntimeMock>());
     llm::HcclAdapter::GetInstance().Initialize();
   }
   void TearDown() override {
-    ge::AclRuntimeStub::Reset();
+    ge::RuntimeStub::Reset();
     llm::HcclAdapter::GetInstance().Finalize();
     llm::MockMmpaForHcclApi::Reset();
   }
 };
 
 namespace {
-class MockRuntime : public ge::AclRuntimeStub {
+class MockRuntime : public ge::RuntimeStub {
  public:
-  aclError aclrtSynchronizeStreamWithTimeout(aclrtStream stm, int32_t timeout) override {
-    return count_++ == 1 ? ACL_ERROR_RT_STREAM_SYNC_TIMEOUT : ACL_ERROR_NONE;
+  rtError_t rtStreamSynchronizeWithTimeout(rtStream_t stm, int32_t timeout) override {
+    return count_++ == 1 ? ACL_ERROR_RT_STREAM_SYNC_TIMEOUT : RT_ERROR_NONE;
   }
 
   int32_t count_ = 0;
@@ -1137,10 +1137,9 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B_BatchGet) {
   DataCacheEngineTestRunner test_runner(2 * 1024 * 1024, false, true);
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
 
-  // mock override aclrtSynchronizeStreamWithTimeout, using AclRuntimeStub
-  ge::AclRuntimeStub::SetInstance(std::make_shared<MockRuntime>());
+  ge::RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
   ASSERT_EQ(test_runner.Run(pull_cache_param), ge::LLM_TIMEOUT);
-  ge::AclRuntimeStub::Reset();
+  ge::RuntimeStub::Reset();
   ASSERT_EQ(test_runner.Run(pull_cache_param), ge::SUCCESS);
 
   std::vector<int32_t> pull_result(128 * 128);
