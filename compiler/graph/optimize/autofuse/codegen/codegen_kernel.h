@@ -398,6 +398,9 @@ class ApiCall {
   std::vector<const ApiTensor *> inputs;
   bool enable_cache{false};
   std::string enable_cache_with_condition;
+  // 用于标记Call节点执行状态
+  // broadcast cache场景：在Call节点外生成控制条件
+  ge::ExecuteCondition exec_condition;
   // todo: 后面api_attr中属性都要收编到子类中, 收编完成之后, 删除api_attr; 不允许在ApiAttr中新增字段
   ApiAttr api_attr;
 

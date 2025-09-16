@@ -26,6 +26,8 @@ constexpr uint64_t kStrideOne = 1U;
 constexpr int32_t UB_ALIGN_SIZE = 32;
 static constexpr uint64_t kDmaMaxLen = 2U;
 const std::string kEnCache = "enable_cache";
+const std::string kEnCacheOriginBroadcastAxis = "enable_cache_origin_brc_axis";
+const std::string kEnCacheFusedBroadcastAxis = "enable_cache_fused_brc_axis";
 const std::string kEnCacheA = "dis_enable_cache_a";
 const std::string kEnCacheR = "dis_enable_cache_r";
 constexpr int64_t kMaxGroupPerCompileUnit = 5;
@@ -2275,6 +2277,11 @@ static bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::s
   return false;
 }
 
+static bool IsValidCacheCondition(const ge::ExecuteCondition &exec_condition) {
+  return exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis ||
+         exec_condition == ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis;
+}
+
 static void TraverseGraphForReduceNodes(ascir::NodeViewVisitorConst nodes, bool &is_graph_has_reduce_node,
                                         bool &is_ar) {
   for (auto node : nodes) {
@@ -2331,7 +2338,10 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     call->api_attr.offset = Zero;
     GE_CHK_STATUS_RET(call->Init(node), "ApiCall Init failed, ascir type:%s", node->GetTypePtr());
     current_loop->AddCall(call);
-    call->enable_cache = IsNodeSplitB(node, tiler, call->enable_cache_with_condition, current_loop->is_ar);
+    call->exec_condition = node->attr.sched.exec_condition;
+    call->enable_cache = this->is_graph_has_reduce_node 
+                              ? IsNodeSplitB(node, tiler, call->enable_cache_with_condition, current_loop->is_ar)
+                              : IsValidCacheCondition(call->exec_condition);
     call->axis = current_loop->axis_id;
     call->depth = current_axis.size();
     for (auto in : node->inputs()) {
@@ -2521,7 +2531,11 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         if (is_enable_cache && is_double_tile) {
           ss << "if (" << body.call->enable_cache_with_condition << ") {" << std::endl;
         } else if (is_enable_cache && !this->is_graph_has_reduce_node) {
-          ss << "if (" << kEnCache << ") {" << std::endl;
+          if (body.call->exec_condition == ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis) {
+            ss << "if (" << kEnCacheOriginBroadcastAxis << ") {" << std::endl;
+          } else if (body.call->exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis) {
+            ss << "if (" << kEnCacheFusedBroadcastAxis << ") {" << std::endl;
+          }
         }
       }
       GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
@@ -2785,13 +2799,23 @@ void Loop::GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, cons
       break;
     }
   } else {
+    bool need_create_fused_cond = true;
+    bool need_create_origin_cond = true;
     for (auto body : this->bodys) {
       if (body.type != LoopType::CALL || body.call->unit == ge::ComputeUnit::kUnitNone || !body.call->enable_cache) {
         continue;
       }
-      ss << "bool " << kEnCache << " = (" << axis << " < 1) || ((" << tiler.block_dim << " * "
-         << block_in_size.Str().get() << " + " << axis << ") % " << tile_out_axis.loop_size << " < 1);" << std::endl;
-      break;
+      if (body.call->exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis && need_create_fused_cond) {
+        ss << "bool " << kEnCacheFusedBroadcastAxis << " = (" << axis << " < 1) || ((" << tiler.block_dim << " * "
+          << block_in_size.Str().get() << " + " << axis << ") % " << tile_out_axis.loop_size << " < 1);" << std::endl;
+        need_create_fused_cond = false;
+        continue; 
+      }
+      if (body.call->exec_condition == ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis && need_create_origin_cond) {
+        ss << "bool " << kEnCacheOriginBroadcastAxis << " = (" << axis << " < 1);" << std::endl;
+        need_create_origin_cond = false;  
+        continue;
+      }
     }
   }
 }

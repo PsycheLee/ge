@@ -5826,3 +5826,55 @@ TEST(CodegenKernel, Kernel_GenerateSubGraphFuncDefTest) {
                                   "func_test_Definition:call3\n"
                                   "func_test_Definition:call4\n"});
 }
+
+TEST(CodegenKernel, BroadcastInlineWithExecCondition) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+
+  ge::Axis z0{.id = 0, .name = "z0", .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .size = s1.expr};
+
+  codegen::Tiler tiler;
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+
+  for (auto &[id, cur_axis] : tiler.axis_map) {
+    (void)id;
+    cur_axis.is_split_b = true;
+  }
+
+  codegen::Loop loop1(z0.id);
+  codegen::Loop loop2(z1.id);
+  loop1.AddLoop(&loop2);
+
+  auto call1 = new MockApiCall("call1");
+  auto call2 = new MockApiCall("call2");
+  call1->enable_cache = true;
+  call1->exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+  call1->unit = ge::ComputeUnit::kUnitVector;
+  call2->enable_cache = true;
+  call2->exec_condition = ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis;
+  call2->unit = ge::ComputeUnit::kUnitVector;
+
+  loop2.AddCall(call1);
+  loop2.AddCall(call2);
+  codegen::TPipe tpipe("t", tiler);
+  std::string result;
+  EXPECT_EQ(loop1.Generate(tiler, tpipe, result), ge::SUCCESS);
+  EXPECT_EQ(result, std::string{
+    "for (int z0 = 0; z0 < z0_loop_size; z0++) {\n"
+    "for (int z1 = 0; z1 < z1_loop_size; z1++) {\n"
+    "bool enable_cache_fused_brc_axis = (z1 < 1) || ((block_dim * 0 + z1) % z1_loop_size < 1);\n"
+    "bool enable_cache_origin_brc_axis = (z1 < 1);\n"
+    "if (enable_cache_fused_brc_axis) {\n"
+    "();\n"
+    "}\n\n"
+    "if (enable_cache_origin_brc_axis) {\n"
+    "();\n"
+    "}\n\n"
+    "}\n"
+    "}\n"
+  });
+}
