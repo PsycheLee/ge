@@ -74,7 +74,7 @@ void GetConfusionTranspose102TilingInfo(const ge::Shape &srcShape, const uint32_
     uint32_t blockSize = ONE_BLK_SIZE / typeSize;
 
     uint32_t lastDim = shapeDims[2];
-    uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
+    uint32_t lastDimAlign = ALIGN_UP(lastDim, 16); // float32和float16的尾轴都对齐到16
 
     /* s2为单位搬移数据快大小，s1为blockCount，单位为block */
     uint32_t blockLen = lastDimAlign / blockSize;
@@ -110,7 +110,7 @@ std::string GetTransposeNLast4DCommonPrefix(const std::string &funcName) {
     /* 尾轴要求block对齐 */
     uint32_t blockSize = ONE_BLK_SIZE / typeSize;
     uint32_t lastDim = shapeDims[3];
-    uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
+    uint32_t lastDimAlign = ALIGN_UP(lastDim, 16); // float32和float16的尾轴都对齐到16
 
     /* s3为单位搬移数据快大小，s1为blockCount，单位为block */
     uint32_t blockLen = lastDimAlign / blockSize;
