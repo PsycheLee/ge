@@ -296,7 +296,7 @@ target_link_libraries(llm_engine_test
         graphengine
         flow_graph
         #-Wl,--no-whole-archive
-        gert_op_impl ge_graph_dsl ge_runtime_stub
+        gert_op_impl ge_graph_dsl ge_runtime_stub ascendcl_stub
         GTest::gtest GTest::gtest_main
         GTest::gmock
 #        GTest::gmock_main
@@ -368,7 +368,7 @@ target_link_libraries(llm_datadist_test
         # -Wl,--whole-archive
         graphengine
         #-Wl,--no-whole-archive
-        gert_op_impl ge_graph_dsl ge_runtime_stub
+        gert_op_impl ge_graph_dsl ge_runtime_stub ascendcl_stub
         GTest::gtest GTest::gtest_main
         GTest::gmock
 #        GTest::gmock_main

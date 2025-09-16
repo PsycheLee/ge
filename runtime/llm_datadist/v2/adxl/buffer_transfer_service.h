@@ -67,11 +67,11 @@ class BufferTransferService {
   void PushCtrlMsg(const ChannelPtr &channel, BufferReq &buffer_req);
 
   Status ProcessCopy(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
-                     std::vector<size_t> &sizes, rtMemcpyKind_t kind, uint64_t timeout);
+                     std::vector<size_t> &sizes, aclrtMemcpyKind kind, uint64_t timeout);
 
   Status ProcessCopyWithAsync(const std::vector<uintptr_t> &src_addrs,
                        const std::vector<uintptr_t> &dst_addrs, std::vector<size_t> &sizes,
-                       rtMemcpyKind_t kind, uint64_t timeout);
+                       aclrtMemcpyKind kind, uint64_t timeout);
 
   Status D2DTransfer(const ChannelPtr &channel, TransferOp transfer_op, std::vector<TransferOpDesc> &op_descs,
                      uint64_t timeout, const std::chrono::steady_clock::time_point &start);
@@ -81,9 +81,9 @@ class BufferTransferService {
   llm::LlmMemPool *npu_mem_pool_;
   uint64_t buffer_size_;
 
-  rtStream_t stream_{nullptr};
-  rtStream_t copy_stream_{nullptr};
-  rtContext_t rt_context_{nullptr};
+  aclrtStream stream_{nullptr};
+  aclrtStream copy_stream_{nullptr};
+  aclrtContext rt_context_{nullptr};
   int32_t device_id_{-1};
   bool support_batch_copy_batch_ = true;
 

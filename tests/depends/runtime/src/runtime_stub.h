@@ -17,16 +17,6 @@
 #include "runtime/rt.h"
 #include "rts_stub.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-// is_mock_new_way is 1 means new way, 0 old way(default);
-// for some old ge testcases
-void SetMockRtGetDeviceWay(int32_t is_mock_new_way);
-#ifdef __cplusplus
-}
-#endif
-
 namespace ge {
 class RuntimeStub {
  public:
@@ -42,7 +32,6 @@ class RuntimeStub {
   static void UnInstall(RuntimeStub*);
 
   static void Reset() {
-    SetMockRtGetDeviceWay(0);
     instance_.reset();
   }
 
@@ -318,7 +307,6 @@ class RuntimeStub {
                                        const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo) {
     return RT_ERROR_NONE;
   }
-  virtual rtError_t rtGetDevice(int32_t *deviceId);
  private:
   static std::mutex mutex_;
   static std::shared_ptr<RuntimeStub> instance_;

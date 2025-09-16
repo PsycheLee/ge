@@ -69,6 +69,8 @@ target_link_libraries(llm_datadist PRIVATE
         error_manager
         metadef # for acend string
         json
+        ascendcl
+        ascendcl_headers
         runtime
         -ldl
         runtime_headers

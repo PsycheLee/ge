@@ -23,7 +23,7 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/llm_datadist/src/data_cache_engine_test_helper.h"
 #include "common/llm_mem_pool.h"
-#include "rt_error_codes.h"
+#include "acl/acl.h"
 
 #define private public
 #include "data_transfer/d2d_data_transfer_job.h"
@@ -33,19 +33,20 @@
 #include "fsm/send_state.h"
 #include "hccl/hccl_adapter.h"
 #include "depends/llm_datadist/src/hccl_stub.h"
+#include "depends/ascendcl/src/ascendcl_stub.h"
 
 using namespace std;
 using namespace ::testing;
 using ::testing::Invoke;
 using ::testing::Mock;
 
-RTS_API rtError_t rtEventQueryStatus(rtEvent_t evt, rtEventStatus_t *status) {
+aclError aclrtQueryEventStatus(aclrtEvent evt, aclrtEventRecordedStatus *status) {
   (void) evt;
   static int32_t i = 0;
   bool success = (++i % 2) == 0;
-  *status = success ? RT_EVENT_RECORDED : RT_EVENT_INIT;
+  *status = success ? ACL_EVENT_RECORDED_STATUS_COMPLETE : ACL_EVENT_RECORDED_STATUS_NOT_READY;
   GELOGI("Wait event ret = %d", success);
-  return RT_ERROR_NONE;
+  return ACL_ERROR_NONE;
 }
 
 namespace ge {
@@ -198,7 +199,7 @@ HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs
 class MockMmpaLongTimeRegister : public MmpaStubApiGe {
  public:
   void *DlOpen(const char *file_name, int32_t mode) override {
-    return (void *) 0x10000000;
+    return reinterpret_cast<void *>(0x10000000);
   }
 
   void *DlSym(void *handle, const char *func_name) override {
@@ -228,10 +229,10 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
   }
 };
 
-class MockRuntime : public ge::RuntimeStub {
+class MockRuntime : public ge::AclRuntimeStub {
  public:
-  rtError_t rtStreamSynchronizeWithTimeout(rtStream_t stm, int32_t timeout) override {
-    return count_++ == 1 ? ACL_ERROR_RT_STREAM_SYNC_TIMEOUT : RT_ERROR_NONE;
+  aclError aclrtSynchronizeStreamWithTimeout(aclrtStream stm, int32_t timeout) override {
+    return count_++ == 1 ? ACL_ERROR_RT_STREAM_SYNC_TIMEOUT : ACL_ERROR_NONE;
   }
 
   int32_t count_ = 0;
@@ -248,6 +249,7 @@ class DataCacheEngineSTest : public ::testing::Test {
   void TearDown() override {
     llm::HcclAdapter::GetInstance().Finalize();
     llm::MockMmpaForHcclApi::Reset();
+    ge::AclRuntimeStub::Reset();
   }
 };
 
@@ -271,7 +273,7 @@ TEST_F(DataCacheEngineSTest, UnlinkWhenPrepareNotFinished) {
 }
 
 TEST_F(DataCacheEngineSTest, TestMemPool) {
-  void *base_address_ = (void *) 0x1000000000UL;
+  void *base_address_ = reinterpret_cast<void *>(0x1000000000UL);
   size_t pool_size = 10UL * 64 * 1024;
   llm::ScalableConfig config{};
   config.page_idem_num = 16;
@@ -301,7 +303,7 @@ TEST_F(DataCacheEngineSTest, TestMemPool) {
 }
 
 TEST_F(DataCacheEngineSTest, TestMemPool_Shared) {
-  void *base_address_ = (void *) 0x1000000000UL;
+  void *base_address_ = reinterpret_cast<void *>(0x1000000000UL);
   size_t pool_size = 10UL * 64 * 1024;
   llm::ScalableConfig config{};
   config.page_idem_num = 16;
@@ -385,7 +387,8 @@ TEST_F(DataCacheEngineSTest, PullCache_D2H_B2B_BigBlock) {
   pull_cache_param.decoder_blocks.resize(32);
 
   llm::MockMmpaForHcclApi::Install();
-  ge::RuntimeStub::SetInstance(std::make_shared<llm::DataCacheEngineRuntimeMock>());
+  // override mock aclrtQueryEventStatus
+  ge::AclRuntimeStub::SetInstance(std::make_shared<llm::DataCacheEngineRuntimeMock>());
   llm::HcclAdapter::GetInstance().Initialize();
   llm::DataCacheEngineTestRunner test_runner(100 * 1024 * 1024);
   test_runner.Initialize(src_cache_desc, dst_cache_desc, pull_cache_param);
@@ -590,11 +593,12 @@ TEST_F(DataCacheEngineSTest, PullCache_D2D_B2B_BatchGet) {
   cache_key.prompt_cluster_id = 0;
   cache_key.prompt_cache_id = 1;
 
-  ge::RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
+  // mock override aclrtSynchronizeStreamWithTimeout, using AclRuntimeStub
+  ge::AclRuntimeStub::SetInstance(std::make_shared<MockRuntime>());
   EXPECT_EQ(data_cache_engine_runner.GetLlmDataDist().PullCache(data_cache_engine_runner.GetDstCache().cache_id,
                                                                 cache_key,
                                                                 pull_cache_param), ge::LLM_TIMEOUT);
-  ge::RuntimeStub::Reset();
+  ge::AclRuntimeStub::Reset();
   data_cache_engine_runner.PullDataCache(pull_cache_param, pull_result);
   data_cache_engine_runner.ReleaseResource();
 

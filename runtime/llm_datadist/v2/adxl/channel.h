@@ -69,7 +69,7 @@ class Channel {
                       const std::vector<TransferOpDesc> &op_descs,
                       int32_t timeout_in_millis);
   Status TransferAsync(TransferOp operation, const std::vector<TransferOpDesc> &op_descs,
-                       rtStream_t stream);
+                       aclrtStream stream);
 
   Status SetSocketNonBlocking(int32_t fd);
   void StopHeartbeat();
@@ -81,7 +81,7 @@ class Channel {
 
  private:
   ChannelInfo channel_info_;
-  rtStream_t stream_;
+  aclrtStream stream_;
   std::mutex mutex_;
   bool with_heartbeat_;
   std::chrono::steady_clock::time_point last_heartbeat_time_;

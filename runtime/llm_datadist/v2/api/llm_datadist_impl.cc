@@ -19,7 +19,7 @@
 #include "common/llm_common.h"
 #include "nlohmann/json.hpp"
 #include "graph/utils/tensor_utils.h"
-#include "runtime/rt.h"
+#include "acl/acl.h"
 
 namespace llm_datadist {
 namespace {

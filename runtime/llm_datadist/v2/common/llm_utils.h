@@ -14,7 +14,7 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api.h"
 #include "nlohmann/json.hpp"
-#include "runtime/context.h"
+#include "acl/acl.h"
 #include "common/llm_inner_types.h"
 
 namespace llm {
@@ -123,11 +123,11 @@ std::string ToString(const std::vector<T> &v) {
 
 class TemporaryRtContext {
  public:
-  explicit TemporaryRtContext(rtContext_t context);
+  explicit TemporaryRtContext(aclrtContext context);
   ~TemporaryRtContext();
 
  private:
-  rtContext_t prev_context_ = nullptr;
+  aclrtContext prev_context_ = nullptr;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_LLM_UTILS_H

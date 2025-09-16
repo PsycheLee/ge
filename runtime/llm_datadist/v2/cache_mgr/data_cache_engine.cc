@@ -128,7 +128,7 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,
                          "pull cache must wait until the query_register_mem_status return ok");
   GE_DISMISSABLE_GUARD(abort_stream, [this]() -> void {
-    GE_CHK_RT(rtStreamAbort(req_stream_));
+    LLM_CHK_ACL(aclrtStreamAbort(req_stream_));
   });
   if (access_remote_cache_) {
     DataTransferClient client(*entity, req_stream_);
@@ -160,9 +160,9 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
 ge::Status DataCacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size,
                                        const uint32_t type,
                                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
-  rtContext_t user_ctx = nullptr;
-  (void)rtCtxGetCurrent(&user_ctx);
-  GE_MAKE_GUARD(set_user_ctx, [&user_ctx]() { (void)rtCtxSetCurrent(user_ctx); });
+  aclrtContext user_ctx = nullptr;
+  (void)aclrtGetCurrentContext(&user_ctx);
+  GE_MAKE_GUARD(set_user_ctx, [&user_ctx]() { (void)aclrtSetCurrentContext(user_ctx); });
   SwapImpl swap_impl(device_id_);
   GE_CHK_STATUS_RET(swap_impl.SwapBlocksV2(src, dst, block_size, type, block_mapping));
   return ge::SUCCESS;
@@ -171,9 +171,9 @@ ge::Status DataCacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const
 ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   int32_t device_id;
   GE_CHK_STATUS_RET(LLMUtils::ParseDeviceId(options, device_id), "Failed to get device id");
-  GE_ASSERT_RT_OK(rtSetDevice(device_id));
+  GE_ASSERT_RT_OK(aclrtSetDevice(device_id));
   device_id_ = device_id;
-  GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
+  GE_ASSERT_RT_OK(aclrtGetCurrentContext(&rt_context_));
   GE_CHK_STATUS_RET(LLMUtils::ParseFlag(kLlmOptionEnableRemoteCacheAccessible, options, access_remote_cache_),
                     "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
   GE_CHK_STATUS_RET(cache_manager_->Initialize(access_remote_cache_));
@@ -183,7 +183,7 @@ ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::Asce
   GE_CHK_STATUS_RET(InitializeMemoryPool(options), "Failed to initialize memory pool");
   // create stream
   GE_ASSERT_RT_OK(
-      rtStreamCreateWithFlags(&req_stream_, RT_STREAM_PRIORITY_DEFAULT, RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC));
+      aclrtCreateStreamWithConfig(&req_stream_, 0, ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
   GE_CHECK_NOTNULL(comm_entity_manager_);
   GE_CHECK_NOTNULL(comm_mem_manager_);
   GE_CHECK_NOTNULL(cache_manager_);
@@ -195,20 +195,20 @@ void DataCacheEngine::Finalize() const{
     TemporaryRtContext with_context(rt_context_);
     cache_manager_->Finalize();
     if (npu_pool_memory_ != nullptr) {
-      GE_CHK_RT(rtFree(npu_pool_memory_));
+      LLM_CHK_ACL(aclrtFree(npu_pool_memory_));
     }
     if (host_pool_memory_ != nullptr) {
-      GE_CHK_RT(rtFreeHost(host_pool_memory_));
+      LLM_CHK_ACL(aclrtFreeHost(host_pool_memory_));
     }
     if (req_stream_ != nullptr) {
-      GE_CHK_RT(rtStreamDestroy(req_stream_));
+      LLM_CHK_ACL(aclrtDestroyStream(req_stream_));
     }
     if (transfer_stream_ != nullptr) {
-      GE_CHK_RT(rtStreamDestroy(transfer_stream_));
+      LLM_CHK_ACL(aclrtDestroyStream(transfer_stream_));
     }
   }
   if (device_id_ != -1) {
-    GE_CHK_RT(rtDeviceReset(device_id_));
+    LLM_CHK_ACL(aclrtResetDevice(device_id_));
   }
 }
 
@@ -240,7 +240,7 @@ ge::Status DataCacheEngine::InitializeDeviceMemoryPool(const std::map<ge::Ascend
   npu_mem_pool_ = MakeUnique<LlmMemPool>(config);
   GE_CHECK_NOTNULL(npu_mem_pool_, "Failed to create memory pool");
   GE_CHK_BOOL_RET_STATUS(
-      rtMalloc(&npu_pool_memory_, npu_pool_size_, RT_MEMORY_HBM, GE_MODULE_NAME_U16) == RT_ERROR_NONE,
+      aclrtMalloc(&npu_pool_memory_, npu_pool_size_, ACL_MEM_MALLOC_HUGE_FIRST) == ACL_ERROR_NONE,
       ge::LLM_OUT_OF_MEMORY, "Failed to allocate memory for memory_pool, config = %s", json_str.c_str());
   GE_CHK_STATUS_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size_),
                     "Failed to initialize memory pool, config = %s", json_str.c_str());
@@ -268,7 +268,7 @@ ge::Status DataCacheEngine::InitializeHostMemoryPool(const std::map<ge::AscendSt
   config.page_mem_size_total_threshold = host_pool_size;
   host_mem_pool_ = MakeUnique<LlmMemPool>(config);
   GE_CHECK_NOTNULL(host_mem_pool_);
-  LLM_CHK_ACL_RET(rtMallocHost(&host_pool_memory_, host_pool_size, GE_MODULE_NAME_U16));
+  LLM_CHK_ACL_RET(aclrtMallocHost(&host_pool_memory_, host_pool_size));
   GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_pool_memory_, host_pool_size),
                     "Failed to initialize host memory pool, config = %s", json_str.c_str());
   GE_CHK_STATUS_RET(
@@ -316,7 +316,7 @@ ge::Status DataCacheEngine::RemoveCacheKey(const CacheKey &cache_key) const {
 }
 
 ge::Status DataCacheEngine::CopyCache(const CopyCacheParam &copy_cache_param) const {
-  LLM_CHK_ACL_RET(rtCtxSetCurrent(rt_context_));
+  LLM_CHK_ACL_RET(aclrtSetCurrentContext(rt_context_));
   return cache_manager_->CopyCache(copy_cache_param);
 }
 
@@ -426,15 +426,14 @@ ge::Status DataCacheEngine::TransferCache(const uint64_t task_id, const Transfer
                          "check failed, tensor_num_per_layer expect [1, %lu]", cache_entry.cache_addrs.size());
   GELOGI("Transfer cache with tensor num per layer:%lu.", transfer_cache_config.tensor_num_per_layer);
   TemporaryRtContext with_context(rt_context_);
-  rtError_t ret = RT_ERROR_NONE;
+  aclError ret = ACL_ERROR_NONE;
   std::call_once(create_stream_once_flag_, [&ret, this]() {
-    ret = rtStreamCreateWithFlags(&transfer_stream_, RT_STREAM_PRIORITY_DEFAULT,
-                                  RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC);
+    ret = aclrtCreateStreamWithConfig(&transfer_stream_, 0, ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC);
   });
   GE_ASSERT_RT_OK(ret, "create transfer stream failed");
   GE_ASSERT_NOTNULL(transfer_stream_, "transfer stream is nullptr");
   GE_DISMISSABLE_GUARD(abort_stream, [this]() -> void {
-    GE_CHK_RT(rtStreamAbort(transfer_stream_));
+    LLM_CHK_ACL(aclrtStreamAbort(transfer_stream_));
   });
   LayerWiseTransferJob layer_wise_transfer_job(*entity, transfer_stream_);
   GE_CHK_STATUS_RET(layer_wise_transfer_job.TransferCache(cache_entry, transfer_cache_config, transfer_block_config,

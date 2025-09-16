@@ -63,6 +63,7 @@ target_link_libraries(llm_engine PRIVATE
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:hccl_headers>
         PUBLIC c_sec
+        ascendcl
         alog
         graph
         graph_base
@@ -71,6 +72,7 @@ target_link_libraries(llm_engine PRIVATE
         ge_runner
         flow_graph
         json
+        ascendcl_headers
         runtime_headers
         msprof_headers
         ascend_protobuf
