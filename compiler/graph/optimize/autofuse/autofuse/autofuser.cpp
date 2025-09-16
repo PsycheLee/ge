@@ -54,8 +54,8 @@ ge::Status InitFuseGraphOpTensor(const ge::ComputeGraphPtr &graph) {
 }
 
 const static std::unordered_set<std::string> kUnsupportedV1CtrlOps{
-    "StreamActive", "StreamSwitch", "StreamMerge", "Exit",          "Switch",
-    "Merge",        "Enter",        "RefEnter",    "NextIteration", "RefNextIteration"};
+    "StreamActive", "StreamSwitch", "StreamMerge",   "Exit",
+    "Enter",        "RefEnter",     "NextIteration", "RefNextIteration"};
 
 static bool HasUnsupportedControlOp(const ComputeGraphPtr &graph) {
   for (const auto &node : graph->GetDirectNode()) {
