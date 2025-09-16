@@ -213,7 +213,7 @@ Status GenerateTaskForMixAiCore(const Node &node, RunContext &run_context, std::
   }
   auto aicore_task = AiCoreTaskDefBuilder(node).BuildTask();
   auto kernel_info = aicore_task.mutable_kernel();
-  kernel_info->context_->set_args_format("{ffts_addr}{i_instance0}{o_instance0}");
+  kernel_info->_impl_.context_->set_args_format("{ffts_addr}{i_instance0}{o_instance0}");
   tasks.emplace_back(aicore_task);
   return SUCCESS;
 }

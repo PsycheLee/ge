@@ -1274,7 +1274,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_01_1)
   Status ret = prefetch_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-  auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
+  auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].data_ctx();
   EXPECT_EQ(prefetch_context.thread_id(), 0);
   EXPECT_EQ(prefetch_context.addr_base(), 5000);
   EXPECT_EQ(prefetch_context.addr_offset(), 0);
@@ -1290,12 +1290,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_01_1)
   EXPECT_EQ(prefetch_context.tail_stride_inner(), 912384);
   EXPECT_EQ(prefetch_context.tail_stride_outter(), 912384);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->prefetch_enable_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->prefetch_once_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
@@ -1326,7 +1326,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_05)
   Status ret = prefetch_.GenManualDataCtxDef(b, ffts_plus_task_def);
   EXPECT_EQ(ffts::SUCCESS, ret);
   EXPECT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-  auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
+  auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].data_ctx();
   EXPECT_EQ(prefetch_context.addr_base(), 0);
 }
 
@@ -1357,7 +1357,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_06)
   Status ret = prefetch_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-  auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
+  auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].data_ctx();
   EXPECT_EQ(prefetch_context.addr_base(), 0);
 }
 
@@ -1380,7 +1380,7 @@ TEST_F(FftsPlusDataContextUT, auto_threading_prefetch_01_1)
   Status ret = prefetch_auto_.GenAutoDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 22);
-  auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[18].data_ctx();
+  auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[18].data_ctx();
   EXPECT_EQ(prefetch_context.thread_id(), 0);
   EXPECT_EQ(prefetch_context.addr_base(), 5000);
   EXPECT_EQ(prefetch_context.addr_offset(), 912384);
@@ -1396,7 +1396,7 @@ TEST_F(FftsPlusDataContextUT, auto_threading_prefetch_01_1)
   EXPECT_EQ(prefetch_context.tail_stride_inner(), 3649536);
   EXPECT_EQ(prefetch_context.tail_stride_outter(), 3649536);
 
-  prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[19].data_ctx();
+  prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[19].data_ctx();
   EXPECT_EQ(prefetch_context.thread_id(), 1);
   EXPECT_EQ(prefetch_context.addr_base(), 5000);
   EXPECT_EQ(prefetch_context.addr_offset(), 912384);
@@ -1412,12 +1412,12 @@ TEST_F(FftsPlusDataContextUT, auto_threading_prefetch_01_1)
   EXPECT_EQ(prefetch_context.tail_stride_inner(), 3649536);
   EXPECT_EQ(prefetch_context.tail_stride_outter(), 3649536);
 
-  auto a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[5].mutable_aic_aiv_ctx();
+  auto a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[5].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  auto b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[9].mutable_aic_aiv_ctx();
+  auto b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[9].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->prefetch_enable_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->prefetch_once_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
@@ -1475,7 +1475,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_01_2)
   Status ret = prefetch_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-  auto prefetch_context_1 = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
+  auto prefetch_context_1 = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].data_ctx();
   EXPECT_EQ(prefetch_context_1.thread_id(), 0);
   EXPECT_EQ(prefetch_context_1.addr_base(), 5000);
   EXPECT_EQ(prefetch_context_1.addr_offset(), 0);
@@ -1491,12 +1491,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_01_2)
   EXPECT_EQ(prefetch_context_1.tail_stride_inner(), 912384);
   EXPECT_EQ(prefetch_context_1.tail_stride_outter(), 912384);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->prefetch_enable_bitmap(), 1);
   EXPECT_EQ(b_aic_aiv->prefetch_once_bitmap(), 1);
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
@@ -1531,7 +1531,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_02)
   Status ret = prefetch_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-  auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
+  auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].data_ctx();
   EXPECT_EQ(prefetch_context.thread_id(), 0);
   EXPECT_EQ(prefetch_context.addr_base(), 5000);
   EXPECT_EQ(prefetch_context.addr_offset(), 16);
@@ -1547,12 +1547,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_02)
   EXPECT_EQ(prefetch_context.tail_stride_inner(), 66);
   EXPECT_EQ(prefetch_context.tail_stride_outter(), 3649536);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->prefetch_enable_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->prefetch_once_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
@@ -1591,12 +1591,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_1)
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 2);
   ;
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(b_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
@@ -1633,7 +1633,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_2)
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
   for (size_t i = 2; i <= 2; i++) {
-    auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[i].data_ctx();
+    auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[i].data_ctx();
     EXPECT_EQ(prefetch_context.thread_id(), 0);
     EXPECT_EQ(prefetch_context.addr_base(), 5000);
     EXPECT_EQ(prefetch_context.addr_offset(), 912384 + 250000 * (i - 2));
@@ -1650,12 +1650,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_2)
     EXPECT_EQ(prefetch_context.tail_stride_outter(), 3649536);
   }
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
   EXPECT_EQ(b_aic_aiv->src_slot(0), 2);
 
@@ -1703,7 +1703,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_2_1)
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-  auto prefetch_context_1 = ffts_plus_task_def->ffts_plus_ctx_[1].data_ctx();
+  auto prefetch_context_1 = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].data_ctx();
   EXPECT_EQ(prefetch_context_1.thread_id(), 0);
   EXPECT_EQ(prefetch_context_1.addr_base(), 5000);
   EXPECT_EQ(prefetch_context_1.addr_offset(), 912384);
@@ -1719,7 +1719,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_2_1)
   EXPECT_EQ(prefetch_context_1.tail_stride_inner(), 3649536);
   EXPECT_EQ(prefetch_context_1.tail_stride_outter(), 3649536);
 
-  auto prefetch_context_2 = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
+  auto prefetch_context_2 = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].data_ctx();
   EXPECT_EQ(prefetch_context_2.thread_id(), 0);
   EXPECT_EQ(prefetch_context_2.addr_base(), 7000);
   EXPECT_EQ(prefetch_context_2.addr_offset(), 1236);
@@ -1735,7 +1735,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_2_1)
   EXPECT_EQ(prefetch_context_2.tail_stride_inner(), 66);
   EXPECT_EQ(prefetch_context_2.tail_stride_outter(), 1584);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 2);
   EXPECT_EQ(b_aic_aiv->src_slot(0), 1);
   EXPECT_EQ(b_aic_aiv->src_slot(1), 2);
@@ -1773,7 +1773,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_3)
   Status ret = prefetch_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-  auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
+  auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].data_ctx();
   EXPECT_EQ(prefetch_context.thread_id(), 0);
   EXPECT_EQ(prefetch_context.addr_base(), 5000);
   EXPECT_EQ(prefetch_context.addr_offset(), 6 * 33 * 2 + 16);
@@ -1789,12 +1789,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_3)
   EXPECT_EQ(prefetch_context.tail_stride_inner(), 66);
   EXPECT_EQ(prefetch_context.tail_stride_outter(), 66 * 24);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->prefetch_enable_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->prefetch_once_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
@@ -1871,7 +1871,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_4_1)
   uint32_t offset_per_context = 8 * 24 * 33;
   uint32_t offset_in_context = 8 + 6 * 33 + 2 * 24 * 33;
   for (size_t i = 2; i <= 2; i++) {
-    auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[i].data_ctx();
+    auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[i].data_ctx();
     EXPECT_EQ(prefetch_context.thread_id(), 0);
     EXPECT_EQ(prefetch_context.addr_base(), 5000);
     EXPECT_EQ(prefetch_context.addr_offset(), offset_per_context * 2 * (i - 2) + offset_in_context * 2);
@@ -1887,12 +1887,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_4_1)
     EXPECT_EQ(prefetch_context.tail_stride_inner(), 66);
     EXPECT_EQ(prefetch_context.tail_stride_outter(), 24 * 33 * 2);
   }
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
   EXPECT_EQ(b_aic_aiv->src_slot(0), 2);
 
@@ -1929,7 +1929,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_5)
   Status ret = prefetch_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
-  auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
+  auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].data_ctx();
   EXPECT_EQ(prefetch_context.thread_id(), 0);
   EXPECT_EQ(prefetch_context.addr_base(), 5000);
   EXPECT_EQ(prefetch_context.addr_offset(), (72 * 8 * 24 * 33 + 33 * 6 + 8) * 2);
@@ -1945,12 +1945,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_02_5)
   EXPECT_EQ(prefetch_context.tail_stride_inner(), 66);
   EXPECT_EQ(prefetch_context.tail_stride_outter(), 66 * 24);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->prefetch_enable_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->prefetch_once_bitmap(), 0x0001);
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
@@ -1988,7 +1988,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_03)
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
 
-  auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[2].data_ctx();
+  auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].data_ctx();
   EXPECT_EQ(prefetch_context.thread_id(), 0);
   EXPECT_EQ(prefetch_context.addr_base(), 5000);
   EXPECT_EQ(prefetch_context.addr_offset(), (12 * 33 + 144 * (8 * 24 * 33)) * 2);
@@ -2005,12 +2005,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_03)
   EXPECT_EQ(prefetch_context.tail_stride_outter(), 3649536);
 
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
   EXPECT_EQ(b_aic_aiv->src_slot(0), 2);
   EXPECT_EQ(b_aic_aiv->prefetch_enable_bitmap(), 0x1);
@@ -2050,7 +2050,7 @@ TEST_F(FftsPlusDataContextUT, prefetch_03_1)
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
   for (size_t i = 2; i <= 2; i++) {
-    auto prefetch_context = ffts_plus_task_def->ffts_plus_ctx_[i].data_ctx();
+    auto prefetch_context = ffts_plus_task_def->_impl_.ffts_plus_ctx_[i].data_ctx();
     EXPECT_EQ(prefetch_context.thread_id(), 0);
     EXPECT_EQ(prefetch_context.addr_base(), 5000);
     EXPECT_EQ(prefetch_context.addr_offset(), 912384 + 250000 * (i - 2));
@@ -2067,12 +2067,12 @@ TEST_F(FftsPlusDataContextUT, prefetch_03_1)
     EXPECT_EQ(prefetch_context.tail_stride_outter(), 3649536);
   }
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->prefetch_enable_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->prefetch_once_bitmap(), 0);
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 1);
   EXPECT_EQ(b_aic_aiv->src_slot(0), 2);
   EXPECT_EQ(b_aic_aiv->prefetch_enable_bitmap(), 1);
@@ -2113,7 +2113,7 @@ TEST_F(FftsPlusDataContextUT, write_back_01) {
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 2);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
@@ -2150,7 +2150,7 @@ TEST_F(FftsPlusDataContextUT, write_back_01_2) {
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 2);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
@@ -2182,7 +2182,7 @@ TEST_F(FftsPlusDataContextUT, auto_threading_write_back_01_2) {
 
   // check a's succ_list has data
   bool has_data_ctx = false;
-  auto aic_aiv_context_a0 = ffts_plus_task_def->ffts_plus_ctx_[5].aic_aiv_ctx();
+  auto aic_aiv_context_a0 = ffts_plus_task_def->_impl_.ffts_plus_ctx_[5].aic_aiv_ctx();
   for (auto succ: aic_aiv_context_a0.successor_list()) {
     if (succ == 18) {
       has_data_ctx = true;
@@ -2190,7 +2190,7 @@ TEST_F(FftsPlusDataContextUT, auto_threading_write_back_01_2) {
   }
   EXPECT_EQ(has_data_ctx, false);
 
-  auto a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[5].mutable_aic_aiv_ctx();
+  auto a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[5].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 9);
@@ -2250,7 +2250,7 @@ TEST_F(FftsPlusDataContextUT, write_back_01_3) {
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 2);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
@@ -2290,7 +2290,7 @@ TEST_F(FftsPlusDataContextUT, write_back_01_4) {
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 2);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
@@ -2357,17 +2357,17 @@ TEST_F(FftsPlusDataContextUT, invalidate_01) {
   Status ret = invalidate_.GenManualDataCtxDef(b, ffts_plus_task_def);
   ASSERT_EQ(ffts::SUCCESS, ret);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(a_aic_aiv->successor_num(), 2);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(1), 2);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(b_aic_aiv->successor_num(), 0);
 
-  c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
+  c_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(c_aic_aiv->successor_num(), 0);
 }
@@ -2409,17 +2409,17 @@ TEST_F(FftsPlusDataContextUT, invalidate_01_2) {
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(a_aic_aiv->successor_num(), 2);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(1), 2);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(b_aic_aiv->successor_num(), 0);
 
-  c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
+  c_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(c_aic_aiv->successor_num(), 0);
 }
@@ -2448,18 +2448,18 @@ TEST_F(FftsPlusDataContextUT, auto_threading_invalidate_01_2) {
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 22);
 
-  auto a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[5].mutable_aic_aiv_ctx();
+  auto a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[5].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(a_aic_aiv->successor_num(), 2);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 9);
   EXPECT_EQ(a_aic_aiv->successor_list(1), 13);
 
-  auto b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[9].mutable_aic_aiv_ctx();
+  auto b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[9].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(b_aic_aiv->successor_num(), 1);
   EXPECT_EQ(b_aic_aiv->successor_list(0), 17);
 
-  auto c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[13].mutable_aic_aiv_ctx();
+  auto c_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[13].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(c_aic_aiv->successor_num(), 1);
   EXPECT_EQ(c_aic_aiv->successor_list(0), 17);
@@ -2525,11 +2525,11 @@ TEST_F(FftsPlusDataContextUT, invalidate_01_3) {
   ASSERT_EQ(ffts::SUCCESS, ret);
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 3);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(b_aic_aiv->successor_num(), 0);
 
-  c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
+  c_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
   EXPECT_EQ(c_aic_aiv->successor_num(), 0);
 }
@@ -2609,22 +2609,22 @@ TEST_F(FftsPlusDataContextUT, AUTO_THREADING_INVALID_WITH_MEM_REUSE) {
 
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 30);
 
-  auto a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[6].mutable_aic_aiv_ctx();
+  auto a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[6].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 10);
 
-  auto b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[10].mutable_aic_aiv_ctx();
+  auto b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[10].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(b_aic_aiv->successor_num(), 1);
   EXPECT_EQ(b_aic_aiv->successor_list(0), 14);
 
-  auto c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[14].mutable_aic_aiv_ctx();
+  auto c_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[14].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(c_aic_aiv->successor_num(), 1);
   EXPECT_EQ(c_aic_aiv->successor_list(0), 18);
 
-  auto d_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[18].mutable_aic_aiv_ctx();
+  auto d_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[18].mutable_aic_aiv_ctx();
   EXPECT_EQ(d_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(d_aic_aiv->successor_num(), 1);
   EXPECT_EQ(d_aic_aiv->successor_list(0), 22);
@@ -2685,22 +2685,22 @@ TEST_F(FftsPlusDataContextUT, MUANUAL_THREADING_INVALID_NO_MEM_REUSE) {
 
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 5);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(b_aic_aiv->successor_num(), 1);
   EXPECT_EQ(b_aic_aiv->successor_list(0), 2);
 
-  c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
+  c_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(c_aic_aiv->successor_num(), 1);
   EXPECT_EQ(c_aic_aiv->successor_list(0), 3);
 
-  d_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[3].mutable_aic_aiv_ctx();
+  d_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[3].mutable_aic_aiv_ctx();
   EXPECT_EQ(d_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(d_aic_aiv->successor_num(), 1);
   EXPECT_EQ(d_aic_aiv->successor_list(0), 4);
@@ -2770,22 +2770,22 @@ TEST_F(FftsPlusDataContextUT, MUANUAL_THREADING_INVALID_WITH_MEM_REUSE) {
 
   ASSERT_EQ(ffts_plus_task_def->ffts_plus_ctx_size(), 5);
 
-  a_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
+  a_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0].mutable_aic_aiv_ctx();
   EXPECT_EQ(a_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(a_aic_aiv->successor_num(), 1);
   EXPECT_EQ(a_aic_aiv->successor_list(0), 1);
 
-  b_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
+  b_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1].mutable_aic_aiv_ctx();
   EXPECT_EQ(b_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(b_aic_aiv->successor_num(), 1);
   EXPECT_EQ(b_aic_aiv->successor_list(0), 2);
 
-  c_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
+  c_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2].mutable_aic_aiv_ctx();
   EXPECT_EQ(c_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(c_aic_aiv->successor_num(), 1);
   EXPECT_EQ(c_aic_aiv->successor_list(0), 3);
 
-  d_aic_aiv = ffts_plus_task_def->ffts_plus_ctx_[3].mutable_aic_aiv_ctx();
+  d_aic_aiv = ffts_plus_task_def->_impl_.ffts_plus_ctx_[3].mutable_aic_aiv_ctx();
   EXPECT_EQ(d_aic_aiv->src_slot_size(), 0);
   ASSERT_EQ(d_aic_aiv->successor_num(), 1);
   EXPECT_EQ(d_aic_aiv->successor_list(0), 4);
