@@ -37,15 +37,15 @@ class ConcatApiCall : public ApiCall {
     bool any_padded = false;
     bool all_static = true;
     ge::Expression dst_col_size_expr;
-    ge::Expression dst_col_actual_size_expr;
+    ge::Expression dst_row_stride;
     std::vector<ge::Expression> src_col_size_exprs;
     std::vector<ge::Expression> src_col_actual_size_exprs;
     std::vector<ge::Expression> src_non_zero_strides;
-    std::vector<ge::Expression> src_concat_dim_strides;
+    std::vector<ge::Expression> src_row_strides;
     std::vector<ge::Expression> last_dim_size_exprs;
     std::vector<int64_t> src_col_sizes;
     std::vector<ge::Expression> dst_offsets;
-    std::vector<uint32_t> src_strides;
+    std::vector<uint32_t> src_loop_strides;
     std::vector<uint32_t> src_buffer_offsets;
     std::vector<bool> is_padded;
     std::vector<uint32_t> second_last_dim_strides;

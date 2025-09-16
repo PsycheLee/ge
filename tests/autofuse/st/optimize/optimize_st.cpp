@@ -4916,13 +4916,59 @@ TEST_F(OptimizerSt, ConcatTailDim_SplitConcat) {
     results.emplace_back(dims);
   }
   EXPECT_EQ(results.size(), 7);
-  EXPECT_EQ(results[0], (std::vector<std::string>{"412", "1", "6", "6", "6", "6"}));
-  EXPECT_EQ(results[1], (std::vector<std::string>{"16", "16", "33"}));
+  EXPECT_EQ(results[0], (std::vector<std::string>{"412"}));
+  EXPECT_EQ(results[1], (std::vector<std::string>{"1", "6", "6", "6", "6", "16", "16", "33"}));
   EXPECT_EQ(results[2], (std::vector<std::string>{"16", "32", "32"}));
   EXPECT_EQ(results[3], (std::vector<std::string>{"s1"}));
   EXPECT_EQ(results[4], (std::vector<std::string>{"s2"}));
-  EXPECT_EQ(results[5], (std::vector<std::string>{"32", "1", "2", "3"}));
-  EXPECT_EQ(results[6], (std::vector<std::string>{"16", "1", "222"}));
+  EXPECT_EQ(results[5], (std::vector<std::string>{"32", "1", "2", "3", "16", "1"}));
+  EXPECT_EQ(results[6], (std::vector<std::string>{"222"}));
+}
+
+TEST_F(OptimizerSt, ConcatTailDim_SplitConcat_AlignAndSmallTail) {
+  ge::AscGraph graph("concat_last_dim_graph");
+
+  std::vector<std::string> concat_dim_sizes{"32", "32", "32", "32", "32", "32", "16", "16", "16", "16", "16", "17"};
+  auto s0 = graph.CreateSizeVar("s0");
+  auto concat_size = ge::Expression(ge::Symbol(0));
+  std::vector<std::shared_ptr<Data>> data_ops;
+  std::vector<AscOpOutput> outputs;
+  for (size_t i = 0; i < concat_dim_sizes.size(); ++i) {
+    ge::Expression s_i;
+    if (concat_dim_sizes[i][0] == 's') {
+      s_i = graph.CreateSizeVar(concat_dim_sizes[i]);
+    } else {
+      s_i = graph.CreateSizeVar(std::strtol(concat_dim_sizes[i].c_str(), nullptr, 10));
+    }
+    concat_size = (concat_size + s_i);
+    auto data_op = std::make_shared<Data>(("Data" + std::to_string(i + 1)).c_str(), graph);
+    data_op->y.dtype = ge::DT_FLOAT16;
+    *data_op->y.repeats = {s0, s_i};
+    *data_op->y.strides = {s_i, ge::ops::One};
+    data_ops.emplace_back(data_op);
+    outputs.emplace_back(data_ops.back()->y);
+  }
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.x = outputs;
+  concat_op.y.dtype = ge::DT_FLOAT16;
+  *concat_op.y.repeats = {s0, concat_size};
+  *concat_op.y.strides = {concat_size, ge::ops::One};
+
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  optimize::ConcatGroupPartitioner partitioner(concat_node, 1);
+  std::vector<optimize::ConcatGroupPartitioner::ConcatGroup> groups;
+  ASSERT_EQ(partitioner.PartitionGroups(groups), ge::SUCCESS);
+  std::vector<std::vector<std::string>> results;
+  for (const auto &group : groups) {
+    std::cout << "start: " << group.start << ", end: " << group.end << ", type: " << group.group_type << std::endl;
+    std::vector<std::string> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
+                                  concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
+    std::cout << "  " << ge::ToString(dims) << ", size = " << group.size << std::endl;
+    results.emplace_back(dims);
+  }
+  EXPECT_EQ(results.size(), 2);
 }
 
 // codegen pad算子暂未支持,先在ut/st中模拟整个流程, 后续删除
@@ -5104,9 +5150,13 @@ TEST_F(OptimizerSt, ConcatTailDim_SplitConcat_412_1) {
     std::cout << "  " << ge::ToString(dims) << ", size = " << group.size << std::endl;
     results.emplace_back(dims);
   }
-  EXPECT_EQ(results.size(), 15);
-  EXPECT_EQ(results[13], (std::vector<std::string>{"1", "1", "1", "1"}));
-  EXPECT_EQ(results[14], (std::vector<std::string>{"16", "16", "1", "2"}));
+  EXPECT_EQ(results.size(), 13);
+  std::vector<std::string> expect = {28, "1"};
+  expect.push_back("16");
+  expect.push_back("16");
+  expect.push_back("1");
+  expect.push_back("2");
+  EXPECT_EQ(results[12], expect);
 }
 
 TEST_F(OptimizerSt, LoadOpSequenceAdjustCase) {

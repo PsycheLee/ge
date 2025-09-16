@@ -207,7 +207,7 @@ TEST_F(VectorizedAlignmentUT, brc_align_input_not_need_align) {
   auto concat_node = graph.FindNode("concat");
   ASSERT_NE(concat_node, nullptr);
 
-  std::vector<Expression> golden_strides_load1 = {ge::Symbol(8), Zero};
+  std::vector<Expression> golden_strides_load1 = {One, Zero};
   std::vector<Expression> golden_strides_load0 = {One, Zero};
   std::vector<Expression> golden_strides_brc = {Symbol(16), One};
   EXPECT_EQ(load0_node->outputs[0].attr.vectorized_strides, golden_strides_load0);

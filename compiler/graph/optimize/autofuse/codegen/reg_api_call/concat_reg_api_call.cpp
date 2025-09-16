@@ -29,7 +29,7 @@ Status ConcatRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   GE_ASSERT_SUCCESS(ParseConcatDim(x0, y, concat_dim), "Failed to parse concat dim");
   ConcatTiling concat_tiling;
   GE_ASSERT_SUCCESS(InitializeTiling(concat_dim, inputs, y, concat_tiling));
-  GE_ASSERT_TRUE(concat_tiling.dst_col_actual_size_expr.Simplify() == concat_tiling.dst_col_size_expr.Simplify(),
+  GE_ASSERT_TRUE(concat_tiling.dst_row_stride.Simplify() == concat_tiling.dst_col_size_expr.Simplify(),
                  "Padding is not supported by concat yet");
   std::stringstream ss;
   if (IsAllAligned(concat_tiling)) {

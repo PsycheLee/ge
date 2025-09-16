@@ -370,7 +370,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSameTail) {
   auto concat = graph.FindNode("concat");
   concat->attr.api.unit = ge::ComputeUnit::kUnitVector;
   concat->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
-  concat->outputs[0].attr.vectorized_strides = {(s1_1 + s1_2), One};
+  concat->outputs[0].attr.vectorized_strides = {ge::sym::Align(s1_1 + s1_2, 16), One};
   concat->outputs[0].attr.dtype = ge::DT_FLOAT16;
   concat->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   concat->outputs[0].attr.mem.tensor_id = 3;
@@ -406,7 +406,32 @@ TEST(ConcatApiCallTest, ConcatApicallWithSameTail) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   std::cout << result << std::endl;
-  EXPECT_TRUE(result.find("ConcatContextSameDimPadded<") != std::string::npos);
+  EXPECT_EQ(result,
+            "ConcatInputList<half, 2> input_list {\n"
+            "  .src_tensor_base_addrs = {(half *)local_0.GetPhyAddr(), (half *)local_2.GetPhyAddr(), },\n"
+            "  .src_tensors = {&local_0, &local_2, },\n"
+            "};\n"
+            "ConcatContextSameDimPadded<half, 2, 1> concat_context;\n"
+            "concat_context.total_row_num = t.s0;\n"
+            "concat_context.input_list = &input_list;\n"
+            "constexpr ConcatTiling<2> tiling {\n"
+            "  .gcd = 1, \n"
+            "  .tmp_buf_size = 16384, \n"
+            "  .dst_dim_size = 16, \n"
+            "  .dst_row_num_unit = 16, \n"
+            "  .max_repeat_times = 1, \n"
+            "  .max_element_num = 4096, \n"
+            "  .max_orig_row_num = 256, \n"
+            "  .per_repeat_size = 4096, \n"
+            "  .first_copy_repeat_times = 16, \n"
+            "  .last_trans_repeat_times = 16, \n"
+            "  .src_dim_sizes = {1, 1, },\n"
+            "  .src_strides = {4096, 4096, },\n"
+            "  .src_buffer_offsets = {0, 256, },\n"
+            "  .gather_mask_repeat_strides = {1, 1, },\n"
+            "  .gather_mask_dim_sizes = {1, 1, }\n"
+            "};\n"
+            "ConcatExtendV2(concat_context, tiling, local_3, tmp_buf);\n");
 }
 
 TEST(ConcatApiCallTest, ConcatApicallWithSmallTailUnpaded) {
@@ -1193,7 +1218,7 @@ TEST(ConcatApiCallTest, Padded_SecondLastDim) {
   auto concat = graph.FindNode("concat");
   concat->attr.api.unit = ge::ComputeUnit::kUnitVector;
   concat->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
-  concat->outputs[0].attr.vectorized_strides = {(s2_1 + s2_2) * kAlignment, Zero, kAlignment, One};
+  concat->outputs[0].attr.vectorized_strides = {(s2_1 + s2_2) * s3, Zero, s3, One};
   concat->outputs[0].attr.dtype = ge::DT_FLOAT16;
   concat->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
   concat->outputs[0].attr.mem.tensor_id = 3;

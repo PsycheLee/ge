@@ -76,9 +76,10 @@ bool IsStoreWithoutStride(const ge::AscNode &node) {
 }
 
 bool GetConcatDimAndColSizes(const ge::AscNode &node,
+                             size_t &concat_dim,
                              std::vector<int64_t> &src_col_sizes,
                              int64_t &dst_col_size) {
-  auto concat_dim = std::numeric_limits<size_t>::max();
+  concat_dim = std::numeric_limits<size_t>::max();
   GE_WARN_ASSERT(GetConcatDim(node, concat_dim));
 
   auto node_inputs = node.inputs;
@@ -642,7 +643,7 @@ void DumpScheduleResult(const ascir::FusedScheduledResult &fused_scheduled_resul
   }
 }
 
-bool UseSmallTailConcatApi(const ge::AscNode &node) {
+bool UseSmallTailConcatApi(const ge::AscNode &node, bool *output_need_align) {
   bool force_small_tail = false;
   (void)ge::AttrUtils::GetBool(node.GetOpDesc(), "_concat_small_tail", force_small_tail);
   GE_CHK_BOOL_RET_SPECIAL_STATUS(force_small_tail, true, "[%s] marked use small tail kernel", node.GetNamePtr());
@@ -656,7 +657,8 @@ bool UseSmallTailConcatApi(const ge::AscNode &node) {
   const int32_t kAlignSize = 32 / dtype_size;
   std::vector<int64_t> src_col_sizes;
   int64_t dst_col_size;
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(!GetConcatDimAndColSizes(node, src_col_sizes, dst_col_size),
+  size_t concat_dim;
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(!GetConcatDimAndColSizes(node, concat_dim, src_col_sizes, dst_col_size),
                                  false, "do not use small tail concat api");
   size_t aligned_cnt = 0;
   int64_t gcd = 16;
@@ -677,10 +679,15 @@ bool UseSmallTailConcatApi(const ge::AscNode &node) {
   GE_CHK_BOOL_RET_SPECIAL_STATUS((gcd == 0) || (dst_col_size / gcd) > kMaxDstColSize, false,
                                  "[%s] output col_size = %ld, gcd = %ld, not a small dim", node.GetNamePtr(),
                                  dst_col_size, gcd);
-  if (dst_col_size % kAlignSize != 0) {
-    // 如果concat输出没有对齐到32byte, 则需要多次repeat, 此时store不能跳写
-    GE_CHK_BOOL_RET_SPECIAL_STATUS((!IsStoreWithoutStride(node)), false,
-                                   "[%s] output is not aligned and need store with strides", node.GetNamePtr());
+  if (!IsStoreWithoutStride(node)) {
+    bool concat_last_dim = concat_dim == (node_inputs[0].attr.repeats.size() - 1UL);
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((!concat_last_dim) && (dst_col_size % kAlignSize != 0),
+                                   false,
+                                   "[%s] Concat on non tail dim, output is not aligned and need store with strides",
+                                   node.GetNamePtr());
+    if (output_need_align != nullptr) {
+      *output_need_align = (dst_col_size % kAlignSize != 0);
+    }
   }
   GELOGI("[%s] will use small tail kernel", node.GetNamePtr());
   return true;

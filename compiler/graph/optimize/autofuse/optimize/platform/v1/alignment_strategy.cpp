@@ -132,13 +132,15 @@ ge::Status AlignmentStrategy::BroadcastAlignmentInferFunc(const ge::AscNodePtr &
 }
 
 ge::Status AlignmentStrategy::ConcatAlignmentInferFunc(const ge::AscNodePtr &node) {
-  // 小尾轴场景不对齐
-  if (ascir::utils::UseSmallTailConcatApi(*node)) {
+  // 小尾轴场景输入不需要对齐
+  bool output_need_align = false;
+  if (ascir::utils::UseSmallTailConcatApi(*node, &output_need_align)) {
     // TTODO 消除Brc后可能会导致repeat不连续，先用attr规避，后续整改
     (void)ge::AttrUtils::SetBool(node->GetOpDesc(), "_concat_small_tail", true);
     const auto &output_attr = node->outputs[0].attr;
     GE_ASSERT_TRUE(!output_attr.strides.empty());
-    tensor_to_align_type_[&output_attr] = {AlignmentType::kNotAligned};
+    auto align_type = output_need_align ? AlignmentType::kAligned : AlignmentType::kNotAligned;
+    tensor_to_align_type_[&output_attr] = {align_type};
     GELOGD("Concat node[%s] may keep unaligned for small tail concat api.", node->GetNamePtr());
   } else {
     GE_ASSERT_SUCCESS(DefaultAlignmentInferFunc(node));

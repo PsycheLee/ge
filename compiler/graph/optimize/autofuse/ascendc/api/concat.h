@@ -781,7 +781,7 @@ struct ConcatTiling {
   uint16_t first_copy_repeat_times;  // for diff dim
   uint8_t last_trans_repeat_times;   // for diff dim
   uint32_t src_dim_sizes[INPUT_NUM];
-  uint32_t src_strides[INPUT_NUM];
+  uint32_t src_strides[INPUT_NUM];  // src loop stride
   uint32_t src_buffer_offsets[INPUT_NUM];
   uint16_t gather_mask_repeat_strides[INPUT_NUM]; // for remove pad
   uint32_t gather_mask_dim_sizes[INPUT_NUM]; // for remove pad
@@ -1154,7 +1154,7 @@ template<uint32_t INPUT_NUM>
 struct ConcatShape {
   uint32_t dst_cols;
   uint32_t src_cols[INPUT_NUM];
-  uint32_t src_concat_dim_strides[INPUT_NUM];
+  uint32_t src_row_strides[INPUT_NUM];
   uint32_t src_second_last_dim_strides[INPUT_NUM];
   uint32_t gather_mask_dim_sizes[INPUT_NUM];
 };
@@ -1193,12 +1193,12 @@ inline __aicore__ void ConcatExtendV2Dyn(ConcatContextType &concat_context,
     concat_tiling.src_buffer_offsets[i] = buffer_offset;
     buffer_offset += (max_repeat_times * concat_shape.src_cols[i]) * kEltNumPerBlock;
     if constexpr (ConcatContextType::kIsPadded) {
-      concat_tiling.src_strides[i] = max_orig_row_num * concat_shape.src_concat_dim_strides[i];
+      concat_tiling.src_strides[i] = max_orig_row_num * concat_shape.src_row_strides[i];
       if (concat_shape.src_second_last_dim_strides[i] != concat_shape.gather_mask_dim_sizes[i]) {
         concat_tiling.gather_mask_repeat_strides[i] =
             static_cast<uint16_t>(concat_shape.src_second_last_dim_strides[i] * sizeof(T) / kDataBlockSize);
+        concat_tiling.gather_mask_dim_sizes[i] = concat_shape.gather_mask_dim_sizes[i];
       }
-      concat_tiling.gather_mask_dim_sizes[i] = concat_shape.gather_mask_dim_sizes[i];
     } else {
       concat_tiling.src_strides[i] = max_orig_row_num * concat_shape.src_cols[i];
     }
