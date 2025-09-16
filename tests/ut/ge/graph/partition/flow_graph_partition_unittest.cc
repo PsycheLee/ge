@@ -12,7 +12,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"
 #include "hybrid/common/npu_memory_allocator.h"
 #include "graph/normal_graph/compute_graph_impl.h"

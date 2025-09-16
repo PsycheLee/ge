@@ -22,7 +22,7 @@
 #include "common/util/constant.h"
 #include "common/error_code/error_code.h"
 #include "config/ir2tf_json_file.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 
 namespace {
 using AttrValueMap = google::protobuf::Map<std::string, domi::tensorflow::AttrValue>;
@@ -130,16 +130,16 @@ ge::Status Ir2tfBaseParser::LoadMappingConfig() {
     map<std::string, std::string> err_map;
     err_map["filename"] = real_config_file_path;
     err_map["reason"] = state.msg;
-    ErrorManager::GetInstance().ReportErrMessage(
-        GetViewErrorCodeStr(ViewErrorCode::LOAD_IR_CONFIG_ERR),
-        err_map);
+    REPORT_PREDEFINED_ERR_MSG(GetViewErrorCodeStr(ViewErrorCode::LOAD_IR_CONFIG_ERR).c_str(),
+                              std::vector<const char *>({"filename", "reason"}),
+                              std::vector<const char *>({real_config_file_path.c_str(), state.msg.c_str()}));
     AICPUE_LOGE("Parse ir2tf config file[%s] failed, %s.",
         real_config_file_path.c_str(), state.msg.c_str());
     return ErrorCode::IR2TF_FILE_PARSE_FAILED;
   }
 
   AICPU_IF_BOOL_EXEC(json_read.find(kIrMappingConfigIr2Tf) == json_read.end(),
-      AICPU_REPORT_INNER_ERROR("json file[%s] does not have IR2TF.",
+      AICPU_REPORT_INNER_ERR_MSG("json file[%s] does not have IR2TF.",
           real_config_file_path.c_str());
       return ErrorCode::IR2TF_CONFIG_INVALID)
   aicpu::IRFMKOpMapLib ir_mapping_lib = json_read;
@@ -227,7 +227,7 @@ ge::Status Ir2tfBaseParser::ParseBaseAttr(const ge::Node &node, domi::tensorflow
 
     // If get attr value failed, no need to insert the attr. Only print log
     if (GetAttrValueFromGe(node, ge_attr_name, ge_value_type, attr_value) != ge::SUCCESS) {
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call Ir2tfBaseParser::GetAttrValueFromGe failed, op[%s], op type[%s].",
           node.GetName().c_str(), node.GetType().c_str());
       continue;
@@ -285,7 +285,7 @@ ge::Status Ir2tfBaseParser::HandleAttrMapping(const ge::Node &node,
           " attr[%s], op[%s], op type[%s]",
           (iter->first).c_str(), node.GetName().c_str(), node.GetType().c_str())
     } else {
-      AICPU_REPORT_INNER_ERROR("Can not find attr[%s], op[%s], op type[%s].",
+      AICPU_REPORT_INNER_ERR_MSG("Can not find attr[%s], op[%s], op type[%s].",
           attr_mapping.src_field_name.c_str(), node.GetName().c_str(),
           node.GetType().c_str());
       return ErrorCode::IR2TF_SRC_ATTR_MISSING;
@@ -321,7 +321,7 @@ ge::Status Ir2tfBaseParser::SetTfAttrType(const ge::OpDescPtr &op_desc_ptr,
   size_t first_underline_pos = expression.find_first_of('_');
   CHECK_RES_BOOL(first_underline_pos != std::string::npos,
       ErrorCode::IR2TF_CONFIG_PARSE_FAILED,
-      AICPU_REPORT_INNER_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Invalid parser express[%s] shoule be contain '-'. op[%s], op type[%s].",
           expression.c_str(), op_desc_ptr->GetName().c_str(),
           op_desc_ptr->GetType().c_str()))
@@ -331,7 +331,7 @@ ge::Status Ir2tfBaseParser::SetTfAttrType(const ge::OpDescPtr &op_desc_ptr,
   int index = 0;
   aicpu::State state = StringToNum(anchor_index, index);
   if (state.state != ge::SUCCESS) {
-      AICPU_REPORT_INNER_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Convert %s to int failed, %s, when paser expression[%s], op[%s]",
           anchor_index.c_str(), state.msg.c_str(), expression.c_str(),
           op_desc_ptr->GetName().c_str());
@@ -339,7 +339,7 @@ ge::Status Ir2tfBaseParser::SetTfAttrType(const ge::OpDescPtr &op_desc_ptr,
   }
 
   if (index < 0) {
-    AICPU_REPORT_INNER_ERROR("invalid index of expression[%s], op[%s], op type[%s].",
+    AICPU_REPORT_INNER_ERR_MSG("invalid index of expression[%s], op[%s], op type[%s].",
         expression.c_str(), op_desc_ptr->GetName().c_str(),
         op_desc_ptr->GetType().c_str());
     return ErrorCode::IR2TF_CONFIG_INVALID;
@@ -354,7 +354,7 @@ ge::Status Ir2tfBaseParser::SetTfAttrType(const ge::OpDescPtr &op_desc_ptr,
     int index_dynamic = 0;
     state = StringToNum(dynamic_attr.index, index_dynamic);
     if (state.state != ge::SUCCESS) {
-        AICPU_REPORT_INNER_ERROR(
+        AICPU_REPORT_INNER_ERR_MSG(
             "Convert %s to int failed, %s, when paser[attrsDynamicDesc] index,"
             " op[%s].", dynamic_attr.index.c_str(), state.msg.c_str(),
             op_desc_ptr->GetName().c_str());
@@ -362,7 +362,7 @@ ge::Status Ir2tfBaseParser::SetTfAttrType(const ge::OpDescPtr &op_desc_ptr,
     }
 
     if (index_dynamic < 0) {
-      AICPU_REPORT_INNER_ERROR("invalid dynamic index[%s], op[%s], op type[%s].",
+      AICPU_REPORT_INNER_ERR_MSG("invalid dynamic index[%s], op[%s], op type[%s].",
           dynamic_attr.index.c_str(), op_desc_ptr->GetName().c_str(),
           op_type.c_str());
       return ErrorCode::IR2TF_CONFIG_INVALID;
@@ -404,7 +404,7 @@ ge::Status Ir2tfBaseParser::SetTfAttrShape(const ge::OpDescPtr &op_desc_ptr,
   std::vector<int32_t> shape_value;
   CHECK_RES_BOOL(ge::AttrUtils::GetListInt(op_desc_ptr, attr_mapping.src_field_name, shape_value),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::GetListInt failed to get attr[%s], op[%s]",
           attr_mapping.src_field_name.c_str(), op_desc_ptr->GetName().c_str()))
 
@@ -433,7 +433,7 @@ ge::Status Ir2tfBaseParser::SetTfAttrEnum(const ge::OpDescPtr &op_desc_ptr,
   ge::DataType ge_data_type = ge::DT_UNDEFINED;
   CHECK_RES_BOOL(ge::AttrUtils::GetDataType(op_desc_ptr, attr_mapping.src_field_name, ge_data_type),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::GetDataType failed to get attr[%s], op[%s]",
           attr_mapping.src_field_name.c_str(), op_desc_ptr->GetName().c_str()))
   AICPUE_LOGD("SetTfAttrEnum ge_data_type = %ld.", static_cast<int64_t>(ge_data_type));
@@ -459,11 +459,11 @@ ge::Status Ir2tfBaseParser::ValidateOpMappingConfig(const std::vector<OpMapInfo>
 
   for (const OpMapInfo &op_map_info : op_map_info_list) {
     AICPU_IF_BOOL_EXEC(op_map_info.src_op_type.empty(),
-        AICPU_REPORT_INNER_ERROR("IR2TF config srcOpType should not be empty.");
+        AICPU_REPORT_INNER_ERR_MSG("IR2TF config srcOpType should not be empty.");
         return ErrorCode::IR2TF_CONFIG_INVALID)
 
     AICPU_IF_BOOL_EXEC(op_map_info.dst_op_type.empty(),
-        AICPU_REPORT_INNER_ERROR("IR2TF config dstOpType should not be empty.");
+        AICPU_REPORT_INNER_ERR_MSG("IR2TF config dstOpType should not be empty.");
         return ErrorCode::IR2TF_CONFIG_INVALID)
     // validate attr mapping
     AICPU_CHECK_RES(ValidateAttrMapConfig(op_map_info))
@@ -486,12 +486,12 @@ ge::Status Ir2tfBaseParser::ValidateAttrMapConfig(const OpMapInfo &op_map_info) 
 
   for (const ParserExpDesc &exp_desc : attr_mapping_list) {
     AICPU_IF_BOOL_EXEC(exp_desc.dst_field_name.empty(),
-        AICPU_REPORT_INNER_ERROR("dstFieldName of attrsMapDesc in IR config "
+        AICPU_REPORT_INNER_ERR_MSG("dstFieldName of attrsMapDesc in IR config "
             "can not be empty, op type[%s]", op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
 
     AICPU_IF_BOOL_EXEC(exp_desc.parser_express.empty() && exp_desc.src_field_name.empty(),
-        AICPU_REPORT_INNER_ERROR("parserExpress and srcFieldName of attrsMapDesc"
+        AICPU_REPORT_INNER_ERR_MSG("parserExpress and srcFieldName of attrsMapDesc"
             " in IR config can not be empty at the same time, op type[%s].",
             op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
@@ -505,12 +505,12 @@ ge::Status Ir2tfBaseParser::ValidateOutputAttrMapConfig(const OpMapInfo &op_map_
 
   for (const ParserExpDesc &exp_desc : output_attr_map_desc_list) {
     AICPU_IF_BOOL_EXEC(exp_desc.src_field_name.empty(),
-        AICPU_REPORT_INNER_ERROR("srcFieldName of outputAttrMapDesc in IR config"
+        AICPU_REPORT_INNER_ERR_MSG("srcFieldName of outputAttrMapDesc in IR config"
             " can not be empty, op type[%s].", op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
 
     AICPU_IF_BOOL_EXEC(exp_desc.parser_express.empty(),
-        AICPU_REPORT_INNER_ERROR("parserExpress of outputAttrMapDesc in IR config"
+        AICPU_REPORT_INNER_ERR_MSG("parserExpress of outputAttrMapDesc in IR config"
             " can not be empty, op type[%s].", op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
   }
@@ -523,17 +523,17 @@ ge::Status Ir2tfBaseParser::ValidateInputAttrMapConfig(const OpMapInfo &op_map_i
 
   for (const ParserExpDesc &exp_desc : input_attr_map_desc_list) {
     AICPU_IF_BOOL_EXEC(exp_desc.src_field_name.empty(),
-        AICPU_REPORT_INNER_ERROR("srcFieldName of inputAttrMapDesc in IR config"
+        AICPU_REPORT_INNER_ERR_MSG("srcFieldName of inputAttrMapDesc in IR config"
             " is empty, op type[%s].", op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
 
     AICPU_IF_BOOL_EXEC(exp_desc.parser_express.empty(),
-        AICPU_REPORT_INNER_ERROR(" parserExpress of inputAttrMapDesc in IR "
+        AICPU_REPORT_INNER_ERR_MSG(" parserExpress of inputAttrMapDesc in IR "
             "config is empty, op type[%s].", op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
 
     AICPU_IF_BOOL_EXEC(exp_desc.dst_field_name.empty(),
-        AICPU_REPORT_INNER_ERROR("dstFieldName of inputAttrMapDesc in IR config"
+        AICPU_REPORT_INNER_ERR_MSG("dstFieldName of inputAttrMapDesc in IR config"
             " is empty, op type[%s].", op_map_info.src_op_type.c_str());
         return ErrorCode::IR2TF_CONFIG_INVALID)
   }
@@ -566,7 +566,7 @@ ge::Status Ir2tfBaseParser::GetAttrValueFromGe(const ge::Node &node,
       const std::string *string_value = ge::AttrUtils::GetStr(op_desc_ptr, attr_name);
       CHECK_RES_BOOL((string_value != nullptr),
           ErrorCode::DATA_TYPE_UNDEFILED,
-          AICPU_REPORT_CALL_ERROR(
+          AICPU_REPORT_INNER_ERR_MSG(
               "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
               attr_name.c_str(), node.GetName().c_str()))
       attr_value.set_s(*string_value);
@@ -576,7 +576,7 @@ ge::Status Ir2tfBaseParser::GetAttrValueFromGe(const ge::Node &node,
       float float_value = 0.0;
       CHECK_RES_BOOL(ge::AttrUtils::GetFloat(op_desc_ptr, attr_name, float_value),
           ErrorCode::DATA_TYPE_UNDEFILED,
-          AICPU_REPORT_CALL_ERROR(
+          AICPU_REPORT_INNER_ERR_MSG(
               "Call ge::AttrUtils::GetFloat failed to get attr[%s], op[%s].",
               attr_name.c_str(), node.GetName().c_str()))
       attr_value.set_f(float_value);
@@ -586,7 +586,7 @@ ge::Status Ir2tfBaseParser::GetAttrValueFromGe(const ge::Node &node,
       bool bool_value = false;
       CHECK_RES_BOOL(ge::AttrUtils::GetBool(op_desc_ptr, attr_name, bool_value),
           ErrorCode::DATA_TYPE_UNDEFILED,
-          AICPU_REPORT_CALL_ERROR(
+          AICPU_REPORT_INNER_ERR_MSG(
               "Call ge::AttrUtils::GetBool failed to get attr[%s], op[%s].",
               attr_name.c_str(), node.GetName().c_str()))
       attr_value.set_b(bool_value);
@@ -596,7 +596,7 @@ ge::Status Ir2tfBaseParser::GetAttrValueFromGe(const ge::Node &node,
       int64_t int_value = 0;
       CHECK_RES_BOOL(ge::AttrUtils::GetInt(op_desc_ptr, attr_name, int_value),
           ErrorCode::DATA_TYPE_UNDEFILED,
-          AICPU_REPORT_CALL_ERROR(
+          AICPU_REPORT_INNER_ERR_MSG(
               "Call ge::AttrUtils::GetInt failed to get attr[%s], op[%s].",
               attr_name.c_str(), node.GetName().c_str()))
       attr_value.set_i(int_value);
@@ -610,7 +610,7 @@ ge::Status Ir2tfBaseParser::GetAttrValueFromGe(const ge::Node &node,
       std::vector<float> float_list;
       CHECK_RES_BOOL(ge::AttrUtils::GetListFloat(op_desc_ptr, attr_name, float_list),
           ErrorCode::DATA_TYPE_UNDEFILED,
-          AICPU_REPORT_CALL_ERROR(
+          AICPU_REPORT_INNER_ERR_MSG(
               "Call ge::AttrUtils::GetListFloat failed to get attr[%s], op[%s].",
               attr_name.c_str(), node.GetName().c_str()))
 
@@ -640,7 +640,7 @@ ge::Status Ir2tfBaseParser::GetAttrValueFromGe(const ge::Node &node,
       break;
     }
     default: {
-      AICPU_REPORT_INNER_ERROR("Currently ir2tf can not support attr type[%d].",
+      AICPU_REPORT_INNER_ERR_MSG("Currently ir2tf can not support attr type[%d].",
           ge_value_type);
       return ErrorCode::UNKNOWN_ATTR_TYPE;
     }
@@ -654,7 +654,7 @@ ge::Status Ir2tfBaseParser::SetTfTensorValue(const ge::OpDescPtr &op_desc_ptr,
   ge::ConstGeTensorPtr ge_tensor;
   CHECK_RES_BOOL(ge::AttrUtils::GetTensor(op_desc_ptr, attr_name, ge_tensor),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::GetTensor failed to get attr[%s], op[%s].",
           attr_name.c_str(), op_desc_ptr->GetName().c_str()))
 
@@ -684,7 +684,7 @@ ge::Status Ir2tfBaseParser::SetTfListShape(const ge::OpDescPtr &op_desc_ptr,
   std::vector<std::vector<int64_t>> shape_value;
   CHECK_RES_BOOL(ge::AttrUtils::GetListListInt(op_desc_ptr, attr_name, shape_value),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::GetListListInt failed to get attr[%s], op[%s].",
           attr_name.c_str(), op_desc_ptr->GetName().c_str()))
 
@@ -712,7 +712,7 @@ ge::Status Ir2tfBaseParser::SetTfListType(const ge::OpDescPtr &op_desc_ptr,
   std::vector<ge::DataType> ge_type_list;
   CHECK_RES_BOOL(ge::AttrUtils::GetListDataType(op_desc_ptr, attr_name, ge_type_list),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::GetListDataType failed to get attr[%s], op[%s].",
           attr_name.c_str(), op_desc_ptr->GetName().c_str()))
 
@@ -746,7 +746,7 @@ ge::Status Ir2tfBaseParser::SetTfType(const ge::OpDescPtr &op_desc_ptr,
   ge::DataType ge_type;
   CHECK_RES_BOOL(ge::AttrUtils::GetDataType(op_desc_ptr, attr_name, ge_type),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::GetDataType failed to get attr[%s], op[%s].",
           attr_name.c_str(), op_desc_ptr->GetName().c_str()))
   domi::tensorflow::DataType data_type = ConvertGeDataType2TfDataType(ge_type);
@@ -778,7 +778,7 @@ ge::Status Ir2tfBaseParser::SetTfListInt(const ge::Node &node,
   ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
   CHECK_RES_BOOL(ge::AttrUtils::GetListInt(op_desc_ptr, attr_name, list_int_value),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::GetListInt failed to get attr[%s], op[%s].",
           attr_name.c_str(), op_desc_ptr->GetName().c_str()))
 
@@ -794,7 +794,7 @@ ge::Status Ir2tfBaseParser::SetTfListString(const ge::OpDescPtr &op_desc_ptr,
   std::vector<std::string> list_string_value;
   CHECK_RES_BOOL(ge::AttrUtils::GetListStr(op_desc_ptr, attr_name, list_string_value),
       ErrorCode::DATA_TYPE_UNDEFILED,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::GetListStr failed to get attr[%s], op[%s].",
           attr_name.c_str(), op_desc_ptr->GetName().c_str()))
 
@@ -809,7 +809,7 @@ ge::Status Ir2tfBaseParser::SetTfTensorValue(const ge::ConstGeTensorPtr &ge_tens
                                              int32_t data_count) const {
   CHECK_RES_BOOL((ge_tensor->GetData().data() != nullptr),
       ErrorCode::INPUT_PARAM_NULL,
-      AICPU_REPORT_INNER_ERROR("Tensor data is null."));
+      AICPU_REPORT_INNER_ERR_MSG("Tensor data is null."));
 
   if (data_count > 1) {
     tf_tensor->set_tensor_content(reinterpret_cast<const void *>(ge_tensor->GetData().data()),
@@ -844,7 +844,7 @@ ge::Status Ir2tfBaseParser::SetTfTensorValue(const ge::ConstGeTensorPtr &ge_tens
       break;
     }
     default: {
-      AICPU_REPORT_INNER_ERROR("data type[%s] not supported.",
+      AICPU_REPORT_INNER_ERR_MSG("data type[%s] not supported.",
           ge::TypeUtils::DataTypeToSerialString(ge_dtype).c_str());
     }
   }
@@ -859,7 +859,7 @@ ge::Status Ir2tfBaseParser::ParseOutputArgs(const ge::NodePtr &node, const std::
 
   auto iter = ir2tf_map_.find(op_type);
   if (iter == ir2tf_map_.end()) {
-    AICPU_REPORT_INNER_ERROR("Op type[%s] is not exist in ir2tf config file. op[%s].",
+    AICPU_REPORT_INNER_ERR_MSG("Op type[%s] is not exist in ir2tf config file. op[%s].",
         op_type.c_str(), node->GetName().c_str());
     return ErrorCode::OP_NOT_EXIST_IN_IR2TF_CONFIG_FILE;
   }
@@ -902,12 +902,12 @@ ge::Status Ir2tfBaseParser::ValidateRefTransDesc(const OpMapInfo &op_map_info) c
 
   for (const RefTransDesc &ref_trans_desc : ref_trans_list) {
     AICPU_IF_BOOL_EXEC(ref_trans_desc.src_inout_name.empty(),
-        AICPU_REPORT_INNER_ERROR(
+        AICPU_REPORT_INNER_ERR_MSG(
             "srcInOutputName of outputRefDesc in IR config can not be empty.");
         return ErrorCode::IR2TF_CONFIG_INVALID)
 
     AICPU_IF_BOOL_EXEC(ref_trans_desc.dst_inout_name.empty(),
-        AICPU_REPORT_INNER_ERROR(
+        AICPU_REPORT_INNER_ERR_MSG(
             "dstInOutputName of outputRefDesc in IR config can not be empty.");
         return ErrorCode::IR2TF_CONFIG_INVALID)
   }
@@ -944,13 +944,13 @@ ge::Status Ir2tfBaseParser::GetListOutputNameRange(const std::vector<ParserExpDe
                     node->GetType().c_str(), ge_output_name.c_str(), expression.c_str());
         CHECK_RES_BOOL(ge::AttrUtils::GetInt(op_desc_ptr, expression, index),
             ErrorCode::DATA_TYPE_UNDEFILED,
-            AICPU_REPORT_CALL_ERROR(
+            AICPU_REPORT_INNER_ERR_MSG(
                 "Call ge::AttrUtils::GetInt failed to get attr[%s], op[%s].",
                 expression.c_str(), node->GetName().c_str()))
       }
 
       AICPU_IF_BOOL_EXEC(index < 0,
-          AICPU_REPORT_INNER_ERROR(
+          AICPU_REPORT_INNER_ERR_MSG(
               "Get list output index range failed, op[%s], op type[%s].",
               node->GetName().c_str(), node->GetType().c_str());
           return IR2TF_CONFIG_PARSE_FAILED)
@@ -1148,7 +1148,7 @@ int Ir2tfBaseParser::GetListIndex(const std::string &name_idx, int start, int en
   int index = -1;
   (void) StringToNum(anchor_index, index);
   if (index < 0) {
-    AICPU_REPORT_INNER_ERROR("invalid output name[%s].", name_idx.c_str());
+    AICPU_REPORT_INNER_ERR_MSG("invalid output name[%s].", name_idx.c_str());
     return kErrorOutputIndex;
   }
 
@@ -1274,7 +1274,7 @@ ge::Status Ir2tfBaseParser::HandleDefaultAttrType(domi::tensorflow::NodeDef *nod
       if (!default_value_str.empty()) {
         aicpu::State ret = StringToNum(default_value_str, int_value);
         AICPU_IF_BOOL_EXEC(ret.state != ge::SUCCESS,
-            AICPU_REPORT_INNER_ERROR("invalid default value[%s] of [%s], %s.",
+            AICPU_REPORT_INNER_ERR_MSG("invalid default value[%s] of [%s], %s.",
                 default_value_str.c_str(), field_name.c_str(), ret.msg.c_str());
             return ErrorCode::IR2TF_CONFIG_INVALID)
       }
@@ -1287,7 +1287,7 @@ ge::Status Ir2tfBaseParser::HandleDefaultAttrType(domi::tensorflow::NodeDef *nod
       if (!default_value_str.empty()) {
         aicpu::State ret = StringToNum(default_value_str, float_value);
         AICPU_IF_BOOL_EXEC(ret.state != ge::SUCCESS,
-            AICPU_REPORT_INNER_ERROR("invalid default value[%s] of [%s], %s.",
+            AICPU_REPORT_INNER_ERR_MSG("invalid default value[%s] of [%s], %s.",
                 default_value_str.c_str(), field_name.c_str(), ret.msg.c_str());
             return ErrorCode::IR2TF_CONFIG_INVALID)
       }
@@ -1300,7 +1300,7 @@ ge::Status Ir2tfBaseParser::HandleDefaultAttrType(domi::tensorflow::NodeDef *nod
       if (!default_value_str.empty()) {
         aicpu::State ret = StringToBool(default_value_str, bool_value);
         AICPU_IF_BOOL_EXEC(ret.state != ge::SUCCESS,
-            AICPU_REPORT_INNER_ERROR("invalid default value[%s] of [%s], %s.",
+            AICPU_REPORT_INNER_ERR_MSG("invalid default value[%s] of [%s], %s.",
                 default_value_str.c_str(), field_name.c_str(), ret.msg.c_str());
             return ErrorCode::IR2TF_CONFIG_INVALID)
       }
@@ -1313,7 +1313,7 @@ ge::Status Ir2tfBaseParser::HandleDefaultAttrType(domi::tensorflow::NodeDef *nod
       if (!default_value_str.empty()) {
         bool ret = ConvertString2TfDataType(default_value_str, data_type);
         AICPU_IF_BOOL_EXEC(!(ret),
-            AICPU_REPORT_INNER_ERROR("invalid default value[%s] of [%s].",
+            AICPU_REPORT_INNER_ERR_MSG("invalid default value[%s] of [%s].",
                 default_value_str.c_str(), field_name.c_str());
             return ErrorCode::IR2TF_CONFIG_INVALID)
       }
@@ -1326,7 +1326,7 @@ ge::Status Ir2tfBaseParser::HandleDefaultAttrType(domi::tensorflow::NodeDef *nod
       break;
     }
     default: {
-      AICPU_REPORT_INNER_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Invalid attr type[%s] in IR config, field name[%s].",
           attr_default_value.data_type.c_str(), field_name.c_str());
       return ErrorCode::IR2TF_CONFIG_INVALID;

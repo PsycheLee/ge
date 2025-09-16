@@ -12,7 +12,7 @@
 
 #include <string>
 #include <memory>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "proto/deployer.pb.h"
 #include "ge/ge_api_error_codes.h"
 

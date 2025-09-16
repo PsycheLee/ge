@@ -10,7 +10,7 @@
 #include "multi_stream_l2_allocator.h"
 #include "caching_mem_allocator.h"
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "core/utils/tensor_utils.h"
 #include "utils/utils.h"
 #include "core/debug/kernel_tracing.h"

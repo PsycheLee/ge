@@ -15,7 +15,7 @@
 #include <numeric>
 #include "inc/ffts_error_codes.h"
 #include "engine/engine_manager.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "platform/platform_info.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
@@ -68,9 +68,15 @@ int64_t GetMicroSecondTime() {
 
 
 void LogErrorMessage(std::string error_code, const std::map<std::string, std::string> &args_map) {
-  int result = ErrorManager::GetInstance().ReportErrMessage(error_code, args_map);
+  std::vector<const char*> args_keys;
+  std::vector<const char*> args_values;
+  for (const auto &item : args_map) {
+    args_keys.push_back(item.first.c_str());
+    args_values.push_back(item.second.c_str());
+  }
+  int result = REPORT_PREDEFINED_ERR_MSG(error_code.c_str(), args_keys, args_values);
 
-  FFTS_LOGE_IF(result != 0, "Faild to call ErrorManager::GetInstance().ReportErrMessage.");
+  FFTS_LOGE_IF(result != 0, "Faild to call ReportErrMessage.");
 }
 
 std::string RealPath(const std::string &path) {

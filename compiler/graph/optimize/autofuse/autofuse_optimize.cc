@@ -15,7 +15,7 @@
 #include "inc/pass_manager.h"
 #include "common/checker.h"
 #include "graph/operator_factory.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
 #include "ir_build/option_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"

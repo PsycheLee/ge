@@ -9,6 +9,7 @@
 
 #include "framework/common/util.h"
 #include "hybrid/model/graph_item.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace hybrid {
@@ -112,7 +113,7 @@ Status GraphItem::GroupNodes(const std::vector<NodeItem *> &node_items,
     const int32_t group = node->group;
     if (group != last_group) {
       if (seen_groups.find(group) != seen_groups.end()) {
-        REPORT_INNER_ERROR("E19999", "Unordered node group found. node:%s(%s), group:%d",
+        REPORT_INNER_ERR_MSG("E19999", "Unordered node group found. node:%s(%s), group:%d",
                            node->NodeName().c_str(), node->NodeType().c_str(), group);
         GELOGE(INTERNAL_ERROR,
             "[Find][Group] Unordered node group found. node:%s(%s), group:%d",

@@ -42,7 +42,7 @@ bool AicpuCustKernelInfo::ReadOpInfoFromJsonFile() {
   if (custom_path_env != nullptr) {
     env_path = std::string(custom_path_env);
     CHECK_RES_BOOL(ReadCustOpInfoFromJsonFile(env_path), false,
-                   AICPU_REPORT_INNER_ERROR("Read cust op json file from ASCEND_CUSTOM_OPP_PATH failed."));
+                   AICPU_REPORT_INNER_ERR_MSG("Read cust op json file from ASCEND_CUSTOM_OPP_PATH failed."));
   }
   if (path_env != nullptr) {
     env_path = std::string(path_env);
@@ -75,7 +75,7 @@ bool AicpuCustKernelInfo::ReadOpInfoFromJsonFile() {
   AICPU_CHECK_FALSE_EXEC(
       OpsJsonFile::Instance().ParseUnderPath(
           real_cust_aicpu_ops_file_path, op_info_json_file_).state == ge::SUCCESS,
-      AICPU_REPORT_INNER_ERROR("Parse json file[%s] failed.",
+      AICPU_REPORT_INNER_ERR_MSG("Parse json file[%s] failed.",
           real_cust_aicpu_ops_file_path.c_str());
       return false)
   return true;
@@ -119,7 +119,7 @@ bool AicpuCustKernelInfo::ReadCustJsonFile(const std::string &user_name, const s
   AICPU_CHECK_FALSE_EXEC(
       OpsJsonFile::Instance().ParseUnderPath(
           cust_ops_file_path, cust_op_info_file).state == ge::SUCCESS,
-      AICPU_REPORT_INNER_ERROR("Parse custom json file[%s] failed.",
+      AICPU_REPORT_INNER_ERR_MSG("Parse custom json file[%s] failed.",
           cust_ops_file_path.c_str());
       return true);
   AICPUE_LOGD("user_name is %s, cust_op_info_file = %s", user_name.c_str(), cust_op_info_file.dump().c_str());

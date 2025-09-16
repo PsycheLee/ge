@@ -16,7 +16,7 @@
 #include "graph/ge_context.h"
 #include "macro_utils/dt_public_scope.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"
 #include "opskernel_manager/ops_kernel_builder_manager.h"
 #include "opskernel_manager/ops_kernel_manager.h"

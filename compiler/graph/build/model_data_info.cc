@@ -15,7 +15,7 @@
 #include "common/math/math_util.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/build/graph_builder.h"
 #include "graph/manager/session_id_manager.h"

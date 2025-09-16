@@ -17,6 +17,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "graph/op_desc.h"
+#include "base/err_msg.h"
 
 using domi::ImplyType;
 
@@ -33,7 +34,7 @@ graphStatus CompileNodesPass::Run(ComputeGraphPtr graph) {
   }
   std::shared_ptr<GELib> instance = ge::GELib::GetInstance();
   if (instance == nullptr || !instance->InitFlag()) {
-    REPORT_INNER_ERROR("E19999", "Gelib not init before, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Gelib not init before, check invalid");
     GELOGE(ge::GE_CLI_GE_NOT_INITIALIZED, "[Check][Param] Gelib not init before.");
     return ge::GE_CLI_GE_NOT_INITIALIZED;
   }
@@ -93,7 +94,7 @@ graphStatus CompileNodesPass::GetSupportedKernel(const NodePtr &node, const std:
     (void)instance->DNNEngineManagerObj().GetDNNEngineName(node);
     kernel_lib_name = op_desc->GetOpKernelLibName();
     if (kernel_lib_name.empty()) {
-      REPORT_INNER_ERROR("E19999", "kernel_lib_name in op:%s(%s) is empty, check invalid",
+      REPORT_INNER_ERR_MSG("E19999", "kernel_lib_name in op:%s(%s) is empty, check invalid",
                          op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(GRAPH_FAILED, "[Get][OpKernelLib] for node:%s(%s) failed.", node->GetName().c_str(),
              op_desc->GetType().c_str());
@@ -102,7 +103,7 @@ graphStatus CompileNodesPass::GetSupportedKernel(const NodePtr &node, const std:
   }
   OpsKernelInfoStorePtr kernel_info = instance->OpsKernelManagerObj().GetOpsKernelInfoStore(kernel_lib_name);
   if (kernel_info == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Find ops kernel by name:%s failed for op:%s(%s)",
+    REPORT_INNER_ERR_MSG("E19999", "Find ops kernel by name:%s failed for op:%s(%s)",
                        kernel_lib_name.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(ge::GE_GRAPH_PARAM_NULLPTR, "[Get][OpsKernelInfoStore] for op:%s failed", node->GetName().c_str());
     return ge::GE_GRAPH_PARAM_NULLPTR;
@@ -134,15 +135,15 @@ graphStatus CompileNodesPass::GetSupportedKernel(const NodePtr &node, const std:
       }
     }
     for (const auto &it : unsupported_reasons) {
-      REPORT_INPUT_ERROR("EZ3002", std::vector<std::string>({"optype", "opskernel", "reason"}),
-                         std::vector<std::string>({op_desc->GetType(), it.first, it.second}));
+      REPORT_PREDEFINED_ERR_MSG("EZ3002", std::vector<const char_t *>({"optype", "opskernel", "reason"}),
+                         std::vector<const char_t *>({op_desc->GetType().c_str(), it.first.c_str(), it.second.c_str()}));
       GELOGE(GE_GRAPH_ASSIGN_ENGINE_FAILED,
              "[Call][CheckAccuracySupport] for Op type %s of ops kernel %s is unsupported, reason:%s",
              op_desc->GetType().c_str(), it.first.c_str(), it.second.c_str());
     }
 
-    REPORT_INPUT_ERROR("EZ3003", std::vector<std::string>({"opname", "optype"}),
-                       std::vector<std::string>({op_desc->GetName(), op_desc->GetType()}));
+    REPORT_PREDEFINED_ERR_MSG("EZ3003", std::vector<const char_t *>({"opname", "optype"}),
+                       std::vector<const char_t *>({op_desc->GetName().c_str(), op_desc->GetType().c_str()}));
     GELOGE(GRAPH_FAILED, "[Check][Param] Cannot find kernel lib support node:%s, type:%s , get kernel lib failed.",
            node->GetName().c_str(), op_desc->GetType().c_str());
     return GRAPH_FAILED;
@@ -168,7 +169,7 @@ graphStatus CompileNodesPass::CompileNodes(
   for (auto &kernel_nodes : kernel_to_compile_nodes) {
     kernel_info = instance->OpsKernelManagerObj().GetOpsKernelInfoStore(kernel_nodes.first);
     if (kernel_info == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Find ops kernel by name:%s failed", kernel_nodes.first.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Find ops kernel by name:%s failed", kernel_nodes.first.c_str());
       GELOGE(ge::GE_GRAPH_PARAM_NULLPTR, "[Get][OpsKernelInfoStore] for op %s failed", kernel_nodes.first.c_str());
       return ge::GE_GRAPH_PARAM_NULLPTR;
     }

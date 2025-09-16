@@ -12,7 +12,7 @@
 #include "hybrid/node_executor/aicore/aicore_node_executor.h"
 #include "hybrid/node_executor/aicpu/aicpu_node_executor.h"
 #include "hybrid/node_executor/controlop/control_op_executor.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/bin_cache/node_bin_selector_factory.h"
 
 namespace ge {
@@ -45,7 +45,7 @@ Status AiCoreTaskBuilder::InitTaskDef() {
         GELOGE(ACL_ERROR_GE_OP_KERNEL_TYPE_INVALID,
                "[Check][KernelType]Only TBE, AI_CPU, CUST_AI_CPU kernel are supported, but got %d",
                static_cast<int32_t>(kernel_type));
-        REPORT_INNER_ERROR("E19999",
+        REPORT_INNER_ERR_MSG("E19999",
             "Init taskdef fail for %d not supported, Only TBE, AI_CPU, CUST_AI_CPU kernel are supported.",
             static_cast<int32_t>(kernel_type));
         return ACL_ERROR_GE_OP_KERNEL_TYPE_INVALID;
@@ -54,7 +54,7 @@ Status AiCoreTaskBuilder::InitTaskDef() {
       aicpu_task_defs_.emplace_back(&task_def);
     } else {
       GELOGE(INTERNAL_ERROR, "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %d", task_type);
-      REPORT_INNER_ERROR("E19999",
+      REPORT_INNER_ERR_MSG("E19999",
           "Only AI_CORE and AI_CPU kernel for aicore task, but got task_type %d", task_type);
       return INTERNAL_ERROR;
     }
@@ -87,7 +87,7 @@ Status AiCoreTaskBuilder::LoadAtomicWorkspace() {
   if (!op_desc_->SetExtAttr(EXT_ATTR_ATOMIC_WORKSPACE_INFO, workspace_info)) {
     GELOGE(INTERNAL_ERROR, "[Set][Attr:%s]fail for node:%s.",
            EXT_ATTR_ATOMIC_WORKSPACE_INFO.c_str(), op_desc_->GetName().c_str());
-    REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for node:%s.",
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for node:%s.",
                        EXT_ATTR_ATOMIC_WORKSPACE_INFO.c_str(), op_desc_->GetName().c_str());
     return INTERNAL_ERROR;
   }
@@ -104,7 +104,7 @@ Status AiCoreTaskBuilder::BuildTask() {
     GELOGE(INTERNAL_ERROR, "[Check][Size][%s(%s)] At most %zu task was supported, but got %zu",
            op_desc_->GetName().c_str(), op_desc_->GetType().c_str(),
            kNumTaskWithAtomicAddrCleanTask, aicore_task_defs_.size());
-    REPORT_INNER_ERROR("E19999", "[%s(%s)] At most %zu task was supported, but got %zu, check invalid.",
+    REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] At most %zu task was supported, but got %zu, check invalid.",
                        op_desc_->GetName().c_str(), op_desc_->GetType().c_str(),
                        kNumTaskWithAtomicAddrCleanTask, aicore_task_defs_.size());
     return INTERNAL_ERROR;
@@ -116,7 +116,7 @@ Status AiCoreTaskBuilder::BuildTask() {
       GELOGE(INTERNAL_ERROR, "[Check][Size][%s(%s)] AtomicAddrClean task was expected:%zu, but got %zu task_defs",
              op_desc_->GetName().c_str(), op_desc_->GetType().c_str(),
              kNumTaskWithAtomicAddrCleanTask, aicore_task_defs_.size());
-      REPORT_INNER_ERROR("E19999", "[%s(%s)] AtomicAddrClean task was expected:%zu, but got %zu task_defs,",
+      REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] AtomicAddrClean task was expected:%zu, but got %zu task_defs,",
                          op_desc_->GetName().c_str(), op_desc_->GetType().c_str(),
                          kNumTaskWithAtomicAddrCleanTask, aicore_task_defs_.size());
       return INTERNAL_ERROR;
@@ -186,7 +186,7 @@ Status AiCoreTaskBuilder::LoadAicpuTask() {
     } else if (task_def.type() == RT_MODEL_TASK_KERNEL) {
       aicpu_task = MakeUnique<AicpuNodeTask>(node_item, task_def);
     } else {
-      REPORT_INNER_ERROR("E19999", "Node[%s] task type=%u is not supported by aicpu node executor.",
+      REPORT_INNER_ERR_MSG("E19999", "Node[%s] task type=%u is not supported by aicpu node executor.",
                          node_->GetName().c_str(), task_def.type());
       GELOGE(UNSUPPORTED, "Node[%s] task type=%u is not supported by aicpu node executor.",
              node_->GetName().c_str(), task_def.type());

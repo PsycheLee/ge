@@ -10,7 +10,7 @@
 #include "llm_ge_api.h"
 #include "llm_utils.h"
 #include "ge_log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "external/graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/operator_factory_impl.h"

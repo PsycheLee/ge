@@ -10,6 +10,7 @@
 #include "parser/common/op_def/fill_operator.h"
 #include "parser/tensorflow/tensorflow_parser_register.h"
 #include "framework/omg/parser/parser_types.h"
+#include "base/err_msg.h"
 
 using ge::parser::ALPHA_DEFAULT_VALUE;
 using ge::parser::BETA_DEFAULT_VALUE;
@@ -41,7 +42,7 @@ domi::Status ParseParams(const domi::tensorflow::NodeDef *node, FillOperator *op
   ge::DataType type = domi::TensorAssign::ConvertTensorflowDataType(data_type);
   CHECK_FALSE_EXEC(
       type != ge::DataType::DT_UNDEFINED,
-      REPORT_CALL_ERROR("E19999", "Data type %s of node %s is not supported",
+      REPORT_INNER_ERR_MSG("E19999", "Data type %s of node %s is not supported",
                         DataType_Name(data_type).c_str(),
                         node->name().c_str());
       GELOGE(PARAM_INVALID, "Data type %s of node %s is not supported.", DataType_Name(data_type).c_str(),

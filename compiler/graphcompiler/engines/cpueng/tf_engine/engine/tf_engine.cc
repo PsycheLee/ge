@@ -34,7 +34,7 @@ ge::Status TfEngine::Initialize(const std::map<string, string> &options) {
   if (ops_kernel_info_store_ == nullptr) {
     ops_kernel_info_store_ = std::make_shared<AicpuOpsKernelInfoStore>(kTfEngine);
     if (ops_kernel_info_store_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Create AicpuOpsKernelInfoStore object failed for TF engine.");
       return ge::FAILED;
     }
@@ -42,7 +42,7 @@ ge::Status TfEngine::Initialize(const std::map<string, string> &options) {
   if (graph_optimizer_ == nullptr) {
     graph_optimizer_ = std::make_shared<AicpuGraphOptimizer>(kTfEngine);
     if (graph_optimizer_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Create AicpuGraphOptimizer object failed for TF engine.");
       return ge::FAILED;
     }
@@ -50,7 +50,7 @@ ge::Status TfEngine::Initialize(const std::map<string, string> &options) {
   if (ops_kernel_builder_ == nullptr) {
     ops_kernel_builder_ = std::make_shared<AicpuOpsKernelBuilder>(kTfEngine);
     if (ops_kernel_builder_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Create AicpuOpsKernelBuilder object failed for TF engine.");
       return ge::FAILED;
     }
@@ -90,7 +90,7 @@ FACTORY_ENGINE_CLASS_KEY(TfEngine, kTfEngine)
 ge::Status Initialize(const std::map<string, string> &options) {
   AICPU_IF_BOOL_EXEC(
       PlatformInfoManager::Instance().InitializePlatformInfo() != ge::GRAPH_SUCCESS,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call fe::PlatformInfoManager::InitializePlatformInfo function failed");
       return ge::FAILED)
   return aicpu::TfEngine::Instance()->Initialize(options);

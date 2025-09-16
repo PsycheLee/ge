@@ -25,7 +25,7 @@ Status EventRecordTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
 
   const auto &eventList = davinci_model_->GetEventList();
   if (task_def.event_id() >= eventList.size()) {
-    REPORT_INNER_ERROR("E19999", "Task event_id:%u > model event size:%zu, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Task event_id:%u > model event size:%zu, check invalid",
                        task_def.event_id(), eventList.size());
     GELOGE(INTERNAL_ERROR, "[Check][Param] event list size:%zu, cur:%u!", eventList.size(), task_def.event_id());
     return INTERNAL_ERROR;
@@ -52,7 +52,7 @@ Status EventRecordTaskInfo::Distribute() {
 
   const rtError_t rt_ret = rtEventRecord(event_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtEventRecord failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtEventRecord failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtEventRecord] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }

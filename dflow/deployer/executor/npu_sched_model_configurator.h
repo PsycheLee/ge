@@ -10,7 +10,7 @@
 #ifndef AIR_RUNTIME_DEPLOY_EXECUTOR_NPU_SCHED_MODEL_CONFIGURATOR_H
 #define AIR_RUNTIME_DEPLOY_EXECUTOR_NPU_SCHED_MODEL_CONFIGURATOR_H
 
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "ge/ge_api_types.h"
 
 namespace ge {

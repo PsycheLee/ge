@@ -55,7 +55,7 @@ const std::map<ProfCommandHandleType, std::string> kProfCommandTypeMap {
 bool IsProfConfigValid(const uint32_t deviceid_list[], const uint32_t device_nums) {
   if ((device_nums == 0U) || (device_nums > kMaxDevNum)) {
     GELOGE(PARAM_INVALID, "[Check][DeviceNums]Invalid, device nums: %u", device_nums);
-    REPORT_INNER_ERROR("E19999", "DeviceNums %u check invalid", device_nums);
+    REPORT_INNER_ERR_MSG("E19999", "DeviceNums %u check invalid", device_nums);
     return false;
   }
 
@@ -64,13 +64,13 @@ bool IsProfConfigValid(const uint32_t deviceid_list[], const uint32_t device_num
   const rtError_t rt_err = rtGetDeviceCount(&dev_count);
   if (rt_err != RT_ERROR_NONE) {
     GELOGE(INTERNAL_ERROR, "[Get][DeviceCount]Failed, error_code %d", rt_err);
-    REPORT_CALL_ERROR("E19999", "Get device count failed, error_code %d", rt_err);
+    REPORT_INNER_ERR_MSG("E19999", "Get device count failed, error_code %d", rt_err);
     return false;
   }
 
   if (device_nums > static_cast<uint32_t>(dev_count)) {
     GELOGE(PARAM_INVALID, "[Check][Param]Device num %u is not in range [1,%d]", device_nums, dev_count);
-    REPORT_INNER_ERROR("E19999", "Device num %u check invalid, it is not in range [1,%d]", device_nums, dev_count);
+    REPORT_INNER_ERR_MSG("E19999", "Device num %u check invalid, it is not in range [1,%d]", device_nums, dev_count);
     return false;
   }
 
@@ -79,7 +79,7 @@ bool IsProfConfigValid(const uint32_t deviceid_list[], const uint32_t device_num
     const uint32_t dev_id = deviceid_list[i];
     if (!record.insert(dev_id).second) {
       GELOGE(PARAM_INVALID, "[Check][DeviceId]Device id %u is duplicatedly set", dev_id);
-      REPORT_CALL_ERROR("E19999", "Device id %u is not unique, duplicatedly set", dev_id);
+      REPORT_INNER_ERR_MSG("E19999", "Device id %u is not unique, duplicatedly set", dev_id);
       return false;
     }
   }
@@ -139,7 +139,7 @@ Status NeedHandleStartEnd(const ProfCommandHandleType type, const MsprofCommandH
     }
     if (!TransProfConfigToParam(prof_command_handle, prof_params)) {
       GELOGE(PARAM_INVALID, "[Check][Param]Transfer profilerConfig to std::string vector failed");
-      REPORT_CALL_ERROR("E19999", "Transfer profilerConfig to std::string vector failed");
+      REPORT_INNER_ERR_MSG("E19999", "Transfer profilerConfig to std::string vector failed");
       return PARAM_INVALID;
     }
   }
@@ -186,7 +186,7 @@ rtError_t ExecuteCommand(const ProfCommandHandleType type,
   if (ret != SUCCESS) {
     GELOGE(ret, "[Handle][Command]Handle profiling command failed, command type %s, error_code %u",
            it->second.c_str(), ret);
-    REPORT_CALL_ERROR("E19999", "Handle profiling command failed, command type %s, error_code %u",
+    REPORT_INNER_ERR_MSG("E19999", "Handle profiling command failed, command type %s, error_code %u",
                       it->second.c_str(), ret);
     return RT_ERROR;
   }
@@ -254,7 +254,7 @@ rtError_t HandleCtrlSetStepInfo(const ProfStepInfoCmd_t &prof_set_stepinfo) {
   const rtError_t rt_ret = rtGetDevice(&device_id);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(ge::RT_FAILED, "[Get][LogicDeviceId]Failed, ret %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Get logic device id failed, ret %d", rt_ret);
     return RT_ERROR;
   }
 

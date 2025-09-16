@@ -79,7 +79,7 @@ Status DFlowSessionImpl::RemoveGraph(uint32_t graph_id) {
   Status ret = dflow_graph_manager_.RemoveGraph(graph_id);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Remove][Graph] failed, DFlowSessionImpl:%lu graph id: %u.", session_id_, graph_id);
-    REPORT_CALL_ERROR("E19999", "FlowGraphManager RemoveGraph failed, DFlowSessionImpl:%lu graph id: %u.", session_id_, graph_id);
+    REPORT_INNER_ERR_MSG("E19999", "FlowGraphManager RemoveGraph failed, DFlowSessionImpl:%lu graph id: %u.", session_id_, graph_id);
     return ret;
   }
   GELOGI("[DFlowSessionImpl:%lu] Remove graph success, graph_id=%u.", session_id_, graph_id);
@@ -118,7 +118,7 @@ Status DFlowSessionImpl::BuildGraph(uint32_t graph_id, const std::vector<Tensor>
   const auto flow_model = CompileAndLoadGraph(graph_id, ge_inputs);
   if (flow_model == nullptr) {
     GELOGE(FAILED, "[Compile][Load] failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_CALL_ERROR("E19999", "FlowGraphManager BuildGraph failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
+    REPORT_INNER_ERR_MSG("E19999", "FlowGraphManager BuildGraph failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
     return FAILED;
   }
   GELOGI("[DFlowSessionImpl:%lu] Build graph success, graph_id=%u.", session_id_, graph_id);
@@ -181,7 +181,7 @@ Status DFlowSessionImpl::FetchDataFlowGraph(uint32_t graph_id, const std::vector
   Status ret = dflow_graph_manager_.GetGraphModelId(graph_id, model_id);
   if ((ret != SUCCESS) || (model_id == INVALID_MODEL_ID)) {
     GELOGE(ret, "[Get][model] failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_CALL_ERROR("E19999", "Get model failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
+    REPORT_INNER_ERR_MSG("E19999", "Get model failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
     return FAILED;
   }
   // todo FetchDataFlowGraph 具体实现
@@ -197,7 +197,7 @@ Status DFlowSessionImpl::FetchDataFlowGraph(uint32_t graph_id, const std::vector
   Status ret = dflow_graph_manager_.GetGraphModelId(graph_id, model_id);
   if ((ret != SUCCESS) || (model_id == INVALID_MODEL_ID)) {
     GELOGE(ret, "[Get][model] failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_CALL_ERROR("E19999", "Get model failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
+    REPORT_INNER_ERR_MSG("E19999", "Get model failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
     return FAILED;
   }
   // todo FetchDataFlowGraph具体实现
@@ -214,7 +214,7 @@ Status DFlowSessionImpl::FeedRawData(uint32_t graph_id, const std::vector<RawDat
   if (flow_model == nullptr) {
     GELOGE(FAILED, "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
                    "DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERROR("E19999", "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
+    REPORT_INNER_ERR_MSG("E19999", "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
                        "DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);
     return FAILED;
   }

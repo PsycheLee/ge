@@ -16,7 +16,7 @@
 #include "error_code/error_code.h"
 #include "ir2tf/ir2tf_parser_factory.h"
 #include "runtime/kernel.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
@@ -90,7 +90,7 @@ ge::Status TfKernelBuilder::CalcOpRunningParam(const ge::Node &node) const {
       node.GetName().c_str())
   // Set workspace memory reuse flag
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListBool(op_desc_ptr, kWorkspaceReuseFlag, {false}),
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::SetListBool Failed to set attr[%s], op[%s].",
           kWorkspaceReuseFlag.c_str(), node.GetName().c_str());
       return ErrorCode::ADD_ATTR_FAILED)
@@ -141,7 +141,7 @@ ge::Status TfKernelBuilder::BuildFFtsKernelRunParam(const ge::OpDesc &op_desc,
     if (state.state != ge::SUCCESS) {
       state.msg = Stringcat(i, "th input's ", state.msg,
           ", op[", op_desc.GetName(), "].");
-      AICPU_REPORT_INNER_ERROR("%s", state.msg.c_str());
+      AICPU_REPORT_INNER_ERR_MSG("%s", state.msg.c_str());
       return state.state;
     }
   }
@@ -156,7 +156,7 @@ ge::Status TfKernelBuilder::BuildFFtsKernelRunParam(const ge::OpDesc &op_desc,
     if (state.state != ge::SUCCESS) {
       state.msg = Stringcat(i, "th output's ",
           state.msg, ", op[", op_desc.GetName(), "].");
-      AICPU_REPORT_INNER_ERROR("%s", state.msg.c_str());
+      AICPU_REPORT_INNER_ERR_MSG("%s", state.msg.c_str());
       return state.state;
     }
   }
@@ -231,7 +231,7 @@ ge::Status TfKernelBuilder::GenerateTask(const ge::Node &node, const ge::RunCont
   if (ge::AttrUtils::HasAttr(op_desc_ptr, kAttrNameUnknownShape)) {
     CHECK_RES_BOOL(ge::AttrUtils::GetInt(op_desc_ptr, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, shape_type),
         INVOKE_GRAPH_ITF_FAILED,
-        AICPU_REPORT_CALL_ERROR(
+        AICPU_REPORT_INNER_ERR_MSG(
             "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
             ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(), node.GetName().c_str()))
     // unknow shape
@@ -261,7 +261,7 @@ ge::Status TfKernelBuilder::BuildFftsInfo(const ge::OpDescPtr &op_desc_ptr, Ffts
   ffts::ThreadSliceMapPtr slice_info = nullptr;
   slice_info = op_desc_ptr->TryGetExtAttr(kAttrNameSgtStruct, slice_info);
   if (slice_info == nullptr) {
-    AICPU_REPORT_CALL_ERROR("The Node[%s] has no _sgt_struct_info", op_desc_ptr->GetName().c_str());
+    AICPU_REPORT_INNER_ERR_MSG("The Node[%s] has no _sgt_struct_info", op_desc_ptr->GetName().c_str());
     return INVOKE_GRAPH_ITF_FAILED;
   }
   ffts_info.valid = true;
@@ -307,7 +307,7 @@ ge::Status TfKernelBuilder::GenerateFftsPlusTask(const ge::Node &node, const ge:
   try {
       ffts_plus_ctx_def = std::make_shared<domi::FftsPlusCtxDef>();
   } catch (...) {
-    AICPU_REPORT_INNER_ERROR("op[%s] Create FftsPlusCtxDefPtr fail",
+    AICPU_REPORT_INNER_ERR_MSG("op[%s] Create FftsPlusCtxDefPtr fail",
                              node.GetName().c_str());
     return MEMORY_ALLOC_FAILED;
   }
@@ -375,7 +375,7 @@ ge::Status TfKernelBuilder::GenerateFftsPlusTask(const ge::Node &node, const ge:
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetListInt(op_desc_ptr, "tf_ffts_input_offset",
                                 ffts_info.input_addr_offset),
-      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetInt failed to set "
+      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetInt failed to set "
                               "attr[%s],op[%s]",
                               ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(),
                               op_desc_ptr->GetName().c_str());
@@ -383,7 +383,7 @@ ge::Status TfKernelBuilder::GenerateFftsPlusTask(const ge::Node &node, const ge:
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetListInt(op_desc_ptr, "tf_ffts_output_offset",
                                 ffts_info.output_addr_offset),
-      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetInt failed to set "
+      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetInt failed to set "
                               "attr[%s],op[%s]",
                               ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(),
                               op_desc_ptr->GetName().c_str());
@@ -439,7 +439,7 @@ ge::Status TfKernelBuilder::BuildAicpuFftsPlusKernel(const ge::Node &node,
   str_tf_kernel->nodeDefLen = static_cast<uint64_t>(node_def_size);
   str_tf_kernel->nodeDefBuf = str_tf_kernel->inputOutputBuf + str_tf_kernel->inputOutputLen;
   if (node_def_bytes.GetData() == nullptr) {
-    AICPU_REPORT_INNER_ERROR(
+    AICPU_REPORT_INNER_ERR_MSG(
         "Append node def to task_info failed data, node def is null, op[%s].",
         node.GetName().c_str());
     return INPUT_PARAM_NULL;
@@ -452,7 +452,7 @@ ge::Status TfKernelBuilder::BuildAicpuFftsPlusKernel(const ge::Node &node,
     str_tf_kernel->funDefLibBuf = str_tf_kernel->nodeDefBuf + str_tf_kernel->nodeDefLen;
     const char *func_def_lib_data = reinterpret_cast<const char *>(func_def_lib_bytes.GetData());
     if (func_def_lib_data == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Append function def to task_info failed data,"
+      AICPU_REPORT_INNER_ERR_MSG("Append function def to task_info failed data,"
           " function def is null, op[%s].", node.GetName().c_str());
       return INPUT_PARAM_NULL;
     }
@@ -467,7 +467,7 @@ ge::Status TfKernelBuilder::BuildAicpuFftsPlusKernel(const ge::Node &node,
   AICPU_CHECK_RES(UpdateFmkOpInfo(op_desc_ptr))
 
   if (CheckUint64AddOverflow(str_tf_kernel->inputOutputLen, str_tf_kernel->nodeDefLen)) {
-    AICPU_REPORT_CALL_ERROR("Overflow occurred when calculate total bytes of input/output info[%lu] and"
+    AICPU_REPORT_INNER_ERR_MSG("Overflow occurred when calculate total bytes of input/output info[%lu] and"
                            "node def[%lu]. Calculate workspace total bytes failed, op[%s]",
                             str_tf_kernel->inputOutputLen, str_tf_kernel->nodeDefLen,
                             node.GetName().c_str());
@@ -475,7 +475,7 @@ ge::Status TfKernelBuilder::BuildAicpuFftsPlusKernel(const ge::Node &node,
   }
   if (CheckUint64AddOverflow(str_tf_kernel->inputOutputLen + str_tf_kernel->nodeDefLen,
                              str_tf_kernel->funDefLibLen)) {
-    AICPU_REPORT_CALL_ERROR("Overflow occurred when calculate total bytes of input/output info[%lu], node"
+    AICPU_REPORT_INNER_ERR_MSG("Overflow occurred when calculate total bytes of input/output info[%lu], node"
                             "def[%lu] and function def[%lu]. Calculate workspace total bytes failed, op[%s]",
                             str_tf_kernel->inputOutputLen, str_tf_kernel->nodeDefLen,
                             str_tf_kernel->funDefLibLen, node.GetName().c_str());
@@ -493,7 +493,7 @@ ge::Status TfKernelBuilder::BuildAicpuFftsPlusKernel(const ge::Node &node,
     uint64_t min_memory = str_tf_kernel->inputOutputLen +
                           str_tf_kernel->nodeDefLen + str_tf_kernel->funDefLibLen;
     if (workspace_bytes_size < min_memory) {
-      AICPU_REPORT_INNER_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Workspace memory not enough, given[%lu] bytes, expected[%lu] bytes, op[%s]",
           workspace_bytes_size, min_memory, node.GetType().c_str());
       return GE_MEM_NOT_ENOUGH;
@@ -544,7 +544,7 @@ ge::Status TfKernelBuilder::ConstructTfKernel(const ge::Node &node, const ge::Ru
   str_tf_kernel->nodeDefLen = node_def_size;
   str_tf_kernel->nodeDefBuf = str_tf_kernel->inputOutputBuf + str_tf_kernel->inputOutputLen;
   if (node_def_bytes.GetData() == nullptr) {
-    AICPU_REPORT_INNER_ERROR("Append node def to g_task_info failed op[%s].", node.GetName().c_str());
+    AICPU_REPORT_INNER_ERR_MSG("Append node def to g_task_info failed op[%s].", node.GetName().c_str());
     return INPUT_PARAM_NULL;
   }
   g_task_info.append(reinterpret_cast<const char *>(node_def_bytes.GetData()), node_def_size);
@@ -555,7 +555,7 @@ ge::Status TfKernelBuilder::ConstructTfKernel(const ge::Node &node, const ge::Ru
     str_tf_kernel->funDefLibBuf = str_tf_kernel->nodeDefBuf + str_tf_kernel->nodeDefLen;
     const char *func_def_lib_data = reinterpret_cast<const char *>(func_def_lib_bytes.GetData());
     if (func_def_lib_data == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Append function def to g_task_info failed op[%s],", node.GetName().c_str());
+      AICPU_REPORT_INNER_ERR_MSG("Append function def to g_task_info failed op[%s],", node.GetName().c_str());
       return INPUT_PARAM_NULL;
     }
     g_task_info.append(func_def_lib_data, static_cast<size_t>(func_def_lib_size));
@@ -584,7 +584,7 @@ ge::Status TfKernelBuilder::ConstructExtendInfoAndTaskdef(const ge::Node &node, 
                              "Call KernelBuilder::GetWorkspaceInfo function failed, op[%s].", node.GetName().c_str())
     uint64_t min_size = str_tf_kernel->inputOutputLen + str_tf_kernel->nodeDefLen + str_tf_kernel->funDefLibLen;
     if (workspace_bytes_size < min_size) {
-      AICPU_REPORT_INNER_ERROR("Workspace memory not enough, given[%lu] bytes, expected[%lu] bytes, op[%s]",
+      AICPU_REPORT_INNER_ERR_MSG("Workspace memory not enough, given[%lu] bytes, expected[%lu] bytes, op[%s]",
           workspace_bytes_size, min_size, node.GetType().c_str());
       return GE_MEM_NOT_ENOUGH;
     }
@@ -625,7 +625,7 @@ ge::Status TfKernelBuilder::ConstructExtendInfoAndTaskdef(const ge::Node &node, 
 ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge::RunContext &run_context) const {
   // Step1 : define the task api struct.
   AICPU_MAKE_SHARED(g_str_fwkop_kernel_ptr = std::make_shared<STR_FWK_OP_KERNEL>(),
-      AICPU_REPORT_INNER_ERROR("Create STR_FWK_OP_KERNEL object failed, op[%s]", node.GetName().c_str());
+      AICPU_REPORT_INNER_ERR_MSG("Create STR_FWK_OP_KERNEL object failed, op[%s]", node.GetName().c_str());
       return ErrorCode::MEMORY_ALLOC_FAILED)
 
   ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
@@ -669,20 +669,20 @@ ge::Status TfKernelBuilder::UpdateFmkOpInfo(std::shared_ptr<ge::OpDesc> &op_desc
   AICPU_CHECK_NOTNULL(op_desc_ptr)
   std::string original_type = op_desc_ptr->GetType();
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetStr(op_desc_ptr, kOriginalType, original_type),
-      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetStr failed to set attr[%s], op[%s].",
+      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetStr failed to set attr[%s], op[%s].",
           kOriginalType.c_str(), op_desc_ptr->GetName().c_str());
       return ErrorCode::ADD_ATTR_FAILED)
   ge::OpDescUtilsEx::SetType(op_desc_ptr, kFrameworkOp);
 
   // value 3 represent the framework tensorflow
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetInt(op_desc_ptr, kFrameworkType, 3),
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::SetInt failed to set attr[%s], op[%s].",
           kFrameworkType.c_str(), op_desc_ptr->GetName().c_str());
       return ErrorCode::ADD_ATTR_FAILED)
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_IMPLY_TYPE,
                                                static_cast<int64_t>(domi::ImplyType::AI_CPU)),
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::SetInt failed to set attr[%s], op[%s].",
           ge::ATTR_NAME_IMPLY_TYPE.c_str(), op_desc_ptr->GetName().c_str());
       return ErrorCode::ADD_ATTR_FAILED)
@@ -692,7 +692,7 @@ ge::Status TfKernelBuilder::UpdateFmkOpInfo(std::shared_ptr<ge::OpDesc> &op_desc
 ge::Status TfKernelBuilder::UpdateImplyTypeInfo(std::shared_ptr<ge::OpDesc> &op_desc_ptr) const {
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::AI_CPU)),
-      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::SetInt failed to set attr[%s], op[%s].",
+      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::SetInt failed to set attr[%s], op[%s].",
                               ge::ATTR_NAME_IMPLY_TYPE.c_str(), op_desc_ptr->GetName().c_str());
       return ErrorCode::ADD_ATTR_FAILED)
   return ge::SUCCESS;
@@ -708,7 +708,7 @@ ge::Status TfKernelBuilder::MakeTaskExtInfo(const ge::Node &node,
   // WARNING: OP NAME MUST BE THE FIRST EXTEND INFO FOR RUNTIME!!!
   ge::Status status = MakeExtInfoForOpName(op_desc_ptr, task_ext_info);
   if (status != ge::SUCCESS) {
-    AICPU_REPORT_INNER_ERROR("Call MakeExtInfoForOpName failed, op[%s].",
+    AICPU_REPORT_INNER_ERR_MSG("Call MakeExtInfoForOpName failed, op[%s].",
         op_desc_ptr->GetName().c_str());
     return status;
   }
@@ -725,7 +725,7 @@ ge::Status TfKernelBuilder::MakeTaskExtInfo(const ge::Node &node,
     AICPU_CHECK_NOTNULL(op_type);
     status = kernel_info_ptr->GetOpInfo(*op_type, op_full_info);
     AICPU_CHECK_FALSE_EXEC(status == ge::SUCCESS,
-        AICPU_REPORT_INNER_ERROR("op type[%s] not support,op[%s].",
+        AICPU_REPORT_INNER_ERR_MSG("op type[%s] not support,op[%s].",
             op_type->c_str(), op_desc_ptr->GetName().c_str());
         return status;)
     int32_t shape_type = 0;
@@ -735,7 +735,7 @@ ge::Status TfKernelBuilder::MakeTaskExtInfo(const ge::Node &node,
       shape_type = op_full_info.shapeType;
     }
     AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, shape_type),
-        AICPU_REPORT_CALL_ERROR(
+        AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::SetInt failed to set attr[%s],op[%s],op type[%s].",
           ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(), op_desc_ptr->GetName().c_str(),
           op_type->c_str());
@@ -745,7 +745,7 @@ ge::Status TfKernelBuilder::MakeTaskExtInfo(const ge::Node &node,
   // common base extend info
   status = MakeBaseExtInfo(op_desc_ptr, task_ext_info, ffts_info);
   if (status != ge::SUCCESS) {
-    AICPU_REPORT_INNER_ERROR("Call MakeBaseExtInfo failed, op[%s], op type[%s].",
+    AICPU_REPORT_INNER_ERR_MSG("Call MakeBaseExtInfo failed, op[%s], op type[%s].",
         op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return status;
   }
@@ -874,7 +874,7 @@ ge::Status TfKernelBuilder::GenTaskImply(const ge::NodePtr &node,
   str_tf_kernel->nodeDefLen = static_cast<uint64_t>(node_def_size);
   str_tf_kernel->nodeDefBuf = str_tf_kernel->inputOutputBuf + str_tf_kernel->inputOutputLen;
   if (node_def_bytes.GetData() == nullptr) {
-    AICPU_REPORT_INNER_ERROR("Append node def to task_info failed, node def is null, op[%s].", node->GetName().c_str());
+    AICPU_REPORT_INNER_ERR_MSG("Append node def to task_info failed, node def is null, op[%s].", node->GetName().c_str());
     return INPUT_PARAM_NULL;
   }
 
@@ -885,7 +885,7 @@ ge::Status TfKernelBuilder::GenTaskImply(const ge::NodePtr &node,
     str_tf_kernel->funDefLibBuf = str_tf_kernel->nodeDefBuf + str_tf_kernel->nodeDefLen;
     const char *func_def_lib_data = reinterpret_cast<const char *>(func_def_lib_bytes.GetData());
     if (func_def_lib_data == nullptr) {
-      AICPU_REPORT_INNER_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Append function def to task_info failed, function def if null, op[%s]",
           node->GetType().c_str());
       return INPUT_PARAM_NULL;
@@ -951,7 +951,7 @@ ge::Status TfKernelBuilder::GenMemCopyTask(uint64_t count,
   auto op_desc = node->GetOpDesc();
   AICPU_CHECK_NOTNULL(op_desc);
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetInt(op_desc, "num", count),
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::SetInt failed to set attr[num], op[%s].",
           node_name.c_str());
       return ErrorCode::ADD_ATTR_FAILED)

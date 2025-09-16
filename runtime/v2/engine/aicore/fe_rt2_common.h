@@ -9,7 +9,7 @@
 
 #ifndef AIR_CXX_RUNTIME_V2_ENGINE_FFTS_FE_RT2_COMMON_H_
 #define AIR_CXX_RUNTIME_V2_ENGINE_FFTS_FE_RT2_COMMON_H_
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/checker.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph_builder/converter_checker.h"
@@ -68,13 +68,13 @@ struct DfxExeArg {
 }
 #define REPORT_FE_ERROR(fmt, ...)                               \
   do {                                                          \
-    REPORT_INNER_ERROR(EM_INNER_ERROR, fmt, ##__VA_ARGS__);     \
+    REPORT_INNER_ERR_MSG(EM_INNER_ERROR.c_str(), fmt, ##__VA_ARGS__);     \
     GELOGE(ge::FAILED, fmt, ##__VA_ARGS__);                     \
   } while (0)
 
 #define REPORT_FE_WARN(fmt, ...)                                \
   do {                                                          \
-    REPORT_INNER_ERROR(EM_INNER_WARN, fmt, ##__VA_ARGS__);      \
+    REPORT_INNER_ERR_MSG(EM_INNER_WARN.c_str(), fmt, ##__VA_ARGS__);      \
     GELOGW(fmt, ##__VA_ARGS__);                                 \
   } while (0)
 

@@ -18,7 +18,7 @@
 #include "graph/passes/graph_builder_utils.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "graph/manager/mem_manager.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace std;

@@ -111,9 +111,13 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/graph_lint_unittest.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/common_setup.cc"
     "${AIR_CODE_DIR}/tests/ut/ge/jit_execution/jit_share_graph.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/graph/common/ge_utils_unittest.cc"
     "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/utils/node_matcher_unittest.cc"
-    "${AIR_CODE_DIR}/tests/ut/ge/fusion/utils/pattern_matcher_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/fusion/node_matcher_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pattern_matcher_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/fusion/subgraph_boundary_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/fusion/graph_rewriter_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/fusion/match_result_unittest.cc"
 )
 
 add_dependencies(graph_engine_test mdat)

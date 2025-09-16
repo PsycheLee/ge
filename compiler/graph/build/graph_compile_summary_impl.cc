@@ -13,7 +13,7 @@
 #include <set>
 #include "attr_utils.h"
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "ge/ge_api_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "ge_context.h"

@@ -25,6 +25,7 @@
 #include "graph/utils/graph_utils.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "lib_qos_manager.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -107,7 +108,7 @@ bool ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t 
   }
   const int64_t mem_range = offset + size;
   if (total_size < static_cast<uint64_t>(mem_range)) {
-    REPORT_INNER_ERROR("E19999", "Node:%s(%s) memory out of range, offset:%" PRId64 ", size:"
+    REPORT_INNER_ERR_MSG("E19999", "Node:%s(%s) memory out of range, offset:%" PRId64 ", size:"
                        "%" PRId64 ", exceed total size:%" PRIu64 ".", op_desc->GetName().c_str(),
                        op_desc->GetType().c_str(), offset, size, total_size);
     GELOGE(OUT_OF_MEMORY, "[Check][Param]Node:%s(%s) memory out of range, offset:%" PRId64
@@ -511,7 +512,7 @@ std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_para
   const bool has_mem_type_attr = AttrUtils::GetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type);
   const bool check_failed = has_mem_type_attr && (v_memory_type.size() != inputs_size);
   if (check_failed) {
-    REPORT_INNER_ERROR("E19999", "Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s), check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s), check invalid",
                        ATTR_NAME_INPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), inputs_size,
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s, memory_type.size:%zu != input_desc.size:%zu, op:%s(%s)",
@@ -612,7 +613,7 @@ Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const int64_t off
   switch (mem_type) {
     case RT_MEMORY_RDMA_HBM: {
       if (offset < 0) {
-        REPORT_INNER_ERROR("E19999", "Param offset:%" PRId64 " < 0, check invalid", offset);
+        REPORT_INNER_ERR_MSG("E19999", "Param offset:%" PRId64 " < 0, check invalid", offset);
         GELOGE(PARAM_INVALID, "[Check][Param] Param offset:%" PRId64 " cannot be negative", offset);
         ret = PARAM_INVALID;
         break;
@@ -631,7 +632,7 @@ Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const int64_t off
       break;
     }
     default: {
-      REPORT_INNER_ERROR("E19999", "Get mem_type:%u for offset:%" PRId64 " is unsupported, "
+      REPORT_INNER_ERR_MSG("E19999", "Get mem_type:%u for offset:%" PRId64 " is unsupported, "
 		         "check invalid", mem_type, offset);
       GELOGE(PARAM_INVALID, "[Check][Param] Get mem_type:%d for offset:%" PRId64 " is unsupported, check invalid",
              mem_type, offset);
@@ -722,7 +723,7 @@ std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_par
   std::vector<int64_t> v_memory_type;
   const bool has_mem_type_attr = AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
   if (has_mem_type_attr && (v_memory_type.size() != outputs_size)) {
-    REPORT_INNER_ERROR("E19999", "Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s), check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s), check invalid",
                        ATTR_NAME_OUTPUT_MEM_TYPE_LIST.c_str(), v_memory_type.size(), outputs_size,
                        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s, memory_type.size:%zu != output_desc.size:%zu, op:%s(%s)",
@@ -870,7 +871,7 @@ Status ModelUtils::GetInputOutputDescAddrs(const RuntimeParam &model_param, cons
     GE_CHK_STATUS_RET_NOLOG(FillSinkTensorDesc(sink_tensor_desc, tensor_desc, PtrToValue(v_addrs[tensor_cnt])));
     const rtError_t rt_ret = rtMemcpy(mem_addr, size, &sink_tensor_desc, size, RT_MEMCPY_HOST_TO_DEVICE);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", size, rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, size:%zu, ret:%d", size, rt_ret);
       GELOGE(RT_FAILED, "[Call][RtMemcpy] copy data_addr failed, size:%zu, ret:%d", size, rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
@@ -929,7 +930,7 @@ std::vector<void *> ModelUtils::GetWorkspaceDataAddrs(const RuntimeParam &model_
       AttrUtils::GetListInt(op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, workspace_memory_type);
   if ((has_mem_type_attr && (v_memory_type.size() != v_workspace_offset.size())) ||
       (has_mem_type_workspace && (workspace_memory_type.size() != v_workspace_offset.size()))) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "Attr:%s, memory_type.size:%zu and %s, memory_type.size:%zu and workspaces num:%zu should be "
                        "same, op:%s(%s), check invalid",
                        TVM_ATTR_NAME_WORKSPACE_TYPE.c_str(), v_memory_type.size(),
@@ -1052,7 +1053,7 @@ Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic
       }
     }
     mem_addr = nullptr;
-    REPORT_INNER_ERROR("E19999", "Check param logic addr:0x%" PRIx64 " abnormal", static_cast<uint64_t>(logic_addr));
+    REPORT_INNER_ERR_MSG("E19999", "Check param logic addr:0x%" PRIx64 " abnormal", static_cast<uint64_t>(logic_addr));
     GELOGE(PARAM_INVALID, "[Check][Param] The logic addr:0x%" PRIx64 " is abnormal", logic_addr);
     return PARAM_INVALID;
   } else {
@@ -1075,20 +1076,20 @@ Status ModelUtils::SetDevice(const uint32_t device_id, const int64_t die_id) {
   if ((device_id != kInvalidDeviceId) && (die_id != std::numeric_limits<int64_t>::max())) {
     rtError_t rt_ret = rtSetDeviceV2(static_cast<int32_t>(device_id), RT_DEVICE_MODE_MULTI_DIE);
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtSetDevice failed, device_id:%u, ret:%d", device_id, rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "Call rtSetDevice failed, device_id:%u, ret:%d", device_id, rt_ret);
       GELOGE(RT_FAILED, "[Call][rtSetDevice] failed, device_id:%u, ret:%d", device_id, rt_ret);
       return RT_FAILED;
     }
     rt_ret = rtSetDie(static_cast<int32_t>(die_id));
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtSetDieId failed, die_id:%" PRId64 ", ret:%d", die_id, rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "Call rtSetDieId failed, die_id:%" PRId64 ", ret:%d", die_id, rt_ret);
       GELOGE(RT_FAILED, "[Call][RtSetDevice] rtSetDieId, die_id:%" PRId64 ", ret:%d", die_id, rt_ret);
       return RT_FAILED;
     }
   } else if (device_id != kInvalidDeviceId) {
     GE_ASSERT_RT_OK(rtSetDevice(static_cast<int32_t>(device_id)));
   } else {
-    REPORT_CALL_ERROR("E19999", "Call SetDevice failed, device_id:%u, die_id:%" PRId64 "", device_id, die_id);
+    REPORT_INNER_ERR_MSG("E19999", "Call SetDevice failed, device_id:%u, die_id:%" PRId64 "", device_id, die_id);
     GELOGE(RT_FAILED, "[Call][SetDevice] failed, device_id:%u, die_id:%" PRId64, device_id, die_id);
     return RT_FAILED;
   }
@@ -1103,7 +1104,7 @@ Status ModelUtils::SetDevice(const uint32_t device_id, const int64_t die_id) {
 Status ModelUtils::ResetDevice(const uint32_t device_id) {
   const rtError_t rt_ret = rtDeviceReset(static_cast<int32_t>(device_id));
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtSetDevice failed, device_id:%u, ret:%d", device_id, rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtSetDevice failed, device_id:%u, ret:%d", device_id, rt_ret);
     GELOGE(RT_FAILED, "[Call][RtSetDevice] failed, device_id:%u, ret:%d", device_id, rt_ret);
     return RT_FAILED;
   }

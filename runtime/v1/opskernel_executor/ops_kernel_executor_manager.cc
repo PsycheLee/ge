@@ -9,7 +9,8 @@
 
 #include "ops_kernel_executor_manager.h"
 #include "common/debug/log.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -84,7 +85,7 @@ Status OpsKernelExecutorManager::InitializePlugin(PluginManager &plugin_manager,
   if (plugin_manager.InvokeAll<std::map<std::string, std::string> &, Status>(kExecutorPluginFuncInitialize, options_)
       != SUCCESS) {
     GELOGE(GE_OPS_GET_NO_VALID_SO, "[Invoke][OpsKernelInfo]PluginManager InvokeAll failed.");
-    REPORT_INNER_ERROR("E19999", "PluginManager InvokeAll failed.");
+    REPORT_INNER_ERR_MSG("E19999", "PluginManager InvokeAll failed.");
     return GE_OPS_GET_NO_VALID_SO;
   }
 
@@ -102,7 +103,7 @@ Status OpsKernelExecutorManager::CheckExecutors(const std::map<std::string, OpsK
   for (const auto &it : executors) {
     if (it.second == nullptr) {
       GELOGE(INTERNAL_ERROR, "[Check][PluginPtr] OpsKernelExecutor key=%s is null", it.first.c_str());
-      REPORT_INNER_ERROR("E19999", "CheckPluginPtr OpsKernelExecutor key=%s is null", it.first.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "CheckPluginPtr OpsKernelExecutor key=%s is null", it.first.c_str());
       return FAILED;
     } else {
       GELOGI("Executor initialized, name = %s", it.first.c_str());

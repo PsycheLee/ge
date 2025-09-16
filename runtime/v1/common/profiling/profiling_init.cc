@@ -17,6 +17,7 @@
 #include "common/profiling/profiling_manager.h"
 #include "mmpa/mmpa_api.h"
 #include "prof_api.h"
+#include "base/err_msg.h"
 
 namespace {
 using Json = nlohmann::json;
@@ -147,7 +148,7 @@ ge::Status ProfilingInit::InitProfOptions(const std::map<std::string, std::strin
 ge::Status ProfilingInit::ParseOptions(const std::string &options) {
   if (options.empty()) {
     GELOGE(ge::PARAM_INVALID, "[Check][Param]Profiling options is empty");
-    REPORT_INNER_ERROR("E19999", "Profiling options is empty");
+    REPORT_INNER_ERR_MSG("E19999", "Profiling options is empty");
     return ge::PARAM_INVALID;
   }
   try {
@@ -167,7 +168,7 @@ ge::Status ProfilingInit::ParseOptions(const std::string &options) {
     GELOGI("GE profiling training trace:%s", training_trace.c_str());
     if (training_trace != "on") {
       GELOGE(ge::PARAM_INVALID, "[Check][Param]Training trace param:%s is invalid.", training_trace.c_str());
-      REPORT_INNER_ERROR("E19999", "Training trace param:%s is invalid.", training_trace.c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Training trace param:%s is invalid.", training_trace.c_str());
       return ge::PARAM_INVALID;
     }
     std::string fp_point;
@@ -182,7 +183,7 @@ ge::Status ProfilingInit::ParseOptions(const std::string &options) {
     ProfilingProperties::Instance().SetFpBpPoint(fp_point, bp_point);
   } catch (Json::exception &e) {
     GELOGE(FAILED, "[Check][Param]Json prof_conf options is invalid, catch exception:%s", e.what());
-    REPORT_INNER_ERROR("E19999", "Json prof_conf options is invalid, catch exception:%s", e.what());
+    REPORT_INNER_ERR_MSG("E19999", "Json prof_conf options is invalid, catch exception:%s", e.what());
     return ge::PARAM_INVALID;
   }
   return ge::SUCCESS;

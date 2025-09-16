@@ -70,7 +70,7 @@ Status KernelBuilder::GetWorkspaceInfo(const OpDescPtr &op_desc_ptr,
       "workspace bytes vector's size[%zu] should be 1, op[%s].",
       workspace_bytes.size(), op_desc_ptr->GetName().c_str())
   CHECK_RES_BOOL((workspace_bytes[0] >= 0), INPUT_PARAM_VALID,
-      AICPU_REPORT_INNER_ERROR("Invalied workspace bytes[%ld], op[%s]",
+      AICPU_REPORT_INNER_ERR_MSG("Invalied workspace bytes[%ld], op[%s]",
           workspace_bytes[0], op_desc_ptr->GetName().c_str()))
   workspace_bytes_size = static_cast<uint64_t>(workspace_bytes[0]);
   AICPUE_LOGI("The workspace byte size is [%lu], op[%s]", workspace_bytes_size,
@@ -233,7 +233,7 @@ Status KernelBuilder::GetFftsPlusInAddrOffset(const ge::OpDescPtr &op_desc_ptr,
                                               FftsPlusInfo &ffts_info) const {
   const uint32_t index = ffts_info.slice_instance_index;
   if (index >= ffts_info.thread_input_shape.size()) {
-    AICPU_REPORT_INNER_ERROR("Node[%s] index[%u], thread_input_shape size[%zu]",
+    AICPU_REPORT_INNER_ERR_MSG("Node[%s] index[%u], thread_input_shape size[%zu]",
                              op_desc_ptr->GetName().c_str(), index,
                              ffts_info.thread_input_shape.size());
     return ge::GE_GRAPH_INIT_FAILED;
@@ -241,7 +241,7 @@ Status KernelBuilder::GetFftsPlusInAddrOffset(const ge::OpDescPtr &op_desc_ptr,
   const size_t input_size = op_desc_ptr->GetAllInputsSize();
   AICPUE_LOGD("input size[%zu]", input_size);
   if (input_size != ffts_info.thread_input_shape[index].size()) {
-    AICPU_REPORT_INNER_ERROR(
+    AICPU_REPORT_INNER_ERR_MSG(
         "Node[%s] tensor slice input size is not equal to op_desc, "
         "index[%u], input_tensor_slice size[%zu], input_tensor_size[%zu]",
         op_desc_ptr->GetName().c_str(), index,
@@ -278,7 +278,7 @@ Status KernelBuilder::GetFftsPlusOutAddrOffset(const ge::OpDescPtr &op_desc_ptr,
                                                FftsPlusInfo &ffts_info) const {
   const uint32_t index = ffts_info.slice_instance_index;
   if (index >= ffts_info.thread_output_shape.size()) {
-    AICPU_REPORT_INNER_ERROR("Node[%s] index[%u], thread_output_shape[%zu], ",
+    AICPU_REPORT_INNER_ERR_MSG("Node[%s] index[%u], thread_output_shape[%zu], ",
                              op_desc_ptr->GetName().c_str(), index,
                              ffts_info.thread_output_shape.size());
     return ge::GE_GRAPH_INIT_FAILED;
@@ -286,7 +286,7 @@ Status KernelBuilder::GetFftsPlusOutAddrOffset(const ge::OpDescPtr &op_desc_ptr,
   const size_t output_size = op_desc_ptr->GetAllOutputsDescSize();
   AICPUE_LOGD("output size[%zu]", output_size);
   if (output_size != ffts_info.thread_output_shape[index].size()) {
-    AICPU_REPORT_INNER_ERROR(
+    AICPU_REPORT_INNER_ERR_MSG(
         "Node[%s] tensor slice output size is not equal to op_desc, "
         "index[%u], output_tensor_slice size[%zu], output_tensor_size[%zu]",
         op_desc_ptr->GetName().c_str(), index,
@@ -323,7 +323,7 @@ ge::Status KernelBuilder::CalFftsMaxThread(const ge::OpDescPtr &op_desc_ptr) con
   ffts::ThreadSliceMapPtr slice_info = nullptr;
   slice_info = op_desc_ptr->TryGetExtAttr(kAttrNameSgtStruct, slice_info);
   if (slice_info == nullptr) {
-    AICPU_REPORT_CALL_ERROR("The Node[%s] has no _sgt_struct_info", op_desc_ptr->GetName().c_str());
+    AICPU_REPORT_INNER_ERR_MSG("The Node[%s] has no _sgt_struct_info", op_desc_ptr->GetName().c_str());
     return INVOKE_GRAPH_ITF_FAILED;
   }
   bool is_unknown_shape = false;
@@ -349,7 +349,7 @@ ge::Status KernelBuilder::CalFftsMaxThread(const ge::OpDescPtr &op_desc_ptr) con
       GetTotalSizeByDimsAndType(out_data_type, thread_output_shape[0U][i], output_mem_size);
       AICPU_CHECK_FALSE_EXEC(
           ge::AttrUtils::SetInt(output_desc_ptr, ge::ATTR_NAME_FFTS_SUB_TASK_TENSOR_SIZE, output_mem_size),
-          AICPU_REPORT_INNER_ERROR("Set attr[%s] failed, op[%s][%s]", ge::ATTR_NAME_FFTS_SUB_TASK_TENSOR_SIZE.c_str(),
+          AICPU_REPORT_INNER_ERR_MSG("Set attr[%s] failed, op[%s][%s]", ge::ATTR_NAME_FFTS_SUB_TASK_TENSOR_SIZE.c_str(),
                                    op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
           return ErrorCode::ADD_ATTR_FAILED)
     }
@@ -380,13 +380,13 @@ Status KernelBuilder::MakeBaseExtInfo(const ge::OpDescPtr &op_desc_ptr,
   // set attr _all_shape
   CHECK_RES_BOOL(
       AttrUtils::SetBool(op_desc_ptr, kAllShape, true), INVOKE_GRAPH_ITF_FAILED,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call ge::AttrUtils::SetBool failed to set attr[%s], op[%s].",
           kAllShape.c_str(), op_desc_ptr->GetName().c_str()))
   bool op_async_flag = false;
   if (ge::AttrUtils::HasAttr(op_desc_ptr, kAsyncFlag)) {
     if (!ge::AttrUtils::GetBool(op_desc_ptr, kAsyncFlag, op_async_flag)) {
-      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetBool failed to get attr[%s], op[%s].", kAsyncFlag.c_str(),
+      AICPU_REPORT_INNER_ERR_MSG("Call ge::AttrUtils::GetBool failed to get attr[%s], op[%s].", kAsyncFlag.c_str(),
                               op_desc_ptr->GetName().c_str());
       return GET_ATTR_FAILED;
     }
@@ -408,7 +408,7 @@ Status KernelBuilder::MakeBaseExtInfo(const ge::OpDescPtr &op_desc_ptr,
   int32_t unknow_shape_type = 0;
   if (!AttrUtils::GetInt(op_desc_ptr, ATTR_NAME_UNKNOWN_SHAPE_TYPE,
                          unknow_shape_type)) {
-    AICPU_REPORT_CALL_ERROR(
+    AICPU_REPORT_INNER_ERR_MSG(
         "Call ge::AttrUtils::GetInt failed to get attr[%s], op[%s].",
         ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(), op_desc_ptr->GetName().c_str());
     return GET_ATTR_FAILED;
@@ -482,7 +482,7 @@ Status KernelBuilder::MakeBaseExtInfo(const ge::OpDescPtr &op_desc_ptr,
   for (size_t index = 0; index < inputs_shape.size(); ++index) {
     size_t dim_length = inputs_shape[index].size();
     if (dim_length > FWKAdapter::kMaxShapeDims) {
-      AICPU_REPORT_INNER_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "op[%s] set Input ExtInfo Shape failed because dimLen [%zu] > [%u]",
           op_desc_ptr->GetName().c_str(), dim_length,
           FWKAdapter::kMaxShapeDims);
@@ -511,7 +511,7 @@ Status KernelBuilder::MakeBaseExtInfo(const ge::OpDescPtr &op_desc_ptr,
     for (size_t index = 0; index < outputs_shape.size(); ++index) {
       size_t dim_length = outputs_shape[index].size();
       if (dim_length > FWKAdapter::kMaxShapeDims) {
-        AICPU_REPORT_INNER_ERROR(
+        AICPU_REPORT_INNER_ERR_MSG(
             "op[%s] set Output ExtInfo Shape failed because dimLen[%zu] > [%u]",
             op_desc_ptr->GetName().c_str(), dim_length,
             FWKAdapter::kMaxShapeDims);
@@ -566,19 +566,19 @@ Status KernelBuilder::SetAttrQueueResource(
   ge::GeAttrValue::NAMED_ATTRS resource_queue;
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetStr(resource_queue, kResourceType, kResourceQueue),
-      AICPU_REPORT_INNER_ERROR("Set attr[%s] failed, op[%s]",
+      AICPU_REPORT_INNER_ERR_MSG("Set attr[%s] failed, op[%s]",
                                   kResourceType.c_str(), node_name.c_str());
       return ErrorCode::ADD_ATTR_FAILED)
 
   const std::string *queue_name = ge::AttrUtils::GetStr(op_desc_ptr, kQueueName);
   AICPU_CHECK_FALSE_EXEC(
       (queue_name != nullptr),
-      AICPU_REPORT_INNER_ERROR("Get attr[%s] failed, op[%s]",
+      AICPU_REPORT_INNER_ERR_MSG("Get attr[%s] failed, op[%s]",
                                   kQueueName.c_str(), node_name.c_str());
       return ErrorCode::GET_ATTR_FAILED)
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetStr(resource_queue, kQueueName, *queue_name),
-      AICPU_REPORT_INNER_ERROR("Set attr[%s] failed, op[%s]",
+      AICPU_REPORT_INNER_ERR_MSG("Set attr[%s] failed, op[%s]",
                                   kQueueName.c_str(), node_name.c_str());
       return ErrorCode::ADD_ATTR_FAILED)
 
@@ -589,14 +589,14 @@ Status KernelBuilder::SetAttrQueueResource(
   }
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetInt(resource_queue, kQueueDepth, queue_depth),
-      AICPU_REPORT_INNER_ERROR("Set attr[%s] failed, op[%s]",
+      AICPU_REPORT_INNER_ERR_MSG("Set attr[%s] failed, op[%s]",
                                   kQueueDepth.c_str(), node_name.c_str());
       return ErrorCode::ADD_ATTR_FAILED)
 
   const int64_t input_index = op_desc_ptr->GetInputIndexByName(kQueueId);
   AICPU_CHECK_FALSE_EXEC(
       ge::AttrUtils::SetInt(resource_queue, kQueueIdIdx, input_index),
-      AICPU_REPORT_INNER_ERROR("Set attr[%s] failed, op[%s]",
+      AICPU_REPORT_INNER_ERR_MSG("Set attr[%s] failed, op[%s]",
                                   kQueueIdIdx.c_str(), node_name.c_str());
       return ErrorCode::ADD_ATTR_FAILED)
   resource_list.push_back(resource_queue);
@@ -626,7 +626,7 @@ Status KernelBuilder::SetAttrResource(
       AICPU_CHECK_FALSE_EXEC(
           ge::AttrUtils::SetStr(resource_channel, kResourceType,
                                 kResourceChannel),
-          AICPU_REPORT_INNER_ERROR("Set attr[%s] failed, op[%s]",
+          AICPU_REPORT_INNER_ERR_MSG("Set attr[%s] failed, op[%s]",
                                   kResourceType.c_str(), node_name.c_str());
           return ErrorCode::ADD_ATTR_FAILED)
       resource_list.push_back(resource_channel);
@@ -635,7 +635,7 @@ Status KernelBuilder::SetAttrResource(
       AICPU_CHECK_FALSE_EXEC(
           ge::AttrUtils::SetStr(resource_channel, kResourceType,
                                 kResourceVdecChannel),
-          AICPU_REPORT_INNER_ERROR("Set attr[%s] failed, op[%s]",
+          AICPU_REPORT_INNER_ERR_MSG("Set attr[%s] failed, op[%s]",
                                   kResourceType.c_str(), node_name.c_str());
           return ErrorCode::ADD_ATTR_FAILED)
       resource_list.push_back(resource_channel);
@@ -648,7 +648,7 @@ Status KernelBuilder::SetAttrResource(
     AICPU_CHECK_FALSE_EXEC(
         ge::AttrUtils::SetListNamedAttrs(*op_desc_ptr, kResourceList,
                                          resource_list),
-        AICPU_REPORT_INNER_ERROR("Set attr[%s] failed, op[%s]",
+        AICPU_REPORT_INNER_ERR_MSG("Set attr[%s] failed, op[%s]",
                                  kResourceList.c_str(), node_name.c_str());
         return ErrorCode::ADD_ATTR_FAILED)
   }

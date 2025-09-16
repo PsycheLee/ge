@@ -164,7 +164,7 @@ Status BuildTaskUtils::SetQosCfg(const OpDescPtr &op_desc, rtTaskCfgInfo_t &cfg)
     }
     qos_ret = RT_GET_QOS_CONFIG(parallel_group_id, device_id, &info);
     if ((qos_ret != QosErrorCode::QOS_SUCCESS) && (qos_ret != QosErrorCode::QOS_NULL_FUNC)) {
-      REPORT_INNER_ERROR("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d", parallel_group_id,
+      REPORT_INNER_ERR_MSG("E19999", "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d", parallel_group_id,
                          device_id, static_cast<int32_t>(qos_ret));
       GELOGE(INTERNAL_ERROR, "Call rtGetQosConfig fail, group id:0x%x, deviceid:%d, ret:%d",
              parallel_group_id, device_id, static_cast<int32_t>(qos_ret));

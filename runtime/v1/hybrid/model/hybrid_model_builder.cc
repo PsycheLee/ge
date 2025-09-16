@@ -91,7 +91,7 @@ Status SetOutputNameAttr(ComputeGraph &graph) {
   GE_CHK_BOOL_EXEC(AttrUtils::SetListStr(&graph, ATTR_MODEL_OUT_NODES_NAME, output_names),
       GELOGE(FAILED, "[Invoke][SetListStr] failed, graph:%s name:%s.", graph.GetName().c_str(),
              ATTR_MODEL_OUT_NODES_NAME.c_str());
-      REPORT_CALL_ERROR("E19999", "SetListStr failed, graph:%s name:%s.",  graph.GetName().c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "SetListStr failed, graph:%s name:%s.",  graph.GetName().c_str(),
                         ATTR_MODEL_OUT_NODES_NAME.c_str());
       return FAILED);
   return SUCCESS;
@@ -138,7 +138,7 @@ Status CollectDependenciesForFusedGraph(const NodeItem &node_item,
                "but depend on %s actually", node_item.NodeName().c_str(), node_item.NodeType().c_str(),
                node->GetName().c_str(), node->GetType().c_str(),
                src_node->GetType().c_str());
-        REPORT_INNER_ERROR("E19999", "[%s(%s)::%s(%s)] Node in fused subgraph can only depend on Data nodes,"
+        REPORT_INNER_ERR_MSG("E19999", "[%s(%s)::%s(%s)] Node in fused subgraph can only depend on Data nodes,"
                            "but depend on %s actually.", node_item.NodeName().c_str(), node_item.NodeType().c_str(),
                            node->GetName().c_str(), node->GetType().c_str(),
                            src_node->GetType().c_str());
@@ -318,7 +318,7 @@ Status HybridModelBuilder::BuildNodeItem(const NodePtr &node, NodeItem &node_ite
     if (out_data_anchor == nullptr) {
       GELOGE(INTERNAL_ERROR, "[Get][OutDataAnchor]out anchor[%d] of node %s(%s) is nullptr",
              i, node->GetName().c_str(), node->GetType().c_str());
-      REPORT_CALL_ERROR("E19999", "out anchor[%d] of node %s(%s) is nullptr.",
+      REPORT_INNER_ERR_MSG("E19999", "out anchor[%d] of node %s(%s) is nullptr.",
                         i, node->GetName().c_str(), node->GetType().c_str());
       return INTERNAL_ERROR;
     }
@@ -569,7 +569,7 @@ Status HybridModelBuilder::ParseDependentForFusedSubgraph(const NodeItem &node_i
     if (!AttrUtils::GetInt(*data_op_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
       GELOGE(INTERNAL_ERROR, "[Get][Attr] failed, node:[%s(%s)] attr:[%s]", data_op_desc->GetName().c_str(),
              data_op_desc->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
-      REPORT_CALL_ERROR("E19999", "invoke GetInt failed, node:[%s(%s)]  attr:[%s]",
+      REPORT_INNER_ERR_MSG("E19999", "invoke GetInt failed, node:[%s(%s)]  attr:[%s]",
                         data_op_desc->GetName().c_str(), data_op_desc->GetType().c_str(),
                         ATTR_NAME_PARENT_NODE_INDEX.c_str());
       return INTERNAL_ERROR;
@@ -604,7 +604,7 @@ Status HybridModelBuilder::UpdateAnchorStatus(const NodePtr &node) {
   if (NodeUtils::SetAllAnchorStatus(node) != GRAPH_SUCCESS) {
     GELOGE(INTERNAL_ERROR, "[Invoke][SetAllAnchorStatus] failed for node:[%s(%s)].",
            node->GetName().c_str(), node->GetType().c_str());
-    REPORT_CALL_ERROR("E19999", "SetAllAnchorStatus failed for node:[%s(%s)].",
+    REPORT_INNER_ERR_MSG("E19999", "SetAllAnchorStatus failed for node:[%s(%s)].",
                       node->GetName().c_str(), node->GetType().c_str());
     return INTERNAL_ERROR;
   }
@@ -614,7 +614,7 @@ Status HybridModelBuilder::UpdateAnchorStatus(const NodePtr &node) {
       if (AnchorUtils::SetStatus(anchor, ANCHOR_SUSPEND) != GRAPH_SUCCESS) {
         GELOGE(INTERNAL_ERROR, "[Invoke][SetStatus] failed to set ANCHOR_SUSPEND, node:[%s(%s)].",
                node->GetName().c_str(), node->GetType().c_str());
-        REPORT_CALL_ERROR("E19999", "SetStatus failed to set ANCHOR_SUSPEND, node:[%s(%s)].",
+        REPORT_INNER_ERR_MSG("E19999", "SetStatus failed to set ANCHOR_SUSPEND, node:[%s(%s)].",
                           node->GetName().c_str(), node->GetType().c_str());
         return INTERNAL_ERROR;
       }
@@ -622,7 +622,7 @@ Status HybridModelBuilder::UpdateAnchorStatus(const NodePtr &node) {
       if (AnchorUtils::SetStatus(anchor, ANCHOR_CONST) != GRAPH_SUCCESS) {
         GELOGE(INTERNAL_ERROR, "[Invoke][SetStatus] failed to set ANCHOR_CONST, node:[%s(%s)].",
                node->GetName().c_str(), node->GetType().c_str());
-        REPORT_CALL_ERROR("E19999", "SetStatus failed to set ANCHOR_CONST, node:[%s(%s)].",
+        REPORT_INNER_ERR_MSG("E19999", "SetStatus failed to set ANCHOR_CONST, node:[%s(%s)].",
                           node->GetName().c_str(), node->GetType().c_str());
         return INTERNAL_ERROR;
       }
@@ -630,7 +630,7 @@ Status HybridModelBuilder::UpdateAnchorStatus(const NodePtr &node) {
       if (AnchorUtils::SetStatus(anchor, ANCHOR_DATA) != GRAPH_SUCCESS) {
         GELOGE(INTERNAL_ERROR, "[Invoke][SetStatus] failed to set ANCHOR_DATA, node:[%s(%s)].",
                node->GetName().c_str(), node->GetType().c_str());
-        REPORT_CALL_ERROR("E19999", "SetStatus failed to set ANCHOR_DATA, node:[%s(%s)].",
+        REPORT_INNER_ERR_MSG("E19999", "SetStatus failed to set ANCHOR_DATA, node:[%s(%s)].",
                           node->GetName().c_str(), node->GetType().c_str());
         return INTERNAL_ERROR;
       }
@@ -716,7 +716,7 @@ Status HybridModelBuilder::MergeInputInData(const NodePtr &node, const NodePtr &
   if (!AttrUtils::GetInt(data_op_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
     GELOGE(FAILED, "[Invoke][GetInt] failed, node:[%s(%s)] attr:[%s]",
            data_op_desc->GetName().c_str(), data_op_desc->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
-        REPORT_CALL_ERROR("E19999", "GetInt failed, node:[%s(%s)] attr:[%s]",
+        REPORT_INNER_ERR_MSG("E19999", "GetInt failed, node:[%s(%s)] attr:[%s]",
                           data_op_desc->GetName().c_str(), data_op_desc->GetType().c_str(),
                           ATTR_NAME_PARENT_NODE_INDEX.c_str());
     return FAILED;
@@ -796,7 +796,7 @@ Status HybridModelBuilder::MergeNetOutputInData(const NodePtr &parent_node, cons
   if (input_desc == nullptr) {
     GELOGE(INTERNAL_ERROR, "[Invoke][MutableInputDesc][%s(%s)] Failed to get input desc[%d]",
            net_output_desc->GetName().c_str(), net_output_desc->GetType().c_str(), anchor_index);
-        REPORT_CALL_ERROR("E19999", "[%s(%s)] Failed to get input desc[%d].",
+        REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Failed to get input desc[%d].",
                           net_output_desc->GetName().c_str(), net_output_desc->GetType().c_str(), anchor_index);
     return INTERNAL_ERROR;
   }
@@ -886,7 +886,7 @@ Status HybridModelBuilder::UnfoldSubgraph(const ComputeGraphPtr &root_graph, con
                                           ComputeGraph &sub_graph, const uint32_t depth) {
   if (depth >= kHybridSubgraphRecursion) {
     GELOGE(FAILED, "[Invoke][Unfold]There are too much recursion:%u > max:%u", depth, kHybridSubgraphRecursion);
-    REPORT_INNER_ERROR("E19999", "[Unfold]There are too much recursion:%u > max:%u", depth, kHybridSubgraphRecursion);
+    REPORT_INNER_ERR_MSG("E19999", "[Unfold]There are too much recursion:%u > max:%u", depth, kHybridSubgraphRecursion);
     return FAILED;
   }
   const auto &parent_node = sub_graph.GetParentNodeBarePtr();
@@ -1137,7 +1137,7 @@ Status HybridModelBuilder::VarNodeToTensor(const NodePtr &var_node, std::unique_
     GELOGE(INTERNAL_ERROR, "[Invoke][GetVarMemoryAddr]Failed to copy var %s(%s) from device,"
            "cant not get var addr from logic addr %p",
            var_node->GetName().c_str(), var_node->GetType().c_str(), var_logic);
-    REPORT_CALL_ERROR("E19999", "GetVarMemoryAddr failed, Failed to copy var %s(%s) from device,"
+    REPORT_INNER_ERR_MSG("E19999", "GetVarMemoryAddr failed, Failed to copy var %s(%s) from device,"
                       "cant not get var addr from logic addr %p",
                       var_node->GetName().c_str(), var_node->GetType().c_str(), var_logic);
     return INTERNAL_ERROR;
@@ -1373,7 +1373,7 @@ Status HybridModelBuilder::InitVariableTensors() const {
     int64_t tensor_size = 0;
     if (TensorUtils::CalcTensorMemSize(output_tensor.GetShape(), output_tensor.GetFormat(),
                                        output_tensor.GetDataType(), tensor_size) != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "CalcTensorMemSize failed, node:%s(%s)",
+      REPORT_INNER_ERR_MSG("E19999", "CalcTensorMemSize failed, node:%s(%s)",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Calculate][TensorMemSize] failed, node:%s(%s)",
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -1392,7 +1392,7 @@ Status HybridModelBuilder::InitVariableTensors() const {
     }
 
     if (mem_addr == nullptr) {
-      REPORT_INNER_ERROR("E19999", "[Malloc][HostMem] for variable [%s(%s)] failed.",
+      REPORT_INNER_ERR_MSG("E19999", "[Malloc][HostMem] for variable [%s(%s)] failed.",
                          op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(MEMALLOC_FAILED, "[Malloc][HostMem] for variable [%s(%s)] failed.",
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -1458,7 +1458,7 @@ Status HybridModelBuilder::InitWeights() const {
       if (v_weights.empty()) {
         GELOGE(INTERNAL_ERROR, "[Invoke][GetWeights][%s(%s)] Constant has no value",
                node->GetName().c_str(), node->GetType().c_str());
-        REPORT_CALL_ERROR("E19999", "[%s(%s)] Constant has no value.",
+        REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Constant has no value.",
                           node->GetName().c_str(), node->GetType().c_str());
         return INTERNAL_ERROR;
       }
@@ -1500,7 +1500,7 @@ Status HybridModelBuilder::LoadTask(NodeItem &node_item) const {
   if ((load_ret != UNSUPPORTED) && (load_ret != SUCCESS)) {
     GELOGE(load_ret, "[Invoke][LoadTask][%s(%s)] Failed to load task",
            node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
-    REPORT_CALL_ERROR("E19999", "[%s(%s)] Failed to load task",
+    REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Failed to load task",
                       node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
     return load_ret;
   }
@@ -1617,7 +1617,7 @@ Status HybridModelBuilder::IndexTaskDefs(const ComputeGraphPtr &sub_graph, const
     const auto iter = node_map.find(static_cast<int64_t>(op_index));
     if (iter == node_map.end()) {
       GELOGE(INTERNAL_ERROR, "[Find][Node]Failed to get node by op_index = %u", op_index);
-      REPORT_INNER_ERROR("E19999", "Failed to get node by op_index = %u.", op_index);
+      REPORT_INNER_ERR_MSG("E19999", "Failed to get node by op_index = %u.", op_index);
       return INTERNAL_ERROR;
     }
 
@@ -1714,7 +1714,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
   GELOGD("To get peer node of %s::%s", sub_graph->GetName().c_str(), data_node->GetName().c_str());
   const auto &wrapped_node = data_node->GetOwnerComputeGraph()->GetParentNodeBarePtr();
   if (wrapped_node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "parentnode of node:[%s(%s)] in root graph is nullptr.",
+    REPORT_INNER_ERR_MSG("E19999", "parentnode of node:[%s(%s)] in root graph is nullptr.",
                        data_node->GetName().c_str(), data_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Invoke][GetParentNode] for node [%s:%s] in root graph is nullptr.",
            data_node->GetName().c_str(), data_node->GetType().c_str());
@@ -1723,7 +1723,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
   const auto &data_op_desc = data_node->GetOpDesc();
   int32_t parent_index = 0;
   if (!AttrUtils::GetInt(data_op_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
-    REPORT_CALL_ERROR("E19999", "get attr [%s] on node:[%s(%s)] failed.",
+    REPORT_INNER_ERR_MSG("E19999", "get attr [%s] on node:[%s(%s)] failed.",
                       ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                       data_op_desc->GetName().c_str(), data_op_desc->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Get][Attr] [%s] on node:[%s(%s)] failed",
@@ -1735,7 +1735,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
   GE_CHECK_NOTNULL(wrapped_node_in_anchor);
   const auto &src_out_anchor = wrapped_node_in_anchor->GetPeerOutAnchor();
   if ((src_out_anchor == nullptr) || (src_out_anchor->GetOwnerNode() == nullptr)) {
-    REPORT_INNER_ERROR("E19999", "Parent node of node:%s(%s) do not have peer anchor.",
+    REPORT_INNER_ERR_MSG("E19999", "Parent node of node:%s(%s) do not have peer anchor.",
                        data_node->GetName().c_str(), data_node->GetType().c_str());
     GELOGE(INTERNAL_ERROR, "[Check][Param] Parent node of node:%s(%s) do not have peer anchor.",
            data_node->GetName().c_str(), data_node->GetType().c_str());
@@ -1762,7 +1762,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
   GE_CHECK_NOTNULL(src_graph);
   const auto &src_net_output_node = src_graph->FindFirstNodeMatchType(NETOUTPUT);
   if (src_net_output_node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Failed to find NetOutput in subgraph: %s", src_graph->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to find NetOutput in subgraph: %s", src_graph->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "[Invoke][FindFirstNodeMatchType]Failed to find NetOutput in subgraph: %s",
            src_graph->GetName().c_str());
     return INTERNAL_ERROR;
@@ -1804,7 +1804,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
 
   GELOGE(FAILED, "[Get][PeerNode]Failed to find peer node for %s::%s(%s)", sub_graph->GetName().c_str(),
          data_node->GetName().c_str(), data_node->GetType().c_str());
-  REPORT_INNER_ERROR("E19999", "Failed to find peer node for %s::%s(%s).",
+  REPORT_INNER_ERR_MSG("E19999", "Failed to find peer node for %s::%s(%s).",
                      sub_graph->GetName().c_str(), data_node->GetName().c_str(), data_node->GetType().c_str());
   return FAILED;
 }
@@ -1813,7 +1813,7 @@ Status HybridModelBuilder::InitRuntimeParams() {
   bool ret = false;
   if (ge_root_model_->GetSubgraphInstanceNameToModel().empty()) {
     GELOGE(INTERNAL_ERROR, "[Get][SubModel]Root model has no sub model, model_name[%s]", ModelName().c_str());
-    REPORT_INNER_ERROR("E19999", "Root model has no sub model, model_name[%s]", ModelName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Root model has no sub model, model_name[%s]", ModelName().c_str());
     return INTERNAL_ERROR;
   }
 
@@ -2392,7 +2392,7 @@ Status HybridModelBuilder::BuildInputMapping(GraphItem &graph_item,
       if (!AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, data_index)) {
         GELOGE(FAILED, "[Invoke][GetInt] [%s(%s)] Failed to get attr [%s]",
                node->GetName().c_str(), node->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
-        REPORT_CALL_ERROR("E19999", "call GetInt failed, [%s(%s)] Failed to get attr [%s]",
+        REPORT_INNER_ERR_MSG("E19999", "call GetInt failed, [%s(%s)] Failed to get attr [%s]",
                           node->GetName().c_str(), node->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
         return FAILED;
       }

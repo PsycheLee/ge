@@ -14,7 +14,7 @@
 #include "graph/build/memory/binary_block_mem_assigner.h"
 #include "graph/build/memory/max_block_mem_assigner.h"
 #include "graph/build/memory/mem_inplace.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/thread_pool.h"
 #include "common/checker.h"
 #include "graph/debug/ge_attr_define.h"
@@ -67,7 +67,7 @@ void HybridMemAssigner::ReuseCheckerDeInit() {
 Status HybridMemAssigner::Assign() {
   if (GraphUtils::GetRefMapping(compute_graph_, mem_assist_info_.symbol_to_anchors,
                                 mem_assist_info_.anchor_to_symbol) != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get ref-mapping for graph %s failed", compute_graph_->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Get ref-mapping for graph %s failed", compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Get][RefMapping] for graph %s failed.", compute_graph_->GetName().c_str());
     return FAILED;
   }

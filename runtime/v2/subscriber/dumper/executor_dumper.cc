@@ -189,7 +189,7 @@ ge::Status CheckOverflow(const Node &node, const rtStream_t stream, bool &is_ove
   } else if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
     GELOGE(rt_ret, "[Invoke][rtStreamSynchronizeWithTimeout] failed, stream synchronize timeout:%d, ret:%d.", timeout,
            rt_ret);
-    REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
+    REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
                       timeout, rt_ret);
     return ge::FAILED;
   } else {
@@ -1448,7 +1448,7 @@ ge::Status ExecutorDumper::OverflowDump(const Node *node, ExecutorEvent event) {
   }
   const auto &dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
   if (!dump_properties.IsOpDebugOpen()) {
-    REPORT_INNER_ERROR("E19999",
+    REPORT_INNER_ERR_MSG("E19999",
                        "[Overflow][Dumper]Processing overflow dump, while op debug status is not open, please check.");                                                                \
     GELOGE(ge::FAILED, "[Overflow][Dumper]Processing overflow dump, while op debug status is not open, please check.");
     return ge::FAILED;

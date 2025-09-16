@@ -20,7 +20,7 @@
 #include "runtime/kernel.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "framework/common/taskdown_common.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "core/debug/kernel_tracing.h"
 #include "framework/common/ge_types.h"
 #include "exe_graph/runtime/gert_tensor_data.h"

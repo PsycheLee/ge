@@ -29,7 +29,7 @@ ge::Status DvppGraphOptimizer::Initialize(
 
   auto iter = options.find(ge::SOC_VERSION);
   DVPP_CHECK_IF_THEN_DO(iter == options.end(),
-      DVPP_REPORT_INNER_ERROR("can not find [%s]", ge::SOC_VERSION.c_str());
+      DVPP_REPORT_INNER_ERR_MSG("can not find [%s]", ge::SOC_VERSION.c_str());
       return ge::FAILED);
 
   try {
@@ -38,12 +38,12 @@ ge::Status DvppGraphOptimizer::Initialize(
     } else if (IsSocVersionMLR1(iter->second)) {
       dvpp_optimizer_ = std::make_shared<DvppOptimizer910B>();
     } else {
-      DVPP_REPORT_INNER_ERROR("dvpp graph optimizer not support version[%s]",
+      DVPP_REPORT_INNER_ERR_MSG("dvpp graph optimizer not support version[%s]",
                               iter->second.c_str());
       return ge::FAILED;
     }
   } catch (...) {
-    DVPP_REPORT_INNER_ERROR("create dvpp graph optimizer failed");
+    DVPP_REPORT_INNER_ERR_MSG("create dvpp graph optimizer failed");
     return ge::FAILED;
   }
 
@@ -65,13 +65,13 @@ ge::Status DvppGraphOptimizer::Finalize() {
 ge::Status DvppGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph& graph) {
   DVPP_ENGINE_LOG_DEBUG("dvpp graph optimizer OptimizeGraphPrepare start");
   DVPP_CHECK_IF_THEN_DO(dvpp_optimizer_ == nullptr,
-      DVPP_REPORT_INNER_ERROR(
+      DVPP_REPORT_INNER_ERR_MSG(
           "dvpp graph optimizer is not inited, please call Initialize first");
       return ge::FAILED);
 
   auto error_code = dvpp_optimizer_->OptimizeGraphPrepare(graph);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERROR(
+      DVPP_REPORT_INNER_ERR_MSG(
           "dvpp graph optimizer OptimizeGraphPrepare failed");
       return ge::FAILED);
 
@@ -82,13 +82,13 @@ ge::Status DvppGraphOptimizer::OptimizeGraphPrepare(ge::ComputeGraph& graph) {
 ge::Status DvppGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   DVPP_ENGINE_LOG_DEBUG("dvpp graph optimizer OptimizeOriginalGraph start");
   DVPP_CHECK_IF_THEN_DO(dvpp_optimizer_ == nullptr,
-      DVPP_REPORT_INNER_ERROR(
+      DVPP_REPORT_INNER_ERR_MSG(
           "dvpp graph optimizer is not inited, please call Initialize first");
       return ge::FAILED);
 
   auto error_code = dvpp_optimizer_->OptimizeOriginalGraph(graph);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERROR(
+      DVPP_REPORT_INNER_ERR_MSG(
           "dvpp graph optimizer OptimizeOriginalGraph failed");
       return ge::FAILED);
 
@@ -101,13 +101,13 @@ ge::Status DvppGraphOptimizer::OptimizeOriginalGraphJudgeInsert(
   DVPP_ENGINE_LOG_DEBUG(
       "dvpp graph optimizer OptimizeOriginalGraphJudgeInsert start");
   DVPP_CHECK_IF_THEN_DO(dvpp_optimizer_ == nullptr,
-      DVPP_REPORT_INNER_ERROR(
+      DVPP_REPORT_INNER_ERR_MSG(
           "dvpp graph optimizer is not inited, please call Initialize first");
       return ge::FAILED);
 
   auto error_code = dvpp_optimizer_->OptimizeOriginalGraphJudgeInsert(graph);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERROR(
+      DVPP_REPORT_INNER_ERR_MSG(
           "dvpp graph optimizer OptimizeOriginalGraphJudgeInsert failed");
       return ge::FAILED);
 
@@ -119,13 +119,13 @@ ge::Status DvppGraphOptimizer::OptimizeOriginalGraphJudgeInsert(
 ge::Status DvppGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
   DVPP_ENGINE_LOG_DEBUG("dvpp graph optimizer OptimizeFusedGraph start");
   DVPP_CHECK_IF_THEN_DO(dvpp_optimizer_ == nullptr,
-      DVPP_REPORT_INNER_ERROR(
+      DVPP_REPORT_INNER_ERR_MSG(
           "dvpp graph optimizer is not inited, please call Initialize first");
       return ge::FAILED);
 
   auto error_code = dvpp_optimizer_->OptimizeFusedGraph(graph);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERROR("dvpp graph optimizer OptimizeFusedGraph failed");
+      DVPP_REPORT_INNER_ERR_MSG("dvpp graph optimizer OptimizeFusedGraph failed");
       return ge::FAILED);
 
   DVPP_ENGINE_LOG_DEBUG("dvpp graph optimizer OptimizeFusedGraph success");
@@ -135,13 +135,13 @@ ge::Status DvppGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
 ge::Status DvppGraphOptimizer::OptimizeWholeGraph(ge::ComputeGraph& graph) {
   DVPP_ENGINE_LOG_DEBUG("dvpp graph optimizer OptimizeWholeGraph start");
   DVPP_CHECK_IF_THEN_DO(dvpp_optimizer_ == nullptr,
-      DVPP_REPORT_INNER_ERROR(
+      DVPP_REPORT_INNER_ERR_MSG(
           "dvpp graph optimizer is not inited, please call Initialize first");
       return ge::FAILED);
 
   auto error_code = dvpp_optimizer_->OptimizeWholeGraph(graph);
   DVPP_CHECK_IF_THEN_DO(error_code != DvppErrorCode::kSuccess,
-      DVPP_REPORT_INNER_ERROR("dvpp graph optimizer OptimizeWholeGraph failed");
+      DVPP_REPORT_INNER_ERR_MSG("dvpp graph optimizer OptimizeWholeGraph failed");
       return ge::FAILED);
 
   DVPP_ENGINE_LOG_DEBUG("dvpp graph optimizer OptimizeWholeGraph success");

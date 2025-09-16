@@ -12,6 +12,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "parser/common/op_parser_factory.h"
 #include "register/op_registry.h"
+#include "base/err_msg.h"
 
 using domi::FusionParseParamFunc;
 using domi::FusionParseParamByOpFunc;
@@ -34,7 +35,7 @@ Status TensorFlowFusionCustomParserAdapter::ParseParams(const vector<const NodeD
   FusionParseParamFunc
       custom_op_parser = domi::OpRegistry::Instance()->GetFusionParseParamFunc(op_dest->GetType(), ori_type);
   if (custom_op_parser == nullptr) {
-    REPORT_CALL_ERROR("E19999", "No FusionParseParamFunc of node:%s(%s) exist in OpRegistry",
+    REPORT_INNER_ERR_MSG("E19999", "No FusionParseParamFunc of node:%s(%s) exist in OpRegistry",
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(FAILED, "No FusionParseParamFunc of node:%s(%s) exist in OpRegistry",
            node->GetName().c_str(), node->GetType().c_str());
@@ -63,7 +64,7 @@ Status TensorFlowFusionCustomParserAdapter::ParseParams(const std::vector<ge::Op
   FusionParseParamByOpFunc
       custom_op_parser = domi::OpRegistry::Instance()->GetFusionParseParamByOpFunc(op_dest->GetType(), ori_type);
   if (custom_op_parser == nullptr) {
-    REPORT_CALL_ERROR("E19999", "No FusionParseParamByOpFunc of node:%s(%s) exist in OpRegistry",
+    REPORT_INNER_ERR_MSG("E19999", "No FusionParseParamByOpFunc of node:%s(%s) exist in OpRegistry",
                       node->GetName().c_str(), node->GetType().c_str());
     GELOGE(FAILED, "No FusionParseParamByOpFunc of node:%s(%s) exist in OpRegistry",
            node->GetName().c_str(), node->GetType().c_str());

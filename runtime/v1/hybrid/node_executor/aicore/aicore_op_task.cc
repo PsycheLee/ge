@@ -163,7 +163,7 @@ Status AiCoreOpTask::InitWithKernelDef(const OpDesc &op_desc, const domi::TaskDe
   if (kernel_def.args().size() < args_size_without_tiling_) {
     GELOGE(INTERNAL_ERROR, "[Check][Size]args size:%zu of kernel_def is smaller than args_size_:%u, op:%s op_type:%s",
            kernel_def.args().size(), args_size_without_tiling_, op_desc.GetName().c_str(), op_desc.GetType().c_str());
-    REPORT_INNER_ERROR("E19999", "args size:%zu of kernel_def is smaller than args_size_:%u op:%s op_type:%s.",
+    REPORT_INNER_ERR_MSG("E19999", "args size:%zu of kernel_def is smaller than args_size_:%u op:%s op_type:%s.",
                        kernel_def.args().size(), args_size_without_tiling_, op_desc.GetName().c_str(),
                        op_desc.GetType().c_str());
     return INTERNAL_ERROR;
@@ -189,7 +189,7 @@ Status AiCoreOpTask::InitWithKernelDef(const OpDesc &op_desc, const domi::TaskDe
   if (err != EOK) {
     GELOGE(INTERNAL_ERROR, "[Update][Date]AiCoreTask memcpy args failed, op:%s op_type:%s.",
            op_desc.GetName().c_str(), op_desc.GetType().c_str());
-    REPORT_INNER_ERROR("E19999", "AiCoreTask memcpy args failed, op:%s op_type:%s.",
+    REPORT_INNER_ERR_MSG("E19999", "AiCoreTask memcpy args failed, op:%s op_type:%s.",
                        op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return INTERNAL_ERROR;
   }
@@ -198,7 +198,7 @@ Status AiCoreOpTask::InitWithKernelDef(const OpDesc &op_desc, const domi::TaskDe
     GELOGE(INTERNAL_ERROR, "[Check][Size]Invalid args_offset,"
            "size:%zu is smaller than size of uint16_t, op:%s op_type:%s",
            context.args_offset().size(), op_desc.GetName().c_str(), op_desc.GetType().c_str());
-    REPORT_INNER_ERROR("E19999", "Invalid args_offset, size:%zu is smaller than size of uint16_t, op:%s op_type:%s",
+    REPORT_INNER_ERR_MSG("E19999", "Invalid args_offset, size:%zu is smaller than size of uint16_t, op:%s op_type:%s",
                        context.args_offset().size(), op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return INTERNAL_ERROR;
   }
@@ -209,7 +209,7 @@ Status AiCoreOpTask::InitWithKernelDef(const OpDesc &op_desc, const domi::TaskDe
     GELOGE(INTERNAL_ERROR, "[Check][Offset][%s] Arg offset out of range. offset = %u,"
            "arg size = %u , op:%s op_type:%s", GetName().c_str(), offset_, args_size_without_tiling_,
            op_desc.GetName().c_str(), op_desc.GetType().c_str());
-    REPORT_INNER_ERROR("E19999", "[%s] Arg offset out of range. offset = %u, arg size = %u"
+    REPORT_INNER_ERR_MSG("E19999", "[%s] Arg offset out of range. offset = %u, arg size = %u"
                        "op:%s op_type:%s", GetName().c_str(), offset_, args_size_without_tiling_,
                        op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return INTERNAL_ERROR;
@@ -234,7 +234,7 @@ Status AiCoreOpTask::InitWithKernelDefWithHandle(const OpDesc &op_desc, const do
     GELOGE(INTERNAL_ERROR, "[Check][Size]args size:%zu of kernel_def is smaller than args_size_:%u. op:%s op_type:%s",
            kernel_with_handle.args().size(), args_size_without_tiling_, op_desc.GetName().c_str(),
            op_desc.GetType().c_str());
-    REPORT_INNER_ERROR("E19999", "args size:%zu of kernel_def is smaller than args_size_:%u. op:%s op_type:%s",
+    REPORT_INNER_ERR_MSG("E19999", "args size:%zu of kernel_def is smaller than args_size_:%u. op:%s op_type:%s",
                        kernel_with_handle.args().size(), args_size_without_tiling_,
                        op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return INTERNAL_ERROR;
@@ -256,7 +256,7 @@ Status AiCoreOpTask::InitWithKernelDefWithHandle(const OpDesc &op_desc, const do
   if (err != EOK) {
     GELOGE(INTERNAL_ERROR, "[Update][Date]AiCoreTask memcpy args failed. op:%s op_type:%s",
            op_desc.GetName().c_str(), op_desc.GetType().c_str());
-    REPORT_CALL_ERROR("E19999", "AiCoreTask memcpy args failed. op:%s op_type:%s",
+    REPORT_INNER_ERR_MSG("E19999", "AiCoreTask memcpy args failed. op:%s op_type:%s",
                       op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return INTERNAL_ERROR;
   }
@@ -265,7 +265,7 @@ Status AiCoreOpTask::InitWithKernelDefWithHandle(const OpDesc &op_desc, const do
     GELOGE(INTERNAL_ERROR, "[Check][Size]Invalid args_offset, size:%zu is smaller"
            "than size of uint16_t. op:%s op_type:%s", context.args_offset().size(),
            op_desc.GetName().c_str(), op_desc.GetType().c_str());
-    REPORT_INNER_ERROR("E19999", "Invalid args_offset, size:%zu is smaller"
+    REPORT_INNER_ERR_MSG("E19999", "Invalid args_offset, size:%zu is smaller"
                        "than size of uint16_t. op:%s op_type:%s", context.args_offset().size(),
                        op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return INTERNAL_ERROR;
@@ -277,7 +277,7 @@ Status AiCoreOpTask::InitWithKernelDefWithHandle(const OpDesc &op_desc, const do
     GELOGE(INTERNAL_ERROR, "[Check][Offset][%s] Arg offset out of range. offset = %u, arg size = %u"
            "op:%s op_type:%s", GetName().c_str(), offset_, args_size_without_tiling_,
            op_desc.GetName().c_str(), op_desc.GetType().c_str());
-    REPORT_INNER_ERROR("E19999", "[%s] Arg offset out of range. offset = %u, arg size = %u"
+    REPORT_INNER_ERR_MSG("E19999", "[%s] Arg offset out of range. offset = %u, arg size = %u"
                        "op:%s op_type:%s", GetName().c_str(), offset_, args_size_without_tiling_,
                        op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return INTERNAL_ERROR;
@@ -292,7 +292,7 @@ Status AiCoreOpTask::InitWithTaskDef(const NodePtr &node, const domi::TaskDef &t
   const auto op_desc = *(node->GetOpDesc()); // checked not null outside
   const auto rt_ret = ValidateTaskDef(task_def);
   if (rt_ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "op:%s(op_type:%s) failed to validate task def:%s",
+    REPORT_INNER_ERR_MSG("E19999", "op:%s(op_type:%s) failed to validate task def:%s",
                       op_desc.GetName().c_str(), op_desc.GetType().c_str(), task_def.DebugString().c_str());
     GELOGE(rt_ret, "[Invoke][ValidateTaskDef]failed for op:%s(op_type:%s) to validate task def:%s",
            op_desc.GetName().c_str(), op_desc.GetType().c_str(), task_def.DebugString().c_str());
@@ -350,7 +350,7 @@ Status AiCoreOpTask::ValidateTaskDef(const domi::TaskDef &task_def) {
   if (kernel_type != ccKernelType::TE) {
     GELOGE(INTERNAL_ERROR,
            "[Check][TaskType]Invalid kernel type(%d) in AiCore TaskDef.", static_cast<int32_t>(kernel_type));
-    REPORT_INNER_ERROR("E19999", "Invalid kernel type(%d) in AiCore TaskDef.",
+    REPORT_INNER_ERR_MSG("E19999", "Invalid kernel type(%d) in AiCore TaskDef.",
                        static_cast<int32_t>(kernel_type));
     return INTERNAL_ERROR;
   }
@@ -391,7 +391,7 @@ Status AiCoreOpTask::UpdateTilingInfo(const TaskContext &context) {
                  tiling_data.size()) != EOK) {
       GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Update][Args]failed, dst length is %u, src length is %zu.",
              max_tiling_size_, tiling_data.size());
-      REPORT_INNER_ERROR("E19999", "update kernel args failed of %s.", context.GetNodeName());
+      REPORT_INNER_ERR_MSG("E19999", "update kernel args failed of %s.", context.GetNodeName());
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     tiling_info_->GetAllTilingData().str("");
@@ -551,7 +551,7 @@ Status AiCoreOpTask::ExpandArgsByLength(const size_t length, const std::string &
   if (memcpy_s(new_args.get(), length, args_.get(), static_cast<size_t>(args_size_)) != EOK) {
     GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Update][Args]failed, dst length is %zu, src length is %u.",
            length, args_size_);
-    REPORT_INNER_ERROR("E19999", "update kernel args failed of %s.", name.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "update kernel args failed of %s.", name.c_str());
     return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
   }
   args_ = std::move(new_args);
@@ -599,7 +599,7 @@ Status AiCoreOpTask::UpdateArgs(TaskContext &task_context) {
     if (memmove_s(arg_tiling_data, static_cast<size_t>(max_tiling_size_),
                   arg_tiling_old, static_cast<size_t>(max_tiling_size_)) != EOK) {
       GELOGE(ACL_ERROR_GE_MEMORY_OPERATE_FAILED, "[Update][Args]failed of node %s.", task_context.GetNodeName());
-      REPORT_INNER_ERROR("E19999", "update kernel args failed of node %s.", task_context.GetNodeName());
+      REPORT_INNER_ERR_MSG("E19999", "update kernel args failed of node %s.", task_context.GetNodeName());
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     // must after tiling data copy
@@ -659,7 +659,7 @@ Status AiCoreOpTask::InitTilingInfo(const OpDesc &op_desc, bool is_updating) {
   if (max_size < 0) {
     GELOGE(PARAM_INVALID, "[Check][Size][%s(%s)] Invalid op_param_size: %ld.",
            op_desc.GetName().c_str(), op_desc.GetType().c_str(), max_size);
-    REPORT_INNER_ERROR("E19999", "[%s(%s)] Invalid op_param_size: %" PRId64 ".",
+    REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Invalid op_param_size: %" PRId64 ".",
                        op_desc.GetName().c_str(), op_desc.GetType().c_str(), max_size);
     return PARAM_INVALID;
   }
@@ -736,7 +736,7 @@ Status AtomicAddrCleanOpTask::InitAtomicAddrCleanIndices(const OpDesc &op_desc) 
            "[Check][Size] [%s(%s)] Get %s and get %s failed. check invalid",
            op_desc.GetName().c_str(), op_desc.GetType().c_str(), ATOMIC_ATTR_OUTPUT_INDEX.c_str(),
            EXT_ATTR_ATOMIC_WORKSPACE_INFO.c_str());
-    REPORT_INNER_ERROR("E19999", "[%s(%s)] Get %s and get %s failed. check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "[%s(%s)] Get %s and get %s failed. check invalid",
                        op_desc.GetName().c_str(), op_desc.GetType().c_str(), ATOMIC_ATTR_OUTPUT_INDEX.c_str(),
                        EXT_ATTR_ATOMIC_WORKSPACE_INFO.c_str());
     return INTERNAL_ERROR;
@@ -770,7 +770,7 @@ Status AtomicAddrCleanOpTask::InitAtomicAddrCleanIndices(const OpDesc &op_desc) 
   if (arg_count > max_arg_count_) {
     GELOGE(INTERNAL_ERROR, "[Check][arg_count][%s] Invalid arg memory, max arg count = %u,"
            "but expect = %zu", GetName().c_str(), max_arg_count_, arg_count);
-    REPORT_INNER_ERROR("E19999", "[%s] Invalid arg memory, max arg count = %u, but expect = %zu",
+    REPORT_INNER_ERR_MSG("E19999", "[%s] Invalid arg memory, max arg count = %u, but expect = %zu",
                        GetName().c_str(), max_arg_count_, arg_count);
     return INTERNAL_ERROR;
   }

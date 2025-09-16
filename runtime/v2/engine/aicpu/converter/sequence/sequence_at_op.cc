@@ -41,7 +41,7 @@ ge::graphStatus SequenceAtDoCompute(KernelContext *context) {
   auto input_handle = context->GetInputPointer<TensorData>(kHandleIndex);
   if (input_handle == nullptr) {
     GELOGE(ge::PARAM_INVALID, "[Check][Op]Failed to get input handle.");
-    REPORT_INNER_ERROR("E39999", "Failed to get input handle.");
+    REPORT_INNER_ERR_MSG("E39999", "Failed to get input handle.");
     return ge::PARAM_INVALID;
   }
   auto handle = *(static_cast<uint64_t*>(input_handle->GetAddr()));
@@ -49,7 +49,7 @@ ge::graphStatus SequenceAtDoCompute(KernelContext *context) {
   auto index_data = context->GetInputPointer<TensorData>(kDataIndex);
   if (index_data == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Failed to get input index.");
-    REPORT_INNER_ERROR("E39999", "Failed to get input index.");
+    REPORT_INNER_ERR_MSG("E39999", "Failed to get input index.");
     return ge::PARAM_INVALID;
   }
 
@@ -57,7 +57,7 @@ ge::graphStatus SequenceAtDoCompute(KernelContext *context) {
   auto index_desc = extend_ctx->GetInputDesc(kIndexDescIndex);
   if (index_desc == nullptr) {
     GELOGE(ge::PARAM_INVALID, "index_desc is nullptr");
-    REPORT_INNER_ERROR("E39999", "index_desc is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "index_desc is nullptr");
     return ge::PARAM_INVALID;
   }
 
@@ -75,7 +75,7 @@ ge::graphStatus SequenceAtDoCompute(KernelContext *context) {
       GELOGE(ge::PARAM_INVALID, 
             "Sequence SequenceAt input index data type should be DT_INT32 or "
             "DT_INT64, [%u] not support.", index_type);
-      REPORT_INNER_ERROR("E39999", "Sequence SequenceAt input index data type should be DT_INT32 "
+      REPORT_INNER_ERR_MSG("E39999", "Sequence SequenceAt input index data type should be DT_INT32 "
                          "or DT_INT64, [%u] not support.", index_type);
       return ge::PARAM_INVALID;
   }
@@ -87,14 +87,14 @@ ge::graphStatus SequenceAtDoCompute(KernelContext *context) {
   auto ret = out_rm->Lookup(handle, &sequence);
   if (ret != ge::GRAPH_SUCCESS) {
     GELOGE(ge::PARAM_INVALID, "SequenceAt lookup tensor sequence fail, handle = %llu", handle);
-    REPORT_INNER_ERROR("E39999", "SequenceAt lookup tensor sequence fail");
+    REPORT_INNER_ERR_MSG("E39999", "SequenceAt lookup tensor sequence fail");
     return ret;
   }
 
   auto tensor_ref = sequence->Get(index);
   if (tensor_ref == nullptr) {
     GELOGE(ge::PARAM_INVALID, "input index is out of range.");
-    REPORT_INNER_ERROR("E39999", "input index is out of range.");
+    REPORT_INNER_ERR_MSG("E39999", "input index is out of range.");
     return ge::PARAM_INVALID;
   }
 
@@ -103,7 +103,7 @@ ge::graphStatus SequenceAtDoCompute(KernelContext *context) {
   auto output_tensor = context->GetOutputPointer<Tensor>(0);
   if (output_tensor == nullptr) {
     GELOGE(ge::PARAM_INVALID, "output0 is nullptr");
-    REPORT_INNER_ERROR("E39999", "output0 is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "output0 is nullptr");
     return ge::PARAM_INVALID;
   }
 
@@ -126,14 +126,14 @@ ge::graphStatus CreateBuildTensorOutputs(const ge::FastNode *node, KernelContext
   auto output0 = context->GetOutput(0);
   if (output0 == nullptr) {
     GELOGE(ge::INTERNAL_ERROR, "output0 is nullptr");
-    REPORT_INNER_ERROR("E39999", "output0 is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "output0 is nullptr");
     return ge::INTERNAL_ERROR;
   }
 
   auto tensor = new (std::nothrow) Tensor();
   if (tensor == nullptr) {
     GELOGE(ge::INTERNAL_ERROR, "tensor is nullptr");
-    REPORT_INNER_ERROR("E39999", "tensor is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "tensor is nullptr");
     return ge::INTERNAL_ERROR;
   }
 
@@ -160,7 +160,7 @@ ge::graphStatus SequenceEmptyDoCompute(KernelContext *context) {
   TensorSeqPtr sequence(new (std::nothrow) TensorSeq(dtype));
   if (sequence == nullptr) {
     GELOGE(ge::INTERNAL_ERROR, "sequence is nullptr");
-    REPORT_INNER_ERROR("E39999", "sequence is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "sequence is nullptr");
     return ge::INTERNAL_ERROR;
   }
   out_rm->Create(handle, sequence);
@@ -168,7 +168,7 @@ ge::graphStatus SequenceEmptyDoCompute(KernelContext *context) {
   auto output_tensor = context->MutableInputPointer<Tensor>(kOutputTensorIndex);
   if (output_tensor == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get output tensor failed.");
-    REPORT_INNER_ERROR("E39999", "Get output tensor failed.");
+    REPORT_INNER_ERR_MSG("E39999", "Get output tensor failed.");
     return ge::PARAM_INVALID;
   }
 
@@ -187,7 +187,7 @@ ge::graphStatus SequenceLengthDoCompute(KernelContext *context) {
   auto input_handle = context->GetInputPointer<TensorData>(kHandleIndex);
   if (input_handle == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Failed to get input handle.");
-    REPORT_INNER_ERROR("E39999", "Failed to get input handle.");
+    REPORT_INNER_ERR_MSG("E39999", "Failed to get input handle.");
     return ge::PARAM_INVALID;
   }
 
@@ -200,7 +200,7 @@ ge::graphStatus SequenceLengthDoCompute(KernelContext *context) {
   auto ret = out_rm->Lookup(handle, &sequence);
   if (ret != ge::GRAPH_SUCCESS) {
     GELOGE(ge::PARAM_INVALID, "SequenceLength lookup tensor sequence fail, handle = %llu", handle);
-    REPORT_INNER_ERROR("E39999", "SequenceLength lookup tensor sequence fail");
+    REPORT_INNER_ERR_MSG("E39999", "SequenceLength lookup tensor sequence fail");
     return ret;
   }
 
@@ -210,7 +210,7 @@ ge::graphStatus SequenceLengthDoCompute(KernelContext *context) {
   auto output_tensor = context->MutableInputPointer<Tensor>(kOutputTensorIndex);
   if (output_tensor == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get output tensor failed.");
-    REPORT_INNER_ERROR("E39999", "Get output tensor failed.");
+    REPORT_INNER_ERR_MSG("E39999", "Get output tensor failed.");
     return ge::PARAM_INVALID;
   }
 

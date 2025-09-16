@@ -50,7 +50,7 @@ void GetOutDataNodeToIndexMap(NodePtr &node, std::map<std::string, InDataAnchorP
 
 Status ConstantFuseSamePass::Run(ge::ComputeGraphPtr graph) {
   if (graph == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param graph is nullptr, check invalid");
+    REPORT_INNER_ERR_MSG("E19999", "Param graph is nullptr, check invalid");
     GELOGE(GE_GRAPH_PARAM_NULLPTR, "[Check][Param] Compute graph is nullptr.");
     return GE_GRAPH_PARAM_NULLPTR;
   }
@@ -153,7 +153,7 @@ Status ConstantFuseSamePass::MoveOutDataEdges(NodePtr &src_node, NodePtr &dst_no
     }
     auto ret = dst_out_data_anchor->LinkTo(it->second);
     if (ret != SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Op:%s(%s) out index:0 link to op:%s(%s) in index:%d failed",
+      REPORT_INNER_ERR_MSG("E19999", "Op:%s(%s) out index:0 link to op:%s(%s) in index:%d failed",
                         dst_node->GetName().c_str(), dst_node->GetType().c_str(),
                         it->second->GetOwnerNode()->GetName().c_str(), it->second->GetOwnerNode()->GetType().c_str(),
                         it->second->GetIdx());
@@ -185,7 +185,7 @@ Status ConstantFuseSamePass::FuseConstNodes(ComputeGraphPtr &graph,
         return FAILED;
       }
       if (GraphUtils::RemoveNodeWithoutRelink(graph, node) != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
+        REPORT_INNER_ERR_MSG("E19999", "Remove node:%s(%s) without relink in graph:%s failed",
                           node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());
         GELOGE(FAILED, "[Remove][Node] %s(%s) Without Relink in graph:%s failed.",
                node->GetName().c_str(), node->GetType().c_str(), graph->GetName().c_str());

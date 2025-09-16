@@ -16,7 +16,7 @@
 #include "exe_graph/runtime/kernel_context.h"
 #include "register/kernel_registry_impl.h"
 #include "exe_graph/runtime/tiling_data.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace gert {
 namespace {

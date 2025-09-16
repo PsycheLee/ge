@@ -13,11 +13,12 @@
 #include <string>
 #include <utility>
 
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "securec.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/string_util.h"
 #include "plugin/engine/dnnengines.h"
+#include "base/err_msg.h"
 
 namespace ge {
 std::unique_ptr<std::map<std::string, DNNEnginePtr>> EngineManager::engine_map_;
@@ -25,7 +26,7 @@ std::unique_ptr<std::map<std::string, DNNEnginePtr>> EngineManager::engine_map_;
 Status EngineManager::RegisterEngine(const std::string &engine_name, DNNEnginePtr engine_ptr) {
   if (engine_ptr == nullptr) {
     GELOGE(FAILED, "[Register][Engine] failed, as input engine_ptr is nullptr");
-    REPORT_INNER_ERROR("E19999", "RegisterEngine failed for input engine_ptr is nullptr.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterEngine failed for input engine_ptr is nullptr.");
     return FAILED;
   }
 
@@ -66,7 +67,7 @@ void RegisterAiCoreEngine() {
   DNNEnginePtr aicore_engine_ptr = MakeShared<AICoreDNNEngine>(attr_aicore);
   if (aicore_engine_ptr == nullptr) {
     GELOGE(ge::FAILED, "[Register][AiCoreEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterAiCoreEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterAiCoreEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(ai_core, aicore_engine_ptr) != SUCCESS) {
@@ -88,7 +89,7 @@ void RegisterVectorEngine() {
   DNNEnginePtr vectorcore_engine_ptr = MakeShared<VectorCoreDNNEngine>(attr_vector_core);
   if (vectorcore_engine_ptr == nullptr) {
     GELOGE(ge::FAILED, "[Register][VectorEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterVectorEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterVectorEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vector_core, vectorcore_engine_ptr) != SUCCESS) {
@@ -111,7 +112,7 @@ void RegisterDsaEngine() {
   DNNEnginePtr dsa_engine_ptr = MakeShared<VectorCoreDNNEngine>(attr_dsa);
   if (dsa_engine_ptr == nullptr) {
     GELOGE(ge::FAILED, "[Register][DSAEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterDSAEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterDSAEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(dsa, dsa_engine_ptr) != SUCCESS) {
@@ -135,7 +136,7 @@ void RegisterDvppEngine() {
   const DNNEnginePtr vm_engine_ptr = MakeShared<DvppDNNEngine>(attr_dvpp);
   if (vm_engine_ptr == nullptr) {
     GELOGE(ge::FAILED, "[Register][DvppEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterDvppEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterDvppEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vm_dvpp, vm_engine_ptr) != SUCCESS) {
@@ -159,7 +160,7 @@ void RegisterAiCpuEngine() {
   DNNEnginePtr vm_engine_ptr = MakeShared<AICpuDNNEngine>(attr_aicpu);
   if (vm_engine_ptr == nullptr) {
     GELOGE(ge::FAILED, "[Register][AiCpuEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterAiCpuEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterAiCpuEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vm_aicpu, vm_engine_ptr) != SUCCESS) {
@@ -182,7 +183,7 @@ void RegisterAiCpuTFEngine() {
   DNNEnginePtr vm_engine_ptr = MakeShared<AICpuTFDNNEngine>(attr_aicpu_tf);
   if (vm_engine_ptr == nullptr) {
     GELOGE(ge::FAILED, "[Register][AiCpuTFEngine]make vm_engine_ptr failed");
-    REPORT_INNER_ERROR("E19999", "RegisterAiCpuTFEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterAiCpuTFEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vm_aicpu_tf, vm_engine_ptr) != SUCCESS) {
@@ -204,7 +205,7 @@ void RegisterAICpuAscendFftsPlusEngine() {
   DNNEnginePtr aicpu_ascend_ffts_plus_engine = MakeShared<AICpuAscendFftsPlusDNNEngine>(attr_aicpu_ascend_ffts_plus);
   if (aicpu_ascend_ffts_plus_engine == nullptr) {
     GELOGE(ge::FAILED, "[Register][AiCpuAscendFftsPlusDNNEngine] failed, as malloc shared_ptr failed");
-    REPORT_INNER_ERROR("E19999", "Register AiCpuAscendFftsPlusDNNEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "Register AiCpuAscendFftsPlusDNNEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vm_aicpu_ascend_ffts_plus, aicpu_ascend_ffts_plus_engine) != SUCCESS) {
@@ -226,7 +227,7 @@ void RegisterAICpuFftsPlusEngine() {
   DNNEnginePtr aicpu_ffts_plus_engine = MakeShared<AICpuFftsPlusDNNEngine>(attr_aicpu_ffts_plus);
   if (aicpu_ffts_plus_engine == nullptr) {
     GELOGE(ge::FAILED, "[Register][AiCpuFftsPlusDNNEngine] failed, as malloc shared_ptr failed");
-    REPORT_INNER_ERROR("E19999", "Register AiCpuFftsPlusDNNEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "Register AiCpuFftsPlusDNNEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vm_aicpu_ffts_plus, aicpu_ffts_plus_engine) != SUCCESS) {
@@ -250,7 +251,7 @@ void RegisterGeLocalEngine() {
   DNNEnginePtr ge_local_engine = MakeShared<GeLocalDNNEngine>(attr_ge_local);
   if (ge_local_engine == nullptr) {
     GELOGE(ge::FAILED, "[Register][GeLocalEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterGeLocalEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterGeLocalEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vm_ge_local, ge_local_engine) != SUCCESS) {
@@ -273,7 +274,7 @@ void RegisterHostCpuEngine() {
   DNNEnginePtr host_cpu_engine = MakeShared<HostCpuDNNEngine>(attr_host_cpu);
   if (host_cpu_engine == nullptr) {
     GELOGE(ge::FAILED, "[Register][HostCpuEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterHostCpuEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterHostCpuEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vm_host_cpu, host_cpu_engine) != SUCCESS) {
@@ -295,7 +296,7 @@ void RegisterRtsEngine() {
   DNNEnginePtr rts_engine = MakeShared<RtsDNNEngine>(attr_rts);
   if (rts_engine == nullptr) {
     GELOGE(ge::FAILED, "[Register][RtsEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterRtsEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterRtsEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vm_rts, rts_engine) != SUCCESS) {
@@ -317,7 +318,7 @@ void RegisterRtsFftsPlusEngine() {
   DNNEnginePtr rts_ffts_plus_engine = MakeShared<RtsFftsPlusDNNEngine>(attr_rts_ffts_plus);
   if (rts_ffts_plus_engine == nullptr) {
     GELOGE(ge::FAILED, "[Register][RtsFftsPlusDNNEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "Register RtsFftsPlusDNNEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "Register RtsFftsPlusDNNEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(vm_rts_ffts_plus, rts_ffts_plus_engine) != SUCCESS) {
@@ -339,7 +340,7 @@ void RegisterHcclEngine() {
   DNNEnginePtr hccl_engine = MakeShared<HcclDNNEngine>(attr_hccl);
   if (hccl_engine == nullptr) {
     GELOGE(ge::FAILED, "[Register][HcclEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterHcclEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterHcclEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(dnn_hccl, hccl_engine) != SUCCESS) {
@@ -361,7 +362,7 @@ void RegisterFftsPlusEngine() {
   DNNEnginePtr ffts_plus_engine = MakeShared<FftsPlusDNNEngine>(attr_ffts_plus);
   if (ffts_plus_engine == nullptr) {
     GELOGE(ge::FAILED, "[Register][FftsPlusDNNEngine] failed, as malloc shared_ptr failed.");
-    REPORT_INNER_ERROR("E19999", "RegisterFftsPlusEngine failed for new DNNEnginePtr failed.");
+    REPORT_INNER_ERR_MSG("E19999", "RegisterFftsPlusEngine failed for new DNNEnginePtr failed.");
     return;
   }
   if (EngineManager::RegisterEngine(dnn_ffts_plus, ffts_plus_engine) != SUCCESS) {

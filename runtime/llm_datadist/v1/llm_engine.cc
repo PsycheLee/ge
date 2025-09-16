@@ -18,7 +18,7 @@
 #include "common/llm_ge_api.h"
 #include "common/llm_common.h"
 #include "common/llm_engine_impl.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "prompt/prompt_manager.h"
 #include "priority_schedule/priority_schedule_manager.h"
 #include "decoder/decoder_manager.h"

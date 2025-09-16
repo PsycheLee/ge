@@ -11,8 +11,8 @@
 #include <cstring>
 #include <set>
 #include "common/math/math_util.h"
-#include "common/plugin/ge_util.h"
-#include "common/util/error_manager/error_manager.h"
+#include "common/plugin/ge_make_unique_util.h"
+#include "base/err_msg.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "graph/build/memory/hybrid_mem_assigner.h"
@@ -342,7 +342,7 @@ ge::Status GraphMemoryAssigner::AssignVarAttr2Nodes() {
   if (variable_assigner == nullptr) {
     GELOGE(ge::FAILED, "[New][Object:VariableMemoryAssigner]graph_id:%u, graph_name:%s",
            compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
-    REPORT_CALL_ERROR("E19999", "New Object:VariableMemoryAssigner failed, "
+    REPORT_INNER_ERR_MSG("E19999", "New Object:VariableMemoryAssigner failed, "
                       "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
     return ge::FAILED;
   }
@@ -365,7 +365,7 @@ Status GraphMemoryAssigner::SetMemReuseInfo() const {
   GE_CHECK_NOTNULL(mem_assigner_);
   BlockMemAssignerPtr priority_assigner = mem_assigner_->GetPriorityAssinger();
   if (priority_assigner == nullptr) {
-    REPORT_INNER_ERROR("E19999", "InnerData priority_assigner nullptr, not expected, graph_id:%u, graph_name:%s",
+    REPORT_INNER_ERR_MSG("E19999", "InnerData priority_assigner nullptr, not expected, graph_id:%u, graph_name:%s",
                        compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Check][InnerData:priority_assigner]nullptr is invalid, graph_id:%u, graph_name:%s",
            compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
@@ -453,14 +453,14 @@ ge::Status CalculateTensorRealSizeAndOutSize(const ge::ConstGeTensorDescPtr &out
   graphStatus graph_status = ge::TensorUtils::GetSize(*output_desc, out_size);
   if (graph_status != GRAPH_SUCCESS) {
     GELOGE(FAILED, "[Get][TensorSize]");
-    REPORT_CALL_ERROR("E19999", "Get tensor size failed");
+    REPORT_INNER_ERR_MSG("E19999", "Get tensor size failed");
     return FAILED;
   }
 
   GeShape output_shape = output_desc->GetShape();
   std::vector<int64_t> output_dims = output_shape.GetDims();
   if ((dim_index != 0L) && (dim_index >= static_cast<int64_t>(output_dims.size()))) {
-    REPORT_INNER_ERROR("E19999", "Inner param dim_index value:%ld invalid, bigger than dim size:%zu in shape:%s",
+    REPORT_INNER_ERR_MSG("E19999", "Inner param dim_index value:%ld invalid, bigger than dim size:%zu in shape:%s",
                        dim_index, output_dims.size(), output_shape.ToString().c_str());
     GELOGE(FAILED, "[Check][Param:dim_index]value:%ld invalid, bigger than dim size:%zu in shape:%s",
            dim_index, output_dims.size(), output_shape.ToString().c_str());
@@ -484,7 +484,7 @@ ge::Status CalculateTensorRealSizeAndOutSize(const ge::ConstGeTensorDescPtr &out
   }
 
   if (output_mem_size < 0) {
-    REPORT_INNER_ERROR("E19999", "After calculating, tensor memory size:%ld invalid, less than 0. "
+    REPORT_INNER_ERR_MSG("E19999", "After calculating, tensor memory size:%ld invalid, less than 0. "
                        "shape:%s, format:%s, dtype:%s, maybe has dynamic shape",
                        output_mem_size,
                        output_shape.ToString().c_str(),
@@ -504,7 +504,7 @@ ge::Status CalculateTensorRealSizeAndOutSize(const ge::ConstGeTensorDescPtr &out
 
 Status GraphMemoryAssigner::ReAssignMemory(std::map<uint64_t, size_t> &mem_type_to_offset) {
   if (memory_offset_.empty()) {
-    REPORT_INNER_ERROR("E19999", "InnerData memory_offset_ empty, not expected, graph_id:%u, graph_name:%s",
+    REPORT_INNER_ERR_MSG("E19999", "InnerData memory_offset_ empty, not expected, graph_id:%u, graph_name:%s",
                        compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Check][InnerData:memory_offset_]empty is not expected, "
            "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
@@ -538,7 +538,7 @@ Status GraphMemoryAssigner::ReAssignMemory(std::map<uint64_t, size_t> &mem_type_
   const auto max_mem_size = PlatformInfoUtil::GetMemorySize();
   GE_CHK_STATUS_RET(CheckSizeTAddOverflow(total_mem_offset, var_mem_size));
   if (total_mem_offset + var_mem_size > max_mem_size) {
-    REPORT_INNER_ERROR("E19999", "Sum of total_mem_offset:%zu and var_mem_size:%zu"
+    REPORT_INNER_ERR_MSG("E19999", "Sum of total_mem_offset:%zu and var_mem_size:%zu"
                        " is greater than memory manager malloc max size %zu, "
                        "graph_id:%u, graph_name:%s, reduce your batchsize or scale your model may solve problem",
                        total_mem_offset, var_mem_size, max_mem_size,
@@ -575,7 +575,7 @@ Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem
   GE_CHECK_NOTNULL(mem_assigner_);
   BlockMemAssignerPtr priority_assigner = mem_assigner_->GetPriorityAssinger();
   if (priority_assigner == nullptr) {
-    REPORT_INNER_ERROR("E19999", "InnerData priority_assigner nullptr, not expected, graph_id:%u, graph_name:%s",
+    REPORT_INNER_ERR_MSG("E19999", "InnerData priority_assigner nullptr, not expected, graph_id:%u, graph_name:%s",
                        compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Check][InnerData:priority_assigner]nullptr is invalid, "
            "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
@@ -636,7 +636,7 @@ Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem
   zero_mem_copy_size = mem_offset[RT_MEMORY_HBM] - mem_offset_tmp;
   auto iter = memory_offset_.find(RT_MEMORY_HBM);
   if (iter == memory_offset_.end()) {
-    REPORT_INNER_ERROR("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
+    REPORT_INNER_ERR_MSG("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
                        "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Check][InnerData]memory_offset_ does not have memory type[HBM]"
            "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
@@ -705,7 +705,7 @@ Status GetMemorySize(const OpDescPtr &op_desc, const ge::ConstGeTensorDescPtr &o
     int64_t attr_dim_index;
     bool get_attr_dim_flag = ge::AttrUtils::GetInt(op_desc, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, attr_dim_index);
     if (!get_attr_dim_flag) {
-      REPORT_INNER_ERROR("E19999", "Get Attr:%s failed, op_name:%s",
+      REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s failed, op_name:%s",
                          ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX.c_str(), op_desc->GetName().c_str());
       GELOGE(FAILED, "[Get][Attr:%s]fail for op_name:%s",
              ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX.c_str(), op_desc->GetName().c_str());
@@ -716,7 +716,7 @@ Status GetMemorySize(const OpDescPtr &op_desc, const ge::ConstGeTensorDescPtr &o
     int64_t batch_dim_num = 1;
     if (CalculateTensorRealSizeAndOutSize(output_desc, attr_dim_index, nopadding_size, batch_dim_num, tensor_size) !=
         SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "CalculateTensorRealSizeAndOutSize failed, attr_dim_index:%ld, op_name:%s",
+      REPORT_INNER_ERR_MSG("E19999", "CalculateTensorRealSizeAndOutSize failed, attr_dim_index:%ld, op_name:%s",
                         attr_dim_index, op_desc->GetName().c_str());
       GELOGE(FAILED, "[Calculate][NopaddingSize]failed for node %s, attr_dim_index:%ld",
              op_desc->GetName().c_str(), attr_dim_index);
@@ -724,13 +724,13 @@ Status GetMemorySize(const OpDescPtr &op_desc, const ge::ConstGeTensorDescPtr &o
     }
   } else {
     if (ge::TensorUtils::GetSize(*output_desc, tensor_size) != ge::SUCCESS) {
-      REPORT_INNER_ERROR("E19999", "Get Tensor Size failed, op_name:%s", op_desc->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Get Tensor Size failed, op_name:%s", op_desc->GetName().c_str());
       GELOGE(FAILED, "[Get][TensorSize]failed in padding case, op_name:%s", op_desc->GetName().c_str());
       return FAILED;
     }
   }
   if ((tensor_size < 0) || (nopadding_size < 0)) {
-    REPORT_INNER_ERROR("E19999", "GetMemorySize fail, "
+    REPORT_INNER_ERR_MSG("E19999", "GetMemorySize fail, "
                        "tensor_size:%ld or nopadding_size:%ld less than 0, invalid, op_name:%s",
                        tensor_size, nopadding_size, op_desc->GetName().c_str());
     GELOGE(FAILED, "[Get][MemorySize]tensor_size:%ld or nopadding_size:%ld less than 0, invalid, op_name:%s",
@@ -991,7 +991,7 @@ Status GraphMemoryAssigner::ReAssignContinuousMemory() {
     nodes_stack.pop_back();
     auto iter = node_2_continuous_type.find(node);
     if (iter == node_2_continuous_type.end()) {
-      REPORT_INNER_ERROR("E19999", "Get ContinuousType from node_2_continuous_type map failed for node:%s",
+      REPORT_INNER_ERR_MSG("E19999", "Get ContinuousType from node_2_continuous_type map failed for node:%s",
                          node->GetName().c_str());
       GELOGE(FAILED, "[Get][ContinuousType] find fail for node:%s", node->GetName().c_str());
       return FAILED;
@@ -1039,7 +1039,7 @@ Status GraphMemoryAssigner::SetMemOffset(const ge::NodePtr &node, const InDataAn
     if ((out2ins.size() == 1) && (out2ins.begin()->second == 0) && (reverse_refresh)) {
       std::vector<int64_t> output_list_this = op_desc->GetOutputOffset();
       if (output_list_this.empty()) {
-        REPORT_INNER_ERROR("E19999", "No output offset in node :%s, not expected",
+        REPORT_INNER_ERR_MSG("E19999", "No output offset in node :%s, not expected",
                            node->GetName().c_str());
         GELOGE(FAILED, "[Get][OutputOffset] empty is invalid, node:%s", node->GetName().c_str());
         return FAILED;
@@ -1161,26 +1161,26 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
 Status GetFirstInputPeerOutOutputOffset(const ge::NodePtr &node, int64_t &mem_offset) {
   auto in_data_anchor_list = node->GetAllInDataAnchors();
   if (in_data_anchor_list.empty()) {
-    REPORT_INNER_ERROR("E19999", "InAnchor list empty in node:%s, not expect",
+    REPORT_INNER_ERR_MSG("E19999", "InAnchor list empty in node:%s, not expect",
                        node->GetName().c_str());
     GELOGE(FAILED, "[Get][InAnchor]empty is invalid, node:%s", node->GetName().c_str());
     return FAILED;
   }
   auto peer_out_data_anchor = in_data_anchor_list.at(0)->GetPeerOutAnchor();
   GE_IF_BOOL_EXEC(peer_out_data_anchor == nullptr,
-                  REPORT_INNER_ERROR("E19999", "PeerAcnhor is null, not expect for node:%s",
+                  REPORT_INNER_ERR_MSG("E19999", "PeerAcnhor is null, not expect for node:%s",
                                      node->GetName().c_str());
                   GELOGE(ge::FAILED, "[Check][PeerAnchor]null is invalid, node:%s", node->GetName().c_str());
                   return ge::FAILED);
   auto peer_op_desc = peer_out_data_anchor->GetOwnerNode()->GetOpDesc();
   GE_IF_BOOL_EXEC(peer_op_desc == nullptr,
-                  REPORT_INNER_ERROR("E19999", "PeerOpDesc is null, not expect for node:%s",
+                  REPORT_INNER_ERR_MSG("E19999", "PeerOpDesc is null, not expect for node:%s",
                                      node->GetName().c_str());
                   GELOGE(ge::FAILED, "[Check][PeerOpDesc]null is invalid, node:%s",  node->GetName().c_str());
                   return ge::FAILED);
   std::vector<int64_t> in_node_output_offsets = peer_op_desc->GetOutputOffset();
   if (peer_out_data_anchor->GetIdx() >= static_cast<int32_t>(in_node_output_offsets.size())) {
-    REPORT_INNER_ERROR("E19999", "PeerAnchorIndex:%d bigger than in_offset size:%lu, judge invalid for node:%s",
+    REPORT_INNER_ERR_MSG("E19999", "PeerAnchorIndex:%d bigger than in_offset size:%lu, judge invalid for node:%s",
                        peer_out_data_anchor->GetIdx(), in_node_output_offsets.size(), node->GetName().c_str());
     GELOGE(FAILED, "[Check][Index:PeerOutDataAnchor]PeerIndex:%d bigger than in_offset size:%lu, node:%s",
            peer_out_data_anchor->GetIdx(), in_node_output_offsets.size(), node->GetName().c_str());
@@ -1195,12 +1195,12 @@ Status GraphMemoryAssigner::AssignContinuousOutputMemory(const ge::NodePtr &node
   GELOGI("Current node %s needs continuous output.", node->GetName().c_str());
   auto out_op_desc = node->GetOpDesc();
   GE_IF_BOOL_EXEC(out_op_desc == nullptr,
-                  REPORT_INNER_ERROR("E19999", "OpDesc is null, not expect for node:%s",
+                  REPORT_INNER_ERR_MSG("E19999", "OpDesc is null, not expect for node:%s",
                                      node->GetName().c_str());
                   GELOGE(ge::FAILED, "[Check][OpDesc]null is invalid, node:%s",  node->GetName().c_str()));
   std::vector<int64_t> output_list = out_op_desc->GetOutputOffset();
   if ((out_op_desc->GetOutputsSize() > output_list.size()) || (output_list.size() == 0)) {
-    REPORT_INNER_ERROR("E19999", "Output size:%zu more than output offset size:%zu, invalid in node:%s",
+    REPORT_INNER_ERR_MSG("E19999", "Output size:%zu more than output offset size:%zu, invalid in node:%s",
                        out_op_desc->GetOutputsSize(), output_list.size(), node->GetName().c_str());
     GELOGE(ge::FAILED, "[Check][InnerData]Output size:%zu more than output offset size:%zu, invalid in node:%s",
            out_op_desc->GetOutputsSize(), output_list.size(), node->GetName().c_str());
@@ -1872,7 +1872,7 @@ Status GraphMemoryAssigner::FilterAtomicNodes(
         continue;
       }
       if (!CheckAtomicNodeIsSupportRef(peer_in_node)) {
-        REPORT_INNER_ERROR("E19999", "Op:%s check atomic node is support ref failed",
+        REPORT_INNER_ERR_MSG("E19999", "Op:%s check atomic node is support ref failed",
                            peer_in_node_desc->GetName().c_str());
         GELOGE(FAILED, "[Check][Attr]Op:%s check atomic node is support ref failed",
                peer_in_node_desc->GetName().c_str());
@@ -1900,7 +1900,7 @@ bool GraphMemoryAssigner::CheckAtomicNodeIsSupportRef(const NodePtr &node) const
   std::vector<int64_t> atomic_output_index;
   (void) ge::AttrUtils::GetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
   if (atomic_output_index.size() > op_desc->GetOutputsSize()) {
-    REPORT_INNER_ERROR("E19999", "op[%s]: The size [%zu] of atomic output index is greater than output size[%zu].",
+    REPORT_INNER_ERR_MSG("E19999", "op[%s]: The size [%zu] of atomic output index is greater than output size[%zu].",
                        op_desc->GetName().c_str(), atomic_output_index.size(), op_desc->GetOutputsSize());
     GELOGE(FAILED, "op[%s]: The size [%zu] of atomic output index is greater than output size[%zu].",
            op_desc->GetName().c_str(), atomic_output_index.size(), op_desc->GetOutputsSize());
@@ -1910,7 +1910,7 @@ bool GraphMemoryAssigner::CheckAtomicNodeIsSupportRef(const NodePtr &node) const
   for (size_t i = 0; i < atomic_output_index.size(); ++i) {
     const auto out_anchor = node->GetOutDataAnchor(i);
     if (GraphUtils::IsRefFromInput(out_anchor, reuse_in_index)) {
-      REPORT_INNER_ERROR("E19999", "op[%s] output index[%zu] is both atomic and reference, not support now.",
+      REPORT_INNER_ERR_MSG("E19999", "op[%s] output index[%zu] is both atomic and reference, not support now.",
                          op_desc->GetName().c_str(), i);
       GELOGE(FAILED, "[Check][Attr]op[%s] output index[%zu] is both atomic and reference, not support now.",
              op_desc->GetName().c_str(), i);
@@ -2044,7 +2044,7 @@ bool GraphMemoryAssigner::CheckInputIsSupportAtomic(const ge::Node *node) {
     if (OpTypeUtils::IsConstNode(type) ||
         OpTypeUtils::IsVarLikeNode(type) ||
         (peer_op_desc->GetType() == AIPP_DATA_TYPE)) {
-      REPORT_INNER_ERROR("E19999", "node(type:%s, name:%s) link to atomic node(name:%s), "
+      REPORT_INNER_ERR_MSG("E19999", "node(type:%s, name:%s) link to atomic node(name:%s), "
                          "this situation not supported now",
                          peer_op_desc->GetType().c_str(), peer_op_desc->GetName().c_str(), node->GetName().c_str());
       GELOGE(ge::FAILED, "[Check][Link]node(type:%s, name:%s) link to atomic node(name:%s), "
@@ -2231,7 +2231,7 @@ Status GraphMemoryAssigner::AssignOrdinaryAtomicWorkspaceMemory(
   GELOGI("Begin to reassign normal atomic memory, node = %s.", op_desc->GetName().c_str());
   auto mem_type_iter = memory_offset_.find(RT_MEMORY_HBM);
   if (mem_type_iter == memory_offset_.end()) {
-    REPORT_INNER_ERROR("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
+    REPORT_INNER_ERR_MSG("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
                        "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Check][InnerData]memory_offset_ does not have memory type[HBM]"
            "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
@@ -2292,7 +2292,7 @@ Status GraphMemoryAssigner::AssignFusionAtomicWorkspaceMemory(
   GELOGI("[AtomicClean]Begin to reassign fusion atomic memory, node = %s.", op_desc->GetName().c_str());
   auto mem_type_iter = memory_offset_.find(RT_MEMORY_HBM);
   if (mem_type_iter == memory_offset_.end()) {
-    REPORT_INNER_ERROR("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
+    REPORT_INNER_ERR_MSG("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
                        "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Check][InnerData]memory_offset_ does not have memory type[HBM]"
            "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
@@ -2331,7 +2331,7 @@ Status GraphMemoryAssigner::AssignFusionAtomicWorkspaceMemory(
     sub_node_workspace_offset.insert(std::make_pair(iter.first, index_offset));
   }
   if (!(op_desc->SetExtAttr(EXT_ATTR_ATOMIC_WORKSPACE_OFFSET, sub_node_workspace_offset))) {
-    REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for node:%s",
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s fail for node:%s",
                        EXT_ATTR_ATOMIC_WORKSPACE_OFFSET.c_str(), op_desc->GetName().c_str());
     GELOGE(FAILED, "[Set][Attr:%s]fail for node:%s.",
            EXT_ATTR_ATOMIC_WORKSPACE_OFFSET.c_str(), op_desc->GetName().c_str());
@@ -2497,7 +2497,7 @@ ge::Status GraphMemoryAssigner::CheckRefNodeOffset(const NodePtr &node) const {
 
 ge::Status GraphMemoryAssigner::SetInputOffset() const {
   if (memory_offset_.empty()) {
-    REPORT_INNER_ERROR("E19999", "InnerData memory_offset_ empty, not expected, graph_id:%u, graph_name:%s",
+    REPORT_INNER_ERR_MSG("E19999", "InnerData memory_offset_ empty, not expected, graph_id:%u, graph_name:%s",
                        compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
     GELOGE(FAILED, "[Check][InnerData:memory_offset_]empty is not expected, "
            "graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
@@ -2622,7 +2622,7 @@ ge::Status GraphMemoryAssigner::UpdateOpInputDescOffset(const NodePtr &node) con
     if (is_no_tiling) {
       int64_t mem_offset;
       if (!AttrUtils::GetInt(input_tensor, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, mem_offset)) {
-        REPORT_INNER_ERROR("E19999", "Update op[%s] input no tiling mem offset by parent failed, parent node[%s].",
+        REPORT_INNER_ERR_MSG("E19999", "Update op[%s] input no tiling mem offset by parent failed, parent node[%s].",
                            node->GetName().c_str(), parent_desc->GetName().c_str());
         GELOGE(FAILED, "Update op[%s] input no tiling mem offset by parent failed, parent node[%s].",
                node->GetName().c_str(), parent_desc->GetName().c_str());
@@ -2655,7 +2655,7 @@ ge::Status GraphMemoryAssigner::UpdateOpInputDescOffset(const NodePtr &node) con
     if (is_no_tiling) {
       int64_t mem_offset;
       if (!AttrUtils::GetInt(out_tensor_desc, ATTR_NAME_TENSOR_DESC_MEM_OFFSET, mem_offset)) {
-        REPORT_INNER_ERROR("E19999", "Update op[%s] input no tiling mem offset failed, peer node[%s].",
+        REPORT_INNER_ERR_MSG("E19999", "Update op[%s] input no tiling mem offset failed, peer node[%s].",
                            node->GetName().c_str(), peer_op_desc->GetName().c_str());
         GELOGE(FAILED, "Update op[%s] input no tiling mem offset failed, peer node[%s].",
                node->GetName().c_str(), peer_op_desc->GetName().c_str());
@@ -2911,7 +2911,7 @@ bool GraphMemoryAssigner::CheckContinuousMemType(std::vector<int64_t> mem_type_l
   int64_t mem_type_tmp = mem_type_list[0];
   for (auto mem_type : mem_type_list) {
     if (mem_type != mem_type_tmp) {
-      REPORT_INNER_ERROR(
+      REPORT_INNER_ERR_MSG(
           "E19999",
           "The memory is continuous, but the type of the input memory is inconsistent. They are %s and %s",
           FmtToStr(mem_type_tmp).c_str(), FmtToStr(mem_type).c_str());
@@ -2921,7 +2921,7 @@ bool GraphMemoryAssigner::CheckContinuousMemType(std::vector<int64_t> mem_type_l
     }
   }
   if (memory_offset_.find(mem_type_tmp) == memory_offset_.end()) {
-    REPORT_INNER_ERROR("E19999", "Memory offset map does not have memory type %s", FmtToStr(mem_type_tmp).c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Memory offset map does not have memory type %s", FmtToStr(mem_type_tmp).c_str());
     GELOGW("Memory offset map does not have memory type[%ld].", mem_type_tmp);
     return false;
   }
@@ -2946,7 +2946,7 @@ ge::Status GraphMemoryAssigner::TryGetNodeRefIndexes(const NodePtr &node, std::m
       if (node->GetInDataAnchor(reuse_in_index) != nullptr) {
         out2ins.emplace(out_data_anchor->GetIdx(), reuse_in_index);
       } else {
-        REPORT_INNER_ERROR("E19999", "Invalid reuse_input value %d on output %d of node %s, "
+        REPORT_INNER_ERR_MSG("E19999", "Invalid reuse_input value %d on output %d of node %s, "
                            "please check attr reuse_input",
                            reuse_in_index, out_data_anchor->GetIdx(), node->GetName().c_str());
         GELOGE(FAILED, "[Check][Attr]Invalid reuse_input value %d on output %d of node %s, "
@@ -3027,7 +3027,7 @@ Status GraphMemoryAssigner::AssignBufferPoolMemory() {
   Status status = buffer_pool_mem_assigner.Assign();
   if (status != SUCCESS) {
     GELOGE(status, "[Assign][BufferPoolMem]Graph:%s.", compute_graph_->GetName().c_str());
-    REPORT_INNER_ERROR("E19999", "Failed to assign buffer pool memory, graph:%s.", compute_graph_->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to assign buffer pool memory, graph:%s.", compute_graph_->GetName().c_str());
     return status;
   }
   int64_t mem_type = buffer_pool_mem_assigner.GetMemType();
@@ -3035,7 +3035,7 @@ Status GraphMemoryAssigner::AssignBufferPoolMemory() {
   if (iter == memory_offset_.end()) {
     GELOGE(FAILED, "[Check][MemType]Memory type is not supported, graph:%s, mem type:%ld.",
            compute_graph_->GetName().c_str(), mem_type);
-    REPORT_INNER_ERROR("E19999", "Memory type is not supported, graph:%s, mem type:%ld.",
+    REPORT_INNER_ERR_MSG("E19999", "Memory type is not supported, graph:%s, mem type:%ld.",
                        compute_graph_->GetName().c_str(), mem_type);
     return FAILED;
   }

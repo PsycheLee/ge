@@ -11,7 +11,7 @@
 #include <fstream>
 #include <regex>
 #include "ge/ge_api_error_codes.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "common/util.h"
 #include "common/utils/process_utils.h"
 #include "common/utils/deploy_location.h"
@@ -125,7 +125,7 @@ void DaemonService::ProcessInitRequest(const std::string &peer_uri,
   int64_t client_id = 0;
   res = client_manager_->CreateAndInitClient(peer_uri, deployer_envs, client_id);
   if (res != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Create client failed.");
+    REPORT_INNER_ERR_MSG("E19999", "Create client failed.");
     GELOGE(FAILED, "[Create][Client] Create client failed.");
     response.set_error_code(FAILED);
     response.set_error_message("Create client id failed.");
@@ -181,7 +181,7 @@ bool DaemonService::GetClient(int64_t client_id, DeployerDaemonClient **client, 
     return true;
   }
 
-  REPORT_CALL_ERROR("E19999", "Get client[%ld] failed.", client_id);
+  REPORT_INNER_ERR_MSG("E19999", "Get client[%ld] failed.", client_id);
   GELOGE(FAILED, "[Get][Client] Get client[%ld] failed.", client_id);
   response.set_error_code(FAILED);
   response.set_error_message("Not exist client id");

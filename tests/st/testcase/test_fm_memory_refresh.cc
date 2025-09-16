@@ -2565,7 +2565,7 @@ struct FakeFmMemoryOpsKernelBuilder : FakeOpsKernelBuilder {
               "[Calc][TensorMemSize] fail for op[%s:%s] out[%zu] mem size, mem_size=%ld, format=%s, data_type=%s.",
               name.c_str(), type.c_str(), i, output_mem_size, TypeUtils::FormatToSerialString(format).c_str(),
               TypeUtils::DataTypeToSerialString(data_type).c_str());
-        REPORT_CALL_ERROR(
+        REPORT_INNER_ERR_MSG(
           "E19999", "CalcTensorMemSize failed for op[%s:%s] out[%zu] mem size, mem_size=%ld, format=%s, data_type=%s.",
           name.c_str(), type.c_str(), i, output_mem_size, TypeUtils::FormatToSerialString(format).c_str(),
           TypeUtils::DataTypeToSerialString(data_type).c_str());
@@ -2582,7 +2582,7 @@ struct FakeFmMemoryOpsKernelBuilder : FakeOpsKernelBuilder {
         GELOGE(FAILED, "[Update][OutputDesc] fail for op[%s:%s] out[%zu] desc , format=%s, data_type=%s.", name.c_str(),
               type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
               TypeUtils::DataTypeToSerialString(data_type).c_str());
-        REPORT_CALL_ERROR("E19999", "UpdateOutputDesc failed for op[%s:%s] out[%zu] desc , format=%s, data_type=%s.",
+        REPORT_INNER_ERR_MSG("E19999", "UpdateOutputDesc failed for op[%s:%s] out[%zu] desc , format=%s, data_type=%s.",
                           name.c_str(), type.c_str(), i, TypeUtils::FormatToSerialString(format).c_str(),
                           TypeUtils::DataTypeToSerialString(data_type).c_str());
         return FAILED;

@@ -11,7 +11,7 @@
 
 #include "graph/utils/node_utils.h"
 #include "common/checker.h"
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "graph/passes/standard_optimize/constant_folding/folding_pass.h"
 
 #include "proto/ge_ir.pb.h"
@@ -164,7 +164,7 @@ Status SubgraphConstMigrationPass::ClassifyGraphNodes(const ComputeGraphPtr &gra
   for (const auto &name : func_desc->GetSubgraphInstanceNames()) {
     const auto &subgraph = graph->GetSubgraph(name);
     if (subgraph == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Get subgraph from graph:%s by name:%s failed",
+      REPORT_INNER_ERR_MSG("E19999", "Get subgraph from graph:%s by name:%s failed",
                          graph->GetName().c_str(), name.c_str());
       GELOGE(GE_GRAPH_EMPTY_SUBGRAPH, "[Get][SubGraph] from graph:%s by name:%s failed",
              graph->GetName().c_str(), name.c_str());
@@ -178,7 +178,7 @@ Status SubgraphConstMigrationPass::ClassifyGraphNodes(const ComputeGraphPtr &gra
       if (node->GetType() == DATA) {
         uint32_t parent_index = kInvalidParent;
         if (!AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
-          REPORT_CALL_ERROR("E19999", "Get Attr:%s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+          REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                             node->GetName().c_str(), node->GetType().c_str());
           GELOGE(FAILED, "[Get][Attr] %s from op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                  node->GetName().c_str(), node->GetType().c_str());
@@ -370,14 +370,14 @@ Status SubgraphConstMigrationPass::AppendParallelNode(
     OpDescBuilder op_builder(data_name, DATA);
     const auto op_desc = op_builder.AddInput("x").AddOutput("y").Build();
     if (op_desc == nullptr) {
-      REPORT_CALL_ERROR("E19999", "Build op:%s(%s) failed", data_name.c_str(), DATA);
+      REPORT_INNER_ERR_MSG("E19999", "Build op:%s(%s) failed", data_name.c_str(), DATA);
       GELOGE(OUT_OF_MEMORY, "[Build][OpDesc] %s(%s) failed", data_name.c_str(), DATA);
       return OUT_OF_MEMORY;
     }
 
     uint32_t data_index = parent_index - kCaseInputBase;
     if (!AttrUtils::SetInt(op_desc, ATTR_NAME_INDEX, data_index)) {
-      REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_INDEX.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_INDEX.c_str(),
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_INDEX.c_str(),
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -385,7 +385,7 @@ Status SubgraphConstMigrationPass::AppendParallelNode(
     }
 
     if (!AttrUtils::SetInt(op_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
-      REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       GELOGE(FAILED, "[Set][Attr] %s to op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
              op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -533,7 +533,7 @@ Status SubgraphConstMigrationPass::MoveNodeToParent(
     const OrderedGraphToDataNodes &all_data_nodes,
     const std::string &node_key, uint32_t parent_index) const {
   if (node_key.empty() || parent_index == kInvalidParent) {
-    REPORT_INNER_ERROR("E19999", "Param node_key is empty or param parent_index is 0x%X, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Param node_key is empty or param parent_index is 0x%X, check invalid",
                        kInvalidParent);
     GELOGE(FAILED, "[Check][Param] Param node_key is empty or param parent_index is 0x%X", kInvalidParent);
     return FAILED;
@@ -545,7 +545,7 @@ Status SubgraphConstMigrationPass::MoveNodeToParent(
     GE_CHECK_NOTNULL(subgraph);
     const auto it_const = item.second.find(node_key);
     if (it_const == item.second.end()) {
-      REPORT_INNER_ERROR("E19999", "Const node name:%s not found in graph:%s, check invalid",
+      REPORT_INNER_ERR_MSG("E19999", "Const node name:%s not found in graph:%s, check invalid",
                          node_key.c_str(), subgraph->GetName().c_str());
       GELOGE(FAILED, "[Check][Param] Const node name:%s not found in graph:%s",
              node_key.c_str(), subgraph->GetName().c_str());
@@ -555,7 +555,7 @@ Status SubgraphConstMigrationPass::MoveNodeToParent(
 
     const auto it_nodes = all_data_nodes.find(subgraph);
     if (it_nodes == all_data_nodes.end()) {
-      REPORT_INNER_ERROR("E19999", "Const node name:%s not found in graph:%s, check invalid",
+      REPORT_INNER_ERR_MSG("E19999", "Const node name:%s not found in graph:%s, check invalid",
                          node_key.c_str(), subgraph->GetName().c_str());
       GELOGE(FAILED, "[Check][Param] Const node name:%s not found in graph:%s",
              node_key.c_str(), subgraph->GetName().c_str());
@@ -563,7 +563,7 @@ Status SubgraphConstMigrationPass::MoveNodeToParent(
     }
     const auto it_data = it_nodes->second.find(parent_index);
     if (it_data == it_nodes->second.end()) {
-      REPORT_INNER_ERROR("E19999", "Const node name:%s not found in graph:%s, check invalid",
+      REPORT_INNER_ERR_MSG("E19999", "Const node name:%s not found in graph:%s, check invalid",
                          node_key.c_str(), subgraph->GetName().c_str());
       GELOGE(FAILED, "[Check][Param] Const node name:%s not found in graph:%s",
              node_key.c_str(), subgraph->GetName().c_str());

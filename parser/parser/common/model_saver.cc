@@ -16,7 +16,7 @@
 
 #include "framework/common/debug/ge_log.h"
 #include "common/util.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
 
@@ -33,7 +33,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY Status ModelSaver::SaveJsonToFi
                                                                                    const Json &model) {
   Status ret = SUCCESS;
   if ((file_path == nullptr) || (CheckPath(file_path) != SUCCESS)) {
-    REPORT_INNER_ERROR("E19999", "param file_path is nullptr or checkpath not return success");
+    REPORT_INNER_ERR_MSG("E19999", "param file_path is nullptr or checkpath not return success");
     GELOGE(FAILED, "[Check][Param]Check output file failed.");
     return FAILED;
   }
@@ -41,18 +41,18 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY Status ModelSaver::SaveJsonToFi
   try {
     model_str = model.dump(kInteval, ' ', false, Json::error_handler_t::ignore);
   } catch (std::exception &e) {
-    REPORT_INNER_ERROR("E19999", "Failed to convert JSON to string, reason: %s, savefile:%s.", e.what(), file_path);
+    REPORT_INNER_ERR_MSG("E19999", "Failed to convert JSON to string, reason: %s, savefile:%s.", e.what(), file_path);
     GELOGE(FAILED, "[Invoke][Dump] Failed to convert JSON to string, reason: %s, savefile:%s.", e.what(), file_path);
     return FAILED;
   } catch (...) {
-    REPORT_INNER_ERROR("E19999", "Failed to convert JSON to string, savefile:%s.", file_path);
+    REPORT_INNER_ERR_MSG("E19999", "Failed to convert JSON to string, savefile:%s.", file_path);
     GELOGE(FAILED, "[Invoke][Dump] Failed to convert JSON to string, savefile:%s.", file_path);
     return FAILED;
   }
 
   char real_path[PATH_MAX] = {0};
   if (strlen(file_path) >= PATH_MAX) {
-    REPORT_INNER_ERROR("E19999", "file path %s is too long!", file_path);
+    REPORT_INNER_ERR_MSG("E19999", "file path %s is too long!", file_path);
     GELOGE(FAILED, "[Check][Param] file path %s is too long!", file_path);
     return FAILED;
   }
@@ -87,7 +87,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY Status ModelSaver::SaveJsonToFi
   if (mmClose(fd) != EN_OK) {
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_INNER_ERROR("E19999", "close file:%s failed. errmsg:%s", file_path, err_msg);
+    REPORT_INNER_ERR_MSG("E19999", "close file:%s failed. errmsg:%s", file_path, err_msg);
     GELOGE(FAILED, "[Close][File] %s failed. errmsg:%s", file_path, err_msg);
     ret = FAILED;
   }
@@ -97,7 +97,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY Status ModelSaver::SaveJsonToFi
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY Status ModelSaver::CheckPath(const std::string &file_path) {
   // Determine file path length
   if (file_path.size() >= PATH_MAX) {
-    REPORT_INNER_ERROR("E19999", "Path is too long:%zu", file_path.size());
+    REPORT_INNER_ERR_MSG("E19999", "Path is too long:%zu", file_path.size());
     GELOGE(FAILED, "[Check][Param] Path is too long:%zu", file_path.size());
     return FAILED;
   }
@@ -144,7 +144,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY int ModelSaver::CreateDirectory
           if (errno != EEXIST) {
             char_t err_buf[kMaxErrStrLen + 1U] = {};
             const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-            REPORT_CALL_ERROR("E19999",
+            REPORT_INNER_ERR_MSG("E19999",
                               "Can not create directory %s. Make sure the directory exists and writable. errmsg:%s",
                               directory_path.c_str(), err_msg);
             GELOGW("Can not create directory %s. Make sure the directory exists and writable. errmsg:%s",
@@ -160,7 +160,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY int ModelSaver::CreateDirectory
     if (errno != EEXIST) {
       char_t err_buf[kMaxErrStrLen + 1U] = {};
       const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-      REPORT_CALL_ERROR("E19999",
+      REPORT_INNER_ERR_MSG("E19999",
                         "Can not create directory %s. Make sure the directory exists and writable. errmsg:%s",
                         directory_path.c_str(), err_msg);
       GELOGW("Can not create directory %s. Make sure the directory exists and writable. errmsg:%s",

@@ -9,7 +9,7 @@
 
 #include "graph/passes/standard_optimize/constant_folding/replace_with_empty_const_pass.h"
 #include <string>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_type_utils.h"

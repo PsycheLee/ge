@@ -7,15 +7,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "local_engine/engine/host_cpu_engine.h"
+#include "host_cpu_engine/host_cpu_engine.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
 #include "register/host_cpu_context.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/math/math_util.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -28,7 +29,7 @@ Status GetDataNumber(const GeTensorDesc &out_desc, uint64_t &data_num) {
   if (out_desc.GetShape().IsUnknownShape()) {
     std::vector<std::pair<int64_t, int64_t>> range;
     if (out_desc.GetShapeRange(range) != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "GetShapeRange failed.");
+      REPORT_INNER_ERR_MSG("E19999", "GetShapeRange failed.");
       GELOGE(INTERNAL_ERROR, "[Get][ShapeRange] failed.");
       return INTERNAL_ERROR;
     }
@@ -143,7 +144,7 @@ Status HostCpuEngine::PrepareInputs(const ge::ConstOpDescPtr &op_desc,
                                     std::map<std::string, const Tensor> &named_inputs) {
   const auto num_inputs = op_desc->GetInputsSize();
   if (num_inputs != inputs.size()) {
-    REPORT_INNER_ERROR("E19999", "Mismatching input sizes. op_desc:%s(%s) has %zu input(s), but given %zu",
+    REPORT_INNER_ERR_MSG("E19999", "Mismatching input sizes. op_desc:%s(%s) has %zu input(s), but given %zu",
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), num_inputs, inputs.size());
     GELOGE(PARAM_INVALID, "[Check][Param] Mismatching input sizes. op_desc:%s(%s) has %zu input(s), but given %zu",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), num_inputs, inputs.size());
@@ -229,14 +230,14 @@ Status HostCpuEngine::Run(const NodePtr &node, HostCpuOp &kernel, const std::vec
   for (size_t i = 0U; i < op_desc->GetOutputsSize(); i++) {
     const auto tensor_name = op_desc->GetOutputNameByIndex(static_cast<uint32_t>(i));
     if (tensor_name.empty()) {
-      REPORT_INNER_ERROR("E19999", "GetOutputNameByIndex failed, node = %s, index = %zu",
+      REPORT_INNER_ERR_MSG("E19999", "GetOutputNameByIndex failed, node = %s, index = %zu",
                          op_desc->GetName().c_str(), i);
       GELOGE(INTERNAL_ERROR, "[Get][OutputName] failed. node = %s, index = %zu", op_desc->GetName().c_str(), i);
       return INTERNAL_ERROR;
     }
     const auto iter = named_outputs.find(tensor_name);
     if (iter == named_outputs.end()) {
-       REPORT_INNER_ERROR("E19999", "get output tensor failed, node = %s, index = %zu, tensor_name = %s",
+       REPORT_INNER_ERR_MSG("E19999", "get output tensor failed, node = %s, index = %zu, tensor_name = %s",
                           op_desc->GetName().c_str(), i, tensor_name.c_str());
        GELOGE(INTERNAL_ERROR, "[Get][OutputTensor] failed. node = %s, index = %zu, tensor_name = %s",
               op_desc->GetName().c_str(), i, tensor_name.c_str());
@@ -258,7 +259,7 @@ Status HostCpuEngine::LoadLib(const std::string &lib_path) {
   if (handle == nullptr) {
     const char_t *error = mmDlerror();
     error = (error == nullptr) ? "" : error;
-    REPORT_CALL_ERROR("E19999", "mmDlopen failed, path = %s, error = %s", lib_path.c_str(), error);
+    REPORT_INNER_ERR_MSG("E19999", "mmDlopen failed, path = %s, error = %s", lib_path.c_str(), error);
     GELOGE(INTERNAL_ERROR, "[Invoke][DlOpen] failed. path = %s, error = %s", lib_path.c_str(), error);
     return INTERNAL_ERROR;
   }

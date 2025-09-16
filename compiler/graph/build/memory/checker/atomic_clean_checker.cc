@@ -19,6 +19,7 @@
 #include "node_checker_register.h"
 #include "graph/ge_context.h"
 #include "graph/build/memory/graph_mem_assigner.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -242,7 +243,7 @@ Status AtomicCleanChecker::Check(const ge::ComputeGraphPtr &graph) {
       if (!FindInMemSetOffsets(memset_nodes, clean_addr)) {
         PrintMemSet(memset_nodes);
         (void)FindInMemSetOffsets(memset_nodes, clean_addr, true);
-        REPORT_INNER_ERROR("E19999", "graph %s node %s check atomic clean address failed, need to clean %s",
+        REPORT_INNER_ERR_MSG("E19999", "graph %s node %s check atomic clean address failed, need to clean %s",
                            graph->GetName().c_str(), node->GetNamePtr(), clean_addr.ToString().c_str());
         GELOGE(FAILED, "graph %s node %s check atomic clean address failed, need to clean %s",
                graph->GetName().c_str(), node->GetNamePtr(), clean_addr.ToString().c_str());

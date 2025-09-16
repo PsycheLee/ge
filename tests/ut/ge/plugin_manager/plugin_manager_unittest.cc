@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/plugin/op_tiling_manager.h"
 #include "common/plugin/tbe_plugin_manager.h"
 #include "common/plugin/runtime_plugin_loader.h"

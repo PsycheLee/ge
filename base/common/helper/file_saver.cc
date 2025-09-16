@@ -17,12 +17,13 @@
 #include <array>
 #include "common/checker.h"
 #include "common/math/math_util.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/screen_printer.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/util.h"
 #include "graph/def_types.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -59,7 +60,7 @@ Status FileSaver::OpenFile(int32_t &fd, const std::string &file_path, const bool
   if (CheckPathValid(file_path) != SUCCESS) {
     GELOGE(FAILED, "[Check][FilePath]Check output file failed, file_path:%s.",
            file_path.c_str());
-    REPORT_CALL_ERROR("E19999", "Check output file failed, file_path:%s.",
+    REPORT_INNER_ERR_MSG("E19999", "Check output file failed, file_path:%s.",
                       file_path.c_str());
     return FAILED;
   }
@@ -82,8 +83,8 @@ Status FileSaver::OpenFile(int32_t &fd, const std::string &file_path, const bool
     std::array<char_t, kMaxErrStrLen + 1U> err_buf = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
     GELOGE(FAILED, "[Open][File]Failed. errno:%d, errmsg:%s", fd, err_msg);
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"value", "parameter", "reason"}),
-                       std::vector<std::string>({&real_path[0], "file parameter",
+    REPORT_PREDEFINED_ERR_MSG("E10001", std::vector<const char *>({"value", "parameter", "reason"}),
+                       std::vector<const char *>({&real_path[0], "file parameter",
                        err_msg}));
     return FAILED;
   }
@@ -116,7 +117,7 @@ Status FileSaver::SaveWithFileHeader(const std::string &file_path, const ModelFi
   if ((data == nullptr) || (len == 0)) {
     GELOGE(FAILED, "[Check][Param]Failed, model_data is null or the "
            "length[%" PRIu64 "] is less than 1.", len);
-    REPORT_INNER_ERROR("E19999", "Save file failed, model_data is null or the "
+    REPORT_INNER_ERR_MSG("E19999", "Save file failed, model_data is null or the "
                        "length:%" PRIu64 " is less than 1.", len);
     return FAILED;
   }
@@ -142,7 +143,7 @@ Status FileSaver::SaveWithFileHeader(const std::string &file_path, const ModelFi
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
     GELOGE(FAILED, "[Close][File]Failed, error_code:%u errmsg:%s", ret, err_msg);
-    REPORT_INNER_ERROR("E19999", "Close file failed, error_code:%u errmsg:%s",
+    REPORT_INNER_ERR_MSG("E19999", "Close file failed, error_code:%u errmsg:%s",
                        ret, err_msg);
     ret = FAILED;
   }
@@ -203,7 +204,7 @@ Status FileSaver::SaveWithFileHeader(const std::string &file_path, const ModelFi
   if (mmClose(fd) != EN_OK) {
     char_t err_buf[kMaxErrStrLen + 1U] = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
-    REPORT_CALL_ERROR("E19999", "Close file failed, error_code:%u errmsg:%s", ret, err_msg);
+    REPORT_INNER_ERR_MSG("E19999", "Close file failed, error_code:%u errmsg:%s", ret, err_msg);
     ret = FAILED;
   }
   return ret;
@@ -291,7 +292,7 @@ Status FileSaver::CheckPathValid(const std::string &file_path) {
   if (file_path.size() >= static_cast<size_t>(MMPA_MAX_PATH)) {
     GELOGE(FAILED, "[Check][FilePath]Failed, file path's length:%zu >= mmpa_max_path:%d",
            file_path.size(), MMPA_MAX_PATH);
-    REPORT_INNER_ERROR("E19999", "Check file path failed, file path's length:%zu >= "
+    REPORT_INNER_ERR_MSG("E19999", "Check file path failed, file path's length:%zu >= "
                        "mmpa_max_path:%d", file_path.size(), MMPA_MAX_PATH);
     return FAILED;
   }
@@ -325,7 +326,7 @@ Status FileSaver::SaveToFile(const std::string &file_path, const ge::ModelData &
   if (file_path.empty() || (model.model_data == nullptr) || (model.model_len == 0U)) {
     GELOGE(FAILED, "[Save][File]Incorrect input param, "
            "file_path is empty or model_data is nullptr or model_len is 0");
-    REPORT_INNER_ERROR("E19999", "Save file failed, at least one of the "
+    REPORT_INNER_ERR_MSG("E19999", "Save file failed, at least one of the "
                        "input parameters(file_path, model_data, model_len) is incorrect");
     return FAILED;
   }
@@ -439,7 +440,7 @@ Status FileSaver::SaveWithFileHeader(const std::string &file_path, const ModelFi
     std::array<char_t, kMaxErrStrLen + 1U> err_buf = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
     GELOGE(FAILED, "[Close][File]Failed, error_code:%u errmsg:%s", ret, err_msg);
-    REPORT_CALL_ERROR("E19999", "Close file failed, error_code:%u errmsg:%s",
+    REPORT_INNER_ERR_MSG("E19999", "Close file failed, error_code:%u errmsg:%s",
                       ret, err_msg);
     ret = FAILED;
   }
@@ -451,7 +452,7 @@ Status FileSaver::SaveToFile(const std::string &file_path, const void *const dat
   if ((data == nullptr) || (len <= 0)) {
     GELOGE(FAILED, "[Check][Param]Failed, model_data is null or the "
            "length[%lu] is less than 1.", len);
-    REPORT_INNER_ERROR("E19999", "Save file failed, the model_data is null or "
+    REPORT_INNER_ERR_MSG("E19999", "Save file failed, the model_data is null or "
                        "its length:%" PRIu64 " is less than 1.", len);
     return FAILED;
   }
@@ -473,7 +474,7 @@ Status FileSaver::SaveToFile(const std::string &file_path, const void *const dat
     std::array<char_t, kMaxErrStrLen + 1U> err_buf = {};
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrStrLen);
     GELOGE(FAILED, "[Close][File]Failed, error_code:%u errmsg:%s", ret, err_msg);
-    REPORT_CALL_ERROR("E19999", "Close file failed, error_code:%u errmsg:%s",
+    REPORT_INNER_ERR_MSG("E19999", "Close file failed, error_code:%u errmsg:%s",
                       ret, err_msg);
     ret = FAILED;
   }

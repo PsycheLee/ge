@@ -342,7 +342,7 @@ void DSATaskInfo::PostProfilingProcess(const domi::TaskDef &task_def) {
   const domi::DSATaskDef &dsa_task = task_def.dsa_task();
   const rtError_t rt_ret = rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rt api:rtModelGetTaskId failed, ret: %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rt api:rtModelGetTaskId failed, ret: %d", rt_ret);
     GELOGE(FAILED, "Call rt api:rtModelGetTaskId failed, ret: %d", rt_ret);
     return;
   }

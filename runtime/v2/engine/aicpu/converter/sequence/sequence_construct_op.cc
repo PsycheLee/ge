@@ -32,7 +32,7 @@ ge::graphStatus SequenceConstructCompute(KernelContext* context) {
   auto input_num = context->GetInputValue<int32_t>(input_num_idx);
   if (input_num < 1) {
     GELOGE(ge::PARAM_INVALID, "input num must be at least 1, but now is %d", input_num);
-    REPORT_INNER_ERROR("E39999", "input num must be at least 1, but now is %d", input_num);
+    REPORT_INNER_ERR_MSG("E39999", "input num must be at least 1, but now is %d", input_num);
     return ge::PARAM_INVALID;
   }
 
@@ -40,7 +40,7 @@ ge::graphStatus SequenceConstructCompute(KernelContext* context) {
   auto input0_desc = extend_ctx->GetInputDesc(0);
   if (input0_desc == nullptr) {
     GELOGE(ge::PARAM_INVALID, "input0 desc is nullptr");
-    REPORT_INNER_ERROR("E39999", "input0 desc is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "input0 desc is nullptr");
     return ge::PARAM_INVALID;
   }
 
@@ -48,7 +48,7 @@ ge::graphStatus SequenceConstructCompute(KernelContext* context) {
   TensorSeqPtr tensor_seq_ptr = std::make_shared<TensorSeq>(data0_type);
   if (tensor_seq_ptr == nullptr) {
     GELOGE(ge::PARAM_INVALID, "tensor_seq_ptr is nullptr");
-    REPORT_INNER_ERROR("E39999", "tensor_seq_ptr is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "tensor_seq_ptr is nullptr");
     return ge::PARAM_INVALID;
   }
 
@@ -56,7 +56,7 @@ ge::graphStatus SequenceConstructCompute(KernelContext* context) {
     auto input_desc = extend_ctx->GetInputDesc(i);
     if (input_desc == nullptr) {
       GELOGE(ge::PARAM_INVALID, "input_desc %u desc is nullptr", i);
-      REPORT_INNER_ERROR("E39999", "input_desc %u desc is nullptr", i);
+      REPORT_INNER_ERR_MSG("E39999", "input_desc %u desc is nullptr", i);
       return ge::PARAM_INVALID;
     }
 
@@ -67,7 +67,7 @@ ge::graphStatus SequenceConstructCompute(KernelContext* context) {
         context->GetInputPointer<TensorData>(tensor_data_index);
     if (tensor_data == nullptr) {
       GELOGE(ge::PARAM_INVALID, "tensor data is nullptr");
-      REPORT_INNER_ERROR("E39999", "tensor data is nullptr");
+      REPORT_INNER_ERR_MSG("E39999", "tensor data is nullptr");
       return ge::PARAM_INVALID;
     }
 
@@ -89,7 +89,7 @@ ge::graphStatus SequenceConstructCompute(KernelContext* context) {
   auto output_tensor = context->MutableInputPointer<Tensor>(output_idx);
   if (output_tensor == nullptr) {
     GELOGE(ge::PARAM_INVALID, "output_tensor is nullptr");
-    REPORT_INNER_ERROR("E39999", "output_tensor is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "output_tensor is nullptr");
     return ge::PARAM_INVALID;
   }
 

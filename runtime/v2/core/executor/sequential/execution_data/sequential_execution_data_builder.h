@@ -13,7 +13,7 @@
 #include "core/executor/sequential/executor/sequential_executor.h"
 #include "sequential_execution_data.h"
 #include "core/builder/graph_node.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 namespace gert {
 template <typename T>

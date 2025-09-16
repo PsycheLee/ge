@@ -11,7 +11,7 @@
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
 #include "register/ffts_node_calculater_registry.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include <kernel/memory/mem_block.h>
 #include "engine/aicore/kernel/aicore_update_kernel.h"
 #include "kernel/common_kernel_impl/sink_node_bin.h"

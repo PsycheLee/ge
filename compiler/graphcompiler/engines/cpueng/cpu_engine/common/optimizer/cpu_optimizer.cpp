@@ -217,7 +217,7 @@ ge::Status CpuOptimizer::OptimizeFusedGraph(
     }
     auto iter = all_op_info.find(op_type);
     AICPU_IF_BOOL_EXEC(iter == all_op_info.end(),
-                       AICPU_REPORT_INNER_ERROR(
+                       AICPU_REPORT_INNER_ERR_MSG(
                            "Can't find op type[%s] in op info store, op[%s].",
                            op_type.c_str(), node->GetName().c_str());
                        return ErrorCode::CREATE_NODEDEF_FAILED)
@@ -261,7 +261,7 @@ ge::Status CpuOptimizer::OptimizeFusedGraph(
     if (GetAicpuFftsPlusInfo(op_desc_ptr, ffts_info) == ge::SUCCESS) {
       ge::Status state = BuildFftsPlusAicpuNodeDef(op_desc_ptr, ffts_info);
       if (state != ge::SUCCESS) {
-        AICPU_REPORT_INNER_ERROR("[%s]BuildFftsInfoAicpuNodeDef fail state[%u]", node->GetName().c_str(), state);
+        AICPU_REPORT_INNER_ERR_MSG("[%s]BuildFftsInfoAicpuNodeDef fail state[%u]", node->GetName().c_str(), state);
         return state;
       }
       continue;
@@ -286,7 +286,7 @@ ge::Status CpuOptimizer::SetCustKernelBinFile(
   auto iter = all_op_info.find(op_type);
   AICPU_IF_BOOL_EXEC(
       iter == all_op_info.end(),
-      AICPU_REPORT_INNER_ERROR("can not find op type[%s] for op[%s].",
+      AICPU_REPORT_INNER_ERR_MSG("can not find op type[%s] for op[%s].",
                                op_type.c_str(), op_desc_ptr->GetName().c_str());
       return ErrorCode::NONE_KERNELINFOSTORE)
   op_full_info = iter->second;
@@ -297,12 +297,12 @@ ge::Status CpuOptimizer::SetCustKernelBinFile(
   }
   AICPU_IF_BOOL_EXEC(
       cust_kernel_so_real_path.empty(),
-      AICPU_REPORT_INNER_ERROR("Get cust kernel so real path failed.");
+      AICPU_REPORT_INNER_ERR_MSG("Get cust kernel so real path failed.");
       return ErrorCode::STR_IS_EMPTY);
   AICPU_IF_BOOL_EXEC(
       (!PackageBinFile(op_desc_ptr, cust_kernel_so_real_path, op_full_info,
                        graph_id, exist_graph_id)),
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call PackageBinFile function failed, op[%s].",
           op_desc_ptr->GetName().c_str());
       return ErrorCode::PACKAGE_BIN_FILE);
@@ -335,7 +335,7 @@ const string CpuOptimizer::GetCustKernelSoPath(const std::string op_type) const 
   } else {
     std::string real_file_path = GetSoPath(reinterpret_cast<void *>(&CpuOptimizer::Initialize));
     AICPU_IF_BOOL_EXEC(real_file_path.empty(),
-                       AICPU_REPORT_CALL_ERROR("Call GetSoPath function failed, so path is empty.");
+                       AICPU_REPORT_INNER_ERR_MSG("Call GetSoPath function failed, so path is empty.");
                        return cust_kernel_so_real_path);
     std::string path = Stringcat(real_file_path, "../..", kCustAicpuPathPrefixOld);
     cust_kernel_so_real_path = Stringcat(real_file_path, "../..", kCustomKernelSoRelativePath);
@@ -371,7 +371,7 @@ const std::string CpuOptimizer::GetCpuKernelSoPath() const {
   } else {
     std::string real_file_path = GetSoPath(reinterpret_cast<void *>(&CpuOptimizer::Initialize));
     AICPU_IF_BOOL_EXEC(real_file_path.empty(),
-                       AICPU_REPORT_CALL_ERROR("Call GetSoPath function failed, so path is empty.");
+                       AICPU_REPORT_INNER_ERR_MSG("Call GetSoPath function failed, so path is empty.");
                        return cpu_kernel_so_real_path);
     std::string path = Stringcat(real_file_path, "../..", kOpsCpuPathPrefixOld);
     cpu_kernel_so_real_path = path + kCpuKernelsSoRelativePathNew + g_soc_version + "/";
@@ -392,7 +392,7 @@ bool CpuOptimizer::PackageBinFile(ge::OpDescPtr op_desc_ptr,
   std::string bin_file_name;
   if (GetBinFileName(op_full_info, bin_folder_path, bin_file_name) !=
       ge::SUCCESS) {
-    AICPU_REPORT_CALL_ERROR("Call GetBinFileName failed.");
+    AICPU_REPORT_INNER_ERR_MSG("Call GetBinFileName failed.");
     return false;
   }
 
@@ -417,7 +417,7 @@ bool CpuOptimizer::PackageBinFile(ge::OpDescPtr op_desc_ptr,
   std::string bin_file_path = bin_folder_path;
   AICPU_IF_BOOL_EXEC(
       (bin_file_name.empty() || bin_file_path.empty()),
-      AICPU_REPORT_INNER_ERROR("bin file name[%s] or bin file path[%s] is "
+      AICPU_REPORT_INNER_ERR_MSG("bin file name[%s] or bin file path[%s] is "
                                "empty. please check json file.",
                                bin_file_name.c_str(), bin_file_path.c_str());
       return false);
@@ -431,7 +431,7 @@ bool CpuOptimizer::PackageBinFile(ge::OpDescPtr op_desc_ptr,
   std::vector<char> buffer;
   bool ret = ReadBytesFromBinaryFile(bin_file_path, buffer);
   if (!ret) {
-    AICPU_REPORT_INNER_ERROR(
+    AICPU_REPORT_INNER_ERR_MSG(
         "Call ReadBytesFromBinaryFile failed"
         " to read bin file[%s].",
         bin_file_path.c_str());
@@ -444,7 +444,7 @@ bool CpuOptimizer::PackageBinFile(ge::OpDescPtr op_desc_ptr,
       std::make_shared<ge::OpKernelBin>(key, move(buffer));
   AICPU_IF_BOOL_EXEC(
       cust_aicpu_kernel_ptr == nullptr,
-      AICPU_REPORT_INNER_ERROR("Create OpKernelBin object failed.");
+      AICPU_REPORT_INNER_ERR_MSG("Create OpKernelBin object failed.");
       return false);
   op_desc_ptr->SetExtAttr(ge::OP_EXTATTR_CUSTAICPU_KERNEL,
                           cust_aicpu_kernel_ptr);
@@ -534,7 +534,7 @@ ge::Status CpuOptimizer::GetBinFileName(const OpFullInfo &op_full_info,
   std::string folder_path = RealPath(bin_folder_path);
   AICPU_IF_BOOL_EXEC(
       folder_path.empty(),
-      AICPU_REPORT_INNER_ERROR("Get realpath[%s] failed, [%s]",
+      AICPU_REPORT_INNER_ERR_MSG("Get realpath[%s] failed, [%s]",
                                bin_folder_path.data(), strerror(errno));
       return GET_BIN_FILE_NAME_FAILED)
 
@@ -543,7 +543,7 @@ ge::Status CpuOptimizer::GetBinFileName(const OpFullInfo &op_full_info,
   dir = opendir(folder_path.c_str());
   AICPU_IF_BOOL_EXEC(
       dir == nullptr,
-      AICPU_REPORT_INNER_ERROR("Open dir[%s] failed.", folder_path.c_str());
+      AICPU_REPORT_INNER_ERR_MSG("Open dir[%s] failed.", folder_path.c_str());
       return GET_BIN_FILE_NAME_FAILED)
   uint32_t so_count = 0;
   dirent *direntp = nullptr;
@@ -575,14 +575,14 @@ ge::Status CpuOptimizer::GetBinFileName(const OpFullInfo &op_full_info,
     so_count++;
     // check so count: only one is allowed.
     AICPU_IF_BOOL_EXEC(
-        so_count > 1, (void)closedir(dir); AICPU_REPORT_INNER_ERROR(
+        so_count > 1, (void)closedir(dir); AICPU_REPORT_INNER_ERR_MSG(
             "multi cpu kernels so exist in dir path[%s].", folder_path.c_str());
         return MULTI_CPU_KERNELS_SO_EXIST)
   }
 
   // check libcpu_kernels.so exist
   AICPU_IF_BOOL_EXEC(
-      so_count == 0, (void)closedir(dir); AICPU_REPORT_INNER_ERROR(
+      so_count == 0, (void)closedir(dir); AICPU_REPORT_INNER_ERR_MSG(
           "no cpu kernels so exist in dir path[%s].", folder_path.c_str());
       return NO_CPU_KERNELS_SO_EXIST)
 

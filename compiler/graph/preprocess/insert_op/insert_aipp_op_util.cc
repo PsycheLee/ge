@@ -16,10 +16,10 @@
 #include "common/checker.h"
 #include "common/dynamic_aipp.h"
 #include "formats/utils/formats_trans_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "framework/common/util.h"
-#include "common/util/error_manager/error_manager.h"
+#include "base/err_msg.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/ge_inner_error_codes.h"
@@ -143,14 +143,16 @@ Status InsertAippOpUtil::CheckInputNamePositionNotRepeat() const {
         std::string error_msg = "Can not both set related_input_name and related_input_rank!"
                            " Please ensure param is the same with the first aipp config(related_input_name).";
         GELOGE(PARAM_INVALID, "[Check][InputParam]%s", error_msg.c_str());
-        REPORT_INPUT_ERROR("E10052", std::vector<std::string>({"reason"}), std::vector<std::string>({error_msg}));
+        REPORT_PREDEFINED_ERR_MSG("E10052", std::vector<const char_t *>({"reason"}),
+                                  std::vector<const char_t *>({error_msg.c_str()}));
         return PARAM_INVALID;
       }
       if (item->related_input_name() == another_item->related_input_name()) {
         std::string error_msg = "Can not insert aipp to the same postion! Please ensure related_input_name"
                            " param is different in different aipp config.";
         GELOGE(PARAM_INVALID, "[Check][InputParam]%s", error_msg.c_str());
-        REPORT_INPUT_ERROR("E10052", std::vector<std::string>({"reason"}), std::vector<std::string>({error_msg}));
+        REPORT_PREDEFINED_ERR_MSG("E10052", std::vector<const char_t *>({"reason"}),
+                                  std::vector<const char_t *>({error_msg.c_str()}));
         return PARAM_INVALID;
       }
     }
@@ -171,14 +173,16 @@ Status InsertAippOpUtil::CheckInputRankPositionNoRepeat() const {
         std::string error_msg = "Can not both set related_input_rank and related_input_name!"
                            " Please ensure param is the same with the first aipp config(related_input_rank).";
         GELOGE(PARAM_INVALID, "[Check][InputParam]%s", error_msg.c_str());
-        REPORT_INPUT_ERROR("E10052", std::vector<std::string>({"reason"}), std::vector<std::string>({error_msg}));
+        REPORT_PREDEFINED_ERR_MSG("E10052", std::vector<const char_t *>({"reason"}),
+                                  std::vector<const char_t *>({error_msg.c_str()}));
         return PARAM_INVALID;
       }
       if (item->related_input_rank() == another_item->related_input_rank()) {
         std::string error_msg = "Can not insert aipp to the same postion! Please ensure related_input_rank"
                           " param is different in different aipp config.";
         GELOGE(PARAM_INVALID, "[Check][InputParam]%s", error_msg.c_str());
-        REPORT_INPUT_ERROR("E10052", std::vector<std::string>({"reason"}), std::vector<std::string>({error_msg}));
+        REPORT_PREDEFINED_ERR_MSG("E10052", std::vector<const char_t *>({"reason"}),
+                                  std::vector<const char_t *>({error_msg.c_str()}));
         return PARAM_INVALID;
       }
     }
@@ -305,7 +309,7 @@ Status InsertAippOpUtil::FindMaxSizeNode(const ComputeGraphPtr &graph, const Nod
   for (const auto &name : func_desc->GetSubgraphInstanceNames()) {
     const auto &subgraph = graph->GetSubgraph(name);
     if (subgraph == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Subgraph:%s of op:%s(%s) not find in graph:%s, check invalid",
+      REPORT_INNER_ERR_MSG("E19999", "Subgraph:%s of op:%s(%s) not find in graph:%s, check invalid",
                          name.c_str(), func_desc->GetName().c_str(),
                          func_desc->GetType().c_str(), graph->GetName().c_str());
       GELOGE(GE_GRAPH_EMPTY_SUBGRAPH, "[Get][SubGraph] failed, Subgraph:%s of op:%s(%s) not find in graph:%s",
@@ -327,7 +331,7 @@ Status InsertAippOpUtil::FindMaxSizeNode(const ComputeGraphPtr &graph, const Nod
 
         uint32_t parent_index = 0;
         if (!AttrUtils::GetInt(src_op, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
-          REPORT_INNER_ERROR("E19999", "Get Attr:%s of op:%s(%s) failed",
+          REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s of op:%s(%s) failed",
                              ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                              src_op->GetName().c_str(), src_op->GetType().c_str());
           GELOGE(FAILED, "[Get][Attr] %s of op:%s(%s) failed", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
@@ -385,7 +389,7 @@ Status InsertAippOpUtil::UpdateCaseNode(const ComputeGraphPtr &graph, const Node
 
     auto ret = data_opdesc->UpdateOutputDesc(0, *input_desc);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Update OutputDesc to op:%s(%s) failed, index:0",
+      REPORT_INNER_ERR_MSG("E19999", "Update OutputDesc to op:%s(%s) failed, index:0",
                         data_opdesc->GetName().c_str(), data_opdesc->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Update][OutputDesc] to op:%s(%s) failed, index:0",
              data_opdesc->GetName().c_str(), data_opdesc->GetType().c_str());
@@ -393,7 +397,7 @@ Status InsertAippOpUtil::UpdateCaseNode(const ComputeGraphPtr &graph, const Node
     }
     ret = data_opdesc->UpdateInputDesc(0, *input_desc);
     if (ret != GRAPH_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "Update InputDesc to op:%s(%s) failed, index:0",
+      REPORT_INNER_ERR_MSG("E19999", "Update InputDesc to op:%s(%s) failed, index:0",
                         data_opdesc->GetName().c_str(), data_opdesc->GetType().c_str());
       GELOGE(INTERNAL_ERROR, "[Update][InputDesc] to op:%s(%s) failed, index:0",
              data_opdesc->GetName().c_str(), data_opdesc->GetType().c_str());
@@ -417,7 +421,7 @@ Status InsertAippOpUtil::UpdatePrevNodeByAipp(const NodePtr &node) const {
   int64_t size = 0;
   graphStatus graph_ret = ge::TensorUtils::GetSize(*aipp_input, size);
   if (graph_ret != GRAPH_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get input size of op:%s(%s), index:0, failed",
+    REPORT_INNER_ERR_MSG("E19999", "Get input size of op:%s(%s), index:0, failed",
                       aipp_op_desc->GetName().c_str(), aipp_op_desc->GetType().c_str());
     GELOGE(FAILED, "[Get][InputSize] of op:%s(%s), index:0, failed",
            aipp_op_desc->GetName().c_str(), aipp_op_desc->GetType().c_str());
@@ -425,7 +429,7 @@ Status InsertAippOpUtil::UpdatePrevNodeByAipp(const NodePtr &node) const {
   }
   GELOGI("Get input size [%ld] from aipp [%s].", size, aipp_op_desc->GetName().c_str());
   if (size == 0) {
-    REPORT_CALL_ERROR("E19999", "Tensor size of op:%s(%s) is 0, input_index:0, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Tensor size of op:%s(%s) is 0, input_index:0, check invalid",
                       aipp_op_desc->GetName().c_str(), aipp_op_desc->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] Tensor size of op:%s(%s) is 0, input_index:0",
            aipp_op_desc->GetName().c_str(), aipp_op_desc->GetType().c_str());
@@ -559,7 +563,7 @@ Status InsertAippOpUtil::GetAllAipps(const NodePtr &data_node, const NodePtr &no
     for (const auto &name : op->GetSubgraphInstanceNames()) {
       const auto &subgraph = graph->GetSubgraph(name);
       if (subgraph == nullptr) {
-        REPORT_INNER_ERROR("E19999", "Subgraph:%s of op:%s(%s) not find in graph:%s, check invalid",
+        REPORT_INNER_ERR_MSG("E19999", "Subgraph:%s of op:%s(%s) not find in graph:%s, check invalid",
                            name.c_str(), op->GetName().c_str(),
                            op->GetType().c_str(), graph->GetName().c_str());
         GELOGE(GE_GRAPH_EMPTY_SUBGRAPH, "[Get][SubGraph] Subgraph:%s of op:%s(%s) not find in graph:%s",
@@ -574,7 +578,7 @@ Status InsertAippOpUtil::GetAllAipps(const NodePtr &data_node, const NodePtr &no
           GE_CHECK_NOTNULL(src_op);
           uint32_t parent_index = 0;
           if (!AttrUtils::GetInt(src_op, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
-            REPORT_INNER_ERROR("E19999", "Get Attr:%s of op:%s(%s) failed",
+            REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s of op:%s(%s) failed",
                                ATTR_NAME_PARENT_NODE_INDEX.c_str(),
                                src_op->GetName().c_str(), src_op->GetType().c_str());
             GELOGE(FAILED, "[Get][Attr] %s of op:%s(%s) failed",
@@ -718,7 +722,7 @@ Status InsertAippOpUtil::SetModelInputDims(NodePtr &data_node, NodePtr &aipp_nod
     }
     GELOGD("After set N or H/W to -1, the model input dims: %s.", ToString(model_input_dims).c_str());
     if (!AttrUtils::SetListInt(data_opdesc, ATTR_NAME_INPUT_DIMS, model_input_dims)) {
-      REPORT_INNER_ERROR("E19999", "Set Attr:%s on op:%s(%s) failed",
+      REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s on op:%s(%s) failed",
                          ATTR_NAME_INPUT_DIMS.c_str(),
                          data_opdesc->GetName().c_str(), data_opdesc->GetType().c_str());
       GELOGE(FAILED, "[Set][Attr] %s on op:%s(%s) failed",

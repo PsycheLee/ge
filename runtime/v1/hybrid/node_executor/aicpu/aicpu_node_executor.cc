@@ -67,7 +67,7 @@ Status AicpuNodeTaskBase::InitExtInfo(const std::string &kernel_ext_info, const 
   if (kernel_ext_info.empty()) {
     if (node_item_->is_dynamic) {
       // dynamic node must have ext info
-      REPORT_INNER_ERROR("E19999", "Node[%s(%s)] parse ext info failed as ext info is empty.",
+      REPORT_INNER_ERR_MSG("E19999", "Node[%s(%s)] parse ext info failed as ext info is empty.",
                          node_name_.c_str(), node_type_.c_str());
       GELOGE(PARAM_INVALID, "[Check][Param:kernel_ext_info] Node[%s(%s)] parse ext info failed as ext info is empty.",
              node_name_.c_str(), node_type_.c_str());
@@ -329,7 +329,7 @@ Status AicpuNodeTaskBase::UpdateEventIdForBlockingAicpuOp() {
   uint32_t event_id = 0U;
   auto rt_ret = rtEventCreateWithFlag(&rt_event_, RT_EVENT_WITH_FLAG);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtEventCreateWithFlag failed for node:%s(%s), ret:%d",
+    REPORT_INNER_ERR_MSG("E19999", "Call rtEventCreateWithFlag failed for node:%s(%s), ret:%d",
                       node_name_.c_str(), node_type_.c_str(), rt_ret);
     GELOGE(RT_FAILED, "[Call][RtEventCreateWithFlag] failed for node:%s(%s), ret:%d",
            node_name_.c_str(), node_type_.c_str(), rt_ret);
@@ -337,14 +337,14 @@ Status AicpuNodeTaskBase::UpdateEventIdForBlockingAicpuOp() {
   }
   rt_ret = rtGetEventID(rt_event_, &event_id);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetEventID failed for node:%s(%s), ret:%d",
+    REPORT_INNER_ERR_MSG("E19999", "Call rtGetEventID failed for node:%s(%s), ret:%d",
                       node_name_.c_str(), node_type_.c_str(), rt_ret);
     GELOGE(RT_FAILED, "[Call][RtGetEventID] failed for node:%s(%s), ret:%d",
            node_name_.c_str(), node_type_.c_str(), rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   if (aicpu_ext_handle_.UpdateEventId(event_id) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Update event id failed for node:%s(%s).",
+    REPORT_INNER_ERR_MSG("E19999", "Update event id failed for node:%s(%s).",
                       node_name_.c_str(), node_type_.c_str());
     GELOGE(FAILED, "[Update][EventId] Update event id failed for node:%s(%s)",
            node_name_.c_str(), node_type_.c_str());
@@ -358,19 +358,19 @@ Status AicpuNodeTaskBase::CheckDeviceSupportBlockingAicpuOpProcess(bool &is_supp
   int32_t device_id = 0;
   auto rt_ret = rtGetDevice(&device_id);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetDevice failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtGetDevice failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtGetDevice] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   int32_t value = 0;
   rt_ret = rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &value);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtGetDeviceCapability failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtGetDeviceCapability failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtGetDeviceCapability] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   if ((value != RT_AICPU_BLOCKING_OP_NOT_SUPPORT) && (value != RT_AICPU_BLOCKING_OP_SUPPORT)) {
-    REPORT_INNER_ERROR("E19999", "Value should be %d or %d but %d",
+    REPORT_INNER_ERR_MSG("E19999", "Value should be %d or %d but %d",
                        RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);
     GELOGE(FAILED, "[Check][Value] Value should be %d or %d but %d",
            RT_AICPU_BLOCKING_OP_NOT_SUPPORT, RT_AICPU_BLOCKING_OP_SUPPORT, value);
@@ -393,21 +393,21 @@ Status AicpuNodeTaskBase::DistributeWaitTaskForAicpuBlockingOp(rtStream_t stream
   }
   GELOGD("Distribute queue task begin");
   if (rt_event_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "rt_event_ is nullptr");
+    REPORT_INNER_ERR_MSG("E19999", "rt_event_ is nullptr");
     GELOGE(FAILED, "[Check][Param] rt_event_ is nullptr");
     return FAILED;
   }
   SetTaskTag();
   auto rt_ret = rtStreamWaitEvent(stream, rt_event_);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtStreamWaitEvent] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   SetTaskTag();
   rt_ret = rtEventReset(rt_event_, stream);
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtEventReset] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -428,7 +428,7 @@ Status AicpuNodeTaskBase::CheckOverflow(TaskContext &context) const {
     }
     if (rt_ret != RT_ERROR_NONE) {
       GELOGE(RT_FAILED, "[Invoke][RtStreamSynchronize] failed TaskBase, ret:%d.", rt_ret);
-      REPORT_CALL_ERROR("E19999", "rtStreamSynchronize failed, ret:%d.", rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronize failed, ret:%d.", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
   }
@@ -584,7 +584,7 @@ Status AicpuTfNodeTask::Init(const HybridModel &model) {
   // build fwk_op_kernel.
   GE_CHECK_GE(kernel_ex_def.args().size(), kernel_ex_def.args_size());
   GE_IF_BOOL_EXEC(kernel_ex_def.args_size() > sizeof(STR_FWK_OP_KERNEL),
-                  REPORT_INNER_ERROR("E19999", "Node[%s(%s)] sizeof STR_FWK_OP_KERNEL is: %zu, but args_size is: %u",
+                  REPORT_INNER_ERR_MSG("E19999", "Node[%s(%s)] sizeof STR_FWK_OP_KERNEL is: %zu, but args_size is: %u",
                                      node_name_.c_str(), node_type_.c_str(),
                                      sizeof(STR_FWK_OP_KERNEL), kernel_ex_def.args_size());
                   GELOGE(FAILED, "[Check][Size] Node[%s(%s)] sizeof STR_FWK_OP_KERNEL is: %zu, but args_size is: %u",
@@ -644,7 +644,7 @@ Status AicpuTfNodeTask::SetMemCopyTask(const domi::TaskDef &task_def) {
   if (kernel_def.args_size() > sizeof(STR_FWK_OP_KERNEL)) {
     GELOGE(PARAM_INVALID, "[Check][Size]sizeof STR_FWK_OP_KERNEL is:%lu, but args_size:%u is bigger",
            sizeof(STR_FWK_OP_KERNEL), kernel_def.args_size());
-    REPORT_INNER_ERROR("E19999", "sizeof STR_FWK_OP_KERNEL is:%" PRIu64 ", but args_size:%u is bigger.",
+    REPORT_INNER_ERR_MSG("E19999", "sizeof STR_FWK_OP_KERNEL is:%" PRIu64 ", but args_size:%u is bigger.",
                        static_cast<uint64_t>(sizeof(STR_FWK_OP_KERNEL)), kernel_def.args_size());
     return PARAM_INVALID;
   }
@@ -653,7 +653,7 @@ Status AicpuTfNodeTask::SetMemCopyTask(const domi::TaskDef &task_def) {
                                 kernel_def.args().data(), static_cast<size_t>(kernel_def.args_size()));
   if (sec_ret != EOK) {
     GELOGE(FAILED, "[Update][aicpu_task] failed, ret: %d", sec_ret);
-    REPORT_CALL_ERROR("E19999", "update aicpu_task failed, ret: %d.", sec_ret);
+    REPORT_INNER_ERR_MSG("E19999", "update aicpu_task failed, ret: %d.", sec_ret);
     return FAILED;
   }
 
@@ -1056,7 +1056,7 @@ Status AicpuNodeTask::SetMemCopyTask(const domi::TaskDef &task_def) {
   memcpy_so_name_ = kernel_def.so_name();
   memcpy_kernel_name_ = kernel_def.kernel_name();
   if (memcpy_args.size() != memcpy_args_size_) {
-    REPORT_INNER_ERROR("E19999", "MemCopy task def args.size = %zu, but args_size = %u not equal.",
+    REPORT_INNER_ERR_MSG("E19999", "MemCopy task def args.size = %zu, but args_size = %u not equal.",
                        memcpy_args.size(), memcpy_args_size_);
     GELOGE(FAILED, "[Check][Size] MemCopy task def args.size = %zu, but args_size = %u not equal.",
            memcpy_args.size(), memcpy_args_size_);
@@ -1064,7 +1064,7 @@ Status AicpuNodeTask::SetMemCopyTask(const domi::TaskDef &task_def) {
   }
 
   if (memcpy_args_size_ < sizeof(aicpu::AicpuParamHead)) {
-    REPORT_INNER_ERROR("E19999", "Task def args_size = %u is less than aicpu param head len = %zu.",
+    REPORT_INNER_ERR_MSG("E19999", "Task def args_size = %u is less than aicpu param head len = %zu.",
                        memcpy_args_size_, sizeof(aicpu::AicpuParamHead));
     GELOGE(FAILED, "[Check][Size] Task def args_size = %u is less than aicpu param head len = %zu.",
            memcpy_args_size_, sizeof(aicpu::AicpuParamHead));
@@ -1073,7 +1073,7 @@ Status AicpuNodeTask::SetMemCopyTask(const domi::TaskDef &task_def) {
 
   memcpy_args_ = MakeUnique<uint8_t[]>(static_cast<size_t>(memcpy_args_size_));
   if (memcpy_args_ == nullptr) {
-    REPORT_INNER_ERROR("E19999", "new memory failed for Node[%s(%s)], task_size[%u].",
+    REPORT_INNER_ERR_MSG("E19999", "new memory failed for Node[%s(%s)], task_size[%u].",
                        node_name_.c_str(), node_type_.c_str(), memcpy_args_size_);
     GELOGE(FAILED, "[Malloc][Memory] failed for Node[%s(%s)], task_size[%u].",
            node_name_.c_str(), node_type_.c_str(), memcpy_args_size_);
@@ -1083,7 +1083,7 @@ Status AicpuNodeTask::SetMemCopyTask(const domi::TaskDef &task_def) {
   const errno_t sec_ret = memcpy_s(memcpy_args_.get(), static_cast<size_t>(memcpy_args_size_), memcpy_args.c_str(),
                                    memcpy_args.size());
   if (sec_ret != EOK) {
-    REPORT_INNER_ERROR("E19999", "memcpy_s argc_ failed for Node[%s(%s)], ret: %d",
+    REPORT_INNER_ERR_MSG("E19999", "memcpy_s argc_ failed for Node[%s(%s)], ret: %d",
                        node_name_.c_str(), node_type_.c_str(), static_cast<int32_t>(sec_ret));
     GELOGE(INTERNAL_ERROR,
            "[Update][Args] failed for Node[%s(%s)], ret: %d",
@@ -1098,7 +1098,7 @@ Status AicpuNodeTask::SetMemCopyTask(const domi::TaskDef &task_def) {
                                    static_cast<size_t>(memcpy_args_size_) - sizeof(aicpu::AicpuParamHead),
                                    &copy_io_addr_[0U], sizeof(uint64_t) * memcpy_io_num);
   if (cpy_ret != EOK) {
-    REPORT_INNER_ERROR("E19999", "Node[%s(%s)] memcpy io addr to AicpuParamHead failed,"
+    REPORT_INNER_ERR_MSG("E19999", "Node[%s(%s)] memcpy io addr to AicpuParamHead failed,"
                        "ret = %d, args_size = %u, io nums = %u.",
                        node_name_.c_str(), node_type_.c_str(), cpy_ret, memcpy_args_size_, memcpy_io_num);
     GELOGE(INTERNAL_ERROR, "[Update][IoAddr] Node[%s(%s)] memcpy io addr to AicpuParamHead failed,"
@@ -1193,14 +1193,14 @@ Status AicpuNodeTask::Init(const HybridModel &model) {
   }
 
   GE_IF_BOOL_EXEC(args.size() != args_size_,
-                  REPORT_INNER_ERROR("E19999", "Node[%s(%s)] task def args.size = %zu, but args_size = %u not equal.",
+                  REPORT_INNER_ERR_MSG("E19999", "Node[%s(%s)] task def args.size = %zu, but args_size = %u not equal.",
                                      node_name_.c_str(), node_type_.c_str(), args.size(), args_size_);
                   GELOGE(FAILED, "[Check][Size] Node[%s(%s)] task def args.size = %zu, but args_size = %u not equal.",
                          node_name_.c_str(), node_type_.c_str(), args.size(), args_size_);
                   return FAILED);
 
   GE_IF_BOOL_EXEC(args_size_ < sizeof(aicpu::AicpuParamHead),
-                  REPORT_INNER_ERROR("E19999",
+                  REPORT_INNER_ERR_MSG("E19999",
                                      "Node[%s(%s)] task def args_size = %u is less than aicpu param head len = %zu.",
                                      node_name_.c_str(), node_type_.c_str(), args_size_, sizeof(aicpu::AicpuParamHead));
                   GELOGE(FAILED,
@@ -1218,7 +1218,7 @@ Status AicpuNodeTask::Init(const HybridModel &model) {
 
   args_ = MakeUnique<uint8_t[]>(static_cast<size_t>(args_size_));
   GE_IF_BOOL_EXEC(args_ == nullptr,
-                  REPORT_INNER_ERROR("E19999", "new memory failed for Node[%s(%s)], args_size_ = %u.",
+                  REPORT_INNER_ERR_MSG("E19999", "new memory failed for Node[%s(%s)], args_size_ = %u.",
                                      node_name_.c_str(), node_type_.c_str(), args_size_);
                   GELOGE(FAILED, "[Malloc][Memory] failed for Node[%s(%s)], args_size_ = %u.",
                          node_name_.c_str(), node_type_.c_str(), args_size_);
@@ -1227,7 +1227,7 @@ Status AicpuNodeTask::Init(const HybridModel &model) {
   args_ex_.argsSize = args_size_;
   const errno_t sec_ret = memcpy_s(args_.get(), static_cast<size_t>(args_size_), args.c_str(), args.size());
   GE_IF_BOOL_EXEC(sec_ret != EOK,
-                  REPORT_INNER_ERROR("E19999", "memcpy_s argc_ failed for Node[%s(%s)], ret: %d",
+                  REPORT_INNER_ERR_MSG("E19999", "memcpy_s argc_ failed for Node[%s(%s)], ret: %d",
                                      node_name_.c_str(), node_type_.c_str(), sec_ret);
                   GELOGE(INTERNAL_ERROR, "[Update][Args] failed for Node[%s(%s)], ret: %d",
                          node_name_.c_str(), node_type_.c_str(), sec_ret);
@@ -1238,7 +1238,7 @@ Status AicpuNodeTask::Init(const HybridModel &model) {
 
   // check AicpuParamHead ioAddrNum is right.
   GE_IF_BOOL_EXEC((aicpu_param_head->ioAddrNum != static_cast<uint32_t>(io_num)),
-                  REPORT_INNER_ERROR("E19999",
+                  REPORT_INNER_ERR_MSG("E19999",
                                      "Node[%s(%s)] param head ioAddrNum = %u, but node has %d inputs and %d outputs.",
                                      node_name_.c_str(), node_type_.c_str(), aicpu_param_head->ioAddrNum,
                                      node_item_->num_inputs, node_item_->num_outputs);
@@ -1362,12 +1362,12 @@ Status AicpuNodeTask::CheckOverflow(TaskContext &context) const {
     }
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       GELOGE(rt_ret, "[Invoke][rtStreamSynchronizeWithTimeout] failed, ret:%d.", rt_ret);
-      REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, ret:%d.", rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, ret:%d.", rt_ret);
       return FAILED;
     }
     if (rt_ret != RT_ERROR_NONE) {
       GELOGE(RT_FAILED, "[Invoke][RtStreamSynchronize] failed, ret:%d.", rt_ret);
-      REPORT_CALL_ERROR("E19999", "rtStreamSynchronize failed, ret:%d.", rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronize failed, ret:%d.", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
     return SUCCESS;
@@ -1444,7 +1444,7 @@ Status AiCpuNodeExecutor::LoadTask(const HybridModel &model,
     GELOGE(UNSUPPORTED, "[Check][Type] Node[%s(%s)] task type = %u is not supported by aicpu node executor,"
            "RT_MODEL_TASK_KERNEL_EX or RT_MODEL_TASK_KERNEL is supported.",
            node->GetName().c_str(), node->GetType().c_str(), task_def.type());
-    REPORT_INNER_ERROR("E19999", "Node[%s(%s)] task type = %u is not supported by aicpu node executor,"
+    REPORT_INNER_ERR_MSG("E19999", "Node[%s(%s)] task type = %u is not supported by aicpu node executor,"
                        "RT_MODEL_TASK_KERNEL_EX or RT_MODEL_TASK_KERNEL is supported.",
                        node->GetName().c_str(), node->GetType().c_str(), task_def.type());
     return UNSUPPORTED;

@@ -88,7 +88,7 @@ file(GLOB_RECURSE LOCAL_ENGINE_SRC CONFIGURE_DEPENDS
 )
 
 list(REMOVE_ITEM LOCAL_ENGINE_SRC
-    "${AIR_CODE_DIR}/compiler/local_engine/engine/host_cpu_engine.cc"
+    "${AIR_CODE_DIR}/base/host_cpu_engine/host_cpu_engine.cc"
 )
 
 file(GLOB_RECURSE NN_ENGINE_SRC CONFIGURE_DEPENDS
@@ -113,7 +113,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/dflow/base/model/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/base/*.cc"
     "${AIR_CODE_DIR}/base/exec_runtime/*.cc"
-    "${AIR_CODE_DIR}/base/local_engine/engine/*.cc"
+    "${AIR_CODE_DIR}/base/host_cpu_engine/*.cc"
     "${AIR_CODE_DIR}/compiler/analyzer/*.cc"
     "${AIR_CODE_DIR}/compiler/engine_manager/*.cc"
     "${AIR_CODE_DIR}/compiler/local_engine/*.cc"
@@ -147,7 +147,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
 )
 
 file(GLOB_RECURSE GE_SUB_ENGINE_SRCS CONFIGURE_DEPENDS
-    "${AIR_CODE_DIR}/compiler/local_engine/engine/host_cpu_engine.cc"
+    "${AIR_CODE_DIR}/base/host_cpu_engine/host_cpu_engine.cc"
 )
 
 list(REMOVE_ITEM GE_SRCS

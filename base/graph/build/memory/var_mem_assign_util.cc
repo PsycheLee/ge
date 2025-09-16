@@ -19,6 +19,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "framework/common/op/ge_op_utils.h"
+#include "base/err_msg.h"
 
 namespace {
 constexpr uint32_t kVarMemMaxRecursion = 16U;
@@ -70,7 +71,7 @@ Status VarMemAssignUtil::AssignStaticMemory2Node(const ge::ComputeGraphPtr &comp
     GE_IF_BOOL_EXEC(ge::AttrUtils::GetStr(op_desc, REF_VAR_SRC_VAR_NAME, ref_var_src_var_name), continue);
     std::string node_name = GetNameForVarManager(op_desc);
     GE_IF_BOOL_EXEC(op_desc->GetAllOutputsDesc().empty(),
-                    REPORT_INNER_ERROR("E19999", "check node:%s has no OutputDesc", n->GetName().c_str());
+                    REPORT_INNER_ERR_MSG("E19999", "check node:%s has no OutputDesc", n->GetName().c_str());
                     GELOGE(FAILED, "[Check][Param] node:%s has no OutputDesc.", n->GetName().c_str());
                     return FAILED);
     auto tensor_desc = op_desc->MutableOutputDesc(0U);
@@ -154,7 +155,7 @@ Status VarMemAssignUtil::SetOutVariableAttr(const ge::NodePtr &node, const ge::N
   GE_CHECK_NOTNULL(node->GetOpDesc());
   output_list = node->GetOpDesc()->GetOutputOffset();
   if (output_list.empty()) {
-    REPORT_INNER_ERROR("E19999", "check node:%s output_offset_list is empty", node->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "check node:%s output_offset_list is empty", node->GetName().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param] node:%s Output_list is empty", node->GetName().c_str());
     return PARAM_INVALID;
   }
@@ -167,7 +168,7 @@ Status VarMemAssignUtil::SetOutVariableAttr(const ge::NodePtr &node, const ge::N
 
   const size_t out_list_size = output_list.size();
   if (index >= out_list_size) {
-    REPORT_INNER_ERROR("E19999", "param index:%zu >= output_list.size() %zu in node %s, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "param index:%zu >= output_list.size() %zu in node %s, check invalid",
                        index, out_list_size, node->GetName().c_str());
     GELOGE(FAILED, "[Check][Param] index %zu >= output_list.size() %zu in node %s", index, out_list_size,
            node->GetName().c_str());
@@ -186,7 +187,7 @@ Status VarMemAssignUtil::DealExportVariableNode(const ge::NodePtr &node, const g
   if (depth >= kVarMemMaxRecursion) {
     GELOGE(FAILED, "[Invoke][DealExportVariableNode]There are too much recursion:%u > max:%u", depth,
            kVarMemMaxRecursion);
-    REPORT_INNER_ERROR("E19999", "[DealExportVariableNode]There are too much recursion:%u > max:%u", depth,
+    REPORT_INNER_ERR_MSG("E19999", "[DealExportVariableNode]There are too much recursion:%u > max:%u", depth,
                        kVarMemMaxRecursion);
     return FAILED;
   }
@@ -223,7 +224,7 @@ Status VarMemAssignUtil::DealBroadCastNode(const uint32_t graph_id, const ge::No
   const auto broad_cast_index = static_cast<size_t>(broad_cast_info.idx);
   auto input_tensor_desc_ptr_vistor = op_desc->GetAllInputsDescPtr();
   if (input_tensor_desc_ptr_vistor.size() <= broad_cast_index) {
-    REPORT_INNER_ERROR("E19999", "Get broadcast op %s input tensor desc size [%zu] < idx [%d]",
+    REPORT_INNER_ERR_MSG("E19999", "Get broadcast op %s input tensor desc size [%zu] < idx [%d]",
                        node->GetName().c_str(), input_tensor_desc_ptr_vistor.size(), broad_cast_info.idx);
     GELOGE(FAILED, "[Check][Param] Get broadcast op %s input tensor desc size [%zu] < idx [%d]",
            node->GetName().c_str(), input_tensor_desc_ptr_vistor.size(), broad_cast_info.idx);
@@ -294,7 +295,7 @@ ge::NodePtr VarMemAssignUtil::GetFinalTransNode(const ge::NodePtr &trans_node, c
   NodePtr final_ref_node = trans_node;
   if (depth >= kVarMemMaxRecursion) {
     GELOGE(FAILED, "[Invoke][GetFinalTransNode]There are too much recursion:%u > max:%u", depth, kVarMemMaxRecursion);
-    REPORT_INNER_ERROR("E19999", "[GetFinalTransNode]There are too much recursion:%u > max:%u", depth,
+    REPORT_INNER_ERR_MSG("E19999", "[GetFinalTransNode]There are too much recursion:%u > max:%u", depth,
                        kVarMemMaxRecursion);
     return final_ref_node;
   }
@@ -329,7 +330,7 @@ Status VarMemAssignUtil::DealExportTransNode(const ge::NodePtr &node, const ge::
                                              const uint32_t depth) {
   if (depth >= kVarMemMaxRecursion) {
     GELOGE(FAILED, "[Invoke][DealExportTransNode]There are too much recursion:%u > max:%u", depth, kVarMemMaxRecursion);
-    REPORT_INNER_ERROR("E19999", "[DealExportTransNode]There are too much recursion:%u > max:%u", depth,
+    REPORT_INNER_ERR_MSG("E19999", "[DealExportTransNode]There are too much recursion:%u > max:%u", depth,
                        kVarMemMaxRecursion);
     return FAILED;
   }

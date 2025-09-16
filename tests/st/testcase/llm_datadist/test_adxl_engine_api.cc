@@ -78,13 +78,13 @@ TEST_F(AdxlEngineSTest, TestAdxlEngineH2HWithBuffer) {
   std::map<AscendString, AscendString> options1;
   options1[OPTION_RDMA_TRAFFIC_CLASS] = "1";
   options1[OPTION_RDMA_SERVICE_LEVEL] = "1";
-  options1["adxl.BufferPool"] = "4:8388608";
+  options1["adxl.BufferPool"] = "4:8";
   EXPECT_EQ(engine1.Initialize("127.0.0.1", options1), SUCCESS);
 
   llm::AutoCommResRuntimeMock::SetDevice(1);
   AdxlEngine engine2;
   std::map<AscendString, AscendString> options2;
-  options2["adxl.BufferPool"] = "4:8388608";
+  options2["adxl.BufferPool"] = "4:8";
   EXPECT_EQ(engine2.Initialize("127.0.0.1:26001", options2), SUCCESS);
 
   size_t size = 16 * 1024 * 1024;
@@ -132,13 +132,13 @@ TEST_F(AdxlEngineSTest, TestAdxlEngineD2HWithBuffer) {
   std::map<AscendString, AscendString> options1;
   options1[OPTION_RDMA_TRAFFIC_CLASS] = "1";
   options1[OPTION_RDMA_SERVICE_LEVEL] = "1";
-  options1["adxl.BufferPool"] = "4:8388608";
+  options1["adxl.BufferPool"] = "4:8";
   EXPECT_EQ(engine1.Initialize("127.0.0.1", options1), SUCCESS);
 
   llm::AutoCommResRuntimeMock::SetDevice(1);
   AdxlEngine engine2;
   std::map<AscendString, AscendString> options2;
-  options2["adxl.BufferPool"] = "4:8388608";
+  options2["adxl.BufferPool"] = "4:8";
   EXPECT_EQ(engine2.Initialize("127.0.0.1:26001", options2), SUCCESS);
 
   size_t size = 16 * 1024 * 1024;

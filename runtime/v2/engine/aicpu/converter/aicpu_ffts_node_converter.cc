@@ -572,14 +572,14 @@ LowerResult LoweringFFTSAiCpuTfNode(const ge::NodePtr &node, const FFTSLowerInpu
 LowerResult LoweringFFTSAiCpuNode(const ge::NodePtr &node, const FFTSLowerInput &lower_input) {
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
     GELOGE(ge::PARAM_INVALID, "[Check][Op]Can not find op.");
-    REPORT_INNER_ERROR("E19999", "Can not find op.");
+    REPORT_INNER_ERR_MSG("E19999", "Can not find op.");
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Can not find op")), {}, {}, {}};
   }
   auto ret = CheckFFTSLowerInput(lower_input);
   if (!ret.IsSuccess()) {
     GELOGE(ge::PARAM_INVALID, "[Check][LowerInput]Op %s type %s lower_input is invalid.", node->GetName().c_str(),
            ge::NodeUtils::GetNodeType(node).c_str());
-    REPORT_INNER_ERROR("E19999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Op %s type %s lower_input is invalid.", node->GetName().c_str(),
                        ge::NodeUtils::GetNodeType(node).c_str());
     return {ret, {}, {}, {}};
   }

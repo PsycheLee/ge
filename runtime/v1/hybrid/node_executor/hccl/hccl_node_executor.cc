@@ -51,7 +51,7 @@ Status HcclNodeTask::FillHcomOpInfo(const TaskContext &context, const OpDescPtr 
   const ge::DataType src_data_type = input_desc->GetDataType();
   const auto iter = kConstOpHcclDataType.find(static_cast<int64_t>(src_data_type));
   if (iter == kConstOpHcclDataType.end()) {
-    REPORT_INNER_ERROR("E19999", "%s(%s) inputdesc0 datatype:%s not support.", op_desc->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "%s(%s) inputdesc0 datatype:%s not support.", op_desc->GetName().c_str(),
                        op_desc->GetType().c_str(), TypeUtils::DataTypeToSerialString(src_data_type).c_str());
     GELOGE(PARAM_INVALID, "[Find][DataType] %s(%s) inputdesc0 datatype:%s not support.", op_desc->GetName().c_str(),
            op_desc->GetType().c_str(), TypeUtils::DataTypeToSerialString(src_data_type).c_str());
@@ -102,7 +102,7 @@ Status HcclNodeTask::GetInputsOutPuts(const TaskContext &context, std::vector<vo
 Status HcclNodeTask::ExecuteAsync(TaskContext &context, const std::function<void()> &done_callback) {
   GELOGI("[%s] HcclNodeTask::ExecuteAsync in.", context.GetNodeName());
   if (context.GetContextHandle() == nullptr) {
-    REPORT_INNER_ERROR("E19999", " %s(%s) invalid, hccl handle is nullptr!",
+    REPORT_INNER_ERR_MSG("E19999", " %s(%s) invalid, hccl handle is nullptr!",
                        context.GetNodeName(), context.GetNodeItem().NodeType().c_str());
     GELOGE(FAILED, "[Check][Param:context] %s(%s) hccl handle is nullptr!",
            context.GetNodeName(), context.GetNodeItem().NodeType().c_str());
@@ -134,7 +134,7 @@ Status HcclNodeTask::ExecuteAsync(TaskContext &context, const std::function<void
   GE_CHK_STATUS_RET(ret, "FillHcomOpInfo failed, node name[%s].", context.GetNodeName());
   const auto callback = [op_desc, done_callback](const HcclResult stat) {
     if (stat != HCCL_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "call HcomExecEnqueueOperation failed for node %s(%s), ret: %d",
+      REPORT_INNER_ERR_MSG("E19999", "call HcomExecEnqueueOperation failed for node %s(%s), ret: %d",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str(), stat);
       GELOGE(HCCL_E_INTERNAL, "[Call][HcomExecEnqueueOperation] failed for node %s(%s), ret: %d",
              op_desc->GetName().c_str(), op_desc->GetType().c_str(), stat);
@@ -147,7 +147,7 @@ Status HcclNodeTask::ExecuteAsync(TaskContext &context, const std::function<void
 
   const HcclResult hccl_ret = hcom_exec_enqueue_op(hcom_op_info, callback);
   if (hccl_ret != HCCL_SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Call HcomExecEnqueueOperation failed for node:%s(%s), ret: %d",
+    REPORT_INNER_ERR_MSG("E19999", "Call HcomExecEnqueueOperation failed for node:%s(%s), ret: %d",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), hccl_ret);
     GELOGE(HCCL_E_INTERNAL, "[Call][HcomExecEnqueueOperation] failed for node:%s(%s), ret: %d",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), hccl_ret);
@@ -207,7 +207,7 @@ Status RdmaNodeTask::GetOffsetTensor(const TaskContext &context, const RuntimeIn
   GE_CHECK_NOTNULL(offset_tensor);
   const size_t tensor_size = offset_tensor->GetData().GetSize();
   if ((tensor_size / static_cast<size_t>(GetSizeByDataType(in_data_type))) != row_num) {
-    REPORT_INNER_ERROR("E19999", "num of offset and remote addr mismatch, check invalid"
+    REPORT_INNER_ERR_MSG("E19999", "num of offset and remote addr mismatch, check invalid"
                                  "offset size=%zu, remote_addr size=%zu, dtype=%s", tensor_size, row_num,
                        TypeUtils::DataTypeToSerialString(in_data_type).c_str());
     GELOGE(PARAM_INVALID, "[Check][Size]num of offset and remote addr mismatch,"
@@ -258,7 +258,7 @@ Status RdmaNodeTask::SetAddrInfo(const TaskContext &context, const RuntimeInfere
     GE_CHECK_NOTNULL(data_len_ptr);
     const uint64_t data_len = *data_len_ptr;
     if ((device_len <= 0UL) || (device_len > data_len)) {
-      REPORT_INNER_ERROR("E19999", "Local embedding length is out of range, expect "
+      REPORT_INNER_ERR_MSG("E19999", "Local embedding length is out of range, expect "
 		         "%" PRIu64 ", but %" PRIu64 " exactly.", data_len, static_cast<uint64_t>(device_len));
       GELOGE(FAILED, "[Check][Size]Local embedding length is out of range, expect %lu, but %lu exactly.",
              data_len, device_len);
@@ -288,7 +288,7 @@ Status RdmaNodeTask::ExtractTensor(const TaskContext &context,
       GELOGD("data is null, no need to do rdma read/write, node=%s", context.GetNodeName());
       return SUCCESS;
     } else {
-      REPORT_INNER_ERROR("E19999", "Tensor data is nullptr. and kRdmaScatterTypes not contain %s",
+      REPORT_INNER_ERR_MSG("E19999", "Tensor data is nullptr. and kRdmaScatterTypes not contain %s",
                          context.GetNodeItem().NodeType().c_str());
       GELOGE(FAILED, "[Find][NodeType]Tensor data is nullptr. and kRdmaScatterTypes not contain %s",
              context.GetNodeItem().NodeType().c_str());
@@ -297,7 +297,7 @@ Status RdmaNodeTask::ExtractTensor(const TaskContext &context,
   }
   const auto dims = remote_tensor->GetTensorDesc().GetShape().GetDims();
   if ((dims.size() != kVarTableDims) && (static_cast<size_t>(dims.back()) != kVarTableRowCnt)) {
-    REPORT_INNER_ERROR("E19999", "Variable table shape check failed, number of shape dims:%zu not equal expect:%zu "
+    REPORT_INNER_ERR_MSG("E19999", "Variable table shape check failed, number of shape dims:%zu not equal expect:%zu "
         "and shape dims back:%" PRId64 " not equal expect:%zu, node:%s(%s)", dims.size(), kVarTableDims,
         dims.back(), kVarTableRowCnt, context.GetNodeName(), context.GetNodeItem().NodeType().c_str());
     GELOGE(PARAM_INVALID, "[Check][Param]Variable table shape check failed, number of shape dims:%zu not equal "
@@ -407,7 +407,7 @@ static Status BuildAllToAllVparams(const TaskContext &context, HcomAllToAllVPara
   const ge::DataType src_data_type = input_desc->GetDataType();
   const auto iter = kConstOpHcclDataType.find(static_cast<int64_t>(src_data_type));
   if (iter == kConstOpHcclDataType.end()) {
-    REPORT_INNER_ERROR("E19999", "%s(%s) alltoallv datatype:%s not support.", op_desc_p->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "%s(%s) alltoallv datatype:%s not support.", op_desc_p->GetName().c_str(),
                        op_desc_p->GetType().c_str(), TypeUtils::DataTypeToSerialString(src_data_type).c_str());
     GELOGE(PARAM_INVALID, "[Find][DataType] %s(%s) alltoallv datatype:%s not support.", op_desc_p->GetName().c_str(),
            op_desc_p->GetType().c_str(), TypeUtils::DataTypeToSerialString(src_data_type).c_str());
@@ -445,7 +445,7 @@ static Status BuildGatherAllToAllParams(const TaskContext &context, HcomGatherAl
   (void)ge::AttrUtils::GetDataType(op_desc, HCOM_ATTR_DATA_TYPE, hccl_data_type);
   const auto iter = kConstOpHcclDataType.find(static_cast<int64_t>(hccl_data_type));
   if (iter == kConstOpHcclDataType.end()) {
-    REPORT_INNER_ERROR("E19999", "%s(%s) received datatype:%s not support.", op_desc->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "%s(%s) received datatype:%s not support.", op_desc->GetName().c_str(),
                        op_desc->GetType().c_str(), TypeUtils::DataTypeToSerialString(hccl_data_type).c_str());
     GELOGE(PARAM_INVALID, "[Find][DataType] %s(%s) received datatype:%s not support.", op_desc->GetName().c_str(),
            op_desc->GetType().c_str(), TypeUtils::DataTypeToSerialString(hccl_data_type).c_str());
@@ -480,7 +480,7 @@ static Status BuildAllToAllVCParams(const TaskContext &context, HcomAllToAllVCPa
   const ge::DataType src_data_type = input_desc->GetDataType();
   const auto iter = kConstOpHcclDataType.find(static_cast<int64_t>(src_data_type));
   if (iter == kConstOpHcclDataType.end()) {
-    REPORT_INNER_ERROR("E19999", "%s(%s) alltoallv datatype:%s not support.", op_desc_p->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "%s(%s) alltoallv datatype:%s not support.", op_desc_p->GetName().c_str(),
                        op_desc_p->GetType().c_str(), TypeUtils::DataTypeToSerialString(src_data_type).c_str());
     GELOGE(PARAM_INVALID, "[Find][DataType] %s(%s) alltoallv datatype:%s not support.", op_desc_p->GetName().c_str(),
            op_desc_p->GetType().c_str(), TypeUtils::DataTypeToSerialString(src_data_type).c_str());
@@ -637,7 +637,7 @@ Status HcclNodeExecutor::Initialize() {
   handle_ = mmDlopen(canonical_path.c_str(), static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
                      static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
   if (handle_ == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Open SoFile %s failed, error:%s! ", canonical_path.c_str(), mmDlerror());
+    REPORT_INNER_ERR_MSG("E19999", "Open SoFile %s failed, error:%s! ", canonical_path.c_str(), mmDlerror());
     GELOGE(GE_PLGMGR_SO_NOT_EXIST, "[Open][SoFile] %s failed, error:%s! ", canonical_path.c_str(), mmDlerror());
     return FAILED;
   }

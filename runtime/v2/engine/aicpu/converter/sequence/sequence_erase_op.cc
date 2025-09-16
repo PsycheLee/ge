@@ -34,7 +34,7 @@ ge::graphStatus SequenceEraseCompute(KernelContext* context) {
   auto input_num = context->GetInputValue<uint32_t>(kInputNumIndex);
   if (input_num < 1) {
     GELOGE(ge::PARAM_INVALID, "input num must be at least 1, but now is %d", input_num);
-    REPORT_INNER_ERROR("E39999", "input num must be at least 1, but now is %d", input_num);
+    REPORT_INNER_ERR_MSG("E39999", "input num must be at least 1, but now is %d", input_num);
     return ge::PARAM_INVALID;
   }
 
@@ -42,13 +42,13 @@ ge::graphStatus SequenceEraseCompute(KernelContext* context) {
       context->GetInputPointer<TensorData>(kInputHandleIdx);
   if (input_handle_data == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get input handle tensor data failed.");
-    REPORT_INNER_ERROR("E39999", "Get input handle tensor data failed.");
+    REPORT_INNER_ERR_MSG("E39999", "Get input handle tensor data failed.");
     return ge::PARAM_INVALID;
   }
 
   if (input_handle_data->GetAddr() == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Get input handle tensor data nullptr.");
-    REPORT_INNER_ERROR("E39999", "Get input handle tensor data nullptr.");
+    REPORT_INNER_ERR_MSG("E39999", "Get input handle tensor data nullptr.");
     return ge::PARAM_INVALID;
   }
 
@@ -71,7 +71,7 @@ ge::graphStatus SequenceEraseCompute(KernelContext* context) {
     auto erase_index_desc = extend_ctx->GetInputDesc(1);
     if (erase_index_desc == nullptr) {
       GELOGE(ge::PARAM_INVALID, "erase_index_desc is nullptr");
-      REPORT_INNER_ERROR("E39999", "erase_index_desc is nullptr");
+      REPORT_INNER_ERR_MSG("E39999", "erase_index_desc is nullptr");
       return ge::PARAM_INVALID;
     }
 
@@ -80,12 +80,12 @@ ge::graphStatus SequenceEraseCompute(KernelContext* context) {
         context->GetInputPointer<TensorData>(kInputIndexIdx);
     if (erase_index_data == nullptr) {
       GELOGE(ge::PARAM_INVALID, "Get erase index failed.");
-      REPORT_INNER_ERROR("E39999", "Get erase index failed.");
+      REPORT_INNER_ERR_MSG("E39999", "Get erase index failed.");
       return ge::PARAM_INVALID;
     }
     if (erase_index_data->GetAddr() == nullptr) {
       GELOGE(ge::PARAM_INVALID, "Get erase tensorData nullptr.");
-      REPORT_INNER_ERROR("E39999", "Get erase tensorData nullptr.");
+      REPORT_INNER_ERR_MSG("E39999", "Get erase tensorData nullptr.");
       return ge::PARAM_INVALID;
     }
 
@@ -100,7 +100,7 @@ ge::graphStatus SequenceEraseCompute(KernelContext* context) {
       default:
         GELOGE(ge::PARAM_INVALID, "Sequence Erase input index data type should be DT_INT32 "
                "or DT_INT64, [%u] not support.", erase_index_type);
-        REPORT_INNER_ERROR("E39999", "Sequence Erase input index data type should be DT_INT32 "
+        REPORT_INNER_ERR_MSG("E39999", "Sequence Erase input index data type should be DT_INT32 "
                            "or DT_INT64, [%u] not support.", erase_index_type);
         return ge::PARAM_INVALID;
     }
@@ -109,21 +109,21 @@ ge::graphStatus SequenceEraseCompute(KernelContext* context) {
   GELOGD("erase index is %lld, tensor sequence size is %zu", index, tensor_seq_ptr->Size());
   if (tensor_seq_ptr->Erase(index) != ge::GRAPH_SUCCESS) {
     GELOGE(ge::PARAM_INVALID, "erase value from sequence tensor failed.");
-    REPORT_INNER_ERROR("E39999", "erase value from sequence tensor failed.");
+    REPORT_INNER_ERR_MSG("E39999", "erase value from sequence tensor failed.");
     return ge::PARAM_INVALID;
   }
 
   auto output_tensor = context->MutableInputPointer<Tensor>(output_idx);
   if (output_tensor == nullptr) {
     GELOGE(ge::PARAM_INVALID, "output_tensor is nullptr");
-    REPORT_INNER_ERROR("E39999", "output_tensor is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "output_tensor is nullptr");
     return ge::PARAM_INVALID;
   }
 
   uint64_t* data_ptr = output_tensor->GetData<uint64_t>();
   if (data_ptr == nullptr) {
     GELOGE(ge::PARAM_INVALID, "output_tensor tensorData is nullptr");
-    REPORT_INNER_ERROR("E39999", "output_tensor tensorData is nullptr");
+    REPORT_INNER_ERR_MSG("E39999", "output_tensor tensorData is nullptr");
     return ge::PARAM_INVALID;
   }
 

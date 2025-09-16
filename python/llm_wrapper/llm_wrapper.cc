@@ -27,7 +27,7 @@
 #include "llm_engine_wrapper.h"
 #include "llm_datadist_wrapper.h"
 #include "llm_tensor.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 
 #undef PYBIND11_CHECK_PYTHON_VERSION
 #define PYBIND11_CHECK_PYTHON_VERSION

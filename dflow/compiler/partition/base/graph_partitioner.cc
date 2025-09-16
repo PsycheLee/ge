@@ -10,7 +10,7 @@
 #include "graph_partitioner.h"
 #include <sstream>
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/util/mem_utils.h"
 #include "common/types.h"
 #include "default_subgraph_builder.h"

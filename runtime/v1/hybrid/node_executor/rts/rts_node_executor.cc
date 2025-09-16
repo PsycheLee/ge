@@ -10,7 +10,7 @@
 #include "hybrid/node_executor/rts/rts_node_executor.h"
 #include "hybrid/node_executor/rts/rts_task_factory.h"
 
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "hybrid/model/hybrid_model.h"
@@ -177,7 +177,7 @@ Status ProfilingTraceNodeTask::ExecuteAsync(TaskContext &context, const std::fun
     const rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id_),
                                                static_cast<uint16_t>(log_time_stamp_id), context.GetStream());
     if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret:%d", rt_ret);
+      REPORT_INNER_ERR_MSG("E19999", "Call rtProfilerTraceEx failed, ret:%d", rt_ret);
       GELOGE(RT_FAILED, "[Call][RtProfilerTraceEx] failed, ret:%d", rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
@@ -204,7 +204,7 @@ Status StartOfSequenceTask::ExecuteAsync(TaskContext &context, const std::functi
   const rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id_), kProfilingIterStartLogid,
                                              context.GetStream());
   if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret:%d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtProfilerTraceEx failed, ret:%d", rt_ret);
     GELOGE(RT_FAILED, "[Call][RtProfilerTraceEx] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
@@ -223,7 +223,7 @@ Status RtsNodeExecutor::LoadTask(const HybridModel &model, const NodePtr &node, 
   const std::string node_type = NodeUtils::GetNodeType(node);
   const RtsNodeTaskPtr rts_task = RtsTaskFactory::GetInstance().Create(node_type);
   if (rts_task == nullptr) {
-    REPORT_CALL_ERROR("E19999", "[%s] Unsupported RTS op type:%s", node->GetName().c_str(), node_type.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "[%s] Unsupported RTS op type:%s", node->GetName().c_str(), node_type.c_str());
     GELOGE(UNSUPPORTED, "[Create][Task] failed, as [%s] Unsupported RTS op type:%s",
            node->GetName().c_str(), node_type.c_str());
     return UNSUPPORTED;

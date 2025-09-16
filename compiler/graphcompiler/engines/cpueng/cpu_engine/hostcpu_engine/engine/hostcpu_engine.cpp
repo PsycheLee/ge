@@ -32,21 +32,21 @@ ge::Status HostCpuEngine::Initialize(
     ops_kernel_info_store_ =
         std::make_shared<AicpuOpsKernelInfoStore>(kHostCpuEngine);
     if (ops_kernel_info_store_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Create HostCpuOpsKernelInfoStore object failed");
+      AICPU_REPORT_INNER_ERR_MSG("Create HostCpuOpsKernelInfoStore object failed");
       return ge::FAILED;
     }
   }
   if (graph_optimizer_ == nullptr) {
     graph_optimizer_ = std::make_shared<AicpuGraphOptimizer>(kHostCpuEngine);
     if (graph_optimizer_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Create HostCpuGraphOptimizer object failed");
+      AICPU_REPORT_INNER_ERR_MSG("Create HostCpuGraphOptimizer object failed");
       return ge::FAILED;
     }
   }
   if (ops_kernel_builder_ == nullptr) {
     ops_kernel_builder_ = std::make_shared<AicpuOpsKernelBuilder>(kHostCpuEngine);
     if (ops_kernel_builder_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Create HostCpuOpsKernelBuilder object failed");
+      AICPU_REPORT_INNER_ERR_MSG("Create HostCpuOpsKernelBuilder object failed");
       return ge::FAILED;
     }
   }
@@ -90,7 +90,7 @@ FACTORY_ENGINE_CLASS_KEY(HostCpuEngine, kHostCpuEngine)
 ge::Status Initialize(const std::map<std::string, std::string> &options) {
   AICPU_IF_BOOL_EXEC(
       PlatformInfoManager::Instance().InitializePlatformInfo() != ge::GRAPH_SUCCESS,
-      AICPU_REPORT_CALL_ERROR(
+      AICPU_REPORT_INNER_ERR_MSG(
           "Call fe::PlatformInfoManager::InitializePlatformInfo function failed");
       return ge::FAILED)
   return aicpu::HostCpuEngine::Instance()->Initialize(options);

@@ -263,8 +263,8 @@ Status SingleOpImpl::ValidateArgs(const std::vector<DataBuffer> &inputs, const s
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
            "[Check][Param:inputs]Input num mismatch. model expect %zu, but given %zu",
            input_addr_list_.size(), inputs.size());
-    REPORT_INPUT_ERROR("E10401", std::vector<std::string>({"expect_num", "input_num"}),
-        std::vector<std::string>({std::to_string(input_addr_list_.size()), std::to_string(num_inputs)}));
+    REPORT_PREDEFINED_ERR_MSG("E10401", std::vector<const char *>({"expect_num", "input_num"}),
+        std::vector<const char *>({std::to_string(input_addr_list_.size()).c_str(), std::to_string(num_inputs).c_str()}));
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -277,8 +277,8 @@ Status SingleOpImpl::ValidateArgs(const std::vector<DataBuffer> &inputs, const s
       GELOGE(ACL_ERROR_GE_PARAM_INVALID,
              "[Check][Param:inputs]Input size mismatch. index = %zu, model expect %zu, but given %zu(after align)",
              i, input_sizes_[i], aligned_size);
-      REPORT_INPUT_ERROR("E10402", std::vector<std::string>({"index", "expect_size", "input_size"}),
-          std::vector<std::string>({std::to_string(i), std::to_string(input_sizes_[i]), std::to_string(aligned_size)}));
+      REPORT_PREDEFINED_ERR_MSG("E10402", std::vector<const char *>({"index", "expect_size", "input_size"}),
+          std::vector<const char *>({std::to_string(i).c_str(), std::to_string(input_sizes_[i]).c_str(), std::to_string(aligned_size).c_str()}));
       return ACL_ERROR_GE_PARAM_INVALID;
     }
   }
@@ -287,8 +287,8 @@ Status SingleOpImpl::ValidateArgs(const std::vector<DataBuffer> &inputs, const s
   if (num_outputs != output_sizes_.size()) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param:outputs]output num mismatch. model expect %zu, but given %zu",
            output_sizes_.size(), outputs.size());
-    REPORT_INPUT_ERROR("E10403", std::vector<std::string>({"expect_num", "input_num"}),
-        std::vector<std::string>({std::to_string(output_sizes_.size()), std::to_string(outputs.size())}));
+    REPORT_PREDEFINED_ERR_MSG("E10403", std::vector<const char *>({"expect_num", "input_num"}),
+        std::vector<const char *>({std::to_string(output_sizes_.size()).c_str(), std::to_string(outputs.size()).c_str()}));
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -301,9 +301,8 @@ Status SingleOpImpl::ValidateArgs(const std::vector<DataBuffer> &inputs, const s
       GELOGE(ACL_ERROR_GE_PARAM_INVALID,
              "[Check][Param:outputs]Output size mismatch. index = %zu, model expect %zu, but given %zu(after align)",
              i, output_sizes_[i], aligned_size);
-      REPORT_INPUT_ERROR("E10404", std::vector<std::string>({"index", "expect_size", "input_size"}),
-          std::vector<std::string>({std::to_string(i), std::to_string(output_sizes_[i]), std::to_string(aligned_size)})
-          );
+      REPORT_PREDEFINED_ERR_MSG("E10404", std::vector<const char *>({"index", "expect_size", "input_size"}),
+          std::vector<const char *>({std::to_string(i).c_str(), std::to_string(output_sizes_[i]).c_str(), std::to_string(aligned_size).c_str()}));
       return ACL_ERROR_GE_PARAM_INVALID;
     }
   }
@@ -455,8 +454,8 @@ Status DynamicSingleOpImpl::ValidateParams(const std::vector<GeTensorDesc> &inpu
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
         "[Check][Param:inputs]Input number mismatches input desc number. Input num = %zu, input desc num = %zu",
         inputs.size(), input_desc.size());
-    REPORT_INPUT_ERROR("E10405", std::vector<std::string>({"input_num", "input_desc_num"}),
-        std::vector<std::string>({std::to_string(inputs.size()), std::to_string(input_desc.size())}));
+    REPORT_PREDEFINED_ERR_MSG("E10405", std::vector<const char *>({"input_num", "input_desc_num"}),
+        std::vector<const char *>({std::to_string(inputs.size()).c_str(), std::to_string(input_desc.size()).c_str()}));
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
@@ -464,24 +463,24 @@ Status DynamicSingleOpImpl::ValidateParams(const std::vector<GeTensorDesc> &inpu
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
         "[Check][Param:outputs]Output number mismatches output desc number. Output num = %zu, output desc num = %zu",
         outputs.size(), output_desc.size());
-    REPORT_INPUT_ERROR("E10406", std::vector<std::string>({"out_num", "out_desc_num"}),
-        std::vector<std::string>({std::to_string(outputs.size()), std::to_string(output_desc.size())}));
+    REPORT_PREDEFINED_ERR_MSG("E10406", std::vector<const char *>({"out_num", "out_desc_num"}),
+        std::vector<const char *>({std::to_string(outputs.size()).c_str(), std::to_string(output_desc.size()).c_str()}));
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
   if (input_desc.size() != num_inputs_) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param:input_desc]Input number mismatches. expect %zu, but given %zu",
         num_inputs_, input_desc.size());
-    REPORT_INPUT_ERROR("E10401", std::vector<std::string>({"expect_num", "input_num"}),
-        std::vector<std::string>({std::to_string(num_inputs_), std::to_string(input_desc.size())}));
+    REPORT_PREDEFINED_ERR_MSG("E10401", std::vector<const char *>({"expect_num", "input_num"}),
+        std::vector<const char *>({std::to_string(num_inputs_).c_str(), std::to_string(input_desc.size()).c_str()}));
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 
   if (output_desc.size() != num_outputs_) {
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param:output_desc]Output number mismatches. expect %zu, but given %zu",
         num_outputs_, output_desc.size());
-    REPORT_INPUT_ERROR("E10403", std::vector<std::string>({"expect_num", "input_num"}),
-        std::vector<std::string>({std::to_string(num_outputs_), std::to_string(output_desc.size())}));
+    REPORT_PREDEFINED_ERR_MSG("E10403", std::vector<const char *>({"expect_num", "input_num"}),
+        std::vector<const char *>({std::to_string(num_outputs_).c_str(), std::to_string(output_desc.size()).c_str()}));
     return ACL_ERROR_GE_PARAM_INVALID;
   }
 

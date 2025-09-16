@@ -29,7 +29,7 @@ class RtContextSwitchGuard {
   RtContextSwitchGuard(const rtCtxMode_t mode, const uint32_t device_id) {
     auto ret = rtCtxGetCurrent(&last_);
     if (ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtCtxGetCurrent failed, device_id:%u, ret:%d,",
+      REPORT_INNER_ERR_MSG("E19999", "Call rtCtxGetCurrent failed, device_id:%u, ret:%d,",
                         device_id, ret);
       GELOGE(RT_FAILED, "[Call][RtCtxGetCurrent] Failed to get current context, device_id:%u, ret:%d",
              device_id, ret);
@@ -37,14 +37,14 @@ class RtContextSwitchGuard {
     }
 
     if (rtCtxCreate(&current_, mode, static_cast<int32_t>(device_id)) != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call CtxSetCurrent failed, device_id:%u", device_id);
+      REPORT_INNER_ERR_MSG("E19999", "Call CtxSetCurrent failed, device_id:%u", device_id);
       GELOGE(RT_FAILED, "[Call][RtCtxSetCurrent] failed, device_id:%u", device_id);
       return;
     }
 
     ret = rtCtxSetCurrent(current_);
     if (ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, device_id:%u, ret:%d", device_id, ret);
+      REPORT_INNER_ERR_MSG("E19999", "Call rtCtxSetCurrent failed, device_id:%u, ret:%d", device_id, ret);
       GELOGE(RT_FAILED, "[Call][RtCtxSetCurrent] failed, device_id:%u, ret:%d", device_id, ret);
       return;
     }
@@ -74,7 +74,7 @@ class RtContextSwitchGuard {
 int64_t CalcVarSizeInBytes(const GeTensorDesc &desc) {
   int64_t var_size = GetSizeByDataType(desc.GetDataType());
   if (var_size <= 0) {
-    REPORT_INNER_ERROR("E19999", "Data type:%s in desc, it's size:%" PRId64 " < 0, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Data type:%s in desc, it's size:%" PRId64 " < 0, check invalid",
                        TypeUtils::DataTypeToSerialString(desc.GetDataType()).c_str(), var_size);
     GELOGE(PARAM_INVALID, "[Calc][VarDataSize] by data type %s failed.",
            TypeUtils::DataTypeToSerialString(desc.GetDataType()).c_str());
@@ -97,7 +97,7 @@ Status CopyVarToDevice(const NodePtr &var, const formats::TransResult &trans_res
   const auto ret = rtMemcpy(var_addr, trans_result.length, PtrToPtr<uint8_t, void>(trans_result.data.get()),
                             trans_result.length, RT_MEMCPY_HOST_TO_DEVICE);
   if (ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, op:%s(%s), size:%" PRIu64 ", ret:%d,", var->GetName().c_str(),
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, op:%s(%s), size:%" PRIu64 ", ret:%d,", var->GetName().c_str(),
                       var->GetType().c_str(), static_cast<uint64_t>(trans_result.length), ret);
     GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, op:%s(%s), size:%" PRIu64 ", ret:%d,", var->GetName().c_str(),
            var->GetType().c_str(), trans_result.length, ret);
@@ -120,7 +120,7 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
 
   uint8_t *const var_addr = VarManager::Instance(session_id)->GetVarMemoryAddr(var_logic, RT_MEMORY_HBM, device_id);
   if (var_addr == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Get variable memory addr failed, mem_type:%u, op:%s(%s), session_id:%" PRIu64 "",
+    REPORT_INNER_ERR_MSG("E19999", "Get variable memory addr failed, mem_type:%u, op:%s(%s), session_id:%" PRIu64 "",
                       RT_MEMORY_HBM, var->GetName().c_str(), var->GetType().c_str(), session_id);
     GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, op:%s(%s), session_id:%" PRIu64,
            RT_MEMORY_HBM, var->GetName().c_str(), var->GetType().c_str(), session_id);
@@ -134,7 +134,7 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
 
   std::unique_ptr<uint8_t[]> var_host = MakeUnique<uint8_t[]>(static_cast<size_t>(var_size_bytes));
   if (var_host == nullptr) {
-    REPORT_CALL_ERROR("E19999", "New host memory failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 "",
+    REPORT_INNER_ERR_MSG("E19999", "New host memory failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 "",
                       var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id);
     GELOGE(OUT_OF_MEMORY, "[New][Memory] for rt-host failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64,
            var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id);
@@ -145,7 +145,7 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
                                 PtrToPtr<uint8_t, void>(var_addr), static_cast<uint64_t>(var_size_bytes),
                                 RT_MEMCPY_DEVICE_TO_HOST);
   if (rt_rslt != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 ", ret:%d",
+    REPORT_INNER_ERR_MSG("E19999", "Call rtMemcpy failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 ", ret:%d",
                       var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id, rt_rslt);
     GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 ", ret:%d",
            var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id, rt_rslt);
@@ -204,7 +204,7 @@ Status TransVarOnHost(uint8_t *const var_data, const VarTransRoad &trans_road, f
            src_c0_format, dst_c0_format, src_shape, dst_shape, data_type},
           tmp_result);
       if (ret != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Trans format from %s to %s, primary formats from %s to %s, src c0 is "
+        REPORT_INNER_ERR_MSG("E19999", "Trans format from %s to %s, primary formats from %s to %s, src c0 is "
                                     "[%" PRId64 "], dts c0 is [%" PRId64 "], shape %s to %s failed, "
                                     "data type:%s, ret:%u,",
                           TypeUtils::FormatToSerialString(src_format).c_str(),
@@ -234,7 +234,7 @@ Status TransVarOnHost(uint8_t *const var_data, const VarTransRoad &trans_road, f
       const Status ret = formats::TransTensorDataType(
           {src_data, static_cast<size_t>(src_data_size), src_data_type, dst_data_type}, tmp_result);
       if (ret != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Trans data type from %s to %s failed, input shape %s, "
+        REPORT_INNER_ERR_MSG("E19999", "Trans data type from %s to %s failed, input shape %s, "
 			  "data size %" PRId64 ", ret:%u",
                           TypeUtils::DataTypeToSerialString(src_data_type).c_str(),
                           TypeUtils::DataTypeToSerialString(dst_data_type).c_str(),
@@ -247,7 +247,7 @@ Status TransVarOnHost(uint8_t *const var_data, const VarTransRoad &trans_road, f
         return ret;
       }
     } else {
-      REPORT_INNER_ERROR("E19999", "Trans var data failed, the trans type %s does not supported, check invalid",
+      REPORT_INNER_ERR_MSG("E19999", "Trans var data failed, the trans type %s does not supported, check invalid",
                          trans_info.node_type.c_str());
       GELOGE(UNSUPPORTED, "[Trans][VarData] failed, the trans type %s does not supported",
              trans_info.node_type.c_str());
@@ -283,7 +283,7 @@ Status ReAssignVarAddr(const uint64_t session_id,
 
   uint8_t *const var_addr = VarManager::Instance(session_id)->GetVarMemoryAddr(var_logic, RT_MEMORY_HBM, device_id);
   if (var_addr == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Get variable memory addr failed, mem_type:%u, var_name:%s, session_id:%" PRIu64 ",",
+    REPORT_INNER_ERR_MSG("E19999", "Get variable memory addr failed, mem_type:%u, var_name:%s, session_id:%" PRIu64 ",",
                       RT_MEMORY_HBM, var_name.c_str(), session_id);
     GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, var_name:%s, session_id:%" PRIu64,
            RT_MEMORY_HBM, var_name.c_str(), session_id);
@@ -314,7 +314,7 @@ Status TransVarData(const NodePtr &var, const VarTransRoad &trans_road, const ui
   // Sync var data from device
   std::unique_ptr<uint8_t[]> var_data;
   if (trans_road.empty()) {
-    REPORT_INNER_ERROR("E19999", "Param trans_road is empty, session_id:%" PRIu64 ", check invalid", session_id);
+    REPORT_INNER_ERR_MSG("E19999", "Param trans_road is empty, session_id:%" PRIu64 ", check invalid", session_id);
     GELOGE(INTERNAL_ERROR, "[Check][Param] trans_road is empty, session_id:%" PRIu64, session_id);
     return INTERNAL_ERROR;
   }
@@ -368,7 +368,7 @@ Status TransTensor(const uint8_t *const var_data, const NodePtr &var_src, const 
       const Status ret = formats::TransTensorDataType(
           {var_data, static_cast<size_t>(src_data_shape_size), src_data_datatype, dst_data_datatype}, result);
       if (ret != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Trans data type from %s to %s failed, data size %" PRId64 ", ret:%u",
+        REPORT_INNER_ERR_MSG("E19999", "Trans data type from %s to %s failed, data size %" PRId64 ", ret:%u",
                           TypeUtils::DataTypeToSerialString(src_data_datatype).c_str(),
                           TypeUtils::DataTypeToSerialString(dst_data_datatype).c_str(), src_data_shape_size, ret);
         GELOGE(INTERNAL_ERROR, "[Trans][DataType] from %s to %s failed, data size %" PRId64 ", ret:%u",
@@ -390,7 +390,7 @@ Status CopyTensorFromSrcVarNode(const NodePtr &var_src,
   /// [opdesc of var_src and var_dst are checked before passed in, no need to check if they are nullptr]
   GE_IF_BOOL_EXEC((var_src == nullptr) || (var_dst == nullptr) ||
                   (var_src->GetOpDesc() == nullptr) || (var_dst->GetOpDesc() == nullptr),
-                  REPORT_INNER_ERROR("E19999", "Param var_src or var_dst is nullptr, session_id:"
+                  REPORT_INNER_ERR_MSG("E19999", "Param var_src or var_dst is nullptr, session_id:"
 			             "%" PRIu64 ", device_id:%u, check invalid", session_id, device_id);
                   GELOGE(FAILED, "[Check][Param] Param var_src or var_dst is nullptr, "
 			         "session_id:%" PRIu64 ", device_id:%u", session_id, device_id);
@@ -472,7 +472,7 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
       error_message::SetErrMgrContext(error_context);
       const rtError_t rt_ret = rtCtxSetCurrent(ctx);
       if (rt_ret != RT_ERROR_NONE) {
-        REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, session_id:%" PRIu64 ", graph_id:%u, ret:%d.",
+        REPORT_INNER_ERR_MSG("E19999", "Call rtCtxSetCurrent failed, session_id:%" PRIu64 ", graph_id:%u, ret:%d.",
                           inner_session_id, inner_graph_id, rt_ret);
         GELOGE(RT_FAILED, "[Call][RtCtxSetCurrent] failed, session_id:%" PRIu64 ", graph_id:%u, ret:%d.",
           inner_session_id, inner_graph_id, rt_ret);
@@ -483,7 +483,7 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
       Status ret = VarManager::Instance(inner_session_id)->GetAllocatedGraphId(inner_node->GetName(),
                                                                                allocated_graph_id);
       if (ret != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Get allocated GraphId failed, session_id:%" PRIu64 ", graph_id:%u, ret:0x%X.",
+        REPORT_INNER_ERR_MSG("E19999", "Get allocated GraphId failed, session_id:%" PRIu64 ", graph_id:%u, ret:0x%X.",
                           inner_session_id, inner_graph_id, ret);
         GELOGE(INTERNAL_ERROR, "[Get][AllocatedGraphId] failed, node:%s, graph_id:%u.", inner_node->GetName().c_str(),
                inner_graph_id);
@@ -537,7 +537,7 @@ Status TransVarDataUtils::CopyVarData(const ComputeGraphPtr &compute_graph, cons
                                       const uint64_t session_id, const uint32_t device_id) {
   GELOGD("CopyVarData start: session_id:%" PRIu64 ".", session_id);
   if (compute_graph == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Param compute_graph is nullptr, session_id:%" PRIu64 ", device_id:%u, check invalid.",
+    REPORT_INNER_ERR_MSG("E19999", "Param compute_graph is nullptr, session_id:%" PRIu64 ", device_id:%u, check invalid.",
                        session_id, device_id);
     GELOGE(FAILED, "[Check][Param] compute_graph is nullptr, session_id:%" PRIu64 ", device_id:%u.",
       session_id, device_id);

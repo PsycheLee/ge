@@ -73,7 +73,7 @@ Status CondPass::Run(NodePtr &node) {
       case DT_INT32:
         break;
       default:
-        REPORT_INNER_ERROR("E19999",
+        REPORT_INNER_ERR_MSG("E19999",
                            "data_type:%d of index:%d input tensor in op:%s(%s) check invalid",
                            cond_tensor.GetDataType(), cond_in_anchor->GetIdx(),
                            op_desc->GetName().c_str(), op_desc->GetType().c_str());
@@ -161,7 +161,7 @@ Status CondPass::GetCondInfoForWhile(const NodePtr &node, ComputeGraphPtr &graph
   // cond_graph has and only has one output
   uint32_t output_num = net_output_node->GetAllInDataAnchorsSize();
   if (output_num != 1) {
-    REPORT_INNER_ERROR("E19999", "Input data anchor num:%u of op:%s(%s) not equal to 1, check invalid",
+    REPORT_INNER_ERR_MSG("E19999", "Input data anchor num:%u of op:%s(%s) not equal to 1, check invalid",
                        output_num, op_desc->GetName().c_str(), op_desc->GetType().c_str());
     GELOGE(FAILED, "[Check][Param] output size of cond_graph is invalid, expect 1 but %u exactly, while_node:%s.",
            output_num, node->GetName().c_str());
@@ -256,7 +256,7 @@ Status CondPass::InsertNode(const OutDataAnchorPtr &peer_out_anchor,
   OpDescBuilder op_desc_builder(in_data_anchor->GetOwnerNode()->GetName() + "_" + type, type);
   OpDescPtr op_desc = op_desc_builder.AddInput("x", in_tensor).AddOutput("y", out_tensor).Build();
   if (op_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Create op_desc:%s(%s) failed",
+    REPORT_INNER_ERR_MSG("E19999", "Create op_desc:%s(%s) failed",
                       (in_data_anchor->GetOwnerNode()->GetName() + "_" + type).c_str(), type.c_str());
     GELOGE(FAILED, "[Create][OpDesc] %s(%s) failed.",
            (in_data_anchor->GetOwnerNode()->GetName() + "_" + type).c_str(), type.c_str());
@@ -290,7 +290,7 @@ OpDescPtr CondPass::AddCastOpDesc(const std::string &name, const GeTensorDesc &t
   OpDescBuilder op_desc_builder(name, CAST);
   OpDescPtr cast_desc = op_desc_builder.AddInput("x", in_tensor).AddOutput("y", out_tensor).Build();
   if (cast_desc == nullptr) {
-    REPORT_CALL_ERROR("E19999", "Create op_desc:%s(%s) failed", name.c_str(), CAST);
+    REPORT_INNER_ERR_MSG("E19999", "Create op_desc:%s(%s) failed", name.c_str(), CAST);
     GELOGE(FAILED, "[Create][OpDesc] failed, name:%s(%s).", name.c_str(), CAST);
     return nullptr;
   }
@@ -298,7 +298,7 @@ OpDescPtr CondPass::AddCastOpDesc(const std::string &name, const GeTensorDesc &t
         AttrUtils::SetInt(cast_desc, CAST_ATTR_DSTT, dst) &&
         AttrUtils::SetInt(cast_desc, CAST_ATTR_DST_TYPE, dst) &&
         AttrUtils::SetBool(cast_desc, CAST_ATTR_TRUNCATE, false))) {
-    REPORT_CALL_ERROR("E19999", "Set Attr:%s, %s, %s, %s to node:%s(%s) not all success",
+    REPORT_INNER_ERR_MSG("E19999", "Set Attr:%s, %s, %s, %s to node:%s(%s) not all success",
                       CAST_ATTR_SRCT.c_str(), CAST_ATTR_DSTT.c_str(),
                       CAST_ATTR_DST_TYPE.c_str(), CAST_ATTR_TRUNCATE.c_str(),
                       cast_desc->GetName().c_str(), cast_desc->GetType().c_str());

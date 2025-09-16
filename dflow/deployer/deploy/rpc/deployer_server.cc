@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "deploy/rpc/deployer_server.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/debug/log.h"
 #include "common/config/configurations.h"
 #include "grpc++/grpc++.h"
@@ -24,13 +24,13 @@ class DeployerGrpcService final : public deployer::DeployerService::Service {
   ::grpc::Status DeployerProcess(::grpc::ServerContext *context, const deployer::DeployerRequest *request,
                                  deployer::DeployerResponse *response) override {
     if (response == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Response param is null.");
+      REPORT_INNER_ERR_MSG("E19999", "Response param is null.");
       GELOGE(FAILED, "[Check][Response] Response param is null.");
       return ::grpc::Status::CANCELLED;
     }
 
     if ((context == nullptr) || (request == nullptr)) {
-      REPORT_INNER_ERROR("E19999", "Input params is null.");
+      REPORT_INNER_ERR_MSG("E19999", "Input params is null.");
       GELOGE(FAILED, "[Check][Params] Input params is null.");
       response->set_error_code(FAILED);
       response->set_error_message("Input params is null");
@@ -64,7 +64,7 @@ class DeployerServer::Impl {
     server_builder.SetMaxSendMessageSize(INT32_MAX);
     grpc_server_ = server_builder.BuildAndStart();
     if (grpc_server_ == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Failed to build and start gRPC service, address = %s is invalid or reused",
+      REPORT_INNER_ERR_MSG("E19999", "Failed to build and start gRPC service, address = %s is invalid or reused",
                          server_addr.c_str());
       GELOGE(FAILED, "[Build][Server] Failed to build and start gRPC service, address = %s is invalid or reused",
              server_addr.c_str());

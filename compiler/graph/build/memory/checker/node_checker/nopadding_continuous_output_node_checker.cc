@@ -110,7 +110,7 @@ Status NoPaddingContinuousOutputNodeOffsetChecker(const NodeCheckerParam &param)
                      "offset: %" PRId64 ", len: %" PRId64 "", base_offset, continuous_offset);
     }
     if (expect_offset != offset) {
-      REPORT_INNER_ERROR("E19999", "nopadding continuous output node memory check failed. node: %s, out_index: "
+      REPORT_INNER_ERR_MSG("E19999", "nopadding continuous output node memory check failed. node: %s, out_index: "
                          "%d, offset: %" PRId64 ", expect_offset: %" PRId64 "",
                          NodeCheckerUtils::NodeName(param.node).c_str(), out_index, offset, expect_offset);
       GELOGE(FAILED, "nopadding continuous output node memory check failed. node: %s, out_index: %d,"
@@ -230,7 +230,7 @@ Status NoPaddingContinuousOutputNodeSizeChecker(const NodeCheckerParam &param) {
       "node: %s", NodeCheckerUtils::NodeName(param.node).c_str());
 
   if (out_offset_end > continuous_mem_end) {
-    REPORT_INNER_ERROR("E19999", "nopadding continuous output node memory size check failed. valid memory range: "
+    REPORT_INNER_ERR_MSG("E19999", "nopadding continuous output node memory size check failed. valid memory range: "
         "[%" PRId64 ", %" PRId64 "), last PhonySplit: %s, out_index: %d, out_offset: %" PRId64 ", out_offset_end: "
         "%" PRId64 ", first PhonySplit input node: %s,  out_index: %d", continuous_mem_start, continuous_mem_end,
         NodeCheckerUtils::NodeName(last_ps_out_anchor->GetOwnerNodeBarePtr()).c_str(), last_ps_out_anchor->GetIdx(),

@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/passes/shape_optimize/merge_unknown_shape_n_pass.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/utils/graph_utils.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/debug/ge_attr_define.h"
@@ -35,7 +35,7 @@ Status MergeUnknownShapeNPass::Run(ComputeGraphPtr graph) {
   }
   auto ret = MergeShapeN(graph);
   if (ret != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "MergeUnknownShapeN graph:%s failed",
+    REPORT_INNER_ERR_MSG("E19999", "MergeUnknownShapeN graph:%s failed",
                       graph->GetName().c_str());
     GELOGE(FAILED, "[Merge][ShapeN] graph:%s failed",
            graph->GetName().c_str());
@@ -69,7 +69,7 @@ Status MergeUnknownShapeNPass::MergeShapeN(const ComputeGraphPtr &graph) {
     for (const auto &node : it.second) {
       auto ret = ReplaceMergeNodeAnchors(node, new_node, input_index, output_index);
       if (ret != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Replace node:%s(%s) by node:%s(%s) failed",
+        REPORT_INNER_ERR_MSG("E19999", "Replace node:%s(%s) by node:%s(%s) failed",
                           node->GetName().c_str(), node->GetType().c_str(),
                           new_node->GetName().c_str(), new_node->GetType().c_str());
         GELOGE(FAILED, "[Replace][Node] %s(%s) by node:%s(%s) failed",
@@ -78,7 +78,7 @@ Status MergeUnknownShapeNPass::MergeShapeN(const ComputeGraphPtr &graph) {
         return FAILED;
       }
       if (GraphUtils::RemoveNodeWithoutRelink(graph, node) != SUCCESS) {
-        REPORT_CALL_ERROR("E19999", "Call RemoveNodeWithoutRelink failed, node:%s", node->GetName().c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Call RemoveNodeWithoutRelink failed, node:%s", node->GetName().c_str());
         GELOGE(FAILED, "[Call][RemoveNodeWithoutRelink] failed for node %s.", node->GetName().c_str());
         return FAILED;
       }
@@ -90,7 +90,7 @@ Status MergeUnknownShapeNPass::MergeShapeN(const ComputeGraphPtr &graph) {
 Status MergeUnknownShapeNPass::ReplaceMergeNodeAnchors(const NodePtr &node, const NodePtr &new_node,
                                                        size_t &input_index, size_t &output_index) {
   if (new_node == nullptr || node == nullptr) {
-    REPORT_INNER_ERROR("E18888", "[Check][Param] Parameter is nullptr");
+    REPORT_INNER_ERR_MSG("E18888", "[Check][Param] Parameter is nullptr");
     GELOGE(FAILED, "[Check][Param] Parameter is nullptr");
     return FAILED;
   }

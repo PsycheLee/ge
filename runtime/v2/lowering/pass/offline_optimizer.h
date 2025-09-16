@@ -12,7 +12,7 @@
 #include "runtime/gert_api.h"
 #include "base_optimizer.h"
 #include "model_out_tensor_zero_copy.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "constant_expression_motion.h"
 #include "copy_flow_launch_fuse.h"
 #include "engine/aicpu/pass/aicpu_host_inputs_fuse_pass.h"

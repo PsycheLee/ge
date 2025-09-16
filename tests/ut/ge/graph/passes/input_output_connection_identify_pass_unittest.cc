@@ -12,7 +12,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/node.h"
 #include "graph/compute_graph.h"
 #include "graph/passes/feature/input_output_connection_identify_pass.h"

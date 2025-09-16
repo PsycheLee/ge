@@ -14,6 +14,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <mutex>
 #include "common/fe_utils.h"
 #include "graph/utils/attr_utils.h"
 #include "common/opskernel/ops_kernel_info_store.h"

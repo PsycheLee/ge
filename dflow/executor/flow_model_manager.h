@@ -1,0 +1,65 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef DFLOW_EXECUTOR_FLOW_MODEL_MANAGER_H
+#define DFLOW_EXECUTOR_FLOW_MODEL_MANAGER_H
+
+#include "ge_common/ge_api_types.h"
+#include "graph/manager/graph_manager_utils.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
+#include "dflow/executor/heterogeneous_model_executor.h"
+
+namespace ge {
+class FlowModelManager {
+ public:
+  static FlowModelManager &GetInstance();
+
+  Status LoadFlowModel(uint32_t &model_id, const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
+
+  // will delete when delete offline
+  Status LoadFlowModelOffline(const ModelData &model, uint32_t &model_id, uint64_t session_id, uint32_t graph_id);
+  Status ExecuteFlowModel(GraphId graph_id, uint32_t model_id, const std::vector<GeTensor> &inputs,
+                          std::vector<GeTensor> &outputs);
+  Status ExecuteFlowModel(GraphId graph_id, uint32_t model_id,
+                          const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
+                          std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
+  FlowModelPtr GetFlowModelByModelId(uint32_t model_id);
+
+  /// @ingroup domi_ome
+  /// @brief unload model and free resources
+  /// @param [in] model_id model id
+  /// @return Status run result
+  /// @author
+  Status Unload(uint32_t model_id);
+
+  /// @ingroup domi_ome
+  /// @brief model start to run
+  Status Start(uint32_t model_id);
+
+  std::shared_ptr<HeterogeneousModelExecutor> GetHeterogeneousModelExecutor(uint32_t model_id);
+
+ private:
+  /// @ingroup domi_ome
+  /// @brief constructor
+  FlowModelManager() = default;
+
+  /// @ingroup domi_ome
+  /// @brief destructor
+  ~FlowModelManager() = default;
+
+  void GenModelId(uint32_t &id);
+
+  Status LoadAsHeterogeneousModel(uint32_t model_id, const FlowModelPtr &flow_model, const OmeContext &ome_context);
+
+  std::recursive_mutex map_mutex_;
+  std::map<uint32_t, std::shared_ptr<HeterogeneousModelExecutor>> heterogeneous_model_map_;
+  uint32_t max_model_id_ = 0U;
+};
+}  // namespace ge
+#endif  // DFLOW_EXECUTOR_FLOW_MODEL_MANAGER_H

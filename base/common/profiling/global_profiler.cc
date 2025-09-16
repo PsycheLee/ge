@@ -9,7 +9,8 @@
 
 #include <unordered_map>
 #include "runtime/subscriber/global_profiler.h"
-#include "common/plugin/ge_util.h"
+#include "base/err_msg.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/profiling_definitions.h"
 #include "common/profiling/profiling_properties.h"
 #include "common/global_variables/diagnose_switch.h"
@@ -586,7 +587,7 @@ ge::Status GlobalProfilingWrapper::ProfileStepTrace(const uint64_t step_id, cons
   const auto end_time = MsprofSysCycleTime();
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(ge::RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   return ReportApiInfo(begin_time, end_time, static_cast<uint64_t>(tag_id),

@@ -77,7 +77,7 @@ Status DataFlowStackPush::Compute(TaskContext &context, const int64_t handle) {
   const DataFlowResourcePtr res = context.GetExecutionContext()->res_manager.GetDataFlowResource(handle);
   GE_CHECK_NOTNULL(res);
   if (res->IsClosed()) {
-    REPORT_INNER_ERROR("E19999", "Failed to push, resource is closed. StackPush name:%s, handle:%" PRId64 ".",
+    REPORT_INNER_ERR_MSG("E19999", "Failed to push, resource is closed. StackPush name:%s, handle:%" PRId64 ".",
                        context.GetNodeName(), handle);
     GELOGE(INTERNAL_ERROR, "Resource is closed, StackPush name:%s, handle:%ld.", context.GetNodeName(), handle);
     return INTERNAL_ERROR;
@@ -88,7 +88,7 @@ Status DataFlowStackPush::Compute(TaskContext &context, const int64_t handle) {
   GE_CHECK_NOTNULL(data_desc);
   const Status ret = res->EmplaceBack(std::make_pair(*data_tensor_value, *data_desc));
   if (ret != SUCCESS) {
-    REPORT_INNER_ERROR("E19999", "Failed to push, StackPush name:%s, handle:%" PRId64 ".",
+    REPORT_INNER_ERR_MSG("E19999", "Failed to push, StackPush name:%s, handle:%" PRId64 ".",
                        context.GetNodeName(), handle);
     GELOGE(ret, "Failed to push, StackPush name:%s, handle:%ld.", context.GetNodeName(), handle);
     return ret;
@@ -113,13 +113,13 @@ Status DataFlowStackPop::Compute(TaskContext &context, const int64_t handle) {
   const DataFlowResourcePtr res = context.GetExecutionContext()->res_manager.GetDataFlowResource(handle);
   GE_CHECK_NOTNULL(res);
   if (res->IsClosed()) {
-    REPORT_INNER_ERROR("E19999", "Failed to push, resource is closed. StackPop name:%s, handle:%" PRId64 ".",
+    REPORT_INNER_ERR_MSG("E19999", "Failed to push, resource is closed. StackPop name:%s, handle:%" PRId64 ".",
                        context.GetNodeName(), handle);
     GELOGE(INTERNAL_ERROR, "Resource is closed, StackPop name:%s, handle:%ld.", context.GetNodeName(), handle);
     return INTERNAL_ERROR;
   }
   if (res->Empty()) {
-    REPORT_INNER_ERROR("E19999", "Resource is empty, StackPop name:%s, handle:%" PRId64 ".",
+    REPORT_INNER_ERR_MSG("E19999", "Resource is empty, StackPop name:%s, handle:%" PRId64 ".",
                        context.GetNodeName(), handle);
     GELOGE(INTERNAL_ERROR, "Resource is empty, StackPop name:%s, handle:%ld.",
            context.GetNodeName(), handle);

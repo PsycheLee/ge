@@ -13,9 +13,9 @@
 #include <cstdint>
 #include <sys/syscall.h>
 #include <unistd.h>
-
-#include "common/util/error_manager/error_manager.h"
 #include "log_weak.h"
+#include "base/err_msg.h"
+#include "toolchain/slog.h"
 
 inline uint64_t GetTid() {
   thread_local static const uint64_t Tid = static_cast<uint64_t>(syscall(__NR_gettid));
@@ -44,8 +44,8 @@ namespace aicpu {
 #define AICPUE_LOG_RUN_WARN(fmt, ...)                                         \
   printf("[WARN] %s:%s:%d:" #fmt "\n", __FUNCTION__, __FILE__, __LINE__, \
          ##__VA_ARGS__)
-#define AICPU_REPORT_INNER_ERROR(fmt, ...) AICPUE_LOGE(fmt, ##__VA_ARGS__)
-#define AICPU_REPORT_CALL_ERROR(fmt, ...) AICPUE_LOGE(fmt, ##__VA_ARGS__)
+#define AICPU_REPORT_INNER_ERR_MSG(fmt, ...) AICPUE_LOGE(fmt, ##__VA_ARGS__)
+#define AICPU_REPORT_INNER_ERR_MSG(fmt, ...) AICPUE_LOGE(fmt, ##__VA_ARGS__)
 #else
 #define AICPU_MODULE_NAME static_cast<int32_t>(AICPU)
 #define AICPU_RUN_MODULE_NAME static_cast<int32_t>(static_cast<uint32_t>(AICPU) | static_cast<uint32_t>(RUN_LOG_MASK))
@@ -65,7 +65,7 @@ namespace aicpu {
   do {                                                             \
     if (&DlogRecord != nullptr) {   \
       dlog_error(AICPU_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), \
-                 ErrorManager::GetInstance().GetLogHeader().c_str(), ##__VA_ARGS__);   \
+                 ##__VA_ARGS__);   \
     } \
   } while(0)
 #define AICPUE_LOG_RUN_INFO(fmt, ...)                                  \
@@ -77,18 +77,16 @@ namespace aicpu {
     dlog_warn(AICPU_RUN_MODULE_NAME, "[%s][tid:%lu]:" fmt, __FUNCTION__, GetTid(), ##__VA_ARGS__); \
   }
 
-#define AICPU_REPORT_INNER_ERROR(fmt, ...) \
-  do { \
-    dlog_error(AICPU_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), \
-        ErrorManager::GetInstance().GetLogHeader().c_str(), ##__VA_ARGS__);   \
-    REPORT_INNER_ERROR(AICPUE_ERROR_CODE, fmt, ##__VA_ARGS__);                \
+#define AICPU_REPORT_INNER_ERR_MSG(fmt, ...) \
+  do {                                                                                            \
+    dlog_error(AICPU_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), ##__VA_ARGS__); \
+    REPORT_INNER_ERR_MSG(AICPUE_ERROR_CODE, fmt, ##__VA_ARGS__);                                    \
   } while (0)
 
-#define AICPU_REPORT_CALL_ERROR(fmt, ...) \
-  do { \
-    dlog_error(AICPU_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), \
-        ErrorManager::GetInstance().GetLogHeader().c_str(), ##__VA_ARGS__);   \
-    REPORT_CALL_ERROR(AICPUE_ERROR_CODE, fmt, ##__VA_ARGS__);                 \
+#define AICPU_REPORT_INNER_ERR_MSG(fmt, ...)                                                         \
+  do {                                                                                            \
+    dlog_error(AICPU_MODULE_NAME, "[%s][tid:%lu]%s:" fmt, __FUNCTION__, GetTid(), ##__VA_ARGS__); \
+    REPORT_INNER_ERR_MSG(AICPUE_ERROR_CODE, fmt, ##__VA_ARGS__);                 \
   } while (0)
 
 #endif

@@ -12,6 +12,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/type_utils.h"
 #include "common/checker.h"
+#include "base/err_msg.h"
 
 namespace {
 const uint32_t kRangeCeilInterval = 2;
@@ -65,7 +66,7 @@ Status BinaryBlockMemAssigner::GetMemoryRanges(std::vector<int64_t> &range_ceils
   if (all_memory_size.front() <= 0) {
     GELOGE(FAILED, "[Check][MemRangeStep]first mem_range_step:%ld less than 0,invalid,"
           "maybe has dynamic shape in graph", all_memory_size.front());
-    REPORT_INNER_ERROR("E19999", "first mem_range_step:%ld less than 0,invalid,"
+    REPORT_INNER_ERR_MSG("E19999", "first mem_range_step:%ld less than 0,invalid,"
           "maybe has dynamic shape in graph", all_memory_size.front());
     return FAILED;
   }
@@ -78,7 +79,7 @@ Status BinaryBlockMemAssigner::GetMemoryRanges(std::vector<int64_t> &range_ceils
 
   std::vector<std::vector<int64_t>> ranges(range_number);
   GE_CHK_BOOL_EXEC((range_number != 0),
-    REPORT_INNER_ERROR("E19999", "inner data[range_number] is 0, judge invalid");
+    REPORT_INNER_ERR_MSG("E19999", "inner data[range_number] is 0, judge invalid");
     return PARAM_INVALID,
     "[Check][RangeNumber]inner data is 0, judge invalid.");
   size_t range_number_limit = all_memory_size.size() / range_number;

@@ -11,7 +11,7 @@
 #define CANN_GRAPH_ENGINE_EXECUTION_POINT_H_
 #include <cstdint>
 #include <memory>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "graph/compute_graph.h"
 #include "guarded_execution_point.h"
 #include "guard_cache.h"

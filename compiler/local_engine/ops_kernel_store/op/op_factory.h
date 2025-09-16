@@ -15,7 +15,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "local_engine/ops_kernel_store/op/op.h"
 
 namespace ge {

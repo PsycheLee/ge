@@ -47,9 +47,7 @@ Status AdxlInnerEngine::InitBufferTransferService(const std::map<ge::AscendStrin
     ADXL_CHK_LLM_RET(llm::LLMUtils::ToNumber(buffer_size_str, buffer_size), "Buffer size is invalid, value = %s",
                      buffer_size_str.c_str());
     ADXL_CHK_BOOL_RET_STATUS(buffer_size > 0, PARAM_INVALID, "Buffer size should be bigger than 0.");
-    ADXL_CHK_BOOL_RET_STATUS(buffer_size % kBaseBufferSize == 0, PARAM_INVALID,
-                             "Buffer size:%lu must be a multiple of %lu.", buffer_size, kBaseBufferSize);
-    const auto npu_pool_size = buffer_size * buffer_num;
+    const auto npu_pool_size = buffer_size * buffer_num * kBaseBufferSize;
     llm::ScalableConfig config{};
     config.page_idem_num = kDefaultPageShift;
     config.page_mem_size_total_threshold = npu_pool_size;
@@ -61,7 +59,8 @@ Status AdxlInnerEngine::InitBufferTransferService(const std::map<ge::AscendStrin
     GE_DISMISSABLE_GUARD(failed_guard, [this]() { aclrtFree(npu_pool_memory_); });
     ADXL_CHK_LLM_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size),
                      "Failed to initialize memory pool, pool size = %lu.", npu_pool_size);
-    buffer_transfer_service_ = llm::MakeUnique<BufferTransferService>(npu_mem_pool_.get(), buffer_size);
+    buffer_transfer_service_ =
+        llm::MakeUnique<BufferTransferService>(npu_mem_pool_.get(), buffer_size * kBaseBufferSize);
     ADXL_CHK_STATUS_RET(buffer_transfer_service_->Initialize(), "Failed to initialize buffer transfer service.");
     MemDesc pool_mem_desc{};
     pool_mem_desc.addr = reinterpret_cast<uintptr_t>(npu_pool_memory_);

@@ -21,7 +21,7 @@
 #include "kernel/common_kernel_impl/memory_copy.h"
 #include "kernel/common_kernel_impl/copy_flow_launch.h"
 #include "aicore/launch_kernel/ai_core_launch_kernel.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 #include "core/builder/node_types.h"
 #include "kernel/common_kernel_impl/tiling.h"

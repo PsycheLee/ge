@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/model/model_relation.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/model/endpoint.h"
 #include "framework/common/types.h"
 #include "framework/common/util.h"
@@ -17,6 +17,7 @@
 #include "inc/common/checker.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/graph_utils.h"
+#include "base/err_msg.h"
 
 namespace ge {
 namespace {
@@ -498,7 +499,7 @@ Status ModelRelationBuilder::GetInputQueueNames(const NodePtr &node,
 
   const auto &it = paired_inputs.find(node);
   if (it == paired_inputs.end()) {
-    REPORT_INNER_ERROR("E19999", "Node [%s] was not paired", op_desc->GetName().c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Node [%s] was not paired", op_desc->GetName().c_str());
     GELOGE(INTERNAL_ERROR, "Node [%s] was not paired", op_desc->GetName().c_str());
     return INTERNAL_ERROR;
   }
@@ -506,7 +507,7 @@ Status ModelRelationBuilder::GetInputQueueNames(const NodePtr &node,
   for (int32_t i = 0; i < input_size; ++i) {
     const auto name_it = it->second.find(i);
     if (name_it == it->second.end()) {
-      REPORT_INNER_ERROR("E19999", "Input[%d] of node [%s] was not paired", i, op_desc->GetName().c_str());
+      REPORT_INNER_ERR_MSG("E19999", "Input[%d] of node [%s] was not paired", i, op_desc->GetName().c_str());
       GELOGE(INTERNAL_ERROR, "Input[%d] of node [%s] was not paired", i, op_desc->GetName().c_str());
       return INTERNAL_ERROR;
     }
@@ -525,7 +526,7 @@ bool ModelRelationBuilder::CheckInnerNode(const NodePtr &node) const {
 const Endpoint *ModelRelationReader::GetEndpoint(const std::string &queue_name) const {
   const auto &it = endpoints_.find(queue_name);
   if (it == endpoints_.end()) {
-    REPORT_INNER_ERROR("E19999", "queue name not found. name = %s", queue_name.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "queue name not found. name = %s", queue_name.c_str());
     GELOGE(PARAM_INVALID, "queue name not found. name = %s", queue_name.c_str());
     return nullptr;
   }
@@ -587,7 +588,7 @@ ModelRelationReader::ModelRelationReader(const ModelRelation &model_relation) : 
 const ModelRelation::ModelEndpointInfo *ModelRelationReader::GetSubmodelQueueInfo(const string &model_name) const {
   const auto &it = model_relation_.submodel_endpoint_infos.find(model_name);
   if (it == model_relation_.submodel_endpoint_infos.end()) {
-    REPORT_INNER_ERROR("E19999", "Failed to get submodel queue info, name = %s", model_name.c_str());
+    REPORT_INNER_ERR_MSG("E19999", "Failed to get submodel queue info, name = %s", model_name.c_str());
     GELOGE(PARAM_INVALID, "Failed to get submodel queue info, name = %s", model_name.c_str());
     return nullptr;
   }

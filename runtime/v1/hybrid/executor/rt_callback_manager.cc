@@ -13,7 +13,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "common/profiling_definitions.h"
 #include "graph/def_types.h"
 #include "external/runtime/rt_error_codes.h"
@@ -36,7 +36,7 @@ Status RtCallbackManager::RegisterCallback(const rtStream_t stream,
   GE_PROFILING_END(gert::profiling::kUnknownName, gert::profiling::kRtEventCreateRecord, kRtEventCreateRecord);
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(RT_FAILED, "[Invoke][rtEventRecord] failed, error code = %d", rt_ret);
-    REPORT_CALL_ERROR("E19999", "Invoke rtEventRecord failed, error code = %d", rt_ret);
+    REPORT_INNER_ERR_MSG("E19999", "Invoke rtEventRecord failed, error code = %d", rt_ret);
     (void)rtEventDestroy(event);
     return RT_FAILED;
   }
@@ -62,7 +62,7 @@ Status RtCallbackManager::Init() {
   }, ctx, error_message::GetErrMgrContext());
   if (!ret_future_.valid()) {
     GELOGE(INTERNAL_ERROR, "[Check][ShareState]Failed to init callback manager.");
-    REPORT_INNER_ERROR("E19999", "Failed to init callback manager.");
+    REPORT_INNER_ERR_MSG("E19999", "Failed to init callback manager.");
     return INTERNAL_ERROR;
   }
 
@@ -95,11 +95,11 @@ Status RtCallbackManager::CallbackProcess(const rtContext_t context) {
     const auto rt_err = rtEventSynchronizeWithTimeout(event, timeout);
     if (rt_err == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       GELOGE(rt_err, "[Invoke][rtStreamSynchronizeWithTimeout] failed, ret:%d.", rt_err);
-      REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, ret:%d.", rt_err);
+      REPORT_INNER_ERR_MSG("E19999", "rtStreamSynchronizeWithTimeout failed, ret:%d.", rt_err);
       rt_timeout = true;
     } else if (rt_err != RT_ERROR_NONE) {
       GELOGE(RT_FAILED, "[Invoke][rtEventSynchronize] failed. ret = %d", rt_err);
-      REPORT_CALL_ERROR("E19999", "Invoke rtEventSynchronize failed, ret = %d.", rt_err);
+      REPORT_INNER_ERR_MSG("E19999", "Invoke rtEventSynchronize failed, ret = %d.", rt_err);
       GE_CHK_RT(rtEventDestroy(event));
       return RT_FAILED;
     } else {

@@ -20,7 +20,7 @@
 #include "kernel/tensor_attr.h"
 #include "faker/fake_value.h"
 #include "faker/kernel_outputs_faker.h"
-#include "common/plugin/ge_util.h"
+#include "common/plugin/ge_make_unique_util.h"
 #include "stub/gert_runtime_stub.h"
 #include "checker/memory_profiling_log_matcher.h"
 #include "core/utils/tensor_utils.h"
