@@ -816,11 +816,16 @@ inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::
                              const uint32_t input0_last_axis_stride,
                              const uint32_t input1_last_axis_stride,
                              AscendC::LocalTensor<uint8_t> &tmp_buf, const uint32_t used_size) {
+  constexpr uint32_t MAX_VALID_STRIDE_BYTES = ONE_BLK_SIZE * 256 /*range of uint8*/;
+  bool useWhereExtend = input0_last_axis_stride * sizeof(T1) < MAX_VALID_STRIDE_BYTES && input0_last_axis_stride * sizeof(float) < MAX_VALID_STRIDE_BYTES &&
+                        input1_last_axis_stride * sizeof(T2) < MAX_VALID_STRIDE_BYTES && input1_last_axis_stride * sizeof(float) < MAX_VALID_STRIDE_BYTES &&
+                        output_last_axis_stride * sizeof(T) < MAX_VALID_STRIDE_BYTES && output_last_axis_stride * sizeof(float) < MAX_VALID_STRIDE_BYTES &&
+                        mask_last_axis_stride * sizeof(uint8_t) < MAX_VALID_STRIDE_BYTES;
   DoSelectParams params;
-  bool is_int64_scene = std::is_same<T, int64_t>::value && std::is_same<T1, int64_t>::value && std::is_same<T2, int64_t>::value;
+  constexpr bool is_int64_scene = std::is_same<T, int64_t>::value && std::is_same<T1, int64_t>::value && std::is_same<T2, int64_t>::value;
   if constexpr (isBcastSrc0 && isBcastSrc1) {
     // DoSelectParams params;
-    if (is_int64_scene) { /* int64 */
+    if constexpr (is_int64_scene) { /* int64 */
       WherePartitionBufferInt64(tmp_buf, params, used_size);
     } else {
       WherePartition2Buffer(tmp_buf, params, used_size);
@@ -834,45 +839,60 @@ inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::
     params.src1_select_offset = 0;
   } else if constexpr (isBcastSrc0) {
     // DoSelectParams params;
-    if (is_int64_scene) { /* int64 */
+    if constexpr (is_int64_scene) { /* int64 */
       WherePartitionBufferInt64(tmp_buf, params, used_size);
     } else {
       WherePartition2Buffer(tmp_buf, params, used_size);
     }
     params.rpt_params.src0BlkStride = 0;
-    params.rpt_params.src1BlkStride = 1;
     params.rpt_params.src0RepStride = 0;
-    params.rpt_params.src1RepStride = input1_last_axis_stride * sizeof(T2) / ONE_BLK_SIZE;
     params.src0_select_offset = 0;
+    if (useWhereExtend){
+      params.rpt_params.src1BlkStride = 1;
+      params.rpt_params.src1RepStride = input1_last_axis_stride * sizeof(T2) / ONE_BLK_SIZE;
+    }
   } else if constexpr (isBcastSrc1) {
     // DoSelectParams params;
-    if (is_int64_scene) { /* int64 */
+    if constexpr (is_int64_scene) { /* int64 */
       WherePartitionBufferInt64(tmp_buf, params, used_size);
     } else {
       WherePartition2Buffer(tmp_buf, params, used_size);
     }
-    params.rpt_params.src0BlkStride = 1;
     params.rpt_params.src1BlkStride = 0;
-    params.rpt_params.src0RepStride = input0_last_axis_stride * sizeof(T1) / ONE_BLK_SIZE;
     params.rpt_params.src1RepStride = 0;
     params.src1_select_offset = 0;
+    if (useWhereExtend) {
+      params.rpt_params.src0BlkStride = 1;
+      params.rpt_params.src0RepStride = input0_last_axis_stride * sizeof(T1) / ONE_BLK_SIZE;
+    }
   } else {
     // DoSelectParams params;
-    if (is_int64_scene) { /* int64 */
+    if constexpr (is_int64_scene) { /* int64 */
       WherePartitionBufferInt64(tmp_buf, params, used_size);
     } else {
       WherePartition3Buffer(tmp_buf, params, used_size);
     }
-    params.rpt_params.src0BlkStride = 1;
-    params.rpt_params.src1BlkStride = 1;
-    params.rpt_params.src0RepStride = input0_last_axis_stride * sizeof(T1) / ONE_BLK_SIZE;
-    params.rpt_params.src1RepStride = input1_last_axis_stride * sizeof(T2) / ONE_BLK_SIZE;
+    if (useWhereExtend) {
+      params.rpt_params.src0BlkStride = 1;
+      params.rpt_params.src1BlkStride = 1;
+      params.rpt_params.src0RepStride = input0_last_axis_stride * sizeof(T1) / ONE_BLK_SIZE;
+      params.rpt_params.src1RepStride = input1_last_axis_stride * sizeof(T2) / ONE_BLK_SIZE;
+    }
   }
-  params.rpt_params.dstRepStride = output_last_axis_stride * sizeof(T) / ONE_BLK_SIZE;
-  params.output_stride = output_last_axis_stride;
-  params.mask_stride = mask_last_axis_stride;
-  params.input0_stride = input0_last_axis_stride;
-  params.input1_stride = input1_last_axis_stride;
-  WhereExtend(dst, mask, src0, src1, first_axis, last_axis, params);
+  if (useWhereExtend) {
+    params.rpt_params.dstRepStride = output_last_axis_stride * sizeof(T) / ONE_BLK_SIZE;
+    params.output_stride = output_last_axis_stride;
+    params.mask_stride = mask_last_axis_stride;
+    params.input0_stride = input0_last_axis_stride;
+    params.input1_stride = input1_last_axis_stride;
+    WhereExtend(dst, mask, src0, src1, first_axis, last_axis, params);
+  } else {
+    for (uint32_t i = 0;i < first_axis;i++) {
+      DoSelectParams tempParams = params;
+      WhereBase(dst[i * output_last_axis_stride], mask[i * mask_last_axis_stride], 
+        src0[i * params.input0_stride * params.src0_select_offset],
+        src1[i * params.input1_stride * params.src1_select_offset], last_axis, tempParams);
+    }
+  }
 }
 #endif  // __ASCENDC_API_WHERE_H__
