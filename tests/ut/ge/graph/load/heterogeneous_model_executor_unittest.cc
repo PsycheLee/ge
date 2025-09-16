@@ -953,21 +953,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestTensorListExecute) {
   ASSERT_EQ(default_executor_->Execute(0, tensor_list, output_tensors), SUCCESS);
 }
 
-TEST_F(HeterogeneousModelExecutorTest, SynchronizeFlowModelSuccess) {
-  shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(1, nullptr);
-  davinci_model1->SetId(1U);
-  davinci_model1->is_async_mode_ = true;
-  ModelManager::GetInstance().InsertModel(1U, davinci_model1);
-  auto root_model = StubModels::BuildRootModel(StubModels::BuildSinglePartitionedCallGraph());
-  DeployResult deploy_result;
-  auto flow_model = StubModels::BuildFlowModel(root_model->GetRootGraph());
-  flow_model->GetSubmodel("subgraph-1")->SetModelId(1U);
-  auto executor = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutorMock(flow_model, deploy_result));
-  auto ret = executor->SynchronizeFlowModel();
-  ASSERT_EQ(ret, SUCCESS);
-  ModelManager::GetInstance().DeleteModel(1U);
-}
-
 TEST_F(HeterogeneousModelExecutorTest, ExecuteAsyncParallelSubmodelWithData) {
   auto root_model = StubModels::BuildRootModel(StubModels::BuildParallelPartitionedCallGraph());
 

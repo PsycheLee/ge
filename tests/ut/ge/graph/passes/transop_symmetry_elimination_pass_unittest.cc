@@ -9,9 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
-#define private public
 #include "graph/passes/format_optimize/transop_symmetry_elimination_pass.h"
-#undef private
 #include "graph/passes/shape_optimize/reshape_remove_pass.h"
 #include "graph_builder_utils.h"
 #include "utils/op_desc_utils.h"

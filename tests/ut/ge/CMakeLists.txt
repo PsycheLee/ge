@@ -1892,6 +1892,7 @@ target_compile_options(ut_libge_common_utest PRIVATE -g ${AIR_COV_COMPILE_OPTION
     -Werror=format
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
+    -fno-access-control
 )
 
 target_compile_definitions(ut_libge_common_utest PRIVATE

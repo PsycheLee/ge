@@ -25,11 +25,9 @@
 #include "common/llm_mem_pool.h"
 #include "acl/acl.h"
 
-#define private public
 #include "data_transfer/d2d_data_transfer_job.h"
 #include "cache_mgr/data_cache_engine.h"
 #include "link_mgr/comm_entity_manager.h"
-#undef private
 #include "fsm/send_state.h"
 #include "hccl/hccl_adapter.h"
 #include "depends/llm_datadist/src/hccl_stub.h"

@@ -26,7 +26,6 @@
 #include "common/host_resource_center/host_resource_center.h"
 
 namespace gert {
-
 class GlobalDataFaker {
  public:
   GlobalDataFaker() {};
@@ -137,11 +136,13 @@ class GlobalDataFaker {
       global_data.AddCompiledResult(node, {iter->second->CreateTaskDef()});
     }
     BuildWithKnownSubgraph(global_data);
-    auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+    auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     if (space_registry == nullptr) {
       space_registry = SpaceRegistryFaker().Build();
     }
-    global_data.SetSpaceRegistry(space_registry);
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+    space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = space_registry;
+    global_data.SetSpaceRegistriesV2(space_registry_array);
 
     // prepare stream num in init for l2 allocator
     const auto current_fame = bg::ValueHolder::GetCurrentFrame();
@@ -179,11 +180,13 @@ class GlobalDataFaker {
 
   LoweringGlobalData BuildEmptyGlobalData() const {
     LoweringGlobalData global_data;
-    auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+    auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     if (space_registry == nullptr) {
       space_registry = SpaceRegistryFaker().Build();
     }
-    global_data.SetSpaceRegistry(space_registry);
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+    space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = space_registry;
+    global_data.SetSpaceRegistriesV2(space_registry_array);
     return global_data;
   }
 

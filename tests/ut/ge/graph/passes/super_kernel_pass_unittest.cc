@@ -9,9 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "ge_graph_dsl/graph_dsl.h"
-#define private public
 #include "graph/passes/feature/super_kernel_pass.h"
-#undef private
 #include "graph_builder_utils.h"
 #include "utils/op_desc_utils.h"
 

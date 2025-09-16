@@ -13,8 +13,6 @@
 #include <list>
 #include "ffts_llt_utils.h"
 #include "register/op_ct_impl_registry.h"
-#include "register/op_impl_space_registry.h"
-#include "register/op_impl_registry_base.h"
 #define private public
 #define protected public
 #include "common/aicore_util_attr_define.h"
@@ -28,7 +26,6 @@
 #include "task_builder/mode/auto/auto_thread_task_builder.h"
 #include "task_builder/mode/manual/manual_thread_task_builder.h"
 #include "register/op_ext_gentask_registry.h"
-#include "register/op_impl_registry_holder_manager.h"
 #include "graph/node.h"
 #include "graph_builder_utils.h"
 #include "graph/utils/tensor_utils.h"
@@ -78,8 +75,8 @@ class FFTSPlusOpsKernelBuilderUTest : public testing::Test{
     std::map<std::string, std::string> options;
     ffts_plus_ops_kernel_builder_ptr->Initialize(options);
     context_ = CreateContext();
-    auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-    gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+    auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
+    gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   }
   virtual void TearDown(){
     cout << "a test Tear Down" << endl;
@@ -3393,24 +3390,24 @@ TEST_F(FFTSPlusOpsKernelBuilderUTest, MIX_L2_Generate_Open_Extra_Task)
   (void)ge::AttrUtils::SetBool(sub_node->GetOpDesc(), kFFTSPlusInDynamic, true);
   fe::OpExtGenTaskRegistry::GetInstance().names_to_register_func_.clear();
   IMPL_OP_CT(mix_node).GenerateTask(GenTaskKernelFuncFail);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("mix_node");
   auto &ct_impl = registry_holder->GetTypesToCtImpl();
   ct_impl["mix_node"] = *funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   Status ret = ffts_plus_ops_kernel_builder_ptr->GenerateTask(*sub_node, context, tasks);
   EXPECT_NE(fe::SUCCESS, ret);
 
   IMPL_OP_CT(mix_node).GenerateTask(GenTaskKernelFunc);
-  auto space_registry1 = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry1 = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder1 = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs1 = gert::OpCtImplRegistry::GetInstance().GetOpImpl("mix_node");
   auto &ct_impl1 = registry_holder1->GetTypesToCtImpl();
   ct_impl1["mix_node"] = *funcs1;
   space_registry1->AddRegistry(registry_holder1);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry1);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry1);
   ret = ffts_plus_ops_kernel_builder_ptr->GenerateTask(*sub_node, context, tasks);
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = sub_node->GetOpDesc()->GetWorkspaceBytes();

@@ -141,6 +141,7 @@ int32_t GetOmSoFilesNumFromDisk() {
   }
   std::string om_exe_data = file_path + '/' + ".ascend_temp/.om_exe_data/";
   std::string command = "ls " + om_exe_data + " | wc -l";
+  std::cout << command << std::endl;
   char retMsg[1024];
   (void)SuperSystem(command.c_str(), retMsg, sizeof(retMsg));
   std::string file_num(retMsg);
@@ -399,8 +400,9 @@ TEST_F(SoInOmST, OmSoLoad_0001) {
   OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
   ASSERT_EQ(OpImplRegistryHolderManager::GetInstance().GetOpImplRegistrySize(), 1);
   ASSERT_EQ(GetOmSoFilesNumFromDisk(), 0);
+  std::cout << "scene_info_path:" << scene_info_path << std::endl;
   system(("rm -f " + scene_info_path).c_str());
-  LoadDefaultSpaceRegistry();
+  // LoadDefaultSpaceRegistry();
 }
 
 /**

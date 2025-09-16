@@ -10,11 +10,11 @@
 #include "common/path_utils.h"
 #define protected public
 #define private public
-#include "register/op_impl_space_registry.h"
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
 #undef private
 #undef protected
+#include "register/op_impl_space_registry.h"
 #include "faker/space_registry_faker.h"
 #include "mmpa/mmpa_api.h"
 #include "register/opp_so_manager.h"
@@ -78,7 +78,9 @@ int SuperSystem(const char *cmd, char *retmsg, int msg_len) {
 }
 
 void UnLoadDefaultSpaceRegistry() {
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
+  DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
+  // TODOD： 全部切换V2后可以删除
+  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(nullptr);
   OpImplRegistryHolderManager::GetInstance().UpdateOpImplRegistries();
   OpImplRegistryHolderManager::GetInstance().ClearOpImplRegistries();
 }
@@ -96,6 +98,7 @@ std::string GetTempOppBasePath() {
 void DestroyTempOppPath() {
   std::string model_path = GetTempOppBasePath();
   std::string command = "rm -rf " + model_path + "opp/";
+  std::cout << "DestroyTempOppPath:" << command << std::endl;
   GELOGD("command: %s", command.c_str());
   system(command.c_str());
 }
@@ -163,26 +166,85 @@ void CreateOpmasterSoEnvInfoFunc(std::string opp_path) {
   system(command.c_str());
 }
 
+
+OpImplSpaceRegistryV2Ptr SpaceRegistryFaker::Build() {
+  auto impl_num = GetRegisteredOpNum();
+  auto impl_funcs = std::unique_ptr<TypesToImpl[]>(new (std::nothrow) TypesToImpl[impl_num]);
+  auto ret = GetOpImplFunctions(reinterpret_cast<TypesToImpl *>(impl_funcs.get()), impl_num);
+  if (ret != ge::GRAPH_SUCCESS) {
+    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
+    return nullptr;
+  }
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  for (size_t i = 0U; i < impl_num; ++i) {
+    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
+  }
+  GELOGI("ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
+  space_registry->AddRegistry(registry_holder);
+  return space_registry;
+}
+
+std::shared_ptr<OpImplSpaceRegistryV2Array> SpaceRegistryFaker::BuildRegistryArray() {
+  auto space_registry_array = ge::MakeShared<OpImplSpaceRegistryV2Array>();
+  if (space_registry_array == nullptr) {
+    return nullptr;
+  }
+  space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOpp)) = Build();
+  space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOppKernel)) = Build();
+  return space_registry_array;
+}
+
 OpTypesToImplMap *SpaceRegistryFaker::SavePreRegisteredSpaceRegistry() {
   static OpTypesToImplMap implMap;
   if (implMap.empty()) {
-    auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+    auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     if (space_registry != nullptr) {
-      implMap = space_registry->impl_->impl_->merged_types_to_impl_;
+      implMap = space_registry->impl_->merged_types_to_impl_;
     }
   }
   return &implMap;
 }
 
 void SpaceRegistryFaker::RestorePreRegisteredSpaceRegistry() {
-  auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
   if (space_registry == nullptr) {
     return;
   }
 
   for (auto iter : *SavePreRegisteredSpaceRegistry()) {
-    space_registry->impl_->impl_->merged_types_to_impl_[iter.first.GetString()].infer_symbol_shape = iter.second.infer_symbol_shape;
+    space_registry->impl_->merged_types_to_impl_[iter.first.GetString()].infer_symbol_shape = iter.second.infer_symbol_shape;
   }
+}
+
+void SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry() {
+  SavePreRegisteredSpaceRegistry();
+  auto space_registry = gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  if (space_registry == nullptr) {
+    space_registry = std::make_shared<OpImplSpaceRegistryV2>();
+    if (space_registry == nullptr) {
+      GELOGE(ge::FAILED, "Create space registry failed!");
+      return;
+    }
+  }
+  auto impl_num = GetRegisteredOpNum();
+  auto impl_funcs = std::unique_ptr<TypesToImpl[]>(new(std::nothrow) TypesToImpl[impl_num]);
+  auto ret = GetOpImplFunctions(reinterpret_cast<TypesToImpl *>(impl_funcs.get()), impl_num);
+  if (ret !=  ge::GRAPH_SUCCESS) {
+    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
+    return;
+  }
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  for (size_t i = 0U; i < impl_num; ++i) {
+    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
+  }
+  GELOGI("ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
+
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+  RestorePreRegisteredSpaceRegistry();
 }
 
 void LoadDefaultSpaceRegistry() {

@@ -243,7 +243,9 @@ bool TilingCacheUtils::IsOpSupportTilingCache(const ge::NodePtr &node, LoweringG
     return false;
   }
   data_dependency = 0U;
-  DataDependentInterpreter ddi(node->GetOpDesc(), global_data.GetSpaceRegistries());
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  DataDependentInterpreter ddi(node->GetOpDesc(), global_data.GetSpaceRegistriesV2());
   const size_t input_size = node->GetInDataNodesSize();
   for (size_t i = 0; i < input_size; ++i) {
     bool is_data_dependent = false;

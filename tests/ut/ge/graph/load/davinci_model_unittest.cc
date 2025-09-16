@@ -16,8 +16,6 @@
 #include "ge_local_context.h"
 #include "depends/profiler/src/profiling_auto_checker.h"
 
-#define private public
-#define protected public
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "common/profiling/profiling_manager.h"
@@ -3689,7 +3687,7 @@ TEST_F(UtestDavinciModel, run_with_task) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
@@ -3729,7 +3727,7 @@ TEST_F(UtestDavinciModel, run_with_task_UpdateForExecute_failed) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
@@ -3769,7 +3767,7 @@ TEST_F(UtestDavinciModel, run_with_task_MallocPhysicalMemory_fail) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
@@ -3810,7 +3808,7 @@ TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
@@ -3904,7 +3902,7 @@ TEST_F(UtestDavinciModel, run_with_task_model_execute_fail) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
@@ -4291,7 +4289,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
   ffts_plus_task_def->set_addr_size(2);
@@ -4412,7 +4410,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_vector) {
 
   domi::TaskDef *task1 = model_task_def.add_task();
   task1->mutable_kernel()->set_block_dim(7);
-  task1->stream_id_ = 0;
+  task1->_impl_.stream_id_ = 0;
   task1->set_type(RT_MODEL_TASK_VECTOR_KERNEL);
   model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info, *task1);
 
@@ -4422,7 +4420,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_vector) {
   vector_task_info2->prof_api_.end_time = 2;
   model.task_list_.push_back(vector_task_info2);
   domi::TaskDef *task2 = model_task_def.add_task();
-  task2->stream_id_ = 0;
+  task2->_impl_.stream_id_ = 0;
   task2->set_type(RT_MODEL_TASK_VECTOR_ALL_KERNEL);
   task2->mutable_kernel_with_handle()->set_block_dim(15);
   model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info2, *task2);
@@ -4463,7 +4461,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_mix) {
   // task 0, core type MIX_AIC
   domi::TaskDef *task1 = model_task_def.add_task();
   task1->mutable_kernel()->set_block_dim(7);
-  task1->stream_id_ = 0;
+  task1->_impl_.stream_id_ = 0;
   task1->set_type(RT_MODEL_TASK_VECTOR_KERNEL);
   model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info, *task1);
 
@@ -4475,7 +4473,7 @@ TEST_F(UtestDavinciModel, save_profile_task_info_mix) {
   vector_task_info2->prof_api_.end_time = 2;
   model.task_list_.push_back(vector_task_info2);
   domi::TaskDef *task2 = model_task_def.add_task();
-  task2->stream_id_ = 0;
+  task2->_impl_.stream_id_ = 0;
   task2->set_type(RT_MODEL_TASK_VECTOR_ALL_KERNEL);
   task2->mutable_kernel_with_handle()->set_block_dim(15);
   model.SaveProfilingTaskDescInfo(op_desc, *vector_task_info2, *task2);
@@ -4502,7 +4500,7 @@ TEST_F(UtestDavinciModel, save_aicpu_profile_task_info) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
   ffts_plus_task_def->set_addr_size(2);
@@ -4547,7 +4545,7 @@ TEST_F(UtestDavinciModel, save_atomic_profile_task_info) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
   ffts_plus_task_def->set_addr_size(2);
@@ -4594,7 +4592,7 @@ TEST_F(UtestDavinciModel, save_cmo_profile_task_info) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
   ffts_plus_task_def->set_addr_size(2);
@@ -4629,7 +4627,7 @@ TEST_F(UtestDavinciModel, save_mix_profile_task_info) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
   ffts_plus_task_def->set_addr_size(2);
@@ -4683,7 +4681,7 @@ TEST_F(UtestDavinciModel, SaveProfileInfo_FftsPlusTask) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_addr_size(2);
   ffts_plus_task_def->set_op_index(0);
@@ -4717,7 +4715,7 @@ TEST_F(UtestDavinciModel, init_model_profile_ffts_plus) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(op_desc->GetId());
   ffts_plus_task_def->set_addr_size(2);
@@ -5851,7 +5849,7 @@ TEST_F(UtestDavinciModel, run_with_task_fail) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
@@ -8251,7 +8249,7 @@ TEST_F(UtestDavinciModel, run_with_task_no_data) {
     domi::ModelTaskDef model_task_def;
     domi::TaskDef *task = model_task_def.add_task();
     task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-    task->stream_id_ = 0;
+    task->_impl_.stream_id_ = 0;
     rtStream_t stream = nullptr;
     model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
     model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);

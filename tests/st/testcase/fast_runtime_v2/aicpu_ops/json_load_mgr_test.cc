@@ -8,9 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#define private public
 #include "aicpu/kernel/aicpu_json_load_manager.h"
-#undef private
 
 using namespace std;
 using namespace gert;

@@ -38,6 +38,7 @@ constexpr char_t const *kWorkSpace = "workspace";
 constexpr char_t const *kInner = "built-in";
 constexpr char_t const *kVendors = "vendors";
 constexpr char_t const *kOpImpl = "op_impl";
+static thread_local uint32_t load_so_count = 0;
 uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory, const bool is_ub_memory,
                                        const bool session_scope_memory) {
   if (is_p2p_memory) {
@@ -118,6 +119,61 @@ bool ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t 
   }
   return true;
 }
+
+Status ModelUtils::CreateOmOppDir(std::string &opp_dir) {
+  opp_dir.clear();
+  GE_ASSERT_SUCCESS(ge::GetAscendWorkPath(opp_dir));
+  if (opp_dir.empty()) {
+    const ge::char_t *path_env = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_HOME, path_env);
+    GE_ASSERT_NOTNULL(path_env);
+    GE_ASSERT_TRUE(strnlen(path_env, static_cast<size_t>(MMPA_MAX_PATH)) > 0U);
+
+    const std::string file_path = ge::RealPath(path_env);
+    GE_ASSERT_TRUE(!file_path.empty());
+    opp_dir = file_path;
+  }
+  if (opp_dir.back() != '/') {
+    opp_dir += '/';
+  }
+  opp_dir += ".ascend_temp/.om_exe_data/"
+      + std::to_string(mmGetPid())
+      + "_" + std::to_string(mmGetTid())
+      + "_" + std::to_string(load_so_count++)
+      + "/";
+  GELOGD("opp_dir is %s", opp_dir.c_str());
+
+  GE_ASSERT_TRUE(mmAccess2(opp_dir.c_str(), M_F_OK) != EN_OK);
+  GE_ASSERT_TRUE(ge::CreateDir(opp_dir) == 0);
+
+  return ge::GRAPH_SUCCESS;
+}
+
+Status ModelUtils::RmOmOppDir(const std::string &opp_dir) {
+  GELOGD("Start to rm opp dir %s", opp_dir.c_str());
+  if (!opp_dir.empty()) {
+    GE_ASSERT_TRUE(mmRmdir(opp_dir.c_str()) == 0, "remove dir [%s] failed!", opp_dir.c_str());
+  }
+  GELOGI("Remove dir success, opp_dir is %s", opp_dir.c_str());
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus ModelUtils::SaveToFile(const std::shared_ptr<ge::OpSoBin> &so_bin, const std::string &opp_path) {
+  constexpr mmMode_t kAccess = static_cast<mmMode_t>(static_cast<uint32_t>(M_IRUSR) | static_cast<uint32_t>(M_IWUSR) |
+                                                     static_cast<uint32_t>(M_UMASK_USREXEC));
+  const int32_t fd = mmOpen2(opp_path.c_str(),
+                             static_cast<int32_t>(static_cast<uint32_t>(M_WRONLY) | static_cast<uint32_t>(M_CREAT) |
+                                                  static_cast<uint32_t>(O_TRUNC)),
+                             kAccess);
+  GE_MAKE_GUARD(close_opp_path, [&fd]() -> void { mmClose(fd); });
+  GE_ASSERT(fd >= 0, "open file [%s] failed!", opp_path.c_str());
+  const int32_t write_count =
+      mmWrite(fd, const_cast<uint8_t *>(so_bin->GetBinData()), static_cast<uint32_t>(so_bin->GetBinDataSize()));
+  GE_ASSERT_TRUE((write_count != EN_INVALID_PARAM) && (write_count != EN_ERROR), "write file [%s] failed!",
+                 opp_path.c_str());
+  return ge::GRAPH_SUCCESS;
+}
+
 
 ///
 /// @ingroup ge
@@ -1497,10 +1553,10 @@ bool ModelUtils::CheckOpParallelGroupIdValid(const uint32_t parallel_group_id, c
 }
 
 Status ModelUtils::GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
-                                      std::shared_ptr<gert::OpImplSpaceRegistryArray> &space_registries) {
+                                      std::shared_ptr<gert::OpImplSpaceRegistryV2Array> &space_registries) {
   GE_ASSERT_NOTNULL(root_model);
   if (space_registries == nullptr) {
-    space_registries = ge::MakeShared<gert::OpImplSpaceRegistryArray>();
+    space_registries = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
     GE_ASSERT_NOTNULL(space_registries);
   }
 
@@ -1529,21 +1585,32 @@ Status ModelUtils::GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
     for (const auto &version_2_so_list : version_2_so_lists) {
       GELOGI("Load opp version:[%zu] so from root model, so size = %zu!", version_2_so_list.first,
              version_2_so_list.second.size());
-      auto space_registry = ge::MakeShared<gert::OpImplSpaceRegistry>();
+      auto space_registry = ge::MakeShared<gert::OpImplSpaceRegistryV2>();
       GE_ASSERT_NOTNULL(space_registry);
-      GE_ASSERT_SUCCESS(space_registry->GetOrCreateRegistry(version_2_so_list.second, root_model->GetSoInOmInfo()));
+      for (const auto &so_bin : version_2_so_list.second) {
+        GE_ASSERT_NOTNULL(so_bin);
+        GE_ASSERT_TRUE(so_bin->GetBinDataSize() <= kGByteSize);
+        std::string opp_dir;
+        GE_ASSERT_SUCCESS(CreateOmOppDir(opp_dir));
+        GE_MAKE_GUARD(clear_tmp_om, [&opp_dir]() -> void { RmOmOppDir(opp_dir); });
+        const auto &so_path = opp_dir + so_bin->GetSoName();
+        GE_ASSERT_GRAPH_SUCCESS(SaveToFile(so_bin, so_path));
+        GE_ASSERT_GRAPH_SUCCESS(
+            space_registry->AddSoToRegistry(gert::OppSoDesc{so_path.c_str(), so_bin->GetSoName().c_str()}));
+      }
       space_registries->at(static_cast<size_t>(version_2_so_list.first)) = space_registry;
     }
   } else {
     GELOGI("No space registries in root model, use default so!");
     // for 1911 minirc and helper, space_registry is null
-    auto default_space_registries = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-    for (size_t i = 0; i < default_space_registries.size(); ++i) {
-      if (default_space_registries[i] == nullptr) {
-        GELOGW("Attention: No default opp version:[%zu] registry exist. Tiling or infershape will be unsuccessful!", i);
+    GE_ASSERT_TRUE(space_registries->size() == static_cast<size_t>(gert::OppImplVersionTag::kVersionEnd));
+    for (size_t i = 0U; i < static_cast<size_t>(gert::OppImplVersionTag::kVersionEnd); i++) {
+      auto space_registry =
+          gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(i));
+      if (space_registry == nullptr) {
         continue;
       }
-      space_registries->at(i) = default_space_registries[i];
+      space_registries->at(i) = space_registry;
     }
   }
 

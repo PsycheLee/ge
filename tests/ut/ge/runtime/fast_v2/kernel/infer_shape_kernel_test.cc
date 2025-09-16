@@ -9,6 +9,9 @@
 
 #include <gtest/gtest.h>
 
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include "exe_graph/runtime/storage_shape.h"
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
@@ -165,7 +168,7 @@ TEST_F(InferShapeKernelTest, test_find_InferShapeFunc_success) {
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   types_to_impl[node_type].infer_shape = OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).infer_shape;
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
   space_registry->AddRegistry(registry_holder);
 

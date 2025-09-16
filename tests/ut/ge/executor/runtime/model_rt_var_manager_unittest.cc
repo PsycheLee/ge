@@ -9,9 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <vector>
-#define private public
 #include "framework/runtime/model_rt_var_manager.h"
-#undef private
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/tensor_utils.h"

@@ -16,7 +16,7 @@
 #include "exe_graph/runtime/continuous_vector.h"
 #include "exe_graph/runtime/storage_format.h"
 #include "exe_graph/runtime/storage_shape.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 
 namespace gert {
 class VISIBILITY_EXPORT ShapeRange {
@@ -91,8 +91,8 @@ class VISIBILITY_EXPORT ModelDesc {
   ModelIoDesc *AllMutableIoDesc(size_t &input_num, size_t &output_num);
   void SetInputNum(size_t input_num);
   void SetOutputNum(size_t output_num);
-  void SetSpaceRegistries(OpImplSpaceRegistryArray *space_registries);
-  OpImplSpaceRegistryArray *GetSpaceRegistries() const;
+  void SetSpaceRegistries(OpImplSpaceRegistryV2Array *space_registries);
+  OpImplSpaceRegistryV2Array *GetSpaceRegistries() const;
   void SetFileConstantWeightDir(const ge::char_t *file_constant_weight_dir);
   const ge::char_t *GetFileConstantWeightDir() const;
 
@@ -118,7 +118,7 @@ class VISIBILITY_EXPORT ModelDesc {
   void SetAttachedStreamNum(const size_t stream_num);
 
  private:
-  OpImplSpaceRegistryArray *space_registries_;
+  OpImplSpaceRegistryV2Array *space_registries_;
   const ge::char_t *file_constant_weight_dir_;
   size_t input_num_;
   size_t output_num_;

@@ -9,8 +9,6 @@
 
 #include <gtest/gtest.h>
 
-#define protected public
-#define private public
 #include <iostream>
 #include "parser/common/op_parser_factory.h"
 #include "graph/operator_reg.h"
@@ -28,8 +26,6 @@
 #include "parser/common/tbe_plugin_loader.h"
 #include "parser/common/parser_fp16_t.h"
 #include "parser/common/pre_checker.h"
-#undef protected
-#undef private
 
 #include <dlfcn.h>
 using namespace domi;

@@ -9,12 +9,13 @@
 
 #ifndef AIR_CXX_RUNTIME_V2_LOWERING_MODEL_CONVERTER_H_
 #define AIR_CXX_RUNTIME_V2_LOWERING_MODEL_CONVERTER_H_
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "common/model/ge_root_model.h"
 #include "common/ge_visibility.h"
 #include "runtime/gert_api.h"
 
 namespace gert {
-using OpImplSpaceRegistryArrayPtr = std::shared_ptr<OpImplSpaceRegistryArray>;
+using OpImplSpaceRegistryArrayV2Ptr = std::shared_ptr<OpImplSpaceRegistryV2Array>;
 class ModelDescHolder {
  public:
   explicit ModelDescHolder(int64_t reusable_stream_num = 1, int64_t event_num = 0, int64_t notify_num = 0,
@@ -32,28 +33,28 @@ class ModelDescHolder {
     return model_desc_;
   }
 
-  void SetSpaceRegistry(OpImplSpaceRegistryPtr space_registry,
+  void SetSpaceRegistry(const OpImplSpaceRegistryV2Ptr &space_registry,
                         ge::OppImplVersion opp_impl_version = ge::OppImplVersion::kOpp) {
-    if (space_registries_ == nullptr) {
-      space_registries_ = ge::MakeShared<OpImplSpaceRegistryArray>();
+    if (space_registries_v2_ == nullptr) {
+      space_registries_v2_ = ge::MakeShared<OpImplSpaceRegistryV2Array>();
     }
     if (space_registry != nullptr && opp_impl_version < ge::OppImplVersion::kVersionEnd) {
-      space_registries_->at(static_cast<size_t>(opp_impl_version)) = space_registry;
+      space_registries_v2_->at(static_cast<size_t>(opp_impl_version)) = space_registry;
     }
   }
 
-  void SetSpaceRegistries(const OpImplSpaceRegistryArrayPtr &space_registry) {
-    space_registries_ = space_registry;
+  void SetSpaceRegistries(const OpImplSpaceRegistryArrayV2Ptr &space_registry) {
+    space_registries_v2_ = space_registry;
   }
 
-  OpImplSpaceRegistryPtr GetSpaceRegistry(ge::OppImplVersion opp_impl_version = ge::OppImplVersion::kOpp) {
-    if (opp_impl_version < ge::OppImplVersion::kVersionEnd) {
-      return space_registries_->at(static_cast<size_t>(opp_impl_version));
+  OpImplSpaceRegistryV2Ptr GetSpaceRegistry(OppImplVersionTag opp_impl_version = OppImplVersionTag::kOpp) {
+    if (opp_impl_version < OppImplVersionTag::kVersionEnd) {
+      return space_registries_v2_->at(static_cast<size_t>(opp_impl_version));
     }
     return nullptr;
   }
-  const OpImplSpaceRegistryArrayPtr &GetSpaceRegistries() const {
-    return space_registries_;
+  const OpImplSpaceRegistryArrayV2Ptr &GetSpaceRegistries() const {
+    return space_registries_v2_;
   }
 
   void SetFileConstantWeightDir(const std::string &file_constant_weight_dir) {
@@ -72,7 +73,7 @@ class ModelDescHolder {
  private:
   ModelDesc model_desc_;
   std::string file_constant_weight_dir_;
-  OpImplSpaceRegistryArrayPtr space_registries_;
+  OpImplSpaceRegistryArrayV2Ptr space_registries_v2_;
   std::vector<std::string> out_node_name_;
 };
 

@@ -11,9 +11,7 @@
 #include <cstdlib>
 #include <gtest/gtest.h>
 
-#define private public
 #include "common/llm_ge_api.h"
-#undef private
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
 #include "framework/common/ge_types.h"
@@ -31,8 +29,6 @@
 #include "ge_running_env/ge_running_env_faker.h"
 #include "base/common/fp16_t.h"
 
-#define protected public
-#define private public
 #include "llm_datadist/llm_engine.h"
 #include "common/llm_engine_impl.h"
 #include "macro_utils/dt_public_scope.h"

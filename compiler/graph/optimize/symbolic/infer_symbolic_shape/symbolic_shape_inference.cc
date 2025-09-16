@@ -23,11 +23,11 @@
 #include "symbolic_infer_util.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/utils/graph_utils.h"
-#include "register/op_impl_space_registry.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "symbolic_shape_inference.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "graph/symbolizer/guard_dfx_context.h"
 
 namespace ge {
@@ -523,9 +523,11 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
   }
 
   const auto *const space_registry =
-      gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(op_desc->GetOppImplVersion()).get();
+      gert::DefaultOpImplSpaceRegistryV2::GetInstance()
+          .GetSpaceRegistry(static_cast<gert::OppImplVersionTag>(op_desc->GetOppImplVersion()))
+          .get();
   GE_ASSERT_NOTNULL(space_registry);
-  const auto functions = space_registry->GetOpImpl(op_desc->GetType());
+  const auto functions = space_registry->GetOpImpl(op_desc->GetType().c_str());
   if (functions == nullptr || functions->infer_symbol_shape == nullptr) {
     return UseStaticShapeIfWeCan(op_desc);
   }

@@ -7,12 +7,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "kernel/common_kernel_impl/tiling.h"
 #include <gtest/gtest.h>
-
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
+#include "kernel/common_kernel_impl/tiling.h"
+#include "register/op_impl_registry_base.h"
 #include "faker/kernel_run_context_facker.h"
 #include "register/kernel_registry.h"
-#include "register/op_impl_registry_base.h"
 #include "external/register/op_impl_registry.h"
 #include "faker/space_registry_faker.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
@@ -159,7 +161,7 @@ TEST_F(TilingUT, FindTilingFunc_Success) {
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   types_to_impl[node_type].tiling = OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling;
-  auto space_registry = std::make_shared<OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<OpImplSpaceRegistryV2>();
   ASSERT_NE(space_registry, nullptr);
   space_registry->AddRegistry(registry_holder);
   run_context.value_holder[1].Set(space_registry.get(), nullptr);
@@ -188,7 +190,7 @@ TEST_F(TilingUT, test_tiling_parse_create_output_success) {
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   types_to_impl[node_type].compile_info_creator =
       OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).compile_info_creator;
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   space_registry->AddRegistry(registry_holder);
   run_context.value_holder[2].Set(space_registry.get(), nullptr);
 
@@ -240,7 +242,7 @@ TEST_F(TilingUT, test_tiling_parse_func_run_success) {
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   types_to_impl[node_type].tiling_parse = OpImplRegistry::GetInstance().CreateOrGetOpImpl(node_type).tiling_parse;
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   space_registry->AddRegistry(registry_holder);
   run_context.value_holder[2].Set(space_registry.get(), nullptr);
 

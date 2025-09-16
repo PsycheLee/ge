@@ -360,7 +360,9 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_1_kernel_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
@@ -402,7 +404,9 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_2_kernel_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
@@ -444,7 +448,9 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_with_optional_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
@@ -487,7 +493,9 @@ TEST_F(MixL2LoweringUT, lowering_static_mix_l2_2_kernel_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, false);
@@ -532,7 +540,9 @@ TEST_F(MixL2LoweringUT, lowering_static_mix_l2_reuse_binary_kernel_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, false);
@@ -567,7 +577,9 @@ TEST_F(MixL2LoweringUT, lowering_static_mix_l2_new_kernel_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, false);
@@ -607,7 +619,9 @@ TEST_F(MixL2LoweringUT, Node_With_Original_Fusion_Graph_Set_Priority_Success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
@@ -679,7 +693,9 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_dynamic_new_kernel_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(IFA_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);
@@ -719,7 +735,9 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_mix_ratio_kernel_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(IFA_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);
@@ -768,7 +786,9 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_mix_ratio_kernel_failed) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(IFA_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kAttrDynamicParamMode, kFoldedWithDesc);
@@ -824,7 +844,9 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_with_output_optional_success) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
@@ -875,7 +897,9 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_with_output_optional_anchor_null_success
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);
@@ -930,7 +954,9 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_with_output_optional_failed) {
 
   LoweringGlobalData global_data;
   global_data.AddCompiledResult(node, {{task_def}});
-  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+    auto space_registry_array = OpImplSpaceRegistryV2Array();
+  space_registry_array[static_cast<size_t>(gert::OppImplVersionTag::kOpp)] = SpaceRegistryFaker().Build();
+  global_data.SetSpaceRegistriesV2(space_registry_array);
   IMPL_OP(CONV2D_T);
   IMPL_OP(SQRT_T);
   (void)ge::AttrUtils::SetBool(node->GetOpDesc(), kUnknownShapeFromFe, true);

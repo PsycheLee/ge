@@ -122,8 +122,6 @@ class HeterogeneousModelExecutor {
   Status FeedRawData(const std::vector<RawData> &raw_data_list, uint32_t index,
                      const DataFlowInfo &info, int32_t timeout);
 
-  Status SynchronizeFlowModel() const;
-
   FlowModelPtr GetFlowModel() const { return flow_model_; }
 
   virtual Status ExecuteGraphAsync(const uint32_t graph_id,

@@ -28,7 +28,7 @@
 #include "exe_graph/runtime/gert_tensor_data.h"
 #include "common/dump/dump_manager.h"
 #include "framework/common/ge_types.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "core/debug/kernel_tracing.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/ge_context.h"
@@ -209,10 +209,10 @@ ge::graphStatus DavinciModelCreate(KernelContext *context) {
       context->GetInputValue<uint32_t>(static_cast<size_t>(DavinciModelCreateInput::kRootGraphId));
   davinci_model_ptr->SetRootGraphId(root_graph_id);
   GE_ASSERT_SUCCESS(davinci_model_ptr->InitRuntimeParams());
-  auto space_registries_ptr = context->GetInputValue<gert::OpImplSpaceRegistryArray *>(
+  auto space_registries_ptr = context->GetInputValue<gert::OpImplSpaceRegistryV2Array *>(
     static_cast<size_t>(DavinciModelCreateInput::kSpaceRegistry));
   GE_CHECK_NOTNULL(space_registries_ptr);
-  davinci_model_ptr->SetSpaceRegistries(std::make_shared<OpImplSpaceRegistryArray>(*space_registries_ptr));
+  davinci_model_ptr->SetSpaceRegistries(std::make_shared<OpImplSpaceRegistryV2Array>(*space_registries_ptr));
 
   const auto file_constant_weight_dir_holder =
       context->GetInputPointer<ge::char_t *>(static_cast<size_t>(DavinciModelCreateInput::kFileConstantWeightDir));
@@ -456,10 +456,10 @@ ge::graphStatus DavinciModelCreateV2(KernelContext *context) {
       context->GetInputValue<uint32_t>(static_cast<size_t>(DavinciModelCreateInput::kRootGraphId));
   davinci_model_ptr->SetRootGraphId(root_graph_id);
   GE_ASSERT_SUCCESS(davinci_model_ptr->InitRuntimeParams());
-  auto space_registries_ptr = context->GetInputValue<gert::OpImplSpaceRegistryArray *>(
+  auto space_registries_ptr = context->GetInputValue<gert::OpImplSpaceRegistryV2Array *>(
     static_cast<size_t>(DavinciModelCreateInput::kSpaceRegistry));
   GE_CHECK_NOTNULL(space_registries_ptr);
-  davinci_model_ptr->SetSpaceRegistries(std::make_shared<OpImplSpaceRegistryArray>(*space_registries_ptr));
+  davinci_model_ptr->SetSpaceRegistries(std::make_shared<OpImplSpaceRegistryV2Array>(*space_registries_ptr));
 
   const auto file_constant_weight_dir_holder =
       context->GetInputPointer<ge::char_t *>(static_cast<size_t>(DavinciModelCreateInput::kFileConstantWeightDir));

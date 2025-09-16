@@ -28,7 +28,6 @@
 #include "graph/utils/math_util.h"
 #include "graph/ge_global_options.h"
 #include "common/checker.h"
-#include "register/op_impl_space_registry.h"
 #include "register/op_impl_registry_holder_manager.h"
 #include "dflow/base/model/flow_model_om_loader.h"
 #include "framework/runtime/rt_session.h"

@@ -94,7 +94,7 @@ class DavinciModelUt : public testing::Test {
     const_cast<std::vector<rtStream_t> &>(list).clear();
   }
   KernelRunContextHolder BuildContextForCreateDavinciModel(
-      const shared_ptr<OpImplSpaceRegistryArray> &space_registry_array) {
+      const shared_ptr<OpImplSpaceRegistryV2Array> &space_registry_array) {
     (void)bg::ValueHolder::PushGraphFrame();
     auto graph = ShareGraph::BuildWithKnownSubgraph();
     auto parent_node = graph->FindNode(ge::PARTITIONEDCALL);

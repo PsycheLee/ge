@@ -15,7 +15,7 @@
 #include "runtime/mem.h"
 #include "transfer_shape_according_to_format.h"
 #include "infer_shape.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 
 namespace gert {
 namespace kernel {
@@ -165,7 +165,7 @@ ge::graphStatus BuildInferShapeRangeOutputs(const ge::FastNode *node, KernelCont
 
 ge::graphStatus FindInferShapeRangeFunc(KernelContext *context) {
   auto node_type = context->GetInputValue<char *>(0);
-  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistry *>(1);
+  auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistryV2 *>(1);
   auto infer_fun_ptr = context->GetOutputPointer<OpImplKernelRegistry::InferShapeRangeKernelFunc>(0);
   if (node_type == nullptr || infer_fun_ptr == nullptr || space_registry == nullptr) {
     KLOGE("Failed to find infer shape range kernel, input or output is nullptr");

@@ -9,13 +9,9 @@
 
 #include <gtest/gtest.h>
 #include <ge_running_env/fake_op.h>
-#define private public
-#define protected public
 #include <ge_running_env/ge_running_env_faker.h>
 #include "engine_manager/dnnengine_manager.h"
 #include "init/gelib.h"
-#undef private
-#undef protected
 
 #include "graph/build/stream/stream_utils.h"
 #include "common/multi_stream_share_graph.h"

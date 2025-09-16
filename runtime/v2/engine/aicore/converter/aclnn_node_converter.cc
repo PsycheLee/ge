@@ -29,14 +29,15 @@ constexpr char const *kAttrPrecisionModeEnum = "_precision_mode_enum";
 
 const OpImplKernelRegistry::OpImplFunctions *GetOpImplFunctions(const LowerInput &lower_input,
                                                                 const ge::NodePtr &node) {
+  FE_ASSERT_NOTNULL(node);
   FE_ASSERT_NOTNULL(node->GetOpDesc());
-  const OpImplSpaceRegistryPtr &space_registry =
-    lower_input.global_data->GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion());
+  const OpImplSpaceRegistryV2Ptr &space_registry =
+    lower_input.global_data->GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(node->GetOpDesc()->GetOppImplVersion()));
   if (space_registry == nullptr) {
     GELOGW("Op impl registry is nullptr");
     return nullptr;
   }
-  return space_registry->GetOpImpl(node->GetType());
+  return space_registry->GetOpImpl(node->GetType().c_str());
 }
 
 bool BuildOpInputTensors(const ge::NodePtr &node, const LowerInput &lower_input,
@@ -114,7 +115,7 @@ bg::ValueHolderPtr FindOpExecuteFunc(const ge::NodePtr &node, const LowerInput &
   auto builder = [&node, &opp_impl_version, &lower_input]() -> std::vector<bg::ValueHolderPtr> {
     return bg::FrameSelector::OnInitRoot([&]() -> std::vector<bg::ValueHolderPtr> {
       auto node_type = bg::ValueHolder::CreateConst(node->GetTypePtr(), node->GetType().size() + 1, true);
-      auto space_registry_addr = lower_input.global_data->GetSpaceRegistry(opp_impl_version).get();
+      auto space_registry_addr = lower_input.global_data->GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(opp_impl_version)).get();
       auto space_registry = bg::ValueHolder::CreateConst(&space_registry_addr, sizeof(void *), false);
       return {bg::ValueHolder::CreateSingleDataOutput("FindOpExeFunc", {node_type, space_registry})};
     });

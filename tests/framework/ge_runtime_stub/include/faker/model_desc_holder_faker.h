@@ -10,7 +10,6 @@
 #ifndef AIR_CXX_TESTS_UT_GE_RUNTIME_V2_MODEL_DESC_HOLDER_FAKER_H_
 #define AIR_CXX_TESTS_UT_GE_RUNTIME_V2_MODEL_DESC_HOLDER_FAKER_H_
 #include "lowering/model_converter.h"
-#include "register/op_impl_space_registry.h"
 #include "faker/space_registry_faker.h"
 
 namespace gert {
@@ -24,7 +23,7 @@ class ModelDescHolderFaker {
     model_desc_holder.MutableModelDesc().SetReusableEventNum(event_num);
     model_desc_holder.MutableModelDesc().SetReusableNotifyNum(notify_num);
     model_desc_holder.MutableModelDesc().SetAttachedStreamNum(attached_stream_num);
-    auto space_registry = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+    auto space_registry = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
     if (space_registry == nullptr) {
       space_registry = SpaceRegistryFaker().Build();
     }

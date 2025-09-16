@@ -27,7 +27,6 @@
  #include "runtime/rt_model.h"
  #include "runtime/kernel.h"
  #include "runtime/mem.h"
- #include "register/op_impl_space_registry.h"
 
  #include "inc/ffts_param_calculator.h"
  #include "inc/ffts_log.h"

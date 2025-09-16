@@ -816,9 +816,8 @@ TEST_F(RegisterOpTilingRT2UT, SoftSyncOpRtParseAndTiling) {
   OpRunInfoV2 run_info;
   run_info.SetLocalMemorySize(10U);  // test: local memory size will be updated in SoftSyncOpRtParseAndTiling
   auto space_registry = SpaceRegistryFaker().Build();
-  gert::OpImplSpaceRegistryArray space_registries;
-  space_registries[static_cast<size_t>(ge::OppImplVersion::kOpp)] = space_registry;
-  auto ret = SoftSyncOpRtParseAndTiling(op, platform_infos, run_info, space_registries);
+  // TODOO：用例适配
+  auto ret = SoftSyncOpRtParseAndTiling(op, platform_infos, run_info, space_registry);
   EXPECT_EQ(ret, ge::GRAPH_SUCCESS);
   EXPECT_EQ(run_info.GetLocalMemorySize(), 0U);
 }

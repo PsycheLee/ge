@@ -43,7 +43,7 @@
 #include "graph/load/model_manager/cpu_queue_schedule.h"
 #include "toolchain/prof_common.h"
 #include "external/ge/ge_api_types.h"
-#include "register/op_impl_space_registry.h"
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "toolchain/prof_api.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "framework/runtime/subscriber/global_dumper.h"
@@ -676,7 +676,7 @@ class DavinciModel {
     dump_fsm_state_.clear();
     size_t num = GetDumpProperties().GetDumpOpRangeSize(dump_model_name_, om_name_);
     if (num > 0U) {
-      GELOGI("Model[%s] om name[%s] op range size[%zu].", dump_model_name_.c_str(), om_name_.c_str(), num);
+      GELOGI("Model[%s] om name[%s] opname range size[%zu].", dump_model_name_.c_str(), om_name_.c_str(), num);
       dump_fsm_state_.resize(num, DumpProcState::kInit);
     }
 
@@ -691,7 +691,8 @@ class DavinciModel {
     bool is_update_dump_op_range = true;
     if (task_type == RT_MODEL_TASK_FFTS_PLUS_TASK) {
       is_update_dump_op_range = false;
-      GELOGW("op[%s] task type[%d] no support dump with op range", op_name.c_str(), static_cast<int32_t>(task_type));
+      GELOGW("op[%s] task type[%d] no support dump with opname range",
+        op_name.c_str(), static_cast<int32_t>(task_type));
     }
     return GetDumpProperties().SetDumpFsmState(
       dump_model_name_, om_name_, op_name, dump_fsm_state_, dump_op_in_range_, is_update_dump_op_range);
@@ -847,10 +848,14 @@ class DavinciModel {
   void FreeDynamicWorkspaceMemory();
 
   Status InitSpaceRegistry(const GeRootModelPtr &root_model);
-  std::shared_ptr<gert::OpImplSpaceRegistryArray> GetSpaceRegistries() const {
+  std::shared_ptr<gert::OpImplSpaceRegistryV2Array> GetSpaceRegistries() const {
     return space_registries_;
   }
-  void SetSpaceRegistries(std::shared_ptr<gert::OpImplSpaceRegistryArray> space_registries) {
+  std::shared_ptr<gert::OpImplSpaceRegistryV2> GetSpaceRegistry(gert::OppImplVersionTag version_tag) const {
+    GE_ASSERT_TRUE(version_tag < gert::OppImplVersionTag::kVersionEnd);
+    return space_registries_->at(static_cast<size_t>(version_tag));
+  }
+  void SetSpaceRegistries(std::shared_ptr<gert::OpImplSpaceRegistryV2Array> space_registries) {
     space_registries_ = space_registries;
   }
 
@@ -1646,7 +1651,7 @@ class DavinciModel {
   int32_t stream_sync_timeout_ = 0;
   bool is_stream_sync_timeout_ = false;
 
-  std::shared_ptr<gert::OpImplSpaceRegistryArray> space_registries_;
+  std::shared_ptr<gert::OpImplSpaceRegistryV2Array> space_registries_;
   MsprofGeTaskType GetTaskType(const domi::FftsPlusCtxDef &ctx_def) const;
   uint32_t GetBlockDim(const domi::FftsPlusCtxDef &ctx_def) const;
   uint32_t GetThreadId(const domi::FftsPlusCtxDef &ctx_def) const;

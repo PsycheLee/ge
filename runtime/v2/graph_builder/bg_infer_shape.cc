@@ -36,11 +36,11 @@ struct LowerIOShapes {
   std::vector<ValueHolderPtr> input_shapes;
   std::vector<ValueHolderPtr> output_shapes;
 };
-bool NeedInferShapeCompatible(const std::string &type, const gert::OpImplSpaceRegistryPtr &space_registry) {
+bool NeedInferShapeCompatible(const std::string &type, const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
   if (space_registry == nullptr) {
     return true;
   }
-  auto op_funcs = space_registry->GetOpImpl(type);
+  auto op_funcs = space_registry->GetOpImpl(type.c_str());
   if ((op_funcs == nullptr) || (op_funcs->infer_shape == nullptr)) {
     return true;
   }
@@ -178,9 +178,9 @@ std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node, const std
   auto real_inputs_size = node->GetInDataNodesAndAnchors().size();
   GE_ASSERT_EQ(input_shapes.size(), real_inputs_size);
   // To compatible with old version infer_fun, build differnt exe graph for infershape
-  if (NeedInferShapeCompatible(type, global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
-    GELOGW("Node %s type %s not support v2 infershape. Turns to v1 infershape.", node->GetName().c_str(),
-           type.c_str());
+  if (NeedInferShapeCompatible(type, global_data.GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(
+                                         node->GetOpDesc()->GetOppImplVersion())))) {
+    GELOGW("Node %s type %s not support v2 infershape. Turns to v1 infershape.", node->GetName().c_str(), type.c_str());
     return BuildCompatibleInferShapeGraph(node, input_shapes, global_data);
   }
   return BuildInferShapeGraph(node, input_shapes, global_data);

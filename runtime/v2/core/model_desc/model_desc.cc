@@ -218,10 +218,10 @@ size_t ModelDesc::GetInputNum() const {
 size_t ModelDesc::GetOutputNum() const {
   return output_num_;
 }
-void ModelDesc::SetSpaceRegistries(OpImplSpaceRegistryArray *space_registries) {
+void ModelDesc::SetSpaceRegistries(OpImplSpaceRegistryV2Array *space_registries) {
   space_registries_ = space_registries;
 }
-OpImplSpaceRegistryArray *ModelDesc::GetSpaceRegistries() const {
+OpImplSpaceRegistryV2Array *ModelDesc::GetSpaceRegistries() const {
   return space_registries_;
 }
 void ModelDesc::SetFileConstantWeightDir(const ge::char_t *file_constant_weight_dir) {

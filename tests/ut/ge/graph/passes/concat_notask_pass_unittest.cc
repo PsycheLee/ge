@@ -17,7 +17,6 @@
 #include "graph_builder_utils.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "runtime/mem.h"
-#define private public
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 
 using namespace std;

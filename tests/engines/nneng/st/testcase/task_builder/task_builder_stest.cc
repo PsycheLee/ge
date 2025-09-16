@@ -9,7 +9,9 @@
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
-
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #include <stdio.h>
 #include <iostream>
 #include <fstream>
@@ -46,18 +48,16 @@
 #include "graph/tuning_utils.h"
 #include "graph/node.h"
 #include "fe_llt_utils.h"
-#include "register/op_ext_calc_param_registry.h"
 #include "common/sgt_slice_type.h"
 #include "common/ffts_plus_type.h"
-#include "register/op_impl_space_registry.h"
 #include "graph/model_serialize.h"
 #include "graph/ge_attr_value.h"
 #include "graph/detail/model_serialize_imp.h"
-#include "register/op_ct_impl_registry.h"
-#include "register/op_impl_space_registry.h"
-#include "register/op_impl_registry_base.h"
 #define protected public
 #define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#include "register/op_ext_calc_param_registry.h"
+#include "register/op_ct_impl_registry.h"
 #include "common/fe_log.h"
 #include "ops_kernel_builder/aicore_ops_kernel_builder.h"
 #include "ops_kernel_builder/dsa_ops_kernel_builder.h"
@@ -69,7 +69,6 @@
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "param_calculate/tensorsize_calculator.h"
 #include "graph_optimizer/stream_graph_optimizer/l2_optimizer/l2_optimizer.h"
-#include "register/op_impl_registry_holder_manager.h"
 #include "register/op_ext_gentask_registry.h"
 #include "common/fe_inner_attr_define.h"
 #include "common/platform_utils.h"
@@ -242,8 +241,8 @@ protected:
         aicore_ops_kernel_builder_ptr->Initialize(options);
         dsa_ops_kernel_builder_ptr_ = std::shared_ptr<DsaOpsKernelBuilder>(new DsaOpsKernelBuilder());
         dsa_ops_kernel_builder_ptr_->Initialize(options);
-        auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
-        gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+        auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
+        gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
         OpsKernelManager::Instance(fe::AI_CORE_NAME).Finalize();
         OpsKernelManager::Instance(fe::AI_CORE_NAME).Initialize();
     }
@@ -1238,13 +1237,13 @@ TEST_F(STEST_TaskBuilder, tiling_sink_fail)
 //   auto src_node = graph->AddNode(src_op);
 //   SetOpDecSize(src_node);
 //   IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
-//   auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+//   auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
 //   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
 //   auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
 //   auto &ct_impl = registry_holder->GetTypesToCtImpl();
 //   ct_impl["FIA"] = *funcs;
 //   space_registry->AddRegistry(registry_holder);
-//   gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+//   gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
 //   Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
 //   EXPECT_EQ(fe::SUCCESS, ret);
 //   auto workspace_bytes = src_op->GetWorkspaceBytes();
@@ -1282,13 +1281,13 @@ TEST_F(STEST_TaskBuilder, tiling_sink_calc_param){
   auto src_node = graph->AddNode(src_op);
   SetOpDecSize(src_node);
   IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
   auto &ct_impl = registry_holder->GetTypesToCtImpl();
   ct_impl["FIA"] = *funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   bool proc_flag = false;
   Status ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
   proc_flag = false;
@@ -1323,13 +1322,13 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_fail){
   auto src_node = graph->AddNode(src_op);
   SetOpDecSize(src_node);
   IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
   auto &ct_impl = registry_holder->GetTypesToCtImpl();
   ct_impl["FIA"] = *funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();
@@ -1438,13 +1437,13 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_suc){
   auto src_node = graph->AddNode(src_op);
   SetOpDecSize(src_node);
   IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
   auto &ct_impl = registry_holder->GetTypesToCtImpl();
   ct_impl["FIA"] = *funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();
@@ -1507,14 +1506,14 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_oppkernel_path_fail){
   auto src_node = graph->AddNode(src_op);
   SetOpDecSize(src_node);
   IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
   auto &ct_impl = registry_holder->GetTypesToCtImpl();
   ct_impl["FIA"] = *funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry,
-                                                                          ge::OppImplVersion::kOppKernel);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry,
+                                                                     gert::OppImplVersionTag::kOppKernel);
   Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();
@@ -1585,14 +1584,14 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_oppkernel_path){
   auto src_node = graph->AddNode(src_op);
   SetOpDecSize(src_node);
   IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
   auto &ct_impl = registry_holder->GetTypesToCtImpl();
   ct_impl["FIA"] = *funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry,
-                                                                          ge::OppImplVersion::kOppKernel);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry,
+                                                                     gert::OppImplVersionTag::kOppKernel);
   Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();
@@ -1656,13 +1655,13 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_add_tiling){
   auto src_node = graph->AddNode(src_op);
   SetOpDecSize(src_node);
   IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
   auto &ct_impl = registry_holder->GetTypesToCtImpl();
   ct_impl["FIA"] = *funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();
@@ -1762,13 +1761,13 @@ TEST_F(STEST_TaskBuilder, tiling_sink_for_sk){
   auto src_node = graph->AddNode(src_op);
   SetOpDecSize(src_node);
   IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
   auto &ct_impl = registry_holder->GetTypesToCtImpl();
   ct_impl["FIA"] = *funcs;
   space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
   Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();

@@ -169,7 +169,7 @@ class FFTSLoweringST : public testing::Test {
     ASSERT_NE(graph, nullptr);
     graph->TopologicalSorting();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     bg::ValueHolder::PopGraphFrame();
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
@@ -217,7 +217,7 @@ class FFTSLoweringST : public testing::Test {
     auto graph = root_model->GetRootGraph();
     ASSERT_NE(graph, nullptr);
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     bg::ValueHolder::PopGraphFrame();
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
@@ -264,7 +264,7 @@ class FFTSLoweringST : public testing::Test {
     ASSERT_NE(graph, nullptr);
     graph->TopologicalSorting();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     bg::ValueHolder::PopGraphFrame();
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
@@ -304,7 +304,7 @@ class FFTSLoweringST : public testing::Test {
     ASSERT_NE(graph, nullptr);
     graph->TopologicalSorting();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     bg::ValueHolder::PopGraphFrame();
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
@@ -345,7 +345,7 @@ class FFTSLoweringST : public testing::Test {
     ASSERT_NE(graph, nullptr);
     graph->TopologicalSorting();
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
-    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+    model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry());
     auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
     auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
     ASSERT_NE(exe_graph, nullptr);
@@ -485,7 +485,9 @@ TEST_F(FFTSLoweringST, ffts_plus_lowering_single_fail) {
   auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
   LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
   global_data.AddCompiledResult(part_node, {{task_def}});
-  global_data.SetSpaceRegistry(DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  OpImplSpaceRegistryV2Array space_registry_v2_array;
+  space_registry_v2_array[0] = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  global_data.SetSpaceRegistriesV2(space_registry_v2_array);
   conv_node->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameDvpp);
   std::vector<JudgeInfo> judge_v;
   TestFFTSSingleLowering(root_model, global_data, false, judge_v);

@@ -10,9 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#define private public
 #include "common/dump/dump_properties.h"
-#undef private
 #include "ge_local_context.h"
 #include "ge/ge_api_types.h"
 #include "common/debug/log.h"
