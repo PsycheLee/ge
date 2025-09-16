@@ -15,7 +15,6 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 #include "runtime/rt_error_codes.h"
@@ -319,9 +318,6 @@ void BindStatusCodes(py::module &m) {
 }
 
 void BindTensorFuncs(py::module &m) {
-  (void)m.def("init_datatype_manager", [](const std::map<int32_t, py::array> &type_map) {
-    DFlowDataTypeManager::GetInstance().Init(type_map);
-  });
   (void)m.def("calc_tensor_size", &LLMTensor::CalcTensorSize);
   (void)m.def("build_npu_tensors", &LLMTensor::BuildNpuTensors);
   (void)m.def("build_tensor", &LLMTensor::BuildTensor);

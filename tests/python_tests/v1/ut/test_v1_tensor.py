@@ -52,3 +52,10 @@ class TensorUt(unittest.TestCase):
         print("generated numpy:", tensor.numpy())
         self.assertEqual(tensor.numpy().dtype, np.float32)
         self.assertEqual(int(tensor.numpy()[0]), 1)
+
+    def test_tensor_foat16(self):
+        arr1 = np.array([1.875], np.float16)
+        tensor_desc = TensorDesc(DataType.DT_FLOAT16, [1])
+        tensor = Tensor(arr1, tensor_desc)
+        print("generated numpy:", tensor.numpy())
+        self.assertEqual(tensor.numpy().dtype, np.float16)

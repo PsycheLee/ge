@@ -15,7 +15,6 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 #include "runtime/rt_error_codes.h"
