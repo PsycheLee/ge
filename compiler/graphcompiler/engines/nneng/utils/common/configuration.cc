@@ -663,20 +663,20 @@ Status Configuration::GetOppLatestPath(std::string &opp_path) const {
   const char_t *env_value = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
   if (env_value == nullptr) {
-    FE_LOGD("Env: %s is not found.", env_value);
+    FE_LOGI("Env: MM_ENV_ASCEND_HOME_PATH is not found.");
     return FAILED;
   }
   std::string path_env = string(env_value);
   (void)StringUtils::Trim(path_env);
   if (path_env.empty()) {
-    FE_LOGE("Failed to get ascend home path.");
+    FE_LOGI("Ascend home path is empty.");
     return FAILED;
   }
   opp_path = path_env + CONFIG_OPP_LATEST_PATH;
   opp_path = GetRealPath(opp_path);
   FE_LOGD("The path of opp_latest is %s.", opp_path.c_str());
   if (opp_path.empty()) {
-    FE_LOGE("Failed to get opp latest path.");
+    FE_LOGI("Opp latest real path[%s] is empty.", opp_path.c_str());
     return FAILED;
   }
   return SUCCESS;

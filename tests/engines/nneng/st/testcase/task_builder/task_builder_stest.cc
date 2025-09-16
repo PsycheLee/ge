@@ -1370,6 +1370,53 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_fail){
   EXPECT_NE(tasks.size(), 0);
 }
 
+TEST_F(STEST_TaskBuilder, op_gentask_success){
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
+  GeTensorDesc src_tensor_desc(GeShape({1, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({6, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->SetWorkspace({1});
+  src_op->SetWorkspaceBytes({1});
+  src_op->AddInputDesc(src_tensor_desc);
+  (void)ge::AttrUtils::SetStr(src_op, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_OUTPUT_INDEX, {1, 0});
+  (void)ge::AttrUtils::SetListInt(src_op, TBE_OP_ATOMIC_WORKSPACE_INDEX, {1});
+  OpExtGenTaskRegistry::GetInstance().names_to_register_func_.clear();
+
+  auto src_node = graph->AddNode(src_op);
+  SetOpDecSize(src_node);
+  IMPL_OP_CT(FIA).CalcOpParam(CalcParamKernelFunc).GenerateTask(GenTaskKernelFunc);
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("FIA");
+  auto &ct_impl = registry_holder->GetTypesToCtImpl();
+  ct_impl["FIA"] = *funcs;
+  space_registry->AddRegistry(registry_holder);
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+  Status ret = aicore_ops_kernel_builder_ptr->CalcExtOpRunningParam(*src_node);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  auto workspace_bytes = src_op->GetWorkspaceBytes();
+  EXPECT_EQ(workspace_bytes.size(), 1);
+  EXPECT_EQ(workspace_bytes[0], 22);
+  std::vector<domi::TaskDef> tasks;
+  ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
+  EXPECT_NE(tasks.size(), 0);
+  domi::TaskDef head_task;
+  head_task.set_type(RT_MODEL_TASK_EVENT_WAIT);
+  tasks.insert(tasks.begin(), head_task);
+  domi::TaskDef tail_task;
+  tail_task.set_type(RT_MODEL_TASK_EVENT_WAIT);
+  tasks.push_back(tail_task);
+  bool reg_flag = false;
+  ret = fe::GenerateOpExtTask(*src_node, false, tasks, reg_flag);
+  EXPECT_NE(tasks.size(), 0);
+}
+
 TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_310p_suc){
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
