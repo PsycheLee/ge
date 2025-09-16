@@ -19,6 +19,7 @@
 #include "lowering/loop_api.h"
 #include "lowering/lowerings.h"
 #include "lowering/lowering_impl/lowering_impl.h"
+#include "utils/auto_fuse_config.h"
 
 #include <gtest/gtest.h>
 
@@ -938,7 +939,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm10) {
     transpose.SetSymbolShape({"s1", "s0"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   auto transpose = cg->FindNode("Transpose_1");
@@ -951,7 +952,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm10) {
             "tmp0 = ops.Load(\"x:0\")\n"
             "tmp1 = ops.Permute(tmp0, \"[d0, d1]->[d1, d0]\")\n"
             "tmp2 = ops.Store(\"Transpose_1:0\", tmp1)\n");
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
@@ -963,7 +964,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
     transpose.SetSymbolShape({"s0", "s1", "s3", "s2"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   auto transpose = cg->FindNode("Transpose_1");
@@ -976,7 +977,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
             "tmp0 = ops.Load(\"x:0\")\n"
             "tmp1 = ops.Permute(tmp0, \"[d0, d1, d2, d3]->[d0, d1, d3, d2]\")\n"
             "tmp2 = ops.Store(\"Transpose_1:0\", tmp1)\n");
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopNodeLoweringUT, TransposeLoweringDtypeNotSupport) {

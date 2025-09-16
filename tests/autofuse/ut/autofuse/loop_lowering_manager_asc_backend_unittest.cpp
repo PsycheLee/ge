@@ -2489,7 +2489,7 @@ TEST_F(LoopLoweringToAscBackendUT, FallBackTransposeOK) {
     transpose.SetSymbolShape({"s2", "s1", "s0"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting());
   SetCurShapeEnvContext(&shape_env);
   auto s1 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -2529,7 +2529,7 @@ TEST_F(LoopLoweringToAscBackendUT, FallBackTransposeOK) {
     "tmp3.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}\n"
     "tmp4 = ascir.Output(Output_0, [tmp3])\n");
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
 }
 
 TEST_F(LoopLoweringToAscBackendUT, FallBackTransposeOK1) {
@@ -2545,7 +2545,7 @@ TEST_F(LoopLoweringToAscBackendUT, FallBackTransposeOK1) {
     transpose.SetSymbolShape({"s2", "s1", "s0"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting());
   SetCurShapeEnvContext(&shape_env);
   auto s1 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -2585,7 +2585,7 @@ tmp3.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0,
 tmp4 = ascir.Output(Output_0, [tmp3])
 )");
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopLoweringToAscBackendUT, LoweringSelectV2) {

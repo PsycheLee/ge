@@ -728,7 +728,11 @@ graphStatus GetTransposePerms(const NodePtr &node, std::vector<int64_t> &perm) {
 
 graphStatus LowerTranspose(const NodePtr &node) {
   //暂时添加环境变量控制是否启用
-  if (!ge::AutoFuseConfig::LoweringConfig().experimental_lowering_transpose && !std::getenv("ENABLE_LOWER_TRANSPOSE")) {
+  if (!ge::AutoFuseConfig::LoweringConfig().experimental_lowering_transpose) {
+    GELOGI(
+        "Skip lowering node %s, you can enable it by setting AUTOFUSE_FLAGS=\"--autofuse_enable_pass=transpose\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=transpose\"",
+        node->GetNamePtr());
     return GRAPH_FAILED;
   }
 
@@ -741,7 +745,7 @@ graphStatus LowerTranspose(const NodePtr &node) {
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   const ge::DataType input_dtype = desc->GetDataType();
   if (input_dtype != DT_FLOAT16 && input_dtype != DT_FLOAT) {
-    GELOGI("input dtype is not float32 or float16 , not lowering.");
+    GELOGI("Skip lowering node %s, as input dtype is not float32 or float16, not lowering.", node->GetNamePtr());
     return GRAPH_FAILED;
   }
 

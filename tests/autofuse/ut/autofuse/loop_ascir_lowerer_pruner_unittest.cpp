@@ -173,7 +173,7 @@ TEST_F(LoopAscIrLowerPrunerUT, SkipLiftingIfAscIrOnlyContainTranspose) {
   auto s0 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 0));
   auto s1 = shape_env.CreateSymbol(128, MakeShared<GraphInputShapeSourceStub>(0, 1));
   auto s2 = shape_env.CreateSymbol(512, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
 
@@ -191,7 +191,7 @@ tmp2 = ge.AscBackend(autofuse_pointwise_0_Transpose, [tmp0], [FileConstant_0])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 ununsed nodes: []
 )");
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopAscIrLowerPrunerUT, noSkipLiftingIfAscIrContainTransposeWithTailAxis) {
@@ -208,7 +208,7 @@ TEST_F(LoopAscIrLowerPrunerUT, noSkipLiftingIfAscIrContainTransposeWithTailAxis)
   auto s0 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 0));
   auto s1 = shape_env.CreateSymbol(128, MakeShared<GraphInputShapeSourceStub>(0, 1));
   auto s2 = shape_env.CreateSymbol(512, MakeShared<GraphInputShapeSourceStub>(0, 2));
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
 
@@ -226,7 +226,7 @@ tmp3 = ge.NetOutput(NetOutput, [])
 tmp4 = ge.Transpose(Transpose_1, [tmp0, tmp1])
 ununsed nodes: []
 )");
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopAscIrLowerPrunerUT, SkipLoweringIfGraphAlreadyFused) {

@@ -247,7 +247,7 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
 
 graphStatus FlattenConcatPass::Run(const ComputeGraphPtr &graph) {
   if (!autofuse::AutoFuseConfig::LoweringConfig().experimental_lowering_concat) {
-    GELOGD("EXPERIMENTAL_LOWERING_CONCAT is not enabled");
+    GELOGI("You can enable concat by setting AUTOFUSE_FLAGS=\"--autofuse_enable_pass=concat\" and unsetting AUTOFUS_FLAGS=\"--autofuse_disable_pass=concat\"");
     return ge::GRAPH_SUCCESS;
   }
   GE_CHECK_NOTNULL(graph);

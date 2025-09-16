@@ -77,23 +77,35 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
   LOWERING_ASSERT_NOTNULL(lowered);
   auto meta = std::make_shared<KernelBoxMeta>(result);
   if (meta->type == FuseType::kReduction && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_reduce) {
-    GELOGI("Drop lower result %s of %s as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_REDUCE=1",
-           result.Readable().c_str(), BufferName(dst).c_str());
+    GELOGI(
+        "Drop lower result %s of %s as disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=reduce\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=reduce\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
   if (meta->type == FuseType::kConcat && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_concat) {
-    GELOGI("Drop lower result %s of %s as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_CONCAT=1",
-           result.Readable().c_str(), BufferName(dst).c_str());
+    GELOGI(
+        "Drop lower result %s of %s as disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=concat\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=concat\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
   if (meta->type == FuseType::kSliceSplit && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_slice) {
-    GELOGI("Drop lower result %s of %s as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_SLICE=1",
-           result.Readable().c_str(), BufferName(dst).c_str());
+    GELOGI(
+        "Drop lower result %s of %s as disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=slice\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=slice\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
   if (meta->type == FuseType::kGather && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_gather) {
-    GELOGI("Drop lower result %s of %s as disabled, you can enable it by setting AUTOFUSE_FLAGS=\"autofuse_enable_pass=gather\"",
-       result.Readable().c_str(), BufferName(dst).c_str());
+    GELOGI(
+        "Drop lower result %s of %s as disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=gather\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=slice\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
   return lowered->Set(dst, meta);

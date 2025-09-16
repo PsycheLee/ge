@@ -35,11 +35,10 @@
     protected:
     void SetUp() override {
       dlog_setlevel(0, 3, 0);
-      setenv("EXPERIMENTAL_LOWERING_CONCAT", "1", 1);
+      ge::autofuse::AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
     }
     void TearDown() override {
       dlog_setlevel(0, 3, 0);
-      unsetenv("EXPERIMENTAL_LOWERING_CONCAT");
     }
    };
    
@@ -207,6 +206,9 @@ REG_OP(ConcatV2D)
        ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
    graph->TopologicalSorting();
    FlattenConcatPass multiConcatFusionPro;
+   ge::autofuse::AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = false;
+   EXPECT_EQ(multiConcatFusionPro.Run(graph), ge::GRAPH_SUCCESS);
+   ge::autofuse::AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
    auto result = multiConcatFusionPro.Run(graph);
  
    for (auto &node : graph->GetDirectNode()) {

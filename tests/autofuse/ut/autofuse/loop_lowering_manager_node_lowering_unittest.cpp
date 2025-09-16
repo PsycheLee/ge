@@ -19,6 +19,7 @@
 #include "lowering/loop_api.h"
 #include "lowering/lowerings.h"
 #include "lowering/lowering_impl/lowering_impl.h"
+#include "utils/auto_fuse_config.h"
 
 #include <gtest/gtest.h>
 
@@ -2617,6 +2618,30 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringByPass) {
   ASSERT_NE(LoweringManager::Lowering(transpose), GRAPH_SUCCESS);
 }
 
+TEST_F(LoopNodeLoweringUT, TransposeLoweringInt32) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT32, {3}, std::vector<int32_t>{1, 0, 2});
+    auto transpose = es::Transpose(x, perms);
+    transpose.SetSymbolShape({"s1", "s0", "s2"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto data0 = cg->FindNode("x");
+  ASSERT_NE(data0, nullptr);
+  auto input0_desc = data0->GetOpDesc()->MutableOutputDesc(0);
+  input0_desc->SetDataType(DT_INT32);
+  input0_desc->SetOriginDataType(DT_INT32);
+
+  auto transpose = cg->FindNode("Transpose_1");
+  ASSERT_NE(transpose, nullptr);
+
+  ASSERT_NE(LoweringManager::Lowering(transpose), GRAPH_SUCCESS);
+}
+
 TEST_F(LoopNodeLoweringUT, TransposeLowering1) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
@@ -2626,7 +2651,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering1) {
     transpose.SetSymbolShape({"s1", "s0", "s2"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   auto transpose = cg->FindNode("Transpose_1");
@@ -2639,7 +2664,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering1) {
             "tmp0 = ops.Load(\"x:0\")\n"
             "tmp1 = ops.Permute(tmp0, \"[d0, d1, d2]->[d1, d0, d2]\")\n"
             "tmp2 = ops.Store(\"Transpose_1:0\", tmp1)\n");
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopNodeLoweringUT, TransposeLowering2) {
@@ -2655,7 +2680,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering2) {
     transpose.SetSymbolShape({"s0", "s2", "s1"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   auto transpose = cg->FindNode("Transpose_2");
@@ -2677,7 +2702,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering2) {
             "tmp0 = ops.Load(\"Add_0:0\")\n"
             "tmp1 = ops.Permute(tmp0, \"[d0, d1, d2]->[d0, d2, d1]\")\n"
             "tmp2 = ops.Store(\"Transpose_2:0\", tmp1)\n");
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
@@ -2693,7 +2718,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
     abs1.SetSymbolShape({"s0", "s2", "s1"});
     es_graph_->SetOutput(abs1, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
 
@@ -2722,7 +2747,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
             "tmp0 = ops.Load(\"Transpose_2:0\")\n"
             "tmp1 = ops.Abs(tmp0)\n"
             "tmp2 = ops.Store(\"Abs_3:0\", tmp1)\n");
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm10) {
@@ -2734,7 +2759,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm10) {
     transpose.SetSymbolShape({"s1", "s0"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   auto transpose = cg->FindNode("Transpose_1");
@@ -2747,7 +2772,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm10) {
             "tmp0 = ops.Load(\"x:0\")\n"
             "tmp1 = ops.Permute(tmp0, \"[d0, d1]->[d1, d0]\")\n"
             "tmp2 = ops.Store(\"Transpose_1:0\", tmp1)\n");
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
@@ -2759,7 +2784,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
     transpose.SetSymbolShape({"s0", "s1", "s3", "s2"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   auto transpose = cg->FindNode("Transpose_1");
@@ -2772,7 +2797,7 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
             "tmp0 = ops.Load(\"x:0\")\n"
             "tmp1 = ops.Permute(tmp0, \"[d0, d1, d2, d3]->[d0, d1, d3, d2]\")\n"
             "tmp2 = ops.Store(\"Transpose_1:0\", tmp1)\n");
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  ge::autofuse::AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = false;
 }
 
 TEST_F(LoopNodeLoweringUT, TransposeLoweringDtypeNotSupport) {
