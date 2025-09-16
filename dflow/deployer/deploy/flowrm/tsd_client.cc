@@ -134,9 +134,7 @@ Status TsdClient::SetDevice(int32_t device_id) {
 Status TsdClient::LoadPackages(int32_t device_id) const {
   GELOGI("Load packages begin, device_id = %d.", device_id);
   const std::string kRuntimePkgName = "Ascend-runtime_device-minios.tar.gz";
-  const std::string kDshapePkgName = "Ascend-opp_rt-minios.aarch64.tar.gz";
   GE_CHK_STATUS_RET(LoadFileByTsd(device_id, nullptr, 0, kRuntimePkgName), "load runtime pkg failed.");
-  GE_CHK_STATUS_RET(LoadFileByTsd(device_id, nullptr, 0, kDshapePkgName), "load dynamic shape pkg failed.");
   GELOGI("Load packages success, device_id = %d.", device_id);
   return SUCCESS;
 }
