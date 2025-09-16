@@ -81,7 +81,7 @@ TEST_F(UtestKernelTaskInfo, success_kernel_taskInfo_not_te) {
   task->set_type(RT_MODEL_TASK_KERNEL);
   TaskInfoPtr task_info = TaskInfoFactory::Instance().Create(static_cast<rtModelTaskType_t>(task->type()));
 
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);

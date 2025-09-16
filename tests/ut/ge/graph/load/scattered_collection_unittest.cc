@@ -98,7 +98,7 @@ TEST_F(UtestScatteredCollection, FftsPlusProtoTransfer_InitManualAicAivCtx_Faile
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_FFTS_PLUS_TASK);
-  task->stream_id_ = 0;
+  task->_impl_.stream_id_ = 0;
   domi::FftsPlusTaskDef *ffts_plus_task_def = task->mutable_ffts_plus_task();
   ffts_plus_task_def->set_op_index(0);
   ffts_plus_task_def->set_addr_size(2);

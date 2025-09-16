@@ -9,8 +9,6 @@
 
 #include <gtest/gtest.h>
 
-#define protected public
-#define private public
 #include "parser/common/op_parser_factory.h"
 #include "parser/tensorflow/tensorflow_parser.h"
 #include "graph/operator_reg.h"
@@ -69,8 +67,6 @@
 #include "register/scope/scope_fusion_pass_register.h"
 #include "proto/ge_ir.pb.h"
 
-#undef protected
-#undef private
 #include "depends/mmpa/src/parser_mmpa_stub.h"
 #include "common/plugin/plugin_manager.h"
 

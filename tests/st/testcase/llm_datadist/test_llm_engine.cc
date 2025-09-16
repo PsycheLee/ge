@@ -44,8 +44,6 @@
 #include "tests/depends/faker/space_registry_faker.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "hccl/external/hccl/hccl_types.h"
-#define protected public
-#define private public
 #include "llm_engine_test_helper.h"
 #include "inc/external/llm_datadist/llm_engine.h"
 #include "common/llm_engine_impl.h"

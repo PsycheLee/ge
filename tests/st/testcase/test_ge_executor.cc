@@ -37,9 +37,7 @@
 #include "runtime/v2/kernel/memory/rts_caching_mem_allocator.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "stub/gert_runtime_stub.h"
-#define private public
 #include "framework/runtime/model_rt_var_manager.h"
-#undef private
 
 using namespace std;
 using namespace testing;
@@ -2114,7 +2112,7 @@ TEST_F(GeExecutorTest, run_with_fail) {
   domi::ModelTaskDef model_task_def;
   domi::TaskDef *task = model_task_def.add_task();
   task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-  //task->stream_id_ = 0;
+  //task->_impl_.stream_id_ = 0;
   rtStream_t stream = nullptr;
   model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
@@ -2178,7 +2176,7 @@ TEST_F(GeExecutorTest, run_with_task_2_iterator) {
     domi::ModelTaskDef model_task_def;
     domi::TaskDef *task = model_task_def.add_task();
     task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-    task->stream_id_ = 0;
+    task->_impl_.stream_id_ = 0;
     rtStream_t stream = nullptr;
     model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
     model.stream_list_ = { stream };
@@ -2242,7 +2240,7 @@ TEST_F(GeExecutorTest, run_with_task_0_iterator) {
     domi::ModelTaskDef model_task_def;
     domi::TaskDef *task = model_task_def.add_task();
     task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
-    task->stream_id_ = 0;
+    task->_impl_.stream_id_ = 0;
     rtStream_t stream = nullptr;
     model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
     model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);

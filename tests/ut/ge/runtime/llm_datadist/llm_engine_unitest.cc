@@ -35,8 +35,6 @@
 #include "tests/ut/ge/graph/passes/graph_builder_utils.h"
 #include "macro_utils/dt_public_unscope.h"
 
-#define protected public
-#define private public
 #include "llm_engine_test_helper.h"
 #include "inc/external/llm_datadist/llm_engine.h"
 #include "common/llm_engine_impl.h"

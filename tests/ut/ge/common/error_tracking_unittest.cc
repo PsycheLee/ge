@@ -26,9 +26,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "runtime/rt_error_codes.h"
 #include "graph/load/model_manager/davinci_model.h"
-#define private public
 #include "common/error_tracking/error_tracking.h"
-#undef private
 
 namespace ge {
 class UTEST_error_tracking : public testing::Test {

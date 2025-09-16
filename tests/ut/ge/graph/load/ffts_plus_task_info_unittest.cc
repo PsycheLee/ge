@@ -34,10 +34,8 @@
 #include "engine/aicore/fe_rt2_common.h"
 #include "graph/args_format_desc.h"
 
-#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
-#undef private
 
 using namespace ge;
 extern std::string g_qos_manager_stub_mock;
@@ -2101,7 +2099,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_dsa_ctx) {
   ffts_plus_task_def->set_addr_size(2);
   InitTaskSQEInfo(ffts_plus_task_def);
   InitTaskAdditionalDataInfo(ffts_plus_task_def);
-  ffts_plus_task_def->addr_size_ = 2U;
+  ffts_plus_task_def->_impl_.addr_size_ = 2U;
   domi::FftsPlusCtxDef *dsa_ctx = ffts_plus_task_def->add_ffts_plus_ctx();
   dsa_ctx->set_op_index(0);
   dsa_ctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_DSA));
@@ -2188,7 +2186,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_dsa_ctx_2) {
   ffts_plus_task_def->set_addr_size(2);
   InitTaskSQEInfo(ffts_plus_task_def);
   InitTaskAdditionalDataInfo(ffts_plus_task_def);
-  ffts_plus_task_def->addr_size_ = 2U;
+  ffts_plus_task_def->_impl_.addr_size_ = 2U;
   domi::FftsPlusCtxDef *dsa_ctx = ffts_plus_task_def->add_ffts_plus_ctx();
   dsa_ctx->set_op_index(0);
   dsa_ctx->set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_DSA));

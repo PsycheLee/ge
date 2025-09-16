@@ -19,8 +19,6 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "common/block_space_manager.h"
 #include "common/llm_utils.h"
-#undef private
-#undef protected
 
 #include "common/llm_notification.h"
 

@@ -42,9 +42,7 @@
 #include "depends/profiler/src/profiling_test_util.h"
 #include "ut/ge/ffts_plus_proto_tools.h"
 
-#define private public
 #include "register/op_impl_registry.h"
-#undef private
 #include "faker/space_registry_faker.h"
 
 using namespace std;

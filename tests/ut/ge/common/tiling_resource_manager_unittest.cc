@@ -12,14 +12,10 @@
 #include "analyzer/analyzer.h"
 #include "graph/op_desc.h"
 #include "graph/utils/graph_utils.h"
-#define private public
-#define protected public
 #include "common/host_resource_center/tiling_resource_manager.h"
 #include "common/host_resource_center/host_resource_center.h"
 #include "common/host_resource_center/host_resource_manager.h"
 #include "common/host_resource_center/host_resource_serializer.h"
-#undef private
-#undef protected
 #include "ge_graph_dsl/graph_dsl.h"
 #include "register/op_tiling_info.h"
 #include "graph/utils/node_utils.h"

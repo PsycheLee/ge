@@ -58,11 +58,7 @@
 #include "depends/profiler/src/dump_stub.h"
 #include "common/error_tracking/error_tracking.h"
 #include "session/inner_session.h"
-#define private public
-#define protected public
 #include "common/dump/dump_manager.h"
-#undef protected
-#undef private
 
 USING_FAKE_NS
 extern std::string g_qos_manager_stub_mock;
@@ -213,7 +209,7 @@ Status GenerateTaskForMixAiCore(const Node &node, RunContext &run_context, std::
   }
   auto aicore_task = AiCoreTaskDefBuilder(node).BuildTask();
   auto kernel_info = aicore_task.mutable_kernel();
-  kernel_info->context_->set_args_format("{ffts_addr}{i_instance0}{o_instance0}");
+  kernel_info->_impl_.context_->set_args_format("{ffts_addr}{i_instance0}{o_instance0}");
   tasks.emplace_back(aicore_task);
   return SUCCESS;
 }

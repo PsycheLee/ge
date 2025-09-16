@@ -9,8 +9,6 @@
 
 #include <gtest/gtest.h>
 
-#define protected public
-#define private public
 #include <iostream>
 #include "parser/common/op_parser_factory.h"
 #include "graph/operator_reg.h"
@@ -36,8 +34,6 @@
 #include "parser/caffe/caffe_reshape_parser.h"
 #include "common/op_map.h"
 #include "parser/common/prototype_pass_manager.h"
-#undef protected
-#undef private
 
 #include <google/protobuf/compiler/importer.h>
 #include <google/protobuf/io/coded_stream.h>

@@ -26,10 +26,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_attr_define.h"
-
-#define private public
 #include "slice/data_slice_adapter.h"
-#undef private
 
 using namespace std;
 using namespace testing;

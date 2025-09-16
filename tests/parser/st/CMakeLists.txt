@@ -314,6 +314,7 @@ add_executable(st_parser
 
 target_compile_options(st_parser PRIVATE
     -g
+    -fno-access-control
 )
 
 target_compile_definitions(st_parser PRIVATE

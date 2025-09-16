@@ -315,6 +315,7 @@ add_executable(ut_parser
 
 target_compile_options(ut_parser PRIVATE
     -g
+    -fno-access-control
 )
 
 target_compile_definitions(ut_parser PRIVATE

@@ -9,8 +9,6 @@
 
 #include <gtest/gtest.h>
 #include <memory>
-#define protected public
-#define private public
 #include "graph/load/model_manager/model_args_manager.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/task_info/task_info.h"
