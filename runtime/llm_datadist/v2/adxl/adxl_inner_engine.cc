@@ -175,8 +175,6 @@ Status AdxlInnerEngine::TransferSync(const AscendString &remote_engine,
            std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count());
     if (need_buffer) {
       ADXL_CHK_BOOL_RET_STATUS(type != TransferType::kEnd, PARAM_INVALID, "Transfer type is invalid.");
-      ADXL_CHK_BOOL_RET_STATUS(buffer_transfer_service_ != nullptr, PARAM_INVALID,
-                               "adxl.BufferNum option is not cofigured correctly.");
       return buffer_transfer_service_->Transfer(channel, type, op_descs, timeout_in_millis);
     }
   }

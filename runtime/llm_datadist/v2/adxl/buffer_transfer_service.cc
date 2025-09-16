@@ -238,9 +238,9 @@ Status BufferTransferService::TransferLargeData(const ChannelPtr &channel, const
       buffer_req.src_addrs = {};
     }
     ADXL_CHK_STATUS_RET(SendBufferReq(channel, buffer_req, timeout, start), "Send req failed.");
-    left_size -= buffer_size_;
-    addr += buffer_size_;
-    remote_addr += buffer_size_;
+    left_size -= count;
+    addr += count;
+    remote_addr += count;
     time_cost = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
     ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
     left_timeout = timeout - time_cost;

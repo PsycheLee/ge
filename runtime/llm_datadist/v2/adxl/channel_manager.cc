@@ -29,6 +29,7 @@ constexpr int32_t kEpollWaitTimeInMillis = 1000;
 int64_t ChannelManager::wait_time_in_millis_ = kWaitTimeInMillis;
 
 Status ChannelManager::Initialize(BufferTransferService *buffer_transfer_service) {
+  ADXL_CHK_ACL_RET(rtCtxGetCurrent(&rt_context_));
   buffer_transfer_service_ = buffer_transfer_service;
   epoll_fd_ = epoll_create1(0);
   if (epoll_fd_ == -1) {
@@ -45,6 +46,7 @@ Status ChannelManager::Initialize(BufferTransferService *buffer_transfer_service
   });
   // receive msg thread
   msg_receiver_ = std::thread([this]() {
+    rtCtxSetCurrent(rt_context_);
     while (!stop_signal_.load()) {
       HandleEpoolEvents();
       CheckHeartbeatTimeouts();
@@ -179,12 +181,16 @@ Status ChannelManager::HandleControlMessage(const ChannelPtr &channel) {
     BufferReq buffer_req{};
     ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), buffer_req), "Failed to deserialize msg");
     GELOGI("Recv buffer req for channel:%s", channel->GetChannelId().c_str());
-    buffer_transfer_service_->PushBufferReq(channel, buffer_req);
+    if (buffer_transfer_service_ != nullptr) {
+      buffer_transfer_service_->PushBufferReq(channel, buffer_req);
+    }
   } else if (*msg_type == ControlMsgType::kBufferResp) {
     BufferResp buffer_resp{};
     ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), buffer_resp), "Failed to deserialize msg");
     GELOGI("Recv buffer resp for channel:%s", channel->GetChannelId().c_str());
-    buffer_transfer_service_->PushBufferResp(buffer_resp);
+    if (buffer_transfer_service_ != nullptr) {
+      buffer_transfer_service_->PushBufferResp(buffer_resp);
+    }
   } else {
     GELOGW("Unsupported msg type: %d", *msg_type);
   }
@@ -281,6 +287,7 @@ void ChannelManager::CheckHeartbeatTimeouts() {
     }
   }
   for (const auto &timeout_channel : timeout_channels) {
+    GELOGI("Destroy timeout channel:%s.", timeout_channel->GetChannelId().c_str());
     (void) DestroyChannel(ChannelType::kServer, timeout_channel->GetChannelId());
   }
 }

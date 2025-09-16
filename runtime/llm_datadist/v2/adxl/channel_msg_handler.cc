@@ -300,9 +300,6 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
   }
   ADXL_CHK_STATUS(ret, "Failed to process connect info, local engine:%s, remote engine:%s, timeout:%d ms.",
                   listen_info_.c_str(), peer_connect_info.channel_id.c_str(), peer_connect_info.timeout);
-  ChannelStatus status{};
-  status.error_code = ret;
-  ChannelMsgHandler::SendMsg(fd, ChannelMsgType::kStatus, status);
   if (ret == SUCCESS) {
     auto channel = channel_manager_->GetChannel(ChannelType::kServer, peer_connect_info.channel_id);
     ADXL_CHK_BOOL_RET_STATUS(channel != nullptr, FAILED,
@@ -316,11 +313,15 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
                         listen_info_.c_str(), peer_connect_info.channel_id.c_str());
     keep_fd = true;
   }
+  ChannelStatus status{};
+  status.error_code = ret;
+  ChannelMsgHandler::SendMsg(fd, ChannelMsgType::kStatus, status);
   return ret;
 }
 
 Status ChannelMsgHandler::DisconnectInfoProcess(ChannelType channel_type,
                                                 const ChannelDisconnectInfo &peer_disconnect_info) {
+  GELOGI("Destroy channel in disconnect process.");
   return channel_manager_->DestroyChannel(channel_type, peer_disconnect_info.channel_id);
 }
 
