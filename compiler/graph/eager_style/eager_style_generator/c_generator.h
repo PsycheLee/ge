@@ -130,6 +130,10 @@ class CGenerator : public ICodeGenerator {
     return "Es" + op_type;
   }
 
+  static std::string OutputStructName(const OpDescPtr &op) {
+    return FuncName(op->GetType()) + "Output";
+  }
+
  private:
   std::stringstream GenOpHeaderStream(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts) {
     std::stringstream h_stream;
@@ -284,9 +288,6 @@ class CGenerator : public ICodeGenerator {
     return ss.str();
   }
 
-  static std::string OutputStructName(const OpDescPtr &op) {
-    return FuncName(op->GetType()) + "Output";
-  }
   static std::string GetAttrDeclaration(const IrAttrInfo &attr) {
     if (attr.type_info.is_list_type) {
       return attr.type_info.c_api_type + AttrName(attr.name) + ", int64_t " + AttrName(attr.name) + "_num";
