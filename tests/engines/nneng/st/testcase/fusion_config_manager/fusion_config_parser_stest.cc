@@ -194,6 +194,14 @@ TEST_F(STestFusionConfigParser, fusion_switch_fail2) {
             SUCCESS);
 }
 
+TEST_F(STestFusionConfigParser, fusion_switch_fail3) {
+  Configuration::Instance(fe::AI_CORE_NAME).content_map_["fusion.config.built-in.file"] = "fusion_config3.json";
+  ge::GetThreadLocalContext().graph_options_[ge::FUSION_SWITCH_FILE] =
+          GetCodeDir() + "/tests/engines/nneng/st/testcase/fusion_config_manager/custom_config/fusion_config4.json";
+  FusionConfigParserPtr fusionConfigParserPtr = std::make_unique<FusionConfigParser>(fe::AI_CORE_NAME);
+  EXPECT_EQ(fusionConfigParserPtr->ParseFusionConfigFile(), FAILED);
+}
+
 TEST_F(STestFusionConfigParser, fusion_switch_05) {
   ge::GetThreadLocalContext().graph_options_[ge::FUSION_SWITCH_FILE] =
       GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/fusion_config_manager/custom_config/fusion_config2.json";
