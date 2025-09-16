@@ -399,18 +399,11 @@ class ReluAscIrCodegenImplV2 : public AscIrCodegen {
 
 class ReciprocalAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcDefaultTmpSize(node);
-  }
-
   virtual std::string GetApiCallName() const {
-    return "UnaryTmpApiCall";
+    return "UnaryApiCall";
   }
   virtual std::string GetApiName() const {
-    return "ReciprocalExtend";
-  }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"reciprocal.h"};
+    return "Reciprocal";
   }
 };
 
@@ -433,35 +426,21 @@ class SignAscIrCodegenImplV2 : public AscIrCodegen {
 
 class IsnanAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcIsnanTmpSize(node);
-  }
-
   virtual std::string GetApiCallName() const {
-    return "UnaryBitWidthChangeApiCall";
+    return "UnaryBitWidthChangeApiCallV2";
   }
   virtual std::string GetApiName() const {
-    return "IsnanExtend";
-  }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"isnan.h"};
+    return "IsNan";
   }
 };
 
 class IsFiniteAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcIsFiniteTmpSize(node);
-  }
-
   virtual std::string GetApiCallName() const {
-    return "UnaryBitWidthChangeApiCall";
+    return "UnaryBitWidthChangeApiCallV2";
   }
   virtual std::string GetApiName() const {
-    return "IsFiniteExtend";
-  }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"isfinite.h"};
+    return "IsFinite";
   }
 };
 

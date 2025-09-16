@@ -28,7 +28,7 @@ TEST_P(E2E_BackendCastAbs_Code, CalculateCorrect) {
   auto test_shape = GetParam();
 
   uint64_t block_dim = 48;
-  
+
   int test_size = test_shape[0] * test_shape[1] * test_shape[2];
 
   AutofuseTilingData tiling_data;
@@ -40,7 +40,6 @@ TEST_P(E2E_BackendCastAbs_Code, CalculateCorrect) {
   srand(1);
   for (int i = 0; i < test_size; i++) {
     input[i] = rand() / (double)RAND_MAX;
-
     expect[i] = std::fabs(static_cast<float>(input[i]));
   }
 

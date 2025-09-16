@@ -219,6 +219,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/reg_api_call/reg_reduce_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/cast_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/unary_bitwidth_change_api_call.cpp
+    ${CODEGEN_DIR}/reg_api_call/unary_bitwidth_change_api_call_v2.cpp
     ${CODEGEN_DIR}/api_call/elewise/compare_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/neg_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/remove_pad_api_call.cpp
