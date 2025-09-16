@@ -139,8 +139,8 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
     perf.pipe_res[PipeType::AIV_MTE2] = res_ub_stride;
   } else {
     Expr res = CreateExpr("load_node");
-    auto data_type_size = kBlkEleMap.find(node_info.input_dtype[0]);
-    GE_ASSERT_TRUE(data_type_size != kBlkEleMap.end());
+    auto data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
+    GE_ASSERT_TRUE(data_type_size != kDataTypeSizeMap.end());
     Expr block_len = Mul(node_info.input_dims[node_info.input_dims.size() - 1UL], data_type_size->second);
     Expr block_len_checker = LogicalAnd({Gt(node_info.ub_stride, CreateExpr(0)), Lt(block_len, kBlkSize)});
     auto normal_case = std::make_shared<IfCase>(res_normal);

@@ -456,8 +456,8 @@ bool HasSmallBlockLenWithUbStride(const NodeDetail &node_info) {
   constexpr int32_t kOneBlkSize = 32;
   uint32_t ub_stride_val = 0;
   uint32_t block_len_val = kOneBlkSize;
-  auto data_type_size = kBlkEleMap.find(node_info.input_dtype[0]);
-  GE_ASSERT_TRUE(data_type_size != kBlkEleMap.end());
+  auto data_type_size = kDataTypeSizeMap.find(node_info.input_dtype[0]);
+  GE_ASSERT_TRUE(data_type_size != kDataTypeSizeMap.end());
   Expr blocklen = ge::sym::Mul(node_info.input_dims[node_info.input_dims.size() - 1UL], data_type_size->second);
   if (blocklen.GetConstValue(block_len_val) && node_info.ub_stride.GetConstValue(ub_stride_val)) {
     if (block_len_val < static_cast<uint32_t>(kOneBlkSize) && ub_stride_val > 0U) {

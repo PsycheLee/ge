@@ -82,6 +82,20 @@ inline const std::map<std::string, Expr> kBlkEleMap = {
     {kInt64, CreateExpr(4)},
 };
 
+inline const std::map<std::string, Expr> kDataTypeSizeMap = {
+    {kInt8, CreateExpr(1)},
+    {kUInt8, CreateExpr(1)},
+    {kFloat16, CreateExpr(2)},
+    {kBfloat16, CreateExpr(2)},
+    {kUInt16, CreateExpr(2)},
+    {kInt16, CreateExpr(2)},
+    {kFloat32, CreateExpr(4)},
+    {kUInt32, CreateExpr(4)},
+    {kInt32, CreateExpr(4)},
+    {kUInt64, CreateExpr(8)},
+    {kInt64, CreateExpr(8)},
+};
+
 inline const std::map<std::string, Expr> kRptEleMap = {
     {kInt8, CreateExpr(256)},
     {kUInt8, CreateExpr(256)},

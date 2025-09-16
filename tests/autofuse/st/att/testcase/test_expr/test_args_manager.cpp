@@ -131,7 +131,7 @@ TEST_F(TestArgManager, process_no_replace)
   EXPECT_TRUE(baseN_scopes == target_baseN_scopes);
 
   auto total_scope_cons = args_manager.GetTotalHardwareCons();
-  EXPECT_EQ(total_scope_cons.size(), 6);
+  EXPECT_EQ(total_scope_cons.size(), 7);
 
   auto l0a_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
   DUMPS(Str(l0a_occupy));
@@ -261,7 +261,7 @@ TEST_F(TestArgManager, process_do_replace)
   EXPECT_TRUE(stepN_scopes == target_stepN_scopes);
 
   auto total_scope_cons = args_manager.GetTotalHardwareCons();
-  EXPECT_EQ(total_scope_cons.size(), 6);
+  EXPECT_EQ(total_scope_cons.size(), 7);
 
   auto l0a_occupy = args_manager.GetUsedHardwareInfo(HardwareDef::L0A);
   EXPECT_TRUE(l0a_occupy == (total_scope_cons[HardwareDef::L0A]));

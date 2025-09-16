@@ -156,6 +156,7 @@ ModelInfo StubModelInfo()
   model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
+  model_info.hardware_cons[HardwareDef::UB] = CreateExpr(0L);
   
   Expr mac = (expr_basem / CreateExpr(256));
   model_info.objects[PipeType::AIC_MAC] = mac;
@@ -171,7 +172,7 @@ TEST_F(ArgsManagerUtest, test_set_ori_exprs)
   ArgsManager args_manager(info);
   args_manager.vars_infos_ = ArgsManager::GetOrigVarInfos(info);
   args_manager.SetOrigExprs();
-  EXPECT_EQ(args_manager.hardware_cons_.size(), 5u);
+  EXPECT_EQ(args_manager.hardware_cons_.size(), 6u);
   EXPECT_EQ(args_manager.cut_leq_cons_.size(), 1u);
   EXPECT_EQ(args_manager.cut_eq_cons_.size(), 0);
 }

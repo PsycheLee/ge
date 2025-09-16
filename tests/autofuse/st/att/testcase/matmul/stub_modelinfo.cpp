@@ -166,6 +166,7 @@ ModelInfo GenMatmulModelInfo() {
   model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
   model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
+  model_info.hardware_cons[HardwareDef::UB] = CreateExpr(0L);
   
   Expr tile_cnt = ((expr_n / expr_tilen) * (expr_m / expr_tilem));
   Expr base_cnt = ge::sym::Max(ge::sym::kSymbolOne, (((expr_tilem / expr_basem) * (expr_tilen / expr_basen)) / expr_corenum));

@@ -21,21 +21,8 @@ namespace att {
 namespace {
 Expr GetDataTypeSize(const std::string &data_type) {
   constexpr int32_t kDefaultDataTypeSize = 4;
-  static const std::map<std::string, Expr> data_type_size_map = {
-      {kInt8, CreateExpr(1)},
-      {kUInt8, CreateExpr(1)},
-      {kFloat16, CreateExpr(2)},
-      {kBfloat16, CreateExpr(2)},
-      {kUInt16, CreateExpr(2)},
-      {kInt16, CreateExpr(2)},
-      {kFloat32, CreateExpr(4)},
-      {kUInt32, CreateExpr(4)},
-      {kInt32, CreateExpr(4)},
-      {kUInt64, CreateExpr(8)},
-      {kInt64, CreateExpr(8)},
-  };
-  const auto &iter = data_type_size_map.find(data_type);
-  if (iter == data_type_size_map.end()) {
+  const auto &iter = kDataTypeSizeMap.find(data_type);
+  if (iter == kDataTypeSizeMap.end()) {
     GELOGW("data type %s not support, use default %d byte", data_type.c_str(), kDefaultDataTypeSize);
     return CreateExpr(kDefaultDataTypeSize);
   }

@@ -165,6 +165,7 @@ ModelInfo CreateModelInfo(const ge::ExprType expr_type)
   model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
+  model_info.hardware_cons[HardwareDef::UB] = CreateExpr(0L);
   
   Expr mac = (expr_basem * expr_basen * expr_k) / (CreateExpr(16) * CreateExpr(256));
   Expr mte = (((expr_stepm * expr_k) / CreateExpr(32)) + ((expr_stepn * expr_k) / CreateExpr(32)));
@@ -351,6 +352,7 @@ ModelInfo GetMatmulL2TileInfo() {
   model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
   model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
+  model_info.hardware_cons[HardwareDef::UB] = CreateExpr(0L);
   
   Expr tile_cnt = ((expr_n / expr_tilen) * (expr_m / expr_tilem));
   Expr base_cnt = ge::sym::Max(ge::sym::kSymbolOne, (((expr_tilem * expr_tilen) / (expr_basem * expr_basen)) / CreateExpr("block_dim")));

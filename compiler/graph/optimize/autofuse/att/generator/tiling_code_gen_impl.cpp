@@ -2014,6 +2014,7 @@ static TilingOption tiling_option_default{};
      GELOGW("Did not apply block split.");
      tiling_func_.AddLine("    tiling_data.set_block_dim(1);");
    }
+   tiling_func_.AddLine("    tiling_data.set_ub_size(Getub_size(tiling_data));");
    tiling_func_.AddLine("    ComputeMemoryParam(tiling_data);");
    tiling_func_.AddLine("  }");
    tiling_func_.AddLine("");
