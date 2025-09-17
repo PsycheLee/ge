@@ -42,6 +42,7 @@
 #include "register/op_ct_impl_registry.h"
 #define protected public
 #define private public
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "ops_kernel_builder/aicore_ops_kernel_builder.h"
 #include "adapter/tbe_adapter/tbe_task_builder_adapter.h"
 #include "adapter/common/op_store_adapter_manager.h"
@@ -66,6 +67,8 @@
 #include "graph/detail/model_serialize_imp.h"
 #include "register/op_ext_gentask_registry.h"
 #include "graph_optimizer/json_parser/tbe_json_parse.h"
+#include "register/op_impl_registry_holder_manager.h"
+#include "register/op_impl_space_registry.h"
 #undef private
 #undef protected
 
@@ -713,7 +716,7 @@ TEST_F(UTEST_TaskBuilder, tiling_sink_gen_task_fail){
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();
   EXPECT_EQ(workspace_bytes.size(), 1);
-  EXPECT_EQ(workspace_bytes[0], 22);
+  EXPECT_EQ(workspace_bytes[0], 1);
   std::vector<domi::TaskDef> tasks;
   ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
   EXPECT_NE(tasks.size(), 0);

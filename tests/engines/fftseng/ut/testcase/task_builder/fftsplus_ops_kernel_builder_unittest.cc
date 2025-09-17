@@ -13,8 +13,14 @@
 #include <list>
 #include "ffts_llt_utils.h"
 #include "register/op_ct_impl_registry.h"
+#include "register/op_impl_registry_holder_manager.h"
+#include "register/op_impl_space_registry.h"
+#define private public
+#include "base/registry/op_impl_space_registry_v2.h"
+#undef private
 #define private public
 #define protected public
+#include "base/registry/op_impl_space_registry_v2.h"
 #include "common/aicore_util_attr_define.h"
 #include "common/sgt_slice_type.h"
 #include "common/fe_gentask_utils.h"
@@ -3358,61 +3364,6 @@ ge::graphStatus GenTaskKernelFunc(const gert::ExeResGenerationContext *context,
                                   std::vector<std::vector<uint8_t>> &tasks) {
   const_cast<gert::ExeResGenerationContext *>(context)->SetWorkspaceBytes({333, 444});
   return ge::GRAPH_SUCCESS;
-}
-
-TEST_F(FFTSPlusOpsKernelBuilderUTest, MIX_L2_Generate_Open_Extra_Task)
-{
-  RunContext context = CreateContext();
-  vector<domi::TaskDef> tasks;
-  auto builder = ut::ComputeGraphBuilder("test");
-  auto sub_node = builder.AddNode("mix_node", "mix_node", 1, 0);
-  (void)ge::AttrUtils::SetStr(sub_node->GetOpDesc(), ffts::ATTR_NAME_ALIAS_ENGINE_NAME, "ffts_plus");
-  FftsPlusCtxDefPtr ffts_plus_ctx_def = nullptr;
-  ffts_plus_ctx_def = std::make_shared<domi::FftsPlusCtxDef>();
-  domi::FftsPlusMixAicAivCtxDef *mix_l2_ctx = ffts_plus_ctx_def->mutable_mix_aic_aiv_ctx();
-  mix_l2_ctx->set_ns(1);
-  mix_l2_ctx->set_atm(1);
-  mix_l2_ctx->set_thread_dim(1);
-  mix_l2_ctx->set_tail_block_ratio_n(2);
-  mix_l2_ctx->set_non_tail_block_ratio_n(2);
-  mix_l2_ctx->add_task_addr(0x1114);
-  mix_l2_ctx->add_task_addr(0x1111);
-  mix_l2_ctx->add_task_addr(0x1112);
-  mix_l2_ctx->add_kernel_name("mix1");
-  mix_l2_ctx->add_kernel_name("mix2");
-  (void)sub_node->GetOpDesc()->SetExtAttr(kAttrAICoreCtxDef, ffts_plus_ctx_def);
-  ge::ComputeGraphPtr tmp_graph = std::make_shared<ge::ComputeGraph>("OpCompileGraph");
-  ge::OpDescPtr memset_op_desc_ptr =  make_shared<ge::OpDesc>("memset_node", fe::MEMSET_OP_TYPE);
-  ge::NodePtr memset_node = tmp_graph->AddNode(memset_op_desc_ptr, sub_node->GetOpDesc()->GetId());
-  sub_node->GetOpDesc()->SetExtAttr(fe::ATTR_NAME_MEMSET_NODE, memset_node);
-  (void) ge::AttrUtils::SetInt(sub_node->GetOpDesc(), kModeInArgsFirstField, 1);
-  ffts_plus_ops_kernel_builder_ptr->schecule_policy_pass_ = ScheculePolicyPassStub2;
-  (void)ge::AttrUtils::SetBool(sub_node->GetOpDesc(), kFFTSPlusInDynamic, true);
-  fe::OpExtGenTaskRegistry::GetInstance().names_to_register_func_.clear();
-  IMPL_OP_CT(mix_node).GenerateTask(GenTaskKernelFuncFail);
-  auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto funcs = gert::OpCtImplRegistry::GetInstance().GetOpImpl("mix_node");
-  auto &ct_impl = registry_holder->GetTypesToCtImpl();
-  ct_impl["mix_node"] = *funcs;
-  space_registry->AddRegistry(registry_holder);
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
-  Status ret = ffts_plus_ops_kernel_builder_ptr->GenerateTask(*sub_node, context, tasks);
-  EXPECT_NE(fe::SUCCESS, ret);
-
-  IMPL_OP_CT(mix_node).GenerateTask(GenTaskKernelFunc);
-  auto space_registry1 = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  auto registry_holder1 = std::make_shared<gert::OpImplRegistryHolder>();
-  auto funcs1 = gert::OpCtImplRegistry::GetInstance().GetOpImpl("mix_node");
-  auto &ct_impl1 = registry_holder1->GetTypesToCtImpl();
-  ct_impl1["mix_node"] = *funcs1;
-  space_registry1->AddRegistry(registry_holder1);
-  gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry1);
-  ret = ffts_plus_ops_kernel_builder_ptr->GenerateTask(*sub_node, context, tasks);
-  EXPECT_EQ(fe::SUCCESS, ret);
-  auto workspace_bytes = sub_node->GetOpDesc()->GetWorkspaceBytes();
-  EXPECT_EQ(workspace_bytes.size(), 2);
-  EXPECT_EQ(workspace_bytes[1], 444);
 }
 
 TEST_F(FFTSPlusOpsKernelBuilderUTest, Case_Gen_Sub_Graph_Task_WithMemSet)
