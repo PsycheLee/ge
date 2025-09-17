@@ -12,10 +12,10 @@
 #include <string>
 #include <vector>
 
-#include "compiler/graph/eager_style/eager_style_generator/c_generator.h"
-#include "compiler/graph/eager_style/eager_style_generator/cpp_generator.h"
-#include "compiler/graph/eager_style/eager_style_generator/ge_ir_collector.h"
-#include "compiler/graph/eager_style/eager_style_generator/utils.h"
+#include "c_generator.h"
+#include "cpp_generator.h"
+#include "ge_ir_collector.h"
+#include "utils.h"
 
 namespace fs = std::experimental::filesystem;
 void GenEsImpl(const std::string &output_dir, const std::string &module_name, const std::string &h_guard_prefix);

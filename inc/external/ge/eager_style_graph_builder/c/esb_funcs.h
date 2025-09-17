@@ -92,6 +92,7 @@ EsCTensorHolder *EsCreateConstUInt32(EsCGraphBuilder *graph, const uint32_t *val
 EsCTensorHolder *EsCreateVectorInt64(EsCGraphBuilder *graph, const int64_t *value, int64_t dim);
 EsCTensorHolder *EsCreateScalarInt64(EsCGraphBuilder *graph, int64_t value);
 EsCTensorHolder *EsCreateScalarInt32(EsCGraphBuilder *graph, int32_t value);
+EsCTensorHolder *EsCreateScalarUInt32(EsCGraphBuilder *graph, uint32_t value);
 EsCTensorHolder *EsCreateScalarFloat(EsCGraphBuilder *graph, float value);
 
 /**
@@ -111,14 +112,22 @@ EsCTensorHolder *EsCreateVariable(EsCGraphBuilder *graph, int32_t index, const c
 uint32_t EsSetGraphOutput(EsCTensorHolder *tensor, int64_t output_index);
 
 /**
- * 获取图构建器
+ * 本接口返回`EsCGraphBuilder`实例的快照, 所有权不发生转移
  * @param tensor
  * @return 成功非空，失败为空
  */
-EsCGraphBuilder *EsGetOwnerGraph(EsCTensorHolder *tensor);
+
+EsCGraphBuilder *EsGetOwnerBuilder(EsCTensorHolder *tensor);
 
 /**
- * 本接口返回`ge::Graph`实例的指针
+ * 本接口返回`ge::GNode`实例的快照, 所有权不发生转移
+ * @param tensor
+ * @return 成功非空，失败为空
+ */
+void *EsGetProducer(EsCTensorHolder *tensor);
+
+/**
+ * 本接口返回`ge::Graph`实例的指针, 所有权转移给调用方
  * @param graph
  * @return 成功非空，失败为空
  */

@@ -1,2 +1,0 @@
-add_subdirectory(eager_style_graph_builder)
-add_subdirectory(eager_style_generator)

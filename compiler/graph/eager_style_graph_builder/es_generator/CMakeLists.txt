@@ -6,13 +6,16 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
+add_library(es_generator_inner_headers INTERFACE)
+target_include_directories(es_generator_inner_headers INTERFACE
+        ${AIR_CODE_DIR}/compiler/graph/eager_style_graph_builder/es_generator
+        )
 
 add_library(geir_collector STATIC
         ge_ir_collector.cc
         )
 
 target_compile_options(geir_collector PRIVATE ${AIR_COMMON_COMPILE_OPTION})
-
 
 target_link_libraries(geir_collector PRIVATE
         intf_pub

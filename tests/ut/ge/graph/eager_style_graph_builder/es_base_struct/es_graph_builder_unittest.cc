@@ -54,11 +54,13 @@ TEST_F(EsGraphBuilderLLT, CreateScalarAndVector) {
   auto s1 = builder.CreateScalar(int64_t(42));
   auto s2 = builder.CreateScalar(int32_t(7));
   auto s3 = builder.CreateScalar(float(3.14f));
+  auto s4 = builder.CreateScalar(uint32_t(8));
   std::vector<int64_t> vec = {1, 2, 3};
   auto v1 = builder.CreateVector(vec);
   EXPECT_NE(s1.GetCTensorHolder(), nullptr);
   EXPECT_NE(s2.GetCTensorHolder(), nullptr);
   EXPECT_NE(s3.GetCTensorHolder(), nullptr);
+  EXPECT_NE(s4.GetCTensorHolder(), nullptr);
   EXPECT_NE(v1.GetCTensorHolder(), nullptr);
 }
 
@@ -210,8 +212,8 @@ TEST_F(EsGraphBuilderLLT, EsCreateGraphInputFunctions) {
   EsDestroyGraphBuilder(graph);
 }
 
-// 测试EsGetOwnerGraph函数
-TEST_F(EsGraphBuilderLLT, EsGetOwnerGraph) {
+// EsGetProducer
+TEST_F(EsGraphBuilderLLT, EsGetProducer) {
   auto *graph = EsCreateGraphBuilder("test_graph");
   ASSERT_NE(graph, nullptr);
 
@@ -219,10 +221,16 @@ TEST_F(EsGraphBuilderLLT, EsGetOwnerGraph) {
   auto *tensor = EsCreateGraphInput(graph, 0);
   EXPECT_NE(tensor, nullptr);
 
-  // 获取tensor所属的图
-  auto *owner_graph = EsGetOwnerGraph(tensor);
-  EXPECT_EQ(owner_graph, graph);
+  // 获取tensor所属的图构建器
+  auto *builder = EsGetOwnerBuilder(tensor);
+  EXPECT_NE(builder, nullptr);
 
+  // 获取tensor所属的节点
+  auto *producer = EsGetProducer(tensor);
+  EXPECT_NE(producer, nullptr);
+  ge::AscendString type;
+  static_cast<ge::GNode *>(producer)->GetType(type);
+  EXPECT_EQ(type, "Data");
   EsDestroyGraphBuilder(graph);
 }
 
@@ -243,6 +251,10 @@ TEST_F(EsGraphBuilderLLT, EsCreateVectorAndScalarFunctions) {
   // 测试EsCreateScalarInt32
   auto *scalar32 = EsCreateScalarInt32(graph, 100);
   EXPECT_NE(scalar32, nullptr);
+
+  // EsCreateScalarUInt32
+  auto *scalaru32 = EsCreateScalarUInt32(graph, 100);
+  EXPECT_NE(scalaru32, nullptr);
 
   // 测试EsCreateScalarFloat
   auto *scalarf = EsCreateScalarFloat(graph, 3.14f);

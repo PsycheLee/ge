@@ -15,18 +15,19 @@ target_include_directories(eager_style_graph_builder_base_headers INTERFACE
 
 add_library(eager_style_graph_builder_base_inner_headers INTERFACE)
 target_include_directories(eager_style_graph_builder_base_inner_headers INTERFACE
-        ${AIR_CODE_DIR}/inc/framework/graph/eager_style/eager_style_graph_builder/internal
+        ${AIR_CODE_DIR}/inc/framework/graph/eager_style_graph_builder/internal
         )
 
 file(GLOB_RECURSE EAGER_STYLE_GRAPH_BUILDER CONFIGURE_DEPENDS "*.cc")
 
 add_library(eager_style_graph_builder_base SHARED ${EAGER_STYLE_GRAPH_BUILDER})
 
-target_compile_options(eager_style_graph_builder_base PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+target_compile_options(eager_style_graph_builder_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 target_link_libraries(eager_style_graph_builder_base
         PRIVATE
         intf_pub
         slog_headers
+        slog
         error_manager
         graph
         graph_base
@@ -44,6 +45,7 @@ target_link_libraries(eager_style_graph_builder_base_static
         PRIVATE
         intf_pub
         slog_headers
+        slog
         error_manager
         graph
         graph_base

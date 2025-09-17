@@ -15,7 +15,7 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/generated_ops)
 
 # 2. 创建stub_geir_ops的so库
 add_library(stub_geir_ops SHARED
-        ${AIR_CODE_DIR}/tests/ut/ge/graph/eager_style/eager_style_generator/stub_geir_ops.cc
+        ${AIR_CODE_DIR}/tests/ut/ge/graph/eager_style_graph_builder/es_generator/stub_geir_ops.cc
         )
 
 target_compile_options(stub_geir_ops PRIVATE ${AIR_COMMON_COMPILE_OPTION})

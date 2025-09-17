@@ -1214,7 +1214,7 @@ set(DATA_FLOW_GRAPH_TEST_FILES
     "pne/data_flow_graph/inner_pp_loader_unittest.cc"
 )
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
-file(GLOB_RECURSE ES_GRAPH_BUILDER_TEST_SRCS CONFIGURE_DEPENDS "graph/eager_style/eager_style_graph_builder/*.cc" "graph/eager_style/eager_style_generator/*.cc")
+file(GLOB_RECURSE ES_GRAPH_BUILDER_TEST_SRCS CONFIGURE_DEPENDS "graph/eager_style_graph_builder/es_base_struct/*.cc" "graph/eager_style_graph_builder/es_generator/*.cc")
 
 set(MULTI_PARTS_TEST_FILES
     "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
@@ -2404,6 +2404,7 @@ target_compile_definitions(ut_eager_style_builder PRIVATE
 target_link_libraries(ut_eager_style_builder
         intf_pub
         metadef_headers
+        es_generator_inner_headers
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         ge_common_base
@@ -2412,4 +2413,4 @@ target_link_libraries(ut_eager_style_builder
         -Wl,--no-whole-archive
         st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
         )
-add_subdirectory(graph/eager_style/graph_construction_test)
+add_subdirectory(graph/eager_style_graph_builder/graph_construction_test)

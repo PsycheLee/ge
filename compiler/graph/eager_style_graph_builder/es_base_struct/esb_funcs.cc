@@ -74,7 +74,12 @@ uint32_t EsSetGraphOutput(EsCTensorHolder *tensor, int64_t output_index) {
 void *EsBuildGraph(EsCGraphBuilder *graph) {
   return graph->BuildGraph().release();
 }
-EsCGraphBuilder *EsGetOwnerGraph(EsCTensorHolder *tensor) {
+void *EsGetProducer(EsCTensorHolder *tensor) {
+  GE_ASSERT_NOTNULL(tensor);
+  return &(tensor->GetProducer());
+}
+
+EsCGraphBuilder *EsGetOwnerBuilder(EsCTensorHolder *tensor) {
   GE_ASSERT_NOTNULL(tensor);
   return &tensor->GetOwnerBuilder();
 }
@@ -101,8 +106,11 @@ EsCTensorHolder *EsCreateScalarInt64(EsCGraphBuilder *graph, int64_t value) {
 EsCTensorHolder *EsCreateScalarInt32(EsCGraphBuilder *graph, int32_t value) {
   return EsCreateConstInt32(graph, &value, nullptr, 0);
 }
+EsCTensorHolder *EsCreateScalarUInt32(EsCGraphBuilder *graph, uint32_t value) {
+  return EsCreateConstUInt32(graph, &value, nullptr, 0);
+}
 EsCTensorHolder *EsCreateScalarFloat(EsCGraphBuilder *graph, float value) {
-  return EsCreateConst<float, ge::DT_FLOAT>(graph, &value, nullptr, 0);
+  return EsCreateConstFloat(graph, &value, nullptr, 0);
 }
 
 EsCTensorHolder *EsCreateVariable(EsCGraphBuilder *graph, int32_t index, const char *name) {
