@@ -2071,8 +2071,17 @@ REGISTER_LOWERING(BNInferenceD) {
 }
 
 REGISTER_LOWERING(Axpy) {
-  auto x1 = loop::Load(node->GetInDataAnchor(0));
-  auto x2 = loop::Load(node->GetInDataAnchor(1));
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+  vector<InDataAnchorPtr> indata_anchors;
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    indata_anchors.emplace_back(in_anchor);
+  }
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
+  GE_WARN_ASSERT(indices.size() == 2,
+                 "Skip lowering node %s, as: Input size is not 2.", node->GetNamePtr());
+  auto x1 = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
+  auto x2 = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
   float32_t alpha = 0.8;
   const auto &op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
