@@ -18,13 +18,13 @@ void LLMLinkManager::Finalize() {
   msg_handler_.Finalize();
   CommLinkManager::Finalize();
   if (device_id_ != -1) {
-    (void)aclrtResetDevice(device_id_);
+    (void)rtDeviceReset(device_id_);
   }
 }
 
 ge::Status LLMLinkManager::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
-  GE_ASSERT_RT_OK(aclrtSetDevice(device_id_));
-  GE_ASSERT_RT_OK(aclrtGetCurrentContext(&rt_context_));
+  GE_ASSERT_RT_OK(rtSetDevice(device_id_));
+  GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
   CommLinkManager::Initialize(options);
   GE_CHK_STATUS_RET(msg_handler_.Initialize(options), "Failed to init msg handler");
   const auto &iter = options.find(kLlmOptionListenPort);
@@ -49,7 +49,7 @@ ge::Status LLMLinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters
   std::vector<std::future<ge::Status>> fut_rets;
   for (const auto &cluster : clusters) {
     auto fut = thread_pool.commit([this, cluster, timeout]() -> ge::Status {
-      GE_CHK_BOOL_RET_STATUS(aclrtSetCurrentContext(rt_context_) == ACL_ERROR_NONE, ge::LLM_PARAM_INVALID,
+      GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_PARAM_INVALID,
                              "Set runtime context failed.");
       GE_CHK_STATUS_RET(msg_handler_.LinkCluster(cluster, timeout),
                         "Failed to link cluster, remote_cluster_id = %lu, remote_role_type = %d.",
@@ -78,7 +78,7 @@ ge::Status LLMLinkManager::UnlinkClusters(const std::vector<ClusterInfo> &cluste
   std::vector<std::future<ge::Status>> fut_rets;
   for (const auto &cluster : clusters) {
     auto fut = thread_pool.commit([this, cluster, timeout, force_flag]() -> ge::Status {
-      GE_CHK_BOOL_RET_STATUS(aclrtSetCurrentContext(rt_context_) == ACL_ERROR_NONE, ge::LLM_PARAM_INVALID,
+      GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_PARAM_INVALID,
                              "Set runtime context failed.");
       GE_CHK_STATUS_RET(msg_handler_.UnlinkCluster(cluster, timeout, force_flag),
                         "Failed to unlink cluster, remote_cluster_id = %lu, remote_role_type = %d.",

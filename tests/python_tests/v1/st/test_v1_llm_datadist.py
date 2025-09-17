@@ -847,3 +847,27 @@ class LlmEngineV2St(unittest.TestCase):
         print("generated numpy:", tensor.numpy())
         self.assertEqual(tensor.numpy().dtype, np.float32)
         self.assertEqual(int(tensor.numpy()[0]), 1)
+
+    def test_tensor_float16(self):
+        arr1 = np.array([1.875], np.float16)
+        tensor_desc = TensorDesc(DataType.DT_FLOAT16, [1])
+        tensor = Tensor(arr1, tensor_desc)
+        print("generated numpy:", tensor.numpy())
+        self.assertEqual(tensor.numpy().dtype, np.float16)
+
+    def test_tensor_not_c_contiguous(self):
+        arr1 = np.random.rand(2, 3)
+        arr1 = np.array(arr1, np.float32)
+        print("src numpy:", arr1)
+        tensor = Tensor(arr1)
+        print("generated:", tensor)
+        self.assertEqual(tensor.numpy().dtype, np.float32)
+        col_slice = arr1[:, 0]
+        try:
+            tensor2 = Tensor(col_slice)
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
+            self.has_exception = True
+        self.assertEqual(self.has_exception, True)

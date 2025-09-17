@@ -12,6 +12,7 @@
 
 from typing import Union, List, Tuple
 import numpy as np
+import ctypes
 
 try:
     from llm_datadist.utils import utils
@@ -24,23 +25,7 @@ except ModuleNotFoundError:
     from llm_datadist_v1.data_type import _dwrapper_dtype_to_python_dtype
     from llm_datadist_v1 import data_type
 
-from llm_datadist_v1 import llm_wrapper, metadef_wrapper
-
-llm_wrapper.init_datatype_manager({metadef_wrapper.DT_FLOAT: np.array([], np.float32),
-                                   metadef_wrapper.DT_FLOAT16: np.array([], np.float16),
-                                   metadef_wrapper.DT_BF16: np.array([], np.float16),
-                                   metadef_wrapper.DT_INT8: np.array([], np.int8),
-                                   metadef_wrapper.DT_INT16: np.array([], np.int16),
-                                   metadef_wrapper.DT_UINT16: np.array([], np.uint16),
-                                   metadef_wrapper.DT_UINT8: np.array([], np.uint8),
-                                   metadef_wrapper.DT_INT32: np.array([], np.int32),
-                                   metadef_wrapper.DT_INT64: np.array([], np.int64),
-                                   metadef_wrapper.DT_UINT32: np.array([], np.uint32),
-                                   metadef_wrapper.DT_UINT64: np.array([], np.uint64),
-                                   metadef_wrapper.DT_BOOL: np.array([], np.bool_),
-                                   metadef_wrapper.DT_DOUBLE: np.array([], np.double)
-                                   })
-
+from llm_datadist_v1 import llm_wrapper
 
 class TensorDesc(object):
     def __init__(self, dtype: data_type.DataType, shape: Union[List[int], Tuple[int]]):
@@ -121,8 +106,13 @@ class Tensor(object):
             self._tensor_desc = TensorDesc(data_type.np_dtype_to_dtype[data.dtype], list(data.shape))
         if self._is_origin_dtype_str(data.dtype):
             data = self._convert_raw_str_data(data)
+        if not data.flags.c_contiguous:
+            raise RuntimeError("The data is not c_contiguous")
+        data_ptr = data.ctypes.data_as(ctypes.c_void_p).value
+        size = data.nbytes
         self._tensor_id = llm_wrapper.build_tensor(
-            data,
+            data_ptr,
+            size,
             data_type.python_dtype_2_dwrapper_dtype.get(self._tensor_desc.dtype),
             list(self._tensor_desc.shape))
 
@@ -155,6 +145,10 @@ class Tensor(object):
         ret, tensor = llm_wrapper.tensor_get_buffer(self._tensor_id)
         handle_llm_status(ret, 'Tensor.numpy', 'Failed to get tensor buffer')
         if self._tensor_desc.dtype == data_type.DataType.DT_BF16:
-            return (tensor.view(np.uint16).astype(np.uint32) << 16).view(np.float32)
+            np_array = np.frombuffer(tensor, dtype=np.uint16)
+            return (np_array.astype(np.uint32) << 16).view(np.float32)
+        elif self._tensor_desc.dtype == data_type.DataType.DT_FLOAT16:
+            np_array = np.frombuffer(tensor, dtype=np.uint16)
+            return np_array.view(np.float16)
         ret = np.array(tensor, copy=copy)
         return ret

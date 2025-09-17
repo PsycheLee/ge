@@ -10,7 +10,6 @@
 #ifndef AIR_PYTHON_LLM_WRAPPER_LLM_DATADIST_WRAPPER_H
 #define AIR_PYTHON_LLM_WRAPPER_LLM_DATADIST_WRAPPER_H
 
-#include <pybind11/numpy.h>
 #include "llm_datadist.h"
 #include "llm_engine_wrapper.h"
 #include "llm_tensor.h"

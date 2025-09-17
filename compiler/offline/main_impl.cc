@@ -1179,9 +1179,14 @@ Status ConstructAndUpdateInputTensors(const NodePtr input_node, int64_t &index, 
     GELOGI("Data op get data type:%s from InputDesc in geir graph.", data_type_str.c_str());
 
     GeTensorDesc desc;
+    // 输入私有格式特性在MS和torchair的在线场景都有使能
+    // 存量网络中ms导出的air模型携带了私有格式配置，但离线推理不使能私有格式
+    // torchair导出的air模型也携带了私有格式配置，希望在离线推理使能输入私有格式。因此通过该属性是否存在，用来区分离线推理是否使能私有格式
+    // 该属性为torchair在私有格式场景配置的，用于配置输入的私有格式是否扩散
+    bool has_storage_format_spread_attr = AttrUtils::HasAttr(op, "_enable_storage_format_spread");
     bool is_origin_format_set = false;
     (void)AttrUtils::GetBool(data_tensor_desc, ATTR_NAME_ORIGIN_FORMAT_IS_SET, is_origin_format_set);
-    if (data_tensor_desc.IsOriginShapeInitialized() && is_origin_format_set) {
+    if (has_storage_format_spread_attr && data_tensor_desc.IsOriginShapeInitialized() && is_origin_format_set) {
       GELOGI(
           "Input %s[%ld] enable running format. StorageFormat[%s], OriginFormat[%s], StorageShape[%s], OriginShape[%s]",
           input_node->GetNamePtr(), index,

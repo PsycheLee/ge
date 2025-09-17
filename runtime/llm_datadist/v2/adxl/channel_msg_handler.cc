@@ -112,7 +112,7 @@ Status ChannelMsgHandler::RecvMsg(int32_t fd, ChannelMsgType msg_type, T &msg) {
 
 Status ChannelMsgHandler::Initialize(const std::map<AscendString, AscendString> &options, SegmentTable *segment_table) {
   ADXL_CHECK_NOTNULL(channel_manager_);
-  ADXL_CHK_ACL_RET(aclrtGetDevice(&device_id_));
+  ADXL_CHK_ACL_RET(rtGetDevice(&device_id_));
   ADXL_CHK_STATUS_RET(ParseListenInfo(listen_info_, local_ip_, listen_port_), "Failed to parse listen info");
   ADXL_CHK_LLM_RET(llm::LocalCommResGenerator::Generate(local_ip_, device_id_, local_comm_res_),
                    "Failed to generate local comm res, local_ip:%s, device_id:%d",
@@ -300,9 +300,6 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
   }
   ADXL_CHK_STATUS(ret, "Failed to process connect info, local engine:%s, remote engine:%s, timeout:%d ms.",
                   listen_info_.c_str(), peer_connect_info.channel_id.c_str(), peer_connect_info.timeout);
-  ChannelStatus status{};
-  status.error_code = ret;
-  ChannelMsgHandler::SendMsg(fd, ChannelMsgType::kStatus, status);
   if (ret == SUCCESS) {
     auto channel = channel_manager_->GetChannel(ChannelType::kServer, peer_connect_info.channel_id);
     ADXL_CHK_BOOL_RET_STATUS(channel != nullptr, FAILED,
@@ -316,11 +313,15 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
                         listen_info_.c_str(), peer_connect_info.channel_id.c_str());
     keep_fd = true;
   }
+  ChannelStatus status{};
+  status.error_code = ret;
+  ChannelMsgHandler::SendMsg(fd, ChannelMsgType::kStatus, status);
   return ret;
 }
 
 Status ChannelMsgHandler::DisconnectInfoProcess(ChannelType channel_type,
                                                 const ChannelDisconnectInfo &peer_disconnect_info) {
+  GELOGI("Destroy channel in disconnect process.");
   return channel_manager_->DestroyChannel(channel_type, peer_disconnect_info.channel_id);
 }
 

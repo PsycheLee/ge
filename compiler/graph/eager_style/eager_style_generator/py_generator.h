@@ -11,6 +11,7 @@
 
 #include "utils.h"
 #include "generator_interface.h"
+#include "py_generator_utils.h"
 #include <sstream>
 #include <unordered_map>
 #include <string>
@@ -19,13 +20,14 @@
 namespace ge {
 namespace es {
 
+/**
+ * ES算子的Python代码生成器
+ * 使用ctypes调用C实现生成Python包装函数
+ */
 class PyGenerator : public ICodeGenerator {
  public:
-  // TTODO 实现GenOp的完整逻辑
   void GenOp(const OpDescPtr &op) override {
-    std::stringstream ss;
-    GenHeader(ss);
-    GenCopyright(ss, true);
+    auto ss = GenOpImpl(op);
     per_op_py_sources_[op->GetType()] = std::move(ss);
   }
 
@@ -38,23 +40,23 @@ class PyGenerator : public ICodeGenerator {
   }
 
   std::string GetGeneratorName() const override {
-    return "Python generator";
+    return PyGenConstants::kPythonGeneratorName;
   }
 
   std::string GetAggregateFileName() const override {
-    return "es_" + module_name_ + "_ops.py";
+    return PyGenConstants::kPerOpFilePrefix + module_name_ + "_ops" + PyGenConstants::kPerOpFileSuffix;
   }
 
   std::string GetCommentStart() const override {
-    return "\"\"\"";
+    return PyGenConstants::kCommentStart;
   }
 
   std::string GetCommentLinePrefix() const override {
-    return " # ";
+    return PyGenConstants::kCommentLinePrefix;
   }
 
   std::string GetCommentEnd() const override {
-    return "\"\"\"";
+    return PyGenConstants::kCommentEnd;
   }
 
   void GenAggregateHeader() override {
@@ -64,48 +66,423 @@ class PyGenerator : public ICodeGenerator {
 
   void GenAggregateIncludes(const std::vector<std::string> &op_types) override {
     for (const auto &op_type : op_types) {
-      aggregatess_ << "from ." << MakePerOpFileName(op_type) << " import *" << std::endl;
+      aggregatess_ << "from ." << NameGenerator::MakePerOpFileName(op_type) << " import *" << std::endl;
     }
   }
 
-  // 获取每个算子的Python源码
   const std::unordered_map<std::string, std::stringstream> &GetPerOpContents() const override {
     return per_op_py_sources_;
   }
 
   void GenPerOpFiles(const std::string &output_dir, const std::vector<std::string> &op_types) override {
-    // 生成python源文件
-    const auto &per_op_contents = GetPerOpContents();
-    for (const auto &op_type : op_types) {
-      if (per_op_contents.find(op_type) != per_op_contents.end()) {
-        const std::string file_path = output_dir + GetPerOpFileName(op_type);
-        std::ofstream file(file_path);
-        file << per_op_contents.at(op_type).str();
-        file.close();
-      }
-    }
+    WritePerOpFiles(output_dir, op_types, GetPerOpContents(),
+                    [this](const std::string &op_type) { return GetPerOpFileName(op_type); });
   }
 
-  // 设置模块名
   void SetModuleName(const std::string &module_name) {
     module_name_ = module_name;
   }
-  // 生成每个算子的Python文件名
+
   std::string GetPerOpFileName(const std::string &op_type) const override {
-    return MakePerOpFileName(op_type) + ".py";
+    return NameGenerator::MakePerOpFileName(op_type) + PyGenConstants::kPerOpFileSuffix;
   }
 
  private:
-  // 不带扩展名
-  std::string MakePerOpFileName(const std::string &op_type) const {
-    return "es_" + op_type;
+  // TTODO：因当前C的动态输出能力不具备
+  // 需要处理动态输出场景, 复杂属性等场景
+  static std::stringstream GenOpImpl(const OpDescPtr &op) {
+    std::stringstream ss;
+    GenHeader(ss);
+    GenCopyright(ss, true);
+    GenImports(ss);
+    GenMultiOutputStructuresIfNeeded(op, ss);
+    GenFunctionPrototype(op, ss);
+    GenPythonWrapper(op, ss);
+    return ss;
   }
+
+  // ==================== 文件结构生成 ====================
 
   static void GenHeader(std::stringstream &ss) {
     ss << R"(#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
 )" << std::endl;
+  }
+
+  static void GenImports(std::stringstream &ss) {
+    ss << R"(import ctypes
+import os
+from typing import List, Optional
+try:
+    from pyge.es_graph_builder import GraphBuilder, TensorHolder
+    from pyge.graph.types import DataType, AttrDataType, Format
+    from pyge._capi.pyes_graph_builder_wrapper import (
+        get_generated_lib,
+        EsbTensorPtr,
+        EsbGraphPtr
+    )
+except ImportError as e:
+    raise ImportError(f"Unable to import pyge module: {e}")
+
+# 获取生成产物C实现的so句柄
+esb_generated_lib = get_generated_lib()
+)" << std::endl;
+  }
+
+  // ==================== 多输出结构体生成 ====================
+
+  static void GenMultiOutputStructuresIfNeeded(const OpDescPtr &op, std::stringstream &ss) {
+    if (GetOutputType(op) != OutputType::kMultiOutput) {
+      return;
+    }
+
+    GenCtypesStructDefinition(op, ss);
+    GenOutputStructDefinition(op, ss);
+  }
+
+  static void GenCtypesStructDefinition(const OpDescPtr &op, std::stringstream &ss) {
+    ss << std::endl << "# 为 " << op->GetType() << " 定义ctypes结构体" << std::endl;
+    ss << "class " << NameGenerator::CtypesStructName(op) << "(ctypes.Structure):" << std::endl;
+    ss << "    " << PyGenConstants::kCommentStart << "ctypes structure corresponding to "
+       << CGenerator::OutputStructName(op) << PyGenConstants::kCommentEnd << std::endl;
+    ss << "    _fields_ = [" << std::endl;
+
+    auto &ir_outputs = op->GetIrOutputs();
+    for (const auto &out : ir_outputs) {
+      ss << "        (\"" << OutName(out.first) << "\", " << PyGenConstants::kTensorHolderPtrType
+         << "),  # EsCTensorHolder指针" << std::endl;
+    }
+
+    ss << "    ]" << std::endl << std::endl;
+  }
+
+  static void GenOutputStructDefinition(const OpDescPtr &op, std::stringstream &ss) {
+    ss << "# 为 " << op->GetType() << " 定义输出结构体" << std::endl;
+    ss << "class " << NameGenerator::PyOutputStructName(op) << ":" << std::endl;
+    ss << "    " << PyGenConstants::kCommentStart << "Output structure for " << op->GetType() << " operator"
+       << PyGenConstants::kCommentEnd << std::endl;
+    ss << "    def __init__(self, " << GenOutputStructInitParams(op) << "):" << std::endl;
+
+    auto &ir_outputs = op->GetIrOutputs();
+    for (const auto &out : ir_outputs) {
+      ss << "        self." << OutName(out.first) << " = " << OutName(out.first) << std::endl;
+    }
+
+    ss << std::endl;
+  }
+
+  static std::string GenOutputStructInitParams(const OpDescPtr &op) {
+    std::stringstream params;
+    auto &ir_outputs = op->GetIrOutputs();
+    bool first = true;
+
+    for (const auto &out : ir_outputs) {
+      if (!first) params << ", ";
+      first = false;
+      params << OutName(out.first) << ": " << PyGenConstants::kTensorHolderType;
+    }
+
+    return params.str();
+  }
+
+  // ==================== 函数原型生成 ====================
+
+  static void GenFunctionPrototype(const OpDescPtr &op, std::stringstream &ss) {
+    ss << std::endl << "# 定义 " << op->GetType() << " 函数原型" << std::endl;
+    GenArgTypes(op, ss);
+    GenReturnType(op, ss);
+  }
+
+  static void GenArgTypes(const OpDescPtr &op, std::stringstream &ss) {
+    ss << "esb_generated_lib." << CGenerator::FuncName(op->GetType()) << ".argtypes = [";
+
+    auto arg_types = CollectArgTypes(op);
+    for (size_t i = 0; i < arg_types.size(); ++i) {
+      if (i > 0) ss << ", ";
+      ss << arg_types[i];
+    }
+
+    ss << "]" << std::endl;
+  }
+
+  static void GenReturnType(const OpDescPtr &op, std::stringstream &ss) {
+    ss << "esb_generated_lib." << CGenerator::FuncName(op->GetType()) << ".restype = ";
+    ss << OutputTypeHandler::GetCtypesReturnType(op) << std::endl;
+  }
+
+  static std::vector<std::string> CollectArgTypes(const OpDescPtr &op) {
+    std::vector<std::string> arg_types;
+
+    // 收集输入参数类型
+    for (const auto &in : op->GetIrInputs()) {
+      if (in.second == kIrInputRequired || in.second == kIrInputOptional) {
+        arg_types.emplace_back(PyGenConstants::kTensorHolderPtrType);  // EsCTensorHolder指针
+      } else {
+        arg_types.emplace_back("ctypes.POINTER(" + std::string(PyGenConstants::kTensorHolderPtrType) + "), " +
+                               std::string(PyGenConstants::kCtypesInt64));  // EsCTensorHolder指针数组, int64_t
+      }
+    }
+
+    // 如果没有输入则添加owner_graph_builder
+    if (op->GetIrInputs().empty()) {
+      arg_types.emplace_back(PyGenConstants::kGraphBuilderPtrType);  // EsCGraphBuilder指针
+    }
+
+    // 收集属性参数类型
+    auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
+    for (const auto &attr : ir_and_dts) {
+      if (attr.type_info.is_list_type) {
+        // 列表类型使用POINTER包装
+        std::string base_type = PythonTypeMapper::GetCtypesType(attr.type_info);
+        arg_types.push_back("ctypes.POINTER(" + base_type + ")");
+        arg_types.emplace_back(PyGenConstants::kCtypesInt64);  // 列表类型需要额外的计数参数
+      } else {
+        arg_types.push_back(PythonTypeMapper::GetCtypesType(attr.type_info));
+      }
+    }
+
+    return arg_types;
+  }
+
+  // ==================== Python包装器生成 ====================
+
+  static void GenPythonWrapper(const OpDescPtr &op, std::stringstream &ss) {
+    ss << std::endl << "# 创建Python包装函数" << std::endl;
+    GenFunctionSignature(op, ss);
+    GenFunctionDocstring(op, ss);
+    GenFunctionBody(op, ss);
+  }
+
+  static void GenFunctionSignature(const OpDescPtr &op, std::stringstream &ss) {
+    ss << "def " << op->GetType() << "(";
+    GenFunctionParameters(op, ss);
+    ss << ")";
+    ss << OutputTypeHandler::GetReturnTypeAnnotation(op);
+    ss << ":" << std::endl;
+  }
+
+  static void GenFunctionParameters(const OpDescPtr &op, std::stringstream &ss) {
+    bool first = true;
+
+    // 处理输入参数
+    for (const auto &in : op->GetIrInputs()) {
+      if (!first) ss << ", ";
+      first = false;
+
+      if (in.second == kIrInputRequired) {
+        ss << InName(in.first) << ": " << PyGenConstants::kTensorHolderType;
+      } else if (in.second == kIrInputOptional) {
+        ss << InName(in.first) << ": Optional[" << PyGenConstants::kTensorHolderType << "]";
+        ss << " = " << PyGenConstants::kNoneValue;
+      } else {
+        ss << InName(in.first) << ": List[" << PyGenConstants::kTensorHolderType
+           << "]";  // 兼容低于3.9版本的python使用typeing.List而非list
+      }
+    }
+
+    // 如果没有输入则添加owner_graph
+    if (first) {
+      ss << "owner_graph_builder: " << PyGenConstants::kGraphBuilderType;
+    }
+
+    // 在输入参数和属性参数之间添加 *, 使属性成为关键字参数
+    auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
+    if (!ir_and_dts.empty()) {
+      ss << ", *";
+    }
+
+    // 处理属性参数
+    for (const auto &attr : ir_and_dts) {
+      ss << ", ";
+      ss << AttrName(attr.name) << ": " << PythonTypeMapper::GetTypeAnnotation(attr.type_info);
+      if (!attr.is_required) {
+        ss << " = " << GetPythonDefaultValue(op, attr.name, attr.type_info.av_type);
+      }
+    }
+  }
+
+  static void GenFunctionDocstring(const OpDescPtr &op, std::stringstream &ss) {
+    ss << R"(    """
+    Python wrapper for )"
+       << CGenerator::FuncName(op->GetType()) << R"( function
+    Args:)"
+       << std::endl;
+
+    GenInputParameterDocs(op, ss);
+    GenAttributeParameterDocs(op, ss);
+    GenReturnParameterDocs(op, ss);
+
+    ss << "    " << PyGenConstants::kCommentEnd;
+  }
+
+  static void GenInputParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
+    for (const auto &in : op->GetIrInputs()) {
+      ss << "        " << InName(in.first) << ": " << PyGenConstants::kTensorHolderType << " object";
+      if (in.second == kIrInputOptional) {
+        ss << " (optional)";
+      } else if (in.second == kIrInputDynamic) {
+        ss << " list";
+      }
+      ss << std::endl;
+    }
+
+    if (op->GetIrInputs().empty()) {
+      ss << "        owner_graph_builder: " << PyGenConstants::kGraphBuilderType << " object" << std::endl;
+    }
+  }
+
+  static void GenAttributeParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
+    auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
+    for (const auto &attr : ir_and_dts) {
+      ss << "        " << AttrName(attr.name) << ": " << PythonTypeMapper::GetTypeDescription(attr.type_info);
+      if (!attr.is_required) {
+        ss << " (optional)";
+      }
+      ss << std::endl;
+    }
+  }
+
+  static void GenReturnParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
+    ss << "    Returns:" << std::endl;
+    ss << OutputTypeHandler::GetReturnDescription(op) << std::endl;
+  }
+
+  static void GenFunctionBody(const OpDescPtr &op, std::stringstream &ss) {
+    ss << std::endl;
+    GenDynamicInputConversion(op, ss);
+    GenFunctionCall(op, ss);
+    GenReturnHandling(op, ss);
+  }
+
+  static void GenDynamicInputConversion(const OpDescPtr &op, std::stringstream &ss) {
+    for (const auto &in : op->GetIrInputs()) {
+      if (in.second == kIrInputDynamic) {
+        ss << "    # 转换动态输入" << std::endl;
+        ss << "    " << InName(in.first) << "_ptrs = [t.handle for t in " << InName(in.first) << "]" << std::endl;
+        ss << "    " << InName(in.first) << "_array = (" << PyGenConstants::kTensorHolderPtrType << " * len("
+           << InName(in.first) << "))(*" << InName(in.first) << "_ptrs)" << std::endl;
+        ss << std::endl;
+      }
+    }
+  }
+
+  static void GenFunctionCall(const OpDescPtr &op, std::stringstream &ss) {
+    ss << "    # 调用C函数" << std::endl;
+    ss << "    _result = esb_generated_lib." << CGenerator::FuncName(op->GetType()) << "(";
+    GenFunctionCallArguments(op, ss);
+    ss << ")" << std::endl;
+    ss << std::endl;
+  }
+
+  static void GenFunctionCallArguments(const OpDescPtr &op, std::stringstream &ss) {
+    bool first = true;
+
+    // 处理输入参数
+    for (const auto &in : op->GetIrInputs()) {
+      if (!first) ss << ", ";
+      first = false;
+
+      if (in.second == kIrInputRequired) {
+        ss << InName(in.first) << ".handle";
+      } else if (in.second == kIrInputOptional) {
+        ss << "(" << InName(in.first) << ".handle if " << InName(in.first) << " is not None else "
+           << PyGenConstants::kTensorHolderPtrType << "(0))";
+      } else {
+        ss << InName(in.first) << "_array, len(" << InName(in.first) << ")";
+      }
+    }
+
+    // 如果没有输入则添加owner_graph_builder
+    if (first) {
+      ss << "owner_graph_builder.handle";
+    }
+
+    // 处理属性参数
+    auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
+    for (const auto &attr : ir_and_dts) {
+      ss << ", ";
+      GenAttributeConversion(attr, ss);
+    }
+  }
+
+  static void GenAttributeConversion(const IrAttrInfo &attr, std::stringstream &ss) {
+    if (attr.type_info.is_list_type) {
+      GenListAttributeConversion(attr, ss);
+    } else {
+      GenScalarAttributeConversion(attr, ss);
+    }
+  }
+
+  static void GenListAttributeConversion(const IrAttrInfo &attr, std::stringstream &ss) {
+    ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << AttrName(attr.name) << "))(*"
+       << AttrName(attr.name) << "), len(" << AttrName(attr.name) << ")";
+  }
+
+  static void GenScalarAttributeConversion(const IrAttrInfo &attr, std::stringstream &ss) {
+    if (strcmp(attr.type_info.av_type, "VT_STRING") == 0) {
+      ss << AttrName(attr.name) << ".encode('" << PyGenConstants::kUtf8Encoding << "')";
+    } else if (strcmp(attr.type_info.av_type, "VT_DATA_TYPE") == 0) {
+      ss << "ctypes.c_int(" << AttrName(attr.name) << ".value)";
+    } else {
+      ss << AttrName(attr.name);
+    }
+  }
+
+  static void GenReturnHandling(const OpDescPtr &op, std::stringstream &ss) {
+    if (OutputTypeHandler::IsSingleOutput(GetOutputType(op))) {
+      GenSingleOutputReturn(ss);
+    } else if (OutputTypeHandler::IsMultiOutput(GetOutputType(op))) {
+      GenMultiOutputReturn(op, ss);
+    }
+  }
+
+  static void GenSingleOutputReturn(std::stringstream &ss) {
+    ss << "    # 创建新的Python包装对象" << std::endl;
+    ss << "    _tensor_holder = " << PyGenConstants::kTensorHolderType << "(_result)" << std::endl;
+    ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
+    ss << "    _builder = _tensor_holder.get_owner_builder()  # GraphBuilder类型" << std::endl;
+    ss << "    _builder._apply_attrs_to_node(_tensor_holder)" << std::endl;
+    ss << "    return _tensor_holder" << std::endl;
+  }
+
+  static void GenMultiOutputReturn(const OpDescPtr &op, std::stringstream &ss) {
+    ss << "    # 处理多输出结果" << std::endl;
+
+    // 先创建各个输出tensor
+    auto &ir_outputs = op->GetIrOutputs();
+    for (const auto &out : ir_outputs) {
+      ss << "    " << OutName(out.first) << " = " << PyGenConstants::kTensorHolderType << "(_result."
+         << OutName(out.first) << ")" << std::endl;
+    }
+
+    // 对第一个输出添加apply逻辑
+    if (!ir_outputs.empty()) {
+      auto first_output = ir_outputs.begin();
+      ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
+      ss << "    _builder = " << OutName(first_output->first) << ".get_owner_builder()  # GraphBuilder类型"
+         << std::endl;
+      ss << "    _builder._apply_attrs_to_node(" << OutName(first_output->first) << ")" << std::endl;
+    }
+
+    // 构造并返回输出结构体
+    ss << "    return " << NameGenerator::PyOutputStructName(op) << "(" << std::endl;
+    for (const auto &out : ir_outputs) {
+      ss << "        " << OutName(out.first) << "=" << OutName(out.first) << "," << std::endl;
+    }
+    ss << "    )" << std::endl;
+  }
+
+  // ==================== 类型转换工具 ====================
+
+  static std::string GetPythonDefaultValue(const OpDescPtr &op, const std::string &attr_name,
+                                           const std::string &av_type) {
+    try {
+      std::string default_val = GetDefaultValueString(op, attr_name, av_type);
+      return StringConverter::ConvertCppDefaultToPython(default_val, av_type);
+    } catch (...) {
+      return PyGenConstants::kNoneValue;
+    }
   }
 
  private:

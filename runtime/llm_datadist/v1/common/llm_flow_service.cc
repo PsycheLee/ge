@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/llm_flow_service.h"
-#include "acl/acl.h"
+#include "external/runtime/rt_error_codes.h"
 #include "swap_impl.h"
 
 namespace llm {
@@ -238,7 +238,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
     LlmWorker worker(cluster_id_, device_index, logical_device_ids[device_index]);
     ret = worker_pool_->commit([device_index, this, &worker, &options]() -> ge::Status {
       if (device_index < device_ids_.size()) {
-        GE_CHK_BOOL_RET_STATUS(aclrtSetDevice(device_ids_[device_index]) == ACL_ERROR_NONE, ge::FAILED,
+        GE_CHK_BOOL_RET_STATUS(rtSetDevice(device_ids_[device_index]) == RT_ERROR_NONE, ge::FAILED,
                                "Failed to set device, device id = %d", device_ids_[device_index]);
       }
       return worker.Initialize(options);
@@ -290,7 +290,7 @@ void LlmFlowService::Finalize() {
       cache_manager_.DestroyCopyStream(i);
       worker.Finalize();
       if (i < device_ids_.size()) {
-        LLM_CHK_ACL(aclrtResetDevice(device_ids_[i]));
+        GE_CHK_RT(rtDeviceReset(device_ids_[i]));
       }
     });
     futures.emplace_back(std::move(fut));

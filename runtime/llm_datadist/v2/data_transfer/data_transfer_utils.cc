@@ -15,7 +15,7 @@ constexpr uint32_t kMaxTaskNum = 1024U;
 constexpr uint64_t kMaxBatchPutNum = 64U;
 }  // namespace
 
-ge::Status DataTransferUtils::SendBatchCache(const aclrtStream stream, const std::vector<HcclOneSideOpDesc> &desces,
+ge::Status DataTransferUtils::SendBatchCache(const rtStream_t stream, const std::vector<HcclOneSideOpDesc> &desces,
                                              CommEntity &comm_entity) {
   size_t start = 0U;
   while (start < desces.size()) {
@@ -30,8 +30,8 @@ ge::Status DataTransferUtils::SendBatchCache(const aclrtStream stream, const std
   return ge::SUCCESS;
 }
 
-ge::Status DataTransferUtils::SendCache(const aclrtStream stream, CommEntity &comm_entity,
-                                        std::list<HcclOneSideOpDesc> &transfer_tasks, aclrtEvent &event) {
+ge::Status DataTransferUtils::SendCache(const rtStream_t stream, CommEntity &comm_entity,
+                                        std::list<HcclOneSideOpDesc> &transfer_tasks, rtEvent_t &event) {
   auto &send_statistic_info = comm_entity.GetSendStatisticInfo(stream);
   std::vector<HcclOneSideOpDesc> desces;
   while (desces.size() < kMaxTaskNum) {
@@ -52,8 +52,8 @@ ge::Status DataTransferUtils::SendCache(const aclrtStream stream, CommEntity &co
     GELOGI("transfer tasks[%zu] is empty or task num[%zu] reach 1024, create event and record", transfer_tasks.size(),
            desces.size());
     const auto start = std::chrono::steady_clock::now();
-    LLM_CHK_ACL_RET(aclrtCreateEvent(&event));
-    GE_ASSERT_RT_OK(aclrtRecordEvent(event, stream));
+    LLM_CHK_ACL_RET(rtEventCreate(&event));
+    GE_ASSERT_RT_OK(rtEventRecord(event, stream));
     const auto end = std::chrono::steady_clock::now();
     send_statistic_info.event_record_times++;
     const uint64_t cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
@@ -62,7 +62,7 @@ ge::Status DataTransferUtils::SendCache(const aclrtStream stream, CommEntity &co
   return ge::SUCCESS;
 }
 
-ge::Status DataTransferUtils::SendCache(const aclrtStream stream, CommEntity &comm_entity,
+ge::Status DataTransferUtils::SendCache(const rtStream_t stream, CommEntity &comm_entity,
                                         std::list<HcclOneSideOpDesc> &transfer_tasks) {
   std::vector<HcclOneSideOpDesc> desces;
   while (!transfer_tasks.empty()) {
@@ -77,12 +77,12 @@ ge::Status DataTransferUtils::SendCache(const aclrtStream stream, CommEntity &co
   return ge::SUCCESS;
 }
 
-ge::Status DataTransferUtils::QueryEventStatus(const aclrtEvent &event, aclrtEventRecordedStatus &status) {
+ge::Status DataTransferUtils::QueryEventStatus(const rtEvent_t &event, rtEventStatus_t &status) {
   if (event != nullptr) {
-    GE_ASSERT_RT_OK(aclrtQueryEventStatus(event, &status));
+    GE_ASSERT_RT_OK(rtEventQueryStatus(event, &status));
     return ge::SUCCESS;
   }
-  status = ACL_EVENT_RECORDED_STATUS_COMPLETE;
+  status = RT_EVENT_RECORDED;
   return ge::SUCCESS;
 }
 }  // namespace llm

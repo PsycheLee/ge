@@ -546,15 +546,30 @@ rtError_t RuntimeStub::rtReserveMemAddress(void** devPtr, size_t size, size_t al
   memset_s(*devPtr, reserve_mem_size_, 0, reserve_mem_size_);
   return RT_ERROR_NONE;
 }
+
+rtError_t RuntimeStub::rtGetDevice(int32_t *deviceId) {
+  if (__FUNCTION__ == g_runtime_stub_mock) {
+    return -1;
+  }
+  *deviceId = 0;
+  return RT_ERROR_NONE;
+}
+
 } // namespace ge
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+static int32_t rtGetDevice_is_mock_new_way = 0;
+void SetMockRtGetDeviceWay(int32_t is_mock_new_way) {
+  rtGetDevice_is_mock_new_way = is_mock_new_way;
+}
+
 #define EVENT_LENTH 10
 #define NOTIFY_LENTH 10
 
 void rtStubTearDown() {
+  SetMockRtGetDeviceWay(0);
   DEL_STUB_RETURN_VALUE(rtGetDevice, rtError_t);
   DEL_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t);
   DEL_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t);
@@ -586,11 +601,15 @@ ADD_STUB_RETURN_VALUE(rtEventRecord, rtError_t);
 ADD_STUB_RETURN_VALUE(rtGetDevice, rtError_t);
 ADD_STUB_RETURN_VALUE(rtGetDeviceInfo, rtError_t);
 rtError_t rtGetDevice(int32_t *device) {
-  if (__FUNCTION__ == g_runtime_stub_mock) {
-    return -1;
+  if (rtGetDevice_is_mock_new_way == 0) {
+    if (__FUNCTION__ == g_runtime_stub_mock) {
+      return -1;
+    }
+    *device = 0;
+    return GET_STUB_RETURN_VALUE(rtGetDevice, rtError_t, RT_ERROR_NONE);
   }
-  *device = 0;
-  return GET_STUB_RETURN_VALUE(rtGetDevice, rtError_t, RT_ERROR_NONE);
+
+  return ge::RuntimeStub::GetInstance()->rtGetDevice(device);
 }
 
 ADD_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t);

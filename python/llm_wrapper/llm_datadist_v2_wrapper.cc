@@ -12,8 +12,6 @@
 #include "common/plugin/ge_make_unique_util.h"
 #include "framework/common/util.h"
 
-namespace py = pybind11;
-
 namespace llm {
 std::unique_ptr<LLMDataDistV2> LLMDataDistV2Wrapper::llm_data_dist;
 

@@ -10,7 +10,6 @@
 #ifndef CANN_GRAPH_ENGINE_PYTHON_LLM_WRAPPER_LLM_DATADIST_V2_WRAPPER_H
 #define CANN_GRAPH_ENGINE_PYTHON_LLM_WRAPPER_LLM_DATADIST_V2_WRAPPER_H
 
-#include <pybind11/numpy.h>
 #include "llm_datadist_v2.h"
 
 namespace llm {

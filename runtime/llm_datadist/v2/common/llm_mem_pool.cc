@@ -10,7 +10,7 @@
 #include "llm_mem_pool.h"
 #include "nlohmann/json.hpp"
 #include "common/ge_common/debug/log.h"
-#include "acl/acl.h"
+#include "runtime/rt.h"
 
 namespace llm {
 ge::MemBlock *LlmMemPool::LlmMemAllocator::Malloc(size_t size) {
