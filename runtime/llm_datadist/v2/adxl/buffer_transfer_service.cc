@@ -197,10 +197,12 @@ Status BufferTransferService::FlushBatch(const ChannelPtr &channel, const std::v
       std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
   ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
   auto left_timeout = timeout - time_cost;
-  if (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H || type == TransferType::kReadRH2D) {
+  if (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H || type == TransferType::kReadRH2D ||
+      type == TransferType::kReadRD2D) {
     buffer_req.src_addrs = std::move(src_addrs);
   } else {
-    auto kind = (type == TransferType::kWriteD2RH) ? RT_MEMCPY_DEVICE_TO_DEVICE : RT_MEMCPY_HOST_TO_DEVICE;
+    auto kind = (type == TransferType::kWriteD2RH || type == TransferType::kWriteD2RD) ? RT_MEMCPY_DEVICE_TO_DEVICE
+                                                                                       : RT_MEMCPY_HOST_TO_DEVICE;
     ADXL_CHK_STATUS_RET(ProcessCopy(src_addrs, buffer_addrs, buffer_req.buffer_lens, kind, left_timeout),
                         "Copy failed");
   }
@@ -231,8 +233,10 @@ Status BufferTransferService::TransferLargeData(const ChannelPtr &channel, const
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
     ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
     left_timeout = timeout - time_cost;
-    if (type == TransferType::kWriteH2RH || type == TransferType::kWriteH2RD || type == TransferType::kWriteD2RH) {
-      auto kind = (type == TransferType::kWriteD2RH) ? RT_MEMCPY_DEVICE_TO_DEVICE : RT_MEMCPY_HOST_TO_DEVICE;
+    if (type == TransferType::kWriteH2RH || type == TransferType::kWriteH2RD || type == TransferType::kWriteD2RH ||
+        type == TransferType::kWriteD2RD) {
+      auto kind = (type == TransferType::kWriteD2RH || type == TransferType::kWriteD2RD) ? RT_MEMCPY_DEVICE_TO_DEVICE
+                                                                                         : RT_MEMCPY_HOST_TO_DEVICE;
       ADXL_CHK_STATUS_RET(ProcessCopy(buffer_req.src_addrs, buffer_addrs, buffer_req.buffer_lens, kind, left_timeout),
                           "Copy failed");
       buffer_req.src_addrs = {};
@@ -288,7 +292,8 @@ void BufferTransferService::ProcessBufferReqFirstStep() {
       auto &buffer_req = req.second;
       if (!CheckTimeout(buffer_req)) {
         auto type = buffer_req.transfer_type;
-        (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H || type == TransferType::kReadRH2D)
+        (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H || type == TransferType::kReadRH2D ||
+         type == TransferType::kReadRD2D)
             ? HandleBufferCopy(req.first, req.second)
             : HandleBufferD2D(req.first, req.second);
       }
@@ -310,7 +315,8 @@ void BufferTransferService::ProcessBufferReqSecondStep() {
       auto &buffer_req = req.second;
       if (!CheckTimeout(buffer_req)) {
         auto type = buffer_req.transfer_type;
-        (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H || type == TransferType::kReadRH2D)
+        (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H || type == TransferType::kReadRH2D ||
+         type == TransferType::kReadRD2D)
             ? HandleBufferD2D(req.first, req.second)
             : HandleBufferCopy(req.first, req.second);
       }
@@ -329,8 +335,8 @@ Status BufferTransferService::HandleBufferD2D(const ChannelPtr &channel, BufferR
   const auto timeout = buffer_req.timeout;
 
   auto type = buffer_req.transfer_type;
-  auto is_write =
-      (type == TransferType::kWriteH2RH || type == TransferType::kWriteH2RD || type == TransferType::kWriteD2RH);
+  auto is_write = (type == TransferType::kWriteH2RH || type == TransferType::kWriteH2RD ||
+                   type == TransferType::kWriteD2RH || type == TransferType::kWriteD2RD);
   TransferOp op = TransferOp::WRITE;
   if (is_write) {
     op = TransferOp::READ;
@@ -385,8 +391,8 @@ Status BufferTransferService::HandleBufferCopy(const ChannelPtr &channel, Buffer
   auto start = std::chrono::steady_clock::now();
   auto left_timeout = buffer_req.timeout;
   auto type = buffer_req.transfer_type;
-  auto is_read =
-      (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H || type == TransferType::kReadRH2D);
+  auto is_read = (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H ||
+                  type == TransferType::kReadRH2D || type == TransferType::kReadRD2D);
   if (is_read) {
     void *dev_buffer = nullptr;
     ADXL_CHK_STATUS_RET(TryGetBuffer(dev_buffer, buffer_req.timeout));
@@ -405,11 +411,13 @@ Status BufferTransferService::HandleBufferCopy(const ChannelPtr &channel, Buffer
     dev_buffer_addr += buffer_req.buffer_lens[i];
   }
   if (is_read) {
-    auto kind = (type == TransferType::kReadRD2H) ? RT_MEMCPY_DEVICE_TO_DEVICE : RT_MEMCPY_HOST_TO_DEVICE;
+    auto kind = (type == TransferType::kReadRD2H || type == TransferType::kReadRD2D) ? RT_MEMCPY_DEVICE_TO_DEVICE
+                                                                                     : RT_MEMCPY_HOST_TO_DEVICE;
     ADXL_CHK_STATUS_RET(ProcessCopy(buffer_req.dst_addrs, copy_buff_addrs, buffer_req.buffer_lens, kind, left_timeout),
                         "Copy failed.");
   } else {
-    auto kind = (type == TransferType::kWriteH2RD) ? RT_MEMCPY_DEVICE_TO_DEVICE : RT_MEMCPY_DEVICE_TO_HOST;
+    auto kind = (type == TransferType::kWriteH2RD || type == TransferType::kWriteD2RD) ? RT_MEMCPY_DEVICE_TO_DEVICE
+                                                                                       : RT_MEMCPY_DEVICE_TO_HOST;
     ADXL_CHK_STATUS_RET(ProcessCopy(copy_buff_addrs, buffer_req.dst_addrs, buffer_req.buffer_lens, kind, left_timeout),
                         "Copy failed.");
   }
@@ -542,8 +550,8 @@ Status BufferTransferService::HandleBufferResp(BufferResp &buffer_resp) {
   std::lock_guard<std::mutex> req_id_lock(req_id_mutex_);
   if (req_id_buffers_.find(buffer_resp.req_id) != req_id_buffers_.end()) {
     auto type = buffer_resp.transfer_type;
-    auto is_read =
-        (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H || type == TransferType::kReadRH2D);
+    auto is_read = (type == TransferType::kReadRH2H || type == TransferType::kReadRD2H ||
+                    type == TransferType::kReadRH2D || type == TransferType::kReadRD2D);
     if (is_read && buffer_resp.src_addrs.size() > 0) {
       ADXL_CHK_BOOL_RET_STATUS(buffer_resp.src_addrs.size() == buffer_resp.buffer_lens.size(), FAILED,
                                "Addr not valid.");
@@ -554,8 +562,8 @@ Status BufferTransferService::HandleBufferResp(BufferResp &buffer_resp) {
         buffer_addrs.emplace_back(buffer_addr);
         buffer_addr += buffer_resp.buffer_lens[i];
       }
-      auto kind = (buffer_resp.transfer_type == TransferType::kReadRH2D) ? RT_MEMCPY_DEVICE_TO_DEVICE
-                                                                         : RT_MEMCPY_DEVICE_TO_HOST;
+      auto kind = (type == TransferType::kReadRH2D || type == TransferType::kReadRD2D) ? RT_MEMCPY_DEVICE_TO_DEVICE
+                                                                                       : RT_MEMCPY_DEVICE_TO_HOST;
       ADXL_CHK_STATUS_RET(
           ProcessCopy(buffer_addrs, buffer_resp.src_addrs, buffer_resp.buffer_lens, kind, buffer_resp.timeout),
           "Copy failed.");

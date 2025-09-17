@@ -164,8 +164,6 @@ TEST_F(AdxlEngineSTest, TestAdxlEngineD2HWithBuffer) {
   for (size_t i = 0; i < size; ++i) {
     EXPECT_EQ(dst[i], 1);
   }
-
-
   // still 16M data.
   dst.assign(size, 2);
   size_t block_size = 256 * 1024;
@@ -186,6 +184,118 @@ TEST_F(AdxlEngineSTest, TestAdxlEngineD2HWithBuffer) {
   }
 
   EXPECT_EQ(engine1.Disconnect("127.0.0.1:26001"), SUCCESS);
+  EXPECT_EQ(engine2.DeregisterMem(handle2), SUCCESS);
+  engine1.Finalize();
+  engine2.Finalize();
+}
+
+TEST_F(AdxlEngineSTest, TestAdxlDefaultBufferPoolD2D) {
+  llm::AutoCommResRuntimeMock::SetDevice(0);
+  AdxlEngine engine1;
+  std::map<AscendString, AscendString> options1;
+  options1[OPTION_RDMA_TRAFFIC_CLASS] = "1";
+  options1[OPTION_RDMA_SERVICE_LEVEL] = "1";
+  EXPECT_EQ(engine1.Initialize("127.0.0.1", options1), SUCCESS);
+
+  llm::AutoCommResRuntimeMock::SetDevice(1);
+  AdxlEngine engine2;
+  std::map<AscendString, AscendString> options2;
+  EXPECT_EQ(engine2.Initialize("127.0.0.1:26001", options2), SUCCESS);
+
+  size_t size = 16 * 1024 * 1024;
+  std::vector<int8_t> src(size, 1);
+  std::vector<int8_t> dst(size, 2);
+  adxl::MemDesc src_mem{};
+  src_mem.addr = reinterpret_cast<uintptr_t>(src.data());
+  src_mem.len = size;
+  MemHandle handle1 = nullptr;
+  EXPECT_EQ(engine1.RegisterMem(src_mem, MEM_DEVICE, handle1), SUCCESS);
+  adxl::MemDesc dst_mem{};
+  dst_mem.addr = reinterpret_cast<uintptr_t>(dst.data());
+  dst_mem.len = size;
+  MemHandle handle2 = nullptr;
+  EXPECT_EQ(engine2.RegisterMem(dst_mem, MEM_DEVICE, handle2), SUCCESS);
+
+  EXPECT_EQ(engine1.Connect("127.0.0.1:26001"), SUCCESS);
+
+  // still 16M data.
+  size_t block_size = 128 * 1024;
+  size_t block_num = 8 * 16;
+  std::vector<TransferOpDesc> descs;
+  for (size_t i = 0; i < block_num; ++i) {
+    descs.emplace_back(TransferOpDesc{reinterpret_cast<uintptr_t>(src.data()) + i * block_size,
+                                      reinterpret_cast<uintptr_t>(dst.data()) + i * block_size, block_size});
+  }
+  src.assign(size, 1);
+  EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", WRITE, descs), SUCCESS);
+  for (size_t i = 0; i < size; ++i) {
+    EXPECT_EQ(dst[i], 1);
+  }
+  dst.assign(size, 2);
+  EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", READ, descs), SUCCESS);
+  for (size_t i = 0; i < size; ++i) {
+    EXPECT_EQ(src[i], 2);
+  }
+
+  EXPECT_EQ(engine1.Disconnect("127.0.0.1:26001"), SUCCESS);
+  EXPECT_EQ(engine1.DeregisterMem(handle1), SUCCESS);
+  EXPECT_EQ(engine2.DeregisterMem(handle2), SUCCESS);
+  engine1.Finalize();
+  engine2.Finalize();
+}
+
+TEST_F(AdxlEngineSTest, TestAdxlDisableBufferPoolD2D) {
+  llm::AutoCommResRuntimeMock::SetDevice(0);
+  AdxlEngine engine1;
+  std::map<AscendString, AscendString> options1;
+  options1[OPTION_RDMA_TRAFFIC_CLASS] = "1";
+  options1[OPTION_RDMA_SERVICE_LEVEL] = "1";
+  options1["adxl.BufferPool"] = "0:0";
+  EXPECT_EQ(engine1.Initialize("127.0.0.1", options1), SUCCESS);
+
+  llm::AutoCommResRuntimeMock::SetDevice(1);
+  AdxlEngine engine2;
+  std::map<AscendString, AscendString> options2;
+  options2["adxl.BufferPool"] = "0:0";
+  EXPECT_EQ(engine2.Initialize("127.0.0.1:26001", options2), SUCCESS);
+
+  size_t size = 16 * 1024 * 1024;
+  std::vector<int8_t> src(size, 1);
+  std::vector<int8_t> dst(size, 2);
+  adxl::MemDesc src_mem{};
+  src_mem.addr = reinterpret_cast<uintptr_t>(src.data());
+  src_mem.len = size;
+  MemHandle handle1 = nullptr;
+  EXPECT_EQ(engine1.RegisterMem(src_mem, MEM_DEVICE, handle1), SUCCESS);
+  adxl::MemDesc dst_mem{};
+  dst_mem.addr = reinterpret_cast<uintptr_t>(dst.data());
+  dst_mem.len = size;
+  MemHandle handle2 = nullptr;
+  EXPECT_EQ(engine2.RegisterMem(dst_mem, MEM_DEVICE, handle2), SUCCESS);
+
+  EXPECT_EQ(engine1.Connect("127.0.0.1:26001"), SUCCESS);
+
+  // still 16M data.
+  size_t block_size = 128 * 1024;
+  size_t block_num = 8 * 16;
+  std::vector<TransferOpDesc> descs;
+  for (size_t i = 0; i < block_num; ++i) {
+    descs.emplace_back(TransferOpDesc{reinterpret_cast<uintptr_t>(src.data()) + i * block_size,
+                                      reinterpret_cast<uintptr_t>(dst.data()) + i * block_size, block_size});
+  }
+  src.assign(size, 1);
+  EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", WRITE, descs), SUCCESS);
+  for (size_t i = 0; i < size; ++i) {
+    EXPECT_EQ(dst[i], 1);
+  }
+  dst.assign(size, 2);
+  EXPECT_EQ(engine1.TransferSync("127.0.0.1:26001", READ, descs), SUCCESS);
+  for (size_t i = 0; i < size; ++i) {
+    EXPECT_EQ(src[i], 2);
+  }
+
+  EXPECT_EQ(engine1.Disconnect("127.0.0.1:26001"), SUCCESS);
+  EXPECT_EQ(engine1.DeregisterMem(handle1), SUCCESS);
   EXPECT_EQ(engine2.DeregisterMem(handle2), SUCCESS);
   engine1.Finalize();
   engine2.Finalize();
