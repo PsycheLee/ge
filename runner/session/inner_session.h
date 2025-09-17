@@ -63,8 +63,6 @@ class InnerSession {
 
   Status BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs);
 
-  Status BuildGraph(uint32_t graph_id, const ContinuousTensorList &inputs);
-
   Status RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, RunAsyncCallback callback);
 
   Status RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inputs, RunAsyncCallback callback);

@@ -541,7 +541,12 @@ TEST_F(UtestGeApi, AddGraph_test_fail) {
   dlog_setlevel(GE_MODULE_NAME, 2, 0);
   (void)session.AddGraph(graph_id, graph, ascend_options);
   (void)session.AddGraphWithCopy(graph_id, graph, ascend_options);
-  (void)session.LoadGraph(graph_id, options, "");
+  auto model_path =
+      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/flow_model.om";
+
+  setenv("RESOURCE_CONFIG_PATH", "xxxxx", 1);
+  (void)session.LoadGraph(graph_id, options, model_path);
+  unsetenv("RESOURCE_CONFIG_PATH");
   EXPECT_EQ(GEFinalize(), SUCCESS);
   auto find_log = runtime_stub.GetSlogStub().FindWarnLogEndsWith("unsupported option(ge.optionInvalid) by graph level, Please check!");
   EXPECT_TRUE(find_log > -1);
@@ -1429,6 +1434,9 @@ TEST_F(UtestGeApi, feed_graph_without_run) {
   EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
   DataFlowInfo data_flow_info;
   EXPECT_EQ(session.FeedDataFlowGraph(graph_id, inputs, data_flow_info, 0), SUCCESS);
+  std::vector<Tensor> outputs;
+  DataFlowInfo info;
+  EXPECT_NE(session.FetchDataFlowGraph(graph_id, {0}, outputs, info, 0), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
@@ -1526,6 +1534,8 @@ TEST_F(UtestGeApi, feed_graph_by_flow_msg) {
   EXPECT_EQ(session2.BuildGraph(graph_id, inputs), SUCCESS);
   // without run
   EXPECT_EQ(session2.FeedDataFlowGraph(graph_id, {tensor_msg, tensor_msg}, 0), SUCCESS);
+  std::vector<FlowMsgPtr> outs;
+  EXPECT_NE(session2.FetchDataFlowGraph(graph_id, {0}, outs, 0), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
 
