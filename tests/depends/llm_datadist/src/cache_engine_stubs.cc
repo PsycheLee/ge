@@ -9,6 +9,8 @@
 
 #include "cache_engine_stubs.h"
 #include "tensor_utils.h"
+#include "common/checker.h"
+#include "llm_test_helper.h"
 
 namespace llm {
 namespace {
@@ -396,7 +398,7 @@ ge::Status CacheEngineGeApi::RunGraphDistribute(uint32_t graph_id,
                                                 std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
   GELOGI("Stub RunGraphDistribute");
   ge::Tensor output_tensor;
-  llm::LLMUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
+  llm::LLMTestUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
   device_to_outputs[-1].push_back(output_tensor);
   return ge::SUCCESS;
 }

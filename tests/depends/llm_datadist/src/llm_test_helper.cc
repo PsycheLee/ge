@@ -7,35 +7,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef LLM_ENGINE_INC_COMMON_LLM_NOTIFICATION_H
-#define LLM_ENGINE_INC_COMMON_LLM_NOTIFICATION_H
-
-#include <mutex>
-#include <condition_variable>
+#include "llm_test_helper.h"
 
 namespace llm {
-class Notification {
- public:
-  Notification() : notified_(0) {}
-  ~Notification() {}
+constexpr ge::float32_t kDefaultFloatValue = 0.0f;
 
-  void Notify() {
-    {
-      std::unique_lock<std::mutex> lock(mu_);
-      notified_ = true;
-    }
-    cv_.notify_all();
-  }
+void LLMTestUtils::BuildInput(ge::Tensor &input_tensor, const std::vector<int64_t> &shape, const size_t input_size) {
+  std::vector<domi::float32_t> input_tensor_data(input_size, kDefaultFloatValue);
+  ge::TensorDesc desc(ge::Shape(shape), ge::FORMAT_ND, ge::DT_FLOAT);
+  input_tensor.SetTensorDesc(desc);
+  input_tensor.SetData(reinterpret_cast<uint8_t *>(input_tensor_data.data()), input_size * 4U);
+}
 
-  void WaitForNotification() {
-    std::unique_lock<std::mutex> lock(mu_);
-    cv_.wait(lock, [this] { return notified_; });
-  }
-
- private:
-  std::mutex mu_;
-  std::condition_variable cv_;
-  bool notified_;
-};
-}  // namespace llm
-#endif  // LLM_ENGINE_INC_COMMON_LLM_NOTIFICATION_H
+} // namespace llm

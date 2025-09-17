@@ -25,29 +25,6 @@ constexpr uint64_t kDefaultTensorNumPerLayer = 2U;
 #pragma pack(push, 1)
 enum class LinkStatus : uint32_t { OK = 0U, FAILED = 1U };
 enum class RegisterMemoryStatus : uint32_t { OK = 0U, PREPARING = 1U, FAILED = 2U };
-struct DecoderReqInfo {
-  uint64_t model_id;
-};
-struct LLMReqInfo {
-  uint64_t req_id;     // req id
-  uint64_t prefix_id;  // prefix id
-  uint64_t model_id;
-  uint64_t prompt_length;
-  bool operator==(const LLMReqInfo &info) const {
-    return ((req_id == info.req_id) && (prefix_id == info.prefix_id));
-  }
-  bool operator<(const LLMReqInfo &info) const {
-    return (req_id != info.req_id) ? (req_id < info.req_id) : (prefix_id < info.prefix_id);
-  }
-};
-
-struct RunArgs {
-  LLMReq req;
-  std::vector<ge::Tensor> input_tensor;
-  ge::RunAsyncCallback callback;
-  std::chrono::steady_clock::time_point enqueue_time;
-  uint64_t modelId;
-};
 
 struct InnerIpInfo {
   uint32_t local_ip = 0U;
@@ -265,20 +242,6 @@ struct GetCacheTensorsReqInfo {
 
 #pragma pack(pop)
 
-struct DecoderRequest {
-  LLMReq req;
-  std::vector<ge::Tensor> input_tensor;
-  ge::RunAsyncCallback callback;
-  int32_t batch_index = -1;
-  int32_t step_id = -1;
-  bool is_free = false;
-  std::chrono::steady_clock::time_point tp_request_start;
-  std::chrono::steady_clock::time_point tp_timeout;
-  bool operator<(const DecoderRequest& request) {
-    return tp_request_start < request.tp_request_start;
-  }
-};
-
 enum class RunState : uint32_t { TODO = 0, RUNNING, FINISHED, END_OF_SEQUENCE };
 struct RequestState {
   explicit RequestState(RunState run_state, bool is_input_ready = false, uint64_t batch_index = 0)
@@ -288,21 +251,6 @@ struct RequestState {
   bool is_inputs_ready_;
   uint64_t batch_index_;
 };
-
-inline bool operator==(const LLMReq &lhs, const LLMReq &rhs) {
-  return (lhs.GetReqId() == rhs.GetReqId()) && (lhs.GetPromptClusterId() == rhs.GetPromptClusterId()) &&
-         (lhs.GetPromptLength() == rhs.GetPromptLength()) && (lhs.GetDecoderClusterId() == rhs.GetDecoderClusterId());
-}
-
-inline bool operator<(const LLMReq &lhs, const LLMReq &rhs) {
-  if (lhs.GetReqId() < rhs.GetReqId()) {
-    return true;
-  }
-  if (rhs.GetReqId() < lhs.GetReqId()) {
-    return false;
-  }
-  return lhs.GetPromptClusterId() < rhs.GetPromptClusterId();
-}
 
 constexpr int32_t kRecognizedMaxErrorCode = 1000;
 

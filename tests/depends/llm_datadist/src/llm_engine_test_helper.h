@@ -16,6 +16,7 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
+#include "ge/ge_ir_build.h"
 #include "framework/common/ge_types.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "easy_graph/include/easy_graph/graph/graph.h"
@@ -25,7 +26,6 @@
 #include "common/llm_ge_api.h"
 #undef private
 #include "common/llm_utils.h"
-#include "common/llm_notification.h"
 #include "common/util/mem_utils.h"
 #include "common/opskernel/ops_kernel_builder.h"
 #include "dflow/base/model/flow_model_om_saver.h"
@@ -36,18 +36,15 @@
 #include "macro_utils/dt_public_scope.h"
 #include "graph/manager/graph_manager.h"
 #include "graph/manager/graph_manager_utils.h"
-#include "decoder/decoder_manager.h"
-#include "prompt/prompt_manager.h"
-#include "inc/external/llm_datadist/llm_engine.h"
-#include "priority_schedule/priority_schedule_manager.h"
 #include "tests/ut/ge/graph/passes/graph_builder_utils.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "llm_test_helper.h"
 
 namespace ge {
 class LlmEngineOptionBuilder {
  public:
-  std::map<AscendString, AscendString> &Build();
-  const map<ge::AscendString, std::vector<ge::ModelBufferData>> &GetModelTypeToModelBufferDatas() const;
+  std::map<ge::AscendString, ge::AscendString> &Build();
+  const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &GetModelTypeToModelBufferDatas() const;
 
   LlmEngineOptionBuilder &Role(llm::RoleType role_type);
   LlmEngineOptionBuilder &BatchMode(const std::string &batch_mode);
@@ -91,7 +88,7 @@ class LlmEngineRequestBuilder {
     std::vector<Tensor> inputs;
     for (size_t i = 0U; i < input_shapes.size(); ++i) {
       ge::Tensor input_tensor;
-      llm::LLMUtils::BuildInput(input_tensor,
+      llm::LLMTestUtils::BuildInput(input_tensor,
                                 input_shapes[i],
                                 GeShape(input_shapes[i]).GetShapeSize() * GetSizeByDataType(input_dtypes[i]));
       TensorDesc tensor_desc = input_tensor.GetTensorDesc();

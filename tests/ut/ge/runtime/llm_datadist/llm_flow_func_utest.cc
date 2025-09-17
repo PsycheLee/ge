@@ -26,6 +26,7 @@
 #include "meta_flow_func_stub.h"
 #include "meta_multi_flow_func_stub.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "llm_test_helper.h"
 
 using namespace std;
 using namespace ::testing;

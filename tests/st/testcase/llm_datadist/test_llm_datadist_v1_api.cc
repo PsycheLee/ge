@@ -27,6 +27,7 @@
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "llm_engine_test_helper.h"
+#include "llm_test_helper.h"
 
 using namespace std;
 using namespace ge;
@@ -85,7 +86,7 @@ class LlmDataDistSTest : public ::testing::Test {
       for (const auto &tag_name : tag_names) {
         op_desc->AppendIrAttrName(tag_name);
       }
-      op_desc->SetOpEngineName(ge::PNE_ID_NPU);
+      op_desc->SetOpEngineName(llm::PNE_ID_NPU);
       return ge::OpDescUtils::CreateOperatorFromOpDesc(op_desc);
     };
     ge::OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator_v2);

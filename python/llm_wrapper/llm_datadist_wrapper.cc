@@ -287,46 +287,6 @@ ge::Status LLMDataDistWrapper::SwitchRole(const string &role, map<std::string, s
   return llm_data_dist->SwitchRole(role, options);
 }
 
-std::pair<ge::Status, int64_t> LLMDataDistWrapper::AddModel(const map<std::string, std::string> &options) {
-  ge::Status ret = ge::FAILED;
-  uint64_t model_id = 0UL;
-  if (llm_data_dist != nullptr) {
-    std::map<ge::AscendString, ge::AscendString> model_options;
-    for (const auto &option : options) {
-      (void) model_options.emplace(option.first.c_str(), option.second.c_str());
-    }
-    ret = llm_data_dist->AddLLMModel({}, model_options, model_id);
-  }
-
-  return {ret, model_id};
-}
-
-std::pair<ge::Status, std::vector<TensorIdAndDesc>> LLMDataDistWrapper::RunModel(
-    uint64_t model_id,
-    const std::map<int32_t, std::vector<uintptr_t>> &device_id_to_inputs,
-    const std::string &req_desc) {
-  std::vector<TensorIdAndDesc> outputs;
-  ge::Status ret = ge::FAILED;
-  if (llm_data_dist != nullptr) {
-    std::vector<ge::Tensor> outputs_tensors;
-    std::map<int32_t, std::vector<ge::Tensor>> device_id_to_input_tensors;
-    ret = CollectTensors(device_id_to_inputs, device_id_to_input_tensors);
-    if (ret == ge::SUCCESS) {
-      ret = llm_data_dist->RunModelDistribute(device_id_to_input_tensors,
-                                              outputs_tensors,
-                                              model_id,
-                                              req_desc);
-      for (auto &tensor : outputs_tensors) {
-        auto tensor_id = LLMTensor::AddTensor(tensor);
-        auto tensor_tuple = std::make_tuple(tensor_id,
-                                            static_cast<int32_t>(tensor.GetDataType()),
-                                            tensor.GetTensorDesc().GetShape().GetDims());
-        outputs.emplace_back(std::move(tensor_tuple));
-      }
-    }
-  }
-  return {ret, outputs};
-}
 
 std::pair<ge::Status, std::vector<TensorIdAndDesc>> LLMDataDistWrapper::GetCachedTensor(int64_t cache_id,
                                                                                         int32_t tensor_index) {

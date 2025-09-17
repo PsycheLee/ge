@@ -17,9 +17,6 @@
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "slog/toolchain/slog.h"
 #include "common/llm_utils.h"
-#include "prompt/prompt_manager.h"
-#include "decoder/decoder_manager.h"
-#include "inc/external/llm_datadist/llm_engine.h"
 #include "common/llm_inner_types.h"
 
 #include "graph/execute/model_executor.h"
@@ -57,6 +54,7 @@
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "graph/ge_local_context.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "llm_test_helper.h"
 
 using namespace std;
 using namespace ::testing;
@@ -243,7 +241,7 @@ class LLMUtilsTest : public ::testing::Test {
       for (const auto &tag_name : tag_names) {
         op_desc->AppendIrAttrName(tag_name);
       }
-      op_desc->SetOpEngineName(PNE_ID_NPU);
+      op_desc->SetOpEngineName(llm::PNE_ID_NPU);
       return OpDescUtils::CreateOperatorFromOpDesc(op_desc);
     };
     OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator_v2);
@@ -283,39 +281,4 @@ class LLMUtilsTest : public ::testing::Test {
   }
 };
 std::shared_ptr<std::map<std::string, OpCreatorV2>> LLMUtilsTest::backup_operator_creators_v2_;
-
-TEST_F(LLMUtilsTest, TestCheckDecodeInputShapeAndDtypeSuccess) {
-  std::map<ge::AscendString, ge::AscendString> options = {{llm::LLM_OPTION_MODEL_INPUTS_SHAPES, "1;2;3;4"},
-                                                          {llm::LLM_OPTION_MODEL_INPUTS_DTYPES, "1;1;1;1"}};
-  std::vector<std::vector<int64_t>> input_shapes_;
-  std::vector<ge::DataType> input_dtypes_;
-  auto ret = llm::LLMUtils::ParserInputsShapeAndDtype(
-      options, llm::LLM_OPTION_MODEL_INPUTS_SHAPES, llm::LLM_OPTION_MODEL_INPUTS_DTYPES, input_shapes_, input_dtypes_);
-  EXPECT_EQ(ret, ge::SUCCESS);
-  std::vector<std::vector<int64_t>> res{{1}, {2}, {3}, {4}};
-  EXPECT_EQ(input_shapes_, res);
-}
-
-TEST_F(LLMUtilsTest, TestCheckDecodeMultiInputShapeAndDtypeSuccess) {
-  std::map<ge::AscendString, ge::AscendString> options = {{llm::LLM_OPTION_MODEL_INPUTS_SHAPES,"1;2;3;4|1;2;3;4,5"}, {llm::LLM_OPTION_MODEL_INPUTS_DTYPES, "1;1;1;1|1;1;1;1"}};
-  std::vector<std::vector<std::vector<int64_t>>> input_shapes;
-  std::vector<std::vector<ge::DataType>> input_dtypes;
-  auto ret = llm::LLMUtils::InitMultiInputShapeAndDtype(options, llm::LLM_OPTION_MODEL_INPUTS_SHAPES, llm::LLM_OPTION_MODEL_INPUTS_DTYPES, input_shapes, input_dtypes);
-  EXPECT_EQ(ret, ge::SUCCESS);
-  std::vector<std::vector<int64_t>> res1{{1},{2},{3},{4}};
-  std::vector<std::vector<int64_t>> res2{{1},{2},{3},{4, 5}};
-  EXPECT_EQ(input_shapes[0UL], res1);
-  EXPECT_EQ(input_shapes[1UL], res2);
-}
-
-TEST_F(LLMUtilsTest, TestIsTensorDimsValid) {
-  vector<int64_t> tensor_dims{1, 0, 2};
-  vector<int64_t> array1{1, 0};
-  vector<int64_t> input_shape{1, 0, 2};
-  vector<int64_t> dynamic_input_shape{-1, 0, 2};
-  // ValidInput
-  EXPECT_EQ(llm::LLMUtils::IsTensorDimsValid(tensor_dims, array1), false);
-  EXPECT_EQ(llm::LLMUtils::IsTensorDimsValid(tensor_dims, input_shape), true);
-  EXPECT_EQ(llm::LLMUtils::IsTensorDimsValid(tensor_dims, dynamic_input_shape), true);
-}
 }  // namespace ge

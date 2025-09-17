@@ -130,7 +130,7 @@ class KvCacheManager(object):
 
         Examples:
             >>> from llm_datadist import LLMRole, CacheDesc, DataType, LLMDataDist
-            >>> # init LLMEngine
+            >>> # init LLMDataDist
             >>> cluster_id = 0
             >>> datadist = LLMDataDist(LLMRole.PROMPT, cluster_id)
             >>> engine_options = {} # 按需填写
@@ -407,7 +407,7 @@ class KvCacheManager(object):
 
         Examples:
             >>> from llm_datadist import LLMRole, CacheDesc, DataType, LLMDataDist
-            >>> # init LLMEngine
+            >>> # init LLMDataDist
             >>> cluster_id = 0
             >>> datadist = LLMDataDist(LLMRole.DECODER, cluster_id)
             >>> engine_options = {} # 按需填写
