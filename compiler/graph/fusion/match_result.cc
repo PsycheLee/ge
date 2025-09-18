@@ -6,7 +6,7 @@
 * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 * See LICENSE in the root of the software repository for the full text of the License.
 * ===================================================================================================================*/
-#include "framework/fusion/match_result.h"
+#include "ge/fusion/match_result.h"
 #include "graph/anchor.h"
 #include "graph/compute_graph.h"
 #include "graph/debug/ge_attr_define.h"
@@ -281,13 +281,13 @@ AscendString MatchResult::ToAscendString() const {
                             : "MatchResult is not valid because of it was not fully constructed.";
 }
 
-MatchResult::MatchResult(const MatchResult &other) {
+MatchResult::MatchResult(const MatchResult &other) noexcept {
   if (other.impl_ != nullptr) {
     impl_ = MakeUnique<MatchResultImpl>(*other.impl_);
   }
 }
 
-MatchResult &MatchResult::operator=(const MatchResult &other) {
+MatchResult &MatchResult::operator=(const MatchResult &other) noexcept {
   if (this != &other) {
     impl_ = (other.impl_ != nullptr) ? MakeUnique<MatchResultImpl>(*other.impl_) : nullptr;
   }

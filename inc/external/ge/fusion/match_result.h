@@ -25,9 +25,9 @@ class MatchResult {
    * @param pattern
    */
   explicit MatchResult(const Pattern *pattern);
-  MatchResult(const MatchResult &other);
-  MatchResult(MatchResult &&other) noexcept ;
-  MatchResult &operator=(const MatchResult &other);
+  MatchResult(const MatchResult &other) noexcept;
+  MatchResult(MatchResult &&other) noexcept;
+  MatchResult &operator=(const MatchResult &other) noexcept;
   MatchResult &operator=(MatchResult &&other) noexcept ;
 
   /**
@@ -36,8 +36,8 @@ class MatchResult {
    * @param target_node_out_tensor
    * @return
    */
-  Status AppendNodeMatchPair(const NodeIo &pattern_node_out_tensor,
-                             const NodeIo &matched_node_out_tensor);
+  Status AppendNodeMatchPair(const NodeIo &pattern_node_out,
+                             const NodeIo &matched_node_out);
 
   /**
    * 根据pattern node获取到匹配到的target node
@@ -75,7 +75,6 @@ class MatchResult {
   ~MatchResult();
 
  private:
-  friend class SubgraphRewriter;
   std::unique_ptr<MatchResultImpl> impl_;
 };
 }  // namespace fusion
