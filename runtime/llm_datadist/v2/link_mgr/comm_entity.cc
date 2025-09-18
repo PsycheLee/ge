@@ -216,7 +216,10 @@ ge::Status EntityCommInfo::PrepareHcclComm() const {
   for (int32_t i = 0; i < params_.link_retry_count; i++) {
     prepare_ret = HcclAdapter::GetInstance().HcclCommPrepare(comm_, &prepareConfig, avg_timeout);
     if (prepare_ret != HcclResult::HCCL_SUCCESS) {
-      GELOGI("Retrying, retry times:%d, returned value this time:%d", i + 1, prepare_ret);
+      GEEVENT("Retrying, there will be a total of %d retries, this time is %d, returned value this time:%d; " 
+              "the hccl logs during the calling of HcclCommPrepare from current thread could be ignored " 
+              "if HcclCommPrepare finally succeeds.", 
+              params_.link_retry_count, i + 1, prepare_ret);
     } else {
       break;
     }
