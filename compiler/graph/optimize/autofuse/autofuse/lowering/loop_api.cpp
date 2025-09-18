@@ -104,7 +104,7 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
     GELOGI(
         "Drop lower result %s of %s as disabled, you can enable it by setting "
         "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=gather\""
-        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=slice\"",
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=gather\"",
         result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
