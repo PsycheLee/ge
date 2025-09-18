@@ -17,6 +17,7 @@ import tempfile
 import platform
 import json
 import time
+
 from tbe.common.buildcfg import get_current_build_config
 from tbe.tikcpp.compile_op import CommonUtility, AscendCLogLevel
 from tbe.common.platform.platform_info import get_soc_spec, set_soc_spec
@@ -356,6 +357,47 @@ def pgo_kernel_compile(*args, temp_dir, params, op_kernel_src, code_gen):
     timestamp_set(False, graph_name, "CompileForPGO")
 
 
+def check_dir_permissions(path):
+    import stat
+    # 检查是否为软链接
+    if path.is_symlink():
+        raise Exception(f"Warning: {path} is a symbolic link")
+
+    # 检查目录是否存在
+    if not path.exists():
+        raise FileNotFoundError(f"Directory {path} does not exist")
+
+    # 检查读写执行权限
+    mode = path.stat().st_mode
+    if not (mode & stat.S_IRUSR):
+        raise PermissionError(f"No read permission for {path}")
+    if not (mode & stat.S_IWUSR):
+        raise PermissionError(f"No write permission for {path}")
+    if not (mode & stat.S_IXUSR):
+        raise PermissionError(f"No execute permission for {path}")
+
+
+def replace_kernel(kernel_build_dir, graph_name):
+    import re
+    from pathlib import Path
+    autofuse_dfx_flags_env = os.getenv("AUTOFUSE_DFX_FLAGS", "")
+    if not autofuse_dfx_flags_env or "replace_kernel=" not in autofuse_dfx_flags_env:
+        return
+    pattern = r'replace_kernel=([^";]+)'
+    match = re.search(pattern, autofuse_dfx_flags_env)
+    if not match:
+        logger.info("match env replace_kernel failed. AUTOFUSE_DFX_FLAGS is: ", autofuse_dfx_flags_env)
+        return
+    replace_kernel_path = match.group(1)
+    kernel_path = Path(replace_kernel_path).expanduser().absolute()
+    check_dir_permissions(kernel_path)
+    src_kernel_path = os.path.join(kernel_path, f"{graph_name}_op_kernel.cpp")
+    dst_kernel_path = os.path.join(kernel_build_dir, f"{graph_name}_op_kernel.cpp")
+    shutil.copy(src_kernel_path, dst_kernel_path)
+    cmd = f'/bin/cp {kernel_path}/{graph_name}_op_kernel.cpp {kernel_build_dir}/{graph_name}_op_kernel.cpp'
+    logger.info("replace kernel: ", cmd)
+
+
 def asc_graph_compile(*args, temp_dir, params):
     """入口为asc graph场景"""
     #获取ascgraph信息
@@ -396,6 +438,7 @@ def asc_graph_compile(*args, temp_dir, params):
         timestamp_set(True, graph_name, "CompileHost")
         static_shape_compile(kernel_name=kernel_name, temp_dir=temp_dir, graph_name=graph_name)
         timestamp_set(False, graph_name, "CompileHost")
+    replace_kernel(kernel_build_dir=kernel_build_dir, graph_name=graph_name)
 
     #编译device代码
     timestamp_set(True, graph_name, "CompileDevice")
