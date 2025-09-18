@@ -163,8 +163,6 @@ EntityCommInfo::EntityCommInfo(const HcclComm &comm, vector<void *> mem_handles,
     : params_({0, {}, "", mem_handles, link_total_time, link_retry_count}), comm_(comm), comm_inited_(true) {};
 
 ge::Status EntityCommInfo::Initialize() {
-  GELOGI("HcclCommInitClusterInfoMemConfig begin, comm_name=%s, local rank_id=%u, rank_table=%s",
-         params_.comm_config.hcclCommName, params_.rank_id, params_.rank_table.c_str());
   if (!comm_inited_) {
     std::lock_guard<std::mutex> lock(g_mutex_);
     HcclResult ret = HcclAdapter::GetInstance().HcclCommInitClusterInfoMemConfig(params_.rank_table.c_str(),
