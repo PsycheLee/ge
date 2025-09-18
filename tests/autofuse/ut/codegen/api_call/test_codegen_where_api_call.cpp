@@ -903,7 +903,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2x3_throwfor) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-      "Where<true, true>(local_3[0], local_0[0], local_blk_tensor_of_local_1[0], local_blk_tensor_of_local_2[0], t.s1, t.s2, t.s2, (2 * t.s2), ONE_BLK_SIZE / sizeof(float), ONE_BLK_SIZE / sizeof(float), tmp_buf, ONE_BLK_SIZE * 2);\n"
+      "Where<true, true>(local_3[0], local_0[0], local_blk_tensor_of_local_1[0], local_blk_tensor_of_local_2[0], t->s1, t->s2, t->s2, (2 * t->s2), ONE_BLK_SIZE / sizeof(float), ONE_BLK_SIZE / sizeof(float), tmp_buf, ONE_BLK_SIZE * 2);\n"
     });
 }
 
@@ -1045,7 +1045,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2_throwfor) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-      "Where<true, false>(local_3[0], local_0[0], local_blk_tensor_of_local_1[0], local_2[0], t.s1, t.s2, t.s2, t.s2, ONE_BLK_SIZE / sizeof(float), t.s2, tmp_buf, ONE_BLK_SIZE);\n"
+      "Where<true, false>(local_3[0], local_0[0], local_blk_tensor_of_local_1[0], local_2[0], t->s1, t->s2, t->s2, t->s2, ONE_BLK_SIZE / sizeof(float), t->s2, tmp_buf, ONE_BLK_SIZE);\n"
     });
 }
 
@@ -1187,7 +1187,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x3_throwfor) {
   EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-    "Where<false, true>(local_3[0], local_0[0], local_1[0], local_blk_tensor_of_local_2[0], t.s1, t.s2, t.s2, t.s2, t.s2, ONE_BLK_SIZE / sizeof(float), tmp_buf, ONE_BLK_SIZE);\n"
+    "Where<false, true>(local_3[0], local_0[0], local_1[0], local_blk_tensor_of_local_2[0], t->s1, t->s2, t->s2, t->s2, t->s2, ONE_BLK_SIZE / sizeof(float), tmp_buf, ONE_BLK_SIZE);\n"
   });
 }
 
@@ -1330,6 +1330,6 @@ TEST(WhereApiCallTest, WhereApiCall_throwfor) {
     EXPECT_EQ(call.Generate(tpipe, current_axis, result), 0);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-        "Where<false, false>(local_3[0], local_0[0], local_1[0], local_0[0], t.s1, t.s2, t.s2, t.s2, t.s2, t.s2, tmp_buf, 0);\n"
+        "Where<false, false>(local_3[0], local_0[0], local_1[0], local_0[0], t->s1, t->s2, t->s2, t->s2, t->s2, t->s2, tmp_buf, 0);\n"
     });
 }

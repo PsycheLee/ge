@@ -168,7 +168,7 @@ TEST_F(ConcatRegApiCallUTest, AllAligned) {
             "  .dst_offsets = { 0, 16, },\n"
             "};\n"
             "LocalTensor<half> concat_src_tensors[] { local_0, local_2, };\n"
-            "ConcatAllAligned<half, 2>(t.s0, concat_tiling, local_3, concat_src_tensors);\n");
+            "ConcatAllAligned<half, 2>(t->s0, concat_tiling, local_3, concat_src_tensors);\n");
 }
 
 TEST_F(ConcatRegApiCallUTest, Unaligned_B8) {
@@ -201,9 +201,9 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B8) {
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
             "const concat::ConcatTiling<2> concat_tiling {\n"
-            "  .num_rows = static_cast<uint32_t>(t.s0), \n"
-            "  .num_dst_cols = (ConvertToUint32(((16 + t.s2_1) * 3))), \n"
-            "  .num_srcs_cols = {(ConvertToUint32((3 * t.s2_1))), 48, }\n"
+            "  .num_rows = static_cast<uint32_t>(t->s0), \n"
+            "  .num_dst_cols = (ConvertToUint32(((16 + t->s2_1) * 3))), \n"
+            "  .num_srcs_cols = {(ConvertToUint32((3 * t->s2_1))), 48, }\n"
             "};\n"
             "int8_t *concat_src_addrs[] { (int8_t *)local_0.GetPhyAddr(), (int8_t *)local_2.GetPhyAddr(), };\n"
             "concat::ConcatExtend<int8_t, 2>((int8_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf, concat_tiling);\n");
@@ -241,9 +241,9 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B8ToB16) {
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
             "const concat::ConcatTiling<2> concat_tiling {\n"
-            "  .num_rows = static_cast<uint32_t>(t.s0), \n"
-            "  .num_dst_cols = (ConvertToUint32((16 + t.s2_1))), \n"
-            "  .num_srcs_cols = {(ConvertToUint32(t.s2_1)), 16, }\n"
+            "  .num_rows = static_cast<uint32_t>(t->s0), \n"
+            "  .num_dst_cols = (ConvertToUint32((16 + t->s2_1))), \n"
+            "  .num_srcs_cols = {(ConvertToUint32(t->s2_1)), 16, }\n"
             "};\n"
             "uint16_t *concat_src_addrs[] { (uint16_t *)local_0.GetPhyAddr(), (uint16_t *)local_2.GetPhyAddr(), };\n"
             "concat::ConcatExtend<uint16_t, 2>((uint16_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf, concat_tiling);\n");
@@ -279,9 +279,9 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B16) {
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
             "const concat::ConcatTiling<2> concat_tiling {\n"
-            "  .num_rows = static_cast<uint32_t>(t.s0), \n"
-            "  .num_dst_cols = (ConvertToUint32(((16 + t.s2_1) * 2))), \n"
-            "  .num_srcs_cols = {(ConvertToUint32((2 * t.s2_1))), 32, }\n"
+            "  .num_rows = static_cast<uint32_t>(t->s0), \n"
+            "  .num_dst_cols = (ConvertToUint32(((16 + t->s2_1) * 2))), \n"
+            "  .num_srcs_cols = {(ConvertToUint32((2 * t->s2_1))), 32, }\n"
             "};\n"
             "half *concat_src_addrs[] { (half *)local_0.GetPhyAddr(), (half *)local_2.GetPhyAddr(), };\n"
             "concat::ConcatExtend<half, 2>((half *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf, concat_tiling);\n");
@@ -317,9 +317,9 @@ TEST_F(ConcatRegApiCallUTest, Unaligned_B32) {
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
             "const concat::ConcatTiling<2> concat_tiling {\n"
-            "  .num_rows = static_cast<uint32_t>(t.s0), \n"
-            "  .num_dst_cols = (ConvertToUint32(((16 + t.s2_1) * 2))), \n"
-            "  .num_srcs_cols = {(ConvertToUint32((2 * t.s2_1))), 32, }\n"
+            "  .num_rows = static_cast<uint32_t>(t->s0), \n"
+            "  .num_dst_cols = (ConvertToUint32(((16 + t->s2_1) * 2))), \n"
+            "  .num_srcs_cols = {(ConvertToUint32((2 * t->s2_1))), 32, }\n"
             "};\n"
             "int32_t *concat_src_addrs[] { (int32_t *)local_0.GetPhyAddr(), (int32_t *)local_2.GetPhyAddr(), };\n"
             "concat::ConcatExtend<int32_t, 2>((int32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf, concat_tiling);\n");
@@ -355,9 +355,9 @@ TEST_F(ConcatRegApiCallUTest, Unalign_B64) {
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), SUCCESS);
   EXPECT_EQ(result,
             "const concat::ConcatTiling<2> concat_tiling {\n"
-            "  .num_rows = static_cast<uint32_t>(t.s0), \n"
-            "  .num_dst_cols = (ConvertToUint32(((16 + t.s2_1) * 4))), \n"
-            "  .num_srcs_cols = {(ConvertToUint32((4 * t.s2_1))), 64, }\n"
+            "  .num_rows = static_cast<uint32_t>(t->s0), \n"
+            "  .num_dst_cols = (ConvertToUint32(((16 + t->s2_1) * 4))), \n"
+            "  .num_srcs_cols = {(ConvertToUint32((4 * t->s2_1))), 64, }\n"
             "};\n"
             "uint32_t *concat_src_addrs[] { (uint32_t *)local_0.GetPhyAddr(), (uint32_t *)local_2.GetPhyAddr(), };\n"
             "concat::ConcatExtend<uint32_t, 2>((uint32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf, concat_tiling);\n");

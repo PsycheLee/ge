@@ -483,7 +483,7 @@ TEST(CodegenKernel, BroadcastApiCall_BAB) {
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, "Broadcast(local_1[0], local_0[0], 1, 1, t.s1, 1, 1, t.s0, t.s1, t.s1, tmp_buf, 1);\n");
+  EXPECT_EQ(result, "Broadcast(local_1[0], local_0[0], 1, 1, t->s1, 1, 1, t->s0, t->s1, t->s1, tmp_buf, 1);\n");
 }
 
 TEST(CodegenKernel, BroadcastApiCall_ABAB) {
@@ -570,7 +570,7 @@ TEST(CodegenKernel, BroadcastApiCall_ABAB) {
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
-  EXPECT_EQ(result, "Broadcast(local_1[0], local_0[0], t.s1, 1, t.s3, 1, t.s1, t.s2, t.s3, t.s4, tmp_buf, t.s1);\n");
+  EXPECT_EQ(result, "Broadcast(local_1[0], local_0[0], t->s1, 1, t->s3, 1, t->s1, t->s2, t->s3, t->s4, tmp_buf, t->s1);\n");
 }
 
 TEST(CodegenKernel, BroadcastApiCallNotSupportCase) {

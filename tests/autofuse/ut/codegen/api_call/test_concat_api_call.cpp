@@ -140,19 +140,19 @@ TEST(ConcatApiCallTest, ConcatApicallWithConcatDimIsInerAxis) {
   EXPECT_EQ(result, std::string{
       "uint32_t concat_dim = 1;\n"
       "const ConcatParams<half, 3> dst_params = {\n"
-      ".shape  = {(ConvertToUint32(t.s0)), (ConvertToUint32((t.s1_1 + t.s1_2))), (ConvertToUint32(t.s2))},\n"
-      ".stride = {(ConvertToUint32(((t.s1_1 + t.s1_2) * t.s2))), (ConvertToUint32(t.s2)), 1},\n"
+      ".shape  = {(ConvertToUint32(t->s0)), (ConvertToUint32((t->s1_1 + t->s1_2))), (ConvertToUint32(t->s2))},\n"
+      ".stride = {(ConvertToUint32(((t->s1_1 + t->s1_2) * t->s2))), (ConvertToUint32(t->s2)), 1},\n"
       ".tensor = &local_3,\n"
       "};\n"
       "const ConcatParams<half, 3> srcs_params[2] = {\n"
       "{\n"
-      ".shape  = {(ConvertToUint32(t.s0)), (ConvertToUint32(t.s1_1)), (ConvertToUint32(t.s2)), },\n"
-      ".stride = {(ConvertToUint32((t.s1_1 * t.s2))), (ConvertToUint32(t.s2)), 1},\n"
+      ".shape  = {(ConvertToUint32(t->s0)), (ConvertToUint32(t->s1_1)), (ConvertToUint32(t->s2)), },\n"
+      ".stride = {(ConvertToUint32((t->s1_1 * t->s2))), (ConvertToUint32(t->s2)), 1},\n"
       ".tensor = &local_0,\n"
       "},\n"
       "{\n"
-      ".shape  = {(ConvertToUint32(t.s0)), (ConvertToUint32(t.s1_2)), (ConvertToUint32(t.s2)), },\n"
-      ".stride = {(ConvertToUint32((t.s1_2 * t.s2))), (ConvertToUint32(t.s2)), 1},\n"
+      ".shape  = {(ConvertToUint32(t->s0)), (ConvertToUint32(t->s1_2)), (ConvertToUint32(t->s2)), },\n"
+      ".stride = {(ConvertToUint32((t->s1_2 * t->s2))), (ConvertToUint32(t->s2)), 1},\n"
       ".tensor = &local_2,\n"
       "},\n"
       "};\n"
@@ -274,7 +274,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSmallTail) {
             "  .src_tensors = {&local_0, &local_2, },\n"
             "};\n"
             "ConcatContextDiffDimPadded<half, 2> concat_context;\n"
-            "concat_context.total_row_num = t.s0;\n"
+            "concat_context.total_row_num = t->s0;\n"
             "concat_context.input_list = &input_list;\n"
             "constexpr ConcatTiling<2> tiling {\n"
             "  .gcd = 1, \n"
@@ -412,7 +412,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSameTail) {
             "  .src_tensors = {&local_0, &local_2, },\n"
             "};\n"
             "ConcatContextSameDimPadded<half, 2, 1> concat_context;\n"
-            "concat_context.total_row_num = t.s0;\n"
+            "concat_context.total_row_num = t->s0;\n"
             "concat_context.input_list = &input_list;\n"
             "constexpr ConcatTiling<2> tiling {\n"
             "  .gcd = 1, \n"
@@ -894,7 +894,7 @@ TEST(ConcatApiCallTest, ConcatAllAligned) {
             "  .dst_offsets = { 0, 16, },\n"
             "};\n"
             "LocalTensor<half> concat_src_tensors[] { local_0, local_2, };\n"
-            "ConcatAllAligned<half, 2>(t.s0, concat_tiling, local_3, concat_src_tensors);\n");
+            "ConcatAllAligned<half, 2>(t->s0, concat_tiling, local_3, concat_src_tensors);\n");
 }
 
 TEST(ConcatApiCallTest, ConcatAllAligned_Padded) {
@@ -1018,7 +1018,7 @@ TEST(ConcatApiCallTest, ConcatAllAligned_Padded) {
             "  .dst_offsets = { 0, 128, },\n"
             "};\n"
             "LocalTensor<half> concat_src_tensors[] { local_0, local_2, };\n"
-            "ConcatAllAligned<half, 2>(t.s0, concat_tiling, local_3, concat_src_tensors);\n");
+            "ConcatAllAligned<half, 2>(t->s0, concat_tiling, local_3, concat_src_tensors);\n");
 }
 
 TEST(ConcatApiCallTest, ConcatAllAligned_Pack_Padded) {
@@ -1142,7 +1142,7 @@ TEST(ConcatApiCallTest, ConcatAllAligned_Pack_Padded) {
             "  .dst_offsets = { 0, 16, },\n"
             "};\n"
             "LocalTensor<half> concat_src_tensors[] { local_0, local_2, };\n"
-            "ConcatAllAligned<half, 2>(t.s0, concat_tiling, local_3, concat_src_tensors);\n");
+            "ConcatAllAligned<half, 2>(t->s0, concat_tiling, local_3, concat_src_tensors);\n");
 }
 
 TEST(ConcatApiCallTest, Padded_SecondLastDim) {
@@ -1266,7 +1266,7 @@ TEST(ConcatApiCallTest, Padded_SecondLastDim) {
             "  .src_tensors = {&local_0, &local_2, },\n"
             "};\n"
             "ConcatContextDiffDimPadded<half, 2> concat_context;\n"
-            "concat_context.total_row_num = t.s0;\n"
+            "concat_context.total_row_num = t->s0;\n"
             "concat_context.input_list = &input_list;\n"
             "constexpr ConcatTiling<2> tiling {\n"
             "  .gcd = 4, \n"
@@ -1405,7 +1405,7 @@ TEST(ConcatApiCallTest, NotPadded_SecondLastDim) {
             "  .src_tensor_base_addrs = {(half *)local_0.GetPhyAddr(), (half *)local_2.GetPhyAddr(), },\n"
             "};\n"
             "ConcatContextDiffDim<half, 2> concat_context;\n"
-            "concat_context.total_row_num = t.s0;\n"
+            "concat_context.total_row_num = t->s0;\n"
             "concat_context.input_list = &input_list;\n"
             "constexpr ConcatTiling<2> tiling {\n"
             "  .gcd = 4, \n"

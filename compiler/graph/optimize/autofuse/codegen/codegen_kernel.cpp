@@ -23,9 +23,6 @@ namespace {
 constexpr size_t kDoubleAxisSize = 2U;
 constexpr size_t kDoubleTileAxisSize = 2;
 constexpr uint64_t kStrideOne = 1U;
-constexpr int32_t UB_ALIGN_SIZE = 32;
-static constexpr uint64_t kDmaMaxLen = 2U;
-const std::string kEnCache = "enable_cache";
 const std::string kEnCacheOriginBroadcastAxis = "enable_cache_origin_brc_axis";
 const std::string kEnCacheFusedBroadcastAxis = "enable_cache_fused_brc_axis";
 const std::string kEnCacheA = "dis_enable_cache_a";
@@ -409,7 +406,7 @@ void codegen::Tiler::AddSizeVar(ascir::SizeVar size) {
   std::string var_define;
   if (!(size.expr.IsConstExpr())) {
     var_define = std::string(size.expr.Str().get());
-    std::string tiling_var = this->tiling_data.Str() + "." + var_define;
+    std::string tiling_var = this->tiling_data.Str() + "->" + var_define;
     ge::Expression tiling_sizevar = ge::Symbol(tiling_var.c_str());
     this->sizes.emplace_back(std::make_pair(size.expr, tiling_sizevar));
   }
@@ -738,12 +735,12 @@ std::string codegen::Tiler::BlockOutterAxisDefine() {
   stringstream code;
   code << this->block_dim.Define("GetBlockIdx()") << std::endl;
   if (enable_group_parallel_) {
-    code << "const uint32_t block_offset = " << tiling_data.name << ".ub_size;  // resue as block_offset"
+    code << "const uint32_t block_offset = " << tiling_data.name << "->ub_size;  // resue as block_offset"
          << std::endl;
     code << this->block_dim.name << " -= block_offset;" << std::endl;
     // block_dim范围在调用前校验了，此处不需要重复校验
   } else {
-    code << "if (" << this->block_dim.name << " >= " << tiling_data.name << ".block_dim) { " << std::endl
+    code << "if (" << this->block_dim.name << " >= " << tiling_data.name << "->block_dim) { " << std::endl
          << "  return;" << std::endl << "}" << std::endl;
   }
   for (auto &[id, axis] : this->axis_map) {
@@ -1132,7 +1129,7 @@ Status TPipe::InitTQueBuffers(const TQue &que, std::string &result) const {
     ss << this->name << "."
        << "InitBuffer(" << que << ", " << que.buf_num << ", " << blk_align << "(" << que.size << "));" << std::endl;
     ss << this->name << "."
-       << "InitBuffer(" << que << ", " << que.buf_num << ", t.q" << std::to_string(que.id) << "_size);";
+       << "InitBuffer(" << que << ", " << que.buf_num << ", t->q" << std::to_string(que.id) << "_size);";
   }
   result = ss.str();
   return ge::SUCCESS;
@@ -1150,7 +1147,7 @@ Status TPipe::InitTBufBuffer(const TBuf &buf, std::string &result) const {
     ss << this->name << "."
        << "InitBuffer(" << buf << ", " << blk_align << "(" << buf.size << "));" << std::endl;
     ss << this->name << "."
-       << "InitBuffer(" << buf << ", t.b" << std::to_string(buf.id) << "_size);";
+       << "InitBuffer(" << buf << ", t->b" << std::to_string(buf.id) << "_size);";
   }
 
   result = ss.str();
@@ -1408,7 +1405,7 @@ std::string TPipe::TmpBufAlloc(const ascir::ImplGraph &graph) const {
       ss << tiler.Size(final_size);
       ss << ");" << std::endl;
       ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
-      ss << "t." << tmp_tbuf_name << "_size";
+      ss << "t->" << tmp_tbuf_name << "_size";
       ss << ");" << std::endl;
     }
     ss << tmp_buf_name << " = " << tmp_tbuf_name << ".Get<uint8_t>();" << std::endl;
@@ -2669,7 +2666,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
     ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
        << "{" << std::endl;
     ss << tiler.CalcFromAxis(axis.id);
-    GenerateEnCacheCondition(tiler, tpipe, axis, ss, false);
+    GenerateEnCacheCondition(tiler, tpipe, axis, ss);
     std::set<ascir::AxisId> vectorized_axis;
     for (const auto &tensor : tpipe.tensors) {
       for (auto axis_id : tensor.second.vectorized_axis) {
@@ -2749,8 +2746,8 @@ static const Axis &GetTileOutAxisAnother(const Tiler &tiler, const Axis &axis) {
   return axis;
 }
 
-void Loop::GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss,
-                                    bool is_need_divide_sum, bool is_redefine_var) const {
+void Loop::GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis,
+                                    std::stringstream &ss) const {
   (void)tpipe;
   if (!axis.is_split_b) {
     return;
@@ -2780,22 +2777,8 @@ void Loop::GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, cons
         continue;
       }
 
-      if (is_need_divide_sum) {
-        std::stringstream ss1;
-        ss1 << kEnCacheR << " = (" << " prev_index == -1) || (" << axis << " / " << thile_out_axis_another.loop_size
-            << " != prev_index / " << thile_out_axis_another.loop_size << ") || (is_last_inner_block_tail);"
-            << std::endl;
-        ss1 << "prev_index = " << axis << ";" << std::endl;
-        std::string ss2 = ss1.str();
-        if (is_redefine_var) {
-          ss << ss2;
-        } else {
-          ss << "bool " << ss2;
-        }
-      } else {
-        ss << "bool " << kEnCacheR << " = (" << axis << " < 1) || ((" << axis << ") % "
-           << thile_out_axis_another.loop_size << " < 1);" << std::endl;
-      }
+      ss << "bool " << kEnCacheR << " = (" << axis << " < 1) || ((" << axis << ") % "
+         << thile_out_axis_another.loop_size << " < 1);" << std::endl;
       break;
     }
   } else {
@@ -2805,15 +2788,17 @@ void Loop::GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, cons
       if (body.type != LoopType::CALL || body.call->unit == ge::ComputeUnit::kUnitNone || !body.call->enable_cache) {
         continue;
       }
-      if (body.call->exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis && need_create_fused_cond) {
+      if (body.call->exec_condition == ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis &&
+          need_create_fused_cond) {
         ss << "bool " << kEnCacheFusedBroadcastAxis << " = (" << axis << " < 1) || ((" << tiler.block_dim << " * "
-          << block_in_size.Str().get() << " + " << axis << ") % " << tile_out_axis.loop_size << " < 1);" << std::endl;
+           << block_in_size.Str().get() << " + " << axis << ") % " << tile_out_axis.loop_size << " < 1);" << std::endl;
         need_create_fused_cond = false;
-        continue; 
+        continue;
       }
-      if (body.call->exec_condition == ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis && need_create_origin_cond) {
+      if (body.call->exec_condition == ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis &&
+          need_create_origin_cond) {
         ss << "bool " << kEnCacheOriginBroadcastAxis << " = (" << axis << " < 1);" << std::endl;
-        need_create_origin_cond = false;  
+        need_create_origin_cond = false;
         continue;
       }
     }
@@ -2860,7 +2845,7 @@ std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name, con
     }
   }
   ss << this->workspace_arg.AsArg() << ", ";
-  ss << tiling_data << " t";
+  ss << "const "<< tiling_data << " *t";
   ss << ")";
   return ss.str();
 }
@@ -3469,7 +3454,7 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
       ss << output.Str() << ", ";
     }
   }
-  ss << this->workspace_arg.Str() << ", ";
+  ss << this->workspace_arg.Str() << ", &";
   ss << tiling_data;
   ss << ");" << std::endl;
   if (need_sync_all) {
@@ -3492,7 +3477,7 @@ std::string Kernel::GenTilingFuncCall(const std::string &impl_graph_name, const 
       string_stream << output.Str() << ", ";
     }
   }
-  string_stream << this->workspace_arg.Str() << ", ";
+  string_stream << this->workspace_arg.Str() << ", &";
   string_stream << tiling_data;
   string_stream << ");";
   return string_stream.str();

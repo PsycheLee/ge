@@ -125,7 +125,7 @@ TEST(PadApiCallTest, PadApiCall) {
     call.Generate(tpipe, vector<ge::AxisId>{}, result);
 
     EXPECT_EQ(result, std::string{
-            "if (t.s2 != t.s2) {\nAscendC::PadParams padParams = {0, static_cast<uint16_t>(t.s2 - t.s2), 0};\nPadTiling apiTilingData = t.Pad_tilingData_0;\nAscendC::Pad(local_1[0], local_0[0], padParams, tmp_buf, apiTilingData);\n} else {\nAscendC::DataCopy(local_1[0], local_0[0], KernelUtils::BlkAlign<float>(z1_actual_size * z0_actual_size * z2_actual_size));\n}\n"
+            "if (t->s2 != t->s2) {\nAscendC::PadParams padParams = {0, static_cast<uint16_t>(t->s2 - t->s2), 0};\nPadTiling apiTilingData = t->Pad_tilingData_0;\nAscendC::Pad(local_1[0], local_0[0], padParams, tmp_buf, apiTilingData);\n} else {\nAscendC::DataCopy(local_1[0], local_0[0], KernelUtils::BlkAlign<float>(z1_actual_size * z0_actual_size * z2_actual_size));\n}\n"
     });
 }
 } // namespace ascir

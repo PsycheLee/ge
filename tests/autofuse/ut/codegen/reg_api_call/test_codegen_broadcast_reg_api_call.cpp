@@ -98,8 +98,8 @@ TEST(CodegenKernel, BroadcastRegApiCallAllCommonAxis) {
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result,
             std::string{
-                "const uint32_t dst_shape_0_brc_to_1[2] = {static_cast<uint32_t>(t.s0), static_cast<uint32_t>(t.s1)};\n"
-                "const uint32_t src_shape_0_brc_to_1[2] = {static_cast<uint32_t>(t.s0), static_cast<uint32_t>(t.s1)};\n"
+                "const uint32_t dst_shape_0_brc_to_1[2] = {static_cast<uint32_t>(t->s0), static_cast<uint32_t>(t->s1)};\n"
+                "const uint32_t src_shape_0_brc_to_1[2] = {static_cast<uint32_t>(t->s0), static_cast<uint32_t>(t->s1)};\n"
                 "BroadcastExtend<float,2>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n"});
 }
 
@@ -330,9 +330,9 @@ TEST(CodegenKernel, BroadcastRegApiCall_BAB) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result,
-            "const uint32_t dst_shape_0_brc_to_1[3] = {static_cast<uint32_t>(t.s0), static_cast<uint32_t>(t.s1), "
-            "static_cast<uint32_t>(t.s2)};\n"
-            "const uint32_t src_shape_0_brc_to_1[3] = {static_cast<uint32_t>(1), static_cast<uint32_t>(t.s1), "
+            "const uint32_t dst_shape_0_brc_to_1[3] = {static_cast<uint32_t>(t->s0), static_cast<uint32_t>(t->s1), "
+            "static_cast<uint32_t>(t->s2)};\n"
+            "const uint32_t src_shape_0_brc_to_1[3] = {static_cast<uint32_t>(1), static_cast<uint32_t>(t->s1), "
             "static_cast<uint32_t>(1)};\n"
             "BroadcastExtend<int64_t,3>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n");
 }
@@ -422,10 +422,10 @@ TEST(CodegenKernel, BroadcastRegApiCall_BABAB) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result,
-            "const uint32_t dst_shape_0_brc_to_1[5] = {static_cast<uint32_t>(t.s0), static_cast<uint32_t>(t.s1), "
-            "static_cast<uint32_t>(t.s2), static_cast<uint32_t>(t.s3), static_cast<uint32_t>(t.s4)};\n"
-            "const uint32_t src_shape_0_brc_to_1[5] = {static_cast<uint32_t>(1), static_cast<uint32_t>(t.s1), "
-            "static_cast<uint32_t>(1), static_cast<uint32_t>(t.s3), static_cast<uint32_t>(1)};\n"
+            "const uint32_t dst_shape_0_brc_to_1[5] = {static_cast<uint32_t>(t->s0), static_cast<uint32_t>(t->s1), "
+            "static_cast<uint32_t>(t->s2), static_cast<uint32_t>(t->s3), static_cast<uint32_t>(t->s4)};\n"
+            "const uint32_t src_shape_0_brc_to_1[5] = {static_cast<uint32_t>(1), static_cast<uint32_t>(t->s1), "
+            "static_cast<uint32_t>(1), static_cast<uint32_t>(t->s3), static_cast<uint32_t>(1)};\n"
             "BroadcastExtend<float,5>(local_1[0], local_0[0], dst_shape_0_brc_to_1, src_shape_0_brc_to_1);\n");
 }
 

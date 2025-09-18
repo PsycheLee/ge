@@ -45,7 +45,7 @@ Status PadApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
   string blk_align;
   GE_CHK_STATUS_RET(KernelUtils::BlkAlign(x.dtype, blk_align), "Codegen blk align failed in Pad api");
   uint32_t tiling_case_id = tpipe.tiler.GetTilingCaseId();
-  std::string apiTilingDataString = "t." + this->api_tiling_data_field + "_" + std::to_string(tiling_case_id);
+  std::string apiTilingDataString = "t->" + this->api_tiling_data_field + "_" + std::to_string(tiling_case_id);
   auto axis_pos = y.vectorized_axis_pos[axis_num - 1];
   ss << "if (" << tpipe.tiler.Size(y.vectorized_strides[axis_num - 2]) << " != " << tpipe.tiler.ActualSize(y.axis_size[axis_pos]) << ") {" << std::endl; // 2表示倒数第二个维度
   ss << "AscendC::PadParams padParams = {0, static_cast<uint16_t>(" << tpipe.tiler.Size(y.vectorized_strides[axis_num - 2]) << " - " << tpipe.tiler.ActualSize(y.axis_size[axis_pos]) << "), 0};" << std::endl; // 2表示倒数第二个维度

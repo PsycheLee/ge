@@ -250,9 +250,6 @@ class Tiler : public Code {
   std::string AxisSize(const Axis& axis) const;
   std::string AxisName(const ascir::AxisId axis_id) const;
 
-  /** 根据tiling参数GM地址获取tiling_data */
-  std::string TilingDataDefine(GM_ADDR tiling_data_arg) const;
-
   /**
    * 定义Block外轴，并用blockidx初始化。
    */
@@ -442,8 +439,7 @@ struct Loop {
   Status GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss);
   Status GenerateBody(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis,
                       std::stringstream& ss);
-  void GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss,
-                                bool is_need_divide_sum, bool is_redefine_var = false) const;
+  void GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss) const;
   bool IsFindInUsedCalls(const ApiCall *call) const;
   std::string GetReduceType() const;
   bool IsBodyContainLoop() const;
@@ -472,9 +468,6 @@ class KernelUtils {
   static Status BlkAlign(ge::DataType dtype, std::string &result);
   static std::string SizeAlign();
   static std::string FindNearestPower2();
-  static std::string GetAxesIndices();
-  static std::string UpdateAxesIndices();
-  static std::string GetGmOffset();
 };
 
 struct TilingFuncCall {
