@@ -1996,7 +1996,7 @@ class MockMmpaForHeterogeneousRuntime : public MmpaStubApiGe {
         std::string(file_name) == "libdataflow_auth.so") {
       return (void *) 0x8888;
     } else if (std::string(file_name).find("libhcom_graph_adaptor.so") != std::string::npos ||
-        std::string(file_name).find("libhccl_heterog.so") != std::string::npos) {
+        std::string(file_name).find("libhccl.so") != std::string::npos) {
       return mock_handle;
     }
     return dlopen(file_name, mode);
