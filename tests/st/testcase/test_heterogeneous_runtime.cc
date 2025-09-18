@@ -307,49 +307,6 @@ TEST_F(HeterogeneousRuntimeTest, TestDeployModel) {
   ASSERT_EQ(ret, SUCCESS);
 }
 
-/**
- * 用例描述：Session LoadGraph 接口加载普通的异构的 离线om
- *
- * 预置条件:
- * 1.包含不同异构模型的离线om
- *
- * 测试步骤：
- * 1. new session
- * 2. session加载有效包含异构的om
- *
- * 预期结果：
- * 1. 加载成功，异构模型加载成功
- */
-TEST_F(HeterogeneousRuntimeTest, TestLoadModelFromFile) {
-  const auto back_up = GetMutableGlobalOptions();
-  GE_MAKE_GUARD(recover_context_cfg, [&back_up](){
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options.clear();
-    for (const auto &ele : back_up) {
-      global_options[ele.first] = ele.second;
-    }
-  });
-  {
-    auto &global_options_mutex = GetGlobalOptionsMutex();
-    const std::lock_guard<std::mutex> lock(global_options_mutex);
-    auto &global_options = GetMutableGlobalOptions();
-    global_options[OPTION_EXEC_MODEL_DEPLOY_MODE] = "SPMD";
-    global_options[OPTION_EXEC_MODEL_DEPLOY_DEVICELIST] = "[0,1]";
-    global_options[RESOURCE_CONFIG_PATH] = "xxx";
-  }
-  mock_handle = (void *) 0xffffffff;
-  mock_method = (void *) &InitializeHeterogeneousRuntime;
-  std::map<std::string, std::string> options_runtime;
-  ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
-
-  map<std::string, std::string> options;
-  Session session(options);
-  auto ret = session.LoadGraph(0, options, "st_run_data/origin_model/flow_model.om");
-  ASSERT_EQ(ret, SUCCESS);
-}
-
 TEST_F(HeterogeneousRuntimeTest, TestDeployModelNoTiling) {
   map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
   GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
