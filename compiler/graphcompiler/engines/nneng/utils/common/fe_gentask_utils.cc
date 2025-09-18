@@ -33,6 +33,9 @@ const std::unordered_set<int64_t> BUILT_IN_IMPLY_TYPE{
   EN_IMPL_RL, EN_IMPL_PLUGIN_TBE, EN_IMPL_VECTOR_CORE_HW_TBE
 };
 
+const std::set<rtModelTaskType_t> op_task_list = {RT_MODEL_TASK_VECTOR_ALL_KERNEL, RT_MODEL_TASK_FFTS_PLUS_TASK,
+                                                  RT_MODEL_TASK_ALL_KERNEL, RT_MODEL_TASK_KERNEL};
+
 Status GetExecuteMode(const ge::Node &node, gert::ExecuteMode &exe_mode) {
   const  auto own_graph = node.GetOwnerComputeGraph();
   FE_CHECK_NOTNULL(own_graph);
@@ -594,7 +597,15 @@ Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::v
   FE_LOGD("Node[%s][%s] find new gen task func with ori task size:%zu, reg_flag:%d",
           node.GetNamePtr(), node.GetTypePtr(), task_defs.size(), reg_flag);
   std::vector<std::vector<uint8_t>> serialize_tasks;
+  std::vector<int> op_task_defs;
+  int index = 0;
   for (const auto &task : task_defs) {
+    rtModelTaskType_t task_type = static_cast<rtModelTaskType_t>(task.type());
+    if (op_task_list.count(task_type) == 0U) {
+      index++;
+      continue;
+    }
+    op_task_defs.push_back(index++);
     size_t pb_size = task.ByteSizeLong();
     FE_CHECK(pb_size == 0U, FE_LOGE("pb_size is 0."), return FAILED);
     std::vector<uint8_t> pb_buff(pb_size, 0);
@@ -607,14 +618,25 @@ Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::v
   }
   FE_LOGI("Node[%s][%s] after gen task size is:%zu.", node.GetNamePtr(), node.GetTypePtr(), serialize_tasks.size());
   FE_CHECK(serialize_tasks.size() == 0U, FE_LOGE("Serialize pb size is 0."), return FAILED);
+  auto task_defs_tmp = task_defs;
   task_defs.clear();
-  task_defs.reserve(serialize_tasks.size());
+  for (int i = 0; i < op_task_defs[0]; i++) {
+    FE_LOGI("Add the head tasks");
+    task_defs.emplace_back(std::move(task_defs_tmp[i]));
+  }
+
   for (const auto &serialize_task : serialize_tasks) {
     domi::TaskDef task;
     FE_CHECK(task.ParseFromArray(serialize_task.data(), serialize_task.size()) != true,
              FE_LOGE("Parse pb failed."), return FAILED);
     FE_LOGD("After gen task emplace type:%u.", task.type());
     task_defs.emplace_back(std::move(task));
+  }
+
+  size_t last_index = op_task_defs[op_task_defs.size() - 1] + 1;
+  for (size_t i = last_index; i < task_defs_tmp.size(); i++) {
+    FE_LOGI("Add the tail tasks");
+    task_defs.emplace_back(std::move(task_defs_tmp[i]));
   }
   return SUCCESS;
 }

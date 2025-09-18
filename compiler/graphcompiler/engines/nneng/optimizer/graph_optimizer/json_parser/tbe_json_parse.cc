@@ -63,9 +63,16 @@ bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
   auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
                             .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion());
   bool has_space_registry_func = false;
+  uint32_t impl_version = 0;
   if (space_registry != nullptr) {
     auto space_registry_func = space_registry->GetOpCtImpl(op_desc->GetType());
     has_space_registry_func = space_registry_func != nullptr && space_registry_func->gen_task != nullptr;
+    if (has_space_registry_func) { impl_version = space_registry_func->version; }
+  }
+  if (has_space_registry_func && impl_version > DEFAULT_OP_IMPL_MAIN_VERSION) {
+    FE_LOGI("Op[%s,%s]IMPL version = %zu, would generate aicore taskdef",
+            op_desc->GetNamePtr(), op_desc->GetTypePtr(), impl_version);
+    return false;
   }
   auto register_func = OpExtGenTaskRegistry::GetInstance().FindRegisterFunc(op_desc->GetType());
   if(has_space_registry_func == false && register_func == nullptr) {

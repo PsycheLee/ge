@@ -3565,24 +3565,24 @@ TEST_F(FFTSPlusOpsKernelBuilderUTest, SAME_SUB_STREAM_ID_GEN_TASK_SUCCESS)
   EXPECT_EQ(gen_ctx_num, 3);
   EXPECT_EQ(ffts::SUCCESS, ret);
   // add1
-  domi::FftsPlusCtxDef ffts_plus_ctx_def = ffts_plus_task_def->ffts_plus_ctx_[0];
+  domi::FftsPlusCtxDef ffts_plus_ctx_def = ffts_plus_task_def->_impl_.ffts_plus_ctx_[0];
   domi::FftsPlusAicAivCtxDef *aic_aiv_ctx_def = ffts_plus_ctx_def.mutable_aic_aiv_ctx();
   EXPECT_EQ(aic_aiv_ctx_def->successor_list_size(), 2);
   EXPECT_EQ(aic_aiv_ctx_def->successor_list(0), 2);
   EXPECT_EQ(aic_aiv_ctx_def->successor_list(1), 1);
 
   // prelu1
-  ffts_plus_ctx_def = ffts_plus_task_def->ffts_plus_ctx_[1];
+  ffts_plus_ctx_def = ffts_plus_task_def->_impl_.ffts_plus_ctx_[1];
   aic_aiv_ctx_def = ffts_plus_ctx_def.mutable_aic_aiv_ctx();
   EXPECT_EQ(aic_aiv_ctx_def->successor_list_size(), 1);
   EXPECT_EQ(aic_aiv_ctx_def->successor_list(0), 2);
-  EXPECT_EQ(aic_aiv_ctx_def->pred_cnt_, 1);
+  EXPECT_EQ(aic_aiv_ctx_def->_impl_.pred_cnt_, 1);
 
   // relu1
-  ffts_plus_ctx_def = ffts_plus_task_def->ffts_plus_ctx_[2];
+  ffts_plus_ctx_def = ffts_plus_task_def->_impl_.ffts_plus_ctx_[2];
   aic_aiv_ctx_def = ffts_plus_ctx_def.mutable_aic_aiv_ctx();
   EXPECT_EQ(aic_aiv_ctx_def->successor_list_size(), 0);
-  EXPECT_EQ(aic_aiv_ctx_def->pred_cnt_, 2);
+  EXPECT_EQ(aic_aiv_ctx_def->_impl_.pred_cnt_, 2);
 }
 
 TEST_F(FFTSPlusOpsKernelBuilderUTest, GenInLabelAtStartCtxDefFail)

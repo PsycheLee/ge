@@ -11,6 +11,7 @@
 #define FUSION_ENGINE_INC_COMMON_AICORE_UTIL_ATTR_DEFINE_H_
 
 #include <string>
+#include <cstdint>
 
 namespace fe {
 // sgt attr
@@ -278,5 +279,7 @@ extern const std::string kDynamicTilingDependOp;
 extern const std::string kOpDfxOptions;
 
 extern const std::string kOpDfxBufferSize;
+
+const uint32_t DEFAULT_OP_IMPL_MAIN_VERSION = 1;
 } // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_AICORE_UTIL_ATTR_DEFINE_H_
