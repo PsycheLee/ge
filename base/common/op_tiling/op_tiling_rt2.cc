@@ -104,6 +104,7 @@ ge::graphStatus ConvertFromContextToRunInfo(gert::KernelContext *kernel_context,
   auto tiling_context = reinterpret_cast<gert::TilingContext *>(kernel_context);
   run_info.SetTilingKey(tiling_context->GetTilingKey());
   run_info.SetBlockDim(tiling_context->GetBlockDim());
+  run_info.SetAicpuBlockDim(tiling_context->GetAicpuBlockDim());
   run_info.SetClearAtomic(tiling_context->NeedAtomic());
   auto tiling_data = tiling_context->GetRawTilingData();
   run_info.AddTilingData(reinterpret_cast<ge::char_t *>(tiling_data->GetData()), tiling_data->GetDataSize());
