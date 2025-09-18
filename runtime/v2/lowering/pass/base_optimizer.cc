@@ -69,11 +69,11 @@ ge::graphStatus BaseOptimizer::Run(ge::ExecuteGraph *const graph, bool &changed)
       GE_TIMESTAMP_START(RunPass);
       GE_ASSERT_SUCCESS(name_and_pass.second->Run(graph, pass_changed), "Failed to run pass %s",
                         name_and_pass.first.c_str());
-      GE_TIMESTAMP_EVENT_END(RunPass, name_and_pass.first.c_str());
       if (pass_changed) {
         changed_pass_names.emplace_back(name_and_pass.first);
         changed_this_turn = true;
         changed = true;
+        GE_TIMESTAMP_EVENT_END(RunPass, name_and_pass.first.c_str());
       }
     }
   } while (changed_this_turn && turn_count++ < kMaxTurnCount);
