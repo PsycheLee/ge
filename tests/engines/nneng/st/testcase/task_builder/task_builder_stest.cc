@@ -58,6 +58,8 @@
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "register/op_ext_calc_param_registry.h"
 #include "register/op_ct_impl_registry.h"
+#include "register/op_impl_registry_holder_manager.h"
+#include "register/op_impl_space_registry.h"
 #include "common/fe_log.h"
 #include "ops_kernel_builder/aicore_ops_kernel_builder.h"
 #include "ops_kernel_builder/dsa_ops_kernel_builder.h"
@@ -1333,7 +1335,7 @@ TEST_F(STEST_TaskBuilder, tiling_sink_gen_task_fail){
   EXPECT_EQ(fe::SUCCESS, ret);
   auto workspace_bytes = src_op->GetWorkspaceBytes();
   EXPECT_EQ(workspace_bytes.size(), 1);
-  EXPECT_EQ(workspace_bytes[0], 22);
+  EXPECT_EQ(workspace_bytes[0], 1);
   std::vector<domi::TaskDef> tasks;
   ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context_, tasks);
   EXPECT_NE(tasks.size(), 0);

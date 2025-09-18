@@ -620,9 +620,11 @@ Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::v
   FE_CHECK(serialize_tasks.size() == 0U, FE_LOGE("Serialize pb size is 0."), return FAILED);
   auto task_defs_tmp = task_defs;
   task_defs.clear();
-  for (int i = 0; i < op_task_defs[0]; i++) {
-    FE_LOGI("Add the head tasks");
-    task_defs.emplace_back(std::move(task_defs_tmp[i]));
+  if (task_defs_tmp.size() > 0 && op_task_defs.size() > 0) {
+    for (int i = 0; i < op_task_defs[0]; i++) {
+      FE_LOGI("Add the head tasks");
+      task_defs.emplace_back(std::move(task_defs_tmp[i]));
+    }
   }
 
   for (const auto &serialize_task : serialize_tasks) {
@@ -633,10 +635,12 @@ Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::v
     task_defs.emplace_back(std::move(task));
   }
 
-  size_t last_index = op_task_defs[op_task_defs.size() - 1] + 1;
-  for (size_t i = last_index; i < task_defs_tmp.size(); i++) {
-    FE_LOGI("Add the tail tasks");
-    task_defs.emplace_back(std::move(task_defs_tmp[i]));
+  if (task_defs_tmp.size() > 0 && op_task_defs.size() > 0) {
+    size_t last_index = op_task_defs[op_task_defs.size() - 1] + 1;
+    for (size_t i = last_index; i < task_defs_tmp.size(); i++) {
+      FE_LOGI("Add the tail tasks");
+      task_defs.emplace_back(std::move(task_defs_tmp[i]));
+    }
   }
   return SUCCESS;
 }
