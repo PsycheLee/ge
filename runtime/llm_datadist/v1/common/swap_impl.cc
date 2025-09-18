@@ -11,7 +11,6 @@
 #include "common/thread_pool.h"
 #include "common/blocking_queue.h"
 #include "common/ge_common/debug/log.h"
-#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -29,7 +28,7 @@ struct D2dArgs {
 void D2dMemcpyThread(const rtContext_t &rt_context, const std::atomic_bool &d2d_thread_run_flag,
                      ge::BlockingQueue<D2dArgs> &d2d_args_queue, ge::BlockingQueue<void *> &hbm_buffers,
                      std::pair<std::atomic_int32_t, size_t> &status_info) {
-  SET_THREAD_NAME(pthread_self(), "ge_llm_swap");
+  (void)pthread_setname_np(pthread_self(), "ge_llm_swap");
   auto &ret = status_info.first;
   ret = rtCtxSetCurrent(rt_context);
   if (ret != RT_ERROR_NONE) {

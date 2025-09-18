@@ -210,7 +210,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
                                       const std::vector<int32_t> &device_ids) {
   device_ids_ = device_ids;
   deploy_info_.SetCacheEngineMode(true);
-  GE_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options, cluster_id_), "Failed to parse deploy info");
+  GE_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options), "Failed to parse deploy info");
   DecoderWaitTimeInfo wait_time_info{};
   GE_CHK_STATUS_RET(LLMUtils::ParserWaitTimeInfo(options, wait_time_info), "parser wait time info failed");
   sync_kv_wait_time_ = wait_time_info.sync_kv_wait_time;
@@ -260,7 +260,6 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
     worker.SetTimeout(wait_time_info.sync_kv_wait_time);
   }
   cache_manager_.InitCopyStreams(device_ids_.size());
-  offline_model_manager_ = ge::MakeUnique<OfflineModelManager>(cluster_id_, options);
   return ge::SUCCESS;
 }
 
@@ -1012,16 +1011,5 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
 
 void SpmdLinkManager::SetAllGeApis(const vector<GeApi *> &all_ge_apis) {
   all_ge_apis_ = all_ge_apis;
-}
-
-ge::Status LlmFlowService::LoadModel(uint32_t model_id, const std::vector<ge::ModelBufferData> &model_buffer_datas,
-                                     const std::map<ge::AscendString, ge::AscendString> &model_options) {
-  const auto ret = main_pool_
-                       .commit([this, model_id, &model_buffer_datas, &model_options]() -> ge::Status {
-                         return offline_model_manager_->LoadModel(model_id, model_buffer_datas, model_options);
-                       })
-                       .get();
-  GE_CHK_STATUS_RET(ret, "link clusters failed");
-  return ret;
 }
 }  // namespace llm

@@ -1,5 +1,5 @@
 import unittest
-from llm_datadist_v1.configs import LlmConfig, LLMModelStatus, LLMEngineStatus
+from llm_datadist_v1.configs import LlmConfig
 
 
 class LlmConfigSt(unittest.TestCase):
@@ -29,31 +29,3 @@ class LlmConfigSt(unittest.TestCase):
     def testHostMemPoolCfg(self):
         self._llm_config.host_mem_pool_cfg = "host_mem_pool_cfg"
         self.assertEqual(self._llm_config.host_mem_pool_cfg, "host_mem_pool_cfg")
-
-class LlmModelStatusSt(unittest.TestCase):
-    def setUp(self):
-        print("Begin ", self._testMethodName)
-        self._llm_model_status = LLMModelStatus(2)
-    
-    def tearDown(self):
-        print("End ", self._testMethodName)
-
-    def testNumFreeBlocks(self):
-        self._llm_model_status.num_free_blocks = 5
-        self.assertEqual(self._llm_model_status.num_free_blocks, 5)
-
-class LlmEngineStatusSt(unittest.TestCase):
-    def setUp(self):
-        print("Begin ", self._testMethodName)
-        self._llm_engine_status = LLMEngineStatus(1, 5)
-    
-    def tearDown(self):
-        print("End ", self._testMethodName)
-    
-    def testEmptyMaxPromptKv(self):
-        self._llm_engine_status.empty_max_prompt_kv = 10
-        self.assertEqual(self._llm_engine_status.empty_max_prompt_kv, 10)
-    
-    def testNumFreeBlocks(self):
-        self._llm_engine_status.num_free_blocks = 3
-        self.assertEqual(self._llm_engine_status.num_free_blocks, 3)

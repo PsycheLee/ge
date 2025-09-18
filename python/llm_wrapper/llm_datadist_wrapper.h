@@ -11,7 +11,6 @@
 #define AIR_PYTHON_LLM_WRAPPER_LLM_DATADIST_WRAPPER_H
 
 #include "llm_datadist.h"
-#include "llm_engine_wrapper.h"
 #include "llm_tensor.h"
 
 namespace llm {
@@ -94,13 +93,6 @@ class LLMDataDistWrapper {
                                const uint32_t type, const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
 
   static ge::Status SwitchRole(const std::string &role, std::map<std::string, std::string> &options);
-
-  static std::pair<ge::Status, int64_t> AddModel(const std::map<std::string, std::string> &options);
-
-  static std::pair<ge::Status, std::vector<TensorIdAndDesc>> RunModel(
-      uint64_t model_id,
-      const std::map<int32_t, std::vector<uintptr_t>> &device_id_to_inputs,
-      const std::string &req_desc);
 
   static std::vector<llm::ClusterInfo> UnpackClusterInfos(const std::vector<ClusterInfoTuple> &clusters);
 

@@ -145,6 +145,15 @@ class EsGraphBuilder {
   }
 
   /**
+   * @brief 创建uint32类型的标量常量
+   * @param value 标量值
+   * @return 返回创建的标量张量持有者
+   */
+  EsTensorHolder CreateScalar(uint32_t value) {
+    return EsCreateScalarUInt32(graph_builder_.get(), value);
+  }
+
+  /**
    * @brief 创建float类型的标量常量
    * @param value 标量值
    * @return 返回创建的标量张量持有者

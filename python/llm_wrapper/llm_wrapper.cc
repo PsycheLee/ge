@@ -23,7 +23,6 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
-#include "llm_engine_wrapper.h"
 #include "llm_datadist_wrapper.h"
 #include "llm_tensor.h"
 #include "common/plugin/ge_make_unique_util.h"
@@ -34,224 +33,6 @@
 namespace llm {
 namespace {
 namespace py = pybind11;
-std::unique_ptr<LLMEngineWrapper> llm_engine;
-std::map<uint64_t, std::shared_ptr<LLMModelWrapper>> llm_models;
-std::mutex llm_engine_mu;
-
-LLMReqWrapper UnpackLLMReq(const LLMReqTuple &llm_req_tuple) {
-  constexpr size_t kIndexReqId = 0;
-  constexpr size_t kIndexPromptLength = 1;
-  constexpr size_t kIndexClusterId = 2;
-  constexpr size_t kIndexDecoderClusterId = 3;
-  constexpr size_t kIndexPrefixId = 4;
-  constexpr size_t kIndexSeqLen = 5;
-
-  LLMReqWrapper llm_req;
-  llm_req.req_id = std::get<kIndexReqId>(llm_req_tuple);
-  llm_req.prompt_length = std::get<kIndexPromptLength>(llm_req_tuple);
-  llm_req.prompt_cluster_id = std::get<kIndexClusterId>(llm_req_tuple);
-  llm_req.decoder_cluster_id = std::get<kIndexDecoderClusterId>(llm_req_tuple);
-  llm_req.prefix_id = std::get<kIndexPrefixId>(llm_req_tuple);
-  llm_req.sequence_length = std::get<kIndexSeqLen>(llm_req_tuple);
-  return llm_req;
-}
-
-ge::Status PyCreateLlmEngine(uint64_t cluster_id) {
-  GE_CHK_BOOL_RET_STATUS(llm_engine == nullptr, ge::FAILED, "Repeat Init");
-  llm_engine = ge::MakeUnique<LLMEngineWrapper>(cluster_id);
-  GE_CHECK_NOTNULL(llm_engine);
-  return ge::SUCCESS;
-}
-
-void PyDestroyLlmEngine() {
-  llm_engine.reset();
-}
-
-ge::Status PyInitLlmEngine(const std::map<std::string, std::string> &options) {
-  GE_CHECK_NOTNULL(llm_engine);
-  std::map<ge::AscendString, ge::AscendString> engine_options;
-  for (const auto &option : options) {
-    (void) engine_options.emplace(option.first.c_str(), option.second.c_str());
-  }
-  GE_CHK_STATUS_RET(llm_engine->Init(options));
-  return ge::SUCCESS;
-}
-
-void PyFinalizeLlmEngine() {
-  if (llm_engine != nullptr) {
-    llm_engine->Finalize();
-  }
-}
-
-std::tuple<uint64_t, int32_t> PyEngineFetchStatus() {
-  std::tuple<uint64_t, int32_t> ret;
-  if (llm_engine != nullptr) {
-    const auto status = llm_engine->FetchStatus();
-    ret = std::make_tuple(status.empty_max_prompt_kv, status.num_free_blocks);
-  }
-  return ret;
-}
-
-std::pair<ge::Status, std::vector<ge::Status>> PyLLMEngineLinkClusters(const std::vector<ClusterInfoTuple> &clusters,
-                                                                       int32_t timeout) {
-  GE_CHECK_NOTNULL_EXEC(llm_engine, return std::make_pair(ge::FAILED, std::vector<ge::Status>()));
-  std::vector<ge::Status> rets;
-  auto ret = llm_engine->LinkClusters(LLMDataDistWrapper::UnpackClusterInfos(clusters), rets, timeout);
-  return {ret, rets};
-}
-
-std::pair<ge::Status, std::vector<ge::Status>> PyLLMEngineUnlinkClusters(const std::vector<ClusterInfoTuple> &clusters,
-                                                                         int32_t timeout) {
-  GE_CHECK_NOTNULL_EXEC(llm_engine, return std::make_pair(ge::FAILED, std::vector<ge::Status>()));
-  std::vector<ge::Status> rets;
-  auto ret = llm_engine->UnLinkClusters(LLMDataDistWrapper::UnpackClusterInfos(clusters), rets, timeout);
-  return {ret, rets};
-}
-
-std::pair<ge::Status, uint64_t> PyLLMEngineAddModel(
-    const std::map<std::string, std::string> &options) {
-  GE_CHECK_NOTNULL_EXEC(llm_engine, return std::make_pair(ge::FAILED, UINT64_MAX));
-  uint64_t model_id = 0UL;
-  auto status = llm_engine->AddModel(options, model_id);
-  GE_CHK_BOOL_EXEC(status == ge::SUCCESS, return std::make_pair(ge::FAILED, UINT64_MAX), "Add model failed.");
-  auto llm_model = std::make_shared<LLMModelWrapper>();
-  GE_CHECK_NOTNULL_EXEC(llm_model, return std::make_pair(ge::FAILED, UINT64_MAX));
-  llm_model->SetModelId(model_id);
-  llm_model->SetLLMEngine(llm_engine->GetLLMEngine());
-  std::lock_guard<std::mutex> lk(llm_engine_mu);
-  llm_models[model_id] = llm_model;
-  return {status, model_id};
-}
-
-ge::Status PyCompleteRequest(const LLMReqTuple &req) {
-  GE_CHECK_NOTNULL(llm_engine);
-  return llm_engine->CompleteRequest(UnpackLLMReq(req));
-}
-
-std::pair<ge::Status, std::vector<TensorIdAndDesc>> PyRunModel(
-    uint64_t model_id,
-    const std::vector<LLMReqTuple> &llm_req_tuples,
-    const std::vector<uintptr_t> &inputs,
-    const std::function<ge::Status(LLMModelWrapper *,
-                                   const std::vector<LLMReqWrapper>,
-                                   const std::vector<ge::Tensor>,
-                                   std::vector<ge::Tensor> &)> &func) {
-  std::shared_ptr<LLMModelWrapper> llm_model;
-  {
-    std::lock_guard<std::mutex> lk(llm_engine_mu);
-    llm_model = llm_models[model_id];
-  }
-  std::pair<ge::Status, std::vector<TensorIdAndDesc>> ret{ge::FAILED, {}};
-  GE_LOGE_IF(llm_model == nullptr, "Failed to get model by model_id = %lu", model_id);
-  if (llm_model != nullptr) {
-    std::vector<LLMReqWrapper> llm_reqs;
-    llm_reqs.reserve(llm_req_tuples.size());
-    for (const auto req_tuple : llm_req_tuples) {
-      llm_reqs.emplace_back(UnpackLLMReq(req_tuple));
-    }
-    std::vector<ge::Tensor> input_tensors;
-    if (LLMTensor::TensorIdsToTensors(inputs, input_tensors) == ge::SUCCESS) {
-      std::vector<ge::Tensor> outputs_tensors;
-      ret.first = func(llm_model.get(), llm_reqs, input_tensors, outputs_tensors);
-      ret.second = LLMTensor::TensorsToTensorIdAndDescs(outputs_tensors);
-    }
-  }
-  return ret;
-}
-
-ge::Status PyDoWitchModel(
-    uint64_t model_id,
-    const std::function<ge::Status(LLMModelWrapper *)> &func) {
-  std::shared_ptr<LLMModelWrapper> llm_model;
-  {
-    std::lock_guard<std::mutex> lk(llm_engine_mu);
-    llm_model = llm_models[model_id];
-  }
-  ge::Status ret = ge::FAILED;
-  GE_LOGE_IF(llm_model == nullptr, "Failed to get model by model_id = %lu", model_id);
-  if (llm_model != nullptr) {
-    ret = func(llm_model.get());
-  }
-  return ret;
-}
-
-std::pair<ge::Status, std::vector<TensorIdAndDesc>> PyRunPrompt(uint64_t model_id,
-                                                                const LLMReqTuple &llm_req_tuple,
-                                                                const std::vector<uintptr_t> &inputs) {
-  return PyRunModel(model_id, {llm_req_tuple}, inputs, [](LLMModelWrapper *llm_model,
-                                                          const std::vector<LLMReqWrapper> &llm_reqs,
-                                                          const std::vector<ge::Tensor> &inputs_tensor,
-                                                          std::vector<ge::Tensor> &outputs) -> ge::Status {
-    return llm_model->RunPrompt(llm_reqs.front(), inputs_tensor, outputs);
-  });
-}
-
-std::pair<ge::Status, std::vector<TensorIdAndDesc>> PyRunPromptBatch(uint64_t model_id,
-                                                                     const std::vector<LLMReqTuple> &reqs,
-                                                                     const std::vector<uintptr_t> &inputs) {
-  return PyRunModel(model_id, reqs, inputs, [](LLMModelWrapper *llm_model,
-                                               const std::vector<LLMReqWrapper> &llm_reqs,
-                                               const std::vector<ge::Tensor> &inputs_tensor,
-                                               std::vector<ge::Tensor> &outputs) -> ge::Status {
-    return llm_model->RunPromptBatch(llm_reqs, inputs_tensor, outputs);
-  });
-}
-
-std::pair<ge::Status, std::vector<TensorIdAndDesc>> PyRunDecoderAutoBatch(uint64_t model_id,
-                                                                          const LLMReqTuple &req,
-                                                                          const std::vector<uintptr_t> &inputs) {
-  return PyRunModel(model_id, {req}, inputs, [](LLMModelWrapper *llm_model,
-                                                const std::vector<LLMReqWrapper> &llm_reqs,
-                                                const std::vector<ge::Tensor> &inputs_tensor,
-                                                std::vector<ge::Tensor> &outputs) -> ge::Status {
-    return llm_model->RunDecoderAutoBatch(llm_reqs.front(), inputs_tensor, outputs);
-  });
-}
-
-std::pair<ge::Status, std::vector<TensorIdAndDesc>> PyRunDecoderBatch(uint64_t model_id,
-                                                                      const std::vector<LLMReqTuple> &reqs,
-                                                                      const std::vector<uintptr_t> &inputs) {
-  return PyRunModel(model_id, reqs, inputs, [](LLMModelWrapper *llm_model,
-                                               const std::vector<LLMReqWrapper> &llm_reqs,
-                                               const std::vector<ge::Tensor> &inputs_tensor,
-                                               std::vector<ge::Tensor> &outputs) -> ge::Status {
-    return llm_model->RunDecoderBatch(llm_reqs, inputs_tensor, outputs);
-  });
-}
-
-ge::Status PyPreloadPromptPrefix(uint64_t model_id, const LLMReqTuple &req, const std::vector<uintptr_t> &inputs) {
-  return PyDoWitchModel(model_id, [&req, &inputs](LLMModelWrapper *llm_model) -> ge::Status {
-    std::vector<ge::Tensor> input_tensors;
-    GE_CHK_STATUS_RET(LLMTensor::TensorIdsToTensors(inputs, input_tensors));
-    return llm_model->PreloadPromptPrefix(UnpackLLMReq(req), input_tensors);
-  });
-}
-
-ge::Status PyReleasePromptPrefix(uint64_t model_id, const LLMReqTuple &req) {
-  return PyDoWitchModel(model_id, [&req](LLMModelWrapper *llm_model) -> ge::Status {
-    return llm_model->ReleasePromptPrefix(UnpackLLMReq(req));
-  });
-}
-
-ge::Status PyPullKv(uint64_t model_id, const LLMReqTuple &req) {
-  return PyDoWitchModel(model_id, [&req](LLMModelWrapper *llm_model) -> ge::Status {
-    return llm_model->PullKv(UnpackLLMReq(req));
-  });
-}
-
-ge::Status PyMergeKv(uint64_t model_id, const LLMReqTuple &req, int32_t batch_index, int32_t batch_id) {
-  return PyDoWitchModel(model_id, [&req, batch_index, batch_id](LLMModelWrapper *llm_model) -> ge::Status {
-    return llm_model->MergeKv(UnpackLLMReq(req), batch_index, batch_id);
-  });
-}
-
-int32_t PyModelFetchStatus(uint64_t model_id) {
-  int32_t num_free_blocks = 0;
-  if (llm_engine != nullptr) {
-    num_free_blocks = llm_engine->FetchStatus(model_id).num_free_blocks;
-  }
-  return num_free_blocks;
-}
 
 std::vector<std::pair<int64_t, int64_t>> PyDictToVector(const py::dict &py_dict) {
   std::vector<std::pair<int64_t, int64_t>> result;
@@ -262,28 +43,6 @@ std::vector<std::pair<int64_t, int64_t>> PyDictToVector(const py::dict &py_dict)
     result.emplace_back(key, value);
   }
   return result;
-}
-
-void BindLlmEngine(py::module &m) {
-  (void) m.def("add_model_v1", &PyLLMEngineAddModel, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("create_llm_engine", &PyCreateLlmEngine, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("destroy_llm_engine", &PyDestroyLlmEngine, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("init_v1", &PyInitLlmEngine, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("finalize_v1", &PyFinalizeLlmEngine, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("engine_fetch_status", &PyEngineFetchStatus, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("link_clusters_v1", &PyLLMEngineLinkClusters, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("unlink_clusters_v1", &PyLLMEngineUnlinkClusters, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("complete_request_v1", &PyCompleteRequest, py::call_guard<py::gil_scoped_release>());
-
-  (void) m.def("run_prompt", &PyRunPrompt, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("run_prompt_batch", &PyRunPromptBatch, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("run_decoder", &PyRunDecoderAutoBatch, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("run_decoder_batch", &PyRunDecoderBatch, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("preload_prompt_prefix", &PyPreloadPromptPrefix, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("release_prompt_prefix", &PyReleasePromptPrefix, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("pull_kv", &PyPullKv, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("merge_kv", &PyMergeKv, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("model_fetch_status", &PyModelFetchStatus, py::call_guard<py::gil_scoped_release>());
 }
 
 void BindStatusCodes(py::module &m) {
@@ -340,8 +99,6 @@ void BuildDataDistFuncs(py::module &m) {
   (void) m.def("copy_cache", &LLMDataDistWrapper::CopyCache, py::call_guard<py::gil_scoped_release>());
   (void) m.def("get_tensor", &LLMDataDistWrapper::GetCachedTensor, py::call_guard<py::gil_scoped_release>());
   (void) m.def("switch_role", &LLMDataDistWrapper::SwitchRole, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("add_model", &LLMDataDistWrapper::AddModel, py::call_guard<py::gil_scoped_release>());
-  (void) m.def("run_model", &LLMDataDistWrapper::RunModel, py::call_guard<py::gil_scoped_release>());
   (void) m.def("swap_blocks", &LLMDataDistWrapper::SwapBlocks, py::call_guard<py::gil_scoped_release>());
   (void) m.def("dict_to_vector", &PyDictToVector, py::call_guard<py::gil_scoped_release>());
   (void) m.def("transfer_cache", &LLMDataDistWrapper::TransferCache, py::call_guard<py::gil_scoped_release>());
@@ -349,7 +106,6 @@ void BuildDataDistFuncs(py::module &m) {
 }  // namespace
 
 PYBIND11_MODULE(llm_wrapper, m) {
-  BindLlmEngine(m);
   BindStatusCodes(m);
   BuildDataDistFuncs(m);
   BindTensorFuncs(m);

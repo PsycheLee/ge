@@ -48,7 +48,7 @@ Status FlowModelManager::LoadAsHeterogeneousModel(uint32_t model_id, const FlowM
   executor->SetOmeContext(ome_context);
   GE_CHK_STATUS_RET_NOLOG(executor->Initialize());
 
-  const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
+  const std::lock_guard<std::mutex> lk(map_mutex_);
   (void)heterogeneous_model_map_.emplace(model_id, std::move(executor));
   return SUCCESS;
 }
@@ -109,13 +109,18 @@ Status FlowModelManager::ExecuteFlowModel(GraphId graph_id, uint32_t model_id,
 }
 
 FlowModelPtr FlowModelManager::GetFlowModelByModelId(uint32_t model_id) {
-  const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
+  const std::lock_guard<std::mutex> lk(map_mutex_);
   const auto iter = heterogeneous_model_map_.find(model_id);
   if ((iter == heterogeneous_model_map_.cend()) || (iter->second == nullptr)) {
     GELOGW("Can not get valid flow model.");
     return nullptr;
   }
   return iter->second->GetFlowModel();
+}
+
+bool FlowModelManager::IsLoadedByFlowModel(uint32_t model_id) {
+  const std::lock_guard<std::mutex> lk(map_mutex_);
+  return heterogeneous_model_map_.find(model_id) != heterogeneous_model_map_.cend();
 }
 
 Status FlowModelManager::Start(uint32_t model_id) {
@@ -140,7 +145,7 @@ Status FlowModelManager::Unload(uint32_t model_id) {
   const auto deployed_model_id = executor->GetDeployedModelId();
   {
     // minimize lock time
-    const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
+    const std::lock_guard<std::mutex> lk(map_mutex_);
     (void)heterogeneous_model_map_.erase(model_id);
   }
 
@@ -149,7 +154,7 @@ Status FlowModelManager::Unload(uint32_t model_id) {
 }
 
 std::shared_ptr<HeterogeneousModelExecutor> FlowModelManager::GetHeterogeneousModelExecutor(uint32_t model_id) {
-  const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
+  const std::lock_guard<std::mutex> lk(map_mutex_);
   const auto it = heterogeneous_model_map_.find(model_id);
   if (it == heterogeneous_model_map_.end()) {
     return nullptr;
@@ -158,7 +163,7 @@ std::shared_ptr<HeterogeneousModelExecutor> FlowModelManager::GetHeterogeneousMo
 }
 
 void FlowModelManager::GenModelId(uint32_t &id) {
-  const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
+  const std::lock_guard<std::mutex> lk(map_mutex_);
   ++max_model_id_;
   id = max_model_id_;
 }

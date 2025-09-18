@@ -15,214 +15,39 @@ from llm_datadist_v1 import llm_wrapper
 
 try:
     from llm_datadist.utils.utils import check_isinstance, check_uint64, check_int32
-    from llm_datadist.utils import log
-    from llm_datadist.status import (code_2_status, handle_llm_status, raise_if_false, LLMStatusCode,
-                                    LLMException)
-    from llm_datadist.configs import LLMRole, LLMClusterInfo, LLMReq
-    from llm_datadist.v2.config import EngineConfig
-    from llm_datadist.v2.llm_types import ModelRunner, CapacityState
-    from llm_datadist.v2.llm_utils import parse_listen_ip_info
 except ModuleNotFoundError:
     from llm_datadist_v1.utils.utils import check_isinstance, check_uint64, check_int32
+
+try:
+    from llm_datadist.utils import log
+except ModuleNotFoundError:
     from llm_datadist_v1.utils import log
+
+try:
+    from llm_datadist.status import (code_2_status, handle_llm_status, raise_if_false, LLMStatusCode,
+                                    LLMException)
+except ModuleNotFoundError:
     from llm_datadist_v1.status import (code_2_status, handle_llm_status, raise_if_false, LLMStatusCode,
                                     LLMException)
-    from llm_datadist_v1.configs import LLMRole, LLMClusterInfo, LLMReq
+
+try:
+    from llm_datadist.configs import LLMRole, LLMClusterInfo
+except ModuleNotFoundError:
+    from llm_datadist_v1.configs import LLMRole, LLMClusterInfo
+
+try:
+    from llm_datadist.v2.config import EngineConfig
+except ModuleNotFoundError:
     from llm_datadist_v1.config import EngineConfig
-    from llm_datadist_v1.llm_types import ModelRunner, CapacityState
+
+try:
+    from llm_datadist.v2.llm_utils import parse_listen_ip_info
+except ModuleNotFoundError:
     from llm_datadist_v1.llm_utils import parse_listen_ip_info
 
-from llm_datadist_v1.decoder_pa_model import DecoderPAModel
-from llm_datadist_v1.prompt_pa_model import PromptPAModel
-from llm_datadist_v1.offline_model_runner import SwitchableOfflineModelRunner, PAModelRunner
-from llm_datadist_v1.decoder_model import DecoderModel
-from llm_datadist_v1.prompt_model import PromptModel
-from llm_datadist_v1.mix_model import MixModel
 from llm_datadist_v1.kv_cache_manager import KvCacheManager
-from llm_datadist_v1._token_manager import TokenManager
 
-__all__ = ['LLMModel', 'LLMDataDist', 'KvCacheManager']
-
-
-class LLMModel:
-    def __init__(self, role: LLMRole, model_id: int, cluster_id: int, model_options: Dict[str, str]) -> None:
-        self._role = role
-        self._model_id = model_id
-        self._cluster_id = cluster_id
-        self._enable_pa = "llm.EnablePagedAttention" in model_options and \
-                          model_options["llm.EnablePagedAttention"] == "1"
-        self._model_runner: Optional[ModelRunner] = None
-        self._kv_cache_manager: Optional[KvCacheManager] = None
-        self._token_manager: Optional[TokenManager] = None
-        self._model_options: Dict[str, str] = model_options
-        self._model = None
-        self._prompt_model = None
-        self._decoder_model = None
-
-    def init(self, model_runner: ModelRunner, kv_cache_manager: KvCacheManager, token_manager: TokenManager = None):
-        self._model_runner = model_runner
-        self._kv_cache_manager = kv_cache_manager
-        self._token_manager = token_manager
-        self._switch_role(self._role)
-
-    @property
-    def mem_size_per_token(self) -> int:
-        if self._role == LLMRole.PROMPT and isinstance(self._prompt_model, PromptModel):
-            return self._prompt_model.mem_size_per_token
-        return 0
-
-    def finalize(self):
-        if self._model is not None:
-            self._model.finalize()
-
-    def predict(self,
-                llm_req: Union[LLMReq, List[LLMReq], Tuple[LLMReq]],
-                inputs: Any,
-                **kwargs) -> List:
-        """
-        执行模型推理
-
-        Args:
-            llm_req (Union[LLMReq, List[LLMReq], Tuple[LLMReq]]): 请求,
-                对于Decoder，其个数需要与模型的batch_size相等, 空闲的位置需要用req_id = UINT64_MAX的占位，
-                对于Prompt，最后一个有效Req之后的无效Req可以省略
-            inputs (Any): 模型输入, 会透传给ModelRunner.run_model方法,
-                          如果使用默认的ModelRunner, inputs的类型需要为Union[Tuple[Tensor], List[Tensor]]
-            kwargs (Optional[Dict]): 可选参数, 会透传给ModelRunner.run_model方法
-
-        Returns:
-            模型输出
-        """
-        llm_reqs = (llm_req,) if isinstance(llm_req, LLMReq) else llm_req
-        check_isinstance('llm_reqs', llm_reqs, [list, tuple], LLMReq)
-        raise_if_false(len(llm_reqs) > 0, 'llm_reqs can not be empty.')
-        return self._model.predict(llm_reqs, inputs, **kwargs)
-
-    def pull_kv(self, llm_req: LLMReq) -> None:
-        """
-        拉取KV到暂存区, 每个LLMModel对象独占一个暂存区. 仅当LLMRole为DECODER时可以使用
-
-        Args:
-            llm_req: LLMReq
-        """
-        raise_if_false(not self._enable_pa,
-                       "This api is not supported when you have 'llm.EnablePagedAttention' option configured.")
-        check_isinstance('llm_req', llm_req, LLMReq)
-        self._check_role('[pull_kv]', LLMRole.DECODER)
-        self._decoder_model.pull_kv(llm_req)
-
-    def pull_blocks(self, llm_req: LLMReq, prompt_blocks: List[int] = [], decoder_blocks: List[int] = []) -> None:
-        """
-        拉取KV到暂存区, 每个LLMModel对象独占一个暂存区. 仅当LLMRole为DECODER时可以使用
-
-        Args:
-            llm_req: LLMReq
-            prompt_blocks: prompt block list
-            decoder_blocks: decoder block list
-        """
-        raise_if_false(self._enable_pa,
-                       "This api is not supported when you don't have the 'llm.EnablePagedAttention' option configured.")
-        check_isinstance('llm_req', llm_req, LLMReq)
-        check_isinstance('prompt_blocks', prompt_blocks, list, int)
-        check_isinstance('decoder_blocks', decoder_blocks, list, int)
-        self._check_role('[pull_kv]', LLMRole.DECODER)
-        raise_if_false(len(prompt_blocks) > 0, "prompt_blocks can not be empty.")
-        raise_if_false(len(decoder_blocks) > 0, "decoder_blocks can not be empty.")
-        self._decoder_model.pull_blocks(llm_req, prompt_blocks, decoder_blocks)
-
-    def merge_kv(self, llm_req: LLMReq, batch_index: int, batch_id: int = 0) -> None:
-        """
-        将KV从暂存区merge到Kv Cache的指定位置
-
-        Args:
-            llm_req: LLMReq
-            batch_index: KV Cache的batch index
-            batch_id: 使能pipeline stage调度时设置, 指定是第几个KV Cache
-        """
-        raise_if_false(not self._enable_pa,
-                       "This api is not supported when you have 'llm.EnablePagedAttention' option configured.")
-        check_isinstance('llm_req', llm_req, LLMReq)
-        check_isinstance('batch_index', batch_index, int)
-        check_isinstance('batch_id', batch_id, int)
-        self._check_role('[merge_kv]', LLMRole.DECODER)
-        self._decoder_model.merge_kv(llm_req, batch_index, batch_id)
-
-    def complete_request(self, llm_req: LLMReq) -> None:
-        """
-        结束请求，释放相关资源
-        Args:
-            llm_req: LLMReq
-        """
-        check_isinstance('llm_req', llm_req, LLMReq)
-        self._model.complete_request(llm_req)
-
-    def preload_prompt_prefix(self, llm_req: LLMReq, inputs: Any, **kwargs) -> None:
-        """
-        预加载前缀, 仅当LLMRole为PROMPT时可以使用
-
-        Args:
-            llm_req (LLMReq): LLMReq, 需要设置prefix_id
-            inputs (Any): 模型输入, 会透传给ModelRunner.run_model方法
-            kwargs (Optional[Dict]): 可选参数, 会透传给ModelRunner.run_model方法
-        """
-        raise_if_false(not self._enable_pa,
-                       "This api is not supported when you have 'llm.EnablePagedAttention' option configured.")
-        check_isinstance('llm_req', llm_req, LLMReq)
-        self._check_role('[preload_prompt_prefix]', LLMRole.PROMPT)
-        self._prompt_model.preload_prompt_prefix(llm_req, inputs, **kwargs)
-
-    def release_prompt_prefix(self, llm_req: LLMReq) -> None:
-        """
-        释放预加载的前缀KV, 仅当LLMRole为PROMPT时可以使用
-
-        Args:
-            llm_req: LLMReq, 需要设置prefix_id
-        """
-        raise_if_false(not self._enable_pa,
-                       "This api is not supported when you have 'llm.EnablePagedAttention' option configured.")
-        check_isinstance('llm_req', llm_req, LLMReq)
-        self._check_role('[release_prompt_prefix]', LLMRole.PROMPT)
-        self._prompt_model.release_prompt_prefix(llm_req)
-
-    def _check_role(self, func_name, role: LLMRole) -> None:
-        raise_if_false(self._role == role,
-                       '{0} is not supported by {1}',
-                       func_name, self._role)
-
-    def _switch_role(self, role: LLMRole) -> None:
-        self._role = role
-        self._prompt_model = None
-        self._decoder_model = None
-        if self._model is not None:
-            self._model.finalize()
-        if isinstance(self._model_runner, SwitchableOfflineModelRunner):
-            self._model_runner.switch_role(role)
-        if role == LLMRole.PROMPT:
-            if not self._enable_pa:
-                self._model = PromptModel(self._model_id, self._model_options)
-                self._prompt_model = self._model
-                self._model.init(self._model_runner, self._kv_cache_manager, self._token_manager)
-                return
-            self._model = PromptPAModel(self._model_id, self._cluster_id, self._model_options)
-            self._prompt_model = self._model
-        elif role == LLMRole.DECODER:
-            self._model = DecoderPAModel(self.model_id, self._model_options) if self._enable_pa else \
-                DecoderModel(self._model_id, self._model_options)
-            self._decoder_model = self._model
-        else:
-            self._model = MixModel(self._model_id, self._model_options)
-        self._model.init(self._model_runner, self._kv_cache_manager)
-
-    @property
-    def model_id(self) -> int:
-        """
-        获取model_id
-
-        Returns:
-            model_id
-        """
-        return self._model_id
-
+__all__ = ['LLMDataDist', 'KvCacheManager']
 
 class LLMDataDist(object):
     llm_engine_instance = None
@@ -236,7 +61,6 @@ class LLMDataDist(object):
 
     def __init__(self, role: LLMRole, cluster_id: int):
         check_isinstance("role", role, LLMRole)
-        self._models: List[LLMModel] = []
         self._kv_cache_manager = None
         self._cache_manager = None
         self._role = role
@@ -245,9 +69,7 @@ class LLMDataDist(object):
         self._llm_datadist = None
         self._engine_config = None
         self._is_initialized = False
-        self._pending_models = []
         self._engine_options: Dict[str, str] = {}
-        self._token_manager: TokenManager = None
         self._enable_cache_mgr = False
         self._enable_free_comm = False
         self._enable_local_comm_res = False
@@ -288,21 +110,11 @@ class LLMDataDist(object):
             self._engine_options["llm.EnableCacheManager"] == "1"
         )
         log.info('options = %s', self._engine_options)
-        # 统计全量空闲的token数
-        self._token_manager = TokenManager(self._get_flow_graph_max_size(options))
         self._llm_datadist = llm_wrapper
         EngineConfig.gen_cluster_info_if_not_exist(self._cluster_id, self._role, self._engine_options)
         ret = self._llm_datadist.initialize(self._cluster_id, self._engine_options)
         handle_llm_status(ret, '[LLMDataDist.init]', f'Failed to initialize llm datadist, options = {options}')
         self._kv_cache_manager = KvCacheManager(self._llm_datadist, self._role)
-        for model, model_options, model_runner in self._pending_models:
-            if model_runner is None:
-                model_runner = self._create_offline_model_runner(model_options)
-                log.info('load offline model success, model_id = %d', model.model_id)
-            log.info('load pending model: %d start', model.model_id)
-            model.init(model_runner, self._kv_cache_manager, self._token_manager)
-            log.info('load pending model: %d end', model.model_id)
-        self._pending_models = None
         LLMDataDist.llm_engine_instance = self
         self._is_initialized = True
 
@@ -322,56 +134,11 @@ class LLMDataDist(object):
         """
         if not self._is_initialized:
             return
-        try:
-            for model in self._models:
-                model.finalize()
-        finally:
-            self._llm_datadist.finalize()
-            if self._kv_cache_manager is not None:
-                self._kv_cache_manager._initialized = False
-            self._is_initialized = False
-            LLMDataDist.llm_engine_instance = None
-
-    def add_model(self, model_options: Dict[str, str], model_runner: Optional[ModelRunner] = None) -> LLMModel:
-        """
-        添加Model
-
-        Args:
-            model_options: 模型相关options
-            model_runner (Optional): ModelRunner, 如果为None，则会默认使用OfflineModelRunner
-
-        Returns:
-            LLMModel
-        """
-        self._check_is_not_cache_mgr_mode('add_model')
-        if model_runner is not None:
-            check_isinstance('model_runner', model_runner, [ModelRunner])
-        check_isinstance('model_options', model_options, dict)
-        model_id = len(self._models)
-        model = LLMModel(self._role, model_id, self.cluster_id, model_options)
-        if self._is_initialized:
-            if model_runner is None:
-                log.info('model_id = %d, model_runner is None, use offline ModelRunner by default', model_id)
-                model_runner = self._create_offline_model_runner(model_options)
-                log.info('load offline model success, model_id = %d', model_id)
-            log.info('add model after init, model_id = %d', model_id)
-            model.init(model_runner, self._kv_cache_manager, self._token_manager)
-        else:
-            log.info('add model before init, model_id = %d', model_id)
-            self._pending_models.append((model, model_options, model_runner))
-        self._models.append(model)
-        return model
-
-    def _create_offline_model_runner(self, model_options: Dict[str, str]) -> ModelRunner:
-        if "llm.EnablePagedAttention" in model_options and model_options["llm.EnablePagedAttention"] == "1":
-            ret, model_id = self._llm_datadist.add_model(model_options)
-            handle_llm_status(ret, LLMException, "Failed to load model")
-            return PAModelRunner(self._llm_datadist, self._cluster_config(), model_id)
-        model_runner = SwitchableOfflineModelRunner(self._llm_datadist,
-                                                    self._cluster_config(),
-                                                    model_options)
-        model_runner.switch_role(self._role)
-        return model_runner
+        self._llm_datadist.finalize()
+        if self._kv_cache_manager is not None:
+            self._kv_cache_manager._initialized = False
+        self._is_initialized = False
+        LLMDataDist.llm_engine_instance = None
 
     def _cluster_config(self):
         if self._engine_config is None:
@@ -414,13 +181,6 @@ class LLMDataDist(object):
         ret, rets = self._llm_datadist.unlink_clusters(cluster_list, timeout, force)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 
-    def complete_request(self, llm_req: LLMReq):
-        self._check_is_not_cache_mgr_mode('complete_request')
-        check_isinstance('llm_req', llm_req, LLMReq)
-        self._check_is_inited()
-        for model in self._models:
-            model.complete_request(llm_req)
-
     def switch_role(self, role: LLMRole, switch_options: Optional[Dict[str, str]] = None):
         self._check_is_inited()
         check_isinstance('role', role, LLMRole)
@@ -441,9 +201,6 @@ class LLMDataDist(object):
                           '[LLMEngine.switch_role]',
                           f'Failed to switch role, role = {role}, options = {options}')
         self._kv_cache_manager._switch_role(role)
-        for model in self._models:
-            model._switch_role(role)
-            log.info(f'[model:{model.model_id}] [switch_role] [{self._role.name}->{role.name}] success')
         log.info(f'[switch_role] [{self._role.name}->{role.name}] success')
         self._role = role
 
@@ -455,21 +212,6 @@ class LLMDataDist(object):
             LLMRole.MIX: 'Mix',
         }
         return role_mapping[role]
-
-    def check_capacity(self, seq_len: int) -> CapacityState:
-        self._check_is_inited()
-        self._check_is_not_cache_mgr_mode('check_capacity')
-        check_isinstance("seq_len", seq_len, int)
-        raise_if_false(self._role == LLMRole.PROMPT, 'check_capacity must be called in prompt role')
-        raise_if_false(self._models, 'check_capacity must be called after add_model')
-        all_model_per_token_size = 0
-        for model in self._models:
-            raise_if_false(model.mem_size_per_token != 0,
-                           'check_capacity must be called after set llm.kvTensorFormat option and not PA prompt model')
-            all_model_per_token_size += model.mem_size_per_token
-            log.info("model:%d per token size:%d", model.model_id, model.mem_size_per_token)
-        log.info("llm datadist all model per token size:%d", all_model_per_token_size)
-        return self._token_manager.get_capacity_state(seq_len, all_model_per_token_size)
 
     def _check_is_inited(self):
         if not self._is_initialized:

@@ -28,6 +28,7 @@
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "llm_engine_test_helper.h"
+#include "llm_test_helper.h"
 
 using namespace std;
 using namespace ::testing;
@@ -72,7 +73,7 @@ class LLMDataDistV2STest : public ::testing::Test {
       for (const auto &tag_name : tag_names) {
         op_desc->AppendIrAttrName(tag_name);
       }
-      op_desc->SetOpEngineName(PNE_ID_NPU);
+      op_desc->SetOpEngineName(llm::PNE_ID_NPU);
       return OpDescUtils::CreateOperatorFromOpDesc(op_desc);
     };
     OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator_v2);
@@ -210,46 +211,6 @@ TEST_F(LLMDataDistV2STest, Decoder) {
   EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets, 1), ge::SUCCESS);
   unsetenv("HCCL_RDMA_TC");
   unsetenv("HCCL_RDMA_SL");
-}
-
-TEST_F(LLMDataDistV2STest, RunModel) {
-  auto bs = 2;
-  auto seq_len = 256;
-  std::vector<std::vector<int64_t>> input_shapes{
-      {bs, seq_len}, {8, bs, seq_len}, {bs, seq_len, seq_len}, {bs, seq_len}, {1}, {bs}};
-  std::vector<DataType> input_dtypes{DT_INT32, DT_INT32, DT_FLOAT, DT_INT32, DT_BOOL, DT_INT32};
-
-  LlmEngineOptionBuilder builder;
-  auto options = builder.InputShapes(input_shapes)
-                     .InputDataTypes(input_dtypes)
-                     .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-                     .BatchMode("manual")
-                     .Role(llm::RoleType::PROMPT)
-                     .Build();
-  options[llm::LLM_OPTION_RUN_MODE] = "CacheEngine";
-  llm::LLMDataDist llm_engine(1);
-
-  uint64_t model_id = 0;
-  llm_engine.AddLLMModel(builder.GetModelTypeToModelBufferDatas().at(llm::LLM_MODEL_TYPE_INFERENCE), options, model_id);
-  EXPECT_EQ(model_id, 0U);
-  ASSERT_EQ(llm_engine.LLMDataDistInitialize(options), SUCCESS);
-  llm_engine.AddLLMModel(builder.GetModelTypeToModelBufferDatas().at(llm::LLM_MODEL_TYPE_INFERENCE), options, model_id);
-  EXPECT_EQ(model_id, 1U);
-
-  llm::CacheDesc kv_desc{};
-  kv_desc.num_tensors = 80;
-  kv_desc.data_type = ge::DT_FLOAT16;
-  kv_desc.shape = {2, 128};
-  llm::Cache cache;
-  EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cache), SUCCESS);
-
-  auto inputs = LlmEngineRequestBuilder::BuildInputTensors(input_shapes, input_dtypes);
-  auto llm_reqs = LlmEngineRequestBuilder::BuildLlmReqs({1, 2}, {100, 200});
-  std::map<int32_t, std::vector<ge::Tensor>> device_id_to_inputs;
-  device_id_to_inputs[0] = inputs;
-  device_id_to_inputs[1] = inputs;
-  std::vector<ge::Tensor> outputs;
-  EXPECT_EQ(llm_engine.RunModelDistribute(device_id_to_inputs, outputs), ge::SUCCESS);
 }
 
 TEST_F(LLMDataDistV2STest, SafeFinalize) {

@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "llm_engine_test_helper.h"
+#include "llm_test_helper.h"
 
 namespace ge {
 namespace {
@@ -122,7 +123,7 @@ void LlmEngineOptionBuilder::InitModels() {
   }
 }
 
-std::map<AscendString, AscendString> &LlmEngineOptionBuilder::Build() {
+std::map<ge::AscendString, ge::AscendString> &LlmEngineOptionBuilder::Build() {
   std::vector<std::string> om_cache_path_list(num_stages_ * 2, "./");
   const auto &om_cache_paths = StringUtils::Join(om_cache_path_list.cbegin(), om_cache_path_list.cend(), ";");
   std::string hcom_cluster_config =
@@ -208,8 +209,8 @@ LlmEngineOptionBuilder &LlmEngineOptionBuilder::InputBatchDimIndices(const vecto
   batch_dim_indices_ = batch_dim_indices;
   return *this;
 }
-const std::map<ge::AscendString,
-               std::vector<ge::ModelBufferData>> &LlmEngineOptionBuilder::GetModelTypeToModelBufferDatas() const {
+
+const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &LlmEngineOptionBuilder::GetModelTypeToModelBufferDatas() const {
   return model_type_to_model_buffer_datas_;
 }
 
@@ -274,7 +275,7 @@ ge::Status DefaultGeApiStub::FetchDataFlowGraph(uint32_t graph_id,
   }
   for (size_t i = 0; i < indexes.size(); i++) {
     ge::Tensor output_tensor;
-    llm::LLMUtils::BuildInput(output_tensor, {2, 8192}, 2 * 8192);
+    llm::LLMTestUtils::BuildInput(output_tensor, {2, 8192}, 2 * 8192);
     outputs.push_back(output_tensor);
   }
   GELOGI("Stub FetchDataFlowGraph");
@@ -284,7 +285,7 @@ ge::Status DefaultGeApiStub::FetchDataFlowGraph(uint32_t graph_id,
 ge::Status DefaultGeApiStub::RunGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs, vector<ge::Tensor> &outputs) {
   GELOGI("Stub RunGraph");
   ge::Tensor output_tensor;
-  llm::LLMUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
+  llm::LLMTestUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
   outputs.push_back(output_tensor);
   return ge::SUCCESS;
 }
@@ -299,7 +300,7 @@ ge::Status DefaultGeApiStub::RunGraphDistribute(uint32_t graph_id,
                                                 const map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
                                                 map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
   ge::Tensor output_tensor;
-  llm::LLMUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
+  llm::LLMTestUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
   device_to_outputs[-1].push_back(output_tensor);
   return ge::SUCCESS;
 }

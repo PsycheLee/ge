@@ -62,6 +62,7 @@ class AdxlInnerEngine {
   MemHandle pool_mem_handle_{};
   std::unique_ptr<BufferTransferService> buffer_transfer_service_ = nullptr;
   std::unique_ptr<SegmentTable> segment_table_ = nullptr;
+  bool user_config_buffer_pool_{false};
 };
 }  // namespace adxl
 

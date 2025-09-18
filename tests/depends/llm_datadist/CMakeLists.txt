@@ -38,27 +38,14 @@ set(LLM_ENGINE_BASE_SRCS
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/swap_impl.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_ge_api.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_utils.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_req_queue.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_common.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/link_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/flow_graph_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_model_saver.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_service.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/offline_model_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/block_space_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/kv_cache_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_scheduler.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/priority_schedule/priority_schedule_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
 )
 
 add_library(llm_engine_base SHARED
@@ -81,9 +68,6 @@ target_include_directories(llm_engine_base PRIVATE
         ${CMAKE_BINARY_DIR}/proto/data_flow_protos
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/priority_schedule
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
 )
 
@@ -118,6 +102,7 @@ file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/span/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/type/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/util/*.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
 )
 message("LLM_V2_SRC_LIST = ${LLM_V2_SRC_LIST}")
 
