@@ -69,6 +69,7 @@ class SuperKernelPass : public GraphPass {
 
   std::map<std::string, std::vector<NodePtr>> ori_super_nodes_;
   std::map<std::string, std::map<int64_t, std::vector<size_t>>> ori_super_nodes_id_;
+  std::map<std::string, std::map<int64_t, std::vector<int64_t>>> ori_super_nodes_delete_id_;
   std::map<int64_t, std::vector<NodePtr>> ori_stream_ordered_nodes_;
   std::map<std::string, std::string> super_kernel_scope_options_;
 };
