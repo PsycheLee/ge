@@ -67,7 +67,8 @@ TEST_F(FlowGraphManagerTest, OperateGraphWithoutInit) {
   Graph graph("test");
   EXPECT_EQ(dflow_graph_manager.AddGraph(1, graph, options), ACL_ERROR_GE_EXEC_NOT_INIT);
   EXPECT_EQ(dflow_graph_manager.RemoveGraph(1), ACL_ERROR_GE_EXEC_NOT_INIT);
-  EXPECT_EQ(dflow_graph_manager.CompileGraph(1), ACL_ERROR_GE_EXEC_NOT_INIT);
+  const std::vector<GeTensor> inputs;
+  EXPECT_EQ(dflow_graph_manager.CompileGraph(1, inputs), ACL_ERROR_GE_EXEC_NOT_INIT);
   uint32_t model_id = 0;
   EXPECT_EQ(dflow_graph_manager.GetGraphModelId(1, model_id), ACL_ERROR_GE_EXEC_NOT_INIT);
   EXPECT_EQ(dflow_graph_manager.GetFlowModel(1), nullptr);
@@ -94,8 +95,21 @@ TEST_F(FlowGraphManagerTest, CompileGraphTwice) {
   options.emplace(ge::OUTPUT_DATATYPE, "FP16");
   dflow_graph_manager.Initialize(options);
   EXPECT_EQ(dflow_graph_manager.AddGraph(1, graph, options), SUCCESS);
-  EXPECT_EQ(dflow_graph_manager.CompileGraph(1), SUCCESS);
-  EXPECT_EQ(dflow_graph_manager.CompileGraph(1), SUCCESS);
+  const std::vector<GeTensor> inputs;
+  EXPECT_EQ(dflow_graph_manager.CompileGraph(1, inputs), SUCCESS);
+  EXPECT_EQ(dflow_graph_manager.CompileGraph(1, inputs), SUCCESS);
+  dflow_graph_manager.Finalize();
+}
+
+TEST_F(FlowGraphManagerTest, BuildGraphWithoutAdd) {
+  DflowGraphManager dflow_graph_manager;
+  Graph graph("test");
+  CreateGraph(graph);
+  std::map<std::string, std::string> options;
+  options.emplace(ge::OUTPUT_DATATYPE, "FP16");
+  dflow_graph_manager.Initialize(options);
+  std::vector<GeTensor> inputs;
+  EXPECT_EQ(dflow_graph_manager.BuildGraph(1, inputs), FAILED);
   dflow_graph_manager.Finalize();
 }
 }

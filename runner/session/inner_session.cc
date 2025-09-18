@@ -63,6 +63,7 @@ namespace {
 constexpr int32_t kDumpStatus = 0;
 constexpr int32_t kDecimalSystem = 10;
 constexpr int32_t kSocVersionLen = 50;
+constexpr const char *ATTR_NAME_IS_DATA_FLOW_GRAPH = "_dflow_is_data_flow_graph";
 
 Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options) {
   auto iter = options.find(OPTION_EXEC_DISABLE_REUSED_MEMORY);
@@ -133,7 +134,7 @@ void SetSessionDeviceId() {
 static std::mutex mutex_;  // BuildGraph and RunGraph use
 bool InnerSession::is_dump_server_inited_ = false;
 InnerSession::InnerSession(uint64_t session_id, const std::map<std::string, std::string> &options)
-    : is_initialized_(false), session_id_(session_id), options_(options) {}
+    : is_initialized_(false), session_id_(session_id), options_(options), dflow_session_impl_(session_id, options) {}
 
 Status InnerSession::InitializeVarManager() {
   constexpr uint32_t version = static_cast<uint32_t>(SessionVersion::ClOUD_VERSION);
@@ -219,6 +220,9 @@ Status InnerSession::Initialize() {
   }
 
   GE_ASSERT_SUCCESS(InitializeVarManager());
+  if (ExecutionRuntime::IsHeterogeneous()) {
+    GE_ASSERT_SUCCESS(dflow_session_impl_.Initialize(&graph_manager_));
+  }
   is_initialized_ = true;
   return SUCCESS;
 }
@@ -248,6 +252,7 @@ Status InnerSession::Finalize() {
   SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<FixedBaseExpandableAllocator>::Instance().RemoveAllocator(session_id_);
   SessionMemAllocator<ActiveMemoryAllocator>::Instance().RemoveAllocator(session_id_);
+  GE_CHK_STATUS_RET(dflow_session_impl_.Finalize(), "[Finalize][DflowInnerSession] failed.");
   return ret;
 }
 
@@ -297,7 +302,6 @@ Status InnerSession::InnerFinalize() {
     GELOGE(ret, "[Finalize][GraphExecutor] failed, InnerSession:%lu.", session_id_);
     REPORT_INNER_ERR_MSG("E19999", "GraphExecutor Finalize failed, InnerSession:%lu.", session_id_);
   }
-
   return SUCCESS;
 }
 
@@ -346,6 +350,15 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
     GELOGE(ret, "[Add][Graph] failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999", "GraphManager AddGraph failed, InnerSession:%lu graphid: %u.", session_id_, graph_id);
     return ret;
+  }
+  // 兼容模式下调用dflow session
+  bool is_data_flow_graph = false;
+  (void)AttrUtils::GetBool(compute_graph, ATTR_NAME_IS_DATA_FLOW_GRAPH, is_data_flow_graph);
+  if (is_data_flow_graph) {
+    GELOGI("Add dataflow graph in compatible mode, graph_id=%u");
+    GE_CHK_STATUS_RET(dflow_session_impl_.AddGraph(graph_id, graph, options), "Dflow add graph failed.");
+    std::lock_guard<std::mutex> set_lock(set_mutex_);
+    (void)dflow_graph_ids_.emplace(graph_id);
   }
   const uint32_t device_id = GetContext().DeviceId();
   GELOGD("The device id is %u", device_id);
@@ -625,7 +638,14 @@ Status InnerSession::RemoveGraph(uint32_t graph_id) {
                       "GraphManager RemoveGraph failed, InnerSession:%lu, graph_id=%u.", session_id_, graph_id);
     return ret;
   }
-
+  {
+    std::lock_guard<std::mutex> set_lock(set_mutex_);
+    if (dflow_graph_ids_.count(graph_id) > 0) {
+      dflow_graph_ids_.erase(graph_id);
+      GE_CHK_STATUS_RET(dflow_session_impl_.RemoveGraph(graph_id),
+          "Remove dataflow graph in dflow inner session failed.");
+    }
+  }
   GELOGI("[InnerSession:%lu] Remove graph success, graph_id=%u.", session_id_, graph_id);
   return SUCCESS;
 }
@@ -700,7 +720,24 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor>
     ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
   }
   FlowModelPtr flow_model = nullptr;
-  Status ret = graph_manager_.BuildGraph(graph_id, ge_inputs, flow_model, session_id_, true);
+  Status ret = SUCCESS;
+  bool is_dflow_graph = false;
+  {
+    std::lock_guard<std::mutex> set_lock(set_mutex_);
+    if (dflow_graph_ids_.count(graph_id) > 0) {
+      is_dflow_graph = true;
+    }
+  }
+  if (is_dflow_graph > 0) {
+    GELOGI("Build dflow graph in dflow inner session.");
+    ret = dflow_session_impl_.BuildGraph(graph_id, inputs, true);
+    if (ret == SUCCESS) {
+      flow_model = dflow_session_impl_.GetFlowModel(graph_id);
+      GE_CHECK_NOTNULL(flow_model);
+    }
+  } else {
+    ret = graph_manager_.BuildGraph(graph_id, ge_inputs, flow_model, session_id_, true);
+  }
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
     REPORT_INNER_ERR_MSG("E19999",

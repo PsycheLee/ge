@@ -77,7 +77,6 @@ class RuntimeMock : public RuntimeStub {
 Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
   return SUCCESS;
 }
-
 class MockMmpa : public MmpaStubApiGe {
  public:
   void *DlSym(void *handle, const char *func_name) override {
@@ -1503,7 +1502,6 @@ TEST_F(UtestGeApi, feed_graph_by_flow_msg) {
   // not initilized
   auto tensor_msg = FlowBufferFactory::AllocTensorMsg({3, 3, 3}, DT_FLOAT);
   EXPECT_EQ(session1.FeedDataFlowGraph(graph_id, {tensor_msg, tensor_msg}, 0), FAILED);
-
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);

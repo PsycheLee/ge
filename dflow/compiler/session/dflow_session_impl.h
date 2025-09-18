@@ -37,6 +37,8 @@ class DFlowSessionImpl {
 
   Status AddGraph(uint32_t graph_id, const dflow::FlowGraph &graph, const std::map<std::string, std::string> &options);
 
+  Status AddGraph(uint32_t graph_id, const Graph &graph, const std::map<std::string, std::string> &options);
+
   Status RemoveGraph(uint32_t graph_id);
 
   Status BuildGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, bool is_compatibility_mode = false);
