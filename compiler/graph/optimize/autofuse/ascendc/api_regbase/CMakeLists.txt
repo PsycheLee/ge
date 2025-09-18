@@ -3,6 +3,7 @@ set(ascendc_api_regbase_extend_src
         datacopy.h
         broadcast.h
         datacopy_nddma.h
+        gather.h
         utils.h
 )
 

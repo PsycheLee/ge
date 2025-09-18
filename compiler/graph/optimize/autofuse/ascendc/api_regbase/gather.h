@@ -1,0 +1,41 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#ifndef __ASCENDC_API_REGBASE_GATHER_H__
+#define __ASCENDC_API_REGBASE_GATHER_H__
+
+#include "kernel_operator.h"
+
+template <typename T1, typename T2>
+__simt_vf__ __aicore__ LAUNCH_BOUND(512) inline void GatherSimt(__local_mem__ T1 *dst, __gm__ T1 *src0, __gm__ T2 *src1,
+                                                                uint32_t param_last_axis_size,
+                                                                uint32_t vectorized_axis_size) {
+  for (uint32_t indicesIndex = static_cast<uint32_t>(AscendC::Simt::GetThreadIdx());
+       indicesIndex < vectorized_axis_size; indicesIndex += static_cast<uint32_t>(AscendC::Simt::GetThreadNum())) {
+    auto indicesValueI = src1[indicesIndex];
+    if (static_cast<int64_t>(indicesValueI) >= static_cast<int64_t>(param_last_axis_size)) {
+      dst[indicesIndex] = 0;
+    } else {
+      dst[indicesIndex] = src0[static_cast<uint32_t>(indicesValueI)];
+    }
+  }
+}
+
+template <typename T1, typename T2>
+inline __aicore__ void GatherExtend(const LocalTensor<T1> &dst, const GlobalTensor<T1> &src0,
+                                    const GlobalTensor<T2> &src1, uint32_t param_last_axis_size,
+                                    uint32_t vectorized_axis_size, LocalTensor<uint8_t> &tmp_buf) {
+  __local_mem__ T1 *dstAddr = (__local_mem__ T1 *)(dst.GetPhyAddr());
+  __gm__ T1 *src0Addr = (__gm__ T1 *)(src0.GetPhyAddr());
+  __gm__ T2 *src1Addr = (__gm__ T2 *)(src1.GetPhyAddr());
+  AscendC::Simt::VF_CALL<GatherSimt<T1, T2>>(AscendC::Simt::Dim3(512), dstAddr, src0Addr, src1Addr,
+                                             param_last_axis_size, vectorized_axis_size);
+}
+
+#endif  // __ASCENDC_API_GATHER_REGBASE_H__

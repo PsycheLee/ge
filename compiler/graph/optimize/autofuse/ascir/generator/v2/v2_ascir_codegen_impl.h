@@ -1069,7 +1069,7 @@ class GatherAscIrCodegenImplV2 : public AscIrCodegen {
     return "GatherExtend";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"gather.h"};
+    return {"gather_reg_base.h"};
   }
 };
 /*********************************************************************************/

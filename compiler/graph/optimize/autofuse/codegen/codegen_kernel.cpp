@@ -3927,6 +3927,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcGatherStr = {
     #include "gather_str.h"
   };
+  const string kAscendcGatherRegBaseStr = {
+    #include "gather_reg_base.h"
+  };
   const string kAscendcSubsStr = {
     #include "subs_str.h"
   };
@@ -3974,6 +3977,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"sign.h", kAscendcSignStr},
       {"where.h", kAscendcWhereStr},
       {"gather.h", kAscendcGatherStr},
+      {"gather_reg_base.h", kAscendcGatherRegBaseStr},
       {"subs.h", kAscendcSubsStr},
       {"transpose_base_type.h", kAscendcTranposeBaseTypeStr},
       {"transpose.h", kAscendcTranposeStr},
