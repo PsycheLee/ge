@@ -70,15 +70,7 @@ class ModelManager {
   Status LoadModelOffline(const ModelData &model, const ModelParam &model_param, uint32_t &model_id,
                           const gert::RtSession *rt_session = nullptr);
 
-  /// @ingroup domi_ome
-  /// @brief load and init model
-  /// @param [in] model offline model data
-  /// @param [out] model_id model id
-  /// @param [in] session_id current session id
-  /// @param [in] graph_id current graph id
-  /// @param [in/out] info model task generate info
-  /// @return Status run result
-  /// @author
+ // to be deleted
   Status LoadFlowModelOffline(const ModelData &model, uint32_t &model_id,
                               const uint64_t session_id, const uint32_t graph_id);
 

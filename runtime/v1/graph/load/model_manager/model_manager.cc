@@ -91,22 +91,6 @@ struct LoadSoFromBufArgs {
 };
 #pragma pack(pop)
 
-void UpdateDeployMode() {
-  auto &global_options_mutex = GetGlobalOptionsMutex();
-  const std::lock_guard<std::mutex> lock(global_options_mutex);
-  auto &global_options = GetMutableGlobalOptions();
-  std::string deploy_mode;
-  (void)GetThreadLocalContext().GetOption(OPTION_EXEC_MODEL_DEPLOY_MODE, deploy_mode);
-  std::string dev_list;
-  (void)GetThreadLocalContext().GetOption(OPTION_EXEC_MODEL_DEPLOY_DEVICELIST, dev_list);
-  if (!deploy_mode.empty()) {
-    global_options[OPTION_EXEC_MODEL_DEPLOY_MODE] = deploy_mode;
-  }
-  if (!dev_list.empty()) {
-    global_options[OPTION_EXEC_MODEL_DEPLOY_DEVICELIST] = dev_list;
-  }
-}
-
 Status LoadTask(const DumpProperties &dump_properties) {
   return ModelManager::GetInstance().LoadTaskForDavinciModel(dump_properties);
 }
@@ -1542,48 +1526,15 @@ Status ModelManager::GetAippType(const uint32_t model_id, const uint32_t index,
   return davinci_model->GetAippType(index, type, aipp_index);
 }
 
+// tobe deleted
 Status ModelManager::LoadFlowModelOffline(const ModelData &model, uint32_t &model_id,
                                           const uint64_t session_id, const uint32_t graph_id) {
-  domi::GetContext().is_online_model = false;
-  ProfilingProperties::Instance().SetProfilingLoadOfflineFlag(true);
-  GenModelId(model_id);
-  GE_CHK_BOOL_RET_STATUS(session_id != INVALID_SESSION_ID, FAILED, "Session id can not be invalid value.");
-  GE_CHK_BOOL_RET_STATUS(graph_id != INVALID_GRAPH_ID, FAILED, "Graph id can not be invalid value.");
-  // 1.load flow model
-  FlowModelPtr flow_model;
-  GE_CHK_STATUS_RET_NOLOG(FlowModelOmLoader::LoadToFlowModel(model, flow_model));
-  GE_CHECK_NOTNULL(flow_model);
-  if ((!ExecutionRuntime::IsHeterogeneousHost()) && (!HasLogicalDeviceId(flow_model))) {
-    // helper will do load balance if only contain 1 submodel. Other version is meaningless while containing 1 submodel
-    GE_ASSERT_TRUE(flow_model->GetSubmodels().size() > 1UL,
-                   "Offline flowmodel should contain more than 1 submodel in current soc version."
-                   "Generate model by atc or irbuild without DISTRIBUTED_CLUSTER_BUILD instead.");
-  }
-  int32_t device_id = -1;
-  if (rtGetDevice(&device_id) == RT_ERROR_NONE) {
-    (void)MsprofSetDeviceIdByGeModelIdx(model_id, static_cast<uint32_t>(device_id));
-  }
-  ProfilingManager::Instance().SetGraphIdToModelMap(model_id, model_id);
-  GELOGI("Set graph id:%u to model map, model_id: %u.", graph_id, model_id);
-  // 2.recover fileconstant
-  std::string file_constant_weight_dir;
-  GE_ASSERT_SUCCESS(FileConstantUtils::GetExternalWeightDirFromOmPath(model.om_path, file_constant_weight_dir));
-  GE_CHK_STATUS_RET(FlowModelOmLoader::AssignConstantVarMem(flow_model, file_constant_weight_dir, session_id, graph_id),
-                    "Failed to assign constant mem for flow model, model id:%u", model_id);
-  const OmeContext ome_context;
-  flow_model->SetModelId(model_id);
-
-  // 3.update deploy mode
-  UpdateDeployMode();
-
-  // 4.load as heterogeneous model
-  const auto ret =  LoadAsHeterogeneousModel(model_id, flow_model, ome_context);
-  if (ret != SUCCESS) {
-    GELOGE(FAILED, "Parse model %u fail.", model_id);
-    return ret;
-  }
-  GELOGI("Parse model %u success.", model_id);
-  return SUCCESS;
+  (void)model;
+  (void)model_id;
+  (void)session_id;
+  (void)graph_id;
+  GELOGE(FAILED, "[Load][FlowModel] not support offline load flow model.");
+  return FAILED;
 }
 
 Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &model_param, uint32_t &model_id,

@@ -944,28 +944,11 @@ Status Session::BuildGraph(uint32_t graph_id, const std::vector<InputTensorInfo>
 
 Status Session::LoadGraph(const uint32_t graph_id, const std::map<std::string, std::string> &options,
                           const std::string &om_file_path) const {
-  if (!g_ge_initialized) {
-    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
-    return FAILED;
-  }
-
-  if (GEAPICheckSupportedGraphOptions(options) != SUCCESS) {
-    GELOGW("[Check][Param] Check supported options failed.");
-  }
-
-  const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Load graph failed, session_id:%lu.", sessionId_);
-
-  GELOGT(TRACE_INIT, "Start to load graph in Session. graph_id: %u, session_id: %lu.", graph_id, sessionId_);
-
-  GELOGD("Loading graph to session, graph_id: %u", graph_id);
-  const Status ret = inner_session->LoadGraph(graph_id, options, om_file_path);
-  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Load graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
-                         sessionId_, graph_id);
-
-  GELOGD("LoadGraph from file finished in Session.");
-  return ret;
+  (void)graph_id;
+  (void)options;
+  (void)om_file_path;
+  GELOGE(FAILED, "Current interface is not supported.");
+  return FAILED;
 }
 
 Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,

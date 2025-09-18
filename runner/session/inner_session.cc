@@ -404,39 +404,6 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
   return SUCCESS;
 }
 
-Status InnerSession::LoadGraph(const uint32_t graph_id, const std::map<std::string, std::string> &options,
-                               const std::string &om_file_path) {
-  if (!ExecutionRuntime::IsHeterogeneous()) {
-    GELOGE(FAILED, "LoadGraph interface is only used for heterogeneous model in heterogeneous deploy mode. "
-                    "Please check soc version or env is set as expected.");
-    return FAILED;
-  }
-  const std::string real_path = RealPath(om_file_path.c_str());
-  GE_CHK_BOOL_RET_STATUS(!real_path.empty(), FAILED, "Failed to get real path of %s", om_file_path.c_str());
-  ModelData model;
-  GE_MAKE_GUARD(model_guard, [&model]() {
-    if (model.model_data != nullptr) {
-      delete[] static_cast<char_t *>(model.model_data);
-      model.model_data = nullptr;
-    }
-  });
-  GE_CHK_STATUS_RET(GraphLoader::LoadDataFromFile(om_file_path, 0, model), "[Load][File] load model failed.");
-  const ModelFileHeader *mdl_file_header = nullptr;
-  GE_CHK_STATUS_RET(ModelHelper::GetModelFileHead(model, mdl_file_header), "[Get][Head] Get model header failed.");
-  if (mdl_file_header->modeltype != MODEL_TYPE_FLOW_MODEL) {
-    GELOGE(FAILED, "Session load Graph interface does not support load ge root model.");
-    return FAILED;
-  }
-  model.om_path = real_path;
-  uint32_t model_id;
-  UpdateThreadContext(options);
-  // only support load FlowModel. All om should be loaded by acl interface finally
-  GE_CHK_STATUS_RET(FlowModelManager::GetInstance().LoadFlowModelOffline(model, model_id, session_id_, graph_id),
-                    "Load flow model offline failed, model id:%u graph id:%u", model_id, graph_id);
-  return graph_manager_.CreateGraphNode(graph_id, options,
-                                        FlowModelManager::GetInstance().GetFlowModelByModelId(model_id));
-}
-
 Status InnerSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
                                       const std::map<std::string, std::string> &options) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
