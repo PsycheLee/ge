@@ -44,9 +44,12 @@ Status MicroStoreApiCall::Init(const ascir::NodeView &node) {
   auto in_node = std::dynamic_pointer_cast<ge::AscNode>(node->inputs[0].anchor.GetOwnerNode());
   auto in_dtype_size = ge::GetSizeByDataType(in_node->inputs[0].attr.dtype);
   auto out_dtype_size = ge::GetSizeByDataType(in_node->outputs[0].attr.dtype);
-  if ((node->inputs[0].attr.vectorized_strides.size() == 1) &&
-      ge::SymbolicUtils::StaticCheckEq(node->inputs[0].attr.vectorized_strides[0], ge::ops::Zero) ==
-      ge::TriBool::kTrue) {
+  bool is_all_zero = std::all_of(node->outputs[0].attr.vectorized_strides.begin(),
+                                 node->outputs[0].attr.vectorized_strides.end(), [](const ascir::SizeExpr &stride) {
+                                   return ge::SymbolicUtils::StaticCheckEq(stride.Simplify(), ge::sym::kSymbolZero) ==
+                                          ge::TriBool::kTrue;
+                                 });
+  if (is_all_zero) {
     if (in_dtype_size == DTYPE_SIZE_1BYTE) {
       this->dist_ = "DIST_FIRST_ELEMENT_B8";
     } else if (in_dtype_size == DTYPE_SIZE_2BYTE) {
