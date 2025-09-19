@@ -104,13 +104,13 @@ class EntityCommInfo {
     uint32_t rank_id;
     HcclCommConfig comm_config;
     std::string rank_table;
-    vector<void *> mem_handles;
+    std::vector<void *> mem_handles;
     int32_t timeout = 0;
     int32_t link_retry_count = 1;
   };
 
   explicit EntityCommInfo(const CommParams &comm_params);
-  EntityCommInfo(const HcclComm &comm, vector<void *> mem_handles, int32_t link_total_time, int32_t link_retry_count);
+  EntityCommInfo(const HcclComm &comm, std::vector<void *> mem_handles, int32_t link_total_time, int32_t link_retry_count);
   ~EntityCommInfo();
   ge::Status Initialize();
   ge::Status Finalize();
@@ -181,8 +181,8 @@ class CommEntity {
   void SetTimeoutPoint(const std::chrono::steady_clock::time_point &timeout_point);
   const std::chrono::steady_clock::time_point &GetTimeoutPoint() const;
   void ClearResponseFlags();
-  const pair<uint64_t, uint64_t> &GetCacheKeyToRemove() const;
-  void SetCacheKeyToRemove(const pair<uint64_t, uint64_t> &cache_key_to_remove);
+  const std::pair<uint64_t, uint64_t> &GetCacheKeyToRemove() const;
+  void SetCacheKeyToRemove(const std::pair<uint64_t, uint64_t> &cache_key_to_remove);
   std::mutex &GetPullMutex();
   std::mutex &GetProcessMutex();
   void *GetTransferBuffer() const;

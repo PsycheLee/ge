@@ -10,7 +10,7 @@
 #include "aligned_ptr.h"
 #include "mem_utils.h"
 #include "def_types.h"
-#include "common/ge_common/debug/ge_log.h"
+#include "common/llm_log.h"
 
 namespace llm {
 AlignedPtr::AlignedPtr(const size_t buffer_size, const size_t alignment) {
@@ -19,7 +19,7 @@ AlignedPtr::AlignedPtr(const size_t buffer_size, const size_t alignment) {
     alloc_size = buffer_size + alignment - 1U;
   }
   if ((buffer_size == 0U) || (alloc_size < buffer_size)) {
-    GELOGW("[Allocate][Buffer] Allocate empty buffer or overflow, size=%zu, alloc_size=%zu", buffer_size, alloc_size);
+    LLMLOGW("[Allocate][Buffer] Allocate empty buffer or overflow, size=%zu, alloc_size=%zu", buffer_size, alloc_size);
     return;
   }
 
@@ -29,7 +29,7 @@ AlignedPtr::AlignedPtr(const size_t buffer_size, const size_t alignment) {
     ptr = nullptr;
   });
   if (base_ == nullptr) {
-    GELOGW("[Allocate][Buffer] Allocate buffer failed, size=%zu", alloc_size);
+    LLMLOGW("[Allocate][Buffer] Allocate buffer failed, size=%zu", alloc_size);
     return;
   }
 

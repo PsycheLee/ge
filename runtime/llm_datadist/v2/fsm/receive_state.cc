@@ -10,7 +10,7 @@
 #include "receive_state.h"
 namespace llm {
 ge::Status ReceiveState::Preprocess(CommEntity &entity) {
-  GELOGD("Enter receive state");
+  LLMLOGD("Enter receive state");
   return Process(entity);
 }
 
@@ -26,7 +26,7 @@ ge::Status ReceiveState::Process(CommEntity &entity) {
 }
 
 ge::Status ReceiveState::Postprocess(CommEntity &entity) {
-  GELOGD("Finish receive state");
+  LLMLOGD("Finish receive state");
   return entity.ChangeState(FsmState::FSM_SEND_STATE);
 }
 }  // namespace llm

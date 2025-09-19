@@ -16,6 +16,10 @@
 #include "llm_datadist/llm_engine_types.h"
 
 namespace llm {
+using char_t = ge::char_t;
+using float32_t = ge::float32_t;
+using float64_t = ge::float64_t;
+
 constexpr const char kMix[] = "Mix";
 constexpr const char kLlmOptionListenIp[] = "llm.ListenIp";
 constexpr const char kLlmOptionListenPort[] = "llm.ListenPort";

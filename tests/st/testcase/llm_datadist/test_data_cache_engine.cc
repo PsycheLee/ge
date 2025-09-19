@@ -42,7 +42,7 @@ RTS_API rtError_t rtEventQueryStatus(rtEvent_t evt, rtEventStatus_t *status) {
   static int32_t i = 0;
   bool success = (++i % 2) == 0;
   *status = success ? RT_EVENT_RECORDED : RT_EVENT_INIT;
-  GELOGI("Wait event ret = %d", success);
+  LLMLOGI("Wait event ret = %d", success);
   return RT_ERROR_NONE;
 }
 
@@ -152,7 +152,7 @@ class DataCacheEngineRunner {
   void TransferDataCache(const llm::TransferCacheConfig &transfer_cache_config,
                          const llm::TransferBlockConfig &transfer_block_config, std::vector<int32_t> &pull_result) {
     EXPECT_EQ(llm_data_dist_.TransferCache(0, transfer_cache_config, transfer_block_config), SUCCESS);
-    GELOGI("dst_addrs 0 addrs:%p", transfer_cache_config.dst_addrs[0]);
+    LLMLOGI("dst_addrs 0 addrs:%p", transfer_cache_config.dst_addrs[0]);
     auto pulled_data = reinterpret_cast<int32_t *>(transfer_cache_config.dst_addrs[0]);
     memcpy(pull_result.data(), pulled_data, sizeof(int32_t) * pull_result.size());
   }
@@ -215,7 +215,7 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
     };
     auto it = func_map.find(func_name);
     if (it != func_map.end()) {
-      GELOGI("%s addr:%lu", func_name, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
+      LLMLOGI("%s addr:%lu", func_name, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
       return it->second;
     }
     return nullptr;
@@ -256,7 +256,7 @@ TEST_F(DataCacheEngineSTest, UnlinkWhenPrepareNotFinished) {
   options["llm.Role"] = "Decoder";
   EXPECT_EQ(llm_datadist.LLMDataDistInitialize(options), ge::SUCCESS);
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_INFO, 0);
   std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
   std::string rank_table;
   uint64_t comm_id;
@@ -265,7 +265,7 @@ TEST_F(DataCacheEngineSTest, UnlinkWhenPrepareNotFinished) {
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
   EXPECT_EQ(llm_datadist.Unlink(comm_id), ge::SUCCESS);
   llm_datadist.LLMDataDistFinalize();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(DataCacheEngineSTest, TestMemPool) {
@@ -290,9 +290,9 @@ TEST_F(DataCacheEngineSTest, TestMemPool) {
     }
   });
   for (int i = 0; i < 10; ++i) {
-    GELOGI("TEST--- allocate index = %d, start", i);
+    LLMLOGI("TEST--- allocate index = %d, start", i);
     auto addr = mem_pool.Alloc(32 * 1024, 3000);
-    GELOGI("TEST--- allocate index = %d, ret = %p", i, addr);
+    LLMLOGI("TEST--- allocate index = %d, ret = %p", i, addr);
     ASSERT_TRUE(addr != nullptr);
   }
   free_th.join();

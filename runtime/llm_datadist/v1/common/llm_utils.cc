@@ -13,9 +13,9 @@
 #include "mmpa/mmpa_api.h"
 #include "llm_datadist/llm_engine_types.h"
 #include "common/llm_inner_types.h"
-#include "common/checker.h"
-#include "common/ge_common/string_util.h"
-#include "framework/common/debug/ge_log.h"
+#include "common/llm_checker.h"
+#include "common/llm_string_util.h"
+#include "common/llm_log.h"
 #include "llm_datadist/llm_datadist.h"
 
 namespace llm {
@@ -27,10 +27,10 @@ constexpr ge::float32_t kDefaultFloatValue = 0.0f;
 ge::Status IsPositiveInteger(const std::string &input_string) {
   // 输入 字符串需要是大于0的整数
   // 检查字符串是否为空
-  GE_ASSERT_TRUE(!input_string.empty(), "Input string is empty.");
+  LLM_ASSERT_TRUE(!input_string.empty(), "Input string is empty.");
   // 检查字符串是否包含非数字字符
   for (const char &c : input_string) {
-    GE_ASSERT_TRUE(std::isdigit(c) != 0, "Input string contains non-numeric characters.");
+    LLM_ASSERT_TRUE(std::isdigit(c) != 0, "Input string contains non-numeric characters.");
   }
   return ge::SUCCESS;
 }
@@ -39,7 +39,7 @@ ge::Status CheckBlocksContinuous(const std::vector<std::pair<int64_t, int64_t>> 
   const bool is_contiguous =
       ((current_group.back().first - current_group.front().first) == static_cast<int64_t>(current_group.size() - 1U)) &&
       ((current_group.back().second - current_group.front().second) == static_cast<int64_t>(current_group.size() - 1U));
-  GE_CHK_BOOL_RET_STATUS(is_contiguous, ge::FAILED,
+  LLM_CHK_BOOL_RET_STATUS(is_contiguous, ge::FAILED,
                          "aggregate contiguous block failed, src index[%ld-%ld], dst index[%ld-%ld], group size:%zu",
                          current_group.front().first, current_group.back().first, current_group.front().second,
                          current_group.back().second, current_group.size());
@@ -51,8 +51,8 @@ ge::Status LLMUtils::ParserWaitTimeInfo(const std::map<ge::AscendString, ge::Asc
                                         DecoderWaitTimeInfo &wait_time_info) {
   const auto &input_wait_time_iter = options.find(LLM_OPTION_INPUT_WAIT_TIME);
   if (input_wait_time_iter != options.cend()) {
-    GELOGI("get input wait time:%s ms.", input_wait_time_iter->second.GetString());
-    GE_CHK_BOOL_RET_STATUS(IsPositiveInteger(input_wait_time_iter->second.GetString()) == ge::SUCCESS,
+    LLMLOGI("get input wait time:%s ms.", input_wait_time_iter->second.GetString());
+    LLM_CHK_BOOL_RET_STATUS(IsPositiveInteger(input_wait_time_iter->second.GetString()) == ge::SUCCESS,
                            ge::LLM_PARAM_INVALID,
                            "input wait time:%s is invalid, wait time value should be a positive integer.",
                            input_wait_time_iter->second.GetString());
@@ -60,8 +60,8 @@ ge::Status LLMUtils::ParserWaitTimeInfo(const std::map<ge::AscendString, ge::Asc
   }
   const auto &sync_kv_wait_time_iter = options.find(LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME);
   if (sync_kv_wait_time_iter != options.cend()) {
-    GELOGI("get sync kv wait time:%s ms.", sync_kv_wait_time_iter->second.GetString());
-    GE_CHK_BOOL_RET_STATUS(IsPositiveInteger(sync_kv_wait_time_iter->second.GetString()) == ge::SUCCESS,
+    LLMLOGI("get sync kv wait time:%s ms.", sync_kv_wait_time_iter->second.GetString());
+    LLM_CHK_BOOL_RET_STATUS(IsPositiveInteger(sync_kv_wait_time_iter->second.GetString()) == ge::SUCCESS,
                            ge::LLM_PARAM_INVALID,
                            "sync kv wait time:%s is invalid, wait time value should be a positive integer.",
                            sync_kv_wait_time_iter->second.GetString());
@@ -69,8 +69,8 @@ ge::Status LLMUtils::ParserWaitTimeInfo(const std::map<ge::AscendString, ge::Asc
   }
   const auto &nn_execute_wait_time_iter = options.find(LLM_OPTION_NN_EXECUTE_WAIT_TIME);
   if (nn_execute_wait_time_iter != options.cend()) {
-    GELOGI("get nn execute wait time:%s ms.", nn_execute_wait_time_iter->second.GetString());
-    GE_CHK_BOOL_RET_STATUS(IsPositiveInteger(nn_execute_wait_time_iter->second.GetString()) == ge::SUCCESS,
+    LLMLOGI("get nn execute wait time:%s ms.", nn_execute_wait_time_iter->second.GetString());
+    LLM_CHK_BOOL_RET_STATUS(IsPositiveInteger(nn_execute_wait_time_iter->second.GetString()) == ge::SUCCESS,
                            ge::LLM_PARAM_INVALID,
                            "nn execute wait time:%s is invalid, wait time value should be a positive integer.",
                            nn_execute_wait_time_iter->second.GetString());
@@ -78,8 +78,8 @@ ge::Status LLMUtils::ParserWaitTimeInfo(const std::map<ge::AscendString, ge::Asc
   }
   const auto &proc_req_wait_time_iter = options.find(LLM_OPTION_PROCESS_REQUEST_WAIT_TIME);
   if (proc_req_wait_time_iter != options.cend()) {
-    GELOGI("get process request wait time:%s ms.", proc_req_wait_time_iter->second.GetString());
-    GE_CHK_BOOL_RET_STATUS(IsPositiveInteger(proc_req_wait_time_iter->second.GetString()) == ge::SUCCESS,
+    LLMLOGI("get process request wait time:%s ms.", proc_req_wait_time_iter->second.GetString());
+    LLM_CHK_BOOL_RET_STATUS(IsPositiveInteger(proc_req_wait_time_iter->second.GetString()) == ge::SUCCESS,
                            ge::LLM_PARAM_INVALID,
                            "process request wait time:%s is invalid, wait time value should be a positive integer.",
                            proc_req_wait_time_iter->second.GetString());
@@ -95,14 +95,14 @@ ge::Status LLMUtils::ParseFlag(const std::string &option_name,
   const auto iter = options.find(option_name.c_str());
   if (iter != options.cend()) {
     const std::string &value = iter->second.GetString();
-    GE_ASSERT_TRUE((value == kEnableFlag) || (value == kDisableFlag),
+    LLM_ASSERT_TRUE((value == kEnableFlag) || (value == kDisableFlag),
                    "Option %s value (\"%s\") is invalid, should be \"0\" or \"1\"",
                    option_name.c_str(), value.c_str());
-    GELOGI("Option %s = %s", option_name.c_str(), iter->second.GetString());
+    LLMLOGI("Option %s = %s", option_name.c_str(), iter->second.GetString());
     enabled = (iter->second == kEnableFlag);
     return ge::SUCCESS;
   }
-  GELOGI("Option %s not set", option_name.c_str());
+  LLMLOGI("Option %s not set", option_name.c_str());
   return ge::SUCCESS;
 }
 
@@ -135,7 +135,7 @@ ge::Status LLMUtils::FindContiguousBlockIndexPair(const std::vector<std::pair<in
     if ((iter->first == prev_key + 1) && (iter->second == prev_value + 1)) {
       current_group.push_back(*iter);
     } else {
-      GE_CHK_STATUS_RET(CheckBlocksContinuous(current_group), "check blocks continuous failed");
+      LLM_CHK_STATUS_RET(CheckBlocksContinuous(current_group), "check blocks continuous failed");
       result.push_back(current_group);
       current_group.clear();
       current_group.push_back(*iter);
@@ -145,11 +145,11 @@ ge::Status LLMUtils::FindContiguousBlockIndexPair(const std::vector<std::pair<in
     ++iter;
   }
   if (!current_group.empty()) {
-    GE_CHK_STATUS_RET(CheckBlocksContinuous(current_group), "check blocks continuous failed");
+    LLM_CHK_STATUS_RET(CheckBlocksContinuous(current_group), "check blocks continuous failed");
     result.push_back(current_group);
   }
   const auto end = std::chrono::steady_clock::now();
-  GELOGI("[LlmPerf] find contiguous block index pair cost time:%zu us",
+  LLMLOGI("[LlmPerf] find contiguous block index pair cost time:%zu us",
          std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
   return ge::SUCCESS;
 }
@@ -157,13 +157,13 @@ ge::Status LLMUtils::FindContiguousBlockIndexPair(const std::vector<std::pair<in
 ge::Status LLMUtils::FindContiguousBlockIndexPair(const std::vector<uint64_t> &src_blocks,
                                                   const std::vector<uint64_t> &dst_blocks,
                                                   std::vector<std::vector<std::pair<int64_t, int64_t>>> &result) {
-  GE_CHK_BOOL_RET_STATUS(src_blocks.size() == dst_blocks.size(), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(src_blocks.size() == dst_blocks.size(), ge::LLM_PARAM_INVALID,
                          "src_block num:%zu not match dst_block num:%zu", src_blocks.size(), dst_blocks.size());
   std::vector<std::pair<int64_t, int64_t>> block_mapping;
   for (size_t i = 0UL; i < src_blocks.size(); ++i) {
     block_mapping.emplace_back(std::make_pair(src_blocks[i], dst_blocks[i]));
   }
-  GE_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(block_mapping, result));
+  LLM_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(block_mapping, result));
   return ge::SUCCESS;
 }
 
@@ -172,9 +172,9 @@ ge::Status LLMUtils::IpToInt(const std::string &ip, uint32_t &ip_int) {
       kIpPatternStr = R"(^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)$)";
   constexpr uint32_t kNumBits = 8U;
   std::regex ip_pattern(kIpPatternStr);
-  GE_CHK_BOOL_RET_STATUS(std::regex_match(ip, ip_pattern), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(std::regex_match(ip, ip_pattern), ge::LLM_PARAM_INVALID,
                          "%s is not a valid ip address", ip.c_str());
-  const auto items = ge::StringUtils::Split(ip, '.');
+  const auto items = llm::StringUtils::Split(ip, '.');
   ip_int = 0;
   uint32_t shift = 0;
   for (const auto &item : items) {
@@ -188,19 +188,19 @@ ge::Status LLMUtils::ParseDeviceId(const std::map<ge::AscendString, ge::AscendSt
                                    std::vector<int32_t> &device_ids, const char *option) {
   const auto it = options.find(option);
   if (it == options.end()) {
-    GELOGW("%s is not set, default value is 0.", option);
+    LLMLOGW("%s is not set, default value is 0.", option);
     return ge::SUCCESS;
   }
-  GE_CHK_BOOL_RET_STATUS(it->second.GetLength() > 0UL, ge::LLM_PARAM_INVALID, "option %s can not be empty.", option);
-  const auto items = ge::StringUtils::Split(it->second.GetString(), ';');
-  GE_CHK_BOOL_RET_STATUS(!items.empty(), ge::LLM_PARAM_INVALID, "option %s can not be empty.", option);
+  LLM_CHK_BOOL_RET_STATUS(it->second.GetLength() > 0UL, ge::LLM_PARAM_INVALID, "option %s can not be empty.", option);
+  const auto items = llm::StringUtils::Split(it->second.GetString(), ';');
+  LLM_CHK_BOOL_RET_STATUS(!items.empty(), ge::LLM_PARAM_INVALID, "option %s can not be empty.", option);
   for (const auto &item : items) {
     int32_t device_id = -1;
-    GE_CHK_STATUS_RET(llm::LLMUtils::ToNumber(item, device_id),
+    LLM_CHK_STATUS_RET(llm::LLMUtils::ToNumber(item, device_id),
                       "%s:%s is invalid, it should be composed of numbers, separated by semicolons.", option,
                       it->second.GetString());
-    GE_CHK_BOOL_RET_STATUS(device_id >= 0, ge::LLM_PARAM_INVALID, "Invalid device_id: %s", it->second.GetString());
-    GELOGI("Parse device success, device_id = %d", device_id);
+    LLM_CHK_BOOL_RET_STATUS(device_id >= 0, ge::LLM_PARAM_INVALID, "Invalid device_id: %s", it->second.GetString());
+    LLMLOGI("Parse device success, device_id = %d", device_id);
     device_ids.emplace_back(device_id);
   }
   return ge::SUCCESS;
@@ -221,10 +221,10 @@ ge::Status LLMUtils::GenerateClusterInfo(uint64_t cluster_id,
   ss << "]";
   if (need_listen_ip) {
     auto it = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
-    GE_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID, "option llm.ListenIpInfo not set");
-    GELOGI("Option %s = %s", llm_datadist::OPTION_LISTEN_IP_INFO, it->second.GetString());
-    const auto ip_infos = ge::StringUtils::Split(it->second.GetString(), ';');
-    GE_CHK_BOOL_RET_STATUS(ip_infos.size() == device_num, ge::LLM_PARAM_INVALID,
+    LLM_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID, "option llm.ListenIpInfo not set");
+    LLMLOGI("Option %s = %s", llm_datadist::OPTION_LISTEN_IP_INFO, it->second.GetString());
+    const auto ip_infos = llm::StringUtils::Split(it->second.GetString(), ';');
+    LLM_CHK_BOOL_RET_STATUS(ip_infos.size() == device_num, ge::LLM_PARAM_INVALID,
                            "ip info num:%zu in llm.ListenIpInfo is not equal to device num:%zu", ip_infos.size(),
                            device_num);
     ss << ", \"listen_ip_info\": [";
@@ -232,7 +232,7 @@ ge::Status LLMUtils::GenerateClusterInfo(uint64_t cluster_id,
       const auto &ip_info = ip_infos[i];
       uint32_t ip = 0;
       uint32_t port = 0;
-      GE_CHK_STATUS_RET(ParseListenIpInfo(ip_info, ip, port), "Failed to parse listen ip info");
+      LLM_CHK_STATUS_RET(ParseListenIpInfo(ip_info, ip, port), "Failed to parse listen ip info");
       ss << "{\"ip\": " << ip << ", \"port\": " << port << "}";
       if (i != (device_num - 1)) {
         ss << ", ";
@@ -243,34 +243,131 @@ ge::Status LLMUtils::GenerateClusterInfo(uint64_t cluster_id,
   ss << "}";
   const auto &cluster_config = ss.str();
   options[LLM_OPTION_CLUSTER_INFO] = cluster_config.c_str();
-  GELOGI("cluster config generated: %s", cluster_config.c_str());
+  LLMLOGI("cluster config generated: %s", cluster_config.c_str());
   return ge::SUCCESS;
 }
 
-ge::Status LLMUtils::ParseListenIpInfo(const map<ge::AscendString, ge::AscendString> &options,
+ge::Status LLMUtils::ParseListenIpInfo(const std::map<ge::AscendString, ge::AscendString> &options,
                                        uint32_t &ip_int,
                                        uint32_t &port) {
   auto it = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
-  GE_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID, "option llm.ListenIpInfo not set");
-  GELOGI("Option %s = %s", llm_datadist::OPTION_LISTEN_IP_INFO, it->second.GetString());
+  LLM_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID, "option llm.ListenIpInfo not set");
+  LLMLOGI("Option %s = %s", llm_datadist::OPTION_LISTEN_IP_INFO, it->second.GetString());
   std::string option_str(it->second.GetString());
-  GE_CHK_STATUS_RET(ParseListenIpInfo(option_str, ip_int, port));
+  LLM_CHK_STATUS_RET(ParseListenIpInfo(option_str, ip_int, port));
   return ge::SUCCESS;
 }
 
 ge::Status LLMUtils::ParseListenIpInfo(const std::string &option, uint32_t &ip_int, uint32_t &port) {
   constexpr size_t kValidItemNum = 2U;
-  const auto ip_and_port = ge::StringUtils::Split(option, ':');
-  GE_CHK_BOOL_RET_STATUS(ip_and_port.size() == kValidItemNum, ge::LLM_PARAM_INVALID,
+  const auto ip_and_port = llm::StringUtils::Split(option, ':');
+  LLM_CHK_BOOL_RET_STATUS(ip_and_port.size() == kValidItemNum, ge::LLM_PARAM_INVALID,
                          "llm.ListenIpInfo is invalid: %s, expect ${ip}:${port}", option.c_str());
-  GE_CHK_STATUS_RET(IpToInt(ip_and_port.front(), ip_int), "IP is invalid: %s, option_val = %s", ip_and_port[0].c_str(),
+  LLM_CHK_STATUS_RET(IpToInt(ip_and_port.front(), ip_int), "IP is invalid: %s, option_val = %s", ip_and_port[0].c_str(),
                     option.c_str());
   int64_t port_val = -1;
-  GE_CHK_STATUS_RET(ToNumber(ip_and_port.back(), port_val), "port is invalid: %s, option_val = %s",
+  LLM_CHK_STATUS_RET(ToNumber(ip_and_port.back(), port_val), "port is invalid: %s, option_val = %s",
                     ip_and_port[1].c_str(), option.c_str());
-  GE_CHK_BOOL_RET_STATUS((port_val >= 0) && (port_val <= UINT32_MAX), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS((port_val >= 0) && (port_val <= UINT32_MAX), ge::LLM_PARAM_INVALID,
                          "port is invalid: %s, option_val = %s", ip_and_port[1].c_str(), option.c_str());
   port = static_cast<uint32_t>(port_val);
+  return ge::SUCCESS;
+}
+
+bool LLMUtils::CheckMultiplyOverflowInt64(int64_t a, int64_t b) {
+  if (a > 0) {
+    if (b > 0) {
+      if (a > (std::numeric_limits<int64_t>::max() / b)) {
+        return true;
+      }
+    } else {
+      if (b < (std::numeric_limits<int64_t>::min() / a)) {
+        return true;
+      }
+    }
+  } else {
+    if (b > 0) {
+      if (a < (std::numeric_limits<int64_t>::min() / b)) {
+        return true;
+      }
+    } else {
+      if ((a != 0) && (b < (std::numeric_limits<int64_t>::max() / a))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+int32_t LLMUtils::CeilDiv(int32_t a, int32_t b) {
+  int32_t res = a / b;
+  return (res * b == a) ? res : (res + 1);
+}
+
+ge::Status LLMUtils::CalcElementCntByDims(const std::vector<int64_t> &dims, int64_t &element_cnt) {
+  element_cnt = 1;
+  for (const int64_t dim : dims) {
+    LLM_CHK_BOOL_RET_STATUS(dim > 0, ge::LLM_PARAM_INVALID,
+                           "[Check][Dim] CalcElementCntByDims failed, dim value:%ld must > 0", dim);
+    LLM_CHK_BOOL_RET_STATUS(!CheckMultiplyOverflowInt64(element_cnt, dim), ge::LLM_PARAM_INVALID,
+                           "[Check][Overflow] CalcElementCntByDims failed, "
+                           "when multiplying %" PRId64 " and %" PRId64 ".",
+                           element_cnt, dim);
+    element_cnt *= dim;
+  }
+  return ge::SUCCESS;
+}
+
+bool LLMUtils::GetDataTypeLength(const ge::DataType data_type, uint32_t &length) {
+  static const std::map<ge::DataType, uint32_t> kDataTypeToLength = {
+      {ge::DT_STRING_REF, sizeof(uint64_t) * 2U},
+      {ge::DT_STRING, sizeof(uint64_t) * 2U},
+  };
+  const auto it = kDataTypeToLength.find(data_type);
+  if (it != kDataTypeToLength.end()) {
+    length = it->second;
+    return true;
+  }
+
+  const int32_t size = GetSizeByDataType(data_type);
+  if (size > 0) {
+    length = static_cast<uint32_t>(size);
+    return true;
+  }
+  LLMLOGE(ge::LLM_PARAM_INVALID, "[Check][Param] data_type not support [%d]",
+         static_cast<int32_t>(data_type));
+  return false;
+}
+
+ge::Status LLMUtils::GetSizeInBytes(int64_t element_count, ge::DataType data_type, int64_t &mem_size) {
+  LLM_CHK_BOOL_RET_STATUS(element_count >= 0, ge::LLM_PARAM_INVALID,
+                         "GetSizeInBytes failed, element_count:%" PRId64 " less than 0.", element_count);
+  uint32_t type_size = 0U;
+  LLM_CHK_BOOL_RET_STATUS(GetDataTypeLength(data_type, type_size), ge::LLM_PARAM_INVALID,
+                         "Failed to get type length, data_type:%d not support.", data_type);
+  if (type_size > ge::kDataTypeSizeBitOffset) {
+    const auto bit_size = type_size - ge::kDataTypeSizeBitOffset;
+    LLM_CHK_BOOL_RET_STATUS(!CheckMultiplyOverflowInt64(element_count, static_cast<int64_t>(bit_size)),
+                           ge::LLM_PARAM_INVALID,
+                           "Multiply overflow, when multiplying %" PRId64 " and %u.",
+                           element_count, bit_size);
+    mem_size = CeilDiv(element_count * bit_size, ge::kBitNumOfOneByte);
+  } else {
+    LLM_CHK_BOOL_RET_STATUS(!CheckMultiplyOverflowInt64(element_count, static_cast<int64_t>(type_size)),
+                           ge::LLM_PARAM_INVALID,
+                           "Multiply overflow, when multiplying %" PRId64 " and %u.",
+                           element_count, type_size);
+    mem_size = element_count * type_size;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status LLMUtils::CalcTensorMemSize(const std::vector<int64_t> &dims,
+                                       const ge::DataType data_type,
+                                       int64_t &mem_size) {
+  int64_t element_cnt = 0;
+  LLM_CHK_STATUS_RET(CalcElementCntByDims(dims, element_cnt), "Failed to calc element cnt.");
+  LLM_CHK_STATUS_RET(GetSizeInBytes(element_cnt, data_type, mem_size), "Failed to get size in byte.");
   return ge::SUCCESS;
 }
 
@@ -323,6 +420,22 @@ std::string LLMUtils::GenerateNumaConfig(std::vector<int32_t> &device_ids) {
 }
 )";
 
-  return ge::StringUtils::ReplaceAll(numa_config_template, "ITEM_LISTS", ss.str());
+  return llm::StringUtils::ReplaceAll(numa_config_template, "ITEM_LISTS", ss.str());
 }
+
+ge::Status ConvertToInt64(const std::string &str, int64_t &val) {
+  try {
+    val = std::stoll(str);
+  } catch (std::invalid_argument &) {
+    LLMLOGE(ge::FAILED, "[Parse][Param]Failed, digit str:%s is invalid", str.c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Parse param failed, digit str:%s is invalid", str.c_str());
+    return ge::FAILED;
+  } catch (std::out_of_range &) {
+    LLMLOGE(ge::FAILED, "[Parse][Param]Failed, digit str:%s cannot change to int", str.c_str());
+        REPORT_INNER_ERR_MSG("E19999", "Parse param failed, digit str:%s cannot change to int", str.c_str());
+    return ge::FAILED;
+  }
+  return ge::SUCCESS;
+}
+
 }  // namespace llm

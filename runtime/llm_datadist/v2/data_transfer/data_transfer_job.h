@@ -24,7 +24,7 @@ class DataTransferJob {
   virtual ge::Status Initialize(const CacheEntry &cache_entry, CommEntity &comm_entity, uint64_t offset) = 0;
   virtual ge::Status Process(bool &is_done) = 0;
   virtual ge::Status PullCache() {
-    return ge::UNSUPPORTED;
+    return ge::LLM_FEATURE_NOT_ENABLED;
   }
 };
 }  // namespace

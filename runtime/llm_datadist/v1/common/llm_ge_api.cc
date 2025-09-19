@@ -8,11 +8,11 @@
  * ===================================================================================================================*/
 
 #include "llm_ge_api.h"
-#include "graph/debug/ge_log.h"
 #include "external/ge/ge_data_flow_api.h"
-#include "common/plugin/ge_make_unique_util.h"
-#include "common/checker.h"
+#include "common/llm_utils.h"
+#include "common/llm_checker.h"
 #include "session/session_utils.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm {
 namespace {
@@ -23,9 +23,9 @@ std::unique_ptr<GeApi> GeApi::instance_;
 ge::Status GeApi::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   auto init_options = options;
   init_options.erase(RESOURCE_CONFIG_PATH);
-  GE_CHK_STATUS_RET(ge::GEInitialize(init_options));
-  sess_ = ge::MakeShared<ge::Session>(options);
-  GE_CHECK_NOTNULL(sess_);
+  LLM_CHK_STATUS_RET(ge::GEInitialize(init_options));
+  sess_ = llm::MakeShared<ge::Session>(options);
+  LLM_CHECK_NOTNULL(sess_);
   return ge::SUCCESS;
 }
 
@@ -36,16 +36,16 @@ ge::Status GeApi::Finalize() {
 
 ge::Status GeApi::SafeFinalize() {
   if (NumSessions() == 0U) {
-    GELOGI("Already finalized by others");
+    LLMLOGI("Already finalized by others");
     return ge::SUCCESS;
   }
   DestroySession();
   if (NumSessions() == 0U) {
-    GELOGI("session number = 0, start to finalize");
+    LLMLOGI("session number = 0, start to finalize");
     return Finalize();
   }
   // 如果LLM申请的session都释放后还有session，说明存在另一个前端还在使用，留给它们去Finalize GE
-  GELOGI("Still referenced by others, do not invoke GEFinalize");
+  LLMLOGI("Still referenced by others, do not invoke GEFinalize");
   return ge::SUCCESS;
 }
 
@@ -116,10 +116,10 @@ ge::Status GeApi::LoadGraph(const uint32_t graph_id, const std::map<ge::AscendSt
 }
 
 std::unique_ptr<GeApi> GeApi::NewSession(const std::map<ge::AscendString, ge::AscendString> &options) {
-  auto new_ge_api = ge::MakeUnique<GeApi>();
-  GE_ASSERT_NOTNULL(new_ge_api);
-  new_ge_api->sess_ = ge::MakeShared<ge::Session>(options);
-  GE_ASSERT_NOTNULL(new_ge_api->sess_);
+  auto new_ge_api = llm::MakeUnique<GeApi>();
+  LLM_ASSERT_NOTNULL(new_ge_api);
+  new_ge_api->sess_ = llm::MakeShared<ge::Session>(options);
+  LLM_ASSERT_NOTNULL(new_ge_api->sess_);
   return new_ge_api;
 }
 

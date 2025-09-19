@@ -16,18 +16,12 @@
 #include "llm_datadist.h"
 #include "common/llm_ge_api.h"
 #include "cache_engine_stubs.h"
-#include "graph/ge_local_context.h"
-#include "compiler/inc/kernel_factory.h"
-#include "graph/debug/ge_attr_define.h"
 #include "graph/operator_factory_impl.h"
-#include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"
-#include "graph/utils/tensor_adapter.h"
-#include "dflow/inc/data_flow/model/flow_model.h"
-
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "llm_engine_test_helper.h"
+#include "common/mem_utils.h"
 #include "llm_test_helper.h"
 
 using namespace std;
@@ -36,10 +30,11 @@ using ::testing::Invoke;
 using ::testing::Mock;
 namespace ge {
 namespace {
+const std::string PNE_ID_NPU = "NPU";
 class GeApiStub1 : public ge::DefaultGeApiStub {
  public:
   std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
-    return MakeUnique<llm::CacheEngineGeApi>();
+    return llm::MakeUnique<llm::CacheEngineGeApi>();
   }
 };
 }  // namespace
@@ -47,7 +42,7 @@ class LLMDataDistV2STest : public ::testing::Test {
  protected:
   // 在测试类中设置一些准备工作，如果需要的话
   void SetUp() override {
-    llm::GeApi::instance_ = MakeUnique<llm::CacheEngineGeApi>();
+    llm::GeApi::instance_ = llm::MakeUnique<llm::CacheEngineGeApi>();
     ASSERT_TRUE(llm::GeApi::instance_ != nullptr);
     backup_operator_creators_v2_ = OperatorFactoryImpl::operator_creators_v2_;
     RegisterOpCreatorV2("FlowNode", {"x"}, {"y"}, {});
@@ -87,7 +82,7 @@ class LLMDataDistV2STest : public ::testing::Test {
     } else {
       (void)mmRealPath("../tests/st/testcase/llm_datadist/json_file/numa_config_decoder.json", numa_config_path, 4096);
     }
-    GELOGI("numa_config_path:%s", numa_config_path);
+    LLMLOGI("numa_config_path:%s", numa_config_path);
     std::map<ge::AscendString, ge::AscendString> options = {
         {"ge.socVersion", "Ascend910B1"},
         {"ge.graphRunMode", "0"},

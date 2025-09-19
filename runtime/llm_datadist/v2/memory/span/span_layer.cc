@@ -9,7 +9,7 @@
 
 #include "memory/span/span_layer.h"
 #include "memory/span/span_allocator.h"
-#include "common/ge_common/debug/ge_log.h"
+#include "common/llm_log.h"
 
 namespace llm {
 void SpanLayer::Release(SpanAllocator &span_allocator) {
@@ -19,7 +19,7 @@ void SpanLayer::Release(SpanAllocator &span_allocator) {
       continue;
     }
     if (span->HasSplited()) {
-      GELOGE(ge::FAILED, "[SpanLayer]: releasing splited span [addr : %p, len : %u]",
+      LLMLOGE(ge::FAILED, "[SpanLayer]: releasing splited span [addr : %p, len : %u]",
              span->GetBlockAddr(), span->GetPageLen());
     }
     span_allocator.Free(*span);

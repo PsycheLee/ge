@@ -2150,11 +2150,8 @@ set(LLM_ENGINE_TEST_FILES
         "test.cc"
         "runtime/llm_datadist/llm_datadist_v2_unittest.cc"
         "graph/passes/graph_builder_utils.cc"
-        "graph/utils/buffer_pool_graph_builder.cc"
-        "graph/bin_cache/node_compile_cache_module_unittest.cc"
         "runtime/llm_datadist/llm_utils_unittest.cc"
         "runtime/llm_datadist/llm_datadist_v1_api_unittest.cc"
-        "runtime/heterogeneous/stub/stub_models.cc"
         "runtime/llm_datadist/flow_graph_manager_unittest.cc"
 )
 
@@ -2171,6 +2168,8 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_service.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_file_saver.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_thread_pool.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/api/llm_datadist_impl.cc"
 )
 
@@ -2199,19 +2198,15 @@ target_compile_definitions(ut_llm_engine_utest PRIVATE
         )
 
 target_include_directories(ut_llm_engine_utest PRIVATE
+        ${DFLOW_CODE_DIR}/inc
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/framework
-        ${AIR_CODE_DIR}/runtime
-        ${AIR_CODE_DIR}/runtime/device/remote
-        ${AIR_CODE_DIR}/runtime/communication/cluster
-        ${AIR_CODE_DIR}/runtime/communication
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
         ${AIR_CODE_DIR}/tests/depends/op_stub
         ${AIR_CODE_DIR}/tests/depends/llm_datadist
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
-        ${AIR_CODE_DIR}/dflow/deployer
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/heterogeneous/
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCEND_INSTALL_PATH}/include
@@ -2290,18 +2285,12 @@ target_compile_definitions(ut_llm_datadist_utest PRIVATE
         )
 
 target_include_directories(ut_llm_datadist_utest PRIVATE
-        ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/framework
-        ${AIR_CODE_DIR}/runtime
-        ${AIR_CODE_DIR}/runtime/device/remote
-        ${AIR_CODE_DIR}/runtime/communication/cluster
-        ${AIR_CODE_DIR}/runtime/communication
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
         ${AIR_CODE_DIR}/tests/depends/op_stub
         ${AIR_CODE_DIR}/tests/depends/llm_datadist
         ${AIR_CODE_DIR}/runtime/llm_datadist/v2
-        ${AIR_CODE_DIR}/dflow/deployer
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/heterogeneous/
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCEND_INSTALL_PATH}/include

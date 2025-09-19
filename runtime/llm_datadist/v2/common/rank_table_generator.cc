@@ -40,13 +40,13 @@ std::unique_ptr<RankTableGenerator> RankTableGeneratorFactory::Create(const std:
     LLMUtils::AssignRequired(local_version, kConfigVersion, local_res);
     LLMUtils::AssignRequired(peer_version, kConfigVersion, peer_res);
   } catch (const nlohmann::json::exception &e) {
-    GELOGE(ge::LLM_PARAM_INVALID, "Invalid json, exception:%s", e.what());
+    LLMLOGE(ge::LLM_PARAM_INVALID, "Invalid json, exception:%s", e.what());
     return nullptr;
   }
 
   if ((local_version != kConfigVersionV1 && local_version != kConfigVersionV2) ||
       (peer_version != kConfigVersionV1 && peer_version != kConfigVersionV2)) {
-    GELOGE(ge::LLM_PARAM_INVALID, "version in option:%s only support %s and %s, local version:%s, peer version:%s.",
+    LLMLOGE(ge::LLM_PARAM_INVALID, "version in option:%s only support %s and %s, local version:%s, peer version:%s.",
            llm_datadist::OPTION_LOCAL_COMM_RES, kConfigVersionV1, kConfigVersionV2,
            local_version.c_str(), peer_version.c_str());
     return nullptr;
@@ -69,11 +69,11 @@ ge::Status LocalCommResGenerator::Generate(const std::string &server_id,
   LLM_CHK_ACL_RET(rtGetSocVersion(version, kVersionMaxLen));
   const auto &it = kV2Version.find(version);
   if (it != kV2Version.cend()) {
-    GE_CHK_STATUS_RET(RankTableGeneratorV2::GenerateLocalCommRes(server_id, device_id, local_comm_res),
+    LLM_CHK_STATUS_RET(RankTableGeneratorV2::GenerateLocalCommRes(server_id, device_id, local_comm_res),
                       "Failed to generate local comm res, server_id:%s, device_id:%d.",
                       server_id.c_str(), device_id);
   } else {
-    GE_CHK_STATUS_RET(RankTableGeneratorV1::GenerateLocalCommRes(server_id, device_id, local_comm_res),
+    LLM_CHK_STATUS_RET(RankTableGeneratorV1::GenerateLocalCommRes(server_id, device_id, local_comm_res),
                       "Failed to generate local comm res, server_id:%s, device_id:%d.",
                       server_id.c_str(), device_id);
   }
@@ -83,33 +83,33 @@ ge::Status LocalCommResGenerator::Generate(const std::string &server_id,
 ge::Status LocalCommResGenerator::GetDeviceIp(uint32_t phy_device_id, std::string &device_ip) {
   constexpr const char *kFilePath = "/etc/hccn.conf";
   char_t resolved_path[MMPA_MAX_PATH] = {};
-  GE_CHK_BOOL_RET_STATUS(mmRealPath(kFilePath, &(resolved_path[0U]), MMPA_MAX_PATH) == EN_OK,
+  LLM_CHK_BOOL_RET_STATUS(mmRealPath(kFilePath, &(resolved_path[0U]), MMPA_MAX_PATH) == EN_OK,
                          ge::FAILED, "File:%s realpath not found, reason:%s", kFilePath, strerror(errno));
-  GE_CHK_BOOL_RET_STATUS(mmAccess(resolved_path) == EN_OK,
+  LLM_CHK_BOOL_RET_STATUS(mmAccess(resolved_path) == EN_OK,
                          ge::FAILED, "Can not access file:%s, reason:%s", resolved_path, strerror(errno));
 
   std::ifstream file(resolved_path);
-  GE_CHK_BOOL_RET_STATUS(file.is_open(), ge::FAILED, "Faile to open file:%s", kFilePath);
+  LLM_CHK_BOOL_RET_STATUS(file.is_open(), ge::FAILED, "Faile to open file:%s", kFilePath);
 
   std::string line;
   std::string target_key = "address_" + std::to_string(phy_device_id) + "=";
   constexpr size_t kValidItemNum = 2U;
 
   while (std::getline(file, line)) {
-    GELOGI("read file:%s, get line:%s", resolved_path, line.c_str());
+    LLMLOGI("read file:%s, get line:%s", resolved_path, line.c_str());
     if (line.find(target_key) != 0) {
       continue;
     }
     const auto addess_val = LLMUtils::Split(line, '=');
-    GE_CHK_BOOL_RET_STATUS(addess_val.size() == kValidItemNum, ge::FAILED,
+    LLM_CHK_BOOL_RET_STATUS(addess_val.size() == kValidItemNum, ge::FAILED,
                            "address format is invalid: %s, expect address_${phy_device_id}=${device_ip}",
                            line.c_str());
     device_ip = addess_val.back();
-    GE_CHK_STATUS_RET(LLMUtils::CheckIp(device_ip), "device ip:%s is invalid.", device_ip.c_str());
+    LLM_CHK_STATUS_RET(LLMUtils::CheckIp(device_ip), "device ip:%s is invalid.", device_ip.c_str());
     return ge::SUCCESS;
   }
 
-  GELOGE(ge::FAILED, "No address found for phy_device_id: %u", phy_device_id);
+  LLMLOGE(ge::FAILED, "No address found for phy_device_id: %u", phy_device_id);
   return ge::FAILED;
 }
 }  // namespace llm

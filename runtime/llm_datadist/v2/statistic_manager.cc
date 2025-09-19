@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "common/ge_common/debug/ge_log.h"
+#include "common/llm_log.h"
 #include "statistic_manager.h"
 namespace llm {
 StatisticManager &StatisticManager::GetInstance() {
@@ -91,7 +91,7 @@ void StatisticManager::Dump() const{
 }
 
 void StatisticManager::DumpMemoryProfilingTrack() const {
-  GEEVENT("Memory statistic info:alloc mem:%lu, free mem:%lu, alloc times:%lu, free times%:lu",
+  LLMEVENT("Memory statistic info:alloc mem:%lu, free mem:%lu, alloc times:%lu, free times%:lu",
           memory_statistic_info_.alloc_mem, memory_statistic_info_.free_mem, memory_statistic_info_.alloc_times,
           memory_statistic_info_.free_times);
 }
@@ -122,7 +122,7 @@ void StatisticManager::DumpFuncProfilingTrack() const {
       func_statistic_info_.transfer_func_times == 0U
       ? 0U
       : func_statistic_info_.transfer_func_total_cost / func_statistic_info_.transfer_func_times;
-  GEEVENT(
+  LLMEVENT(
       "Func statistic info:"
       "link info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
       "unlink info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
@@ -155,7 +155,7 @@ void StatisticManager::DumpLinkProfilingTrack() const {
       link_statistic_info_.exchange_mem_times == 0U
           ? 0U
           : link_statistic_info_.exchange_mem_total_cost / link_statistic_info_.exchange_mem_times;
-  GEEVENT(
+  LLMEVENT(
       "Link statistic info:"
       "init comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
       "prepare comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
@@ -176,7 +176,7 @@ void StatisticManager::DumpUnLinkProfilingTrack() const {
       link_statistic_info_.comm_destroy_times == 0U
           ? 0U
           : link_statistic_info_.comm_destroy_total_cost / link_statistic_info_.comm_destroy_times;
-  GEEVENT(
+  LLMEVENT(
       "Unlink statistic info:"
       "destroy comm info[times:%lu, max_cost:%lu us, min_cost:%lu us, avg_cost:%lu us], "
       "deregister global mem info[times:%lu], comm unbind mem info[times:%lu]",

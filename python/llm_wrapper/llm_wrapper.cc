@@ -21,11 +21,9 @@
 #include "runtime/rt.h"
 #include "ge/ge_api.h"
 #include "llm_datadist/llm_error_codes.h"
-#include "framework/common/debug/ge_log.h"
-#include "framework/common/util.h"
 #include "llm_datadist_wrapper.h"
 #include "llm_tensor.h"
-#include "common/plugin/ge_make_unique_util.h"
+#include "common/mem_utils.h"
 
 #undef PYBIND11_CHECK_PYTHON_VERSION
 #define PYBIND11_CHECK_PYTHON_VERSION

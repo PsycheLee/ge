@@ -7,10 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "flow_func/meta_multi_func.h"
-#include "flow_func/ascend_string.h"
 #include "meta_multi_flow_func_stub.h"
-#include "ge_log.h"
+#include "llm_log.h"
 #include <map>
 
 #include <mutex>
@@ -18,14 +16,14 @@ namespace FlowFunc {
 std::unique_ptr<FlowFuncManager> FlowFuncManager::instance_;
 bool RegisterMultiFunc(const char *flow_func_name, const MULTI_FUNC_CREATOR_FUNC &func) noexcept {
   if (flow_func_name == nullptr) {
-    GELOGE(ge::FAILED, "flowfunc name is nullptr");
+    LLMLOGE(ge::FAILED, "flowfunc name is nullptr");
     return false;
   }
   if (func == nullptr) {
-    GELOGE(ge::FAILED, "func is null, flow func name:%s.", flow_func_name);
+    LLMLOGE(ge::FAILED, "func is null, flow func name:%s.", flow_func_name);
     return false;
   }
-  GELOGI("RegisterMultiFunc :%s.", flow_func_name);
+  LLMLOGI("RegisterMultiFunc :%s.", flow_func_name);
   FlowFuncManager::GetInstance().Register(flow_func_name, func);
   return true;
 }
@@ -55,21 +53,21 @@ std::shared_ptr<FlowFunc::MetaFlowFunc> FlowFuncManager::GetFlowFunc(const std::
 void FlowFuncManager::Register(const std::string &flow_func_name, const FLOW_FUNC_CREATOR_FUNC &func) {
   std::unique_lock<std::mutex> lock(guard_mutex_);
   if (func_map_.count(flow_func_name) != 0U) {
-    GELOGW("%s flow func creator is already exist", flow_func_name.c_str());
+    LLMLOGW("%s flow func creator is already exist", flow_func_name.c_str());
     return;
   }
   func_map_[flow_func_name] = func;
-  GEEVENT("func: %s register successful", flow_func_name.c_str());
+  LLMEVENT("func: %s register successful", flow_func_name.c_str());
 }
 
 void FlowFuncManager::Register(const std::string &flow_func_name, const MULTI_FUNC_CREATOR_FUNC &multi_func) {
   std::unique_lock<std::mutex> lock(guard_mutex_);
   if (multi_func_map_.count(flow_func_name) != 0U) {
-    GELOGW("%s multi flow func creator is already exist!", flow_func_name.c_str());
+    LLMLOGW("%s multi flow func creator is already exist!", flow_func_name.c_str());
     return;
   }
   multi_func_map_[flow_func_name] = multi_func;
-  GEEVENT("multi_func: %s register successful", flow_func_name.c_str());
+  LLMEVENT("multi_func: %s register successful", flow_func_name.c_str());
 }
 
 MULTI_FUNC_CREATOR_FUNC FlowFuncManager::GetMultiFlowFunc(const std::string &name) {
@@ -78,10 +76,10 @@ MULTI_FUNC_CREATOR_FUNC FlowFuncManager::GetMultiFlowFunc(const std::string &nam
   std::unique_lock<std::mutex> guard_mutex_;
   auto creater_iter = multi_func_map_.find(name);
   if (creater_iter == multi_func_map_.cend()) {
-    GELOGE(ge::FAILED, "flow func: %s is not registered in multi flow func", name.c_str());
+    LLMLOGE(ge::FAILED, "flow func: %s is not registered in multi flow func", name.c_str());
     return nullptr;
   }
-  GELOGI("GetMultiFlowFunc :%s success", name.c_str());
+  LLMLOGI("GetMultiFlowFunc :%s success", name.c_str());
   return creater_iter->second;
 }
 
@@ -131,7 +129,7 @@ void MetaParamsChild::SetInitParam(const char *attr_name, const bool &value) {
 }
 
 void MetaParamsChild::SetInitParam(const char *attr_name, const std::vector<bool> &value) {
-  GELOGI("SetInitParam std::vector<bool> &value ");
+  LLMLOGI("SetInitParam std::vector<bool> &value ");
   attrMap_[attr_name] = std::make_shared<MockBoolVectorAttrValue>(value);
 }
 

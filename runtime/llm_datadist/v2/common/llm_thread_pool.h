@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "llm_datadist/llm_error_codes.h"
-#include "common/ge_common/debug/ge_log.h"
+#include "common/llm_log.h"
 #include "mem_utils.h"
 
 namespace llm {
@@ -36,18 +36,18 @@ class LLMThreadPool {
 
   template <class Func, class... Args>
   auto commit(Func &&func, Args &&... args) -> std::future<decltype(func(args...))> {
-    GELOGD("commit run task enter.");
+    LLMLOGD("commit run task enter.");
     using retType = decltype(func(args...));
     std::future<retType> fail_future;
     if (is_stoped_.load()) {
-      GELOGE(ge::FAILED, "thread pool has been stopped.");
+      LLMLOGE(ge::FAILED, "thread pool has been stopped.");
       return fail_future;
     }
 
     const auto bindFunc = std::bind(std::forward<Func>(func), std::forward<Args>(args)...);
     const auto task = MakeShared<std::packaged_task<retType()>>(bindFunc);
     if (task == nullptr) {
-      GELOGE(ge::FAILED, "Make shared failed.");
+      LLMLOGE(ge::FAILED, "Make shared failed.");
       return fail_future;
     }
     std::future<retType> future = task->get_future();
@@ -56,7 +56,7 @@ class LLMThreadPool {
       tasks_.emplace([task]() { (*task)(); });
     }
     cond_var_.notify_one();
-    GELOGD("commit run task end");
+    LLMLOGD("commit run task end");
     return future;
   }
 

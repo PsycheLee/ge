@@ -26,7 +26,7 @@ constexpr size_t kMaxBlockNum = 60 * 1024U;
 
 D2HDataTransferJob::~D2HDataTransferJob() {
   if (event_ != nullptr) {
-    GE_CHK_RT(rtEventDestroy(event_));
+    LLM_CHK_ACL(rtEventDestroy(event_));
   }
 }
 
@@ -65,8 +65,8 @@ ge::Status D2HDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
     data_addresses_.emplace_back(PtrToPtr<void, uint8_t>(cache_entry.cache_addrs[start_index].get()) + offset);
   }
 
-  GE_CHK_STATUS_RET(ResolveBlockSize(req, cache_entry));
-  GE_CHK_STATUS_RET(GenerateTasks(req, cache_entry));
+  LLM_CHK_STATUS_RET(ResolveBlockSize(req, cache_entry));
+  LLM_CHK_STATUS_RET(GenerateTasks(req, cache_entry));
   sync_buffer_events_.resize(req.dst_addr_count);
   const auto ret =
       comm_entity.SendResponse([this, resp_len, &sync_flag_addresses](ResponseInfo &resp, uint64_t &size) -> void {
@@ -77,13 +77,13 @@ ge::Status D2HDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
           resp.sync_flag_addresses[i] = sync_flag_addresses[i];
         }
       });
-  GE_CHK_STATUS_RET(ret, "Failed to send response");
-  GELOGI("Initialize successfully, send response, size = %zu", resp_len);
+  LLM_CHK_STATUS_RET(ret, "Failed to send response");
+  LLMLOGI("Initialize successfully, send response, size = %zu", resp_len);
   return ge::SUCCESS;
 }
 
 ge::Status D2HDataTransferJob::Process(bool &is_done) {
-  GELOGI("Process In, current_task_index = %zu, total = %zu", current_index_, tasks_.size());
+  LLMLOGI("Process In, current_task_index = %zu, total = %zu", current_index_, tasks_.size());
   // 查询是否发送完成
   auto task_index = current_index_;
   for (; task_index < tasks_.size(); ++task_index) {
@@ -94,23 +94,23 @@ ge::Status D2HDataTransferJob::Process(bool &is_done) {
         // need schedule next time.
         return ge::SUCCESS;
       }
-      GELOGI("Buffer[%u] wait sync flag success", task.buffer_index);
+      LLMLOGI("Buffer[%u] wait sync flag success", task.buffer_index);
     } else if (task.task_type == kTaskTypeTransferBlock) {
       auto buffer_index = task.buffer_index;
       auto src_addr = data_addresses_[task.block_span.tensor_index] + task.block_span.tensor_offset;
       auto dst_addr =
           dst_buffers_[buffer_index] + task.block_span.buffer_block_start * block_size_;
-      GE_CHK_STATUS_RET(buffered_sender_.Put(src_addr, dst_addr, task.block_span.size));
-      GELOGI("Buffer[%u] [Transfer] tensor_index:%u, src_offset = %lu, dst_offset = %lu, size = %u",
+      LLM_CHK_STATUS_RET(buffered_sender_.Put(src_addr, dst_addr, task.block_span.size));
+      LLMLOGI("Buffer[%u] [Transfer] tensor_index:%u, src_offset = %lu, dst_offset = %lu, size = %u",
              task.buffer_index,
              task.block_span.tensor_index,
              task.block_span.tensor_offset,
              task.block_span.buffer_block_start * block_size_,
              task.block_span.size);
     } else if (task.task_type == kTaskTypeEndBlock) {
-      GE_CHK_STATUS_RET(buffered_sender_.Flush(), "Failed to transfer data");
-      GE_CHK_STATUS_RET(buffered_sender_.Put(send_sync_flag_, dst_receive_flag_addresses_[task.buffer_index], 1, true));
-      GELOGI("Buffer[%u] put async done", task.buffer_index); // in transfer_stream
+      LLM_CHK_STATUS_RET(buffered_sender_.Flush(), "Failed to transfer data");
+      LLM_CHK_STATUS_RET(buffered_sender_.Put(send_sync_flag_, dst_receive_flag_addresses_[task.buffer_index], 1, true));
+      LLMLOGI("Buffer[%u] put async done", task.buffer_index); // in transfer_stream
     } else {
       // no op
     }
@@ -127,11 +127,11 @@ ge::Status D2HDataTransferJob::Process(bool &is_done) {
   LLM_CHK_ACL_RET(rtEventQueryStatus(event_, &event_status));
   if (event_status != RT_EVENT_RECORDED) {
     // 没有wait到，等待下一次
-    GELOGI("event not recorded");
+    LLMLOGI("event not recorded");
     return ge::SUCCESS;
   }
   // all task done
-  GELOGI("pull cache done");
+  LLMLOGI("pull cache done");
   is_done = true;
   return ge::SUCCESS;
 }
@@ -146,7 +146,7 @@ ge::Status D2HDataTransferJob::GenerateTasks(const TransferCacheReq &req, const 
   } else {
     //  local is blocks
     std::vector<uint64_t> block_indices;
-    GE_CHK_BOOL_RET_STATUS(req.buffer_info_count > 0, ge::LLM_PARAM_INVALID, "buffer_info_count is 0");
+    LLM_CHK_BOOL_RET_STATUS(req.buffer_info_count > 0, ge::LLM_PARAM_INVALID, "buffer_info_count is 0");
     block_indices.reserve(req.buffer_info_count);
     for (uint32_t i = 0U; i < req.buffer_info_count; ++i) {
       block_indices.emplace_back(req.transfer_infos[req.dst_addr_count + i].buffer_info.block_start_index);
@@ -155,7 +155,7 @@ ge::Status D2HDataTransferJob::GenerateTasks(const TransferCacheReq &req, const 
                                           static_cast<uint32_t>(block_indices.size()),
                                           block_indices.data());
   }
-  if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
+  if (LlmIsLogEnable(LLM_MODULE_NAME, DLOG_INFO)) {
     PrintTasks(tasks_);
   }
   return ge::SUCCESS;
@@ -165,16 +165,16 @@ void D2HDataTransferJob::PrintTasks(const std::vector<TransferBlocksTask> &tasks
   for (const auto &task : tasks) {
     if (task.task_type == kTaskTypeTransferBlock) {
       std::stringstream ss;
-      GELOGI("Buffer[%u] transfer, tensor_index = %u, buffer_block_start = %u, tensor_offset = %u, size = %u",
+      LLMLOGI("Buffer[%u] transfer, tensor_index = %u, buffer_block_start = %u, tensor_offset = %u, size = %u",
              task.buffer_index,
              task.block_span.tensor_index,
              task.block_span.buffer_block_start,
              task.block_span.tensor_offset,
              task.block_span.size);
     } else if (task.task_type == kTaskTypeStartBlock) {
-      GELOGI("Buffer[%u] Start", task.buffer_index);
+      LLMLOGI("Buffer[%u] Start", task.buffer_index);
     } else if (task.task_type == kTaskTypeEndBlock) {
-      GELOGI("Buffer[%u] End", task.buffer_index);
+      LLMLOGI("Buffer[%u] End", task.buffer_index);
     } else {
       // do nothing
     }
@@ -188,7 +188,7 @@ ge::Status D2HDataTransferJob::ResolveBlockSize(const TransferCacheReq &request,
     block_size_ = request.block_size;
     if (cache_entry.num_blocks != 0) {
       // blocks to blocks, check block size
-      GE_CHK_BOOL_RET_STATUS(request.block_size == cache_entry.stride,
+      LLM_CHK_BOOL_RET_STATUS(request.block_size == cache_entry.stride,
                              ge::LLM_PARAM_INVALID, "block size mismatches, in req = %lu, local = %lu",
                              request.block_size, cache_entry.stride);
     } else {
@@ -197,13 +197,13 @@ ge::Status D2HDataTransferJob::ResolveBlockSize(const TransferCacheReq &request,
     }
   } else {
     // dst is cont.
-    GE_CHK_BOOL_RET_STATUS(tensor_size_ > 0, ge::LLM_PARAM_INVALID, "request tensor size == 0");
-    GE_CHK_BOOL_RET_STATUS(cache_entry.num_blocks == 0, ge::LLM_PARAM_INVALID,
+    LLM_CHK_BOOL_RET_STATUS(tensor_size_ > 0, ge::LLM_PARAM_INVALID, "request tensor size == 0");
+    LLM_CHK_BOOL_RET_STATUS(cache_entry.num_blocks == 0, ge::LLM_PARAM_INVALID,
                            "Blocks to continuous memory is not supported by D2H data transfer");
     // cont. to cont.
     block_size_ = kBlockSizeForContMem;
   }
-  GELOGI("tensor_size = %ld, block_size = %u", tensor_size_, block_size_);
+  LLMLOGI("tensor_size = %ld, block_size = %u", tensor_size_, block_size_);
   return ge::SUCCESS;
 }
 
@@ -371,7 +371,7 @@ std::vector<TransferBlocksTask> DataTransferTaskGenerator::GenerateTasks(uint32_
                                                                          uint32_t num_block_indices,
                                                                          const uint64_t *block_indices,
                                                                          const uint64_t *remote_block_indices) {
-  GELOGI("GenerateTasks block_size:%u, buffer_size:%u", block_size, buffer_size_);
+  LLMLOGI("GenerateTasks block_size:%u, buffer_size:%u", block_size, buffer_size_);
   if (block_size > buffer_size_) {
     return DoGenerateForLargeBlock(block_size, num_block_indices, block_indices);
   } else if (remote_block_indices == nullptr){
@@ -401,8 +401,8 @@ ge::Status D2HDataTransferClient::PullCache(const CacheEntry &cache_entry,
                                             int32_t timeout_in_ms) {
   timeout_in_ms_ = timeout_in_ms;
   timeout_tp_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_in_ms_ + kTimeoutOffset);
-  GE_CHK_STATUS_RET(Prepare(cache_entry, cache_key, pull_cache_param));
-  GE_CHK_STATUS_RET(RunTasks());
+  LLM_CHK_STATUS_RET(Prepare(cache_entry, cache_key, pull_cache_param));
+  LLM_CHK_STATUS_RET(RunTasks());
   return ge::SUCCESS;
 }
 
@@ -410,9 +410,9 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
                                           const CacheKey &cache_key,
                                           const PullCacheParam &pull_cache_param) {
   bool is_blocks_to_cont = (!pull_cache_param.prompt_blocks.empty()) && pull_cache_param.decoder_blocks.empty();
-  GE_CHK_BOOL_RET_STATUS((!is_blocks_to_cont), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS((!is_blocks_to_cont), ge::LLM_PARAM_INVALID,
                          "Blocks to continuous memory is not supported by D2H data transfer");
-  GE_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.size() <= kMaxBlockNum, ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.size() <= kMaxBlockNum, ge::LLM_PARAM_INVALID,
                          "number of prompt blocks (%zu) out of bound, at most %zu is supported",
                          pull_cache_param.prompt_blocks.size(), kMaxBlockNum);
   buffer_size_ = kDefaultBufferSize;
@@ -424,7 +424,7 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
     auto buffer_data =
         comm_entity_->GetCacheManager()->GetNpuMemPool()->Alloc(buffer_size, static_cast<int32_t>(timeout_in_ms_));
     // 需要新的错误码
-    GE_CHK_BOOL_RET_STATUS(buffer_data != nullptr, ge::LLM_OUT_OF_MEMORY,
+    LLM_CHK_BOOL_RET_STATUS(buffer_data != nullptr, ge::LLM_OUT_OF_MEMORY,
                            "Failed to allocate transfer buffer, size = %zu", buffer_size);
     buffers_.emplace_back(PtrToPtr<void, uint8_t>(buffer_data));
     auto recv_flag_ptr = PtrToPtr<uint8_t, int32_t>(recv_flag_base + i * sizeof(int32_t));
@@ -433,25 +433,25 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
   }
   auto send_flag =
       comm_entity_->GetCacheManager()->GetNpuMemPool()->Alloc(sizeof(int32_t), static_cast<int32_t>(timeout_in_ms_));
-  GE_CHK_BOOL_RET_STATUS(send_flag != nullptr, ge::LLM_OUT_OF_MEMORY,
+  LLM_CHK_BOOL_RET_STATUS(send_flag != nullptr, ge::LLM_OUT_OF_MEMORY,
                          "Failed to allocate memory for sending flag.");
   send_dev_flag_ = PtrToPtr<void, uint8_t>(send_flag);
   auto host_flag = static_cast<uint8_t>(1U);
   LLM_CHK_ACL_RET(rtMemcpy(send_dev_flag_, sizeof(uint8_t), &host_flag, sizeof(uint8_t), RT_MEMCPY_HOST_TO_DEVICE));
 
-  GE_CHK_STATUS_RET(SendRequest(cache_entry, cache_key, pull_cache_param), "Failed to send request");
+  LLM_CHK_STATUS_RET(SendRequest(cache_entry, cache_key, pull_cache_param), "Failed to send request");
   // PUT req & flag
-  GELOGI("request sent");
+  LLMLOGI("request sent");
   const ResponseInfo *response_info = nullptr;
-  GE_CHK_STATUS_RET(comm_entity_->GetResponse(response_info, &timeout_tp_), "Failed to get response");
+  LLM_CHK_STATUS_RET(comm_entity_->GetResponse(response_info, &timeout_tp_), "Failed to get response");
   const auto &response = *response_info;
-  GE_CHK_STATUS_RET(response.ret_code, "Failed to pull cache, server returned: %u", response.ret_code);
-  GELOGI("response received, block_size = %u", response.block_size);
+  LLM_CHK_STATUS_RET(response.ret_code, "Failed to pull cache, server returned: %u", response.ret_code);
+  LLMLOGI("response received, block_size = %u", response.block_size);
   for (uint32_t i = 0U; i < num_buffers_; ++i) {
     auto remote_flag_addr = ValueToPtr(response.sync_flag_addresses[i]);
     remote_receive_flag_addresses_.emplace_back(static_cast<uint8_t *>(remote_flag_addr));
   }
-  GE_CHK_STATUS_RET(GenerateTasks(cache_entry, pull_cache_param, response), "Failed to generate tasks");
+  LLM_CHK_STATUS_RET(GenerateTasks(cache_entry, pull_cache_param, response), "Failed to generate tasks");
   return ge::SUCCESS;
 }
 
@@ -471,7 +471,7 @@ ge::Status D2HDataTransferClient::GenerateTasks(const CacheEntry &cache_entry,
   if (cache_entry.num_blocks == 0) {
     // to cont. tensor
     block_size_ = response.block_size;
-    GE_CHK_BOOL_RET_STATUS(block_size_ > 0, ge::FAILED, "block size from response is 0");
+    LLM_CHK_BOOL_RET_STATUS(block_size_ > 0, ge::FAILED, "block size from response is 0");
     const auto tensor_size = pull_cache_param.size > 0
                              ? pull_cache_param.size
                              : static_cast<int64_t>(cache_entry.stride);
@@ -569,9 +569,9 @@ ge::Status D2HDataTransferClient::RunTasks() {
   std::chrono::steady_clock::time_point copy_start;
   for (const auto &task: tasks_) {
     if (task.task_type == kTaskTypeStartBlock) {
-      GE_CHK_BOOL_RET_STATUS_NOLOG(recv_flags_[task.buffer_index].Wait(&timeout_tp_) != 0, ge::LLM_TIMEOUT,
+      LLM_CHK_BOOL_RET_STATUS_NOLOG(recv_flags_[task.buffer_index].Wait(&timeout_tp_) != 0, ge::LLM_TIMEOUT,
                                    "Wait flag timeout");
-      GELOGI("wait flag success");
+      LLMLOGI("wait flag success");
       copy_start = std::chrono::steady_clock::now();
     } else if (task.task_type == kTaskTypeTransferBlock) {
       auto fut = thread_pool.commit([this, &task]() -> ge::Status{
@@ -580,16 +580,16 @@ ge::Status D2HDataTransferClient::RunTasks() {
       futures.emplace_back(std::move(fut));
     } else if (task.task_type == kTaskTypeEndBlock) {
       for (auto &fut : futures) {
-        GE_CHK_STATUS_RET(fut.get());
+        LLM_CHK_STATUS_RET(fut.get());
       }
       auto copy_end = std::chrono::steady_clock::now();
       auto cost = std::chrono::duration_cast<std::chrono::microseconds>(copy_end - copy_start).count();
       futures.clear();
-      GELOGI("Buffer[%u] copy end, cost = %ld us", task.buffer_index, cost);
+      LLMLOGI("Buffer[%u] copy end, cost = %ld us", task.buffer_index, cost);
       // D2H flag
-      GE_CHK_STATUS_RET(buffered_sender_.Put(send_dev_flag_, remote_receive_flag_addresses_[task.buffer_index],
+      LLM_CHK_STATUS_RET(buffered_sender_.Put(send_dev_flag_, remote_receive_flag_addresses_[task.buffer_index],
                                              sizeof(int32_t), true));
-      GELOGI("Buffer[%u] flag sent", task.buffer_index);
+      LLMLOGI("Buffer[%u] flag sent", task.buffer_index);
     } else {
       // do nothing
     }
@@ -601,7 +601,7 @@ ge::Status D2HDataTransferClient::CopyAsync(const TransferBlocksTask &task) {
   auto src_addr = buffers_[task.buffer_index] + task.block_span.buffer_block_start * block_size_;
   auto dst_addr = tensor_addresses_[task.block_span.tensor_index] + task.block_span.tensor_offset;
   const auto size = task.block_span.size;
-  GELOGI("Buffer[%u] copy, tensor_index:%u, src_offset = %lu, dst_offset = %lu, size = %u",
+  LLMLOGI("Buffer[%u] copy, tensor_index:%u, src_offset = %lu, dst_offset = %lu, size = %u",
          task.buffer_index,
          task.block_span.tensor_index,
          task.block_span.buffer_block_start * block_size_,

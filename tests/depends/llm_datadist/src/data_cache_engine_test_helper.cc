@@ -69,7 +69,7 @@ void DataCacheEngineTestContext::LinkEntities(CommEntity &src_comm_entity,
   dst_comm_entity.Finalize();
   constexpr uint64_t kDefaultReqBufferSize = 112U * 1024U;
   constexpr uint64_t kDefaultRespBufferSize = 16U * 1024U;
-  GELOGI("LinkEntities: remote_cache_accessible:%d.", static_cast<int32_t>(remote_cache_accessible));
+  LLMLOGI("LinkEntities: remote_cache_accessible:%d.", static_cast<int32_t>(remote_cache_accessible));
   EntityCommInfo::CommParams src_params{0, {}, "ranktable", {}, 1};
   auto src_comm = std::make_shared<EntityCommInfo>(src_params);
   src_comm->Initialize();
@@ -146,12 +146,12 @@ HcclResult HcclApiStub::HcclBatchPut(HcclComm comm,
                                      HcclOneSideOpDesc *desc,
                                      uint32_t descNum,
                                      rtStream_t stream) {
-  GELOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
+  LLMLOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
   for (uint32_t i = 0; i < descNum; ++i) {
     auto src = desc[i].localAddr;
     auto dst = desc[i].remoteAddr;
     auto size = desc[i].count;
-    GELOGI("src:%p, dst:%p, size:%zu", src, dst, size);
+    LLMLOGI("src:%p, dst:%p, size:%zu", src, dst, size);
     (void) memcpy(dst, src, size);
   }
   return HCCL_SUCCESS;
@@ -162,12 +162,12 @@ HcclResult HcclApiStub::HcclBatchGet(HcclComm comm,
                                      HcclOneSideOpDesc *desc,
                                      uint32_t descNum,
                                      rtStream_t stream) {
-  GELOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
+  LLMLOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
   for (uint32_t i = 0; i < descNum; ++i) {
     auto dst = desc[i].localAddr;
     auto src = desc[i].remoteAddr;
     auto size = desc[i].count;
-    GELOGI("memcpy: dst = %p, src = %p, size = %zu", dst, src, size);
+    LLMLOGI("memcpy: dst = %p, src = %p, size = %zu", dst, src, size);
     (void) memcpy(dst, src, size);
   }
   return HCCL_SUCCESS;
@@ -239,7 +239,7 @@ void *MockMmpaForHcclApi::DlSym(void *handle, const char *func_name) {
   };
   auto it = func_map.find(func_name);
   if (it != func_map.end()) {
-    GELOGI("%s addr:%lu", func_name, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
+    LLMLOGI("%s addr:%lu", func_name, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
     return it->second;
   }
   return nullptr;

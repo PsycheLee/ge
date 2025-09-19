@@ -37,8 +37,8 @@ class CacheEngineGeApi : public llm::GeApi {
   ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                 std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override;
 
-  std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
-    return ge::MakeUnique<CacheEngineGeApi>();
+  std::unique_ptr<GeApi> NewSession(const std::map<ge::AscendString, ge::AscendString> &options) override {
+    return llm::MakeUnique<CacheEngineGeApi>();
   }
 
   ge::Status LoadGraph(const uint32_t graph_id,

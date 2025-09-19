@@ -10,6 +10,8 @@
 
 #include <gtest/gtest.h>
 #include "common/llm_utils.h"
+#include "common/msg_handler_plugin.h"
+#include "common/llm_checker.h"
 
 using namespace std;
 using namespace ::testing;
@@ -68,5 +70,55 @@ TEST_F(LLMUtilsTest, CheckMultiplyOverflowInt64) {
   EXPECT_TRUE(LLMUtils::CheckMultiplyOverflowInt64(std::numeric_limits<int64_t>::min(), -1));
   // Test case 9: a == 0 (special case in last branch)
   EXPECT_FALSE(LLMUtils::CheckMultiplyOverflowInt64(0, std::numeric_limits<int64_t>::min()));
+}
+
+TEST_F(LLMUtilsTest, TestParserOptions) {
+    // 构建选项参数
+  const std::map<ge::AscendString, ge::AscendString> llm_options = {
+      {"ge.socVersion", "Ascend910B1"},
+      {"ge.graphRunMode", "0"},
+      {llm::LLM_OPTION_ROLE, "decoder"},
+      {llm::LLM_OPTION_OM_CACHE_PATH, "/tmp/om_cache_paths"},
+      {"ge.distributed_cluster_build", "1"},
+      {"RESOURCE_CONFIG_PATH", "/tmp/numa_config_path"},
+      {llm::LLM_OPTION_INPUT_WAIT_TIME, "1"},
+      {llm::LLM_OPTION_PROCESS_REQUEST_WAIT_TIME, "1000"},
+      {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "20"},
+      {llm::LLM_OPTION_NN_EXECUTE_WAIT_TIME, "100"},
+      {llm::LLM_OPTION_ENABLE_BUF_CFG, "1"},
+      {llm::LLM_OPTION_HCOM_CLUSTER_CONFIG, "hcom_cluster_config.c_str()"},
+  };
+
+  DecoderWaitTimeInfo wait_time_info;
+  ge::Status ret;
+  ret = LLMUtils::ParserWaitTimeInfo(llm_options, wait_time_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  std::vector<int32_t> device_ids;
+  ret = LLMUtils::ParseDeviceId(llm_options, device_ids, ge::OPTION_EXEC_DEVICE_ID);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST_F(LLMUtilsTest, TestMsgHandlerPlugin) {
+  int32_t fd = -1;
+  char data[1];
+  size_t len = 1;
+  ssize_t s = 0;
+  s = MsgHandlerPlugin::Read(fd, data, len);
+  EXPECT_TRUE(s < 0);
+
+  s = MsgHandlerPlugin::Write(fd, data, len);
+  EXPECT_TRUE(s < 0);
+}
+
+static ge::Status TestLogTooLong() {
+  std::string testlog(MSG_LENGTH * 2, 'c');
+  LLM_ASSERT_TRUE(false, "TestLogTooLong:%s", testlog.c_str());
+  return ge::SUCCESS;
+}
+
+TEST_F(LLMUtilsTest, TestLogTooLong) {
+  ge::Status ret = TestLogTooLong();
+  EXPECT_NE(ret, ge::SUCCESS);
 }
 }  // namespace llm

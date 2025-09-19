@@ -28,7 +28,6 @@ class SwapImpl {
                         size_t device_index = 0U) const;
 
  private:
-  static ge::Status CheckParam(const Cache &src, const Cache &dst);
   static ge::Status SwapInBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
                                  const uint64_t block_size,
                                  const std::vector<std::pair<int64_t, int64_t>> &block_mapping);

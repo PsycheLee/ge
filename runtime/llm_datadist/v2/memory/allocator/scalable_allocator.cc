@@ -11,8 +11,8 @@
 #include <limits>
 #include <map>
 #include <iomanip>
-#include "common/checker.h"
-#include "common/ge_common/debug/log.h"
+#include "common/llm_checker.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm {
 namespace {
@@ -127,7 +127,7 @@ PageSpan *ScalableAllocator::FetchSplitedSpan(ge::Allocator &allocator, const Sp
 
 PageSpan *ScalableAllocator::SplitSpan(ge::Allocator &allocator, const SpanLayerId fix_layer_id,
                                        const SpanLayerId fit_layer_id, PageSpan *const span, const MemSize size) {
-  GE_ASSERT_NOTNULL(span);
+  LLM_ASSERT_NOTNULL(span);
   PageLen left_page_len = fit_layer_id - fix_layer_id;
   const auto buddy_addr = PageLen_ForwardAddr(left_page_len, config_.page_idem_num,
                                               reinterpret_cast<MemAddr>(span->GetAddr()));
@@ -175,7 +175,7 @@ PageSpan *ScalableAllocator::AllocImp(ge::Allocator &allocator, const MemSize si
 
 PageSpan *ScalableAllocator::Alloc(ge::Allocator &allocator, const MemSize size) {
   if (size > config_.page_mem_size_total_threshold) {
-    GELOGE(ge::FAILED, "%s [ScalableAllocator]: size:%lu > mem_size_total_thresold:%lu", GetId().c_str(), size,
+    LLMLOGE(ge::FAILED, "%s [ScalableAllocator]: size:%lu > mem_size_total_thresold:%lu", GetId().c_str(), size,
            config_.page_mem_size_total_threshold);
     return nullptr;
   }
@@ -287,7 +287,7 @@ void ScalableAllocator::FreeSpan(PageSpan &span) {
 }
 
 void ScalableAllocator::PrintDetails(const int32_t level) {
-  if (((level != DLOG_EVENT) && (!IsLogEnable(GE_MODULE_NAME, level)))) {
+  if (((level != DLOG_EVENT) && (!LlmIsLogEnable(LLM_MODULE_NAME, level)))) {
     return;
   }
 
@@ -339,9 +339,9 @@ const std::string &ScalableAllocator::GetId() const {
 ge::Status ScalableAllocator::InitFixSizedAllocator(ge::Allocator &allocator, void *base_addr, size_t size) {
   is_fix_sized_ = true;
   const auto span = BlockAlloc(allocator, nullptr, static_cast<uint8_t *>(base_addr), size);
-  GE_CHK_BOOL_RET_STATUS(span != nullptr, ge::FAILED, "Failed to alloc block.");
+  LLM_CHK_BOOL_RET_STATUS(span != nullptr, ge::FAILED, "Failed to alloc block.");
 
-  GE_DISMISSABLE_GUARD(fail_guard, ([this, span]() {
+  LLM_DISMISSABLE_GUARD(fail_guard, ([this, span]() {
       span_allocator_.Free(*span);
   }));
 
@@ -355,10 +355,10 @@ ge::Status ScalableAllocator::InitFixSizedAllocator(ge::Allocator &allocator, vo
   const SpanLayerId fit_layer_id =
       SpanLayerId_GetIdFromSize(size, ScalableAllocator::config_.page_idem_num);
   const auto layer = FetchSpanLayer(fit_layer_id);
-  GE_CHK_BOOL_RET_STATUS(layer != nullptr, ge::FAILED, "Failed to fetch span layer.");
+  LLM_CHK_BOOL_RET_STATUS(layer != nullptr, ge::FAILED, "Failed to fetch span layer.");
   PushSpanToLayer(*layer, *span);
   PrintDetails(DLOG_EVENT);
-  GE_DISMISS_GUARD(fail_guard);
+  LLM_DISMISS_GUARD(fail_guard);
   return ge::SUCCESS;
 }
 }
