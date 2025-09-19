@@ -18,9 +18,9 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
 
-#include "framework/fusion/pattern_matcher.h"
-#include "framework/fusion/pattern.h"
-#include "framework/fusion/graph_rewriter.h"
+#include "ge/fusion/pattern_matcher.h"
+#include "ge/fusion/pattern.h"
+#include "ge/fusion/graph_rewriter.h"
 
 namespace ge {
 namespace fusion {

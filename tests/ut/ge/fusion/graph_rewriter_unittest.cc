@@ -21,7 +21,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "common/topo_checker.h"
 
-#include "framework/fusion/graph_rewriter.h"
+#include "ge/fusion/graph_rewriter.h"
 
 namespace ge {
 namespace fusion{

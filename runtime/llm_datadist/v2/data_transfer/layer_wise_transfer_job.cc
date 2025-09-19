@@ -245,7 +245,7 @@ ge::Status LayerWiseTransferJob::ValidateRemoteCache(const CacheEntry &remote_ca
                            *max_ele, remote_cache_entry.num_blocks);
     GE_CHK_BOOL_RET_STATUS((transfer_block_config.block_mem_size == 0) ||
                            (transfer_block_config.block_mem_size == remote_cache_entry.stride), ge::LLM_PARAM_INVALID,
-                           "block_mem_size[%lu] is not equal to stride[%lu] of remote cache.",
+                           "dst_block_memory_size[%lu] is not equal to stride[%lu] of remote cache.",
                            transfer_block_config.block_mem_size, remote_cache_entry.stride);
   }
   return ge::SUCCESS;

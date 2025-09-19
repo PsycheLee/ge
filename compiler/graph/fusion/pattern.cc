@@ -6,7 +6,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-#include "framework/fusion/pattern.h"
+#include "ge/fusion/pattern.h"
 #include "base/common/plugin/ge_make_unique_util.h"
 #include "graph/anchor.h"
 #include "graph/utils/node_adapter.h"

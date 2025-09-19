@@ -163,8 +163,6 @@ EntityCommInfo::EntityCommInfo(const HcclComm &comm, vector<void *> mem_handles,
     : params_({0, {}, "", mem_handles, link_total_time, link_retry_count}), comm_(comm), comm_inited_(true) {};
 
 ge::Status EntityCommInfo::Initialize() {
-  GELOGI("HcclCommInitClusterInfoMemConfig begin, comm_name=%s, local rank_id=%u, rank_table=%s",
-         params_.comm_config.hcclCommName, params_.rank_id, params_.rank_table.c_str());
   if (!comm_inited_) {
     std::lock_guard<std::mutex> lock(g_mutex_);
     HcclResult ret = HcclAdapter::GetInstance().HcclCommInitClusterInfoMemConfig(params_.rank_table.c_str(),
@@ -216,7 +214,10 @@ ge::Status EntityCommInfo::PrepareHcclComm() const {
   for (int32_t i = 0; i < params_.link_retry_count; i++) {
     prepare_ret = HcclAdapter::GetInstance().HcclCommPrepare(comm_, &prepareConfig, avg_timeout);
     if (prepare_ret != HcclResult::HCCL_SUCCESS) {
-      GELOGI("Retrying, retry times:%d, returned value this time:%d", i + 1, prepare_ret);
+      GEEVENT("Retrying, there will be a total of %d retries, this time is %d, returned value this time:%d; " 
+              "the hccl logs during the calling of HcclCommPrepare from current thread could be ignored " 
+              "if HcclCommPrepare finally succeeds.", 
+              params_.link_retry_count, i + 1, prepare_ret);
     } else {
       break;
     }

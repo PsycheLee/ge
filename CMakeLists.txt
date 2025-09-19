@@ -498,6 +498,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         atc_atc.bin
                         ge_compiler
                         ge_runner
+                        dflow_runner
                         slice
                         llm_engine
                         llm_datadist

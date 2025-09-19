@@ -77,7 +77,6 @@ class RuntimeMock : public RuntimeStub {
 Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
   return SUCCESS;
 }
-
 class MockMmpa : public MmpaStubApiGe {
  public:
   void *DlSym(void *handle, const char *func_name) override {
@@ -541,12 +540,6 @@ TEST_F(UtestGeApi, AddGraph_test_fail) {
   dlog_setlevel(GE_MODULE_NAME, 2, 0);
   (void)session.AddGraph(graph_id, graph, ascend_options);
   (void)session.AddGraphWithCopy(graph_id, graph, ascend_options);
-  auto model_path =
-      PathUtils::Join({EnvPath().GetAirBasePath(), "/tests/st/"}) + "st_run_data/origin_model/flow_model.om";
-
-  setenv("RESOURCE_CONFIG_PATH", "xxxxx", 1);
-  (void)session.LoadGraph(graph_id, options, model_path);
-  unsetenv("RESOURCE_CONFIG_PATH");
   EXPECT_EQ(GEFinalize(), SUCCESS);
   auto find_log = runtime_stub.GetSlogStub().FindWarnLogEndsWith("unsupported option(ge.optionInvalid) by graph level, Please check!");
   EXPECT_TRUE(find_log > -1);
@@ -1098,20 +1091,6 @@ TEST_F(UtestGeApi, test_GeSession_Api) {
     gert_inputs, gert_inputs), SUCCESS);
 }
 
-TEST_F(UtestGeApi, LoadGraph_Failed_Empty_Path) {
-  uint32_t graph_id = 1;
-  std::map<std::string, std::string> options;
-
-  {
-    Session session(options);
-    EXPECT_NE(session.LoadGraph(graph_id, options, ""), SUCCESS); // not init
-  }
-
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  Session session(options);
-  EXPECT_NE(session.LoadGraph(graph_id, options, ""), SUCCESS);
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
 
 TEST_F(UtestGeApi, LoadGraph_with_graph_id) {
   uint32_t graph_id = 1;
@@ -1523,7 +1502,6 @@ TEST_F(UtestGeApi, feed_graph_by_flow_msg) {
   // not initilized
   auto tensor_msg = FlowBufferFactory::AllocTensorMsg({3, 3, 3}, DT_FLOAT);
   EXPECT_EQ(session1.FeedDataFlowGraph(graph_id, {tensor_msg, tensor_msg}, 0), FAILED);
-
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
   auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);

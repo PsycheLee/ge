@@ -252,7 +252,7 @@ class MockMmpa : public MmpaStubApiGe {
   void *DlOpen(const char *file_name, int32_t mode) {
     if (std::string(file_name) == "libaicpu_scheduler.so" ||
         std::string(file_name) == "libhost_aicpu_scheduler.so" ||
-        std::string(file_name) == "libhccl_heterog.so") {
+        std::string(file_name) == "libhccl.so") {
       return (void *)0x12345678;
     }
     return dlopen(file_name, mode);

@@ -12,8 +12,8 @@
 
 #include <string>
 #include "graph/graph.h"
-#include "inc/framework/fusion/pattern.h"
-#include "framework/fusion/match_result.h"
+#include "pattern.h"
+#include "match_result.h"
 
 namespace ge {
 namespace fusion {
@@ -27,7 +27,7 @@ class PatternMatcher {
    * 按照当前target graph的拓扑顺序，返回下一个符合pattern定义的匹配结果
    * 注意：
    * (1)当前接口返回的匹配结果可能存在重叠，调用者需要自己处理
-   *    考虑如下结构，当对 ABC做匹配时，C会同时出现在2个匹配结果中。选取哪个结果需要调用者自行决定
+   *    考虑如下结构，当对 ABC做匹配时，C会先后出现在2个匹配结果中。选取哪个结果需要调用者自行决定
    *      B  C   B
    *      \ / \ /
    *       A   A

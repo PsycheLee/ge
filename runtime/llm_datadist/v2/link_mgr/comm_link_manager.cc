@@ -313,6 +313,8 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
     config.hcclRdmaServiceLevel = rdmaServiceLevel_;
   }
 
+  GELOGI("HcclCommInitClusterInfoMemConfig begin, comm_name=%s, local rank_id=%u, rank_table=%s",
+         config.hcclCommName, local_rank, rank_table.c_str());
   HcclComm comm{};
   HcclResult ret = HcclAdapter::GetInstance().HcclCommInitClusterInfoMemConfig(rank_table.c_str(), local_rank,
                                                                                &config, &comm);

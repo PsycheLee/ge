@@ -10,7 +10,7 @@
 #include <stack>
 #include <queue>
 #include <utility>
-#include "framework/fusion/pattern_matcher.h"
+#include "ge/fusion/pattern_matcher.h"
 #include "graph/compute_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
