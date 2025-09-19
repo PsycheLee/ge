@@ -29,7 +29,6 @@ _INVALID_ID = 2 ** 64 - 1
 
 _TEST_BASE_DIR = '../tests/st/testcase/llm_datadist'
 
-
 class LayerSynchronizerImpl(LayerSynchronizer):
     def __init__(self, ret=True):
         self._ret = ret
@@ -46,19 +45,6 @@ class MockTransferCacheJob(TransferCacheJob):
 
     def transfer_layer(self, src_layer_index: int, dst_layer_idx, transfer_config: TransferConfig) -> LLMStatusCode:
         return LLMStatusCode.LLM_WAIT_PROCESS_TIMEOUT
-
-
-class MyModelRunner(ModelRunner):
-    def __init__(self, model_id: int):
-        super().__init__()
-        self.model_id = model_id
-
-    def run_model(self, kv_cache: KvCache, input_tensors: List, **kwargs) -> List:
-        print(f'[MyModelRunner][run_model], model_id = {self.model_id}, '
-              f'cache_id = {-1 if kv_cache is None else kv_cache.cache_id}')
-        if self.model_id == -1:
-            raise LLMException("predict failed")
-        return []
 
 class LlmEngineV2St(unittest.TestCase):
     def setUp(self) -> None:
@@ -85,14 +71,6 @@ class LlmEngineV2St(unittest.TestCase):
         if resource_path != '':
             engine_options['ge.resourceConfigPath'] = resource_path
         return engine_options
-
-    @staticmethod
-    def _llm_req(req_id: int, prefix_id: int = _INVALID_ID, prompt_length: int = 256) -> LLMReq:
-        llm_req = LLMReq()
-        llm_req.req_id = req_id
-        llm_req.prefix_id = prefix_id
-        llm_req.prompt_length = prompt_length
-        return llm_req
 
     def test_prompt_cache_ops(self):
         cluster_id = 0
@@ -162,137 +140,6 @@ class LlmEngineV2St(unittest.TestCase):
         self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
         llm_engine.check_link_status(1)
 
-    def test_prompt_model(self):
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
-        model_options = {
-            'llm.RefInputShapes': '2,-1;2,-1',
-            'llm.RefInputDtypes': '3;3'
-        }
-        llm_model_0 = llm_engine.add_model(model_options, MyModelRunner(0))
-        llm_engine.init(self._engine_options(True, cluster_id))
-        llm_model_1 = llm_engine.add_model(model_options, MyModelRunner(1))
-        llm_model_fail = llm_engine.add_model(model_options, MyModelRunner(-1))
-        prefix_req = self._llm_req(_INVALID_ID, 1, prompt_length=128)
-        inputs = []
-        llm_model_0.preload_prompt_prefix(prefix_req, inputs)
-        llm_req = self._llm_req(1, 1, prompt_length=256)
-        llm_req_1 = self._llm_req(2, _INVALID_ID, prompt_length=256)
-        _ = llm_model_0.predict(llm_req, inputs)
-        _ = llm_model_1.predict(llm_req_1, inputs)
-        with self.assertRaises(LLMException):
-            _ = llm_model_fail.predict(llm_req_1, inputs)
-        llm_model_0.release_prompt_prefix(prefix_req)
-        llm_engine.complete_request(llm_req)
-        llm_engine.complete_request(llm_req_1)
-        llm_engine.finalize()
-    
-    def test_decoder_model(self):
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
-        model_options = {
-            'llm.SeqLenDimIndex': '1',
-            'llm.RefInputShapes': '4,256;4,256',
-            'llm.RefInputDtypes': '3;3'
-        }
-        llm_model = llm_engine.add_model(model_options, MyModelRunner(0))
-        llm_engine.init(self._engine_options(False, cluster_id))
-
-        inputs = []
-        padding_req = self._llm_req(_INVALID_ID, _INVALID_ID, prompt_length=0)
-        llm_reqs = [padding_req, padding_req, padding_req, padding_req]
-        _ = llm_model.predict(llm_reqs, inputs)
-
-        # mock prompt allocate kv
-        kv_cache_manager = llm_engine.kv_cache_manager
-        cache_desc = CacheDesc(2, [1, 128], DataType.DT_FLOAT16)
-        cache_key = CacheKey(0, 1, 0)
-        kv_cache_manager._role = LLMRole.PROMPT
-        kv_cache_manager.allocate_cache(cache_desc, [cache_key])
-        kv_cache_manager._role = LLMRole.DECODER
-
-        llm_req = self._llm_req(1, _INVALID_ID, prompt_length=256)
-        llm_model.pull_kv(llm_req)
-        llm_model.merge_kv(llm_req, 1)
-        llm_reqs = [llm_req, padding_req, padding_req, padding_req]
-        with self.assertRaises(LLMException):
-            llm_model.predict(llm_reqs, inputs)
-        llm_reqs = [padding_req, llm_req, padding_req, padding_req]
-        llm_model.predict(llm_reqs, inputs)
-
-        # error cases
-        # batch out of range
-        with self.assertRaises(LLMException) as ex:
-            llm_model.merge_kv(llm_req, -1)
-        self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
-        with self.assertRaises(LLMException) as ex:
-            llm_model.merge_kv(llm_req, 4)
-        self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
-        # kv not exist
-        llm_req.req_id = 2
-        with self.assertRaises(LLMException):
-            llm_model.pull_kv(llm_req)
-        with self.assertRaises(LLMException) as ex:
-            llm_model.merge_kv(llm_req, 0)
-        self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_KV_CACHE_NOT_EXIST)
-        llm_engine.finalize()
-
-    def test_decoder_model_with_offline_model_runner(self):
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
-        resource_path = _TEST_BASE_DIR + '/json_file/numa_config.json'
-        llm_engine.init(self._engine_options(False, cluster_id, 1, resource_path))
-        model_path = _TEST_BASE_DIR + '/om_path/llm_model_buff.om'
-        model_options = {
-            'llm.RefInputShapes': '4,256;4,256',
-            'llm.RefInputDtypes': '3;3',
-            'llm.RefInputSeqLenDimIndex': '1',
-            'llm.OmCachePath': model_path,
-        }
-        llm_model = llm_engine.add_model(model_options, None)
-
-        # mock prompt allocate kv
-        kv_cache_manager = llm_engine.kv_cache_manager
-        cache_desc = CacheDesc(2, [1, 128], DataType.DT_FLOAT16)
-        cache_key = CacheKey(0, 1, 0)
-        kv_cache_manager._role = LLMRole.PROMPT
-        kv_cache_manager.allocate_cache(cache_desc, [cache_key])
-        kv_cache_manager._role = LLMRole.DECODER
-
-        padding_req = self._llm_req(_INVALID_ID, _INVALID_ID, prompt_length=0)
-        llm_req = self._llm_req(1, _INVALID_ID, prompt_length=128)
-        llm_reqs = [padding_req, llm_req, padding_req, padding_req]
-        llm_model.pull_kv(llm_req)
-        llm_model.merge_kv(llm_req, 1)
-        llm_model.predict(llm_reqs, [])
-        llm_engine.finalize()
-
-    def test_invalid_options(self):
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
-        resource_path = _TEST_BASE_DIR + '/json_file/numa_config.json'
-        llm_engine.init(self._engine_options(False, cluster_id, 1, resource_path))
-        model_options = {
-            'llm.RefInputShapes': '4,256;4,256',
-            'llm.RefInputDtypes': '2333;2333',
-        }
-        with self.assertRaises(LLMException) as ex:
-            llm_engine.add_model(model_options, None)
-        self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
-        with self.assertRaises(LLMException) as ex:
-            model_options['llm.RefInputDtypes'] = '2;3'
-            llm_engine.add_model(model_options, None)
-        self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
-        with self.assertRaises(LLMException) as ex:
-            model_options['llm.RefInputShapes'] = '4,256;4,128'
-            llm_engine.add_model(model_options, None)
-        self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
-        with self.assertRaises(LLMException) as ex:
-            model_options['llm.RefInputShapes'] = '-1,256;-1,256'
-            model_options['llm.RefInputDtypes'] = '3;3'
-            llm_engine.add_model(model_options, None)
-        self.assertEqual(ex.exception.status_code, LLMStatusCode.LLM_PARAM_INVALID)
-
     def test_init_and_finalize(self):
         cluster_id = 0
         decoder_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
@@ -331,154 +178,12 @@ class LlmEngineV2St(unittest.TestCase):
         print("engine_options:", engine_options)
         prompt_engine.init(engine_options)
 
-    def test_decoder_model_pa(self):
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
-        model_config = ModelConfig()
-        model_config.enable_page_attention = True
-        model_config.kv_shapes = ['4,256' for _ in range(2)]
-        model_config.kv_dtypes = [DataType.DT_INT32 for _ in range(2)]
-        model_config.kv_seq_len_dim_index = 1
-        model_config.om_paths = ["1.om"]
-        model_options = model_config.generate_options()
-        print("model_options:", model_options)
-        llm_model = llm_engine.add_model(model_options, MyModelRunner(0))
-        llm_engine.init(self._engine_options(False, cluster_id))
-
-        kv_cache_manager = llm_engine.kv_cache_manager
-        cache_desc = CacheDesc(2, [4, 128], DataType.DT_FLOAT16)
-        cache_key = BlocksCacheKey(0, 0)
-        kv_cache_manager._role = LLMRole.PROMPT
-        kv_cache = kv_cache_manager.allocate_blocks_cache(cache_desc, cache_key)
-        kv_cache_manager.copy_blocks(kv_cache, {0: [2], 1: [3]})
-        kv_cache_manager._role = LLMRole.DECODER
-
-        llm_req = self._llm_req(2 ** 64 - 1, _INVALID_ID, prompt_length=256)
-        llm_model.pull_blocks(llm_req, [2, 3], [2, 3])
-        llm_engine.finalize()
-
-    def test_prompt_model_system_shared_prefix(self):
-
-        class TestModelRunner(ModelRunner):
-            def __init__(self):
-                self._call_times = 0
-
-            def run_model(runner_self, kv_cache: KvCache, input_tensors: List, **kwargs) -> List:
-                if runner_self._call_times == 1:
-                    self.assertEqual('prefix_kv_cache' in kwargs, True)
-                runner_self._call_times += 1
-                return []
-
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
-        model_config = ModelConfig()
-        model_config.enable_shared_system_prefix = True
-        model_options = model_config.gen_options()
-        model_options.update({
-            'llm.RefInputShapes': '2,-1;2,-1',
-            'llm.RefInputDtypes': '3;3'
-        })
-        llm_model_0 = llm_engine.add_model(model_options, TestModelRunner())
-        llm_engine.init(self._engine_options(True, cluster_id))
-        prefix_req = self._llm_req(_INVALID_ID, 1, prompt_length=128)
-        inputs = []
-        llm_model_0.preload_prompt_prefix(prefix_req, inputs)
-        llm_req = self._llm_req(1, 1, prompt_length=256)
-        _ = llm_model_0.predict(llm_req, inputs)
-        llm_model_0.release_prompt_prefix(prefix_req)
-        llm_engine.complete_request(llm_req)
-        llm_engine.finalize()
-
-    def test_prompt_model_system_shared_prefix_offline(self):
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
-        model_config = ModelConfig()
-        model_config.enable_shared_system_prefix = True
-        model_options = model_config.gen_options()
-        model_path = _TEST_BASE_DIR + '/om_path/llm_model_buff.om'
-        model_options.update({
-            'llm.RefInputShapes': '4,256;4,256',
-            'llm.RefInputDtypes': '3;3',
-            'llm.OmCachePath': model_path,
-        })
-        resource_path = _TEST_BASE_DIR + '/json_file/numa_config.json'
-        llm_model = llm_engine.add_model(model_options, None)
-        llm_engine.init(self._engine_options(True, cluster_id, 1, resource_path))
-        llm_req_with_prefix = self._llm_req(2, 1, prompt_length=256)
-        prefix_req = self._llm_req(_INVALID_ID, 1, prompt_length=128)
-        llm_model.preload_prompt_prefix(prefix_req, [])
-        _ = llm_model.predict(llm_req_with_prefix, [])
-
-    def test_decoder_model_system_shared_prefix(self):
-        class TestModelRunner(ModelRunner):
-            def run_model(runner_self, kv_cache: KvCache, input_tensors: List, **kwargs) -> List:
-                self.assertEqual(kwargs['prefix_kv_cache'] is not None, True)
-                return []
-
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
-        model_config = ModelConfig()
-        model_config.enable_shared_system_prefix = True
-        model_options = model_config.gen_options()
-        model_options.update({
-            'llm.SeqLenDimIndex': '1',
-            'llm.RefInputShapes': '1,256;1,256',
-            'llm.RefInputDtypes': '3;3'
-        })
-        llm_model = llm_engine.add_model(model_options, TestModelRunner())
-        llm_engine.init(self._engine_options(False, cluster_id))
-
-        kv_cache_manager = llm_engine.kv_cache_manager
-        cache_desc = CacheDesc(2, [1, 128], DataType.DT_FLOAT16)
-        cache_key = CacheKey(0, 2 ** 64 - 1, 0, 1)
-        kv_cache_manager._role = LLMRole.PROMPT
-        kv_cache = kv_cache_manager.allocate_cache(cache_desc, [cache_key])
-        kv_cache_manager._role = LLMRole.DECODER
-
-        prefix_llm_req = self._llm_req(2 ** 64 - 1, 1, prompt_length=256)
-        llm_model.pull_kv(prefix_llm_req)
-        pred_llm_req = self._llm_req(1, 1, prompt_length=256)
-        llm_model._decoder_model._batch_id_to_req_ids[0] = [1]
-        _ = llm_model.predict(pred_llm_req, [])
-        llm_model.complete_request(prefix_llm_req)
-        llm_engine.finalize()
-
-    def test_prompt_pa_model_offline(self):
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
-        model_config = ModelConfig()
-        model_config.enable_page_attention = True
-        model_options = model_config.gen_options()
-        model_path = _TEST_BASE_DIR + '/om_path/llm_model_buff.om'
-        model_options.update({
-            'llm.RefInputShapes': '4,256;4,256',
-            'llm.RefInputDtypes': '3;3',
-            'llm.OmCachePath': model_path,
-        })
-        resource_path = _TEST_BASE_DIR + '/json_file/numa_config.json'
-        llm_model = llm_engine.add_model(model_options, None)
-        llm_engine.init(self._engine_options(True, cluster_id, 1, resource_path))
-        has_e = False
-        try:
-            prefix_req = self._llm_req(_INVALID_ID, 1, prompt_length=128)
-            llm_model.preload_prompt_prefix(prefix_req, [])
-        except Exception as e:
-            has_e = True
-            self.assertEqual("not supported" in e.__str__(), True)
-        self.assertEqual(has_e, True)
-        llm_req = self._llm_req(1, _INVALID_ID, prompt_length=256)
-        _ = llm_model.predict(llm_req, [])
-
     def test_shutdown_failed(self):
         cluster_id = 0
         decoder_engine = LLMDataDist(LLMRole.DECODER, cluster_id)
         decoder_engine.init(self._engine_options(False, cluster_id, 1))
-        model_options = {
-            'llm.SeqLenDimIndex': '1',
-            'llm.RefInputShapes': '4,256;4,256',
-            'llm.RefInputDtypes': '3;3'
-        }
-        llm_model = decoder_engine.add_model(model_options, MyModelRunner(0))
+
+
         # 模拟被其它框架Finalize
         decoder_engine._llm_datadist.finalize()
         _shutdown_handler()
@@ -509,107 +214,11 @@ class LlmEngineV2St(unittest.TestCase):
         options = llm_config.generate_options()
         os.environ['RESOURCE_CONFIG_PATH'] = _TEST_BASE_DIR + '/json_file/numa_config.json'
         engine.init(options)
-        model_options = {
-            'llm.RefInputShapes': '4,256;4,256',
-            'llm.RefInputDtypes': '3;3'
-        }
-        model = engine.add_model(model_options, MyModelRunner(0))
-        llm_req = self._llm_req(1)
-        model.predict([llm_req], [])
         engine.switch_role(LLMRole.DECODER)
         switch_options = {
             'llm.listenIpInfo': '127.0.0.1:1111',
         }
         engine.switch_role(LLMRole.PROMPT, switch_options)
-        model.predict([llm_req], [])
-        engine.switch_role(LLMRole.MIX)
-        model.predict([llm_req], [])
-
-    def test_switch_role_with_offline_model(self):
-        engine = LLMDataDist(LLMRole.MIX, 0)
-        options = {
-            'llm.EnableSwitchRole': '1',
-            'ge.exec.deviceId': '0'
-        }
-        engine.init(options)
-        model_options = {}
-        model_path = _TEST_BASE_DIR + '/om_path/llm_model_buff.om'
-        model_options.update({
-            'llm.RefInputShapes': '4,256;4,256',
-            'llm.RefInputDtypes': '3;3',
-            'llm.OmCachePath': model_path,
-        })
-        model = engine.add_model(model_options)
-        llm_req = self._llm_req(1)
-        model.predict([llm_req], [])
-        engine.switch_role(LLMRole.DECODER)
-        switch_options = {
-            'llm.listenIpInfo': '127.0.0.1:1111',
-        }
-        engine.switch_role(LLMRole.PROMPT, switch_options)
-        model.predict([llm_req], [])
-        engine.switch_role(LLMRole.MIX)
-        model.predict([llm_req], [])
-
-    def test_check_capacity(self):
-        cluster_id = 0
-        llm_engine = LLMDataDist(LLMRole.PROMPT, cluster_id)
-        model_config = ModelConfig()
-        model_config.kv_shapes = ['2,64,4' for _ in range(2)]
-        model_config.kv_dtypes = [DataType.DT_INT8 for _ in range(2)]
-        model_config.kv_tensor_format = "BSH"
-        model_options = model_config.generate_options()
-        llm_model_0 = llm_engine.add_model(model_options, MyModelRunner(0))
-        llm_config = LLMConfig()
-        llm_config.mem_utilization = 0.95
-        llm_config.ge_options = {"ge.flowGraphMemMaxSize": "10240"}
-        init_options = llm_config.generate_options()
-        init_options.update(self._engine_options(True, cluster_id, 1))
-        llm_engine.init(init_options)
-        llm_model_1 = llm_engine.add_model(model_options, MyModelRunner(1))
-        inputs = []
-        llm_req = self._llm_req(1, _INVALID_ID, prompt_length=64)
-        llm_req_1 = self._llm_req(2, _INVALID_ID, prompt_length=64)
-        # 场景一 2bs 场景有效请求在第一个
-        res = llm_engine.check_capacity(64 * 2)
-        self.assertEqual(res.free_tokens_num, 608)
-        self.assertEqual(res.total_tokens_num, 608)
-        print(res)
-        _ = llm_model_0.predict(llm_req, inputs)
-        _ = llm_model_1.predict(llm_req_1, inputs)
-        res = llm_engine.check_capacity(64 * 2)
-        self.assertEqual(res.free_tokens_num, 608 - 2*64)
-        print(res)
-        llm_engine.complete_request(llm_req)
-        llm_engine.complete_request(llm_req_1)
-        res = llm_engine.check_capacity(64 * 2)
-        self.assertEqual(res.free_tokens_num, 608)
-        print(res)
-        # 场景二 2bs 场景有效请求在第二个，查出结果和场景一一致
-        llm_req_2 = self._llm_req(_INVALID_ID, _INVALID_ID, prompt_length=64)
-        _ = llm_model_0.predict([llm_req_2, llm_req_1], inputs)
-        _ = llm_model_1.predict([llm_req_2, llm_req], inputs)
-        res = llm_engine.check_capacity(64 * 2)
-        self.assertEqual(res.free_tokens_num, 608 - 2*64)
-        llm_engine.complete_request(llm_req)
-        llm_engine.complete_request(llm_req_1)
-        res = llm_engine.check_capacity(64 * 2)
-        self.assertEqual(res.free_tokens_num, 608)
-        print(res)
-        llm_req_3 = self._llm_req(3, _INVALID_ID, prompt_length=64)
-        llm_req_4 = self._llm_req(4, _INVALID_ID, prompt_length=64)
-        # 场景三 2bs 两个有效请求，需要两个请求都complete后，占用才释放
-        _ = llm_model_0.predict([llm_req_3, llm_req_4], inputs)
-        _ = llm_model_1.predict([llm_req_3, llm_req_4], inputs)
-        llm_engine.complete_request(llm_req_3)
-        res = llm_engine.check_capacity(64 * 2)
-        self.assertEqual(res.free_tokens_num, 608 - 2*64)
-        print(res)
-        llm_engine.complete_request(llm_req_4)
-        res = llm_engine.check_capacity(64 * 2)
-        self.assertEqual(res.free_tokens_num, 608)
-        print(res)
-        llm_engine.finalize()
 
     @staticmethod
     def _allocate_npu_cache(kv_cache_manager, block_size, num_block, num_tensors):

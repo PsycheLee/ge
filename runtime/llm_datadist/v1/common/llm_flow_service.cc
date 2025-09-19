@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/llm_flow_service.h"
-#include "acl/acl.h"
+#include "external/runtime/rt_error_codes.h"
 #include "swap_impl.h"
 
 namespace llm {
@@ -210,7 +210,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
                                       const std::vector<int32_t> &device_ids) {
   device_ids_ = device_ids;
   deploy_info_.SetCacheEngineMode(true);
-  GE_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options, cluster_id_), "Failed to parse deploy info");
+  GE_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options), "Failed to parse deploy info");
   DecoderWaitTimeInfo wait_time_info{};
   GE_CHK_STATUS_RET(LLMUtils::ParserWaitTimeInfo(options, wait_time_info), "parser wait time info failed");
   sync_kv_wait_time_ = wait_time_info.sync_kv_wait_time;
@@ -238,7 +238,7 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
     LlmWorker worker(cluster_id_, device_index, logical_device_ids[device_index]);
     ret = worker_pool_->commit([device_index, this, &worker, &options]() -> ge::Status {
       if (device_index < device_ids_.size()) {
-        GE_CHK_BOOL_RET_STATUS(aclrtSetDevice(device_ids_[device_index]) == ACL_ERROR_NONE, ge::FAILED,
+        GE_CHK_BOOL_RET_STATUS(rtSetDevice(device_ids_[device_index]) == RT_ERROR_NONE, ge::FAILED,
                                "Failed to set device, device id = %d", device_ids_[device_index]);
       }
       return worker.Initialize(options);
@@ -260,7 +260,6 @@ ge::Status LlmFlowService::Initialize(const std::map<ge::AscendString, ge::Ascen
     worker.SetTimeout(wait_time_info.sync_kv_wait_time);
   }
   cache_manager_.InitCopyStreams(device_ids_.size());
-  offline_model_manager_ = ge::MakeUnique<OfflineModelManager>(cluster_id_, options);
   return ge::SUCCESS;
 }
 
@@ -290,7 +289,7 @@ void LlmFlowService::Finalize() {
       cache_manager_.DestroyCopyStream(i);
       worker.Finalize();
       if (i < device_ids_.size()) {
-        LLM_CHK_ACL(aclrtResetDevice(device_ids_[i]));
+        GE_CHK_RT(rtDeviceReset(device_ids_[i]));
       }
     });
     futures.emplace_back(std::move(fut));
@@ -1012,16 +1011,5 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
 
 void SpmdLinkManager::SetAllGeApis(const vector<GeApi *> &all_ge_apis) {
   all_ge_apis_ = all_ge_apis;
-}
-
-ge::Status LlmFlowService::LoadModel(uint32_t model_id, const std::vector<ge::ModelBufferData> &model_buffer_datas,
-                                     const std::map<ge::AscendString, ge::AscendString> &model_options) {
-  const auto ret = main_pool_
-                       .commit([this, model_id, &model_buffer_datas, &model_options]() -> ge::Status {
-                         return offline_model_manager_->LoadModel(model_id, model_buffer_datas, model_options);
-                       })
-                       .get();
-  GE_CHK_STATUS_RET(ret, "link clusters failed");
-  return ret;
 }
 }  // namespace llm

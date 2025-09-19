@@ -10,23 +10,14 @@
 cmake_minimum_required(VERSION 3.7)
 project(llm_engine)
 set(INC_DIR
-        "${AIR_CODE_DIR}/"
-        "${AIR_CODE_DIR}/inc"
         "${AIR_CODE_DIR}/inc/external"
-        "${AIR_CODE_DIR}/inc/common"
-        "${AIR_CODE_DIR}/inc/framework"
+        "${AIR_CODE_DIR}/base"
+        "${AIR_CODE_DIR}/runner"
         "${METADEF_DIR}"
         "${METADEF_DIR}/inc"
-        "${AIR_CODE_DIR}/base/"
-        "${AIR_CODE_DIR}/executor"
-        "${AIR_CODE_DIR}/runtime/v1"
-        "${AIR_CODE_DIR}/runtime/v2"
-        "${AIR_CODE_DIR}/runtime/v2/engine"
         "${CMAKE_CURRENT_LIST_DIR}/"
         "${CMAKE_CURRENT_LIST_DIR}/common"
-        "${CMAKE_CURRENT_LIST_DIR}/prompt"
         "${CMAKE_CURRENT_LIST_DIR}/base/"
-        "${CMAKE_CURRENT_LIST_DIR}/priority_schedule/"
         "${CMAKE_BINARY_DIR}/proto/graphengine_protos/"
         )
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
@@ -34,10 +25,7 @@ add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 file(GLOB LLM_SRC_LIST
         "${CMAKE_CURRENT_LIST_DIR}/api/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/common/*.cc"
-        "${CMAKE_CURRENT_LIST_DIR}/prompt/*.cc"
-        "${CMAKE_CURRENT_LIST_DIR}/decoder/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/*.cc"
-        "${CMAKE_CURRENT_LIST_DIR}/priority_schedule/*.cc"
         )
 
 message("llm_engine utils: ${CMAKE_CURRENT_LIST_DIR}")
@@ -63,7 +51,6 @@ target_link_libraries(llm_engine PRIVATE
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:hccl_headers>
         PUBLIC c_sec
-        ascendcl
         alog
         graph
         graph_base
@@ -72,7 +59,6 @@ target_link_libraries(llm_engine PRIVATE
         ge_runner
         flow_graph
         json
-        ascendcl_headers
         runtime_headers
         msprof_headers
         ascend_protobuf

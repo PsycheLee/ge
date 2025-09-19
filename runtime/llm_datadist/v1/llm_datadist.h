@@ -25,14 +25,6 @@ class LLMDataDist {
 
   void LLMDataDistFinalize();
 
-  // @brief 添加模型
-  // @param [in] model_type_to_buffer_datas
-  // @param [in] options 模型options
-  // @param [out] model_id 模型ID
-  // @return 返回状态 SUCCESS: 成功
-  ge::Status AddLLMModel(const std::vector<ge::ModelBufferData> &model_buffer_datas,
-                         const std::map<ge::AscendString, ge::AscendString> &options, uint64_t &model_id);
-
   ge::Status CheckLinkStatus(uint64_t remote_cluster_id);
 
   // @brief 进行device间建链
@@ -78,11 +70,6 @@ class LLMDataDist {
   ge::Status GetCacheTensors(int64_t cache_id,
                              std::vector<ge::Tensor> &outputs,
                              int32_t tensor_index = -1);
-
-  ge::Status RunModelDistribute(const std::map<int32_t, std::vector<ge::Tensor>> &device_id_to_inputs,
-                                std::vector<ge::Tensor> &output,
-                                uint64_t model_id = 0UL,
-                                const std::string &req_desc = "");
 
   ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options);
 

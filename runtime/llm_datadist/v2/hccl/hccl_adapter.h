@@ -11,7 +11,7 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_HCCL_SO_MANAGER_H_
 
 #include <mutex>
-#include "acl/acl.h"
+#include "runtime/rt.h"
 #include "llm_datadist/llm_error_codes.h"
 #include "hccl_mem_comm.h"
 
@@ -23,9 +23,9 @@ using HcclCommInitClusterInfoMemConfigFunc = HcclResult (*)(const char *cluster,
                                                       HcclComm *comm);
 using HcclCommDestroyFunc = HcclResult (*)(HcclComm comm);
 using HcclBatchPutFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                                        aclrtStream stream);
+                                        rtStream_t stream);
 using HcclBatchGetFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                                        aclrtStream stream);
+                                        rtStream_t stream);
 using HcclRemapRegisteredMemoryFunc = HcclResult (*)(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
                                                      uint64_t arraySize);
 
@@ -48,9 +48,9 @@ class HcclAdapter {
                                               HcclComm *comm);
   HcclResult HcclCommDestroy(HcclComm comm);
   HcclResult HcclBatchPut(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
-                          aclrtStream stream);
+                          rtStream_t stream);
   HcclResult HcclBatchGet(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
-                          aclrtStream stream) const;
+                          rtStream_t stream) const;
   HcclResult HcclRemapRegisteredMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
                                        uint64_t arraySize) const;
   HcclResult HcclRegisterGlobalMem(HcclMem *mem, void **memHandle);

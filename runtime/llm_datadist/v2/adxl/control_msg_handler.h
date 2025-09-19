@@ -36,6 +36,8 @@ enum class TransferType : int32_t {
   kReadRH2D = 4,
   kWriteD2RH = 5,
   kReadRD2H = 6,
+  kWriteD2RD = 7,
+  kReadRD2D = 8,
   kEnd
 };
 

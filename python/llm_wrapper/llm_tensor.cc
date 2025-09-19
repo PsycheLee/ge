@@ -43,23 +43,20 @@ bool CheckMulOverflow(int64_t a, int64_t b) {
 }
 }  // namespace
 
-ge::Status LLMTensor::Init(pybind11::array &np_array,
+ge::Status LLMTensor::Init(uintptr_t data_ptr,
+                           size_t data_size,
                            ge::DataType data_type,
                            std::vector<int64_t> &dims,
                            ge::Tensor &tensor) {
-  auto flags = static_cast<uint32_t>(np_array.flags());
-  GE_CHK_BOOL_RET_STATUS(flags != static_cast<uint32_t>(pybind11::detail::npy_api::NPY_ARRAY_C_CONTIGUOUS_),
-                         ge::PARAM_INVALID,
-                         "Numpy array is not C contiguous");
   ge::TensorDesc desc(ge::Shape(dims), ge::FORMAT_ND, data_type);
   (void) tensor.SetTensorDesc(desc);
   if (data_type == ge::DataType::DT_STRING) {
     const int64_t shape_size = desc.GetShape().GetShapeSize();
     const size_t ele_num = shape_size < 0L ? 1UL : static_cast<size_t>(shape_size);
-    const auto &string_vec = SplitToStrVector(static_cast<const char *>(np_array.data()), np_array.nbytes(), ele_num);
+    const auto &string_vec = SplitToStrVector(reinterpret_cast<const char *>(data_ptr), data_size, ele_num);
     (void) tensor.SetData(string_vec);
   } else {
-    (void) tensor.SetData(reinterpret_cast<const uint8_t *>(np_array.data()), np_array.nbytes());
+    (void) tensor.SetData(reinterpret_cast<const uint8_t *>(data_ptr), data_size);
   }
   return ge::SUCCESS;
 }
@@ -77,22 +74,6 @@ void LLMTensor::ComputeStrides(ssize_t item_size, const std::vector<int64_t> &di
     }
     std::reverse(strides.begin(), strides.end());
   }
-}
-
-pybind11::buffer_info LLMTensor::ToBufferInfo(ge::Tensor &tensor) {
-  const auto tensor_desc = tensor.GetTensorDesc();
-  const auto data_type = tensor_desc.GetDataType();
-  GELOGD("Transfer tensor data type:%d to numpy.", static_cast<int32_t>(data_type));
-  auto const &format_descs = DFlowDataTypeManager::GetInstance().GetDtypeToFormatDesc();
-  const auto it = format_descs.find(data_type);
-  if (it == format_descs.cend()) {
-    throw std::invalid_argument("Unsupported data type: " + std::to_string(static_cast<int32_t>(data_type)));
-  }
-  const auto item_size = static_cast<ssize_t>(ge::GetSizeByDataType(data_type));
-  const auto dims = tensor_desc.GetShape().GetDims();
-  std::vector<ssize_t> strides;
-  LLMTensor::ComputeStrides(item_size, dims, strides);
-  return {tensor.GetData(), item_size, it->second, static_cast<ssize_t>(dims.size()), dims, strides};
 }
 
 int64_t LLMTensor::CalcTensorSize(const std::vector<int64_t> &shape, int32_t data_type) {
@@ -122,19 +103,80 @@ std::vector<uintptr_t> LLMTensor::BuildNpuTensors(const std::vector<int64_t> &sh
   return tensor_ids;
 }
 
-uintptr_t LLMTensor::BuildTensor(py::array &np_array, int32_t data_type, std::vector<int64_t> &dims) {
+py::memoryview LLMTensor::ToReadonlyMemoryView(ge::Tensor &tensor) {
+  const auto tensor_desc = tensor.GetTensorDesc();
+  const auto data_type = tensor_desc.GetDataType();
+  GELOGD("Transfer tensor data type:%d to numpy.", static_cast<int32_t>(data_type));
+  const auto item_size = static_cast<ssize_t>(ge::GetSizeByDataType(data_type));
+  const auto dims = tensor_desc.GetShape().GetDims();
+  std::vector<ssize_t> strides;
+  LLMTensor::ComputeStrides(item_size, dims, strides);
+
+  switch (data_type) {
+    case ge::DT_BOOL: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<bool>::value,
+        dims, strides, true);
+    }
+    case ge::DT_INT8: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<int8_t>::value,
+        dims, strides, true);
+    }
+    case ge::DT_UINT8: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<uint8_t>::value,
+        dims, strides, true);
+    }
+    case ge::DT_FLOAT16:
+    case ge::DT_BF16:
+    case ge::DT_INT16: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<int16_t>::value,
+        dims, strides, true);
+    }
+    case ge::DT_UINT16: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<uint16_t>::value,
+        dims, strides, true);
+    }
+    case ge::DT_INT32: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<int32_t>::value,
+        dims, strides, true);
+    }
+    case ge::DT_UINT32: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<uint32_t>::value,
+        dims, strides, true);
+    }
+    case ge::DT_INT64: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<int64_t>::value,
+        dims, strides, true);
+    }
+    case ge::DT_UINT64: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<uint64_t>::value,
+        dims, strides, true);
+    }
+    case ge::DT_FLOAT: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<float>::value,
+        dims, strides, true);
+    }
+    case ge::DT_DOUBLE: {
+      return py::memoryview::from_buffer(tensor.GetData(), item_size, py::format_descriptor<double>::value,
+        dims, strides, true);
+    }
+    default: {
+      return py::memoryview::from_memory(tensor.GetData(), tensor.GetSize(), true);
+    }
+  }
+}
+
+uintptr_t LLMTensor::BuildTensor(uintptr_t data_ptr, size_t data_size, int32_t data_type, std::vector<int64_t> &dims) {
   ge::Tensor tensor;
-  (void) LLMTensor::Init(np_array, static_cast<ge::DataType>(data_type), dims, tensor);
+  (void) LLMTensor::Init(data_ptr, data_size, static_cast<ge::DataType>(data_type), dims, tensor);
   return AddTensor(tensor);
 }
 
-std::pair<ge::Status, pybind11::array> LLMTensor::GetBuffer(uintptr_t tensor_id) {
+std::pair<ge::Status, py::memoryview> LLMTensor::GetBuffer(uintptr_t tensor_id) {
   const auto tensor = GetTensor(tensor_id);
-  std::pair<ge::Status, py::array> result{ge::FAILED, {}};
+  std::pair<ge::Status, py::memoryview> result{ge::FAILED, py::memoryview::from_memory(nullptr, 0, true)};
   GE_LOGE_IF(tensor == nullptr, "Failed to find tensor, id = %lu", tensor_id);
   if (tensor != nullptr) {
-    auto buffer_info = LLMTensor::ToBufferInfo(*tensor);
-    result.second = py::array(buffer_info);
+    result.second = LLMTensor::ToReadonlyMemoryView(*tensor);
     result.first = ge::SUCCESS;
   }
   return result;

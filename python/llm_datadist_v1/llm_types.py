@@ -10,7 +10,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-__all__ = ['CacheDesc', 'CacheKey', 'CacheKeyByIdAndIndex', 'KvCache', 'BlocksCacheKey', 'ModelRunner', 'CapacityState',
+__all__ = ['CacheDesc', 'CacheKey', 'CacheKeyByIdAndIndex', 'KvCache', 'BlocksCacheKey',
            'Placement', 'CacheTask', 'TransferConfig', 'LayerSynchronizer']
 
 from abc import abstractmethod, ABC
@@ -447,67 +447,6 @@ class KvCache(object):
                            f"cache_desc num_tensors:{cache_desc.num_tensors} "
                            f"should be equal to size of addrs:{len(addrs)}")
         return cls(-1, cache_desc, [addrs] if last_type == int else addrs, None)
-
-
-class ModelRunner(ABC):
-    """
-    使用高阶API(LLMModel)时, 需要派生该类，实现run_model方法
-
-    Examples:
-        >>> from llm_datadist import ModelRunner
-        >>> class MyModelRunner(ModelRunner):
-        >>>     # model_executor提供目标框架的模型执行能力
-        >>>     def __init__(self, model_executor):
-        >>>         super().__init__()
-        >>>         self._model_executor = model_executor
-        >>>
-        >>>     def create_kv_tensors(self, kv_cache: KvCache) -> List:
-        >>>         # 实现kv_cache转换为目标框架的tensor的能力
-        >>>         pass
-        >>>
-        >>>     def run_model(self, kv_cache: KvCache, input_tensors: List, **kwargs) -> List:
-        >>>         all_inputs = input_tensors
-        >>>         all_inputs.extend(self.create_kv_tensors(kv_cache))
-        >>>         return model_executor.execute(all_inputs)
-    """
-
-    def __init__(self):
-        pass
-
-    @abstractmethod
-    def run_model(self, kv_cache: KvCache, input_tensors: Any, **kwargs) -> List:
-        """
-        执行模型, 由子类实现
-
-        Args:
-            kv_cache (KvCache): 当次predict使用的KvCache
-            input_tensors (Any): 模型输入, 由predict接口传入
-            kwargs (Optional[Dict]): 可选输入, 由predict接口传入
-
-        """
-        raise NotImplementedError
-
-    def on_cache_allocated(self, kv_cache: KvCache) -> None:
-        pass
-
-    def on_cache_deallocated(self, kv_cache: KvCache) -> None:
-        pass
-
-
-class CapacityState:
-    def __init__(self,
-                 is_available: bool,
-                 free_tokens_num: int,
-                 total_tokens_num: int) -> None:
-        self.is_available = is_available
-        self.free_tokens_num = free_tokens_num
-        self.total_tokens_num = total_tokens_num
-
-    def __repr__(self) -> str:
-        return (f"CapacityState(is_available={self.is_available},"
-                f" free_tokens_num={self.free_tokens_num},"
-                f" total_tokens_num={self.total_tokens_num})")
-
 
 class LayerSynchronizer(ABC):
     @abstractmethod

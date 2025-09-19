@@ -331,79 +331,6 @@ TEST_F(LLMDatadistV2UTest, Decoder_CopyAndPullBlocks) {
   EXPECT_EQ(llm_engine.DeallocateCache(prompt_kv_cache.cache_id), ge::SUCCESS);
 }
 
-TEST_F(LLMDatadistV2UTest, RunModel) {
-  auto bs = 2;
-  auto seq_len = 256;
-  std::vector<std::vector<int64_t>>
-      input_shapes{{bs, seq_len}, {8, bs, seq_len}, {bs, seq_len, seq_len}, {bs, seq_len}, {1}, {bs}};
-  std::vector<DataType> input_dtypes{DT_INT32, DT_INT32, DT_FLOAT, DT_INT32, DT_BOOL, DT_INT32};
-
-  LlmEngineOptionBuilder builder;
-  auto options = builder.InputShapes(input_shapes)
-      .InputDataTypes(input_dtypes)
-      .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .BatchMode("manual").Role(llm::RoleType::PROMPT).Build();
-  options[llm::LLM_OPTION_RUN_MODE] = "CacheEngine";
-  options.erase(llm::LLM_OPTION_MODEL_INPUTS_SHAPES);
-  options.erase(llm::LLM_OPTION_MODEL_INPUTS_DTYPES);
-  options.erase(llm::LLM_OPTION_OUTPUT_NUM);
-  llm::LLMDataDist llm_engine(1);
-
-  uint64_t model_id = 0;
-  llm_engine.AddLLMModel(builder.GetModelTypeToModelBufferDatas().at(llm::LLM_MODEL_TYPE_INFERENCE), options, model_id);
-  EXPECT_EQ(model_id, 0U);
-  ASSERT_EQ(llm_engine.LLMDataDistInitialize(options), SUCCESS);
-  llm_engine.AddLLMModel(builder.GetModelTypeToModelBufferDatas().at(llm::LLM_MODEL_TYPE_INFERENCE), options, model_id);
-  EXPECT_EQ(model_id, 1U);
-
-  CacheDesc kv_desc{};
-  kv_desc.num_tensors = 80;
-  kv_desc.data_type = ge::DT_FLOAT16;
-  kv_desc.shape = {2, 128};
-  Cache cache;
-  EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cache), SUCCESS);
-
-  auto inputs = LlmEngineRequestBuilder::BuildInputTensors(input_shapes, input_dtypes);
-  auto llm_reqs = LlmEngineRequestBuilder::BuildLlmReqs({1, 2}, {100, 200});
-  std::map<int32_t, std::vector<ge::Tensor>> device_id_to_inputs;
-  device_id_to_inputs[0] = inputs;
-  device_id_to_inputs[1] = inputs;
-  std::vector<ge::Tensor> outputs;
-  EXPECT_EQ(llm_engine.RunModelDistribute(device_id_to_inputs, outputs), ge::SUCCESS);
-}
-
-TEST_F(LLMDatadistV2UTest, RunModel_SPMD) {
-  dlog_setlevel(0, 0, 0);
-  auto bs = 2;
-  auto seq_len = 256;
-  std::vector<std::vector<int64_t>>
-      input_shapes{{bs, seq_len}, {8, bs, seq_len}, {bs, seq_len, seq_len}, {bs, seq_len}, {1}, {bs}};
-  std::vector<DataType> input_dtypes{DT_INT32, DT_INT32, DT_FLOAT, DT_INT32, DT_BOOL, DT_INT32};
-
-  LlmEngineOptionBuilder builder;
-  auto options = builder.InputShapes(input_shapes)
-      .InputDataTypes(input_dtypes)
-      .InputBatchDimIndices({0, 1, 0, 0, -1, 0})
-      .BatchMode("manual").Role(llm::RoleType::PROMPT).Build();
-  options[llm::LLM_OPTION_RUN_MODE] = "CacheEngine";
-  options[llm::LLM_OPTION_OM_CACHE_PATH] = "./";
-  options[ge::OPTION_EXEC_DEVICE_ID] = "1";
-  options[ge::OPTION_EXEC_RANK_ID] = "1";
-  options[llm::LLM_OPTION_CLUSTER_INFO] = R"({"cluster_id": 0, "logic_device_id": ["0:0:0:0"], "listen_ip_info": [{"ip": 16777343, "port": 26000}]})";
-  options.erase(llm::LLM_OPTION_MODEL_INPUTS_SHAPES);
-  options.erase(llm::LLM_OPTION_MODEL_INPUTS_DTYPES);
-  options.erase(llm::LLM_OPTION_OUTPUT_NUM);
-  llm::LLMDataDist llm_engine(1);
-    for (const auto &a : options) {
-      std::cout << a.first.GetString() << ", " << a.second.GetString() << std::endl;
-    }
-  auto model_data = builder.GetModelTypeToModelBufferDatas().at(llm::LLM_MODEL_TYPE_INFERENCE).front();
-  uint64_t model_id = 0;
-  ASSERT_EQ(llm_engine.LLMDataDistInitialize(options), SUCCESS);
-  EXPECT_EQ(llm_engine.AddLLMModel({model_data}, options, model_id), SUCCESS);
-  EXPECT_EQ(model_id, 0U);
-}
-
 TEST_F(LLMDatadistV2UTest, SafeFinalize) {
   ge::LlmEngineOptionBuilder builder;
   auto options = builder.Role(llm::RoleType::DECODER).NumStages(1).Build();
@@ -534,7 +461,7 @@ TEST_F(LLMDatadistV2UTest, SwapBlocksFailed) {
 
   std::vector<std::pair<int64_t, int64_t>> block_mapping{{0, 0}};
 
-  // aclrtMalloc failed
+  // rtMalloc failed
   EXPECT_EQ(llm_engine.SwapBlocks(cached_tensors, cached_tensors, 123, 0, block_mapping), ge::LLM_DEVICE_OUT_OF_MEMORY);
 }
 

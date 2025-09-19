@@ -378,6 +378,7 @@ target_link_libraries(davinci_executor
     ge_common
     ge_common_base
     ascend_dump
+    opp_registry
     runtime
     qos_manager
     error_manager

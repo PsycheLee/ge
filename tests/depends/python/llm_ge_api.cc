@@ -16,6 +16,7 @@
 #include "common/llm_inner_types.h"
 #include "tensor_utils.h"
 #include "cache_engine_stubs.h"
+#include "llm_test_helper.h"
 
 namespace llm {
 static void RegisterOpCreatorV2(const std::string &op_type, const std::vector<std::string> &input_names,
@@ -33,7 +34,7 @@ static void RegisterOpCreatorV2(const std::string &op_type, const std::vector<st
     for (const auto &tag_name : tag_names) {
       op_desc->AppendIrAttrName(tag_name);
     }
-    op_desc->SetOpEngineName(ge::PNE_ID_NPU);
+    op_desc->SetOpEngineName(llm::PNE_ID_NPU);
     return ge::OpDescUtils::CreateOperatorFromOpDesc(op_desc);
   };
   (void)ge::OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator_v2);
@@ -82,7 +83,7 @@ ge::Status GeApi::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32
   GELOGI("Stub FetchDataFlowGraph");
   for (size_t i = 0; i < indexes.size(); i++) {
     ge::Tensor output_tensor;
-    llm::LLMUtils::BuildInput(output_tensor, {1, 256}, 1 * 256);
+    llm::LLMTestUtils::BuildInput(output_tensor, {1, 256}, 1 * 256);
     outputs.push_back(output_tensor);
   }
   return ge::SUCCESS;
@@ -91,7 +92,7 @@ ge::Status GeApi::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32
 ge::Status GeApi::RunGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
   GELOGI("Stub RunGraph");
   ge::Tensor output_tensor;
-  llm::LLMUtils::BuildInput(output_tensor, {1, 256}, 1 * 256);
+  llm::LLMTestUtils::BuildInput(output_tensor, {1, 256}, 1 * 256);
   outputs.push_back(output_tensor);
   return ge::SUCCESS;
 }
@@ -100,7 +101,7 @@ ge::Status GeApi::RunGraphDistribute(uint32_t graph_id,
                                      const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
                                      std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
   ge::Tensor output_tensor;
-  llm::LLMUtils::BuildInput(output_tensor, {1, 256}, 1 * 256);
+  llm::LLMTestUtils::BuildInput(output_tensor, {1, 256}, 1 * 256);
   device_to_outputs[-1].push_back(output_tensor);
   return ge::SUCCESS;
 }

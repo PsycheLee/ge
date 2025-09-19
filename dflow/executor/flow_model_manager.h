@@ -31,6 +31,8 @@ class FlowModelManager {
                           std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
   FlowModelPtr GetFlowModelByModelId(uint32_t model_id);
 
+  bool IsLoadedByFlowModel(uint32_t model_id);
+
   /// @ingroup domi_ome
   /// @brief unload model and free resources
   /// @param [in] model_id model id
@@ -57,9 +59,10 @@ class FlowModelManager {
 
   Status LoadAsHeterogeneousModel(uint32_t model_id, const FlowModelPtr &flow_model, const OmeContext &ome_context);
 
-  std::recursive_mutex map_mutex_;
+  std::mutex map_mutex_;
   std::map<uint32_t, std::shared_ptr<HeterogeneousModelExecutor>> heterogeneous_model_map_;
-  uint32_t max_model_id_ = 0U;
+  // start from 100000 to avoid same with ge
+  uint32_t max_model_id_ = 100000U;
 };
 }  // namespace ge
 #endif  // DFLOW_EXECUTOR_FLOW_MODEL_MANAGER_H

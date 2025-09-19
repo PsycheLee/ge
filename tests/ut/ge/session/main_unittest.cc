@@ -1012,6 +1012,8 @@ TEST_F(UtestMain, MainImplTest_single_air_graph) {
   EXPECT_NE(data->GetOpDesc()->MutableInputDesc(0), nullptr);
   data->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({1,2,3,4,5}));
   data->GetOpDesc()->MutableInputDesc(0)->SetOriginFormat(FORMAT_NC1HWC0);
+  bool enable_storage_format_spread = true;
+  (void)AttrUtils::SetBool(data->GetOpDesc(), "_enable_storage_format_spread", enable_storage_format_spread);
   bool is_origin_format_set = true;
   (void)AttrUtils::SetBool(data->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, is_origin_format_set);
   Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);

@@ -126,6 +126,7 @@ target_link_libraries(fe PRIVATE
         ge_common
 #        graph_base
         register
+        opp_registry
         cann_kb
         c_sec
         runtime

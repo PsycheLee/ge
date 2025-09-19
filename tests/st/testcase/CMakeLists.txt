@@ -214,39 +214,25 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/swap_impl.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_utils.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_ge_api.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_req_queue.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_common.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/swap_impl.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/link_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/flow_graph_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_model_saver.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/block_space_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/offline_model_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_service.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/kv_cache_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_scheduler.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/priority_schedule/priority_schedule_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/api/llm_datadist_impl.cc"
 )
 set(LLM_ENGINE_TEST_FILES
-        "${AIR_CODE_DIR}/tests/st/testcase/llm_datadist/test_llm_engine.cc"
         llm_datadist/test_llm_engine_v2.cc
         llm_datadist/test_llm_datadist_v1_api.cc
 )
 set(LLM_ENGINE_STUB_SRC_FILES
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_engine_test_helper.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
 )
 
 add_executable(llm_engine_test
@@ -282,9 +268,6 @@ target_include_directories(llm_engine_test PRIVATE
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/flow_func
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/priority_schedule
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCGEN_DIR}/inc
         ${CMAKE_BINARY_DIR}/proto/data_flow_protos
@@ -296,7 +279,7 @@ target_link_libraries(llm_engine_test
         graphengine
         flow_graph
         #-Wl,--no-whole-archive
-        gert_op_impl ge_graph_dsl ge_runtime_stub ascendcl_stub
+        gert_op_impl ge_graph_dsl ge_runtime_stub
         GTest::gtest GTest::gtest_main
         GTest::gmock
 #        GTest::gmock_main
@@ -310,6 +293,7 @@ set(LLM_DATADIST_TEST_FILES
 )
 set(LLM_DATADIST_STUB_SRC_FILES
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/data_cache_engine_test_helper.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
 )
 
 file(GLOB LLM_V2_SRC_LIST
@@ -368,7 +352,7 @@ target_link_libraries(llm_datadist_test
         # -Wl,--whole-archive
         graphengine
         #-Wl,--no-whole-archive
-        gert_op_impl ge_graph_dsl ge_runtime_stub ascendcl_stub
+        gert_op_impl ge_graph_dsl ge_runtime_stub
         GTest::gtest GTest::gtest_main
         GTest::gmock
 #        GTest::gmock_main

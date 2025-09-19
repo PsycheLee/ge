@@ -67,10 +67,9 @@ target_link_libraries(llm_datadist PRIVATE
         static_mmpa
         alog
         error_manager
+        graph
         metadef # for acend string
         json
-        ascendcl
-        ascendcl_headers
         runtime
         -ldl
         runtime_headers

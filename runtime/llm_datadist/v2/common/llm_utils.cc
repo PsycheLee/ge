@@ -380,16 +380,16 @@ bool LLMUtils::IsTimeout(const std::chrono::high_resolution_clock::time_point& s
   return (elapsed.count() >= timeout_ms);
 }
 
-TemporaryRtContext::TemporaryRtContext(aclrtContext context) {
+TemporaryRtContext::TemporaryRtContext(rtContext_t context) {
   if (context != nullptr) {
-    (void) aclrtGetCurrentContext(&prev_context_);
-    LLM_CHK_ACL(aclrtSetCurrentContext(context));
+    (void) rtCtxGetCurrent(&prev_context_);
+    GE_CHK_RT(rtCtxSetCurrent(context));
   }
 }
 
 TemporaryRtContext::~TemporaryRtContext() {
   if (prev_context_ != nullptr) {
-    GE_CHK_STATUS(aclrtSetCurrentContext(prev_context_));
+    GE_CHK_STATUS(rtCtxSetCurrent(prev_context_));
   }
 }
 }  // namespace llm

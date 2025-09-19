@@ -11,7 +11,6 @@ if (NOT ENABLE_TEST)
     add_library(llm_wrapper MODULE
             llm_wrapper.cc
             llm_tensor.cc
-            llm_engine_wrapper.cc
             llm_datadist_wrapper.cc)
 
     target_include_directories(llm_wrapper PRIVATE

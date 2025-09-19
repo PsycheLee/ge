@@ -977,4 +977,52 @@ TEST_F(SuperKernelPassTest, super_kernel_two_sk_sync_split_logic_stream) {
   (void)AttrUtils::GetListInt(matmul_2_after->GetOpDesc(), "_sk_rcv_event_ids", sk_rcv_event_ids);
   EXPECT_EQ(sk_rcv_event_ids.size(), 1);
 }
+
+
+TEST_F(SuperKernelPassTest, super_kernel_sk_split_test) {
+  DEF_GRAPH(g1) {
+    const auto matmul_1 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+
+    const auto send_1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 100);
+    const auto rcv_1 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 100);
+
+
+    CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("matmul_1", matmul_1)->EDGE(0, 0)->
+        NODE("dequant_1", dequant_1)->EDGE(0, 0)->
+        NODE("batch_matmul_1", batch_matmul_1)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
+
+    CHAIN(NODE("matmul_1")->CTRL_EDGE()->NODE("send_1", send_1));
+    CHAIN(NODE("rcv_1", rcv_1)->CTRL_EDGE()->NODE("dequant_1"));
+
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  EXPECT_EQ(compute_graph->TopologicalSorting(), GRAPH_SUCCESS);
+
+  auto matmul_1 = compute_graph->FindNode("matmul_1");
+  auto dequant_1 = compute_graph->FindNode("dequant_1");
+  auto batch_matmul_1 = compute_graph->FindNode("batch_matmul_1");
+  auto send_1 = compute_graph->FindNode("send_1");
+  auto rcv_1 = compute_graph->FindNode("rcv_1");
+
+  matmul_1->GetOpDesc()->SetStreamId(1);
+  send_1->GetOpDesc()->SetStreamId(1);
+  rcv_1->GetOpDesc()->SetStreamId(2);
+  dequant_1->GetOpDesc()->SetStreamId(2);
+  batch_matmul_1->GetOpDesc()->SetStreamId(2);
+
+  dlog_setlevel(1,1,1);
+  SuperKernelPass super_kernel_pass;
+  auto ret = super_kernel_pass.Run(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  size_t sk_node_cnt = 0;
+  for (auto &node : compute_graph->GetDirectNode()) {
+    if (node->GetType() == "SuperKernel") {
+      ++sk_node_cnt;
+    }
+  }
+  EXPECT_EQ(sk_node_cnt, 2);
+}
 } // namespace ge

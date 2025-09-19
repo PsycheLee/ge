@@ -66,6 +66,7 @@ target_link_libraries(aicore_utils
                 ascend_protobuf
                 error_manager
                 register
+                opp_registry
                 runtime
                 -Wl,--no-as-needed
                 json

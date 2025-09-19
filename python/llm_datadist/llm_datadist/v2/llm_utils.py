@@ -14,7 +14,6 @@ from threading import Thread
 from typing import Dict, List, Optional, Union, Tuple
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_list_uint64, check_uint64, check_uint32
-from llm_datadist.configs import LLMReq
 from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false, code_2_status, raise_if_true
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
@@ -107,14 +106,6 @@ class CacheDescParser(object):
                                kv_tensor_format)
         log.info(f'parse cache_desc from option, value = {cache_desc}')
         return cache_desc
-
-
-def get_req_desc(llm_reqs: Union[List[LLMReq], Tuple[LLMReq]]):
-    req_ids = [-1 if req.req_id == _INVALID_ID else req.req_id for req in llm_reqs]
-    req_desc = str(req_ids) if len(req_ids) < _MAX_DISPLAYED_REQ_ID_COUNT else \
-        (str(req_ids[:_MAX_DISPLAYED_REQ_ID_COUNT]) + ", ...")
-    return "req_ids=" + req_desc
-
 
 def pack_cache_desc(cache_desc: CacheDesc) -> Tuple[int, int, int, List[int], int, int]:
     return (cache_desc.num_tensors, cache_desc.data_type.value, cache_desc.seq_len_dim_index, cache_desc.shape,

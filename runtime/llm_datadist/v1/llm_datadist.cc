@@ -8,10 +8,10 @@
  * ===================================================================================================================*/
 
 #include "llm_datadist.h"
+#include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "common/llm_flow_service.h"
 #include "common/cache_engine.h"
-#include "common/offline_model_manager.h"
 #include "common/llm_common.h"
 
 namespace llm {
@@ -29,9 +29,6 @@ class LLMDataDist::Impl {
   void LLMDataDistFinalize();
 
   bool IsInitialized() const;
-
-  ge::Status AddLLMModel(const std::vector<ge::ModelBufferData> &model_buffer_datas,
-                         const std::map<ge::AscendString, ge::AscendString> &options, uint64_t &model_id);
 
   ge::Status CheckLinkStatus(uint64_t remote_cluster_id);
 
@@ -63,11 +60,6 @@ class LLMDataDist::Impl {
 
   ge::Status GetCacheTensors(int64_t cache_id, std::vector<ge::Tensor> &outputs, int32_t tensor_index);
 
-  ge::Status RunModelDistribute(const std::map<int32_t, std::vector<ge::Tensor>> &device_id_to_inputs,
-                                std::vector<ge::Tensor> &output,
-                                uint64_t model_id,
-                                const std::string &req_desc);
-
   ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options);
 
   ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
@@ -82,8 +74,6 @@ class LLMDataDist::Impl {
   std::atomic<bool> is_initialized_{false};
   std::vector<int32_t> device_ids_;
 
-  std::vector<std::vector<ge::ModelBufferData>> pending_model_buffer_datas_;
-  std::vector<std::map<ge::AscendString, ge::AscendString>> model_options_;
   uint64_t model_id_ = 0U;
   std::mutex mutex_;
   std::unique_ptr<LlmFlowService> llm_flow_service_;
@@ -127,25 +117,6 @@ void LLMDataDist::Impl::LLMDataDistFinalize() {
 
 bool LLMDataDist::Impl::IsInitialized() const {
   return is_initialized_.load(std::memory_order::memory_order_relaxed);
-}
-
-ge::Status LLMDataDist::Impl::AddLLMModel(
-    const std::vector<ge::ModelBufferData> &model_buffer_datas,
-    const map<ge::AscendString, ge::AscendString> &options, uint64_t &model_id) {
-  std::lock_guard<std::mutex> lock(mutex_);
-  // case1. already initialized, load model
-  if (llm_flow_service_ != nullptr) {
-    GE_CHK_STATUS_RET(llm_flow_service_->LoadModel(model_id_, model_buffer_datas, options),
-                      "Failed to load model");
-    model_id = model_id_++;
-    return ge::SUCCESS;
-  }
-
-  // case2. invoke before initialize, cache until initialize
-  (void) pending_model_buffer_datas_.emplace_back(model_buffer_datas);
-  (void) model_options_.emplace_back(options);
-  model_id = model_id_++;
-  return ge::SUCCESS;
 }
 
 ge::Status LLMDataDist::Impl::CheckLinkStatus(uint64_t remote_cluster_id){
@@ -282,24 +253,6 @@ ge::Status LLMDataDist::Impl::GetCacheTensors(int64_t cache_id,
   return cache_engine_->GetCacheTensors(cache_id, outputs, tensor_index);
 }
 
-ge::Status LLMDataDist::Impl::RunModelDistribute(
-    const std::map<int32_t, std::vector<ge::Tensor>> &device_id_to_inputs,
-    std::vector<ge::Tensor> &output,
-    uint64_t model_id,
-    const std::string &req_desc) {
-  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
-                         ge::FAILED,
-                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
-  const auto tp_start = std::chrono::steady_clock::now();
-  GE_CHK_STATUS_RET(OfflineModelManager::ExecuteModelDistribute(model_id, device_id_to_inputs, output),
-                    "[Request: %s] Failed to execute model", req_desc.c_str());
-  const auto tp_end = std::chrono::steady_clock::now();
-  GELOGI("[LlmPerf] [%s] execute end, execute_time_us = %ld",
-         req_desc.c_str(),
-         std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
-  return ge::SUCCESS;
-}
-
 ge::Status LLMDataDist::Impl::InitFlowService(const std::map<ge::AscendString, ge::AscendString> &options) {
   GE_CHK_STATUS_RET(LLMUtils::ParseFlag(LLM_OPTION_ENABLE_SWITCH_ROLE, options, enable_switch_role_));
   llm_flow_service_ = ge::MakeUnique<LlmFlowService>(role_, enable_switch_role_, cluster_id_);
@@ -313,18 +266,7 @@ ge::Status LLMDataDist::Impl::InitFlowService(const std::map<ge::AscendString, g
 
   cache_engine_ = ge::MakeUnique<CacheEngine>(llm_flow_service_.get());
   GE_CHECK_NOTNULL(cache_engine_);
-  for (size_t i = 0U; i < pending_model_buffer_datas_.size(); ++i) {
-    auto &model_define = pending_model_buffer_datas_[i];
-    auto &model_options = model_options_[i];
-    // CacheEngine模式支持在Initialize之后AddModel
-    if ((!model_define.empty()) ||
-        (model_options.find(LLM_OPTION_OM_CACHE_PATH) != model_options.cend())) {
-      const auto model_id = static_cast<uint32_t>(i);
-      GE_CHK_STATUS_RET(llm_flow_service_->LoadModel(model_id, model_define, model_options),
-                        "Failed to load model, model_index = %zu", i);
-      GELOGI("offline models loaded successfully, model_index = %zu", i);
-    }
-  }
+
   GELOGI("Initialize LLM flow service successfully");
   return ge::SUCCESS;
 }
@@ -398,13 +340,6 @@ ge::Status LLMDataDist::UnlinkClusters(const std::vector<ClusterInfo> &clusters,
   return TransRetToLlmCodes((impl_->UnlinkClusters(clusters, rets, timeout, force_flag)));
 }
 
-ge::Status LLMDataDist::AddLLMModel(
-    const std::vector<ge::ModelBufferData> &model_buffer_datas,
-    const map<ge::AscendString, ge::AscendString> &options, uint64_t &model_id) {
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
-  return TransRetToLlmCodes((impl_->AddLLMModel(model_buffer_datas, options, model_id)));
-}
-
 ge::Status LLMDataDist::AllocateCache(const CacheDesc &cache_desc,
                                       Cache &cache,
                                       const std::vector<CacheKey> &cache_keys) {
@@ -456,17 +391,8 @@ ge::Status LLMDataDist::GetCacheTensors(int64_t cache_id,
   return TransRetToLlmCodes(impl_->GetCacheTensors(cache_id, outputs, tensor_index));
 }
 
-ge::Status LLMDataDist::RunModelDistribute(
-    const std::map<int32_t, std::vector<ge::Tensor>> &device_id_to_inputs,
-    std::vector<ge::Tensor> &output,
-    uint64_t model_id,
-    const std::string &req_desc) {
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
-  return TransRetToLlmCodes(impl_->RunModelDistribute(device_id_to_inputs, output, model_id, req_desc));
-}
-
 ge::Status LLMDataDist::SwitchRole(const string &role, const std::map<std::string, std::string> &options) {
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMEngine construct");
+  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
   return TransRetToLlmCodes(impl_->SwitchRole(role, options));
 }
 

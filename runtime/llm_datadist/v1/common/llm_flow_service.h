@@ -17,8 +17,7 @@
 #include "common/link_manager.h"
 #include "common/llm_utils.h"
 #include "common/cache_manager.h"
-#include "acl/acl.h"
-#include "common/offline_model_manager.h"
+#include "runtime/rt.h"
 
 namespace llm {
 template<typename T>
@@ -145,10 +144,6 @@ class LlmFlowService {
 
   ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options);
 
-  ge::Status LoadModel(uint32_t model_id,
-                       const std::vector<ge::ModelBufferData> &model_buffer_datas,
-                       const std::map<ge::AscendString, ge::AscendString> &model_options);
-
  private:
   FlowNodeDef BuildFlowNodeDef(const std::string &role);
   ge::Status LoadDataFlow(const FlowNodeDef &flow_node_def,
@@ -210,7 +205,6 @@ class LlmFlowService {
   mutable std::mutex get_cache_mu_;
   llm::CacheManager cache_manager_;
   std::vector<int32_t> device_ids_;
-  std::unique_ptr<OfflineModelManager> offline_model_manager_;
 };
 }  // namespace llm
 #endif  // AIR_RUNTIME_LLM_ENGINE_COMMON_LLM_FLOW_SERVICE_H

@@ -16,8 +16,6 @@
 #include "ge/ge_api.h"
 #include "ge/ge_ir_build.h"
 #include "nlohmann/json.hpp"
-#include "acl/acl.h"
-#include "dflow/inc/data_flow/model/flow_model.h"
 #include "flow_graph/data_flow.h"
 #include "common/flow_graph_manager.h"
 #include "common/llm_inner_types.h"
@@ -40,57 +38,9 @@ enum class ServerType : uint32_t { Prompt = 0U, Decoder };
 
 class LLMUtils {
  public:
-  /// @ingroup llm_utils
-  /// @brief Concatenate shape array for debug
-  /// @param [in] array
-  /// @return Concatenate numbers
-  static std::string DimsToStr(const std::vector<int64_t> &array);
-
-  /// @ingroup llm_utils
-  /// @brief 比较输入Tensor的dims 和 Shape是否相等，shape中可以包含-1，表示动态分档
-  /// @param [in] tensor_dims
-  /// @param [in] input_shape
-  /// @return 对比shape是否相等
-  static bool IsTensorDimsValid(const std::vector<int64_t> &tensor_dims, const std::vector<int64_t> &input_shape);
-
-  static ge::Status ParserInputsShapeAndDtype(const std::map<ge::AscendString, ge::AscendString> &options,
-                                              const ge::AscendString &shape_key, const ge::AscendString &dtype_key,
-                                              std::vector<std::vector<int64_t>> &input_shapes,
-                                              std::vector<ge::DataType> &input_dtypes);
-
-  static void BuildInput(ge::Tensor &input_tensor, const std::vector<int64_t> &shape, const size_t input_size);
   static ge::Status ParserWaitTimeInfo(const std::map<ge::AscendString, ge::AscendString> &options,
                                        DecoderWaitTimeInfo &wait_time_info);
 
-  static ge::Status InitBatchDimIndex(const std::map<ge::AscendString, ge::AscendString> &options,
-                                      const std::vector<std::vector<int64_t>> &input_shapes,
-                                      std::vector<int64_t> &inputs_batch_dim_index);
-  static ge::Status InitBatchInputsPadding(const std::map<ge::AscendString, ge::AscendString> &options,
-                                           const std::vector<std::vector<int64_t>> &input_shapes,
-                                           std::vector<int64_t> &batch_inputs_padding);
-  static ge::Status InitBatchSize(const std::vector<std::vector<int64_t>> &input_shapes,
-                                  const std::vector<int64_t> &inputs_batch_dim_index, int64_t &batch_size);
-  static ge::Status UpdateBatchInputs(const std::vector<ge::Tensor> &inputs, const uint64_t batch_index,
-                                      const std::vector<std::vector<int64_t>> &input_shapes,
-                                      const std::vector<int64_t> &inputs_batch_dim_index,
-                                      const std::vector<ge::DataType> &input_dtypes,
-                                      std::vector<ge::Tensor> &batch_input_tensors);
-  static std::vector<ge::Tensor> SeparateRequestOutput(const std::vector<ge::Tensor> &outputs,
-                                                       const uint64_t batch_index);
-  static ge::Status InitInputNodeDeployment(const std::map<ge::AscendString, ge::AscendString> &options,
-                                            std::vector<int32_t> &input_node_deployment);
-  static bool ContainsEmptyStrings(const std::vector<std::string> &vec);
-  static std::vector<int64_t> ConvertDimSliceToShapeDims(const std::vector<std::pair<int64_t, int64_t>> &dim_slices);
-  static ge::Status InitMultiInputShapeAndDtype(const std::map<ge::AscendString, ge::AscendString> &options,
-                                                const ge::AscendString &shape_key, const ge::AscendString &dtype_key,
-                                                std::vector<std::vector<std::vector<int64_t>>> &input_shapes,
-                                                std::vector<std::vector<ge::DataType>> &input_dtypes);
-  static ge::Status CheckOutputsRetCode(const std::vector<ge::Tensor> &outputs);
-  static void GenerateIndices(std::vector<std::vector<uint32_t> *> targets);
-  static ge::Status ParsePipelineInputIndices(
-      const std::vector<std::map<ge::AscendString, ge::AscendString>> &model_options,
-      const std::vector<NnModelIoInfo> &nn_model_io_infos,
-      std::vector<std::vector<std::vector<uint32_t>>> &pipeline_input_indices);
   template<typename T>
   static ge::Status ToNumber(const std::string &num_str, T &value) {
     std::stringstream ss(num_str);
@@ -99,23 +49,8 @@ class LLMUtils {
     GE_CHK_BOOL_RET_STATUS(ss.eof(), ge::LLM_PARAM_INVALID, "Failed to convert [%s] to number", num_str.c_str());
     return ge::SUCCESS;
   }
-  static ge::Status InitPagedAttentionOptions(const std::map<ge::AscendString, ge::AscendString> &options,
-                                              PagedAttentionOptions &paged_attention_options);
-
-  static ge::Status UpdateInputTensor(const size_t batch_dim, const int64_t actual_batch_size,
-                                      uint8_t *tensor_data, ge::Tensor &tensor);
-  static ge::Status ParseBatchMode(const std::map<ge::AscendString, ge::AscendString> &options, bool &is_auto_batching);
-
-  static std::string FormatAbsolutePath(const std::string &path);
-
-  static ge::Status GetFolderPath(const std::string &file_path, std::string &folder_path);
-
-  static ge::Status ParseEnableBufCfg(const std::map<ge::AscendString, ge::AscendString> &options, bool &enable);
 
   static std::string DebugString(const CacheKey &cache_key);
-
-  static std::string AddModelPpClosure(const FlowGraphManager &flow_graph_manager, const size_t model_id,
-                                       const int32_t device_id, const int64_t cluster_id, ge::dflow::FunctionPp &pp);
 
   static ge::Status ParseDeviceId(const std::map<ge::AscendString, ge::AscendString> &options,
                                   std::vector<int32_t> &device_ids, const char *option);

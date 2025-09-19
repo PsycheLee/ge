@@ -26,6 +26,7 @@
 #include "meta_flow_func_stub.h"
 #include "meta_multi_flow_func_stub.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "llm_test_helper.h"
 
 using namespace std;
 using namespace ::testing;
@@ -358,7 +359,7 @@ TEST_F(LLMFlowFuncUTest, handelDecoderNNFuncTest) {
   ret = recv_kv_proc_func->second(meta_run_context, null_kv_input_msgs);
   EXPECT_EQ(ret, FLOW_FUNC_FAILED);
 
-  // test aclrtmemcpy failed
+  // test rtmemcpy failed
   ret = recv_kv_proc_func->second(meta_run_context, kv_input_msgs);
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ret = recv_kv_proc_func->second(meta_run_context, kv_input_msgs);

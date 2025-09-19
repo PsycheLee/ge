@@ -105,7 +105,7 @@ class ContinuousTensorListImpl {
     }
     const auto rt_ret = rtBuffAlloc(buff_size_, &buff_);
     GE_CHK_BOOL_RET_STATUS(rt_ret == RT_ERROR_NONE, ge::GRAPH_FAILED, "Call rtBuffAlloc failed, ret = %d.", rt_ret);
-    GE_DISMISSABLE_GUARD(mbuf, ([this]() { GE_CHK_RT(rtMbufFree(buff_)); }));
+    GE_DISMISSABLE_GUARD(mbuf, ([this]() { GE_CHK_RT(rtBuffFree(buff_)); }));
 
     const auto buffer_addr = PtrToPtr<void, uint8_t>(buff_);
     for (size_t i = 0U; i < tensor_desc_list_.size(); ++i) {

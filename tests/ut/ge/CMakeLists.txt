@@ -1214,7 +1214,7 @@ set(DATA_FLOW_GRAPH_TEST_FILES
     "pne/data_flow_graph/inner_pp_loader_unittest.cc"
 )
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
-file(GLOB_RECURSE ES_GRAPH_BUILDER_TEST_SRCS CONFIGURE_DEPENDS "graph/eager_style/eager_style_graph_builder/*.cc" "graph/eager_style/eager_style_generator/*.cc")
+file(GLOB_RECURSE ES_GRAPH_BUILDER_TEST_SRCS CONFIGURE_DEPENDS "graph/eager_style_graph_builder/es_base_struct/*.cc" "graph/eager_style_graph_builder/es_generator/*.cc")
 
 set(MULTI_PARTS_TEST_FILES
     "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
@@ -2148,57 +2148,36 @@ target_link_libraries(ge_manual_test
 # test files
 set(LLM_ENGINE_TEST_FILES
         "test.cc"
-        "runtime/llm_datadist/llm_engine_unitest.cc"
         "runtime/llm_datadist/llm_datadist_v2_unittest.cc"
         "graph/passes/graph_builder_utils.cc"
         "graph/utils/buffer_pool_graph_builder.cc"
         "graph/bin_cache/node_compile_cache_module_unittest.cc"
         "runtime/llm_datadist/llm_utils_unittest.cc"
         "runtime/llm_datadist/llm_datadist_v1_api_unittest.cc"
-        "runtime/llm_datadist/prompt_manager_unittest.cc"
-        "runtime/llm_datadist/decoder_manager_unittest.cc"
         "runtime/heterogeneous/stub/stub_models.cc"
-        "runtime/llm_datadist/decoder_scheduler_unittest.cc"
-        "runtime/llm_datadist/batch_manager_unittest.cc"
         "runtime/llm_datadist/flow_graph_manager_unittest.cc"
-        "runtime/llm_datadist/block_space_manager_unittest.cc"
-        "runtime/llm_datadist/priority_schedule_manager_unittest.cc"
 )
 
 # ut_llm_engine_utest
 set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_utils.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_ge_api.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_req_queue.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_common.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/flow_graph_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_model_saver.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/block_space_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/kv_cache_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_scheduler.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/swap_impl.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/priority_schedule/priority_schedule_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/link_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_service.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/offline_model_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/api/llm_datadist_impl.cc"
 )
 
 set(LLM_ENGINE_STUB_SRC_FILES
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_engine_test_helper.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
 )
 
 add_executable(ut_llm_engine_utest
@@ -2247,7 +2226,6 @@ target_link_libraries(ut_llm_engine_utest
         msprof_headers
         datagw_headers
         ascend_hal_headers
-        ascendcl_headers
         flow_graph
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
@@ -2291,6 +2269,7 @@ message("LLM_V2_SRC_LIST = ${LLM_V2_SRC_LIST}")
 
 set(LLM_DATADIST_STUB_SRC_FILES
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/data_cache_engine_test_helper.cc"
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
 )
 add_executable(ut_llm_datadist_utest
         ${LLM_V2_SRC_LIST}
@@ -2405,6 +2384,7 @@ target_compile_definitions(ut_eager_style_builder PRIVATE
 target_link_libraries(ut_eager_style_builder
         intf_pub
         metadef_headers
+        es_generator_inner_headers
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         ge_common_base
@@ -2413,4 +2393,4 @@ target_link_libraries(ut_eager_style_builder
         -Wl,--no-whole-archive
         st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
         )
-add_subdirectory(graph/eager_style/graph_construction_test)
+add_subdirectory(graph/eager_style_graph_builder/graph_construction_test)

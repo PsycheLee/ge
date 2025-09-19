@@ -90,10 +90,15 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
     // can not delete _super_kernel_scope attr when strict-scope-check is not empty,
     // because strict-scope-check logic need this attr to verify
     const bool need_del_attr = no_support_sk_fusion && check_val.empty();
+    // 此处不支持融合的算子直接删除属性是为了自动拆分时便于处理
+    // 特别是CMO场景下，前段标记会把CMO和计算算子一起打上融合标记，CMO内部是单独分流的，但不支持融合
+    // 如果此处不删除属性，会造成后续自动拆分时把CMO的拓扑id作为断开点，使得原本可以融合一个的sk（通过sk和外部的同步机制保证顺序）拆分成多个
     if (need_del_attr) {
       op_desc->DelAttr(super_scope_key);
-      GEEVENT("find super kernel sub op %s(%s) which does not support sk, super_scope_name %s, stream_id %ld, so delete attr",
-          op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id);
+      GEEVENT("find super kernel sub op %s(%s) which does not support sk, super_scope_name %s, stream_id %ld, "
+          "cur_pos %zu, topo id %ld, so delete attr",
+          op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id, cur_pos, op_desc->GetId());
+      ori_super_nodes_delete_id_[super_scope_name][stream_id].emplace_back(op_desc->GetId());
       continue;
     }
     GELOGI("find super kernel sub op %s(%s), super_scope_name %s, stream_id %ld, cur_pos %zu, super_kernel_options %s",
@@ -169,23 +174,37 @@ Status SuperKernelPass::RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph) co
   return SUCCESS;
 }
 
+/*
+ * 假设名为scope的融合图拓扑id如下，其中打x的是检测出来断开的点id，同一竖线代表一条流：
+ *        1         2
+ *        5(x)      3
+ *        6         4(x)
+ *        8(x)      7
+ *        10        9
+ *  得到需要断开点的数组 : 0,4,5,8,11，其中0和11是额外补位的，便于处理
+ *  自动拆分逻辑：在两个断开点之间的打融合标记的就放在一起融合，得出结果如下
+ *  scope_split_1(1,2,3)  scope_split_2(6,7) scope_split_3(9,10)
+ */
+
 Status SuperKernelPass::AutomaticSplitScope(const std::set<std::string> &no_fusion_scope,
                                             std::map<std::string, std::vector<int64_t>> &scope_cut_id) {
   for (const auto &scope : no_fusion_scope) {
-    if (scope_cut_id.find(scope) == scope_cut_id.end()) {
+    const auto it = scope_cut_id.find(scope);
+    if (it == scope_cut_id.end() || it->second.empty()) {
       continue;
     }
+
     GE_ASSERT_TRUE(ori_super_nodes_.find(scope) != ori_super_nodes_.end());
     auto &cut_id = scope_cut_id[scope];
-    std::sort(cut_id.begin(), cut_id.end());
     auto &sub_nodes= ori_super_nodes_[scope];
     GE_ASSERT_TRUE(!sub_nodes.empty());
     cut_id.insert(cut_id.begin(), (sub_nodes[0]->GetOpDesc()->GetId() - 1));
     cut_id.emplace_back(sub_nodes[sub_nodes.size() - 1]->GetOpDesc()->GetId() + 1);
+    std::sort(cut_id.begin(), cut_id.end());
     for (size_t i = 0; i < (cut_id.size() - 1); ++i) {
       const int64_t begin_id = cut_id[i];
       const int64_t end_id = cut_id[i + 1];
-      GE_ASSERT_TRUE((end_id > begin_id), "%ld vs %ld", begin_id, end_id);
+      GE_ASSERT_TRUE((end_id >= begin_id), "%ld vs %ld", begin_id, end_id);
       GELOGI("try to judge scope %s cut id form %ld to %ld", scope.c_str(), begin_id, end_id);
       const std::string new_scope_name = scope + "_split_" + to_string(begin_id) + "_" + to_string(end_id);
       for (auto &sub_node : sub_nodes) {
@@ -195,7 +214,7 @@ Status SuperKernelPass::AutomaticSplitScope(const std::set<std::string> &no_fusi
           if (AttrUtils::GetStr(sub_node->GetOpDesc(), super_scope_key, super_scope_name)) {
             GE_ASSERT_TRUE(AttrUtils::SetStr(sub_node->GetOpDesc(), super_scope_key, new_scope_name));
             ori_super_nodes_[new_scope_name].emplace_back(sub_node);
-            GELOGI("refresh node %s scope from %s to %s, id %ld, cut id form %ld to %ld", sub_node->GetNamePtr(),
+            GELOGI("refresh node %s scope from %s to %s, id %ld, cut id from %ld to %ld", sub_node->GetNamePtr(),
                    scope.c_str(), new_scope_name.c_str(), cur_id, begin_id, end_id);
           }
         }
@@ -216,12 +235,16 @@ Status SuperKernelPass::SelectFusionScope() {
     auto &streams_id_nodes = super_ops_it.second;
     for (auto &stream_id_nodes : streams_id_nodes) {
       int64_t cur_stream_id = stream_id_nodes.first;
+      // add delete attr node to cut id
+      const auto &delete_scope_ids = ori_super_nodes_delete_id_[cur_scope_str][cur_stream_id];
+      auto &single_scope_cut_ids = scope_cut_id[cur_scope_str];
+      single_scope_cut_ids.insert(single_scope_cut_ids.end(), delete_scope_ids.begin(), delete_scope_ids.end());
       GE_ASSERT_TRUE(!stream_id_nodes.second.empty());
       size_t begin_id = stream_id_nodes.second[0];
       size_t cur_sub_nodes_size = stream_id_nodes.second.size();
       auto end_id = stream_id_nodes.second[cur_sub_nodes_size - 1];
-      GELOGI("start to verify %s from %zu to %zu, cur_stream_id %ld",
-             cur_scope_str.c_str(), begin_id, end_id, cur_stream_id);
+      GELOGI("start to verify %s from %zu to %zu, cur_stream_id %ld, scope cut ids size is %zu",
+             cur_scope_str.c_str(), begin_id, end_id, cur_stream_id, single_scope_cut_ids.size());
       for (size_t i = begin_id; i <= end_id; ++i) {
         auto it_ordered = ori_stream_ordered_nodes_.find(cur_stream_id);
         GE_ASSERT_TRUE(it_ordered != ori_stream_ordered_nodes_.end());
@@ -257,10 +280,12 @@ Status SuperKernelPass::SelectFusionScope() {
           } else {
             scope_cut_id[cur_scope_str].emplace_back(cur_node->GetOpDesc()->GetId());
           }
-          no_fusion_scope.insert(cur_scope_str);
           continue;
         }
       }
+    }
+    if (!scope_cut_id[cur_scope_str].empty()) {
+      no_fusion_scope.insert(cur_scope_str);
     }
   }
   GE_ASSERT_SUCCESS(AutomaticSplitScope(no_fusion_scope, scope_cut_id));
@@ -281,7 +306,8 @@ Status SuperKernelScope::Init(const std::string &name, const std::vector<NodePtr
   }
   super_scope_name_ = name;
   origin_graph_ = super_nodes_[0]->GetOwnerComputeGraph();
-  GELOGI("start to process scope %s, event begin id is %u", super_scope_name_.c_str(), event_begin_id_);
+  GELOGI("start to process scope %s, event begin id is %u, sk sub nodes size %zu",
+         super_scope_name_.c_str(), event_begin_id_, sk_nodes.size());
   GE_ASSERT_NOTNULL(origin_graph_);
   auto all_nodes = origin_graph_->GetAllNodes();
   std::vector<NodePtr> send_rcv_nodes;

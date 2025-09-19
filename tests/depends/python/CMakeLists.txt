@@ -10,7 +10,6 @@
 set(LLM_ENGINE_WRAPPER_SRC_FILES
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_wrapper.cc"
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_tensor.cc"
-        "${AIR_CODE_DIR}/python/llm_wrapper/llm_engine_wrapper.cc"
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_datadist_wrapper.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/llm_ge_api.cc")
 
@@ -35,9 +34,6 @@ target_include_directories(llm_wrapper PRIVATE
         ${CMAKE_BINARY_DIR}/proto/ge/proto
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder
-        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/priority_schedule
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
 )
 

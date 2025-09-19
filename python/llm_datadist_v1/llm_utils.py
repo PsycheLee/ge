@@ -16,7 +16,6 @@ from typing import Dict, List, Optional, Union, Tuple
 try:
     from llm_datadist.utils import log
     from llm_datadist.utils.utils import check_isinstance, check_list_uint64, check_uint64, check_uint32
-    from llm_datadist.configs import LLMReq
     from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false, code_2_status, raise_if_true
     from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
     from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
@@ -24,7 +23,6 @@ try:
 except ModuleNotFoundError:
     from llm_datadist_v1.utils import log
     from llm_datadist_v1.utils.utils import check_isinstance, check_list_uint64, check_uint64, check_uint32
-    from llm_datadist_v1.configs import LLMReq
     from llm_datadist_v1.status import LLMException, LLMStatusCode, raise_if_false, code_2_status, raise_if_true
     from llm_datadist_v1.data_type import DataType, python_dtype_2_dwrapper_dtype
     from llm_datadist_v1.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
@@ -125,14 +123,6 @@ def build_npu_tensors(kv_cache: KvCache, device_index: int = 0) -> List[int]:
                                          kv_cache.cache_desc.data_type.value,
                                          kv_cache.cache_desc.size,
                                          kv_cache.per_device_tensor_addrs[device_index])
-
-
-def get_req_desc(llm_reqs: Union[List[LLMReq], Tuple[LLMReq]]):
-    req_ids = [-1 if req.req_id == _INVALID_ID else req.req_id for req in llm_reqs]
-    req_desc = str(req_ids) if len(req_ids) < _MAX_DISPLAYED_REQ_ID_COUNT else \
-        (str(req_ids[:_MAX_DISPLAYED_REQ_ID_COUNT]) + ", ...")
-    return "req_ids=" + req_desc
-
 
 def pack_cache_desc(cache_desc: CacheDesc) -> Tuple[int, int, int, List[int], int, int]:
     return (cache_desc.num_tensors, cache_desc.data_type.value, cache_desc.seq_len_dim_index, cache_desc.shape,

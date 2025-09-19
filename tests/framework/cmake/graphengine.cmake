@@ -100,8 +100,8 @@ file(GLOB_RECURSE OFFLINE_SRC CONFIGURE_DEPENDS
 )
 
 file(GLOB_RECURSE EAGER_STYLE_GRAPH_BUILDER_BASE_SRCS CONFIGURE_DEPENDS
-    "${AIR_CODE_DIR}/compiler/graph/eager_style/eager_style_graph_builder/*.cc"
-    "${AIR_CODE_DIR}/compiler/graph/eager_style/eager_style_generator/*.cc"
+    "${AIR_CODE_DIR}/compiler/graph/eager_style_graph_builder/es_generator/*.cc"
+    "${AIR_CODE_DIR}/compiler/graph/eager_style_graph_builder/es_base_struct/*.cc"
 )
 
 file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
