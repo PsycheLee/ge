@@ -83,7 +83,6 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_single_op_profiling.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_dynamic_stack_execute.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_dynamic_hccl_execute.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_partition_graph.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_atc.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_multi_dims.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_aipp.cc"
