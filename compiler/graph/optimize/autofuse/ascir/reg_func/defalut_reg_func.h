@@ -58,6 +58,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcLogicalOrTmpSize(const ge::AscN
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcSignTmpSize(const ge::AscNode &node);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTanhTmpSize(const ge::AscNode &node);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcWhereTmpSize(const ge::AscNode &node);
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcAxpyTmpSize(const ge::AscNode &node);
 
 }  // namespace ascir
 }  // namespace ge

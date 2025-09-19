@@ -687,6 +687,7 @@ REG_ASC_IR(Axpy)
       .Input("x1", "T")
       .Input("x2", "T")
       .Output("y", "T")
+      .CalcTmpBufSize("CalcAxpyTmpSize")
       .Attr<float>("alpha")
       .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::AxpyAscIrAttImpl>(),
                               ge::ascir::AscIrImplCreator<ge::ascir::AxpyAscIrCodegenImpl>(),

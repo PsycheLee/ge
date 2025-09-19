@@ -119,6 +119,6 @@ TEST(CodegenKernel, AxpyApiCall) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "Axpy(local_2[0], local_0[0], local_1[0], (float)0.800000, local_0_actual_size);\n"
+      "Axpy(local_2[0], local_0[0], local_1[0], (float)0.800000, local_0_actual_size, tmp_buf);\n"
   });
 }

@@ -35,7 +35,8 @@ Status AxpyApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId
   ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
      << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " 
      << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-     << "(float)" << std::to_string(this->alpha) << ", " << x1.actual_size << ");" << std::endl;
+     << "(float)" << std::to_string(this->alpha) << ", " << x1.actual_size << ", "
+     << tpipe.tmp_buf << ");" << std::endl;
   result = ss.str();
 
   return ge::SUCCESS;

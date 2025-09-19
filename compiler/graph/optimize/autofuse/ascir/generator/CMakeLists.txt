@@ -25,6 +25,7 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/zerosLike.cpp
         ../reg_func/reduce.cpp
         ../reg_func/cast.cpp
+        ../reg_func/axpy.cpp
         ../reg_func/isfinite.cpp
         ../reg_func/default_reg_func.cpp
         ../reg_func/erf.cpp
@@ -85,6 +86,7 @@ target_sources(aihac_codegen PRIVATE
     ../reg_func/zerosLike.cpp
     ../reg_func/reduce.cpp
     ../reg_func/cast.cpp
+    ../reg_func/axpy.cpp
     ../reg_func/isfinite.cpp
     ../reg_func/default_reg_func.cpp
     ../reg_func/erf.cpp

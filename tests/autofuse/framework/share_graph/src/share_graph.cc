@@ -270,6 +270,56 @@ static void CreateAxpyAbsAscGraph(ge::AscGraph &graph, size_t dims_size) {
 }
 
 /**
+ *      output
+ *         |
+ *       store
+ *         |
+ *        abs
+ *         |
+ *        axpy
+ *       /   \
+ *   load0   load1
+ *     |       |
+ *   data0   data1
+ */
+static void CreateAxpyAbsHalfAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x1.y.dtype = ge::DT_FLOAT16;
+  x2.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+
+  x1Local.y.dtype = ge::DT_FLOAT16;
+  x2Local.y.dtype = ge::DT_FLOAT16;  
+  ge::ascir_op::Axpy axpy("axpy");  
+  axpy.x1 = x1Local.y;
+  axpy.x2 = x2Local.y;
+  axpy.ir_attr.SetAlpha(0.8);
+  axpy.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = axpy.y;
+
+  abs.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Store x_out("store");
+  x_out.x = abs.y;
+
+  x_out.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
  *          output
  *             |
  *           store
@@ -684,6 +734,40 @@ ge::ComputeGraphPtr ShareGraph::AxpyAbsFusedGraph(size_t dims_size) {
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("axpy_abs");
   CreateAxpyAbsAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::AxpyAbsHalfFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("axpy_abs_half_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("axpy_abs_half");
+  CreateAxpyAbsHalfAscGraph(sub_graph, dims_size);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);

@@ -47,6 +47,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BrcReduceFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr FloorDivMulLessEqualSelectFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AxpyAbsFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AxpyAbsHalfFusedGraph(size_t dims_size);  
   static ge::ComputeGraphPtr AxpyAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr TailBrcTailReduceFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadPowAllInputIsScalarStoreFusedGraph(size_t dims_size);
