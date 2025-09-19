@@ -119,7 +119,7 @@ class AttStrategyConfig : AutoFuseConfigBase {
   std::string codegen_with_tiling_key_is{"false"}; // todo 临时变量，后续删除，是否使用TILING_KEY_IS生成Kernel代码
   std::string enable_small_shape_strategy{"false"};  // 是否开启小shape快速求解策略(false:不开启，true:开启)
   int64_t ub_threshold{20};  // ub利用率阈值，百分比，范围0-100，如果超过阈值，考虑多核和ub平衡
-  int64_t corenum_threshold{80};  // 核数利用率阈值，百分比，范围0-100，如果超过少于阈值，ub停止增加，平衡多核占用
+  int64_t corenum_threshold{40};  // 核数利用率阈值，百分比，范围0-100，如果超过少于阈值，ub停止增加，平衡多核占用
   std::string enable_multicore_ub_tradeoff{"false"}; // 是否开启多核ub权衡(false:不开启，true:开启)
   std::string att_profiling{"false"}; // 是否开启att profiling(false:不开启，true:开启)
   // 环境变量是否设置，设置了为true，否则为false
