@@ -1190,18 +1190,11 @@ class LogicalAndAscIrCodegenImplV2 : public AscIrCodegen {
 
 class BitwiseAndAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcDefaultTmpSize(node);
-  }
-
   virtual std::string GetApiCallName() const {
-    return "BinaryTmpApiCall";
+    return "BinaryApiCallV2";
   }
   virtual std::string GetApiName() const {
-    return "BitwiseAndExtend";
-  }
-  virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"bitwise_and.h"};
+    return "BitwiseAnd";
   }
 
   virtual std::string GetMicroApiCallName() const {

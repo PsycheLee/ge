@@ -32,6 +32,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadWhereX3IsUbscalarStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadLogicalNotStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AddRsqrtFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadBitwiseAndStoreFusedGraph(size_t dims_size, ge::DataType in_dtype, ge::DataType out_dtype);
   static ge::ComputeGraphPtr ContinuesBrcFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr ScalarBrcFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadBrcFusedGraph(size_t dims_size);

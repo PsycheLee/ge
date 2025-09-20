@@ -204,6 +204,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/elewise/pow_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/pad_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/binary_api_call.cpp
+    ${CODEGEN_DIR}/api_call/elewise/binary_api_call_v2.cpp
     ${CODEGEN_DIR}/api_call/transpose/transpose_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/binary_tmp_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/unary_api_tmp_v2_call.cpp

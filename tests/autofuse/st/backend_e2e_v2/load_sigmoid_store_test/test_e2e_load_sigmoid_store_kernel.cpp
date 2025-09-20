@@ -68,7 +68,7 @@ TEST_P(E2E_BackendLoadSigmodStore_Code, CalculateCorrect) {
 }
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendLoadSigmodStore_Code,
-                        ::testing::Values(std::vector<int>{32, 16}  // 用例输入的维度需要与构图接口的dims_size匹配
-                                          //std::vector<int>{32, 18},
-                                          //std::vector<int>{512, 15}
+                        ::testing::Values(std::vector<int>{32, 16},  // 用例输入的维度需要与构图接口的dims_size匹配
+                                          std::vector<int>{32, 18},
+                                          std::vector<int>{512, 15}
                                           ));
