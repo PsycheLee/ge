@@ -20,6 +20,7 @@
 #include "api_perf_register/api_perf_factory.h"
 #include "runtime_stub.h"
 #include "common/platform_context.h"
+#include "api_perf_register/utils/api_perf_utils.h"
 
 using namespace att;
 using namespace ge::sym;
@@ -265,6 +266,11 @@ TEST_F(UTestAscirPerfV2, TestGetUb2ubApiPerf) {
 TEST_F(UTestAscirPerfV2, TestGetMicroApiPerfTableInvalid) {
   PerfParamTableV2 perf_param_table_v2;
   EXPECT_EQ(perf_param_table_v2.GetVfInstructPerfTable("invalid").size(), 0);
+}
+
+TEST_F(UTestAscirPerfV2, TestApiNameNotRegistered) {
+  const auto api_perf = GetApiPerf("invalid");
+  EXPECT_EQ(api_perf, nullptr);
 }
 
 TEST_F(UTestAscirPerfV2, TestCompareGeV2) {

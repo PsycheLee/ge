@@ -261,6 +261,11 @@ TEST_F(STestAscirPerfV2, TestGetUb2ubApiPerf) {
   EXPECT_NE(ub2ub_ir_att_v2.GetApiPerf(), nullptr);
 }
 
+TEST_F(STestAscirPerfV2, TestApiNameNotRegistered) {
+  const auto api_perf = GetApiPerf("invalid");
+  EXPECT_EQ(api_perf, nullptr);
+}
+
 TEST_F(STestAscirPerfV2, TestCompareGeV2) {
   auto cmp_v2 = ApiPerfFactory::Instance().Create("GeV2");
   ASSERT_NE(cmp_v2, nullptr);
