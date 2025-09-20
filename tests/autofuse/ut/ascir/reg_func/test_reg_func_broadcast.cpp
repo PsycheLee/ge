@@ -209,7 +209,7 @@ TEST_F(CalcBroadCastTmpSizeTest, CalcBroadCastTmpSize_NeedExtrabufU8)
     ASSERT_EQ(result.size(), 1);
     Expression input_size = ge::Symbol(32) * sym::Ceiling(sym::Rational(1, 16) * s0);
     Expression output_size = ge::Symbol(32) * sym::Ceiling(ge::Symbol(2) * sym::Ceiling((s1+s2) * sym::Rational(1, 32)) * s0);
-    Expression tmp_size = sym::Min(ge::Symbol(65312), input_size + output_size + ge::Symbol(8192));
+    Expression tmp_size = input_size + output_size + ge::Symbol(8192);
     ASSERT_EQ(result[0]->size, tmp_size);
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
@@ -230,7 +230,7 @@ TEST_F(CalcBroadCastTmpSizeTest, CalcBroadCastTmpSize_NeedExtrabufTrue)
     std::shared_ptr<ge::AscNode> node = graph.FindNode("broadcast");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcBroadCastTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    Expression tmp_size = sym::Min(ge::Symbol(65312), sym::Align(s4, 8) * ge::Symbol(4) * s1 * s2 * s3 + ge::Symbol(8192));
+    Expression tmp_size = sym::Align(s4, 8) * ge::Symbol(4) * s1 * s2 * s3 + ge::Symbol(8192);
     ASSERT_EQ(result[0]->size, tmp_size);
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }

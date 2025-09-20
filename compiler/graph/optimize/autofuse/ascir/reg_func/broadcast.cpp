@@ -58,7 +58,11 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetExtraTmpBuf(const ge::AscNode &n
         sym::Mul(sym::Mul(a_axis_size, b_axis_size), ge::Symbol(ge::GetSizeByDataType(node_outputs[0].attr.dtype))) +
         total_size;
   }
-  return GetTmpBuffer(total_size);
+  GELOGD("Get temp buffer size: %s", total_size.Str().get());
+  ge::TmpBufDesc desc = {total_size, -1};
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_descs;
+  tmp_buf_descs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
+  return tmp_buf_descs;
 }
 
 bool NeedExtraTmpBuf(const ge::AscNode &node) {

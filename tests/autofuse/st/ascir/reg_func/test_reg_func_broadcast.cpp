@@ -144,7 +144,7 @@ TEST_F(CalcBroadCastTmpSizeTest, CalcBroadCastTmpSize_NeedExtrabufU8)
     ASSERT_EQ(result.size(), 1);
     Expression input_size = ge::Symbol(32) * sym::Ceiling(sym::Rational(1, 16) * s0);
     Expression output_size = ge::Symbol(32) * sym::Ceiling(ge::Symbol(2) * sym::Ceiling((s1+s2) * sym::Rational(1, 32)) * s0);
-    Expression tmp_size = sym::Min(ge::Symbol(65312), input_size + output_size + ge::Symbol(8192));
+    Expression tmp_size = input_size + output_size + ge::Symbol(8192);
     ASSERT_EQ(result[0]->size, tmp_size);
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
