@@ -2420,18 +2420,22 @@ ge::ComputeGraphPtr ShareGraph::LoadWhereX3IsUbscalarStoreFusedGraph(size_t dims
  *           |
  *        ouput0
  */
-static void CreateLoadLogicalNotStoreAscGraph(ge::AscGraph &graph, size_t dims_size) {
+static void CreateLoadLogicalNotStoreAscGraph(ge::AscGraph &graph, size_t dims_size, DataType dt = ge::DT_FLOAT) {
   ge::ascir_op::Data x1("data0", graph);
   x1.ir_attr.SetIndex(0);
+  x1.y.dtype = dt;
 
   ge::ascir_op::Load x1Local("load0");
   x1Local.x = x1.y;
+  x1Local.y.dtype = dt;
 
   ge::ascir_op::LogicalNot logical_not("logical_not");
   logical_not.x = x1Local.y;
+  logical_not.y.dtype = dt;
 
   ge::ascir_op::Store logical_not_store("store");
   logical_not_store.x = logical_not.y;
+  logical_not_store.y.dtype = dt;
 
   ge::ascir_op::Output y("output");
   y.x = logical_not_store.y;
@@ -2464,6 +2468,30 @@ ge::ComputeGraphPtr ShareGraph::LoadLogicalNotStoreFusedGraph(size_t dims_size) 
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("load_logical_not_store");
   CreateLoadLogicalNotStoreAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+ge::ComputeGraphPtr ShareGraph::LoadLogicalNotStoreFusedGraph(size_t dims_size, DataType dt) {
+  auto builder = GraphBuilder("load_logical_not_store_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("load_logical_not_store");
+  CreateLoadLogicalNotStoreAscGraph(sub_graph, dims_size, dt);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);

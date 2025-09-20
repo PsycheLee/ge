@@ -3945,6 +3945,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcBroadcastRegStr = {
     #include "broadcast_reg_base.h"
   };
+  const string kAscendcLogicalNotStr = {
+    #include "logical_not_reg_base.h"
+  };
 
   std::unordered_map<std::string, std::reference_wrapper<const std::string>> call2file{
       {"bitwise_and.h", kAscendcBitwise_andStr},
@@ -3982,7 +3985,8 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"transpose_base_type.h", kAscendcTranposeBaseTypeStr},
       {"transpose.h", kAscendcTranposeStr},
       {"broadcast_reg_base.h", kAscendcBroadcastRegStr},
-      {"utils_reg_base.h", kAscendcUtilsRegBaseStr}};
+      {"utils_reg_base.h", kAscendcUtilsRegBaseStr},
+      {"logical_not_reg_base.h", kAscendcLogicalNotStr}};
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());

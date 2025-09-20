@@ -451,13 +451,13 @@ class LogicalNotAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "LogicalNotApiCall";
+    return "UnaryApiTmpV2Call";
   }
   virtual std::string GetApiName() const {
-    return "LogicalNot";
+    return "LogicalNotExtend";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"logical_not.h"};
+    return {std::string("logical_not") + std::string("_reg_base.h")};
   }
 };
 

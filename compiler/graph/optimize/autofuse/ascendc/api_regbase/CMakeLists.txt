@@ -5,6 +5,7 @@ set(ascendc_api_regbase_extend_src
         datacopy_nddma.h
         gather.h
         utils.h
+        logical_not.h
 )
 
 set(generated_regbase_files)
