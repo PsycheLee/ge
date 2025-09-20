@@ -86,10 +86,10 @@ class ConcatApiCall : public ApiCall {
                                     ConcatTiling &concat_tiling);
   static void DefineConcatTiling(const ConcatTiling &tiling, std::stringstream &ss);
   static void DefineConcatShape(const ConcatTiling &tiling, const Tiler &tiler, std::stringstream &ss);
-  static void DefineConcatContext(ConcatTiling &tiling,
-                                  const std::string &dtype_name,
-                                  const Tiler &tiler,
-                                  std::stringstream &ss);
+  static Status DefineConcatContext(const ConcatTiling &tiling,
+                                    const std::string &dtype_name,
+                                    const Tiler &tiler,
+                                    std::stringstream &ss);
   static void DefineInputList(const ConcatTiling &tiling,
                               const std::string &dtype_name,
                               const std::vector<std::reference_wrapper<const Tensor>> &inputs,

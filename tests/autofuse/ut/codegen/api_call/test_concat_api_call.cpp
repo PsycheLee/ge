@@ -411,7 +411,7 @@ TEST(ConcatApiCallTest, ConcatApicallWithSameTail) {
             "  .src_tensor_base_addrs = {(half *)local_0.GetPhyAddr(), (half *)local_2.GetPhyAddr(), },\n"
             "  .src_tensors = {&local_0, &local_2, },\n"
             "};\n"
-            "ConcatContextSameDimPadded<half, 2, 1> concat_context;\n"
+            "ConcatContextDiffDimPadded<half, 2> concat_context;\n"
             "concat_context.total_row_num = t->s0;\n"
             "concat_context.input_list = &input_list;\n"
             "constexpr ConcatTiling<2> tiling {\n"

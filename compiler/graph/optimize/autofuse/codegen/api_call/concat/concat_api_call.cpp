@@ -69,12 +69,12 @@ Status ConcatApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
     if (concat_tiling.dst_col_size_expr.IsConstExpr()) {
       GE_ASSERT_SUCCESS(CalcTiling(concat_dim, inputs, concat_tiling));
       DefineInputList(concat_tiling, dtype_name, inputs, ss);
-      DefineConcatContext(concat_tiling, dtype_name, tpipe.tiler, ss);
+      GE_ASSERT_SUCCESS(DefineConcatContext(concat_tiling, dtype_name, tpipe.tiler, ss));
       DefineConcatTiling(concat_tiling, ss);
       ss << "ConcatExtendV2(concat_context, tiling, " << y << ", " << tpipe.tmp_buf << ");" << std::endl;
     } else {
       DefineInputList(concat_tiling, dtype_name, inputs, ss);
-      DefineConcatContext(concat_tiling, dtype_name, tpipe.tiler, ss);
+      GE_ASSERT_SUCCESS(DefineConcatContext(concat_tiling, dtype_name, tpipe.tiler, ss));
       DefineConcatShape(concat_tiling, tpipe.tiler, ss);
       ss << "ConcatExtendV2Dyn(concat_context, concat_shape, " << y << ", " << tpipe.tmp_buf << ");" << std::endl;
     }
@@ -276,7 +276,6 @@ Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim, const vector<std::r
                                           size_t block_size, ConcatApiCall::ConcatTiling &concat_tiling) {
   uint32_t buffer_offset = 0;
   for (size_t input_index = 0; input_index < inputs.size(); ++input_index) {
-    auto &x = inputs[input_index].get();
     int64_t src_row_stride = -1;
     GE_ASSERT_TRUE(concat_tiling.src_row_strides[input_index].GetConstValue(src_row_stride));
     concat_tiling.src_loop_strides.emplace_back(concat_tiling.max_orig_row_num * src_row_stride);
@@ -369,14 +368,22 @@ void ConcatApiCall::DefineConcatShape(const ConcatApiCall::ConcatTiling &tiling,
   ss << "};" << std::endl;
 }
 
-void ConcatApiCall::DefineConcatContext(ConcatApiCall::ConcatTiling &tiling, const std::string &dtype_name,
-                                        const Tiler &tiler, std::stringstream &ss) {
+ge::Status ConcatApiCall::DefineConcatContext(const ConcatTiling &tiling,
+                                              const std::string &dtype_name,
+                                              const Tiler &tiler,
+                                              std::stringstream &ss) {
   std::string sub_type = "DiffDim";
   bool concat_same_dim = false;
   std::set<int64_t> concat_axis_sizes;
   if (tiling.dst_col_size_expr.IsConstExpr()) {
+    int64_t dst_col_size;
+    GE_ASSERT_TRUE(tiling.dst_col_size_expr.GetConstValue(dst_col_size));
+    int64_t dst_row_stride;
+    GE_ASSERT_TRUE(tiling.dst_row_stride.GetConstValue(dst_row_stride));
     concat_axis_sizes.insert(tiling.src_col_sizes.cbegin(), tiling.src_col_sizes.cend());
-    concat_same_dim = (concat_axis_sizes.size() == 1) && (*concat_axis_sizes.cbegin() == 1);
+    concat_same_dim = (concat_axis_sizes.size() == 1) &&
+        (*concat_axis_sizes.cbegin() == 1) &&
+        (dst_col_size == dst_row_stride);
     if (concat_same_dim) {
       sub_type = "SameDim";
     }
@@ -391,6 +398,7 @@ void ConcatApiCall::DefineConcatContext(ConcatApiCall::ConcatTiling &tiling, con
   ss << "> concat_context;" << std::endl;
   ss << "concat_context.total_row_num = " << tiler.ActualSize(tiling.total_rows_expr) << ";" << std::endl;
   ss << "concat_context.input_list = &input_list;" << std::endl;
+  return ge::SUCCESS;
 }
 
 void ConcatApiCall::DefineInputList(const ConcatTiling &tiling, const std::string &dtype_name,
@@ -461,5 +469,5 @@ void ConcatApiCall::GenSrcTensors(const std::vector<std::reference_wrapper<const
   ss << "};" << std::endl;
 }
 
-static ApiCallRegister<ConcatApiCall> register_concat_api_call("ConcatApiCall");
+[[maybe_unused]] static ApiCallRegister<ConcatApiCall> register_concat_api_call("ConcatApiCall");
 }  // namespace codegen
