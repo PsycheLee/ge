@@ -11,11 +11,12 @@
 #include <fstream>
 #include <cstdio>  // for std::remove
 #include <iostream>
-#include "common/ge_common/util.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "hccl_mem_comm.h"
 #include "runtime/rt.h"
 #include "hccl_stub.h"
+#include "common/llm_log.h"
+#include "common/llm_checker.h"
 
 HcclMem hccl_mems[9];
 HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
@@ -30,7 +31,7 @@ HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs
 
 HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                          rtStream_t stream) {
-  GELOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
+  LLMLOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
   for (uint32_t i = 0; i < descNum; ++i) {
     auto src = desc[i].localAddr;
     auto dst = desc[i].remoteAddr;
@@ -45,7 +46,7 @@ uintptr_t mock_handle = 0x8001;
 
 HcclResult HcclBatchGet1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                          rtStream_t stream) {
-  GELOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
+  LLMLOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
   for (uint32_t i = 0; i < descNum; ++i) {
     auto src = desc[i].localAddr;
     auto dst = desc[i].remoteAddr;
@@ -55,7 +56,7 @@ HcclResult HcclBatchGet1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *
   return HCCL_SUCCESS;
 }
 
-// å†™å…¥/tmp/hccn.confæ–‡ä»¶
+// Ð´Èë/tmp/hccn.confÎÄ¼þ
 void WriteHccnConfFile() {
   const std::string file_path = "/tmp/hccn.conf";
   std::ofstream file(file_path);
@@ -64,7 +65,7 @@ void WriteHccnConfFile() {
     return;
   }
 
-  // å†™å…¥é¢„å®šä¹‰çš„ç½‘ç»œé…ç½®
+  // Ð´ÈëÔ¤¶¨ÒåµÄÍøÂçÅäÖÃ
   file << "netmask_0=1.2.3.4\n"
         << "address_0=1.1.1.0\n"
         << "netmask_1=1.2.3.4\n"
@@ -85,7 +86,7 @@ void WriteHccnConfFile() {
   file.close();
 }
 
-// åˆ é™¤/tmp/hccn.confæ–‡ä»¶
+// É¾³ý/tmp/hccn.confÎÄ¼þ
 void RemoveHccnConfFile() {
   const std::string file_path = "/tmp/hccn.conf";
   if (std::remove(file_path.c_str()) != 0) {
@@ -115,7 +116,7 @@ class MockMmpa : public MmpaStubApiGe {
     };
     auto it = func_map.find(func_name);
     if (it != func_map.end()) {
-      GELOGI("%s addr:%lu", func_name, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
+      LLMLOGI("%s addr:%lu", func_name, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
       return it->second;
     }
     return nullptr;

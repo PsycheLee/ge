@@ -8,11 +8,10 @@
  * ===================================================================================================================*/
 
 #include "llm_tensor.h"
-#include "framework/common/debug/ge_log.h"
-#include "graph/utils/tensor_utils.h"
-#include "common/ge_common/util.h"
-#include "common/checker.h"
-#include "util/mem_utils.h"
+#include "common/mem_utils.h"
+#include "common/llm_checker.h"
+#include "common/def_types.h"
+#include "common/llm_utils.h"
 
 namespace py = pybind11;
 
@@ -78,8 +77,7 @@ void LLMTensor::ComputeStrides(ssize_t item_size, const std::vector<int64_t> &di
 
 int64_t LLMTensor::CalcTensorSize(const std::vector<int64_t> &shape, int32_t data_type) {
   int64_t tensor_size = -1;
-  (void) ge::TensorUtils::CalcTensorMemSize(ge::GeShape(shape),
-                                            ge::FORMAT_ND,
+  (void) llm::LLMUtils::CalcTensorMemSize(shape,
                                             static_cast<ge::DataType>(data_type),
                                             tensor_size);
   return tensor_size;
@@ -95,7 +93,7 @@ std::vector<uintptr_t> LLMTensor::BuildNpuTensors(const std::vector<int64_t> &sh
   tensor_ids.reserve(addresses.size());
   for (const auto address : addresses) {
     ge::Tensor tensor(tensor_desc);
-    const auto npu_addr = ge::PtrToPtr<void, uint8_t>(ge::ValueToPtr(address));
+    const auto npu_addr = llm::PtrToPtr<void, uint8_t>(llm::ValueToPtr(address));
     tensor.SetData(npu_addr, static_cast<size_t>(tensor_size), [](uint8_t *) {});
     auto tensor_id = AddTensor(tensor);
     tensor_ids.emplace_back(tensor_id);
@@ -106,7 +104,7 @@ std::vector<uintptr_t> LLMTensor::BuildNpuTensors(const std::vector<int64_t> &sh
 py::memoryview LLMTensor::ToReadonlyMemoryView(ge::Tensor &tensor) {
   const auto tensor_desc = tensor.GetTensorDesc();
   const auto data_type = tensor_desc.GetDataType();
-  GELOGD("Transfer tensor data type:%d to numpy.", static_cast<int32_t>(data_type));
+  LLMLOGD("Transfer tensor data type:%d to numpy.", static_cast<int32_t>(data_type));
   const auto item_size = static_cast<ssize_t>(ge::GetSizeByDataType(data_type));
   const auto dims = tensor_desc.GetShape().GetDims();
   std::vector<ssize_t> strides;
@@ -174,7 +172,7 @@ uintptr_t LLMTensor::BuildTensor(uintptr_t data_ptr, size_t data_size, int32_t d
 std::pair<ge::Status, py::memoryview> LLMTensor::GetBuffer(uintptr_t tensor_id) {
   const auto tensor = GetTensor(tensor_id);
   std::pair<ge::Status, py::memoryview> result{ge::FAILED, py::memoryview::from_memory(nullptr, 0, true)};
-  GE_LOGE_IF(tensor == nullptr, "Failed to find tensor, id = %lu", tensor_id);
+  LLM_LOGE_IF(tensor == nullptr, "Failed to find tensor, id = %lu", tensor_id);
   if (tensor != nullptr) {
     result.second = LLMTensor::ToReadonlyMemoryView(*tensor);
     result.first = ge::SUCCESS;
@@ -184,7 +182,7 @@ std::pair<ge::Status, py::memoryview> LLMTensor::GetBuffer(uintptr_t tensor_id) 
 
 std::vector<std::string> LLMTensor::GetStringTensor(uintptr_t tensor_id) {
   const auto tensor = GetTensor(tensor_id);
-  GE_ASSERT_NOTNULL(tensor, "Failed to find tensor, id = %lu", tensor_id);
+  LLM_ASSERT_NOTNULL(tensor, "Failed to find tensor, id = %lu", tensor_id);
   const auto tensor_desc = tensor->GetTensorDesc();
   const int64_t shape_size = tensor_desc.GetShape().GetShapeSize();
   const size_t ele_num = shape_size < 0L ? 1UL : static_cast<size_t>(shape_size);
@@ -201,9 +199,9 @@ std::vector<std::string> LLMTensor::GetStringTensor(uintptr_t tensor_id) {
 uintptr_t LLMTensor::CloneTensor(uintptr_t tensor_id) {
   std::shared_ptr<ge::Tensor> new_tensor;
   const auto tensor = GetTensor(tensor_id);
-  GE_LOGE_IF(tensor == nullptr, "Failed to find tensor, id = %lu", tensor_id);
+  LLM_LOGE_IF(tensor == nullptr, "Failed to find tensor, id = %lu", tensor_id);
   if (tensor != nullptr) {
-    new_tensor = ge::MakeShared<ge::Tensor>(tensor->Clone());
+    new_tensor = llm::MakeShared<ge::Tensor>(tensor->Clone());
   }
   const auto key = reinterpret_cast<uintptr_t>(new_tensor.get());
   if (new_tensor != nullptr) {
@@ -222,17 +220,17 @@ std::shared_ptr<ge::Tensor> LLMTensor::GetTensor(uintptr_t tensor_id) {
 void LLMTensor::DestroyTensor(uintptr_t tensor_id) {
   std::lock_guard<std::mutex> lk(mu_tensors);
   ge_tensors.erase(tensor_id);
-  GELOGD("DestroyTensor %lu", tensor_id);
+  LLMLOGD("DestroyTensor %lu", tensor_id);
 }
 
 uintptr_t LLMTensor::AddTensor(const ge::Tensor &tensor) {
-  auto shared_tensor = ge::MakeShared<ge::Tensor>(tensor);
-  GE_LOGE_IF(shared_tensor == nullptr, "Failed to create tensor");
+  auto shared_tensor = llm::MakeShared<ge::Tensor>(tensor);
+  LLM_LOGE_IF(shared_tensor == nullptr, "Failed to create tensor");
   const auto tensor_id = reinterpret_cast<uintptr_t>(shared_tensor.get());
   if (shared_tensor != nullptr) {
     std::lock_guard<std::mutex> lk(mu_tensors);
     ge_tensors[tensor_id] = std::move(shared_tensor);
-    GELOGD("AddTensor %lu", tensor_id);
+    LLMLOGD("AddTensor %lu", tensor_id);
   }
   return tensor_id;
 }
@@ -241,7 +239,7 @@ ge::Status LLMTensor::TensorIdsToTensors(const std::vector<uintptr_t> &tensor_id
   tensors.reserve(tensor_ids.size());
   for (const auto tensor_id : tensor_ids) {
     auto tensor = LLMTensor::GetTensor(tensor_id);
-    GE_CHECK_NOTNULL(tensor, "Failed to get tensor by id: %lu", tensor_id);
+    LLM_CHECK_NOTNULL(tensor, "Failed to get tensor by id: %lu", tensor_id);
     tensors.emplace_back(*tensor);
   }
   return ge::SUCCESS;

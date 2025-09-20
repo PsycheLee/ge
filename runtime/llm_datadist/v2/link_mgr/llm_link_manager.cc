@@ -8,13 +8,13 @@
  * ===================================================================================================================*/
 
 #include "llm_link_manager.h"
-#include "common/checker.h"
+#include "common/llm_checker.h"
 #include "common/llm_utils.h"
 #include "common/llm_thread_pool.h"
 
 namespace llm {
 void LLMLinkManager::Finalize() {
-  GELOGI("LLMLinkManager finalize start");
+  LLMLOGI("LLMLinkManager finalize start");
   msg_handler_.Finalize();
   CommLinkManager::Finalize();
   if (device_id_ != -1) {
@@ -23,20 +23,20 @@ void LLMLinkManager::Finalize() {
 }
 
 ge::Status LLMLinkManager::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
-  GE_ASSERT_RT_OK(rtSetDevice(device_id_));
-  GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
+  LLM_ASSERT_RT_OK(rtSetDevice(device_id_));
+  LLM_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
   CommLinkManager::Initialize(options);
-  GE_CHK_STATUS_RET(msg_handler_.Initialize(options), "Failed to init msg handler");
+  LLM_CHK_STATUS_RET(msg_handler_.Initialize(options), "Failed to init msg handler");
   const auto &iter = options.find(kLlmOptionListenPort);
   if (iter != options.cend()) {
     uint32_t port = 0U;
-    GE_CHK_STATUS_RET(LLMUtils::ToNumber(iter->second.GetString(), port),
+    LLM_CHK_STATUS_RET(LLMUtils::ToNumber(iter->second.GetString(), port),
                       "Option %s is invalid: [%s]",
                       kLlmOptionListenPort,
                       iter->second.GetString());
-    GE_CHK_STATUS_RET(msg_handler_.StartDaemon(port), "Failed to start listen deamon, port = %u", port);
+    LLM_CHK_STATUS_RET(msg_handler_.StartDaemon(port), "Failed to start listen deamon, port = %u", port);
     listen_port_ = iter->second.GetString();
-    GEEVENT("start daemon success, listen on port:%u", port);
+    LLMEVENT("start daemon success, listen on port:%u", port);
   }
   return ge::SUCCESS;
 }
@@ -44,14 +44,14 @@ ge::Status LLMLinkManager::Initialize(const std::map<ge::AscendString, ge::Ascen
 ge::Status LLMLinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters,
                                         std::vector<ge::Status> &rets,
                                         int32_t timeout) {
-  GE_CHK_BOOL_RET_STATUS(clusters.size() > 0, ge::LLM_PARAM_INVALID, "clusters size must > 0");
+  LLM_CHK_BOOL_RET_STATUS(clusters.size() > 0, ge::LLM_PARAM_INVALID, "clusters size must > 0");
   LLMThreadPool thread_pool("llm_link_mem", 16U);
   std::vector<std::future<ge::Status>> fut_rets;
   for (const auto &cluster : clusters) {
     auto fut = thread_pool.commit([this, cluster, timeout]() -> ge::Status {
-      GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_PARAM_INVALID,
+      LLM_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_PARAM_INVALID,
                              "Set runtime context failed.");
-      GE_CHK_STATUS_RET(msg_handler_.LinkCluster(cluster, timeout),
+      LLM_CHK_STATUS_RET(msg_handler_.LinkCluster(cluster, timeout),
                         "Failed to link cluster, remote_cluster_id = %lu, remote_role_type = %d.",
                         cluster.remote_cluster_id, cluster.remote_role_type);
       return ge::SUCCESS;
@@ -63,7 +63,7 @@ ge::Status LLMLinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters
   for (size_t i = 0; i < fut_rets.size(); ++i) {
     auto fut_ret = fut_rets[i].get();
     ret = fut_ret != ge::SUCCESS ? fut_ret : ret;
-    GE_CHK_STATUS(fut_ret, "Failed to link clusters, index = %zu", i);
+    LLM_CHK_STATUS(fut_ret, "Failed to link clusters, index = %zu", i);
     rets.emplace_back(fut_ret);
   }
   return ret;
@@ -73,14 +73,14 @@ ge::Status LLMLinkManager::UnlinkClusters(const std::vector<ClusterInfo> &cluste
                                           std::vector<ge::Status> &rets,
                                           int32_t timeout,
                                           bool force_flag) {
-  GE_CHK_BOOL_RET_STATUS(clusters.size() > 0, ge::LLM_PARAM_INVALID, "clusters size must > 0");
+  LLM_CHK_BOOL_RET_STATUS(clusters.size() > 0, ge::LLM_PARAM_INVALID, "clusters size must > 0");
   LLMThreadPool thread_pool("llm_link_mem", 16U);
   std::vector<std::future<ge::Status>> fut_rets;
   for (const auto &cluster : clusters) {
     auto fut = thread_pool.commit([this, cluster, timeout, force_flag]() -> ge::Status {
-      GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_PARAM_INVALID,
+      LLM_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_PARAM_INVALID,
                              "Set runtime context failed.");
-      GE_CHK_STATUS_RET(msg_handler_.UnlinkCluster(cluster, timeout, force_flag),
+      LLM_CHK_STATUS_RET(msg_handler_.UnlinkCluster(cluster, timeout, force_flag),
                         "Failed to unlink cluster, remote_cluster_id = %lu, remote_role_type = %d.",
                         cluster.remote_cluster_id, cluster.remote_role_type);
       return ge::SUCCESS;
@@ -92,21 +92,21 @@ ge::Status LLMLinkManager::UnlinkClusters(const std::vector<ClusterInfo> &cluste
   for (size_t i = 0; i < fut_rets.size(); ++i) {
     auto fut_ret = fut_rets[i].get();
     ret = fut_ret != ge::SUCCESS ? fut_ret : ret;
-    GE_CHK_STATUS(fut_ret, "Failed to unlink clusters, index = %zu", i);
+    LLM_CHK_STATUS(fut_ret, "Failed to unlink clusters, index = %zu", i);
     rets.emplace_back(fut_ret);
   }
   return ret;
 }
 
-ge::Status LLMLinkManager::SwitchRole(const string &role, const std::map<std::string, std::string> &options) {
+ge::Status LLMLinkManager::SwitchRole(const std::string &role, const std::map<std::string, std::string> &options) {
   (void) role;
-  GE_CHK_BOOL_RET_STATUS(msg_handler_.GetLinkSize() == 0, ge::LLM_EXIST_LINK,
+  LLM_CHK_BOOL_RET_STATUS(msg_handler_.GetLinkSize() == 0, ge::LLM_EXIST_LINK,
                          "Can not switch role when link size > 0, please unlink with cluster:%lu first.",
                          cluster_id_);
   const auto &iter = options.find(kLlmOptionListenPort);
   if (iter != options.cend()) {
     uint32_t port = 0U;
-    GE_CHK_STATUS_RET(LLMUtils::ToNumber(iter->second, port),
+    LLM_CHK_STATUS_RET(LLMUtils::ToNumber(iter->second, port),
                       "Option %s is invalid: [%s]",
                       kLlmOptionListenPort,
                       iter->second.c_str());
@@ -114,8 +114,8 @@ ge::Status LLMLinkManager::SwitchRole(const string &role, const std::map<std::st
     std::lock_guard<std::mutex> lock(mutex_);
     if (!listen_port_.empty()) {
       if (listen_port_ != iter->second) {
-        GE_CHK_STATUS_RET(msg_handler_.StopDaemon(), "Failed to close listen daemon.");
-        GEEVENT("stop listen daemon success, listen on port:%s", listen_port_.c_str());
+        LLM_CHK_STATUS_RET(msg_handler_.StopDaemon(), "Failed to close listen daemon.");
+        LLMEVENT("stop listen daemon success, listen on port:%s", listen_port_.c_str());
         listen_port_ = "";
       } else {
         // already listen, do nothin
@@ -123,14 +123,14 @@ ge::Status LLMLinkManager::SwitchRole(const string &role, const std::map<std::st
       }
     }
 
-    GE_CHK_STATUS_RET(msg_handler_.StartDaemon(port), "Failed to start listen deamon, port = %u", port);
-    GEEVENT("start daemon success, listen on port:%u", port);
+    LLM_CHK_STATUS_RET(msg_handler_.StartDaemon(port), "Failed to start listen deamon, port = %u", port);
+    LLMEVENT("start daemon success, listen on port:%u", port);
     listen_port_ = iter->second;
   } else {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!listen_port_.empty()) {
-      GE_CHK_STATUS_RET(msg_handler_.StopDaemon(), "Failed to close listen daemon.");
-      GEEVENT("stop listen daemon success, listen on port:%s", listen_port_.c_str());
+      LLM_CHK_STATUS_RET(msg_handler_.StopDaemon(), "Failed to close listen daemon.");
+      LLMEVENT("stop listen daemon success, listen on port:%s", listen_port_.c_str());
       listen_port_ = "";
     }
   }

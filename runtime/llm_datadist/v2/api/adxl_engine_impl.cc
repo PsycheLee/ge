@@ -110,68 +110,68 @@ AdxlEngine::~AdxlEngine() {
 }
 
 Status AdxlEngine::Initialize(const AscendString &local_engine, const std::map<AscendString, AscendString> &options) {
-  GELOGI("AdxlEngine initialize start");
+  LLMLOGI("AdxlEngine initialize start");
   impl_ = llm::MakeUnique<AdxlEngineImpl>(local_engine);
   ADXL_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "impl is nullptr, check AdxlEngine construct");
   const auto ret = impl_->Initialize(options);
   ADXL_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret, "Failed to initialize AdxlEngine");
-  GELOGI("AdxlEngine initialized successfully");
+  LLMLOGI("AdxlEngine initialized successfully");
   return SUCCESS;
 }
 
 void AdxlEngine::Finalize() {
-  GELOGI("AdxlEngine finalize start");
+  LLMLOGI("AdxlEngine finalize start");
   if (impl_ != nullptr) {
     impl_->Finalize();
     impl_.reset();
   }
-  GELOGI("AdxlEngine finalized successfully");
+  LLMLOGI("AdxlEngine finalized successfully");
 }
 
 Status AdxlEngine::RegisterMem(const MemDesc &mem, MemType type, MemHandle &mem_handle) {
-  GELOGI("RegisterMem start, type:%d, addr:%p, size:%zu",
+  LLMLOGI("RegisterMem start, type:%d, addr:%p, size:%zu",
          static_cast<int32_t>(type), reinterpret_cast<void *>(mem.addr), mem.len);
   ADXL_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "impl is nullptr, check AdxlEngine init");
   const auto ret = impl_->RegisterMem(mem, type, mem_handle);
   ADXL_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret, "Failed to register mem, "
                            "type:%d, addr:%p, size:%lu",
                            static_cast<int32_t>(type), reinterpret_cast<void *>(mem.addr), mem.len);
-  GELOGI("RegisterMem success, type:%d, addr:%p, size:%zu, handle:%p",
+  LLMLOGI("RegisterMem success, type:%d, addr:%p, size:%zu, handle:%p",
          static_cast<int32_t>(type), reinterpret_cast<void *>(mem.addr), mem.len, mem_handle);
   return SUCCESS;
 }
 
 Status AdxlEngine::DeregisterMem(MemHandle mem_handle) {
-  GELOGI("DeregisterMem start, mem_handle:%p", mem_handle);
+  LLMLOGI("DeregisterMem start, mem_handle:%p", mem_handle);
   ADXL_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "impl is nullptr, check AdxlEngine init");
   const auto ret = impl_->DeregisterMem(mem_handle);
   ADXL_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret, "Failed to deregister mem, mem_handle:%p",
                            mem_handle);
-  GELOGI("DeregisterMem success, mem_handle:%p", mem_handle);
+  LLMLOGI("DeregisterMem success, mem_handle:%p", mem_handle);
   return SUCCESS;
 }
 
 Status AdxlEngine::Connect(const AscendString &remote_engine, int32_t timeout_in_millis) {
-  GELOGI("Connect start, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
+  LLMLOGI("Connect start, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "impl is nullptr, check AdxlEngine init");
   ADXL_CHK_BOOL_RET_STATUS(timeout_in_millis > 0, PARAM_INVALID, "timeout_in_millis:%d must > 0", timeout_in_millis);
   const auto ret = impl_->Connect(remote_engine, timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
                            "Failed to connect, remote engine:%s, timeout:%d ms",
                            remote_engine.GetString(), timeout_in_millis);
-  GELOGI("Connect success, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
+  LLMLOGI("Connect success, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
   return SUCCESS;
 }
 
 Status AdxlEngine::Disconnect(const AscendString &remote_engine, int32_t timeout_in_millis) {
-  GELOGI("Disconnect start, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
+  LLMLOGI("Disconnect start, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "impl is nullptr, check AdxlEngine init");
   ADXL_CHK_BOOL_RET_STATUS(timeout_in_millis > 0, PARAM_INVALID, "timeout_in_millis:%d must > 0", timeout_in_millis);
   const auto ret = impl_->Disconnect(remote_engine, timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
                            "Failed to disconnet, remote engine:%s, timeout:%d ms",
                            remote_engine.GetString(), timeout_in_millis);
-  GELOGI("Disconnect success, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
+  LLMLOGI("Disconnect success, remote engine:%s, timeout:%d ms", remote_engine.GetString(), timeout_in_millis);
   return SUCCESS;
 }
 
@@ -179,7 +179,7 @@ Status AdxlEngine::TransferSync(const AscendString &remote_engine,
                                 TransferOp operation,
                                 const std::vector<TransferOpDesc> &op_descs,
                                 int32_t timeout_in_millis) {
-  GELOGI("TransferSync start, remote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
+  LLMLOGI("TransferSync start, remote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
          remote_engine.GetString(), static_cast<int32_t>(operation), op_descs.size(), timeout_in_millis);
   ADXL_CHK_BOOL_RET_STATUS(impl_ != nullptr, FAILED, "impl is nullptr, check AdxlEngine init");
   ADXL_CHK_BOOL_RET_STATUS(timeout_in_millis > 0, PARAM_INVALID, "timeout_in_millis:%d must > 0", timeout_in_millis);
@@ -188,7 +188,7 @@ Status AdxlEngine::TransferSync(const AscendString &remote_engine,
                            "Failed to TransferSync, remote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
                            remote_engine.GetString(), static_cast<int32_t>(operation),
                            op_descs.size(), timeout_in_millis);
-  GELOGI("TransferSync success, remote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
+  LLMLOGI("TransferSync success, remote_engine:%s, operation:%d, op_descs size:%zu, timeout:%d ms",
          remote_engine.GetString(), static_cast<int32_t>(operation), op_descs.size(), timeout_in_millis);
   return SUCCESS;
 }

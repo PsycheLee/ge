@@ -29,10 +29,10 @@ Status ControlMsgHandler::Write(int32_t fd, const void *buf, size_t len, uint64_
     if (rc < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
       continue;
     } else if (rc < 0) {
-      GELOGE(FAILED, "Socket write failed, error msg:%s, errno:%d", strerror(errno), errno);
+      LLMLOGE(FAILED, "Socket write failed, error msg:%s, errno:%d", strerror(errno), errno);
       return FAILED;
     } else if (rc == 0) {
-      GELOGW("Socket write incompleted: expected %zu bytes, actual %zu bytes", len, len - nbytes);
+      LLMLOGW("Socket write incompleted: expected %zu bytes, actual %zu bytes", len, len - nbytes);
       return FAILED;
     }
     pos += rc;

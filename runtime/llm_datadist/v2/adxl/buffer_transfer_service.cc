@@ -16,6 +16,8 @@
 #include "common/ge_common/scope_guard.h"
 #include "common/def_types.h"
 #include "base/err_msg.h"
+#include "common/llm_scope_guard.h"
+#include "common/llm_checker.h"
 
 namespace adxl {
 namespace {
@@ -39,7 +41,7 @@ Status BufferTransferService::Initialize() {
   while (true) {
     auto dev_buffer = npu_mem_pool_->Alloc(buffer_size_);
     if (dev_buffer == nullptr) {
-      GELOGI("Allocated buff num:%zu.", buff_addr_idle_.size());
+      LLMLOGI("Allocated buff num:%zu.", buff_addr_idle_.size());
       break;
     }
     buff_addr_idle_.emplace(dev_buffer, true);
@@ -73,11 +75,11 @@ void BufferTransferService::Finalize() {
   }
   if (stream_ != nullptr) {
     auto ret = rtStreamDestroy(stream_);
-    GELOGI("Call rtStreamDestroy ret:%d.", ret);
+    LLMLOGI("Call rtStreamDestroy ret:%d.", ret);
   }
   if (copy_stream_ != nullptr) {
     auto ret = rtStreamDestroy(copy_stream_);
-    GELOGI("Call rtStreamDestroy ret:%d.", ret);
+    LLMLOGI("Call rtStreamDestroy ret:%d.", ret);
   }
 }
 
@@ -90,7 +92,7 @@ Status BufferTransferService::Transfer(const ChannelPtr &channel, TransferType t
     std::lock_guard<std::mutex> lock(req_id_mutex_);
     req_id_buffers_.emplace(req_id, std::set<void *>());
   }
-  GE_MAKE_GUARD(req_id_guard, ([this, &req_id]() {
+  LLM_MAKE_GUARD(req_id_guard, ([this, &req_id]() {
                   std::lock_guard<std::mutex> lock(req_id_mutex_);
                   for (auto &buffer_addr : req_id_buffers_[req_id]) {
                     ReleaseBuffer(buffer_addr);
@@ -102,13 +104,13 @@ Status BufferTransferService::Transfer(const ChannelPtr &channel, TransferType t
   ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
   auto left_timeout = timeout - time_cost;
   auto ret = DoTransferTask(channel, op_descs, left_timeout, type, req_id);
-  GELOGI("DoTransferTask ret:%d.", ret);
+  LLMLOGI("DoTransferTask ret:%d.", ret);
   // wait until timeout to clear task in server
   time_cost = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
   ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
   left_timeout = timeout - time_cost;
   ADXL_CHK_STATUS_RET(CheckReqFinishStatus(left_timeout, req_id), "Transfer failed.");
-  GELOGI("Success to transfer with buffer type:%d, channel id:%s.", type, channel->GetChannelId().c_str());
+  LLMLOGI("Success to transfer with buffer type:%d, channel id:%s.", type, channel->GetChannelId().c_str());
   return SUCCESS;
 }
 
@@ -325,11 +327,11 @@ void BufferTransferService::ProcessBufferReqSecondStep() {
 }
 
 Status BufferTransferService::HandleBufferD2D(const ChannelPtr &channel, BufferReq &buffer_req) {
-  GELOGI("Processing BufferReq for channel:%s, type:%d", channel->GetChannelId().c_str(), buffer_req.transfer_type);
+  LLMLOGI("Processing BufferReq for channel:%s, type:%d", channel->GetChannelId().c_str(), buffer_req.transfer_type);
   ADXL_CHK_BOOL_RET_STATUS(buffer_req.total_buffer_len <= buffer_size_, PARAM_INVALID,
                            "Total buffer length:%lu is bigger than buffer size:%lu.", buffer_req.total_buffer_len,
                            buffer_size_);
-  GE_DISMISSABLE_GUARD(failed_guard,
+  LLM_DISMISSABLE_GUARD(failed_guard,
                        ([this, &buffer_req]() { ReleaseBuffer(llm::ValueToPtr(buffer_req.local_buffer_addr)); }));
   const auto start = std::chrono::steady_clock::now();
   const auto timeout = buffer_req.timeout;
@@ -356,7 +358,7 @@ Status BufferTransferService::HandleBufferD2D(const ChannelPtr &channel, BufferR
   ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
   left_time = timeout - time_cost;
   buffer_req.timeout = left_time;
-  GE_DISMISS_GUARD(failed_guard);
+  LLM_DISMISS_GUARD(failed_guard);
   if (is_write) {
     PushSecondStepReq(channel, buffer_req);
   } else {
@@ -376,7 +378,7 @@ Status BufferTransferService::D2DTransfer(const ChannelPtr &channel, TransferOp 
   auto timeout_in_millis = left_timeout / kMillisToMicros;
   ADXL_CHK_BOOL_RET_STATUS(timeout_in_millis > 0, TIMEOUT, "Transfer timeout.");
   ADXL_CHK_ACL_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_millis));
-  GELOGI("D2D time cost:%lu us, data num:%zu.",
+  LLMLOGI("D2D time cost:%lu us, data num:%zu.",
          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count(),
          op_descs.size());
   return SUCCESS;
@@ -386,7 +388,7 @@ Status BufferTransferService::HandleBufferCopy(const ChannelPtr &channel, Buffer
   ADXL_CHK_BOOL_RET_STATUS(buffer_req.total_buffer_len <= buffer_size_, PARAM_INVALID,
                            "Total buffer length:%lu is bigger than buffer size:%lu.", buffer_req.total_buffer_len,
                            buffer_size_);
-  GE_DISMISSABLE_GUARD(failed_guard,
+  LLM_DISMISSABLE_GUARD(failed_guard,
                        ([this, &buffer_req]() { ReleaseBuffer(llm::ValueToPtr(buffer_req.local_buffer_addr)); }));
   auto start = std::chrono::steady_clock::now();
   auto left_timeout = buffer_req.timeout;
@@ -421,14 +423,14 @@ Status BufferTransferService::HandleBufferCopy(const ChannelPtr &channel, Buffer
     ADXL_CHK_STATUS_RET(ProcessCopy(copy_buff_addrs, buffer_req.dst_addrs, buffer_req.buffer_lens, kind, left_timeout),
                         "Copy failed.");
   }
-  GELOGI("Copy time cost:%lu us",
+  LLMLOGI("Copy time cost:%lu us",
          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count());
   uint64_t time_cost =
       std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
   ADXL_CHK_BOOL_RET_STATUS(time_cost < buffer_req.timeout, TIMEOUT, "Transfer timeout.");
   auto left_time = buffer_req.timeout - time_cost;
   buffer_req.timeout = left_time;
-  GE_DISMISS_GUARD(failed_guard);
+  LLM_DISMISS_GUARD(failed_guard);
   if (is_read) {
     PushSecondStepReq(channel, buffer_req);
   } else {
@@ -572,7 +574,7 @@ Status BufferTransferService::HandleBufferResp(BufferResp &buffer_resp) {
     ReleaseBuffer(ptr);
     req_id_buffers_[buffer_resp.req_id].erase(ptr);
   }
-  GELOGI("Recv resp, req id:%lu.", buffer_resp.req_id);
+  LLMLOGI("Recv resp, req id:%lu.", buffer_resp.req_id);
   return SUCCESS;
 }
 
@@ -645,14 +647,14 @@ Status BufferTransferService::SendBufferReq(const ChannelPtr &channel, BufferReq
                                             std::chrono::steady_clock::time_point start) {
   uint64_t time_cost =
       std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
-  GELOGI("Time cost:%lu us.", time_cost);
+  LLMLOGI("Time cost:%lu us.", time_cost);
   ADXL_CHK_BOOL_RET_STATUS(time_cost < timeout, TIMEOUT, "Transfer timeout.");
   buffer_req.timeout = timeout - time_cost;
   auto func = [&buffer_req](int32_t fd) {
     return ControlMsgHandler::SendMsg(fd, ControlMsgType::kBufferReq, buffer_req, buffer_req.timeout);
   };
   ADXL_CHK_STATUS_RET(channel->SendControlMsg(func), "Send req msg failed.");
-  GELOGI("End send buffer req control msg, req id:%u.", buffer_req.req_id);
+  LLMLOGI("End send buffer req control msg, req id:%u.", buffer_req.req_id);
   return SUCCESS;
 }
 

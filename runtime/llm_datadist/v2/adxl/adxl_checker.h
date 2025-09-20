@@ -13,13 +13,14 @@
 #include "adxl/adxl_types.h"
 #include "adxl_utils.h"
 #include "base/err_msg.h"
+#include "common/llm_log.h"
 
 // If expr is not SUCCESS, print the log and return the same value
 #define ADXL_CHK_STATUS_RET(expr, ...)        \
   do {                                        \
     const adxl::Status _chk_status = (expr);  \
     if (_chk_status != adxl::SUCCESS) {       \
-      GELOGE((_chk_status), __VA_ARGS__);     \
+      LLMLOGE((_chk_status), __VA_ARGS__);     \
       return _chk_status;                     \
     }                                         \
   } while (false)
@@ -29,7 +30,7 @@
   do {                                        \
     const adxl::Status _chk_status = (expr);  \
     if (_chk_status != adxl::SUCCESS) {       \
-      GELOGE(_chk_status, __VA_ARGS__);       \
+      LLMLOGE(_chk_status, __VA_ARGS__);       \
     }                                         \
   } while (false)
 
@@ -39,7 +40,7 @@
     const bool b = (expr);                           \
     if (!b) {                                        \
       REPORT_INNER_ERR_MSG("E19999", __VA_ARGS__);     \
-      GELOGE((_status), __VA_ARGS__);                \
+      LLMLOGE((_status), __VA_ARGS__);                \
       return (_status);                              \
     }                                                \
   } while (false)
@@ -49,7 +50,7 @@
   do {                                                       \
     const bool b = (expr);                                   \
     if (b) {                                                 \
-      GELOGI(__VA_ARGS__);                                   \
+      LLMLOGI(__VA_ARGS__);                                   \
       return (_status);                                      \
     }                                                        \
   } while (false)
@@ -59,7 +60,7 @@
   do {                                                                                        \
     if ((val) == nullptr) {                                                                   \
       REPORT_INNER_ERR_MSG("E19999", "Param:" #val " is nullptr, check invalid" __VA_ARGS__);   \
-      GELOGE(adxl::PARAM_INVALID, "[Check][Param:" #val "]null is invalid" __VA_ARGS__);      \
+      LLMLOGE(adxl::PARAM_INVALID, "[Check][Param:" #val "]null is invalid" __VA_ARGS__);      \
       return adxl::PARAM_INVALID;                                                             \
     }                                                                                         \
   } while (false)
@@ -70,7 +71,7 @@
     const ge::Status _ret = (expr);                             \
     if (_ret != ge::SUCCESS) {                                  \
       const auto _adxl_ret = adxl::LLMError2AdxlStatus(_ret);   \
-      GELOGE((_adxl_ret), __VA_ARGS__);                         \
+      LLMLOGE((_adxl_ret), __VA_ARGS__);                         \
       return _adxl_ret;                                         \
     }                                                           \
   } while (false)
@@ -82,7 +83,7 @@
     if (_ret != HCCL_SUCCESS) {                                                                   \
       REPORT_INNER_ERR_MSG("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<int32_t>(_ret));  \
       const auto _adxl_ret = adxl::HcclError2AdxlStatus(_ret);                                    \
-      GELOGE(_adxl_ret, "Call hccl api failed, ret: 0x%X", static_cast<int32_t>(_ret));           \
+      LLMLOGE(_adxl_ret, "Call hccl api failed, ret: 0x%X", static_cast<int32_t>(_ret));           \
       return _adxl_ret;                                                                           \
     }                                                                                             \
   } while (false)
@@ -94,7 +95,7 @@
     if (_ret != RT_ERROR_NONE) {                                                                 \
       REPORT_INNER_ERR_MSG("E19999", "Call %s fail, ret: 0x%X", #expr, static_cast<int32_t>(_ret));  \
       const auto _adxl_ret = adxl::AclError2AdxlStatus(_ret);                                     \
-      GELOGE(_adxl_ret, "Call rt api failed, ret: 0x%X", static_cast<int32_t>(_ret));          \
+      LLMLOGE(_adxl_ret, "Call rt api failed, ret: 0x%X", static_cast<int32_t>(_ret));          \
       return _adxl_ret;                                                                           \
     }                                                                                             \
   } while (false)

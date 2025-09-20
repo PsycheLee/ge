@@ -13,48 +13,29 @@
 
 #include "nlohmann/json.hpp"
 #include "common/llm_utils.h"
-#include "framework/common/helper/model_helper.h"
-#include "dflow/inc/data_flow/model/flow_model.h"
 #include "slog/toolchain/slog.h"
-#include "common/llm_utils.h"
 #include "common/llm_inner_types.h"
 
-#include "graph/execute/model_executor.h"
-#include "common/share_graph.h"
-#include "compiler/inc/kernel_factory.h"
 #include "external/graph/operator_factory.h"
-#include "exec_runtime/deploy/deploy_planner.h"
 #include "framework/ge_runtime_stub/include/faker/aicore_taskdef_faker.h"
-#include "framework/ge_runtime_stub/include/faker/ge_model_builder.h"
 
 #include "external/ge/ge_ir_build.h"
-#include "framework/generator/ge_generator.h"
 #include "ge_running_env/ge_running_env_faker.h"
-#include "ge_graph_dsl/graph_dsl.h"
 #include "ge_running_env/fake_op.h"
-#include "ge_running_env/tensor_utils.h"
-#include "graph/debug/ge_attr_define.h"
 #include "graph/operator_factory_impl.h"
-#include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"
-#include "graph/utils/tensor_adapter.h"
 #include "external/flow_graph/flow_graph.h"
-#include "inc/graph/utils/tensor_utils.h"
-#include "dflow/inc/data_flow/model/flow_model.h"
-#include "dflow/base/model/flow_model_om_loader.h"
 
-#include "dflow/base/model/flow_model_om_saver.h"
 #include "slog/toolchain/slog.h"
 #include "tests/depends/faker/space_registry_faker.h"
 
 #include "macro_utils/dt_public_scope.h"
-#include "compiler/init/gelib.h"
-#include "compiler/graph/manager/graph_manager.h"
-#include "dflow/compiler/cpu/cpu_process_node_engine.h"
-#include "dflow/base/manager/process_node_engine_manager.h"
-#include "graph/ge_local_context.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "llm_test_helper.h"
+#include "common/llm_file_saver.h"
+#include "common/llm_ge_api.h"
+#include "common/cache_manager.h"
+#include "common/llm_checker.h"
 
 using namespace std;
 using namespace ::testing;
@@ -75,155 +56,6 @@ class LLMUtilsTest : public ::testing::Test {
     GeRunningEnvFaker ge_env;
     ge_env.InstallDefault();
     ge_env.Reset();
-  }
-
-  static eg::Graph BuildLLMFlowGraph(const std::string &graph_name, const std::vector<int64_t> &dim,
-                                     const ge::DataType &dtype) {
-    DEF_GRAPH(eg_graph) {
-      auto data0 =
-          OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, dtype, dim).Attr(ATTR_NAME_INDEX, 0).Build("data0");
-      auto data1 =
-          OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, dtype, dim).Attr(ATTR_NAME_INDEX, 1).Build("data1");
-      auto data2 =
-          OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, dtype, dim).Attr(ATTR_NAME_INDEX, 2).Build("data2");
-      auto data3 =
-          OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, dtype, dim).Attr(ATTR_NAME_INDEX, 3).Build("data3");
-
-      auto matmul00 = OP_CFG(MATMUL)
-                          .InCnt(2)
-                          .OutCnt(1)
-                          .TensorDesc(FORMAT_NCHW, dtype, dim)
-                          .Build("matmul00");
-
-      auto matmul01 = OP_CFG(MATMUL)
-                          .InCnt(2)
-                          .OutCnt(1)
-                          .TensorDesc(FORMAT_NCHW, dtype, dim)
-                          .Build("matmul01");
-
-      auto matmul10 = OP_CFG(MATMUL)
-                          .InCnt(2)
-                          .OutCnt(1)
-                          .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_UDF)
-                          .TensorDesc(FORMAT_NCHW, dtype, dim)
-                          .Build("matmul10");
-
-      auto refdata0 = OP_CFG(REFDATA)
-                          .InCnt(1)
-                          .OutCnt(1)
-                          .TensorDesc(FORMAT_NCHW, dtype, dim)
-                          .Attr(ATTR_NAME_INDEX, 4)
-                          .Build("refdata0");
-
-      auto refdata1 = OP_CFG(REFDATA)
-                          .InCnt(1)
-                          .OutCnt(1)
-                          .TensorDesc(FORMAT_NCHW, dtype, dim)
-                          .Attr(ATTR_NAME_INDEX, 5)
-                          .Build("refdata1");
-
-      CHAIN(NODE(data0)->EDGE(0, 0)->NODE(matmul00));
-      CHAIN(NODE(data1)->EDGE(0, 1)->NODE(matmul00));
-      CHAIN(NODE(data2)->EDGE(0, 0)->NODE(matmul01));
-      CHAIN(NODE(data3)->EDGE(0, 1)->NODE(matmul01));
-      CHAIN(NODE(matmul00)->EDGE(0, 0)->NODE(matmul10));
-      CHAIN(NODE(matmul01)->EDGE(0, 1)->NODE(matmul10));
-
-      CHAIN(NODE(matmul00)->EDGE(0, 1)->NODE(refdata0));
-      CHAIN(NODE(matmul01)->EDGE(0, 1)->NODE(refdata1));
-
-      auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).Build("net_output");
-      CHAIN(NODE(matmul10)->NODE(net_output));
-    };
-    return eg_graph;
-  }
-
-  ge::Status InitAndBuildFlowModel(const std::string &graph_name, const ge::Graph &ge_graph,
-                                   const ge::ComputeGraphPtr &compute_graph, FlowModelPtr &flow_model,
-                                   std::shared_ptr<NPUProcessNodeEngine> npu_engine,
-                                   std::shared_ptr<CPUProcessNodeEngine> host_cpu_engine) {
-    GraphManager graph_manager;
-    GraphId graph_id = 0;
-
-    // 创建并配置 Graph Node
-    GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-    graph_node->SetComputeGraph(compute_graph);
-    graph_node->SetFlowModel(flow_model);
-    graph_node->SetLoadFlag(true);
-    graph_node->SetAsync(false);
-
-    // Add Graph and Graph Node to Graph Manager
-    std::map<std::string, std::string> options;
-    ModelExecutor executor;
-    graph_manager.executor_ = &executor;
-
-    OmgContext context;
-    graph_manager.AddGraph(graph_id, ge_graph, options, context);
-    graph_manager.AddGraphNode(graph_id, graph_node);
-    npu_engine->SetImpl(std::make_shared<NpuProcessNodeEngineImpl>(&graph_manager));
-
-    // init engine
-    // fake engine register
-    ProcessNodeEngineManager::GetInstance().init_flag_ = false;
-    auto fn_npu = []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::NPUProcessNodeEngine(); };
-    auto fn_cpu = []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::CPUProcessNodeEngine(); };
-    EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine(PNE_ID_NPU, npu_engine, fn_npu), SUCCESS);
-    EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine(PNE_ID_CPU, host_cpu_engine, fn_cpu), SUCCESS);
-
-    graph_manager.flow_model_builder_.process_node_engines_[PNE_ID_CPU] = host_cpu_engine;
-    graph_manager.flow_model_builder_.process_node_engines_[PNE_ID_NPU] = npu_engine;
-
-    const std::vector<GeTensor> inputs;
-    uint64_t session_id = 0;
-    bool async = false;
-    return graph_manager.BuildGraph(graph_id, inputs, flow_model, session_id, async);
-  }
-
-  ge::Status GetLLMModelBuffData(const std::string &graph_name, const std::vector<int64_t> &dim,
-                                 const ge::DataType &dtype, ModelBufferData &model_buffer_data) {
-    // Create Graph
-    eg::Graph eg_graph = BuildLLMFlowGraph(graph_name, dim, dtype);
-    ge::Graph ge_graph = ToGeGraph(eg_graph);
-    ge::ComputeGraphPtr compute_graph = ToComputeGraph(eg_graph);
-
-    // Ge Initialize
-    map<AscendString, AscendString> options;
-    EXPECT_EQ(GEInitialize(options), SUCCESS);
-    Session session(options);
-    session.AddGraph(0, ToGeGraph(eg_graph), options);
-    std::vector<InputTensorInfo> inputs;
-
-    // engine init
-    FlowModelPtr flow_model = nullptr;
-    auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-    auto host_cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-    EXPECT_NE(npu_engine, nullptr);
-    EXPECT_NE(host_cpu_engine, nullptr);
-    EXPECT_EQ(InitAndBuildFlowModel(graph_name, ge_graph, compute_graph, flow_model, npu_engine, host_cpu_engine),
-              ge::SUCCESS);
-    GE_DUMP(flow_model->GetRootGraph(), "beforeFlatten_build_graph");
-    GE_CHECK_NOTNULL(flow_model->GetSubmodels().begin()->second->GetModelRelation().get());
-    for (auto &name_to_submodel : flow_model->GetSubmodels()) {
-      GELOGI("before flatten submodel:%s", name_to_submodel.first.c_str());
-      GE_CHECK_NOTNULL(flow_model->GetSubmodels().begin()->second->GetModelRelation().get());
-    }
-    ModelRelationFlattener::Flatten(flow_model);
-    for (auto &name_to_submodel : flow_model->GetSubmodels()) {
-      GELOGI("after flatten submodel:%s", name_to_submodel.first.c_str());
-    }
-    // GE_CHECK_NOTNULL(flow_model->GetSubmodels().begin()->second->GetModelRelation().get());
-
-    // Dump Root Graph
-    GE_DUMP(flow_model->GetRootGraph(), "after_Flattenbuild_graph");
-    FlowModelOmSaver flow_saver(flow_model);
-    return flow_saver.SaveToModelData(model_buffer_data);
-  }
-
-  ge::Status GetModelBufferData(ModelBufferData &model_buff, const std::string &graph_name,
-                                const std::vector<int64_t> &dim, const ge::DataType &dtype) {
-    // 获取 flow_model
-    return GetLLMModelBuffData(graph_name, dim, dtype, model_buff);
-    ;
   }
 
   static void RegisterOpCreatorV2(const std::string &op_type, const std::vector<std::string> &input_names,
@@ -281,4 +113,182 @@ class LLMUtilsTest : public ::testing::Test {
   }
 };
 std::shared_ptr<std::map<std::string, OpCreatorV2>> LLMUtilsTest::backup_operator_creators_v2_;
+
+class TestLLMFileSaver : public llm::LLMFileSaver {
+public:
+  static ge::Status CheckPathValid(const std::string &file_path) {
+    return  llm::LLMFileSaver::CheckPathValid(file_path);
+  }
+
+  static ge::Status OpenFile(int32_t &fd, const std::string &file_path, const bool append = false) {
+    return  llm::LLMFileSaver::OpenFile(fd, file_path, append);
+  }
+
+  static ge::Status WriteData(const void * const data, uint64_t size, const int32_t fd) {
+    return  llm::LLMFileSaver::WriteData(data, size, fd);
+  }
+};
+
+TEST_F(LLMUtilsTest, TestFileSaver) {
+  int32_t fd = -1;
+  const std::string err_file_path(MMPA_MAX_PATH + 1, 'x');
+  const std::string buf(MMPA_MAX_PATH + 1, 'c');
+
+  ge::Status ret;
+  ret = TestLLMFileSaver::CheckPathValid(err_file_path);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  ret = llm::CreateDirectory(err_file_path);
+  EXPECT_NE(ret, 0);
+
+  ret = llm::LLMFileSaver::SaveToFile(err_file_path, buf.c_str(), MMPA_MAX_PATH + 1);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  const std::string err_file_path2 = "/testFileSaver\testFileSaver@^#*/testFileSaver";
+  ret = TestLLMFileSaver::OpenFile(fd, err_file_path2);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  ret = TestLLMFileSaver::WriteData(buf.c_str(), MMPA_MAX_PATH + 1, fd);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  ret = llm::LLMFileSaver::SaveToFile(err_file_path2, buf.c_str(), 0);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  ret = llm::LLMFileSaver::SaveToFile(err_file_path2, buf.c_str(), MMPA_MAX_PATH + 1);
+  EXPECT_NE(ret, ge::SUCCESS);
+}
+
+TEST_F(LLMUtilsTest, TestLlmUitls) {
+  // test FindContiguousBlockIndexPair
+  const std::vector<uint64_t> src_blocks = {0};
+  const std::vector<uint64_t> dst_blocks = {1};
+  std::vector<std::vector<std::pair<int64_t, int64_t>>> result;
+  ge::Status ret;
+  ret = llm::LLMUtils::FindContiguousBlockIndexPair(src_blocks, dst_blocks, result);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  // test CheckMultiplyOverflowInt64
+  int64_t a = 0;
+  int64_t b = 0;
+  b = 2;
+  a = (std::numeric_limits<int64_t>::max() / b) + 1;
+  EXPECT_TRUE(llm::LLMUtils::CheckMultiplyOverflowInt64(a, b));
+
+  a = 2;
+  b = (std::numeric_limits<int64_t>::min() / a) - 1;
+  EXPECT_TRUE(llm::LLMUtils::CheckMultiplyOverflowInt64(a, b));
+
+  b = 2;
+  a = (std::numeric_limits<int64_t>::min() / b) - 1;
+  EXPECT_TRUE(llm::LLMUtils::CheckMultiplyOverflowInt64(a, b));
+
+  a = -2;
+  b = (std::numeric_limits<int64_t>::max() / a) - 1;
+  EXPECT_TRUE(llm::LLMUtils::CheckMultiplyOverflowInt64(a, b));
+
+  // test CeilDiv
+  int32_t c = 1;
+  int32_t d = 1;
+  int32_t e = llm::LLMUtils::CeilDiv(c, d);
+  EXPECT_TRUE((e > 0));
+
+  // test GetDataTypeLength
+  uint32_t len;
+  EXPECT_TRUE(llm::LLMUtils::GetDataTypeLength(ge::DT_STRING, len));
+  EXPECT_FALSE(llm::LLMUtils::GetDataTypeLength(ge::DT_MAX, len));
+
+  // test GetSizeInBytes
+  int64_t mem_size;
+  ret = llm::LLMUtils::GetSizeInBytes(1, ge::DT_FLOAT6_E3M2, mem_size);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  // test ConvertToInt64
+  const std::string str = "a";
+  int64_t  val;
+  
+  ret = llm::ConvertToInt64(str, val);
+  EXPECT_NE(ret, ge::SUCCESS);
+  const std::string str2 = std::to_string(std::numeric_limits<int64_t>::max()) + '1';
+  ret = llm::ConvertToInt64(str2, val);
+  EXPECT_NE(ret, ge::SUCCESS);
+
+  const std::string str3 = "1";
+  ret = llm::ConvertToInt64(str3, val);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST_F(LLMUtilsTest, TestParserOptions) {
+    // 构建选项参数
+  const std::map<ge::AscendString, ge::AscendString> llm_options = {
+      {"ge.socVersion", "Ascend910B1"},
+      {"ge.graphRunMode", "0"},
+      {llm::LLM_OPTION_ROLE, "decoder"},
+      {llm::LLM_OPTION_OM_CACHE_PATH, "/tmp/om_cache_paths"},
+      {"ge.distributed_cluster_build", "1"},
+      {"RESOURCE_CONFIG_PATH", "/tmp/numa_config_path"},
+      {llm::LLM_OPTION_INPUT_WAIT_TIME, "1"},
+      {llm::LLM_OPTION_PROCESS_REQUEST_WAIT_TIME, "1000"},
+      {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "20"},
+      {llm::LLM_OPTION_NN_EXECUTE_WAIT_TIME, "100"},
+      {llm::LLM_OPTION_ENABLE_BUF_CFG, "1"},
+      {llm::LLM_OPTION_HCOM_CLUSTER_CONFIG, "hcom_cluster_config.c_str()"},
+  };
+
+  llm::DecoderWaitTimeInfo wait_time_info;
+  ge::Status ret;
+  ret = llm::LLMUtils::ParserWaitTimeInfo(llm_options, wait_time_info);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  std::vector<int32_t> device_ids;
+  ret = llm::LLMUtils::ParseDeviceId(llm_options, device_ids, ge::OPTION_EXEC_DEVICE_ID);
+  EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST_F(LLMUtilsTest, TestGeApiBase) {
+  llm::GeApi test_api;
+  const std::map<ge::AscendString, ge::AscendString> options = {
+      {"ge.socVersion", "Ascend910B1"},
+      {"ge.graphRunMode", "0"}
+  };
+  test_api.Initialize(options);
+  test_api.Finalize();
+
+  llm::GeApi::GetInstance().Initialize({});
+  // mock 存在其他组件的session
+  auto sess = llm::GeApi::GetInstance().NewSession({});
+  // 不调用GEFinalize
+  llm::GeApi::GetInstance().Finalize();
+  // 其他组件释放session
+  sess.reset();
+  // 当前session数为0, 不调用GEFinalize
+  llm::GeApi::GetInstance().SafeFinalize();
+}
+
+TEST_F(LLMUtilsTest, TestCacheManager) {
+  llm::CacheManager cache_manager;
+  llm::CacheEntry src_cache_entry;
+  llm::CacheEntry dst_cache_entry;
+  llm::CopyCacheParam copy_cache_param;
+  src_cache_entry.num_blocks = 1;
+  src_cache_entry.batch_size = 1;
+  src_cache_entry.stride = 2;
+  dst_cache_entry.num_blocks = 1;
+  dst_cache_entry.batch_size = 1;
+  dst_cache_entry.stride = 1;
+  copy_cache_param.offset = 1;
+  ge::Status ret;
+  ret = cache_manager.CopyCacheForContinuous(src_cache_entry, dst_cache_entry, copy_cache_param, 1, 1);
+  EXPECT_NE(ret, ge::SUCCESS);
+}
+
+static ge::Status TestLogTooLong() {
+  std::string testlog(MSG_LENGTH * 2, 'c');
+  LLM_ASSERT_TRUE(false, "TestLogTooLong:%s", testlog.c_str());
+  return ge::SUCCESS;
+}
+
+TEST_F(LLMUtilsTest, TestLogTooLong) {
+  ge::Status ret = TestLogTooLong();
+  EXPECT_NE(ret, ge::SUCCESS);
+}
 }  // namespace ge

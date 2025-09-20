@@ -17,27 +17,17 @@
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
 #include "ge/ge_ir_build.h"
-#include "framework/common/ge_types.h"
-#include "dflow/inc/data_flow/model/flow_model_helper.h"
-#include "easy_graph/include/easy_graph/graph/graph.h"
-#include "ge_graph_dsl/include/ge_graph_dsl/op_desc/op_desc_cfg_box.h"
-#include "ge_graph_dsl/include/ge_graph_dsl/graph_dsl.h"
 #define private public
 #include "common/llm_ge_api.h"
 #undef private
 #include "common/llm_utils.h"
-#include "common/util/mem_utils.h"
-#include "common/opskernel/ops_kernel_builder.h"
-#include "dflow/base/model/flow_model_om_saver.h"
-#include "register/ops_kernel_builder_registry.h"
+#include "common/mem_utils.h"
 #include "slog/toolchain/slog.h"
-#include "ge_running_env/ge_running_env_faker.h"
-#include "base/common/fp16_t.h"
 #include "macro_utils/dt_public_scope.h"
-#include "graph/manager/graph_manager.h"
-#include "graph/manager/graph_manager_utils.h"
 #include "tests/ut/ge/graph/passes/graph_builder_utils.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "common/llm_log.h"
+#include "common/llm_checker.h"
 #include "llm_test_helper.h"
 
 namespace ge {
@@ -47,7 +37,6 @@ class LlmEngineOptionBuilder {
   const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &GetModelTypeToModelBufferDatas() const;
 
   LlmEngineOptionBuilder &Role(llm::RoleType role_type);
-  LlmEngineOptionBuilder &BatchMode(const std::string &batch_mode);
   LlmEngineOptionBuilder &PipelineExecution(bool enabled);
   LlmEngineOptionBuilder &PostProcess(bool enabled);
   LlmEngineOptionBuilder &NumStages(int32_t num_stages);
@@ -64,7 +53,6 @@ class LlmEngineOptionBuilder {
   void SetModelIoOptions();
   void SetPostProcessOptions();
   void SetPipelineOptions();
-  void InitModels();
 
   int32_t num_stages_ = 1;
   bool enable_post_process_ = false;

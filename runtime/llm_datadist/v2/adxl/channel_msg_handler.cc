@@ -15,6 +15,8 @@
 #include "hccl/hccl_adapter.h"
 #include "common/llm_utils.h"
 #include "channel.h"
+#include "common/llm_checker.h"
+#include "common/llm_scope_guard.h"
 
 namespace adxl {
 
@@ -70,7 +72,7 @@ Status ChannelMsgHandler::Serialize(const T &msg, std::string &msg_str) {
     nlohmann::json j = msg;
     msg_str = j.dump();
   } catch (const nlohmann::json::exception &e) {
-    GELOGE(PARAM_INVALID, "Failed to dump msg to str, exception:%s", e.what());
+    LLMLOGE(PARAM_INVALID, "Failed to dump msg to str, exception:%s", e.what());
     return PARAM_INVALID;
   }
   return SUCCESS;
@@ -82,7 +84,7 @@ Status ChannelMsgHandler::Deserialize(const std::vector<char> &msg_str, T &msg) 
     auto j = nlohmann::json::parse(&msg_str[0]);
     msg = j.get<T>();
   } catch (const nlohmann::json::exception &e) {
-    GELOGE(PARAM_INVALID, "Failed to load msg, exception:%s", e.what());
+    LLMLOGE(PARAM_INVALID, "Failed to load msg, exception:%s", e.what());
     return PARAM_INVALID;
   }
   return SUCCESS;
@@ -125,7 +127,7 @@ Status ChannelMsgHandler::Initialize(const std::map<AscendString, AscendString> 
                      "%s is invalid, value = %s",
                      adxl::OPTION_RDMA_TRAFFIC_CLASS, traffic_it->second.GetString());
     comm_config_.hcclRdmaTrafficClass = traffic_class;
-    GELOGI("set rdma traffic class to %u.", traffic_class);
+    LLMLOGI("set rdma traffic class to %u.", traffic_class);
   }
   const auto &service_it = options.find(adxl::OPTION_RDMA_SERVICE_LEVEL);
   if (service_it != options.cend()) {
@@ -134,11 +136,11 @@ Status ChannelMsgHandler::Initialize(const std::map<AscendString, AscendString> 
                      "%s is invalid, value = %s",
                      adxl::OPTION_RDMA_SERVICE_LEVEL, service_it->second.GetString());
     comm_config_.hcclRdmaServiceLevel = service_level;
-    GELOGI("set rdma service level to %u.", service_level);
+    LLMLOGI("set rdma service level to %u.", service_level);
   }
   if (listen_port_ > 0) {
     ADXL_CHK_STATUS_RET(StartDaemon(listen_port_), "Failed to start listen deamon, port = %u", listen_port_);
-    GEEVENT("start daemon success, listen on port:%u", listen_port_);
+    LLMEVENT("start daemon success, listen on port:%u", listen_port_);
   }
   segment_table_ = segment_table;
   return SUCCESS;
@@ -179,7 +181,7 @@ Status ChannelMsgHandler::RegisterMem(const MemDesc &mem, MemType type, MemHandl
     std::lock_guard<std::mutex> lock(addr_info_mutex_);
     addr_infos_.emplace_back(AddrInfo{mem.addr, mem.addr + mem.len, type});
   }
-  GELOGI("Add local mem range start:%lu, end:%lu, type:%d.", mem.addr, mem.addr + mem.len, type);
+  LLMLOGI("Add local mem range start:%lu, end:%lu, type:%d.", mem.addr, mem.addr + mem.len, type);
   segment_table_->AddRange(listen_info_, mem.addr, mem.addr + mem.len, type);
   std::lock_guard<std::mutex> lock(mutex_);
   handle_to_addr_[mem_handle] = reinterpret_cast<void *>(mem.addr);
@@ -190,7 +192,7 @@ Status ChannelMsgHandler::DeregisterMem(MemHandle mem_handle) {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = handle_to_addr_.find(mem_handle);
   if (it == handle_to_addr_.end()) {
-    GELOGW("handle:%p is not registered.", mem_handle);
+    LLMLOGW("handle:%p is not registered.", mem_handle);
     return SUCCESS; 
   }
   ADXL_CHK_HCCL_RET(llm::HcclAdapter::GetInstance().HcclDeregisterGlobalMem(mem_handle));
@@ -213,12 +215,12 @@ Status ChannelMsgHandler::StopDaemon() {
 
 Status ChannelMsgHandler::CreateChannel(const ChannelInfo &channel_info, bool is_client,
                                         const std::vector<AddrInfo> &remote_addrs) {
-  GELOGI("Start to create channel, channel_id:%s, local_rank:%u, peer_rank:%u, is_client:%d",
+  LLMLOGI("Start to create channel, channel_id:%s, local_rank:%u, peer_rank:%u, is_client:%d",
          channel_info.channel_id.c_str(), channel_info.local_rank_id,
          channel_info.peer_rank_id, static_cast<int32_t>(is_client));
   if (!is_client &&
       channel_manager_->GetChannel(channel_info.channel_type, channel_info.channel_id) != nullptr) {
-    GEEVENT("channel:%s exist, begin to destroy, local_rank:%u, peer_rank:%u.",
+    LLMEVENT("channel:%s exist, begin to destroy, local_rank:%u, peer_rank:%u.",
             channel_info.channel_id.c_str(), channel_info.local_rank_id, channel_info.peer_rank_id);
     ADXL_CHK_STATUS_RET(channel_manager_->DestroyChannel(channel_info.channel_type, channel_info.channel_id),
                         "Failed to destroy previous channel, channel id:%s.",
@@ -228,12 +230,12 @@ Status ChannelMsgHandler::CreateChannel(const ChannelInfo &channel_info, bool is
   ADXL_CHK_STATUS_RET(channel_manager_->CreateChannel(channel_info, channel));
   // add remote addr to segment table
   for (const auto &remote_addr : remote_addrs) {
-    GELOGI("Add remote mem range start:%lu, end:%lu, type:%d.", remote_addr.start_addr, remote_addr.end_addr,
+    LLMLOGI("Add remote mem range start:%lu, end:%lu, type:%d.", remote_addr.start_addr, remote_addr.end_addr,
            remote_addr.mem_type);
     segment_table_->AddRange(channel->GetChannelId(), remote_addr.start_addr, remote_addr.end_addr,
                              remote_addr.mem_type);
   }
-  GELOGI("Success to create channel, channel_id:%s, local_rank:%u, peer_rank:%u, is_client:%d",
+  LLMLOGI("Success to create channel, channel_id:%s, local_rank:%u, peer_rank:%u, is_client:%d",
          channel_info.channel_id.c_str(), channel_info.local_rank_id,
          channel_info.peer_rank_id, static_cast<int32_t>(is_client));
   return SUCCESS;
@@ -289,13 +291,13 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
   auto ret = FAILED;
   ChannelConnectInfo peer_connect_info{};
   if (ChannelMsgHandler::Deserialize(msg, peer_connect_info) == SUCCESS) {
-    GELOGI("Start to process connect info, local engine:%s, remote engine:%s, timeout:%d ms.",
+    LLMLOGI("Start to process connect info, local engine:%s, remote engine:%s, timeout:%d ms.",
            listen_info_.c_str(), peer_connect_info.channel_id.c_str(), peer_connect_info.timeout);
     peer_connect_info.comm_name = peer_connect_info.channel_id + "_" + listen_info_;
     ret = ConnectInfoProcess(peer_connect_info, peer_connect_info.timeout, false);
   }
   if (ret == SUCCESS) {
-    GELOGI("Success to process connect info, local engine:%s, remote engine:%s, timeout:%d ms.",
+    LLMLOGI("Success to process connect info, local engine:%s, remote engine:%s, timeout:%d ms.",
            listen_info_.c_str(), peer_connect_info.channel_id.c_str(), peer_connect_info.timeout);
   }
   ADXL_CHK_STATUS(ret, "Failed to process connect info, local engine:%s, remote engine:%s, timeout:%d ms.",
@@ -321,13 +323,13 @@ Status ChannelMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<ch
 
 Status ChannelMsgHandler::DisconnectInfoProcess(ChannelType channel_type,
                                                 const ChannelDisconnectInfo &peer_disconnect_info) {
-  GELOGI("Destroy channel in disconnect process.");
+  LLMLOGI("Destroy channel in disconnect process.");
   return channel_manager_->DestroyChannel(channel_type, peer_disconnect_info.channel_id);
 }
 
 Status ChannelMsgHandler::ProcessDisconnectRequest(int32_t fd, const std::vector<char> &msg) {
   auto ret = SUCCESS;
-  GE_MAKE_GUARD(send_status, ([fd, &ret]() {
+  LLM_MAKE_GUARD(send_status, ([fd, &ret]() {
     ChannelStatus status{};
     status.error_code = ret;
     ChannelMsgHandler::SendMsg(fd, ChannelMsgType::kStatus, status);
@@ -337,11 +339,11 @@ Status ChannelMsgHandler::ProcessDisconnectRequest(int32_t fd, const std::vector
   ADXL_CHK_STATUS_RET(ChannelMsgHandler::Deserialize(msg, peer_disconnect_info),
                       "Failed to deserialize disconnect msg");
 
-  GELOGI("Start to process disconnect info, local engine:%s, remote engine:%s.",
+  LLMLOGI("Start to process disconnect info, local engine:%s, remote engine:%s.",
          listen_info_.c_str(), peer_disconnect_info.channel_id.c_str());
   ret = DisconnectInfoProcess(ChannelType::kServer, peer_disconnect_info);
   if (ret == SUCCESS) {
-    GELOGI("Success to process disconnect info, local engine:%s, remote engine:%s.",
+    LLMLOGI("Success to process disconnect info, local engine:%s, remote engine:%s.",
            listen_info_.c_str(), peer_disconnect_info.channel_id.c_str());
   }
   ADXL_CHK_STATUS(ret, "Failed to process disconnect info, local engine:%s, remote engine:%s.",
@@ -380,7 +382,7 @@ Status ChannelMsgHandler::Connect(const std::string &remote_engine, int32_t time
                    "Failed to connect, local engine:%s, remote engine:%s, timeout:%d ms.",
                    listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
 
-  GE_DISMISSABLE_GUARD(close_fd, ([conn_fd, this, &remote_engine]() {
+  LLM_DISMISSABLE_GUARD(close_fd, ([conn_fd, this, &remote_engine]() {
     llm::MsgHandlerPlugin::Disconnect(conn_fd);
     if (channel_manager_->GetChannel(ChannelType::kClient, remote_engine) != nullptr) {
       (void)channel_manager_->DestroyChannel(ChannelType::kClient, remote_engine);
@@ -413,8 +415,8 @@ Status ChannelMsgHandler::Connect(const std::string &remote_engine, int32_t time
   ADXL_CHK_STATUS_RET(channel_manager_->AddSocketToEpoll(conn_fd, channel),
                       "Failed to add fd to epoll, local engine:%s, remote engine:%s.",
                       listen_info_.c_str(), peer_connect_info.channel_id.c_str());
-  GE_DISMISS_GUARD(close_fd);
-  GEEVENT("Connect success, local engine:%s, remote engine:%s, timeout:%d ms.",
+  LLM_DISMISS_GUARD(close_fd);
+  LLMEVENT("Connect success, local engine:%s, remote engine:%s, timeout:%d ms.",
           listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
   return SUCCESS;
 }
@@ -423,11 +425,11 @@ Status ChannelMsgHandler::Disconnect(const std::string &remote_engine, int32_t t
   std::string remote_ip;
   int32_t remote_port = -1;
   ADXL_CHK_STATUS_RET(ParseListenInfo(remote_engine, remote_ip, remote_port), "Failed to parse listen info");
-  GEEVENT("Start to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
+  LLMEVENT("Start to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
           listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
 
   int32_t conn_fd = -1;
-  GE_MAKE_GUARD(close_fd, ([&conn_fd]() {
+  LLM_MAKE_GUARD(close_fd, ([&conn_fd]() {
     if (conn_fd != -1) {
       llm::MsgHandlerPlugin::Disconnect(conn_fd);
     }
@@ -461,7 +463,7 @@ Status ChannelMsgHandler::Disconnect(const std::string &remote_engine, int32_t t
   }
   ADXL_CHK_STATUS_RET(ret, "Failed to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
                       listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
-  GEEVENT("Success to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
+  LLMEVENT("Success to disconnect, local engine:%s, remote engine:%s, timeout:%d ms.",
           listen_info_.c_str(), remote_engine.c_str(), timeout_in_millis);
   return SUCCESS;
 }

@@ -19,6 +19,8 @@
 #include "flow_graph/data_flow.h"
 #include "common/flow_graph_manager.h"
 #include "common/llm_inner_types.h"
+#include "mem_utils.h"
+#include "def_types.h"
 
 namespace llm {
 constexpr const char OPTION_DATA_FLOW_DEPLOY_INFO_PATH[] = "ge.experiment.data_flow_deploy_info_path";
@@ -45,8 +47,8 @@ class LLMUtils {
   static ge::Status ToNumber(const std::string &num_str, T &value) {
     std::stringstream ss(num_str);
     ss >> value;
-    GE_CHK_BOOL_RET_STATUS(!ss.fail(), ge::LLM_PARAM_INVALID, "Failed to convert [%s] to number", num_str.c_str());
-    GE_CHK_BOOL_RET_STATUS(ss.eof(), ge::LLM_PARAM_INVALID, "Failed to convert [%s] to number", num_str.c_str());
+    LLM_CHK_BOOL_RET_STATUS(!ss.fail(), ge::LLM_PARAM_INVALID, "Failed to convert [%s] to number", num_str.c_str());
+    LLM_CHK_BOOL_RET_STATUS(ss.eof(), ge::LLM_PARAM_INVALID, "Failed to convert [%s] to number", num_str.c_str());
     return ge::SUCCESS;
   }
 
@@ -78,11 +80,46 @@ class LLMUtils {
                               const std::map<ge::AscendString, ge::AscendString> &options,
                               bool &enabled);
 
+  static bool CheckMultiplyOverflowInt64(int64_t a, int64_t b);
+
+  static int32_t CeilDiv(int32_t a, int32_t b);
+
+  static ge::Status CalcElementCntByDims(const std::vector<int64_t> &dims, int64_t &element_cnt);
+
+  static bool GetDataTypeLength(const ge::DataType data_type, uint32_t &length);
+
+  static ge::Status GetSizeInBytes(int64_t element_count, ge::DataType data_type, int64_t &mem_size);
+
+  static ge::Status CalcTensorMemSize(const std::vector<int64_t> &dims,
+                                      const ge::DataType data_type,
+                                      int64_t &mem_size);
+
  private:
-  static ge::Status ParseListenIpInfo(const std::string &option,
+ static ge::Status ParseListenIpInfo(const std::string &option,
                                       uint32_t &ip_int,
                                       uint32_t &port);
 };
+
+/// @ingroup domi_common
+/// @brief onverts Vector of a number to a string.
+/// @param [in] v  Vector of a number
+/// @return string
+template <typename T>
+std::string ToString(const std::vector<T> &v) {
+  bool first = true;
+  std::stringstream ss;
+  ss << "[";
+  for (const T &x : v) {
+    if (first) {
+      first = false;
+      ss << x;
+    } else {
+      ss << ", " << x;
+    }
+  }
+  ss << "]";
+  return ss.str();
+}
 
 template <typename T>
 std::string ToString(const std::vector<std::vector<T>> &v) {
@@ -92,17 +129,15 @@ std::string ToString(const std::vector<std::vector<T>> &v) {
   for (const auto &x : v) {
     if (first) {
       first = false;
-      ss << ge::ToString(x);
+      ss << llm::ToString(x);
     } else {
-      ss << ", " << ge::ToString(x);
+      ss << ", " << llm::ToString(x);
     }
   }
   ss << "]";
   return ss.str();
 }
-template <typename T>
-std::string ToString(const std::vector<T> &v) {
-  return ge::ToString(v);
-}
+
+ge::Status ConvertToInt64(const std::string &str, int64_t &val);
 }  // namespace llm
 #endif  // AIR_RUNTIME_LLM_ENGINE_LLM_MANAGER_UTILS_H

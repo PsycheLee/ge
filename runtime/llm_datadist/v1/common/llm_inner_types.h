@@ -16,6 +16,10 @@
 #include "llm_datadist/llm_engine_types.h"
 
 namespace llm {
+using char_t = ge::char_t;
+using float32_t = ge::float32_t;
+using float64_t = ge::float64_t;
+
 constexpr const char kMix[] = "Mix";
 constexpr const char kLlmOptionListenIp[] = "llm.ListenIp";
 constexpr const char kLlmOptionListenPort[] = "llm.ListenPort";
@@ -254,6 +258,45 @@ struct RequestState {
 
 constexpr int32_t kRecognizedMaxErrorCode = 1000;
 
+// System ID
+enum class InnSystemIdType { SYSID_GE = 8 };
+// Runtime env
+enum class InnLogRuntime {
+  RT_HOST = 0b01,
+  RT_DEVICE = 0b10,
+};
+
+// Sub model
+enum class InnSubModuleId {
+  COMMON_MODULE = 0,
+  CLIENT_MODULE = 1,
+  INIT_MODULE = 2,
+  SESSION_MODULE = 3,
+  GRAPH_MODULE = 4,
+  ENGINE_MODULE = 5,
+  OPS_MODULE = 6,
+  PLUGIN_MODULE = 7,
+  RUNTIME_MODULE = 8,
+  EXECUTOR_MODULE = 9,
+  GENERATOR_MODULE = 10,
+  LLM_ENGINE_MODULE = 11,
+};
+
+// Error code type
+enum class InnErrorCodeType {
+  ERROR_CODE = 0b01,
+  EXCEPTION_CODE = 0b10,
+};
+
+// Error level
+enum class InnErrorLevel {
+  COMMON_LEVEL = 0b000,
+  SUGGESTION_LEVEL = 0b001,
+  MINOR_LEVEL = 0b010,
+  MAJOR_LEVEL = 0b011,
+  CRITICAL_LEVEL = 0b100,
+};
+
 inline ge::Status ConvertRetCode(int32_t value) {
   // 0xFFFU means ge::FAILED
   if (value >= kRecognizedMaxErrorCode) {
@@ -269,11 +312,11 @@ inline ge::Status ConvertRetCode(int32_t value) {
            (static_cast<uint32_t>(0xFFU & 0U) << 12U) |
            (static_cast<uint32_t>(0x0FFFU) & (static_cast<uint32_t>(value)));
   }
-  return (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(ge::InnLogRuntime::RT_HOST))) << 30U) |
-         (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(ge::InnErrorCodeType::ERROR_CODE))) << 28U) |
-         (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(ge::InnErrorLevel::COMMON_LEVEL))) << 25U) |
-         (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(ge::InnSystemIdType::SYSID_GE))) << 17U) |
-         (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(ge::InnSubModuleId::LLM_ENGINE_MODULE))) << 12U) |
+  return (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(llm::InnLogRuntime::RT_HOST))) << 30U) |
+         (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(llm::InnErrorCodeType::ERROR_CODE))) << 28U) |
+         (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(llm::InnErrorLevel::COMMON_LEVEL))) << 25U) |
+         (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(llm::InnSystemIdType::SYSID_GE))) << 17U) |
+         (static_cast<uint32_t>(0xFFU & (static_cast<uint32_t>(llm::InnSubModuleId::LLM_ENGINE_MODULE))) << 12U) |
          (static_cast<uint32_t>(0x0FFFU) & (static_cast<uint32_t>(value)));
 }
 

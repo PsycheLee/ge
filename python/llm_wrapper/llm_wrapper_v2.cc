@@ -21,13 +21,10 @@
 #include "runtime/rt.h"
 #include "ge/ge_api.h"
 #include "llm_datadist/llm_error_codes.h"
-#include "framework/common/debug/ge_log.h"
-#include "framework/common/util.h"
 #include "llm_datadist_v2_wrapper.h"
 #include "llm_tensor.h"
-#include "graph/utils/tensor_utils.h"
-#include "common/ge_common/util.h"
-#include "common/plugin/ge_make_unique_util.h"
+#include "common/mem_utils.h"
+#include "common/llm_utils.h"
 
 #undef PYBIND11_CHECK_PYTHON_VERSION
 #define PYBIND11_CHECK_PYTHON_VERSION
@@ -79,10 +76,9 @@ std::vector<std::pair<int64_t, int64_t>> PyDictToVector(const py::dict &py_dict)
 
 int64_t CalcTensorSize(const std::vector<int64_t> &shape, int32_t data_type) {
   int64_t tensor_size = -1;
-  (void) ge::TensorUtils::CalcTensorMemSize(ge::GeShape(shape),
-                                            ge::FORMAT_ND,
-                                            static_cast<ge::DataType>(data_type),
-                                            tensor_size);
+  (void) LLMUtils::CalcTensorMemSize(shape,
+                                     static_cast<ge::DataType>(data_type),
+                                     tensor_size);
   return tensor_size;
 }
 

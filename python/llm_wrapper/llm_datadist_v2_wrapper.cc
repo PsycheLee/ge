@@ -9,8 +9,8 @@
 
 #include "llm_datadist_v2_wrapper.h"
 #include "llm_datadist/llm_datadist.h"
-#include "common/plugin/ge_make_unique_util.h"
-#include "framework/common/util.h"
+#include "common/mem_utils.h"
+#include "common/llm_checker.h"
 
 namespace llm {
 std::unique_ptr<LLMDataDistV2> LLMDataDistV2Wrapper::llm_data_dist;
@@ -18,15 +18,15 @@ std::unique_ptr<LLMDataDistV2> LLMDataDistV2Wrapper::llm_data_dist;
 namespace {}  // namespace
 
 ge::Status LLMDataDistV2Wrapper::Init(uint64_t cluster_id, const std::map<std::string, std::string> &options) {
-  GE_CHK_BOOL_RET_STATUS(llm_data_dist == nullptr, ge::FAILED, "Repeat Init");
-  std::unique_ptr<LLMDataDistV2> instance = MakeUnique<LLMDataDistV2>(cluster_id);
-  GE_CHECK_NOTNULL(instance);
+  LLM_CHK_BOOL_RET_STATUS(llm_data_dist == nullptr, ge::FAILED, "Repeat Init");
+  std::unique_ptr<LLMDataDistV2> instance = llm::MakeUnique<LLMDataDistV2>(cluster_id);
+  LLM_CHECK_NOTNULL(instance);
 
   std::map<ge::AscendString, ge::AscendString> engine_options;
   for (const auto &option : options) {
     (void)engine_options.emplace(option.first.c_str(), option.second.c_str());
   }
-  GE_CHK_STATUS_RET(instance->LLMDataDistInitialize(engine_options));
+  LLM_CHK_STATUS_RET(instance->LLMDataDistInitialize(engine_options));
   llm_data_dist = std::move(instance);
   return ge::SUCCESS;
 }
@@ -54,7 +54,7 @@ ge::Status LLMDataDistV2Wrapper::Unlink(uint64_t comm_id) {
 }
 
 std::pair<ge::Status, std::vector<ge::Status>> LLMDataDistV2Wrapper::LinkClusters(
-    const vector<ClusterInfoTuple> &clusters, int32_t timeout) {
+    const std::vector<ClusterInfoTuple> &clusters, int32_t timeout) {
   ge::Status ret = ge::FAILED;
   std::vector<ge::Status> rets;
   if (llm_data_dist != nullptr) {
@@ -65,7 +65,7 @@ std::pair<ge::Status, std::vector<ge::Status>> LLMDataDistV2Wrapper::LinkCluster
 }
 
 std::pair<ge::Status, std::vector<ge::Status>> LLMDataDistV2Wrapper::UnlinkClusters(
-    const vector<ClusterInfoTuple> &clusters, int32_t timeout, bool force_flag) {
+    const std::vector<ClusterInfoTuple> &clusters, int32_t timeout, bool force_flag) {
   ge::Status ret = ge::FAILED;
   std::vector<ge::Status> rets;
   if (llm_data_dist != nullptr) {
@@ -121,56 +121,56 @@ std::pair<ge::Status, CacheTuple> LLMDataDistV2Wrapper::AllocateCache(const Cach
 }
 
 ge::Status LLMDataDistV2Wrapper::DeallocateCache(int64_t cache_id) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->DeallocateCache(cache_id);
 }
 
 ge::Status LLMDataDistV2Wrapper::PullCache(int64_t cache_id, const CacheKeyTuple &cache_key,
                                            const PullCacheParamTuple &pull_cache_param) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->PullCache(cache_id, LLMDataDistV2Wrapper::UnpackCacheKey(cache_key),
                                   LLMDataDistV2Wrapper::UnpackPullCacheParam(pull_cache_param));
 }
 
 ge::Status LLMDataDistV2Wrapper::CopyCache(CopyCacheParamTuple copy_cache_param) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->CopyCache(LLMDataDistV2Wrapper::UnpackCopyCacheParam(std::move(copy_cache_param)));
 }
 
 ge::Status LLMDataDistV2Wrapper::RemoveCacheKey(const CacheKeyTuple &cache_key_tuple) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->RemoveCacheKey(LLMDataDistV2Wrapper::UnpackCacheKey(cache_key_tuple));
 }
 
 ge::Status LLMDataDistV2Wrapper::RemapRegisteredMemory(const std::vector<MemInfoTuple> &mem_infos) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->RemapRegisteredMemory(LLMDataDistV2Wrapper::UnpackMemInfos(mem_infos));
 }
 
 ge::Status LLMDataDistV2Wrapper::SwapBlocks(const CacheTuple &src, const CacheTuple &dst, const uint64_t block_size,
                                             const uint32_t type,
                                             const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->SwapBlocks(LLMDataDistV2Wrapper::UnpackCacheTuple(src),
                                    LLMDataDistV2Wrapper::UnpackCacheTuple(dst),
                                    block_size, type, block_mapping);
 }
 
 ge::Status LLMDataDistV2Wrapper::CheckCapacity(const size_t seq_len) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->CheckCapacity(seq_len);
 }
 
 ge::Status LLMDataDistV2Wrapper::TransferCache(const uint64_t task_id,
                                                const TransferCacheConfigTuple &transfer_cache_param,
                                                const TransferBlockConfigTuple &transfer_block_param) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->TransferCache(task_id, LLMDataDistV2Wrapper::UnpackTransferCacheConfig(transfer_cache_param),
                                       LLMDataDistV2Wrapper::UnpackTransferBlockConfig(transfer_block_param));
 }
 
-ge::Status LLMDataDistV2Wrapper::SwitchRole(const string &role, map<std::string, std::string> &options) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+ge::Status LLMDataDistV2Wrapper::SwitchRole(const std::string &role, std::map<std::string, std::string> &options) {
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->SwitchRole(role, options);
 }
 

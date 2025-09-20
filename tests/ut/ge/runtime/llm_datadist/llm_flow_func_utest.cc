@@ -11,14 +11,9 @@
 #include <cstdlib>
 #include <gtest/gtest.h>
 #include "slog/toolchain/slog.h"
-#include "common/opskernel/ops_kernel_builder.h"
-#include "common/util/mem_utils.h"
-#include "framework/common/ge_types.h"
+#include "common/mem_utils.h"
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
-#include "dflow/base/model/flow_model_om_saver.h"
-#include "dflow/inc/data_flow/model/flow_model_helper.h"
-
 #include "macro_utils/dt_public_scope.h"
 #include "common/llm_inner_types.h"
 #include "common/llm_ge_api.h"
@@ -37,20 +32,20 @@ constexpr uint64_t kInvalidPrefixId = UINT64_MAX;
 class GeApiStub : public llm::GeApi {
  public:
   ge::Status Initialize(const std::map<ge::AscendString, ge::AscendString> &options) override {
-    GELOGI("Stub Initialize");
+    LLMLOGI("Stub Initialize");
     return ge::SUCCESS;
   }
   ge::Status Finalize() override {
-    GELOGI("Stub Finalize");
+    LLMLOGI("Stub Finalize");
     return ge::SUCCESS;
   }
   ge::Status AddGraph(uint32_t graph_id, const ge::Graph &graph,
                       const std::map<ge::AscendString, ge::AscendString> &options) override {
-    GELOGI("Stub AddGraph");
+    LLMLOGI("Stub AddGraph");
     return ge::SUCCESS;
   }
   ge::Status BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) override {
-    GELOGI("Stub FetchDataFlowGraph");
+    LLMLOGI("Stub FetchDataFlowGraph");
     return ge::SUCCESS;
   }
   ge::Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indices,
@@ -59,7 +54,7 @@ class GeApiStub : public llm::GeApi {
     if (inputs.size() != indices.size()) {
       return ge::FAILED;
     }
-    GELOGI("Stub FeedDataFlowGraph");
+    LLMLOGI("Stub FeedDataFlowGraph");
     return ge::SUCCESS;
   }
   ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
@@ -67,7 +62,7 @@ class GeApiStub : public llm::GeApi {
     if (indexes[0] == UINT32_MAX) {
       return ge::FAILED;
     }
-    GELOGI("Stub FetchDataFlowGraph");
+    LLMLOGI("Stub FetchDataFlowGraph");
     return ge::SUCCESS;
   }
 };
@@ -345,7 +340,7 @@ TEST_F(LLMFlowFuncUTest, handelDecoderNNFuncTest) {
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
   ret = recv_kv_proc_func->second(meta_run_context, kv_input_msgs);
   EXPECT_EQ(ret, FLOW_FUNC_SUCCESS);
-  GELOGD("before _BuiltIn_merge_kv_cache_proc");
+  LLMLOGD("before _BuiltIn_merge_kv_cache_proc");
   auto synchronize_kv_proc_func = proc_func_list.find(AscendString("_BuiltIn_merge_kv_cache_proc"));
   ret = synchronize_kv_proc_func->second(meta_run_context, empty_input_msgs);
   EXPECT_EQ(ret, FLOW_FUNC_ERR_PARAM_INVALID);

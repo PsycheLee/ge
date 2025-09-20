@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "llm_engine_test_helper.h"
+#include "llm_string_util.h"
 #include "llm_test_helper.h"
 
 namespace ge {
@@ -20,15 +21,15 @@ void LlmEngineOptionBuilder::SetModelIoOptions() {
   std::vector<std::string> input_shape_strs;
   input_shape_strs.reserve(input_shapes_.size());
   for (const auto &input_shape : input_shapes_) {
-    input_shape_strs.emplace_back(StringUtils::Join(input_shape.cbegin(), input_shape.cend(), ","));
+    input_shape_strs.emplace_back(llm::StringUtils::Join(input_shape.cbegin(), input_shape.cend(), ","));
   }
-  const auto input_shapes_option_val = StringUtils::Join(input_shape_strs.cbegin(), input_shape_strs.cend(), ";");
+  const auto input_shapes_option_val = llm::StringUtils::Join(input_shape_strs.cbegin(), input_shape_strs.cend(), ";");
   llm_options_[llm::LLM_OPTION_MODEL_INPUTS_SHAPES] = input_shapes_option_val.c_str();
-  const auto input_types_option_val = StringUtils::Join(input_dtypes_.cbegin(), input_dtypes_.cend(), ";");
+  const auto input_types_option_val = llm::StringUtils::Join(input_dtypes_.cbegin(), input_dtypes_.cend(), ";");
   llm_options_[llm::LLM_OPTION_MODEL_INPUTS_DTYPES] = input_types_option_val.c_str();
 
   if (!batch_dim_indices_.empty()) {
-    const auto option_val = StringUtils::Join(batch_dim_indices_.cbegin(), batch_dim_indices_.cend(), ";");
+    const auto option_val = llm::StringUtils::Join(batch_dim_indices_.cbegin(), batch_dim_indices_.cend(), ";");
     llm_options_[llm::LLM_OPTION_INPUTS_BATCH_DIM_INDEX] = option_val.c_str();
   }
   llm_options_.emplace(llm::LLM_OPTION_OUTPUT_NUM, "1");
@@ -44,7 +45,7 @@ void LlmEngineOptionBuilder::SetPostProcessOptions() {
 void LlmEngineOptionBuilder::SetPipelineOptions() {
   if (num_stages_ > 1) {
     std::vector<std::string> kv_count_list(num_stages_, "1");
-    const auto &kv_counts = StringUtils::Join(kv_count_list.cbegin(), kv_count_list.cend(), ";");
+    const auto &kv_counts = llm::StringUtils::Join(kv_count_list.cbegin(), kv_count_list.cend(), ";");
     llm_options_.emplace(llm::LLM_OPTION_KV_CACHE_COUNTS, kv_counts.c_str());
   }
 
@@ -78,54 +79,19 @@ void LlmEngineOptionBuilder::SetDeployInfoOptions() {
     listen_ip_info_list.emplace_back(R"({"ip":176163329,"port":6000})");
     listen_ip_info_list.emplace_back(R"({"ip":176163330,"port":6000})");
   }
-  const auto &logic_device_ids = StringUtils::Join(logic_device_id_list.cbegin(), logic_device_id_list.cend(), ",");
-  const auto &listen_ip_infos = StringUtils::Join(listen_ip_info_list.cbegin(), listen_ip_info_list.cend(), ",");
+  const auto &logic_device_ids = llm::StringUtils::Join(logic_device_id_list.cbegin(), logic_device_id_list.cend(), ",");
+  const auto &listen_ip_infos = llm::StringUtils::Join(listen_ip_info_list.cbegin(), listen_ip_info_list.cend(), ",");
   std::string
       deploy_cluster_path = std::string(R"({"cluster_id":0,"logic_device_id":[)") + logic_device_ids + "]";
   deploy_cluster_path += (",\"listen_ip_info\":[" + listen_ip_infos + "]}");
   llm_options_[llm::LLM_OPTION_CLUSTER_INFO] = deploy_cluster_path.c_str();
 }
 
-void LlmEngineOptionBuilder::InitModels() {
 
-  FlowModelHelper flow_model_helper;
-  char_t om_path[4096];
-  (void) realpath("../tests/st/testcase/llm_datadist/om_path/llm_model_buff.om", om_path);
-  ModelBufferData model_buffer_data;
-  {
-    FlowModelPtr flow_model = nullptr;
-    EXPECT_EQ(flow_model_helper.LoadToFlowModel(std::string(om_path), flow_model), ge::SUCCESS);
-    FlowModelOmSaver flow_saver(flow_model);
-    EXPECT_EQ(flow_saver.SaveToModelData(model_buffer_data), ge::SUCCESS);
-  }
-  if (enable_post_process_) {
-    model_type_to_model_buffer_datas_[llm::LLM_MODEL_TYPE_POSTPROCESS].emplace_back(model_buffer_data);
-  }
-  for (int32_t i = 0; i < num_stages_; ++i) {
-    {
-      FlowModelPtr flow_model = nullptr;
-      EXPECT_EQ(flow_model_helper.LoadToFlowModel(std::string(om_path), flow_model), ge::SUCCESS);
-      auto submodel = flow_model->GetSubmodels().begin()->second;
-      submodel->SetModelName(submodel->GetModelName() + "_0");
-      ModelBufferData model_buffer_data_0;
-      FlowModelOmSaver(flow_model).SaveToModelData(model_buffer_data_0);
-      model_type_to_model_buffer_datas_[llm::LLM_MODEL_TYPE_INFERENCE].emplace_back(model_buffer_data_0);
-    }
-    {
-      FlowModelPtr flow_model = nullptr;
-      EXPECT_EQ(flow_model_helper.LoadToFlowModel(std::string(om_path), flow_model), ge::SUCCESS);
-      auto submodel = flow_model->GetSubmodels().begin()->second;
-      submodel->SetModelName(submodel->GetModelName() + "_1");
-      ModelBufferData model_buffer_data_0;
-      FlowModelOmSaver(flow_model).SaveToModelData(model_buffer_data_0);
-      model_type_to_model_buffer_datas_[llm::LLM_MODEL_TYPE_INFERENCE].emplace_back(model_buffer_data_0);
-    }
-  }
-}
 
 std::map<ge::AscendString, ge::AscendString> &LlmEngineOptionBuilder::Build() {
   std::vector<std::string> om_cache_path_list(num_stages_ * 2, "./");
-  const auto &om_cache_paths = StringUtils::Join(om_cache_path_list.cbegin(), om_cache_path_list.cend(), ";");
+  const auto &om_cache_paths = llm::StringUtils::Join(om_cache_path_list.cbegin(), om_cache_path_list.cend(), ";");
   std::string hcom_cluster_config =
       R"({"comm_group":[{"group_name": "tp_group_0", "group_rank_list" : "[0, 1]"}, {"group_name": "tp_group_1", "group_rank_list" : "[2, 3]"}], "rank_table": "rank_table"})";
   char_t numa_config_path[4096];
@@ -159,7 +125,6 @@ std::map<ge::AscendString, ge::AscendString> &LlmEngineOptionBuilder::Build() {
   SetPostProcessOptions();
   SetPipelineOptions();
 
-  InitModels();
   return llm_options_;
 }
 const vector<std::vector<int64_t>> &LlmEngineOptionBuilder::GetInputShapes() const {
@@ -175,10 +140,6 @@ LlmEngineOptionBuilder &LlmEngineOptionBuilder::Role(llm::RoleType role_type) {
   return *this;
 }
 
-LlmEngineOptionBuilder &LlmEngineOptionBuilder::BatchMode(const string &batch_mode) {
-  batch_model_ = batch_mode;
-  return *this;
-}
 
 LlmEngineOptionBuilder &LlmEngineOptionBuilder::PipelineExecution(bool enabled) {
   enable_pipeline_execution_ = enabled;
@@ -215,14 +176,14 @@ const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &LlmEngineOpt
 }
 
 ge::Status DefaultGeApiStub::Initialize(const map<ge::AscendString, ge::AscendString> &options) {
-  GELOGI("Stub Initialize");
+  LLMLOGI("Stub Initialize");
   g_sessions.clear();
   g_sessions.emplace(session_id_);
   return ge::SUCCESS;
 }
 
 ge::Status DefaultGeApiStub::Finalize() {
-  GELOGI("Stub Finalize");
+  LLMLOGI("Stub Finalize");
   g_sessions.erase(session_id_);
   return ge::SUCCESS;
 }
@@ -230,12 +191,12 @@ ge::Status DefaultGeApiStub::Finalize() {
 ge::Status DefaultGeApiStub::AddGraph(uint32_t graph_id,
                                       const Graph &graph,
                                       const map<ge::AscendString, ge::AscendString> &options) {
-  GELOGI("Stub AddGraph");
+  LLMLOGI("Stub AddGraph");
   return ge::SUCCESS;
 }
 
 ge::Status DefaultGeApiStub::BuildGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
-  GELOGI("Stub BuildGraph");
+  LLMLOGI("Stub BuildGraph");
   return ge::SUCCESS;
 }
 
@@ -244,21 +205,21 @@ ge::Status DefaultGeApiStub::FeedDataFlowGraph(uint32_t graph_id,
                                                const vector<ge::Tensor> &inputs,
                                                const DataFlowInfo &info,
                                                int32_t timeout) {
-  GEEVENT("Stub FeedDataFlowGraph, indices = %s", ge::ToString(indices).c_str());
+  LLMEVENT("Stub FeedDataFlowGraph, indices = %s", llm::ToString(indices).c_str());
   if (inputs.size() != indices.size()) {
-    GELOGE(FAILED, "num_inputs (%zu) mismatches that of indices (%zu)", inputs.size(), indices.size());
+    LLMLOGE(FAILED, "num_inputs (%zu) mismatches that of indices (%zu)", inputs.size(), indices.size());
     return ge::FAILED;
   }
   if (indices[0] == UINT32_MAX) {
     return ge::FAILED;
   }
-  GELOGI("Stub FeedDataFlowGraph");
+  LLMLOGI("Stub FeedDataFlowGraph");
   return ge::SUCCESS;
 }
 
 ge::Status DefaultGeApiStub::FeedRawData(uint32_t graph_id, const uint32_t &index, const std::vector<ge::Tensor> &inputs,
                                          const ge::DataFlowInfo &info, int32_t timeout) {
-  GELOGI("Stub FeedRawData");
+  LLMLOGI("Stub FeedRawData");
   return ge::SUCCESS;
 }
 
@@ -278,12 +239,12 @@ ge::Status DefaultGeApiStub::FetchDataFlowGraph(uint32_t graph_id,
     llm::LLMTestUtils::BuildInput(output_tensor, {2, 8192}, 2 * 8192);
     outputs.push_back(output_tensor);
   }
-  GELOGI("Stub FetchDataFlowGraph");
+  LLMLOGI("Stub FetchDataFlowGraph");
   return ge::SUCCESS;
 }
 
 ge::Status DefaultGeApiStub::RunGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs, vector<ge::Tensor> &outputs) {
-  GELOGI("Stub RunGraph");
+  LLMLOGI("Stub RunGraph");
   ge::Tensor output_tensor;
   llm::LLMTestUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
   outputs.push_back(output_tensor);
@@ -291,7 +252,7 @@ ge::Status DefaultGeApiStub::RunGraph(uint32_t graph_id, const vector<ge::Tensor
 }
 
 ge::CompiledGraphSummaryPtr DefaultGeApiStub::GetCompiledGraphSummary(uint32_t graph_id) {
-  GELOGI("Stub RunGraph");
+  LLMLOGI("Stub RunGraph");
   ge::CompiledGraphSummaryPtr summary = nullptr;
   return summary;
 }
@@ -313,7 +274,7 @@ ge::Status DefaultGeApiStub::LoadGraph(const uint32_t graph_id,
 
 std::unique_ptr<llm::GeApi> DefaultGeApiStub::NewSession(const map<ge::AscendString, ge::AscendString> &options) {
   auto session_id = ++session_id_gen_;
-  return MakeUnique<DefaultGeApiStub>(session_id);
+  return llm::MakeUnique<DefaultGeApiStub>(session_id);
 }
 
 DefaultGeApiStub::DefaultGeApiStub(int64_t session_id) : session_id_(session_id) {

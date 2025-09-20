@@ -13,7 +13,7 @@
 
 #include <cstdint>
 #include <chrono>
-#include "ge_common/debug/ge_log.h"
+#include "common/llm_log.h"
 
 namespace llm {
 class SyncFlag {

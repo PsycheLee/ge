@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include "adxl/adxl_utils.h"
 #include "common/llm_inner_types.h"
+#include "common/llm_scope_guard.h"
 
 #include <base/err_msg.h>
 
@@ -28,7 +29,7 @@ constexpr int32_t kMillisToMicros = 1000;
 int64_t Channel::timeout_in_millis_ = kHeartbeatTimeoutInMillis;
 
 Status Channel::Initialize() {
-  GELOGI("HcclCommInitClusterInfoMemConfig begin, comm_name=%s, local rank_id=%u, rank_table=%s",
+  LLMLOGI("HcclCommInitClusterInfoMemConfig begin, comm_name=%s, local rank_id=%u, rank_table=%s",
          channel_info_.comm_config.hcclCommName, channel_info_.local_rank_id, channel_info_.rank_table.c_str());
   {
     std::lock_guard<std::mutex> lock(g_mutex_);
@@ -39,7 +40,7 @@ Status Channel::Initialize() {
         &channel_info_.comm));
   }
   std::vector<void *> bind_handles;
-  GE_DISMISSABLE_GUARD(fail_guard, ([this, &bind_handles]() {
+  LLM_DISMISSABLE_GUARD(fail_guard, ([this, &bind_handles]() {
     for (auto bind_handle : bind_handles) {
       (void) llm::HcclAdapter::GetInstance().HcclCommUnbindMem(channel_info_.comm, bind_handle);
     }
@@ -57,10 +58,10 @@ Status Channel::Initialize() {
   ADXL_CHK_HCCL_RET(llm::HcclAdapter::GetInstance().HcclCommPrepare(channel_info_.comm, &prepareConfig,
                                                                     channel_info_.timeout_sec));
   auto cost = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-  GELOGI("HcclCommPrepare success, cost=%ld ms.", cost);
+  LLMLOGI("HcclCommPrepare success, cost=%ld ms.", cost);
   ADXL_CHK_ACL_RET(rtStreamCreateWithFlags(&stream_, RT_STREAM_PRIORITY_DEFAULT,
                    RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC));
-  GE_DISMISS_GUARD(fail_guard);
+  LLM_DISMISS_GUARD(fail_guard);
   return SUCCESS;
 }
 
@@ -72,7 +73,7 @@ Status Channel::Finalize() {
   auto ret = SUCCESS;
   if (stream_ != nullptr) {
     auto rt_ret = rtStreamAbort(stream_);
-    GELOGI("Call rtStreamAbort ret:%d.", ret);
+    LLMLOGI("Call rtStreamAbort ret:%d.", ret);
     ret = rt_ret != RT_ERROR_NONE ? FAILED : ret;
   }
 
@@ -86,7 +87,7 @@ Status Channel::Finalize() {
   ret = hccl_ret != HcclResult::HCCL_SUCCESS ? FAILED : ret;
   if (stream_ != nullptr) {
     auto rt_ret = rtStreamDestroy(stream_);
-    GELOGI("Call rtStreamDestroy ret:%d.", ret);
+    LLMLOGI("Call rtStreamDestroy ret:%d.", ret);
     ret = rt_ret != RT_ERROR_NONE ? FAILED : ret;
   }
 
@@ -130,7 +131,7 @@ Status Channel::TransferSync(TransferOp operation,
   ADXL_CHK_ACL_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_millis));
   const auto end = std::chrono::steady_clock::now();
   const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-  GELOGI("%s success, num = %zu, cost = %ld us.",
+  LLMLOGI("%s success, num = %zu, cost = %ld us.",
          operation == READ ? "HcclBatchGet" : "HcclBatchPut", op_descs.size(), cost);
   return SUCCESS;
 }
@@ -173,7 +174,7 @@ bool Channel::IsHeartbeatTimeout() const {
   auto now = std::chrono::steady_clock::now();
   const auto cost = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_heartbeat_time_).count();
   if (cost >= timeout_in_millis_) {
-    GELOGW("Channel heartbeat timeout detected, cost:%ld ms, channel_id:%s", cost, channel_info_.channel_id.c_str());
+    LLMLOGW("Channel heartbeat timeout detected, cost:%ld ms, channel_id:%s", cost, channel_info_.channel_id.c_str());
     return true;
   }
   return false;
@@ -193,7 +194,7 @@ Status BufferedTransfer::Put(const std::vector<TransferOpDesc> &op_descs) {
     hccl_op_desc.count = desc.len;
     hccl_op_desc.dataType = HCCL_DATA_TYPE_UINT8;
     op_descs_.emplace_back(hccl_op_desc);
-    GELOGI("Batch transfer sync, index:%zu, local addr:%p, remote addr:%p, len:%zu.",
+    LLMLOGI("Batch transfer sync, index:%zu, local addr:%p, remote addr:%p, len:%zu.",
            index, desc.local_addr, desc.remote_addr, desc.len);
     if (op_descs_.size() == op_descs_.capacity()) {
       ADXL_CHK_STATUS_RET(Flush(), "Failed to batch transfer.");

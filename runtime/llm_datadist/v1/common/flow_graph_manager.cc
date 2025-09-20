@@ -12,12 +12,15 @@
 #include <regex>
 #include <fstream>
 #include "mmpa/mmpa_api.h"
-#include "common/thread_pool.h"
 #include "common/checker.h"
+#include "common/llm_thread_pool.h"
 #include "common/llm_utils.h"
 #include "external/utils/extern_math_util.h"
 #include "common/llm_ge_api.h"
-#include "common/ge_common/string_util.h"
+#include "common/llm_string_util.h"
+#include "common/llm_checker.h"
+#include "common/llm_scope_guard.h"
+
 namespace llm {
 namespace {
 // constexpr const char kLlmFlowGraphDumpName[] = "LlmGraphBuild_";
@@ -68,53 +71,53 @@ ge::Status GetDataFlowDeployInfoPath(const std::map<std::string, std::vector<std
   output_path = kPrefixPath + file_name;
   std::ofstream output_file(output_path);
   if (!output_file.is_open()) {
-    GELOGE(ge::FAILED, "can not open %s to write json data.", output_path.c_str());
+    LLMLOGE(ge::FAILED, "can not open %s to write json data.", output_path.c_str());
     return ge::FAILED;
   }
   try {
     output_file << batch_deploy_info;
   } catch (const std::exception &e) {
-    GELOGE(ge::FAILED, "write json data to %s failed.", output_path.c_str());
+    LLMLOGE(ge::FAILED, "write json data to %s failed.", output_path.c_str());
     return ge::FAILED;
   }
-  GELOGI("[GetDataFlowDeployInfoPath] write json data to file:%s", output_path.c_str());
+  LLMLOGI("[GetDataFlowDeployInfoPath] write json data to file:%s", output_path.c_str());
   return ge::SUCCESS;
 }
 }  // namespace
 
 ge::Status DeployInfo::ParserDeployInfo(const std::map<ge::AscendString, ge::AscendString> &options) {
   auto iter = options.find(LLM_OPTION_CLUSTER_INFO);
-  GE_CHK_BOOL_RET_STATUS(iter != options.cend(), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(iter != options.cend(), ge::LLM_PARAM_INVALID,
                          "get LLM_OPTION_CLUSTER_INFO failed, options must contain key:%s.", LLM_OPTION_CLUSTER_INFO);
   const nlohmann::ordered_json json = nlohmann::ordered_json::parse(iter->second.GetString());
-  GE_CHK_BOOL_RET_STATUS(json.find(kLogicDeviceId) != json.cend() && json[kLogicDeviceId].is_array(),
+  LLM_CHK_BOOL_RET_STATUS(json.find(kLogicDeviceId) != json.cend() && json[kLogicDeviceId].is_array(),
                          ge::LLM_PARAM_INVALID, "%s must be array.", kLogicDeviceId);
   for (const auto &logical_device_id : json[kLogicDeviceId]) {
-    GE_CHK_BOOL_RET_STATUS(logical_device_id.is_string(), ge::LLM_PARAM_INVALID, "logical_device_id must be string");
+    LLM_CHK_BOOL_RET_STATUS(logical_device_id.is_string(), ge::LLM_PARAM_INVALID, "logical_device_id must be string");
     logical_device_ids_.emplace_back(logical_device_id);
   }
 
   iter = options.find(LLM_OPTION_ROLE);
-  GE_ASSERT_TRUE(iter != options.end(), "[DeployInfo] not find %s.", LLM_OPTION_ROLE);
+  LLM_ASSERT_TRUE(iter != options.end(), "[DeployInfo] not find %s.", LLM_OPTION_ROLE);
   const std::string &role = iter->second.GetString();
   if (json.find(kListenIpInfo) != json.cend()) {
-    GE_CHK_BOOL_RET_STATUS(json[kListenIpInfo].is_array(), ge::LLM_PARAM_INVALID, "%s must be array.", kListenIpInfo);
+    LLM_CHK_BOOL_RET_STATUS(json[kListenIpInfo].is_array(), ge::LLM_PARAM_INVALID, "%s must be array.", kListenIpInfo);
     for (const auto &ip_info : json[kListenIpInfo]) {
-      GE_CHK_BOOL_RET_STATUS(ip_info.is_object() && (ip_info.find(kIp) != ip_info.cend()) &&
+      LLM_CHK_BOOL_RET_STATUS(ip_info.is_object() && (ip_info.find(kIp) != ip_info.cend()) &&
                                  (ip_info.find(kPort) != ip_info.cend()) && ip_info[kIp].is_number_integer() &&
                                  (ip_info[kPort].is_number_integer()),
                              ge::LLM_PARAM_INVALID, "%s is invalid.", kListenIpInfo);
       listen_ips_info_.emplace_back(std::make_pair(ip_info[kIp], ip_info[kPort]));
     }
-    GE_CHK_BOOL_RET_STATUS(logical_device_ids_.size() == listen_ips_info_.size(), ge::LLM_PARAM_INVALID,
+    LLM_CHK_BOOL_RET_STATUS(logical_device_ids_.size() == listen_ips_info_.size(), ge::LLM_PARAM_INVALID,
                            "logical_device_ids num:%zu not match listen_ips_info num:%zu", logical_device_ids_.size(),
                            listen_ips_info_.size());
   } else {
-    GE_CHK_BOOL_RET_STATUS(role != kPrompt, ge::LLM_PARAM_INVALID, "prompt engine must set listen ip info.");
+    LLM_CHK_BOOL_RET_STATUS(role != kPrompt, ge::LLM_PARAM_INVALID, "prompt engine must set listen ip info.");
   }
 
-  GE_CHK_STATUS_RET(ParseDeviceToRankId(), "Failed to parse rank id");
-  GE_CHK_STATUS_RET(ParseDeviceIndices(options), "Failed to parse device indices");
+  LLM_CHK_STATUS_RET(ParseDeviceToRankId(), "Failed to parse rank id");
+  LLM_CHK_STATUS_RET(ParseDeviceIndices(options), "Failed to parse device indices");
   return ge::SUCCESS;
 }
 
@@ -122,7 +125,7 @@ ge::Status DeployInfo::ParseDeviceToRankId() {
   for (size_t i = 0U; i < logical_device_ids_.size(); ++i) {
     const auto &logical_device_id = logical_device_ids_[i];
     logical_device_id_to_flow_nodes_[logical_device_ids_[i]] = {};
-    GELOGI("logical device id = %s, rank id = %u.", logical_device_id.c_str());
+    LLMLOGI("logical device id = %s, rank id = %u.", logical_device_id.c_str());
   }
 
   return ge::SUCCESS;
@@ -134,11 +137,11 @@ ge::Status DeployInfo::ParseDeviceIndices(const std::map<ge::AscendString, ge::A
   if (cache_engine_mode_ && (it != options.cend()) && (options.find(ge::OPTION_EXEC_DEVICE_ID) == options.cend())) {
     size_t rank_id = 0U;
     rank_id_str = it->second.GetString();
-    GE_CHK_STATUS_RET(LLMUtils::ToNumber(rank_id_str, rank_id),
+    LLM_CHK_STATUS_RET(LLMUtils::ToNumber(rank_id_str, rank_id),
                       "Failed to parse rank id: %s", rank_id_str.c_str());
-    GE_CHK_BOOL_RET_STATUS(rank_id < GetDeployedDeviceNum(), ge::LLM_PARAM_INVALID,
+    LLM_CHK_BOOL_RET_STATUS(rank_id < GetDeployedDeviceNum(), ge::LLM_PARAM_INVALID,
                            "rank_id (%zu) out of range [0, %zu)", rank_id, GetDeployedDeviceNum());
-    GELOGI("rank_id = %zu, will run in SPMD mode, logical_device_id = %s",
+    LLMLOGI("rank_id = %zu, will run in SPMD mode, logical_device_id = %s",
            rank_id, GetLogicalDeviceIds()[rank_id].c_str());
     device_indices_.emplace_back(rank_id);
   } else {
@@ -146,11 +149,11 @@ ge::Status DeployInfo::ParseDeviceIndices(const std::map<ge::AscendString, ge::A
       device_indices_.emplace_back(device_index);
     }
   }
-  GELOGI("cache_engine_mode = %d, %s = [%s], device_indices = %s",
+  LLMLOGI("cache_engine_mode = %d, %s = [%s], device_indices = %s",
          static_cast<int32_t>(cache_engine_mode_),
          ge::OPTION_EXEC_RANK_ID,
          rank_id_str.c_str(),
-         ge::ToString(device_indices_).c_str());
+         llm::ToString(device_indices_).c_str());
   return ge::SUCCESS;
 }
 
@@ -172,7 +175,7 @@ ge::Status ProcessPointCompileConfig::CreateFuncPpCompileConfig(const std::strin
     func_out_num += func.output_indices.size();
   }
   if ((func_in_num != input_num_) || (func_out_num != output_num_)) {
-    GELOGE(ge::LLM_PARAM_INVALID,
+    LLMLOGE(ge::LLM_PARAM_INVALID,
            "in/out num between functions and invoke_json setting is different! fun_in_num:%u, fun_out_num:%u, "
            "input_num:%u, output_num:%u", func_in_num, func_out_num, input_num_, output_num_);
     return ge::LLM_PARAM_INVALID;
@@ -206,41 +209,41 @@ ge::Status ProcessPointCompileConfig::CreateFuncPpCompileConfig(const std::strin
   if (file.is_open()) {
     file << invoke_document;
     file.close();
-    GELOGI("json data already write to %s success.", compile_config_file.c_str());
+    LLMLOGI("json data already write to %s success.", compile_config_file.c_str());
   } else {
-    GELOGE(ge::LLM_PARAM_INVALID, "can not open file:%s to write json data.", compile_config_file.c_str());
+    LLMLOGE(ge::LLM_PARAM_INVALID, "can not open file:%s to write json data.", compile_config_file.c_str());
     return ge::LLM_PARAM_INVALID;
   }
   return ge::SUCCESS;
 }
 
 ge::Status ProcessPointCompileConfig::CheckBufCfgValue(const BufCfg &buf_cfg) const {
-  GE_ASSERT_TRUE(buf_cfg.total_size != 0U, "Total size can not be zero or larger than UINT32_MAX");
-  GE_ASSERT_TRUE(buf_cfg.max_buf_size != 0U, "max buf size can not be zero or larger than UINT32_MAX");
-  GE_ASSERT_TRUE(buf_cfg.blk_size != 0U, "blk size not be zero or larger than UINT32_MAX");
-  GE_ASSERT_TRUE((buf_cfg.total_size > buf_cfg.max_buf_size) && (buf_cfg.max_buf_size >= buf_cfg.blk_size),
+  LLM_ASSERT_TRUE(buf_cfg.total_size != 0U, "Total size can not be zero or larger than UINT32_MAX");
+  LLM_ASSERT_TRUE(buf_cfg.max_buf_size != 0U, "max buf size can not be zero or larger than UINT32_MAX");
+  LLM_ASSERT_TRUE(buf_cfg.blk_size != 0U, "blk size not be zero or larger than UINT32_MAX");
+  LLM_ASSERT_TRUE((buf_cfg.total_size > buf_cfg.max_buf_size) && (buf_cfg.max_buf_size >= buf_cfg.blk_size),
       "The following three params not meet the requirement: total_size[%u] > max_buf_size[%u] >= blk_size[%u]",
       buf_cfg.total_size, buf_cfg.max_buf_size, buf_cfg.blk_size);
-    GE_ASSERT_TRUE(buf_cfg.blk_size != 0, "The blk_size[%u] should not be 0.", buf_cfg.blk_size);
-    GE_ASSERT_TRUE((buf_cfg.blk_size & (buf_cfg.blk_size - 1U)) == 0U, "The blk_size[%u] should be 2^n.",
+    LLM_ASSERT_TRUE(buf_cfg.blk_size != 0, "The blk_size[%u] should not be 0.", buf_cfg.blk_size);
+    LLM_ASSERT_TRUE((buf_cfg.blk_size & (buf_cfg.blk_size - 1U)) == 0U, "The blk_size[%u] should be 2^n.",
                    buf_cfg.blk_size);
-    GE_ASSERT_TRUE(buf_cfg.blk_size <= kMaxBlkSize, "The blk_size[%u] should not greater than 2M.", buf_cfg.blk_size);
-    GE_ASSERT_TRUE(buf_cfg.total_size % buf_cfg.blk_size == 0UL,
+    LLM_ASSERT_TRUE(buf_cfg.blk_size <= kMaxBlkSize, "The blk_size[%u] should not greater than 2M.", buf_cfg.blk_size);
+    LLM_ASSERT_TRUE(buf_cfg.total_size % buf_cfg.blk_size == 0UL,
         "The buffer size[%u] should be multiple of blk_size[%u].", buf_cfg.total_size, buf_cfg.blk_size);
     return ge::SUCCESS;
 }
 
 ge::Status ProcessPointCompileConfig::CheckBufPoolCfgJson(nlohmann::json buf_cfg_json) const {
-  GE_ASSERT_TRUE(buf_cfg_json.contains(kFuncPpBufCfgTotalSize), "Config option must contain %s.",
+  LLM_ASSERT_TRUE(buf_cfg_json.contains(kFuncPpBufCfgTotalSize), "Config option must contain %s.",
                  kFuncPpBufCfgTotalSize);
-  GE_ASSERT_TRUE(buf_cfg_json[kFuncPpBufCfgTotalSize].is_number_unsigned(),
+  LLM_ASSERT_TRUE(buf_cfg_json[kFuncPpBufCfgTotalSize].is_number_unsigned(),
                  "From config option string %s should be unsigned int type.", kFuncPpBufCfgTotalSize);
-  GE_ASSERT_TRUE(buf_cfg_json.contains(kFuncPpBufCfgBlkSize), "Cfg option must contain %s.", kFuncPpBufCfgBlkSize);
-  GE_ASSERT_TRUE(buf_cfg_json[kFuncPpBufCfgBlkSize].is_number_unsigned(),
+  LLM_ASSERT_TRUE(buf_cfg_json.contains(kFuncPpBufCfgBlkSize), "Cfg option must contain %s.", kFuncPpBufCfgBlkSize);
+  LLM_ASSERT_TRUE(buf_cfg_json[kFuncPpBufCfgBlkSize].is_number_unsigned(),
                  "From config option string %s should be unsigned int type.", kFuncPpBufCfgBlkSize);
-  GE_ASSERT_TRUE(buf_cfg_json.contains(kFuncPpBufCfgMaxBufSize), "Cfg option must contain %s.",
+  LLM_ASSERT_TRUE(buf_cfg_json.contains(kFuncPpBufCfgMaxBufSize), "Cfg option must contain %s.",
                  kFuncPpBufCfgMaxBufSize);
-  GE_ASSERT_TRUE(buf_cfg_json[kFuncPpBufCfgMaxBufSize].is_number_unsigned(),
+  LLM_ASSERT_TRUE(buf_cfg_json[kFuncPpBufCfgMaxBufSize].is_number_unsigned(),
                  "From config option string %s should be unsigned int type.", kFuncPpBufCfgMaxBufSize);
   return ge::SUCCESS;
 }
@@ -249,35 +252,35 @@ ge::Status ProcessPointCompileConfig::CheckAndConstructBufCfg(
       const std::map<ge::AscendString, ge::AscendString> &options) {
   const auto iter = options.find(LLM_OPTION_BUF_POOL_CFG);
   if (iter == options.end()) {
-    GELOGI("Buffer pool config is not set.");
+    LLMLOGI("Buffer pool config is not set.");
     return ge::SUCCESS;
   }
   std::string buf_cfg_str = iter->second.GetString();
-  GE_ASSERT_TRUE(!buf_cfg_str.empty(), "Buffer pool config can not be empty while this option is set.");
+  LLM_ASSERT_TRUE(!buf_cfg_str.empty(), "Buffer pool config can not be empty while this option is set.");
   try {
     nlohmann::json cfg_json = nlohmann::json::parse(buf_cfg_str);
-    GE_ASSERT_TRUE(cfg_json.contains(kFuncPpBufCfg),
+    LLM_ASSERT_TRUE(cfg_json.contains(kFuncPpBufCfg),
                    "Buffer pool config must contains buf_cfg list node.");
     const auto &json_buf_cfg = cfg_json[kFuncPpBufCfg];
-    GE_ASSERT_TRUE(json_buf_cfg.is_array(), "buf_cfg should be array.");
-    GE_ASSERT_TRUE(json_buf_cfg.size() > 0, "buf_cfg should contain at least one element.");
+    LLM_ASSERT_TRUE(json_buf_cfg.is_array(), "buf_cfg should be array.");
+    LLM_ASSERT_TRUE(json_buf_cfg.size() > 0, "buf_cfg should contain at least one element.");
     uint32_t last_max_buf_size = 0U;
     for (const auto &cfg_item : json_buf_cfg) {
-      GE_CHK_STATUS_RET(CheckBufPoolCfgJson(cfg_item), "Check buf cfg option json is invalid.");
+      LLM_CHK_STATUS_RET(CheckBufPoolCfgJson(cfg_item), "Check buf cfg option json is invalid.");
       BufCfg buf_cfg = {cfg_item[kFuncPpBufCfgTotalSize], cfg_item[kFuncPpBufCfgBlkSize],
                         cfg_item[kFuncPpBufCfgMaxBufSize], kNormalPageType};
-      GE_CHK_STATUS_RET(CheckBufCfgValue(buf_cfg), "Check buffer config value failed.");
-      GE_ASSERT_TRUE(buf_cfg.max_buf_size > last_max_buf_size, "Normal page type should be sorted. "
+      LLM_CHK_STATUS_RET(CheckBufCfgValue(buf_cfg), "Check buffer config value failed.");
+      LLM_ASSERT_TRUE(buf_cfg.max_buf_size > last_max_buf_size, "Normal page type should be sorted. "
           "But current size[%zu] is less or equal to last gear[%zu].", buf_cfg.max_buf_size, last_max_buf_size);
       last_max_buf_size = buf_cfg.max_buf_size;
       buf_pool_cfg_.emplace_back(buf_cfg);
       buf_cfg.page_type = kHugePageType;
       buf_pool_cfg_.emplace_back(buf_cfg);
-      GELOGI("Parse buf pool config success. total size[%u] block size[%u] max buf size[%u]",
+      LLMLOGI("Parse buf pool config success. total size[%u] block size[%u] max buf size[%u]",
              buf_cfg.total_size, buf_cfg.blk_size, buf_cfg.max_buf_size);
     }
   } catch (const nlohmann::json::exception &e) {
-    GELOGE(ge::LLM_PARAM_INVALID, "Parse buf pool config, exception = %s", e.what());
+    LLMLOGE(ge::LLM_PARAM_INVALID, "Parse buf pool config, exception = %s", e.what());
     return ge::LLM_PARAM_INVALID;
   }
   return ge::SUCCESS;
@@ -292,14 +295,14 @@ void ProcessPointCompileConfig::AddUdfFuncInfo(const std::string &func_name, con
     udf_func_info_.emplace_back(UdfFuncInfo{func_name, input_indices, output_indices});
     return;
   }
-  GELOGI("Udf func:%s already added", func_name.c_str());
+  LLMLOGI("Udf func:%s already added", func_name.c_str());
 }
 
 void FlowGraphManager::CreateFlowDataInfo(const std::string &prefix, const std::vector<uint32_t> &indices,
                                           std::vector<FlowDataInfo> &flow_data_infos) const {
   for (size_t i = 0U; i < indices.size(); ++i) {
     const uint32_t input_index = indices[i];
-    GELOGD("Begin to create model execute input flow data, prefix = %s, index:%zu", prefix.c_str(), input_index);
+    LLMLOGD("Begin to create model execute input flow data, prefix = %s, index:%zu", prefix.c_str(), input_index);
     std::string flow_data_name = prefix + std::to_string(input_index);
     ge::TensorDesc input_tensor_desc;
     flow_data_infos.emplace_back(FlowDataInfo{flow_data_name, input_index, input_tensor_desc});
@@ -345,7 +348,7 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const std::vector<FlowDataInfo> 
     const std::string deployed_logical_device =
         deploy_info_.GetLogicalDeviceIds()[flow_node_info.deployed_logical_device];
     logical_device_to_flow_nodes[deployed_logical_device].emplace_back(flow_node_info.name);
-    GELOGI("Add node:%s to device:%s", flow_node_info.name.c_str(), deployed_logical_device.c_str());
+    LLMLOGI("Add node:%s to device:%s", flow_node_info.name.c_str(), deployed_logical_device.c_str());
     flow_nodes.emplace(flow_node_info.name, flow_node);
     if (flow_node_info.as_output) {
       outputs_operator.emplace_back(flow_node);
@@ -355,12 +358,12 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const std::vector<FlowDataInfo> 
       const auto &src_name = flow_node_info.src_names[i];
       const uint32_t src_index = flow_node_info.src_indices[i];
       const uint32_t dst_index = flow_node_info.dst_indices[i];
-      GELOGI("link node:[%s:%u] to node:[%s:%u]", src_name.c_str(), src_index, flow_node_info.name.c_str(), dst_index);
+      LLMLOGI("link node:[%s:%u] to node:[%s:%u]", src_name.c_str(), src_index, flow_node_info.name.c_str(), dst_index);
       flow_node.SetInput(dst_index, flow_nodes.at(src_name), flow_node_info.src_indices[i]);
     }
   }
-  flow_graph_ = ge::MakeShared<ge::dflow::FlowGraph>((kFlowGraphNamePrefix + std::to_string(cluster_id_)).c_str());
-  GE_CHECK_NOTNULL(flow_graph_);
+  flow_graph_ = llm::MakeShared<ge::dflow::FlowGraph>((kFlowGraphNamePrefix + std::to_string(cluster_id_)).c_str());
+  LLM_CHECK_NOTNULL(flow_graph_);
   flow_graph_->SetInputs(inputs_operator).SetOutputs(outputs_operator);
   flow_graph_->SetContainsNMappingNode(true);
   return ge::SUCCESS;
@@ -371,7 +374,7 @@ ge::Status FlowGraphManager::BuildFlowGraph(const std::map<ge::AscendString, ge:
   std::string dataflow_deploy_info_path;
   std::string
       deploy_node_file_name = std::string(flow_graph_->GetName()) + unique_path_str_ + kDataFlowDeployFileSuffix;
-  GE_CHK_STATUS_RET(GetDataFlowDeployInfoPath(deploy_info_.GetLogicalDeviceIdToFlowNodes(), deploy_node_file_name,
+  LLM_CHK_STATUS_RET(GetDataFlowDeployInfoPath(deploy_info_.GetLogicalDeviceIdToFlowNodes(), deploy_node_file_name,
                                               dataflow_deploy_info_path),
                     "[GetDataFlowDeployInfoPath] failed, flow_graph: %s.", flow_graph_->GetName());
 
@@ -385,11 +388,11 @@ ge::Status FlowGraphManager::BuildFlowGraph(const std::map<ge::AscendString, ge:
   //         std::string(kLlmFlowGraphDumpName) +flow_graph_->GetName());
 
   auto &ge_api_instance = ge_api != nullptr ? *ge_api : GeApi::GetInstance();
-  GE_CHK_STATUS_RET(ge_api_instance.AddGraph(kDefaultGraphId, flow_graph_->ToGeGraph(), graph_options),
+  LLM_CHK_STATUS_RET(ge_api_instance.AddGraph(kDefaultGraphId, flow_graph_->ToGeGraph(), graph_options),
                     "[AddForFlowGraph][AddGraph] failed, flow_graph: %s.", flow_graph_->GetName());
 
   std::vector<ge::Tensor> inputs;
-  GE_CHK_STATUS_RET(ge_api_instance.BuildGraph(kDefaultGraphId, inputs),
+  LLM_CHK_STATUS_RET(ge_api_instance.BuildGraph(kDefaultGraphId, inputs),
                     "[PromptManager] BuildForFlowGraph failed.");
   return ge::SUCCESS;
 }
@@ -398,10 +401,10 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const FlowNodeDef &flow_node_def
                                                 const std::map<ge::AscendString, ge::AscendString> &options,
                                                 const std::vector<int32_t> &device_ids) {
   deploy_info_.SetCacheEngineMode(cache_engine_mode_);
-  GE_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options));
+  LLM_CHK_STATUS_RET(deploy_info_.ParserDeployInfo(options));
   std::map<std::string, ge::dflow::FlowOperator> flow_nodes;
   std::vector<ge::dflow::FlowOperator> outputs_operator;
-  GE_CHK_STATUS_RET(GenerateUniquePathStr(flow_node_def, device_ids));
+  LLM_CHK_STATUS_RET(GenerateUniquePathStr(flow_node_def, device_ids));
   const std::string &compile_config_file = std::string("/tmp/invoke_func") + unique_path_str_ + ".json";
   ProcessPointCompileConfig process_point_compile_config = ProcessPointCompileConfig(
       flow_node_def.NumInputs(), flow_node_def.NumOutputs());
@@ -410,10 +413,10 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const FlowNodeDef &flow_node_def
                                                 flow_func_def.input_indices,
                                                 flow_func_def.output_indices);
   }
-  GE_CHK_STATUS_RET(process_point_compile_config.CheckAndConstructBufCfg(options),
+  LLM_CHK_STATUS_RET(process_point_compile_config.CheckAndConstructBufCfg(options),
       "Construct buffer pool config by option failed.");
   const auto ret = process_point_compile_config.CreateFuncPpCompileConfig(compile_config_file);
-  GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "create func pp compile config failed");
+  LLM_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "create func pp compile config failed");
 
   std::vector<FlowDataInfo> flow_data_infos;
   for (const auto &flow_func_def : flow_node_def.flow_func_defs) {
@@ -429,11 +432,11 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const FlowNodeDef &flow_node_def
   // 创建flow node节点
   auto flow_node = CreateFlowNode(flow_node_def.name, flow_node_def.NumInputs(), flow_node_def.NumOutputs(),
                                   compile_config_file, flow_node_def.pp_setter);
-  GE_ASSERT_TRUE(flow_nodes.emplace(flow_node_def.name, flow_node).second);
+  LLM_ASSERT_TRUE(flow_nodes.emplace(flow_node_def.name, flow_node).second);
   outputs_operator.emplace_back(flow_node);
   const std::string deployed_logical_device =
       deploy_info_.GetLogicalDeviceIds()[flow_node_def.logical_device_index];
-  GELOGI("Add node:%s to device_index=%zu, logical_device_id=%s",
+  LLMLOGI("Add node:%s to device_index=%zu, logical_device_id=%s",
          flow_node_def.name.c_str(), flow_node_def.logical_device_index, deployed_logical_device.c_str());
   deploy_info_.GetLogicalDeviceIdToFlowNodes()[deployed_logical_device].emplace_back(flow_node_def.name);
   // 添加输入
@@ -444,8 +447,8 @@ ge::Status FlowGraphManager::ConstructFlowGraph(const FlowNodeDef &flow_node_def
   if (deploy_info_.GetDeviceIndices().size() < deploy_info_.GetDeployedDeviceNum()) {
     graph_name += ("_" + std::to_string(deploy_info_.GetDeviceIndices().front()));
   }
-  flow_graph_ = ge::MakeShared<ge::dflow::FlowGraph>(graph_name.c_str());
-  GE_CHECK_NOTNULL(flow_graph_);
+  flow_graph_ = llm::MakeShared<ge::dflow::FlowGraph>(graph_name.c_str());
+  LLM_CHECK_NOTNULL(flow_graph_);
   flow_graph_->SetInputs(inputs_operator).SetOutputs(outputs_operator);
   return ge::SUCCESS;
 }

@@ -10,7 +10,8 @@
 #include <netinet/tcp.h>
 #include "msg_handler_plugin.h"
 #include "common/llm_utils.h"
-#include "common/checker.h"
+#include "common/llm_checker.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm {
 namespace {
@@ -29,12 +30,12 @@ ge::Status MsgHandlerPlugin::Connect(const std::string &ip, uint32_t port, int32
   hints.ai_socktype = SOCK_STREAM;
 
   auto socket_ret = getaddrinfo(ip.c_str(), std::to_string(port).c_str(), &hints, &result);
-  GE_CHK_BOOL_RET_STATUS(socket_ret == 0,
+  LLM_CHK_BOOL_RET_STATUS(socket_ret == 0,
                          ge::LLM_PARAM_INVALID,
                          "Failed to get IP address of peer %s:%u, please check addr and port, "
                          "socket_ret:%d, error msg:%s, errno:%d",
                          ip.c_str(), port, socket_ret, strerror(errno), errno);
-  GE_MAKE_GUARD(free_addr, ([result]() { freeaddrinfo(result); }));
+  LLM_MAKE_GUARD(free_addr, ([result]() { freeaddrinfo(result); }));
 
   ge::Status ret = ge::SUCCESS;
   int32_t err_no = 0; // for last error record
@@ -43,12 +44,12 @@ ge::Status MsgHandlerPlugin::Connect(const std::string &ip, uint32_t port, int32
     if (ret == ge::SUCCESS) {
       break;
     }
-    GE_CHK_BOOL_RET_STATUS(!LLMUtils::IsTimeout(start, timeout), ge::LLM_TIMEOUT,
+    LLM_CHK_BOOL_RET_STATUS(!LLMUtils::IsTimeout(start, timeout), ge::LLM_TIMEOUT,
                            "connect to the peer %s:%u timed out, timeout:%d ms.",
                            ip.c_str(), port, timeout);
   }
   if (ret != ge::SUCCESS) {
-    GELOGE(ret, "Failed to connect peer %s:%u, error msg:%s, errno:%d",
+    LLMLOGE(ret, "Failed to connect peer %s:%u, error msg:%s, errno:%d",
            ip.c_str(), port, strerror(err_no), err_no);
   }
   return ret;
@@ -57,16 +58,16 @@ ge::Status MsgHandlerPlugin::Connect(const std::string &ip, uint32_t port, int32
 ge::Status MsgHandlerPlugin::DoConnect(struct ::addrinfo *addr, int32_t &conn_fd, int32_t &err_no,
                                        int32_t timeout, ge::Status default_err) {
   int32_t on = 1;
-  GELOGI("Attempting to create socket with family:%d, type:%d, protocol:%d",
+  LLMLOGI("Attempting to create socket with family:%d, type:%d, protocol:%d",
          addr->ai_family, addr->ai_socktype, addr->ai_protocol);
-  GE_DISMISSABLE_GUARD(record_err, ([&err_no]() { err_no = errno; }));
+  LLM_DISMISSABLE_GUARD(record_err, ([&err_no]() { err_no = errno; }));
   conn_fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(conn_fd == -1, default_err,
+  LLM_CHK_BOOL_RET_SPECIAL_STATUS(conn_fd == -1, default_err,
                                  "Try to create socket, error msg:%s, errno:%d", strerror(errno), errno);
 
-  GE_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
+  LLM_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
   auto socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+  LLM_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
                                  "Try to setsockopt(SO_REUSEADDR), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   constexpr int32_t kTimeInSec = 1000;
@@ -74,24 +75,24 @@ ge::Status MsgHandlerPlugin::DoConnect(struct ::addrinfo *addr, int32_t &conn_fd
   socket_timeout.tv_sec = timeout / kTimeInSec;
   socket_timeout.tv_usec = (timeout % kTimeInSec) * kTimeInSec;
   socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_RCVTIMEO,  &socket_timeout, sizeof(socket_timeout));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+  LLM_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
                                  "Try to setsockopt(SO_RCVTIMEO), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   int32_t flag = 1;
   socket_ret = setsockopt(conn_fd, IPPROTO_TCP, TCP_NODELAY,  &flag, sizeof(flag));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+  LLM_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
                                  "Try to setsockopt(TCP_NODELAY), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_SNDTIMEO,  &socket_timeout, sizeof(socket_timeout));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+  LLM_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
                                  "Try to setsockopt(SO_SNDTIMEO), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   socket_ret = connect(conn_fd, addr->ai_addr, addr->ai_addrlen);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+  LLM_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
                                  "Try to socket connect, socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
-  GE_DISMISS_GUARD(close_fd);
-  GE_DISMISS_GUARD(record_err);
+  LLM_DISMISS_GUARD(close_fd);
+  LLM_DISMISS_GUARD(record_err);
   return ge::SUCCESS;
 }
 
@@ -114,16 +115,16 @@ ssize_t MsgHandlerPlugin::Write(int32_t fd, const void *buf, size_t len) {
     if (rc < 0 && (errno == EAGAIN || errno == EINTR)) {
       continue;
     } else if (rc < 0) {
-      GELOGE(ge::FAILED, "Socket write failed, error msg:%s, errno:%d", strerror(errno), errno);
+      LLMLOGE(ge::FAILED, "Socket write failed, error msg:%s, errno:%d", strerror(errno), errno);
       return rc;
     } else if (rc == 0) {
-      GELOGW("Socket write incompleted: expected %zu bytes, actual %zu bytes", len, len - nbytes);
+      LLMLOGW("Socket write incompleted: expected %zu bytes, actual %zu bytes", len, len - nbytes);
       return static_cast<ssize_t>(len - nbytes);
     }
     pos += rc;
     nbytes -= rc;
   }
-  GELOGI("Socket write completed: %zu bytes", len);
+  LLMLOGI("Socket write completed: %zu bytes", len);
   return static_cast<ssize_t>(len);
 }
 
@@ -135,10 +136,10 @@ ssize_t MsgHandlerPlugin::Read(int32_t fd, void *buf, size_t len) {
     if (rc < 0 && (errno == EAGAIN || errno == EINTR)) {
       continue;
     } else if (rc < 0) {
-      GELOGE(ge::FAILED, "Socket read failed, error msg:%s, errno:%d", strerror(errno), errno);
+      LLMLOGE(ge::FAILED, "Socket read failed, error msg:%s, errno:%d", strerror(errno), errno);
       return rc;
     } else if (rc == 0) {
-      GELOGW("Socket read incompleted: expected %zu bytes, actual %zu bytes", len, len - nbytes);
+      LLMLOGW("Socket read incompleted: expected %zu bytes, actual %zu bytes", len, len - nbytes);
       return static_cast<ssize_t>(len - nbytes);
     }
     pos += rc;
@@ -152,37 +153,37 @@ void MsgHandlerPlugin::RegisterConnectedProcess(ConnectedProcess proc) {
 }
 
 ge::Status MsgHandlerPlugin::DoConnectedProcess(int32_t conn_fd) {
-  GE_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
-  GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_PARAM_INVALID,
+  LLM_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
+  LLM_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_PARAM_INVALID,
                          "Set runtime context failed.");
   constexpr int32_t kTimeInSec = 60;
   struct timeval timeout;
   timeout.tv_sec = kTimeInSec;
   timeout.tv_usec = 0;
   auto socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-  GE_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
+  LLM_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
                          "Failed to setsockopt(SO_RCVTIMEO), socket_ret:%d, error msg:%s, errno:%d",
                          socket_ret, strerror(errno), errno);
   int32_t flag = 1;
   socket_ret = setsockopt(conn_fd, IPPROTO_TCP, TCP_NODELAY,  &flag, sizeof(flag));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::FAILED,
+  LLM_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::FAILED,
                                  "Try to setsockopt(TCP_NODELAY), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   bool keep_fd = false;
   connected_process_(conn_fd, keep_fd);
   if (keep_fd) {
-    GE_DISMISS_GUARD(close_fd);
+    LLM_DISMISS_GUARD(close_fd);
     return ge::SUCCESS;
   }
   socket_ret = shutdown(conn_fd, SHUT_RDWR);
-  GE_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
+  LLM_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
                          "Failed to shutdown conn_fd, connection may be incomplete, "
                          "socket_ret:%d, error msg:%s, errno:%d",
                          socket_ret, strerror(errno), errno);
   // Wait for the client to close the connection
   char byte;
   auto rc = read(conn_fd, &byte, sizeof(byte));
-  GE_CHK_BOOL_RET_STATUS(rc == 0U,
+  LLM_CHK_BOOL_RET_STATUS(rc == 0U,
                          ge::FAILED, "Failed to wait client close, byte = %d, rc = %zu",
                          static_cast<int32_t>(byte), static_cast<size_t>(rc));
   return ge::SUCCESS;
@@ -193,22 +194,22 @@ ge::Status MsgHandlerPlugin::DoAccept() {
   socklen_t addr_len = sizeof(sockaddr_in);
   auto conn_fd = accept(listen_fd_, reinterpret_cast<sockaddr *>(&addr), &addr_len);
   if (conn_fd < 0) {
-    GE_CHK_BOOL_RET_STATUS(errno == EWOULDBLOCK || errno == EINTR || errno == ECONNABORTED, ge::FAILED,
+    LLM_CHK_BOOL_RET_STATUS(errno == EWOULDBLOCK || errno == EINTR || errno == ECONNABORTED, ge::FAILED,
                            "Failed to accept, error msg=%s, errno=%d",
                            strerror(errno), errno);
     return ge::SUCCESS;
   }
-  GE_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
-  GELOGI("accept success, fd:%d, addr.sin_family:%d", conn_fd, addr.sin_family);
+  LLM_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
+  LLMLOGI("accept success, fd:%d, addr.sin_family:%d", conn_fd, addr.sin_family);
   if (addr.sin_family == AF_INET || addr.sin_family == AF_INET6) {
     (void)thread_pool_->commit([this, conn_fd]() -> void { (void)DoConnectedProcess(conn_fd); });
-    GE_DISMISS_GUARD(close_fd);
+    LLM_DISMISS_GUARD(close_fd);
   }
   return ge::SUCCESS;
 }
 
 ge::Status MsgHandlerPlugin::StartDaemon(uint32_t listen_port) {
-  GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
+  LLM_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
   sockaddr_in bind_address;
   int32_t on = 1;
   (void)memset_s(&bind_address, sizeof(sockaddr_in), 0, sizeof(sockaddr_in));
@@ -217,31 +218,31 @@ ge::Status MsgHandlerPlugin::StartDaemon(uint32_t listen_port) {
   bind_address.sin_addr.s_addr = INADDR_ANY;
 
   listen_fd_ = socket(AF_INET, SOCK_STREAM, 0);
-  GE_CHK_BOOL_RET_STATUS(listen_fd_ >= 0, ge::FAILED, "Failed to create socket.");
+  LLM_CHK_BOOL_RET_STATUS(listen_fd_ >= 0, ge::FAILED, "Failed to create socket.");
 
-  GE_DISMISSABLE_GUARD(fail_guard, ([this]() { ListenClose(); }));
+  LLM_DISMISSABLE_GUARD(fail_guard, ([this]() { ListenClose(); }));
 
   struct timeval timeout;
   timeout.tv_sec = 1;
   timeout.tv_usec = 0;
   auto socket_ret = setsockopt(listen_fd_, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-  GE_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
+  LLM_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
                          "Failed to set socket opt timeout, socket_ret:%d, error msg:%s, errno:%d",
                          socket_ret, strerror(errno), errno);
   socket_ret = setsockopt(listen_fd_, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
-  GE_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
+  LLM_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED,
                          "Failed to set socket opt SO_REUSEADDR, socket_ret:%d, error msg:%s, errno:%d",
                          socket_ret, strerror(errno), errno);
-  GE_CHK_BOOL_RET_STATUS(bind(listen_fd_, (sockaddr *)&bind_address,
+  LLM_CHK_BOOL_RET_STATUS(bind(listen_fd_, (sockaddr *)&bind_address,
                               sizeof(sockaddr_in)) >= 0,
                          ge::FAILED, "Failed to bind port:%u, error msg:%s, errno:%d.",
                          listen_port, strerror(errno), errno);
   socket_ret = listen(listen_fd_, kListenBacklog);
-  GE_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED, "Failed to listen, socket_ret:%d, error msg:%s, errno:%d",
+  LLM_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED, "Failed to listen, socket_ret:%d, error msg:%s, errno:%d",
                          socket_ret, strerror(errno), errno);
   constexpr uint32_t kThreadPoolSize = 16U;
   thread_pool_ = MakeUnique<LLMThreadPool>("ge_llm_mhp", kThreadPoolSize);
-  GE_CHECK_NOTNULL(thread_pool_);
+  LLM_CHECK_NOTNULL(thread_pool_);
   listener_running_ = true;
   listener_ = std::thread([this]() {
     while (listener_running_) {
@@ -253,22 +254,22 @@ ge::Status MsgHandlerPlugin::StartDaemon(uint32_t listen_port) {
     return;
   });
 
-  GE_DISMISS_GUARD(fail_guard);
+  LLM_DISMISS_GUARD(fail_guard);
   return ge::SUCCESS;
 }
 
 ge::Status MsgHandlerPlugin::SendMsg(int32_t fd, int32_t msg_type, const std::string &msg_str) {
   uint64_t length = msg_str.size() + sizeof(msg_type);
   auto len = Write(fd, &length, sizeof(length));
-  GE_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(sizeof(length)), ge::FAILED,
+  LLM_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(sizeof(length)), ge::FAILED,
                          "Failed to send msg len:%zu, expect write len:%zu, actually write len:%zd",
                          length, sizeof(length), len);
   len = Write(fd, &msg_type, sizeof(msg_type));
-  GE_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(sizeof(msg_type)),
+  LLM_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(sizeof(msg_type)),
                          ge::FAILED, "Failed to send msg type:%d, expect write len:%zu, actually write len:%zd",
                          msg_type, sizeof(msg_type), len);
   len = Write(fd, msg_str.c_str(), msg_str.size());
-  GE_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(msg_str.size()),
+  LLM_CHK_BOOL_RET_STATUS(len == static_cast<ssize_t>(msg_str.size()),
                          ge::FAILED, "Failed to send msg:%s, expect write len:%zu, actually write len:%zd",
                          msg_str.c_str(), msg_str.size(), len);
   return ge::SUCCESS;
@@ -278,20 +279,20 @@ ge::Status MsgHandlerPlugin::RecvMsg(int32_t fd, int32_t &msg_type, std::vector<
   const static size_t kMaxLength = 1ULL << 20;
   uint64_t length = 0;
   auto n = Read(fd, &length, sizeof(length));
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(length)),
+  LLM_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(length)),
                          ge::FAILED, "Failed to recv msg len:%zd, expect len:%zu", n, sizeof(length));
-  GE_CHK_BOOL_RET_STATUS(length <= kMaxLength && length > sizeof(int32_t),
+  LLM_CHK_BOOL_RET_STATUS(length <= kMaxLength && length > sizeof(int32_t),
                          ge::FAILED, "Failed to check msg len:%lu, must in range: (%zu, %zu]",
                          length, sizeof(int32_t), kMaxLength);
   int32_t type = 0;
   n = Read(fd, &type, sizeof(type));
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(type)),
+  LLM_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(type)),
                          ge::FAILED, "Failed to recv msg type len:%zd, expect len:%zu", n, sizeof(type));
   msg_type = type;
   size_t msg_len = static_cast<size_t>(length) - sizeof(int32_t);
   msg.resize(msg_len + 1U);
   n = Read(fd, msg.data(), msg_len);
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(msg_len),
+  LLM_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(msg_len),
                          ge::FAILED, "Failed to check recv msg type:%d, recv msg len:%zd, expect len:%zu",
                          type, n, msg_len);
   msg[msg_len] = '\0';
@@ -301,13 +302,13 @@ ge::Status MsgHandlerPlugin::RecvMsg(int32_t fd, int32_t &msg_type, std::vector<
 ge::Status MsgHandlerPlugin::RecvMsg(int32_t fd, int32_t &msg_type, std::vector<char> &msg, uint64_t length) {
   int32_t type = 0;
   auto n = Read(fd, &type, sizeof(type));
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(type)),
+  LLM_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(sizeof(type)),
                          ge::FAILED, "Failed to recv msg type len:%zd, expect len:%zu", n, sizeof(type));
   msg_type = type;
   size_t msg_len = static_cast<size_t>(length) - sizeof(int32_t);
   msg.resize(msg_len + 1U);
   n = Read(fd, msg.data(), msg_len);
-  GE_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(msg_len),
+  LLM_CHK_BOOL_RET_STATUS(n == static_cast<ssize_t>(msg_len),
                          ge::FAILED, "Failed to check recv msg type:%d, recv msg len:%zd, expect len:%zu",
                          type, n, msg_len);
   msg[msg_len] = '\0';

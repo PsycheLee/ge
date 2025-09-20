@@ -21,7 +21,7 @@ int32_t SyncFlag::Wait(const std::chrono::steady_clock::time_point *end_time_poi
     ret = *flag_;
     if (end_time_point != nullptr && std::chrono::steady_clock::now() >= *end_time_point) {
       // 打印时间点
-      GELOGE(ge::LLM_WAIT_PROC_TIMEOUT, "Wait flag timed out");
+      LLMLOGE(ge::LLM_WAIT_PROC_TIMEOUT, "Wait flag timed out");
       break;
     }
   }

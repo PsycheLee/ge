@@ -89,10 +89,9 @@ class FlowModelBuilder {
                              const std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
                              const std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
                              FlowModel &flow_model);
-  static void AssignDefaultEngine(const ComputeGraphPtr &compute_graph);
+  static Status GetOrAssignDefaultEngine(const ComputeGraphPtr &compute_graph, std::string &process_node_engine_id);
   static void UpdateThreadLocalOptions(const std::string &pne_id);
   static void ClearThreadLocalOptions(const std::string &pne_id);
-  static Status PartitionByPne(const ComputeGraphPtr &compute_graph, bool &partitioned);
   static Status MergeDataFlowLoadedModel(const DataFlowGraph &data_flow_graph, const FlowModelPtr &flow_model);
   static Status MergeInvokedModel(const FlowModelPtr &flow_model, const std::string &invoke_key,
                                   const FlowModelPtr &invoked_flow_model, bool invoked_by_built_in);
@@ -131,7 +130,7 @@ class FlowModelBuilder {
                       const std::vector<GeTensor> &input_tensors,
                       const bool is_engine_partitioned,
                       const FlowModelPtr &flow_model);
-  Status GetEngine(const ComputeGraphPtr &compute_graph, ProcessNodeEnginePtr &engine);
+  Status GetEngine(const std::string &pne_id, ProcessNodeEnginePtr &engine) const;
 
   Status GetEschedPriority(const ComputeGraphPtr &graph, const std::string &attr_name,
                            std::map<std::string, int32_t> &esched_priority) const;

@@ -2726,6 +2726,7 @@ Graph BuildGeGraph() {
   };
   Graph sub_graph = ToGeGraph(graph_def);
   auto sub_compute_graph = GraphUtilsEx::GetComputeGraph(sub_graph);
+  (void)ge::AttrUtils::SetStr(sub_compute_graph, ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   auto add_node = sub_compute_graph->FindNode("add");
   sub_compute_graph->RemoveOutputNode(add_node);
   NodePtr output_node = sub_compute_graph->FindFirstNodeMatchType("NetOutput");

@@ -14,7 +14,7 @@
 #include <thread>
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_inner_types.h"
-#include "common/blocking_queue.h"
+#include "common/llm_blocking_queue.h"
 #include "common/llm_thread_pool.h"
 #include "comm_entity_manager.h"
 #include "cache_mgr/cache_manager.h"
@@ -28,7 +28,7 @@ struct PrepareMemArg {
   uint64_t comm_id;
   HcclComm comm;
   std::map<uint64_t, uint32_t> cluster2rank;
-  vector<void *> mem_handles;
+  std::vector<void *> mem_handles;
   int32_t link_total_time = 0;
   int32_t link_retry_count = 1;
 };

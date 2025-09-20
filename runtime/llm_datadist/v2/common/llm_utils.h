@@ -41,8 +41,8 @@ class LLMUtils {
   static ge::Status ToNumber(const std::string &num_str, T &value) {
     std::stringstream ss(num_str);
     ss >> value;
-    GE_CHK_BOOL_RET_STATUS(!ss.fail(), ge::LLM_PARAM_INVALID, "Failed to convert [%s] to number", num_str.c_str());
-    GE_CHK_BOOL_RET_STATUS(ss.eof(), ge::LLM_PARAM_INVALID, "Failed to convert [%s] to number", num_str.c_str());
+    LLM_CHK_BOOL_RET_STATUS(!ss.fail(), ge::LLM_PARAM_INVALID, "Failed to convert [%s] to number", num_str.c_str());
+    LLM_CHK_BOOL_RET_STATUS(ss.eof(), ge::LLM_PARAM_INVALID, "Failed to convert [%s] to number", num_str.c_str());
     return ge::SUCCESS;
   }
 
@@ -90,11 +90,11 @@ class LLMUtils {
   static bool IsTimeout(const std::chrono::high_resolution_clock::time_point& start_time, int32_t timeout_ms);
 
   template <typename T>
-  inline static void AssignRequired(T &variable, const string &key, const nlohmann::json &json) {
+  inline static void AssignRequired(T &variable, const std::string &key, const nlohmann::json &json) {
     try {
       json.at(key).get_to(variable);
     } catch (const nlohmann::json::exception &e) {
-      GELOGE(ge::LLM_PARAM_INVALID, "Failed to read %s, err msg:%s.", key.c_str(), e.what());
+      LLMLOGE(ge::LLM_PARAM_INVALID, "Failed to read %s, err msg:%s.", key.c_str(), e.what());
       throw e;
     }
   }

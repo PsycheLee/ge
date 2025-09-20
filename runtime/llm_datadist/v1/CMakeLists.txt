@@ -10,14 +10,11 @@
 cmake_minimum_required(VERSION 3.7)
 project(llm_engine)
 set(INC_DIR
+        "${AIR_CODE_DIR}/runner/"
         "${AIR_CODE_DIR}/inc/external"
-        "${AIR_CODE_DIR}/base"
-        "${AIR_CODE_DIR}/runner"
-        "${METADEF_DIR}"
-        "${METADEF_DIR}/inc"
+        "${METADEF_DIR}/inc/external"
         "${CMAKE_CURRENT_LIST_DIR}/"
         "${CMAKE_CURRENT_LIST_DIR}/common"
-        "${CMAKE_CURRENT_LIST_DIR}/base/"
         "${CMAKE_BINARY_DIR}/proto/graphengine_protos/"
         )
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)

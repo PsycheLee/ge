@@ -8,9 +8,11 @@
  * ===================================================================================================================*/
 
 #include "swap_impl.h"
-#include "common/thread_pool.h"
-#include "common/blocking_queue.h"
-#include "common/ge_common/debug/log.h"
+#include "common/llm_thread_pool.h"
+#include "common/llm_blocking_queue.h"
+#include "common/llm_log.h"
+#include "common/llm_checker.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm {
 namespace {
@@ -32,16 +34,16 @@ void D2dMemcpyThread(const rtContext_t &rt_context, const std::atomic_bool &d2d_
   auto &ret = status_info.first;
   ret = rtCtxSetCurrent(rt_context);
   if (ret != RT_ERROR_NONE) {
-    GELOGE(ge::FAILED, "rtCtxSetCurrent failed");
+    LLMLOGE(ge::FAILED, "rtCtxSetCurrent failed");
     return;
   }
   rtStream_t swap_in_stream = nullptr;
   ret = rtStreamCreate(&swap_in_stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT));
   if (ret != RT_ERROR_NONE) {
-    GELOGE(ge::FAILED, "rtStreamCreate failed");
+    LLMLOGE(ge::FAILED, "rtStreamCreate failed");
     return;
   }
-  GE_MAKE_GUARD(destroy_stream, [&swap_in_stream]() { GE_CHK_RT(rtStreamDestroy(swap_in_stream)); });
+  LLM_MAKE_GUARD(destroy_stream, [&swap_in_stream]() { LLM_CHK_ACL(rtStreamDestroy(swap_in_stream)); });
   while (true) {
     if (!d2d_thread_run_flag && d2d_args_queue.Size() == 0) {
       break;
@@ -50,17 +52,17 @@ void D2dMemcpyThread(const rtContext_t &rt_context, const std::atomic_bool &d2d_
     if (!d2d_args_queue.Pop(d2d_args)) {
       continue;
     }
-    GELOGI("Begin rtMemcpyAsyncWithoutCheckKind, block size:%lu", d2d_args.block_size);
+    LLMLOGI("Begin rtMemcpyAsyncWithoutCheckKind, block size:%lu", d2d_args.block_size);
     const auto copy_start = std::chrono::steady_clock::now();
     ret = rtMemcpyAsyncWithoutCheckKind(d2d_args.dst_addr, d2d_args.block_size, d2d_args.src_addr, d2d_args.block_size,
                                         RT_MEMCPY_DEVICE_TO_DEVICE, swap_in_stream);
     if (ret != RT_ERROR_NONE) {
-      GELOGE(ge::FAILED, "rtMemcpyAsyncWithoutCheckKind failed");
+      LLMLOGE(ge::FAILED, "rtMemcpyAsyncWithoutCheckKind failed");
       return;
     }
     ret = rtStreamSynchronize(swap_in_stream);
     if (ret != RT_ERROR_NONE) {
-      GELOGE(ge::FAILED, "rtStreamSynchronize failed");
+      LLMLOGE(ge::FAILED, "rtStreamSynchronize failed");
       return;
     }
     const auto copy_end = std::chrono::steady_clock::now();
@@ -89,7 +91,7 @@ ge::Status AllCachesH2dCopy(const std::vector<uintptr_t> &src_addrs, const std::
   ge::BlockingQueue<D2dArgs> d2d_args_queue(kDefaultMaxQueueSize);
   std::thread d2d_thread = std::thread(D2dMemcpyThread, rt_context, std::ref(d2d_thread_run_flag),
                                        std::ref(d2d_args_queue), std::ref(hbm_buffers), std::ref(status_info));
-  GE_MAKE_GUARD(stop_thread, ([&d2d_thread_run_flag, &d2d_thread, &hbm_buffers, &d2d_args_queue]() {
+  LLM_MAKE_GUARD(stop_thread, ([&d2d_thread_run_flag, &d2d_thread, &hbm_buffers, &d2d_args_queue]() {
                   StopSwapThread(hbm_buffers, d2d_args_queue, d2d_thread_run_flag, d2d_thread);
                 }));
   std::queue<std::pair<int64_t, int64_t>> block_indices;
@@ -112,7 +114,7 @@ ge::Status AllCachesH2dCopy(const std::vector<uintptr_t> &src_addrs, const std::
       const auto &block_index = tmp_block_indices.front();
       tmp_block_indices.pop();
       const uintptr_t src = src_addr + block_index.first * block_size;
-      GELOGI("Begin rtMemcpy, src_index:%ld, dst_index:%ld", block_index.first, block_index.second);
+      LLMLOGI("Begin rtMemcpy, src_index:%ld, dst_index:%ld", block_index.first, block_index.second);
       const auto copy_start = std::chrono::steady_clock::now();
       LLM_CHK_ACL_RET(
           rtMemcpy(hbm_addr, block_size, reinterpret_cast<void *>(src), block_size, RT_MEMCPY_HOST_TO_DEVICE));
@@ -120,15 +122,15 @@ ge::Status AllCachesH2dCopy(const std::vector<uintptr_t> &src_addrs, const std::
       const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(copy_end - copy_start).count();;
       h2d_copy_time.fetch_add(cost, std::memory_order_relaxed);
       const uintptr_t d2d_dst_addr = dst_addr + block_index.second * block_size;
-      GE_CHK_BOOL_RET_STATUS(
+      LLM_CHK_BOOL_RET_STATUS(
           d2d_args_queue.Push(D2dArgs{hbm_addr, reinterpret_cast<void *>(d2d_dst_addr), block_size}, false), ge::FAILED,
           "d2d queue push args failed");
     }
   }
   StopSwapThread(hbm_buffers, d2d_args_queue, d2d_thread_run_flag, d2d_thread);
-  GELOGI("[LlmPerf] h2d rtMemcpy cost time:%zu us, d2d rtMemcpyAsyncWithoutCheckKind cost time:%zu us",
+  LLMLOGI("[LlmPerf] h2d rtMemcpy cost time:%zu us, d2d rtMemcpyAsyncWithoutCheckKind cost time:%zu us",
          h2d_copy_time.load(), status_info.second);
-  GE_CHK_BOOL_RET_STATUS(status_info.first == RT_ERROR_NONE, ge::FAILED, "d2d memcpy failed");
+  LLM_CHK_BOOL_RET_STATUS(status_info.first == RT_ERROR_NONE, ge::FAILED, "d2d memcpy failed");
   return ge::SUCCESS;
 }
 }  // namespace
@@ -138,9 +140,9 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
                                 const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
                                 const CopyInfo &copy_info) {
   std::vector<std::vector<std::pair<int64_t, int64_t>>> ordered_block_mapping;
-  GE_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(block_mapping, ordered_block_mapping));
+  LLM_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(block_mapping, ordered_block_mapping));
   const auto start = std::chrono::steady_clock::now();
-  ge::ThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum, false);
+  llm::LLMThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum);
   rtContext_t rt_context = nullptr;
   LLM_CHK_ACL_RET(rtCtxGetCurrent(&rt_context));
   std::vector<std::future<ge::Status>> rets;
@@ -157,7 +159,7 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
         const uint64_t copy_size = block_size * ordered_block.size();
         auto src = src_addr + src_index * block_size;
         auto dst = dst_addr + dst_index * block_size;
-        GELOGI("Begin mem copy, src index:%ld, dst index:%ld, copy size:%lu, contiguous block num:%lu", src_index,
+        LLMLOGI("Begin mem copy, src index:%ld, dst index:%ld, copy size:%lu, contiguous block num:%lu", src_index,
                dst_index, copy_size, ordered_block.size());
         const auto copy_start = std::chrono::steady_clock::now();
         if (copy_info.copy_type == CopyType::kMemcpyEx) {
@@ -173,14 +175,14 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
       }
       return ge::SUCCESS;
     });
-    GE_CHK_BOOL_RET_STATUS(f.valid(), ge::FAILED, "commit blocks rtMemcpyEx task failed");
+    LLM_CHK_BOOL_RET_STATUS(f.valid(), ge::FAILED, "commit blocks rtMemcpyEx task failed");
     rets.emplace_back(std::move(f));
   }
   for (size_t i = 0U; i < rets.size(); ++i) {
-    GE_CHK_BOOL_RET_STATUS(rets[i].get() == ge::SUCCESS, ge::FAILED, "the %zuth blocks mem copy failed", i);
+    LLM_CHK_BOOL_RET_STATUS(rets[i].get() == ge::SUCCESS, ge::FAILED, "the %zuth blocks mem copy failed", i);
   }
   const auto end = std::chrono::steady_clock::now();
-  GELOGI("[LlmPerf] mem copy cost time:%zu us, copy kind:%d, swap blocks cost time:%zu us", rt_copy_time.load(),
+  LLMLOGI("[LlmPerf] mem copy cost time:%zu us, copy kind:%d, swap blocks cost time:%zu us", rt_copy_time.load(),
          copy_info.copy_kind, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
   return ge::SUCCESS;
 }
@@ -194,26 +196,26 @@ ge::Status SwapImpl::SwapInBlocks(const std::vector<uintptr_t> &src_addrs, const
   std::vector<void *> need_freed_buffers;
   for (int32_t i = 0; i < kHbmBufferNum; ++i) {
     void *addr = nullptr;
-    ret = rtMalloc(&addr, block_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
+    ret = rtMalloc(&addr, block_size, RT_MEMORY_HBM, LLM_MODULE_NAME_U16);
     if (ret != RT_ERROR_NONE) {
-      GELOGE(ge::FAILED, "rtMalloc failed");
+      LLMLOGE(ge::FAILED, "rtMalloc failed");
       break;
     }
     need_freed_buffers.emplace_back(addr);
     (void)hbm_buffers.Push(addr);
   }
   const auto malloc_end = std::chrono::steady_clock::now();
-  GELOGI("Malloc hbm buffer success, num:%d, per buffer size:%lu", need_freed_buffers.size(), block_size);
-  GE_MAKE_GUARD(free_buffers, [&need_freed_buffers]() {
+  LLMLOGI("Malloc hbm buffer success, num:%d, per buffer size:%lu", need_freed_buffers.size(), block_size);
+  LLM_MAKE_GUARD(free_buffers, [&need_freed_buffers]() {
     for (const auto &buffer : need_freed_buffers) {
       (void)rtFree(buffer);
     }
   });
-  GE_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE, ge::LLM_DEVICE_OUT_OF_MEMORY, "rtMalloc hbm buffer failed");
-  GE_CHK_STATUS_RET(AllCachesH2dCopy(src_addrs, dst_addrs, block_size, block_mapping, hbm_buffers),
+  LLM_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE, ge::LLM_DEVICE_OUT_OF_MEMORY, "rtMalloc hbm buffer failed");
+  LLM_CHK_STATUS_RET(AllCachesH2dCopy(src_addrs, dst_addrs, block_size, block_mapping, hbm_buffers),
                     "h2d memcpy failed");
   const auto end = std::chrono::steady_clock::now();
-  GELOGI("[LlmPerf] malloc hbm buffer cost time:%zu us, swap in blocks cost time:%zu us",
+  LLMLOGI("[LlmPerf] malloc hbm buffer cost time:%zu us, swap in blocks cost time:%zu us",
          std::chrono::duration_cast<std::chrono::microseconds>(malloc_end - start).count(),
          std::chrono::duration_cast<std::chrono::microseconds>(end - malloc_end).count());
   return ge::SUCCESS;
@@ -232,29 +234,18 @@ ge::Status SwapImpl::SwapBlocks(const Cache &src, const Cache &dst, const uint64
   // validate per_device_tensor_addrs has device_index size before in llm_datadist.cc.
   const auto &src_addrs = src.per_device_tensor_addrs;
   const auto &dst_addrs = dst.per_device_tensor_addrs;
-  GE_CHK_BOOL_RET_STATUS((src_addrs[device_index].size() == dst_addrs[device_index].size()), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS((src_addrs[device_index].size() == dst_addrs[device_index].size()), ge::LLM_PARAM_INVALID,
                          "src adrrs size:%zu not equal dst addrs size:%zu", src_addrs[device_index].size(),
                          dst_addrs[device_index].size());
-  GELOGI("Begin swap blocks, cache num:%zu, swap block num:%zu", src_addrs.front().size(), block_mapping.size());
+  LLMLOGI("Begin swap blocks, cache num:%zu, swap block num:%zu", src_addrs.front().size(), block_mapping.size());
   LLM_CHK_ACL_RET(rtSetDevice(device_id_));
-  GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
+  LLM_MAKE_GUARD(reset_device, [this]() { LLM_CHK_ACL(rtDeviceReset(device_id_)); });
   if (type == kSwapOut) {
-    GE_CHK_STATUS_RET(SwapOutBlocks(src_addrs[device_index], dst_addrs[device_index], block_size, block_mapping),
+    LLM_CHK_STATUS_RET(SwapOutBlocks(src_addrs[device_index], dst_addrs[device_index], block_size, block_mapping),
                       "swap out blocks failed");
   } else {
-    GE_CHK_STATUS_RET(SwapInBlocks(src_addrs[device_index], dst_addrs[device_index], block_size, block_mapping));
+    LLM_CHK_STATUS_RET(SwapInBlocks(src_addrs[device_index], dst_addrs[device_index], block_size, block_mapping));
   }
-  return ge::SUCCESS;
-}
-
-ge::Status SwapImpl::CheckParam(const Cache &src, const Cache &dst) {
-  const auto &src_addrs = src.per_device_tensor_addrs;
-  const auto &dst_addrs = dst.per_device_tensor_addrs;
-  GE_CHK_BOOL_RET_STATUS(((src_addrs.size() == 1) && (src_addrs.size() == dst_addrs.size())), ge::LLM_PARAM_INVALID,
-                         "currently support kv cache in one device");
-  GE_CHK_BOOL_RET_STATUS((src_addrs.front().size() == dst_addrs.front().size()), ge::LLM_PARAM_INVALID,
-                         "src adrrs size:%zu not equal dst addrs size:%zu", src_addrs.front().size(),
-                         dst_addrs.front().size());
   return ge::SUCCESS;
 }
 }  // namespace llm

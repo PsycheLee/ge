@@ -10,10 +10,10 @@
 #include "llm_datadist_timer.h"
 #include <chrono>
 #include "common/def_types.h"
-#include "common/checker.h"
+#include "common/llm_checker.h"
 #include "common/mem_utils.h"
-#include "common/ge_common/debug/ge_log.h"
-#include "common/ge_common/debug/log.h"
+#include "common/llm_log.h"
+#include "common/llm_log.h"
 
 namespace llm {
 namespace {
@@ -51,41 +51,41 @@ void LlmDatadistTimer::Finalize() {
 
 void *LlmDatadistTimer::CreateTimer(const TimerCallback &callback) {
   static uint32_t timer_cnt = 0U;
-  GE_ASSERT_NOTNULL(callback, "timer callback is nullptr");
+  LLM_ASSERT_NOTNULL(callback, "timer callback is nullptr");
   if (timer_cnt == UINT32_MAX) {
-    GELOGE(ge::LLM_PARAM_INVALID, "create timer reaches num limit[%u]", UINT32_MAX);
+    LLMLOGE(ge::LLM_PARAM_INVALID, "create timer reaches num limit[%u]", UINT32_MAX);
   }
   std::shared_ptr<TimerInfo> timer = MakeShared<TimerInfo>();
-  GE_ASSERT_NOTNULL(timer, "failed to create timer");
+  LLM_ASSERT_NOTNULL(timer, "failed to create timer");
   timer->timer_id = timer_cnt;
   timer->timer_callback = callback;
   std::unique_lock<std::mutex> lk(mutex_);
   timer_infos_[timer_cnt] = timer;
   ++timer_cnt;
 
-  GELOGI("CreateTimer success, timer_id:%u", timer->timer_id);
+  LLMLOGI("CreateTimer success, timer_id:%u", timer->timer_id);
   return PtrToPtr<TimerInfo, void>(timer.get());
 }
 
 ge::Status LlmDatadistTimer::DeleteTimer(const void *handle) {
   auto timer = PtrToPtr<void, TimerInfo>(handle);
-  GE_ASSERT_NOTNULL(timer, "timer handle is nullptr");
+  LLM_ASSERT_NOTNULL(timer, "timer handle is nullptr");
   std::unique_lock<std::mutex> lk(mutex_);
   const auto &iter = timer_infos_.find(timer->timer_id);
-  GE_CHK_BOOL_RET_STATUS(iter != timer_infos_.cend(), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(iter != timer_infos_.cend(), ge::LLM_PARAM_INVALID,
                          "not find timer info, delete timer[%u] failed", timer->timer_id);
-  GELOGI("DeleteTimer success, timer_id:%u", timer->timer_id);
+  LLMLOGI("DeleteTimer success, timer_id:%u", timer->timer_id);
   (void)timer_infos_.erase(iter);
   return ge::SUCCESS;
 }
 
 ge::Status LlmDatadistTimer::StartTimer(void *handle, uint32_t period, bool one_shot) {
-  GELOGI("Start timer, period:%u, one shot:%u", period, one_shot);
+  LLMLOGI("Start timer, period:%u, one shot:%u", period, one_shot);
   auto timer = PtrToPtr<void, TimerInfo>(handle);
-  GE_ASSERT_NOTNULL(timer, "timer handle is nullptr");
+  LLM_ASSERT_NOTNULL(timer, "timer handle is nullptr");
   std::unique_lock<std::mutex> lk(mutex_);
   const auto &iter = timer_infos_.find(timer->timer_id);
-  GE_CHK_BOOL_RET_STATUS(iter != timer_infos_.cend(), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(iter != timer_infos_.cend(), ge::LLM_PARAM_INVALID,
                          "not find timer info, start timer[%u] failed", timer->timer_id);
   timer->period = period;
   timer->one_shot_flag = one_shot;
@@ -96,10 +96,10 @@ ge::Status LlmDatadistTimer::StartTimer(void *handle, uint32_t period, bool one_
 
 ge::Status LlmDatadistTimer::StopTimer(void *handle) {
   auto timer = PtrToPtr<void, TimerInfo>(handle);
-  GE_ASSERT_NOTNULL(timer, "timer handle is nullptr");
+  LLM_ASSERT_NOTNULL(timer, "timer handle is nullptr");
   std::unique_lock<std::mutex> lk(mutex_);
   const auto &iter = timer_infos_.find(timer->timer_id);
-  GE_CHK_BOOL_RET_STATUS(iter != timer_infos_.cend(), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(iter != timer_infos_.cend(), ge::LLM_PARAM_INVALID,
                          "not find timer info, stop timer[%u] failed", timer->timer_id);
   timer->is_start = false;
   return ge::SUCCESS;
@@ -134,6 +134,6 @@ void LlmDatadistTimer::TimerThreadLoop() {
     std::this_thread::sleep_for(std::chrono::milliseconds(kTimerWaitInterval));
     ProcessTimerInContext();
   }
-  GELOGI("Timer loop thread exit");
+  LLMLOGI("Timer loop thread exit");
 }
 }  // namespace llm

@@ -122,7 +122,7 @@ class ControlMsgHandler {
       auto j = nlohmann::json::parse(msg_str);
       msg = j.get<T>();
     } catch (const nlohmann::json::exception &e) {
-      GELOGE(PARAM_INVALID, "Failed to load msg, exception:%s", e.what());
+      LLMLOGE(PARAM_INVALID, "Failed to load msg, exception:%s", e.what());
       return PARAM_INVALID;
     }
     return SUCCESS;
@@ -142,7 +142,7 @@ class ControlMsgHandler {
       nlohmann::json j = msg;
       msg_str = j.dump();
     } catch (const nlohmann::json::exception &e) {
-      GELOGE(PARAM_INVALID, "Failed to dump msg to str, exception:%s", e.what());
+      LLMLOGE(PARAM_INVALID, "Failed to dump msg to str, exception:%s", e.what());
       return PARAM_INVALID;
     }
     return SUCCESS;
