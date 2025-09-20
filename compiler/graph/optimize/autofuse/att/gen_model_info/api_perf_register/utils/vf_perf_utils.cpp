@@ -35,13 +35,13 @@ bool IsLoadStoreVfApi(const std::string &micro_api_type) {
 
 // 获取vf api的基础latency和throughput
 ge::Status GetRegBasePerf(const NodePerfInfo &node_info, const uint32_t micro_api_len, Expr &latency, Expr &throughput) {
-  GE_ASSERT_SUCCESS(VfPerfUtils::GetMicroAPIPerf(node_info.optype, node_info.input_dtype, latency, throughput));
+  GE_ASSERT_SUCCESS(VfPerfUtils::GetVfInstructPerf(node_info.optype, node_info.input_dtype, latency, throughput));
   Expr dim_product = std::accumulate(node_info.dims.begin(), node_info.dims.end(), CreateExpr(1),
                                      [](const Expr &a, const Expr &b) { return a * b; });
   // 简化计算，后续进一步考虑每个op的latency和throughput的掩盖
   Expr shape_size = dim_product * GetDataTypeSize(node_info.input_dtype);
   uint64_t shape_size_value = 0U;
-  Expr api_count = (shape_size + CreateExpr(micro_api_len)) / CreateExpr(micro_api_len);
+  Expr api_count = ge::sym::Ceiling(shape_size / CreateExpr(micro_api_len));
   api_count = api_count.Simplify();
   throughput = throughput * api_count;
   throughput = throughput.Simplify();
@@ -62,11 +62,11 @@ const PerfParamTable *GetParamPerfTable() {
 }
 }  // namespace
 
-ge::Status VfPerfUtils::GetMicroAPIPerf(const std::string &micro_api_type, const std::string &data_type, Expr &latency,
+ge::Status VfPerfUtils::GetVfInstructPerf(const std::string &vf_instruct_type, const std::string &data_type, Expr &latency,
                                         Expr &throughput) {
   const auto param_table = GetParamPerfTable();
   GE_ASSERT_NOTNULL(param_table);
-  const auto &api_perf_table = param_table->GetMicroApiPerfTable(micro_api_type);
+  const auto &api_perf_table = param_table->GetVfInstructPerfTable(vf_instruct_type);
   for (const auto &api_perf : api_perf_table) {
     if (std::count(api_perf.support_data_types.begin(), api_perf.support_data_types.end(), data_type) > 0) {
       latency = CreateExpr(api_perf.latency);
@@ -75,6 +75,31 @@ ge::Status VfPerfUtils::GetMicroAPIPerf(const std::string &micro_api_type, const
     }
   }
   return ge::SUCCESS;
+}
+
+ge::Status VfPerfUtils::AddVfInstructPerf(const std::string &vf_instruct_type, const std::string &data_type,
+                                          Expr &max_latency, Expr &all_vf_instruct_cost, Expr repeat_time) {
+  const auto param_table = GetParamPerfTable();
+  GE_ASSERT_NOTNULL(param_table);
+  const auto &api_perf_table = param_table->GetVfInstructPerfTable(vf_instruct_type);
+  GELOGD("Begin to add perf of vf instruct [%s].", vf_instruct_type.c_str());
+  for (const auto &api_perf : api_perf_table) {
+    if (std::count(api_perf.support_data_types.begin(), api_perf.support_data_types.end(), data_type) > 0) {
+      GELOGD("Found perf of vf instruct [%s]: latency is {%d}, throughput is {%d}, repeat_time is [%s].",
+             vf_instruct_type.c_str(), api_perf.latency, api_perf.throughput,
+             ge::SymbolicUtils::ToString(repeat_time).c_str());
+      max_latency = ge::sym::Max(CreateExpr(api_perf.latency), max_latency);
+      all_vf_instruct_cost = all_vf_instruct_cost + CreateExpr(api_perf.throughput) * repeat_time;
+      break;
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Expr VfPerfUtils::GetVFHeadCost() {
+  const auto param_table = GetParamPerfTable();
+  GE_ASSERT_NOTNULL(param_table);
+  return param_table->GetVectorFunctionHeadCost();
 }
 
 // Vector Function建模影响因素：

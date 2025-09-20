@@ -15,6 +15,7 @@
  */
 #include "api_perf_register/v1/ascir_api_perf_v1.h"
 #include "perf_param_v2.h"
+#include "ascendc_regbase_perf.h"
 #include "api_perf_register/api_perf_factory.h"
 #include "api_perf_register/ascendc_api_perf.h"
 namespace att {
@@ -79,10 +80,82 @@ ge::Status StoreApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
   GE_ASSERT_SUCCESS(GetDmaPerf(merged_output_shapes, dma_info, perf_res, kMaxDmaLen));
   return ge::SUCCESS;
 }
+
+inline ge::Status CompareSpecificPerf(const std::string &mode, const NodeDetail &node_info, PerfOutputInfo &perf) {
+  if (mode == kGe) {
+    ascendcperf_v2::CompareGEPerf(node_info, perf);
+  } else if (mode == kEq) {
+    ascendcperf_v2::CompareEQPerf(node_info, perf);
+  } else if (mode == kNe) {
+    ascendcperf_v2::CompareNEPerf(node_info, perf);
+  } else if (mode == kGt) {
+    ascendcperf_v2::CompareGTPerf(node_info, perf);
+  } else if (mode == kLe) {
+    ascendcperf_v2::CompareLEPerf(node_info, perf);
+  } else if (mode == kLt) {
+    ascendcperf_v2::CompareLTPerf(node_info, perf);
+  } else {
+    GELOGW("compare mode %s is not registered", mode.c_str());
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status CompareApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                      [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+                      [[maybe_unused]]const ge::AscNodePtr &node, const std::string &mode,
+                      PerfOutputInfo &perf_res) {
+  GE_ASSERT_TRUE(input_shapes.size() >= 2U && !output_shapes.empty());
+  NodeDetail node_info;
+  Expr outer_repeat;
+  vector<Expr> used_dims;
+  GE_ASSERT_SUCCESS(GetOuterParams(output_shapes[0].dims, outer_repeat, used_dims));
+  GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
+  GE_ASSERT_SUCCESS(SetDims(used_dims, node_info));
+  GE_ASSERT_SUCCESS(CompareSpecificPerf(mode, node_info, perf_res));
+  perf_res.pipe_res[PipeType::AIV_VEC] = outer_repeat * GetPipeCost(perf_res, PipeType::AIV_VEC);
+  return ge::SUCCESS;
+}
+
+ge::Status CompareGeApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                        [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  return CompareApi(input_shapes, output_shapes, node, kGe, perf_res);
+}
+ge::Status CompareEqApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                        [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  return CompareApi(input_shapes, output_shapes, node, kEq, perf_res);
+}
+ge::Status CompareNeApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                        [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  return CompareApi(input_shapes, output_shapes, node, kNe, perf_res);
+}
+ge::Status CompareGtApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                        [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  return CompareApi(input_shapes, output_shapes, node, kGt, perf_res);
+}
+ge::Status CompareLeApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                        [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  return CompareApi(input_shapes, output_shapes, node, kLe, perf_res);
+}
+ge::Status CompareLtApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                        [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+                        [[maybe_unused]]const ge::AscNodePtr &node, PerfOutputInfo &perf_res) {
+  return CompareApi(input_shapes, output_shapes, node, kLt, perf_res);
+}
 }  // namespace ascir_v2
 
 REGISTER_EVAL_FUNC_TAG(kStore, V2, ascir_v2::StoreApi);
 REGISTER_EVAL_FUNC_TAG(kLoad, V2, ascir_v2::LoadApi);
+REGISTER_EVAL_FUNC_TAG(kGe, V2, ascir_v2::CompareGeApi);
+REGISTER_EVAL_FUNC_TAG(kEq, V2, ascir_v2::CompareEqApi);
+REGISTER_EVAL_FUNC_TAG(kNe, V2, ascir_v2::CompareNeApi);
+REGISTER_EVAL_FUNC_TAG(kGt, V2, ascir_v2::CompareGtApi);
+REGISTER_EVAL_FUNC_TAG(kLe, V2, ascir_v2::CompareLeApi);
+REGISTER_EVAL_FUNC_TAG(kLt, V2, ascir_v2::CompareLtApi);
 ApiPerfRegister<ApiPerf> add_api_perf_v2(ApiPerfRegisterV2(kAdd, GetPerfFunc(kAdd), nullptr, &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> gather_api_perf_v2(ApiPerfRegisterV2(kGather, GetPerfFunc(kGather), nullptr,
                                                               &perf_param_table_v2));
@@ -121,12 +194,12 @@ ApiPerfRegister<ApiPerf> where_api_perf_v2(ApiPerfRegisterV2(kWhere, GetPerfFunc
                                                              &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> select_api_perf_v2(ApiPerfRegisterV2(kSelect, GetPerfFunc(kWhere), nullptr,
                                                               &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> ge_api_perf_v2(ApiPerfRegisterV2(kGe, GetPerfFunc(kGe), nullptr, &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> eq_api_perf_v2(ApiPerfRegisterV2(kEq, GetPerfFunc(kEq), nullptr, &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> ne_api_perf_v2(ApiPerfRegisterV2(kNe, GetPerfFunc(kNe), nullptr, &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> gt_api_perf_v2(ApiPerfRegisterV2(kGt, GetPerfFunc(kGt), nullptr, &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> le_api_perf_v2(ApiPerfRegisterV2(kLe, GetPerfFunc(kLe), nullptr, &perf_param_table_v2));
-ApiPerfRegister<ApiPerf> lt_api_perf_v2(ApiPerfRegisterV2(kLt, GetPerfFunc(kLt), nullptr, &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> ge_api_perf_v2(ApiPerfRegisterV2(kGe, GetPerfFunc(kGe + "V2"), nullptr, &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> eq_api_perf_v2(ApiPerfRegisterV2(kEq, GetPerfFunc(kEq + "V2"), nullptr, &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> ne_api_perf_v2(ApiPerfRegisterV2(kNe, GetPerfFunc(kNe + "V2"), nullptr, &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> gt_api_perf_v2(ApiPerfRegisterV2(kGt, GetPerfFunc(kGt + "V2"), nullptr, &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> le_api_perf_v2(ApiPerfRegisterV2(kLe, GetPerfFunc(kLe + "V2"), nullptr, &perf_param_table_v2));
+ApiPerfRegister<ApiPerf> lt_api_perf_v2(ApiPerfRegisterV2(kLt, GetPerfFunc(kLt + "V2"), nullptr, &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> ub2ub_api_perf_v2(ApiPerfRegisterV2(kUb2ub, GetPerfFunc(kUb2ub), nullptr,
                                                              &perf_param_table_v2));
 ApiPerfRegister<ApiPerf> load_api_perf_v2(ApiPerfRegisterV2(kLoad, GetPerfFunc(kLoad + "V2"), nullptr,

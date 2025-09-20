@@ -311,6 +311,14 @@ ge::Status GetOpHeadCost(Expr &head_cost) {
   return ge::SUCCESS;
 }
 
+std::unique_ptr<ApiPerf> GetApiPerf(const std::string &node_type) {
+  const auto asc_ir_att_impl = ascgen_utils::GetAscIrAttImpl(node_type);
+  GE_ASSERT_NOTNULL(asc_ir_att_impl);
+  const auto api_perf_name = ge::PtrToPtr<void, ge::char_t>(asc_ir_att_impl->GetApiPerf());
+  GE_ASSERT_NOTNULL(api_perf_name);
+  return ApiPerfFactory::Instance().Create(api_perf_name);
+}
+
 ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   std::string optype = node_perf_info.optype;
   std::string input_dtype = node_perf_info.input_dtype;

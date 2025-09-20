@@ -21,6 +21,7 @@
 
 using Json = nlohmann::json;
 namespace att {
+std::unique_ptr<ApiPerf> GetApiPerf(const std::string &node_type);
 ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res);
 ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes,
                          const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info);

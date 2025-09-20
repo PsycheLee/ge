@@ -39,9 +39,9 @@ class PerfParamTable {
   [[nodiscard]] virtual const std::string *GetAscendCApiPerfTable() const = 0;
   [[nodiscard]] virtual PipeHeadPerfFunc GetPipeHeadPerfFunc(PipeType pipe_type) const = 0;
   // 获取MicroApi的latency/throughput等信息
-  [[nodiscard]] virtual const std::vector<MicroApiPerf> &GetMicroApiPerfTable(
+  [[nodiscard]] virtual const std::vector<VfInstructPerf> &GetVfInstructPerfTable(
       [[maybe_unused]] const std::string &micro_api_type) const {
-    static std::vector<MicroApiPerf> empty{};
+    static std::vector<VfInstructPerf> empty{};
     return empty;
   }
   // 获取Vector Function的头开销

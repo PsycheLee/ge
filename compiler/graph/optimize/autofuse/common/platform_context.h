@@ -21,10 +21,7 @@ struct PlatformInfo {
 
 class PlatformContext {
  public:
-  static PlatformContext &GetInstance() {
-    static PlatformContext instance;
-    return instance;
-  }
+  static PlatformContext& GetInstance();
 
   PlatformContext(const PlatformContext &) = delete;
   PlatformContext &operator=(const PlatformContext &) = delete;

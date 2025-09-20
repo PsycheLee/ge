@@ -15,6 +15,10 @@ namespace {
 const uint32_t kSocStrMaxLen = 128U;
 }
 namespace ge {
+PlatformContext& PlatformContext::GetInstance() {
+  static PlatformContext instance;
+  return instance;
+}
 std::mutex PlatformContext::mutex_;
 ge::Status PlatformContext::Initialize() {
   std::lock_guard<std::mutex> lg(mutex_);

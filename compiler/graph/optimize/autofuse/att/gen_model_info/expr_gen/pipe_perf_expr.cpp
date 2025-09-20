@@ -20,6 +20,7 @@
 #include "arg_list_manager.h"
 #include "common/checker.h"
 #include "api_perf_register/utils/vf_perf_utils.h"
+#include "api_perf_register/utils/api_perf_utils.h"
 #include "api_perf_register/api_perf_factory.h"
 
 namespace att {
@@ -297,7 +298,7 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
            tail_annotation.c_str(), outputs[i].GetDimExpr().c_str());
   }
   Perf perf_func = nullptr;
-  const auto api_perf = ApiPerfFactory::Instance().Create(node_type);
+  const auto api_perf = GetApiPerf(node_type);
   if (api_perf != nullptr) {
     perf_func = api_perf->GetPerfFunc();
   }

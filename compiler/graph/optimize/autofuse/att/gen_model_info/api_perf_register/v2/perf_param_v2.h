@@ -29,13 +29,14 @@ class PerfParamTableV2 : public PerfParamTableV1 {
  public:
   PerfParamTableV2();
   ~PerfParamTableV2() = default;
-  [[nodiscard]] const std::vector<MicroApiPerf> &GetMicroApiPerfTable(
-      [[maybe_unused]] const std::string &micro_api_type) const override;
+  const std::map<std::string, std::vector<VfInstructPerf>> &GetVfInstructPerfTable();
+  [[nodiscard]] const std::vector<VfInstructPerf> &GetVfInstructPerfTable(
+      [[maybe_unused]] const std::string &vf_instruct_type) const override;
   [[nodiscard]] Expr GetVectorFunctionHeadCost() const override;
   [[nodiscard]] std::string GetApiRegisterVerName() const override;
 
  private:
-  std::map<std::string, std::vector<MicroApiPerf>> micro_type_2_api_perf_;
+  std::map<std::string, std::vector<VfInstructPerf>> vf_instruct_type_2_api_perf_;
 };
 }  // namespace att
 #endif  // ATT_UTIL_PARAMS_V2_H_

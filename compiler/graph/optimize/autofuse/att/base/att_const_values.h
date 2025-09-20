@@ -223,6 +223,10 @@ inline const std::string kWholeReduceMax = "WholeReduceMax";
 inline const std::string kWholeReduceMin = "WholeReduceMin";
 inline const std::string kWholeReduceSum = "WholeReduceSum";
 inline const std::string kDefaultApi = "Abs"; // 用于获取默认的AscIrAtt实现，用于获取和具体IR无关的信息
+// 下面均为vf instruct定义（暂无对应的MicroApi）
+inline const std::string kPand = "pand";
+inline const std::string kPor = "por";
+inline const std::string kPsel = "psel";
 // 下面均为ASCIR定义（已有性能评估）
 inline const std::string kGather = "Gather";
 inline const std::string kAbs = "Abs";

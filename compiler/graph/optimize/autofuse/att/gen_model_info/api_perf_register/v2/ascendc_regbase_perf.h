@@ -17,7 +17,17 @@
 #ifndef AUTOFUSE_ASCENDC_REGBASE_PERF_H
 #define AUTOFUSE_ASCENDC_REGBASE_PERF_H
 #include "ascir_api_perf_v2.h"
+#include "api_perf_register/utils/vf_perf_utils.h"
+#include "api_perf_register/utils/api_perf_utils.h"
 namespace att {
+namespace ascendcperf_v2 {
+ge::Status CompareGEPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status CompareEQPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status CompareNEPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status CompareGTPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status CompareLEPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status CompareLTPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+}
 }  // namespace att
 
 #endif  // AUTOFUSE_ASCENDC_REGBASE_PERF_H

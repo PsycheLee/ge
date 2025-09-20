@@ -128,7 +128,7 @@ struct NodeApiTilingCode {
   std::string head_files; // 高阶API依赖的头文件
 };
 
-struct MicroApiPerf {
+struct VfInstructPerf {
   std::vector<std::string> support_data_types;
   int32_t latency{0};
   int32_t throughput{0};
