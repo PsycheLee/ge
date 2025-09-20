@@ -13,6 +13,7 @@ target_link_libraries(e2e PUBLIC
     aihac_ir_register
     ascgen_common
     graph
+    error_manager
     )
 target_include_directories(e2e PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
