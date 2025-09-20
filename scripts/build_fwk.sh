@@ -320,12 +320,12 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_symbol_infer_utest --gtest_output=xml:${report_dir}/ut/ut_libge_symbol_infer_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_jit_execution --gtest_output=xml:${report_dir}/ut/ut_jit_execution.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_eager_style_builder --gtest_output=xml:${report_dir}/ut/ut_eager_style_builder.xml" && ${RUN_TEST_CASE}
-      unset ASAN_OPTIONS
       if [[ "$?" -ne 0 ]]; then
         echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"
         echo -e "\033[31m${RUN_TEST_CASE}\033[0m"
         exit 1;
       fi
+      unset ASAN_OPTIONS
     fi
     if [[ "X$ENABLE_RT2_UT" = "Xon" ]]; then
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_helper_utest ${OUTPUT_PATH}
