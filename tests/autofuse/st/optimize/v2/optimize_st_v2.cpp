@@ -105,7 +105,7 @@ class OptimizerStV2 : public ::testing::Test {
 namespace optimize {
 TEST_F(OptimizerStV2, ElewiseAndBrcCanMerge) {
   ge::AscGraph graph1("graph1");
-  ::optimize::ScheduleUtils::SetAscGraphType(graph1, ge::AscGraphType::kImplGraph);
+  graph1.SetGraphType(ge::AscGraphType::kImplGraph);
   auto ONE = Symbol(1);
   const Expression s0 = graph1.CreateSizeVar("s0");
   const Expression s1 = graph1.CreateSizeVar("s1");
@@ -125,7 +125,7 @@ TEST_F(OptimizerStV2, ElewiseAndBrcCanMerge) {
   out0.ir_attr.SetIndex(0);
 
   ge::AscGraph graph2("graph2");
-  ::optimize::ScheduleUtils::SetAscGraphType(graph2, ge::AscGraphType::kImplGraph);
+  graph2.SetGraphType(ge::AscGraphType::kImplGraph);
   const Expression s1_0 = graph1.CreateSizeVar("s0");
   auto z1_0 = graph1.CreateAxis("z0", s1_0);
   ge::ascir_op::Data data1_0("data1_0", graph2);

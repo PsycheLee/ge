@@ -323,7 +323,7 @@ static std::string GetTilingCaseStr(const std::string &graph_name, const TilingC
 }
 
 Status AutoSchedule::DoAutoSchedule() {
-  ScheduleUtils::SetAscGraphType(graph_, ge::AscGraphType::kImplGraph);
+  graph_.SetGraphType(ge::AscGraphType::kImplGraph);
   const bool is_reduce_full_load = (reduce_template_ == optimize::ReduceTemplateType::kAllLoad);
   GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_, is_reduce_full_load),
                     "Gen tiling group failed for graph: [%s]", graph_.GetName().c_str());

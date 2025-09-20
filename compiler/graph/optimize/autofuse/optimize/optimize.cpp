@@ -310,7 +310,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
       ge::AscGraph ascgraph(graph_name.c_str());
       GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(*serialized_ascgraph, ascgraph),
                         "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
-      ScheduleUtils::SetAscGraphType(ascgraph, ge::AscGraphType::kImplGraph);
+      ascgraph.SetGraphType(ge::AscGraphType::kImplGraph);
       GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(ascgraph), "CompleteApiInfo failed");
       AscGraphInfoComplete::AppendOriginalSizeVar(ascgraph, original_var_set);
       ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
@@ -646,7 +646,7 @@ Status Optimizer::AdapterForSingleConcatGraph(ascir::ImplGraph &impl_graph) cons
 Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
                                        std::vector<ascir::ScheduledResult> &scheduled_results) const {
   ScheduleUtils::NormalizeAxisIds(hint_graph);
-  ScheduleUtils::SetAscGraphType(hint_graph, ge::AscGraphType::kImplGraph);
+  hint_graph.SetGraphType(ge::AscGraphType::kImplGraph);
   ascir::utils::DumpPyCode(hint_graph);
   // 对dtype和stride的推导要放在原图上
   // 这样原图自身才是dtype和stride连续的

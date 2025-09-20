@@ -43,7 +43,7 @@ Status ScheduleGroupGraphPartitioner::PartitionByConnectivity(const ::ascir::Imp
     const auto &root_node = node;
     if (visited.find(root_node) == visited.cend()) {
       ::ascir::ImplGraph sub_graph((optimize_graph.GetName() + "_" + std::to_string(index)).c_str());
-      CopyHintGraphAttr(optimize_graph, sub_graph);
+      GE_ASSERT_TRUE(sub_graph.CopyAttrFrom(optimize_graph));
       GE_CHK_STATUS_RET(AddConnectedNodes(root_node, sub_graph, visited),
                         "Failed to add connected nodes, root_node = %s", root_node->GetNamePtr());
       GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(sub_graph));
@@ -105,8 +105,8 @@ Status ScheduleGroupGraphPartitioner::AddConnectedNodes(const ge::AscNodePtr &ro
     ge::Operator op = ge::OpDescUtils::CreateOperatorFromOpDesc(op_desc);
     auto dst_new_node = sub_graph.AddNode(op);
     all_new_nodes[dst_new_node->GetName()] = dst_new_node;
-    GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(asc_node, dst_new_node), "DoCopyAscNodeTensorAttr failed, node = %s[%s]",
-                      asc_node->GetNamePtr(), asc_node->GetTypePtr());
+    GE_ASSERT_TRUE(AscGraph::CopyAscNodeTensorAttr(asc_node, dst_new_node),
+                   "DoCopyAscNodeTensorAttr failed, node = %s[%s]", asc_node->GetNamePtr(), asc_node->GetTypePtr());
   }
 
   for (const auto &src_node : visited) {
@@ -116,53 +116,6 @@ Status ScheduleGroupGraphPartitioner::AddConnectedNodes(const ge::AscNodePtr &ro
   return ge::SUCCESS;
 }
 
-Status ScheduleGroupGraphPartitioner::DoCopyAscNodeTensorAttr(const AscNodePtr &src_node, AscNodePtr &dst_node) {
-  auto op_desc = dst_node->GetOpDesc();
-  auto dst_asc_node_attr = op_desc->GetOrCreateAttrsGroup<AscNodeAttr>();
-  auto src_asc_node_attr = src_node->GetOpDesc()->GetOrCreateAttrsGroup<AscNodeAttr>();
-  if (src_asc_node_attr != nullptr && dst_asc_node_attr != nullptr) {
-    *dst_asc_node_attr = *src_asc_node_attr;
-  }
-  for (size_t i = 0U; i < src_node->outputs().size(); i++) {
-    GE_CHECK_NOTNULL(op_desc->MutableOutputDesc(i));
-    auto tensor_attr_group = op_desc->MutableOutputDesc(i)->GetOrCreateAttrsGroup<ge::AscTensorAttr>();
-    GE_CHECK_NOTNULL(tensor_attr_group);
-    const auto &output_attr = src_node->outputs[i].attr;
-    tensor_attr_group->dtype = static_cast<ge::DataType>(output_attr.dtype);
-    tensor_attr_group->axis = output_attr.axis;
-    tensor_attr_group->repeats = output_attr.repeats;
-    tensor_attr_group->strides = output_attr.strides;
-  }
-  return ge::SUCCESS;
-}
-
-Status ScheduleGroupGraphPartitioner::CopyHintGraphAttr(const ::ascir::HintGraph &src_graph,
-                                                        ::ascir::HintGraph &dst_graph) {
-  const auto &dst_compute_graph = ge::AscGraphUtils::GetComputeGraph(dst_graph);
-  const auto &src_compute_graph = ge::AscGraphUtils::GetComputeGraph(src_graph);
-  GE_CHECK_NOTNULL(src_compute_graph, "src_compute_graph is null");
-  GE_CHECK_NOTNULL(dst_compute_graph, "dst_compute_graph is null");
-  const auto dst_graph_attr = dst_compute_graph->GetOrCreateAttrsGroup<AscGraphAttr>();
-  const auto src_graph_attr = src_compute_graph->GetOrCreateAttrsGroup<AscGraphAttr>();
-  GE_CHECK_NOTNULL(dst_graph_attr, "dst_graph_attr is null");
-  GE_CHECK_NOTNULL(src_graph_attr, "src_graph_attr is null");
-  for (const auto &src_axis : src_graph_attr->axis) {
-    std::shared_ptr<Axis> axis = ge::MakeShared<Axis>();
-    GE_CHECK_NOTNULL(axis, "create axis failed");
-    axis->id = src_axis->id;
-    axis->name = src_axis->name;
-    axis->type = src_axis->type;
-    axis->size = src_axis->size;
-    axis->from = src_axis->from;
-    dst_graph_attr->axis.push_back(std::move(axis));
-  }
-  for (const auto &src_size_var : src_graph_attr->size_vars) {
-    auto size_var = ComGraphMakeShared<SizeVar>(src_size_var->expr);
-    GE_CHECK_NOTNULL(size_var, "create size_var failed");
-    dst_graph_attr->size_vars.push_back(std::move(size_var));
-  }
-  return ge::SUCCESS;
-}
 bool ScheduleGroupGraphPartitioner::CompareByNodeId(const AscNodePtr &lhs, const AscNodePtr &rhs) {
   return lhs->GetOpDesc()->GetId() < rhs->GetOpDesc()->GetId();
 }

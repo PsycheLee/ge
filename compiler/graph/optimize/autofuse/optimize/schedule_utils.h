@@ -83,10 +83,6 @@ class ScheduleUtils {
     return ge::ops::IsOps<ge::ascir_op::RemovePad>(node);
   }
 
-  static const char *GetAscGraphTypeStr(const ge::AscGraphType type) {
-    return type == ge::AscGraphType::kHintGraph ? "Hint" : "Impl";
-  }
-
   static bool GetGatherParams(ge::AscGraph &graph, int64_t &attr_axis, int64_t &params_size) {
     bool has_gather = false;
     for (const auto &node : graph.GetAllNodes()) {
@@ -110,28 +106,6 @@ class ScheduleUtils {
       break;
     }
     return has_gather;
-  }
-
-  static Status SetAscGraphType(const ge::AscGraph &graph, ge::AscGraphType type) {
-    auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-    auto attr = GetOrCreateGraphAttrsGroup(compute_graph);
-    GE_CHECK_NOTNULL(attr, "The AscGraphAttr of graph:%s is null.", graph.GetName().c_str());
-    GELOGI("Change ascgraph(%s) type from %s to %s.", graph.GetName().c_str(), GetAscGraphTypeStr(attr->type),
-           GetAscGraphTypeStr(type));
-    attr->type = type;
-    return ge::SUCCESS;
-  }
-
-  static Status GetAscGraphType(const ge::ComputeGraphPtr &compute_graph, ge::AscGraphType &type) {
-    auto attr = GetOrCreateGraphAttrsGroup(compute_graph);
-    GE_CHECK_NOTNULL(attr);
-    type = attr->type;
-    return ge::SUCCESS;
-  }
-
-  static Status GetAscGraphType(const ge::AscGraph &graph, ge::AscGraphType &type) {
-    auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-    return GetAscGraphType(compute_graph, type);
   }
 
   /**

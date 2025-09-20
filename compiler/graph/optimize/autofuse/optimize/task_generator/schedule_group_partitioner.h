@@ -24,9 +24,6 @@ class ScheduleGroupGraphPartitioner {
   static Status AddConnectedNodes(const ge::AscNodePtr &root_node, ::ascir::ImplGraph &sub_graph,
                                   std::set<ge::NodePtr> &all_visited);
 
-  static Status DoCopyAscNodeTensorAttr(const ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node);
-
-  static Status CopyHintGraphAttr(const ascir::HintGraph &src_graph, ascir::HintGraph &dst_graph);
   static bool CompareByNodeId(const ge::AscNodePtr &lhs, const ge::AscNodePtr &rhs);
 };
 }  // namespace optimize

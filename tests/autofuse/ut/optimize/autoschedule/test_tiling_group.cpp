@@ -312,7 +312,7 @@ TEST_F(TilingGroupUT, axis_group_is_empty) {
 
 TEST_F(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   ge::AscGraph graph("test_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto si = graph.CreateSizeVar("si");
@@ -400,7 +400,7 @@ TEST_F(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
 
 TEST_F(TilingGroupUT, transpose_axis_group1) {
   ge::AscGraph graph("test_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
@@ -460,7 +460,7 @@ TEST_F(TilingGroupUT, transpose_axis_group1) {
 
 TEST_F(TilingGroupUT, transpose_axis_group2) {
   ge::AscGraph graph("test_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
@@ -519,7 +519,7 @@ TEST_F(TilingGroupUT, transpose_axis_group2) {
 
 TEST_F(TilingGroupUT, transpose_axis_group3) {
   ge::AscGraph graph("test_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
@@ -576,7 +576,7 @@ TEST_F(TilingGroupUT, transpose_axis_group3) {
 
 TEST_F(TilingGroupUT, transpose_axis_group4) {
   ge::AscGraph graph("test_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
@@ -626,7 +626,7 @@ TEST_F(TilingGroupUT, transpose_axis_group4) {
 
 TEST_F(TilingGroupUT, transpose_axis_group5) {
   ge::AscGraph graph("test_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("512");
   auto s1 = graph.CreateSizeVar("32");
   auto s2 = graph.CreateSizeVar("32");
@@ -683,7 +683,7 @@ TEST_F(TilingGroupUT, transpose_axis_group5) {
 
 TEST_F(TilingGroupUT, gen_first_axis_concat_axis_group) {
   ge::AscGraph graph("test_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar(1);
   auto s1 = graph.CreateSizeVar(1);
   auto si = graph.CreateSizeVar("si");
@@ -941,11 +941,8 @@ TEST_F(TilingGroupUT, hint_graph_gencase_success) {
 
   optimize::autoschedule::AxisGroup group;
   ge::AscGraphType type;
-  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
-  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
+  ASSERT_EQ(graph.GetGraphType(), ge::AscGraphType::kHintGraph);
   int32_t res = GenAscGraphAxisGroup(graph, group);
-  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
-  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
   ASSERT_EQ(res, 0);
 }
 
@@ -991,11 +988,8 @@ TEST_F(TilingGroupUT, hint_graph_1axis_gencase_success) {
 
   optimize::autoschedule::AxisGroup group;
   ge::AscGraphType type;
-  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
-  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
+  ASSERT_EQ(graph.GetGraphType(), ge::AscGraphType::kHintGraph);
   int32_t res = GenAscGraphAxisGroup(graph, group);
-  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
-  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
   ASSERT_EQ(res, 0);
 }
 
@@ -1043,11 +1037,8 @@ TEST_F(TilingGroupUT, hint_graph_2axis_gencase_success) {
 
   optimize::autoschedule::AxisGroup group;
   ge::AscGraphType type;
-  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
-  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
+  ASSERT_EQ(graph.GetGraphType(), ge::AscGraphType::kHintGraph);
   int32_t res = GenAscGraphAxisGroup(graph, group);
-  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
-  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
   ASSERT_EQ(res, 0);
 }
 

@@ -258,6 +258,7 @@ if (ENABLE_OPEN_SRC)
         ascir
         ascgen_common
         aihac_symbolizer
+        error_manager
         att
         json
         ascendc_api_extend
@@ -307,6 +308,7 @@ if (ENABLE_OPEN_SRC)
             ascir
             slog
             runtime_stub
+            error_manager
             atrace
             graph_base
             ascir_builtin_ops

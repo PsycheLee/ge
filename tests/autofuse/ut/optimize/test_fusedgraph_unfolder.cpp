@@ -306,7 +306,6 @@ void CreateAddAscGraph(ge::AscGraph &graph) {
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("sub1_data0", graph);
   x1.ir_attr.SetIndex(0);
@@ -365,7 +364,6 @@ void CreateAddAscGraphOneDim(ge::AscGraph &graph) {
   const Expression s0 = graph.CreateSizeVar("s0");
   const Expression s1 = graph.CreateSizeVar("s1");
   auto z1 = graph.CreateAxis("z1", s1);
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("sub1_data0", graph);
   x1.ir_attr.SetIndex(0);
@@ -425,7 +423,6 @@ void CreateAddAscGraph2(ge::AscGraph &graph, const int64_t load1_offset = 0) {
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s2);
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("sub2_data0", graph);
   x1.ir_attr.SetIndex(0);
@@ -497,7 +494,6 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const int64_t load1_offset = 0) {
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s2);
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("sub2_data0", graph);
   x1.ir_attr.SetIndex(0);
@@ -568,7 +564,6 @@ void CreatePackFirstDimAscGraph(ge::AscGraph &graph, const int64_t load1_offset 
 
   auto z0 = graph.CreateAxis("z0", ge::Symbol(2));
   auto z1 = graph.CreateAxis("z1", s2);
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("sub2_data0", graph);
   x1.ir_attr.SetIndex(0);
@@ -640,7 +635,6 @@ void CreateAddAscGraph3SameData(ge::AscGraph &graph, const int64_t load1_offset 
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s2);
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("sub2_data0", graph);
   x1.ir_attr.SetIndex(0);
@@ -713,7 +707,6 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1 + s2 + s2);
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("concat_data0", graph);
   x1.ir_attr.SetIndex(0);

@@ -846,7 +846,7 @@ void CreateAddAscGraph3(ge::AscGraph &graph) {
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s2);
-  optimize::ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("sub2_data0", graph);
   x1.ir_attr.SetIndex(0);
@@ -1808,7 +1808,7 @@ TEST_F(OptimizerSt, RemoveDuplicatedAxisFromGroup) {
 
 TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {
   ge::AscGraph graph1("graph1");
-  ScheduleUtils::SetAscGraphType(graph1, ge::AscGraphType::kImplGraph);
+  graph1.SetGraphType(ge::AscGraphType::kImplGraph);
   auto ONE = Symbol(1);
   const Expression s0 = graph1.CreateSizeVar("s0");
   const Expression s1 = graph1.CreateSizeVar("s1");
@@ -1828,7 +1828,7 @@ TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {
   out0.ir_attr.SetIndex(0);
 
   ge::AscGraph graph2("graph2");
-  ScheduleUtils::SetAscGraphType(graph2, ge::AscGraphType::kImplGraph);
+  graph2.SetGraphType(ge::AscGraphType::kImplGraph);
   const Expression s1_0 = graph1.CreateSizeVar("s0");
   auto z1_0 = graph1.CreateAxis("z0", s1_0);
   ge::ascir_op::Data data1_0("data1_0", graph2);
@@ -4207,7 +4207,7 @@ TEST_F(OptimizerSt, concat_last1dim_small_tail_api) {
 TEST_F(OptimizerSt, transpose_axis_group) {
   // (0,1,2,3) -> (2,3,0,1) 会合并连续轴
   AscGraph graph("transpose_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
@@ -4268,7 +4268,7 @@ TEST_F(OptimizerSt, transpose_axis_group) {
 TEST_F(OptimizerSt, transpose_axis_group_2) {
   // (0,1) -> (1,0)
   AscGraph graph("transpose_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
 
@@ -4338,7 +4338,7 @@ TEST_F(OptimizerSt, transpose_axis_group_3) {
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = shape_env.CreateSymbol(256, MakeShared<GraphInputShapeSourceStub>(0, 0));
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
@@ -4401,7 +4401,7 @@ TEST_F(OptimizerSt, transpose_axis_group_3) {
 
 TEST_F(OptimizerSt, transpose_axis_group_4) {
   AscGraph graph("transpose_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar(16);
   auto s1 = graph.CreateSizeVar(86);
   auto s2 = graph.CreateSizeVar(36);
