@@ -17,9 +17,7 @@
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
 #include "ge/ge_ir_build.h"
-#define private public
 #include "common/llm_ge_api.h"
-#undef private
 #include "common/llm_utils.h"
 #include "common/mem_utils.h"
 #include "slog/toolchain/slog.h"

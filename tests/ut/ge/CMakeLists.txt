@@ -1965,6 +1965,7 @@ target_compile_options(ut_libge_label_maker_utest PRIVATE -g ${AIR_COV_COMPILE_O
     -Werror=format
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
+    -fno-access-control
 )
 
 target_include_directories(ut_libge_label_maker_utest PRIVATE
@@ -1995,6 +1996,7 @@ target_compile_options(ut_libge_kernel_utest PRIVATE -g ${AIR_COV_COMPILE_OPTION
         -Werror=format
         -Wno-deprecated-declarations
         -Wall -Wfloat-equal -Werror
+        -fno-access-control
 )
 
 target_link_libraries(ut_libge_kernel_utest

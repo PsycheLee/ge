@@ -8,12 +8,8 @@
  * ===================================================================================================================*/
 
 #include "common/path_utils.h"
-#define protected public
-#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
 #include "base/registry/op_impl_space_registry_v2_impl.h"
-#undef private
-#undef protected
 #include "register/op_impl_space_registry.h"
 #include "faker/space_registry_faker.h"
 #include "mmpa/mmpa_api.h"

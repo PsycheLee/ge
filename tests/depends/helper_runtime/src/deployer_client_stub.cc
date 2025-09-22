@@ -13,9 +13,7 @@
 #include "debug/ge_util.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "daemon/daemon_service.h"
-#define private public
 #include "exec_runtime/execution_runtime.h"
-#undef private
 
 namespace ge {
 class DeployerClient::GrpcClient {

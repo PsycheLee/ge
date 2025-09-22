@@ -38,6 +38,7 @@ target_compile_options(ut_libgraph PRIVATE
     -g --coverage -fprofile-arcs -ftest-coverage
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
+    -fno-access-control
 )
 
 target_compile_definitions(ut_libgraph PRIVATE

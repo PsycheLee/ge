@@ -8,9 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
-#undef private
 #include "kernel/common_kernel_impl/tiling.h"
 #include "register/op_impl_registry_base.h"
 #include "faker/kernel_run_context_facker.h"
