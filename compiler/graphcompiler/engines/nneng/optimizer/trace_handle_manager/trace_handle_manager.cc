@@ -18,7 +18,7 @@
 #include <vector>
 #include "common/fe_log.h"
 #include "common/fe_utils.h"
-#include "utrace/atrace_api.h"
+#include "utrace/atrace_pub.h"
 #include "adapter/common/op_store_adapter_manager.h"
 
 namespace fe {
@@ -86,7 +86,7 @@ void TraceHandleManager::Finalize() {
 
 void TraceHandleManager::SaveAndDestroyTraceHandle() {
   // report event, to save trace bind with this event handle
-  (void)AtraceEventReport(finalize_event_handle_);
+  (void)AtraceEventReportSync(finalize_event_handle_);
   AtraceEventDestroy(finalize_event_handle_);
   FE_LOGD("Event handle of [%s] has been reported and destroyed.", kFinalizeEventName);
   AtraceDestroy(global_handle_);
@@ -98,7 +98,7 @@ void TraceHandleManager::SaveAndDestroyTraceHandle() {
 
   std::lock_guard<std::mutex> lock_guard(subgraph_mutex_);
   for (auto iter = subgraph_event_map_.begin(); iter != subgraph_event_map_.end(); iter++) {
-    (void)AtraceEventReport(iter->second);
+    (void)AtraceEventReportSync(iter->second);
     AtraceEventDestroy(iter->second);
     FE_LOGD("Event handle of thread[%lu] has been reported and destroyed.", iter->first);
   }
