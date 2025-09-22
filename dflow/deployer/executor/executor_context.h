@@ -26,6 +26,7 @@
 #include "proto/deployer.pb.h"
 #include "common/model/model_deploy_resource.h"
 #include "model_events_builder.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 
 namespace ge {
 class ExecutorContext {
