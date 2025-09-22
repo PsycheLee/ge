@@ -48,7 +48,7 @@ struct VectorizedAixsLoopStatus {
   std::vector<ascir::SizeExpr> prev_output_axis_stride;
 };
 
-struct VectorizedAixsLoopMergeStatus {
+struct VectorizedAxisLoopMergeStatus {
   std::vector<std::string> merge_repeats_str;
   std::vector<ascir::SizeExpr> merge_repeats;
   std::vector<std::vector<ascir::AxisId>> merge_axis_ids;
@@ -67,12 +67,12 @@ void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx
 std::string CalcInnerOffset(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &strides);
 void CreateComputeNodeOuterFor(const std::vector<std::string> &outer_repeats, const std::stringstream &ss1,
                                std::stringstream &ss, size_t cur_idx);
-bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
-                                       VectorizedAixsLoopMergeStatus &merge_info, const TPipe &tpipe);
+bool GenerateVectorizedAxisMergeStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                                       VectorizedAxisLoopMergeStatus &merge_info, const TPipe &tpipe);
 
 bool CheckAxisContinuous(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
                          VectorizedAixsLoopStatus &axis_info, int64_t index);
-void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiLoopParams &param);
+void SaveApiLoopAxisParams(const VectorizedAxisLoopMergeStatus &merge_info, ApiLoopParams &param);
 bool GetMaxDtypeSize(const ge::DataType input_data_type, const ge::DataType out_put_data_type, std::string &dtype_size);
 }  // namespace codegen
 

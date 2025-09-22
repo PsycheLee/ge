@@ -46,7 +46,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
 
   // todo 暂不支持非标量且需要广播的场景
   ApiLoopParams param;
-  VectorizedAixsLoopMergeStatus merge_info;
+  VectorizedAxisLoopMergeStatus merge_info;
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
   ub_inputs.push_back(x1);
@@ -57,8 +57,8 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
     ub_inputs.push_back(x3);
   }
   ub_outputs.push_back(y);
-  bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+  bool status = GenerateVectorizedAxisMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
+  GE_ASSERT_TRUE(status, "GenerateVectorizedAxisMergeStatus failed");
   SaveApiLoopAxisParams(merge_info, param);
   stringstream ss;
 

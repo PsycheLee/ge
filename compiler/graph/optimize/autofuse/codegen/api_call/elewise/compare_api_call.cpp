@@ -45,7 +45,7 @@ Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axi
   auto y = outputs[0].get();
   stringstream ss;
   ApiLoopParams param;
-  VectorizedAixsLoopMergeStatus merge_info;
+  VectorizedAxisLoopMergeStatus merge_info;
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
 
@@ -61,8 +61,8 @@ Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axi
   if (x2.IsAnyScalar()) {
     ub_inputs.push_back(x1);
     ub_outputs.push_back(y);
-    bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
-    GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+    bool status = GenerateVectorizedAxisMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
+    GE_ASSERT_TRUE(status, "GenerateVectorizedAxisMergeStatus failed");
     SaveApiLoopAxisParams(merge_info, param);
     std::string scalar_local_blk_tensor_name_x2 = x2.IsConstScalar() ? "local_blk_tensor_of_" + x2.name : x2.name;
     scalar_local_blk_tensor_name_x2 = x2.need_alloc_local_blk_tensor_from_tbuf ? scalar_local_blk_tensor_name_x2 + "_1" : scalar_local_blk_tensor_name_x2;
@@ -96,8 +96,8 @@ Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axi
     ub_inputs.push_back(x1);
     ub_inputs.push_back(x2);
     ub_outputs.push_back(y);
-    bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
-    GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+    bool status = GenerateVectorizedAxisMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
+    GE_ASSERT_TRUE(status, "GenerateVectorizedAxisMergeStatus failed");
     SaveApiLoopAxisParams(merge_info, param);
     size_t outer_repeats_size = param.outer_repeats.size();
     if (outer_repeats_size == 0U) {

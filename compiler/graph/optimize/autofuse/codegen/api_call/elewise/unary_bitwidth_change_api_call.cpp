@@ -35,13 +35,13 @@ Status UnaryBitWidthChangeApiCall::Generate(const TPipe &tpipe,
                  static_cast<int32_t>(y.dtype));
 
   ApiLoopParams param;
-  VectorizedAixsLoopMergeStatus merge_info;
+  VectorizedAxisLoopMergeStatus merge_info;
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
   ub_inputs.push_back(x);
   ub_outputs.push_back(y);
-  bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+  bool status = GenerateVectorizedAxisMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
+  GE_ASSERT_TRUE(status, "GenerateVectorizedAxisMergeStatus failed");
   SaveApiLoopAxisParams(merge_info, param);
   stringstream ss;
   if (param.outer_repeats.size() == 0) {

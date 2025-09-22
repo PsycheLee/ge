@@ -60,9 +60,9 @@ Status CastApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId
   std::vector<Tensor> ub_outputs;
   ub_inputs.push_back(x);
   ub_outputs.push_back(y);
-  VectorizedAixsLoopMergeStatus merge_info;
-  bool status = GenerateVectorizedAixsMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+  VectorizedAxisLoopMergeStatus merge_info;
+  bool status = GenerateVectorizedAxisMergeStatus(ub_inputs, ub_outputs, merge_info, tpipe);
+  GE_ASSERT_TRUE(status, "GenerateVectorizedAxisMergeStatus failed");
   SaveApiLoopAxisParams(merge_info, param);
   stringstream ss;
   size_t outer_repeats_size = param.outer_repeats.size();

@@ -104,7 +104,7 @@ void GetOuterForStride(const std::vector<std::vector<ascir::SizeExpr>> &origin_s
 
 // 生成vf函数体时，用于处理vf函数入参中的main scalar
 void CreateVFCallDimAndStrideParmas(const std::vector<Tensor> &inputs, const std::vector<Tensor> &inputs_scalar,
-                                    const std::vector<Tensor> &outputs, const VectorizedAixsLoopMergeStatus &merge_info,
+                                    const std::vector<Tensor> &outputs, const VectorizedAxisLoopMergeStatus &merge_info,
                                     std::stringstream &ss) {
   string dtype_name;
   for (const auto &output : outputs) {
@@ -139,7 +139,7 @@ void CreateVFCallDimAndStrideParmas(const std::vector<Tensor> &inputs, const std
 }
 
 // 生成函数调用入参
-void CreateDimAndStrideParmas(const TPipe &tpipe, const VectorizedAixsLoopMergeStatus &merge_info,
+void CreateDimAndStrideParmas(const TPipe &tpipe, const VectorizedAxisLoopMergeStatus &merge_info,
                               std::stringstream &ss) {
   // 生成输入dims
   size_t dim_size = merge_info.merge_repeats_str.size();
@@ -161,7 +161,7 @@ void CreateDimAndStrideParmas(const TPipe &tpipe, const VectorizedAixsLoopMergeS
 void CreateVFCall(const TPipe &tpipe, const std::string &vf_call_name, const std::vector<Tensor> &inputs,
                   const std::vector<Tensor> &outputs, const std::vector<std::string> &input_ub_offsets,
                   const std::vector<std::string> &output_ub_offsets, const std::vector<Tensor> &tensors_scalar,
-                  const VectorizedAixsLoopMergeStatus &merge_info, std::stringstream &ss) {
+                  const VectorizedAxisLoopMergeStatus &merge_info, std::stringstream &ss) {
   ss << vf_call_name << "(";
   CreateTensorAddr(outputs, output_ub_offsets, {}, ss);
   CreateTensorAddr(inputs, input_ub_offsets, tensors_scalar, ss);
@@ -171,7 +171,7 @@ void CreateVFCall(const TPipe &tpipe, const std::string &vf_call_name, const std
 
 void CreateOuterForVFCall(const TPipe &tpipe, const std::string &vf_call_name, const std::vector<Tensor> &inputs,
                           const std::vector<Tensor> &outputs, const std::vector<Tensor> &tensors_scalar,
-                          const VectorizedAixsLoopMergeStatus &merge_info, std::stringstream &ss) {
+                          const VectorizedAxisLoopMergeStatus &merge_info, std::stringstream &ss) {
   std::vector<std::string> repeats(merge_info.merge_repeats_str.begin(),
                                    merge_info.merge_repeats_str.end() - kVFMaxLoop);
   std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
@@ -317,9 +317,9 @@ Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, st
   GE_ASSERT_SUCCESS(ParseInputOutputInfo(tpipe));
 
   // 处理合轴信息，生成函数体时，需要知道子图内的合轴状态
-  VectorizedAixsLoopMergeStatus merge_info;
-  bool status = GenerateVectorizedAixsMergeStatus(this->ub_inputs_, this->ub_outputs_, merge_info, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+  VectorizedAxisLoopMergeStatus merge_info;
+  bool status = GenerateVectorizedAxisMergeStatus(this->ub_inputs_, this->ub_outputs_, merge_info, tpipe);
+  GE_ASSERT_TRUE(status, "GenerateVectorizedAxisMergeStatus failed");
 
   ss << "\ninline __aicore__ void " << this->vf_call_name_ << "(";
   CreateVFCallDimAndStrideParmas(this->ub_inputs_, this->scalar_inputs_, this->ub_outputs_, merge_info, ss);
@@ -379,9 +379,9 @@ Status VfCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
   // 合轴信息只会在子图内部体现，不会在原图上体现
   // 对于broadcast inline场景, 需要再合轴后对ApiParams中的repeats和strides做排序
-  VectorizedAixsLoopMergeStatus merge_info;
-  bool status = GenerateVectorizedAixsMergeStatus(this->ub_inputs_, this->ub_outputs_, merge_info, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateVectorizedAixsMergeStatus failed");
+  VectorizedAxisLoopMergeStatus merge_info;
+  bool status = GenerateVectorizedAxisMergeStatus(this->ub_inputs_, this->ub_outputs_, merge_info, tpipe);
+  GE_ASSERT_TRUE(status, "GenerateVectorizedAxisMergeStatus failed");
 
   std::stringstream ss;
   size_t loop_num = merge_info.merge_repeats_str.size();

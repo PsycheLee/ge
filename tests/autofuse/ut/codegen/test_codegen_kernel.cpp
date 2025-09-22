@@ -10,6 +10,7 @@
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
 #include "utils/api_call_factory.h"
+#include "utils/api_call_utils.h"
 #include "elewise/compare_api_call.h"
 #include "elewise/unary_bitwidth_change_api_call.h"
 #include "elewise/unary_tmp_api_call.h"
@@ -5877,4 +5878,47 @@ TEST(CodegenKernel, BroadcastInlineWithExecCondition) {
     "}\n"
     "}\n"
   });
+}
+
+TEST(CodegenKernel, CalculateVectorizedAixsMergeStatus) {
+    ge::SizeVar s0(ge::Symbol("s0"));
+    ge::SizeVar s1(ge::Symbol("s1"));
+    ge::SizeVar s2(ge::Symbol("s2"));
+  
+    ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
+    ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
+    ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+  
+    codegen::Tiler tiler;
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+  
+    codegen::TPipe tpipe("tpipe", tiler);
+    ge::AscGraph graph("test");
+    ge::ascir_op::Data x("x", graph);
+    auto node = graph.FindNode("x");
+    ge::AscTensor tensor = node->outputs[0];
+  
+    tensor.attr.axis = {z0.id, z1.id, z2.id};
+    tensor.attr.vectorized_axis = {z1.id, z2.id};
+    tensor.attr.repeats = {z0.size, z1.size, z2.size};
+    tensor.attr.strides = {z1.size*z2.size, z2.size, One};
+  
+    vector<ge::Expression> vectorized_strides{One, One};
+    vectorized_strides[0] = z2.size;
+    tensor.attr.vectorized_strides = vectorized_strides;
+    std::string dtype_name;
+    codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
+    codegen::Tensor t = codegen::Tensor(tensor, dtype_name);
+    t.vectorized_axis_pos = {1, 2};
+    std::vector<codegen::Tensor> inputs = {};
+    std::vector<codegen::Tensor> outputs = {t};
+    VectorizedAxisLoopMergeStatus merge_info;
+    GenerateVectorizedAxisMergeStatus(inputs, outputs, merge_info, tpipe);
+    EXPECT_EQ(merge_info.merge_repeats_str.size(), 1);
+    EXPECT_EQ(merge_info.merge_repeats_str[0], "t->s1 * t->s2");
 }

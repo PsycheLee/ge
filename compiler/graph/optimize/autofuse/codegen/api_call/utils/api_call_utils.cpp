@@ -11,16 +11,16 @@ constexpr uint64_t kDmaMaxLen = 2U;
 
 namespace codegen {
 namespace {
-void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, int64_t vec_cur_idx,
-                           int64_t tensor_idx, VectorizedAixsLoopStatus &axis_info,
-                           VectorizedAixsLoopMergeStatus &merge_info, const TPipe &tpipe) {
+void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                           const Tensor &base_tensor, int64_t vec_cur_idx, VectorizedAixsLoopStatus &axis_info,
+                           VectorizedAxisLoopMergeStatus &merge_info, const TPipe &tpipe) {
   std::stringstream ss;
-  auto axis_pos = inputs[tensor_idx].vectorized_axis_pos[vec_cur_idx];
-  GetOneAxisSize(tpipe, inputs[tensor_idx], vec_cur_idx, ss);
+  auto axis_pos = base_tensor.vectorized_axis_pos[vec_cur_idx];
+  GetOneAxisSize(tpipe, base_tensor, vec_cur_idx, ss);
   merge_info.merge_repeats_str.emplace_back(ss.str());
-  merge_info.merge_repeats.emplace_back(inputs[tensor_idx].axis_size[axis_pos]);
+  merge_info.merge_repeats.emplace_back(base_tensor.axis_size[axis_pos]);
 
-  std::vector<ascir::AxisId> merge_axis = {inputs[tensor_idx].axis[axis_pos]};
+  std::vector<ascir::AxisId> merge_axis = {base_tensor.axis[axis_pos]};
   merge_info.merge_axis_ids.emplace_back(merge_axis);
 
   for (size_t i = 0; i < inputs.size(); i++) {
@@ -32,9 +32,28 @@ void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<
     merge_info.outputs_strides[i].emplace_back(outputs[i].vectorized_strides[vec_cur_idx]);
     axis_info.prev_output_axis_stride[i] = outputs[i].vectorized_strides[vec_cur_idx];
   }
-  axis_info.prev_repeat = inputs[tensor_idx].axis_size[axis_pos];
+  axis_info.prev_repeat = base_tensor.axis_size[axis_pos];
 }
-} // namespace
+
+const Tensor &GetBaseTensor(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs) {
+  for (size_t i = 0UL; i < inputs.size(); i++) {
+    if (!inputs[i].is_ub_scalar) {
+      return inputs[i];
+    }
+  }
+
+  for (size_t i = 0UL; i < outputs.size(); i++) {
+    bool is_all_zero = std::all_of(
+        outputs[i].vectorized_strides.begin(), outputs[i].vectorized_strides.end(), [](const ascir::SizeExpr &stride) {
+          return ge::SymbolicUtils::StaticCheckEq(stride.Simplify(), ge::sym::kSymbolZero) == ge::TriBool::kTrue;
+        });
+    if (!is_all_zero) {
+      return outputs[i];
+    }
+  }
+  return outputs[0];
+}
+}  // namespace
 static void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
                               const std::vector<ascir::SizeExpr> &merge_gm_strides,
                               const std::vector<ascir::SizeExpr> &merge_ub_strides, DataCopyParams &param,
@@ -45,7 +64,7 @@ static void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
   if (param.repeats.size() == 0 ||
       (copy_in &&
        ge::SymbolicUtils::StaticCheckEq(merge_gm_strides.back(), ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
-       ge::SymbolicUtils::StaticCheckEq(merge_gm_strides.back(), ge::sym::kSymbolZero) != ge::TriBool::kTrue ) ||
+       ge::SymbolicUtils::StaticCheckEq(merge_gm_strides.back(), ge::sym::kSymbolZero) != ge::TriBool::kTrue) ||
       (!copy_in &&
        ge::SymbolicUtils::StaticCheckEq(merge_ub_strides.back(), ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
        ge::SymbolicUtils::StaticCheckEq(merge_ub_strides.back(), ge::sym::kSymbolZero) != ge::TriBool::kTrue)) {
@@ -99,10 +118,13 @@ bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCo
       }
       // 如果当前轴gm和ub上对应的stride均为0，如果前序轴的stride不为1，则保留当前轴
       bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 ||
-          ge::SymbolicUtils::StaticCheckEq(ub_tensor.vectorized_strides[vec_cur_idx - 1], ge::ops::One ) == ge::TriBool::kTrue ||
-          ge::SymbolicUtils::StaticCheckEq( ub_tensor.vectorized_strides[vec_cur_idx - 1], ge::ops::Zero) == ge::TriBool::kTrue;
-      if (ge::SymbolicUtils::StaticCheckEq(gm_tensor.axis_strides[i], ge::ops::Zero ) == ge::TriBool::kTrue &&
-          ge::SymbolicUtils::StaticCheckEq(ub_tensor.vectorized_strides[vec_cur_idx], ge::ops::Zero) == ge::TriBool::kTrue &&
+                              ge::SymbolicUtils::StaticCheckEq(ub_tensor.vectorized_strides[vec_cur_idx - 1],
+                                                               ge::ops::One) == ge::TriBool::kTrue ||
+                              ge::SymbolicUtils::StaticCheckEq(ub_tensor.vectorized_strides[vec_cur_idx - 1],
+                                                               ge::ops::Zero) == ge::TriBool::kTrue;
+      if (ge::SymbolicUtils::StaticCheckEq(gm_tensor.axis_strides[i], ge::ops::Zero) == ge::TriBool::kTrue &&
+          ge::SymbolicUtils::StaticCheckEq(ub_tensor.vectorized_strides[vec_cur_idx], ge::ops::Zero) ==
+              ge::TriBool::kTrue &&
           ignore_zero_axis) {
         vec_cur_idx--;
         continue;
@@ -111,7 +133,8 @@ bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCo
       ascir::SizeExpr cur_axis_stride = axis_info.prev_axis_stride * axis_info.prev_repeat;
       ascir::SizeExpr cur_vectorized_axis_stride = axis_info.prev_vectorized_axis_stride * axis_info.prev_repeat;
       if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, gm_tensor.axis_strides[i]) != ge::TriBool::kTrue ||
-          ge::SymbolicUtils::StaticCheckEq(cur_vectorized_axis_stride, ub_tensor.vectorized_strides[vec_cur_idx]) != ge::TriBool::kTrue) {
+          ge::SymbolicUtils::StaticCheckEq(cur_vectorized_axis_stride, ub_tensor.vectorized_strides[vec_cur_idx]) !=
+              ge::TriBool::kTrue) {
         UpdateCalculatedDmaStatus(gm_tensor, ub_tensor, i, vec_cur_idx, axis_info, merge_info);
         vec_cur_idx--;
         continue;
@@ -273,7 +296,7 @@ void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx
   ss << tpipe.tiler.Size(tensor.axis_size[axis_pos]);
 }
 
-void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiLoopParams &param) {
+void SaveApiLoopAxisParams(const VectorizedAxisLoopMergeStatus &merge_info, ApiLoopParams &param) {
   param.inputs_strides.resize(merge_info.inputs_strides.size());
   param.outputs_strides.resize(merge_info.outputs_strides.size());
   if (merge_info.merge_repeats.size() == 1) {
@@ -296,6 +319,9 @@ void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiL
 }
 
 static bool ShouldIgnoreZeroAxis(const std::vector<Tensor> &inputs, int64_t cur_index) {
+  if (inputs.empty()) {
+    return false;
+  }
   return std::all_of(inputs.begin(), inputs.end(), [cur_index](const Tensor &input) {
     int64_t idx = cur_index - 1;
     if (idx < 0 || idx >= static_cast<int64_t>(input.vectorized_strides.size())) {
@@ -308,6 +334,9 @@ static bool ShouldIgnoreZeroAxis(const std::vector<Tensor> &inputs, int64_t cur_
 }
 
 static bool IsInputStrideAllZero(const std::vector<Tensor> &inputs, int64_t cur_index) {
+  if (inputs.empty()) {
+    return false;
+  }
   return std::all_of(inputs.begin(), inputs.end(), [cur_index](const Tensor &input) {
     if (cur_index < 0 || cur_index >= static_cast<int64_t>(input.vectorized_strides.size())) {
       return false;
@@ -317,8 +346,8 @@ static bool IsInputStrideAllZero(const std::vector<Tensor> &inputs, int64_t cur_
   });
 }
 
-bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
-                                       VectorizedAixsLoopMergeStatus &merge_info, const TPipe &tpipe) {
+bool GenerateVectorizedAxisMergeStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                                       VectorizedAxisLoopMergeStatus &merge_info, const TPipe &tpipe) {
   VectorizedAixsLoopStatus axis_info;
   for (const auto &input : inputs) {
     if (ge::SymbolicUtils::StaticCheckEq(input.vectorized_strides.back(), Zero) == ge::TriBool::kTrue) {
@@ -336,14 +365,9 @@ bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const 
   }
   merge_info.inputs_strides.resize(inputs.size());
   merge_info.outputs_strides.resize(outputs.size());
-  int64_t tensor_idx = 0; // 用于获取第一个非ub_scalar tensor的索引
-  for (int i = 0; i < inputs.size(); ++i) {
-    if (!inputs[i].is_ub_scalar) {
-      tensor_idx = i;
-      break;
-    }
-  }
-  int64_t vec_cur_idx = inputs[tensor_idx].vectorized_axis.size() - 1;
+
+  const Tensor &base_tensor = GetBaseTensor(inputs, outputs);
+  int64_t vec_cur_idx = base_tensor.vectorized_axis.size() - 1;
   bool has_non_zero_axis = false;
   while (vec_cur_idx >= 0) {
     bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 || ShouldIgnoreZeroAxis(inputs, vec_cur_idx);
@@ -353,30 +377,30 @@ bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const 
     }
     has_non_zero_axis = true;
     if (!CheckAxisContinuous(inputs, outputs, axis_info, vec_cur_idx)) {
-      SaveApiLoopAxisStatus(inputs, outputs, vec_cur_idx, tensor_idx, axis_info, merge_info, tpipe);
+      SaveApiLoopAxisStatus(inputs, outputs, base_tensor, vec_cur_idx, axis_info, merge_info, tpipe);
       vec_cur_idx--;
       continue;
     }
 
     if (merge_info.merge_repeats.empty()) {
-      SaveApiLoopAxisStatus(inputs, outputs, vec_cur_idx, tensor_idx, axis_info, merge_info, tpipe);
+      SaveApiLoopAxisStatus(inputs, outputs, base_tensor, vec_cur_idx, axis_info, merge_info, tpipe);
       vec_cur_idx--;
       continue;
     }
 
     std::string product_str;
     std::stringstream ss;
-    auto axis_pos = inputs[tensor_idx].vectorized_axis_pos[vec_cur_idx];
-    GetOneAxisSize(tpipe, inputs[tensor_idx], vec_cur_idx, ss);
+    auto axis_pos = base_tensor.vectorized_axis_pos[vec_cur_idx];
+    GetOneAxisSize(tpipe, base_tensor, vec_cur_idx, ss);
     product_str = ss.str() + " * " + merge_info.merge_repeats_str.back();
     merge_info.merge_repeats_str.pop_back();
     merge_info.merge_repeats_str.push_back(product_str);
 
-    ascir::SizeExpr product = inputs[tensor_idx].axis_size[axis_pos] * merge_info.merge_repeats.back();
+    ascir::SizeExpr product = base_tensor.axis_size[axis_pos] * merge_info.merge_repeats.back();
     axis_info.prev_repeat = product;
     merge_info.merge_repeats.pop_back();
     merge_info.merge_repeats.push_back(product);
-    merge_info.merge_axis_ids.back().emplace_back(inputs[tensor_idx].axis[axis_pos]);
+    merge_info.merge_axis_ids.back().emplace_back(base_tensor.axis[axis_pos]);
 
     for (size_t i = 0; i < inputs.size(); i++) {
       axis_info.prev_input_axis_stride[i] = inputs[i].vectorized_strides[vec_cur_idx];
@@ -385,7 +409,7 @@ bool GenerateVectorizedAixsMergeStatus(const std::vector<Tensor> &inputs, const 
     for (size_t i = 0; i < outputs.size(); i++) {
       axis_info.prev_output_axis_stride[i] = outputs[i].vectorized_strides[vec_cur_idx];
     }
-    axis_info.prev_repeat = inputs[tensor_idx].axis_size[axis_pos];
+    axis_info.prev_repeat = base_tensor.axis_size[axis_pos];
     vec_cur_idx--;
   }
   std::reverse(merge_info.merge_repeats.begin(), merge_info.merge_repeats.end());
