@@ -17,8 +17,6 @@
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager.h"
-#include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.h"
-#include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "dflow/compiler/model/pne_model_builder.h"
 #include "dflow/compiler/npu/npu_process_node_engine.h"
@@ -55,35 +53,6 @@ std::string GetInputStr(const std::map<int32_t, std::string> &inputs_info) {
 }  // namespace
 
 namespace ge {
-namespace {
-using Json = nlohmann::json;
-
-Status StringToJson(const std::string &json_str, Json &json) {
-  std::stringstream ss;
-  ss << json_str;
-  try {
-    ss >> json;
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(PARAM_INVALID, "Failed to init json object, err = %s, json_str = %s", e.what(), json_str.c_str());
-    return PARAM_INVALID;
-  }
-  return SUCCESS;
-}
-
-Status ParseDeviceIndexFromJson(const std::string &json_str, DeviceIndex &value) {
-  Json json;
-  GE_CHK_STATUS_RET_NOLOG(StringToJson(json_str, json));
-  try {
-    json.at("engine_type").get_to(value.engine_type);
-    json.at("index").get_to(value.indices);
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(PARAM_INVALID,
-           "Failed to parse json object, type = DeviceIndex, err = %s, json_str = %s", e.what(), json_str.c_str());
-    return PARAM_INVALID;
-  }
-  return SUCCESS;
-}
-}
 void FlowModelBuilder::Initialize(GraphPrepare *graph_prepare, GraphRebuildStateCtrl *ctrl) {
   graph_prepare_ = graph_prepare;
   var_accelerate_ctrl_ = ctrl;
@@ -692,8 +661,7 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
   // Normalize graph
   GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(root_graph, options, {}),
                     "[Normalize] failed, graph_name = %s", root_graph->GetName().c_str());
-  GE_CHK_STATUS_RET(FlowGraphPartitioner::SupplementFlowAttr(root_graph),
-                    "Failed to supplement flow attr for graph[%s].", root_graph->GetName().c_str());
+
   std::unique_ptr<ModelRelation> model_relation;
   GE_CHK_STATUS_RET(DataFlowGraphModelRelationBuilder().BuildFromDataFlowGraph(data_flow_graph, model_relation),
                     "Failed to build ModelRelation from root graph: %s", root_graph->GetName().c_str());
@@ -803,59 +771,6 @@ void FlowModelBuilder::Finalize() {
   process_node_engines_.clear();
 }
 
-Status FlowModelBuilder::BuildWithPartitions(const ComputeGraphPtr &root_graph,
-                                             const std::map<std::string, std::string> &options,
-                                             const FlowModelPtr &flow_model) {
-  std::vector<ComputeGraphPtr> subgraphs = root_graph->GetAllSubgraphs();
-  // make sure subgraphs can be used as root graph
-  for (const auto &subgraph : subgraphs) {
-    subgraph->SetParentGraph(nullptr);
-  }
-  std::map<std::string, std::vector<uint32_t>> dev_id_and_engine_to_rank_ids;
-  std::map<DeviceIndex, std::vector<int32_t>> device_mapping;
-  GE_CHK_STATUS_RET_NOLOG(AllocateRankId(root_graph, dev_id_and_engine_to_rank_ids, device_mapping, *flow_model));
-  GE_CHK_STATUS_RET_NOLOG(BuildSubgraphs(root_graph, options, subgraphs, flow_model));
-  std::unique_ptr<ModelRelation> model_relation;
-  GE_CHK_STATUS_RET(ModelRelationBuilder().BuildFromRootGraph(*root_graph, model_relation),
-                    "Failed to build ModelRelation from root graph: %s.",
-                    root_graph->GetName().c_str());
-  GE_CHK_STATUS_RET(ModelRelationBuilder::SetLogicPeerRankForEndpoints(dev_id_and_engine_to_rank_ids, model_relation),
-                    "Failed to SetLogicPeerRankForEndpoints.");
-  ModelRelationReader::LogDebugString(*model_relation);
-  flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));
-  GE_CHK_STATUS_RET_NOLOG(AssignRankId(flow_model->GetSubmodels(), dev_id_and_engine_to_rank_ids,
-                                       device_mapping, *flow_model));
-  return SUCCESS;
-}
-
-Status FlowModelBuilder::BuildSubgraphs(const ComputeGraphPtr &root_graph,
-                                        const std::map<std::string, std::string> &options,
-                                        const std::vector<ComputeGraphPtr> &subgraphs,
-                                        const FlowModelPtr &flow_model) {
-  std::vector<NodePtr> orig_parent_nodes;
-  for (auto &pne_compute_graph : subgraphs) {
-    GE_CHECK_NOTNULL(pne_compute_graph);
-    pne_compute_graph->SetGraphID(root_graph->GetGraphID());
-    pne_compute_graph->SetSessionID(root_graph->GetSessionID());
-    NodePtr original_parent_node = pne_compute_graph->GetParentNode();
-    GE_CHECK_NOTNULL(original_parent_node);
-    GELOGI("Begin to build pne compute graph:%s", pne_compute_graph->GetName().c_str());
-    GE_CHK_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(pne_compute_graph),
-                      "PreProcessSubgraphAttrs failed. graph = %s", pne_compute_graph->GetName().c_str());
-    std::vector<GeTensor> input_tensors;
-    GE_CHK_STATUS_RET_NOLOG(PneModelBuilder::CreateNodeInputTensor(original_parent_node, input_tensors));
-    GE_CHK_STATUS_RET_NOLOG(DoBuildGraph(pne_compute_graph, options, input_tensors, true, flow_model));
-    GELOGI("Success to build pne compute graph:%s", pne_compute_graph->GetName().c_str());
-    orig_parent_nodes.emplace_back(std::move(original_parent_node));
-  }
-  for (size_t i = 0U; i < subgraphs.size(); ++i) {
-    auto &orig_parent_node = orig_parent_nodes[i];
-    // infer shape between subgraphs
-    GE_CHK_STATUS_RET_NOLOG(InferShapeUtils::PropagateSubgraphOutputDescs(subgraphs[i], orig_parent_node));
-  }
-  return SUCCESS;
-}
-
 Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
                                       const std::map<std::string, std::string> &options,
                                       const std::vector<GeTensor> &input_tensors,
@@ -872,16 +787,9 @@ Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
   }
   PneModelBuilder model_builder(*process_node_engine, compute_graph, options);
   model_builder.SetIsEnginePartitioned(is_engine_partitioned);
-  std::map<std::string, std::vector<uint32_t>> device_index_to_rank_ids;
-  std::map<DeviceIndex, std::vector<int32_t>> device_mapping;
-  GE_CHK_STATUS_RET_NOLOG(
-      AllocateRankId(model_builder.GetGraph(), device_index_to_rank_ids, device_mapping, *flow_model));
   PneModelPtr pne_model = nullptr;
   GE_CHK_STATUS_RET_NOLOG(model_builder.BuildModel(input_tensors, pne_model));
   if (pne_model != nullptr) {
-    GE_CHK_STATUS_RET_NOLOG(
-        AssignRankId(pne_model->GetSubmodels(), device_index_to_rank_ids, device_mapping, *flow_model));
-    (void) AttrUtils::SetStr(pne_model->GetRootGraph(), ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
     GE_CHK_STATUS_RET(flow_model->AddSubModel(pne_model, pne_id),
                       "[Add][Submodel] failed, graph = %s",
                       compute_graph->GetName().c_str());
@@ -920,215 +828,6 @@ void FlowModelBuilder::ClearThreadLocalOptions(const std::string &pne_id) {
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
-Status FlowModelBuilder::AllocateRankId(const ComputeGraphPtr &compute_graph,
-                                        std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
-                                        std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
-                                        FlowModel &flow_model) {
-  const auto &group_name_to_device_ids =
-      compute_graph->TryGetExtAttr<std::map<std::string, std::vector<std::string>>>(ATTR_NAME_HCOM_GROUPS, {});
-  if (group_name_to_device_ids.empty()) {
-    return SUCCESS;
-  }
-  GE_CHK_BOOL_RET_STATUS(flow_model.GetDeviceToRankIds().empty(), FAILED,
-                         "[%s] Tensor Parallel with multiple subgraph is not enabled, try using auto graph parallel",
-                         compute_graph->GetName().c_str());
-  const auto &device_index_and_logic_dev_id = GetOrderedLogicDeviceIds(compute_graph, device_mapping);
-  GE_CHK_BOOL_RET_STATUS(!device_index_and_logic_dev_id.empty(), PARAM_INVALID, "Attr %s not set",
-                         ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID.c_str());
-  GELOGI("[%s] Allocate rank id start.", compute_graph->GetName().c_str());
-  std::map<std::string, std::vector<uint32_t>> device_id_to_rank_ids;
-  for (const auto &iter : device_index_and_logic_dev_id) {
-    const auto &device_index = iter.first;
-    const auto &dev_id_and_engine = iter.second;
-    const uint32_t rank_id = static_cast<uint32_t>(dev_id_and_engine_to_rank_ids.size());
-    device_id_to_rank_ids[ToDeviceId(dev_id_and_engine, device_index.engine_type)].emplace_back(rank_id);
-    dev_id_and_engine_to_rank_ids[ToDeviceIdAndEngine(dev_id_and_engine, device_index.engine_type)]
-        .emplace_back(rank_id);
-    GELOGD("dev_id_and_engine = %s, indices = %s, device_id = %s, rank id = %u",
-           ToDeviceIdAndEngine(dev_id_and_engine, device_index.engine_type).c_str(),
-           ToString(device_index.indices).c_str(), ToDeviceId(dev_id_and_engine, device_index.engine_type).c_str(),
-           rank_id);
-  }
-  for (const auto &iter : dev_id_and_engine_to_rank_ids) {
-    const auto &dev_id_and_engine = iter.first;
-    for (const uint32_t rank_id : iter.second) {
-      GELOGI("dev_id_and_engine = %s, rank_id = %u.", dev_id_and_engine.c_str(), rank_id);
-    }
-  }
-
-  std::map<std::string, std::vector<uint32_t>> group_to_rank_ids;
-  for (const auto &iter : group_name_to_device_ids) {
-    const auto &group_name = iter.first;
-    const auto &device_ids = iter.second;
-    auto &rank_ids = group_to_rank_ids[group_name];
-    for (const auto &device_id_str : device_ids) {
-      GE_CHK_BOOL_RET_STATUS(!dev_id_and_engine_to_rank_ids[device_id_str].empty(),
-                             PARAM_INVALID,
-                             "invalid device id: %s",
-                             device_id_str.c_str());
-      rank_ids.emplace_back(dev_id_and_engine_to_rank_ids[device_id_str].front());
-      GELOGI("group_name: %s, add rank_id: %u.",
-             group_name.c_str(),
-             dev_id_and_engine_to_rank_ids[device_id_str].front());
-    }
-  }
-  auto graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  const auto &hcom_rank_mapping = GenerateRankMapping(device_id_to_rank_ids);
-  const auto &hcom_group_list = GenerateHcomGroupList(group_to_rank_ids);
-  graph_options[OPTION_EXEC_HCOM_RANK_MAPPING] = hcom_rank_mapping;
-  graph_options[OPTION_EXEC_HCOM_GROUPLIST] = hcom_group_list;
-  GetThreadLocalContext().SetGraphOption(graph_options);
-  GELOGI("Set %s = %s, %s = %s",
-         OPTION_EXEC_HCOM_RANK_MAPPING, hcom_rank_mapping.c_str(),
-         OPTION_EXEC_HCOM_GROUPLIST, hcom_group_list.c_str());
-  flow_model.SetDeviceToRankIds(device_id_to_rank_ids);
-  flow_model.SetGroupNameToRankIds(group_to_rank_ids);
-  GELOGI("[%s] Allocate rank id ended", compute_graph->GetName().c_str());
-  return SUCCESS;
-}
-
-std::set<std::pair<DeviceIndex, std::vector<int32_t>>, CompareIdVec> FlowModelBuilder::GetOrderedLogicDeviceIds(
-    const ComputeGraphPtr &compute_graph, std::map<DeviceIndex, std::vector<int32_t>> &device_mapping) {
-  std::set<std::pair<DeviceIndex, std::vector<int32_t>>, CompareIdVec> ret;
-  auto attr_ptr = compute_graph->GetExtAttr<std::map<DeviceIndex, std::vector<int32_t>>>(
-      ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID);
-  if (attr_ptr == nullptr) {
-      return ret;
-  }
-  device_mapping = *attr_ptr;
-  if (device_mapping.empty()) {
-    return ret;
-  }
-  for (const auto &logic_device_id_and_device_index : device_mapping) {
-    if (!logic_device_id_and_device_index.second.empty()) {
-      std::pair<DeviceIndex, std::vector<int32_t>> ordered_logical_device_ids{
-          logic_device_id_and_device_index.first,
-          logic_device_id_and_device_index.second};
-      ret.emplace(ordered_logical_device_ids);
-    }
-  }
-  return ret;
-}
-
-std::string FlowModelBuilder::GenerateRankMapping(
-    const std::map<std::string, std::vector<uint32_t>> &device_id_to_rank_ids) {
-  std::stringstream builder;
-  for (const auto &device_id_and_rank_ids : device_id_to_rank_ids) {
-    const auto &device_id = device_id_and_rank_ids.first;
-    const auto &rank_ids = device_id_and_rank_ids.second;
-    for (const auto rank_id : rank_ids) {
-      builder << '{';
-      builder << R"("rank_id": ")" << rank_id << "\",";
-      builder << R"("device_index": [)" << StringUtils::ReplaceAll(device_id, ":", ",") << "]";
-      builder << "},";
-    }
-  }
-  auto entries = builder.str();
-  entries = entries.substr(0U, entries.length() - 1);
-  const auto &hcom_rank_mapping = "[" + entries + "]";
-  return hcom_rank_mapping;
-}
-
-// invoke by nlohmann
-__attribute__((unused)) static void to_json(nlohmann::json &j, const HcomCommGroup &comm_group) {
-  j = nlohmann::json{{"group_name", comm_group.group_name}, {"group_rank_list", comm_group.group_rank_list}};
-}
-
-std::string FlowModelBuilder::GenerateHcomGroupList(
-    const std::map<std::string, std::vector<uint32_t>> &group_to_rank_ids) {
-  std::vector<HcomCommGroup> comm_groups;
-  for (const auto &group_and_rank_ids : group_to_rank_ids) {
-    comm_groups.emplace_back(HcomCommGroup{group_and_rank_ids.first, group_and_rank_ids.second});
-  }
-  try {
-    nlohmann::json j = comm_groups;
-    return j.dump();
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(FAILED, "Generate comm groups failed, exception = %s", e.what());
-    return "[]";
-  }
-}
-
-Status FlowModelBuilder::AssignRankId(const std::map<std::string, std::shared_ptr<PneModel>> &submodels,
-                                      const std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
-                                      const std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
-                                      FlowModel &flow_model) {
-  if (dev_id_and_engine_to_rank_ids.empty() || device_mapping.empty()) {
-    return SUCCESS;
-  }
-  std::map<std::string, uint32_t> model_name_to_rank_id;
-  for (const auto &name_and_submodel : submodels) {
-    const auto &model_name = name_and_submodel.first;
-    const auto &pne_model = name_and_submodel.second;
-    if ((pne_model->GetModelType() == PNE_ID_NPU) || (pne_model->GetModelType() == PNE_ID_CPU)) {
-      // 获取pne_model对应的root_graph对应的device_index
-      std::string device_index_json_str;
-      DeviceIndex device_index;
-      GE_ASSERT_NOTNULL(pne_model->GetRootGraph(), "pne_model: %s, pne_model->GetRootGraph() is nullptr.",
-                        pne_model->GetModelName().c_str());
-      // skip 半自动
-      if (!AttrUtils::GetStr(pne_model->GetRootGraph(), ge::ATTR_NAME_DEVICE_INDEX, device_index_json_str)) {
-        continue;
-      }
-      GE_ASSERT_SUCCESS(ParseDeviceIndexFromJson(device_index_json_str, device_index));
-      // example: 0:0:0:HOST_CPU  or 0:0:0:NPU
-      const auto &dev_id_iter = device_mapping.find(device_index);
-      GE_ASSERT_TRUE(dev_id_iter != device_mapping.end(),
-                     "dev_id_iter == device_mapping.end(), device_index:%s",
-                     device_index.DebugString().c_str());
-      const auto &dev_id_and_engine = ToDeviceIdAndEngine(dev_id_iter->second, device_index.engine_type);
-      GELOGI("dev_id_and_engine:%s", dev_id_and_engine.c_str());
-      const auto &iter = dev_id_and_engine_to_rank_ids.find(dev_id_and_engine);
-      // skip master/slave
-      if (iter == dev_id_and_engine_to_rank_ids.cend()) {
-        GELOGI("The ids in device_mapping of %s is empty.", device_index.DebugString().c_str());
-        continue;
-      }
-      GE_CHK_BOOL_RET_STATUS(!iter->second.empty(), FAILED, "invalid dev_id_and_engine: %s.",
-                             dev_id_and_engine.c_str());
-      auto rank_id = iter->second.front();
-      GELOGI("submodel name: %s, dev_id_and_engine: %s, rank_id: %u.",
-             model_name.c_str(),
-             dev_id_and_engine.c_str(),
-             rank_id);
-      model_name_to_rank_id[model_name] = rank_id;
-    }
-  }
-  flow_model.SetModelNameToRankId(model_name_to_rank_id);
-  GELOGI("[%s] Allocate rank id ended", flow_model.GetRootGraph()->GetName().c_str());
-  return SUCCESS;
-}
-
-std::string FlowModelBuilder::ToDeviceId(const std::vector<int32_t> &id_vec,
-                                         const std::string &engine_type) {
-  if (id_vec.empty()) {
-    return "";
-  }
-  auto id_vec_tmp = id_vec;
-  const size_t device_id_pos = 2;
-  if (engine_type == PNE_ID_CPU && id_vec_tmp.size() > device_id_pos) {
-    id_vec_tmp[device_id_pos] = -1;
-  }
-  std::string device_id = std::to_string(id_vec_tmp[0U]);
-  for (size_t i = 1U; i < id_vec_tmp.size(); ++i) {
-    device_id.append(":").append(std::to_string(id_vec_tmp[i]));
-  }
-  return device_id;
-}
-
-std::string FlowModelBuilder::ToDeviceIdAndEngine(const std::vector<int32_t> &id_vec,
-                                                  const std::string &engine_type) {
-  if (id_vec.empty()) {
-    return "";
-  }
-  std::string device_id_and_engine;
-  for (const auto &id : id_vec) {
-    device_id_and_engine.append(std::to_string(id)).append(":");
-  }
-  device_id_and_engine.append(engine_type);
-  return device_id_and_engine;
-}
-
 Status FlowModelBuilder::UpdateDeployInfo(const ComputeGraphPtr &graph, const FlowModelPtr &flow_model) {
   std::string logic_device_id;
   std::string redundant_logic_device_id;
@@ -1148,119 +847,6 @@ Status FlowModelBuilder::UpdateDeployInfo(const ComputeGraphPtr &graph, const Fl
         GELOGD("Update redundant logic device id from[%s] to [%s] for model[%s].",
                old_redundant_logic_device_id.c_str(),
                redundant_logic_device_id.c_str(), sub_model.first.c_str());
-    }
-  }
-  return SUCCESS;
-}
-
-void InferShapeUtils::UpdateTensorDesc(const GeTensorDesc &src, GeTensorDesc &dst) {
-  dst.SetOriginShape(src.GetOriginShape());
-  dst.SetShape(src.GetShape());
-  dst.SetDataType(src.GetDataType());
-  dst.SetOriginDataType(src.GetOriginDataType());
-  dst.SetFormat(src.GetFormat());
-  dst.SetOriginFormat(src.GetOriginFormat());
-  std::vector<std::pair<int64_t, int64_t>> src_shape_range;
-  src.GetShapeRange(src_shape_range);
-  dst.SetShapeRange(src_shape_range);
-  dst.SetOriginShapeRange(src_shape_range);
-  ge::TensorUtils::SetRealDimCnt(dst, static_cast<uint32_t>(src.GetShape().GetDims().size()));
-  GELOGD("UpdatePeerInputDesc from src Node: shape: [%s], datatype: %s, original datatype is %s."
-         "To dst Node: shape: [%s], datatype: %s, original datatype is %s.",
-         src.GetShape().ToString().c_str(),
-         TypeUtils::DataTypeToSerialString(src.GetDataType()).c_str(),
-         TypeUtils::DataTypeToSerialString(src.GetOriginDataType()).c_str(),
-         dst.GetShape().ToString().c_str(),
-         TypeUtils::DataTypeToSerialString(dst.GetDataType()).c_str(),
-         TypeUtils::DataTypeToSerialString(dst.GetOriginDataType()).c_str());
-}
-
-Status InferShapeUtils::UpdateTensorDescFromGraphToParentNode(const ComputeGraphPtr &subgraph,
-                                                              const NodePtr &parent_node) {
-  GE_CHECK_NOTNULL(subgraph);
-  GE_CHECK_NOTNULL(parent_node);
-  const auto netoutput = subgraph->FindFirstNodeMatchType(NETOUTPUT);
-  if (netoutput != nullptr) {
-    const auto &netoutput_op = netoutput->GetOpDesc();
-    for (size_t idx = 0UL; idx < netoutput_op->GetInputsSize(); ++idx) {
-      // Partitioner should ensure order
-      // skip the offload fake outputDesc
-      if (idx >= parent_node->GetAllOutDataAnchorsSize()) {
-        continue;
-      }
-
-      const auto &in_tensor = netoutput_op->GetInputDesc(static_cast<uint32_t>(idx));
-      auto parent_out_tensor = parent_node->GetOpDesc()->MutableOutputDesc(idx);
-      GE_CHECK_NOTNULL(parent_out_tensor, ", [%s] failed to get output tensor desc, index = %zu, subgraph = %s",
-                       parent_node->GetName().c_str(), idx, subgraph->GetName().c_str());
-      InferShapeUtils::UpdateTensorDesc(in_tensor, *parent_out_tensor);
-    }
-  }
-  return SUCCESS;
-}
-
-Status InferShapeUtils::UpdateGraphDataOutTensorByIndex(const ComputeGraphPtr &subgraph,
-                                                        const GeTensorDesc &out_tensor,
-                                                        const int32_t index) {
-  GE_CHECK_NOTNULL(subgraph);
-  for (const auto &node : subgraph->GetDirectNode()) {
-    if (node->GetType() == DATA) {
-      int32_t data_index = 0;
-      bool has_attr = ge::AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_INDEX, data_index);
-      GELOGD("Update subgraph[%s] parent node index=%d, peer_idx=%d, has_attr=%d", subgraph->GetName().c_str(),
-             index, data_index, has_attr);
-      if (has_attr && (index == data_index)) {
-        auto data_out_tensor = node->GetOpDesc()->MutableOutputDesc(0U);
-        auto data_in_tensor = node->GetOpDesc()->MutableInputDesc(0U);
-        GE_CHECK_NOTNULL(data_out_tensor);
-        GE_CHECK_NOTNULL(data_in_tensor);
-        InferShapeUtils::UpdateTensorDesc(out_tensor, *data_out_tensor);
-        InferShapeUtils::UpdateTensorDesc(out_tensor, *data_in_tensor);
-        break;
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-Status InferShapeUtils::PropagateSubgraphOutputDescs(const ComputeGraphPtr &subgraph, const NodePtr &parent_node) {
-  // update tensorDesc from graph to node
-  GE_CHK_STATUS_RET(InferShapeUtils::UpdateTensorDescFromGraphToParentNode(subgraph, parent_node),
-                    "Failed to update tensor desc to parent node, graph = %s", subgraph->GetName().c_str());
-  // update tensorDesc to peer output node
-  GE_CHK_STATUS_RET(PropagateOutputDescs(parent_node),
-                    "Failed to propagate output tensor desc, graph = %s, parent node = %s",
-                    subgraph->GetName().c_str(),
-                    parent_node->GetName().c_str());
-  return SUCCESS;
-}
-
-Status InferShapeUtils::PropagateOutputDescs(const NodePtr &node) {
-  GE_CHECK_NOTNULL(node);
-  auto op_desc = node->GetOpDesc();
-  GE_CHECK_NOTNULL(op_desc);
-  for (const auto &peer_node_and_anchor : node->GetOutDataNodesAndAnchors()) {
-    const auto &peer_node = peer_node_and_anchor.first;
-    auto peer_op_desc = peer_node->GetOpDesc();
-    GE_CHECK_NOTNULL(peer_op_desc);
-
-    const auto &peer_in_anchor = peer_node_and_anchor.second;
-    auto peer_idx = peer_in_anchor->GetIdx();
-    auto out_anchor = peer_in_anchor->GetPeerOutAnchor();
-    GE_CHECK_NOTNULL(out_anchor);
-    const auto &output_tensor = op_desc->GetOutputDesc(out_anchor->GetIdx());
-    GELOGD("src tensor = [%s:%d], dst tensor = [%s:%d]",
-           node->GetName().c_str(), out_anchor->GetIdx(),
-           peer_node->GetName().c_str(), peer_idx);
-    const auto &peer_input_desc = peer_op_desc->MutableInputDesc(peer_idx);
-    GE_CHECK_NOTNULL(peer_input_desc);
-    UpdateTensorDesc(output_tensor, *peer_input_desc);
-
-    if (peer_op_desc->GetType() == PARTITIONEDCALL) {
-      // 3) update tensorDesc from peer output node to peer graph
-      const auto &peer_subgraph = NodeUtils::GetSubgraph(*peer_node, 0);
-      GE_CHECK_NOTNULL(peer_subgraph);
-      GE_CHK_STATUS_RET(InferShapeUtils::UpdateGraphDataOutTensorByIndex(peer_subgraph, output_tensor, peer_idx));
     }
   }
   return SUCCESS;

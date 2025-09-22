@@ -16,7 +16,6 @@
 #include "framework/common/debug/ge_log.h"
 #include "npu_process_node_engine_impl.h"
 #include "graph/partition/base_partitioner.h"
-#include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 
 namespace ge {
 Status NPUProcessNodeEngine::Initialize(const std::map<std::string, std::string> &options) {
@@ -38,27 +37,6 @@ Status NPUProcessNodeEngine::AddGraph(const ComputeGraphPtr &compute_graph,
 Status NPUProcessNodeEngine::RemoveGraph(const uint32_t graph_id) {
   GE_CHECK_NOTNULL(engine_impl_);
   return engine_impl_->RemoveGraph(graph_id);
-}
-
-Status NPUProcessNodeEngine::ParallelPartition(ComputeGraphPtr &compute_graph) {
-  GE_CHECK_NOTNULL(engine_impl_);
-  // all subgraph should be unfold
-  FlowGraphPartitioner partitioner(compute_graph);
-  GE_CHK_STATUS_RET(partitioner.DoPartition(), "[Call][ParallelPartition] failed, graph = %s.",
-      compute_graph->GetName().c_str());
-  if (IsPartitioned(compute_graph)) {
-    GELOGI("graph %s is parallel partitioned", compute_graph->GetName().c_str());
-    return SUCCESS;
-  }
-
-  GELOGI("graph %s is not parallel partitioned", compute_graph->GetName().c_str());
-  return NOT_CHANGED;
-}
-
-bool NPUProcessNodeEngine::IsPartitioned(const ComputeGraphPtr &compute_graph) {
-  bool partitioned = false;
-  (void) AttrUtils::GetBool(compute_graph, ATTR_NAME_PARALLEL_SHARDED, partitioned);
-  return partitioned;
 }
 
 Status NPUProcessNodeEngine::OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) {

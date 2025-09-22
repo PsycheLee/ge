@@ -62,11 +62,6 @@ class ProcessNodeEngine {
     return SUCCESS;
   }
 
-  virtual Status ParallelPartition(ComputeGraphPtr &compute_graph) {
-    (void) compute_graph;
-    return NOT_CHANGED;
-  }
-
  protected:
   std::string engine_id_;
   ProcessNodeEngineImplPtr impl_ = nullptr;

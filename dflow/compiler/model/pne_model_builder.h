@@ -22,32 +22,22 @@ class PneModelBuilder {
                   ComputeGraphPtr pne_graph,
                   const std::map<std::string, std::string> &options);
   ~PneModelBuilder();
-  Status ParallelPartition();
   Status BuildModel(const std::vector<GeTensor> &inputs, PneModelPtr &pne_model);
-  bool IsParallelPartitioned() const;
   void SetIsEnginePartitioned(bool is_engine_partitioned);
 
   static Status PreProcessSubgraphAttrs(const ComputeGraphPtr &subgraph);
-  static Status CreateNodeInputTensor(const NodePtr &node, std::vector<GeTensor> &input_tensors);
   const ComputeGraphPtr &GetGraph() const;
 
  private:
-  static Status RefreshInputTensorDescs(const NodePtr &parent_node, const ComputeGraphPtr &compute_graph);
-  static Status RefreshOutputTensorDescs(const NodePtr &parent_node, const ComputeGraphPtr &compute_graph);
-
   Status PreBuildModel();
   Status OptimizeGraph(const std::vector<GeTensor> &inputs);
-  Status OptimizePartitionedGraphs();
   Status BuildGraph(PneModelPtr &pne_model);
-  Status BuildPartitionedGraphs(PneModelPtr &pne_model);
 
   static std::atomic<uint32_t> inner_graph_id_gen_;
 
   ProcessNodeEngine *engine_;
   ComputeGraphPtr pne_graph_;
-  std::vector<ComputeGraphPtr> subgraphs_;
   bool is_engine_partitioned_ = false;
-  bool is_parallel_partitioned_ = false;
   const std::map<std::string, std::string> *options_;
   std::string engine_name_;
   std::map<ComputeGraphPtr, NodePtr> orig_parent_nodes_;
