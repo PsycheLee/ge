@@ -113,3 +113,9 @@ target_include_directories(ascendcl_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include
     ${ASCEND_INSTALL_PATH}/include/acl
 )
+
+add_library(unified_dlog_headers INTERFACE)
+target_include_directories(unified_dlog_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/toolchain
+)
