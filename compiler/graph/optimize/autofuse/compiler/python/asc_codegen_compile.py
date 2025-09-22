@@ -386,16 +386,17 @@ def replace_kernel(kernel_build_dir, graph_name):
     pattern = r'replace_kernel=([^";]+)'
     match = re.search(pattern, autofuse_dfx_flags_env)
     if not match:
-        logger.info("match env replace_kernel failed. AUTOFUSE_DFX_FLAGS is: ", autofuse_dfx_flags_env)
+        logger.info("match env replace_kernel failed. AUTOFUSE_DFX_FLAGS is %s: ", autofuse_dfx_flags_env)
         return
     replace_kernel_path = match.group(1)
     kernel_path = Path(replace_kernel_path).expanduser().absolute()
     check_dir_permissions(kernel_path)
     src_kernel_path = os.path.join(kernel_path, f"{graph_name}_op_kernel.cpp")
+    if not os.path.exists(src_kernel_path):
+        return
     dst_kernel_path = os.path.join(kernel_build_dir, f"{graph_name}_op_kernel.cpp")
     shutil.copy(src_kernel_path, dst_kernel_path)
-    cmd = f'/bin/cp {kernel_path}/{graph_name}_op_kernel.cpp {kernel_build_dir}/{graph_name}_op_kernel.cpp'
-    logger.info("replace kernel: ", cmd)
+    logger.info("replace kernel: %s to %s", src_kernel_path, dst_kernel_path)
 
 
 def asc_graph_compile(*args, temp_dir, params):
