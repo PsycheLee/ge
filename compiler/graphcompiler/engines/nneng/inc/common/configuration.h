@@ -169,6 +169,8 @@ class Configuration {
 
   bool IsEnableCustomImplMode() const;
 
+  std::string EmplaceHf32ModeForAclnn(const std::string &hf32_mode) const;
+
   bool IsEnableL2Buffer() const;
   /*
    * to get switch switch of dump original nodes to fusion node

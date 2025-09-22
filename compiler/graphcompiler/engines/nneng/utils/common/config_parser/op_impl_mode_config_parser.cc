@@ -46,6 +46,12 @@ const std::unordered_map<std::string, std::string> kAllowHF32ModeMap = {
         {kAllowHF32AllTrueForAtc, "allow_hf32_matmul_t_conv_t"},
         {kAllowHF32AllFalseForAtc, "allow_hf32_matmul_f_conv_f"}
 };
+const std::map<std::string, std::string> kAllowHF32ForAclnnFallbackMap = {
+        {kAllowHF32AllTrue, "11"},
+        {kAllowHF32AllFalse, "00"},
+        {kAllowHF32AllTrueForAtc, "11"},
+        {kAllowHF32AllFalseForAtc, "00"}
+};
 const std::set<std::string> kSupportImpyType = {
     "high_performance", "enable_float_32_execution", "enable_hi_float_32_execution",
     "high_precision", "support_out_of_bound_index", "super_performance", "norm_class", "keep_fp16"};
@@ -382,5 +388,14 @@ bool OpImplModeConfigParser::GetOpImplMode(const std::string &op_name, const std
 
 bool OpImplModeConfigParser::IsEnableCustomImplMode() const {
   return !op_precision_mode_.empty();
+}
+
+std::string OpImplModeConfigParser::EmplaceHf32ModeForAclnn(const std::string &hf32_mode) const {
+  const auto it_hf32 = kAllowHF32ForAclnnFallbackMap.find(hf32_mode);
+  if (it_hf32 != kAllowHF32ForAclnnFallbackMap.cend()) {
+    FE_LOGD("Origin hf32 mode %s, new hf32 mode %s", hf32_mode.c_str(), it_hf32->second.c_str());
+    return it_hf32->second;
+  }
+  return hf32_mode;
 }
 }

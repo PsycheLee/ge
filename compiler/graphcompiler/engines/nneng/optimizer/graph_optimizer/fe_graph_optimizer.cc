@@ -941,6 +941,7 @@ Status FEGraphOptimizer::HandleAclnnOp(ge::ComputeGraph &graph) const {
       (void)ge::AttrUtils::SetStr(node->GetOpDesc(), ge::DETERMINISTIC, deterministic_str);
     }
     if (!allow_hf32_str.empty()) {
+      allow_hf32_str = Configuration::Instance(AI_CORE_NAME).EmplaceHf32ModeForAclnn(allow_hf32_str);
       (void)ge::AttrUtils::SetStr(node->GetOpDesc(), ge::ALLOW_HF32, allow_hf32_str);
     }
   }
