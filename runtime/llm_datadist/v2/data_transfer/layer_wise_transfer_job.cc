@@ -11,6 +11,7 @@
 #include "common/llm_utils.h"
 #include "data_transfer/data_transfer_utils.h"
 #include "data_transfer/layer_wise_transfer_job.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm {
 namespace {
@@ -26,7 +27,7 @@ ge::Status LayerWiseTransferJob::GenerateCacheToCacheTask(const CacheEntry &cach
                                                           const std::vector<std::shared_ptr<void>> &src_layer_addrs,
                                                           const TransferCacheConfig &transfer_cache_config) {
   const uint64_t batch_index = transfer_cache_config.batch_index;
-  GE_CHK_BOOL_RET_STATUS(batch_index < static_cast<uint64_t>(cache_entry.batch_size), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(batch_index < static_cast<uint64_t>(cache_entry.batch_size), ge::LLM_PARAM_INVALID,
                          "batch index[%lu] is out of range[0, %u)", batch_index, cache_entry.batch_size);
   const uint64_t offset = batch_index * cache_entry.stride;
   for (size_t i = 0UL; i < src_layer_addrs.size(); ++i) {
@@ -44,23 +45,23 @@ ge::Status LayerWiseTransferJob::GenerateCacheToBlocksTask(const CacheEntry &cac
                                                            const std::vector<std::shared_ptr<void>> &src_layer_addrs,
                                                            const TransferCacheConfig &transfer_cache_config,
                                                            const TransferBlockConfig &transfer_block_config) {
-  GE_CHK_BOOL_RET_STATUS(
+  LLM_CHK_BOOL_RET_STATUS(
       (transfer_block_config.block_mem_size > 0U) && (transfer_block_config.block_mem_size < cache_entry.tensor_size),
       ge::LLM_PARAM_INVALID,
       "block_mem_size[%lu] must > 0 and < tensor size[%lu] when transfer from continuous cache to blocks",
       transfer_block_config.block_mem_size, cache_entry.tensor_size);
   const uint64_t batch_index = transfer_cache_config.batch_index;
-  GE_CHK_BOOL_RET_STATUS(batch_index < static_cast<uint64_t>(cache_entry.batch_size), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(batch_index < static_cast<uint64_t>(cache_entry.batch_size), ge::LLM_PARAM_INVALID,
                          "batch index[%lu] is out of range[0, %u)", batch_index, cache_entry.batch_size);
   const uint64_t offset = batch_index * cache_entry.stride;
   const uint64_t remainder = cache_entry.tensor_size % transfer_block_config.block_mem_size;
   const uint64_t num = cache_entry.tensor_size / transfer_block_config.block_mem_size;
   const uint64_t block_num = (remainder == 0U) ? num : num + 1;
   const size_t dst_blocks_num = transfer_block_config.dst_blocks.size();
-  GE_CHK_BOOL_RET_STATUS(block_num >= dst_blocks_num, ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(block_num >= dst_blocks_num, ge::LLM_PARAM_INVALID,
                          "The number[%lu] after splitting contiguous memory by size[%lu] < the dst_block num[%zu].",
                          block_num, transfer_block_config.block_mem_size, dst_blocks_num);
-  GELOGI("The number after splitting contiguous memory by size[%lu] is:%lu, dst_block num[%zu].",
+  LLMLOGI("The number after splitting contiguous memory by size[%lu] is:%lu, dst_block num[%zu].",
          transfer_block_config.block_mem_size, block_num, dst_blocks_num);
   for (size_t i = 0UL; i < src_layer_addrs.size(); ++i) {
     const auto src_layer_addr = src_layer_addrs[i];
@@ -84,13 +85,13 @@ ge::Status LayerWiseTransferJob::GenerateBlocksToBlocksTask(const CacheEntry &ca
                                                             const std::vector<std::shared_ptr<void>> &src_layer_addrs,
                                                             const TransferCacheConfig &transfer_cache_config,
                                                             const TransferBlockConfig &transfer_block_config) {
-  GE_CHK_BOOL_RET_STATUS(cache_entry.num_blocks > 0, ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(cache_entry.num_blocks > 0, ge::LLM_PARAM_INVALID,
                          "check failed, request expect local cache is blocks");
   std::vector<std::vector<std::pair<int64_t, int64_t>>> contiguous_blocks_pair;
-  GE_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(transfer_block_config.src_blocks,
+  LLM_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(transfer_block_config.src_blocks,
                                                            transfer_block_config.dst_blocks, contiguous_blocks_pair));
   if (transfer_block_config.block_mem_size > 0U) {
-    GE_CHK_BOOL_RET_STATUS(cache_entry.stride == transfer_block_config.block_mem_size, ge::LLM_PARAM_INVALID,
+    LLM_CHK_BOOL_RET_STATUS(cache_entry.stride == transfer_block_config.block_mem_size, ge::LLM_PARAM_INVALID,
                            "block_mem_size[%lu] is not match cache stride:%lu", transfer_block_config.block_mem_size,
                            cache_entry.stride);
   }
@@ -98,7 +99,7 @@ ge::Status LayerWiseTransferJob::GenerateBlocksToBlocksTask(const CacheEntry &ca
     const auto src_layer_addr = src_layer_addrs[i];
     const auto dst_layer_addr = transfer_cache_config.dst_addrs[i];
     for (const auto &blocks_pair : contiguous_blocks_pair) {
-      GE_CHK_BOOL_RET_STATUS((static_cast<uint64_t>(blocks_pair.front().first) < cache_entry.num_blocks) &&
+      LLM_CHK_BOOL_RET_STATUS((static_cast<uint64_t>(blocks_pair.front().first) < cache_entry.num_blocks) &&
                                  (static_cast<uint64_t>(blocks_pair.back().first) < cache_entry.num_blocks),
                              ge::LLM_PARAM_INVALID, "src block index[%ld] or [%ld] is out of range [0, %lu)",
                              blocks_pair.front().first, blocks_pair.back().first, cache_entry.num_blocks);
@@ -107,7 +108,7 @@ ge::Status LayerWiseTransferJob::GenerateBlocksToBlocksTask(const CacheEntry &ca
           ValueToPtr(PtrToValue(src_layer_addr.get()) + blocks_pair.front().first * cache_entry.stride);
       layer_desc.remoteAddr = ValueToPtr(dst_layer_addr + blocks_pair.front().second * cache_entry.stride);
       layer_desc.count = cache_entry.stride * blocks_pair.size();
-      GELOGI("transfer from src block index[%lu] to dst block index[%lu], block size:%lu", blocks_pair.front().first,
+      LLMLOGI("transfer from src block index[%lu] to dst block index[%lu], block size:%lu", blocks_pair.front().first,
              blocks_pair.front().second, layer_desc.count);
       layer_desc.dataType = HCCL_DATA_TYPE_INT8;
       layer_transfer_tasks_.push_back(layer_desc);
@@ -122,26 +123,26 @@ ge::Status LayerWiseTransferJob::Prepare(const CacheEntry &cache_entry,
   const auto &src_cache_addrs = cache_entry.cache_addrs;
   const uint64_t layer_index = transfer_cache_config.layer_index;
   const uint64_t layer_num = src_cache_addrs.size() / transfer_cache_config.tensor_num_per_layer;
-  GE_CHK_BOOL_RET_STATUS(layer_index < layer_num, ge::LLM_PARAM_INVALID, "layer index[%lu] is out of range[0, %lu)",
+  LLM_CHK_BOOL_RET_STATUS(layer_index < layer_num, ge::LLM_PARAM_INVALID, "layer index[%lu] is out of range[0, %lu)",
                          layer_index, layer_num);
   const size_t remainder = src_cache_addrs.size() % transfer_cache_config.tensor_num_per_layer;
-  GE_CHK_BOOL_RET_STATUS(remainder == 0U, ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(remainder == 0U, ge::LLM_PARAM_INVALID,
                          "When using layer wise transfer, the tensor_num [%zu] of caches must be a multiple of tensor_num_per_layer[%lu].",
                          src_cache_addrs.size(), transfer_cache_config.tensor_num_per_layer);
   const std::vector<std::shared_ptr<void>> src_layer_addrs(
       src_cache_addrs.begin() + layer_index * transfer_cache_config.tensor_num_per_layer,
       src_cache_addrs.begin() + layer_index * transfer_cache_config.tensor_num_per_layer +
       transfer_cache_config.tensor_num_per_layer);
-  GE_CHK_BOOL_RET_STATUS(src_layer_addrs.size() == transfer_cache_config.dst_addrs.size(), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(src_layer_addrs.size() == transfer_cache_config.dst_addrs.size(), ge::LLM_PARAM_INVALID,
                          "src_layer_addrs size[%zu] is not match dst_addrs size[%zu]", src_layer_addrs.size(),
                          transfer_cache_config.dst_addrs.size());
   if (transfer_block_config.dst_blocks.empty()) {
-    GE_CHK_STATUS_RET(GenerateCacheToCacheTask(cache_entry, src_layer_addrs, transfer_cache_config));
+    LLM_CHK_STATUS_RET(GenerateCacheToCacheTask(cache_entry, src_layer_addrs, transfer_cache_config));
   } else if (transfer_block_config.src_blocks.empty()) {
-    GE_CHK_STATUS_RET(
+    LLM_CHK_STATUS_RET(
         GenerateCacheToBlocksTask(cache_entry, src_layer_addrs, transfer_cache_config, transfer_block_config));
   } else {
-    GE_CHK_STATUS_RET(
+    LLM_CHK_STATUS_RET(
         GenerateBlocksToBlocksTask(cache_entry, src_layer_addrs, transfer_cache_config, transfer_block_config));
   }
   return ge::SUCCESS;
@@ -150,20 +151,20 @@ ge::Status LayerWiseTransferJob::Prepare(const CacheEntry &cache_entry,
 ge::Status LayerWiseTransferJob::SynchronizeTransferCacheWithRecord(const int32_t timeout_in_ms) {
   const auto start = std::chrono::steady_clock::now();
   while (!layer_transfer_tasks_.empty()) {
-    GE_CHK_STATUS_RET(DataTransferUtils::SendCache(stream_, *comm_entity_, layer_transfer_tasks_, event_),
+    LLM_CHK_STATUS_RET(DataTransferUtils::SendCache(stream_, *comm_entity_, layer_transfer_tasks_, event_),
                       "comm_entity:%s send cache failed", comm_entity_->GetDesc().c_str());
     rtEventStatus_t status = RT_EVENT_INIT;
     while (status != RT_EVENT_RECORDED) {
       if (std::chrono::steady_clock::now() > start + std::chrono::milliseconds(timeout_in_ms)) {
-        GELOGE(ge::LLM_TIMEOUT, "stream handle transfer request timeout");
+        LLMLOGE(ge::LLM_TIMEOUT, "stream handle transfer request timeout");
         return ge::LLM_TIMEOUT;
       }
-      GE_CHK_STATUS_RET(DataTransferUtils::QueryEventStatus(event_, status), "comm_entity:%s query event status failed",
+      LLM_CHK_STATUS_RET(DataTransferUtils::QueryEventStatus(event_, status), "comm_entity:%s query event status failed",
                         comm_entity_->GetDesc().c_str());
-      GELOGI("query event status ret=%d", status);
+      LLMLOGI("query event status ret=%d", status);
     }
     if (event_ != nullptr) {
-      GE_ASSERT_RT_OK(rtEventDestroy(event_));
+      LLM_ASSERT_RT_OK(rtEventDestroy(event_));
       event_ = nullptr;
     }
   }
@@ -175,13 +176,13 @@ ge::Status LayerWiseTransferJob::SynchronizeTransferCacheWithRecord(const int32_
   auto &send_statistic_info = comm_entity_->GetSendStatisticInfo(stream_);
   StatisticManager::GetInstance().UpdateCost(cost, send_statistic_info.send_times, send_statistic_info.send_min_cost,
                                              send_statistic_info.send_max_cost, send_statistic_info.send_total_cost);
-  GELOGI("comm_entity:%s send all task of request finished", comm_entity_->GetDesc().c_str());
+  LLMLOGI("comm_entity:%s send all task of request finished", comm_entity_->GetDesc().c_str());
   return ge::SUCCESS;
 }
 
 ge::Status LayerWiseTransferJob::SynchronizeTransferCache(const int32_t timeout_in_ms) {
   const auto start = std::chrono::steady_clock::now();
-  GE_CHK_STATUS_RET(DataTransferUtils::SendCache(stream_, *comm_entity_, layer_transfer_tasks_),
+  LLM_CHK_STATUS_RET(DataTransferUtils::SendCache(stream_, *comm_entity_, layer_transfer_tasks_),
                     "comm_entity:%s send cache failed", comm_entity_->GetDesc().c_str());
   LLM_CHK_ACL_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_ms));
   const auto finished_time_point = std::chrono::steady_clock::now();
@@ -190,7 +191,7 @@ ge::Status LayerWiseTransferJob::SynchronizeTransferCache(const int32_t timeout_
   auto &send_statistic_info = comm_entity_->GetSendStatisticInfo(stream_);
   StatisticManager::GetInstance().UpdateCost(cost, send_statistic_info.send_times, send_statistic_info.send_min_cost,
                                              send_statistic_info.send_max_cost, send_statistic_info.send_total_cost);
-  GELOGI("comm_entity:%s send all task of request finished", comm_entity_->GetDesc().c_str());
+  LLMLOGI("comm_entity:%s send all task of request finished", comm_entity_->GetDesc().c_str());
   return ge::SUCCESS;
 }
 
@@ -207,8 +208,8 @@ ge::Status LayerWiseTransferJob::FillRemoteLayerAddrs(int32_t timeout_in_ms,
   } else {
   }
   CacheEntry remote_cache_entry;
-  GE_CHK_STATUS_RET(comm_entity_->GetCacheAccessTable().FindCacheEntry(request, remote_cache_entry));
-  GE_CHK_STATUS_RET(ValidateRemoteCache(remote_cache_entry, transfer_config, transfer_block_config),
+  LLM_CHK_STATUS_RET(comm_entity_->GetCacheAccessTable().FindCacheEntry(request, remote_cache_entry));
+  LLM_CHK_STATUS_RET(ValidateRemoteCache(remote_cache_entry, transfer_config, transfer_block_config),
                     "Validate remote cache failed.");
   auto begin_index = remote_cache_entry.cache_addrs.begin() +
       transfer_config.dst_layer_index * transfer_config.tensor_num_per_layer;
@@ -218,7 +219,7 @@ ge::Status LayerWiseTransferJob::FillRemoteLayerAddrs(int32_t timeout_in_ms,
     transfer_config.dst_addrs.emplace_back(
         reinterpret_cast<uintptr_t>(cache_addr.get()) + transfer_config.dst_batch_index * remote_cache_entry.stride);
   }
-  GELOGI("Transfer type:%lu, model_or_cache_id:%lu, dst_layer_index:%lu.", transfer_config.type,
+  LLMLOGI("Transfer type:%lu, model_or_cache_id:%lu, dst_layer_index:%lu.", transfer_config.type,
          transfer_config.model_id_or_cache_id, transfer_config.dst_layer_index);
   return ge::SUCCESS;
 }
@@ -226,26 +227,26 @@ ge::Status LayerWiseTransferJob::FillRemoteLayerAddrs(int32_t timeout_in_ms,
 ge::Status LayerWiseTransferJob::ValidateRemoteCache(const CacheEntry &remote_cache_entry,
                                                      const TransferCacheConfig &transfer_cache_config,
                                                      const TransferBlockConfig &transfer_block_config) {
-  GE_CHK_BOOL_RET_STATUS(remote_cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(remote_cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
                          "remote cache is not remote accessible.");
   // validate layer_index
   const uint64_t layer_num = remote_cache_entry.cache_addrs.size() / transfer_cache_config.tensor_num_per_layer;
-  GE_CHK_BOOL_RET_STATUS(transfer_cache_config.dst_layer_index < layer_num, ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(transfer_cache_config.dst_layer_index < layer_num, ge::LLM_PARAM_INVALID,
                          "layer index[%lu] is out of range[0, %lu)", transfer_cache_config.dst_layer_index, layer_num);
   if (transfer_block_config.dst_blocks.empty()) {
     // C2C
     const uint64_t batch_index = transfer_cache_config.dst_batch_index;
-    GE_CHK_BOOL_RET_STATUS(batch_index < static_cast<uint64_t>(remote_cache_entry.batch_size), ge::LLM_PARAM_INVALID,
+    LLM_CHK_BOOL_RET_STATUS(batch_index < static_cast<uint64_t>(remote_cache_entry.batch_size), ge::LLM_PARAM_INVALID,
                            "batch index[%lu] is out of range[0, %u) of remote cache.", batch_index,
                            remote_cache_entry.batch_size);
   } else {
     auto max_ele = std::max_element(transfer_block_config.dst_blocks.cbegin(), transfer_block_config.dst_blocks.cend());
-    GE_CHK_BOOL_RET_STATUS((*max_ele < remote_cache_entry.num_blocks),
+    LLM_CHK_BOOL_RET_STATUS((*max_ele < remote_cache_entry.num_blocks),
                            ge::LLM_PARAM_INVALID, "dst block index[%ld] is out of range [0, %lu)",
                            *max_ele, remote_cache_entry.num_blocks);
-    GE_CHK_BOOL_RET_STATUS((transfer_block_config.block_mem_size == 0) ||
+    LLM_CHK_BOOL_RET_STATUS((transfer_block_config.block_mem_size == 0) ||
                            (transfer_block_config.block_mem_size == remote_cache_entry.stride), ge::LLM_PARAM_INVALID,
-                           "block_mem_size[%lu] is not equal to stride[%lu] of remote cache.",
+                           "dst_block_memory_size[%lu] is not equal to stride[%lu] of remote cache.",
                            transfer_block_config.block_mem_size, remote_cache_entry.stride);
   }
   return ge::SUCCESS;
@@ -257,21 +258,21 @@ ge::Status LayerWiseTransferJob::TransferCache(const CacheEntry &cache_entry,
                                                int32_t timeout_in_ms,
                                                bool access_remote_cache) {
   TransferCacheConfig transfer_config = transfer_cache_config;
-  GE_DISMISSABLE_GUARD(stream, [this]() -> void {
-    GE_CHK_RT(rtStreamAbort(comm_entity_->GetStream()));
+  LLM_DISMISSABLE_GUARD(stream, [this]() -> void {
+    LLM_CHK_ACL(rtStreamAbort(comm_entity_->GetStream()));
   });
   if (access_remote_cache) {
-    GE_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
+    LLM_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
                            "local cache is not remote accessible.");
-    GE_CHK_STATUS_RET(FillRemoteLayerAddrs(timeout_in_ms, transfer_config, transfer_block_config), "Fill remote addrs failed.");
+    LLM_CHK_STATUS_RET(FillRemoteLayerAddrs(timeout_in_ms, transfer_config, transfer_block_config), "Fill remote addrs failed.");
   }
-  GE_CHK_STATUS_RET(Prepare(cache_entry, transfer_config, transfer_block_config), "prepare transfer task failed");
+  LLM_CHK_STATUS_RET(Prepare(cache_entry, transfer_config, transfer_block_config), "prepare transfer task failed");
   if (access_remote_cache) {
-    GE_CHK_STATUS_RET(SynchronizeTransferCache(timeout_in_ms), "transfer cache failed");
+    LLM_CHK_STATUS_RET(SynchronizeTransferCache(timeout_in_ms), "transfer cache failed");
   } else {
-    GE_CHK_STATUS_RET(SynchronizeTransferCacheWithRecord(timeout_in_ms), "transfer cache with record failed");
+    LLM_CHK_STATUS_RET(SynchronizeTransferCacheWithRecord(timeout_in_ms), "transfer cache with record failed");
   }
-  GE_DISMISS_GUARD(stream);
+  LLM_DISMISS_GUARD(stream);
   return ge::SUCCESS;
 }
 

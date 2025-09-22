@@ -74,6 +74,25 @@ Status DFlowSessionImpl::AddGraph(uint32_t graph_id, const dflow::FlowGraph &gra
   return SUCCESS;
 }
 
+Status DFlowSessionImpl::AddGraph(uint32_t graph_id, const Graph &graph,
+                                  const std::map<std::string, std::string> &options) {
+  std::lock_guard<std::mutex> lock(resource_mutex_);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_CHECK_NOTNULL(compute_graph);
+  compute_graph->SetSessionID(session_id_);
+  std::string session_graph_id = std::to_string(session_id_) + "_" + std::to_string(graph_id);
+  (void)AttrUtils::SetStr(*compute_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
+  for (auto sub_graph : compute_graph->GetAllSubgraphs()) {
+    sub_graph->SetSessionID(session_id_);
+    (void)AttrUtils::SetStr(*sub_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
+  }
+  UpdateThreadContext(options);
+  GE_CHK_STATUS_RET(dflow_graph_manager_.AddGraph(graph_id, graph, options), 
+    "FlowGraphManager AddGraph failed, DFlowInnerSession:%lu graph id: %u.", session_id_, graph_id);
+  GELOGI("[DFlowInnerSession:%lu] Add graph success, graph_id=%u.", session_id_, graph_id);
+  return SUCCESS;
+}
+
 Status DFlowSessionImpl::RemoveGraph(uint32_t graph_id) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
   Status ret = dflow_graph_manager_.RemoveGraph(graph_id);
@@ -91,7 +110,7 @@ FlowModelPtr DFlowSessionImpl::CompileAndLoadGraph(uint32_t graph_id, const std:
   std::lock_guard<std::mutex> lock(build_run_mutex_);
   auto flow_model = dflow_graph_manager_.GetFlowModel(graph_id);
   if (flow_model == nullptr) {
-    const auto ret = dflow_graph_manager_.CompileGraph(graph_id);
+    const auto ret = dflow_graph_manager_.CompileGraph(graph_id, inputs);
     if (ret != SUCCESS) {
       GELOGE(ret, "Dflow graph manager compile graph failed.");
       return nullptr;
@@ -114,7 +133,9 @@ Status DFlowSessionImpl::BuildGraph(uint32_t graph_id, const std::vector<Tensor>
   for (const auto &input : inputs) {
     ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
   }
-  (void)is_compatibility_mode;
+  if (is_compatibility_mode) {
+    return dflow_graph_manager_.BuildGraph(graph_id, ge_inputs);
+  }
   const auto flow_model = CompileAndLoadGraph(graph_id, ge_inputs);
   if (flow_model == nullptr) {
     GELOGE(FAILED, "[Compile][Load] failed, DFlowSessionImpl:%lu graph_id=%u.", session_id_, graph_id);

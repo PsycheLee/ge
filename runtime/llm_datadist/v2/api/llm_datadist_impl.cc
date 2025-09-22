@@ -18,8 +18,9 @@
 #include "common/def_types.h"
 #include "common/llm_common.h"
 #include "nlohmann/json.hpp"
-#include "graph/utils/tensor_utils.h"
 #include "runtime/rt.h"
+#include "common/llm_checker.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm_datadist {
 namespace {
@@ -39,8 +40,8 @@ Status ConvertIpInfos(const std::vector<IpInfo> &ip_infos, std::vector<llm::IpIn
   ret.reserve(ip_infos.size());
   for (const auto &ip_info : ip_infos) {
     llm::IpInfo llm_ip_info;
-    GE_CHK_BOOL_RET_STATUS(ip_info.ip.GetLength() > 0, LLM_PARAM_INVALID, "ip not set");
-    GE_CHK_STATUS_RET_NOLOG(llm::LLMUtils::IpToInt(ip_info.ip.GetString(), llm_ip_info.ip));
+    LLM_CHK_BOOL_RET_STATUS(ip_info.ip.GetLength() > 0, LLM_PARAM_INVALID, "ip not set");
+    LLM_CHK_STATUS_RET_NOLOG(llm::LLMUtils::IpToInt(ip_info.ip.GetString(), llm_ip_info.ip));
     llm_ip_info.port = ip_info.port;
     ret.emplace_back(llm_ip_info);
   }
@@ -53,9 +54,9 @@ Status ConvertClusterInfos(const std::vector<ClusterInfo> &cluster_infos, std::v
     llm::ClusterInfo llm_cluster_info{};
     llm_cluster_info.remote_cluster_id = cluster_info.remote_cluster_id;
     llm_cluster_info.remote_role_type = cluster_info.remote_role_type;
-    GE_CHK_STATUS_RET(ConvertIpInfos(cluster_info.remote_ip_infos, llm_cluster_info.remote_ip_infos),
+    LLM_CHK_STATUS_RET(ConvertIpInfos(cluster_info.remote_ip_infos, llm_cluster_info.remote_ip_infos),
                       "Failed to parse remote ip info, index = %zu", i);
-    GE_CHK_STATUS_RET(ConvertIpInfos(cluster_info.local_ip_infos, llm_cluster_info.local_ip_infos),
+    LLM_CHK_STATUS_RET(ConvertIpInfos(cluster_info.local_ip_infos, llm_cluster_info.local_ip_infos),
                       "Failed to parse local ip info, index = %zu", i);
     ret.emplace_back(std::move(llm_cluster_info));
   }
@@ -73,19 +74,19 @@ llm::CacheKey ToCacheKey(const CacheIndex &src_cache_index, bool dst_is_cache) {
 }
 
 Status CheckKvCacheExtParam(const KvCacheExtParam &ext_param, bool check_range_same = false) {
-  GE_CHK_BOOL_RET_STATUS((ext_param.src_layer_range.first >= -1 && ext_param.src_layer_range.second >= -1 &&
+  LLM_CHK_BOOL_RET_STATUS((ext_param.src_layer_range.first >= -1 && ext_param.src_layer_range.second >= -1 &&
                           ext_param.src_layer_range.first <= ext_param.src_layer_range.second),
                           ge::LLM_PARAM_INVALID, "Invalid src layer:[%d,%d], layer need >= -1, and first <= second.",
                           ext_param.src_layer_range.first, ext_param.src_layer_range.second);
-  GE_CHK_BOOL_RET_STATUS((ext_param.dst_layer_range.first >= -1 && ext_param.dst_layer_range.second >= -1 &&
+  LLM_CHK_BOOL_RET_STATUS((ext_param.dst_layer_range.first >= -1 && ext_param.dst_layer_range.second >= -1 &&
                           ext_param.dst_layer_range.first <= ext_param.dst_layer_range.second),
                           ge::LLM_PARAM_INVALID, "Invalid dst layer:[%d,%d], layer need >= -1, and first <= second.",
                           ext_param.dst_layer_range.first, ext_param.dst_layer_range.second);
-  GE_CHK_BOOL_RET_STATUS((ext_param.tensor_num_per_layer > 0), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS((ext_param.tensor_num_per_layer > 0), ge::LLM_PARAM_INVALID,
                           "Invalid tensor_num_per_layer:[%u], tensor_num_per_layer need > 0.",
                           static_cast<uint32_t>(ext_param.tensor_num_per_layer));
   if (check_range_same) {
-    GE_CHK_BOOL_RET_STATUS((ext_param.src_layer_range.second - ext_param.src_layer_range.first) ==
+    LLM_CHK_BOOL_RET_STATUS((ext_param.src_layer_range.second - ext_param.src_layer_range.first) ==
                            (ext_param.dst_layer_range.second - ext_param.dst_layer_range.first),
                            ge::LLM_PARAM_INVALID,
                           "src_layer_range should keep the same size as dst_layer_range.");
@@ -195,26 +196,26 @@ class LlmDataDist::LlmDataDistImpl {
 
 Status LlmDataDist::LlmDataDistImpl::Initialize(const std::map<AscendString, AscendString> &options) {
   std::lock_guard<std::mutex> lk(mutex_);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((llm_data_dist_.IsInitialized()),
+  LLM_CHK_BOOL_RET_SPECIAL_STATUS((llm_data_dist_.IsInitialized()),
                                   LLM_SUCCESS, "Already initialized");
   const auto &role_str = RoleToString(role_);
-  GE_CHK_BOOL_RET_STATUS((!role_str.empty()),
+  LLM_CHK_BOOL_RET_STATUS((!role_str.empty()),
                          LLM_PARAM_INVALID,
                          "Invalid role: %d",
                          static_cast<int32_t>(role_));
-  GE_DISMISSABLE_GUARD(clear_guard, [this]() {
+  LLM_DISMISSABLE_GUARD(clear_guard, [this]() {
     device_ids_.clear();
   });
-  GE_CHK_STATUS_RET(llm::LLMUtils::ParseDeviceId(options, device_ids_, llm_datadist::OPTION_DEVICE_ID),
+  LLM_CHK_STATUS_RET(llm::LLMUtils::ParseDeviceId(options, device_ids_, llm_datadist::OPTION_DEVICE_ID),
                     "Failed to get device_id from options");
-  GE_CHK_BOOL_RET_STATUS(!device_ids_.empty(), ge::LLM_PARAM_INVALID, "option %s can not be empty.",
+  LLM_CHK_BOOL_RET_STATUS(!device_ids_.empty(), ge::LLM_PARAM_INVALID, "option %s can not be empty.",
                          llm_datadist::OPTION_DEVICE_ID);
   auto init_options = options;
   // set ge.exec.deviceId
   init_options[ge::OPTION_EXEC_DEVICE_ID] = init_options[llm_datadist::OPTION_DEVICE_ID];
   if (init_options.find(ge::OPTION_SESSION_DEVICE_ID) == init_options.end()) {
     // ensure array index before.
-    init_options[ge::OPTION_SESSION_DEVICE_ID] = to_string(device_ids_[0U]).c_str();
+    init_options[ge::OPTION_SESSION_DEVICE_ID] = std::to_string(device_ids_[0U]).c_str();
   }
   init_options[llm::LLM_OPTION_ROLE] = role_str.c_str();
   ge::AscendString local_comm_res;
@@ -227,15 +228,15 @@ Status LlmDataDist::LlmDataDistImpl::Initialize(const std::map<AscendString, Asc
   uint32_t port = 0U;
   const auto &iter = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
   if (iter != options.cend()) {
-    GELOGI("role:%s listen option %s=%s",
+    LLMLOGI("role:%s listen option %s=%s",
             role_str.c_str(), llm_datadist::OPTION_LISTEN_IP_INFO, iter->second.GetString());
-    GE_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip, port), "Failed to parse listen ip info");
+    LLM_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip, port), "Failed to parse listen ip info");
     init_options[llm::kLlmOptionListenIp] = ip.c_str();
     init_options[llm::kLlmOptionListenPort] = std::to_string(port).c_str();
   }
   init_options[llm::kLlmOptionEnableRemoteCacheAccessible] = "1";
-  GE_CHK_STATUS_RET(llm_data_dist_.LLMDataDistInitialize(init_options), "Failed to initialize LLMDataDist.");
-  GE_DISMISS_GUARD(clear_guard);
+  LLM_CHK_STATUS_RET(llm_data_dist_.LLMDataDistInitialize(init_options), "Failed to initialize LLMDataDist.");
+  LLM_DISMISS_GUARD(clear_guard);
   return ge::SUCCESS;
 }
 
@@ -247,11 +248,11 @@ void LlmDataDist::LlmDataDistImpl::Finalize() {
 Status LlmDataDist::LlmDataDistImpl::LinkLlmClusters(const std::vector<ClusterInfo> &clusters,
                                                      std::vector<Status> &rets,
                                                      int32_t timeout) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
+  LLM_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS(timeout > 0, LLM_PARAM_INVALID, "Check timeout (%d) > 0 failed", timeout);
+  LLM_CHK_BOOL_RET_STATUS(timeout > 0, LLM_PARAM_INVALID, "Check timeout (%d) > 0 failed", timeout);
   std::vector<llm::ClusterInfo> cluster_infos;
-  GE_CHK_STATUS_RET(ConvertClusterInfos(clusters, cluster_infos), "Failed to parse cluster info");
+  LLM_CHK_STATUS_RET(ConvertClusterInfos(clusters, cluster_infos), "Failed to parse cluster info");
   return llm_data_dist_.LinkClusters(cluster_infos, rets, timeout);
 }
 
@@ -259,28 +260,28 @@ Status LlmDataDist::LlmDataDistImpl::UnlinkLlmClusters(const std::vector<Cluster
                                                        std::vector<Status> &rets,
                                                        int32_t timeout,
                                                        bool force_flag) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
+  LLM_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS(timeout > 0, LLM_PARAM_INVALID, "Check timeout (%d) > 0 failed", timeout);
+  LLM_CHK_BOOL_RET_STATUS(timeout > 0, LLM_PARAM_INVALID, "Check timeout (%d) > 0 failed", timeout);
   std::vector<llm::ClusterInfo> cluster_infos;
-  GE_CHK_STATUS_RET(ConvertClusterInfos(clusters, cluster_infos), "Failed to unlink clusters");
+  LLM_CHK_STATUS_RET(ConvertClusterInfos(clusters, cluster_infos), "Failed to unlink clusters");
   return llm_data_dist_.UnlinkClusters(cluster_infos, rets, timeout, force_flag);
 }
 
 Status LlmDataDist::LlmDataDistImpl::PullKvBlocks(const CacheIndex &src_cache_index,
                                                   const Cache &dst_cache,
-                                                  const vector<uint64_t> &src_blocks,
-                                                  const vector<uint64_t> &dst_blocks,
+                                                  const std::vector<uint64_t> &src_blocks,
+                                                  const std::vector<uint64_t> &dst_blocks,
                                                   const KvCacheExtParam &dst_param) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
+  LLM_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
   llm::PullCacheParam pull_cache_param{};
-  GE_CHK_BOOL_RET_STATUS(src_cache_index.batch_index == 0U,
+  LLM_CHK_BOOL_RET_STATUS(src_cache_index.batch_index == 0U,
                          LLM_PARAM_INVALID,
                          "invalid src_cache_index.batch_index (%u), only 0 is supported in pull block",
                          src_cache_index.batch_index);
 
-  GE_CHK_STATUS_RET(CheckKvCacheExtParam(dst_param));
+  LLM_CHK_STATUS_RET(CheckKvCacheExtParam(dst_param));
 
   pull_cache_param.prompt_blocks = src_blocks;
   pull_cache_param.decoder_blocks = dst_blocks;
@@ -296,14 +297,14 @@ Status LlmDataDist::LlmDataDistImpl::PullKvCache(const CacheIndex &src_cache_ind
                                                  uint32_t batch_index,
                                                  int64_t size,
                                                  const KvCacheExtParam &ext_param) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
+  LLM_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS((size == -1) || (size > 0),
+  LLM_CHK_BOOL_RET_STATUS((size == -1) || (size > 0),
                          LLM_PARAM_INVALID,
                          "Invalid size (%ld), size must = -1 or > 0",
                          size);
 
-  GE_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param));
+  LLM_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param));
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.batch_index = batch_index;
@@ -313,11 +314,11 @@ Status LlmDataDist::LlmDataDistImpl::PullKvCache(const CacheIndex &src_cache_ind
   return llm_data_dist_.PullCache(dst_cache.cache_id, ToCacheKey(src_cache_index, true), pull_cache_param);
 }
 
-Status LlmDataDist::LlmDataDistImpl::SetRole(LlmRole role, const map<AscendString, AscendString> &options) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
+Status LlmDataDist::LlmDataDistImpl::SetRole(LlmRole role, const std::map<AscendString, AscendString> &options) {
+  LLM_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
   const auto &role_str = RoleToString(role);
-  GE_CHK_BOOL_RET_STATUS((!role_str.empty()),
+  LLM_CHK_BOOL_RET_STATUS((!role_str.empty()),
                          LLM_PARAM_INVALID,
                          "Invalid role: %d",
                          static_cast<int32_t>(role));
@@ -329,18 +330,18 @@ Status LlmDataDist::LlmDataDistImpl::SetRole(LlmRole role, const map<AscendStrin
   uint32_t port = 0U;
   const auto &iter = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
   if (iter != options.cend()) {
-    GELOGI("Target role:%s listen option %s=%s",
+    LLMLOGI("Target role:%s listen option %s=%s",
            role_str.c_str(), llm_datadist::OPTION_LISTEN_IP_INFO, iter->second.GetString());
-    GE_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip, port), "Failed to parse listen ip info");
+    LLM_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip, port), "Failed to parse listen ip info");
     switch_options[llm::kLlmOptionListenIp] = ip;
     switch_options[llm::kLlmOptionListenPort] = std::to_string(port);
   }
   const auto ret = llm_data_dist_.SwitchRole(role_str, switch_options);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS,
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS,
                          ret,
                          "[SetRole] failed, prev_role = %s, target_role = %s",
                          RoleToString(role_).c_str(), role_str.c_str());
-  GELOGI("[SetRole] success, prev_role = %s, target_role = %s",
+  LLMLOGI("[SetRole] success, prev_role = %s, target_role = %s",
          RoleToString(role_).c_str(), role_str.c_str());
   role_ = role;
   return LLM_SUCCESS;
@@ -373,7 +374,7 @@ Status LlmDataDist::LlmDataDistImpl::PushData(const Cache &src_cache, const KvCa
       transfer_cache_config.layer_index = static_cast<uint64_t>(src_layer_index);
       transfer_cache_config.dst_layer_index = static_cast<uint64_t>(dst_layer_index);
       const auto ret = llm_data_dist_.TransferCache(0U, transfer_cache_config, transfer_block_config);
-      GE_CHK_STATUS_RET(ret, "[PushKvCache] failed, src_layer_index = %d.", src_layer_index);
+      LLM_CHK_STATUS_RET(ret, "[PushKvCache] failed, src_layer_index = %d.", src_layer_index);
     }
   }
   return LLM_SUCCESS;
@@ -384,15 +385,15 @@ Status LlmDataDist::LlmDataDistImpl::PushKvCache(const Cache &src_cache,
                                                  uint32_t src_batch_index,
                                                  int64_t size,
                                                  const KvCacheExtParam &ext_param) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
+  LLM_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement == CachePlacement::kDevice,
+  LLM_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement == CachePlacement::kDevice,
                          LLM_PARAM_INVALID, "Only support push to device cache");
-  GE_CHK_BOOL_RET_STATUS((size == -1), LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS((size == -1), LLM_PARAM_INVALID,
                          "Invalid size (%ld), size only support -1 currently.", size);
 
-  GE_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param, true));
-  GE_CHK_BOOL_RET_STATUS(((ext_param.src_layer_range.first >= 0) ||
+  LLM_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param, true));
+  LLM_CHK_BOOL_RET_STATUS(((ext_param.src_layer_range.first >= 0) ||
                         (ext_param.src_layer_range.first == -1 && src_cache.cache_desc.num_tensors > 0)), LLM_PARAM_INVALID,
                         "Invalid src layer:%d, layer need >= 0 or -1 with valid num_tensors.", ext_param.src_layer_range.first);
 
@@ -415,25 +416,25 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
                                                   const std::vector<uint64_t> &src_blocks,
                                                   const std::vector<uint64_t> &dst_blocks,
                                                   const KvCacheExtParam &ext_param) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
+  LLM_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement == CachePlacement::kDevice,
+  LLM_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement == CachePlacement::kDevice,
                          LLM_PARAM_INVALID, "Only support push to device cache");
 
-  GE_CHK_BOOL_RET_STATUS(!src_blocks.empty(),
+  LLM_CHK_BOOL_RET_STATUS(!src_blocks.empty(),
                          LLM_PARAM_INVALID,
                          "src_blocks is empty, push from non-block cache is not supported yet");
-  GE_CHK_BOOL_RET_STATUS(src_blocks.size() == dst_blocks.size(),
+  LLM_CHK_BOOL_RET_STATUS(src_blocks.size() == dst_blocks.size(),
                          LLM_PARAM_INVALID,
                          "number of src_blocks (%zu) mismatches that of dst_blocks (%zu)",
                          src_blocks.size(), dst_blocks.size());
-  GE_CHK_BOOL_RET_STATUS(dst_cache_index.batch_index == 0U,
+  LLM_CHK_BOOL_RET_STATUS(dst_cache_index.batch_index == 0U,
                          LLM_PARAM_INVALID,
                          "invalid dst_cache_index.batch_index (%u), only 0 is supported in push block",
                          dst_cache_index.batch_index);
 
-  GE_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param, true));
-  GE_CHK_BOOL_RET_STATUS(((ext_param.src_layer_range.first >= 0) ||
+  LLM_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param, true));
+  LLM_CHK_BOOL_RET_STATUS(((ext_param.src_layer_range.first >= 0) ||
                         (ext_param.src_layer_range.first == -1 && src_cache.cache_desc.num_tensors > 0)), LLM_PARAM_INVALID,
                         "Invalid src layer:%d, layer need >= 0, or -1 with valid num_tensors.", ext_param.src_layer_range.first);
 
@@ -457,14 +458,14 @@ Status LlmDataDist::LlmDataDistImpl::RegisterKvCache(const CacheDesc &cache_desc
                                                      const RegisterCfg &cfg,
                                                      int64_t &cache_id) {
   (void) cfg;
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
+  LLM_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS(!addrs.empty(), LLM_PARAM_INVALID,  "addrs cann not be empty");
-  GE_CHK_BOOL_RET_STATUS(addrs.size() == static_cast<size_t>(cache_desc.num_tensors), LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(!addrs.empty(), LLM_PARAM_INVALID,  "addrs cann not be empty");
+  LLM_CHK_BOOL_RET_STATUS(addrs.size() == static_cast<size_t>(cache_desc.num_tensors), LLM_PARAM_INVALID,
                          "addrs length:%zu should be equal to num_tensors:%u",
                          addrs.size(), cache_desc.num_tensors);
   for (auto addr : addrs) {
-    GE_CHK_BOOL_RET_STATUS(addr != 0UL, LLM_PARAM_INVALID,  "addr cann not be nullptr");
+    LLM_CHK_BOOL_RET_STATUS(addr != 0UL, LLM_PARAM_INVALID,  "addr cann not be nullptr");
   }
 
   llm::CacheDesc internal_cache_desc{};
@@ -482,60 +483,60 @@ Status LlmDataDist::LlmDataDistImpl::RegisterKvCache(const CacheDesc &cache_desc
     per_device_tensor_addrs.emplace_back(reinterpret_cast<uintptr_t>(addr));
   }
   internal_cache.per_device_tensor_addrs = {per_device_tensor_addrs};
-  GE_CHK_STATUS_RET(llm_data_dist_.RegisterCache(internal_cache_desc, internal_cache), "Failed to register cache");
+  LLM_CHK_STATUS_RET(llm_data_dist_.RegisterCache(internal_cache_desc, internal_cache), "Failed to register cache");
   cache_id = internal_cache.cache_id;
   return LLM_SUCCESS;
 }
 
 Status LlmDataDist::LlmDataDistImpl::UnregisterKvCache(int64_t cache_id) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
+  LLM_CHK_BOOL_RET_STATUS((llm_data_dist_.IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_STATUS_RET(llm_data_dist_.UnregisterCache(cache_id),
+  LLM_CHK_STATUS_RET(llm_data_dist_.UnregisterCache(cache_id),
                     "Failed to unregister cache, cache_id = %ld", cache_id);
   return LLM_SUCCESS;
 }
 
 LlmDataDist::LlmDataDist(uint64_t cluster_id, LlmRole role) {
-  GELOGD("Enter LlmDataDist construction.");
+  LLMLOGD("Enter LlmDataDist construction.");
   impl_ = llm::MakeUnique<LlmDataDistImpl>(cluster_id, role);
-  GE_LOGE_IF(impl_ == nullptr, "Create LlmDataDist failed");
+  LLM_LOGE_IF(impl_ == nullptr, "Create LlmDataDist failed");
 }
 
 LlmDataDist::~LlmDataDist() = default;
 
 Status LlmDataDist::Initialize(const std::map<AscendString, AscendString> &options) {
-  GELOGI("LlmDataDist initialize start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("LlmDataDist initialize start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = llm::TransRetToLlmCodes(impl_->Initialize(options));
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret, "Failed to initialize LlmDataDist");
-  GELOGI("LlmDataDist initialized successfully");
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret, "Failed to initialize LlmDataDist");
+  LLMLOGI("LlmDataDist initialized successfully");
   return LLM_SUCCESS;
 }
 
 void LlmDataDist::Finalize() {
-  GELOGI("LlmDataDist finalize start");
+  LLMLOGI("LlmDataDist finalize start");
   if (impl_ != nullptr) {
     impl_->Finalize();
   }
-  GELOGI("LlmDataDist finalized successfully");
+  LLMLOGI("LlmDataDist finalized successfully");
 }
 
 Status LlmDataDist::SetRole(LlmRole role, const std::map<AscendString, AscendString> &options) {
-  GELOGI("[SetRole] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("[SetRole] start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   return impl_->SetRole(role, options);
 }
 
 Status LlmDataDist::LinkLlmClusters(const std::vector<ClusterInfo> &clusters,
                                     std::vector<Status> &rets,
                                     int32_t timeout_in_millis) {
-  GELOGI("[LinkLlmClusters] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("[LinkLlmClusters] start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = impl_->LinkLlmClusters(clusters, rets, timeout_in_millis);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
                          "[LinkLlmClusters] failed, number of clusters = %zu.",
                          clusters.size());
-  GELOGI("[LinkLlmClusters] success, number of clusters = %zu", clusters.size());
+  LLMLOGI("[LinkLlmClusters] success, number of clusters = %zu", clusters.size());
   return ret;
 }
 
@@ -543,26 +544,26 @@ Status LlmDataDist::UnlinkLlmClusters(const std::vector<ClusterInfo> &clusters,
                                       std::vector<Status> &rets,
                                       int32_t timeout_in_millis,
                                       bool force_flag) {
-  GELOGI("[UnlinkLlmClusters] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("[UnlinkLlmClusters] start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = impl_->UnlinkLlmClusters(clusters, rets, timeout_in_millis, force_flag);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
                          "[UnlinkLlmClusters] failed, number of clusters = %zu, force_flag = %d",
                          clusters.size(), static_cast<int32_t>(force_flag));
-  GELOGI("[UnlinkLlmClusters] success, number of clusters = %zu", clusters.size());
+  LLMLOGI("[UnlinkLlmClusters] success, number of clusters = %zu", clusters.size());
   return ret;
 }
 
 Status LlmDataDist::AllocateCache(const CacheDesc &cache_desc, Cache &cache) {
   (void) cache_desc;
   (void) cache;
-  GELOGE(LLM_FEATURE_NOT_ENABLED, "The feature is not supported.");
+  LLMLOGE(LLM_FEATURE_NOT_ENABLED, "The feature is not supported.");
   return LLM_FEATURE_NOT_ENABLED;
 }
 
 Status LlmDataDist::DeallocateCache(int64_t cache_id) {
   (void) cache_id;
-  GELOGE(LLM_FEATURE_NOT_ENABLED, "The feature is not supported.");
+  LLMLOGE(LLM_FEATURE_NOT_ENABLED, "The feature is not supported.");
   return LLM_FEATURE_NOT_ENABLED;
 }
 
@@ -571,17 +572,17 @@ Status LlmDataDist::PullKvCache(const CacheIndex &src_cache_index,
                                 uint32_t batch_index,
                                 int64_t size,
                                 const KvCacheExtParam &ext_param) {
-  GELOGI("[PullKvCache] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("[PullKvCache] start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = impl_->PullKvCache(src_cache_index, dst_cache, batch_index, size, ext_param);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
                          "[PullKvCache] failed, src_cluster_id = %lu, src_cache_id = %ld, src_batch_index = %u, "
                          "dst_cache_id = %ld",
                          src_cache_index.cluster_id,
                          src_cache_index.cache_id,
                          src_cache_index.batch_index,
                          dst_cache.cache_id);
-  GELOGI("[PullKvCache] success, src_cluster_id = %lu, src_cache_id = %ld, src_batch_index = %u, dst_cache_id = %ld",
+  LLMLOGI("[PullKvCache] success, src_cluster_id = %lu, src_cache_id = %ld, src_batch_index = %u, dst_cache_id = %ld",
          src_cache_index.cluster_id,
          src_cache_index.cache_id,
          src_cache_index.batch_index,
@@ -594,15 +595,15 @@ Status LlmDataDist::PullKvBlocks(const CacheIndex &src_cache_index,
                                  const std::vector<uint64_t> &src_blocks,
                                  const std::vector<uint64_t> &dst_blocks,
                                  const KvCacheExtParam &ext_param) {
-  GELOGI("[PullKvBlocks] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("[PullKvBlocks] start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = impl_->PullKvBlocks(src_cache_index, dst_cache, src_blocks, dst_blocks, ext_param);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
                          "[PullKvBlocks] failed, src_cluster_id = %lu, src_cache_id = %ld, dst_cache_id = %ld, "
                          "src_blocks = %s, dst_blocks = %s",
                          src_cache_index.cluster_id, src_cache_index.cache_id, dst_cache.cache_id,
                          llm::ToString(src_blocks).c_str(), llm::ToString(dst_blocks).c_str());
-  GELOGI("[PullKvBlocks] success, src_cluster_id = %lu, src_cache_id = %ld, dst_cache_id = %ld, "
+  LLMLOGI("[PullKvBlocks] success, src_cluster_id = %lu, src_cache_id = %ld, dst_cache_id = %ld, "
          "src_blocks = %s, dst_blocks = %s",
          src_cache_index.cluster_id, src_cache_index.cache_id, dst_cache.cache_id,
          llm::ToString(src_blocks).c_str(), llm::ToString(dst_blocks).c_str());
@@ -621,7 +622,7 @@ Status LlmDataDist::CopyKvCache(const Cache &src_cache,
   (void) dst_batch_index;
   (void) offset;
   (void) size;
-  GELOGE(LLM_FEATURE_NOT_ENABLED, "The feature is not supported.");
+  LLMLOGE(LLM_FEATURE_NOT_ENABLED, "The feature is not supported.");
   return LLM_FEATURE_NOT_ENABLED;
 }
 
@@ -633,7 +634,7 @@ Status LlmDataDist::CopyKvBlocks(const Cache &src_cache,
   (void) dst_cache;
   (void) src_blocks;
   (void) dst_blocks_list;
-  GELOGE(LLM_FEATURE_NOT_ENABLED, "The feature is not supported.");
+  LLMLOGE(LLM_FEATURE_NOT_ENABLED, "The feature is not supported.");
   return LLM_FEATURE_NOT_ENABLED;
 }
 
@@ -642,17 +643,17 @@ Status LlmDataDist::PushKvCache(const Cache &src_cache,
                                 uint32_t src_batch_index,
                                 int64_t size,
                                 const KvCacheExtParam &ext_param) {
-  GELOGI("[PushKvCache] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("[PushKvCache] start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = impl_->PushKvCache(src_cache, dst_cache_index, src_batch_index, size, ext_param);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
                          "[PushKvCache] failed, dst_cluster_id = %lu, dst_cache_id = %ld, dst_batch_index = %u, "
                          "src_cache_id = %ld",
                          dst_cache_index.cluster_id,
                          dst_cache_index.cache_id,
                          dst_cache_index.batch_index,
                          src_cache.cache_id);
-  GELOGI("[PushKvCache] success, dst_cluster_id = %lu, dst_cache_id = %ld, dst_batch_index = %u, src_cache_id = %ld",
+  LLMLOGI("[PushKvCache] success, dst_cluster_id = %lu, dst_cache_id = %ld, dst_batch_index = %u, src_cache_id = %ld",
          dst_cache_index.cluster_id,
          dst_cache_index.cache_id,
          dst_cache_index.batch_index,
@@ -665,15 +666,15 @@ Status LlmDataDist::PushKvBlocks(const Cache &src_cache,
                                  const std::vector<uint64_t> &src_blocks,
                                  const std::vector<uint64_t> &dst_blocks,
                                  const KvCacheExtParam &ext_param) {
-  GELOGI("[PushKvBlocks] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("[PushKvBlocks] start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = impl_->PushKvBlocks(src_cache, dst_cache_index, src_blocks, dst_blocks, ext_param);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
                          "[PushKvBlocks] failed, dst_cluster_id = %lu, dst_cache_id = %ld, src_cache_id = %ld, "
                          "src_blocks = %s, dst_blocks = %s",
                          dst_cache_index.cluster_id, dst_cache_index.cache_id, src_cache.cache_id,
                          llm::ToString(src_blocks).c_str(), llm::ToString(dst_blocks).c_str());
-  GELOGI("[PushKvBlocks] success, dst_cluster_id = %lu, dst_cache_id = %ld, src_cache_id = %ld, "
+  LLMLOGI("[PushKvBlocks] success, dst_cluster_id = %lu, dst_cache_id = %ld, src_cache_id = %ld, "
       "src_blocks = %s, dst_blocks = %s",
       dst_cache_index.cluster_id, dst_cache_index.cache_id, src_cache.cache_id,
       llm::ToString(src_blocks).c_str(), llm::ToString(dst_blocks).c_str());
@@ -684,20 +685,20 @@ Status LlmDataDist::RegisterKvCache(const CacheDesc &cache_desc,
                                     const std::vector<uint64_t> &addrs,
                                     const RegisterCfg &cfg,
                                     int64_t &cache_id) {
-  GELOGI("[RegisterKvCache] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("[RegisterKvCache] start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = impl_->RegisterKvCache(cache_desc, addrs, cfg, cache_id);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,  "[RegisterKvCache] failed, addr size = %zu", addrs.size());
-  GELOGI("[RegisterKvCache] success, cache_id = %ld", cache_id);
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,  "[RegisterKvCache] failed, addr size = %zu", addrs.size());
+  LLMLOGI("[RegisterKvCache] success, cache_id = %ld", cache_id);
   return LLM_SUCCESS;
 }
 
 Status LlmDataDist::UnregisterKvCache(int64_t cache_id) {
-  GELOGI("[UnregisterKvCache] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
+  LLMLOGI("[UnregisterKvCache] start");
+  LLM_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = impl_->UnregisterKvCache(cache_id);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,  "[UnregisterKvCache] failed");
-  GELOGI("[UnregisterKvCache] success, cache_id = %ld", cache_id);
+  LLM_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,  "[UnregisterKvCache] failed");
+  LLMLOGI("[UnregisterKvCache] success, cache_id = %ld", cache_id);
   return LLM_SUCCESS;
 }
 }  // namespace llm_datadist

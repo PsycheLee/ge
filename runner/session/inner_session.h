@@ -13,6 +13,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <set>
 #include "common/dump/dump_properties.h"
 #include "framework/common/ge_types.h"
 #include "external/ge/ge_api_types.h"
@@ -22,6 +23,7 @@
 #include "graph/execute/model_executor.h"
 #include "ge/ge_allocator.h"
 
+#include "dflow/compiler/session/dflow_session_impl.h"
 namespace ge {
 class InnerSession {
  public:
@@ -161,6 +163,9 @@ class InnerSession {
                                std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
   Status InitializeVarManager();
   static bool is_dump_server_inited_;
+  DFlowSessionImpl dflow_session_impl_;
+  std::mutex set_mutex_;
+  std::set<GraphId> dflow_graph_ids_;
 };
 
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,

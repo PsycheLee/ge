@@ -9,12 +9,12 @@
 
 #include "llm_mem_pool.h"
 #include "nlohmann/json.hpp"
-#include "common/ge_common/debug/log.h"
+#include "common/llm_log.h"
 #include "runtime/rt.h"
 
 namespace llm {
 ge::MemBlock *LlmMemPool::LlmMemAllocator::Malloc(size_t size) {
-  GELOGD("Try malloc size:%zu.", size);
+  LLMLOGI("Try malloc size:%zu.", size);
   return scalable_allocator_->Alloc(*this, size);
 }
 
@@ -31,7 +31,7 @@ LlmMemPool::LlmMemPool(const ScalableConfig &config)
 }
 
 LlmMemPool::~LlmMemPool() {
-  GELOGI("Destroyed, unfree count = %zu", addr_to_mem_block_.size());
+  LLMLOGI("Destroyed, unfree count = %zu", addr_to_mem_block_.size());
   for (const auto &addr_and_mem_block : addr_to_mem_block_) {
     addr_and_mem_block.second->Free();
   }
@@ -41,13 +41,13 @@ ge::Status LlmMemPool::Initialize(void *base_addr, size_t size) {
   constexpr size_t kMinPageShift = 10;
   constexpr size_t kMaxPageShift = 30;
   const auto page_shift = scalable_allocator_.GetScalableConfig().page_idem_num;
-  GE_CHK_BOOL_RET_STATUS(((page_shift >= kMinPageShift) && (page_shift <= kMaxPageShift)), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(((page_shift >= kMinPageShift) && (page_shift <= kMaxPageShift)), ge::LLM_PARAM_INVALID,
                          "page_shift (%zu) out of range: [10, 31)", page_shift);
-  GE_CHK_BOOL_RET_STATUS((1UL << page_shift) <= size, ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS((1UL << page_shift) <= size, ge::LLM_PARAM_INVALID,
                          "Check page_size <= memory_size failed, page_shift = %zu, page_size = %zu, memory_size = %lu",
                          page_shift, (1UL << page_shift), size);
   allocator_.SetScalableAllocator(&scalable_allocator_);
-  GE_CHK_STATUS_RET(scalable_allocator_.InitFixSizedAllocator(allocator_, base_addr, size));
+  LLM_CHK_STATUS_RET(scalable_allocator_.InitFixSizedAllocator(allocator_, base_addr, size));
   return ge::SUCCESS;
 }
 
@@ -58,7 +58,7 @@ void *LlmMemPool::Alloc(size_t size) {
   if (span != nullptr) {
     memory = span->GetAddr();
     addr_to_mem_block_[memory] = span;
-    GELOGI("alloc memory success, size = %zu", size);
+    LLMLOGI("alloc memory success, size = %zu", size);
   }
   return memory;
 }
@@ -67,7 +67,7 @@ void LlmMemPool::Free(void *addr) {
   std::lock_guard<std::mutex> lk(mu_);
   const auto it = addr_to_mem_block_.find(addr);
   if (it != addr_to_mem_block_.cend()) {
-    GELOGI("free memory, size = %zu", it->second->GetSize());
+    LLMLOGI("free memory, size = %zu", it->second->GetSize());
     it->second->Free();
     addr_to_mem_block_.erase(it);
     cv_.notify_all();
@@ -83,10 +83,10 @@ void *LlmMemPool::Alloc(size_t size, int32_t timeout_in_ms) {
   while (addr == nullptr) {
     std::unique_lock<std::mutex> lk(mu_cv_);
     if (cv_.wait_until(lk, tp_end) == std::cv_status::timeout) {
-      GELOGW("waiting for idle memory within %d ms timed out", timeout_in_ms);
+      LLMLOGW("waiting for idle memory within %d ms timed out", timeout_in_ms);
       break;
     }
-    GELOGI("wait success, retry");
+    LLMLOGI("wait success, retry");
     addr = Alloc(size);
   }
   return addr;

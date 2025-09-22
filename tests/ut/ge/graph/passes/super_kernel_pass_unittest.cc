@@ -236,7 +236,7 @@ TEST_F(SuperKernelPassTest, super_kernel_verify_bypass) {
   rcv2->GetOpDesc()->SetStreamId(2);
   SuperKernelPass super_kernel_pass;
 
-  AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx");
+  AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
   AttrUtils::SetStr(Dequantize1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
   AttrUtils::SetStr(cast1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
   AttrUtils::SetStr(cast2->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");
@@ -250,7 +250,6 @@ TEST_F(SuperKernelPassTest, super_kernel_verify_bypass) {
     }
   }
   EXPECT_EQ(sk_node, nullptr);
-  EXPECT_FALSE(AttrUtils::HasAttr(BatchMatMul1->GetOpDesc(), "_super_kernel_scope"));
   AttrUtils::SetInt(BatchMatMul1->GetOpDesc(), "supportSuperKernel", 1);
   AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), "_super_kernel_scope", "scope1");
   AttrUtils::SetStr(BatchMatMul1->GetOpDesc(), ATTR_NAME_SUPER_KERNEL_OPTIONS, "a_opt=xx:strict-scope-check=bypass");

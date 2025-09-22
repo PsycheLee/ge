@@ -10,7 +10,7 @@
 #include "idle_state.h"
 namespace llm {
 ge::Status IdleState::Preprocess(CommEntity &entity) {
-  GELOGD("Enter idle state");
+  LLMLOGD("Enter idle state");
   return Process(entity);
 }
 
@@ -19,7 +19,7 @@ ge::Status IdleState::Process(CommEntity &entity) {
 }
 
 ge::Status IdleState::Postprocess(CommEntity &entity) {
-  GELOGD("Finish idle state");
+  LLMLOGD("Finish idle state");
   return entity.ChangeState(FsmState::FSM_RECEIVE_STATE);
 }
 }  // namespace llm

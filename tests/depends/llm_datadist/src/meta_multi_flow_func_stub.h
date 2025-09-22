@@ -11,14 +11,7 @@
 #define AIR_TESTS_DEPENDS_MMPA_SRC_META_MULTI_FLOW_FUNC_STUB_H_
 #include <map>
 #include <mutex>
-#include "flow_func/meta_multi_func.h"
-#include "flow_func/meta_flow_func.h"
-#include "flow_func/flow_func_log.h"
-#include "flow_func/ascend_string.h"
-#include "ge_log.h"
-#include "graph/aligned_ptr.h"
-#include "graph/attr_store.h"
-#include "graph/utils/type_utils.h"
+#include "common/llm_log.h"
 
 namespace FlowFunc {
 class FlowFuncLoggerChild;
@@ -154,7 +147,7 @@ class FlowFuncManager {
 
 class MetaRunContextChild : public MetaRunContext {
   std::shared_ptr<FlowMsg> AllocTensorMsg(const std::vector<int64_t> &shape, TensorDataType dataType) {
-    GEEVENT("stub AllocTensorMsg");
+    LLMEVENT("stub AllocTensorMsg");
     uint32_t type_size = 1U;
     (void) ge::TypeUtils::GetDataTypeLength(static_cast<ge::DataType>(dataType), type_size);
     int64_t tensor_size = static_cast<int64_t>(type_size);
@@ -164,7 +157,7 @@ class MetaRunContextChild : public MetaRunContext {
       }
       tensor_size *= ele;
     }
-    GEEVENT("tensor size :%ld", tensor_size);
+    LLMEVENT("tensor size :%ld", tensor_size);
     // 分配数据内存块
     std::unique_ptr<uint8_t[]> mock_data(new uint8_t[tensor_size]);
     // 创建 MockTensor 对象并使用 std::make_shared 初始化 shared_ptr
@@ -187,7 +180,7 @@ class MetaRunContextChild : public MetaRunContext {
 
   int32_t RunFlowModel(const char *modelKey, const std::vector<std::shared_ptr<FlowMsg>> &inputMsgs,
                        std::vector<std::shared_ptr<FlowMsg>> &outputMsgs, int32_t timeout) {
-    GEEVENT("stub RunFlowModel.");
+    LLMEVENT("stub RunFlowModel.");
     std::vector<int64_t> shape{4};
     auto data_type = TensorDataType::DT_UINT64;
     const uint64_t tensor_size = 1024UL;
@@ -216,7 +209,7 @@ class MetaRunContextChild : public MetaRunContext {
 
 class FailedMetaRunContextChild : public MetaRunContextChild {
   std::shared_ptr<FlowMsg> AllocTensorMsg(const std::vector<int64_t> &shape, TensorDataType dataType) {
-    GEEVENT("stub AllocTensorMsg");
+    LLMEVENT("stub AllocTensorMsg");
     int64_t tensor_size = 1;
     for (const auto &ele : shape) {
       if (ele == -1) {
@@ -224,7 +217,7 @@ class FailedMetaRunContextChild : public MetaRunContextChild {
       }
       tensor_size *= ele;
     }
-    GEEVENT("tensor size :%ld", tensor_size);
+    LLMEVENT("tensor size :%ld", tensor_size);
     // 分配数据内存块
     std::unique_ptr<uint8_t[]> mock_data(new uint8_t[tensor_size]);
     // 创建 MockTensor 对象并使用 std::make_shared 初始化 shared_ptr
@@ -247,7 +240,7 @@ class FailedMetaRunContextChild : public MetaRunContextChild {
 
   int32_t RunFlowModel(const char *modelKey, const std::vector<std::shared_ptr<FlowMsg>> &inputMsgs,
                        std::vector<std::shared_ptr<FlowMsg>> &outputMsgs, int32_t timeout) {
-    GEEVENT("Failed RunFlowModel return with FLOW_FUNC_FAILED.");
+    LLMEVENT("Failed RunFlowModel return with FLOW_FUNC_FAILED.");
     return FLOW_FUNC_FAILED;
   }
   int32_t GetUserData(void *data, size_t size, size_t offset = 0U) const {

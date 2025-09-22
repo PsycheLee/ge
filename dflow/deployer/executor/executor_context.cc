@@ -374,8 +374,8 @@ Status ExecutorContext::DeployRankTable(const std::string &rank_table,
 
 Status ExecutorContext::DestroyRankTable() {
   GELOGI("Destroy rank table begin.");
-  const std::string kHcclPath = "libhccl_heterog.so";
-  const auto handle = mmDlopen(kHcclPath.c_str(), static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
+  constexpr const char *kHcclPath = "libhccl.so";
+  const auto handle = mmDlopen(kHcclPath, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
       static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
   GE_CHECK_NOTNULL(handle);
   GE_MAKE_GUARD(not_used_var, [&handle] {
@@ -385,11 +385,12 @@ Status ExecutorContext::DestroyRankTable() {
   });
 
   const auto hcom_destroy_func = reinterpret_cast<HcclResult(*)()>(mmDlsym(handle, "HcomDestroy"));
-  GE_CHECK_NOTNULL(hcom_destroy_func);
-  auto hccl_ret = hcom_destroy_func();
-  GE_CHK_BOOL_RET_STATUS(hccl_ret == HCCL_SUCCESS,
-                         FAILED, "Failed to invoke HcomDestroy, ret = %d", static_cast<int32_t>(hccl_ret));
-  GELOGI("Destroy rank table success.");
+  if (hcom_destroy_func != nullptr) {
+    auto hccl_ret = hcom_destroy_func();
+    GE_CHK_BOOL_RET_STATUS(hccl_ret == HCCL_SUCCESS, FAILED, "Failed to invoke HcomDestroy, ret = %d",
+                           static_cast<int32_t>(hccl_ret));
+    GELOGI("Destroy rank table success.");
+  }
   return SUCCESS;
 }
 

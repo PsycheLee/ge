@@ -11,8 +11,8 @@
 #include <numeric>
 #include "runtime/rt.h"
 #include "common/llm_utils.h"
-#include "graph/utils/tensor_utils.h"
 #include "common/llm_thread_pool.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm {
 namespace {
@@ -28,17 +28,17 @@ class CopyJob {
   ge::Status AddCopyTask(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind) {
     if (!NeedCopyAsync(kind, count)) {
       if (rt_context_ == nullptr) {
-        GE_CHK_BOOL_RET_STATUS(rtCtxGetCurrent(&rt_context_) == RT_ERROR_NONE, ge::FAILED, "Failed to get rt context");
+        LLM_CHK_BOOL_RET_STATUS(rtCtxGetCurrent(&rt_context_) == RT_ERROR_NONE, ge::FAILED, "Failed to get rt context");
       }
       auto fut = pool_.commit([this, dst, dest_max, src, count, kind]() -> ge::Status {
         (void) rtCtxSetCurrent(rt_context_);
         const auto ret = mbuf_involved_ ? rtMemcpyEx(dst, dest_max, src, count, kind) :
                          rtMemcpy(dst, dest_max, src, count, kind);
-        GE_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE, ge::RT_FAILED,
+        LLM_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE, ge::FAILED,
                                "failed to copy cache, rt_ret = 0x%X", static_cast<uint32_t>(ret));
         return ge::SUCCESS;
       });
-      GE_CHK_BOOL_RET_STATUS(fut.valid(), ge::FAILED, "Failed to commit copy task");
+      LLM_CHK_BOOL_RET_STATUS(fut.valid(), ge::FAILED, "Failed to commit copy task");
       copy_futs_.emplace_back(std::move(fut));
       return ge::SUCCESS;
     }
@@ -63,10 +63,10 @@ class CopyJob {
 
   ge::Status GetResult() {
     if (need_sync_) {
-      GE_CHK_STATUS_RET(rtStreamSynchronize(stream_));
+      LLM_CHK_STATUS_RET(rtStreamSynchronize(stream_));
     }
     for (size_t i = 0U; i < copy_futs_.size(); ++i) {
-      GE_CHK_STATUS_RET(copy_futs_[i].get(), "Failed to copy cache, index = %zu", i);
+      LLM_CHK_STATUS_RET(copy_futs_[i].get(), "Failed to copy cache, index = %zu", i);
     }
     return ge::SUCCESS;
   }
@@ -144,7 +144,7 @@ ge::Status CacheManager::RegisterCacheEntry(int64_t cache_id, const std::vector<
     std::lock_guard<std::mutex> lk(mu_);
     AddCacheIndices(cache_entry, cache_id, cache_keys);
     cache_id_to_entry_[cache_id] = std::move(cache_entry);
-    GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
+    LLM_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   }
   return ge::SUCCESS;
 }
@@ -156,7 +156,7 @@ ge::Status CacheManager::UnregisterCacheEntry(int64_t cache_id) {
     return ge::SUCCESS;
   }
   cache_id_to_entry_.erase(iter);
-  GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
+  LLM_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   return ge::SUCCESS;
 }
 
@@ -174,11 +174,11 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
                                   Cache &cache) {
   LlmMemPool *mem_pool =
       (cache_desc.placement == static_cast<uint32_t>(CachePlacement::HOST)) ? host_mem_pool_ : npu_mem_pool_;
-  GE_CHK_BOOL_RET_STATUS(mem_pool != nullptr, ge::LLM_FEATURE_NOT_ENABLED,
+  LLM_CHK_BOOL_RET_STATUS(mem_pool != nullptr, ge::LLM_FEATURE_NOT_ENABLED,
                          "memory pool is not enabled");
-  GE_CHK_STATUS_RET(CheckCacheKeys(cache_desc, cache_keys), "Check cache_keys failed");
+  LLM_CHK_STATUS_RET(CheckCacheKeys(cache_desc, cache_keys), "Check cache_keys failed");
   int64_t tensor_size;
-  GE_CHK_STATUS_RET(LLMUtils::CalcTensorMemSize(cache_desc.shape, cache_desc.data_type, tensor_size),
+  LLM_CHK_STATUS_RET(LLMUtils::CalcTensorMemSize(cache_desc.shape, cache_desc.data_type, tensor_size),
                     "Failed to calc tensor size");
   std::vector<std::shared_ptr<void>> cache_tensors;
   std::vector<uintptr_t> tensor_addresses;
@@ -188,7 +188,7 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
     auto tensor_addr = mem_pool->AllocShared(static_cast<size_t>(tensor_size));
     if (tensor_addr == nullptr) {
       mem_pool->LogPoolState();
-      GELOGE(ge::LLM_OUT_OF_MEMORY, "Failed to allocate memory, size = %ld, index = %u", tensor_size, i);
+      LLMLOGE(ge::LLM_OUT_OF_MEMORY, "Failed to allocate memory, size = %ld, index = %u", tensor_size, i);
       return ge::LLM_OUT_OF_MEMORY;
     }
     (void)cache_tensors.emplace_back(tensor_addr);
@@ -205,15 +205,15 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
   }
   cache.cache_id = cache_id;
   (void)cache.per_device_tensor_addrs.emplace_back(std::move(tensor_addresses));
-  GELOGI("[cache_id:%ld][Allocate] success, num_tensors = %u, shape = %s， placement = %u", cache_id,
+  LLMLOGI("[cache_id:%ld][Allocate] success, num_tensors = %u, shape = %s， placement = %u", cache_id,
          cache_desc.num_tensors, ToString(cache_desc.shape).c_str(), cache_desc.placement);
   std::lock_guard<std::mutex> lk(mu_);
-  GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
+  LLM_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   return ge::SUCCESS;
 }
 
 CacheEntry CacheManager::CreateCacheEntry(const CacheDesc &cache_desc,
-                                          vector<uintptr_t> &addrs,
+                                          std::vector<uintptr_t> &addrs,
                                           int64_t tensor_size) {
   CacheEntry cache_entry{};
   cache_entry.cache_addrs.reserve(addrs.size());
@@ -240,8 +240,8 @@ CacheEntry CacheManager::CreateCacheEntry(const CacheDesc &cache_desc,
   return cache_entry;
 }
 
-ge::Status CacheManager::CheckCacheKeys(const CacheDesc &cache_desc, const vector<CacheKey> &cache_keys) {
-  GE_CHK_BOOL_RET_STATUS(cache_keys.size() <= static_cast<size_t>(cache_desc.shape.front()), ge::LLM_PARAM_INVALID,
+ge::Status CacheManager::CheckCacheKeys(const CacheDesc &cache_desc, const std::vector<CacheKey> &cache_keys) {
+  LLM_CHK_BOOL_RET_STATUS(cache_keys.size() <= static_cast<size_t>(cache_desc.shape.front()), ge::LLM_PARAM_INVALID,
                          "Number of cache_keys(%zu) > batch_size (%ld)", cache_keys.size(), cache_desc.shape.front());
   std::set<DataCacheKey> data_cache_keys;
   for (const auto &cache_key : cache_keys) {
@@ -249,11 +249,11 @@ ge::Status CacheManager::CheckCacheKeys(const CacheDesc &cache_desc, const vecto
     auto data_cache_key = CreateDataCacheKey(cache_key, is_prefix);
     const auto &key_to_id = is_prefix ? prefix_key_to_id_ : cache_key_to_id_;
     const auto it = key_to_id.find(data_cache_key);
-    GE_CHK_BOOL_RET_STATUS(it == key_to_id.cend(),
+    LLM_CHK_BOOL_RET_STATUS(it == key_to_id.cend(),
                            ge::LLM_PARAM_INVALID,
                            "cache_key (%lu, %lu) already bound to cache_id(%ld), is_prefix = %d",
                            data_cache_key.first, data_cache_key.second, it->second, static_cast<int32_t>(is_prefix));
-    GE_CHK_BOOL_RET_STATUS(data_cache_keys.emplace(data_cache_key).second,
+    LLM_CHK_BOOL_RET_STATUS(data_cache_keys.emplace(data_cache_key).second,
                            ge::LLM_PARAM_INVALID,
                            "multiply identical cache_keys (%lu, %lu) occurred in the request",
                            data_cache_key.first,
@@ -280,7 +280,7 @@ void CacheManager::AddCacheIndices(CacheEntry &cache_entry,
       std::iota(tmp_tensor_indices.begin(), tmp_tensor_indices.end(), 0);
       std::unordered_set<uint64_t> tensor_indices(tmp_tensor_indices.begin(), tmp_tensor_indices.end());
       cache_id_to_tensor_indices_[cache_id] = tensor_indices;
-      GELOGI("[cache_id:%ld][AddCacheIndex] success, cache_key(%lu, %lu) added, batch_index = %u, size = %lu",
+      LLMLOGI("[cache_id:%ld][AddCacheIndex] success, cache_key(%lu, %lu) added, batch_index = %u, size = %lu",
              cache_id, data_cache_key.first, data_cache_key.second, batch_index, cache_entry.stride);
     } else {
       // do nothing
@@ -299,13 +299,13 @@ ge::Status CacheManager::Deallocate(int64_t cache_id) {
   std::lock_guard<std::mutex> lk(mu_);
   auto it = cache_id_to_entry_.find(cache_id);
   if (it == cache_id_to_entry_.cend()) {
-    GELOGI("[cache_id:%ld][Deallocate] cache_id does not exist", cache_id);
+    LLMLOGI("[cache_id:%ld][Deallocate] cache_id does not exist", cache_id);
     return ge::SUCCESS;
   }
 
   auto &cache_entry = it->second;
   if (!cache_entry.is_owned) {
-    GELOGI("[cache_id:%ld][Deallocate] cannot deallocate registered cache", cache_id);
+    LLMLOGI("[cache_id:%ld][Deallocate] cannot deallocate registered cache", cache_id);
     return ge::SUCCESS;
   }
   if (cache_entry.num_blocks > 0U) {
@@ -318,17 +318,17 @@ ge::Status CacheManager::Deallocate(int64_t cache_id) {
       entry_it++;
     }
     (void) cache_id_to_entry_.erase(it);
-    GELOGI("[cache_id:%ld][Deallocate blocks cache] success", cache_id);
-    GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
+    LLMLOGI("[cache_id:%ld][Deallocate blocks cache] success", cache_id);
+    LLM_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
     return ge::SUCCESS;
   }
   cache_entry.ext_ref_count = 0;
   if (cache_entry.id_to_batch_index_and_size.empty()) {
     (void) cache_id_to_entry_.erase(it);
-    GELOGI("[cache_id:%ld][Deallocate] success", cache_id);
-    GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
+    LLMLOGI("[cache_id:%ld][Deallocate] success", cache_id);
+    LLM_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   } else {
-    GELOGI("[cache_id:%ld][Deallocate] delayed for that it is still referenced by %zu cache_key(s)",
+    LLMLOGI("[cache_id:%ld][Deallocate] delayed for that it is still referenced by %zu cache_key(s)",
            cache_id, cache_entry.id_to_batch_index_and_size.size());
   }
   return ge::SUCCESS;
@@ -346,14 +346,14 @@ ge::Status CacheManager::RemoveCacheKey(const DataCacheKey &data_cache_key, bool
   std::lock_guard<std::mutex> lk(mu_);
   auto it = key_to_id.find(data_cache_key);
   if (it == key_to_id.cend()) {
-    GELOGI("[RemoveCacheKey] cache_key (%lu, %lu) does not exist, is_prefix = %d",
+    LLMLOGI("[RemoveCacheKey] cache_key (%lu, %lu) does not exist, is_prefix = %d",
            data_cache_key.first, data_cache_key.second, static_cast<int32_t>(is_prefix));
     return ge::SUCCESS;
   }
   const auto cache_id = it->second;
   auto &cache_entry = cache_id_to_entry_.at(cache_id);
   if (!cache_entry.is_owned) {
-    GELOGI("[cache_id:%ld] [RemoveCacheKey] does not operate on registered cache, "
+    LLMLOGI("[cache_id:%ld] [RemoveCacheKey] does not operate on registered cache, "
            "cache_key = (%lu, %lu), is_prefix = %d",
            cache_id, data_cache_key.first, data_cache_key.second, static_cast<int32_t>(is_prefix));
     return ge::SUCCESS;
@@ -363,11 +363,11 @@ ge::Status CacheManager::RemoveCacheKey(const DataCacheKey &data_cache_key, bool
     cache_tensor_indices.clear();
   } else {
     RemoveTensorIndices(tensor_indices, cache_tensor_indices);
-    GELOGI("[cache_id:%ld] [RemoveCacheKey] already removed num[%zu] tensors, start index is:%lu", cache_id,
+    LLMLOGI("[cache_id:%ld] [RemoveCacheKey] already removed num[%zu] tensors, start index is:%lu", cache_id,
            tensor_indices.size(), *tensor_indices.begin());
   }
   if (!cache_tensor_indices.empty()) {
-    GELOGI("[cache_id:%ld] [RemoveCacheKey] There are still %zu tensors that have not been removed", cache_id,
+    LLMLOGI("[cache_id:%ld] [RemoveCacheKey] There are still %zu tensors that have not been removed", cache_id,
            cache_tensor_indices.size());
     return ge::SUCCESS;
   }
@@ -378,27 +378,27 @@ ge::Status CacheManager::RemoveCacheKey(const DataCacheKey &data_cache_key, bool
     (void) cache_entry.id_to_batch_index_and_size.erase(batch_index_and_size_it);
   }
   (void) key_to_id.erase(it);
-  GELOGI("[cache_id:%ld] [RemoveCacheKey] success, cache_key = (%lu, %lu), is_prefix = %d",
+  LLMLOGI("[cache_id:%ld] [RemoveCacheKey] success, cache_key = (%lu, %lu), is_prefix = %d",
          cache_id, data_cache_key.first, data_cache_key.second, static_cast<int32_t>(is_prefix));
   if ((cache_entry.ext_ref_count == 0) && cache_entry.id_to_batch_index_and_size.empty()) {
     (void)cache_id_to_entry_.erase(cache_id);
-    GELOGI("[cache_id:%ld][Deallocate] success", cache_id);
+    LLMLOGI("[cache_id:%ld][Deallocate] success", cache_id);
   }
-  GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
+  LLM_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   return ge::SUCCESS;
 }
 
 ge::Status CacheManager::CopyCache(const CopyCacheParam &copy_cache_param) {
-  GELOGI("CopyCache [%ld->%ld]", copy_cache_param.src_cache_id, copy_cache_param.dst_cache_id);
+  LLMLOGI("CopyCache [%ld->%ld]", copy_cache_param.src_cache_id, copy_cache_param.dst_cache_id);
   const auto src_id = copy_cache_param.src_cache_id;
   const auto dst_id = copy_cache_param.dst_cache_id;
   CacheEntry src_cache_entry;
   CacheEntry dst_cache_entry;
-  GE_CHK_BOOL_RET_STATUS(GetCacheEntry(src_id, src_cache_entry), ge::LLM_KV_CACHE_NOT_EXIST,
+  LLM_CHK_BOOL_RET_STATUS(GetCacheEntry(src_id, src_cache_entry), ge::LLM_KV_CACHE_NOT_EXIST,
                          "[Copy][%ld->%ld] failed, src_cache_id not found", src_id, dst_id);
-  GE_CHK_BOOL_RET_STATUS(GetCacheEntry(dst_id, dst_cache_entry), ge::LLM_KV_CACHE_NOT_EXIST,
+  LLM_CHK_BOOL_RET_STATUS(GetCacheEntry(dst_id, dst_cache_entry), ge::LLM_KV_CACHE_NOT_EXIST,
                          "[Copy][%ld->%ld] failed, dst_cache_id not found", src_id, dst_id);
-  GE_CHK_BOOL_RET_STATUS(src_cache_entry.cache_addrs.size() == dst_cache_entry.cache_addrs.size(),
+  LLM_CHK_BOOL_RET_STATUS(src_cache_entry.cache_addrs.size() == dst_cache_entry.cache_addrs.size(),
                          ge::LLM_PARAM_INVALID,
                          "num_tensors mismatches, src_tensor_num = %zu, dst_tensor_num = %zu",
                          src_cache_entry.cache_addrs.size(), dst_cache_entry.cache_addrs.size());
@@ -418,11 +418,11 @@ ge::Status CacheManager::CopyCacheForContinuous(const CacheEntry &src_cache_entr
   const auto src_id = copy_cache_param.src_cache_id;
   const auto dst_id = copy_cache_param.dst_cache_id;
   uint64_t copy_size;
-  GE_CHK_STATUS_RET(CheckCopyParams(src_cache_entry, dst_cache_entry, copy_cache_param, copy_size),
+  LLM_CHK_STATUS_RET(CheckCopyParams(src_cache_entry, dst_cache_entry, copy_cache_param, copy_size),
                     "[Copy][%ld->%ld] check param failed", src_id, dst_id);
   auto src_offset = src_cache_entry.stride * copy_cache_param.src_batch_index + copy_cache_param.offset;
   auto dst_offset = dst_cache_entry.stride * copy_cache_param.dst_batch_index + copy_cache_param.offset;
-  GELOGI("[Copy][%ld->%ld] start", src_id, dst_id);
+  LLMLOGI("[Copy][%ld->%ld] start", src_id, dst_id);
   EnsureCopyStream(device_index);
   const auto copy_kind = ResolveCopyKind(src_cache_entry.placement, dst_cache_entry.placement);
   CopyJob copy_job(copy_streams_[device_index], copy_cache_param.mbuf_involved);
@@ -431,14 +431,14 @@ ge::Status CacheManager::CopyCacheForContinuous(const CacheEntry &src_cache_entr
     auto src_addr = PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[begin + i].get()) + src_offset;
     auto dst_max = dst_cache_entry.stride - copy_cache_param.offset;
     auto dst_addr = PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[begin + i].get()) + dst_offset;
-    GE_CHK_STATUS_RET(copy_job.AddCopyTask(dst_addr, dst_max, src_addr, copy_size, copy_kind),
+    LLM_CHK_STATUS_RET(copy_job.AddCopyTask(dst_addr, dst_max, src_addr, copy_size, copy_kind),
                       "[Copy][%ld->%ld] invoke rtMemcpy failed, index = %zu",
                       src_id,
                       dst_id,
                       i);
   }
-  GE_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke rtStreamSynchronize failed", src_id, dst_id);
-  GELOGI("[Copy][%ld->%ld] success, num_tensors = %zu, src_batch_index = %u, "
+  LLM_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke rtStreamSynchronize failed", src_id, dst_id);
+  LLMLOGI("[Copy][%ld->%ld] success, num_tensors = %zu, src_batch_index = %u, "
          "dst_batch_index = %u, offset = %lu, size = %ld",
          src_id, dst_id, per_device_addr_num, copy_cache_param.src_batch_index,
          copy_cache_param.dst_batch_index, copy_cache_param.offset, copy_cache_param.size);
@@ -452,11 +452,11 @@ ge::Status CacheManager::CopyCacheForBlocks(const CacheEntry &src_cache_entry,
                                             size_t device_index) {
   const auto src_id = copy_cache_param.src_cache_id;
   const auto dst_id = copy_cache_param.dst_cache_id;
-  GE_CHK_BOOL_RET_STATUS(src_cache_entry.stride == dst_cache_entry.stride, ge::FAILED,
+  LLM_CHK_BOOL_RET_STATUS(src_cache_entry.stride == dst_cache_entry.stride, ge::FAILED,
                          "[Copy][%ld->%ld] failed, block_size mismatches, src = %lu, dst = %lu",
                          src_id, dst_id, src_cache_entry.stride, dst_cache_entry.stride);
   const auto block_size = src_cache_entry.stride;
-  GELOGI("[Copy][%ld->%ld] start", src_id, dst_id);
+  LLMLOGI("[Copy][%ld->%ld] start", src_id, dst_id);
   EnsureCopyStream(device_index);
   CopyJob copy_job(copy_streams_[device_index], copy_cache_param.mbuf_involved);
   const auto copy_kind = ResolveCopyKind(src_cache_entry.placement, dst_cache_entry.placement);
@@ -467,18 +467,18 @@ ge::Status CacheManager::CopyCacheForBlocks(const CacheEntry &src_cache_entry,
     for (auto &block_index_pair : copy_cache_param.copy_block_infos) {
       const auto src_block_index = block_index_pair.first;
       const auto dst_block_index = block_index_pair.second;
-      GE_CHK_BOOL_RET_STATUS(src_block_index < src_cache_entry.num_blocks, ge::LLM_PARAM_INVALID,
+      LLM_CHK_BOOL_RET_STATUS(src_block_index < src_cache_entry.num_blocks, ge::LLM_PARAM_INVALID,
                              "src_block_index:%lu out of range [0, %lu)", src_block_index, src_cache_entry.num_blocks);
-      GE_CHK_BOOL_RET_STATUS(dst_block_index < dst_cache_entry.num_blocks, ge::LLM_PARAM_INVALID,
+      LLM_CHK_BOOL_RET_STATUS(dst_block_index < dst_cache_entry.num_blocks, ge::LLM_PARAM_INVALID,
                              "dst_block_index:%lu out of range [0, %lu)", dst_block_index, src_cache_entry.num_blocks);
       auto src_addr = src_addr_base + block_size * src_block_index;
       auto dst_addr = dst_addr_base + block_size * dst_block_index;
-      GE_CHK_STATUS_RET(copy_job.AddCopyTask(dst_addr, block_size, src_addr, block_size, copy_kind),
+      LLM_CHK_STATUS_RET(copy_job.AddCopyTask(dst_addr, block_size, src_addr, block_size, copy_kind),
                         "[Copy][%ld->%ld] invoke rtMemcpy failed, index = %zu", src_id, dst_id, i);
     }
   }
-  GE_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke rtStreamSynchronize failed", src_id, dst_id);
-  GELOGI("[Copy][%ld->%ld] success, num_tensors = %zu, num_blocks = %zu",
+  LLM_CHK_STATUS_RET(copy_job.GetResult(), "[Copy][%ld->%ld] invoke rtStreamSynchronize failed", src_id, dst_id);
+  LLMLOGI("[Copy][%ld->%ld] success, num_tensors = %zu, num_blocks = %zu",
          src_id, dst_id, per_device_addr_num, copy_cache_param.copy_block_infos.size());
   return ge::SUCCESS;
 }
@@ -488,32 +488,32 @@ ge::Status CacheManager::CheckCopyParams(const CacheEntry &src_cache_entry,
                                          const CopyCacheParam &copy_cache_param,
                                          uint64_t &copy_size) {
   const auto src_batch_size = src_cache_entry.batch_size;
-  GE_CHK_BOOL_RET_STATUS(copy_cache_param.src_batch_index < src_batch_size,
+  LLM_CHK_BOOL_RET_STATUS(copy_cache_param.src_batch_index < src_batch_size,
                          ge::LLM_PARAM_INVALID,
                          "src_batch_index (%u) out of range [0, %u)",
                          copy_cache_param.src_batch_index, src_batch_size);
   const auto dst_batch_size = dst_cache_entry.batch_size;
-  GE_CHK_BOOL_RET_STATUS(copy_cache_param.dst_batch_index < dst_batch_size,
+  LLM_CHK_BOOL_RET_STATUS(copy_cache_param.dst_batch_index < dst_batch_size,
                          ge::LLM_PARAM_INVALID,
                          "dst_batch_index (%u) out of range [0, %u)",
                          copy_cache_param.dst_batch_index, dst_batch_size);
   if (copy_cache_param.offset > 0) {
-    GE_CHK_BOOL_RET_STATUS(copy_cache_param.offset < src_cache_entry.stride,
+    LLM_CHK_BOOL_RET_STATUS(copy_cache_param.offset < src_cache_entry.stride,
                            ge::LLM_PARAM_INVALID,
                            "offset out of range of src cache tensor, offset = %lu, tensor stride = %lu",
                            copy_cache_param.offset, src_cache_entry.stride);
-    GE_CHK_BOOL_RET_STATUS(copy_cache_param.offset < dst_cache_entry.stride,
+    LLM_CHK_BOOL_RET_STATUS(copy_cache_param.offset < dst_cache_entry.stride,
                            ge::LLM_PARAM_INVALID,
                            "offset out of range of dst cache tensor, offset = %lu, tensor stride = %lu",
                            copy_cache_param.offset, dst_cache_entry.stride);
   }
   copy_size = copy_cache_param.size != -1 ? static_cast<uint64_t>(copy_cache_param.size)
                                           : src_cache_entry.stride - copy_cache_param.offset;
-  GE_CHK_BOOL_RET_STATUS(copy_size <= (src_cache_entry.stride - copy_cache_param.offset),
+  LLM_CHK_BOOL_RET_STATUS(copy_size <= (src_cache_entry.stride - copy_cache_param.offset),
                          ge::LLM_PARAM_INVALID,
                          "src_tensor out of range, offset = %lu, copy_size = %ld, tensor stride = %lu",
                          copy_cache_param.offset, copy_cache_param.size, src_cache_entry.stride);
-  GE_CHK_BOOL_RET_STATUS(copy_size <= (dst_cache_entry.stride - copy_cache_param.offset),
+  LLM_CHK_BOOL_RET_STATUS(copy_size <= (dst_cache_entry.stride - copy_cache_param.offset),
                          ge::LLM_PARAM_INVALID,
                          "dst_tensor out of range, offset = %lu, copy_size = %ld, tensor stride = %lu, "
                          "src tensor stride = %lu",
@@ -530,7 +530,7 @@ rtMemcpyKind_t CacheManager::ResolveCopyKind(CachePlacement src_placement, Cache
 
 void CacheManager::DestroyCopyStream(size_t device_index) {
   if (device_index < copy_streams_.size() && (copy_streams_[device_index] != nullptr)) {
-    GE_CHK_RT(rtStreamDestroy(copy_streams_[device_index]));
+    LLM_CHK_ACL(rtStreamDestroy(copy_streams_[device_index]));
     copy_streams_[device_index] = nullptr;
   }
 }
@@ -555,7 +555,7 @@ ge::Status CacheManager::InitCopyStreams(size_t device_num) {
 
 ge::Status CacheManager::Initialize(bool access_remote_cache) {
   enable_remote_cache_accessible_ = access_remote_cache;
-  GE_CHK_STATUS_RET(cache_access_table_updater_.Initialize(access_remote_cache));
+  LLM_CHK_STATUS_RET(cache_access_table_updater_.Initialize(access_remote_cache));
   LLM_CHK_ACL_RET(rtCtxGetCurrent(&rt_context_));
   copy_streams_.resize(1U);
   return ge::SUCCESS;

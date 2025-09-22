@@ -18,8 +18,8 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
 
-#include "framework/fusion/pattern_matcher.h"
-#include "framework/fusion/pattern.h"
+#include "ge/fusion/pattern_matcher.h"
+#include "ge/fusion/pattern.h"
 namespace ge {
 namespace fusion {
 namespace {

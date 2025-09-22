@@ -65,12 +65,12 @@ constexpr std::array<const BufferState *, 4U>
 ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEntity &comm_entity, uint64_t offset) {
   const auto &request = comm_entity.GetRequest();
   const auto is_same_layout = ((cache_entry.num_blocks > 0) == (request.block_size > 0));
-  GE_CHK_BOOL_RET_STATUS(is_same_layout,
+  LLM_CHK_BOOL_RET_STATUS(is_same_layout,
                          ge::LLM_PARAM_INVALID,
                          "different layout is not supported by H2D data transfer, src_is_block = %d dst_is_block = %d",
                          static_cast<int32_t>(cache_entry.num_blocks > 0),
                          static_cast<int32_t>(request.block_size > 0));
-  GE_CHK_BOOL_RET_STATUS(comm_entity.GetCacheManager()->GetNpuMemPool() != nullptr, ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(comm_entity.GetCacheManager()->GetNpuMemPool() != nullptr, ge::LLM_PARAM_INVALID,
                          "Device memory pool is not enabled.");
   comm_entity_ = &comm_entity;
   src_task_generator_ = TaskBatcher(buffer_size_);
@@ -83,7 +83,7 @@ ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
   const uint64_t num_tensors = (request.src_tensor_indices_size == 0U)
                                    ? cache_entry.cache_addrs.size()
                                    : static_cast<uint64_t>(request.src_tensor_indices_size);
-  GE_CHK_BOOL_RET_STATUS((num_tensors <= cache_entry.cache_addrs.size()),
+  LLM_CHK_BOOL_RET_STATUS((num_tensors <= cache_entry.cache_addrs.size()),
       ge::LLM_PARAM_INVALID, "src_tensor_indices_size[%u] is invalid, src_cache num is[%zu]",
       request.src_tensor_indices_size, cache_entry.cache_addrs.size());
   src_task_generator_.Initialize(num_tensors,
@@ -131,9 +131,9 @@ ge::Status H2DDataTransferJob::Process(bool &is_done) {
     if (buffer_context.buffer == nullptr) {
       auto mem_pool = comm_entity_->GetCacheManager()->GetNpuMemPool();
       buffer_context.buffer = mem_pool->AllocShared(buffer_size_);
-      GELOGI("Alloc npu buffer end.");
+      LLMLOGI("Alloc npu buffer end.");
       if (buffer_context.buffer == nullptr) {
-        GELOGW("Failed to allocate buffer memory, size = %zu, try next time", buffer_size_);
+        LLMLOGW("Failed to allocate buffer memory, size = %zu, try next time", buffer_size_);
         continue;
       }
     }
@@ -141,7 +141,7 @@ ge::Status H2DDataTransferJob::Process(bool &is_done) {
     bool state_changed = true;
     while (state_changed) {
       int prev_state = buffer_context.state;
-      GE_CHK_STATUS_RET(kBufferStates[buffer_context.state]->UpdateState(buffer_context));
+      LLM_CHK_STATUS_RET(kBufferStates[buffer_context.state]->UpdateState(buffer_context));
       state_changed = (prev_state != buffer_context.state);
     }
     if (buffer_context.state == BufferStateEnd::kStateId) {
@@ -150,8 +150,8 @@ ge::Status H2DDataTransferJob::Process(bool &is_done) {
   }
   is_done = (done_count == buffers_.size());
   if (is_done) {
-    GE_CHK_STATUS_RET(comm_entity_->SendResponse(ge::SUCCESS), "Failed to send response");
-    GELOGI("Process done, send end flag");
+    LLM_CHK_STATUS_RET(comm_entity_->SendResponse(ge::SUCCESS), "Failed to send response");
+    LLMLOGI("Process done, send end flag");
   }
   return ge::SUCCESS;
 }
@@ -159,20 +159,20 @@ ge::Status H2DDataTransferJob::Process(bool &is_done) {
 ge::Status BufferStateIdle::UpdateState(BufferContext &context) const {
   context.dst_buffer_slices = context.dst_task_batcher->NextBatch();
   if (context.dst_buffer_slices.empty()) {
-    GELOGI("Buffer[%zu] changed to END state", context.buffer_index);
+    LLMLOGI("Buffer[%zu] changed to END state", context.buffer_index);
     context.state = BufferStateEnd::kStateId;
   } else {
     auto dst_transfer_info_num = context.dst_task_batcher->GetTransferInfoNum();
     context.buffer_slices = context.src_task_batcher->NextBatch(dst_transfer_info_num);
-    GELOGI("Buffer[%zu] Next batch generated, num_tasks = %zu", context.buffer_index, context.buffer_slices.size());
+    LLMLOGI("Buffer[%zu] Next batch generated, num_tasks = %zu", context.buffer_index, context.buffer_slices.size());
     for (auto &task : context.buffer_slices) {
-      GELOGI("buffer offset = %zu, data_index = %u, data_offset = %lu, data_size = %u",
+      LLMLOGI("buffer offset = %zu, data_index = %u, data_offset = %lu, data_size = %u",
              task.buffer_offset,
              task.data_index,
              task.data_offset,
              task.data_size);
     }
-    GELOGI("Buffer[%zu] changed to COPY state", context.buffer_index);
+    LLMLOGI("Buffer[%zu] changed to COPY state", context.buffer_index);
     context.state = BufferStateCopy::kStateId;
   }
   return ge::SUCCESS;
@@ -194,7 +194,7 @@ ge::Status BufferStateCopy::UpdateState(BufferContext &context) const {
       if (fut.valid()) {
         if (fut.wait_for(std::chrono::microseconds(1)) == std::future_status::ready) {
           auto ret = fut.get();
-          GE_CHK_STATUS_RET(ret, "copy failed");
+          LLM_CHK_STATUS_RET(ret, "copy failed");
         } else {
           need_wait = true;
           break;
@@ -205,7 +205,7 @@ ge::Status BufferStateCopy::UpdateState(BufferContext &context) const {
       auto tp_end = std::chrono::steady_clock::now();
       auto cost = std::chrono::duration_cast<std::chrono::microseconds>(tp_end - context.batch_copy_start).count();
       context.state = BufferStateTransfer::kStateId;
-      GELOGI("Buffer[%zu] changed to TRANSFER state, copy_num = %zu, copy_size = %u, cost = %ld us.",
+      LLMLOGI("Buffer[%zu] changed to TRANSFER state, copy_num = %zu, copy_size = %u, cost = %ld us.",
              context.buffer_index, context.buffer_slices.size(), context.buffer_slices.front().data_size, cost);
       context.copy_futures.clear();
     }
@@ -221,7 +221,7 @@ ge::Status BufferStateCopy::CopyAsync(BufferContext &context, size_t slice_index
       task.data_offset + context.offset;
   auto dst_addr = PtrToPtr<void, uint8_t>(context.buffer.get()) + task.buffer_offset;
   LLM_CHK_ACL_RET(rtMemcpy(dst_addr, task.data_size, src_addr, task.data_size, RT_MEMCPY_HOST_TO_DEVICE));
-  GELOGI("Buffer[%zu] copy success, src_offset = %lu, dst_offset = %lu, size = %u",
+  LLMLOGI("Buffer[%zu] copy success, src_offset = %lu, dst_offset = %lu, size = %u",
          context.buffer_index,
          task.data_offset + context.offset,
          task.buffer_offset,
@@ -232,7 +232,7 @@ ge::Status BufferStateCopy::CopyAsync(BufferContext &context, size_t slice_index
 ge::Status BufferStateTransfer::UpdateState(BufferContext &context) const {
   if (context.event == nullptr) {
     // BatchPut
-    GE_CHK_STATUS_RET(BatchPutAsync(context));
+    LLM_CHK_STATUS_RET(BatchPutAsync(context));
     LLM_CHK_ACL_RET(rtEventCreate(&context.event));
     LLM_CHK_ACL_RET(rtEventRecord(context.event, context.stream));
   } else {
@@ -240,12 +240,12 @@ ge::Status BufferStateTransfer::UpdateState(BufferContext &context) const {
     rtEventQueryStatus(context.event, &event_status);
     if (event_status != RT_EVENT_RECORDED) {
       // 没有wait到，等待下一次, 不更新task index
-      GELOGI("Buffer[%zu] transfer not ended", context.buffer_index);
+      LLMLOGI("Buffer[%zu] transfer not ended", context.buffer_index);
     } else {
       rtEventDestroy(context.event);
       context.event = nullptr;
       context.state = BufferStateIdle::kStateId;
-      GELOGI("Buffer[%zu] changed to IDLE state", context.buffer_index);
+      LLMLOGI("Buffer[%zu] changed to IDLE state", context.buffer_index);
     }
   }
   return ge::SUCCESS;
@@ -260,11 +260,11 @@ ge::Status BufferStateTransfer::BatchPutAsync(BufferContext &context) {
     const auto dst_addr =
         PtrToPtr<void, uint8_t>(context.request->transfer_infos[task.data_index].dst_addr) + task.data_offset;
     op_desc_batch.emplace_back(HcclOneSideOpDesc{src_addr, dst_addr, task.data_size, HCCL_DATA_TYPE_UINT8});
-    GELOGI("Buffer[%zu] [BatchPut] task added, src_offset = %u, dst_offset = %lu, size = %u",
+    LLMLOGI("Buffer[%zu] [BatchPut] task added, src_offset = %u, dst_offset = %lu, size = %u",
            context.buffer_index, task.buffer_offset, task.data_offset, task.data_size);
   }
-  GE_CHK_STATUS_RET(context.comm_entity->BatchPutAsync(op_desc_batch), "Failed to batch put data");
-  GELOGI("Buffer[%zu] BatchPutAsync success", context.buffer_index);
+  LLM_CHK_STATUS_RET(context.comm_entity->BatchPutAsync(op_desc_batch), "Failed to batch put data");
+  LLMLOGI("Buffer[%zu] BatchPutAsync success", context.buffer_index);
   return ge::SUCCESS;
 }
 }  // namespace llm

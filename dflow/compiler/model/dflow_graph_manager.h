@@ -22,6 +22,7 @@
 #include "external/ge/ge_data_flow_api.h"
 #include "framework/common/ge_types.h"
 #include "graph/manager/graph_manager.h"
+#include "graph/preprocess/graph_prepare.h"
 
 namespace ge {
 using ge::dflow::FlowGraph;
@@ -60,7 +61,13 @@ class DflowGraphManager {
   /// @param [in] graph_id graph id
   /// @param [in] inputs inputs for graph
   /// @return Status result of function
-  Status CompileGraph(uint32_t graph_id);
+  Status CompileGraph(uint32_t graph_id, const std::vector<GeTensor> &inputs, bool is_compatibility_mode = false);
+
+  /// @brief compile specific graph
+  /// @param [in] graph_id graph id
+  /// @param [in] inputs inputs for graph
+  /// @return Status result of function
+  Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs);
 
   /// @brief get all options define for specific graph id
   /// @param [in] graph_id graph id
@@ -87,12 +94,15 @@ class DflowGraphManager {
 
   mutable std::mutex mutex_;
   mutable std::mutex graph_mutex_;
+  mutable std::mutex model_mutex_;
   
   // dflow专用的图管理数据结构
   std::map<uint32_t, std::map<std::string, std::string>> graph_options_map_;
   std::map<uint32_t, FlowModelPtr> flow_model_map_;
   std::map<uint32_t, Graph> flow_graph_map_;
   std::map<uint32_t, OmgContext> omg_contexts_;
+  GraphPrepare preparer_;
+  GraphManager *graph_manager_ = nullptr;
   FlowModelBuilder flow_model_builder_;
 };
 

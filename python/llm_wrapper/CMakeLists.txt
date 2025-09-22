@@ -16,13 +16,8 @@ if (NOT ENABLE_TEST)
     target_include_directories(llm_wrapper PRIVATE
             ${HI_PYTHON_INC}
             ${pybind11_INCLUDE_DIR}
-            ${METADEF_DIR}/inc
             ${METADEF_DIR}/inc/external
-            ${AIR_CODE_DIR}/inc
-            ${AIR_CODE_DIR}/base
-            ${AIR_CODE_DIR}/runtime/v2
-            ${AIR_CODE_DIR}/runtime/v1
-            ${AIR_CODE_DIR}/executor
+            ${AIR_CODE_DIR}/inc/external
             ${AIR_CODE_DIR}/runtime/llm_datadist/v1
     )
 
@@ -61,16 +56,8 @@ if (NOT ENABLE_TEST)
     target_include_directories(llm_datadist_wrapper PRIVATE
             ${HI_PYTHON_INC}
             ${pybind11_INCLUDE_DIR}
-            ${METADEF_DIR}
-            ${METADEF_DIR}/inc
             ${METADEF_DIR}/inc/external
-            ${AIR_CODE_DIR}/inc
             ${AIR_CODE_DIR}/inc/external
-            ${AIR_CODE_DIR}/inc/framework
-            ${AIR_CODE_DIR}/base
-            ${AIR_CODE_DIR}/runtime/v2
-            ${AIR_CODE_DIR}/runtime/v1
-            ${AIR_CODE_DIR}/executor
             ${AIR_CODE_DIR}/runtime/llm_datadist/v2
     )
 

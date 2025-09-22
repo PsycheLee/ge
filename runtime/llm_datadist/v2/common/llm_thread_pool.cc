@@ -38,7 +38,7 @@ void LLMThreadPool::Destroy() {
       try {
         thd.join();
       } catch (...) {
-        GELOGW("thread join exception");
+        LLMLOGW("thread join exception");
       }
     }
   }
@@ -51,7 +51,7 @@ void LLMThreadPool::ThreadFunc(LLMThreadPool *const thread_pool, uint32_t thread
   if (!thread_pool->thread_name_prefix_.empty()) {
     auto thread_name = thread_pool->thread_name_prefix_ + std::to_string(thread_idx);
     int32_t set_ret = pthread_setname_np(pthread_self(), thread_name.c_str());
-    GELOGD("set thread name to [%s], ret=%d", thread_name.c_str(), set_ret);
+    LLMLOGD("set thread name to [%s], ret=%d", thread_name.c_str(), set_ret);
   }
 
   while (!thread_pool->is_stoped_) {

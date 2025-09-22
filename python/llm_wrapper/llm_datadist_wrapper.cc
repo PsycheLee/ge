@@ -8,9 +8,9 @@
  * ===================================================================================================================*/
 
 #include "llm_datadist_wrapper.h"
-#include "common/plugin/ge_make_unique_util.h"
-#include "framework/common/util.h"
+#include "common/mem_utils.h"
 #include "llm_tensor.h"
+#include "common/llm_checker.h"
 
 namespace py = pybind11;
 
@@ -22,7 +22,7 @@ ge::Status CollectTensors(const std::map<int32_t, std::vector<uintptr_t>> &devic
                           std::map<int32_t, std::vector<ge::Tensor>> &device_id_to_input_tensors) {
   for (const auto &device_id_and_tensor_ids : device_id_to_inputs) {
     std::vector<ge::Tensor> tensors;
-    GE_CHK_STATUS_RET(LLMTensor::TensorIdsToTensors(device_id_and_tensor_ids.second, tensors));
+    LLM_CHK_STATUS_RET(LLMTensor::TensorIdsToTensors(device_id_and_tensor_ids.second, tensors));
     device_id_to_input_tensors.emplace(device_id_and_tensor_ids.first, std::move(tensors));
   }
   return ge::SUCCESS;
@@ -186,14 +186,14 @@ TransferBlockConfig LLMDataDistWrapper::UnpackTransferBlockConfig(
 }
 
 ge::Status LLMDataDistWrapper::Init(uint64_t cluster_id, const std::map<std::string, std::string> &options) {
-  GE_CHK_BOOL_RET_STATUS(llm_data_dist == nullptr, ge::FAILED, "Repeat Init");
-  auto instance = ge::MakeUnique<LLMDataDist>(cluster_id);
-  GE_CHECK_NOTNULL(instance);
+  LLM_CHK_BOOL_RET_STATUS(llm_data_dist == nullptr, ge::FAILED, "Repeat Init");
+  auto instance = llm::MakeUnique<LLMDataDist>(cluster_id);
+  LLM_CHECK_NOTNULL(instance);
   std::map<ge::AscendString, ge::AscendString> engine_options;
   for (const auto &option : options) {
     (void) engine_options.emplace(option.first.c_str(), option.second.c_str());
   }
-  GE_CHK_STATUS_RET(instance->LLMDataDistInitialize(engine_options));
+  LLM_CHK_STATUS_RET(instance->LLMDataDistInitialize(engine_options));
   llm_data_dist = std::move(instance);
   return ge::SUCCESS;
 }
@@ -210,7 +210,7 @@ ge::Status LLMDataDistWrapper::CheckLinkStatus(uint64_t remote_cluster_id) {
 }
 
 std::pair<ge::Status, std::vector<ge::Status>> LLMDataDistWrapper::LinkClusters(
-    const vector<ClusterInfoTuple> &clusters, int32_t timeout) {
+    const std::vector<ClusterInfoTuple> &clusters, int32_t timeout) {
   ge::Status ret = ge::FAILED;
   std::vector<ge::Status> rets;
   if (llm_data_dist != nullptr) {
@@ -221,7 +221,7 @@ std::pair<ge::Status, std::vector<ge::Status>> LLMDataDistWrapper::LinkClusters(
 }
 
 std::pair<ge::Status, std::vector<ge::Status>> LLMDataDistWrapper::UnlinkClusters(
-    const vector<ClusterInfoTuple> &clusters, int32_t timeout, bool force_flag) {
+    const std::vector<ClusterInfoTuple> &clusters, int32_t timeout, bool force_flag) {
   ge::Status ret = ge::FAILED;
   std::vector<ge::Status> rets;
   if (llm_data_dist != nullptr) {
@@ -244,21 +244,21 @@ std::pair<ge::Status, CacheTuple> LLMDataDistWrapper::AllocateCache(const CacheD
 }
 
 ge::Status LLMDataDistWrapper::DeallocateCache(int64_t cache_id) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->DeallocateCache(cache_id);
 }
 
 ge::Status LLMDataDistWrapper::PullCache(int64_t cache_id,
                                          const CacheKeyTuple &cache_key,
                                          const PullCacheParamTuple &pull_cache_param) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->PullCache(cache_id, UnpackCacheKey(cache_key), UnpackPullCacheParam(pull_cache_param));
 }
 
 ge::Status LLMDataDistWrapper::TransferCache(uint64_t task_id,
                                              const TransferCacheConfigTuple &transfer_cache_config_tuple,
                                              const TransferBlockConfigTuple &transfer_block_config_tuple) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   auto config = UnpackTransferCacheConfig(transfer_cache_config_tuple);
   config.type = 0U;
   return llm_data_dist->TransferCache(task_id, config,
@@ -266,24 +266,24 @@ ge::Status LLMDataDistWrapper::TransferCache(uint64_t task_id,
 }
 
 ge::Status LLMDataDistWrapper::CopyCache(CopyCacheParamTuple copy_cache_param) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->CopyCache(UnpackCopyCacheParam(std::move(copy_cache_param)));
 }
 
 ge::Status LLMDataDistWrapper::RemoveCacheKey(const CacheKeyTuple &cache_key_tuple) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->RemoveCacheKey(UnpackCacheKey(cache_key_tuple));
 }
 
 ge::Status LLMDataDistWrapper::SwapBlocks(const CacheTuple &src, const CacheTuple &dst, const uint64_t block_size,
                                           const uint32_t type,
                                           const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->SwapBlocks(UnpackCacheTuple(src), UnpackCacheTuple(dst), block_size, type, block_mapping);
 }
 
-ge::Status LLMDataDistWrapper::SwitchRole(const string &role, map<std::string, std::string> &options) {
-  GE_CHECK_NOTNULL(llm_data_dist);
+ge::Status LLMDataDistWrapper::SwitchRole(const std::string &role, std::map<std::string, std::string> &options) {
+  LLM_CHECK_NOTNULL(llm_data_dist);
   return llm_data_dist->SwitchRole(role, options);
 }
 

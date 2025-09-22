@@ -24,6 +24,10 @@ HcclResult HcclCommBindMemFail(HcclComm comm, void **memHandle) {
   return HcclResult::HCCL_E_DRV;
 }
 
+HcclResult HcclCommPrepareFail(HcclComm comm, void **memHandle) {
+  return HcclResult::HCCL_E_TIMEOUT;
+}
+
 HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
                                 HcclMemDescs *remote, uint32_t *actualNum) {
   for (uint32_t i = 0U; i < local->arrayLength; ++i) {
@@ -62,7 +66,7 @@ class MockMmpa : public MmpaStubApiGe {
     };
     auto it = func_map.find(func_name);
     if (it != func_map.end()) {
-      GELOGI("%s addr: %lu", func_name,
+      LLMLOGI("%s addr: %lu", func_name,
               static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
       return it->second;
     }
@@ -94,7 +98,39 @@ class MockMmpaCommBindMemFail : public MmpaStubApiGe {
     };
     auto it = func_map.find(func_name);
     if (it != func_map.end()) {
-      GELOGI("%s addr: %lu", func_name,
+      LLMLOGI("%s addr: %lu", func_name,
+              static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
+      return it->second;
+    }
+    return nullptr;
+  }
+  int32_t DlClose(void *handle) override {
+    return 0;
+  }
+};
+
+class MockMmpaCommPrepareFail: public MmpaStubApiGe {
+  public:
+   void *DlOpen(const char *file_name, int32_t mode) override {
+    return reinterpret_cast<void *>(mock_handle);
+   }
+   void *DlSym(void *handle, const char *func_name) override {
+    static const std::map<std::string, void*> func_map = {
+        {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMemConfig)},
+        {"HcclExchangeMemDesc",              reinterpret_cast<void*>(&HcclExchangeMemDesc1)},
+        {"HcclCommDestroy",                  reinterpret_cast<void*>(&HcclCommDestroy)},
+        {"HcclBatchPut",                     reinterpret_cast<void*>(&HcclBatchPut)},
+        {"HcclBatchGet",                     reinterpret_cast<void*>(&HcclBatchGet1)},
+        {"HcclRemapRegistedMemory",          reinterpret_cast<void*>(&HcclRemapRegistedMemory)},
+        {"HcclRegisterGlobalMem",            reinterpret_cast<void*>(&HcclRegisterGlobalMem)},
+        {"HcclDeregisterGlobalMem",          reinterpret_cast<void*>(&HcclDeregisterGlobalMem)},
+        {"HcclCommBindMem",                  reinterpret_cast<void*>(&HcclCommBindMem)},
+        {"HcclCommUnbindMem",                reinterpret_cast<void*>(&HcclCommUnbindMem)},
+        {"HcclCommPrepare",                  reinterpret_cast<void*>(&HcclCommPrepareFail)},
+    };
+    auto it = func_map.find(func_name);
+    if (it != func_map.end()) {
+      LLMLOGI("%s addr: %lu", func_name,
               static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
       return it->second;
     }
@@ -127,7 +163,7 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
     };
     auto it = func_map.find(func_name);
     if (it != func_map.end()) {
-        GELOGI("%s addr: %lu", func_name,
+        LLMLOGI("%s addr: %lu", func_name,
                static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
         return it->second;
     }
@@ -154,6 +190,42 @@ TEST_F(LLMCommLinkManagerUTest, LINK_REGISTER_FAILED_AND_NOUNLINK) {
   std::map<ge::AscendString, ge::AscendString> options{};
   options["llm.Role"] = "Decoder";
   options["llm.LinkTotalTime"] = "30";
+  options["llm.LinkRetryCount"] = "2";
+  EXPECT_EQ(llm_datadist.LLMDataDistInitialize(options), ge::SUCCESS);
+
+  CacheDesc cache_desc{};
+  cache_desc.num_tensors = 1U;
+  cache_desc.data_type = ge::DT_FLOAT;
+  cache_desc.shape = {2, 3};
+  cache_desc.placement = 1U;
+  Cache cache{};
+  (void)cache.per_device_tensor_addrs.emplace_back(std::vector<uint64_t>{0x8001U});
+  std::vector<CacheKey> cache_keys = {};
+  CacheKey cache_key{};
+  cache_key.is_allocate_blocks = true;
+  cache_key.model_id = 0;
+  cache_key.req_id = UINT64_MAX;
+  cache_keys.emplace_back(cache_key);
+  EXPECT_EQ(llm_datadist.RegisterCache(cache_desc, cache, cache_keys), ge::SUCCESS);
+
+  std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
+  std::string rank_table;
+  uint64_t comm_id;
+  std::string cluster_name = "link";
+  EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  RegisterMemoryStatus status;
+  EXPECT_EQ(llm_datadist.QueryRegisterMemStatus(comm_id, status), ge::SUCCESS);
+  EXPECT_EQ(status, RegisterMemoryStatus::FAILED);
+  llm_datadist.LLMDataDistFinalize();
+}
+
+TEST_F(LLMCommLinkManagerUTest, LinkCommPrepareFailed) {
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaCommPrepareFail>());
+  LLMDataDistV2 llm_datadist(1U);
+  std::map<ge::AscendString, ge::AscendString> options{};
+  options["llm.Role"] = "Decoder";
+  options["llm.LinkTotalTime"] = "10";
   options["llm.LinkRetryCount"] = "2";
   EXPECT_EQ(llm_datadist.LLMDataDistInitialize(options), ge::SUCCESS);
 
@@ -241,7 +313,7 @@ TEST_F(LLMCommLinkManagerUTest, UnlinkWhenLinkNotFinished) {
   cache_keys.emplace_back(cache_key);
   EXPECT_EQ(llm_datadist.RegisterCache(cache_desc, cache, cache_keys), ge::SUCCESS);
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_INFO, 0);
   std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
   std::string rank_table;
   uint64_t comm_id;
@@ -250,7 +322,7 @@ TEST_F(LLMCommLinkManagerUTest, UnlinkWhenLinkNotFinished) {
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
   EXPECT_EQ(llm_datadist.Unlink(comm_id), ge::SUCCESS);
   llm_datadist.LLMDataDistFinalize();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(LLMCommLinkManagerUTest, FinalizeWhenLinkNotFinished) {
@@ -275,7 +347,7 @@ TEST_F(LLMCommLinkManagerUTest, FinalizeWhenLinkNotFinished) {
   cache_keys.emplace_back(cache_key);
   EXPECT_EQ(llm_datadist.RegisterCache(cache_desc, cache, cache_keys), ge::SUCCESS);
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_INFO, 0);
   std::map<uint64_t, uint32_t> cluster2rank{{1, 0}, {2, 1}};
   std::string rank_table;
   uint64_t comm_id;
@@ -283,7 +355,7 @@ TEST_F(LLMCommLinkManagerUTest, FinalizeWhenLinkNotFinished) {
   EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
   llm_datadist.LLMDataDistFinalize();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(LLMCommLinkManagerUTest, LinkMultipleComm) {

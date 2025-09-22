@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "flow_func/ascend_string.h"
+#include "ascend_string.h"
 #include "memory"
 namespace FlowFunc {
 using char_t = char;

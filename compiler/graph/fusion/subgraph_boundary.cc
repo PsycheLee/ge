@@ -9,7 +9,7 @@
 
 #include <utility>
 
-#include "framework/fusion/subgraph_boundary.h"
+#include "ge/fusion/subgraph_boundary.h"
 #include "ge_common/ge_api_error_codes.h"
 #include "common/checker.h"
 #include "common/plugin/ge_make_unique_util.h"

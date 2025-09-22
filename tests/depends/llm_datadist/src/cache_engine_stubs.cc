@@ -8,8 +8,9 @@
  * ===================================================================================================================*/
 
 #include "cache_engine_stubs.h"
-#include "tensor_utils.h"
-#include "common/checker.h"
+#include "llm_utils.h"
+#include "common/llm_log.h"
+#include "common/llm_checker.h"
 #include "llm_test_helper.h"
 
 namespace llm {
@@ -89,17 +90,17 @@ ge::Status MyCacheManager::AllocateCache(const AllocateCacheReqInfo &req_info,
   }
   shape[0U] = 1;  // single batch
   int64_t tensor_size_per_batch = -1;
-  ge::TensorUtils::CalcTensorMemSize(ge::GeShape(shape), ge::FORMAT_ND, dtype, tensor_size_per_batch);
+  llm::LLMUtils::CalcTensorMemSize(shape, dtype, tensor_size_per_batch);
   bool valid = (req_info.num_requests == 1LU);
   auto &indexToId = req_info.is_prefix ? prefix_index_to_id_ : cache_index_to_id_;
   for (size_t i = 0; i < req_info.num_requests; ++i) {
     if (!valid && (req_info.req_ids[i] == UINT64_MAX)) {
-      GELOGI("AllocateCache ignore invalid req id");
+      LLMLOGI("AllocateCache ignore invalid req id");
       continue;
     }
-    GELOGI("AllocateCache is prefix:%d, req id:%lu.", req_info.is_prefix, req_info.req_ids[i]);
+    LLMLOGI("AllocateCache is prefix:%d, req id:%lu.", req_info.is_prefix, req_info.req_ids[i]);
     auto cache_index = std::make_pair(req_info.req_ids[i], req_info.model_id);
-    GE_ASSERT_TRUE(indexToId.emplace(cache_index, req_info.cache_id).second);
+    LLM_ASSERT_TRUE(indexToId.emplace(cache_index, req_info.cache_id).second);
     cache_entry.id_to_offset_and_size[req_info.req_ids[i]] =
         std::make_pair(tensor_size_per_batch * i, tensor_size_per_batch);  // TODO
     cache_entry.cache_indices.emplace_back(std::move(cache_index));
@@ -111,7 +112,7 @@ ge::Status MyCacheManager::AllocateCache(const AllocateCacheReqInfo &req_info,
 ge::Status MyCacheManager::DeallocateCache(int64_t cache_id) {
   const auto it = cache_id_to_entry_.find(cache_id);
   if (it == cache_id_to_entry_.cend()) {
-    GELOGD("already deallocated");
+    LLMLOGD("already deallocated");
     return ge::SUCCESS;
   }
   auto &cache_entry = it->second;
@@ -131,9 +132,9 @@ const StubCacheEntry *MyCacheManager::GetStubCacheEntry(CacheIndex cache_index, 
   return GetStubCacheEntry(it->second);
 }
 
-std::shared_ptr<FlowMsg> MyCacheManager::DoAllocate(const vector<int64_t> &shape, ge::DataType data_type) {
+std::shared_ptr<FlowMsg> MyCacheManager::DoAllocate(const std::vector<int64_t> &shape, ge::DataType data_type) {
   int64_t tensor_size_per_batch = -1;
-  ge::TensorUtils::CalcTensorMemSize(ge::GeShape(shape), ge::FORMAT_ND, data_type, tensor_size_per_batch);
+  llm::LLMUtils::CalcTensorMemSize(shape, data_type, tensor_size_per_batch);
   auto flow_msg = std::make_shared<FlowMsg>(tensor_size_per_batch / sizeof(int32_t));
   return flow_msg;
 }
@@ -141,7 +142,7 @@ std::shared_ptr<FlowMsg> MyCacheManager::DoAllocate(const vector<int64_t> &shape
 ge::Status MyCacheManager::ReleaseCache(const CacheIndex &cache_index, bool is_prefix) {
   auto &indexToId = is_prefix ? prefix_index_to_id_ : cache_index_to_id_;
   const auto cache_id_it = indexToId.find(cache_index);
-  GE_CHK_BOOL_RET_STATUS(cache_id_it != indexToId.cend(), ge::PARAM_INVALID, "cache index not exist");
+  LLM_CHK_BOOL_RET_STATUS(cache_id_it != indexToId.cend(), ge::LLM_PARAM_INVALID, "cache index not exist");
   const auto cache_id = cache_id_it->second;
   // 保证cache index指向的cache entry必然存在
   auto &cache_entry = cache_id_to_entry_.at(cache_id);
@@ -149,20 +150,20 @@ ge::Status MyCacheManager::ReleaseCache(const CacheIndex &cache_index, bool is_p
   if (cache_entry.id_to_offset_and_size.empty() && (cache_entry.ref_count == 0)) {
     DeallocateCache(cache_id);
   } else {
-    GELOGI("ReleaseCache is req id:%lu.", cache_id_it->first.first);
+    LLMLOGI("ReleaseCache is req id:%lu.", cache_id_it->first.first);
     indexToId.erase(cache_id_it);
   }
   return ge::SUCCESS;
 }
 
-ge::Status CacheEngineGeApi::MockFlowNode::AllocateCache(const vector<ge::Tensor> &inputs,
-                                                         vector<ge::Tensor> &outputs) {
+ge::Status CacheEngineGeApi::MockFlowNode::AllocateCache(const std::vector<ge::Tensor> &inputs,
+                                                         std::vector<ge::Tensor> &outputs) {
   // response: Status(u64) | tensor_addr * N
   std::vector<uint64_t> output_data(1);  // status code
   const auto &tensor = inputs[0];
-  GE_ASSERT_TRUE(tensor.GetSize() >= sizeof(AllocateCacheReqInfo));
+  LLM_ASSERT_TRUE(tensor.GetSize() >= sizeof(AllocateCacheReqInfo));
   const auto *req_info = reinterpret_cast<const AllocateCacheReqInfo *>(tensor.GetData());
-  GE_ASSERT_TRUE(tensor.GetSize() == (sizeof(AllocateCacheReqInfo) + (sizeof(int64_t) * req_info->num_requests)),
+  LLM_ASSERT_TRUE(tensor.GetSize() == (sizeof(AllocateCacheReqInfo) + (sizeof(int64_t) * req_info->num_requests)),
                  "Expect tensor size = %zu, but only %zu",
                  sizeof(AllocateCacheReqInfo) + (sizeof(int64_t) * req_info->num_requests),
                  tensor.GetSize());
@@ -178,10 +179,10 @@ ge::Status CacheEngineGeApi::MockFlowNode::AllocateCache(const vector<ge::Tensor
   return ge::SUCCESS;
 }
 
-ge::Status CacheEngineGeApi::MockFlowNode::DeallocateCache(const vector<ge::Tensor> &inputs,
-                                                           vector<ge::Tensor> &outputs) {
+ge::Status CacheEngineGeApi::MockFlowNode::DeallocateCache(const std::vector<ge::Tensor> &inputs,
+                                                           std::vector<ge::Tensor> &outputs) {
   const auto &tensor = inputs[0];
-  GE_ASSERT_TRUE(tensor.GetSize() == sizeof(int64_t));
+  LLM_ASSERT_TRUE(tensor.GetSize() == sizeof(int64_t));
   const auto cache_id = *reinterpret_cast<const int64_t *>(tensor.GetData());
   auto ret = cache_manager_.DeallocateCache(cache_id);
   ge::TensorDesc output_desc(ge::Shape({1L}), ge::FORMAT_ND, ge::DT_UINT32);
@@ -191,7 +192,7 @@ ge::Status CacheEngineGeApi::MockFlowNode::DeallocateCache(const vector<ge::Tens
   return ge::SUCCESS;
 }
 
-ge::Status CacheEngineGeApi::MockFlowNode::GetCache(const vector<ge::Tensor> &inputs, vector<ge::Tensor> &outputs) {
+ge::Status CacheEngineGeApi::MockFlowNode::GetCache(const std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
   {
     ge::TensorDesc output_desc(ge::Shape({2L}), ge::FORMAT_ND, ge::DT_UINT32);
     ge::Tensor output_tensor(output_desc);
@@ -205,9 +206,9 @@ ge::Status CacheEngineGeApi::MockFlowNode::GetCache(const vector<ge::Tensor> &in
   return ge::SUCCESS;
 }
 
-ge::Status CacheEngineGeApi::MockFlowNode::PullCache(const vector<ge::Tensor> &inputs, vector<ge::Tensor> &outputs) {
+ge::Status CacheEngineGeApi::MockFlowNode::PullCache(const std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
   const auto &tensor = inputs[0];
-  GE_ASSERT_TRUE(tensor.GetSize() == sizeof(PullKvReqInfo));
+  LLM_ASSERT_TRUE(tensor.GetSize() == sizeof(PullKvReqInfo));
   const auto *req_info = reinterpret_cast<const PullKvReqInfo *>(tensor.GetData());
   const StubCacheEntry *src_cache_entry = nullptr;
   bool is_prefix = (req_info->prefix_id != UINT64_MAX);
@@ -217,14 +218,14 @@ ge::Status CacheEngineGeApi::MockFlowNode::PullCache(const vector<ge::Tensor> &i
     src_cache_entry = cache_manager_.GetStubCacheEntry(req_info->cache_id);
   } else {
     cache_index = std::make_pair(real_req_id, req_info->model_id);
-    GELOGI("PullCache is prefix:%d, req id:%lu, prefix id:%lu.", is_prefix, req_info->req_id, req_info->prefix_id);
+    LLMLOGI("PullCache is prefix:%d, req id:%lu, prefix id:%lu.", is_prefix, req_info->req_id, req_info->prefix_id);
     src_cache_entry = cache_manager_.GetStubCacheEntry(cache_index, is_prefix);
   }
 
   ge::TensorDesc output_desc(ge::Shape({1L}), ge::FORMAT_ND, ge::DT_UINT32);
   ge::Tensor output_tensor(output_desc);
   if (src_cache_entry == nullptr) {
-    GELOGE(ge::LLM_KV_CACHE_NOT_EXIST, "src cache entry not found");
+    LLMLOGE(ge::LLM_KV_CACHE_NOT_EXIST, "src cache entry not found");
     auto ret = 2;
     output_tensor.SetData(reinterpret_cast<uint8_t *>(&ret), sizeof(ret));
     outputs.emplace_back(output_tensor);
@@ -233,7 +234,7 @@ ge::Status CacheEngineGeApi::MockFlowNode::PullCache(const vector<ge::Tensor> &i
 
   auto dst_cache_entry = cache_manager_.GetStubCacheEntry(req_info->cache_id);
   if (dst_cache_entry == nullptr) {
-    GELOGE(ge::LLM_PARAM_INVALID, "dst cache entry not found");
+    LLMLOGE(ge::LLM_PARAM_INVALID, "dst cache entry not found");
     auto ret = 2;
     output_tensor.SetData(reinterpret_cast<uint8_t *>(&ret), sizeof(ret));
     outputs.emplace_back(output_tensor);
@@ -241,7 +242,7 @@ ge::Status CacheEngineGeApi::MockFlowNode::PullCache(const vector<ge::Tensor> &i
   }
 
   if (dst_cache_entry->tensors.size() != src_cache_entry->tensors.size()) {
-    GELOGE(ge::LLM_PARAM_INVALID, "tensor number mismatches");
+    LLMLOGE(ge::LLM_PARAM_INVALID, "tensor number mismatches");
     auto ret = ge::LLM_PARAM_INVALID;
     output_tensor.SetData(reinterpret_cast<uint8_t *>(&ret), sizeof(ret));
     outputs.emplace_back(output_tensor);
@@ -261,7 +262,7 @@ ge::Status CacheEngineGeApi::MockFlowNode::PullCache(const vector<ge::Tensor> &i
                                   src_offset_and_size.second,
                                   dst_cache_entry->tensors[i]->data,
                                   copy_size);
-    GE_ASSERT_TRUE(cpy_ret == EOK);
+    LLM_ASSERT_TRUE(cpy_ret == EOK);
   }
 
   // prompt发送成功后删除
@@ -275,7 +276,7 @@ ge::Status CacheEngineGeApi::MockFlowNode::PullCache(const vector<ge::Tensor> &i
   return ge::SUCCESS;
 }
 
-ge::Status CacheEngineGeApi::MockFlowNode::CopyCache(const vector<ge::Tensor> &inputs, vector<ge::Tensor> &outputs) {
+ge::Status CacheEngineGeApi::MockFlowNode::CopyCache(const std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
   ge::TensorDesc output_desc(ge::Shape({1L}), ge::FORMAT_ND, ge::DT_UINT32);
   ge::Tensor output_tensor(output_desc);
   const auto &tensor = inputs[0];
@@ -283,7 +284,7 @@ ge::Status CacheEngineGeApi::MockFlowNode::CopyCache(const vector<ge::Tensor> &i
   auto src_cache_entry = cache_manager_.GetStubCacheEntry(req_info->src_cache_id);
   auto dst_cache_entry = cache_manager_.GetStubCacheEntry(req_info->dst_cache_id);
   if (dst_cache_entry == nullptr || src_cache_entry == nullptr) {
-    GELOGE(ge::LLM_PARAM_INVALID, "src or dst cache entry not found");
+    LLMLOGE(ge::LLM_PARAM_INVALID, "src or dst cache entry not found");
     auto ret = ge::LLM_PARAM_INVALID;
     output_tensor.SetData(reinterpret_cast<uint8_t *>(&ret), sizeof(ret));
     outputs.emplace_back(output_tensor);
@@ -291,7 +292,7 @@ ge::Status CacheEngineGeApi::MockFlowNode::CopyCache(const vector<ge::Tensor> &i
   }
 
   if (dst_cache_entry->tensors.size() != src_cache_entry->tensors.size()) {
-    GELOGE(ge::LLM_PARAM_INVALID, "tensor number mismatches");
+    LLMLOGE(ge::LLM_PARAM_INVALID, "tensor number mismatches");
     auto ret = ge::LLM_PARAM_INVALID;
     output_tensor.SetData(reinterpret_cast<uint8_t *>(&ret), sizeof(ret));
     outputs.emplace_back(output_tensor);
@@ -304,8 +305,8 @@ ge::Status CacheEngineGeApi::MockFlowNode::CopyCache(const vector<ge::Tensor> &i
 }
 
 ge::Status CacheEngineGeApi::FeedDataFlowGraph(uint32_t graph_id,
-                                               const vector<uint32_t> &indices,
-                                               const vector<ge::Tensor> &inputs,
+                                               const std::vector<uint32_t> &indices,
+                                               const std::vector<ge::Tensor> &inputs,
                                                const ge::DataFlowInfo &info,
                                                int32_t timeout) {
   auto index = indices[0];
@@ -339,7 +340,7 @@ ge::Status CacheEngineGeApi::FeedDataFlowGraph(uint32_t graph_id,
       outputs.push_back(output_tensor);
     }
   } else {
-    GELOGE(ge::FAILED, "invalid indices: %s", ge::ToString(indices).c_str());
+    LLMLOGE(ge::FAILED, "invalid indices: %s", llm::ToString(indices).c_str());
     return ge::FAILED;
   }
 
@@ -348,8 +349,8 @@ ge::Status CacheEngineGeApi::FeedDataFlowGraph(uint32_t graph_id,
 }
 
 ge::Status CacheEngineGeApi::FetchDataFlowGraph(uint32_t graph_id,
-                                                const vector<uint32_t> &indexes,
-                                                vector<ge::Tensor> &outputs,
+                                                const std::vector<uint32_t> &indexes,
+                                                std::vector<ge::Tensor> &outputs,
                                                 ge::DataFlowInfo &info,
                                                 int32_t timeout) {
   auto index = indexes[0];
@@ -364,39 +365,39 @@ ge::Status CacheEngineGeApi::FetchDataFlowGraph(uint32_t graph_id,
   return ge::SUCCESS;
 }
 
-ge::Status CacheEngineGeApi::Initialize(const map<ge::AscendString, ge::AscendString> &options) {
-  GELOGI("Stub Initialize");
+ge::Status CacheEngineGeApi::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
+  LLMLOGI("Stub Initialize");
   return ge::SUCCESS;
 }
 
 ge::Status CacheEngineGeApi::Finalize() {
-  GELOGI("Stub Finalize");
+  LLMLOGI("Stub Finalize");
   return ge::SUCCESS;
 }
 
 ge::Status CacheEngineGeApi::AddGraph(uint32_t graph_id,
                                       const ge::Graph &graph,
                                       const std::map<ge::AscendString, ge::AscendString> &options) {
-  GELOGI("Stub AddGraph");
+  LLMLOGI("Stub AddGraph");
   return ge::SUCCESS;
 }
 
-ge::Status CacheEngineGeApi::BuildGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
-  GELOGI("Stub BuildGraph");
+ge::Status CacheEngineGeApi::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) {
+  LLMLOGI("Stub BuildGraph");
   return ge::SUCCESS;
 }
 
 ge::Status CacheEngineGeApi::LoadGraph(const uint32_t graph_id,
                                        const std::map<ge::AscendString, ge::AscendString> &options,
                                        const std::string &om_file_path) {
-  GELOGI("Stub LoadGraph");
+  LLMLOGI("Stub LoadGraph");
   return ge::SUCCESS;
 }
 
 ge::Status CacheEngineGeApi::RunGraphDistribute(uint32_t graph_id,
                                                 const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
                                                 std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
-  GELOGI("Stub RunGraphDistribute");
+  LLMLOGI("Stub RunGraphDistribute");
   ge::Tensor output_tensor;
   llm::LLMTestUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
   device_to_outputs[-1].push_back(output_tensor);

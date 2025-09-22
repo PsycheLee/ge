@@ -34,15 +34,15 @@ std::vector<BufferSlice> TaskBatcher::NextBatch(uint32_t max_transfer_info_num) 
   transfer_info_num_ = 0;
   while (remaining_buffer_len > 0) {
     if (current_tensor_index_ >= num_tensors_) {
-      GELOGI("no more task");
+      LLMLOGI("no more task");
       break;
     }
     if ((max_transfer_info_num == UINT32_MAX) && (num_tasks >= kMaxTaskNumInBatch)) {
-      GELOGI("reached max task number in batch");
+      LLMLOGI("reached max task number in batch");
       break;
     }
     if (transfer_info_num_ >= max_transfer_info_num) {
-      GELOGI("reached max block number:%u in batch", max_transfer_info_num);
+      LLMLOGI("reached max block number:%u in batch", max_transfer_info_num);
       break;
     }
     uint64_t data_offset = 0U;

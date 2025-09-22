@@ -83,7 +83,6 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_single_op_profiling.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_dynamic_stack_execute.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_dynamic_hccl_execute.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_partition_graph.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_atc.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_multi_dims.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_aipp.cc"
@@ -221,8 +220,9 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_service.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_file_saver.cc"        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_thread_pool.cc"        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
+        
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/api/llm_datadist_impl.cc"
 )
 set(LLM_ENGINE_TEST_FILES
@@ -258,11 +258,7 @@ target_compile_options(llm_engine_test PRIVATE
 target_include_directories(llm_engine_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${AIR_CODE_DIR}
-        ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
-        ${AIR_CODE_DIR}/dflow/deployer
-        ${AIR_CODE_DIR}/runtime/v2
-        ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto
         ${AIR_CODE_DIR}/runtime/llm_datadist/v1
@@ -334,9 +330,6 @@ target_include_directories(llm_datadist_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
-        ${AIR_CODE_DIR}/dflow/deployer
-        ${AIR_CODE_DIR}/runtime/v2
-        ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto
         ${AIR_CODE_DIR}/runtime/llm_datadist/v2

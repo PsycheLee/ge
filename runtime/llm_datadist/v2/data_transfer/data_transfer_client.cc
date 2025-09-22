@@ -10,6 +10,7 @@
 #include "data_transfer/data_transfer_client.h"
 #include "data_transfer/d2d_data_transfer_job.h"
 #include "common/llm_utils.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm {
 namespace {
@@ -20,28 +21,28 @@ constexpr uint32_t kFlagSize = 8U;
 ge::Status SetBufferInfoCount(const PullCacheParam &pull_cache_param, uint32_t &buffer_info_count,
                               uint32_t &is_pull_block,
                               std::vector<std::vector<std::pair<int64_t, int64_t>>> &contiguous_blocks_pair) {
-  GE_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.empty() || !pull_cache_param.decoder_blocks.empty(),
+  LLM_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.empty() || !pull_cache_param.decoder_blocks.empty(),
                          ge::LLM_PARAM_INVALID, "currently not support pull from discrete to continuous");
   if (pull_cache_param.decoder_blocks.empty()) {
     buffer_info_count = 1U;
-    GELOGD("enter pull from contiguous to contiguous");
+    LLMLOGD("enter pull from contiguous to contiguous");
   } else if (pull_cache_param.prompt_blocks.empty()) {
     for (size_t i = 0UL; i < pull_cache_param.decoder_blocks.size(); ++i) {
       std::vector<std::pair<int64_t, int64_t>> block_pair{std::make_pair(i, pull_cache_param.decoder_blocks[i])};
       contiguous_blocks_pair.emplace_back(std::move(block_pair));
       buffer_info_count = contiguous_blocks_pair.size();
     }
-    GELOGD("enter pull from contiguous to discrete");
+    LLMLOGD("enter pull from contiguous to discrete");
   } else {
     is_pull_block = 1;
-    GE_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(pull_cache_param.prompt_blocks,
+    LLM_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(pull_cache_param.prompt_blocks,
                                                              pull_cache_param.decoder_blocks, contiguous_blocks_pair),
                       "find contiguous blocks failed");
     buffer_info_count = contiguous_blocks_pair.size();
-    GELOGD("enter pull from discrete to discrete");
+    LLMLOGD("enter pull from discrete to discrete");
   }
 
-  GELOGI("request set buffer info count is:%u", buffer_info_count);
+  LLMLOGI("request set buffer info count is:%u", buffer_info_count);
   return ge::SUCCESS;
 }
 
@@ -56,11 +57,11 @@ void SetDstAddr(const PullCacheParam &pull_cache_param, const CacheEntry &cache_
       request.transfer_infos[i].dst_addr =
           ValueToPtr(PtrToValue(cache_entry.cache_addrs[i + layer_start_tensor_index].get()) +
                          pull_cache_param.batch_index * cache_entry.stride);
-      GELOGI("request set %uth dst_addr:%lu", i, reinterpret_cast<uintptr_t>(request.transfer_infos[i].dst_addr));
+      LLMLOGI("request set %uth dst_addr:%lu", i, reinterpret_cast<uintptr_t>(request.transfer_infos[i].dst_addr));
     } else {
       request.block_size = cache_entry.stride;
       request.transfer_infos[i].dst_addr = cache_entry.cache_addrs[i + layer_start_tensor_index].get();
-      GELOGI("request set block size is:%lu, set %uth dst_addr:%lu", cache_entry.stride, i,
+      LLMLOGI("request set block size is:%lu, set %uth dst_addr:%lu", cache_entry.stride, i,
              reinterpret_cast<uintptr_t>(request.transfer_infos[i].dst_addr));
     }
   }
@@ -79,14 +80,14 @@ ge::Status SetBufferInfo(const PullCacheParam &pull_cache_param, const CacheEntr
       dst_buffer_info.block_start_index = 0U;
       src_buffer_info.buffer_len = pull_size;
       src_buffer_info.block_start_index = 0U;
-      GELOGI("request buffer_len is:%lu, block_start_index is:%lu",
-             dst_buffer_info.buffer_len, dst_buffer_info.block_start_index);
+      LLMLOGI("request buffer_len is:%lu, block_start_index is:%lu",
+              dst_buffer_info.buffer_len, dst_buffer_info.block_start_index);
       break;
     }
     const auto &contiguous_block_pair = contiguous_blocks_pair[i];
     const int64_t dst_index = contiguous_block_pair.front().second;
     const int64_t dst_end_index = contiguous_block_pair.back().second;
-    GE_CHK_BOOL_RET_STATUS((static_cast<uint64_t>(dst_index) < cache_entry.num_blocks) &&
+    LLM_CHK_BOOL_RET_STATUS((static_cast<uint64_t>(dst_index) < cache_entry.num_blocks) &&
                                (static_cast<uint64_t>(dst_end_index) < cache_entry.num_blocks),
                            ge::LLM_PARAM_INVALID,
                            "dst block begin index[%ld] or dst block end index[%ld] is out of range[0, %lu)",
@@ -95,8 +96,8 @@ ge::Status SetBufferInfo(const PullCacheParam &pull_cache_param, const CacheEntr
     src_buffer_info.block_start_index = contiguous_blocks_pair[i].front().first;
     dst_buffer_info.buffer_len = contiguous_block_pair.size() * cache_entry.stride;
     dst_buffer_info.block_start_index = contiguous_blocks_pair[i].front().second;
-    GELOGI("request buffer_len is:%lu, src block start index is:%lu, dst block start index is:%lu",
-           src_buffer_info.buffer_len, src_buffer_info.block_start_index, dst_buffer_info.block_start_index);
+    LLMLOGI("request buffer_len is:%lu, src block start index is:%lu, dst block start index is:%lu",
+            src_buffer_info.buffer_len, src_buffer_info.block_start_index, dst_buffer_info.block_start_index);
   }
   return ge::SUCCESS;
 }
@@ -109,12 +110,12 @@ ge::Status DataTransferClient::ConstructTransferInfo(const PullCacheParam &pull_
   std::vector<std::vector<std::pair<int64_t, int64_t>>> contiguous_blocks_pair;
   uint32_t buffer_info_count = 0U;
   uint32_t is_pull_block = 0U;
-  GE_CHK_STATUS_RET(SetBufferInfoCount(pull_cache_param, buffer_info_count, is_pull_block, contiguous_blocks_pair),
+  LLM_CHK_STATUS_RET(SetBufferInfoCount(pull_cache_param, buffer_info_count, is_pull_block, contiguous_blocks_pair),
                     "set buffer_info_count failed");
   uint64_t request_size =
       sizeof(TransferCacheReq) + sizeof(TransferInfo) * (static_cast<uint64_t>(buffer_info_count) * kSrcAndDstNum +
                                                          cache_entry.cache_addrs.size());
-  GE_CHK_BOOL_RET_STATUS(request_size <= (kDefaultReqBufferSize - kFlagSize), ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(request_size <= (kDefaultReqBufferSize - kFlagSize), ge::LLM_PARAM_INVALID,
                          "buffer info count[%u] is to large, request size[%lu] is out of range[0, %lu]",
                          buffer_info_count, request_size, (kDefaultReqBufferSize - kFlagSize));
 
@@ -142,7 +143,7 @@ ge::Status DataTransferClient::ConstructTransferInfo(const PullCacheParam &pull_
     request.src_tensor_start_index = pull_cache_param.src_tensor_indices.front();
   }
   SetDstAddr(pull_cache_param, cache_entry, request);
-  GE_CHK_STATUS_RET(SetBufferInfo(pull_cache_param, cache_entry, contiguous_blocks_pair, request),
+  LLM_CHK_STATUS_RET(SetBufferInfo(pull_cache_param, cache_entry, contiguous_blocks_pair, request),
                     "Failed to set buffer info");
   return ge::SUCCESS;
 }
@@ -150,12 +151,12 @@ ge::Status DataTransferClient::ConstructTransferInfo(const PullCacheParam &pull_
 ge::Status DataTransferClient::GetResponseInfo() const {
   void *resp_addr = comm_entity_->GetEntityInfo().local_resp_ptr;
   const auto &response_info = PtrToPtr<void, ResponseInfo>(resp_addr);
-  GE_ASSERT_NOTNULL(response_info);
+  LLM_ASSERT_NOTNULL(response_info);
   // 校验response里面的数据
   auto ret = static_cast<ge::Status>(response_info->ret_code);
-  GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "pull cache failed, not find kv in remote cluster[%lu]",
+  LLM_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ret, "pull cache failed, not find kv in remote cluster[%lu]",
                          comm_entity_->GetClusterId());
-  GELOGI("entity:%s success to receive cache", comm_entity_->GetDesc().c_str());
+  LLMLOGI("entity:%s success to receive cache", comm_entity_->GetDesc().c_str());
   return ge::SUCCESS;
 }
 
@@ -164,13 +165,13 @@ ge::Status DataTransferClient::SendCacheInfoToRemote() const {
   uint64_t request_size = sizeof(TransferCacheReq) +
                           sizeof(TransferInfo) * (static_cast<uint64_t>(request.buffer_info_count) * kSrcAndDstNum +
                                                   request.dst_addr_count);
-  GELOGI("transfer_cache_req size:%lu", request_size);
+  LLMLOGI("transfer_cache_req size:%lu", request_size);
   auto fill_req_func = [request_size](TransferCacheReq &request, uint64_t &size) -> void {
     // request already filled, just set size
     (void)request;
     size = request_size;
   };
-  GE_CHK_STATUS_RET(comm_entity_->SendRequest(fill_req_func, req_stream_),
+  LLM_CHK_STATUS_RET(comm_entity_->SendRequest(fill_req_func, req_stream_),
                     "put cache info to remote_cluster[%lu] failed", comm_entity_->GetClusterId());
   return ge::SUCCESS;
 }
@@ -185,25 +186,25 @@ ge::Status DataTransferClient::SynchronizeStreamTask(const TimePoint &start_time
     if (flag == 1) {
       auto &recv_statistic_info = comm_entity_->GetRecvStatisticInfo();
       recv_statistic_info.sync_flag_get_times++;
-      GELOGI("entity:%s get sync flag success:%u", comm_entity_->GetDesc().c_str(), flag);
+      LLMLOGI("entity:%s get sync flag success:%u", comm_entity_->GetDesc().c_str(), flag);
       break;
     }
     const auto &current_time = std::chrono::steady_clock::now();
     const uint64_t duration = std::chrono::duration_cast<std::chrono::milliseconds>(current_time - start_time).count();
-    GE_CHK_BOOL_RET_STATUS(duration <= static_cast<uint64_t>(timeout_in_ms_), ge::LLM_TIMEOUT,
+    LLM_CHK_BOOL_RET_STATUS(duration <= static_cast<uint64_t>(timeout_in_ms_), ge::LLM_TIMEOUT,
                            "entity:%s synchronize timeout, time cost:%lu ms.", comm_entity_->GetDesc().c_str(),
                            duration);
   }
   comm_entity_->ClearResponseFlags();
-  GELOGI("entity:%s synchronize success", comm_entity_->GetDesc().c_str());
+  LLMLOGI("entity:%s synchronize success", comm_entity_->GetDesc().c_str());
   return ge::SUCCESS;
 }
 
 ge::Status DataTransferClient::PullCacheFromRemote(const TimePoint &start_time) const {
-  GE_CHK_STATUS_RET(SendCacheInfoToRemote(), "send cache info to remote cluster:%lu failed",
+  LLM_CHK_STATUS_RET(SendCacheInfoToRemote(), "send cache info to remote cluster:%lu failed",
                     comm_entity_->GetClusterId());
-  GE_CHK_STATUS_RET(SynchronizeStreamTask(start_time), "pull cache timeout");
-  GE_CHK_STATUS_RET(GetResponseInfo(), "get response failed from remote cluster:%lu", comm_entity_->GetClusterId());
+  LLM_CHK_STATUS_RET(SynchronizeStreamTask(start_time), "pull cache timeout");
+  LLM_CHK_STATUS_RET(GetResponseInfo(), "get response failed from remote cluster:%lu", comm_entity_->GetClusterId());
   return ge::SUCCESS;
 }
 
@@ -212,8 +213,8 @@ ge::Status DataTransferClient::PullCache(const CacheEntry &cache_entry, const Ca
   const auto start = std::chrono::steady_clock::now();
   timeout_in_ms_ = timeout_in_ms;
   auto &request = *PtrToPtr<uint8_t, TransferCacheReq>(comm_entity_->GetEntityInfo().send_buffer_req_ptr);
-  GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
-  GE_CHK_STATUS_RET(PullCacheFromRemote(start), "Failed to pull kv from remote cluster:%lu",
+  LLM_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
+  LLM_CHK_STATUS_RET(PullCacheFromRemote(start), "Failed to pull kv from remote cluster:%lu",
                     cache_key.prompt_cluster_id);
   return ge::SUCCESS;
 }
@@ -221,25 +222,25 @@ ge::Status DataTransferClient::PullCache(const CacheEntry &cache_entry, const Ca
 ge::Status DataTransferClient::PullCacheByGet(const CacheEntry &cache_entry, const CacheKey &cache_key,
                                               const PullCacheParam &pull_cache_param, int32_t timeout_in_ms) {
   auto &request = *PtrToPtr<void, TransferCacheReq>(comm_entity_->GetEntityInfo().local_req_ptr);
-  GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
-  GE_DISMISSABLE_GUARD(stream, [this]() -> void {
-    GE_CHK_RT(rtStreamAbort(comm_entity_->GetStream()));
+  LLM_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
+  LLM_DISMISSABLE_GUARD(stream, [this]() -> void {
+    LLM_CHK_ACL(rtStreamAbort(comm_entity_->GetStream()));
   });
   CacheEntry remote_cache_entry;
-  GE_CHK_STATUS_RET(comm_entity_->GetCacheAccessTable().FindCacheEntry(request, remote_cache_entry));
-  GE_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
+  LLM_CHK_STATUS_RET(comm_entity_->GetCacheAccessTable().FindCacheEntry(request, remote_cache_entry));
+  LLM_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
                          "local cache is not remote accessible.");
-  GE_CHK_BOOL_RET_STATUS(remote_cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
+  LLM_CHK_BOOL_RET_STATUS(remote_cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
                          "remote cache is not remote accessible.");
   D2DDataTransferJob job;
   uint64_t offset = 0;
   if (cache_entry.cache_mem_type != CacheMemType::BLOCKS) {
     offset += cache_key.prompt_batch_index * cache_entry.stride;
   }
-  GELOGI("pull_cache begin from the offset: %u.", offset);
-  GE_CHK_STATUS_RET(job.Initialize(remote_cache_entry, *comm_entity_, offset));
-  GE_CHK_STATUS_RET(job.PullCache(), "Failed to pull cache");
-  GE_DISMISS_GUARD(stream);
+  LLMLOGI("pull_cache begin from the offset: %u.", offset);
+  LLM_CHK_STATUS_RET(job.Initialize(remote_cache_entry, *comm_entity_, offset));
+  LLM_CHK_STATUS_RET(job.PullCache(), "Failed to pull cache");
+  LLM_DISMISS_GUARD(stream);
   return ge::SUCCESS;
 }
 }  // namespace llm

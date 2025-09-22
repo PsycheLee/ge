@@ -347,7 +347,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_C2C_with_layer_range) {
 }
 
 TEST_F(DataCacheEngineTest, TransferCache_D2H_C2C) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_INFO, 0);
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 8;
   src_cache_desc.shape = {4, 128};
@@ -1209,7 +1209,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B_over_1024_task) {
 }
 
 TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_over_1024_task) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_INFO, 0);
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 2;
   src_cache_desc.shape = {2048, 128};
@@ -1543,7 +1543,7 @@ TEST_F(DataCacheEngineTest, SwapBlocks) {
 }
 
 TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_with_cache_key) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_INFO, 0);
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 2;
   src_cache_desc.shape = {128, 128};
@@ -1586,7 +1586,7 @@ TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_with_cache_key) {
 }
 
 TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_with_cache_key_by_index) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_INFO, 0);
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 4;
   src_cache_desc.shape = {128, 128};
@@ -1633,7 +1633,7 @@ TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_with_cache_key_by_index) {
 }
 
 TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_invalid_dst_layer_index) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+  dlog_setlevel(LLM_MODULE_NAME, DLOG_INFO, 0);
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 4;
   src_cache_desc.shape = {128, 128};

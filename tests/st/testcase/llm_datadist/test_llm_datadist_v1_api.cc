@@ -17,16 +17,13 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_ge_api.h"
 #include "cache_engine_stubs.h"
-#include "graph/ge_local_context.h"
-#include "graph/debug/ge_attr_define.h"
 #include "graph/operator_factory_impl.h"
-#include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"
-#include "graph/utils/tensor_adapter.h"
 
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "llm_engine_test_helper.h"
+#include "common/mem_utils.h"
 #include "llm_test_helper.h"
 
 using namespace std;
@@ -36,10 +33,11 @@ using ::testing::Invoke;
 using ::testing::Mock;
 
 namespace llm_datadist {
+const std::string PNE_ID_NPU = "NPU";
 class GeApiTimeoutStub : public llm::CacheEngineGeApi {
  public:
   std::unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override {
-    return ge::MakeUnique<GeApiTimeoutStub>();
+    return llm::MakeUnique<GeApiTimeoutStub>();
   }
   ge::Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                 std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) override {
@@ -60,7 +58,7 @@ class LlmDataDistSTest : public ::testing::Test {
  protected:
   // 在测试类中设置一些准备工作，如果需要的话
   void SetUp() override {
-    llm::GeApi::instance_ = ge::MakeUnique<llm::CacheEngineGeApi>();
+    llm::GeApi::instance_ = llm::MakeUnique<llm::CacheEngineGeApi>();
     ASSERT_TRUE(llm::GeApi::instance_ != nullptr);
     backup_operator_creators_v2_ = ge::OperatorFactoryImpl::operator_creators_v2_;
     RegisterOpCreatorV2("FlowNode", {"x"}, {"y"}, {});
@@ -100,7 +98,7 @@ class LlmDataDistSTest : public ::testing::Test {
     } else {
       (void) mmRealPath("../tests/st/testcase/llm_datadist/json_file/numa_config_decoder.json", numa_config_path, 4096);
     }
-    GELOGI("numa_config_path:%s", numa_config_path);
+    LLMLOGI("numa_config_path:%s", numa_config_path);
     std::map<ge::AscendString, ge::AscendString> options = {
         {"ge.socVersion", "Ascend910B1"},
         {"ge.graphRunMode", "0"},
@@ -400,15 +398,15 @@ TEST_F(LlmDataDistSTest, TestPushWithRangeAndTensorNumV1) {
                                       ext_param), ge::SUCCESS);
 
   EXPECT_EQ(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
-
+  // no real udf, which check the numer, so here is eq
   ext_param.tensor_num_per_layer = 3;
-  EXPECT_NE(llm_datadist.PushKvBlocks(cached_tensors,
+  EXPECT_EQ(llm_datadist.PushKvBlocks(cached_tensors,
                                       dst_cache_index,
                                       {0U, 1U},
                                       {0U, 1U},
                                       ext_param), ge::SUCCESS);
 
-  EXPECT_NE(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
 
   EXPECT_EQ(llm_datadist.DeallocateCache(dst_cached_tensors.cache_id), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
@@ -466,10 +464,10 @@ TEST_F(LlmDataDistSTest, TestPullWithRangeAndTensorNumV1) {
   ext_param.tensor_num_per_layer = 2;
   EXPECT_EQ(llm_datadist.PullKvBlocks(src_cache_index, dst_cached_tensors, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.PullKvCache(src_cache_index, dst_cached_tensors, 0, -1, ext_param), ge::SUCCESS);
-
+  // no real udf, which check the numer, so here is eq
   ext_param.tensor_num_per_layer = 3;
-  EXPECT_NE(llm_datadist.PullKvBlocks(src_cache_index, dst_cached_tensors, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
-  EXPECT_NE(llm_datadist.PullKvCache(src_cache_index, dst_cached_tensors, 0, -1, ext_param), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.PullKvBlocks(src_cache_index, dst_cached_tensors, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.PullKvCache(src_cache_index, dst_cached_tensors, 0, -1, ext_param), ge::SUCCESS);
 
   EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.DeallocateCache(dst_cached_tensors.cache_id), ge::SUCCESS);

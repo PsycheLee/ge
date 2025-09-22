@@ -10,10 +10,11 @@
 #include "comm_entity_manager.h"
 #include "common/def_types.h"
 #include "llm_datadist/llm_error_codes.h"
-#include "common/checker.h"
+#include "common/llm_checker.h"
 #include "common/mem_utils.h"
 #include "data_transfer/data_transfer_job.h"
 #include "fsm/state_manager.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm {
 namespace {
@@ -27,15 +28,15 @@ ge::Status CommEntityManager::CreateEntity(const CommEntityParams &entity_params
   {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto &it = cluster_id_to_entity_id_.find(entity_params.peer_cluster_id);
-    GE_CHK_BOOL_RET_STATUS(it == cluster_id_to_entity_id_.cend(), ge::LLM_ALREADY_LINK,
+    LLM_CHK_BOOL_RET_STATUS(it == cluster_id_to_entity_id_.cend(), ge::LLM_ALREADY_LINK,
                            "Link already exists, peer cluster id:%lu", entity_params.peer_cluster_id);
   }
   EntityPtr entity = MakeShared<CommEntity>(entity_params.comm_id, entity_params.peer_cluster_id,
                                             entity_params.peer_rank_id, entity_params.local_cluster_id,
                                             entity_params.local_rank_id);
-  GE_CHECK_NOTNULL(entity);
+  LLM_CHECK_NOTNULL(entity);
   entity->SetHostMemPool(host_mem_pool_.get());
-  GE_CHK_STATUS_RET(entity->Initialize(entity_params.remote_cache_accessible, comm_params),
+  LLM_CHK_STATUS_RET(entity->Initialize(entity_params.remote_cache_accessible, comm_params),
                     "Failed to init entity");
   auto entity_id = entity_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
   mgr_high_priority_flag_.store(true);
@@ -44,7 +45,7 @@ ge::Status CommEntityManager::CreateEntity(const CommEntityParams &entity_params
   cluster_id_to_entity_id_[entity_params.peer_cluster_id] = entity_id;
   mgr_high_priority_flag_.store(false);
   entity_ptr = entity;
-  GELOGI("Create entity success, peer cluster id:%lu, local cluster id:%lu",
+  LLMLOGI("Create entity success, peer cluster id:%lu, local cluster id:%lu",
          entity_params.peer_cluster_id, entity_params.local_cluster_id);
   return ge::SUCCESS;
 }
@@ -53,9 +54,9 @@ ge::Status CommEntityManager::CreateEntity(const CommEntityParams &entity_params
   EntityPtr entity = MakeShared<CommEntity>(entity_params.comm_id, entity_params.peer_cluster_id,
                                             entity_params.peer_rank_id, entity_params.local_cluster_id,
                                             entity_params.local_rank_id);
-  GE_CHECK_NOTNULL(entity);
+  LLM_CHECK_NOTNULL(entity);
   entity->SetHostMemPool(host_mem_pool_.get());
-  GE_CHK_STATUS_RET(entity->Initialize(entity_params.remote_cache_accessible),
+  LLM_CHK_STATUS_RET(entity->Initialize(entity_params.remote_cache_accessible),
                     "Failed to init entity");
   auto entity_id = entity_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
   mgr_high_priority_flag_.store(true);
@@ -64,7 +65,7 @@ ge::Status CommEntityManager::CreateEntity(const CommEntityParams &entity_params
   cluster_id_to_entity_id_[entity_params.peer_cluster_id] = entity_id;
   mgr_high_priority_flag_.store(false);
   entity_ptr = entity;
-  GELOGI("Create entity success, peer cluster id:%lu, local cluster id:%lu",
+  LLMLOGI("Create entity success, peer cluster id:%lu, local cluster id:%lu",
          entity_params.peer_cluster_id, entity_params.local_cluster_id);
   return ge::SUCCESS;
 }
@@ -86,7 +87,7 @@ ge::Status CommEntityManager::DestroyEntity(uint64_t peer_cluster_id) {
       cluster_id_to_entity_id_.erase(it);
       entity_map_.erase(entity_id);
     }
-    GELOGI("Destroy entity end, peer cluster id = %lu", peer_cluster_id);
+    LLMLOGI("Destroy entity end, peer cluster id = %lu", peer_cluster_id);
   }
   return ret;
 }
@@ -161,7 +162,7 @@ void CommEntityManager::HandleAllEntities() {
         it = entity_map_.erase(it);
         continue;
       }
-      GE_CHK_BOOL_EXEC(entity->ProcessState() == ge::SUCCESS, entity->MarkEntityError(),
+      LLM_CHK_BOOL_EXEC(entity->ProcessState() == ge::SUCCESS, entity->MarkEntityError(),
                        "Failed to process state");
     }
     it++;
@@ -170,7 +171,7 @@ void CommEntityManager::HandleAllEntities() {
 
 void CommEntityManager::HandleCacheRequest() {
   (void) pthread_setname_np(pthread_self(), "ge_llm_fsm");
-  GE_CHK_RT(rtCtxSetCurrent(rt_context_));
+  LLM_CHK_ACL(rtCtxSetCurrent(rt_context_));
   while (running_) {
     HandleAllEntities();
   }
@@ -183,7 +184,7 @@ void CommEntityManager::SetCommMemManager(CommMemManager *comm_mem_manager) {
 ge::Status CommEntityManager::Initialize(bool start_service) {
   start_service_ = start_service;
   if (!start_service) {
-    GELOGI("No need to start FSM thread");
+    LLMLOGI("No need to start FSM thread");
     return ge::SUCCESS;
   }
   LLM_CHK_ACL_RET(rtCtxGetCurrent(&rt_context_));
@@ -191,21 +192,21 @@ ge::Status CommEntityManager::Initialize(bool start_service) {
   ScalableConfig config{};
   config.page_mem_size_total_threshold = kHostBufferSize;
   host_mem_pool_ = MakeUnique<LlmMemPool>(config);
-  GE_CHECK_NOTNULL(host_mem_pool_);
+  LLM_CHECK_NOTNULL(host_mem_pool_);
   host_buffer_ = MakeShared<AlignedPtr>(kHostBufferSize, kAlignment);
-  GE_CHECK_NOTNULL(host_buffer_);
-  GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_buffer_->MutableGet(), kHostBufferSize),
+  LLM_CHECK_NOTNULL(host_buffer_);
+  LLM_CHK_STATUS_RET(host_mem_pool_->Initialize(host_buffer_->MutableGet(), kHostBufferSize),
                     "Failed to initialize host memory pool");
-  GE_CHECK_NOTNULL(comm_mem_manager_);
-  GE_CHK_STATUS_RET(comm_mem_manager_->RegisterCommMemAddr(host_buffer_->MutableGet(),
+  LLM_CHECK_NOTNULL(comm_mem_manager_);
+  LLM_CHK_STATUS_RET(comm_mem_manager_->RegisterCommMemAddr(host_buffer_->MutableGet(),
                                                            kHostBufferSize, HCCL_MEM_TYPE_HOST));
-  GE_CHK_STATUS_RET(host_reg_pool_.Initialize(), "Failed to init host reg buffer pool");
-  GE_CHK_STATUS_RET(device_reg_pool_.Initialize(), "Failed to init device reg buffer pool");
+  LLM_CHK_STATUS_RET(host_reg_pool_.Initialize(), "Failed to init host reg buffer pool");
+  LLM_CHK_STATUS_RET(device_reg_pool_.Initialize(), "Failed to init device reg buffer pool");
   return ge::SUCCESS;
 }
 
 void CommEntityManager::Finalize() {
-  GELOGI("CommEntityManager finalize start");
+  LLMLOGI("CommEntityManager finalize start");
   running_ = false;
   if (cache_engine_thread_.joinable()) {
     cache_engine_thread_.join();
@@ -235,7 +236,7 @@ ge::Status CommEntityManager::RemapRegisteredMemory(const std::vector<LLMMemInfo
       comms.emplace_back(it.second->GetComm());
     }
   }
-  GE_CHK_BOOL_RET_STATUS(!comms.empty(), ge::LLM_NOT_YET_LINK, "No comm link yet");
+  LLM_CHK_BOOL_RET_STATUS(!comms.empty(), ge::LLM_NOT_YET_LINK, "No comm link yet");
   std::vector<HcclMem> hccl_mems;
   for (const auto &mem_info : mem_infos) {
     HcclMem hccl_mem = {};
@@ -247,12 +248,12 @@ ge::Status CommEntityManager::RemapRegisteredMemory(const std::vector<LLMMemInfo
   const auto start = std::chrono::steady_clock::now();
   auto ret = HcclAdapter::GetInstance().HcclRemapRegisteredMemory(&comms[0], &hccl_mems[0],
       comms.size(), hccl_mems.size());
-  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED,
+  LLM_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED,
                          "Failed to invoke HcclRemapRegisteredMemory, ret = %d",
                          static_cast<int32_t>(ret));
   const auto end = std::chrono::steady_clock::now();
   const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-  GELOGI("RemapRegisteredMemory success, mem info size = %zu, cost = %ld us.", mem_infos.size(), cost);
+  LLMLOGI("RemapRegisteredMemory success, mem info size = %zu, cost = %ld us.", mem_infos.size(), cost);
   return ge::SUCCESS;
 }
 

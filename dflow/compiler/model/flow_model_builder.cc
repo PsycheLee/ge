@@ -405,24 +405,12 @@ Status FlowModelBuilder::BuildGraph(ComputeGraphPtr &graph, const vector<GeTenso
   GE_CHK_STATUS_RET(InferShapeUtils::InferShapeBeforePartition(graph),
                     "Failed to InferShapeBeforePartition, graph[%s].", graph->GetName().c_str());
 
-  // Partition by PNE
-  bool partitioned = false;
-  GE_CHK_STATUS_RET(PartitionByPne(graph, partitioned), "Failed to PartitionByPne, graph[%s].",
-                    graph->GetName().c_str());
-  if (!partitioned) {
-    GELOGD("Graph[%s] was NOT partitioned according to engines.", graph->GetName().c_str());
-    GE_CHK_STATUS_RET(DoBuildGraph(graph, options, input_tensors, is_engine_partitioned, flow_model),
-                      "Failed to build graph, graph[%s].", graph->GetName().c_str());
-    GE_CHK_STATUS_RET(FlowModelHelper::EnsureWithModelRelation(flow_model),
-                      "Graph[%s] ensure with model relation failed.", graph->GetName().c_str());
-    GELOGD("Graph[%s] was build success.", graph->GetName().c_str());
-    return SUCCESS;
-  }
-
-  GELOGD("Graph[%s] was partitioned according to engines.", graph->GetName().c_str());
-  // Build pne models
-  GE_CHK_STATUS_RET(BuildWithPartitions(graph, options, flow_model), "Failed to BuildWithPartitions");
-  GELOGD("graph[%s] was build success.", graph->GetName().c_str());
+  GELOGD("Graph[%s] was NOT partitioned according to engines.", graph->GetName().c_str());
+  GE_CHK_STATUS_RET(DoBuildGraph(graph, options, input_tensors, is_engine_partitioned, flow_model),
+                    "Failed to build graph, graph[%s].", graph->GetName().c_str());
+  GE_CHK_STATUS_RET(FlowModelHelper::EnsureWithModelRelation(flow_model),
+                    "Graph[%s] ensure with model relation failed.", graph->GetName().c_str());
+  GELOGD("Graph[%s] was build success.", graph->GetName().c_str());
   return SUCCESS;
 }
 
@@ -751,19 +739,22 @@ Status FlowModelBuilder::BuildHeterogeneousModel(ComputeGraphPtr &root_graph,
   return BuildModelEschedPriority(flow_model);
 }
 
-void FlowModelBuilder::AssignDefaultEngine(const ComputeGraphPtr &compute_graph) {
-  const auto &process_node_engine_id = GetContext().GetHostExecFlag() ? PNE_ID_CPU : PNE_ID_NPU;
-  (void) ge::AttrUtils::SetStr(compute_graph, ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, process_node_engine_id);
-}
-
-Status FlowModelBuilder::PartitionByPne(const ComputeGraphPtr &compute_graph,
-                                        bool &partitioned) {
-  GE_CHK_STATUS_RET(HeterogeneousPartitioner(compute_graph).Partition(),
-                    "[Call][Partition] for Graph:%s by pipeline Failed",
-                    compute_graph->GetName().c_str());
-  (void) AttrUtils::GetBool(compute_graph, ATTR_NAME_PARALLEL_SHARDED, partitioned);
-  if (!partitioned) {
-    AssignDefaultEngine(compute_graph);
+Status FlowModelBuilder::GetOrAssignDefaultEngine(const ComputeGraphPtr &compute_graph,
+                                                  std::string &process_node_engine_id) {
+  (void) ge::AttrUtils::GetStr(compute_graph, ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, process_node_engine_id);
+  if (!process_node_engine_id.empty()) {
+    if (GetContext().GetHostExecFlag()) {
+      GE_CHK_BOOL_RET_STATUS(process_node_engine_id == PNE_ID_CPU, PARAM_INVALID, "option[%s] is HOST, but attr[%s] ",
+                             GE_OPTION_EXEC_PLACEMENT, ATTR_NAME_PROCESS_NODE_ENGINE_ID.c_str());
+    }
+    static const std::set<std::string> kSupportedEngines = {PNE_ID_CPU, PNE_ID_NPU, PNE_ID_UDF};
+    GE_CHK_BOOL_RET_STATUS(
+        kSupportedEngines.find(process_node_engine_id) != kSupportedEngines.cend(), PARAM_INVALID,
+        "unsupport process node, engine=%s, support list=%s", process_node_engine_id.c_str(),
+        ToString(std::vector<std::string>(kSupportedEngines.cbegin(), kSupportedEngines.cend())).c_str());
+  } else {
+    process_node_engine_id = GetContext().GetHostExecFlag() ? PNE_ID_CPU : PNE_ID_NPU;
+    (void) ge::AttrUtils::SetStr(compute_graph, ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, process_node_engine_id);
   }
   return SUCCESS;
 }
@@ -870,9 +861,10 @@ Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
                                       const std::vector<GeTensor> &input_tensors,
                                       const bool is_engine_partitioned,
                                       const FlowModelPtr &flow_model) {
+  std::string pne_id;
+  GE_CHK_STATUS_RET(GetOrAssignDefaultEngine(compute_graph, pne_id), "assign default engine failed.");
   ProcessNodeEnginePtr process_node_engine;
-  GE_CHK_STATUS_RET_NOLOG(GetEngine(compute_graph, process_node_engine));
-  const auto &pne_id = process_node_engine->GetEngineName();
+  GE_CHK_STATUS_RET_NOLOG(GetEngine(pne_id, process_node_engine));
   bool user_set_host_flag = GetContext().GetHostExecFlag();
   // set host placement flag if user not set
   if (!user_set_host_flag) {
@@ -880,7 +872,6 @@ Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
   }
   PneModelBuilder model_builder(*process_node_engine, compute_graph, options);
   model_builder.SetIsEnginePartitioned(is_engine_partitioned);
-  GE_CHK_STATUS_RET_NOLOG(model_builder.ParallelPartition());
   std::map<std::string, std::vector<uint32_t>> device_index_to_rank_ids;
   std::map<DeviceIndex, std::vector<int32_t>> device_mapping;
   GE_CHK_STATUS_RET_NOLOG(
@@ -902,14 +893,12 @@ Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
   return SUCCESS;
 }
 
-Status FlowModelBuilder::GetEngine(const ComputeGraphPtr &compute_graph, ProcessNodeEnginePtr &engine) {
-  std::string pne_id = PNE_ID_NPU;
-  (void) AttrUtils::GetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
-  engine = process_node_engines_[pne_id];
-  GE_CHK_BOOL_RET_STATUS(engine != nullptr,
-                         GE_CLI_GE_NOT_INITIALIZED,
-                         "[Run][GetEngine] failed for graph: [%s], engine: [%s].",
-                         compute_graph->GetName().c_str(), pne_id.c_str());
+Status FlowModelBuilder::GetEngine(const std::string &pne_id, ProcessNodeEnginePtr &engine) const {
+  const auto find_ret = process_node_engines_.find(pne_id);
+  GE_CHK_BOOL_RET_STATUS(find_ret != process_node_engines_.cend(), GE_CLI_GE_NOT_INITIALIZED,
+                         "[Run][GetEngine] failed find process node engine for pne_id: [%s].", pne_id.c_str());
+  engine = find_ret->second;
+  GE_CHECK_NOTNULL(engine, "process node engine is null, pne_id=%s.", pne_id.c_str());
   return SUCCESS;
 }
 

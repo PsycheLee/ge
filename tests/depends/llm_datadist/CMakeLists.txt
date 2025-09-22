@@ -12,12 +12,10 @@ add_library(llm_mmpa_stub SHARED
 )
 
 target_include_directories(llm_mmpa_stub PRIVATE
-        ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
-        ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}
-        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
         ${AIR_CODE_DIR}/tests
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
 )
@@ -44,6 +42,8 @@ set(LLM_ENGINE_BASE_SRCS
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_service.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_file_saver.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_thread_pool.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_test_helper.cc"
 )
@@ -53,16 +53,8 @@ add_library(llm_engine_base SHARED
 )
 
 target_include_directories(llm_engine_base PRIVATE
-        ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
-        ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}
-        ${AIR_CODE_DIR}/base
-        ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
-        ${AIR_CODE_DIR}/dflow/deployer
-        ${AIR_CODE_DIR}/runtime/v2
-        ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto
         ${CMAKE_BINARY_DIR}/proto/data_flow_protos
@@ -111,19 +103,13 @@ add_library(llm_datadist_base SHARED
 )
 
 target_include_directories(llm_datadist_base PRIVATE
-        ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
-        ${AIR_CODE_DIR}/inc
-        ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
-        ${AIR_CODE_DIR}/dflow/deployer
-        ${AIR_CODE_DIR}/runtime/v2
-        ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto
         ${AIR_CODE_DIR}/runtime/llm_datadist/v2
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v2/common
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
 )
 

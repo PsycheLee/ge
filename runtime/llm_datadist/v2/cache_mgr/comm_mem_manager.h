@@ -29,7 +29,7 @@ class GlobalMemManager {
 
   ge::Status RegisterMem(void *addr, uint64_t size, HcclMemType type, void *&handle);
   ge::Status UnregisterMem(void *handle);
-  vector<void *> GetAllRegisterMemHandles();
+  std::vector<void *> GetAllRegisterMemHandles();
 
  private:
   GlobalMemManager() = default;
@@ -52,7 +52,7 @@ class CommMemManager {
   ge::Status RegisterCacheMem(int64_t cache_id, const CacheDesc &cache_desc, const std::vector<uintptr_t> &addrs,
                               int64_t tensor_size);
   ge::Status UnregisterCacheMem(int64_t cache_id);
-  vector<void *> GetAllRegisterMemHandles();
+  std::vector<void *> GetAllRegisterMemHandles();
 
   static ge::Status RegisterMem(void *addr, uint64_t size, HcclMemType type, void *&handle);
   static ge::Status UnregisterMem(void *handle);

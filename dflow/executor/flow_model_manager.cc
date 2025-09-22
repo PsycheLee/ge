@@ -13,23 +13,6 @@
 #include "dflow/base/model/flow_model_om_loader.h"
 
 namespace ge {
-namespace {
-void UpdateDeployMode() {
-  auto &global_options_mutex = GetGlobalOptionsMutex();
-  const std::lock_guard<std::mutex> lock(global_options_mutex);
-  auto &global_options = GetMutableGlobalOptions();
-  std::string deploy_mode;
-  (void)GetThreadLocalContext().GetOption(OPTION_EXEC_MODEL_DEPLOY_MODE, deploy_mode);
-  std::string dev_list;
-  (void)GetThreadLocalContext().GetOption(OPTION_EXEC_MODEL_DEPLOY_DEVICELIST, dev_list);
-  if (!deploy_mode.empty()) {
-    global_options[OPTION_EXEC_MODEL_DEPLOY_MODE] = deploy_mode;
-  }
-  if (!dev_list.empty()) {
-    global_options[OPTION_EXEC_MODEL_DEPLOY_DEVICELIST] = dev_list;
-  }
-}
-}  // namespace
 FlowModelManager &FlowModelManager::GetInstance() {
   static FlowModelManager instance;
   return instance;
@@ -64,33 +47,15 @@ Status FlowModelManager::LoadFlowModel(uint32_t &model_id, const FlowModelPtr &f
   return SUCCESS;
 }
 
+// 黄蓝同步后待删除
 Status FlowModelManager::LoadFlowModelOffline(const ModelData &model, uint32_t &model_id, uint64_t session_id,
                                               uint32_t graph_id) {
-  domi::GetContext().is_online_model = false;
-  GenModelId(model_id);
-  GE_CHK_BOOL_RET_STATUS(session_id != INVALID_SESSION_ID, FAILED, "Session id can not be invalid value.");
-  GE_CHK_BOOL_RET_STATUS(graph_id != INVALID_GRAPH_ID, FAILED, "Graph id can not be invalid value.");
-  // 1.load flow model
-  FlowModelPtr flow_model;
-  GE_CHK_STATUS_RET_NOLOG(FlowModelOmLoader::LoadToFlowModel(model, flow_model));
-  GE_CHECK_NOTNULL(flow_model);
-  GELOGI("Set graph id:%u to model map, model_id: %u.", graph_id, model_id);
-  // 2.recover fileconstant
-  std::string file_constant_weight_dir;
-  GE_ASSERT_SUCCESS(FileConstantUtils::GetExternalWeightDirFromOmPath(model.om_path, file_constant_weight_dir));
-  GE_CHK_STATUS_RET(FlowModelOmLoader::AssignConstantVarMem(flow_model, file_constant_weight_dir, session_id, graph_id),
-                    "Failed to assign constant mem for flow model, model id:%u", model_id);
-  const OmeContext ome_context;
-  flow_model->SetModelId(model_id);
-
-  // 3.update deploy mode
-  UpdateDeployMode();
-
-  // 4.load as heterogeneous model
-  const auto ret = LoadAsHeterogeneousModel(model_id, flow_model, ome_context);
-  GE_CHK_STATUS_RET(ret, "Parse model %u fail.", model_id);
-  GELOGI("Parse model %u success.", model_id);
-  return SUCCESS;
+  (void)model;
+  (void)model_id;
+  (void)session_id;
+  (void)graph_id;
+  GELOGE(FAILED, "[Load][FlowModel] not support offline load flow model.");
+  return FAILED;
 }
 
 Status FlowModelManager::ExecuteFlowModel(GraphId graph_id, uint32_t model_id, const std::vector<GeTensor> &inputs,

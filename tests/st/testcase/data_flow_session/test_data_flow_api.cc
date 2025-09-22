@@ -171,11 +171,6 @@ class DataFlowApiTest : public testing::Test {
     dflow::DFlowFinalize();
     CreateEngineConfigJson();
     std::map<AscendString, AscendString> init_options = {};
-    std::string key_str = "fake_key";
-    std::string value = "0";
-    init_options[key_str.c_str()] = value.c_str();
-    std::string empty_str = "";
-    init_options[empty_str.c_str()] = empty_str.c_str();
     EXPECT_EQ(ge::GEInitialize(init_options), SUCCESS);
     EXPECT_EQ(dflow::DFlowInitialize(init_options), SUCCESS);
     ge::GeRunningEnvFaker ge_env;

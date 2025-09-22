@@ -7,9 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <cmath>
+#include "common/llm_inner_types.h"
 #include "memory/allocator/scalable_allocator.h"
 #include "runtime/rt.h"
-#include "common/ge_common/debug/log.h"
+#include "common/llm_log.h"
 
 namespace llm {
 namespace {
@@ -17,9 +19,9 @@ constexpr MemSize kDeviceTotalMemorySizeLevel[MEMORY_SPECIFICATION_LEVEL_MAX] = 
 
 ge::Status GetDeviceTotalMemorySize(size_t &total_mem_size) {
   size_t free_mem;
-  GE_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size));
+  LLM_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_HBM, &free_mem, &total_mem_size));
   if (total_mem_size == 0U) {
-    GE_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_DDR, &free_mem, &total_mem_size));
+    LLM_CHK_RT_RET(rtMemGetInfoEx(RT_MEMORYINFO_DDR, &free_mem, &total_mem_size));
   }
   (void)free_mem;
   return ge::SUCCESS;
@@ -44,7 +46,7 @@ ScalableConfig::ScalableConfig() {
   static bool printed = false;
   if (!printed) {
     printed = true;
-    GEEVENT("device total max size: %zu, page_mem_size_total_threshold: %lu, uncacheable_size_threshold: %lu",
+    LLMEVENT("device total max size: %zu, page_mem_size_total_threshold: %lu, uncacheable_size_threshold: %lu",
             total_mem_size, page_mem_size_total_threshold, uncacheable_size_threshold);
   }
 }

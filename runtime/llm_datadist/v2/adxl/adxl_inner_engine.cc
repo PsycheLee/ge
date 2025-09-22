@@ -11,6 +11,8 @@
 #include "runtime/rt.h"
 #include "hccl/hccl_adapter.h"
 #include "common/llm_utils.h"
+#include "common/llm_scope_guard.h"
+#include "common/llm_checker.h"
 
 namespace adxl {
 namespace {
@@ -39,11 +41,11 @@ Status AdxlInnerEngine::InitBufferTransferService(const std::map<ge::AscendStrin
   uint64_t buffer_size;
   if (it != options.cend()) {
     if (it->second == kDisabledPoolConfig) {
-      GEEVENT("Buffer pool is disabled.");
+      LLMEVENT("Buffer pool is disabled.");
       return SUCCESS;
     }
     auto pool_config = it->second.GetString();
-    GEEVENT("Buffer pool config is:%s.", it->second.GetString());
+    LLMEVENT("Buffer pool config is:%s.", it->second.GetString());
     const auto buffer_configs = llm::LLMUtils::Split(pool_config, ':');
     ADXL_CHK_BOOL_RET_STATUS(buffer_configs.size() == kBufferConfigSize, PARAM_INVALID,
                              "Option adxl.BufferPool is invalid: %s, expect ${BUFFER_NUM}:${BUFFER_SIZE}.",
@@ -69,7 +71,7 @@ Status AdxlInnerEngine::InitBufferTransferService(const std::map<ge::AscendStrin
   ADXL_CHK_BOOL_RET_STATUS(rtMalloc(&npu_pool_memory_, npu_pool_size, RT_MEMORY_HBM | RT_MEM_MALLOC_HUGE_FIRST,
                                     GE_MODULE_NAME_U16) == RT_ERROR_NONE,
                            FAILED, "Failed to allocate memory for memory_pool, pool size = %lu.", npu_pool_size);
-  GE_DISMISSABLE_GUARD(failed_guard, [this]() { rtFree(npu_pool_memory_); });
+  LLM_DISMISSABLE_GUARD(failed_guard, [this]() { rtFree(npu_pool_memory_); });
   ADXL_CHK_LLM_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size),
                    "Failed to initialize memory pool, pool size = %lu.", npu_pool_size);
   buffer_transfer_service_ =
@@ -80,8 +82,8 @@ Status AdxlInnerEngine::InitBufferTransferService(const std::map<ge::AscendStrin
   pool_mem_desc.len = npu_pool_size;
   ADXL_CHK_STATUS_RET(msg_handler_.RegisterMem(pool_mem_desc, MemType::MEM_DEVICE, pool_mem_handle_),
                       "Failed to register mem");
-  GELOGI("Init buffer transfer service suc.");
-  GE_DISMISS_GUARD(failed_guard);
+  LLMLOGI("Init buffer transfer service suc.");
+  LLM_DISMISS_GUARD(failed_guard);
   return SUCCESS;
 }
 
@@ -92,7 +94,7 @@ void AdxlInnerEngine::Finalize() {
     // hccl need all mems is deregistered, user registered mems are all deregistered in msg_handler_
     (void)msg_handler_.DeregisterMem(pool_mem_handle_);
     auto ret = rtFree(npu_pool_memory_);
-    GELOGI("Call rtFree ret:%d.", ret);
+    LLMLOGI("Call rtFree ret:%d.", ret);
   }
   if (buffer_transfer_service_ != nullptr) {
     buffer_transfer_service_->Finalize();
@@ -114,7 +116,7 @@ Status AdxlInnerEngine::DeregisterMem(MemHandle mem_handle) {
 }
 
 Status AdxlInnerEngine::Connect(const AscendString &remote_engine, int32_t timeout_in_millis) {
-  GEEVENT("Start to connect, local engine:%s, remote engine:%s, timeout:%d ms.",
+  LLMEVENT("Start to connect, local engine:%s, remote engine:%s, timeout:%d ms.",
           local_engine_.c_str(), remote_engine.GetString(), timeout_in_millis);
   ADXL_CHK_STATUS_RET(msg_handler_.Connect(remote_engine.GetString(), timeout_in_millis),
                       "Failed to connect, remote engine:%s, timeout:%d ms",
@@ -187,7 +189,7 @@ Status AdxlInnerEngine::TransferSync(const AscendString &remote_engine,
     TransferType type;
     ADXL_CHK_STATUS_RET(GetTransferType(channel, operation, op_descs, need_buffer, type),
                         "Failed to get transfer type.");
-    GELOGI("Transfer type is:%d, cost:%lu us.", type,
+    LLMLOGI("Transfer type is:%d, cost:%lu us.", type,
            std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count());
     if (need_buffer) {
       ADXL_CHK_BOOL_RET_STATUS(type != TransferType::kEnd, PARAM_INVALID, "Transfer type is invalid.");

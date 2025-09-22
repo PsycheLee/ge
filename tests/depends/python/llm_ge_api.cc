@@ -14,9 +14,9 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/operator_factory_impl.h"
 #include "common/llm_inner_types.h"
-#include "tensor_utils.h"
 #include "cache_engine_stubs.h"
 #include "llm_test_helper.h"
+#include "common/llm_log.h"
 
 namespace llm {
 static void RegisterOpCreatorV2(const std::string &op_type, const std::vector<std::string> &input_names,
@@ -41,7 +41,7 @@ static void RegisterOpCreatorV2(const std::string &op_type, const std::vector<st
 }
 
 ge::Status GeApi::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
-  GELOGI("Stub GE Initialize");
+  LLMLOGI("Stub GE Initialize");
   RegisterOpCreatorV2("FlowNode", {"x"}, {"y"}, {});
   RegisterOpCreatorV2("MatMul", {"x"}, {"y"}, {});
   RegisterOpCreatorV2("Data", {"x"}, {"y"}, {});
@@ -54,7 +54,7 @@ ge::Status GeApi::Finalize() {
 
 ge::Status GeApi::AddGraph(uint32_t graph_id, const ge::Graph &graph,
                            const std::map<ge::AscendString, ge::AscendString> &options) {
-  GELOGI("Stub AddGraph");
+  LLMLOGI("Stub AddGraph");
   return ge::SUCCESS;
 }
 
@@ -67,20 +67,20 @@ GeApi &GeApi::GetInstance() {
 }
 
 ge::Status GeApi::BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) {
-  GELOGI("Stub BuildGraph");
+  LLMLOGI("Stub BuildGraph");
   return ge::SUCCESS;
 }
 
 ge::Status GeApi::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indices,
                                     const std::vector<ge::Tensor> &inputs, const ge::DataFlowInfo &info,
                                     int32_t timeout) {
-  GELOGI("Stub FeedDataFlowGraph");
+  LLMLOGI("Stub FeedDataFlowGraph");
   return ge::SUCCESS;
 }
 
 ge::Status GeApi::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                      std::vector<ge::Tensor> &outputs, ge::DataFlowInfo &info, int32_t timeout) {
-  GELOGI("Stub FetchDataFlowGraph");
+  LLMLOGI("Stub FetchDataFlowGraph");
   for (size_t i = 0; i < indexes.size(); i++) {
     ge::Tensor output_tensor;
     llm::LLMTestUtils::BuildInput(output_tensor, {1, 256}, 1 * 256);
@@ -90,7 +90,7 @@ ge::Status GeApi::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32
 }
 
 ge::Status GeApi::RunGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs) {
-  GELOGI("Stub RunGraph");
+  LLMLOGI("Stub RunGraph");
   ge::Tensor output_tensor;
   llm::LLMTestUtils::BuildInput(output_tensor, {1, 256}, 1 * 256);
   outputs.push_back(output_tensor);

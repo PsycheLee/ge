@@ -20,11 +20,11 @@
 #define LOG_BY_TYPE(type, fmt, ...)                           \
   do {                                                        \
     if (type == DLOG_INFO) {                                  \
-      dlog_info(GE_MODULE_NAME, "%lu %s %s:" fmt, GeLog::GetTid(), GetId().c_str(), __FUNCTION__, ##__VA_ARGS__);  \
+      dlog_info(LLM_MODULE_NAME, "%lu %s %s:" fmt, LlmLog::GetTid(), GetId().c_str(), __FUNCTION__, ##__VA_ARGS__);  \
     } else if (type == DLOG_ERROR) {                          \
-      GELOGE(ge::FAILED, fmt, ##__VA_ARGS__);                 \
+      LLMLOGE(ge::FAILED, fmt, ##__VA_ARGS__);                 \
     } else if (type == DLOG_EVENT){                           \
-      dlog_event(GE_MODULE_NAME, "%lu %s %s:" fmt, GeLog::GetTid(), GetId().c_str(), __FUNCTION__, ##__VA_ARGS__); \
+      dlog_event(LLM_MODULE_NAME, "%lu %s %s:" fmt, LlmLog::GetTid(), GetId().c_str(), __FUNCTION__, ##__VA_ARGS__); \
     } else {}                                                 \
   } while (false)
 

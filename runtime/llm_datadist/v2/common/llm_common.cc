@@ -10,7 +10,7 @@
 #include "common/llm_common.h"
 #include <set>
 #include "llm_datadist/llm_error_codes.h"
-#include "common/ge_common/debug/ge_log.h"
+#include "common/llm_log.h"
 
 namespace llm {
 namespace {
@@ -42,9 +42,6 @@ const std::set<ge::Status> kLlmStatus = {ge::SUCCESS,
 };
 }
 ge::Status TransRetToLlmCodes(const ge::Status &ret) {
-  if (ret == ge::PARAM_INVALID) {
-    return ge::LLM_PARAM_INVALID;
-  }
   if (kLlmStatus.find(ret) == kLlmStatus.cend()) {
     return ge::FAILED;
   }

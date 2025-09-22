@@ -11,7 +11,7 @@
 #define AIR_RUNTIME_LLM_ENGINE_COMMON_LLM_FLOW_SERVICE_H
 
 #include <memory>
-#include "common/thread_pool.h"
+#include "common/llm_thread_pool.h"
 #include "common/llm_ge_api.h"
 #include "common/flow_graph_manager.h"
 #include "common/link_manager.h"
@@ -83,17 +83,17 @@ class LlmWorker {
 
 class SpmdLinkManager : public LinkManager {
  public:
-  void SetAllGeApis(const vector<GeApi *> &all_ge_apis);
+  void SetAllGeApis(const std::vector<GeApi *> &all_ge_apis);
 
  protected:
   ge::Status FeedInputs(const uint32_t graph_id,
-                        const vector<uint32_t> &indices,
-                        const vector<ge::Tensor> &inputs,
+                        const std::vector<uint32_t> &indices,
+                        const std::vector<ge::Tensor> &inputs,
                         const int32_t timeout,
                         bool is_link) override;
   ge::Status FetchOutputs(const uint32_t graph_id,
-                          const vector<uint32_t> &indices,
-                          vector<ge::Tensor> &outputs,
+                          const std::vector<uint32_t> &indices,
+                          std::vector<ge::Tensor> &outputs,
                           int64_t timeout,
                           uint64_t transaction_id) override;
  private:
@@ -181,7 +181,7 @@ class LlmFlowService {
                                           const std::vector<ge::Tensor> &output_tensors,
                                           CacheAllocateResult &result);
   static ge::Status ConvertToTensor(size_t device_index,
-                                    const vector<ge::Tensor> &output_tensors,
+                                    const std::vector<ge::Tensor> &output_tensors,
                                     ge::Tensor &tensor);
   static ge::Status ConvertToTensorSummary(size_t device_index,
                                            const std::vector<ge::Tensor> &output_tensors,
@@ -194,8 +194,8 @@ class LlmFlowService {
   DeployInfo deploy_info_;
   std::vector<size_t> device_indices_;
   std::map<int32_t, int32_t> device_id_to_device_index_;
-  std::unique_ptr<ge::ThreadPool> worker_pool_;
-  ge::ThreadPool main_pool_{"ge_llm_main", 1U, false};
+  std::unique_ptr<llm::LLMThreadPool> worker_pool_;
+  llm::LLMThreadPool main_pool_{"ge_llm_main", 1U};
   std::vector<LlmWorker> workers_;
   std::vector<GeApi *> all_ge_apis_;
   std::vector<FlowFuncDef> flow_func_defs_;

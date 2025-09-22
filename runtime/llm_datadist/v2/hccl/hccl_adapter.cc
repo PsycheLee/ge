@@ -12,6 +12,8 @@
 #include "mmpa/mmpa_api.h"
 #include "common/common.h"
 #include "statistic_manager.h"
+#include "common/llm_checker.h"
+#include "common/llm_scope_guard.h"
 
 namespace llm {
 namespace {
@@ -48,52 +50,52 @@ ge::Status HcclAdapter::LoadSo() {
   auto ret = ge::SUCCESS;
   so_handle_ = mmDlopen(kHcclSoName, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
                                                           static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
-  GE_CHECK_NOTNULL(so_handle_, ",open hccl so:%s failed.", kHcclSoName);
+  LLM_CHECK_NOTNULL(so_handle_, ",open hccl so:%s failed.", kHcclSoName);
 
-  GELOGI("Start to load funcs");
+  LLMLOGI("Start to load funcs");
 
   hccl_exchange_mem_desc_func_ =
       reinterpret_cast<HcclExchangeMemDescFunc>(mmDlsym(so_handle_, kHcclExchangeMemDescName));
-  GE_CHECK_NOTNULL(hccl_exchange_mem_desc_func_, ",failed to get function:%s.", kHcclExchangeMemDescName);
+  LLM_CHECK_NOTNULL(hccl_exchange_mem_desc_func_, ",failed to get function:%s.", kHcclExchangeMemDescName);
 
   hccl_batch_put_func_ = reinterpret_cast<HcclBatchPutFunc>(mmDlsym(so_handle_, kHcclBatchPutName));
-  GE_CHECK_NOTNULL(hccl_batch_put_func_, ",failed to get function:%s.", kHcclBatchPutName);
+  LLM_CHECK_NOTNULL(hccl_batch_put_func_, ",failed to get function:%s.", kHcclBatchPutName);
 
   hccl_batch_get_func_ = reinterpret_cast<HcclBatchGetFunc>(mmDlsym(so_handle_, kHcclBatchGetName));
-  GE_CHECK_NOTNULL(hccl_batch_get_func_, ",failed to get function:%s.", kHcclBatchGetName);
+  LLM_CHECK_NOTNULL(hccl_batch_get_func_, ",failed to get function:%s.", kHcclBatchGetName);
 
   hccl_remap_registered_memory_func_ = reinterpret_cast<HcclRemapRegisteredMemoryFunc>(mmDlsym(so_handle_,
       kHcclRemapRegisteredMemoryName));
-  GE_CHECK_NOTNULL(hccl_remap_registered_memory_func_, ",failed to get function:%s.", kHcclRemapRegisteredMemoryName);
+  LLM_CHECK_NOTNULL(hccl_remap_registered_memory_func_, ",failed to get function:%s.", kHcclRemapRegisteredMemoryName);
 
   hccl_comm_prepare_func_ = reinterpret_cast<HcclCommPrepareFunc>(mmDlsym(so_handle_,
       kHcclCommPrepareName));
 
   hccl_register_global_mem_func_ = reinterpret_cast<HcclRegisterGlobalMemFunc>(mmDlsym(so_handle_,
       kHcclRegisterGlobalMemName));
-  GE_CHECK_NOTNULL(hccl_register_global_mem_func_, ",failed to get function:%s.", kHcclRegisterGlobalMemName);
+  LLM_CHECK_NOTNULL(hccl_register_global_mem_func_, ",failed to get function:%s.", kHcclRegisterGlobalMemName);
 
   hccl_deregister_global_mem_func_ = reinterpret_cast<HcclDeregisterGlobalMemFunc>(mmDlsym(so_handle_,
       kHcclDeregisterGlobalMemName));
-  GE_CHECK_NOTNULL(hccl_deregister_global_mem_func_, ",failed to get function:%s.", kHcclDeregisterGlobalMemName);
+  LLM_CHECK_NOTNULL(hccl_deregister_global_mem_func_, ",failed to get function:%s.", kHcclDeregisterGlobalMemName);
 
   hccl_comm_bind_mem_func_ = reinterpret_cast<HcclCommBindMemFunc>(mmDlsym(so_handle_,
       kHcclCommBindMemName));
-  GE_CHECK_NOTNULL(hccl_comm_bind_mem_func_, ",failed to get function:%s.", kHcclCommBindMemName);
+  LLM_CHECK_NOTNULL(hccl_comm_bind_mem_func_, ",failed to get function:%s.", kHcclCommBindMemName);
 
   hccl_comm_unbind_mem_func_ = reinterpret_cast<HcclCommUnbindMemFunc>(mmDlsym(so_handle_,
       kHcclCommUnbindMemName));
-  GE_CHECK_NOTNULL(hccl_comm_unbind_mem_func_, ",failed to get function:%s.", kHcclCommUnbindMemName);
+  LLM_CHECK_NOTNULL(hccl_comm_unbind_mem_func_, ",failed to get function:%s.", kHcclCommUnbindMemName);
 
   hccl_comm_init_cluster_info_mem_func_ =
       reinterpret_cast<HcclCommInitClusterInfoMemConfigFunc>(mmDlsym(so_handle_, kHcclCommInitClusterInfoMemName));
-  GE_CHECK_NOTNULL(hccl_comm_init_cluster_info_mem_func_, ",failed to get function:%s.",
+  LLM_CHECK_NOTNULL(hccl_comm_init_cluster_info_mem_func_, ",failed to get function:%s.",
                    kHcclCommInitClusterInfoMemName);
 
   hccl_comm_destroy_func_ = reinterpret_cast<HcclCommDestroyFunc>(mmDlsym(so_handle_, kHcclCommDestroyName));
-  GE_CHECK_NOTNULL(hccl_comm_destroy_func_, ",failed to get function:%s.", kHcclCommDestroyName);
+  LLM_CHECK_NOTNULL(hccl_comm_destroy_func_, ",failed to get function:%s.", kHcclCommDestroyName);
 
-  GELOGI("Success to load so:%s", kHcclSoName);
+  LLMLOGI("Success to load so:%s", kHcclSoName);
   return ret;
 }
 
@@ -108,7 +110,7 @@ ge::Status HcclAdapter::UnloadSo() {
   hccl_deregister_global_mem_func_ = nullptr;
   if (so_handle_ != nullptr) {
     auto ret = mmDlclose(so_handle_);
-    GE_CHK_BOOL_RET_STATUS(ret == 0, ge::FAILED, "close hccl so failed.");
+    LLM_CHK_BOOL_RET_STATUS(ret == 0, ge::FAILED, "close hccl so failed.");
     so_handle_ = nullptr;
   }
   return ge::SUCCESS;
@@ -257,7 +259,7 @@ ge::Status HcclUtils::ConvertHcclErrorCode(HcclResult hccl_result, ge::Status de
   const static std::map<HcclResult, ge::Status> hccl_to_ge_status = {
       {HCCL_E_PARA, ge::LLM_PARAM_INVALID},
       {HCCL_E_TIMEOUT, ge::LLM_TIMEOUT},
-      {HCCL_E_NOT_SUPPORT, ge::UNSUPPORTED},
+      {HCCL_E_NOT_SUPPORT, ge::LLM_FEATURE_NOT_ENABLED},
   };
   const auto &it = hccl_to_ge_status.find(hccl_result);
   if (it != hccl_to_ge_status.cend()) {

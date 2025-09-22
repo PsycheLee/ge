@@ -280,6 +280,7 @@ Status SuperKernelPass::SelectFusionScope() {
           } else {
             scope_cut_id[cur_scope_str].emplace_back(cur_node->GetOpDesc()->GetId());
           }
+          no_fusion_scope.insert(cur_scope_str);
           continue;
         }
       }

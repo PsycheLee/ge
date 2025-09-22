@@ -12,9 +12,8 @@
 #include <netinet/tcp.h>
 #include <cstring>
 #include <utility>
-#include "nlohmann/json.hpp"
 #include "common/mem_utils.h"
-#include "common/ge_common/scope_guard.h"
+#include "common/llm_scope_guard.h"
 #include "base/err_msg.h"
 
 namespace adxl {
@@ -33,7 +32,7 @@ Status ChannelManager::Initialize(BufferTransferService *buffer_transfer_service
   buffer_transfer_service_ = buffer_transfer_service;
   epoll_fd_ = epoll_create1(0);
   if (epoll_fd_ == -1) {
-    GELOGE(FAILED, "Failed to create epoll fd.");
+    LLMLOGE(FAILED, "Failed to create epoll fd.");
     return FAILED;
   }
   // send heartbeat periodically
@@ -60,13 +59,13 @@ Status ChannelManager::AddSocketToEpoll(int32_t fd, ChannelPtr channel) {
   event.events = EPOLLIN;
   event.data.fd = fd;
   if (epoll_ctl(epoll_fd_, EPOLL_CTL_ADD, fd, &event) == -1) {
-    GELOGE(FAILED, "Failed to add fd %d to epoll: %s", fd, strerror(errno));
+    LLMLOGE(FAILED, "Failed to add fd %d to epoll: %s", fd, strerror(errno));
     return FAILED;
   }
 
   std::lock_guard<std::mutex> lock(fd_mutex_);
   fd_to_channel_map_[fd] = std::move(channel);
-  GELOGI("Successfully added fd %d to epoll", fd);
+  LLMLOGI("Successfully added fd %d to epoll", fd);
   return SUCCESS;
 }
 
@@ -74,7 +73,7 @@ Status ChannelManager::HandleEpoolEvents() {
   struct epoll_event events[kMaxEvents];
   int nfds = epoll_wait(epoll_fd_, events, kMaxEvents, kEpollWaitTimeInMillis);
   if (nfds == -1) {
-    GELOGE(FAILED, "epoll_wait error: %s", strerror(errno));
+    LLMLOGE(FAILED, "epoll_wait error: %s", strerror(errno));
     return FAILED;
   }
   if (nfds == 0) {
@@ -92,7 +91,7 @@ Status ChannelManager::HandleSocketEvent(int32_t fd) {
     std::lock_guard<std::mutex> lock(fd_mutex_);
     auto it = fd_to_channel_map_.find(fd);
     if (it == fd_to_channel_map_.end()) {
-      GELOGW("Channel not found for fd: %d", fd);
+      LLMLOGW("Channel not found for fd: %d", fd);
       return SUCCESS;
     }
     channel = it->second;
@@ -108,14 +107,14 @@ Status ChannelManager::HandleReadEvent(const ChannelPtr &channel) {
   ssize_t n = recv(fd, channel->recv_buffer_.data() + channel->bytes_received_,
                    channel->recv_buffer_.size() - channel->bytes_received_, 0);
   if (n == 0) {
-    GELOGI("Connection closed by peer, fd: %d, channel:%s.", fd, channel->GetChannelId().c_str());
+    LLMLOGI("Connection closed by peer, fd: %d, channel:%s.", fd, channel->GetChannelId().c_str());
     return RemoveFd(fd);
   }
   if (n < 0) {
     if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
       return SUCCESS;
     }
-    GELOGE(FAILED, "recv error on channel:%s, errno:%s", channel->GetChannelId().c_str(), strerror(errno));
+    LLMLOGE(FAILED, "recv error on channel:%s, errno:%s", channel->GetChannelId().c_str(), strerror(errno));
     return RemoveFd(fd);
   }
   channel->bytes_received_ += n;
@@ -130,7 +129,7 @@ Status ChannelManager::ProcessReceivedData(const ChannelPtr &channel) {
       }
       auto *header = reinterpret_cast<ProtocolHeader *>(channel->recv_buffer_.data());
       if (header->magic != kMagicNumber) {
-        GELOGE(FAILED, "Invalid magic number received on channel:%s.", channel->GetChannelId().c_str());
+        LLMLOGE(FAILED, "Invalid magic number received on channel:%s.", channel->GetChannelId().c_str());
         return RemoveFd(channel->GetFd());
       }
       channel->expected_body_size_ = header->body_size;
@@ -176,23 +175,24 @@ Status ChannelManager::HandleControlMessage(const ChannelPtr &channel) {
   std::string msg_str(data + sizeof(ControlMsgType), channel->expected_body_size_ - sizeof(ControlMsgType));
   if (*msg_type == ControlMsgType::kHeartBeat) {
     channel->UpdateHeartbeatTime();
-    GELOGI("Heartbeat received from channel %s", channel->GetChannelId().c_str());
+    LLMLOGI("Heartbeat received from channel %s", channel->GetChannelId().c_str());
   } else if (*msg_type == ControlMsgType::kBufferReq) {
     BufferReq buffer_req{};
     ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), buffer_req), "Failed to deserialize msg");
-    GELOGI("Recv buffer req for channel:%s", channel->GetChannelId().c_str());
+    LLMLOGI("Recv buffer req for channel:%s", channel->GetChannelId().c_str());
     if (buffer_transfer_service_ != nullptr) {
       buffer_transfer_service_->PushBufferReq(channel, buffer_req);
     }
   } else if (*msg_type == ControlMsgType::kBufferResp) {
     BufferResp buffer_resp{};
     ADXL_CHK_STATUS_RET(ControlMsgHandler::Deserialize(msg_str.c_str(), buffer_resp), "Failed to deserialize msg");
-    GELOGI("Recv buffer resp for channel:%s", channel->GetChannelId().c_str());
+    LLMLOGI("Recv buffer resp for channel:%s", channel->GetChannelId().c_str());
     if (buffer_transfer_service_ != nullptr) {
       buffer_transfer_service_->PushBufferResp(buffer_resp);
     }
+    LLMLOGI("Recv ReverseTransferReq for channel:%s", channel->GetChannelId().c_str());
   } else {
-    GELOGW("Unsupported msg type: %d", *msg_type);
+    LLMLOGW("Unsupported msg type: %d", *msg_type);
   }
   return SUCCESS;
 }
@@ -246,7 +246,7 @@ void ChannelManager::SendHeartbeats() {
   for (const auto &channel : channels) {
     HeartbeatMsg msg{};
     msg.msg = 'H';
-    GELOGI("Start to send heartbeat msg to:%s.", channel->GetChannelId().c_str());
+    LLMLOGI("Start to send heartbeat msg to:%s.", channel->GetChannelId().c_str());
     (void)channel->SendControlMsg(
         [&msg](int32_t fd) { return ControlMsgHandler::SendMsg(fd, ControlMsgType::kHeartBeat, msg, kSendMsgTimeout);});
   }
@@ -263,7 +263,7 @@ Status ChannelManager::CreateChannel(const ChannelInfo &channel_info, ChannelPtr
   ChannelPtr channel = llm::MakeShared<Channel>(channel_info);
   ADXL_CHECK_NOTNULL(channel);
   ADXL_CHK_STATUS_RET(channel->Initialize(), "Failed to init channel");
-  GE_DISMISSABLE_GUARD(failed_guard, ([channel]() { (void) channel->Finalize(); }));
+  LLM_DISMISSABLE_GUARD(failed_guard, ([channel]() { (void) channel->Finalize(); }));
   std::lock_guard<std::mutex> lock(mutex_);
   auto key = std::make_pair(channel_info.channel_type, channel_info.channel_id);
   const auto &it = channels_.find(key);
@@ -272,9 +272,9 @@ Status ChannelManager::CreateChannel(const ChannelInfo &channel_info, ChannelPtr
                            static_cast<int32_t>(channel_info.channel_type), channel_info.channel_id.c_str());
   (void)channels_.emplace(std::make_pair(channel_info.channel_type, channel_info.channel_id), channel);
   channel_ptr = channel;
-  GELOGI("Create channel success, channel_type = %d, channel id = %s",
+  LLMLOGI("Create channel success, channel_type = %d, channel id = %s",
          static_cast<int32_t>(channel_info.channel_type), channel_info.channel_id.c_str());
-  GE_DISMISS_GUARD(failed_guard);
+  LLM_DISMISS_GUARD(failed_guard);
   return SUCCESS;
 }
 
@@ -287,7 +287,7 @@ void ChannelManager::CheckHeartbeatTimeouts() {
     }
   }
   for (const auto &timeout_channel : timeout_channels) {
-    GELOGI("Destroy timeout channel:%s.", timeout_channel->GetChannelId().c_str());
+    LLMLOGI("Destroy timeout channel:%s.", timeout_channel->GetChannelId().c_str());
     (void) DestroyChannel(ChannelType::kServer, timeout_channel->GetChannelId());
   }
 }
@@ -314,7 +314,7 @@ Status ChannelManager::DestroyChannel(ChannelType channel_type, const std::strin
       auto channel_ret = channel->Finalize();
       ret = channel_ret != SUCCESS ? channel_ret : ret;
       channels_.erase(it);
-      GELOGI("Destroy channel end, channel_type = %d, channel_id = %s",
+      LLMLOGI("Destroy channel end, channel_type = %d, channel_id = %s",
              static_cast<int32_t>(channel_type), channel_id.c_str());
     }
   }
@@ -330,7 +330,7 @@ Status ChannelManager::RemoveFd(int32_t fd) {
       fd_to_channel_map_.erase(fd_it);
       auto epoll_ret = epoll_ctl(epoll_fd_, EPOLL_CTL_DEL, fd, nullptr);
       if (epoll_ret == -1) {
-        GELOGW("Failed to remove fd %d from epoll: %s", fd, strerror(errno));
+        LLMLOGW("Failed to remove fd %d from epoll: %s", fd, strerror(errno));
       }
     }
   }
