@@ -29,6 +29,8 @@
 #include "kernel/common_kernel_impl/tiling.h"
 #include "graph_builder/bg_tiling.h"
 #include "graph_builder/bg_platform.h"
+#include "file_utils.h"
+#include "op_so_bin.h"
 
 namespace gert {
 namespace {
@@ -79,22 +81,54 @@ bg::ValueHolderPtr AutofuseLaunch(const ge::NodePtr &node,
   FE_ASSERT_NOTNULL(launch_arg_ref);
   return launch_arg_ref;
 }
+
+ge::Status CreateSoPathHolder(const ge::NodePtr &node, bg::ValueHolderPtr &so_path_holder) {
+  std::string so_path;
+  if (!ge::AttrUtils::GetStr(node->GetOpDesc(), "bin_file_path", so_path)) {
+    GELOGE(ge::FAILED, "Get 'bin_file_path' from node %s failed.", node->GetName().c_str());
+    return ge::FAILED;
+  }
+  so_path_holder = bg::ValueHolder::CreateConst(so_path.c_str(), so_path.size() + 1, true);
+
+  // 从扩展属性获取bin_file_buffer
+  auto graph = node->GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(graph);
+  auto bin_file_buffer = graph->GetExtAttr<std::map<std::string, ge::OpSoBinPtr>>("bin_file_buffer");
+  if (bin_file_buffer == nullptr) {
+    GELOGD("Not exist bin_file_buffer.");
+    // bin_file_buffer不存在，走so_path流程
+    return ge::SUCCESS;
+  }
+  auto buffer = bin_file_buffer->find(so_path);
+  if (buffer == bin_file_buffer->end()) {
+    GELOGE(ge::FAILED, "Not exist autofuse so in bin_file_buffer, key:%s.", so_path.c_str());
+    return ge::FAILED;
+  }
+  GE_ASSERT_NOTNULL(buffer->second.get());
+  uint32_t bin_len = buffer->second.get()->GetBinDataSize();
+  if (mmAccess(so_path.c_str()) != EN_OK) {
+    // AutofuseSo存在则不重复创建
+    std::unique_ptr<char[]> so_bin = std::unique_ptr<char[]>(new(std::nothrow) char[bin_len]);
+    GE_ASSERT_EOK(memcpy_s(so_bin.get(), bin_len, buffer->second->GetBinData(), bin_len));
+    GE_ASSERT_GRAPH_SUCCESS(ge::SaveBinToFile(so_bin.get(), bin_len, so_path.c_str()),
+                            "Failed to save bin to file, so_path %s.", so_path.c_str());
+  }
+  return ge::SUCCESS;
+}
 }
 
-bg::ValueHolderPtr AutofuseNodeConveter::GetAutofuseHandle(
-    LoweringGlobalData &global_data, const ge::NodePtr &node, GetAutofuseFuncsOutput index) {
+bg::ValueHolderPtr AutofuseNodeConveter::GetAutofuseHandle(LoweringGlobalData &global_data, const ge::NodePtr &node, GetAutofuseFuncsOutput index) {
   auto builder = [&node]() -> std::vector<bg::ValueHolderPtr> {
-    return bg::FrameSelector::OnInitRoot(
-        [&node]() -> std::vector<bg::ValueHolderPtr> {
-          std::string so_path;
-          GE_ASSERT_TRUE(ge::AttrUtils::GetStr(node->GetOpDesc(), "bin_file_path", so_path));
-          auto so_path_holder = bg::ValueHolder::CreateConst(so_path.c_str(), so_path.size() + 1, true);
-          auto so_handle = bg::ValueHolder::CreateDataOutput(
-              "GetAutofuseFuncs", {so_path_holder},static_cast<size_t>(GetAutofuseFuncsOutput::kNum));
-          auto so_handle_guarder = bg::ValueHolder::CreateVoidGuarder(
-              "DlcloseSoHandles", so_handle[0], {});
-          return so_handle;
-        });
+    return bg::FrameSelector::OnInitRoot([&node]() -> std::vector<bg::ValueHolderPtr> {
+      bg::ValueHolderPtr so_path_holder;
+      if (CreateSoPathHolder(node, so_path_holder) != ge::SUCCESS) {
+        GELOGE(ge::FAILED, "Failed to create value holder.");
+        return {};
+      }
+      auto so_handle = bg::ValueHolder::CreateDataOutput("GetAutofuseFuncs", {so_path_holder}, static_cast<size_t>(GetAutofuseFuncsOutput::kNum));
+      auto so_handle_guarder = bg::ValueHolder::CreateVoidGuarder("DlcloseSoHandles", so_handle[0], {});
+      return so_handle;
+    });
   };
   auto handles = global_data.GetOrCreateUniqueValueHolder(node->GetName() + "AutofuseSoHanldes", builder);
   GE_ASSERT_TRUE(handles.size() > static_cast<size_t>(index));
