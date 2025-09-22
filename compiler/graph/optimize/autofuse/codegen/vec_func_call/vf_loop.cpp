@@ -159,9 +159,8 @@ Status VFLoop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const ascir
         GE_CHK_GRAPH_STATUS_RET(output_node->attr.ir_attr->GetAttrValue("index", index),
                                 "Get Output index failed, node:%s, index:%ld", output_node->GetNamePtr(), index);
         call->AddOutput(vf_node->outputs[index].attr.mem.tensor_id, TensorType::UB_TENSOR);
-      } else {
-        call->AddOutput(out->attr.mem.tensor_id);  // 默认为REG_TENSOR
       }
+      call->AddOutput(out->attr.mem.tensor_id);  // 默认为REG_TENSOR
     }
   }
   return ge::SUCCESS;
@@ -243,7 +242,7 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
         ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
       } else if (body.call_->GetMicroApiName() == "Store") {
         const Tensor *ub_tensor_ptr = tpipe.GetTensor(body.call_->GetOutputTensorIdByIndex(0));
-        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetInputTensorIdByIndex(0));
+        const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetOutputTensorIdByIndex(1));
         ub_offset = GetUbAddrOffset(tpipe, reg_tensor_ptr, ub_tensor_ptr);
         GetUbStorePreg(ub_tensor_ptr, preg_name);
       }
