@@ -21,6 +21,8 @@ function(do_backend_e2e_st_test)
     set(E2E_ST2_EXE_KERNEL_EXE_NAME ${TEST_NAME}_e2e_v2)
 
     add_executable(${E2E_ST1_GENERATOR_EXE_NAME} ${ARG_CODEGEN})
+    target_include_directories(${E2E_ST1_GENERATOR_EXE_NAME} PRIVATE
+        ${CODE_ROOT_DIR}/tests/st/common)
     target_link_options(${E2E_ST1_GENERATOR_EXE_NAME} PRIVATE
             -Wl,--no-as-needed
     )

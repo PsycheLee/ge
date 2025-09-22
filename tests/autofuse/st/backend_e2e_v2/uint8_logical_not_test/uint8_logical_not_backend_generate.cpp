@@ -11,7 +11,7 @@
 #include <vector>
 #include <string>
 #include <sstream>
-#include "../runtime_stub.h"
+#include "runtime_stub.h"
 #include "common/platform_context.h"
 
 class TestBackendUint8LogicalNotE2e : public testing::Test {

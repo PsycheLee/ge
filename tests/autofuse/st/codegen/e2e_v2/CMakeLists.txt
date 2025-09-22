@@ -6,6 +6,7 @@ include(e2e.cmake)
 add_library(e2e_v2_com SHARED
     ./e2e_load_abs_store.cpp
     ./e2e_load_scalar_abs_brc_store.cpp
+    ./e2e_load_scalar_clip_store.cpp
     )
 target_link_libraries(e2e_v2_com PUBLIC
     -Wl,--no-as-needed
@@ -22,3 +23,4 @@ target_include_directories(e2e_v2_com PUBLIC
 
 add_subdirectory(load_abs_store_expect_code)
 add_subdirectory(load_scalar_abs_brc_store_expect_code)
+add_subdirectory(load_scalar_clip_store_expect_code)

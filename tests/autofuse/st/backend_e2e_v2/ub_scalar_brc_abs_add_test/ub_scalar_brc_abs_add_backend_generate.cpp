@@ -10,7 +10,7 @@
 #include <iostream>
 #include <vector>
 #include <string>
-#include "../runtime_stub.h"
+#include "runtime_stub.h"
 #include "common/platform_context.h"
 
 class TestBackendUbScalarBrcAbsAddE2e : public testing::Test {

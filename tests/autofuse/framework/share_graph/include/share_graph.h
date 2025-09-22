@@ -56,6 +56,7 @@ struct ShareGraph {
   static void ConcatAscGraph(ge::AscGraph &graph,
                              const std::vector<std::string> &dim_sizes,
                              bool align = false);
+  static ge::ComputeGraphPtr AbsClipFusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif

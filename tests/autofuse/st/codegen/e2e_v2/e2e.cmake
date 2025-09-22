@@ -27,6 +27,8 @@ function(do_add_codegen_e2e_st_test)
     target_link_libraries(${ATT_SO_NAME} codegen)
 
     add_executable(${E2E_ST1_GENERATOR_EXE_NAME} ${ARG_CODEGEN})
+    target_include_directories(${E2E_ST1_GENERATOR_EXE_NAME} PRIVATE
+        ${CODE_ROOT_DIR}/tests/st/common)
     target_link_libraries(${E2E_ST1_GENERATOR_EXE_NAME}
                           ${ATT_SO_NAME}
                           codegen

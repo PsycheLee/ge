@@ -107,9 +107,6 @@ void LoadScalarAbsBrcStore_AfterAutofuse(ge::AscGraph &graph) {
 
   auto abs = graph.FindNode("abs");
   abs->outputs[0].attr.dtype = ge::DT_FLOAT;
-  // abs->outputs[0].attr.axis = load->outputs[0].attr.axis;
-  // abs->outputs[0].attr.repeats = load->outputs[0].attr.repeats;
-  // abs->outputs[0].attr.strides = load->outputs[0].attr.strides;
   abs->attr.api.compute_type = ComputeType::kComputeElewise;
   abs->attr.api.type = ApiType::kAPITypeCompute;
   abs->attr.api.unit = ComputeUnit::kUnitVector;
@@ -130,9 +127,6 @@ void LoadScalarAbsBrcStore_AfterAutofuse(ge::AscGraph &graph) {
 
   auto broadcast = graph.FindNode("broadcast");
   broadcast->outputs[0].attr.dtype = ge::DT_FLOAT;
-  // broadcast->outputs[0].attr.axis = load->outputs[0].attr.axis;
-  // broadcast->outputs[0].attr.repeats = load->outputs[0].attr.repeats;
-  // broadcast->outputs[0].attr.strides = load->outputs[0].attr.strides;
   broadcast->attr.api.compute_type = ComputeType::kComputeElewise;
   broadcast->attr.api.type = ApiType::kAPITypeCompute;
   broadcast->attr.api.unit = ComputeUnit::kUnitVector;

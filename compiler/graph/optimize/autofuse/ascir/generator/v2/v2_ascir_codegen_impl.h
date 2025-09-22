@@ -1011,7 +1011,7 @@ class ClipByValueAscIrCodegenImplV2 : public AscIrCodegen {
     return "ClipByValue";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"clipbyvalue.h"};
+    return {"clipbyvalue_reg_base.h"};
   }
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
     (void)is_scalar_list; // 支持任意输入是scalar

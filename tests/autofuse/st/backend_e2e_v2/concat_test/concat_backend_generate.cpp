@@ -8,7 +8,7 @@
 #include "backend_common.h"
 #include "ascir_ops.h"
 #include "platform_context.h"
-#include "../runtime_stub.h"
+#include "runtime_stub.h"
 
 class TestBackendConcatE2e : public testing::Test {
  protected:

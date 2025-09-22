@@ -4,6 +4,7 @@ set(ascendc_api_regbase_extend_src
         broadcast.h
         datacopy_nddma.h
         gather.h
+        clipbyvalue.h
         utils.h
         logical_not.h
 )

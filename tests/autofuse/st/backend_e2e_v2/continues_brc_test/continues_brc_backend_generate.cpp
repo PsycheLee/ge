@@ -12,7 +12,7 @@
 #include <string>
 #include "tests/depends/runtime/src/runtime_stub.h"
 #include "platform_context.h"
-#include "tests/st/backend_e2e_v2/runtime_stub.h"
+#include "runtime_stub.h"
 
 class TestBackendContinuesBrcAddE2e : public testing::Test {
   void SetUp() override {

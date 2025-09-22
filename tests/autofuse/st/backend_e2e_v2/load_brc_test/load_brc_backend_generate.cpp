@@ -11,7 +11,7 @@
 #include <string>
 #include <sstream>
 #include "tests/depends/runtime/src/runtime_stub.h"
-#include "../runtime_stub.h"
+#include "runtime_stub.h"
 #include "platform_context.h"
 
 class TestBackendLoadBrcE2e : public testing::Test {

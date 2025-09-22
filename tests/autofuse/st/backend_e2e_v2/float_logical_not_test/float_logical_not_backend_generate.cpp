@@ -11,7 +11,7 @@
 #include <vector>
 #include <string>
 #include <sstream>
-#include "../runtime_stub.h"
+#include "runtime_stub.h"
 #include "common/platform_context.h"
 
 class TestBackendFloatLogicalNotE2e : public testing::Test {
