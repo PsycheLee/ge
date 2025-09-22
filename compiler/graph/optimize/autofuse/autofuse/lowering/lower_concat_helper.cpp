@@ -151,6 +151,7 @@ graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
       {ConcatCase::kAllAligned, 0.3333},
       {ConcatCase::kOther, 0.3333},
   };
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(HasBackwardFusion(), GRAPH_SUCCESS, "has backward fusion, do not lifting");
   GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_asc_backend_node_->GetAllInDataAnchorsSize() > kMaxInputNum, GRAPH_SUCCESS,
                                  "num_inputs = %zu, do not lifting",
                                  concat_asc_backend_node_->GetAllInDataAnchorsSize());
@@ -203,5 +204,14 @@ bool LowerConcatHelper::CheckGraph() const {
   GE_WARN_ASSERT(out_num == parent_out_num, "[%s] output not match, out_num = %u, parent out_num = %u",
                  fused_asc_backend_node_->GetNamePtr(), out_num, parent_out_num);
   return true;
+}
+
+bool LowerConcatHelper::HasBackwardFusion() const {
+  const auto out_data_nodes = concat_asc_backend_node_->GetOutDataNodes();
+  return std::any_of(out_data_nodes.begin(),
+                     out_data_nodes.end(),
+                     [](const ge::NodePtr &peer_node) -> bool {
+                       return peer_node->GetType() == kAscBackendType;
+                     });
 }
 }  // namespace ge

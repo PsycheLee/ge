@@ -30,29 +30,24 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                   std::vector<std::string> &score_functions) override;
 
  private:
-  Status AddTemplateForSplitConcat(const ascir::HintGraph &graph, size_t concat_dim, std::vector<ascir::ImplGraph> &graphs);
-  Status AddTemplateForSmallTail(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs);
-  bool NeedDynSmallTailTemplate(const ge::AscNodePtr &concat_node, size_t concat_dim) const;
+  Status AddTemplateForSplitConcat(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs);
+  static Status AddTemplateForSmallTail(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs);
+  bool NeedDynSmallTailTemplate(const ge::AscNodePtr &concat_node) const;
   Status GenerateScoreFunctions(const std::vector<ascir::ImplGraph> &graphs,
                                 size_t concat_dim,
                                 std::vector<std::string> &score_functions) const;
   static std::vector<ge::AscNodePtr> FindConcatNodes(const ascir::HintGraph &owner_graph);
   static Status ResolveConcatDim(const ge::AscNodePtr &concat_node, size_t &concat_dim, bool &is_first_dim);
-  Status ConvertConcatToStores(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, size_t concat_dim);
-  Status SplitConcats(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, size_t concat_dim, bool &split);
+  Status ConvertConcatToStores(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node);
+  Status SplitConcats(ascir::HintGraph &owner_graph, const ge::AscNodePtr &concat_node, bool &split);
   Status Prepare(const ge::AscNodePtr &concat_node, size_t concat_dim);
   Status ReplaceWithStore(::ascir::ImplGraph &owner_graph, const ge::AscNodePtr &concat_node,
                           const ge::InDataAnchorPtr &concat_in_anchor);
   Status ReplaceWithConcat(::ascir::ImplGraph &owner_graph,
                            const ge::AscNodePtr &concat_node,
-                           size_t concat_dim,
                            size_t start,
                            size_t end);
-  Status RemoveUnusedNodes(const ge::AscNodePtr &concat_node) const;
-  static Status UpdateConcatAxis(ascir::ImplGraph &owner_graph,
-                                 ge::AscNodePtr &node,
-                                 uint32_t concat_dim,
-                                 size_t start_index);
+  static Status RemoveUnusedNodes(const ge::AscNodePtr &concat_node, const std::vector<ge::AscNodePtr> &nodes = {});
   static Status SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph,
                                                size_t concat_dim,
                                                bool is_first_dim_concat);
@@ -61,14 +56,26 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                                     size_t concat_dim,
                                     size_t start,
                                     size_t end);
-  ge::Status SetStoreOpAttr(ge::ascir_op::Store &store_op,
-                            const ge::ascir_op::Concat &concat_op,
-                            size_t start_index) const;
+  static Status CollectBackwardNodes(const ge::NodePtr &concat_node, std::vector<ge::AscNodePtr> &nodes);
+  Status CloneNonConcatNodes(::ascir::ImplGraph &owner_graph,
+                             const std::vector<ge::AscNodePtr> &nodes,
+                             const ge::Axis &new_axis,
+                             size_t index,
+                             std::vector<ge::InDataAnchorPtr> &in_anchors);
+  static ge::Status ReplaceAxis(ascir::ImplGraph &owner_graph,
+                                const ge::AscNodePtr &node,
+                                size_t axis_index,
+                                const ge::Axis &from_axis,
+                                const ge::Axis &to_axis);
+  static ge::Status UpdateRepeatAndStrides(size_t axis_index,
+                                           const ge::Expression &axis_size,
+                                           ge::AscTensorAttr &tensor_attr);
 
-  std::vector<ge::Expression> offsets_;
-  ge::AscNodePtr ori_store_node_;
-  ge::AscNodePtr ori_output_node_;
-  std::map<ge::AscNodePtr, size_t> concat_node_to_start_index_;
+  std::vector<ge::AscNodePtr> post_concat_nodes_;
+  std::map<std::string, std::vector<int32_t>> out_node_name_to_indices_;
+  std::vector<ge::Expression> concat_dim_offsets_;
+  ascir::AxisId concat_axis_id_ = -1;
+  size_t concat_dim_ = std::numeric_limits<size_t>::max();
   bool support_small_tail_ = false;
 };
 }  // namespace optimize
