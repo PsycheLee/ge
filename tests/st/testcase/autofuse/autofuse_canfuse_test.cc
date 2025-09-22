@@ -29,6 +29,7 @@
 
 using namespace std;
 using namespace testing;
+using namespace ge::autofuse;
 
 namespace ge {
 class RuntimeMock910B2 : public RuntimeStub {
