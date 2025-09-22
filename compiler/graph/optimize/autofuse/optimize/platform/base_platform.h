@@ -13,6 +13,7 @@
 #include "common/base_alignment_strategy.h"
 #include "common/pass_runner.h"
 #include "common/base_template_generator.h"
+#include "backend/backend_spec.h"
 
 namespace optimize {
 class BasePlatform {
@@ -29,6 +30,8 @@ class BasePlatform {
   virtual std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() = 0;
   // Concat是否支持小尾轴
   virtual bool IsConcatSupportSmallTailKernel() const = 0;
+  // 获取平台相关规格
+  virtual std::unique_ptr<BackendSpec> GetBackendSpec() const = 0;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_BASE_PLATFORM_H

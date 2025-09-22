@@ -6679,3 +6679,9 @@ TEST_F(TestOptimizer, platform_reg_test) {
 
   EXPECT_EQ(platform_v1->PartitionSubFunctions(graph), ge::SUCCESS);
 }
+
+TEST_F(TestOptimizer, BackendSpec) {
+  auto spec = optimize::BackendSpec::GetInstance();
+  ASSERT_TRUE(spec != nullptr);
+  ASSERT_EQ(spec->concat_max_input_num, 63);
+}

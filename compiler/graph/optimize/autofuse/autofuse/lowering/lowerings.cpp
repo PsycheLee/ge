@@ -26,6 +26,7 @@
 #include "lowerings.h"
 
 #include "ascir_ops_utils.h"
+#include "backend/backend_spec.h"
 
 namespace ge {
 using namespace autofuse;
@@ -963,8 +964,13 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   }
 
   static constexpr size_t kMinOneNodeInData = 64U;
+  auto min_one_node_in_data = kMinOneNodeInData;
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (backend_spec != nullptr) {
+    min_one_node_in_data = backend_spec->concat_max_input_num + 1;
+  }
   if (origin_nodes.size() == 1U && origin_nodes.at(0) != nullptr &&
-      origin_nodes.at(0)->GetAllInDataAnchorsSize() >= kMinOneNodeInData) {
+      origin_nodes.at(0)->GetAllInDataAnchorsSize() >= min_one_node_in_data) {
     GELOGI("Skip lifting node %s as it Only one node But Origin Input Size %u", node->GetName().c_str(),
            fuse_attrs->GetOriginNodes().at(0)->GetAllInDataAnchorsSize());
     return true;

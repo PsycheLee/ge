@@ -39,6 +39,7 @@
 #include "platform/v2/platformv2.h"
 #include "tests/depends/runtime/src/runtime_stub.h"
 #include "runtime_stub.h"
+#include "backend/backend_spec.h"
 
 using namespace std;
 using namespace ge;
@@ -1081,5 +1082,10 @@ TEST_F(OptimizerStV2, LoadCastBrcCase) {
   }
 }
 
+TEST_F(OptimizerStV2, BackendSpec) {
+  auto spec = ::optimize::BackendSpec::GetInstance();
+  ASSERT_TRUE(spec != nullptr);
+  ASSERT_EQ(spec->concat_max_input_num, 512);
+}
 }  // namespace optimize
 }  // namespace

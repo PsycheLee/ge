@@ -1011,3 +1011,9 @@ TEST_F(TestOptimizerV2, LoadCastStoreCase) {
   EXPECT_EQ(impl_graphs.size(), 1);
   EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_nil_3_nil");
 }
+
+TEST_F(TestOptimizerV2, BackendSpec) {
+  auto spec = optimize::BackendSpec::GetInstance();
+  ASSERT_TRUE(spec != nullptr);
+  ASSERT_EQ(spec->concat_max_input_num, 512);
+}

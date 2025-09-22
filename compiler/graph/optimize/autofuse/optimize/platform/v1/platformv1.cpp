@@ -33,6 +33,14 @@ bool PlatformV1::IsConcatSupportSmallTailKernel() const {
   return true;
 }
 
+std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
+  constexpr uint32_t kConcatMaxInputNum = 63;
+  auto ret = ge::ComGraphMakeUnique<BackendSpec>();
+  ret->concat_max_input_num = kConcatMaxInputNum;
+  GELOGD("concat_max_input_num = %u", ret->concat_max_input_num);
+  return ret;
+}
+
 #define REGISTER_PLATFORM_V1(platform_name, suffix) \
   static PlatformRegistrar<PlatformV1> registrar_##suffix(platform_name)
 

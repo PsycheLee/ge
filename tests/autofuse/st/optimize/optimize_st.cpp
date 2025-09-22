@@ -6194,3 +6194,9 @@ TEST_F(OptimizerSt, NodeCacheMarkerReduce) {
     }
   }
 }
+
+TEST_F(OptimizerSt, BackendSpec) {
+  auto spec = optimize::BackendSpec::GetInstance();
+  ASSERT_TRUE(spec != nullptr);
+  ASSERT_EQ(spec->concat_max_input_num, 63);
+}
