@@ -11,7 +11,6 @@
 #define __ASCENDC_API_REGBASE_LOGICAL_NOT_H
 
 #include "kernel_operator.h"
-#include "kernel_api.h"
 
 
 template <typename T>
