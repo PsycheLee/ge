@@ -62,7 +62,7 @@ Status DflowGraphManager::AddGraph(uint32_t graph_id, const Graph &graph,
     return ACL_ERROR_GE_EXEC_NOT_INIT;
   }
   {
-    std::lock_guard<std::mutex> lock(graph_mutex_);
+    std::lock_guard<std::mutex> graph_lock(graph_mutex_);
     if (flow_graph_map_.find(graph_id) != flow_graph_map_.end()) {
       GELOGE(FAILED, "[Add][Graph] Graph already added, graph_id=%u.", graph_id);
       return FAILED;
@@ -88,7 +88,7 @@ Status DflowGraphManager::RemoveGraph(uint32_t graph_id) {
   }
   Status ret = SUCCESS;
   {
-    std::lock_guard<std::mutex> lock(graph_mutex_);
+    std::lock_guard<std::mutex> graph_lock(graph_mutex_);
     if ((flow_graph_map_.find(graph_id) == flow_graph_map_.end()) ||
         (omg_contexts_.find(graph_id) == omg_contexts_.end()) ||
         (graph_options_map_.find(graph_id) == graph_options_map_.end())) {
@@ -130,22 +130,28 @@ Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTe
     if ((graph_iter == flow_graph_map_.end()) || (iter == graph_options_map_.end())) {
       GELOGE(FAILED, "Graph id[%u] can not be found in graph map. AddGraph should be called before CompileGraph.",
             graph_id);
-      return FAILED;
+      return GE_GRAPH_GRAPH_NOT_EXIST;
     }
     graph = graph_iter->second;
   }
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   GE_CHECK_NOTNULL(compute_graph);
-  FlowModelPtr flow_model = MakeShared<FlowModel>(compute_graph);
+  FlowModelPtr flow_model = nullptr;
   if (is_compatibility_mode) {
     GELOGD("Compile graph in compatible mode, graph_id=%u.");
     GraphNodePtr graph_node = nullptr;
+    GE_CHK_STATUS_RET(GeOptInfo::SetOptInfo(), "Set opt info failed.");
     GE_CHECK_NOTNULL(graph_manager_);
     GE_CHK_STATUS_RET(graph_manager_->GetGraphNode(graph_id, graph_node), "Get graph node failed.");
     GE_CHECK_NOTNULL(graph_node);
+    preparer_.PrepareInit(graph_node, compute_graph->GetSessionID());
     flow_model_builder_.Initialize(&preparer_, nullptr);
     GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),
         "Build graph failed.");
+    graph_node->SetCompiledFlag(true);
+  } else {
+    // todo real compile procedure
+    flow_model = MakeShared<FlowModel>(compute_graph);
   }
   GE_CHECK_NOTNULL(flow_model);
   {
@@ -158,6 +164,13 @@ Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTe
 
 Status DflowGraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs) {
   // 目前只有兼容模式会调用该接口
+  {
+    std::lock_guard<std::mutex> lock(model_mutex_);
+    if (flow_model_map_.find(graph_id) != flow_model_map_.end()) {
+      GELOGI("Graph %u has already been compiled.", graph_id);
+      return SUCCESS;
+    }
+  }
   GE_CHK_STATUS_RET(CompileGraph(graph_id, inputs, true), "Compile graph failed.");
   GraphNodePtr graph_node = nullptr;
   GE_CHECK_NOTNULL(graph_manager_);
@@ -170,6 +183,7 @@ Status DflowGraphManager::BuildGraph(const GraphId &graph_id, const std::vector<
     return FAILED;
   }
   GE_CHK_STATUS_RET(graph_manager_->InnerLoadGraph(iter->second, graph_node), "Load graph failed.");
+  graph_node->SetBuildFlag(true);
   GELOGI("[DflowGraphManager] Build graph success, graph_id=%u.", graph_id);
   return SUCCESS;
 }

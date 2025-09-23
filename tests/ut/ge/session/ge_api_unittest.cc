@@ -48,7 +48,10 @@
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
 #include "nlohmann/json.hpp"
-
+#include "graph/ge_local_context.h"
+#include "graph/ge_global_options.h"
+#include "dflow/compiler/udf/udf_process_node_engine.h"
+#include "dflow/base/manager/process_node_engine_manager.h"
 using namespace std;
 
 extern ge::SessionManager *GetSessionManager();
@@ -84,6 +87,28 @@ class MockMmpa : public MmpaStubApiGe {
       return (void *) &InitializeHeterogeneousRuntime;
     }
     return dlsym(handle, func_name);
+  }
+};
+
+
+int32_t g_so_addr = 0;
+class MockMmpa1 : public ge::MmpaStubApiGe {
+ public:
+  void *DlOpen(const char *file_name, int32_t mode) override {
+    if (string("libmodel_deployer.so") == file_name) {
+      return (void *) &g_so_addr;
+    }
+    return MmpaStubApiGe::DlOpen(file_name, mode);
+  }
+
+  void *DlSym(void *handle, const char *func_name) override {
+    if (std::string(func_name) == "InitializeHeterogeneousRuntime") {
+      return (void *) &InitializeHeterogeneousRuntime;
+    }
+    return dlsym(handle, func_name);
+  }
+  int32_t DlClose(void *handle) override {
+    return 0;
   }
 };
 
@@ -1375,12 +1400,61 @@ TEST_F(UtestGeApi, run_graph_with_stream_with_multi_batch) {
   ge_env.Reset();
 }
 
+namespace {
+
+ge::dflow::FlowGraph BuildFlowGraph() {
+  std::string cmd = "mkdir -p temp; cd temp; touch libtest.so";
+  (void) system(cmd.c_str());
+  std::ofstream cmakefile("./temp/CMakeLists.txt");
+  {
+    cmakefile << "cmake_minimum_required(VERSION 3.5)\n";
+    // Prevent cmake from testing the toolchain
+    cmakefile << "set(CMAKE_C_COMPILER_FORCED TRUE)\n";
+    cmakefile << "set(CMAKE_CXX_COMPILER_FORCED TRUE)\n";
+    cmakefile << "project(test)\n";
+    cmakefile << "set(BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})\n";
+    cmakefile << "execute_process(\n";
+    cmakefile << "\tCOMMAND cp ${BASE_DIR}/libtest.so ${RELEASE_DIR}\n";
+    cmakefile << ")\n";
+    cmakefile << "unset(CMAKE_C_COMPILER_FORCED)\n";
+    cmakefile << "unset(CMAKE_CXX_COMPILER_FORCED)\n";
+  }
+  {
+    auto &global_options_mutex = ge::GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = ge::GetMutableGlobalOptions();
+    global_options[ge::OPTION_NUMA_CONFIG] =
+        R"({"cluster":[{"cluster_nodes":[{"is_local":true, "item_list":[{"item_id":0}], "node_id":0, "node_type":"ATLAS300"}]}],"item_def":[{"aic_type":"[DAVINCI_V100:10]","item_type":"","memory":"[DDR:80GB]","resource_type":"Ascend"}],"node_def":[{"item_type":"","links_mode":"TCP:128Gb","node_type":"ATLAS300","resource_type":"X86","support_links":"[ROCE]"}]})";
+  }
+  auto data0 = ge::dflow::FlowData("Data0", 0);
+  auto node0 = ge::dflow::FlowNode("node0", 1, 1).SetInput(0, data0);
+  // function pp
+  auto pp0 = ge::dflow::FunctionPp("func_pp0").SetCompileConfig("./pp0_config.json");
+  {
+    nlohmann::json pp0_cfg_json = {
+        {"workspace", "./temp"}, {"target_bin", "libxxx.so"},          {"input_num", 1},
+        {"output_num", 1},       {"cmakelist_path", "CMakeLists.txt"}, {"func_list", {{{"func_name", "func1"}}}}};
+    std::ofstream json_file("./pp0_config.json");
+    json_file << pp0_cfg_json << std::endl;
+  }
+  node0.AddPp(pp0);
+  std::vector<ge::dflow::FlowOperator> inputsOperator{data0};
+  std::vector<ge::dflow::FlowOperator> outputsOperator{node0};
+  ge::dflow::FlowGraph flow_graph("flow_graph");
+  flow_graph.SetInputs(inputsOperator).SetOutputs(outputsOperator);
+  return flow_graph;
+}
+}
+
 TEST_F(UtestGeApi, feed_graph_without_run) {
   gert::GertRuntimeStub rtstub;
   rtstub.GetRtsRuntimeStub().Clear();
+  setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa1>());
   rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
   rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
-
+  ge::ProcessNodeEngineRegisterar ps_engine_register __attribute__((unused)) (
+      "UDF", []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
   OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
@@ -1405,18 +1479,18 @@ TEST_F(UtestGeApi, feed_graph_without_run) {
   ge::GetThreadLocalContext().SetGraphOption(options);
   EXPECT_EQ(GEInitialize(options), SUCCESS);
   Session session(options);
-  ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);
-  (void)ge::AttrUtils::SetBool(com_graph, ge::ATTR_SINGLE_OP_SCENE, true);
+  auto graph = BuildFlowGraph();
 
   GraphId graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+  EXPECT_EQ(session.AddGraph(graph_id, graph.ToGeGraph(), options), SUCCESS);
   DataFlowInfo data_flow_info;
   EXPECT_EQ(session.FeedDataFlowGraph(graph_id, inputs, data_flow_info, 0), SUCCESS);
   std::vector<Tensor> outputs;
   DataFlowInfo info;
   EXPECT_NE(session.FetchDataFlowGraph(graph_id, {0}, outputs, info, 0), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
+  unsetenv("RESOURCE_CONFIG_PATH");
+  MmpaStub::GetInstance().Reset();
 }
 
 TEST_F(UtestGeApi, feed_graph_by_rawdata) {
@@ -1473,7 +1547,10 @@ TEST_F(UtestGeApi, feed_graph_by_flow_msg) {
   rtstub.GetRtsRuntimeStub().Clear();
   rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
   rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
-
+  setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
+  ge::ProcessNodeEngineRegisterar ps_engine_register __attribute__((unused)) (
+      "UDF", []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa1>());
   OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
   OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
@@ -1503,18 +1580,18 @@ TEST_F(UtestGeApi, feed_graph_by_flow_msg) {
   auto tensor_msg = FlowBufferFactory::AllocTensorMsg({3, 3, 3}, DT_FLOAT);
   EXPECT_EQ(session1.FeedDataFlowGraph(graph_id, {tensor_msg, tensor_msg}, 0), FAILED);
   EXPECT_EQ(GEInitialize(options), SUCCESS);
-  ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);
-  (void)ge::AttrUtils::SetBool(com_graph, ge::ATTR_SINGLE_OP_SCENE, true);
+  auto graph = BuildFlowGraph();
   Session session2(options);
 
-  EXPECT_EQ(session2.AddGraph(graph_id, graph, options), SUCCESS);
+  EXPECT_EQ(session2.AddGraph(graph_id, graph.ToGeGraph(), options), SUCCESS);
   EXPECT_EQ(session2.BuildGraph(graph_id, inputs), SUCCESS);
   // without run
   EXPECT_EQ(session2.FeedDataFlowGraph(graph_id, {tensor_msg, tensor_msg}, 0), SUCCESS);
   std::vector<FlowMsgPtr> outs;
   EXPECT_NE(session2.FetchDataFlowGraph(graph_id, {0}, outs, 0), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
+  unsetenv("RESOURCE_CONFIG_PATH");
+  MmpaStub::GetInstance().Reset();
 }
 
 TEST_F(UtestGeApi, GetModelDistributeDesc_SUCC) {
