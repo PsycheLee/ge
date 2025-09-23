@@ -3711,6 +3711,9 @@ void Kernel::SetUsingAttCalcQBTSizeConfig(bool using_att_calc_qbt_size) {
 void Kernel::AppendFuncCall(std::stringstream &ss, std::vector<std::vector<std::string>>::const_iterator begin,
                             std::vector<std::vector<std::string>>::const_iterator end) {
   for (auto it = begin; it != end; ++it) {
+    if (it != begin) {
+      ss << "    AscendC::PipeBarrier<PIPE_ALL>();" << std::endl;
+    }
     for (const auto &call_statement : *it) {
       ss << call_statement;
     }
