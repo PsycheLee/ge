@@ -104,7 +104,7 @@ REG_ASC_IR(Broadcast)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::BroadcastAscIrAttImplV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::BroadcastAscIrCodegenImplV2>(),
                             {{"T", TensorType{DT_UINT8, DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_INT8, DT_UINT16,
-                                              DT_UINT32, DT_UINT64}}}});
+                                              DT_UINT32, DT_UINT64, DT_INT64}}}});
 
 REG_ASC_IR(RemovePad)
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<ge::ascir::RemovePadAscIrAttImplV2>(),
