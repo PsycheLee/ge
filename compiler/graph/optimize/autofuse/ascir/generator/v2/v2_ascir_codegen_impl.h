@@ -19,7 +19,8 @@
 
 #include <algorithm>
 #include "ascendc_ir.h"
-#include "../../reg_func/defalut_reg_func.h"
+#include "../../reg_func/v1/defalut_reg_func.h"
+#include "../../reg_func/v2/defalut_reg_func_v2.h"
 #include "symbolizer/symbolic_utils.h"
 
 namespace ge {
@@ -464,7 +465,7 @@ class LogicalNotAscIrCodegenImplV2 : public AscIrCodegen {
 class MaxAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcReduceTmpSize(node);
+    return CalcReduceTmpSizeV2(node);
   }
 
   virtual std::string GetApiCallName() const {
@@ -481,7 +482,7 @@ class MaxAscIrCodegenImplV2 : public AscIrCodegen {
 class SumAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcReduceTmpSize(node);
+    return CalcReduceTmpSizeV2(node);
   }
 
   virtual std::string GetApiCallName() const {
@@ -498,7 +499,7 @@ class SumAscIrCodegenImplV2 : public AscIrCodegen {
 class MinAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcReduceTmpSize(node);
+    return CalcReduceTmpSizeV2(node);
   }
 
   virtual std::string GetApiCallName() const {
@@ -515,7 +516,7 @@ class MinAscIrCodegenImplV2 : public AscIrCodegen {
 class MeanAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcReduceTmpSize(node);
+    return CalcReduceTmpSizeV2(node);
   }
 
   virtual std::string GetApiCallName() const {
@@ -532,7 +533,7 @@ class MeanAscIrCodegenImplV2 : public AscIrCodegen {
 class ProdAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcReduceTmpSize(node);
+    return CalcReduceTmpSizeV2(node);
   }
 
   virtual std::string GetApiCallName() const {
@@ -549,7 +550,7 @@ class ProdAscIrCodegenImplV2 : public AscIrCodegen {
 class AnyAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcReduceTmpSize(node);
+    return CalcReduceTmpSizeV2(node);
   }
 
   virtual std::string GetApiCallName() const {
@@ -566,7 +567,7 @@ class AnyAscIrCodegenImplV2 : public AscIrCodegen {
 class AllAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcReduceTmpSize(node);
+    return CalcReduceTmpSizeV2(node);
   }
 
   virtual std::string GetApiCallName() const {

@@ -806,3 +806,64 @@ TEST_F(RegReduceApicallTest, RegReduceApicallTest_ReduceMean_NoNeed_MultiReduce_
   // Check the result
   EXPECT_EQ(status, ge::SUCCESS);
 }
+
+TEST_F(RegReduceApicallTest, RegReduceApicallTest_ParseAttr) {
+  ge::AscGraph graph("test");
+  ge::Expression One = ge::Symbol(1);
+  ge::Expression Zero = ge::Symbol(0);
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data x1("x1", graph);
+  Load load1("load1");
+  Max max0("max0");
+  Store store("store");
+  Output y("y");
+
+  x1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  x1.y.dtype = ge::DT_FLOAT;
+  *x1.y.axis = {z0.id, z1.id, z2.id};
+  *x1.y.repeats = {s0, s1, s2};
+  *x1.y.strides = {s1 * s2, s2, One};
+
+  load1.x = x1.y;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  *load1.y.repeats = {s0, s1, s2};
+  *load1.y.strides = {s1 * s2, s2, One};
+  *load1.y.vectorized_axis = {z1.id, z2.id};
+
+  max0.x = load1.y;
+  max0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  max0.attr.sched.loop_axis = {z0.id};
+  max0.y.dtype = ge::DT_FLOAT;
+  *max0.y.axis = {z0.id, z1.id, z2.id};
+  *max0.y.repeats = {s0, s1, One};
+  *max0.y.strides = {s2, One, Zero};
+  *max0.y.vectorized_axis = {z1.id, z2.id};
+
+  store.x = max0.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s2, One};
+
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y.y.dtype = ge::DT_FLOAT;
+  *y.y.axis = {z0.id, z1.id, z2.id};
+  *y.y.repeats = {s0, s1, s2};
+  *y.y.strides = {s1 * s2, s2, One};
+
+  std::string api_name = "Max";
+  RegReduceApiCall call(api_name);
+  auto node_max = graph.FindNode("max0");
+  EXPECT_EQ(call.CallParseAttr(node_max), ge::SUCCESS);
+}

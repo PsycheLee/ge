@@ -30,6 +30,7 @@ add_library(test_ascir_ut OBJECT
     reg_func/test_reg_func_axpy.cpp
     code_dumper_unittest.cc
     ascir_utils_unittest.cc
+    reg_func_v2/test_reg_func_reduce_v2.cpp
 )
 target_include_directories(test_ascir_ut PRIVATE
     ${ASCEND_ROOT}/x86_64-linux/include

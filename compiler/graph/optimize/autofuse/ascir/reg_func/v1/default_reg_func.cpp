@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "defalut_reg_func.h"
-#include "graph/symbolizer/symbolic_utils.h"
 #include <cstdint>
 #include <algorithm>
+#include "defalut_reg_func.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace ge {
 namespace ascir {

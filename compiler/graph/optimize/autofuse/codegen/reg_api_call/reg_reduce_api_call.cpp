@@ -25,6 +25,20 @@ using namespace ge::ascir_op;
 using namespace ascgen_utils;
 using namespace reduce_base;
 
+Status RegReduceApiCall::ParseAttr(const ascir::NodeView &node) {
+  GE_CHECK_NOTNULL(node);
+  auto node_in_anchor = node->GetInDataAnchor(0);
+  GE_CHECK_NOTNULL(node_in_anchor);
+  auto peer_out_anchor = node_in_anchor->GetPeerOutAnchor();
+  GE_CHECK_NOTNULL(peer_out_anchor);
+  const auto &in_node = std::dynamic_pointer_cast<ge::AscNode>(peer_out_anchor->GetOwnerNode());
+  GE_CHECK_NOTNULL(in_node);
+  if (in_node->GetOutAllNodes().size() == 1UL) {
+    is_reuse_source_ = "true";
+  }
+  return ge::SUCCESS;
+}
+
 Status RegReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                   const std::vector<std::reference_wrapper<const Tensor>> &outputs,
@@ -55,10 +69,11 @@ Status RegReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
 
   std::string new_api_name = this->api_name_ == "Mean" ? "Sum" : this->api_name_;
   if (!IsNeedMultiReduce(tpipe.tiler, y, current_axis.back())) {
-    ss << "Reduce" << new_api_name << "<" << dtype_name << ", " << reduce_pattern << ", false>("
+    ss << "Reduce" << new_api_name << "<" << dtype_name << ", " << reduce_pattern << ", " << is_reuse_source_ << ">("
        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-       << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-       << tpipe.tmp_buf <<", tmp_reduce_shape, true);" << std::endl;
+       << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], ";
+    is_reuse_source_ == "true" ? ss << "" : ss << tpipe.tmp_buf << ", ";
+    ss << "tmp_reduce_shape, true);" << std::endl;
 
     if (this->api_name_== "Mean") {
       ReduceMeanCodeGen(dtype_name, tpipe, x, y, ss);
@@ -66,9 +81,10 @@ Status RegReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   } else {
     ss << "LocalTensor<" << dtype_name << "> tmp_reduce;" << std::endl;
     ss << "tmp_reduce = " << tpipe.tmp_buf << "_0" << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
-    ss << "Reduce" << new_api_name << "<" << dtype_name << "," << reduce_pattern << ", false>"
-       << "(tmp_reduce[0], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-       << tpipe.tmp_buf << ", tmp_reduce_shape, true);" << std::endl;
+    ss << "Reduce" << new_api_name << "<" << dtype_name << "," << reduce_pattern << ", " << is_reuse_source_ << ">"
+       << "(tmp_reduce[0], " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], ";
+    is_reuse_source_ == "true" ? ss << "" : ss << tpipe.tmp_buf << ", ";
+    ss << "tmp_reduce_shape, true);" << std::endl;
     ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
     ss << "uint32_t temp_size = " << KernelUtils::SizeAlign() << "(" << y.actual_size << ", 32/sizeof(" << dtype_name << "));" << std::endl;
     ss << "if (" << tpipe.tiler.GetAxis(current_axis.back()) << " == 0) {" << std::endl;

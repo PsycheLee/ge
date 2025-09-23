@@ -19,6 +19,14 @@ public:
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const override;
+  Status CallParseAttr(const ascir::NodeView &node) {
+      return ParseAttr(node);
+  }
+protected:
+    Status ParseAttr(const ascir::NodeView &node) override;
+
+private:
+    std::string is_reuse_source_ = "false";
 };
 }
 #endif // __AUTOFUSE_REG_REDUCE_API_CALL_H__
