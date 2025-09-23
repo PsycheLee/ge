@@ -26,7 +26,7 @@
 #include "init/gelib.h"
 #include "common/model/ge_model.h"
 #include "common/math/math_util.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/def_types.h"

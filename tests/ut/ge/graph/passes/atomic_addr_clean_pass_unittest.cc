@@ -24,7 +24,7 @@
 #include "ge/ge_api.h"
 #include "init/gelib.h"
 #include "common/opskernel/ops_kernel_info_types.h"
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "graph/debug/ge_attr_define.h"
 
 using namespace testing;

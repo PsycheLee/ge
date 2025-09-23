@@ -11,8 +11,8 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/fuzz_compile/fuzz_compile_bin_selector.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "init/gelib.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/passes/graph_builder_utils.h"

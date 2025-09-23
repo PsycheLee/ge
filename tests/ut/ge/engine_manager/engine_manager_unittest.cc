@@ -13,7 +13,7 @@
 #include "init/gelib.h"
 #include "framework/omg/ge_init.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
-#include "engine_manager/dnnengine_manager.h"
+#include "engines/manager/engine_manager/dnnengine_manager.h"
 #include "graph/op_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "dflow/compiler/npu/npu_process_node_engine.h"

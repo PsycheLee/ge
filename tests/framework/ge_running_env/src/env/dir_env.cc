@@ -35,7 +35,7 @@ void DirEnv::InitDir() {
 void DirEnv::InitEngineConfJson() {
   auto dst_engine_conf_json = engine_config_path_ + "/engine_conf.json";
   std::string src_engine_conf_json = AIR_CODE_DIR;
-  src_engine_conf_json += "/compiler/engine_manager/engine_conf.json";
+  src_engine_conf_json += "/compiler/engines/manager/engine_manager/engine_conf.json";
   CopyFile(src_engine_conf_json.c_str(), dst_engine_conf_json.c_str());
 }
 void DirEnv::InitEngineSo() {
