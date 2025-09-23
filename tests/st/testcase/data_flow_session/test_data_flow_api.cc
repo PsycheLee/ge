@@ -45,6 +45,7 @@ using ge::ComputeGraphPtr;
 using ge::Node;
 using ge::RunContext;
 using ge::TensorDesc;
+using ge::INVALID_SESSION_ID;
 
 Status InitializeExecutionRuntimeStub(const std::map<std::string, std::string> &options) {
   auto stub = std::make_shared<ge::ExecutionRuntimeStub>();
@@ -83,44 +84,6 @@ class MockMmpaDeployer : public ge::MmpaStubApiGe {
   }
 };
 namespace {
-void CreateEngineConfigJson() {
-  GELOGI("Begin to create engine config json file.");
-  std::string json_file_path = "plugin/nnengine/ge_config";
-  std::string dir_path = ge::GetModelPath();
-  GELOGI("Base path is %s.", dir_path.c_str());
-  dir_path.append(json_file_path);
-  std::string cmd = "mkdir -p " + dir_path;
-  system(cmd.c_str());
-  std::string file_path = dir_path + "/engine_conf.json";
-  cmd = "rm -rf " + file_path;
-  system(cmd.c_str());
-  GELOGI("Begin to write into the config file: %s.", file_path.c_str());
-  std::ofstream ofs(file_path, std::ios::out);
-  EXPECT_EQ(!ofs, false);
-  ofs << "{\n"
-         "  \"schedule_units\" : [ {\n"
-         "    \"id\" : \"TS_1\",\n"
-         "    \"name\" : \"1980_hwts\",\n"
-         "    \"ex_attrs\" : \"\",\n"
-         "    \"cal_engines\" : [\n"
-         "      {\"id\" : \"DNN_VM_GE_LOCAL\", \"name\" : \"GE_LOCAL\", \"independent\" : false, \"attch\" : true, \"skip_assign_stream\" : true },\n"
-         "      {\"id\" : \"AIcoreEngine\", \"name\" : \"AICORE\", \"independent\" : false, \"attch\" : false, \"skip_assign_stream\" : false}\n"
-         "    ]\n"
-         "  } ]\n"
-         "}";
-  ofs.close();
-  GELOGI("Json config file %s has been written.", file_path.c_str());
-  std::string base_dir = ge::GetModelPath();
-  auto pos = base_dir.find('/', 2);
-  base_dir = base_dir.substr(0, pos);
-  json_file_path = "/compiler/plugin/nnengine/ge_config";
-  base_dir.append(json_file_path);
-  cmd = "mkdir -p " + base_dir;
-  system(cmd.c_str());
-  cmd = "cp " + file_path + " " + base_dir;
-  system(cmd.c_str());
-}
-
 ge::dflow::FlowGraph BuildFlowGraph() {
   std::string cmd = "mkdir -p temp; cd temp; touch libtest.so";
   (void) system(cmd.c_str());
@@ -169,7 +132,6 @@ class DataFlowApiTest : public testing::Test {
     ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaDeployer>());
     ge::GEFinalize();
     dflow::DFlowFinalize();
-    CreateEngineConfigJson();
     std::map<AscendString, AscendString> init_options = {};
     EXPECT_EQ(ge::GEInitialize(init_options), SUCCESS);
     EXPECT_EQ(dflow::DFlowInitialize(init_options), SUCCESS);
@@ -209,7 +171,7 @@ TEST_F(DataFlowApiTest, AddCompileRunGraph) {
   auto graph = BuildFlowGraph();
   std::map<AscendString, AscendString> graph_options = {};
   DFlowSession session(graph_options);
-  EXPECT_EQ(session.GetSessionId(), 0);
+  EXPECT_NE(session.GetSessionId(), INVALID_SESSION_ID);
   ASSERT_EQ(session.AddGraph(1, graph, graph_options), SUCCESS);
   vector<Tensor> inputs;
   ASSERT_EQ(session.BuildGraph(1, inputs), SUCCESS);
@@ -222,7 +184,7 @@ TEST_F(DataFlowApiTest, AddFeedFetchGraph) {
   auto graph = BuildFlowGraph();
   std::map<AscendString, AscendString> graph_options = {};
   DFlowSession session(graph_options);
-  EXPECT_EQ(session.GetSessionId(), 0);
+  EXPECT_NE(session.GetSessionId(), INVALID_SESSION_ID);
   vector<Tensor> inputs;
   vector<Tensor> outputs;
   DataFlowInfo data_flow_info;
@@ -246,7 +208,7 @@ TEST_F(DataFlowApiTest, OperateSessionWithoutDflowInit) {
   std::map<AscendString, AscendString> options = {};
   DFlowSession session(options);
   DFlowSession session1(options);
-  EXPECT_EQ(session1.GetSessionId(), 0);
+  EXPECT_EQ(session1.GetSessionId(), INVALID_SESSION_ID);
   auto graph = BuildFlowGraph();
   ASSERT_EQ(session.AddGraph(1, graph, options), FAILED);
   ASSERT_EQ(session.RemoveGraph(1), FAILED);
@@ -290,7 +252,6 @@ TEST_F(DataFlowApiTest, FeedRawData) {
   uint64_t sample_data = 100;
   ge::RawData raw_data = {.addr = reinterpret_cast<void *>(&sample_data), .len = sizeof(uint64_t)};
   EXPECT_EQ(session1.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), FAILED);
-  CreateEngineConfigJson();
   EXPECT_EQ(DFlowInitialize(options), SUCCESS);
   auto graph = BuildFlowGraph();
   DFlowSession session2(options);

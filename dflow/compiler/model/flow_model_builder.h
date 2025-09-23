@@ -23,38 +23,6 @@
 
 namespace ge {
 class GraphManager;
-struct DeviceIndex {
-  std::string engine_type;
-  std::vector<int32_t> indices;
-  std::string DebugString() const {return engine_type + ToString(indices);};
-  bool operator==(const DeviceIndex &rhs) const{
-    return engine_type == rhs.engine_type && indices == rhs.indices;
-  };
-  bool operator!=(const DeviceIndex &rhs) const{
-    return !(*this == rhs);
-  };
-  bool operator<(const DeviceIndex &rhs) const{
-    if (engine_type < rhs.engine_type) {
-      return true;
-    }
-    if (rhs.engine_type < engine_type) {
-      return false;
-    }
-    return indices < rhs.indices;
-  };
-};
-struct CompareIdVec {
-  bool operator()(const std::pair<DeviceIndex, std::vector<int32_t>> &pair1,
-                  const std::pair<DeviceIndex, std::vector<int32_t>> &pair2) const {
-    // 首先比较 engine_type
-    if (pair1.first.engine_type != pair2.first.engine_type) {
-      return pair1.first.engine_type < pair2.first.engine_type;
-    }
-    // 当 engine_type 相同时，使用 std::lexicographical_compare 比较 id_vec
-    return std::lexicographical_compare(pair1.second.begin(), pair1.second.end(),
-                                        pair2.second.begin(), pair2.second.end());
-  }
-};
 class FlowModelBuilder {
  public:
   Status InitProcessNodeEngines(const std::map<std::string, std::string> &options,
@@ -77,18 +45,6 @@ class FlowModelBuilder {
     uint32_t df_depth;
   };
 
-  static Status AllocateRankId(const ComputeGraphPtr &compute_graph,
-                               std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
-                               std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
-                               FlowModel &flow_model);
-  static std::set<std::pair<DeviceIndex, std::vector<int32_t>>, CompareIdVec> GetOrderedLogicDeviceIds(
-      const ComputeGraphPtr &compute_graph, std::map<DeviceIndex, std::vector<int32_t>> &device_mapping);
-  static std::string GenerateRankMapping(const std::map<std::string, std::vector<uint32_t>> &device_id_to_rank_ids);
-  static std::string GenerateHcomGroupList(const std::map<std::string, std::vector<uint32_t>> &group_to_rank_ids);
-  static Status AssignRankId(const std::map<std::string, std::shared_ptr<PneModel>> &submodels,
-                             const std::map<std::string, std::vector<uint32_t>> &dev_id_and_engine_to_rank_ids,
-                             const std::map<DeviceIndex, std::vector<int32_t>> &device_mapping,
-                             FlowModel &flow_model);
   static Status GetOrAssignDefaultEngine(const ComputeGraphPtr &compute_graph, std::string &process_node_engine_id);
   static void UpdateThreadLocalOptions(const std::string &pne_id);
   static void ClearThreadLocalOptions(const std::string &pne_id);
@@ -118,13 +74,7 @@ class FlowModelBuilder {
                                  const std::vector<GeTensor> &input_tensors,
                                  const std::map<std::string, std::string> &options,
                                  const FlowModelPtr &flow_model);
-  Status BuildWithPartitions(const ComputeGraphPtr &root_graph,
-                             const std::map<std::string, std::string> &options,
-                             const FlowModelPtr &flow_model);
-  Status BuildSubgraphs(const ComputeGraphPtr &root_graph,
-                        const std::map<std::string, std::string> &options,
-                        const std::vector<ComputeGraphPtr> &subgraphs,
-                        const FlowModelPtr &flow_model);
+
   Status DoBuildGraph(const ComputeGraphPtr &compute_graph,
                       const std::map<std::string, std::string> &options,
                       const std::vector<GeTensor> &input_tensors,
@@ -145,8 +95,6 @@ class FlowModelBuilder {
                            const std::map<std::string, std::string> &options, FlowModelPtr &flow_model);
   Status BuildFlowSubgraph(ComputeGraphPtr graph, const std::map<std::string, std::string> &options,
                            FlowModelPtr &flow_model);
-  static std::string ToDeviceId(const std::vector<int32_t> &id_vec, const std::string &engine_type);
-  static std::string ToDeviceIdAndEngine(const std::vector<int32_t> &id_vec, const std::string &engine_type);
   Status BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_graph, const std::map<std::string, std::string> &options,
                                 const FlowModelPtr &flow_model, const CacheParam &cache_param);
   static Status PostOfDataFlowSubGraphsBuild(const DataFlowGraph &data_flow_graph,
@@ -177,17 +125,6 @@ class InferShapeUtils {
   InferShapeUtils() = delete;
   ~InferShapeUtils() = delete;
   static Status InferShapeBeforePartition(ComputeGraphPtr &root_graph);
-  static void UpdateTensorDesc(const GeTensorDesc &src, GeTensorDesc &dst);
-  static Status UpdateTensorDescFromGraphToParentNode(const ComputeGraphPtr &subgraph, const NodePtr &parent_node);
-  static Status UpdateGraphDataOutTensorByIndex(const ComputeGraphPtr &subgraph,
-                                                const GeTensorDesc &out_tensor,
-                                                const int32_t index);
-  // 1) update tensorDesc from graph to node
-  // 2) update tensorDesc to peer output node
-  // 3) update tensorDesc from peer output node to peer graph
-  static Status PropagateSubgraphOutputDescs(const ComputeGraphPtr &subgraph, const NodePtr &parent_node);
-
-  static Status PropagateOutputDescs(const NodePtr &node);
 };
 }  // namespace ge
 

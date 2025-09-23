@@ -18,9 +18,7 @@
 #include "common/fake_node_helper.h"
 #include "core/model_v2_executor_unittest.h"
 #include "stub/gert_runtime_stub.h"
-#define private public
 #include "subscriber/profiler/ge_host_profiler.h"
-#undef private
 #include "runtime/model_v2_executor.h"
 #include "core/executor_error_code.h"
 #include "macro_utils/dt_public_unscope.h"

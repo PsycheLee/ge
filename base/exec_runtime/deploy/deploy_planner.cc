@@ -15,7 +15,6 @@
 #include "graph/ge_context.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
-#include "exec_runtime/execution_runtime.h"
 
 namespace ge {
 namespace {
@@ -624,11 +623,6 @@ Status DeployPlannerBase::ResolveEnqueueFusion() {
   (void)ge::GetContext().GetOption(OPTION_EXEC_ENABLE_FUSION, enable_fusion);
   if (enable_fusion != kEnableFusionTrue) {
     GELOGI("Option[%s] value[%s] means no need to fusion.", OPTION_EXEC_ENABLE_FUSION, enable_fusion.c_str());
-    return SUCCESS;
-  }
-
-  if (!ExecutionRuntime::IsHeterogeneous()) {
-    GELOGI("IsHeterogeneous == false, no need to fusion.");
     return SUCCESS;
   }
 

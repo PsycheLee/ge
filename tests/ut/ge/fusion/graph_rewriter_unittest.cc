@@ -20,6 +20,7 @@
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/op_desc_utils.h"
 #include "common/topo_checker.h"
+#include "graph/debug/ge_attr_define.h"
 
 #include "ge/fusion/graph_rewriter.h"
 
@@ -164,6 +165,7 @@ TEST_F(UtestMatchReplacer, InvalidBoundary_HasMultiOwnerGraph) {
 TEST_F(UtestMatchReplacer, SingleNode_1Input_1Output_Replace) {
   ComputeGraphPtr target_compute_graph =  gert::ShareGraph::LstmpGraph();
   auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
+  GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "tests");
 
   // build replacement graph
   auto replace_graph = es::Graph("pattern");
@@ -180,10 +182,12 @@ TEST_F(UtestMatchReplacer, SingleNode_1Input_1Output_Replace) {
     if (node->GetType() != TRANSDATA) {
       continue;
     }
+    // set stream label on transdata
+    AttrUtils::SetStr(node->GetOpDesc(), public_attr::USER_STREAM_LABEL, "test_label");
     auto boundary = BuildBoundary({{{node, 0}}}, {{node,0}});
     subgraphs.emplace_back(std::move(boundary));
   }
-
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
   for (const auto &boundary : subgraphs) {
     EXPECT_EQ(SubgraphRewriter::Replace(boundary, *graph), SUCCESS);
   }
@@ -204,6 +208,22 @@ TEST_F(UtestMatchReplacer, SingleNode_1Input_1Output_Replace) {
     if (node->GetName() == "y_reshape") {
       auto checker = gert::NodeTopoChecker(node);
       EXPECT_EQ(checker.StrictConnectFrom({{"Relu"}, {CONSTANT}}), "success");
+    }
+    if (node->GetType() == "Relu") {
+      std::cout << node->GetName() << std::endl;
+      // check attr
+      std::vector<std::string> origin_types;
+      const bool has_origin_op_attr =
+          ge::AttrUtils::GetListStr(node->GetOpDesc(), ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, origin_types);
+      EXPECT_TRUE(has_origin_op_attr);
+      EXPECT_TRUE(origin_types.size() == 1);
+      EXPECT_STREQ(origin_types[0].c_str(), TRANSDATA);
+
+      std::string user_stream_label;
+      const bool has_inherited_attr =
+          ge::AttrUtils::GetStr(node->GetOpDesc(), public_attr::USER_STREAM_LABEL, user_stream_label);
+      EXPECT_TRUE(has_inherited_attr);
+      EXPECT_STREQ(user_stream_label.c_str(), "test_label");
     }
   }
 }

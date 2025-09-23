@@ -62,7 +62,9 @@ Status AdxlInnerEngine::InitBufferTransferService(const std::map<ge::AscendStrin
     buffer_num = kDefaultBufferNum;
     buffer_size = kDefaultBufferSize;
   }
-  const auto npu_pool_size = buffer_size * buffer_num * kBaseBufferSize;
+  uint64_t npu_pool_size = 0UL;
+  LLM_ASSERT_TRUE(!ge::MulOverflow(buffer_size, buffer_num, npu_pool_size));
+  LLM_ASSERT_TRUE(!ge::MulOverflow(npu_pool_size, kBaseBufferSize, npu_pool_size));
   llm::ScalableConfig config{};
   config.page_idem_num = kDefaultPageShift;
   config.page_mem_size_total_threshold = npu_pool_size;

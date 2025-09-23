@@ -15,9 +15,7 @@
 #include "nlohmann/json.hpp"
 #include "graph/ge_context.h"
 #include "macro_utils/dt_public_scope.h"
-#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
-#undef private
 
 #include "graph/load/model_manager/model_manager.h"
 #include "host_cpu_engine/host_cpu_engine.h"

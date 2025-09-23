@@ -129,14 +129,6 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/base/model/flow_model.cc"
     "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_loader.cc"
     "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_saver.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/base/default_subgraph_builder.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/base/graph_partitioner.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/base/graph_partitioner_builder.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/base/graph_partitioner_cluster_dict.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/base/nodes_cluster.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/base/partition_utils.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/base/subgraph_builder_for_optimization.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/base/merge_adjacent_policy.cc"
     "${AIR_CODE_DIR}/dflow/deployer/executor/model_events_builder.cc"
     "${AIR_CODE_DIR}/base/common/model/model_introduction.cc"
     "${AIR_CODE_DIR}/base/common/model/tlv/model_tensor_descs_value.cc"
@@ -351,12 +343,6 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_model_builder.cc"
     "${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_optimizer.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_merge_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_build_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/flow_graph_partition/flow_graph_merge_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/flow_graph_partition/flow_graph_build_policy.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/graph_deployment_optimizer.cc"
     "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
     "${UDF_PROTO_SRCS}"
@@ -1295,9 +1281,7 @@ set(MULTI_PARTS_TEST_FILES
     "graph/manager/trans_var_data_utils_unittest.cc"
     "graph/manager/session_scope_mem_allocator_unittest.cc"
     "graph/manager/run_graph_unittest.cc"
-    "graph/partition/heterogeneous_partition_unittest.cc"
-    "graph/partition/flow_graph_partition_unittest.cc"
-    "graph/partition/dynamic_shape_partition_unittest.cc"
+        "graph/partition/dynamic_shape_partition_unittest.cc"
     "graph/partition/engine_place_unittest.cc"
     "graph/partition/graph_partition_unittest.cc"
     "graph/partition/stage_partition_unittest.cc"
@@ -1965,6 +1949,7 @@ target_compile_options(ut_libge_label_maker_utest PRIVATE -g ${AIR_COV_COMPILE_O
     -Werror=format
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
+    -fno-access-control
 )
 
 target_include_directories(ut_libge_label_maker_utest PRIVATE
@@ -1995,6 +1980,7 @@ target_compile_options(ut_libge_kernel_utest PRIVATE -g ${AIR_COV_COMPILE_OPTION
         -Werror=format
         -Wno-deprecated-declarations
         -Wall -Wfloat-equal -Werror
+        -fno-access-control
 )
 
 target_link_libraries(ut_libge_kernel_utest

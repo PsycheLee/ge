@@ -25,7 +25,7 @@ target_compile_definitions(st_stubs PRIVATE
 )
 
 target_compile_options(st_stubs PRIVATE
-    -O0 -g
+    ${AIR_COMMON_COMPILE_OPTION}
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
 )

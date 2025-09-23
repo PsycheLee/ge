@@ -258,24 +258,22 @@ std::vector<uintptr_t> BufferTransferService::GenerateBufferReq(BufferReq &buffe
                                                                 uintptr_t remote_addr, uintptr_t dev_buffer_addr,
                                                                 uint64_t count) {
   std::vector<uintptr_t> buffer_addrs = {dev_buffer_addr};
-  if (count > kBlockSize) {
-    buffer_addrs.clear();
-    buffer_req.src_addrs.clear();
-    buffer_req.dst_addrs.clear();
-    buffer_req.buffer_lens.clear();
-    auto src_addr = addr;
-    auto dst_addr = remote_addr;
-    while (count > 0) {
-      auto block_count = std::min(kBlockSize, count);
-      buffer_req.src_addrs.emplace_back(src_addr);
-      buffer_req.buffer_lens.emplace_back(block_count);
-      buffer_req.dst_addrs.emplace_back(dst_addr);
-      buffer_addrs.emplace_back(dev_buffer_addr);
-      count -= block_count;
-      src_addr += block_count;
-      dst_addr += block_count;
-      dev_buffer_addr += block_count;
-    }
+  buffer_addrs.clear();
+  buffer_req.src_addrs.clear();
+  buffer_req.dst_addrs.clear();
+  buffer_req.buffer_lens.clear();
+  auto src_addr = addr;
+  auto dst_addr = remote_addr;
+  while (count > 0) {
+    auto block_count = std::min(kBlockSize, count);
+    buffer_req.src_addrs.emplace_back(src_addr);
+    buffer_req.buffer_lens.emplace_back(block_count);
+    buffer_req.dst_addrs.emplace_back(dst_addr);
+    buffer_addrs.emplace_back(dev_buffer_addr);
+    count -= block_count;
+    src_addr += block_count;
+    dst_addr += block_count;
+    dev_buffer_addr += block_count;
   }
   return buffer_addrs;
 }

@@ -15,7 +15,6 @@
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "dflow/compiler/data_flow_graph/process_point_loader.h"
-#include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_prune_pass.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_utils.h"
 #include "dflow/compiler/data_flow_graph/convert_batch_attr_to_udf_pass.h"

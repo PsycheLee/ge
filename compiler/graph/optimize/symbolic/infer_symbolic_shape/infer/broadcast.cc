@@ -58,5 +58,6 @@ IMPL_OP_INFER_SYMBOL_SHAPE(FloorMod).InferSymbolShape(InferShape4BroadcastCommon
 IMPL_OP_INFER_SYMBOL_SHAPE(EluGrad).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxGrad).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(TanhGrad).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(Axpy).InferSymbolShape(InferShape4BroadcastCommon);
 }  // namespace
 }  // namespace ge

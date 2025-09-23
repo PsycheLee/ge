@@ -9,9 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <vector>
-#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
-#undef private
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/op_desc.h"

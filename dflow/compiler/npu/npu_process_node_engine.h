@@ -27,8 +27,6 @@ class NPUProcessNodeEngine : public ProcessNodeEngine {
 
   Status Finalize() override;
 
-  Status ParallelPartition(ComputeGraphPtr &compute_graph) override;
-
   Status AddGraph(const ComputeGraphPtr &compute_graph, const map<std::string, std::string> &options) override;
 
   Status RemoveGraph(const uint32_t graph_id) override;
@@ -42,8 +40,6 @@ class NPUProcessNodeEngine : public ProcessNodeEngine {
   void SetImpl(ProcessNodeEngineImplPtr impl) override;
 
  private:
-  static bool IsPartitioned(const ComputeGraphPtr &compute_graph);
-
   NpuProcessNodeEngineImpl *engine_impl_ = nullptr;
 };
 }  // namespace ge

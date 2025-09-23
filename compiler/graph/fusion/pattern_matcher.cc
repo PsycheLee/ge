@@ -31,6 +31,57 @@ bool IsGraphNetOutput(const NodePtr &node) {
   return strcmp(node->GetTypePtr(), NETOUTPUT) == 0;
 }
 
+bool IsControlEdgeExist(const NodePtr &node, std::stringstream &detail) {
+  if ((node->GetInControlNodesSize() != 0U || node->GetOutControlNodesSize() != 0U)) {
+    detail << "Node[" << node->GetNamePtr() << "] has control edge";
+    return true;
+  }
+  return false;
+}
+
+bool IsDynamicIONode(const NodePtr &node, std::stringstream &detail) {
+  const auto ir_outputs = node->GetOpDesc()->GetIrOutputs();
+  for (const auto &output_name_2_output_type : ir_outputs) {
+    if (output_name_2_output_type.second == IrOutputType::kIrOutputDynamic) {
+      detail << "Node[" << node->GetNamePtr() << "] output name:[" << output_name_2_output_type.first
+             << "] is dynamic output.";
+      return true;
+    }
+  }
+
+  const auto ir_inputs = node->GetOpDesc()->GetIrInputs();
+  for (const auto &input_name_2_input_type : ir_inputs) {
+    if (input_name_2_input_type.second == IrInputType::kIrInputDynamic) {
+      detail << "Node[" << node->GetNamePtr() << "] input name:[" << input_name_2_input_type.first
+             << "] is dynamic input.";
+      return true;
+    }
+  }
+  return false;
+}
+
+Status ValidatePattern(const ComputeGraphPtr &pattern_graph) {
+  std::stringstream invalid_reason;
+  invalid_reason << "Pattern[" << pattern_graph->GetName() << "] is invalid. Reason: ";
+  if (!pattern_graph->GetAllSubgraphs().empty()) {
+    invalid_reason << "It has subgraph.";
+    GELOGE(FAILED, "%s", invalid_reason.str().c_str());
+    return FAILED;
+  }
+
+  for (const auto &node : pattern_graph->GetDirectNode()) {
+    if (IsGraphData(node) || IsGraphNetOutput(node)) {
+      continue;
+    }
+    GE_ASSERT_TRUE(!IsControlEdgeExist(node, invalid_reason), invalid_reason.str().c_str());
+    GE_ASSERT_TRUE(!IsDynamicIONode(node, invalid_reason), invalid_reason.str().c_str());
+  }
+  GE_ASSERT_SUCCESS(pattern_graph->TopologicalSorting(),
+                    "Failed to topo sort on pattern[%s],please check if there is cycle in pattern graph.",
+                    pattern_graph->GetName().c_str());
+  return SUCCESS;
+}
+
 NodeIo ToNodeIo(const OutDataAnchorPtr &out_data_anchor) {
   GNode owner_node = NodeAdapter::Node2GNode(out_data_anchor->GetOwnerNode());
   return {owner_node, out_data_anchor->GetIdx()};
@@ -228,7 +279,8 @@ class PatternMatcherImpl {
     }
     auto pattern_graph = pattern_->GetGraph();
     auto pattern_compute_graph = GraphUtilsEx::GetComputeGraph(pattern_graph);
-    // todo pattern validation
+    GE_ASSERT_SUCCESS(ValidatePattern(pattern_compute_graph));
+
     pattern_out_anchors_ = GetAllOutDataAnchors(pattern_compute_graph);
     if (pattern_out_anchors_.empty()) {
       GELOGW("Pattern graph %s has no output which is invalid pattern graph.",
