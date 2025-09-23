@@ -40,6 +40,13 @@ std::string GetUbAddrOffset(const TPipe &tpipe, const MicroApiTensor *&reg_tenso
   return offset_expr.str();
 }
 
+std::string GetOriginPregName(const std::vector<ascir::AxisId> &current_axis, int32_t depth) {
+  if (current_axis.empty() || current_axis.size() < depth) {
+    return "preg_main";
+  }
+  return "preg_" + std::to_string(depth);
+} 
+
 void GetUbStorePreg(const Tensor *&ub_tensor, std::string &preg_name) {
   bool all_zero = true;
   for (size_t i = 0; i < ub_tensor->vectorized_strides.size(); i++) {
@@ -234,7 +241,7 @@ Status VFLoop::GenerateBody(const TPipe &tpipe, const TensorManager &tensor_mgr,
       GE_CHK_STATUS_RET(body.loop_->GenerateLoop(tpipe, tensor_mgr, depth, current_axis, ss, loop_size_ss),
                         "Generate loop for body failed");
     } else if (body.type_ == LoopType::CALL) {
-      std::string preg_name = current_axis.empty() ? "preg_main" : "preg_" + std::to_string(depth);
+      std::string preg_name = GetOriginPregName(current_axis, depth);
       std::string ub_offset = "";
       if (body.call_->GetMicroApiName() == "Load") {
         const MicroApiTensor *reg_tensor_ptr = tensor_mgr.GetTensor(body.call_->GetOutputTensorIdByIndex(0));

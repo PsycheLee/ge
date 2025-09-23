@@ -21,6 +21,7 @@ class MicroLoadApiCall final : public MicroApiCall {
   Status Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param, std::string &result) override;
 
  private:
+  Status UpdateDistModeByStrideInfo(const TPipe &tpipe);
   std::string dist_ = "";
 };
 }  // namespace codegen

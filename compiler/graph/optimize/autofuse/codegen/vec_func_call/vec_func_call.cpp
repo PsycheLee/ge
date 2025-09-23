@@ -328,12 +328,11 @@ Status VfCall::GenerateFuncDefinition(const TPipe &tpipe, const Tiler &tiler, st
   // func body
   std::stringstream params;
   std::stringstream vf_body;
-  (void)GeOriginLastAxisPos(tiler, axis_ids_, merge_info.merge_axis_ids);
-  int32_t stride_depth = static_cast<int32_t>(merge_info.outputs_strides[0].size()) - 1;
+  int32_t stride_depth = GeOriginLastAxisPos(tiler, axis_ids_, merge_info.merge_axis_ids);
   params << "  constexpr static uint32_t VECTOR_LENGTH = AscendC::GetVecLen();\n";
   params << "  constexpr static uint32_t SIZE_OF_DTYPE = sizeof(" << max_dtype_size_ << ");\n";
   params << "  constexpr static uint32_t ELEMENT_PER_VECTOR_LENGTH = VECTOR_LENGTH / SIZE_OF_DTYPE;\n";
-  if (stride_depth < 0) {
+  if (merge_info.merge_axis_ids.size() == 0) {
     params << "  uint32_t element_count = 1;\n";
   } else {
     params << "  uint32_t element_count = static_cast<uint32_t>(" << "output_dims_" << stride_depth << ");\n";
