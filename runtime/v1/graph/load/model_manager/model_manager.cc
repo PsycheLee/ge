@@ -1653,6 +1653,18 @@ Status ModelManager::LoadModelWithQ(uint32_t &model_id,
 }
 
 Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
+                               const ModelData &model_data,
+                               const ModelQueueParam &model_queue_param) {
+  ModelHelper model_helper;
+  const Status ret = model_helper.LoadModel(model_data);
+  if (ret != SUCCESS) {
+    GELOGE(ret, "[Load][Model] failed.");
+    return ret;
+  }
+  return LoadModelWithQueueParam(model_id, model_helper.GetGeRootModel(), model_queue_param, model_data.priority);
+}
+
+Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
                                              const GeRootModelPtr &root_model,
                                              const ModelQueueParam &model_queue_param,
                                              const int32_t priority,

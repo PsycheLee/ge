@@ -166,6 +166,11 @@ Status GraphLoader::LoadModelWithQueueParam(uint32_t &model_id,
   return SUCCESS;
 }
 
+Status GraphLoader::LoadModelWithQueueParam(uint32_t &model_id, const ModelData &model_data,
+                                            const ModelQueueParam &model_queue_param) {
+  return ModelManager::GetInstance().LoadModelWithQueueParam(model_id, model_data, model_queue_param);
+}
+
 ///
 /// @ingroup domi_ome
 /// @brief  execute model
