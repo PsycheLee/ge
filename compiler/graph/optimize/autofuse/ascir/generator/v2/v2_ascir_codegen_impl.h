@@ -242,6 +242,11 @@ class AbsAscIrCodegenImplV2 : public AscIrCodegen {
     (void)node;
     return true;
   }
+
+  bool IsInplaceSupported(const ge::AscNode &abs_node) const override {
+    (void) abs_node;
+    return true;
+  }
 };
 
 class ExpAscIrCodegenImplV2 : public AscIrCodegen {
@@ -263,6 +268,11 @@ class ExpAscIrCodegenImplV2 : public AscIrCodegen {
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
     (void)node;
+    return true;
+  }
+
+  bool IsInplaceSupported(const ge::AscNode &exp_node) const override {
+    (void) exp_node;
     return true;
   }
 };
@@ -317,6 +327,11 @@ class LnAscIrCodegenImplV2 : public AscIrCodegen {
     (void)node;
     return true;
   }
+
+  bool IsInplaceSupported(const ge::AscNode &ln_node) const override {
+    (void) ln_node;
+    return true;
+  }
 };
 
 class SqrtAscIrCodegenImplV2 : public AscIrCodegen {
@@ -340,6 +355,11 @@ class SqrtAscIrCodegenImplV2 : public AscIrCodegen {
     (void)node;
     return true;
   }
+
+  bool IsInplaceSupported(const ge::AscNode &sqrt_node) const override {
+    (void) sqrt_node;
+    return true;
+  }
 };
 
 class RsqrtAscIrCodegenImplV2 : public AscIrCodegen {
@@ -349,6 +369,10 @@ class RsqrtAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Rsqrt";
+  }
+  bool IsInplaceSupported(const ge::AscNode &rsqrt_node) const override {
+    (void) rsqrt_node;
+    return true;
   }
 };
 
@@ -371,6 +395,11 @@ class NegAscIrCodegenImplV2 : public AscIrCodegen {
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
     (void)node;
+    return true;
+  }
+
+  bool IsInplaceSupported(const ge::AscNode &neg_node) const override {
+    (void) neg_node;
     return true;
   }
 };
@@ -396,6 +425,11 @@ class ReluAscIrCodegenImplV2 : public AscIrCodegen {
     (void)node;
     return true;
   }
+
+  bool IsInplaceSupported(const ge::AscNode &relu_node) const override {
+    (void) relu_node;
+    return true;
+  }
 };
 
 class ReciprocalAscIrCodegenImplV2 : public AscIrCodegen {
@@ -405,6 +439,10 @@ class ReciprocalAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Reciprocal";
+  }
+  bool IsInplaceSupported(const ge::AscNode &reciprocal_node) const override {
+    (void) reciprocal_node;
+    return true;
   }
 };
 
@@ -459,6 +497,10 @@ class LogicalNotAscIrCodegenImplV2 : public AscIrCodegen {
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
     return {std::string("logical_not") + std::string("_reg_base.h")};
+  }
+  bool IsInplaceSupported(const ge::AscNode &not_node) const override {
+    (void) not_node;
+    return true;
   }
 };
 
@@ -761,6 +803,10 @@ class DivAscIrCodegenImplV2 : public AscIrCodegen {
     (void)is_scalar_list; // 支持任意输入是scalar
     return true;
   }
+  bool IsInplaceSupported(const ge::AscNode &div_node) const override {
+    (void) div_node;
+    return true;
+  }
 };
 
 class SubAscIrCodegenImplV2 : public AscIrCodegen {
@@ -791,6 +837,11 @@ class SubAscIrCodegenImplV2 : public AscIrCodegen {
     (void)node;
     return true;
   }
+
+  bool IsInplaceSupported(const ge::AscNode &sub_node) const override {
+    (void) sub_node;
+    return true;
+  }
 };
 
 class AddAscIrCodegenImplV2 : public AscIrCodegen {
@@ -814,6 +865,10 @@ class AddAscIrCodegenImplV2 : public AscIrCodegen {
     (void)node;
     return true;
   }
+  bool IsInplaceSupported(const ge::AscNode &add_node) const override {
+    (void) add_node;
+    return true;
+  }
 };
 
 class MulAscIrCodegenImplV2 : public AscIrCodegen {
@@ -835,6 +890,10 @@ class MulAscIrCodegenImplV2 : public AscIrCodegen {
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
     (void)node;
+    return true;
+  }
+  bool IsInplaceSupported(const ge::AscNode &mul_node) const override {
+    (void) mul_node;
     return true;
   }
 };
@@ -865,6 +924,10 @@ class TrueDivAscIrCodegenImplV2 : public AscIrCodegen {
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
     (void)node;
+    return true;
+  }
+  bool IsInplaceSupported(const ge::AscNode &true_div_node) const override {
+    (void) true_div_node;
     return true;
   }
 };
@@ -898,6 +961,10 @@ class MinimumAscIrCodegenImplV2 : public AscIrCodegen {
     (void)node;
     return true;
   }
+  bool IsInplaceSupported(const ge::AscNode &minimum_node) const override {
+    (void) minimum_node;
+    return true;
+  }
 };
 
 class MaximumAscIrCodegenImplV2 : public AscIrCodegen {
@@ -927,6 +994,10 @@ class MaximumAscIrCodegenImplV2 : public AscIrCodegen {
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
     (void)node;
+    return true;
+  }
+  bool IsInplaceSupported(const ge::AscNode &maximum_node) const override {
+    (void) maximum_node;
     return true;
   }
 };
@@ -995,6 +1066,10 @@ class LeakyReluAscIrCodegenImplV2 : public AscIrCodegen {
 
   virtual bool IsVectorFunctionSupported(const ge::AscNode &node) const {
     (void)node;
+    return true;
+  }
+  bool IsInplaceSupported(const ge::AscNode &leaky_relu_node) const override {
+    (void) leaky_relu_node;
     return true;
   }
 };
@@ -1162,6 +1237,11 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegen {
     (void)node;
     return true;
   }
+
+  bool IsInplaceSupported(const ge::AscNode &or_node) const override {
+    (void) or_node;
+    return true;
+  }
 };
 
 class LogicalAndAscIrCodegenImplV2 : public AscIrCodegen {
@@ -1186,6 +1266,10 @@ class LogicalAndAscIrCodegenImplV2 : public AscIrCodegen {
   bool IsScalarInputSupportedIfExchangeInputs(const std::vector<bool> &is_scalar_list) const override {
     GE_ASSERT_EQ(is_scalar_list.size(), 2UL);
     return OnlySecondInputSupportScalar({is_scalar_list[1], is_scalar_list[0]});
+  }
+  bool IsInplaceSupported(const ge::AscNode &and_node) const override {
+    (void) and_node;
+    return true;
   }
 };
 
@@ -1253,19 +1337,23 @@ class PowAscIrCodegenImplV2 : public AscIrCodegen {
 };
 
 class AxpyAscIrCodegenImplV2 : public AscIrCodegen {
-  public:
-    virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-      return CalcAxpyTmpSize(node);
-    }
-    virtual std::string GetApiCallName() const {
-      return "AxpyApiCall";
-    }
-    virtual std::string GetApiName() const {
-      return "AxpyExtend";
-    }
-    virtual std::vector<std::string> LoadApiHeaderFiles() const {
-      return {"axpy.h"};
-    }
+ public:
+  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+    return CalcAxpyTmpSize(node);
+  }
+  virtual std::string GetApiCallName() const {
+    return "AxpyApiCall";
+  }
+  virtual std::string GetApiName() const {
+    return "AxpyExtend";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"axpy.h"};
+  }
+  bool IsInplaceSupported(const ge::AscNode &axpy_node) const override {
+    (void)axpy_node;
+    return true;
+  }
 };
 
 }  // namespace ascir

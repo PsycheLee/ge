@@ -519,6 +519,12 @@ bool IsNodeSupportsScalarInput(const ge::AscNodePtr &node, const std::vector<boo
   return codegen_impl->IsScalarInputSupported(is_scalar_list);
 }
 
+bool IsNodeSupportsInplace(const ge::AscNodePtr &node) {
+  const auto &codegen_impl = GetAscIrCodegenImpl(node->GetType());
+  GE_ASSERT_NOTNULL(codegen_impl, "Failed to get AscIrCodegen implementation.");
+  return codegen_impl->IsInplaceSupported(*node);
+}
+
 bool IsNodeSupportsAllScalar(const ge::AscNodePtr &node) {
   std::vector<bool> is_scalar_list(node->GetInDataNodesSize(), true);
   return IsNodeSupportsScalarInput(node, is_scalar_list);

@@ -100,6 +100,7 @@ namespace ascgen_utils {
   bool IsNodeSupportsScalarInput(const ge::AscNodePtr &node, const std::vector<bool> &is_scalar_list);
   bool IsNodeSupportsAllScalar(const ge::AscNodePtr &node);
   bool IsNodeSupportsScalarIfExchangeInputs(const ge::AscNodePtr &node, const std::vector<bool> &is_scalar_list);
+  bool IsNodeSupportsInplace(const ge::AscNodePtr &node);
 
   inline bool ExpressEq(const ge::Expression &e1, const ge::Expression &e2) {
     return ge::SymbolicUtils::StaticCheckEq(e1, e2) == ge::kTrue;

@@ -45,15 +45,9 @@ bool PreHasReduce(ge::AscNode &node) {
   return false;
 }
 
-const std::set<std::string> kApiSupportInplaceInfo = {
-    Neg::Type,        Abs::Type, Exp::Type,     Sqrt::Type,    Rsqrt::Type,   Relu::Type,
-    Reciprocal::Type, Erf::Type, Tanh::Type,    Add::Type,     Sub::Type,     Mul::Type,
-    TrueDiv::Type,    Div::Type, Minimum::Type, Maximum::Type, Sigmoid::Type, LeakyRelu::Type,
-};
-
 bool IsSupportInplace(const ge::AscNodePtr &node) {
-  // 1. 不在白名单中不支持复用
-  if (kApiSupportInplaceInfo.find(node->GetType()) == kApiSupportInplaceInfo.end()) {
+  // 1. ascir注册信息表示该节点不支持inplace
+  if (!ascgen_utils::IsNodeSupportsInplace(node)) {
     GELOGD("Node %s[%s] not support inplace.", node->GetTypePtr(), node->GetNamePtr());
     return false;
   }
