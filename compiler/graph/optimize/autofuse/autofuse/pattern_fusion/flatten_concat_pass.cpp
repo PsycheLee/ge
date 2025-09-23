@@ -19,6 +19,7 @@
 #include "utils/cg_utils.h"
 #include "utils/auto_fuse_config.h"
 #include "lowering/loop_common.h"
+#include "backend/backend_spec.h"
 
 namespace ge {
 const string CONCAT = "Concat";
@@ -270,21 +271,31 @@ graphStatus FlattenConcatPass::Run(const ComputeGraphPtr &graph) {
 
 graphStatus FlattenConcatPass::CanFlatten(const NodePtr &node, size_t concat_dim, size_t num_inputs) {
   constexpr size_t kMaxFusedInputNum = 800;
-  constexpr size_t kMaxSingleOpInputNum = 63;
   constexpr size_t kMaxFreeSymbols = 16; // 过多的symbol会导致TilingData大小膨胀，导致编译失败。在有需求削减前，先限制
+  constexpr int32_t kConcatAlgTranspose = 0;
   GE_CHK_BOOL_RET_SPECIAL_STATUS(num_inputs > kMaxFusedInputNum,
                                  ge::GRAPH_FAILED,
                                  "number of inputs(%zu) exceeds max input num(%zu), do not flatten concat",
                                  num_inputs, kMaxFusedInputNum);
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_CHECK_NOTNULL(backend_spec);
+  const auto max_single_op_input_num = backend_spec->concat_max_input_num;
+  const auto may_deteriorate =
+      (backend_spec->concat_alg != kConcatAlgTranspose) && (num_inputs > max_single_op_input_num);
+  GE_WARN_ASSERT((!may_deteriorate),
+      "concat_alg = %d, num_inputs(%zu) > max_single_op_input_num(%u), may cause deterioration, do not flatten",
+      backend_spec->concat_alg, num_inputs, max_single_op_input_num);
   std::vector<Expression> output_shape;
   GE_WARN_ASSERT(ge::loop::GetBufferShape(node->GetOutDataAnchor(0), output_shape) == ge::GRAPH_SUCCESS);
   GE_WARN_ASSERT(concat_dim < output_shape.size());
   const auto &concat_dim_size = output_shape[concat_dim];
   // 如果FreeSymbols多，但融合完不超过单算子能处理的上限，也可以融，只是后续不Lowering
-  GE_WARN_ASSERT((num_inputs <= kMaxSingleOpInputNum) ||
+  GE_WARN_ASSERT((num_inputs <= max_single_op_input_num) ||
       (concat_dim_size.FreeSymbols().size() <= kMaxFreeSymbols),
                  "flatten concat will cause too many free symbols, do not flatten concat, output concat dim size = %s",
                  concat_dim_size.Str().get());
+  GELOGD("concat_alg = %d, num_inputs = %zu, max_single_op_input_num = %u, can_flatten = true",
+         backend_spec->concat_alg, num_inputs, max_single_op_input_num);
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace ge

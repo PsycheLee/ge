@@ -23,6 +23,7 @@ namespace optimize {
 namespace {
 constexpr uint32_t kMaxInputNum = 48U;
 constexpr int32_t kAlignment = 32;
+constexpr int32_t kConcatAlgTranspose = 0;
 }  // namespace
 
 ConcatGroupPartitioner::ConcatGroupPartitioner(ge::AscNodePtr concat_node, size_t concat_dim)
@@ -39,9 +40,9 @@ Status ConcatGroupPartitioner::Initialize() {
                  "unsupported dtype: %d, size = %ld",
                  static_cast<int32_t>(output_attr.dtype),
                  dtype_size_);
-  auto platform = PlatformFactory::GetInstance().GetPlatform();
-  GE_ASSERT_NOTNULL(platform);
-  if (platform->IsConcatSupportSmallTailKernel()) {
+  auto backend_spec = BackendSpec::GetInstance();
+  GE_ASSERT_NOTNULL(backend_spec);
+  if (backend_spec->concat_alg == kConcatAlgTranspose) {
     const auto is_tail_concat = (concat_dim_ == output_attr.repeats.size() - 1UL);
     can_use_small_tail_ = is_tail_concat && (dtype_size_ == sizeof(uint16_t) || dtype_size_ == sizeof(uint32_t));
   }
@@ -56,7 +57,7 @@ Status ConcatGroupPartitioner::Initialize() {
     max_input_num_per_group_ += 1;
   }
   const uint32_t max_input_num =
-      num_inputs >= kLargeInputNum ? kMaxInputNum : platform->IsConcatSupportSmallTailKernel() ? 32U : 16U;
+      num_inputs >= kLargeInputNum ? kMaxInputNum : (backend_spec->concat_alg == kConcatAlgTranspose) ? 32U : 16U;
   max_input_num_per_group_ = std::min(max_input_num_per_group_, max_input_num);
   GELOGI("input_num = %u, max_input_num_per_group = %u", num_inputs, max_input_num_per_group_);
   return ge::SUCCESS;

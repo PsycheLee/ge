@@ -21,7 +21,6 @@ class PlatformV1 : public BasePlatform {
   std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() override;
   unique_ptr<BasePassRunner> GetPassRunner() override;
   std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() override;
-  bool IsConcatSupportSmallTailKernel() const override;
   std::unique_ptr<BackendSpec> GetBackendSpec() const override;
 };
 }  // namespace optimize

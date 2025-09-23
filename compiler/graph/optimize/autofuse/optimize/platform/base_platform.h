@@ -28,8 +28,6 @@ class BasePlatform {
   virtual std::unique_ptr<BasePassRunner> GetPassRunner() = 0;
   // 根据通用模板生成其他模板
   virtual std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() = 0;
-  // Concat是否支持小尾轴
-  virtual bool IsConcatSupportSmallTailKernel() const = 0;
   // 获取平台相关规格
   virtual std::unique_ptr<BackendSpec> GetBackendSpec() const = 0;
 };

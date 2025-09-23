@@ -36,14 +36,12 @@ std::unique_ptr<BaseTemplateGenerator> PlatformV2::GetTemplateGenerator() {
   return ge::ComGraphMakeUnique<TemplateGeneratorV2>();
 }
 
-bool PlatformV2::IsConcatSupportSmallTailKernel() const {
-  return false;
-}
-
 std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   constexpr uint32_t kConcatMaxInputNum = 512;
+  constexpr int32_t kConcatAlgGather = 1;
   auto ret = ge::ComGraphMakeUnique<BackendSpec>();
   ret->concat_max_input_num = kConcatMaxInputNum;
+  ret->concat_alg = kConcatAlgGather;
   GELOGD("concat_max_input_num = %u", ret->concat_max_input_num);
   return ret;
 }

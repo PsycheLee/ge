@@ -27,6 +27,7 @@ namespace optimize {
 namespace {
 constexpr uint32_t kMaxInputNum = 48U;
 constexpr size_t kTemplateSizeAll = 3UL;
+constexpr int32_t kConcatAlgTranspose = 0;
 }  // namespace
 
 Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
@@ -51,9 +52,9 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
     return ge::SUCCESS;
   }
 
-  auto platform = PlatformFactory::GetInstance().GetPlatform();
-  GE_ASSERT_NOTNULL(platform);
-  support_small_tail_ = platform->IsConcatSupportSmallTailKernel();
+  const auto backend_spec = BackendSpec::GetInstance();
+  GE_ASSERT_NOTNULL(backend_spec);
+  support_small_tail_ = backend_spec->concat_alg == kConcatAlgTranspose;
   // case2. 生成ub内concat的case
   if (concat_node->inputs.Size() <= kMaxInputNum) {
     graphs.emplace_back(graph);
