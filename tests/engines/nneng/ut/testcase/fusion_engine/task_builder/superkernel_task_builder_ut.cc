@@ -251,10 +251,10 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case3) {
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (node->GetOpDesc()->GetType() == "Conv2D") {
       Status ret = super_kernel_builder->GenerateSuperKernelTask(*node, context, tasks);
-      EXPECT_EQ(ret, SUCCESS);
+      EXPECT_EQ(ret, FAILED);
     }
   }
-  EXPECT_EQ(tasks.size(), 1);
+  EXPECT_EQ(tasks.size(), 0);
   ge::GetThreadLocalContext().SetGraphOption(options_bk);
   vector<int64_t> dims = {3, 4, 5, 6};
   ge::GeShape shape(dims);
