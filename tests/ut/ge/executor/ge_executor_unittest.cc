@@ -240,12 +240,22 @@ TEST_F(UtestGeExecutor, load_model_with_Q) {
   QueueAttrs out_queue_2 = {.queue_id = 5, .device_type = NPU, .device_id = 0};
   std::vector<QueueAttrs> out_queue_attrs = {out_queue_0, out_queue_1, out_queue_2};
 
+  ModelQueueParam model_queue_param{};
+  model_queue_param.input_queues = input_queue_ids;
+  model_queue_param.output_queues = output_queue_ids;
+  model_queue_param.input_queues_attrs = input_queue_attrs;
+  model_queue_param.output_queues_attrs = out_queue_attrs;
+
   ge_executor.is_inited_ = false;
   retStatus = ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids);
+  EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_NOT_INIT);
+  retStatus = ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param);
   EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_NOT_INIT);
 
   ge_executor.is_inited_ = true;
   retStatus = ge_executor.LoadModelWithQ(model_id, model_data, input_queue_ids, output_queue_ids);
+  EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
+  retStatus = ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param);
   EXPECT_EQ(retStatus, ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
 
   auto graph = make_shared<ComputeGraph>("graph");
@@ -258,14 +268,30 @@ TEST_F(UtestGeExecutor, load_model_with_Q) {
 
   shared_ptr<GeRootModel> root_model = std::make_shared<GeRootModel>();
   EXPECT_EQ(root_model->Initialize(graph), SUCCESS);
-  ModelQueueParam model_queue_param{};
-  model_queue_param.input_queues = input_queue_ids;
-  model_queue_param.output_queues = output_queue_ids;
-  model_queue_param.input_queues_attrs = input_queue_attrs;
-  model_queue_param.output_queues_attrs = out_queue_attrs;
+
   retStatus = ge_executor.LoadModelWithQ(model_id, root_model, model_queue_param);
   EXPECT_EQ(retStatus, INTERNAL_ERROR);
 
+  GeModelPtr ge_model = std::make_shared<GeModel>();
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
+  model_task_def->add_task()->set_type(RT_MODEL_TASK_MODEL_END_GRAPH);
+  std::vector<uint64_t> weights_value(64, 1024);
+  size_t weight_size = weights_value.size() * sizeof(uint64_t);
+
+  ge_model->SetModelTaskDef(model_task_def);
+  ge_model->SetWeight(Buffer::CopyFrom((uint8_t *)weights_value.data(), weight_size));
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 10240);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  ModelBufferData model_buffer;
+  ModelHelper model_helper;
+  model_helper.SetSaveMode(false);  // Save to buffer.
+  
+  ge_model->SetGraph(graph);
+  EXPECT_EQ(model_helper.SaveToOmModel(ge_model, "file_name_prefix", model_buffer), SUCCESS);
+  model_data = {model_buffer.data.get(), static_cast<uint32_t>(model_buffer.length), 0, "", ""};
+  retStatus = ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param);
+  EXPECT_NE(retStatus, SUCCESS);
 }
 
 TEST_F(UtestGeExecutor, load_model_without_Q) {
