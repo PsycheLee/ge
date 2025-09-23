@@ -8,8 +8,7 @@
 # ======================================================================================================================
 
 add_subdirectory(graphcompiler)
-add_subdirectory(plugin/engine)
-add_subdirectory(local_engine)
+add_subdirectory(engines)
 add_subdirectory(offline)
 add_subdirectory(graph/eager_style_graph_builder)
 
@@ -113,7 +112,7 @@ file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_SRCS CONFIGURE_DEPENDS
 file(GLOB_RECURSE MEM_CHECK_FUNCS_SRCS CONFIGURE_DEPENDS "graph/optimize/mem_layout_conflict_optimize/checker/funcs/*.cc" )
 set(COMPILER_SRC_LIST
     "analyzer/analyzer.cc"
-    "engine_manager/dnnengine_manager.cc"
+    "engines/manager/engine_manager/dnnengine_manager.cc"
     "opt_info/ge_opt_info.cc"
     "generator/ge_generator.cc"
     "graph/build/graph_builder.cc"
@@ -376,8 +375,8 @@ set(COMPILER_SRC_LIST
     "ir_build/attr_options/weight_compress_option.cc"
     "ir_build/ge_ir_build.cc"
     "ir_build/option_utils.cc"
-    "opskernel_manager/ops_kernel_builder_manager.cc"
-    "opskernel_manager/ops_kernel_manager.cc"
+    "engines/manager/opskernel_manager/ops_kernel_builder_manager.cc"
+    "engines/manager/opskernel_manager/ops_kernel_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/npu/npu_process_node_engine.cc"
     "${AIR_CODE_DIR}/dflow/compiler/npu/npu_process_node_engine_impl.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_builder.cc"
@@ -475,7 +474,7 @@ add_custom_target(
 )
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/engine_conf.json
-    COMMAND cp ${CMAKE_CURRENT_LIST_DIR}/engine_manager/engine_conf.json ${CMAKE_CURRENT_BINARY_DIR}/
+    COMMAND cp ${CMAKE_CURRENT_LIST_DIR}/engines/manager/engine_manager/engine_conf.json ${CMAKE_CURRENT_BINARY_DIR}/
 )
 
 ###############################################################
@@ -485,7 +484,7 @@ add_custom_target(
 )
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/optimizer_priority.pbtxt
-    COMMAND cp ${CMAKE_CURRENT_LIST_DIR}/opskernel_manager/optimizer_priority.pbtxt ${CMAKE_CURRENT_BINARY_DIR}/
+    COMMAND cp ${CMAKE_CURRENT_LIST_DIR}/engines/manager/opskernel_manager/optimizer_priority.pbtxt ${CMAKE_CURRENT_BINARY_DIR}/
 )
 
 ###############################################################

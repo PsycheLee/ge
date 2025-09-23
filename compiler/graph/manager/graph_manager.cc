@@ -118,7 +118,7 @@
 #include "register/custom_pass_context_impl.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "common/helper/file_saver.h"
-#include "engine_manager/dnnengine_manager.h"
+#include "engines/manager/engine_manager/dnnengine_manager.h"
 #include "framework/executor/ge_executor.h"
 #include "graph/utils/math_util.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"

@@ -409,7 +409,7 @@ if [[ "X$ENABLE_GE_DT" = "Xon" ]]; then
     if [[ ! -d ${OUTPUT_PATH}/plugin/nnengine/ge_config ]]; then
       mk_dir ${OUTPUT_PATH}/plugin/nnengine/ge_config
     fi
-    cp -f ${BASEPATH}/compiler/engine_manager/engine_conf.json ${OUTPUT_PATH}/plugin/nnengine/ge_config
+    cp -f ${BASEPATH}/compiler/engines/manager/engine_manager/engine_conf.json ${OUTPUT_PATH}/plugin/nnengine/ge_config
     cp -f ${BUILD_PATH}/tests/framework/*engine*.so ${OUTPUT_PATH}/plugin/nnengine
     #execute ut testcase
     export ASAN_OPTIONS=detect_leaks=0

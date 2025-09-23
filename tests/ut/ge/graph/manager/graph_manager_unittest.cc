@@ -23,7 +23,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "graph/manager/graph_manager.h"
 #include "init/gelib.h"
-#include "plugin/engine/engine_manager.h"
+#include "engines/manager/engine/engine_manager.h"
 
 #include "external/graph/graph.h"
 #include "common/context/local_context.h"
@@ -43,7 +43,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "graph/execute/model_executor.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "exec_runtime/execution_runtime.h"

@@ -14,7 +14,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "framework/executor/ge_executor.h"
 #include "init_ge.h"
 #include "ge_running_env/path_utils.h"

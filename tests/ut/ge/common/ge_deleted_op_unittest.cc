@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "macro_utils/dt_public_scope.h"
-#include "local_engine/ops_kernel_store/op/ge_deleted_op.h"
-#include "local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
+#include "engines/local_engine/ops_kernel_store/op/ge_deleted_op.h"
+#include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "ge_local_context.h"
 #include "toolchain/slog.h"

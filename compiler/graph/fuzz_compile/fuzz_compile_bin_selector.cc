@@ -13,7 +13,7 @@
 #include "framework/common/debug/log.h"
 #include "graph/def_types.h"
 #include "init/gelib.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "runtime/rt_model.h"
 
 namespace ge {

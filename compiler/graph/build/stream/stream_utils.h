@@ -10,7 +10,7 @@
 #ifndef GE_GRAPH_BUILD_STREAM_STREAM_UTILS_H_
 #define GE_GRAPH_BUILD_STREAM_STREAM_UTILS_H_
 
-#include "engine_manager/dnnengine_manager.h"
+#include "engines/manager/engine_manager/dnnengine_manager.h"
 #include "ge_common/ge_api_types.h"
 #include "graph/any_value.h"
 #include "graph/manager/graph_manager_utils.h"

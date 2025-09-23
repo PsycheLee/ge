@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "host_cpu_engine/host_cpu_engine.h"
-#include "local_engine/common/constant/constant.h"
+#include "engines/local_engine/common/constant/constant.h"
 #include "external/ge/ge_api.h"
 #include "framework/common/types.h"
 
@@ -17,7 +17,7 @@
 #include "framework/ge_running_env/include/ge_running_env/fake_op.h"
 #include "framework/ge_running_env/include/ge_running_env/ge_running_env_faker.h"
 
-#include "local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
+#include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "graph/utils/graph_utils_ex.h"

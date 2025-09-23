@@ -23,7 +23,7 @@
 #include "framework/engine/dnnengine.h"
 #include "graph/op_desc.h"
 #include "graph/node.h"
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 
 using JsonHandle = void *;
 namespace ge {

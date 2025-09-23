@@ -11,7 +11,7 @@
 #include "framework/common/ge_types.h"
 #include "common/math/math_util.h"
 #include "hybrid/executor/hybrid_execution_context.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 
 namespace ge {
 namespace hybrid {

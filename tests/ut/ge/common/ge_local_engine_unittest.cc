@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "macro_utils/dt_public_scope.h"
-#include "local_engine/engine/ge_local_engine.h"
+#include "engines/local_engine/engine/ge_local_engine.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
