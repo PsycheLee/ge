@@ -28,6 +28,7 @@ class OpImplModeConfigParser : public BaseConfigParser {
   bool GetOpImplModeByOpType(const std::string &op_type, std::string &op_impl_mode) const;
   bool GetOpImplMode(const std::string &op_name, const std::string &op_type, std::string &op_impl_mode) const;
   bool IsEnableCustomImplMode() const;
+  std::string EmplaceHf32ModeForAclnn(const std::string &hf32_mode) const;
 
  private:
   Status Initialize(const std::string &op_precision_mode,

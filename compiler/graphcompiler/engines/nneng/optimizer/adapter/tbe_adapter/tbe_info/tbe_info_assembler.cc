@@ -851,6 +851,15 @@ void TbeInfoAssembler::SetOutputDdrBaseProp(const ge::Node *node, const uint32_t
   }
 }
 
+void TbeInfoAssembler::SetIsConstInputFlag(const ge::Node *node, const uint32_t &tensor_index,
+                                          te::TbeOpTensor &input_tensor) const {
+  ge::NodePtr peer_out_node = nullptr;
+  bool is_const_node = FeGraphUtils::IsPeerOutConst(node, static_cast<int>(tensor_index), peer_out_node);
+  if (is_const_node) {
+    input_tensor.SetIsInputConst(true);
+  }
+}
+
 Status TbeInfoAssembler::SetTensorConstValue(const ge::Node *node, const uint32_t &tensor_index,
                                              InputOrOutputInfoPtr tensor_info_ptr, te::TbeOpTensor &op_tensor) const {
   auto op_desc = node->GetOpDesc();
@@ -1035,6 +1044,7 @@ Status TbeInfoAssembler::ConvertInputsToTbeOpInfo(const ge::NodePtr &node, Index
         FE_LOGD("Ddr base prop of op[%s, %s]'s input[%u] is [%d].",
                 op_desc.GetName().c_str(), op_desc.GetType().c_str(), index_in_opdesc,
                 static_cast<int32_t>(input_tensor.GetDdrBaseProp()));
+        SetIsConstInputFlag(node.get(), index_in_opdesc, input_tensor);
         if (SetTensorConstValue(node.get(), index_in_opdesc, input_info_ptr, input_tensor) != SUCCESS) {
           REPORT_FE_ERROR(
               "[SubGraphOpt][PreCompileOp][AssembleConstVal][Op %s, type %s]: Fail to set value for input[%u].",

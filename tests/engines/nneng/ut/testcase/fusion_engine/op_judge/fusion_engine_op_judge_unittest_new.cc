@@ -4018,3 +4018,29 @@ TEST_F(UTEST_fusion_engine_op_judge_new_unittest, PromoteTypeMatch) {
   promote_inputs_indexes.emplace_back(tmp_vec);
   EXPECT_EQ(op_format_dtype_judge_ptr->PromoteTypeMatch(op_judge_param, promote_inputs_indexes, matched_index_vec), fe::FAILED);
 }
+
+TEST_F(UTEST_fusion_engine_op_judge_new_unittest, test_op_setter_aclnn_fallback) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr bm = std::make_shared<OpDesc>("bm", "BatchMatMul");
+
+  // unknown shape
+  vector<int64_t> dim({4, -1, 12, 16});
+  GeShape shape(dim);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetOriginFormat(FORMAT_NHWC);
+  tensor_desc.SetFormat(FORMAT_NHWC);
+  tensor_desc.SetDataType(DT_FLOAT16);
+  bm->AddInputDesc(tensor_desc);
+  bm->AddInputDesc(tensor_desc);
+  bm->AddOutputDesc(tensor_desc);
+  ge::AttrUtils::SetInt(bm, FE_IMPLY_TYPE, EN_IMPL_HW_TBE);
+  NodePtr bm_node = graph->AddNode(bm);
+
+  OpSetterPtr op_setter_ptr = std::make_shared<OpSetter>(AI_CORE_NAME);
+  ge::GetThreadLocalContext().graph_options_[ge::ALLOW_HF32] = "11";
+  op_setter_ptr->SetAttrForAclnnLowering(
+                  bm_node, op_format_dtype_judge_ptr_->op_format_dtype_strategy_manager_ptr_->GetPrecisionMode());
+  std::string allow_hf32_str = "";
+  (void)ge::AttrUtils::GetStr(bm_node->GetOpDesc(), ge::ALLOW_HF32, allow_hf32_str);
+  EXPECT_EQ(allow_hf32_str, "11");
+}

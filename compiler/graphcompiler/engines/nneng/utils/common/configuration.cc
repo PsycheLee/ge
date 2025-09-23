@@ -1886,6 +1886,14 @@ bool Configuration::IsEnableCustomImplMode() const {
   return impl_mode_ptr->IsEnableCustomImplMode();
 }
 
+std::string Configuration::EmplaceHf32ModeForAclnn(const std::string &hf32_mode) const {
+  OpImplModeConfigParserPtr impl_mode_ptr = std::dynamic_pointer_cast<OpImplModeConfigParser>(impl_mode_parser_);
+  if (impl_mode_ptr == nullptr) {
+    return hf32_mode;
+  }
+  return impl_mode_ptr->EmplaceHf32ModeForAclnn(hf32_mode);
+}
+
 bool Configuration::IsEnableL2Buffer() const {
   return GetBufferOptimize() != EN_OFF_OPTIMIZE && PlatformUtils::Instance().GetL2Type() == L2Type::Buff;
 }

@@ -23,7 +23,6 @@
 #include "common/fe_inner_attr_define.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "adapter/common/op_store_adapter_manager.h"
-#include "common/fe_inner_attr_define.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "mmpa/mmpa_api.h"
 
@@ -342,6 +341,7 @@ void OpSetter::SetAttrForAclnnLowering(const ge::NodePtr &node_ptr, const fe::Pr
   std::string allow_hf32_str = "";
   (void)ge::GetThreadLocalContext().GetOption(ge::ALLOW_HF32, allow_hf32_str);
   if (!allow_hf32_str.empty()) {
+    allow_hf32_str = Configuration::Instance(AI_CORE_NAME).EmplaceHf32ModeForAclnn(allow_hf32_str);
     (void)ge::AttrUtils::SetStr(node_ptr->GetOpDesc(), ge::ALLOW_HF32, allow_hf32_str);
   }
 }
