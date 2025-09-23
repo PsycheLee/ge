@@ -904,7 +904,11 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
   {
     // build is not support parallel
     std::lock_guard<std::mutex> lock(build_run_mutex_);
-    ret = graph_manager_.BuildGraph(graph_id, ge_inputs, flow_model, session_id_, true);
+    ret = dflow_session_impl_.BuildGraph(graph_id, inputs, true);
+    if (ret == SUCCESS) {
+      flow_model = dflow_session_impl_.GetFlowModel(graph_id);
+      GE_CHECK_NOTNULL(flow_model);
+    }
   }
   if (ret != SUCCESS) {
     GELOGE(ret, "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
@@ -937,10 +941,14 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
   FlowModelPtr flow_model = nullptr;
   Status ret = SUCCESS;
   {
-    std::vector<GeTensor> inputs_for_build;
     // build is not support parallel
     std::lock_guard<std::mutex> lock(build_run_mutex_);
-    ret = graph_manager_.BuildGraph(graph_id, inputs_for_build, flow_model, session_id_, true);
+    std::vector<Tensor> inputs_for_build;
+    ret = dflow_session_impl_.BuildGraph(graph_id, inputs_for_build, true);
+    if (ret == SUCCESS) {
+      flow_model = dflow_session_impl_.GetFlowModel(graph_id);
+      GE_CHECK_NOTNULL(flow_model);
+    }
   }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret,
                          "[Build][Graph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);

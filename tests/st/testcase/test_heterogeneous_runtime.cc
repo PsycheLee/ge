@@ -307,6 +307,51 @@ TEST_F(HeterogeneousRuntimeTest, TestDeployModel) {
   ASSERT_EQ(ret, SUCCESS);
 }
 
+namespace {
+ge::dflow::FlowGraph BuildFlowGraph() {
+  std::string cmd = "mkdir -p temp; cd temp; touch libtest.so";
+  (void) system(cmd.c_str());
+  std::ofstream cmakefile("./temp/CMakeLists.txt");
+  {
+    cmakefile << "cmake_minimum_required(VERSION 3.5)\n";
+    // Prevent cmake from testing the toolchain
+    cmakefile << "set(CMAKE_C_COMPILER_FORCED TRUE)\n";
+    cmakefile << "set(CMAKE_CXX_COMPILER_FORCED TRUE)\n";
+    cmakefile << "project(test)\n";
+    cmakefile << "set(BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})\n";
+    cmakefile << "execute_process(\n";
+    cmakefile << "\tCOMMAND cp ${BASE_DIR}/libtest.so ${RELEASE_DIR}\n";
+    cmakefile << ")\n";
+    cmakefile << "unset(CMAKE_C_COMPILER_FORCED)\n";
+    cmakefile << "unset(CMAKE_CXX_COMPILER_FORCED)\n";
+  }
+  {
+    auto &global_options_mutex = ge::GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = ge::GetMutableGlobalOptions();
+    global_options[ge::OPTION_NUMA_CONFIG] =
+        R"({"cluster":[{"cluster_nodes":[{"is_local":true, "item_list":[{"item_id":0}], "node_id":0, "node_type":"ATLAS300"}]}],"item_def":[{"aic_type":"[DAVINCI_V100:10]","item_type":"","memory":"[DDR:80GB]","resource_type":"Ascend"}],"node_def":[{"item_type":"","links_mode":"TCP:128Gb","node_type":"ATLAS300","resource_type":"X86","support_links":"[ROCE]"}]})";
+  }
+  auto data0 = ge::dflow::FlowData("Data0", 0);
+  auto node0 = ge::dflow::FlowNode("node0", 1, 1).SetInput(0, data0);
+  // function pp
+  auto pp0 = ge::dflow::FunctionPp("func_pp0").SetCompileConfig("./pp0_config.json");
+  {
+    nlohmann::json pp0_cfg_json = {
+        {"workspace", "./temp"}, {"target_bin", "libxxx.so"},          {"input_num", 1},
+        {"output_num", 1},       {"cmakelist_path", "CMakeLists.txt"}, {"func_list", {{{"func_name", "func1"}}}}};
+    std::ofstream json_file("./pp0_config.json");
+    json_file << pp0_cfg_json << std::endl;
+  }
+  node0.AddPp(pp0);
+  std::vector<ge::dflow::FlowOperator> inputsOperator{data0};
+  std::vector<ge::dflow::FlowOperator> outputsOperator{node0};
+  ge::dflow::FlowGraph flow_graph("flow_graph");
+  flow_graph.SetInputs(inputsOperator).SetOutputs(outputsOperator);
+  return flow_graph;
+}
+}
+
 TEST_F(HeterogeneousRuntimeTest, TestDeployModelNoTiling) {
   map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
   GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
@@ -423,21 +468,23 @@ TEST_F(HeterogeneousRuntimeTest, TestDeployModelNoTiling) {
   ret = session.RunGraph(1, input_tensors, output_tensors);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(output_tensors.size(), 1);
+  auto dflow_graph = BuildFlowGraph();
+  session.AddGraph(11, dflow_graph.ToGeGraph(), options);
   DataFlowInfo data_flow_info;
   data_flow_info.SetTransactionId(100);
-  ret = session.FeedDataFlowGraph(1, input_tensors, data_flow_info, 100);
+  ret = session.FeedDataFlowGraph(11, input_tensors, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
   std::vector<Tensor> fetch_output_tensors;
-  ret = session.FetchDataFlowGraph(1, fetch_output_tensors, data_flow_info, 100);
+  ret = session.FetchDataFlowGraph(11, fetch_output_tensors, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(fetch_output_tensors.size(), 1);
   
   // feed empty data with eos
   data_flow_info.SetFlowFlags(1U);
-  ret = session.FeedDataFlowGraph(1, {}, data_flow_info, 100);
+  ret = session.FeedDataFlowGraph(11, {}, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
   fetch_output_tensors.clear();
-  ret = session.FetchDataFlowGraph(1, fetch_output_tensors, data_flow_info, 100);
+  ret = session.FetchDataFlowGraph(11, fetch_output_tensors, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(fetch_output_tensors.size(), 1);
 
@@ -549,7 +596,7 @@ TEST_F(HeterogeneousRuntimeTest, TestFeedDataWithoutRun) {
   EXPECT_NE(compute_graph, nullptr);
   SetUnknownOpKernelForNoTiling(compute_graph->GetDirectNode());
 
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto graph = BuildFlowGraph().ToGeGraph();
   map<AscendString, AscendString> options;
   options["ge.exec.enableFusion"] = "true";
   options["ge.runFlag"] = "0";
@@ -687,20 +734,22 @@ TEST_F(HeterogeneousRuntimeTest, TestDeployDynamicSchedModelNoTiling) {
   ret = session.RunGraph(1, input_tensors, output_tensors);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(output_tensors.size(), 1);
+  auto dflow_graph = BuildFlowGraph();
+  ASSERT_EQ(session.AddGraph(11, dflow_graph.ToGeGraph(), options), SUCCESS);
   DataFlowInfo data_flow_info;
-  ret = session.FeedDataFlowGraph(1, input_tensors, data_flow_info, 100);
+  ret = session.FeedDataFlowGraph(11, input_tensors, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
   std::vector<Tensor> fetch_output_tensors;
-  ret = session.FetchDataFlowGraph(1, fetch_output_tensors, data_flow_info, 100);
+  ret = session.FetchDataFlowGraph(11, fetch_output_tensors, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(fetch_output_tensors.size(), 1);
 
   // feed empty data with eos
   data_flow_info.SetFlowFlags(1U);
-  ret = session.FeedDataFlowGraph(1, {}, data_flow_info, 100);
+  ret = session.FeedDataFlowGraph(11, {}, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
   fetch_output_tensors.clear();
-  ret = session.FetchDataFlowGraph(1, fetch_output_tensors, data_flow_info, 100);
+  ret = session.FetchDataFlowGraph(11, fetch_output_tensors, data_flow_info, 100);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(fetch_output_tensors.size(), 1);
 

@@ -554,9 +554,33 @@ TEST_F(UtestInnerSession, Feed_raw_data_executor_null) {
   EXPECT_NE(inner_session.FeedRawData(graph_id, {raw_data}, 0, data_flow_info, 0), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
+int32_t g_so_addr = 0;
+namespace {
+class MockMmpa : public ge::MmpaStubApiGe {
+ public:
+  void *DlOpen(const char *file_name, int32_t mode) override {
+    if (string("libmodel_deployer.so") == file_name) {
+      return (void *) &g_so_addr;
+    }
+    return MmpaStubApiGe::DlOpen(file_name, mode);
+  }
+
+  void *DlSym(void *handle, const char *func_name) override {
+    if (std::string(func_name) == "InitializeHeterogeneousRuntime") {
+      return (void *) &InitializeHeterogeneousRuntime;
+    }
+    return dlsym(handle, func_name);
+  }
+  int32_t DlClose(void *handle) override {
+    return 0;
+  }
+};
+}
 
 TEST_F(UtestInnerSession, Feed_graph_not_exits) {
   std::map<std::string, std::string> options = {};
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
   uint64_t session_id = 1;
   InnerSession inner_session(session_id, options);
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
@@ -567,9 +591,13 @@ TEST_F(UtestInnerSession, Feed_graph_not_exits) {
   inputs.emplace_back(tensor);
   EXPECT_EQ(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, data_flow_info, 0), GE_GRAPH_GRAPH_NOT_EXIST);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  unsetenv("RESOURCE_CONFIG_PATH");
+  MmpaStub::GetInstance().Reset();
 }
 
 TEST_F(UtestInnerSession, Feed_flow_msg_graph_not_exits) {
+  setenv("RESOURCE_CONFIG_PATH", "./stub_resource_config_path.json", 0);
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   std::map<std::string, std::string> options = {};
   uint64_t session_id = 1;
   InnerSession inner_session(session_id, options);
@@ -579,6 +607,8 @@ TEST_F(UtestInnerSession, Feed_flow_msg_graph_not_exits) {
   inputs.emplace_back(FlowBufferFactory::AllocEmptyDataMsg(MsgType::MSG_TYPE_TENSOR_DATA));
   EXPECT_EQ(inner_session.FeedDataFlowGraph(graph_id, {}, inputs, 0), GE_GRAPH_GRAPH_NOT_EXIST);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  unsetenv("RESOURCE_CONFIG_PATH");
+  MmpaStub::GetInstance().Reset();
 }
 
 TEST_F(UtestInnerSession, Feed_flow_msg_executor_null) {
