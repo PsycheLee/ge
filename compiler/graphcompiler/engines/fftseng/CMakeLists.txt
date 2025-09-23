@@ -64,7 +64,7 @@ target_link_libraries(ffts PRIVATE
         $<$<BOOL:${BUILD_OPEN_PROJECT}>:opcompiler_headers>
         $<$<NOT:$<BOOL:${BUILD_OPEN_PROJECT}>>:$<BUILD_INTERFACE:tensor_engine_headers>>
         platform
-        slog
+        unified_dlog
         graph
 #        graph_base
         register

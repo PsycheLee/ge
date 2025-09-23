@@ -59,7 +59,7 @@ target_link_libraries(aicore_utils
                 -Wl,--no-as-needed
                 c_sec
                 static_mmpa
-                slog
+                unified_dlog
                 exe_graph
                 graph
 #                graph_base

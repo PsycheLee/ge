@@ -14,7 +14,7 @@
 #include <unistd.h>
 #include <cstdint>
 #include <string>
-#include "toolchain/slog.h"
+#include "toolchain/dlog_pub.h"
 #include "inc/ffts_error_codes.h"
 #include "base/err_msg.h"
 namespace ffts {
