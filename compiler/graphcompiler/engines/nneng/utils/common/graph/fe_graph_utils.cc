@@ -335,7 +335,7 @@ void FeGraphUtils::ProcessPartitionedCall(const std::string &name, std::string &
         return;
       }
       auto in_node = ge::NodeUtils::GetInDataNodeByIndex(*net_output_node, parent_node_anchor_index);
-      if (in_node == nullptr) { FE_LOGE("in_node is nullptr!"); return; }
+      if (in_node == nullptr) { FE_LOGW("in_node is nullptr!"); return; }
       FE_LOGD("[SubGraphOpt][IsNodeSpecType][in_node %s, type %s]", in_node->GetName().c_str(),
               in_node->GetType().c_str());
       type = in_node->GetType();
