@@ -33,8 +33,6 @@ class UdfProcessNodeEngine : public ProcessNodeEngine {
     return engine_id_;
   }
 
-  Status ParallelPartition(ComputeGraphPtr &compute_graph) override;
-
   void SetImpl(ProcessNodeEngineImplPtr impl) override {
     impl_ = impl;
   }

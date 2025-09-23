@@ -196,6 +196,7 @@ target_compile_options(helper_runtime_test PRIVATE
     -O0 -g
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
+    -fno-access-control
 )
 
 target_link_libraries(helper_runtime_test

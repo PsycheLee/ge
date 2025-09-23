@@ -18,6 +18,8 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
 
+#include "stub/gert_runtime_stub.h"
+
 #include "ge/fusion/pattern_matcher.h"
 #include "ge/fusion/pattern.h"
 namespace ge {
@@ -481,6 +483,50 @@ TEST_F(UtestPatternMatcher, 2Patterns_Match) {
   ExpectMatchedNodeEqualWith(match_ret[0], transdata->GetProducer(), "transdata_4");
   ExpectMatchedNodeEqualWith(match_ret[1], reshape1->GetProducer(), "y_reshape");
   ExpectMatchedNodeEqualWith(match_ret[1], transdata1->GetProducer(), "transdata_17");
+}
+
+TEST_F(UtestPatternMatcher, InvalidPattern_ContrlEdgeInPattern) {
+  auto compute_graph = gert::ShareGraph::SimpleVariableAssignGraph("TMP");
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto pattern = std::make_unique<Pattern>(std::move(graph));
+
+  gert::GertRuntimeStub runtime_stub;
+  PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph0));
+  EXPECT_EQ(matcher.MatchNext(), nullptr);
+  EXPECT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "has control edge")>= 0);
+}
+
+TEST_F(UtestPatternMatcher, InvalidPattern_SubgraphInPattern) {
+  auto compute_graph = gert::ShareGraph::IfGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto pattern = std::make_unique<Pattern>(std::move(graph));
+
+  gert::GertRuntimeStub runtime_stub;
+  PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph0));
+  EXPECT_EQ(matcher.MatchNext(), nullptr);
+  EXPECT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "It has subgraph")>= 0);
+}
+
+TEST_F(UtestPatternMatcher, InvalidPattern_DynamicInputNodeInPattern) {
+  auto compute_graph = gert::ShareGraph::ConcatV2ConstDependencyGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto pattern = std::make_unique<Pattern>(std::move(graph));
+
+  gert::GertRuntimeStub runtime_stub;
+  PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph0));
+  EXPECT_EQ(matcher.MatchNext(), nullptr);
+  EXPECT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "is dynamic input")>= 0);
+}
+
+TEST_F(UtestPatternMatcher, InvalidPattern_DynamicOutputNodeInPattern) {
+  auto compute_graph = gert::ShareGraph::GroupedMatMulAllReduceSingleGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  auto pattern = std::make_unique<Pattern>(std::move(graph));
+
+  gert::GertRuntimeStub runtime_stub;
+  PatternMatcher matcher(std::move(pattern), std::make_shared<Graph>(target_graph0));
+  EXPECT_EQ(matcher.MatchNext(), nullptr);
+  EXPECT_TRUE(runtime_stub.GetSlogStub().FindLogRegex(DLOG_ERROR, "is dynamic output")>= 0);
 }
 } // namespace fusion
 } // namespace ge

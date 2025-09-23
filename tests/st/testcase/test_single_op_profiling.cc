@@ -10,9 +10,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "single_op/single_op.h"
 #include "macro_utils/dt_public_unscope.h"
-#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
-#undef private
 #include "register/op_impl_registry_holder_manager.h"
 #include "framework/common/profiling_definitions.h"
 #include "framework/common/ge_types.h"

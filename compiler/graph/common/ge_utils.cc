@@ -7,7 +7,7 @@
 * See LICENSE in the root of the software repository for the full text of the License.
 * ===================================================================================================================*/
 
-#include "framework/ge_utils.h"
+#include "ge/ge_utils.h"
 #include "trans_op_creator.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/graph_utils_ex.h"

@@ -17,7 +17,6 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
-#include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "udf_model.h"
 #include "udf_model_builder.h"
 #include "udf_optimizer.h"
@@ -43,24 +42,6 @@ Status UdfProcessNodeEngine::BuildGraph(ComputeGraphPtr &compute_graph, PneModel
   GE_CHECK_NOTNULL(udf_model);
   GE_CHK_STATUS_RET(UdfModelBuilder::GetInstance().Build(*udf_model), "Failed to build udf model.");
   model = udf_model;
-  return SUCCESS;
-}
-
-Status UdfProcessNodeEngine::ParallelPartition(ComputeGraphPtr &compute_graph) {
-  GE_TIMESTAMP_START(FlowGraphPartition);
-  TraceOwnerGuard guard1("GE", "FlowGraphPartitioner", compute_graph->GetName());
-  GE_CHK_STATUS_RET(FlowGraphPartitioner(compute_graph).Partition(),
-                    "[Call][Partition] for Graph:%s by flow graph Failed", compute_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(FlowGraphPartition, "OptimizeSubgraph::FlowGraphPartition");
-  GE_DUMP(compute_graph, "AfterFlowGraphPartition");
-  bool partitioned = false;
-  GE_ASSERT_TRUE(AttrUtils::GetBool(compute_graph, ATTR_NAME_PARALLEL_SHARDED, partitioned),
-                 "[Get][Attr] parallel partitioned flag on root graph:%s failed.", compute_graph->GetName().c_str());
-  if (!partitioned) {
-    GELOGD("graph %s is not flow graph partitioned.", compute_graph->GetName().c_str());
-    return NOT_CHANGED;
-  }
-  GELOGD("graph %s has been flow graph partitioned.", compute_graph->GetName().c_str());
   return SUCCESS;
 }
 

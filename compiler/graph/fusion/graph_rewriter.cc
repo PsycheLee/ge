@@ -13,6 +13,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/debug/ge_attr_define.h"
+#include "register/graph_optimizer/fusion_common/graph_pass_util.h"
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "common/types.h"
@@ -219,6 +220,36 @@ Status CollectIO(const ComputeGraphPtr &replacement, std::map<int32_t, NodePtr> 
   return SUCCESS;
 }
 
+Status RecordOriginOpName(const std::vector<NodePtr> &nodes_before_fusion, const std::vector<NodePtr> &replacement_nodes) {
+  for (const auto &node : replacement_nodes) {
+    fe::GraphPassUtil::RecordOriginalNames(nodes_before_fusion, node);
+  }
+  return SUCCESS;
+}
+
+Status InheritedOriginAttrAndOpName(const InnerSubgraphBoundary &subgraph, const std::vector<NodePtr> &replacement_nodes) {
+  const auto &nodes_before_fusion = subgraph.GetNodes();
+  RecordOriginOpName(nodes_before_fusion, replacement_nodes);
+
+  // todo need to replace with attr register mechanism
+  fe::GraphPassUtil::InheritAttrFromOriNodes(nodes_before_fusion, replacement_nodes);
+
+  auto tmp_opdesc = MakeShared<OpDesc>();
+  GE_ASSERT_NOTNULL(tmp_opdesc);
+  auto target_graph = subgraph.GetOwnerGraph();
+  auto tmp_nodes = target_graph->FuseNodeKeepTopo(nodes_before_fusion, {tmp_opdesc});
+  GE_ASSERT_TRUE(tmp_nodes.size() == 1U);
+
+  const auto all_attrs = tmp_opdesc->GetAllAttrs();
+  for (const auto &node : replacement_nodes) {
+    for (const auto &attr : all_attrs) {
+      GE_ASSERT_SUCCESS(node->GetOpDesc()->TrySetAttr(attr.first, attr.second));
+    }
+  }
+  GE_ASSERT_SUCCESS(target_graph->RemoveNode(tmp_nodes[0]));
+  return SUCCESS;
+}
+
 Status MakeSureReplacementNodeNameUnique(const ComputeGraphPtr &replacement) {
   thread_local int64_t new_node_count = 0;
   for (const auto &node : replacement->GetDirectNode()) {
@@ -282,14 +313,18 @@ Status PruneUnusedNodes(const ComputeGraphPtr &target_graph, const std::vector<N
 
 Status ReplaceSubgraph(const ComputeGraphPtr &target_graph, const InnerSubgraphBoundary &subgraph,
                        const ComputeGraphPtr &replacement) {
-  // todo if subgraph can fuse(attr check .ect)
+  std::string unsupport_fuse_reason;
   // todo check subgraph is valid
+  GE_ASSERT_TRUE(target_graph->IsSupportFuse(subgraph.GetNodes(), unsupport_fuse_reason),
+                 unsupport_fuse_reason.c_str());
 
+  std::vector<NodePtr> r_nodes_except_io = CollectNodes(replacement);
+  GE_ASSERT_SUCCESS(InheritedOriginAttrAndOpName(subgraph, r_nodes_except_io));
   GE_ASSERT_SUCCESS(MakeSureReplacementNodeNameUnique(replacement));
+
   std::map<int32_t, NodePtr> r_index_2_data_node;
   std::map<int32_t, OutDataAnchorPtr> r_index_2_output_data_anchor;
   GE_ASSERT_SUCCESS(CollectIO(replacement, r_index_2_data_node, r_index_2_output_data_anchor));
-  std::vector<NodePtr> r_nodes_except_io = CollectNodes(replacement);
 
   const auto &subgraph_nodes = subgraph.GetNodes();
   GE_ASSERT_SUCCESS(GraphUtils::MoveNodesToGraphAfterTargetNode(

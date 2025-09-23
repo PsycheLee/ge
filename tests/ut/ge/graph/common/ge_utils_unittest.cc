@@ -19,7 +19,7 @@
 
 #include "common/env_path.h"
 #include "common/share_graph.h"
-#include "framework/ge_utils.h"
+#include "inc/external/ge/ge_utils.h"
 
 namespace ge {
 namespace {

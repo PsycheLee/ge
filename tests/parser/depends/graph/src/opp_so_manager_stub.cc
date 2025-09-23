@@ -12,17 +12,11 @@ namespace ge {
 
 void OppSoManager::LoadOpsProtoPackage() const {}
 
-void OppSoManager::LoadOpMasterPackage() const {}
-
 void OppSoManager::LoadOppPackage() const {}
 
-void OppSoManager::LoadOpsProtoSo(bool is_split) const {}
+void OppSoManager::LoadOpsProtoSo(gert::OppImplVersionTag version, std::vector<std::pair<std::string, gert::OppSoDesc>> &package_to_opp_so_desc, bool is_split) const {}
 
-void OppSoManager::LoadOpMasterSo(bool is_split) const {}
-
-void OppSoManager::LoadUpgradedOpsProtoSo() const {}
-
-void OppSoManager::LoadUpgradedOpMasterSo() const {}
+void OppSoManager::LoadOpMasterSo(gert::OppImplVersionTag version, std::vector<std::pair<std::string, gert::OppSoDesc>> &package_to_opp_so_desc, bool is_split) const {}
 
 OppSoManager &OppSoManager::GetInstance() {
   static OppSoManager instance;

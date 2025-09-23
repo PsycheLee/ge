@@ -11,7 +11,5 @@
 #define TESTS_FRAMEWORK_MACRO_UTILS_DT_PUBLIC_SCOPE_H_
 
 #include <nlohmann/json.hpp>
-#define private public
-#define protected public
 
 #endif  // TESTS_FRAMEWORK_MACRO_UTILS_DT_PUBLIC_SCOPE_H_

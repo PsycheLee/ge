@@ -37,9 +37,7 @@
 #include "common/dump/dump_manager.h"
 #include "common/dump/dump_utils.h"
 #include "graph/manager/mem_manager.h"
-#define private public
 #include "base/registry/op_impl_space_registry_v2.h"
-#undef private
 
 extern std::string g_qos_manager_stub_mock;
 
