@@ -1211,18 +1211,14 @@ class GeluAscIrCodegenImplV2 : public AscIrCodegen {
 /*********************************************************************************/
 class LogicalOrAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcLogicalOrTmpSize(node);
-  }
-
   virtual std::string GetApiCallName() const {
-    return "BinaryTmpApiCall";
+    return "BinaryApicall";
   }
   virtual std::string GetApiName() const {
-    return "LogicalOr";
+    return "LogicalOrExtend";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"logical.h"};
+    return {"logical_reg_base.h"};
   }
 
   virtual std::string GetMicroApiCallName() const {
@@ -1246,18 +1242,14 @@ class LogicalOrAscIrCodegenImplV2 : public AscIrCodegen {
 
 class LogicalAndAscIrCodegenImplV2 : public AscIrCodegen {
  public:
-  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcLogicalAndTmpSize(node);
-  }
-
   virtual std::string GetApiCallName() const {
-    return "BinaryTmpApiCall";
+    return "BinaryApicall";
   }
   virtual std::string GetApiName() const {
-    return "LogicalAnd";
+    return "LogicalAndExtend";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"logical.h"};
+    return {"logical_reg_base.h"};
   }
 
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {
