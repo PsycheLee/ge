@@ -57,4 +57,5 @@ target_link_libraries(eager_style_graph_builder_base_static
         )
 install(TARGETS eager_style_graph_builder_base_static OPTIONAL
         ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR})
-
+install(TARGETS eager_style_graph_builder_base OPTIONAL
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR})
