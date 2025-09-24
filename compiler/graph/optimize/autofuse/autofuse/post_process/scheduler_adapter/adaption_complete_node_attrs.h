@@ -250,8 +250,7 @@ inline Status GetInvalidAxis(AscGraph &asc_graph, std::vector<int64_t> &graph_in
       return SUCCESS;
     }
     // torch data 没有任何轴或者node属性信息，直接跳过
-    if (BackendUtils::IsOutputNode(node) || (node->GetType() == kScalarType) || IsTorchDataType(node) ||
-        IsGatherData(node)) {
+    if (BackendUtils::IsOutputNode(node) || (node->GetType() == kScalarType) || (node->GetType() == kDataType)) {
       continue;
     }
     GE_ASSERT_SUCCESS(UpdateInvalidIndices(node, graph_invalid_axis_id));

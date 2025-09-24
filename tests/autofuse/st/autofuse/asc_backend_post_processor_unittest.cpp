@@ -2790,7 +2790,7 @@ namespace {
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
-  // 内轴无效轴（尾轴无效轴）
+  // 内轴无效轴（尾轴无效轴）,data轴不作为无效轴判断依据但是判断为无效轴后，data对应的轴也需要删除
   std::shared_ptr<AscGraph> CreatAscGraphWithGraphInvalidAxis2(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     auto ZERO = Symbol(0);
@@ -2810,7 +2810,7 @@ namespace {
     x1.y.dtype = DT_FLOAT16;
     *x1.y.axis = {a.id, b.id, c.id};
     *x1.y.repeats = {A, B, ONE};
-    *x1.y.strides = {B, ONE, ZERO};
+    *x1.y.strides = {B, ONE, C};
 
     ge::ascir_op::Load x1Local("x1Local_2");
     x1Local.x = x1.y;
