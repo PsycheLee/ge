@@ -552,7 +552,7 @@ bool IsUbScalarLoad(const ge::AscNodePtr &node) {
 }
 
 bool IsLinkToBrdcst(const ascir::NodeView &node) {
-  if (IsOps<Broadcast>(node)) {
+  if (IsOps<Broadcast>(node) || IsOps<Nddma>(node)) {
     return true;
   }
   if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
