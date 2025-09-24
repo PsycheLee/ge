@@ -620,3 +620,12 @@ TEST_F(UTestAscirPerfV2, TestCompareLeInt64V2) {
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "39");
 }
+
+TEST_F(UTestAscirPerfV2, TestGetOpHeadCostValid) {
+  PerfParamTableV2 perf_param_table_v2;
+  auto head_cost = perf_param_table_v2.GetOpHeadCost();
+  EXPECT_TRUE(head_cost.IsConstExpr());
+  double head_cost_val = 0.0;
+  EXPECT_TRUE(head_cost.GetConstValue(head_cost_val));
+  EXPECT_EQ(head_cost_val, 300);
+}

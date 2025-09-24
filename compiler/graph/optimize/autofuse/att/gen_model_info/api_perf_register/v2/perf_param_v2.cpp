@@ -211,6 +211,11 @@ Expr PerfParamTableV2::GetVectorFunctionHeadCost() const {
   return CreateExpr(kVectorFunctionHeadCost);
 }
 
+Expr PerfParamTableV2::GetOpHeadCost() const {
+  constexpr auto kOpHeadCost = 300.0;
+  return CreateExpr(kOpHeadCost);
+}
+
 std::string PerfParamTableV2::GetApiRegisterVerName() const {
   return "V2";
 }

@@ -599,7 +599,7 @@ PerfParamTableV1::PerfParamTableV1() {
 }
 
 Expr PerfParamTableV1::GetOpHeadCost() const {
-  constexpr auto kOpHeadCost = 0;
+  constexpr auto kOpHeadCost = 300.0;
   return CreateExpr(kOpHeadCost);
 }
 }  // namespace att

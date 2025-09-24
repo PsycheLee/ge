@@ -34,6 +34,7 @@ class PerfParamTableV2 : public PerfParamTableV1 {
       [[maybe_unused]] const std::string &vf_instruct_type) const override;
   [[nodiscard]] Expr GetVectorFunctionHeadCost() const override;
   [[nodiscard]] std::string GetApiRegisterVerName() const override;
+  [[nodiscard]] Expr GetOpHeadCost() const override;
 
  private:
   std::map<std::string, std::vector<VfInstructPerf>> vf_instruct_type_2_api_perf_;

@@ -131,6 +131,8 @@ std::pair<std::vector<Expr>, std::vector<Expr>> AxesReorderSolverGen::SortConsAr
     if (CheckExist(mc_args_, arg)) {
       is_mc_mixed = true;
     }
+    // rel_tiling_vars表示tile切分相关的变量
+    // rel_cons_vars表示和多核相关的变量，输入变量，固定值等
     if (!CheckExist(input_args_, arg) && !CheckExist(mc_args_, arg) && !CheckExist(const_args_, arg)) {
       if (!CheckExist(rel_tiling_vars, arg)) {
         rel_tiling_vars.emplace_back(arg);
@@ -183,6 +185,7 @@ void AxesReorderSolverGen::GetMCArgs() {
       mc_args_.push_back(arg);
     }
   }
+  GELOGD("Got mc args: %s", GetVecString(mc_args_).c_str());
 }
 
 void AxesReorderSolverGen::GetLocalBufferTilingVars() {
@@ -201,6 +204,7 @@ void AxesReorderSolverGen::GetLocalBufferTilingVars() {
       input_args_.emplace_back(arg);
       continue;
     }
+    // 若args已加入mc_args(多核)，则不加入local_buffer_tiling_vars_
     if ((!CheckExist(local_buffer_tiling_vars_, arg)) && 
       (!CheckExist(mc_args_, arg)) && 
       (!CheckExist(const_args_, arg)) &&
@@ -208,6 +212,8 @@ void AxesReorderSolverGen::GetLocalBufferTilingVars() {
       local_buffer_tiling_vars_.push_back(arg);
     }
   }
+  GELOGD("Got local buffer tiling vars: %s, input args: %s", GetVecString(local_buffer_tiling_vars_).c_str(),
+         GetVecString(input_args_).c_str());
 }
 
 bool AxesReorderSolverGen::VarCmp(Expr &a, Expr &b) {
@@ -549,7 +555,7 @@ std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_t
 
 std::string AxesReorderSolverGen::InitiateBufferConsArgs(uint32_t cons_idx, HardwareDef hardware, const Expr &cons) {
   bool is_mc_mixed;
-  std::string strs = "";
+  std::string strs;
   std::string hardware_name = BaseTypeUtils::DumpHardware(hardware);
   auto rel_vars = SortConsArgs(cons, is_mc_mixed);
   strs += "    int64_t " + hardware_name + " = tiling_data.get_" + hardware_name + "();\n";
@@ -563,13 +569,13 @@ std::string AxesReorderSolverGen::InitiateBufferConsArgs(uint32_t cons_idx, Hard
 }
 
 std::string AxesReorderSolverGen::InitiateCutConsArgs(uint32_t cons_idx, const Expr &cons, bool &is_mc_mixed) {
-  std::string strs = "";
-  std::vector<Expr> rel_tiling_vars;
+  std::string strs;
   std::vector<Expr> rel_cons_vars;
   auto rel_vars = SortConsArgs(cons, is_mc_mixed);
   strs += "    Constraint cons" + std::to_string(cons_idx) + ";\n";
   strs += GenConsFunc(cons_idx, ConsType::CUT, cons, rel_vars.first, rel_vars.second);
   strs += GenRelatedVars(cons_idx, rel_vars.first, rel_vars.second);
+  // 与多核切分无关的变量
   if (!is_mc_mixed) {
     strs += "    cons" + std::to_string(cons_idx) + ".type = ConstraintType::LB_MIXED;\n";
   } else {
@@ -784,6 +790,8 @@ std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std:
       mc_mixed_cons.emplace_back(cut_cons);
     }
   }
+  GELOGD("Got all cut cons: %s, mc_mixed_cons: %s, all_cons: %s", GetVecString(total_cut_cons_).c_str(),
+         GetVecString(mc_mixed_cons).c_str(), GetVecString(all_cons).c_str());
   for (const auto &mc_var : mc_args_) {
     strs += GenUpperBoundFunc(mc_var);
     strs += GenUpperBoundInfo(mc_var);
@@ -926,7 +934,7 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   if (enable_autofuse_pgo_ && (env_var_core == nullptr || std::string(env_var_core) == "1")) {
     codes += "    if (!solver.Run(g_enable_auto_tune, " + high_perf_val + ")) { \n";
   } else {
-    if (enable_high_perf_ && hit_pattern) {
+    if (enable_high_perf_) {
       high_perf_val = "true";
     }
     if ((!enable_multicore_ub_tradeoff_ || !hit_pattern)) {
@@ -935,6 +943,8 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
       codes += "    if (!solver.Run(true, " + high_perf_val + ")) {\n";
     }
   }
+  GELOGD("Gen solver func, high_perf_val: %s, hit_pattern: %d, high_perf_: %d, multicore_ub_tradeoff:%d",
+         high_perf_val.c_str(), hit_pattern, enable_high_perf_, enable_multicore_ub_tradeoff_);
   // 使能高性能tiling模式并且命中ub多核可调优patterns
   codes += "      return false;\n";
   codes += "    }\n";

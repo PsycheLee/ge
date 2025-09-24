@@ -32,6 +32,24 @@ using namespace ge;
 using HintGraph=AscGraph;
 }
 namespace {
+const std::string kMainHeadString = R"(
+#include <sstream>
+#include <iostream>
+#include <stdio.h>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+
+#define MY_ASSERT_EQ(x, y)                                                                                    \
+  do {                                                                                                        \
+    const auto &xv = (x);                                                                                     \
+    const auto &yv = (y);                                                                                     \
+    if (xv != yv) {                                                                                           \
+      std::stringstream ss;                                                                                   \
+      ss << "Assert (" << #x << " == " << #y << ") failed, expect " << yv << " actual " << xv;                \
+      printf("%s\n", ss.str().c_str());                                                             \
+      std::exit(1);                                                                                           \
+    }                                                                                                         \
+  } while (false))";
 std::string kRunTilingFuncMain = R"(
 #include <iostream>
 #include "Concat_tiling_data.h"
@@ -102,6 +120,7 @@ class STestGenConcat : public ::testing::Test {
     // Code here will be called immediately after each test (right
     // before the destructor).
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+    unsetenv("AUTOFUSE_DFX_FLAGS");
   }
 };
 
@@ -1086,8 +1105,7 @@ int main() {
   EXPECT_EQ(ret, 0);
 }
 
-TEST_F(STestGenConcat, tque_tbuf_case1)
-{
+ge::Status ConstructTQueTBufMultiCaseGroup() {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduledResult schedule_result1;
@@ -1095,14 +1113,13 @@ TEST_F(STestGenConcat, tque_tbuf_case1)
   std::vector<ascir::ScheduledResult> schedule_results;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
-
   const std::string kFirstGraphName = "case0";
   const std::string kSecondGraphName = "case1";
   ascir::AscGraph graph_0(kFirstGraphName.c_str());
   ascir::AscGraph graph_1(kSecondGraphName.c_str());
-  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g0(graph_0), ge::SUCCESS);
+  GE_ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g0(graph_0), ge::SUCCESS);
   graph_0.SetTilingKey(0U);
-  ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g1(graph_1), ge::SUCCESS);
+  GE_ASSERT_EQ(ge::ascir::cg::BuildTqueTbufAscendGraph_multi_case_g1(graph_1), ge::SUCCESS);
   graph_1.SetTilingKey(1U);
   schedule_group1.impl_graphs.emplace_back(graph_0);
   schedule_group2.impl_graphs.emplace_back(graph_1);
@@ -1152,34 +1169,32 @@ TEST_F(STestGenConcat, tque_tbuf_case1)
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/tiling ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
+  return ge::SUCCESS;
+}
+
+TEST_F(STestGenConcat, tque_tbuf_case1)
+{
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=0", 1);
+  EXPECT_EQ(ConstructTQueTBufMultiCaseGroup(), ge::SUCCESS);
+  std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-#define MY_ASSERT(expr) \
-do {\
-  if (!(expr)) {\
-    std::cerr<<"Assert failed "<<#expr <<std::endl;\
-    std::exit(1);\
-  }\
-} while (0)
-
 void PrintResult(case0TilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
-  MY_ASSERT(tilingData.get_graph0_tiling_key() == 1);
-  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_b1_size() == 0);
-  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_b2_size() == 0);
-  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_b3_size() == 0);
-  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_q0_size() == 0);
-  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_size() == 0);
-  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_0_size() == 0);
+  MY_ASSERT_EQ(tilingData.get_block_dim(), 1);
+  MY_ASSERT_EQ(tilingData.get_graph0_tiling_key(), 1);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b1_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b2_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b3_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_q0_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_0_size(), 0);
 
-  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_b3_size() == 4096);
-  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_q0_size() == 4096);
-  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_q1_size() == 4096);
-  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_q2_size() == 4096);
-  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_tmp_tbuf_0_size() == 16384);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_b3_size(), 4096);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q0_size(), 4096);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q1_size(), 4096);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q2_size(), 4096);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_tmp_tbuf_0_size(), 16384);
   std::cout << "====================================================" << std::endl;
 }
 
@@ -1198,13 +1213,69 @@ int main() {
   return 0;
 }
 )";
-  oss << kRunTilingFuncMainLocal;
+  oss << kMainHeadString << kRunTilingFuncMainLocal;
   oss.close();
-  ret = std::system("g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  auto ret = std::system(
+      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
   EXPECT_EQ(ret, 0);
 }
+
+// 用例描述：复用tque_tbuf_case1的构图，开启DFX --att_accuracy_level=0，使能多核调优，增加使用的核数
+// 用例期望结果：
+// 1.Tiling求解成功；
+// 2.Tiling求解的核数相较tque_tbuf_case1有提升；
+// 3.内存占用有减小；
+TEST_F(STestGenConcat, tque_auto_tuning_success_upper_block_dim)
+{
+  EXPECT_EQ(ConstructTQueTBufMultiCaseGroup(), ge::SUCCESS);
+  std::ofstream oss;
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  const std::string kRunTilingFuncMainLocal = R"(
+void PrintResult(case0TilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  MY_ASSERT_EQ(tilingData.get_block_dim() > 1, true);
+  MY_ASSERT_EQ(tilingData.get_graph0_tiling_key(), 1);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b1_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b2_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_b3_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_q0_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_size(), 0);
+  MY_ASSERT_EQ(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_0_size(), 0);
+
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_b3_size() < 4096, true);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q0_size() < 4096, true);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q1_size() < 4096, true);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_q2_size() < 4096, true);
+  MY_ASSERT_EQ(tilingData.graph0_result1_g0_tiling_data.get_tmp_tbuf_0_size(), 16384);
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  case0TilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);
+  tilingData.graph0_result1_g0_tiling_data.set_S0(1024);
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "addlayernorm tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+  oss << kMainHeadString << kRunTilingFuncMainLocal;
+  oss.close();
+  auto ret = std::system(
+      "g++ -ggdb3 -O0 tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat");
+  EXPECT_EQ(ret, 0);
+}
+
 ge::Status ConstructConcatTwoTilingCaseS0S1() {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
@@ -1867,6 +1938,19 @@ TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_forc
   unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
+// 测试att_accuracy_level=1场景，使能自动选择最优核数
+TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order_auto_tuning)
+{
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=1", 1);
+  EXPECT_EQ(ConstructTwoScheduleResultS0S1(), ge::SUCCESS);
+  auto ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat > ./info.log");
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
+}
+
 TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
 {
   ascir::FusedScheduledResult fused_scheduled_result;
@@ -2089,8 +2173,7 @@ int main() {
   EXPECT_EQ(IsFileContainsString("./info.log", "get_nd2bt_size = 1024"), true);
 }
 
-TEST_F(STestGenConcat, test_vector_function_parse)
-{
+ge::Status GenTilingImplForGraphS0WithVectorFunc() {
   ascir::FusedScheduledResult fused_scheduled_result;
   const std::string kFirstGraphName = "graph_nd";
   {
@@ -2098,7 +2181,7 @@ TEST_F(STestGenConcat, test_vector_function_parse)
     ascir::ScheduledResult schedule_result2;
     std::vector<ascir::ScheduledResult> schedule_results;
     ascir::AscGraph graph_s0(kFirstGraphName.c_str());
-    ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph_s0), ge::SUCCESS);
+    GE_ASSERT_SUCCESS(ge::ascir::cg::BuildConcatGroupAscendGraphS0WithVectorFunc(graph_s0));
     graph_s0.SetTilingKey(1U);
     GraphConstructUtils::UpdateGraphVectorizedStride(graph_s0);
     schedule_group2.impl_graphs.emplace_back(graph_s0);
@@ -2106,7 +2189,6 @@ TEST_F(STestGenConcat, test_vector_function_parse)
     schedule_results.emplace_back(schedule_result2);
     fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
   }
-
   std::map<std::string, std::string> options;
   std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "Concat";
@@ -2119,8 +2201,7 @@ TEST_F(STestGenConcat, test_vector_function_parse)
   oss << "#include \"Concat_tiling_data.h\"\n";
   oss << tiling_func;
   oss.close();
-  EXPECT_EQ(res, true);
-
+  GE_ASSERT_EQ(res, true);
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
@@ -2130,23 +2211,29 @@ TEST_F(STestGenConcat, test_vector_function_parse)
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  GE_ASSERT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("Concat_tiling_data.h", std::ios::out);
   oss << tiling_res[kFirstGraphName + "TilingData"];
   oss.close();
   auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/st/att/testcase/op_log.h ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/tiling ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
+  GE_ASSERT_EQ(ret, 0);
+  return ge::SUCCESS;
+}
+
+TEST_F(STestGenConcat, test_vector_function_parse)
+{
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=0", 1);
+  EXPECT_EQ(GenTilingImplForGraphS0WithVectorFunc(), ge::SUCCESS);
+  std::ofstream oss;
   oss.open("tiling_func_main_concat.cpp", std::ios::out);
   const std::string kRunTilingFuncMainLocal = R"(
-#include <iostream>
-#include "Concat_tiling_data.h"
-using namespace optiling;
-
 void PrintResult(graph_ndTilingData& tilingData) {
   std::cout << "====================================================" << std::endl;
-  std::cout << "get_nd2bt_size = " << tilingData.get_z0bt_size() << std::endl;
+  MY_ASSERT_EQ(tilingData.get_z0bt_size(), 10);
+  MY_ASSERT_EQ(tilingData.get_block_dim(), 1);
+  MY_ASSERT_EQ(tilingData.get_ub_size(), 245760);
   std::cout << "====================================================" << std::endl;
 }
 
@@ -2164,13 +2251,49 @@ int main() {
   return 0;
 }
 )";
-  oss << kRunTilingFuncMainLocal;
+  oss << kMainHeadString << kRunTilingFuncMainLocal;
   oss.close();
-  ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  auto ret =
+      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat > ./info.log");
   EXPECT_EQ(ret, 0);
   ret = std::system("./tiling_func_main_concat");
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_nd2bt_size = 10"), true);
 }
 
+TEST_F(STestGenConcat, test_vector_function_parse_with_auto_tuning)
+{
+  EXPECT_EQ(GenTilingImplForGraphS0WithVectorFunc(), ge::SUCCESS);
+  std::ofstream oss;
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  const std::string kRunTilingFuncMainLocal = R"(
+void PrintResult(graph_ndTilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  MY_ASSERT_EQ(tilingData.get_z0bt_size(), 1);
+  MY_ASSERT_EQ(tilingData.get_block_dim(), 1);
+  MY_ASSERT_EQ(tilingData.get_ub_size(), 245760);
+  std::cout << "====================================================" << std::endl;
+}
+
+int main() {
+  graph_ndTilingData tilingData;
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.set_S0(10);
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "concat tiling func execute failed." << std::endl;
+    return -1;
+  }
+  return 0;
+}
+)";
+  oss << kMainHeadString << kRunTilingFuncMainLocal;
+  oss.close();
+  auto ret =
+      std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat");
+  EXPECT_EQ(ret, 0);
+}

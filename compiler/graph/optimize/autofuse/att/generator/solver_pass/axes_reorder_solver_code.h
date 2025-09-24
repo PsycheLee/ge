@@ -19,8 +19,8 @@
 
 namespace att {
 inline std::string GenConstraintType() {
-  std::string codes = "";
-  std::string strs = "";
+  std::string codes;
+  std::string strs;
   strs += "ConstraintType:约束类型\n";
   strs += "  LOCAL_BUFFER:仅与内存占用相关的约束, 如s1t * s2t < UB\n";
   strs += "  LB_MIXED:与内存占用相关的约束\n";
@@ -35,7 +35,7 @@ inline std::string GenConstraintType() {
 }
 
 inline std::string GenStructDef() {
-  std::string codes = "";
+  std::string codes;
   codes += "struct Variable;\n";
   codes += "struct TilingVariable;\n";
   codes += "struct Constraint;\n";
@@ -46,7 +46,7 @@ inline std::string GenStructDef() {
 }
 
 inline std::string GenVariable() {
-  std::string codes = "";
+  std::string codes;
   codes += "struct Variable {\n";
   codes += "  int32_t value = -1;\n";
   codes += "};\n";
@@ -55,7 +55,7 @@ inline std::string GenVariable() {
 }
 
 inline std::string GenConstraint() {
-  std::string codes = "";
+  std::string codes;
   codes += "struct Constraint {\n";
   codes += "  int32_t rel_hw_spec = 0;\n";
   codes += "  uint32_t rel_tiling_vars_size = 0u;\n";
@@ -70,7 +70,7 @@ inline std::string GenConstraint() {
 }
 
 inline std::string GenTilingVariable() {
-  std::string codes = "";
+  std::string codes;
   codes += "struct TilingVariable : public Variable {\n";
   codes += "  int32_t align = 1;\n";
   codes += "  int32_t prompt_align = 1;\n";
@@ -91,8 +91,51 @@ inline std::string GenTilingVariable() {
   return codes;
 }
 
+inline std::string GenReorderSolverInputDebugString() {
+  return R"(
+std::string DebugString() const {
+  std::stringstream ss;
+  ss << "core_num: " << core_num;
+  ss << ", ub_size: " << ub_size;
+  if (input_vars != nullptr) {
+    for (uint32_t i = 0; i < input_vars_size; i++) {
+      if (input_vars[i] != nullptr) {
+        ss << ", input_vars[" << i << "]: " << input_vars[i]->value;
+      }
+    }
+  }
+  if (tiling_vars != nullptr) {
+    for (uint32_t i = 0; i < tiling_vars_size; i++) {
+      if (tiling_vars[i] != nullptr) {
+        ss << ", tiling_vars[" << i << "]: " << tiling_vars[i]->value;
+      }
+    }
+  }
+  if (pure_mc_vars != nullptr) {
+    for (uint32_t i = 0; i < pure_mc_vars_size; i++) {
+      if (pure_mc_vars[i] != nullptr) {
+        ss << ", pure_mc_vars[" << i << "]: " << pure_mc_vars[i]->value;
+      }
+    }
+  }
+  if (local_buffer_vars != nullptr) {
+    for (uint32_t i = 0; i < local_buffer_vars_size; i++) {
+      if (local_buffer_vars[i] != nullptr) {
+        ss << ", local_buffer_vars[" << i << "]: " << local_buffer_vars[i]->value;
+      }
+    }
+  }
+  ss << ", all_cons_size: " << all_cons_size;
+  ss << ", ub_threshold: " << ub_threshold;
+  ss << ", corenum_threshold: " << corenum_threshold;
+  ss << ", perf_threshold: " << perf_threshold;
+  return ss.str();
+}
+)";
+}
+
 inline std::string GenAxesReorderSolverInput() {
-  std::string codes = "";
+  std::string codes;
   codes += "struct AxesReorderSolverInput {\n";
   codes += "  uint32_t core_num = 0u;\n";
   codes += "  uint32_t ub_size = 0u;\n";
@@ -103,62 +146,77 @@ inline std::string GenAxesReorderSolverInput() {
   codes += "  uint32_t all_cons_size = 0u;\n";
   codes += "  double ub_threshold = 0.2f;\n";
   codes += "  double corenum_threshold = 0.4f;\n";
-  codes += "  double perf_threshold = 5000.0f;\n";
+  codes += "  double perf_threshold = 0000.0f;\n"; // 经验值，理论上不使用
   codes += "  Variable **input_vars = nullptr;\n";
   codes += "  TilingVariable **tiling_vars = nullptr;\n";
   codes += "  TilingVariable **pure_mc_vars = nullptr;\n";
   codes += "  TilingVariable **local_buffer_vars = nullptr;\n";
   codes += "  Constraint **all_cons = nullptr;\n";
+  codes += GenReorderSolverInputDebugString();
   codes += "};\n";
   codes += "\n";
   return codes;
 }
 
 inline std::string GenDestructor() {
-  std::string codes = "";
+  std::string codes;
   codes += "  ~AxesReorderSolver() {}\n";
   return codes;
 }
 
 inline std::string GenAxesReorderSolver() {
-  std::string codes = "";
+  std::string codes;
   codes += "class AxesReorderSolver {\n";
   codes += "public:\n";
   codes += "  explicit AxesReorderSolver(const AxesReorderSolverInput &input) : input_(input) {}\n";
   codes += GenDestructor();
-  codes += "  bool Run(const bool is_tuning, const bool enable_auto_tune);\n";
-  codes += "  bool PgoSolverGenerateAllTilingData();\n";
-  codes += "  std::vector<std::vector<uint32_t>> GetTilingDataList() {return availiable_tiling_data_list_;}\n";
-  codes += "protected:\n";
-  codes += "  virtual bool CalUsedCoreNum(double &used_core_num) = 0;\n";
-  codes += "  virtual bool CalRealUsedCoreNum(int32_t &used_core_num) = 0;\n";
-  codes += "  virtual double GetPerf() = 0;\n";
-  codes += "  virtual bool SatisfyThresholdUBSize() = 0;\n";
-  codes += "  AxesReorderSolverInput input_;\n";
-  codes += "  std::vector<std::vector<uint32_t>> availiable_tiling_data_list_;\n";
-  codes += "private:\n";
-  codes += "  bool TuneNotailVar(TilingVariable *var);\n";
-  codes += "  bool SatisfyCons(ConstraintType cons_type);\n";
-  codes += "  bool SatisfyCons(TilingVariable *var, ConstraintType cons_type);\n";
-  codes += "  bool SatisfyMCCons();\n";
-  codes += "  bool InitLocalBufferVars();\n";
-  codes += "  bool InitMulticoreVars();\n";
-  codes += "  bool GetMinMulticoreVars();\n";
-  codes += "  bool MulticoreTiling(bool enable_workload_balance=false);\n";
-  codes += "  bool NaiveLocalBufTiling();\n";
-  codes += "  bool BinaryLocalBufTiling();\n";
-  codes += "  void ApplyPromptAlign(TilingVariable *var);\n";
-  codes += "  bool LocalBufTiling(const bool is_tuning);\n";
-  codes +=
-      "  void PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, "
-      "std::vector<std::vector<uint32_t>> &ans,  int32_t step_max = 16);\n";
+  std::string function_define = R"(
+  bool Run(const bool is_trade_off, const bool enable_auto_tune);
+  bool PgoSolverGenerateAllTilingData();
+  std::vector<std::vector<uint32_t>> GetTilingDataList() {return availiable_tiling_data_list_;}
+protected:
+  virtual bool CalUsedCoreNum(double &used_core_num) = 0;
+  virtual bool CalRealUsedCoreNum(int32_t &used_core_num) = 0;
+  virtual double GetPerf() = 0;
+  virtual bool SatisfyThresholdUBSize() = 0;
+  AxesReorderSolverInput input_;
+  std::vector<std::vector<uint32_t>> availiable_tiling_data_list_;
+private:
+  inline bool GetTiling(const bool is_tuning, const bool enable_workload_balance);
+  inline bool GetMaxBlockDimTiling(const uint32_t block_dim);
+  inline bool AutoTuning(const bool is_trade_off);
+  inline bool FindNextUpperBlockDim(const uint32_t block_dim, uint32_t &next_lower_block_dim) const;
+  inline bool FindNextLowerBlockDim(const uint32_t block_dim, uint32_t &next_upper_block_dim) const;
+  inline void SaveInputTilingVars(TilingVariable *tiling_vars, TilingVariable *pure_mc_vars,
+                                  TilingVariable *local_buffer_vars) const;
+  inline void RestoreInputTilingVars(const TilingVariable *tiling_vars, const TilingVariable *pure_mc_vars,
+                                     const TilingVariable *local_buffer_vars) const;
+  inline void FindBetterSolutionByUpperBlockDim(double next_upper_perf, uint32_t next_upper_block_dim);
+  inline void FindBetterSolutionByLowerBlockDim(double next_lower_perf, uint32_t next_lower_block_dim);
+  inline bool WorkloadBalance();
+  bool TuneNotailVar(TilingVariable *var);
+  bool SatisfyCons(ConstraintType cons_type);
+  bool SatisfyCons(TilingVariable *var, ConstraintType cons_type);
+  bool SatisfyMCCons();
+  bool InitLocalBufferVars();
+  bool InitMulticoreVars();
+  bool GetMinMulticoreVars();
+  bool MulticoreTiling(bool enable_workload_balance=false);
+  bool NaiveLocalBufTiling();
+  bool BinaryLocalBufTiling();
+  void ApplyPromptAlign(TilingVariable *var);
+  bool LocalBufTiling(const bool is_tuning);
+  void PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item,
+                                           std::vector<std::vector<uint32_t>> &ans, int32_t step_max = 16);
+)";
+  codes += function_define;
   codes += "};\n";
   codes += "\n";
   return codes;
 }
 
 inline std::string GenInitAllVars() {
-  std::string codes = "";
+  std::string codes;
   codes += "bool AxesReorderSolver::InitLocalBufferVars() {\n";
   codes += "  auto *vars = input_.local_buffer_vars;\n";
   codes += "  const auto size = input_.local_buffer_vars_size;\n";
@@ -207,7 +265,7 @@ inline std::string GenInitAllVars() {
 }
 
 inline std::string GenCommonPartOfSatisfyCons() {
-  std::string codes = "";
+  std::string codes;
   codes += "    if (cons->type != cons_type) {\n";
   codes += "      continue;\n";
   codes += "    }\n";
@@ -218,7 +276,7 @@ inline std::string GenCommonPartOfSatisfyCons() {
 }
 
 inline std::string GenSatisfyCons() {
-  std::string codes = "";
+  std::string codes;
   codes += "bool AxesReorderSolver::SatisfyCons(ConstraintType cons_type) {\n";
   codes += "  uint32_t size = input_.all_cons_size;\n";
   codes += "  auto *cons_list = input_.all_cons;\n";
@@ -274,15 +332,15 @@ bool AxesReorderSolver::TuneNotailVar(TilingVariable* var) {
 }
 
 inline std::string GenCopyVars() {
-  std::string codes = "";
-  codes += "  for (uint32_t i = 0u; i < input_.pure_mc_vars_size; ++i) {\n";
-  codes += "    optimal_mc_vars[i] = *vars[i];\n";
-  codes += "  }\n";
-  return codes;
+  return R"(
+          for (uint32_t i = 0u; i < input_.pure_mc_vars_size; ++i) {
+            optimal_mc_vars[i] = *vars[i];
+          }
+)";
 }
 
 inline std::string GenWorkLoadBalance() {
-  std::string codes = "";
+  std::string codes;
   codes += "  if (enable_workload_balance) {\n";
   codes += "  int32_t cur_corenum = 0;\n";
   codes += "  CalRealUsedCoreNum(cur_corenum);\n";
@@ -291,13 +349,12 @@ inline std::string GenWorkLoadBalance() {
   codes += "  }\n";
   codes += "  double cur_corenum_fp = 0.0;\n";
   codes += "  CalUsedCoreNum(cur_corenum_fp);\n";
-  codes += "  TilingVariable *optimal_mc_vars = new TilingVariable[input_.pure_mc_vars_size];\n";
+  codes += "  TilingVariable optimal_mc_vars[input_.pure_mc_vars_size];\n";
   codes += GenCopyVars();
   codes += "  double max_balance = std::fmod(cur_corenum_fp, 1.0);\n";
   codes += "  OP_LOGD(OP_NAME, \"max_balance initialized: %f, current corenum is %d\", max_balance, cur_corenum);\n";
   codes += "  if (fabs(max_balance) < 0.00000001f) {\n";
   codes += "    OP_LOGI(OP_NAME, \"max_balance already satisified\");\n";
-  codes += "    delete[] optimal_mc_vars;\n";
   codes += "    return true;\n";
   codes += "  }\n";
   codes += "  double balance = max_balance;\n";
@@ -322,10 +379,9 @@ inline std::string GenWorkLoadBalance() {
   codes += "      }\n";
   codes += "    }\n";
   codes += "  }\n";
-  codes += "  for (int32_t i=0; i < num_vars; i++) {\n";
-  codes += "    input_.pure_mc_vars[i]->value = optimal_mc_vars[i].value;\n";
-  codes += "  }\n";
-  codes += "  delete[] optimal_mc_vars;\n";
+  codes += "    for (int32_t i=0; i < num_vars; i++) {\n";
+  codes += "      input_.pure_mc_vars[i]->value = optimal_mc_vars[i].value;\n";
+  codes += "    }\n";
   codes += "  }\n";
   return codes;
 }
@@ -367,59 +423,58 @@ inline std::string GenApplyPromptAlign() {
 }
 
 inline std::string GenMulticoreTiling() {
-  std::string codes = "";
-  codes += "bool AxesReorderSolver::MulticoreTiling(bool enable_workload_balance) {\n";
-  codes += "  if (!InitMulticoreVars()) {\n";
-  codes += "    OP_LOGW(OP_NAME, \"multicore tiling failed\");\n";
-  codes += "    return false;\n";
-  codes += "  }\n";
-  codes += "  if (!SatisfyMCCons()) {\n";
-  codes += "    OP_LOGW(OP_NAME, \"Multicore Tiling Calculation failed in the first check.\");\n";
-  codes += "    return false;\n";
-  codes += "  }\n";
-  codes += "  const int32_t num_vars = input_.pure_mc_vars_size;\n";
-  codes += "  auto *vars = input_.pure_mc_vars;\n";
-  codes += "  for (int32_t i=num_vars - 1; i >= 0; --i) {\n";
-  codes += "    auto &var = vars[i];\n";
-  codes += "    int32_t boundary = var->align;\n";
-  codes += "    auto init_val = var->value;\n";
-  codes += "    int32_t last_boundary = -1;\n";
-  codes += "    int32_t last_val = -1;\n";
-  codes += "    double pre_obj = GetPerf();\n";
-  codes += "    while (!(last_boundary == boundary && last_val == var->value)) {\n";
-  codes += "      last_boundary = boundary;\n";
-  codes += "      last_val = var->value;\n";
-  codes += "      var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;\n";
-  codes += "      double cur_obj = GetPerf();\n";
-  codes += "      var->value += 1;\n";
-  codes += "      double next_obj = GetPerf();\n";
-  codes += "      var->value -= 1;\n";
-  codes += "      if (!SatisfyMCCons() || cur_obj > pre_obj || cur_obj > next_obj) {\n";
-  codes += "        boundary = var->value;\n";
-  codes += "        var->value = last_val;\n";
-  codes += "      } else {\n";
-  codes += "        pre_obj = cur_obj;\n";
-  codes += "      }\n";
-  codes += "    }\n";
-  codes += "    if (!SatisfyMCCons()) {\n";
-  codes += "      var->value = init_val;\n";
-  codes += "    }\n";
-  codes += "    while (!SatisfyCons(var, ConstraintType::MC_MIXED) && var->value != init_val) {\n";
-  codes += "      var->value += var->align;\n";
-  codes += "    }\n";
-  codes += "  }\n";
-  codes += "  if (!SatisfyCons(ConstraintType::MC_MIXED)) {\n";
-  codes += "    OP_LOGW(OP_NAME, \"Multicore Tiling Calculation failed in the final check.\");\n";
-  codes += "    return false;\n";
-  codes += "  }\n";
-  codes += GenWorkLoadBalance();
-  codes += "  return true;\n";
-  codes += "}\n";
-  return codes;
+  std::string codes = R"(
+bool AxesReorderSolver::MulticoreTiling(bool enable_workload_balance) {
+  if (!InitMulticoreVars()) {
+    OP_LOGW(OP_NAME, "multicore tiling failed");
+    return false;
+  }
+  if (!SatisfyMCCons()) {
+    OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
+            input_.DebugString().c_str());
+    return false;
+  }
+  const int32_t num_vars = input_.pure_mc_vars_size;
+  auto *vars = input_.pure_mc_vars;
+  for (int32_t i = num_vars - 1; i >= 0; --i) {
+    auto &var = vars[i];
+    int32_t boundary = var->align;;
+    auto init_val = var->value;
+    int32_t last_boundary = -1;
+    int32_t last_val = -1;
+    double pre_obj = GetPerf();
+    while (!(last_boundary == boundary && last_val == var->value)) {
+      last_boundary = boundary;
+      last_val = var->value;
+      var->value = CeilDiv((boundary + var->value) / 2, var->align);
+      double cur_obj = GetPerf();
+      var->value += 1;
+      double next_obj = GetPerf();
+      var->value -= 1;
+      if (!SatisfyMCCons() || cur_obj > pre_obj || cur_obj > next_obj) {
+        boundary = var->value;
+        var->value = last_val;
+      } else {
+        pre_obj = cur_obj;
+      }
+    }
+    if (!SatisfyMCCons()) {
+      var->value = init_val;
+    }
+    while (!SatisfyCons(var, ConstraintType::MC_MIXED) && var->value != init_val) {
+      var->value += var->align;
+    }
+  }
+  if (!SatisfyCons(ConstraintType::MC_MIXED)) {
+    OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the final check, input: %s", input_.DebugString().c_str());
+    return false;
+  }
+)";
+  return codes + GenWorkLoadBalance() + "  return true;\n}\n";
 }
 
 inline std::string GenInitLocalMCVars() {
-  std::string codes = "";
+  std::string codes;
   codes += "  if (!InitLocalBufferVars()) {\n";
   codes += "    OP_LOGW(OP_NAME, \"init local buffer failed\");\n";
   codes += "    return false;\n";  
@@ -434,15 +489,9 @@ inline std::string GenInitLocalMCVars() {
   codes += "  }\n";
   return codes;
 }
-
-// 通过双阈值平衡多核占用和ub利用，双阈值分别是ub和多核的占比，默认ub为0.2，多核为0.8，满足如下两条规则，需要停止增大ub
-// 1.ub至少达到总UB*ub_threshold
-// 2.最大使用核数不大于总CORENUM*corenum_threshold
-inline std::string GenNaiveLocalBufTiling() {
-  std::string codes = "";
-  codes += "bool AxesReorderSolver::NaiveLocalBufTiling() {\n";
-  codes += GenInitLocalMCVars();
-  codes += R"(  uint32_t num_vars = input_.local_buffer_vars_size;
+inline std::string GenNaiveLocalBufTilingImpl() {
+  return R"(
+  uint32_t num_vars = input_.local_buffer_vars_size;
   auto *vars = input_.local_buffer_vars;
   for (uint32_t i = 0u; i < num_vars; ++i) {
     auto &var = vars[i];
@@ -453,7 +502,8 @@ inline std::string GenNaiveLocalBufTiling() {
       if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
         if (var->mc_related && SatisfyThresholdUBSize()) {
           if (!MulticoreTiling(true)) {
-            OP_LOGW(OP_NAME, "Tune multicore tiling failed");
+            OP_LOGW(OP_NAME, "Multicore Tiling Calculation failed in the first check, input: %s.",
+                    input_.DebugString().c_str());
             return false;
           }
           int32_t max_corenum = 0;
@@ -485,12 +535,23 @@ inline std::string GenNaiveLocalBufTiling() {
     return false;
   }
   return true;
-})";
+  }
+)";
+}
+
+// 通过双阈值平衡多核占用和ub利用，双阈值分别是ub和多核的占比，默认ub为0.2，多核为0.8，满足如下两条规则，需要停止增大ub
+// 1.ub至少达到总UB*ub_threshold
+// 2.最大使用核数不大于总CORENUM*corenum_threshold
+inline std::string GenNaiveLocalBufTiling() {
+  std::string codes;
+  codes += "bool AxesReorderSolver::NaiveLocalBufTiling() {\n";
+  codes += GenInitLocalMCVars();
+  codes += GenNaiveLocalBufTilingImpl();
   return codes;
 }
 
 inline std::string GenBinaryLocalBufTiling() {
-  std::string codes = "";
+  std::string codes;
   codes += "bool AxesReorderSolver::BinaryLocalBufTiling() {\n";
   codes += GenInitLocalMCVars();
   codes += R"(  uint32_t num_vars = input_.local_buffer_vars_size;
@@ -657,63 +718,383 @@ inline std::string GenPgoSolverGenerateAllTilingData() {
   return TilingDataHead + TilingDataBody + TilingDataTail;
 }
 
-inline std::string GenObjDrivenOptimize() {
-  std::string codes = "";
-  codes += "  while (!is_tuning && (GetPerf() > input_.perf_threshold) && (input_.corenum_threshold <= 1.0f)) {\n";
-  codes += "    OP_LOGI(OP_NAME, \"start tuning, current corenum_threshold: %f\", input_.corenum_threshold);\n";
-  codes += "  if (!LocalBufTiling(true)) {\n";
-  codes += "    OP_LOGW(OP_NAME, \"autotune local buffer tiling failed\");\n";
-  codes += "    return false;\n";
-  codes += "  }\n";
-  codes += "  OP_LOGI(OP_NAME, \"autotune local buffer tiling success\");\n";
-  codes += "  if (!MulticoreTiling()) {\n";
-  codes += "    OP_LOGW(OP_NAME, \"autotune multicore tiling failed\");\n";
-  codes += "    return false;\n";
-  codes += "  }\n";
-  codes += "    input_.corenum_threshold += 0.2;\n";
-  codes +="   }\n";
+inline std::string GenGetTiling() {
+  return R"(
+inline bool AxesReorderSolver::GetTiling(const bool is_tuning, const bool enable_workload_balance) {
+  if (!LocalBufTiling(is_tuning)) {
+    OP_LOGW(OP_NAME, "local buffer tiling failed, input: %s", input_.DebugString().c_str());
+    return false;
+  }
+  OP_LOGI(OP_NAME, "local buffer tiling success, input: %s", input_.DebugString().c_str());
+  if (!MulticoreTiling(enable_workload_balance)) {
+    OP_LOGW(OP_NAME, "multicore tiling failed, input: %s", input_.DebugString().c_str());
+    return false;
+  }
+  OP_LOGI(OP_NAME, "multicore tiling success, input: %s", input_.DebugString().c_str());
+  return true;
+}
+)";
+}
+
+inline std::string GenGetMaxBlockDimTiling() {
+  return R"(
+inline bool AxesReorderSolver::GetMaxBlockDimTiling(const uint32_t block_dim) {
+  auto save_block_dim = input_.core_num;
+  input_.core_num = block_dim;
+  input_.ub_threshold = 0.0;
+  input_.corenum_threshold = 1;
+  // 按照约束规则求解不需要开启负载均衡
+  auto ret = GetTiling(true, false);
+  input_.core_num = save_block_dim;
+  return ret;
+}
+)";
+}
+
+inline std::string GenFindNextUpperBlockDim() {
+  return R"(
+inline bool AxesReorderSolver::FindNextUpperBlockDim(const uint32_t block_dim, uint32_t &next_lower_block_dim) const {
+  // 当前核数已达到或超过上限，无更大档位
+  if (block_dim >= input_.core_num) {
+    return false;
+  }
+  // 确定当前区间的间隔
+  uint32_t step;
+  if (block_dim <= 4U) {
+    step = 1U;
+  } else if (block_dim < 16U) {
+    step = 2U;
+  } else {
+    step = 4U;
+  }
+  // 计算理论上下一个档位
+  uint32_t candidate = block_dim + step;
+  // 若候选值超过上限，则直接取上限作为下一档位
+  if (candidate > input_.core_num) {
+    next_lower_block_dim = input_.core_num;
+  } else {
+    next_lower_block_dim = candidate;
+  }
+  return true;
+}
+)";
+}
+
+inline std::string GenFindNextLowerBlockDim() {
+  return R"(
+inline bool AxesReorderSolver::FindNextLowerBlockDim(const uint32_t block_dim, uint32_t &next_upper_block_dim) const {
+  // 核数必须大于1才可能有上一个档位（至少为1）
+  if (block_dim <= 1U) {
+    return false;
+  }
+  // 确定当前区间的间隔（与上限判断逻辑一致）
+  uint32_t step;
+  if (block_dim <= 4U) {
+    step = 1;
+  } else if (block_dim < 16U) {
+    step = 2U;
+  } else {
+    step = 4U;
+  }
+  // 计算上一个档位（确保结果至少为1）
+  uint32_t candidate = block_dim - step;
+  next_upper_block_dim = std::max(candidate, 1u); // 避免核数为0
+  return true;
+}
+)";
+}
+
+inline std::string GenSaveInputTilingVars() {
+  return R"(
+inline void AxesReorderSolver::SaveInputTilingVars(TilingVariable *tiling_vars,
+                                                   TilingVariable *pure_mc_vars,
+                                                   TilingVariable *local_buffer_vars) const {
+  for (uint32_t i = 0U; i < input_.tiling_vars_size; i++) {
+    tiling_vars[i] = (*input_.tiling_vars)[i];
+  }
+  for (uint32_t i = 0U; i < input_.pure_mc_vars_size; i++) {
+    pure_mc_vars[i] = (*input_.pure_mc_vars)[i];
+  }
+  for (uint32_t i = 0U; i < input_.local_buffer_vars_size; i++) {
+    local_buffer_vars[i] = (*input_.local_buffer_vars)[i];
+  }
+}
+)";
+}
+
+inline std::string GenRestoreInputTilingVars() {
+  return R"(
+inline void AxesReorderSolver::RestoreInputTilingVars(const TilingVariable *tiling_vars,
+                                                      const TilingVariable *pure_mc_vars,
+                                                      const TilingVariable *local_buffer_vars) const {
+  for (uint32_t i = 0U; i < input_.tiling_vars_size; i++) {
+    (*input_.tiling_vars)[i] = tiling_vars[i];
+  }
+  for (uint32_t i = 0U; i < input_.pure_mc_vars_size; i++) {
+    (*input_.pure_mc_vars)[i] = pure_mc_vars[i];
+  }
+  for (uint32_t i = 0U; i < input_.local_buffer_vars_size; i++) {
+    (*input_.local_buffer_vars)[i] = local_buffer_vars[i];
+  }
+}
+)";
+}
+
+inline std::string GenFindBetterSolutionByLowerBlockDim() {
+  return R"(
+inline void AxesReorderSolver::FindBetterSolutionByLowerBlockDim(double next_lower_perf,
+                                                                 uint32_t next_lower_block_dim) {
+  double current_perf;
+  uint32_t current_block_dim;
+  TilingVariable tiling_vars[input_.tiling_vars_size];
+  TilingVariable pure_mc_vars[input_.pure_mc_vars_size];
+  TilingVariable local_buffer_vars[input_.local_buffer_vars_size];
+  do {
+    // 更新当前的性能和block_dim
+    current_perf = next_lower_perf;
+    current_block_dim = next_lower_block_dim;
+    if (!FindNextLowerBlockDim(current_block_dim, next_lower_block_dim)) {
+    OP_LOGD(OP_NAME,
+            "Found better solution by lower block dim, no lower block dim, current_perf: %f, "
+            "current_block_dim: %u, input:%s",
+            current_perf, current_block_dim, input_.DebugString().c_str());
+      // 无更低档位，当前input_就是最优解，直接返回下档位的最优解
+      OP_LOGD(OP_NAME, "current_perf: %f, next_lower_perf: %f, current_dim %u, next_lower_block_dim %u, input:%s",
+              current_perf, next_lower_perf, current_block_dim, next_lower_block_dim, input_.DebugString().c_str());
+      return;
+    }
+    // 由于GetMaxBlockDimTiling会修改input_，所以这里备份
+    SaveInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+    // 根据不限制ub占用率，占满核数的策略更新tiling_data，并返回性能
+    if (GetMaxBlockDimTiling(next_lower_block_dim)) {
+      next_lower_perf = GetPerf();
+    } else {
+      // 继续求解失败，则跳出使用上一次成功求解的值
+      break;
+    }
+  } while ((next_lower_perf - current_perf) < 0.0);  // 若当前性能差于下档位性能，继续下档位
+  OP_LOGD(OP_NAME,
+          "Found better solution by lower block dim, current_perf: %f, next_lower_perf: %f, "
+          "use current_dim %u as best block dim[next_lower_block_dim %u]",
+          current_perf, next_lower_perf, current_block_dim, next_lower_block_dim);
+  // 下一档位性能差于当前档位，恢复当前档位为最优解返回(维测点：打印上档位最优解的perf,核数)
+  RestoreInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+}
+)";
+}
+
+inline std::string GenFindBetterSolutionByUpperBlockDim() {
+  return R"(
+inline void AxesReorderSolver::FindBetterSolutionByUpperBlockDim(double next_upper_perf,
+                                                                 uint32_t next_upper_block_dim) {
+  double current_perf;
+  uint32_t current_block_dim;
+  // 备份input_
+  TilingVariable tiling_vars[input_.tiling_vars_size];
+  TilingVariable pure_mc_vars[input_.pure_mc_vars_size];
+  TilingVariable local_buffer_vars[input_.local_buffer_vars_size];
+  do {
+    // 更新当前的性能和block_dim
+    current_perf = next_upper_perf;
+    current_block_dim = next_upper_block_dim;
+    if (!FindNextUpperBlockDim(current_block_dim, next_upper_block_dim)) {
+      OP_LOGD(OP_NAME,
+              "Found better solution by upper block dim, no upper block dim, current_perf: %f, "
+              "current_block_dim: %u, input:%s",
+              current_perf, current_block_dim, input_.DebugString().c_str());
+      // 无更高档位，当前input_就是最优解，直接返回上档位的最优解
+      return;
+    }
+    // 由于GetMaxBlockDimTiling会修改input_，所以这里备份
+    SaveInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+    // 根据不限制ub占用率，占满核数的策略更新tiling_data，并返回性能
+    if (GetMaxBlockDimTiling(next_upper_block_dim)) {
+      next_upper_perf = GetPerf();
+    } else {
+      // 继续求解失败，则跳出使用上一次成功求解的值
+      break;
+    }
+    OP_LOGD(OP_NAME, "current_perf: %f, next_upper_perf: %f, current_dim %u, next_upper_block_dim %u, input:%s",
+            current_perf, next_upper_perf, current_block_dim, next_upper_block_dim, input_.DebugString().c_str());
+  } while ((next_upper_perf - current_perf) < 0.0);  // 若当前性能差于下档位性能，继续下档位
+  // 返回上档位的最优解(维测点：打印上档位最优解的perf,核数)
+  OP_LOGD(OP_NAME,
+          "Found better solution by upper block dim, current_perf: %f, next_upper_perf: %f, "
+          "use current_dim %u as best block dim[next_upper_block_dim %u], input:%s",
+          current_perf, next_upper_perf, current_block_dim, next_upper_block_dim, input_.DebugString().c_str());
+  // 上档位性能差于当前档位，恢复当前档位为最优解返回(维测点：打印上档位最优解的perf,核数)
+  RestoreInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+}
+)";
+}
+
+inline std::string GenAutoTuningInputCheck() {
+  return R"(
+  if (is_trade_off) {
+    OP_LOGD(OP_NAME,"Do not auto tuning, as is_trade_off is %d.", is_trade_off);
+    return true;
+  }
+  if (input_.corenum_threshold > 1.0f || input_.ub_threshold < 0.0f) {
+    OP_LOGD(OP_NAME,"Do not auto tuning, as corenum_threshold is invalid:%f.", input_.corenum_threshold);
+    return true;
+  }
+  auto current_perf = GetPerf();
+  if (current_perf < input_.perf_threshold) {
+    OP_LOGD(OP_NAME, "Do not auto tuning, as current_perf:%lf is less than threshold:%lf, input:%s.", current_perf,
+            input_.perf_threshold, input_.DebugString().c_str());
+    return true;
+  }
+)";
+}
+
+inline std::string GenAutoTuningFindUpperLowerBlockDim() {
+  return R"(
+  // 使能自动融合
+  double got_block_dim = 0.0;
+  (void)CalUsedCoreNum(got_block_dim);
+  const auto block_dim = static_cast<uint32_t>(Ceiling(got_block_dim));
+  uint32_t next_upper_block_dim = block_dim;
+  uint32_t next_lower_block_dim = block_dim;
+  bool got_upper_block_dim = FindNextUpperBlockDim(block_dim, next_upper_block_dim);
+  bool got_lower_block_dim = FindNextLowerBlockDim(block_dim, next_lower_block_dim);
+  // 1.上档位找不到，则向下档位寻找
+  if (!got_upper_block_dim) {
+    OP_LOGD(OP_NAME,
+            "Ready to find better solution by lower block dim, no upper block dim, current_perf: %f, "
+            "current_block_dim: %u, next_lower_block_dim: %u, input:%s",
+            current_perf, block_dim, next_lower_block_dim, input_.DebugString().c_str());
+    FindBetterSolutionByLowerBlockDim(current_perf, block_dim);
+    return true;
+  }
+  // 2.下档位找不到，则向上档位寻找
+  if (!got_lower_block_dim) {
+    OP_LOGD(OP_NAME,
+            "Ready to find better solution by upper block dim, no lower block dim, current_perf: %f, "
+            "current_block_dim: %u, next_upper_block_dim: %u, input:%s",
+            current_perf, block_dim, next_upper_block_dim, input_.DebugString().c_str());
+    FindBetterSolutionByUpperBlockDim(current_perf, block_dim);
+    return true;
+  }
+  TilingVariable tiling_vars[input_.tiling_vars_size];
+  TilingVariable pure_mc_vars[input_.pure_mc_vars_size];
+  TilingVariable local_buffer_vars[input_.local_buffer_vars_size];
+  // 3.找下1个档位，比较当前档位与下档位性能
+  SaveInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+  if (!GetMaxBlockDimTiling(next_lower_block_dim)) {
+    RestoreInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+    return true;
+  }
+)";
+}
+
+inline std::string GenAutoTuningFindBetteSolution() {
+  return R"(
+  double next_lower_perf = GetPerf();
+  // 4.当前档位差于下档位，向下找更优解(考虑多核头开销对小Shape场景的影响和同地址冲突对多核的影响，当前更倾向于下档位)
+  if (current_perf > next_lower_perf) {
+    OP_LOGD(OP_NAME, "Find lower block dim, as next_lower_perf: %f(block_dim=%u) is better than"
+            "current_perf: %f(block_dim=%u), input: %s", current_perf, block_dim, next_lower_perf,
+            next_lower_block_dim, input_.DebugString().c_str());
+    FindBetterSolutionByLowerBlockDim(next_lower_perf, next_lower_block_dim);
+    return true;
+  }
+  // 因为档位档位性能好于下档位，所以还原当前档位的性能
+  RestoreInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+  SaveInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+  if (!GetMaxBlockDimTiling(next_upper_block_dim)) {
+    RestoreInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+    return true;
+  }
+  double next_upper_perf = GetPerf();
+  // 5.当前档位差于上档位，向上找更优解
+  if (current_perf > next_upper_perf) {
+    OP_LOGD(OP_NAME,
+        "Find upper block dim, as next_upper_perf: %f(block_dim=%u) is better than current_perf: %f(block_dim=%u).",
+        current_perf, block_dim, next_upper_perf, next_upper_block_dim);
+    FindBetterSolutionByUpperBlockDim(next_upper_perf, next_upper_block_dim);
+    return true;
+  }
+  // 6.当前档位好于上档位也好于下档位，当前档位为最优解
+  RestoreInputTilingVars(tiling_vars, pure_mc_vars, local_buffer_vars);
+  OP_LOGD(
+      OP_NAME,
+      "Current block dim %u(perf:%f) is best, next upper block dim: %u(perf:%f), next lower block dim: %u(perf:%f).",
+      block_dim, current_perf, next_upper_block_dim, next_upper_perf, next_lower_block_dim, next_lower_perf);
+  return true;
+)";
+}
+
+inline std::string GenAutoTuning() {
+  std::string codes = R"(
+bool AxesReorderSolver::AutoTuning(const bool is_trade_off) {
+  OP_LOGI(OP_NAME, "Start auto tuning, input:%s", input_.DebugString().c_str());
+)";
+  codes += GenAutoTuningInputCheck();
+  codes += GenAutoTuningFindUpperLowerBlockDim();
+  codes += GenAutoTuningFindBetteSolution();
+  codes += "}\n";
   return codes;
 }
 
+inline std::string GenWorkloadBalance() {
+  return R"(
+inline bool AxesReorderSolver::WorkloadBalance() {
+  OP_LOGD(OP_NAME, "Begin to calculate core num for workload balance, input:%s.", input_.DebugString().c_str());
+  int32_t used_corenum = 0;
+  CalRealUsedCoreNum(used_corenum);
+  if (used_corenum == 1) {
+    OP_LOGI(OP_NAME, "used_corenum is 1, start to tune corenum_threshold");
+    input_.ub_threshold = 0.0;
+    input_.corenum_threshold = 0.05;
+    if (!GetTiling(true, true)) {
+      OP_LOGW(OP_NAME, "Get tiling failed.");
+      return false;
+    }
+  }
+  return true;
+}
+)";
+}
+
+inline std::string GenObjDrivenOptimize() {
+  return R"(
+  if (!enable_auto_tune) {
+    // hi-perf level设置为0，不支持自动调优，直接返回默认值
+    OP_LOGD(OP_NAME, "Do not need auto tuning, enable_auto_tune: %d, input: %s.", enable_auto_tune,
+            input_.DebugString().c_str());
+    return true;
+  }
+  // hi-perf level设置为1，支持自动调优
+  auto save_core_num = input_.core_num;
+  if (!AutoTuning(is_trade_off)) {
+    OP_LOGD(OP_NAME, "Do not need auto tuning, is_trade_off: %d", is_trade_off);
+    return false;
+  }
+  // 负载均衡的逻辑，当前仅考虑单核场景，后续优化
+  input_.core_num = save_core_num;
+  if (!WorkloadBalance()) {
+    return false;
+  }
+)";
+}
+
 inline std::string GenAxesReorderRun() {
-  std::string codes = "";
-  codes += "bool AxesReorderSolver::Run(const bool is_tuning, const bool enable_auto_tune) {\n";
-  codes += "  if (!LocalBufTiling(is_tuning)) {\n";
-  codes += "    OP_LOGW(OP_NAME, \"local buffer tiling failed\");\n";
-  codes += "    return false;\n";
-  codes += "  }\n";
-  codes += "  OP_LOGI(OP_NAME, \"local buffer tiling success\");\n";
-  codes += "  if (!MulticoreTiling()) {\n";
-  codes += "    OP_LOGW(OP_NAME, \"multicore tiling failed\");\n";
-  codes += "    return false;\n";
-  codes += "  }\n";
-  codes += "  OP_LOGI(OP_NAME, \"multicore tiling success\");\n";
-  codes += "  if (!enable_auto_tune) {\n";
-  codes += "    return true;\n";
-  codes += "  }\n";
+  std::string codes = R"(
+bool AxesReorderSolver::Run(const bool is_trade_off, const bool enable_auto_tune) {
+  // 初始解默认会占满UB，核数使用较少
+  if (!GetTiling(is_trade_off, false)) {
+    OP_LOGW(OP_NAME, "Get default tiling failed");
+    return false;
+  }
+)";
   codes += GenObjDrivenOptimize();
-  codes += "  int32_t used_corenum = 0;\n";
-  codes += "  CalRealUsedCoreNum(used_corenum);\n";
-  codes += "  if (used_corenum == 1) {\n";
-  codes += "    OP_LOGI(OP_NAME, \"used_corenum is 1, start to tune corenum_threshold\");\n";
-  codes += "    input_.ub_threshold = 0.0;\n";
-  codes += "    input_.corenum_threshold = 0.05;\n";
-  codes += "    if (!LocalBufTiling(true)) {\n";
-  codes += "      OP_LOGW(OP_NAME, \"local buffer tiling failed\");\n";
-  codes += "      return false;\n";
-  codes += "    }\n";
-  codes += "    if (!MulticoreTiling(true)) {\n";
-  codes += "      OP_LOGW(OP_NAME, \"multicore tiling failed\");\n";
-  codes += "      return false;\n";
-  codes += "    }\n";
-  codes += "  }\n";
   codes += "  return true;\n";
   codes += "}\n";
   return codes;
 }
 
 inline string GetAxesSolverSolverHead() {
-  string general_solver = "";
+  string general_solver;
   general_solver += GenConstraintType();
   general_solver += GenStructDef();
   general_solver += GenVariable();
@@ -725,7 +1106,7 @@ inline string GetAxesSolverSolverHead() {
 }
 
 inline string GetAxesSolverSolverFunc() {
-  string general_solver = "";
+  string general_solver;
   general_solver += GenInitAllVars();
   general_solver += GenSatisfyCons();
   general_solver += GenTuneNoTailVar();
@@ -735,6 +1116,16 @@ inline string GetAxesSolverSolverFunc() {
   general_solver += GenBinaryLocalBufTiling();
   general_solver += GenLocalBufTiling();
   general_solver += GenPgoSolverGenerateAllTilingData();
+  general_solver += GenGetTiling();
+  general_solver += GenGetMaxBlockDimTiling();
+  general_solver += GenFindNextUpperBlockDim();
+  general_solver += GenFindNextLowerBlockDim();
+  general_solver += GenSaveInputTilingVars();
+  general_solver += GenRestoreInputTilingVars();
+  general_solver += GenFindBetterSolutionByLowerBlockDim();
+  general_solver += GenFindBetterSolutionByUpperBlockDim();
+  general_solver += GenAutoTuning();
+  general_solver += GenWorkloadBalance();
   general_solver += GenAxesReorderRun();
   return general_solver;
 }

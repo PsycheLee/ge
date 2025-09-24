@@ -2584,7 +2584,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
   scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
-  std::map<std::string, std::string>tiling_funcs;
+  std::map<std::string, std::string> tiling_funcs;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
 
@@ -2623,7 +2623,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(ret, 0);
-  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 0"), true);
+  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
 TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_second_according_to_perf)

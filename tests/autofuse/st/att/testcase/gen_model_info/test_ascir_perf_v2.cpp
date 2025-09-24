@@ -18,6 +18,8 @@
 #include "api_perf_register/api_perf_factory.h"
 #include "runtime_stub.h"
 #include "common/platform_context.h"
+#include "api_perf_register/v2/ascir_api_perf_v2.h"
+#include "api_perf_register/v2/perf_param_v2.h"
 #include "../ascir/generator/v2/v2_ascir_att_impl.h"
 
 using namespace att;
@@ -612,4 +614,13 @@ TEST_F(STestAscirPerfV2, TestCompareLeInt64V2) {
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "39");
+}
+
+TEST_F(STestAscirPerfV2, TestGetOpHeadCostValid) {
+  PerfParamTableV2 perf_param_table_v2;
+  auto head_cost = perf_param_table_v2.GetOpHeadCost();
+  EXPECT_TRUE(head_cost.IsConstExpr());
+  double head_cost_val = 0.0;
+  EXPECT_TRUE(head_cost.GetConstValue(head_cost_val));
+  EXPECT_EQ(head_cost_val, 300);
 }
