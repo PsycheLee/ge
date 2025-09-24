@@ -22,6 +22,7 @@
 #include "lowering/loop_common.h"
 #include "lowering/stridedslice.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "backend/backend_spec.h"
 #include "lowering_impl.h"
 
 namespace ge {
@@ -674,8 +675,11 @@ graphStatus LowerGather(const NodePtr &node) {
     GE_WARN_ASSERT(axis[0] >= 0 && axis[0] < static_cast<int64_t>(params_dims.size()),
                    "Skip lowering node %s, as: Axis %ld must in dim range [0, %zu)", node->GetNamePtr(),
                    axis[0], params_dims.size());
-    GE_WARN_ASSERT(axis[0] + 1 == static_cast<int64_t>(params_dims.size()),
-                   "Skip lowering node %s, as: Is not last dim gather", node->GetNamePtr());
+    const auto backend_spec = optimize::BackendSpec::GetInstance();
+    GE_CHECK_NOTNULL(backend_spec);
+    GE_WARN_ASSERT(backend_spec->gather_spec.enable_non_tail_gather ||
+      axis[0] + 1 == static_cast<int64_t>(params_dims.size()),
+             "Skip lowering node %s, as: Is not last dim gather", node->GetNamePtr());
     auto loop_var =
         loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), axis[0]);
     (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();

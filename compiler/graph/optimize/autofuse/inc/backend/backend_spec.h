@@ -13,10 +13,16 @@
 #include <memory>
 
 namespace optimize {
+
+struct GatherSpec {
+  bool enable_non_tail_gather;
+};
+
 struct BackendSpec {
   static std::unique_ptr<BackendSpec> GetInstance();
   uint32_t concat_max_input_num;
   int32_t concat_alg; // 0: by transpose
+  GatherSpec gather_spec;
 };
 }  // namespace optimize
 

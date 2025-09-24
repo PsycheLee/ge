@@ -43,6 +43,8 @@ std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
   ret->concat_max_input_num = kConcatMaxInputNum;
   ret->concat_alg = kConcatAlgGather;
   GELOGD("concat_max_input_num = %u", ret->concat_max_input_num);
+  ret->gather_spec = {true};
+  GELOGD("platform_v2, enable_non_tail_gather = %d", ret->gather_spec.enable_non_tail_gather);
   return ret;
 }
 
