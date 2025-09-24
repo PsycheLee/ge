@@ -651,8 +651,8 @@ static void *GetTilingData(gert::KernelContextHolder &tiling_parse_holder) {
   return tiling_parse_data_av->GetValue<void *>();
 }
 
-static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
-    const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback) {
+static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
+                                          const OutputsConvertorFun &callback) {
   const auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
   GE_ASSERT_NOTNULL(node);
   const auto graph = node->GetOwnerComputeGraph();
@@ -726,7 +726,11 @@ ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
   };
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   if (ge::OpTypeUtils::IsAutofuseNode(op_desc)) {
-    return AutofuseNodeTiling(op, platform_infos, callback);
+    fe::PlatFormInfos ge_platform_infos;
+    fe::OptionalInfos opti_compilation_info;
+    GE_ASSERT_GRAPH_SUCCESS(fe::PlatformInfoManager::GeInstance()
+                                .GetPlatformInfoWithOutSocVersion(ge_platform_infos, opti_compilation_info));
+    return AutofuseNodeTiling(op, ge_platform_infos, callback);
   }
   return NormalAicoreNodeTiling(op, platform_infos, callback);
 }
