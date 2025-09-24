@@ -16,7 +16,7 @@
 #include <sstream>
 #define protected public
 #define private public
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "common/configuration.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"

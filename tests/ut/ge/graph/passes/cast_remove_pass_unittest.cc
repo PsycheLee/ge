@@ -26,7 +26,7 @@
 #include <string>
 #include <iostream>
 #include <vector>
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "omg/omg_inner_types.h"
 
 

@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "plugin/engine/engine_manager.h"
+#include "engines/manager/engine/engine_manager.h"
 
 #include <map>
 #include <string>
@@ -17,7 +17,7 @@
 #include "securec.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/string_util.h"
-#include "plugin/engine/dnnengines.h"
+#include "engines/manager/engine/dnnengines.h"
 #include "base/err_msg.h"
 
 namespace ge {

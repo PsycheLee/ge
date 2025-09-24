@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/partition/optimizer/hostcpu_engine_update_pass.h"
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "graph/utils/node_utils.h"
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"

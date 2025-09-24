@@ -11,7 +11,7 @@
 
 #include "compute_graph.h"
 #include "graph/partition/engine_place.h"
-#include "engine_manager/dnnengine_manager.h"
+#include "engines/manager/engine_manager/dnnengine_manager.h"
 #include "graph/debug/ge_attr_define.h"
 
 

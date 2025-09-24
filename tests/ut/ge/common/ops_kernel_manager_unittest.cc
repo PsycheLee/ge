@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "macro_utils/dt_public_scope.h"
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "init/gelib.h"
 #include "graph/optimize/graph_optimize.h"
 #include "macro_utils/dt_public_unscope.h"

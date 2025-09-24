@@ -7,16 +7,30 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "local_engine/ops_kernel_store/op/op.h"
-#include "framework/common/debug/ge_log.h"
-#include "framework/common/ge_inner_error_codes.h"
-#include "graph/op_desc.h"
-#include "graph/utils/anchor_utils.h"
-#include "graph/utils/tensor_utils.h"
+#ifndef GE_GE_LOCAL_ENGINE_OPS_KERNEL_STORE_OP_NO_OP_H_
+#define GE_GE_LOCAL_ENGINE_OPS_KERNEL_STORE_OP_NO_OP_H_
+
+#include "engines/local_engine/ops_kernel_store/op/op.h"
 
 namespace ge {
 namespace ge_local {
-Op::Op(const Node &node, const RunContext &run_context)
-    : run_context_(run_context), node_(node), name_(node.GetName()), type_(node.GetType()) {}
+class GE_FUNC_VISIBILITY NoOp : public Op {
+ public:
+  NoOp(const Node &node, RunContext &run_context);
+
+  ~NoOp() override = default;
+
+  NoOp &operator=(const NoOp &op) = delete;
+
+  NoOp(const NoOp &op) = delete;
+
+  /**
+   *  @brief generate task.
+   *  @return result
+   */
+  ge::Status Run() override;
+};
 }  // namespace ge_local
 }  // namespace ge
+
+#endif  // GE_GE_LOCAL_ENGINE_OPS_KERNEL_STORE_OP_NO_OP_H_

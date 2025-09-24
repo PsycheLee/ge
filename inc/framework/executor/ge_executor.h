@@ -238,6 +238,9 @@ class GE_FUNC_VISIBILITY GeExecutor {
   Status LoadModelWithQ(uint32_t &model_id, const ModelData &model_data, const std::vector<uint32_t> &input_queue_ids,
                         const std::vector<uint32_t> &output_queue_ids);
 
+  Status LoadModelWithQueueParam(uint32_t &model_id, const ModelData &model_data,
+                                 const ModelQueueParam &model_queue_param);
+
   ///
   /// @ingroup ge
   /// @brief Load task list from GeRootModel with queue and param.

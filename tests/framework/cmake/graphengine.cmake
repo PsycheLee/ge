@@ -84,7 +84,7 @@ file(GLOB_RECURSE PARSER_SRCS CONFIGURE_DEPENDS
 )
 
 file(GLOB_RECURSE LOCAL_ENGINE_SRC CONFIGURE_DEPENDS
-    "${AIR_CODE_DIR}/compiler/local_engine/*.cc"
+    "${AIR_CODE_DIR}/compiler/engines/local_engine/*.cc"
 )
 
 list(REMOVE_ITEM LOCAL_ENGINE_SRC
@@ -92,7 +92,7 @@ list(REMOVE_ITEM LOCAL_ENGINE_SRC
 )
 
 file(GLOB_RECURSE NN_ENGINE_SRC CONFIGURE_DEPENDS
-    "${AIR_CODE_DIR}/compiler/plugin/engine/*.cc"
+    "${AIR_CODE_DIR}/compiler/engines/manager/engine/*.cc"
 )
 
 file(GLOB_RECURSE OFFLINE_SRC CONFIGURE_DEPENDS
@@ -115,8 +115,8 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/base/exec_runtime/*.cc"
     "${AIR_CODE_DIR}/base/host_cpu_engine/*.cc"
     "${AIR_CODE_DIR}/compiler/analyzer/*.cc"
-    "${AIR_CODE_DIR}/compiler/engine_manager/*.cc"
-    "${AIR_CODE_DIR}/compiler/local_engine/*.cc"
+    "${AIR_CODE_DIR}/compiler/engines/manager/engine_manager/*.cc"
+    "${AIR_CODE_DIR}/compiler/engines/local_engine/*.cc"
     "${AIR_CODE_DIR}/compiler/opt_info/*.cc"
     "${AIR_CODE_DIR}/compiler/generator/*.cc"
     "${AIR_CODE_DIR}/compiler/graph/*.cc"
@@ -125,7 +125,7 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/compiler/init/*.cc"
     "${AIR_CODE_DIR}/compiler/ir_build/*.cc"
     "${AIR_CODE_DIR}/compiler/offline/*.cc"
-    "${AIR_CODE_DIR}/compiler/opskernel_manager/*.cc"
+    "${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/*.cc"
     "${AIR_CODE_DIR}/compiler/plugin/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/npu/*.cc"
@@ -269,7 +269,7 @@ add_library(local_engine SHARED
 add_dependencies(local_engine ge)
 
 target_include_directories(local_engine PUBLIC
-    "${AIR_CODE_DIR}/compiler/local_engine"
+    "${AIR_CODE_DIR}/compiler/engines/local_engine"
 )
 
 target_compile_definitions(local_engine PRIVATE
@@ -301,7 +301,7 @@ add_library(nnengine SHARED
 )
 
 target_include_directories(nnengine PUBLIC
-    "${AIR_CODE_DIR}/compiler/plugin/engine"
+    "${AIR_CODE_DIR}/compiler/engines/manager/engine"
 )
 
 target_compile_definitions(nnengine PRIVATE
@@ -329,7 +329,7 @@ add_custom_target(
 
 add_custom_command(
     OUTPUT ${CMAKE_BINARY_DIR}/engine_conf.json
-    COMMAND cp ${AIR_CODE_DIR}/compiler/engine_manager/engine_conf.json ${CMAKE_BINARY_DIR}/
+    COMMAND cp ${AIR_CODE_DIR}/compiler/engines/manager/engine_manager/engine_conf.json ${CMAKE_BINARY_DIR}/
 )
 
 #   Targe: optimizer priority
@@ -341,9 +341,9 @@ add_custom_target(
 add_custom_command(
     OUTPUT ${CMAKE_BINARY_DIR}/tests/st/testcase/plugin/opskernel/optimizer_priority.pbtxt
     COMMAND mkdir -p ${CMAKE_BINARY_DIR}/tests/st/testcase/plugin/opskernel/
-    COMMAND cp ${AIR_CODE_DIR}/compiler/opskernel_manager/optimizer_priority.pbtxt ${CMAKE_BINARY_DIR}/tests/st/testcase/plugin/opskernel/
+    COMMAND cp ${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/optimizer_priority.pbtxt ${CMAKE_BINARY_DIR}/tests/st/testcase/plugin/opskernel/
     COMMAND mkdir -p ${CMAKE_BINARY_DIR}/tests/framework/ge_running_env/tests/plugin/opskernel/
-    COMMAND cp ${AIR_CODE_DIR}/compiler/opskernel_manager/optimizer_priority.pbtxt ${CMAKE_BINARY_DIR}/tests/framework/ge_running_env/tests/plugin/opskernel/
+    COMMAND cp ${AIR_CODE_DIR}/compiler/engines/manager/opskernel_manager/optimizer_priority.pbtxt ${CMAKE_BINARY_DIR}/tests/framework/ge_running_env/tests/plugin/opskernel/
 )
 
 

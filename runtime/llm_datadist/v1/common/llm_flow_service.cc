@@ -348,6 +348,10 @@ ge::Status LlmFlowService::LoadDataFlow(const FlowNodeDef &flow_node_def,
   llm::LLMThreadPool pool("ge_llm_ldff", 1); // not support parallel compile yet
   for (size_t i = 0U; i < device_indices_.size(); ++i) {
     auto fut = pool.commit([this, i, &flow_node_def, &options]() -> ge::Status {
+      if (i < device_ids_.size()) {
+        LLM_CHK_BOOL_RET_STATUS(rtSetDevice(device_ids_[i]) == RT_ERROR_NONE, ge::FAILED,
+                                "Failed to set device, device id = %d", device_ids_[i]);
+      }
       auto node_def = flow_node_def;
       node_def.logical_device_index = device_indices_[i];
       node_def.pp_setter = [this, &node_def](ge::dflow::FunctionPp pp) {

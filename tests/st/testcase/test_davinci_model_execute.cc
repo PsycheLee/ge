@@ -1220,6 +1220,28 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
     ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
   }
 
+  // Test LoadModelWithQueueParam
+  {
+    const std::vector<uint32_t> input_queue_ids{ 1001U };
+    QueueAttrs in_queue_0 = {.queue_id = 1001U, .device_type = NPU, .device_id = 0};
+    const std::vector<uint32_t> output_queue_ids{ 1002U };
+    QueueAttrs out_queue_0 = {.queue_id = 1002U, .device_type = NPU, .device_id = 0};
+    uint32_t model_id = 0;
+    ModelQueueParam model_queue_param{};
+    model_queue_param.input_queues = input_queue_ids;
+    model_queue_param.output_queues = output_queue_ids;
+    model_queue_param.input_queues_attrs = {in_queue_0};
+    model_queue_param.output_queues_attrs = {out_queue_0};
+    ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
+    GeExecutor ge_executor;
+    ge_executor.is_inited_ = false;
+    EXPECT_EQ(ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param), ACL_ERROR_GE_EXEC_NOT_INIT);
+    ge_executor.is_inited_ = true;
+    EXPECT_EQ(ge_executor.LoadModelWithQueueParam(model_id, model_data, model_queue_param), SUCCESS);
+    EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
+    ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
+  }
+
   // Test LoadModelWithQ dummy
   {
     const std::vector<uint32_t> input_queue_ids{ 1001U };
