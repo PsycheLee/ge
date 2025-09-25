@@ -11,7 +11,7 @@
 #include <vector>
 #include <string>
 #include <sstream>
-#include "tests/depends/runtime/src/runtime_stub.h"
+#include "tests/autofuse/depends/runtime/src/runtime_stub.h"
 #include "platform_context.h"
 #include "runtime_stub.h"
 

@@ -1,4 +1,3 @@
 [submodule "base/metadef"]
 	path = base/metadef
 	url = https://gitee.com/ascend/metadef.git
-	branch = master

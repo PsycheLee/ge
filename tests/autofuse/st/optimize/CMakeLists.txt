@@ -23,6 +23,12 @@ set(ASCGEN_COMMON_LINK_OPTION
         -lrt -ldl -lgcov
 )
 
+target_include_directories(optimize_st PRIVATE
+        ${CODE_ROOT_DIR}/../../../../
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/st/optimize
+        ${CODE_ROOT_DIR}
+)
+
 target_compile_options(optimize_st PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
         -Werror=format
         -Wno-deprecated-declarations

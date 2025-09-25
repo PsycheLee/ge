@@ -20,7 +20,7 @@ using namespace ge;
 
 namespace {
 const std::string cmake_dir = CMAKE_BINARY_DIR;
-const std::string temp_dir = cmake_dir + "/tests/st/temp_compile_codegen_infershpe";
+const std::string temp_dir = cmake_dir + "/tests/autofuse/st/temp_compile_codegen_infershpe";
 
 std::pair<int, std::string> execute_command(const std::string& command) {
   std::array<char, 128> buffer;

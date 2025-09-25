@@ -38,6 +38,6 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
         find_package(metadef MODULE REQUIRED)
     endif()
 
-    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/ascgen-dev/base/metadef)
+    set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/metadef)
     set(PARSER_DIR ${CMAKE_CURRENT_LIST_DIR}/parser)
 endif ()

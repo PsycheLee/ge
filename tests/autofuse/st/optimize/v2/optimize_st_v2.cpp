@@ -37,7 +37,7 @@
 #include "platform/platform_factory.h"
 #include "platform_context.h"
 #include "platform/v2/platformv2.h"
-#include "tests/depends/runtime/src/runtime_stub.h"
+#include "tests/autofuse/depends/runtime/src/runtime_stub.h"
 #include "runtime_stub.h"
 #include "backend/backend_spec.h"
 

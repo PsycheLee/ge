@@ -13,7 +13,7 @@
 #include "ascir_utils.h"
 #include "asc_graph_utils.h"
 #include "task_generator/recompute_case_generator.h"
-#include "tests/ut/optimize/easy_graph/easy_asc_graph.h"
+#include "tests/autofuse/ut/optimize/easy_graph/easy_asc_graph.h"
 
 namespace schedule {
 using namespace optimize;

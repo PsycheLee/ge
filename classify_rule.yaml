@@ -55,6 +55,7 @@ graphengine:
       - compiler/CMakeLists.txt
       - runtime/v2/CMakeLists.txt
       - runtime/stub/tiny_stub.cc
+      - tests/autofuse
       - tests/benchmark
       - tests/bin
       - tests/depends
@@ -80,7 +81,7 @@ graphengine:
       - cmake
       - scripts/build_fwk.sh
       - base/CMakeLists.txt
-      - base/ascgen-dev
+      - compiler/graph/optimize/autofuse
       - base/parser
       - dflow/deployer/daemon/deployer_daemon.cc
       - dflow/deployer/common/utils/process_utils.cc

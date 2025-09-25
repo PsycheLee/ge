@@ -33,8 +33,8 @@
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "utils/auto_fuse_config.h"
-#include "../tests/st/optimize/v2/runtime_stub.h"
-#include "../tests/depends/runtime/src/runtime_stub.h"
+#include "tests/autofuse/st/optimize/v2/runtime_stub.h"
+#include "tests/autofuse/depends/runtime/src/runtime_stub.h"
 #include "../common/platform_context.h"
 
 using namespace std;

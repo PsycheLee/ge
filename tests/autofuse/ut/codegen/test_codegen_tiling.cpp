@@ -29,7 +29,7 @@ std::pair<int, std::string> execute_command(const std::string& command) {
 bool CompileCode(const std::string &code){
   std::string cmake_dir = CMAKE_BINARY_DIR;
   // 临时目录
-  std::string temp_dir = cmake_dir + "/tests/ut/temp_compile_codegen_tiling";
+  std::string temp_dir = cmake_dir + "/tests/autofuse/ut/temp_compile_codegen_tiling";
   std::filesystem::remove_all(temp_dir);
   std::filesystem::create_directories(temp_dir);
   // 生成的 C++ 文件路径

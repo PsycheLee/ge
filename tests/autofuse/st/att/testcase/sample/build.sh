@@ -57,7 +57,7 @@ cmake_command() {
   CMAKE_ARGS="-D ASCEND_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
               -D ASCEND_INSTALL_PATH=${ASCEND_INSTALL_PATH} \
               -D GEN_TARGET=$GEN_TARGET \
-              -D CMAKE_CXX_FLAGS="-I${ATT_PROJECT_PATH}/../tests/ut/att/testcase/" \
+              -D CMAKE_CXX_FLAGS="-I${ATT_PROJECT_PATH}/../tests/autofuse/ut/att/testcase/" \
               -D ATT_PROJECT_PATH=${ATT_PROJECT_PATH}"
   echo "CMAKE_ARGS is: $CMAKE_ARGS"
   mkdir ${BUILD_RELATIVE_PATH}

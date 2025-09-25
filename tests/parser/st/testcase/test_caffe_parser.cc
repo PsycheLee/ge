@@ -757,7 +757,7 @@ TEST_F(STestCaffeParser, CaffeWeightsParser_ParseLayerParameter_test)
   ge::ComputeGraphPtr compute_graph = build_graph(true);
   std::string case_dir = __FILE__;
   case_dir = case_dir.substr(0, case_dir.find_last_of("/"));
-  std::string caffe_proto = case_dir + "/../../../../base/ascgen-dev/base/metadef/proto/caffe/";
+  std::string caffe_proto = case_dir + "/../../../../base/metadef/proto/caffe/";
   google::protobuf::compiler::DiskSourceTree sourceTree;
   sourceTree.MapPath("project_root", caffe_proto);
   google::protobuf::compiler::Importer importer(&sourceTree, nullptr);

@@ -6,6 +6,10 @@ target_compile_definitions(test_codegen PRIVATE
         CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
         ASCEND_INSTALL_PATH=\"${ASCEND_INSTALL_PATH}\"
 )
+target_include_directories(test_codegen PRIVATE
+        ${CODE_ROOT_DIR}
+        ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
+)
 target_link_libraries(test_codegen
     codegen
     aihac_ir

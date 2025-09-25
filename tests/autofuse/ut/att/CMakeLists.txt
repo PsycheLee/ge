@@ -1,8 +1,8 @@
 set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
 
-set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../)
-set(ATT_DIR ${TOP_DIR}/att)
+set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../)
+set(ATT_DIR ${TOP_DIR}/compiler/graph/optimize/autofuse/att)
 
 cmake_minimum_required(VERSION 3.14)
 project (Att[CXX])
@@ -13,28 +13,28 @@ add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_compile_definitions(UT_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
 
 file(GLOB SOURCES
-    ${TOP_DIR}/tests/ut/att/testcase/test_expr/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_gen/axes_reorder_gen/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_gen/l0_solver_gen/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/solver_pass/l0_solver/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/solver_pass/l2_solver/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/solver_pass/general_solver/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/solver_pass_manager/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/util/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/generator/att_generator_unittest.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/api_perf_register/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/expr_gen/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/parser/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/pass/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/gen_model_info/equivalent_graph_recongnizer/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/ascir/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/check_input/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/matmul/*.cpp
-    ${TOP_DIR}/tests/ut/att/testcase/concat/*.cpp
-    ${TOP_DIR}/tests/ut/att/utils/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/test_expr/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_gen/axes_reorder_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_gen/l0_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass/l0_solver/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass/l2_solver/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass/general_solver/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/solver_pass_manager/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/util/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/generator/att_generator_unittest.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info/api_perf_register/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info/expr_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info/parser/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info/pass/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info/equivalent_graph_recongnizer/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/ascir/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/check_input/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/matmul/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/concat/*.cpp
+        ${TOP_DIR}/tests/autofuse/ut/att/utils/*.cpp
     )
 
 add_executable(att_ut
@@ -44,10 +44,11 @@ add_executable(att_ut
 target_link_directories(att_ut PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 
 target_include_directories(att_ut PRIVATE
-        ${TOP_DIR}/tests/ut/att/testcase
-        ${TOP_DIR}/tests/ut/att/utils
-        ${TOP_DIR}/tests/ut/att/testcase/gen_model_info
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase
+        ${TOP_DIR}/tests/autofuse/ut/att/utils
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/gen_model_info
         ${TOP_DIR}/
+        ${TOP_DIR}/compiler/graph/optimize/autofuse
         ${TOP_DIR}/common
         ${TOP_DIR}/base
         ${TOP_DIR}/base/metadef
@@ -68,8 +69,8 @@ target_include_directories(att_ut PRIVATE
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
         ${CMAKE_BINARY_DIR}/ascir_builtin_ops/ascir_ops.h
-        ${TOP_DIR}/tests/ut/att/testcase/ascir
-        ${TOP_DIR}/tests/ut/att/utils
+        ${TOP_DIR}/tests/autofuse/ut/att/testcase/ascir
+        ${TOP_DIR}/tests/autofuse/ut/att/utils
         )
 
 target_compile_options(att_ut PRIVATE

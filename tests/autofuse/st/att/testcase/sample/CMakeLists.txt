@@ -90,7 +90,7 @@ file(GLOB SAMPLE_PROJECT_COMMON_SOURCE
 file(GLOB SAMPLE_PROJECT_CODE_GEN_SOURCES
         ${SAMPLE_PROJECT_PATH}/gen_code_st/*.cpp
         ${SAMPLE_PROJECT_PATH}/gen_code_st/utils/*.cpp
-        ${TOP_DIR}/tests/st/att/utils/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/utils/*.cpp
         ${SAMPLE_PROJECT_COMMON_SOURCE}
         )
 
@@ -164,7 +164,7 @@ target_link_libraries(code_gen PRIVATE ${TOP_DIR}/build/tests/libatt.so)
 file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
         ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
         ${SAMPLE_PROJECT_PATH}/depends/fake/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/check_input/stub_node.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/check_input/stub_node.cpp
         )
 
 add_executable(gen_struct
@@ -194,7 +194,7 @@ target_include_directories(data_gen PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
-        ${TOP_DIR}/tests/st/att/testcase
+        ${TOP_DIR}/tests/autofuse/st/att/testcase
         )
 # tiling context depend on platform, need to mock platform and c_sec
 target_link_libraries(data_gen PRIVATE

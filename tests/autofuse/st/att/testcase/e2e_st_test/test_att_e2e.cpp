@@ -17,7 +17,7 @@ constexpr const char *kTilingSummaryKey = "The value of ";
 constexpr const char *kGenDataFile = "./result.log";
 constexpr const char *kGenDataLog = "./tiling_func.log";
 constexpr const char kSampleDir[] = "./test/sample/";
-constexpr const char kInstallDir[] = "./tests/st/att/testcase/sample/";
+constexpr const char kInstallDir[] = "./tests/autofuse/st/att/testcase/sample/";
 
 std::string ReadFile(const std::string& filename) {
   std::ifstream file(filename, std::ios::binary);

@@ -8,41 +8,41 @@ message(STATUS "Using environment variable LD_LIBRARY_PATH: $ENV{LD_LIBRARY_PATH
 message(STATUS "Using environment variable ASCEND_INSTALL_LIB_PATH: ${ASCEND_INSTALL_LIB_PATH}")
 set(CMAKE_BUILD_TYPE Debug)
 
-set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../)
-set(ATT_DIR ${TOP_DIR}/att)
+set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../../)
+set(ATT_DIR ${TOP_DIR}/compiler/graph/optimize/autofuse/att)
 
 add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_compile_definitions(ST_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
 
 file(GLOB SOURCES
-        ${TOP_DIR}/tests/st/att/testcase/matmul/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/ffn/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/dtree/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/att_st_test/att_test.cpp
-        ${TOP_DIR}/tests/st/att/testcase/test_expr/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/dtree/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/solver_pass_gen/axes_reorder_solver_gen/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/solver_pass_gen/l0_solver_gen/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/solver_pass/l0_solver/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/solver_pass/l2_solver/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/solver_pass/general_solver/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/solver_pass_manager/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/select_model/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/stub/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/utils_test/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/gen_model_info/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/gen_model_info/api_tiling_gen/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/gen_model_info/api_tiling_gen/api/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/test_log/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/add_layer_norm/test_add_layer_norm.cpp
-        ${TOP_DIR}/tests/st/att/testcase/add_layer_norm/add_layer_norm.cpp
-        ${TOP_DIR}/tests/st/att/testcase/concat/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/e2e_st_test/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/profiler_e2e/*.cpp
-        ${TOP_DIR}/tests/st/att/testcase/e2e_brc_buf/*.cpp
-        ${TOP_DIR}/tests/st/att/utils/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/matmul/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/ffn/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/dtree/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/att_st_test/att_test.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/test_expr/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/dtree/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/axes_reorder_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/general_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/l2_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_gen/l0_solver_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass/l0_solver/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass/l2_solver/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass/general_solver/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/solver_pass_manager/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/select_model/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/stub/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/utils_test/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/gen_model_info/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/gen_model_info/api_tiling_gen/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/gen_model_info/api_tiling_gen/api/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/test_log/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/add_layer_norm/test_add_layer_norm.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/add_layer_norm/add_layer_norm.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/concat/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/e2e_st_test/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/profiler_e2e/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/e2e_brc_buf/*.cpp
+        ${TOP_DIR}/tests/autofuse/st/att/utils/*.cpp
 )
 
 file(GLOB DEPENDS
@@ -52,15 +52,17 @@ file(GLOB DEPENDS
 add_executable(att_st
         ${DEPENDS}
         ${SOURCES}
-        ${TOP_DIR}/tests/st/att/testcase/kernel_tiling/kernel_tiling.h
+        ${TOP_DIR}/tests/autofuse/st/att/testcase/kernel_tiling/kernel_tiling.h
 )
 target_link_directories(att_st PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 target_include_directories(att_st PRIVATE
-        ${TOP_DIR}/tests/st/att/testcase
+        ${TOP_DIR}/tests/autofuse/st/att/testcase
+        ${TOP_DIR}/tests/autofuse/st/att/utils
         ${TOP_DIR}
+        ${TOP_DIR}/compiler/graph/optimize/autofuse
         ${TOP_DIR}/common
         ${TOP_DIR}/base
-        ${TOP_DIR}/tests/st/att/utils
+        ${TOP_DIR}/tests/autofuse/st/att/utils
         ${ATT_DIR}/dtree
         ${ATT_DIR}/util
         ${ATT_DIR}/common_utils

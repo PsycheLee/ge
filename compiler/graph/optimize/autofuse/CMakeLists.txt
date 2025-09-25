@@ -1,9 +1,3 @@
-cmake_minimum_required(VERSION 3.16.1)
-project(autofuse)
-
-enable_testing()
-
-set(CMAKE_BUILD_TYPE Debug)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 17)
 add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=0)
@@ -41,8 +35,7 @@ set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
 set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
 if (ENABLE_OPEN_SRC)
-    set(METADEF_DIR ${CODE_ROOT_DIR}/base/metadef)
-    add_subdirectory(${METADEF_DIR})
+    set(METADEF_DIR ${CODE_ROOT_DIR}/../../../../base/metadef)
 
     if (NOT DEFINED ASCEND_3RD_LIB_PATH)
         set(ASCEND_3RD_LIB_PATH ${CMAKE_CURRENT_SOURCE_DIR}/output/third_party)
@@ -132,10 +125,6 @@ set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
 add_library(depends INTERFACE)
 target_link_directories(depends INTERFACE
     ${ASCEND_ROOT}/x86_64-linux/devlib)
-
-if (ENABLE_OPEN_SRC AND RUN_TEST)
-    add_subdirectory(tests)
-endif ()
 
 if (DEFINED RUN_TEST)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fprofile-arcs -ftest-coverage")

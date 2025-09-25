@@ -1,3 +1,131 @@
+cmake_minimum_required(VERSION 3.16.1)
+project(autofuse)
+
+enable_testing()
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_STANDARD 17)
+add_compile_options(-D_GLIBCXX_USE_CXX11_ABI=0)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fstack-protector-all -Wl,-z,now")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstack-protector-all -Wl,-z,now")
+
+if (EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
+    # 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
+    # 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
+    if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.dev_env")
+        set(ENABLE_OPEN_SRC True)
+        # Read the file into a list of lines
+        file(STRINGS "${CMAKE_SOURCE_DIR}/.dev_env" DEV_ENV_LINES)
+
+        # Process each line
+        foreach (line IN LISTS DEV_ENV_LINES)
+            string(STRIP "${line}" line)
+            if (line MATCHES "^([^=]+)=(.*)$")
+                set(var_name "${CMAKE_MATCH_1}")
+                set(var_value "${CMAKE_MATCH_2}")
+                # Remove any leading/trailing whitespace
+                string(STRIP "${var_name}" var_name)
+                string(STRIP "${var_value}" var_value)
+                # Set the variable
+                set(${var_name} ${var_value})
+            endif ()
+        endforeach ()
+
+        set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH}/latest)
+    endif ()
+endif ()
+set(CODE_ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../compiler/graph/optimize/autofuse)
+set(ASCEND_ROOT ${ASCEND_INSTALL_PATH}) # e.g. /usr/local/Ascend/ascend-toolkit/latest
+
+set(ASCEND_INSTALL_PATH ${ASCEND_INSTALL_PATH})
+
+if (ENABLE_OPEN_SRC)
+    if (NOT DEFINED ASCEND_3RD_LIB_PATH)
+        set(ASCEND_3RD_LIB_PATH ${CMAKE_CURRENT_SOURCE_DIR}/output/third_party)
+    endif ()
+
+    if (NOT EXISTS "${ASCEND_3RD_LIB_PATH}")
+        message(FATAL_ERROR "Error: Directory \"${ASCEND_3RD_LIB_PATH}\" does not exist!\n"
+                "Please using build_third_party.sh compile first.")
+    endif ()
+    #    include(../../cmake/test_utils.cmake)
+else ()
+    set(METADEF_DIR ${TOP_DIR}/metadef)
+endif ()
+
+if (NOT DEFINED CMAKE_MODULE_PATH)
+    set(CMAKE_MODULE_PATH
+            ${ASCEND_3RD_LIB_PATH}/cmake/modules
+            ${METADEF_DIR}/cmake/modules
+            ${CODE_ROOT_DIR}/cmake/third_party/scripts/modules
+    )
+endif()
+
+if (NOT DEFINED CMAKE_PREFIX_PATH)
+    set(CMAKE_PREFIX_PATH
+            ${ASCEND_3RD_LIB_PATH}/json
+            ${ASCEND_3RD_LIB_PATH}/openssl
+            ${ASCEND_3RD_LIB_PATH}/protoc
+            ${ASCEND_3RD_LIB_PATH}/protoc_grpc
+            ${ASCEND_3RD_LIB_PATH}/grpc
+            ${ASCEND_3RD_LIB_PATH}/protobuf_static
+            ${ASCEND_3RD_LIB_PATH}/ascend_protobuf
+            ${ASCEND_3RD_LIB_PATH}/ascend_protobuf_static
+            ${ASCEND_3RD_LIB_PATH}/gtest_shared/lib64/cmake/GTest
+            ${ASCEND_3RD_LIB_PATH}/gtest
+            ${ASCEND_3RD_LIB_PATH}/benchmark
+            ${ASCEND_3RD_LIB_PATH}/pybind11
+            ${ASCEND_3RD_LIB_PATH}/symengine/lib/cmake/symengine
+            ${ASCEND_3RD_LIB_PATH}/boost/lib/cmake/Boost-1.87.0
+    )
+endif()
+
+
+link_directories(${ASCEND_ROOT}/lib64)
+include_directories(${METADEF_DIR}/inc/external)
+include_directories(${METADEF_DIR}/inc/external/graph)
+include_directories(${METADEF_DIR}/inc/graph)
+include_directories(${METADEF_DIR}/inc/graph/ascendc_ir)
+include_directories(${METADEF_DIR}/inc/graph/ascendc_ir/ascendc_ir_core)
+include_directories(${METADEF_DIR}/inc/graph/ascendc_ir/utils)
+include_directories(${METADEF_DIR}/inc)
+include_directories(${METADEF_DIR}/inc/graph/debug)
+include_directories(${METADEF_DIR}/inc/graph/utils)
+include_directories(${METADEF_DIR}/graph)
+include_directories(${METADEF_DIR})
+include_directories(${CODE_ROOT_DIR}/common)
+include_directories(${CODE_ROOT_DIR}/ascendc/api)
+include_directories(${CODE_ROOT_DIR}/compiler/py_module)
+include_directories(${CODE_ROOT_DIR}/ascir/meta)
+include_directories(${CODE_ROOT_DIR}/att)
+include_directories(${CODE_ROOT_DIR}/inc)
+include_directories(${ASCEND_ROOT}/include)
+include_directories(${ASCEND_ROOT}/include/experiment)
+include_directories(${ASCEND_ROOT}/include/experiment/runtime)
+include_directories(${ASCEND_ROOT}/include/experiment/msprof)
+include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
+
+
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
+if (ENABLE_OPEN_SRC)
+    #    find_package(nlohmann_json REQUIRED)
+    find_package(json REQUIRED)
+    find_package(GTest CONFIG REQUIRED)
+    find_package(Boost CONFIG REQUIRED) #
+    find_package(SymEngine CONFIG REQUIRED) #
+    find_package(ascend_protobuf_shared MODULE REQUIRED)
+    #find_package(ascend_protobuf_static MODULE REQUIRED)
+    #find_package(protoc MODULE REQUIRED)
+    find_package(slog)
+    find_package(mmpa)
+    find_package(runtime)
+    find_package(atrace)
+endif ()
+
+include(GoogleTest)
+set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
+
 add_subdirectory(depends/slog)
 add_subdirectory(depends/trace)
 add_subdirectory(depends/runtime)
@@ -12,15 +140,7 @@ cmake_print_variables(INSTALL_BASE_DIR)
 cmake_print_variables(ENABLE_OPEN_SRC)
 
 if (ENABLE_OPEN_SRC)
-    find_package(SymEngine CONFIG REQUIRED)
-    find_package(Boost CONFIG REQUIRED)
-    find_package(json MODULE REQUIRED)
     find_package(protoc MODULE REQUIRED)
-    find_package(slog MODULE REQUIRED)
-    find_package(mmpa MODULE REQUIRED)
-    find_package(runtime MODULE REQUIRED)
-    find_package(atrace MODULE REQUIRED)
-    find_package(ascend_protobuf_shared MODULE REQUIRED)
     find_package(ascend_protobuf_static MODULE REQUIRED)
 endif ()
 ####################################common############################################

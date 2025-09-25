@@ -6,7 +6,7 @@
 #include "gen_model_info/stub_graph.h"
 #include "base/att_const_values.h"
 #include "gen_tiling_impl.h"
-#include "tests/ut/att/utils/graph_construct_utils.h"
+#include "tests/autofuse/ut/att/utils/graph_construct_utils.h"
 
 using namespace att;
 using namespace ge::ascir_op;
