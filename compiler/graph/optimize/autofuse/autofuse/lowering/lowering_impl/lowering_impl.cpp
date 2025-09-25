@@ -1414,27 +1414,6 @@ REGISTER_LOWERING(Log) {
   return GRAPH_SUCCESS;
 }
 
-REGISTER_LOWERING(Log1p) {
-  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
-  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
-  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
-  auto dtype = desc->GetDataType();
-  std::vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
-  loop::LoopVar scalar_var = loop::Scalar("1", dtype);
-  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-
-  auto x = loop::Load(node->GetInDataAnchor(0));
-  auto one = loop::Broadcast(scalar_var, status);
-  auto x1p = loop::Add(x, one);
-  loop::Store(node->GetOutDataAnchor(0), loop::Ln(x1p));
-  return GRAPH_SUCCESS;
-}
-
 REGISTER_LOWERING(Pack) {
   constexpr uint32_t kMaxInputForPackTailDim = 16;
   const auto &op_desc = node->GetOpDesc();

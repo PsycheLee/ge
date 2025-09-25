@@ -3331,39 +3331,6 @@ tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, SimpleLog1p) {
-  [this]() {
-    auto x = es_graph_->CreateInput(0, "x", nullptr);
-    x.SetSymbolShape({"s0", "s1", "s2"});
-    auto log1p = es::Log1p(x);
-
-    log1p.SetSymbolShape({"s0", "s1", "s2"});
-    es_graph_->SetOutput(log1p, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto nodeptr = cg->FindNode("Log1p_0");
-
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
-  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
-  ASSERT_NE(asc_graph, nullptr);
-
-  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
-tmp0 = ascir.Scalar(Scalar_0, [])
-tmp1 = ascir.Data(Data_0, [])
-tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Load(Load_0, [tmp1])
-tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp3 = ascir.Add(Add_0, [tmp2, tmp0])
-tmp4 = ascir.Ln(Ln_0, [tmp3])
-tmp5 = ascir.Store(Store_0, [tmp4])
-tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp6 = ascir.Output(Output_0, [tmp5])
-)");
-}
-
 TEST_F(LoopLoweringToAscBackendUT, SimpleReshape1) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);

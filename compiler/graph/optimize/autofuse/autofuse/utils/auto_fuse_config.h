@@ -226,12 +226,13 @@ class AutoFuseConfig {
 
   void LoweringRecomputationThresholdConfigUpdate(size_t &recomputation_threshold,
     const std::unordered_map<std::string, std::string> &all_flags) {
+    constexpr int64_t recomputation_max = 255L;
     auto recomputation_threshold_flag = all_flags.find("--recomputation_threshold");
     if (recomputation_threshold_flag != all_flags.end()) {
       std::stringstream ss(recomputation_threshold_flag->second);
-      unsigned long long value;
+      int64_t value;
       ss >> value;
-      if (ss.fail() || !ss.eof() || value > std::numeric_limits<size_t>::max()) {
+      if (ss.fail() || !ss.eof() || value > recomputation_max || value < 0) {
         GELOGW("Recomputation threshold value is out of range");
         recomputation_threshold = 1U;
         return;

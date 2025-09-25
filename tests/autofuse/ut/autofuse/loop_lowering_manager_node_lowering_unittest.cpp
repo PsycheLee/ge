@@ -1903,33 +1903,6 @@ TEST_F(LoopNodeLoweringUT, LogLoweringDefault) {
 "tmp2 = ops.Store(\"Log_0:0\", tmp1)\n");
 }
 
-TEST_F(LoopNodeLoweringUT, Log1pLowering) {
-  [this]() {
-    auto x = es_graph_->CreateInput(0, "x", nullptr);
-    x.SetSymbolShape({"s0", "s1", "s2"});
-    auto log1p = es::Log1p(x);
-
-    log1p.SetSymbolShape({"s0", "s1", "s2"});
-    es_graph_->SetOutput(log1p, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto log1p = cg->FindNode("Log1p_0");
-  ASSERT_NE(log1p, nullptr);
-
-  ASSERT_EQ(LoweringManager::Lowering(log1p), GRAPH_SUCCESS);
-  auto kernel = ge::loop::GetKernelBox(log1p->GetOutDataAnchor(0));
-  ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-            "tmp0 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-            "tmp1 = ops.Load(\"x:0\")\n"
-            "tmp2 = ops.Broadcast(tmp0, \"[]->[d0, d1, d2]\")\n"
-            "tmp3 = ops.Add(tmp1, tmp2)\n"
-            "tmp4 = ops.Ln(tmp3)\n"
-            "tmp5 = ops.Store(\"Log1p_0:0\", tmp4)\n");
-}
-
 TEST_F(LoopNodeLoweringUT, LoweringPackLastDim_Fuse) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
