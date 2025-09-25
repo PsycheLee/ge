@@ -195,11 +195,13 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/reg_api_call/reg_store_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_load_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_broadcast_api_call.cpp
+    ${CODEGEN_DIR}/reg_api_call/reg_gather_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_nddma_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/leaky_relu_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/axpy_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/clip_by_value_api_call.cpp
     ${CODEGEN_DIR}/api_call/broadcast/broadcast_api_call.cpp
+    ${CODEGEN_DIR}/api_call/gather/gather_api_call_base.cpp
     ${CODEGEN_DIR}/api_call/gather/gather_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/pow_api_call.cpp
     ${CODEGEN_DIR}/api_call/elewise/pad_api_call.cpp

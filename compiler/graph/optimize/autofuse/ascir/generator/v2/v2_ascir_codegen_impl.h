@@ -1139,7 +1139,7 @@ class GatherAscIrCodegenImplV2 : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "GatherApiCall";
+    return "GatherRegApiCall";
   }
   virtual std::string GetApiName() const {
     return "GatherExtend";

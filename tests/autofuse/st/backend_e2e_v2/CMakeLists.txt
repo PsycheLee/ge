@@ -36,3 +36,7 @@ add_subdirectory(half_logical_not_test)
 add_subdirectory(abs_clip_by_value_test)
 add_subdirectory(load_logicalor_store_test)
 add_subdirectory(load_logicaland_store_test)
+add_subdirectory(load_gather_split_b_t_abs_store_test)
+add_subdirectory(load_gather_tail_split_b_t_abs_store_test)
+add_subdirectory(load_gather_one_axis_split_b_t_abs_store_test)
+

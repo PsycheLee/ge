@@ -164,7 +164,9 @@ void AscGraphInfoComplete::AppendOriginalSizeVar(const ge::AscGraph &graph, Size
     }
 
     if (ge::ops::IsOps<Gather>(node)) {
-      InsertFreeSymbolsIntoVarSet(node->inputs[0].attr.repeats.back(), size_vars);
+      for (const auto &exp : node->inputs[0].attr.repeats) {
+        InsertFreeSymbolsIntoVarSet(exp, size_vars);
+      }
     }
 
     for (const auto &exp : node->outputs[0].attr.repeats) {

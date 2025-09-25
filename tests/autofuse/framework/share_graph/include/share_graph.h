@@ -59,6 +59,9 @@ struct ShareGraph {
                              const std::vector<std::string> &dim_sizes,
                              bool align = false);
   static ge::ComputeGraphPtr AbsClipFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadGatherAbsStore(int64_t gather_axis, ge::DataType data_type);
+  static ge::ComputeGraphPtr LoadGatherTailAbsStore(int64_t gather_axis, ge::DataType data_type);
+  static ge::ComputeGraphPtr LoadGatherOneAxisAbsStore(int64_t gather_axis, ge::DataType data_type);
 };
 }  // namespace ascir
 #endif
