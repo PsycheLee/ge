@@ -13,6 +13,7 @@
 #include "ge_common/ge_api_types.h"
 #include "ge_common/ge_api_error_codes.h"
 struct EsCGraphBuilder;
+
 struct EsCTensorHolder {
  public:
   /**

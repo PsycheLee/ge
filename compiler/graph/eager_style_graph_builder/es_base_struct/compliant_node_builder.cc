@@ -6,7 +6,6 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-
 #include "compliant_node_builder.h"
 #include "graph/graph.h"
 #include "common/checker.h"
@@ -27,10 +26,6 @@ CompliantNodeBuilder &CompliantNodeBuilder::IrDefAttrs(std::vector<IrAttrDef> at
   ir_def_attrs_ = std::move(attr_ir_def);
   return *this;
 }
-CompliantNodeBuilder &CompliantNodeBuilder::IrDefSubgraphs(std::vector<IrSubgraphDef> subgraph_ir_def) {
-  ir_def_subgraphs_ = std::move(subgraph_ir_def);
-  return *this;
-}
 CompliantNodeBuilder &CompliantNodeBuilder::Name(const char_t *name) {
   name_ = name;
   return *this;
@@ -42,7 +37,6 @@ GNode CompliantNodeBuilder::Build() const {
   RegisterOutputs(op);
   GE_ASSERT_SUCCESS(UpdateOutputDescs(op));
   GE_ASSERT_SUCCESS(RegisterAttrs(op));
-  GE_ASSERT_SUCCESS(RegisterSubgraphs(op));
 
   op.BreakConnect();
   return owner_graph_->AddNodeByOp(op);
@@ -97,33 +91,6 @@ Status CompliantNodeBuilder::RegisterAttrs(AnyTypeOperator &op) const {
   return SUCCESS;
 }
 
-Status CompliantNodeBuilder::RegisterSubgraphs(AnyTypeOperator &op) const {
-  uint32_t subgraph_instance_num = 0;
-  for (const auto &subgraph_def : ir_def_subgraphs_) {
-    if (subgraph_def.subgraph_type == kEsSubgraphStatic) {
-      const std::string ir_subgraph_name = subgraph_def.name;
-      op.SubgraphRegister(ir_subgraph_name.c_str(), false);
-      op.SubgraphCountRegister(ir_subgraph_name.c_str(), 1U);
-      auto iter = ir_names_to_subgraphs_.find(ir_subgraph_name);
-      GE_ASSERT_TRUE(iter != ir_names_to_subgraphs_.end(), "ir name %s not exist", ir_subgraph_name.c_str());
-      GE_ASSERT_TRUE(iter->second.size() == 1U, "ir name %s should have only one subgraph instance, but given is %zu",
-                     ir_subgraph_name.c_str(), iter->second.size());
-      GE_ASSERT_GRAPH_SUCCESS(op.SetSubgraphInstanceName(subgraph_instance_num++, iter->second.front().c_str()));
-    } else {
-      GE_ASSERT_TRUE(subgraph_def.subgraph_type == kEsSubgraphDynamic);
-      const std::string ir_subgraph_name = subgraph_def.name;
-      op.SubgraphRegister(ir_subgraph_name.c_str(), true);
-      auto iter = ir_names_to_subgraphs_.find(ir_subgraph_name);
-      GE_ASSERT_TRUE(iter != ir_names_to_subgraphs_.end(), "ir name %s not exist", ir_subgraph_name.c_str());
-      GE_ASSERT_TRUE(!iter->second.empty());
-      op.SubgraphCountRegister(ir_subgraph_name.c_str(), iter->second.size());
-      for (const auto &subgraph_ins_name : iter->second) {
-        GE_ASSERT_GRAPH_SUCCESS(op.SetSubgraphInstanceName(subgraph_instance_num++, subgraph_ins_name.c_str()));
-      }
-    }
-  }
-  return SUCCESS;
-}
 CompliantNodeBuilder &CompliantNodeBuilder::InstanceDynamicInputNum(const char_t *ir_name, int32_t num) {
   dynamic_input_ir_names_to_inst_num_[ir_name] = num;
   return *this;

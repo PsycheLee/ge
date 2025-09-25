@@ -12,6 +12,7 @@
 #include <vector>
 #include <string>
 #include <utility>
+#include <unordered_set>
 #include "graph/attr_value.h"
 #include "graph/gnode.h"
 #include "graph/operator.h"
@@ -125,14 +126,6 @@ class CompliantNodeBuilder {
     std::string symbol_id;
   };
 
-  /**
-   * @brief IR子图定义结构体
-   */
-  struct IrSubgraphDef {
-    std::string name;
-    SubgraphType subgraph_type;
-  };
-
  public:
   /**
    * @brief 构造函数
@@ -167,13 +160,6 @@ class CompliantNodeBuilder {
    * @return 当前构建器对象的引用，支持链式调用
    */
   CompliantNodeBuilder &IrDefAttrs(std::vector<IrAttrDef> attr_ir_def);
-
-  /**
-   * @brief 定义IR子图规范
-   * @param subgraph_ir_def 子图IR定义向量
-   * @return 当前构建器对象的引用，支持链式调用
-   */
-  CompliantNodeBuilder &IrDefSubgraphs(std::vector<IrSubgraphDef> subgraph_ir_def);
 
   /**
    * @brief 设置节点名称
@@ -283,7 +269,6 @@ class CompliantNodeBuilder {
   std::vector<IrInputDef> ir_def_inputs_;
   std::vector<IrOutputDef> ir_def_outputs_;
   std::vector<IrAttrDef> ir_def_attrs_;
-  std::vector<IrSubgraphDef> ir_def_subgraphs_;
 
   // 实例信息相关成员
   std::string name_;
