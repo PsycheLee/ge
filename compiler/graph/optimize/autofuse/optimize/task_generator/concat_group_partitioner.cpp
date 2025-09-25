@@ -31,7 +31,6 @@ ConcatGroupPartitioner::ConcatGroupPartitioner(ge::AscNodePtr concat_node, size_
 }
 
 Status ConcatGroupPartitioner::Initialize() {
-  constexpr uint32_t kLargeInputNum = 512;
   // 防止group过小
   GE_ASSERT_SUCCESS(IndexIo());
   const auto &output_attr = concat_node_->outputs[0].attr;
@@ -42,7 +41,8 @@ Status ConcatGroupPartitioner::Initialize() {
                  dtype_size_);
   auto backend_spec = BackendSpec::GetInstance();
   GE_ASSERT_NOTNULL(backend_spec);
-  if (backend_spec->concat_alg == kConcatAlgTranspose) {
+  concat_by_transpose_ = (backend_spec->concat_alg == kConcatAlgTranspose);
+  if (concat_by_transpose_) {
     const auto is_tail_concat = (concat_dim_ == output_attr.repeats.size() - 1UL);
     can_use_small_tail_ = is_tail_concat && (dtype_size_ == sizeof(uint16_t) || dtype_size_ == sizeof(uint32_t));
   }
@@ -50,16 +50,30 @@ Status ConcatGroupPartitioner::Initialize() {
   group_type_to_limit_[kGroupTypeAligned] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeSmallTailAndAligned] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeSmallTail] = kMaxBlockSizeForSmallTail;
-  const uint32_t num_inputs = concat_node_->inputs.Size();
-  const uint32_t kMinGroupNum = 2U;
-  max_input_num_per_group_ = num_inputs / kMinGroupNum;
-  if (num_inputs % kMinGroupNum != 0) {
-    max_input_num_per_group_ += 1;
+  int64_t known_rows = 1L;
+  for (size_t i = 0; i < concat_dim_; ++i) {
+    const auto &expr = output_attr.repeats[i];
+    if (expr.IsConstExpr()) {
+      int64_t value = -1;
+      GE_ASSERT_TRUE(expr.GetConstValue(value) && (value >= 0));
+      known_rows *= value;
+    }
   }
-  const uint32_t max_input_num =
-      num_inputs >= kLargeInputNum ? kMaxInputNum : (backend_spec->concat_alg == kConcatAlgTranspose) ? 32U : 16U;
-  max_input_num_per_group_ = std::min(max_input_num_per_group_, max_input_num);
-  GELOGI("input_num = %u, max_input_num_per_group = %u", num_inputs, max_input_num_per_group_);
+
+  if (known_rows < kGroupParallelRowThreshold) {
+    constexpr uint32_t kLargeInputNum = 512;
+    constexpr uint32_t kMinGroupNum = 2U;
+    const uint32_t num_inputs = concat_node_->inputs.Size();
+    max_input_num_per_group_ = num_inputs / kMinGroupNum;
+    if (num_inputs % kMinGroupNum != 0) {
+      max_input_num_per_group_ += 1;
+    }
+    const uint32_t max_input_num =
+        num_inputs >= kLargeInputNum ? kMaxInputNum : (backend_spec->concat_alg == kConcatAlgTranspose) ? 32U : 16U;
+    max_input_num_per_group_ = std::min(max_input_num_per_group_, max_input_num);
+  }
+  GELOGI("output_repeat = %s, concat_dim = %zu, input_num = %u, max_input_num_per_group = %u",
+         ge::ToString(output_attr.repeats).c_str(), concat_dim_, concat_node_->inputs.Size(), max_input_num_per_group_);
   return ge::SUCCESS;
 }
 
@@ -128,7 +142,13 @@ bool ConcatGroupPartitioner::NeedSubmit(size_t i, int64_t size, uint32_t new_gro
 
   // 检查group type是否相容
   auto merged_group_type = group_type_ & new_group_type;
-  if (merged_group_type == 0) {
+  if (merged_group_type == 0U) {
+    // 防止过小的group
+    if ((i - index_start_ == 1) && (group_type_ != kGroupTypeDefault)) {
+      GELOGD("group has only one element, convert to %s", GroupTypeToString(new_group_type).c_str());
+      group_type_ = kGroupTypeDefault;
+      return false;
+    }
     GELOGD("Group type changed, index = %zu, group_type = [%s], new_group_type = [%s]",
            i, GroupTypeToString(group_type_).c_str(), GroupTypeToString(new_group_type).c_str());
     return true;
@@ -268,9 +288,9 @@ bool ConcatGroupPartitioner::CanMerge(const ConcatGroupPartitioner::ConcatGroup 
 
 void ConcatGroupPartitioner::ConvertToDefaultIfTooSmall() {
   for (auto &group : groups_) {
-    if (IsSmallTail(group.group_type) && (group.end - group.start == 1)) {
-      GELOGD("group start with index = %zu, size = 1, concat type from [%s] to [Default]",
-             group.start,
+    if ((group.end - group.start == 1) &&
+        (IsSmallTail(group.group_type) || ((!concat_by_transpose_) && IsAligned(group.group_type)))) {
+      GELOGD("group start with index = %zu, size = 1, concat type from [%s] to [Default]", group.start,
              GroupTypeToString(group.group_type).c_str());
       group.group_type = kGroupTypeDefault;
     }

@@ -80,7 +80,7 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
 
 Status ConcatFusionCaseGenerator::AddTemplateForSplitConcat(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs) {
   ascir::ImplGraph optimized_graph((graph.GetName() + "_group_concat").c_str());
-  optimized_graph.CopyFrom(graph);
+  GE_ASSERT_TRUE(optimized_graph.CopyFrom(graph));
   auto concat_node = FindConcatNodes(optimized_graph).front();
   GE_CHK_STATUS_RET(Prepare(concat_node, concat_dim_), "Prepare failed");
   bool split = false;
@@ -112,7 +112,7 @@ Status ConcatFusionCaseGenerator::AddTemplateForSmallTail(const ascir::HintGraph
                                                           std::vector<ascir::ImplGraph> &graphs) {
   GELOGI("exits dynamic dim after concat_dim, generate force small tail template");
   ascir::ImplGraph force_small_tail_graph((graph.GetName() + "_force_small_tail").c_str());
-  force_small_tail_graph.CopyFrom(graph);
+  GE_ASSERT_TRUE(force_small_tail_graph.CopyFrom(graph));
   auto force_small_tail_node = FindConcatNodes(force_small_tail_graph).front();
   GE_ASSERT_TRUE(ge::AttrUtils::SetBool(force_small_tail_node->GetOpDesc(), "_concat_small_tail", true));
   graphs.emplace_back(force_small_tail_graph);

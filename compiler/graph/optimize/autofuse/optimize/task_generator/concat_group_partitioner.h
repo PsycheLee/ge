@@ -53,10 +53,11 @@ class ConcatGroupPartitioner {
   static constexpr int64_t kMaxBlockSize = 8192;
   static constexpr int64_t kMaxBlockSizeForSmallTail = 96;
   static constexpr int32_t kSmallTailLimit = 35;
+  static constexpr int64_t kGroupParallelRowThreshold = 64 * 64;  // 行数超过一定值, att会用满核，没有group parallel的空间
 
   ge::AscNodePtr concat_node_;
   size_t concat_dim_;
-  uint32_t max_input_num_per_group_ = 0U;
+  uint32_t max_input_num_per_group_ = std::numeric_limits<uint32_t>::max();
   std::vector<ConcatGroup> groups_;
   uint32_t group_type_ = 0U;
   int64_t index_start_ = -1;
@@ -64,6 +65,7 @@ class ConcatGroupPartitioner {
   int64_t dtype_size_ = 0;
   int64_t stride_ = 1;
   bool can_use_small_tail_ = false;
+  bool concat_by_transpose_ = false;
   std::map<std::string, std::set<size_t>> root_to_in_;
   std::set<size_t> multi_ref_input_indices_;
   std::set<std::string> consumed_;
