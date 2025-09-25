@@ -556,19 +556,30 @@ inline const std::string GenPGOByCoreNumScheduleResultFuncTypeDefine() {
       tiling_data_.AddLine(pgo_perf_struct);
       tiling_data_.AddLine("typedef long int (*ProfilingCallback)(" + GenLaunchLikeInputOutputDef());
       tiling_data_.AddLine("void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);");
-      tiling_data_.AddLine("static ProfilingCallback g_prof_callback = nullptr;");
       tiling_data_.AddLine("typedef long int (*ProfilingBatchCallback)(" + GenLaunchLikeInputOutputDef());
       tiling_data_.AddLine("void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);");
-      tiling_data_.AddLine("static ProfilingBatchCallback g_prof_batch_callback = nullptr;");
+      tiling_data_.AddLine("class PgoConfig {");
+      tiling_data_.AddLine("public:");
+      tiling_data_.AddLine("  static PgoConfig& Instance() {");
+      tiling_data_.AddLine("    static PgoConfig instance;");
+      tiling_data_.AddLine("    return instance;");
+      tiling_data_.AddLine("  }");
+      tiling_data_.AddLine("  ProfilingCallback single_callback;");
+      tiling_data_.AddLine("  ProfilingBatchCallback batch_callback;");
+      tiling_data_.AddLine("  int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num");
+      tiling_data_.AddLine("  bool need_change_solver_run = false;");
+      tiling_data_.AddLine("private:");
+      tiling_data_.AddLine("  PgoConfig() = default;");
+      tiling_data_.AddLine("  ~PgoConfig() = default;");
+      tiling_data_.AddLine("  PgoConfig(const PgoConfig &) = delete;");
+      tiling_data_.AddLine("  PgoConfig &operator=(const PgoConfig &) = delete;");
+      tiling_data_.AddLine("};");
    }
    GE_ASSERT_SUCCESS(GenExternFuncDef(), "Generate extern func definition failed.");
    tiling_data_.AddLine("} // namespace optiling");
    if (!config_.is_autofuse) {
     tiling_data_.AddLine("using optiling::AutofuseTilingData;");
     tiling_data_.AddLine("static uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data) {return 0;}");
-    tiling_data_.AddLine("static bool g_enable_auto_tune = false;");
-    tiling_data_.AddLine("static double g_ub_threshold = 0.2;");
-    tiling_data_.AddLine("static double g_corenum_threshold = 0.4;");
    }
    tiling_data_.AddLine("#endif");
    return ge::SUCCESS;
@@ -2420,7 +2431,7 @@ ge::Status TilingCodeGenImpl::GenPGOEvaluatePerf(const std::string& tiling_id_st
   if (!config_.is_inductor_scene) {
     tiling_func_.AddLine("    workspaceSize += 16 * 1024 * 1024;");
   }
-  tiling_func_.AddLine("    g_prof_callback("+ GenLaunchLikeInputOutputDef(false) +
+  tiling_func_.AddLine("    PgoConfig::Instance().single_callback("+ GenLaunchLikeInputOutputDef(false) +
                       "stream, workspaceSize, &autofuse_tiling_data_tmp, &cur_perf);");
   tiling_func_.AddLine("    {");
   tiling_func_.AddLine("      AutofuseTilingDataPerf tiling_perf;");
@@ -3045,16 +3056,6 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
      std::string tiling_data_add("      ");
      tiling_data_add.append("tiling_data_tmp" + std::to_string(index) + ".").append(hard_ware_param).append("_tiling_data=sub_tiling_data_tmp" + std::to_string(index) +";");
      tiling_func_.AddLine(tiling_data_add);
-     if (enable_group_parallels_[asc_graph_id][impl_graph_id]) {
-       std::stringstream ss;
-       ss << "      if (tiling_data_tmp" << std::to_string(index) << ".get_graph" << asc_graph_id
-          << "_tiling_key() == " << impl_graph_id << ") {" << std::endl;
-       ss << "        ArrangeBlockOffsetsAscGraph" << asc_graph_id << "Result" << impl_graph_id << "(tiling_data_tmp"
-          << std::to_string(index) << ", tiling_data_tmp" << std::to_string(index) << ".get_block_dim());"
-          << std::endl;
-       ss << "      }" << std::endl;
-       tiling_func_.AddLine(ss.str());
-     }
      tiling_func_.AddLine("      tiling_data_list_tmp" + std::to_string(group_index) + ".push_back(tiling_data_tmp" + std::to_string(index) + ");");
      tiling_func_.AddLine("    }");
      index++;
@@ -3099,6 +3100,14 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
      }
      tiling_func_.AddLine("  }");
      tiling_func_.AddLine("");
+   }
+   if (enable_group_parallels_[asc_graph_id][impl_graph_id]) {
+     std::stringstream ss;
+     ss << "  for (auto &tiling_data : tiling_data_list_tmp" << std::to_string(group_index) << ") {" << std::endl;
+     ss << "    ArrangeBlockOffsetsAscGraph" << asc_graph_id << "Result" << impl_graph_id
+        << "(tiling_data, tiling_data.get_block_dim());" << std::endl;
+     ss << "  }" << std::endl;
+     tiling_func_.AddLine(ss.str());
    }
    tiling_func_.AddLine("  tiling_data_list.insert(tiling_data_list.end(), tiling_data_list_tmp" +
                         std::to_string(group_index) + ".begin(), tiling_data_list_tmp" + std::to_string(group_index) +
@@ -3422,7 +3431,7 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
     if (!config_.is_inductor_scene) {
       tiling_func_.AddLine("    workspaceSize += 16 * 1024 * 1024;");
     }
-    tiling_func_.AddLine("    g_prof_callback(" + GenLaunchLikeInputOutputDef(false) +
+    tiling_func_.AddLine("    PgoConfig::Instance().single_callback(" + GenLaunchLikeInputOutputDef(false) +
                          "stream, workspaceSize, tilingData, &cur_perf);");
     tiling_func_.AddLine("    AutofuseTilingDataPerf tiling_perf;");
     tiling_func_.AddLine("    tiling_perf.tiling_data = *tilingData;");
@@ -3896,7 +3905,7 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
    }
    std::string invoke_code;
    GE_ASSERT_SUCCESS(GenEnableGroupParallelPgoInvoke("autofuse_tiling_data_tmp", ".", "      ", invoke_code));
-   tiling_func_.AddLine("  g_prof_callback(" + GenLaunchLikeInputOutputDef(false) +
+   tiling_func_.AddLine("  PgoConfig::Instance().single_callback(" + GenLaunchLikeInputOutputDef(false) +
                         "stream, workspaceSize, &autofuse_tiling_data_tmp, &cur_perf);");
    tiling_func_.AddLine("  AutofuseTilingDataPerf tiling_perf;");
    tiling_func_.AddLine("  tiling_perf.tiling_data = autofuse_tiling_data_tmp;");

@@ -724,26 +724,12 @@ std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
   strs += SetTilingVars(VarsType::LOCALBUFFER);
   strs += "    input.core_num = corenum_;\n";
 
-  // 仅显式指定为0时为剪枝算法，默认为控核
-  bool is_pgo_by_core_num = true;
-  const ge::char_t* env_var_core = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
-  if (enable_autofuse_pgo_ && (env_var_core == nullptr || std::string(env_var_core) == "1") ) {
-    is_pgo_by_core_num = true;
+  if (enable_contains_heavy_op_) {
+    strs += "    input.ub_threshold = 0.1;\n";
   } else {
-    is_pgo_by_core_num = false;
+    strs += "    input.ub_threshold = " + std::to_string(ub_threshold_) + ";\n";
   }
-
-  if (!is_pgo_by_core_num) {
-    if (enable_contains_heavy_op_) {
-      strs += "    input.ub_threshold = 0.1;\n";
-    } else {
-      strs += "    input.ub_threshold = " + std::to_string(ub_threshold_) + ";\n";
-    }
-    strs += "    input.corenum_threshold = " + std::to_string(corenum_threshold_) + ";\n";
-  } else {
-    strs += "    input.ub_threshold = g_ub_threshold;\n";
-    strs += "    input.corenum_threshold = g_corenum_threshold;\n";
-  }
+  strs += "    input.corenum_threshold = " + std::to_string(corenum_threshold_) + ";\n";
 
   for (const auto &pair : hardware_use_map_) {
     if (pair.first == HardwareDef::UB) {
@@ -839,7 +825,7 @@ std::string AxesReorderSolverGen::GenSetTiling() {
 std::string AxesReorderSolverGen::GenPgoBatchCallback() const {
   std::string code;
   code +=
-  "    g_prof_batch_callback(" + input_output_call_ + "stream, workspaceSize, &sub_tiling_data_list);\n";
+  "    PgoConfig::Instance().batch_callback(" + input_output_call_ + "stream, workspaceSize, &sub_tiling_data_list);\n";
   code += "    for (auto tiling_perf : sub_tiling_data_list) {\n";
   code += "      tiling_data_list.push_back(tiling_perf);\n";
   code += "      if (costValue > tiling_perf.best_perf) {\n";
@@ -931,23 +917,31 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
 
   // 使能PGO时再修改对应代码
   // 仅显式指定为0时为剪枝算法，默认为控核
-  if (enable_autofuse_pgo_ && (env_var_core == nullptr || std::string(env_var_core) == "1")) {
-    codes += "    if (!solver.Run(g_enable_auto_tune, " + high_perf_val + ")) { \n";
+  if (enable_high_perf_) {
+    high_perf_val = "true";
+  }
+  if (enable_autofuse_pgo_) {
+    codes += "    if (PgoConfig::Instance().need_change_solver_run == 1) {\n";
+    codes += "      input.ub_threshold = 0;\n";
+    codes += "      input.corenum_threshold = 1;\n";
+    codes += "      if (!solver.Run(true, " + high_perf_val + ")) { \n";
+    codes += "        return false;\n";
+    codes += "      }\n";
+    codes += "    } else {\n";
+  }
+  if ((!enable_multicore_ub_tradeoff_ || !hit_pattern)) {
+    codes += "    if (!solver.Run(false, " + high_perf_val + ")) {\n";
   } else {
-    if (enable_high_perf_) {
-      high_perf_val = "true";
-    }
-    if ((!enable_multicore_ub_tradeoff_ || !hit_pattern)) {
-      codes += "    if (!solver.Run(false, " + high_perf_val + ")) {\n";
-    } else {
-      codes += "    if (!solver.Run(true, " + high_perf_val + ")) {\n";
-    }
+    codes += "    if (!solver.Run(true, " + high_perf_val + ")) {\n";
   }
   GELOGD("Gen solver func, high_perf_val: %s, hit_pattern: %d, high_perf_: %d, multicore_ub_tradeoff:%d",
          high_perf_val.c_str(), hit_pattern, enable_high_perf_, enable_multicore_ub_tradeoff_);
   // 使能高性能tiling模式并且命中ub多核可调优patterns
   codes += "      return false;\n";
   codes += "    }\n";
+  if (enable_autofuse_pgo_) {
+    codes += "    }\n";
+  }
   codes += GenSetTiling();
   codes += "    return true;\n";
   codes += "  }\n";

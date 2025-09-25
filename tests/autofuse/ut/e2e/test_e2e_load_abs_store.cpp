@@ -209,13 +209,23 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 #include <vector>
 
 typedef long int (*ProfilingCallback)(void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
-static ProfilingCallback g_prof_callback = nullptr;
 typedef long int (*ProfilingBatchCallback)(void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);
-static ProfilingBatchCallback g_prof_batch_callback = nullptr;
-
-static bool g_enable_auto_tune = false;
-static double g_ub_threshold = 0.2;
-static double g_corenum_threshold = 0.4;
+class PgoConfig {
+public:
+  static PgoConfig& Instance() {
+    static PgoConfig instance;
+    return instance;
+  }
+  ProfilingCallback single_callback;
+  ProfilingBatchCallback batch_callback;
+  int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num
+  bool need_change_solver_run = false;
+private:
+  PgoConfig() = default;
+  ~PgoConfig() = default;
+  PgoConfig(const PgoConfig &) = delete;
+  PgoConfig &operator=(const PgoConfig &) = delete;
+};
 
 #include <cfloat>
 
@@ -564,7 +574,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_PGO_Code)
   setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
   att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
   codegen::Codegen codegen(codegen::CodegenOptions{.tiling_lib_path="asdf",.tiling_lib_codegen_symbol="as"});
-  std::string pgo_codes = codegen.GeneratorPgo(fused_schedule_result, "");
+  std::string pgo_codes = codegen.GeneratorPgo(fused_schedule_result, "", "48", "196608");
   unsetenv("AUTOFUSE_FLAGS");
   std::string expect_code = R"rawliteral(#include <algorithm>
 #include <cstdint>
@@ -573,10 +583,16 @@ TEST_F(E2E_LoadAbsStore, Codegen_PGO_Code)
 #include <string>
 #include <map>
 #include <unordered_map>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/wait.h>
+#include <cerrno>
 #include <thread>
 #include <chrono>
 #include <cfloat>
 #include <cstring>
+#include <fstream>
 #include <dlfcn.h>
 
 #include "acl/acl.h"
@@ -588,11 +604,72 @@ namespace {
 const char *config_file = "/test_graph_config.txt";
 const char *search_file = "/test_graph_search.txt";
 const char *kernel_file = "/libtest_graph.so";
+const char *npu_lock_file = "/npu_lock_0.lock";
 #define SUCCESS 0
 #define FAILED 1
 #undef DLOG
 static bool debug = true;
 #define DLOG() if (debug) std::cerr << "[PGO] "
+
+class CardLock {
+public:
+  CardLock(const char* path) {
+    fd_ = open(path, O_RDWR | O_CREAT, 0666);
+    if (fd_ == -1) {
+      DLOG() << "open lock file: " << std::strerror(errno) << std::endl;
+      std::exit(1);
+    }
+    if (flock(fd_, LOCK_EX) == -1) {
+      std::cerr << "flock LOCK_EX: " << std::strerror(errno) << std::endl;
+      std::exit(1);
+    }
+  }
+
+  ~CardLock() {
+    if (fd_ != -1) {
+      if (flock(fd_, LOCK_UN) == -1) {
+        std::cerr << "flock LOCK_UN: " << std::strerror(errno) << std::endl;
+      }
+    close(fd_);
+    }
+  }
+
+  CardLock(const CardLock&) = delete;
+  CardLock& operator=(const CardLock&) = delete;
+
+private:
+  int fd_{-1};
+};
+
+void AppendPgoSearchTilingData(AutofuseTilingData& tiling_data, double best_perf, std::ios::openmode mode = std::ios::app) {
+  DLOG() << "AppendPgoSearchTilingData to file: " << search_file << std::endl;
+  std::ofstream out_file(search_file, mode);
+  if (!out_file.is_open()) {
+    DLOG() << "Failed to open file:" << search_file << std::endl;
+    return;
+  }
+  auto it = &tiling_data;
+  out_file << sizeof(it->block_dim) << " " << it->block_dim << ";";
+  out_file << sizeof(it->corenum) << " " << it->corenum << ";";
+  out_file << sizeof(it->ub_size) << " " << it->ub_size << ";";
+  out_file << sizeof(it->hbm_size) << " " << it->hbm_size << ";";
+    out_file << sizeof(it->graph0_tiling_key) << " " << it->graph0_tiling_key << ";";
+  out_file << " # " << best_perf;
+  out_file << std::endl;
+  out_file.close();
+
+  int fd = ::open(search_file, O_WRONLY);
+  if (fd < 0) {
+    DLOG() << "Failed to open file:" << search_file << std::endl;
+    return;
+  }
+  if (::fsync(fd) < 0) {
+    DLOG() << "Failed to fsync file:" << search_file << std::endl;
+  }
+  ::close(fd);
+
+  return;
+}
 struct KernelLaunchOpArgs {
   uint64_t workspace_addr;
   uint64_t tiling_addr;
@@ -640,6 +717,11 @@ struct ResLimit {
     uint32_t resv[10];
 };
 ResLimit g_res_limit = {1, {}};
+inline bool IsEqual(double a, double b) {
+  const double epsilon = 1e-8;
+  double abs = (a > b) ? (a - b) : (b - a);
+  return abs < epsilon;
+}
 } // namespace
 typedef void (*GetKernelBinType)(std::vector<char>& kernel_bin);
 GetKernelBinType get_kernel_bin_fn = reinterpret_cast<GetKernelBinType>(GetFunc("GetKernelBin"));
@@ -666,13 +748,6 @@ int WrapperOnlyLaunch(uint32_t workspace_size, AutofuseTilingData *tiling_data) 
       DLOG() << "rtRegisterAllKernel failed. ERROR: " << ret << std::endl;
       return FAILED;
     }
-    cfg.qos = 0;
-    cfg.partId = 0;
-    cfg.schemMode = 0;
-    cfg.d2dCrossFlag = false;
-    cfg.blockDimOffset = 0;
-    cfg.dumpflag = 0;
-    cfg.localMemorySize = 0;
     void *tiling_device_addr = nullptr;
     ret = aclrtMalloc(&tiling_device_addr, sizeof(AutofuseTilingData), ACL_MEM_MALLOC_HUGE_FIRST);
     if (ret != ACL_SUCCESS) {
@@ -734,7 +809,7 @@ int WrapperOnlyLaunch(uint32_t workspace_size, AutofuseTilingData *tiling_data) 
     (((uintptr_t) (buffer) & ((align)-1)) ? ((buffer) + (align) - ((uintptr_t) (buffer) & ((align)-1))) : (buffer))
 static size_t group_size = 1000;
 static std::map<uint64_t, msptiActivity*> g_profiling_map;
-static uint64_t loop = 10;
+static uint64_t loop = 20;
 static int max_flush_times = 5;
 static double best_perf = DBL_MAX;
 
@@ -842,11 +917,6 @@ int ProfilingBatchProcess(uint32_t workspace_size, std::vector<AutofuseTilingDat
   }
 
   result = aclrtSynchronizeStream(g_stream);
-  if (result != ACL_SUCCESS) {
-    std::cerr << "[PGO] test_graph ProfilingBatchProcess aclrtSynchronizeStream failed. ERROR: " << result << std::endl;
-    TearDownMspti(&subscriber);
-    return -1;
-  }
   TearDownMspti(&subscriber);
 
   int flush_count = 0;
@@ -864,12 +934,17 @@ int ProfilingBatchProcess(uint32_t workspace_size, std::vector<AutofuseTilingDat
   auto it = g_profiling_map.begin();
   for (uint64_t i = 0; i < batch_size; ++i) {
     uint64_t total_duration = 0;
+    std::vector<uint64_t> durations;
     for (uint64_t j = 0; j < loop; ++j) {
       msptiActivityKernel* kernel = reinterpret_cast<msptiActivityKernel*>(it->second);
-      total_duration += kernel->end - kernel->start;
+      durations.push_back(kernel->end - kernel->start);
       std::advance(it, 1);
     }
-    double average_duration = static_cast<double>(total_duration) / loop;
+    std::sort(durations.begin(), durations.end(), std::greater<int>());
+    for (size_t k = 1; k < 6; ++k) {
+      total_duration += durations[k];
+    }
+    double average_duration = static_cast<double>(total_duration) / 5;
     (begin + i)->best_perf = average_duration;
     if (best_perf > average_duration) {
       best_perf = average_duration;
@@ -940,11 +1015,16 @@ extern "C" long int PGOGetProfiling(void* stream, uint32_t workspace_size, Autof
   }
 
   uint64_t total_duration = 0;
+  std::vector<uint64_t> durations;
   for (const auto& pair : g_profiling_map) {
     msptiActivityKernel* kernel = reinterpret_cast<msptiActivityKernel*>(pair.second);
-    total_duration += kernel->end - kernel->start;
+    durations.push_back(kernel->end - kernel->start);
   }
-  double average_duration = static_cast<double>(total_duration) / loop;
+  std::sort(durations.begin(), durations.end(), std::greater<int>());
+  for (size_t i = 1; i < 6; ++i) {
+    total_duration += durations[i];
+  }
+  double average_duration = static_cast<double>(total_duration) / 5;
   *outCostTime = average_duration;
 
   if (best_perf > *outCostTime) {
@@ -956,34 +1036,60 @@ extern "C" long int PGOGetProfiling(void* stream, uint32_t workspace_size, Autof
 
 typedef int64_t (*PGOSearchType)(char* search_file, char* config_file, AutofuseTilingData* tiling_data, uint32_t* workspace_size, uint32_t* blockDim, void *resource_limit,void *stream, void* prof_callback, void *prof_batch_callback);
 static PGOSearchType pgo_search_fn = reinterpret_cast<PGOSearchType>(GetFunc("PgoTilingSearch"));
-int pgo( void *stream) {
+int pgo() {
   AutofuseTilingData tiling_data = {0};
   uint32_t workspace_size = 0;
   uint32_t block_dim = 0;
   if (pgo_search_fn == nullptr) {
-    std::cerr << "[PGO] test_graph pgo search func not found" << std::endl;
+    DLOG() << "test_graph pgo search func not found" << std::endl;
     return -1;
   }
-  if (stream == nullptr) {
-    std::cerr << "[PGO] test_graph stream is null" << std::endl;
-    return -1;
-  }
-  int64_t result = pgo_search_fn((char*)search_file, (char *)config_file, &tiling_data, &workspace_size, &block_dim, &g_res_limit,stream, reinterpret_cast<void*>(PGOGetProfiling), reinterpret_cast<void*>(PGOGetProfilingBatch));
+  int64_t result = pgo_search_fn((char*)search_file, (char *)config_file, &tiling_data, &workspace_size, &block_dim, &g_res_limit,&g_stream, reinterpret_cast<void*>(PGOGetProfiling), reinterpret_cast<void*>(PGOGetProfilingBatch));
   if (result != 0) {
-    std::cerr << "[PGO] test_graph pgo search failed. ERROR: " << result << std::endl;
+    DLOG() << "test_graph pgo search failed. ERROR: " << result << std::endl;
     return -1;
   }
   return 0;
 }
 
-int main(int argc, char *argv[]) {
-  if (argc != 4) {
-    std::cerr << "Usage: " << argv[0] << " <device_id> <aiv_num> <ub_size>" << std::endl;
-    return 1;
+typedef int64_t (*PgoAutofuseTilingType)(const char* config_file, AutofuseTilingData* tiling, uint32_t* workspace_size, uint32_t *blockDim, ResLimit *res_limit);
+static PgoAutofuseTilingType pgo_autofuse_tiling_fn = reinterpret_cast<PgoAutofuseTilingType>(GetFunc("PgoAutofuseTiling"));
+int static_pgo(const char* config_file) {
+  if (pgo_autofuse_tiling_fn == nullptr) {
+    DLOG() << "test_graph pgo autofuse tiling func not found" << std::endl;
+    return -1;
   }
-  int32_t device_id = static_cast<int32_t>(std::atoi(argv[1]));
-  int32_t aiv_num = static_cast<int32_t>(std::atoi(argv[2]));
-  int32_t ub_size = static_cast<int32_t>(std::atoi(argv[3]));
+  AutofuseTilingData tiling_data = {0};
+  uint32_t workspace_size = 0;
+  uint32_t block_dim = 0;
+  int64_t result = pgo_autofuse_tiling_fn(config_file, &tiling_data, &workspace_size, &block_dim, &g_res_limit);
+  if (result != 0) {
+    DLOG() << "test_graph pgo autofuse tiling failed. ERROR: " << result << std::endl;
+    return -1;
+  }
+  double out_cost = DBL_MAX;
+  for (int i = 0; i < max_flush_times; i++) {
+    result = PGOGetProfiling(g_stream, workspace_size, &tiling_data, &out_cost);
+    if (result != 0 || IsEqual(out_cost, DBL_MAX)) {
+      DLOG() << "test_graph get profiling failed." << std::endl;
+    } else {
+      break;
+    }
+  }
+  AppendPgoSearchTilingData(tiling_data, out_cost);
+  return 0;
+}
+
+int main(int argc, char *argv[]) {
+  if (argc != 2) {
+    DLOG() << "Usage: " << argv[0] << " <type>" << std::endl;
+    return -1;
+  }
+  int32_t type = static_cast<int32_t>(atoi(argv[1]));
+  CardLock lock(npu_lock_file);
+  int32_t device_id = 0;
+  int32_t aiv_num = 48;
+  int32_t ub_size = 196608;
   g_res_limit.aiv_num = aiv_num;
   g_res_limit.ub_size = ub_size;
   auto ret = aclInit(nullptr);
@@ -1005,7 +1111,14 @@ int main(int argc, char *argv[]) {
     return FAILED;
   }
 
-  pgo( &g_stream);
+  if (type == 0) {
+    ret = pgo();
+  } else if (type == 1) {
+    ret = static_pgo(config_file);
+  } else {
+    DLOG() << "Invalid type: " << type << std::endl;
+    ret = -1;
+  }
 
   ret = aclrtDestroyStream(g_stream);
   if (ret != ACL_SUCCESS) {
@@ -1023,7 +1136,7 @@ int main(int argc, char *argv[]) {
     return FAILED;
   }
   DeInit();
-  return 0;
+  return ret;
 }
 )rawliteral";
   EXPECT_EQ(expect_code, pgo_codes);
@@ -1098,13 +1211,23 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_LambdaWithPGO)
 #include <vector>
 
 typedef long int (*ProfilingCallback)(void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
-static ProfilingCallback g_prof_callback = nullptr;
 typedef long int (*ProfilingBatchCallback)(void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);
-static ProfilingBatchCallback g_prof_batch_callback = nullptr;
-
-static bool g_enable_auto_tune = false;
-static double g_ub_threshold = 0.2;
-static double g_corenum_threshold = 0.4;
+class PgoConfig {
+public:
+  static PgoConfig& Instance() {
+    static PgoConfig instance;
+    return instance;
+  }
+  ProfilingCallback single_callback;
+  ProfilingBatchCallback batch_callback;
+  int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num
+  bool need_change_solver_run = false;
+private:
+  PgoConfig() = default;
+  ~PgoConfig() = default;
+  PgoConfig(const PgoConfig &) = delete;
+  PgoConfig &operator=(const PgoConfig &) = delete;
+};
 
 #include <cfloat>
 
@@ -1176,6 +1299,7 @@ extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspac
   return 0;
 }
 bool PGOGetTilingKey(const char* config_file, AutofuseTilingData &tiling_data) {
+  OP_LOGD(OP_NAME, "PGOGetTilingKey from file:%s.", config_file);
   static int best_config = 0;
   static AutofuseTilingData best_tiling;
   if (best_config == 0) {
@@ -1191,7 +1315,6 @@ bool PGOGetTilingKey(const char* config_file, AutofuseTilingData &tiling_data) {
     std::istringstream iss0(line);
     int flag = -1;
     iss0 >> flag;
-    best_config = flag;
     OP_LOGD(OP_NAME, "best_config %d.", flag);
     // second line: byte_size value;
     std::getline(inFile, line);
@@ -1204,20 +1327,13 @@ bool PGOGetTilingKey(const char* config_file, AutofuseTilingData &tiling_data) {
     while (std::getline(iss1, byte_size, ' ') && std::getline(iss1, value, ';')) {
       int size = std::stoi(byte_size);
       uint64_t number = std::stoull(value);
-      if (size == 4) {
-        (*(int*)ptr) = (int)number;
-      } else if (size == 8) {
-        (*(uint64_t*)ptr) = number;
-      } else if (size == 2) {
-        (*(short*)ptr) = (short)number;
-      } else if (size == 1) {
-        (*(char*)ptr) = (char)number;
-      }
+      std::memcpy(ptr, &number, size);
       ptr += size;
     }
     inFile.close();
-    if (best_config == 1) {
+    if (flag == 1) {
       best_tiling = tiling_data;
+      best_config = flag;
     }
   } else {
     tiling_data = best_tiling;
@@ -1295,8 +1411,8 @@ void SavePGOConfigTilingData(char* file, std::vector<AutofuseTilingDataPerf>& ti
 }
 extern "C" int64_t PgoTilingSearchByCoreNum(char* search_file, char* config_file, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, void* stream=nullptr, ProfilingCallback prof_callback=nullptr, ProfilingBatchCallback prof_batch_callback=nullptr)
 {
-    g_prof_callback = prof_callback;
-    const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
+  PgoConfig::Instance().single_callback = prof_callback;
+  const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;
   double best_perf = DBL_MAX;
   uint32_t max_block_dim = limit->aiv_num;
   const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_MAX_CORENUM");
@@ -1305,36 +1421,34 @@ extern "C" int64_t PgoTilingSearchByCoreNum(char* search_file, char* config_file
     tiling->set_block_dim(max_core_num);
     max_block_dim = max_core_num;
   }
-    using namespace optiling;
-    std::vector<AutofuseTilingData> tiling_data_list;
-    std::vector<AutofuseTilingDataPerf> tiling_data_perf_list;
-    double axeorder_cost = DBL_MAX;
+  using namespace optiling;
+  std::vector<AutofuseTilingData> tiling_data_list;
+  std::vector<AutofuseTilingDataPerf> tiling_data_perf_list;
+  double axeorder_cost = DBL_MAX;
   AutofuseTiling(tiling, workspaceSize, blockDim, limit->aiv_num, limit->ub_size - 256);
-      g_prof_callback(stream, *workspaceSize, tiling, &axeorder_cost);
-      AutofuseTilingDataPerf tiling_data_axereorder_perf;
-      tiling_data_axereorder_perf.tiling_data = *tiling;
-      tiling_data_axereorder_perf.best_perf = axeorder_cost;
-      tiling_data_perf_list.push_back(tiling_data_axereorder_perf);
-  g_enable_auto_tune = true;
-  g_ub_threshold = 0;
-  g_corenum_threshold = 1.0;
-    if (!optiling::PGOByCoreNumSearchTilingKey(tiling_data_list, tiling, max_block_dim)) {
-        return -1;
-    }
-    double out_cost = DBL_MAX;
-    for (auto tiling_data_item :tiling_data_list ) { 
-        *workspaceSize = GetWorkspaceSize(tiling_data_item);
-        *workspaceSize += 16 * 1024 * 1024;
-        g_prof_callback(stream, *workspaceSize, &tiling_data_item, &out_cost);
-        AutofuseTilingDataPerf tiling_data_perf;
-        tiling_data_perf.tiling_data = tiling_data_item;
-        tiling_data_perf.best_perf = out_cost;
-        tiling_data_perf_list.push_back(tiling_data_perf);
-    }
-    best_perf = DBL_MAX;
-    SavePGOSearchTilingData(search_file, tiling_data_perf_list);
-    SavePGOConfigTilingData(config_file, tiling_data_perf_list, best_perf);
-    return 0;
+  PgoConfig::Instance().single_callback(stream, *workspaceSize, tiling, &axeorder_cost);
+  AutofuseTilingDataPerf tiling_data_axereorder_perf;
+  tiling_data_axereorder_perf.tiling_data = *tiling;
+  tiling_data_axereorder_perf.best_perf = axeorder_cost;
+  tiling_data_perf_list.push_back(tiling_data_axereorder_perf);
+  PgoConfig::Instance().need_change_solver_run = true;
+  if (!optiling::PGOByCoreNumSearchTilingKey(tiling_data_list, tiling, max_block_dim)) {
+    return -1;
+  }
+  double out_cost = DBL_MAX;
+  for (auto tiling_data_item :tiling_data_list ) { 
+    *workspaceSize = GetWorkspaceSize(tiling_data_item);
+    *workspaceSize += 16 * 1024 * 1024;
+    PgoConfig::Instance().single_callback(stream, *workspaceSize, &tiling_data_item, &out_cost);
+    AutofuseTilingDataPerf tiling_data_perf;
+    tiling_data_perf.tiling_data = tiling_data_item;
+    tiling_data_perf.best_perf = out_cost;
+    tiling_data_perf_list.push_back(tiling_data_perf);
+}
+  best_perf = DBL_MAX;
+  SavePGOSearchTilingData(search_file, tiling_data_perf_list);
+  SavePGOConfigTilingData(config_file, tiling_data_perf_list, best_perf);
+  return 0;
 }
 extern "C" int64_t PgoTilingSearchPGO(char* search_file, char* config_file, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, void* stream=nullptr, ProfilingCallback prof_callback=nullptr, ProfilingBatchCallback prof_batch_callback=nullptr)
 {
@@ -1350,9 +1464,9 @@ extern "C" int64_t PgoTilingSearchPGO(char* search_file, char* config_file, Auto
     max_block_dim = max_core_num;
   }
   AutofuseTiling(tiling, workspaceSize, blockDim, limit->aiv_num, limit->ub_size - 256);
-  g_prof_callback = prof_callback;
-  g_prof_batch_callback = prof_batch_callback;
-  g_prof_callback(stream, *workspaceSize, tiling, &best_perf);
+  PgoConfig::Instance().single_callback = prof_callback;
+  PgoConfig::Instance().batch_callback = prof_batch_callback;
+  PgoConfig::Instance().single_callback(stream, *workspaceSize, tiling, &best_perf);
   if (optiling::IsEqual(best_perf, DBL_MAX)) {
       std::cerr << "axesreorder solution get perf failed " << best_perf << std::endl;
       return -1;
@@ -1377,19 +1491,16 @@ extern "C" int64_t PgoTilingSearchPGO(char* search_file, char* config_file, Auto
 }
 extern "C" int64_t PgoTilingSearch(char* search_file, char* config_file, AutofuseTilingData* tiling, uint32_t* workspaceSize, uint32_t *blockDim, ResLimit *res_limit = nullptr, void* stream=nullptr, ProfilingCallback prof_callback=nullptr, ProfilingBatchCallback prof_batch_callback=nullptr)
 {
-  int32_t pgo_type;
   const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
   if (var != nullptr) {
-    pgo_type = std::stoi(var);
-  } else {
-    pgo_type = 1;
+    PgoConfig::Instance().pgo_algorithm = std::stoi(var);
   }
-  g_prof_callback = prof_callback;
-  g_prof_batch_callback = prof_batch_callback;
-  if (pgo_type == 0) {
-    PgoTilingSearchPGO(search_file, config_file,  tiling, workspaceSize, blockDim, res_limit, stream, g_prof_callback, g_prof_batch_callback);
-  } else if (pgo_type == 1) {
-    PgoTilingSearchByCoreNum(search_file, config_file,  tiling, workspaceSize, blockDim, res_limit, stream, g_prof_callback, g_prof_batch_callback);
+  PgoConfig::Instance().single_callback = prof_callback;
+  PgoConfig::Instance().batch_callback = prof_batch_callback;
+  if (PgoConfig::Instance().pgo_algorithm == 0) {
+    PgoTilingSearchPGO(search_file, config_file,  tiling, workspaceSize, blockDim, res_limit, stream, PgoConfig::Instance().single_callback, PgoConfig::Instance().batch_callback);
+  } else if (PgoConfig::Instance().pgo_algorithm == 1) {
+    PgoTilingSearchByCoreNum(search_file, config_file,  tiling, workspaceSize, blockDim, res_limit, stream, PgoConfig::Instance().single_callback, PgoConfig::Instance().batch_callback);
   }
   return 0;
 }

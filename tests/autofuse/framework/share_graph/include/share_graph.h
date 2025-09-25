@@ -53,6 +53,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr AxpyAddFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr TailBrcTailReduceFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadPowAllInputIsScalarStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AddAbsFusedConstGraph(size_t dims_size, std::vector<int> dims);
   static ge::ComputeGraphPtr LoadLogicalOrStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadLogicalAndStoreFusedGraph(size_t dims_size);
   static void ConcatAscGraph(ge::AscGraph &graph,

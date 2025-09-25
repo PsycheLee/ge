@@ -441,12 +441,14 @@ class CodeGen {
   static PyObject* device_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
   static PyObject* host_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
   static PyObject* get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
+  static PyObject* pgo_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
 };
 
 PyMethodDef CodeGen::methods[] = {
   {"device_code_generator", reinterpret_cast<PyCFunction>(CodeGen::device_code_generator), METH_VARARGS | METH_KEYWORDS, nullptr},
   {"host_code_generator", reinterpret_cast<PyCFunction>(CodeGen::host_code_generator), METH_VARARGS | METH_KEYWORDS, nullptr},
   {"get_kernel_and_json_generator", reinterpret_cast<PyCFunction>(CodeGen::get_kernel_and_json_generator), METH_VARARGS | METH_KEYWORDS, nullptr},
+  {"pgo_code_generator", reinterpret_cast<PyCFunction>(CodeGen::pgo_code_generator), METH_VARARGS | METH_KEYWORDS, nullptr},
   {nullptr, nullptr, 0, nullptr}
 };
 
@@ -539,7 +541,6 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   std::map<std::string, std::string> tiling_file_name_to_content;
   std::string tiling;
   std::string infer_shape;
-  std::string pgo_src;
   const char *vector_core_num = "";
   if (PyArg_ParseTuple(
           args, "OOOss", &list_result_result, &shape_info_obj, &output_shape_obj, &pgo_dir, &vector_core_num) == kPythonFail) {
@@ -568,7 +569,6 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
         self->codegen->GenerateTiling(fused_schedule_result->fused_schedule_result,
                                       symbol_source_info, pgo_dir, vector_core_num);
     infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
-    pgo_src = self->codegen->GeneratorPgo(fused_schedule_result->fused_schedule_result, pgo_dir);
     ret = ge::SUCCESS;
   } catch (const std::runtime_error &e) {
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
@@ -585,7 +585,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
     );
   }
 
-  return Py_BuildValue("(NOO)", py_tilings, PyUnicode_FromString(infer_shape.c_str()), PyUnicode_FromString(pgo_src.c_str()));
+  return Py_BuildValue("(NO)", py_tilings, PyUnicode_FromString(infer_shape.c_str()));
 }
 
 PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
@@ -607,6 +607,33 @@ PyObject *CodeGen::get_kernel_and_json_generator(PyObject *self_pyobject, PyObje
                                  "codegen generate get_kernel fail");
 
   return Py_BuildValue("s", get_kernel.c_str());
+}
+
+PyObject *CodeGen::pgo_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
+  (void)kwds;
+  auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
+
+  PyObject *list_result_result = nullptr;
+  const char* pgo_dir = nullptr;
+  const char *vector_core_num = nullptr;
+  const char *ub_size = nullptr;
+  std::string pgo_src;
+  if (PyArg_ParseTuple(
+          args, "Osss", &list_result_result, &pgo_dir, &vector_core_num, &ub_size) == kPythonFail) {
+    return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
+  }
+
+  auto fused_schedule_result = (pyascir::FusedScheduledResult::Object *)list_result_result;
+
+  ge::Status ret = ge::SUCCESS;
+  pgo_src = self->codegen->GeneratorPgo(fused_schedule_result->fused_schedule_result, pgo_dir, vector_core_num, ub_size);
+  if (pgo_src == "") {
+    ret = ge::FAILED;
+  }
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(ret != ge::SUCCESS, PyErr_Format(PyExc_ValueError, "codegen generate pgo fail"),
+                                 "codegen generate pgo fail");
+
+  return Py_BuildValue("s", pgo_src.c_str());
 }
 }
 

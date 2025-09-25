@@ -100,10 +100,24 @@ struct AutofuseTilingDataPerf {
 
 typedef long int (*ProfilingCallback)(
 void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
-static ProfilingCallback g_prof_callback = nullptr;
 typedef long int (*ProfilingBatchCallback)(
   void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf>* profiles);
-  static ProfilingBatchCallback g_prof_batch_callback = nullptr;
+class PgoConfig {
+public:
+  static PgoConfig& Instance() {
+    static PgoConfig instance;
+    return instance;
+  }
+  ProfilingCallback single_callback;
+  ProfilingBatchCallback batch_callback;
+  int32_t pgo_algorithm = 1; // 0 for pruning, 1 for core num
+  bool need_change_solver_run = false;
+private:
+  PgoConfig() = default;
+  ~PgoConfig() = default;
+  PgoConfig(const PgoConfig &) = delete;
+  PgoConfig &operator=(const PgoConfig &) = delete;
+};
 bool GetTiling(graph_normalTilingData &tiling_data, int32_t tilingCaseId = -1);
 }  // namespace optiling
 using optiling::AutofuseTilingData;

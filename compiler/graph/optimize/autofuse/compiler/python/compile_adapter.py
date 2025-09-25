@@ -57,6 +57,18 @@ def get_debug_flag():
         return False
 
 
+def get_pgo_topn():
+    dfx_dict = get_dfx_env_result()
+    topn_str = dfx_dict.get('autofuse_pgo_topn', "5")
+    try:
+        topn = int(topn_str)
+        if topn < 0:
+            return 5
+        return topn
+    except ValueError:
+        return 5
+
+
 def get_pgo_env_flag():
     result = {}
     # 获取环境变量AUTOFUSE_DFX_FLAGS的值
@@ -116,3 +128,56 @@ def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
     else:
         temp_dir = tempfile.mkdtemp()
         compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
+
+
+def extract_time(line):
+    try:
+        time_str = line.split('#')[-1].strip()
+        if time_str == '1.79769e+308': # 采样失败的返回值
+            return float('inf')
+        return float(time_str)
+    except (ValueError, IndexError):
+        return float('inf')
+
+
+def pgo_get_top_result(search_path, top_n=5):
+    with open(search_path, 'r') as file:
+        lines = [line.strip() for line in file if line.strip()]
+
+    if not lines:
+        return [], None
+
+    origin_line = lines[-1]
+    solution_set_line = lines[:-1]
+
+    sorted_lines = sorted(solution_set_line, key=extract_time)
+    if top_n == 0 or top_n > len(sorted_lines):
+        top_lines = sorted_lines
+    else:
+        top_lines = sorted_lines[:top_n]
+
+    return top_lines, origin_line, top_n
+
+
+def pgo_write_config(config_path, tiling_data, is_last_result=False):
+    # 写入配置文件
+    # 只有调优结束后，才写1标记内存复用，否则写0强制每次读文件
+    with open(config_path, 'w') as file:
+        if is_last_result:
+            file.write(f'1\n')
+        else:
+            file.write(f'0\n')
+        file.write(f"{tiling_data}\n")
+        file.flush()
+
+
+def pgo_generate_config(search_path, config_path, topn=5):
+    with open(search_path, 'r') as file:
+        lines = [line.strip() for line in file if line.strip()]
+
+    target_lines = lines[-(topn + 1):]
+
+    result = min(target_lines, key=extract_time)
+    if extract_time(result) == float('inf'):
+        result = lines[-1]
+    pgo_write_config(config_path, result, is_last_result=True)
