@@ -29,6 +29,7 @@ target_link_libraries(eager_style_graph_builder_base
         slog_headers
         slog
         error_manager
+        mmpa_headers
         graph
         graph_base
         aihac_symbolizer
@@ -47,6 +48,7 @@ target_link_libraries(eager_style_graph_builder_base_static
         slog_headers
         slog
         error_manager
+        mmpa_headers
         graph
         graph_base
         aihac_symbolizer
