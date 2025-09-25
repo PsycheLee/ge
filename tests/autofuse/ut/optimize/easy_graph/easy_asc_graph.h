@@ -19,11 +19,13 @@ class EaseAscGraph {
  public:
   explicit EaseAscGraph(ge::AscGraph &graph) : asc_graph_(graph) {}
   EaseAscGraph &Loops(const std::vector<ge::Symbol> &loops);
-  // 暂时只支持纯elewise, 不支持非连续搬运
+  EaseAscGraph &Broadcast(const std::string &name, const std::set<size_t> &brc_index);
+  // 暂时只支持elewise + brc, 不支持非连续搬运
   void Build();
 
  private:
   ge::AscGraph &asc_graph_;
+  std::unordered_map<ge::Node *, std::set<size_t>> size1_node_to_index_;
 };
 }  // namespace ge
 

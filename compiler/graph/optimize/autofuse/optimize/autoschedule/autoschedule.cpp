@@ -24,45 +24,6 @@
 #include "autoschedule/template_generator_handler.h"
 
 namespace {
-bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre, const ascir::AxisId post) {
-  for (const auto &node : graph.GetAllNodes()) {
-    if (optimize::ScheduleUtils::IsBuffer(node)) {
-      continue;
-    }
-    for (auto &out_tensor : node->outputs()) {
-      auto pre_iter = std::find(out_tensor->attr.axis.begin(), out_tensor->attr.axis.end(), pre);
-      auto post_iter = std::find(out_tensor->attr.axis.begin(), out_tensor->attr.axis.end(), post);
-      if ((pre_iter == out_tensor->attr.axis.end()) || (post_iter == out_tensor->attr.axis.end())) {
-        return false;
-      }
-      auto pre_idx = std::distance(out_tensor->attr.axis.begin(), pre_iter);
-      auto post_idx = std::distance(out_tensor->attr.axis.begin(), post_iter);
-      if ((post_idx == static_cast<int64_t>(out_tensor->attr.strides.size() - 1)) &&
-          (ge::SymbolicUtils::StaticCheckGt(out_tensor->attr.strides[post_idx], ge::sym::kSymbolOne))) {
-        return false;
-      }
-      auto post_stride = out_tensor->attr.strides[post_idx] * out_tensor->attr.repeats[post_idx];
-      if ((pre_idx + 1 != post_idx) ||
-          (ge::SymbolicUtils::StaticCheckEq(out_tensor->attr.strides[pre_idx], post_stride) != ge::TriBool::kTrue)) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-// Ensure the axes order starts from 0 and increments sequentially.
-void NormalizeAxisOrder(optimize::autoschedule::AxisGroup &axes_group) {
-  std::vector<size_t> temp = axes_group.axes_order;
-  std::sort(temp.begin(), temp.end());
-  auto last = std::unique(temp.begin(), temp.end());
-  temp.erase(last, temp.end());
-  for (auto &num : axes_group.axes_order) {
-    auto it = std::lower_bound(temp.begin(), temp.end(), num);
-    num = std::distance(temp.begin(), it);
-  }
-}
-
 void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_graph, std::vector<int64_t> &not_loop_axis,
                      bool has_reduce, bool is_reduce_first_stage) {
   for (auto output : node->outputs()) {
@@ -125,88 +86,6 @@ bool IsNotLoopAxis(ascir::ImplGraph &impl_graph, int64_t axis, std::vector<int64
 }  // namespace
 
 namespace optimize::autoschedule {
-Status AutoSchedule::MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,
-                                                const size_t begin_axis_order,
-                                                std::vector<ge::AxisPtr> &merged_axes) const {
-  GE_ASSERT_TRUE((begin_axis_order + group.size() <= axis_order.size()),
-                 "Axes group is invalid, end_idx:[%zu], order_size:[%zu].", begin_axis_order + group.size(),
-                 axis_order.size());
-
-  const size_t end_idx = begin_axis_order + group.size();
-  std::vector<ascir::AxisId> new_group;
-  new_group.reserve(group.size());
-  std::vector<size_t> new_axis_order;
-  new_axis_order.insert(new_axis_order.end(), axis_order.begin(),
-                        axis_order.begin() + static_cast<int64_t>(begin_axis_order));
-
-  size_t i = 0UL;
-  while (i < group.size()) {
-    size_t start = i;
-    std::vector<ascir::AxisId> from_ids{group[i]};
-    while (i + 1UL < group.size() && i + begin_axis_order + 1UL < axis_order.size() &&
-           axis_order[i + begin_axis_order + 1UL] == axis_order[i + begin_axis_order] + 1UL) {
-      if (!IsAxisContinuous(graph_, group[i], group[i + 1UL])) {
-        break;
-      }
-      i++;
-      from_ids.push_back(group[i]);
-    }
-    size_t end = i;
-
-    if (end > start) {
-      auto merged_axis = graph_.MergeAxis(from_ids);
-      GE_CHECK_NOTNULL(merged_axis, "Merge axis failed, graph:[%s].", graph_.GetName().c_str());
-      merged_axes.push_back(merged_axis);
-      new_group.push_back(merged_axis->id);
-      new_axis_order.push_back(axis_order[start + begin_axis_order]);
-    } else {
-      new_group.push_back(group[i]);
-      new_axis_order.push_back(axis_order[i + begin_axis_order]);
-    }
-    i++;
-  }
-  new_axis_order.insert(new_axis_order.end(), axis_order.begin() + static_cast<int64_t>(end_idx), axis_order.end());
-  std::swap(group, new_group);
-  std::swap(axis_order, new_axis_order);
-  return ge::SUCCESS;
-}
-
-Status AutoSchedule::MergeContinuousAxis() {
-  std::vector<ge::AxisPtr> merged_axes;
-  size_t begin_axis_order{0UL};
-  if (!axes_group_.x_group.empty() && axes_group_.x_group[0] != kDefaultAxisId) {
-    GE_CHK_STATUS_RET(
-        MergeContinuousAxisInGroup(axes_group_.x_group, axes_group_.axes_order, begin_axis_order, merged_axes),
-        "Merge continuous xgroup axis failed.");
-    begin_axis_order += axes_group_.x_group.size();
-  }
-
-  if (!axes_group_.y_group.empty() && axes_group_.y_group[0] != kDefaultAxisId) {
-    GE_CHK_STATUS_RET(
-        MergeContinuousAxisInGroup(axes_group_.y_group, axes_group_.axes_order, begin_axis_order, merged_axes),
-        "Merge continuous ygroup axis failed.");
-    begin_axis_order += axes_group_.y_group.size();
-  }
-
-  if (!axes_group_.r_group.empty() && axes_group_.r_group[0] != kDefaultAxisId) {
-    GE_CHK_STATUS_RET(
-        MergeContinuousAxisInGroup(axes_group_.r_group, axes_group_.axes_order, begin_axis_order, merged_axes),
-        "Merge continuous Rgroup axis failed.");
-  }
-
-  // normalize axis order
-  NormalizeAxisOrder(axes_group_);
-  // Do merge
-  for (auto node : graph_.GetAllNodes()) {
-    if (!ScheduleUtils::IsBuffer(node)) {
-      for (const auto &axis : merged_axes) {
-        graph_.ApplyMerge(node, axis->id);
-      }
-    }
-  }
-  return ge::SUCCESS;
-}
-
 Status AutoSchedule::SelectLoopAxis(ascir::ImplGraph &impl_graph) const {
   bool has_reduce = false;
   for (auto node : impl_graph.GetAllNodes()) {
@@ -327,13 +206,6 @@ Status AutoSchedule::DoAutoSchedule() {
   const bool is_reduce_full_load = (reduce_template_ == optimize::ReduceTemplateType::kAllLoad);
   GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_, is_reduce_full_load),
                     "Gen tiling group failed for graph: [%s]", graph_.GetName().c_str());
-
-  const bool is_last_axis_reduce = ScheduleUtils::IsLastAxisReduce(graph_);
-  const bool has_gather = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeGather);
-  if (!has_gather) {
-    GE_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed for graph: [%s]", graph_.GetName().c_str());
-  }
-
   TilingGroup::NormGroup(axes_group_);
   std::vector<TilingCase> tiling_cases;
   GenTilingCase(tiling_cases);
@@ -342,6 +214,7 @@ Status AutoSchedule::DoAutoSchedule() {
   GE_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling cases for graph: [%s]. Please check graph legality.",
                  graph_.GetName().c_str());
 
+  const bool is_last_axis_reduce = ScheduleUtils::IsLastAxisReduce(graph_);
   for (size_t index = 0UL; index < tiling_cases.size(); ++index) {
     TilingCase &tiling_case = tiling_cases[index];
     const std::string graph_name = GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case);

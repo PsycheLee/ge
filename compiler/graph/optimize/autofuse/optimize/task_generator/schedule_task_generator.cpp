@@ -10,8 +10,8 @@
 #include "task_generator/schedule_task_generator.h"
 #include "task_generator/concat_schedule_case_generator.h"
 #include "task_generator/transpose_schedule_case_generator.h"
-#include "task_generator/schedule_group_partitioner.h"
 #include "task_generator/reduce_schedule_case_generator.h"
+#include "task_generator/recompute_case_generator.h"
 
 namespace optimize {
 Status ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
@@ -19,14 +19,12 @@ Status ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, 
   GE_CHK_STATUS_RET(ConcatFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
                     "Failed to generate tasks for concat");
   GE_CHK_STATUS_RET(TransposeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
-                    "Failed to generate tasksfor Transpose");
+                    "Failed to generate tasks for Transpose");
   GE_CHK_STATUS_RET(ReducePartitionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
                     "Failed to generate tasks for Reduce");
   if (tasks.empty()) {
-    ScheduleTask task{optimize_graph, {}, ""};
-    GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(optimize_graph, task.grouped_graphs),
-                      "Failed to partition graph");
-    tasks.emplace_back(std::move(task));
+    GE_CHK_STATUS_RET(RecomputeCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                      "Failed to generate recomputation tasks for graph[%s].", optimize_graph.GetName().c_str());
   }
   return ge::SUCCESS;
 }

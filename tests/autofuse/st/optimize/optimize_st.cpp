@@ -6166,6 +6166,91 @@ TEST_F(OptimizerSt, NodeCacheMarkerInline) {
   }
 }
 
+TEST_F(OptimizerSt, StaticGraphRecomputeSplit) {
+  ge::AscGraph graph("StaticGraphRecomputeSplit");
+  auto s0 = ge::Symbol(2048);
+  auto s1 = ge::Symbol(126);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id};
+
+  Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {One, s1};
+  *load0.y.strides = {Zero, One};
+
+  Abs abs0("abs0");
+  abs0.x = load0.y;
+  abs0.attr.sched.axis = {z0.id, z1.id};
+  abs0.y.dtype = ge::DT_FLOAT16;
+  *abs0.y.axis = {z0.id, z1.id};
+  *abs0.y.repeats = {One, s1};
+  *abs0.y.strides = {Zero, One};
+
+  Abs abs1("abs1");
+  abs1.x = abs0.y;
+  abs1.attr.sched.axis = {z0.id, z1.id};
+  abs1.y.dtype = ge::DT_FLOAT16;
+  *abs1.y.axis = {z0.id, z1.id};
+  *abs1.y.repeats = {One, s1};
+  *abs1.y.strides = {Zero, One};
+
+  Store store0("store0");
+  store0.x = abs1.y;
+  store0.attr.sched.axis = {z0.id, z1.id};
+  store0.y.dtype = ge::DT_FLOAT16;
+  *store0.y.axis = {z0.id, z1.id};
+  *store0.y.repeats = {One, s1};
+  *store0.y.strides = {Zero, One};
+
+  Output out0("out0");
+  out0.ir_attr.SetIndex(0);
+  out0.x = store0.y;
+
+  Broadcast brc1("brc1");
+  brc1.x = abs1.y;
+  brc1.attr.sched.axis = {z0.id, z1.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc1.y.dtype = ge::DT_FLOAT16;
+  *brc1.y.axis = {z0.id, z1.id};
+  *brc1.y.repeats = {s0, s1};
+  *brc1.y.strides = {s1, One};
+
+  Abs abs2("abs2");
+  abs2.x = brc1.y;
+  abs2.attr.sched.axis = {z0.id, z1.id};
+  abs2.y.dtype = ge::DT_FLOAT16;
+  *abs2.y.axis = {z0.id, z1.id};
+  *abs2.y.repeats = {s0, s1};
+  *abs2.y.strides = {s1, One};
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = abs2.y;
+  store1.attr.sched.axis = {z0.id, z1.id};
+  store1.attr.api.compute_type = ComputeType::kComputeStore;
+  store1.y.dtype = ge::DT_FLOAT16;
+  *store1.y.axis = {z0.id, z1.id};
+  *store1.y.repeats = {s0, s1};
+  *store1.y.strides = {s1, One};
+
+  Output y0("y0");
+  y0.ir_attr.SetIndex(0);
+  y0.x = store1.y;
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+}
+
 /**
  *            reduce0
  *               |

@@ -35,11 +35,8 @@ class AutoSchedule {
   std::map<size_t, std::map<std::string, ge::Expression>> var_relations_;
 
  private:
-  Status MergeContinuousAxis();
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
   Status PruneTilingCase(std::vector<TilingCase> &tiling_cases) const;
-  Status MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,
-                                    size_t begin_axis_order, std::vector<ge::AxisPtr> &merged_axes) const;
   Status SelectLoopAxis(ascir::ImplGraph &impl_graph) const;
 
   ascir::ImplGraph &graph_;

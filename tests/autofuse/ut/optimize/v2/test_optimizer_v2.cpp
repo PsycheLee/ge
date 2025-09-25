@@ -46,6 +46,7 @@
 using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
+using namespace optimize;
 
 namespace {
 class GraphBuilder {
@@ -280,7 +281,7 @@ TEST_F(TestOptimizerV2, NotRemovePad) {
   *y1.y.axis = {z0.id, z1.id, z2.id};
   *y1.y.repeats = {s0, s1, s2};
   *y1.y.strides = {s1 * s2, s2, One};
-
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
   std::vector<ge::AscGraph> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
@@ -289,17 +290,17 @@ TEST_F(TestOptimizerV2, NotRemovePad) {
 }
 
 /**
-   * load0
-   *   \
-   * brc0
-   *   \
-   * brc1
-   *   \
-   *  brc2   load1
-   *     \    /
-   *      add
-   *       |
-   *     store
+ * load0
+ *   \
+ * brc0
+ *   \
+ * brc1
+ *   \
+ *  brc2   load1
+ *     \    /
+ *      add
+ *       |
+ *     store
  */
 TEST_F(TestOptimizerV2, ContinuesBroadcastOptimization_3Brc) {
   ge::AscGraph graph("ContinuesBroadcastOptimization");
@@ -406,17 +407,17 @@ TEST_F(TestOptimizerV2, ContinuesBroadcastOptimization_3Brc) {
 }
 
 /**
-   *       load0
-   *         |
-   *       brc0
-   *         |
-   *       brc1
-   *      /    \
-   *  store0  brc2   load1
-   *            \    /
-   *             add
-   *              |
-   *             store1
+ *       load0
+ *         |
+ *       brc0
+ *         |
+ *       brc1
+ *      /    \
+ *  store0  brc2   load1
+ *            \    /
+ *             add
+ *              |
+ *             store1
  */
 TEST_F(TestOptimizerV2, ContinuesBroadcastOptimization_Brc1MultiOut) {
   ge::AscGraph graph("ContinuesBroadcastOptimization");
@@ -536,19 +537,19 @@ TEST_F(TestOptimizerV2, ContinuesBroadcastOptimization_Brc1MultiOut) {
 }
 
 /**
-   *       load0
-   *         \
-   *       brc0
-   *         \
-   *       brc1
-   *      /    \
-   *    abs   brc2   load1
-   *     |      \    /
-   *   brc3      add
-   *     |         |
-   *   brc4    store1
-   *     |
-   *  store0
+ *       load0
+ *         \
+ *       brc0
+ *         \
+ *       brc1
+ *      /    \
+ *    abs   brc2   load1
+ *     |      \    /
+ *   brc3      add
+ *     |         |
+ *   brc4    store1
+ *     |
+ *  store0
  */
 TEST_F(TestOptimizerV2, ContinuesBroadcastOptimization_MultiBrcPath_Brc1MultiOut) {
   ge::AscGraph graph("ContinuesBroadcastOptimization");
@@ -797,7 +798,6 @@ TEST_F(TestOptimizerV2, ScalarBroadcastOptimization_Not_Support_VF) {
   EXPECT_NE(compute_graph->FindNode("add"), nullptr);
 }
 
-
 /**
  *           data0
  *             |
@@ -826,7 +826,7 @@ TEST_F(TestOptimizerV2, NddmaCaseBrcOutputWithSingleRef) {
   load0.x = data0.y;
   *load0.y.axis = {z0.id, z1.id};
   load0.y.dtype = ge::DT_FLOAT;
-  *load0.y.strides = {One ,One};
+  *load0.y.strides = {One, One};
   *load0.y.repeats = {One, One};
 
   Broadcast broadcast("broadcast");
@@ -850,13 +850,13 @@ TEST_F(TestOptimizerV2, NddmaCaseBrcOutputWithSingleRef) {
   output_op.y.dtype = ge::DT_FLOAT;
   output_op.ir_attr.SetIndex(8);
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
-
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
   std::vector<ge::AscGraph> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 2);
-  EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_nil_2_nil");
-  EXPECT_EQ(impl_graphs[1].GetName(), "gen_nddma_general_0_nil_2_nil_nddma");
+  EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_nil_0_nil");
+  EXPECT_EQ(impl_graphs[1].GetName(), "gen_nddma_general_0_nil_0_nil_nddma");
 }
 
 TEST_F(TestOptimizerV2, LoadCastBrcCase) {
@@ -930,14 +930,14 @@ TEST_F(TestOptimizerV2, LoadCastBrcCase) {
   output_op.x = store_op.y;
   output_op.y.dtype = ge::DT_FLOAT;
   output_op.ir_attr.SetIndex(8);
-
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
   std::vector<ge::AscGraph> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
-  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(autoschedule.DoAutoSchedule(), ge::SUCCESS);
   EXPECT_EQ(impl_graphs.size(), 4);
-  EXPECT_EQ(impl_graphs[2].GetName(), "gen_nddma_general_0_nil_3_nil_nddma");
-  EXPECT_EQ(impl_graphs[3].GetName(), "gen_nddma_general_0_nil_2_nil_nddma");
+  EXPECT_EQ(impl_graphs[2].GetName(), "gen_nddma_general_0_nil_0_nil_nddma");
+  EXPECT_EQ(impl_graphs[3].GetName(), "gen_nddma_general_0_nil_1_nil_nddma");
 }
 
 TEST_F(TestOptimizerV2, LoadCastStoreCase) {
@@ -1003,13 +1003,14 @@ TEST_F(TestOptimizerV2, LoadCastStoreCase) {
   output_op.x = store_op.y;
   output_op.y.dtype = ge::DT_FLOAT;
   output_op.ir_attr.SetIndex(8);
-
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
+
   std::vector<ge::AscGraph> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
-  autoschedule.DoAutoSchedule();
+  ASSERT_EQ(autoschedule.DoAutoSchedule(), ge::SUCCESS);
   EXPECT_EQ(impl_graphs.size(), 1);
-  EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_nil_3_nil");
+  EXPECT_EQ(impl_graphs[0].GetName(), "gen_nddma_general_0_nil_0_nil");
 }
 
 TEST_F(TestOptimizerV2, BackendSpec) {

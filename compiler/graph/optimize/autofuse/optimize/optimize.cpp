@@ -286,6 +286,16 @@ ge::Status CopyAndReNameImplGraphs(const std::vector<ge::AscGraph> &impl_graphs,
   }
   return ge::SUCCESS;
 }
+
+bool CanDoReMergeAxis(const ge::AscGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (node->attr.api.compute_type == ge::ComputeType::kComputeGather ||
+        node->attr.api.compute_type == ge::ComputeType::kComputeReduce) {
+      return false;
+    }
+  }
+  return true;
+}
 }  // namespace
 
 Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
@@ -529,7 +539,7 @@ Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph) {
   return ge::SUCCESS;
 }
 
-Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) const {
+Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) {
   auto all_axis = impl_graph.GetAllAxis();
   if (all_axis.size() <= 1UL) {
     return ge::SUCCESS;
@@ -750,6 +760,10 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
   scheduled_results_cur.emplace_back(schedule_result);
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
+    if (CanDoReMergeAxis(grouped_graph)) {
+      GE_ASSERT_SUCCESS(RemoveAllZeroStrideLoopAxis(grouped_graph), "Remove All zero stride axis failed.");
+      GE_ASSERT_SUCCESS(MergeContinuousAxis(grouped_graph), "Merge continuous axes failed.");
+    }
     ascir::utils::DumpGraph(grouped_graph, "BeforeAutoSchedule");
     GELOGI("AutoScheduler start: %s", grouped_graph.GetName().c_str());
     bool is_reduce_first_stage = IsReduceFirstStage(index, schedule_task);

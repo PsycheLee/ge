@@ -2097,7 +2097,7 @@ TEST_F(AutoSchedulerUT, ConcatGraph_scheduler) {
   std::vector<ImplGraph> results;
   AutoSchedule schedule(graph, results);
   schedule.DoAutoSchedule();
-  ASSERT_EQ(results.size(), 1UL);
+  ASSERT_EQ(results.size(), 2UL);
 }
 
 TEST_F(AutoSchedulerUT, align_vectorized_strides) {
@@ -2336,61 +2336,6 @@ TEST_F(AutoSchedulerUT, align_vectorized_strides_by_repeat) {
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
 }
 
-TEST_F(AutoSchedulerUT, merge_axis_x_y) {
-  ge::AscGraph graph("graph_merge_axis");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
-  auto s3 = graph.CreateSizeVar("s3");
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-  auto z2 = graph.CreateAxis("z2", s2);
-  auto z3 = graph.CreateAxis("z3", s3);
-  auto z4 = graph.CreateAxis("z4", s0);
-  auto z5 = graph.CreateAxis("z5", s1);
-  auto z6 = graph.CreateAxis("z6", s2);
-  auto z7 = graph.CreateAxis("z7", s3);
-
-  ge::ascir_op::Data data("data", graph);
-  data.y.dtype = ge::DT_FLOAT16;
-  data.attr.api.compute_type = ComputeType::kComputeInvalid;
-  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
-
-  ge::ascir_op::Load load("load_i");
-  load.x = data.y;
-  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id};
-  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id, z7.id};
-  *load.y.repeats = {s0, s1, s2, s3, s0, s1, s2, s3};
-  *load.y.strides = {s1 * s2 * s3 * s0 * s1 * s2 * s3,
-                     s2 * s3 * s0 * s1 * s2 * s3,
-                     s3 * s0 * s1 * s2 * s3,
-                     s0 * s1 * s2 * s3,
-                     s1 * s2 * s3,
-                     s2 * s3,
-                     s3,
-                     {}};
-  load.attr.api.compute_type = ComputeType::kComputeLoad;
-
-  std::vector<ImplGraph> results;
-  AutoSchedule schedule(graph, results);
-  schedule.axes_group_.x_group = {z1.id, z2.id, z3.id, z6.id};
-  schedule.axes_group_.y_group = {z0.id, z4.id, z5.id, z7.id};
-  schedule.axes_group_.axes_order = {1, 2, 3, 6, 0, 4, 5, 7};
-
-  schedule.MergeContinuousAxis();
-  EXPECT_EQ(load.attr.sched.axis.size(), 5);
-  EXPECT_EQ(load.y.axis->size(), 5);
-  std::vector<ge::Expression> golden_repeats{s0, s1 * s2 * s3, s0 * s1, s2, s3};
-  EXPECT_EQ(*load.y.repeats, golden_repeats);
-
-  std::vector<ge::Expression> golden_strides{s1 * s2 * s3 * s0 * s1 * s2 * s3, s0 * s1 * s2 * s3, s2 * s3, s3, {}};
-  EXPECT_EQ(*load.y.strides, golden_strides);
-  EXPECT_EQ(schedule.axes_group_.x_group.size(), 2);
-  EXPECT_EQ(schedule.axes_group_.y_group.size(), 3);
-  std::vector<size_t> golden_exe_order{1, 3, 0, 2, 4};
-  EXPECT_EQ(schedule.axes_group_.axes_order, golden_exe_order);
-}
-
 TEST_F(AutoSchedulerUT, merge_axis_load_broadcast) {
   ge::AscGraph graph("graph_merge_axis");
   auto s0 = graph.CreateSizeVar("s0");
@@ -2440,6 +2385,8 @@ TEST_F(AutoSchedulerUT, merge_axis_load_broadcast) {
   y.x = store.y;
   y.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
 
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
+
   std::vector<ImplGraph> results;
   AutoSchedule schedule(graph, results);
   schedule.DoAutoSchedule();
@@ -2458,56 +2405,6 @@ TEST_F(AutoSchedulerUT, merge_axis_load_broadcast) {
   EXPECT_EQ(*broadcast.y.repeats, golden_repeats_broadcast);
   std::vector<ge::Expression> golden_strides_broadcast{s1 * s2 * s3 * s4, s3 * s4, ge::ops::One};
   EXPECT_EQ(*broadcast.y.strides, golden_strides_broadcast);
-}
-
-// GenTilingCaseSkipAxisOne
-TEST_F(AutoSchedulerUT, prune_zero_axis) {
-  ge::AscGraph graph("graph_merge_axis");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = ge::sym::kSymbolOne;
-  auto s2 = ge::sym::kSymbolOne;
-  auto s3 = graph.CreateSizeVar("s3");
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-  auto z2 = graph.CreateAxis("z2", s2);
-  auto z3 = graph.CreateAxis("z3", s3);
-
-  ge::ascir_op::Data data("data", graph);
-  data.y.dtype = ge::DT_FLOAT16;
-  data.attr.api.compute_type = ComputeType::kComputeInvalid;
-  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
-
-  ge::ascir_op::Load load("load_i");
-  load.x = data.y;
-  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
-  *load.y.axis = {z0.id, z1.id, z2.id, z3.id};
-  *load.y.repeats = {s0, s1, s2, s3};
-  *load.y.strides = {s3, ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolOne};
-  load.attr.api.compute_type = ComputeType::kComputeLoad;
-
-  std::vector<ImplGraph> results;
-  AutoSchedule schedule(graph, results);
-  schedule.axes_group_.x_group = {-1};
-  schedule.axes_group_.y_group = {0, 1, 2, 3};
-  schedule.axes_group_.r_group = {-1};
-  schedule.axes_group_.axes_order = {0, 1, 2, 3};
-  ASSERT_EQ(schedule.MergeContinuousAxis(), 0UL);
-
-  AxisGroup golden_group;
-  golden_group.x_group = {-1};
-  golden_group.y_group = {0, 4, 3};
-  golden_group.r_group = {-1};
-  golden_group.axes_order = {0, 1, 2};
-  EXPECT_EQ(schedule.axes_group_, golden_group);
-
-  std::vector<TilingCase> tiling_cases;
-  schedule.GenTilingCase(tiling_cases);
-  EXPECT_EQ(tiling_cases.size(), 3UL);
-  schedule.PruneTilingCase(tiling_cases);
-  ASSERT_EQ(tiling_cases.size(), 2UL);
-  auto all_axis = graph.GetAllAxis();
-  EXPECT_EQ(std::string(all_axis[tiling_cases[0].ub_tiling_id_y]->size.Serialize().get()), "s0");
-  EXPECT_EQ(std::string(all_axis[tiling_cases[1].ub_tiling_id_y]->size.Serialize().get()), "s3");
 }
 
 TEST_F(AutoSchedulerUT, prune_zero_axis_skip_last_one) {
@@ -2548,74 +2445,6 @@ TEST_F(AutoSchedulerUT, prune_zero_axis_skip_last_one) {
   ASSERT_EQ(tiling_cases.size(), 1UL);
   auto all_axis = graph.GetAllAxis();
   EXPECT_EQ(tiling_cases[0].ub_tiling_id_y, 3);
-}
-
-TEST_F(AutoSchedulerUT, merge_axis_load_reduce) {
-  ge::AscGraph graph("graph_merge_axis");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
-  auto s3 = graph.CreateSizeVar("s3");
-  auto s4 = graph.CreateSizeVar("s4");
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-  auto z2 = graph.CreateAxis("z2", s2);
-  auto z3 = graph.CreateAxis("z3", s3);
-  auto z4 = graph.CreateAxis("z4", s4);
-
-  ge::ascir_op::Data data("data", graph);
-  data.y.dtype = ge::DT_FLOAT16;
-  data.attr.api.compute_type = ComputeType::kComputeInvalid;
-  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
-
-  ge::ascir_op::Load load("load_i");
-  load.x = data.y;
-  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *load.y.repeats = {s0, s1, s2, s3, s4};
-  *load.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
-  load.attr.api.compute_type = ComputeType::kComputeLoad;
-
-  ge::ascir_op::Max max("max");
-  max.x = load.y;
-  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *max.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *max.y.repeats = {s0, ge::ops::One, ge::ops::One, s3, s4};
-  *max.y.strides = {s3 * s4, ge::ops::Zero, ge::ops::Zero, s4, ge::ops::One};
-  max.attr.api.compute_type = ComputeType::kComputeReduce;
-
-  std::vector<ImplGraph> results;
-  AutoSchedule schedule(graph, results);
-  schedule.axes_group_.x_group = {-1};
-  schedule.axes_group_.y_group = {0, 3, 4};
-  schedule.axes_group_.r_group = {1, 2};
-  schedule.axes_group_.axes_order = {0, 3, 4, 1, 2};
-  ASSERT_EQ(schedule.MergeContinuousAxis(), 0UL);
-
-  AxisGroup golden_group;
-  golden_group.x_group = {-1};
-  golden_group.y_group = {0, 5};
-  golden_group.r_group = {6};
-  golden_group.axes_order = {0, 2, 1};
-  EXPECT_EQ(schedule.axes_group_, golden_group);
-  std::vector<TilingCase> tiling_cases;
-  schedule.GenTilingCase(tiling_cases);
-  EXPECT_EQ(tiling_cases.size(), 2UL);
-
-  EXPECT_EQ(load.attr.sched.axis.size(), 3);
-  EXPECT_EQ(load.y.axis->size(), 3);
-  std::vector<ge::Expression> golden_repeats{s0, s1 * s2, s3 * s4};
-  EXPECT_EQ(*load.y.repeats, golden_repeats);
-  std::vector<ge::Expression> golden_strides{s1 * s2 * s3 * s4, s3 * s4, ge::ops::One};
-  EXPECT_EQ(*load.y.strides, golden_strides);
-
-  EXPECT_EQ(max.attr.sched.axis.size(), 3);
-  EXPECT_EQ(max.y.axis->size(), 3);
-
-  std::vector<ge::Expression> golden_repeats_max{s0, ge::ops::One, s3 * s4};
-  EXPECT_EQ(*max.y.repeats, golden_repeats_max);
-  std::vector<ge::Expression> golden_strides_max{s3 * s4, ge::ops::Zero, ge::ops::One};
-  EXPECT_EQ(*max.y.strides, golden_strides_max);
 }
 
 TEST_F(AutoSchedulerUT, reorder_vectorized_axes_ok) {
@@ -3293,6 +3122,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_par
 TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_multi_out) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_continues_broadcast_multi_out");
   Construct_ContinuesBroadcastMultiOutFusion(graph);
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
 
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
@@ -3340,6 +3170,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_wit
 TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_redundant_broadcast) {
   ge::AscGraph graph("RemoveRedundantBroadcast");
   Construct_RedundantBroadcastFusion(graph);
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
 
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
@@ -3609,6 +3440,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
   *y1.y.repeats = {s0, s1, s2};
   *y1.y.strides = {s1 * s2, s2, One};
 
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
@@ -3764,7 +3596,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_dtype) {
   *y0.y.axis = {z0.id, z1.id, z2.id};
   *y0.y.repeats = {s0, s1, s2};
   *y0.y.strides = {s1 * s2, s2, One};
-
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
@@ -3830,7 +3662,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice) 
   *y0.y.axis = {z0.id, z1.id, z2.id};
   *y0.y.repeats = {s0, s1, s2};
   *y0.y.strides = {s1 * s2, s2, One};
-
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
@@ -3900,6 +3732,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice_i
   *y0.y.axis = {z0.id, z1.id, z2.id};
   *y0.y.repeats = {s0, s1, s2};
   *y0.y.strides = {s1 * s2, s2, One};
+  EXPECT_EQ(Optimizer::MergeContinuousAxis(graph), ge::SUCCESS);
 
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
