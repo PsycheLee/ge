@@ -11,12 +11,15 @@
 set(PYGE_TEST_INSTALL_DIR ${CMAKE_CURRENT_BINARY_DIR}/ge_py_install)
 
 # 安装 ge-py 包到指定目录
+# eager_style_graph_builder_base的so需要单独拷贝，因为ge_py的安装脚本中没有安装eager_style_graph_builder_base的so
+# 运行环境下因为此so随着Run包安装，放在LD_LIBRARY_PATH中，所以运行环境无问题
 add_custom_command(
         OUTPUT ${PYGE_TEST_INSTALL_DIR}/.installed
         COMMAND ${CMAKE_COMMAND} -E remove -rf ${PYGE_TEST_INSTALL_DIR}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${PYGE_TEST_INSTALL_DIR}
         COMMAND ${HI_PYTHON} -m pip install --target ${PYGE_TEST_INSTALL_DIR} ${CMAKE_BINARY_DIR}/python/ge/ge_py-0.0.1-py3-none-any.whl --force-reinstall
         COMMAND ${CMAKE_COMMAND} -E touch ${PYGE_TEST_INSTALL_DIR}/.installed
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:eager_style_graph_builder_base> ${PYGE_TEST_INSTALL_DIR}/ge/_capi/
         DEPENDS ge_python
         COMMENT "Installing ge-py package for pyge_tests"
 )

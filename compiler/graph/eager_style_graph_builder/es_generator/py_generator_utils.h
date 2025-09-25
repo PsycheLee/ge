@@ -34,9 +34,12 @@ constexpr const char *kPerOpFileSuffix = ".py";
 
 // 类型相关常量
 constexpr const char *kTensorHolderType = "TensorHolder";
-constexpr const char *kTensorHolderPtrType = "EsbTensorPtr";
+constexpr const char *kTensorHolderPtrType = "EsCTensorHolderPtr";
 constexpr const char *kGraphBuilderType = "GraphBuilder";
-constexpr const char *kGraphBuilderPtrType = "EsbGraphPtr";
+constexpr const char *kGraphBuilderPtrType = "EsCGraphBuilderPtr";
+constexpr const char *kGraphType = "Graph";
+constexpr const char *kGraphPtrType = "ctypes.POINTER(EsCGraph)";
+constexpr const char *kDynamicGraphPtrType = "ctypes.POINTER(ctypes.POINTER(EsCGraph))";
 constexpr const char *kCtypesVoidPtr = "ctypes.c_void_p";
 constexpr const char *kCtypesInt64 = "ctypes.c_int64";
 constexpr const char *kCtypesCharP = "ctypes.c_char_p";
@@ -118,6 +121,276 @@ class NameGenerator {
   }
 };
 
+// ==================== 子图处理工具 ====================
+
+class SubgraphHandler {
+ public:
+  // ==================== 子图类型判断 ====================
+
+  static bool HasSubgraph(const OpDescPtr &op) {
+    return !op->GetSubgraphIrNames().empty();
+  }
+
+  static bool HasStaticSubgraph(const OpDescPtr &op) {
+    const auto &subgraph_names = op->GetSubgraphIrNames();
+    return std::any_of(subgraph_names.begin(), subgraph_names.end(),
+                       [](const auto &pair) { return pair.second == kStatic; });
+  }
+
+  static bool HasDynamicSubgraph(const OpDescPtr &op) {
+    const auto &subgraph_names = op->GetSubgraphIrNames();
+    return std::any_of(subgraph_names.begin(), subgraph_names.end(),
+                       [](const auto &pair) { return pair.second == kDynamic; });
+  }
+
+  // ==================== 子图参数处理 ====================
+
+  /**
+   * 为ctypes argtypes添加子图参数
+   */
+  static void AddSubgraphArgs(const OpDescPtr &op, std::vector<std::string> &arg_types) {
+    const auto &subgraph_names = op->GetSubgraphIrNames();
+    for (const auto &subgraph : subgraph_names) {
+      if (subgraph.second == kStatic) {
+        arg_types.emplace_back(PyGenConstants::kGraphPtrType);  // EsCGraph* 静态子图
+      } else if (subgraph.second == kDynamic) {
+        arg_types.emplace_back(PyGenConstants::kDynamicGraphPtrType);  // EsCGraph** 动态子图数组
+        arg_types.emplace_back(PyGenConstants::kCtypesInt64);          // int64_t 动态子图个数
+      }
+    }
+  }
+
+  /**
+   * 为Python函数参数添加子图参数
+   */
+  static void AddSubgraphParams(const OpDescPtr &op, std::stringstream &ss) {
+    const auto &subgraph_names = op->GetSubgraphIrNames();
+    for (const auto &subgraph : subgraph_names) {
+      if (subgraph.second == kStatic) {
+        ss << ", " << SubgraphName(subgraph.first) << ": " << PyGenConstants::kGraphType;
+      } else if (subgraph.second == kDynamic) {
+        ss << ", " << SubgraphName(subgraph.first) << ": List[" << PyGenConstants::kGraphType << "]";
+      }
+    }
+  }
+
+  /**
+   * 为C函数调用添加子图参数
+   */
+  static void AddSubgraphCallArgs(const OpDescPtr &op, std::stringstream &ss) {
+    const auto &subgraph_names = op->GetSubgraphIrNames();
+    for (const auto &subgraph : subgraph_names) {
+      if (subgraph.second == kStatic) {
+        ss << ", " << SubgraphName(subgraph.first) << "._handle";
+      } else if (subgraph.second == kDynamic) {
+        ss << ", " << SubgraphName(subgraph.first) << "_array, len(" << SubgraphName(subgraph.first) << ")";
+      }
+    }
+  }
+
+  /**
+   * 生成子图参数转换代码
+   */
+  static void GenSubgraphConversion(const OpDescPtr &op, std::stringstream &ss) {
+    const auto &subgraph_names = op->GetSubgraphIrNames();
+    for (const auto &subgraph : subgraph_names) {
+      if (subgraph.second == kDynamic) {
+        ss << "    # 转换动态子图" << std::endl;
+        ss << "    " << SubgraphName(subgraph.first) << "_handles = [g._handle for g in "
+           << SubgraphName(subgraph.first) << "]" << std::endl;
+        ss << "    " << SubgraphName(subgraph.first) << "_array = (" << PyGenConstants::kGraphPtrType << " * len("
+           << SubgraphName(subgraph.first) << "))(*" << SubgraphName(subgraph.first) << "_handles)" << std::endl;
+        ss << std::endl;
+      }
+    }
+  }
+
+  /**
+   * 生成子图参数文档
+   */
+  static void GenSubgraphParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
+    const auto &subgraph_names = op->GetSubgraphIrNames();
+    for (const auto &subgraph : subgraph_names) {
+      if (subgraph.second == kStatic) {
+        ss << "        " << SubgraphName(subgraph.first) << ": " << PyGenConstants::kGraphType << " object"
+           << std::endl;
+      } else if (subgraph.second == kDynamic) {
+        ss << "        " << SubgraphName(subgraph.first) << ": List[" << PyGenConstants::kGraphType
+           << "] - list of subgraphs" << std::endl;
+      }
+    }
+  }
+
+ private:
+  static std::string SubgraphName(const std::string &ir_name) {
+    return ir_name;
+  }
+};
+
+// ==================== 动态输出处理工具 ====================
+
+class DynamicOutputHandler {
+ public:
+  // ==================== 输出类型判断 ====================
+
+  static bool HasDynamicOutput(const OpDescPtr &op) {
+    return std::any_of(op->GetIrOutputs().begin(), op->GetIrOutputs().end(),
+                       [](const auto &out) { return out.second == kIrOutputDynamic; });
+  }
+
+  static bool IsPureDynamicOutput(const OpDescPtr &op) {
+    return std::all_of(op->GetIrOutputs().begin(), op->GetIrOutputs().end(),
+                       [](const auto &out) { return out.second == kIrOutputDynamic; });
+  }
+
+  static bool ShouldReturnList(const OpDescPtr &op) {
+    return IsPureDynamicOutput(op) && op->GetIrOutputs().size() == 1U;
+  }
+
+  // ==================== 结构体定义生成 ====================
+
+  static std::string GetCtypesStructName(const OpDescPtr &op) {
+    return NameGenerator::CtypesStructName(op);
+  }
+
+  static std::string GetStructInitParams(const OpDescPtr &op) {
+    std::stringstream params;
+    const auto &outputs = op->GetIrOutputs();
+    bool first = true;
+
+    for (const auto &out : outputs) {
+      if (!first) params << ", ";
+      first = false;
+
+      if (out.second == kIrOutputDynamic) {
+        params << OutName(out.first) << ": List[" << PyGenConstants::kTensorHolderType << "]";
+      } else {
+        params << OutName(out.first) << ": " << PyGenConstants::kTensorHolderType;
+      }
+    }
+
+    return params.str();
+  }
+
+  // ==================== 动态输出个数参数处理 ====================
+
+  /**
+   * 为ctypes argtypes添加动态输出个数参数
+   */
+  static void AddDynamicOutputCountArgs(const OpDescPtr &op, std::vector<std::string> &arg_types) {
+    for (const auto &out : op->GetIrOutputs()) {
+      if (out.second == kIrOutputDynamic) {
+        arg_types.emplace_back(PyGenConstants::kCtypesInt64);  // 动态输出个数参数
+      }
+    }
+  }
+
+  /**
+   * 为Python函数参数添加动态输出个数参数
+   */
+  static void AddDynamicOutputCountParams(const OpDescPtr &op, std::stringstream &ss) {
+    for (const auto &out : op->GetIrOutputs()) {
+      if (out.second == kIrOutputDynamic) {
+        ss << ", " << OutName(out.first) << "_num: int";
+      }
+    }
+  }
+
+  /**
+   * 为C函数调用添加动态输出个数参数
+   */
+  static void AddDynamicOutputCountCallArgs(const OpDescPtr &op, std::stringstream &ss) {
+    for (const auto &out : op->GetIrOutputs()) {
+      if (out.second == kIrOutputDynamic) {
+        ss << ", " << OutName(out.first) << "_num";
+      }
+    }
+  }
+
+  // ==================== 返回处理代码生成 ====================
+
+  static void GenReturnCode(const OpDescPtr &op, std::stringstream &ss) {
+    ss << "    # 处理动态输出结果" << std::endl;
+
+    if (ShouldReturnList(op)) {
+      GenSingleDynamicOutputList(op, ss);
+    } else {
+      GenDynamicOutputStruct(op, ss);
+    }
+  }
+
+  static void GenSingleDynamicOutputList(const OpDescPtr &op, std::stringstream &ss) {
+    auto dynamic_out = op->GetIrOutputs().begin();
+    ss << "    # 创建动态输出列表" << std::endl;
+    GenDynamicOutputListCode(dynamic_out->first, ss);
+    ss << std::endl;
+
+    GenScopeInfoApplication(dynamic_out->first, true, ss);
+    ss << "    return " << OutName(dynamic_out->first) << "_list" << std::endl;
+  }
+
+  static void GenDynamicOutputStruct(const OpDescPtr &op, std::stringstream &ss) {
+    GenOutputObjects(op, ss);
+    GenScopeInfoApplicationForFirstOutput(op, ss);
+    GenDynamicOutputStructReturn(op, ss);
+  }
+
+ private:
+  // ==================== 辅助函数 ====================
+
+  static void GenDynamicOutputListCode(const std::string &output_name, std::stringstream &ss) {
+    ss << "    " << OutName(output_name) << "_list = [" << PyGenConstants::kTensorHolderType << "(_result."
+       << OutName(output_name) << "[i]) for i in range(_result." << OutName(output_name) << "_num)]";
+  }
+
+  static void GenOutputObjects(const OpDescPtr &op, std::stringstream &ss) {
+    for (const auto &out : op->GetIrOutputs()) {
+      if (out.second == kIrOutputDynamic) {
+        ss << "    # 创建动态输出列表: " << out.first << std::endl;
+        GenDynamicOutputListCode(out.first, ss);
+        ss << std::endl;
+      } else {
+        ss << "    " << OutName(out.first) << " = " << PyGenConstants::kTensorHolderType << "(_result."
+           << OutName(out.first) << ")" << std::endl;
+      }
+    }
+    ss << std::endl;
+  }
+
+  static void GenScopeInfoApplicationForFirstOutput(const OpDescPtr &op, std::stringstream &ss) {
+    if (op->GetIrOutputs().empty()) return;
+
+    auto first_output = op->GetIrOutputs().begin();
+    GenScopeInfoApplication(first_output->first, first_output->second == kIrOutputDynamic, ss);
+  }
+
+  static void GenScopeInfoApplication(const std::string &output_name, bool is_dynamic, std::stringstream &ss) {
+    ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
+    if (is_dynamic) {
+      ss << "    if " << OutName(output_name) << "_list:" << std::endl;
+      ss << "        _builder = " << OutName(output_name) << "_list[0]._get_owner_builder()  # GraphBuilder类型"
+         << std::endl;
+      ss << "        _builder._apply_scope_infos_to_node(" << OutName(output_name) << "_list[0])" << std::endl;
+    } else {
+      ss << "    _builder = " << OutName(output_name) << "._get_owner_builder()  # GraphBuilder类型" << std::endl;
+      ss << "    _builder._apply_scope_infos_to_node(" << OutName(output_name) << ")" << std::endl;
+    }
+    ss << std::endl;
+  }
+
+  static void GenDynamicOutputStructReturn(const OpDescPtr &op, std::stringstream &ss) {
+    ss << "    return " << NameGenerator::PyOutputStructName(op) << "(" << std::endl;
+    for (const auto &out : op->GetIrOutputs()) {
+      if (out.second == kIrOutputDynamic) {
+        ss << "        " << OutName(out.first) << "=" << OutName(out.first) << "_list," << std::endl;
+      } else {
+        ss << "        " << OutName(out.first) << "=" << OutName(out.first) << "," << std::endl;
+      }
+    }
+    ss << "    )" << std::endl;
+  }
+};
+
 // ==================== 输出类型处理工具 ====================
 
 class OutputTypeHandler {
@@ -130,7 +403,19 @@ class OutputTypeHandler {
     return output_type == OutputType::kMultiOutput;
   }
 
+  static bool IsDynamicOutput(const OpDescPtr &op) {
+    return DynamicOutputHandler::HasDynamicOutput(op);
+  }
+
+  static bool IsPureDynamicOutput(const OpDescPtr &op) {
+    return DynamicOutputHandler::IsPureDynamicOutput(op);
+  }
+
   static std::string GetCtypesReturnType(const OpDescPtr &op) {
+    if (IsDynamicOutput(op)) {
+      return DynamicOutputHandler::GetCtypesStructName(op) + "  # " + CGenerator::OutputStructName(op);
+    }
+
     switch (GetOutputType(op)) {
       case OutputType::kNoOutput:
       case OutputType::kOneOutput:
@@ -142,6 +427,18 @@ class OutputTypeHandler {
   }
 
   static std::string GetReturnTypeAnnotation(const OpDescPtr &op) {
+    if (IsDynamicOutput(op)) {
+      if (IsPureDynamicOutput(op)) {
+        // 纯动态输出，只有一个动态输出时返回List[TensorHolder]
+        const auto &outputs = op->GetIrOutputs();
+        if (outputs.size() == 1) {
+          return " -> List[" + std::string(PyGenConstants::kTensorHolderType) + "]";
+        }
+      }
+      // 多个动态输出或混合输出，返回自定义结构体
+      return " -> " + NameGenerator::PyOutputStructName(op);
+    }
+
     switch (GetOutputType(op)) {
       case OutputType::kNoOutput:
       case OutputType::kOneOutput:
@@ -153,6 +450,18 @@ class OutputTypeHandler {
   }
 
   static std::string GetReturnDescription(const OpDescPtr &op) {
+    if (IsDynamicOutput(op)) {
+      if (IsPureDynamicOutput(op)) {
+        // 纯动态输出
+        const auto &outputs = op->GetIrOutputs();
+        if (outputs.size() == 1) {
+          return "        List of TensorHolder objects";
+        }
+      }
+      // 混合输出或复杂动态输出
+      return "        " + NameGenerator::PyOutputStructName(op) + " object containing dynamic and/or multiple outputs";
+    }
+
     switch (GetOutputType(op)) {
       case OutputType::kNoOutput:
         return "        New TensorHolder object(does not produce an output, so the returned cannot be used to "
