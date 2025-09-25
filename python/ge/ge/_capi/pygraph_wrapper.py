@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# -------------------------------------------------------------------
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+import ctypes
+import os
+import sys
+
+LIB_NAME = "libgraph_wrapper.so"
+# 尝试在当前文件同目录加载 graph_wrapper 动态库
+_dir = os.path.dirname(os.path.abspath(__file__))
+_so_path = os.path.join(_dir, LIB_NAME)
+
+if os.path.exists(_so_path):
+    _graph_lib = ctypes.CDLL(_so_path)
+else:
+    # 回退到依赖库搜索路径
+    _graph_lib = ctypes.CDLL(LIB_NAME)
+
+graph_lib = _graph_lib
+if graph_lib is None:
+    raise RuntimeError(f"Failed to load library {LIB_NAME}")
+
+# 常用C类型别名
+c_void_p = ctypes.c_void_p
+# c_char_p 会自动转换为 Python 字符串
+c_char_p = ctypes.c_char_p
+c_char_ptr = ctypes.POINTER(ctypes.c_char)
+c_int = ctypes.c_int
+c_int32 = ctypes.c_int32
+c_int64 = ctypes.c_int64
+c_float = ctypes.c_float
+c_bool = ctypes.c_bool
+c_uint32 = ctypes.c_uint32
+c_size_t = ctypes.c_size_t
+
+# ============ AttrValue C API ============
+# 创建/销毁
+graph_lib.GeApiWrapper_AttrValue_Create.restype = c_void_p
+graph_lib.GeApiWrapper_AttrValue_Create.argtypes = []
+
+graph_lib.GeApiWrapper_AttrValue_Destroy.restype = None
+graph_lib.GeApiWrapper_AttrValue_Destroy.argtypes = [c_void_p]
+
+# 类型获取
+graph_lib.GeApiWrapper_AttrValue_GetValueType.restype = c_int32
+graph_lib.GeApiWrapper_AttrValue_GetValueType.argtypes = [c_void_p]
+
+# 标量值获取
+graph_lib.GeApiWrapper_AttrValue_GetString.restype = c_char_ptr
+graph_lib.GeApiWrapper_AttrValue_GetString.argtypes = [c_void_p]
+
+graph_lib.GeApiWrapper_AttrValue_GetFloat.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_GetFloat.argtypes = [c_void_p, ctypes.POINTER(c_float)]
+
+graph_lib.GeApiWrapper_AttrValue_GetBool.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_GetBool.argtypes = [c_void_p, ctypes.POINTER(c_bool)]
+
+graph_lib.GeApiWrapper_AttrValue_GetInt.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_GetInt.argtypes = [c_void_p, ctypes.POINTER(c_int64)]
+
+graph_lib.GeApiWrapper_AttrValue_GetDataType.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_GetDataType.argtypes = [c_void_p, ctypes.POINTER(c_int32)]
+
+# 列表值获取
+graph_lib.GeApiWrapper_AttrValue_GetListString.restype = ctypes.POINTER(c_char_p)
+graph_lib.GeApiWrapper_AttrValue_GetListString.argtypes = [c_void_p, ctypes.POINTER(c_int64)]
+
+graph_lib.GeApiWrapper_AttrValue_GetListFloat.restype = ctypes.POINTER(c_float)
+graph_lib.GeApiWrapper_AttrValue_GetListFloat.argtypes = [c_void_p, ctypes.POINTER(c_int64)]
+
+graph_lib.GeApiWrapper_AttrValue_GetListBool.restype = ctypes.POINTER(c_bool)
+graph_lib.GeApiWrapper_AttrValue_GetListBool.argtypes = [c_void_p, ctypes.POINTER(c_int64)]
+
+graph_lib.GeApiWrapper_AttrValue_GetListInt.restype = ctypes.POINTER(c_int64)
+graph_lib.GeApiWrapper_AttrValue_GetListInt.argtypes = [c_void_p, ctypes.POINTER(c_int64)]
+
+graph_lib.GeApiWrapper_AttrValue_GetListDataType.restype = ctypes.POINTER(c_int32)
+graph_lib.GeApiWrapper_AttrValue_GetListDataType.argtypes = [c_void_p, ctypes.POINTER(c_int64)]
+
+# 标量值设置
+graph_lib.GeApiWrapper_AttrValue_SetString.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetString.argtypes = [c_void_p, c_char_p]
+
+graph_lib.GeApiWrapper_AttrValue_SetFloat.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetFloat.argtypes = [c_void_p, c_float]
+
+graph_lib.GeApiWrapper_AttrValue_SetBool.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetBool.argtypes = [c_void_p, c_bool]
+
+graph_lib.GeApiWrapper_AttrValue_SetInt.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetInt.argtypes = [c_void_p, c_int64]
+
+graph_lib.GeApiWrapper_AttrValue_SetDataType.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetDataType.argtypes = [c_void_p, c_int32]
+
+# 列表值设置
+graph_lib.GeApiWrapper_AttrValue_SetListString.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetListString.argtypes = [c_void_p, ctypes.POINTER(c_char_p), c_int64]
+
+graph_lib.GeApiWrapper_AttrValue_SetListFloat.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetListFloat.argtypes = [c_void_p, ctypes.POINTER(c_float), c_int64]
+
+graph_lib.GeApiWrapper_AttrValue_SetListBool.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetListBool.argtypes = [c_void_p, ctypes.POINTER(c_bool), c_int64]
+
+graph_lib.GeApiWrapper_AttrValue_SetListInt.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetListInt.argtypes = [c_void_p, ctypes.POINTER(c_int64), c_int64]
+
+graph_lib.GeApiWrapper_AttrValue_SetListDataType.restype = c_int
+graph_lib.GeApiWrapper_AttrValue_SetListDataType.argtypes = [c_void_p, ctypes.POINTER(c_int32), c_int64]
+
+# 内存释放函数
+graph_lib.GeApiWrapper_FreeString.restype = None
+graph_lib.GeApiWrapper_FreeString.argtypes = [c_char_ptr]
+
+graph_lib.GeApiWrapper_FreeListString.restype = None
+graph_lib.GeApiWrapper_FreeListString.argtypes = [ctypes.POINTER(c_char_p)]
+
+graph_lib.GeApiWrapper_FreeListFloat.restype = None
+graph_lib.GeApiWrapper_FreeListFloat.argtypes = [ctypes.POINTER(c_float)]
+
+graph_lib.GeApiWrapper_FreeListBool.restype = None
+graph_lib.GeApiWrapper_FreeListBool.argtypes = [ctypes.POINTER(c_bool)]
+
+graph_lib.GeApiWrapper_FreeListInt.restype = None
+graph_lib.GeApiWrapper_FreeListInt.argtypes = [ctypes.POINTER(c_int64)]
+
+graph_lib.GeApiWrapper_FreeListDataType.restype = None
+graph_lib.GeApiWrapper_FreeListDataType.argtypes = [ctypes.POINTER(c_int32)]
+
+# ============ Graph C API ============
+# 创建/销毁
+graph_lib.GeApiWrapper_Graph_CreateGraph.restype = c_void_p
+graph_lib.GeApiWrapper_Graph_CreateGraph.argtypes = [c_char_p]
+
+graph_lib.GeApiWrapper_Graph_DestroyGraph.restype = None
+graph_lib.GeApiWrapper_Graph_DestroyGraph.argtypes = [c_void_p]
+
+# 属性操作
+graph_lib.GeApiWrapper_Graph_GetName.restype = c_char_ptr
+graph_lib.GeApiWrapper_Graph_GetName.argtypes = [c_void_p]
+
+graph_lib.GeApiWrapper_Graph_GetAllNodes.restype = ctypes.POINTER(c_void_p)
+graph_lib.GeApiWrapper_Graph_GetAllNodes.argtypes = [c_void_p, ctypes.POINTER(c_size_t)]
+
+graph_lib.GeApiWrapper_Graph_GetAttr.restype = c_int
+graph_lib.GeApiWrapper_Graph_GetAttr.argtypes = [c_void_p, c_char_p, c_void_p]
+
+graph_lib.GeApiWrapper_Graph_SetAttr.restype = c_int
+graph_lib.GeApiWrapper_Graph_SetAttr.argtypes = [c_void_p, c_char_p, c_void_p]
+
+graph_lib.GeApiWrapper_Graph_Dump_To_Onnx.restype = c_int
+graph_lib.GeApiWrapper_Graph_Dump_To_Onnx.argtypes = [c_void_p, c_char_p, c_char_p]
+
+# ============ GNode C API ============
+# 销毁
+graph_lib.GeApiWrapper_GNode_DestroyGNode.restype = None
+graph_lib.GeApiWrapper_GNode_DestroyGNode.argtypes = [c_void_p]
+
+graph_lib.GeApiWrapper_GNode_FreeGNodeArray.restype = None
+graph_lib.GeApiWrapper_GNode_FreeGNodeArray.argtypes = [ctypes.POINTER(c_void_p)]
+
+# 基本信息
+graph_lib.GeApiWrapper_GNode_GetName.restype = c_char_ptr
+graph_lib.GeApiWrapper_GNode_GetName.argtypes = [c_void_p]
+
+graph_lib.GeApiWrapper_GNode_GetType.restype = c_char_ptr
+graph_lib.GeApiWrapper_GNode_GetType.argtypes = [c_void_p]
+
+# 节点关系
+graph_lib.GeApiWrapper_GNode_GetInControlNodes.restype = ctypes.POINTER(c_void_p)
+graph_lib.GeApiWrapper_GNode_GetInControlNodes.argtypes = [c_void_p, ctypes.POINTER(c_size_t)]
+
+graph_lib.GeApiWrapper_GNode_GetInDataNodesAndPortIndexes.restype = c_int
+graph_lib.GeApiWrapper_GNode_GetInDataNodesAndPortIndexes.argtypes = [c_void_p, c_int32, ctypes.POINTER(c_void_p),
+                                                                      ctypes.POINTER(c_int32)]
+
+# 属性操作
+graph_lib.GeApiWrapper_GNode_GetAttr.restype = c_int
+graph_lib.GeApiWrapper_GNode_GetAttr.argtypes = [c_void_p, c_char_p, c_void_p]
+
+graph_lib.GeApiWrapper_GNode_SetAttr.restype = c_int
+graph_lib.GeApiWrapper_GNode_SetAttr.argtypes = [c_void_p, c_char_p, c_void_p]
+
+graph_lib.GeApiWrapper_GNode_GetInputAttr.restype = c_int
+graph_lib.GeApiWrapper_GNode_GetInputAttr.argtypes = [c_void_p, c_char_p, c_uint32, c_void_p]
+
+graph_lib.GeApiWrapper_GNode_SetInputAttr.restype = c_int
+graph_lib.GeApiWrapper_GNode_SetInputAttr.argtypes = [c_void_p, c_char_p, c_uint32, c_void_p]
+
+graph_lib.GeApiWrapper_GNode_GetOutputAttr.restype = c_int
+graph_lib.GeApiWrapper_GNode_GetOutputAttr.argtypes = [c_void_p, c_char_p, c_uint32, c_void_p]
+
+graph_lib.GeApiWrapper_GNode_SetOutputAttr.restype = c_int
+graph_lib.GeApiWrapper_GNode_SetOutputAttr.argtypes = [c_void_p, c_char_p, c_uint32, c_void_p]

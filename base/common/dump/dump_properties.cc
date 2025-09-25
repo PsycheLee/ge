@@ -218,8 +218,9 @@ Status DumpProperties::InitByOptions() {
     REPORT_PREDEFINED_ERR_MSG(
         "E10001", std::vector<const char *>({"parameter", "value", "reason"}),
         std::vector<const char *>(
-            {ge::GetContext().GetReadableName("ge.exec.enableDump").c_str(), enable_dump_.c_str(),
-             ge::GetContext().GetReadableName("ge.exec.enableDumpDebug").c_str(), enable_dump_debug_.c_str(),
+            {(ge::GetContext().GetReadableName("ge.exec.enableDump") + " and " +
+              ge::GetContext().GetReadableName("ge.exec.enableDumpDebug")).c_str(),
+             (enable_dump_ + ", " + enable_dump_debug_).c_str(),
              "ge.exec.enableDump and ge.exec.enableDumpDebug cannot be set to 1 at the same time."}));
     GELOGE(FAILED, "ge.exec.enableDump and ge.exec.enableDumpDebug cannot be both set to 1 at the same time.");
     return FAILED;
