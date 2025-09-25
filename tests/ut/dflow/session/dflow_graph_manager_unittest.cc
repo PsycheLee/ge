@@ -109,7 +109,7 @@ TEST_F(FlowGraphManagerTest, BuildGraphWithoutAdd) {
   options.emplace(ge::OUTPUT_DATATYPE, "FP16");
   dflow_graph_manager.Initialize(options);
   std::vector<GeTensor> inputs;
-  EXPECT_EQ(dflow_graph_manager.BuildGraph(1, inputs), FAILED);
+  EXPECT_EQ(dflow_graph_manager.BuildGraph(1, inputs), GE_GRAPH_GRAPH_NOT_EXIST);
   dflow_graph_manager.Finalize();
 }
 }

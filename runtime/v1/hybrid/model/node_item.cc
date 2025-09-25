@@ -16,7 +16,7 @@
 #include "hybrid/executor/worker/shape_inference_engine.h"
 #include "common/profiling/profiling_manager.h"
 #include "hybrid/node_executor/node_executor.h"
-#include "local_engine/common/constant/constant.h"
+#include "engines/local_engine/common/constant/constant.h"
 
 namespace ge {
 namespace hybrid {

@@ -7,30 +7,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef GE_GE_LOCAL_ENGINE_OPS_KERNEL_STORE_OP_GE_DELETED_OP_H_
-#define GE_GE_LOCAL_ENGINE_OPS_KERNEL_STORE_OP_GE_DELETED_OP_H_
-
-#include "local_engine/ops_kernel_store/op/op.h"
+#include "engines/local_engine/ops_kernel_store/op/op.h"
+#include "framework/common/debug/ge_log.h"
+#include "framework/common/ge_inner_error_codes.h"
+#include "graph/op_desc.h"
+#include "graph/utils/anchor_utils.h"
+#include "graph/utils/tensor_utils.h"
 
 namespace ge {
 namespace ge_local {
-class GE_FUNC_VISIBILITY GeDeletedOp : public Op {
- public:
-  GeDeletedOp(const Node &node, RunContext &run_context);
-
-  ~GeDeletedOp() override = default;
-
-  GeDeletedOp &operator=(const GeDeletedOp &op) = delete;
-
-  GeDeletedOp(const GeDeletedOp &op) = delete;
-
-  /**
-   *  @brief generate task.
-   *  @return result
-   */
-  ge::Status Run() override;
-};
+Op::Op(const Node &node, const RunContext &run_context)
+    : run_context_(run_context), node_(node), name_(node.GetName()), type_(node.GetType()) {}
 }  // namespace ge_local
 }  // namespace ge
-
-#endif  // GE_GE_LOCAL_ENGINE_OPS_KERNEL_STORE_OP_GE_DELETED_OP_H_

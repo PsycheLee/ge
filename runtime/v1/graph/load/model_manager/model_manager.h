@@ -118,6 +118,10 @@ class ModelManager {
                                  const int32_t priority = 0,
                                  const bool need_update_session_id = true);
 
+  Status LoadModelWithQueueParam(uint32_t &model_id,
+                                 const ModelData &model_data,
+                                 const ModelQueueParam &model_queue_param);
+
   /// @ingroup domi_ome
   /// @brief unload model and free resources
   /// @param [in] model_id model id

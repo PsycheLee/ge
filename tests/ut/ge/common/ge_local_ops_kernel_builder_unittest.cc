@@ -14,7 +14,7 @@
 #include "common/checker.h"
 #include "framework/common/types.h"
 #include "macro_utils/dt_public_scope.h"
-#include "local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
+#include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"

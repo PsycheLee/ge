@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-#include "engine_manager/dnnengine_manager.h"
+#include "engines/manager/engine_manager/dnnengine_manager.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "stream_utils.h"
 

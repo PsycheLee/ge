@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "engine_manager/dnnengine_manager.h"
+#include "engines/manager/engine_manager/dnnengine_manager.h"
 
 #include <cstdio>
 #include <map>

@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
+#include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
 #include <memory>
 #include "common/checker.h"
 #include "framework/common/ge_inner_error_codes.h"
@@ -16,8 +16,8 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_type_utils.h"
-#include "local_engine/ops_kernel_store/op/op_factory.h"
-#include "local_engine/common/constant/constant.h"
+#include "engines/local_engine/ops_kernel_store/op/op_factory.h"
+#include "engines/local_engine/common/constant/constant.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"

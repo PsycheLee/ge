@@ -16,7 +16,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "common/helper/file_saver.h"
 #include "init/gelib.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "inc/model_data_info.h"
 #include "graph/manager/graph_manager.h"

@@ -46,6 +46,9 @@ class GraphLoader {
                                const std::vector<uint32_t> &input_queue_ids,
                                const std::vector<uint32_t> &output_queue_ids);
 
+  static Status LoadModelWithQueueParam(uint32_t &model_id, const ModelData &model_data,
+                                        const ModelQueueParam &model_queue_param);
+
   static Status LoadModelWithQueueParam(uint32_t &model_id, const GeRootModelPtr &root_model,
                                         const ModelQueueParam &model_queue_param,
                                         const bool need_update_session_id = true);

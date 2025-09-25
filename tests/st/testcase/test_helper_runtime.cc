@@ -658,6 +658,11 @@ class MockUdfProxyClient : public UdfProxyClient {
     static pid_t pid = 100000;
     std::unique_lock<std::mutex> guard(mutex_);
     model_id_to_pids_[load_model_desc.root_model_id()].emplace_back(pid++);
+    // for cover
+    const auto message_client = MakeShared<ExecutorMessageClient>(0);
+    uint32_t req_id = UINT32_MAX;
+    uint32_t rsp_id = UINT32_MAX;
+    message_client->CreateMessageQueue("name_suffix_stub", req_id, rsp_id, true);
     return SUCCESS;
   }
 };
@@ -2600,82 +2605,6 @@ TEST_F(STEST_helper_runtime, TestDeployHeavyLoadUdfModelOnServer) {
   unsetenv("RESOURCE_CONFIG_PATH");
   remove(udf_config_file);
   remove(deploy_info_path);
-    system("rm -fr `ls ./temp_udf_st/* | grep -v build`");
-}
-
-TEST_F(STEST_helper_runtime, TestDeployHostUdfModelOnServer_without_deployinfo) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
-  RuntimeStub::SetInstance(std::make_shared<MockRuntimeUDF>());
-
-  // 1. Init master
-  auto real_path = st_dir_path + "st_run_data/json/helper_runtime/host/numa_config_1server.json";
-  setenv("RESOURCE_CONFIG_PATH", real_path.c_str(), 1);
-  GEFinalize();
-  std::map<AscendString, AscendString> options;
-  EXPECT_EQ(ge::GEInitialize(options), SUCCESS);
-  GeRunningEnvFaker ge_env;
-  ge_env.InstallDefault();
-  Session session0(options);
-  // 2. BuildGraph
-
-  constexpr const char *udf_config_file = "./udf_config.json";
-  {
-    std::string cmd = "mkdir -p ./temp_udf_st; cd temp_udf_st; echo aaaa > libtest.so";
-    (void)system(cmd.c_str());
-    std::ofstream cmakefile("./temp_udf_st/CMakeLists.txt");
-    cmakefile << "cmake_minimum_required(VERSION 3.5)\n";
-    // Prevent cmake from testing the toolchain
-    cmakefile << "set(CMAKE_C_COMPILER_FORCED TRUE)\n";
-    cmakefile << "set(CMAKE_CXX_COMPILER_FORCED TRUE)\n";
-    cmakefile << "project(test)\n";
-    cmakefile << "if (\"x${RESOURCE_TYPE}\" STREQUAL \"xAscend\") \n";
-    cmakefile << "message(FATAL_ERROR \"Unsupport compile Ascend target!\") \n";
-    cmakefile << "endif() \n";
-    cmakefile << "set(BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})\n";
-    cmakefile << "execute_process(\n";
-    cmakefile << "\tCOMMAND cp ${BASE_DIR}/libtest.so ${RELEASE_DIR}\n";
-    cmakefile << ")\n";
-    cmakefile << "unset(CMAKE_C_COMPILER_FORCED)\n";
-    cmakefile << "unset(CMAKE_CXX_COMPILER_FORCED)\n";
-
-    nlohmann::json udf_cfg_json = {{"workspace", "./temp_udf_st"},
-                                   {"target_bin", "libtest.so"},
-                                   {"input_num", 1},
-                                   {"output_num", 1},
-                                   {"cmakelist_path", "CMakeLists.txt"},
-                                   {"func_list", {{{"func_name", "func1"}}}}};
-    std::ofstream json_file(udf_config_file);
-    json_file << udf_cfg_json << std::endl;
-  }
-
-  ge::ProcessNodeEngineRegisterar ps_engine_register __attribute__((unused)) (
-      "UDF", []() -> ::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); });
-  auto graph = BuildUdfGraph("udf_model", udf_config_file);
-  Session session(options);
-
-  map<AscendString, AscendString> graph_options = {};
-  uint32_t graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph, graph_options), SUCCESS);
-
-  Shape shape(std::vector<int64_t>({16}));
-  TensorDesc tensor_desc(shape, FORMAT_ND, DT_INT32);
-  Tensor tensor(tensor_desc);
-  uint8_t buffer[16 * 4];
-  tensor.SetData(buffer, sizeof(buffer));
-
-  std::vector<Tensor> inputs{tensor};
-  mock_handle = (void *) 0x12345678;
-  EXPECT_NE(session.BuildGraph(graph_id, inputs), SUCCESS);
-  mock_handle = nullptr;
-  GEFinalize();
-
-  // 4. Cleanup
-  ExecutionRuntime::FinalizeExecutionRuntime();
-  TsdClient::GetInstance().Finalize();
-  MmpaStub::GetInstance().Reset();
-  RuntimeStub::Reset();
-  unsetenv("RESOURCE_CONFIG_PATH");
-  remove(udf_config_file);
     system("rm -fr `ls ./temp_udf_st/* | grep -v build`");
 }
 

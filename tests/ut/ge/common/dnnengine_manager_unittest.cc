@@ -13,7 +13,7 @@
 #include <fstream>
 
 #include "macro_utils/dt_public_scope.h"
-#include "engine_manager/dnnengine_manager.h"
+#include "engines/manager/engine_manager/dnnengine_manager.h"
 #include "nlohmann/json.hpp"
 #include "common/plugin/plugin_manager.h"
 #include "framework/common/ge_inner_error_codes.h"
@@ -21,7 +21,7 @@
 #include "framework/engine/dnnengine.h"
 #include "graph/op_desc.h"
 #include "graph/node.h"
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "graph/ge_local_context.h"
 #include "macro_utils/dt_public_unscope.h"
 

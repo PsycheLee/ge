@@ -20,7 +20,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph_builder_utils.h"
 #include "inc/pass_manager.h"
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 
 using namespace std;
 using namespace testing;

@@ -21,9 +21,9 @@
 #include "graph/manager/graph_manager.h"
 #include "all_ops.h"
 #include "init/gelib.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "register/ops_kernel_builder_registry.h"
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "framework/common/helper/model_helper.h"
 using namespace std;
 

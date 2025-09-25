@@ -18,7 +18,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/manager/graph_manager.h"
-#include "opskernel_manager/ops_kernel_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_manager.h"
 #include "graph/build/memory/binary_block_mem_assigner.h"
 #include "graph/build/memory/block_type_list.h"
 #include "hybrid/node_executor/node_executor.h"
@@ -36,7 +36,7 @@
 #include "graph/passes/graph_builder_utils.h"
 #include "graph/manager/graph_manager.h"
 #include "graph/ge_context.h"
-#include "local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
+#include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
 #include "register/ops_kernel_builder_registry.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_graph_optimizer.h"

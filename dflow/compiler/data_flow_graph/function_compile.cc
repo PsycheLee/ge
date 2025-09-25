@@ -247,7 +247,9 @@ Status FunctionCompile::CompileAllResourceType() {
 }
 
 Status FunctionCompile::GetBuiltInFuncCompileResult(CompileResult &compile_result) {
+  static std::mutex mt;
   static CompileResult built_in_func_compile_result;
+  std::lock_guard<std::mutex> guard(mt);
   if (!built_in_func_compile_result.compile_bin_info.empty()) {
     compile_result = built_in_func_compile_result;
     return SUCCESS;

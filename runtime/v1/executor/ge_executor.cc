@@ -1056,6 +1056,17 @@ Status GeExecutor::LoadModelWithQ(uint32_t &model_id,
   return GraphLoader::LoadModelWithQueueParam(model_id, root_model, model_queue_param, false);
 }
 
+Status GeExecutor::LoadModelWithQueueParam(uint32_t &model_id, const ModelData &model_data,
+                                           const ModelQueueParam &model_queue_param) {
+  GELOGI("Load model with queue param begin.");
+  if (!is_inited_) {
+    REPORT_INNER_ERROR("E19999", "GeExecutor has not been initialized!");
+    GELOGE(ACL_ERROR_GE_EXEC_NOT_INIT, "[Check][Param] GeExecutor has not been initialized!");
+    return ACL_ERROR_GE_EXEC_NOT_INIT;
+  }
+  return GraphLoader::LoadModelWithQueueParam(model_id, model_data, model_queue_param);
+}
+
 /**
  * @ingroup ge
  * @brief Load task list from root_model without queue.
@@ -1379,5 +1390,4 @@ Status GeExecutor::GetRuntimeModelId(const uint32_t model_id,
                                      uint32_t &model_runtime_id) {
   return GraphLoader::GetRuntimeModelId(model_id, model_runtime_id);
 }
-
 }  // namespace ge

@@ -17,7 +17,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "common/checker.h"
 #include "init/gelib.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "common/preload/model/pre_model_partition_utils.h"
 #include "platform/platform_info.h"
 #include "graph/utils/op_type_utils.h"

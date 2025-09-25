@@ -23,7 +23,7 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "init/gelib.h"
-#include "opskernel_manager/ops_kernel_builder_manager.h"
+#include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
 #include "graph/build/task_generator.h"
 #include "graph/manager/mem_manager.h"
 #include "graph/manager/graph_var_manager.h"

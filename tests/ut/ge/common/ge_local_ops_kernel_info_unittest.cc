@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "macro_utils/dt_public_scope.h"
-#include "local_engine/ops_kernel_store/ge_local_ops_kernel_info_store.h"
+#include "engines/local_engine/ops_kernel_store/ge_local_ops_kernel_info_store.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace std;
