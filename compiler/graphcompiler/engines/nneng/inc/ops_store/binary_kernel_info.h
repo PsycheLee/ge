@@ -9,7 +9,6 @@
 
 #ifndef COMPILER_GRAPHCOMPILER_ENGINES_NNENG_INC_OPS_STORE_BINARY_KERNEL_INFO_H_
 #define COMPILER_GRAPHCOMPILER_ENGINES_NNENG_INC_OPS_STORE_BINARY_KERNEL_INFO_H_
-#include <map>
 #include <string>
 #include <vector>
 #include <unordered_set>

@@ -10,7 +10,6 @@
 #ifndef FUSION_ENGINE_FUSION_COMMON_FUSION_OP_COMM_H_
 #define FUSION_ENGINE_FUSION_COMMON_FUSION_OP_COMM_H_
 
-#include <map>
 #include <string>
 #include <vector>
 #include "common/fe_inner_attr_define.h"

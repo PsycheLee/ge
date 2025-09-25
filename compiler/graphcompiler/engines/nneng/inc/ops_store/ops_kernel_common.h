@@ -19,6 +19,7 @@ using IndexNameMap = std::map<uint32_t, std::string>;
 const std::map<OpParamType, std::string> kParamTypeStrMap {
               {DYNAMIC, "dynamic"}, {OPTIONAL, "optional"},
               {REQUIRED, "required"}, {RESERVED, "reserved"}};
+
 enum InputOrOutputIndex { INPUT_INDEX = 0, OUTPUT_INDEX = 1, INPUT_OUTPUT_INDEX_BOTTOM = 2 };
 struct UnSupportedReason {
   std::string reason;
@@ -27,7 +28,11 @@ struct UnSupportedReason {
 
 bool IsHeavyOp(ge::OpDescPtr op_desc_ptr);
 bool IsHeavyOp(ge::NodePtr node_ptr);
+
 bool IsAllowNzMatmul(const ge::NodePtr &node_ptr);
+
+bool IsDynamicInputOrOutput(const InputOrOutputInfoPtr& input_output_info);
+
 std::string GetOpParamTypeStr(OpParamType op_param_type);
 
 /*

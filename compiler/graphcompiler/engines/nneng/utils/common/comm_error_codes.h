@@ -15,7 +15,6 @@
 #ifndef FUSION_ENGINE_UTILS_COMMON_COMM_ERROR_CODES_H_
 #define FUSION_ENGINE_UTILS_COMMON_COMM_ERROR_CODES_H_
 
-#include <map>
 #include <string>
 #include "graph_optimizer/graph_optimize_register_error_codes.h"
 

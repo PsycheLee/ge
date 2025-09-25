@@ -33,6 +33,7 @@ EngineManager &EngineManager::Instance(const std::string &engine_name) {
 
 Status EngineManager::Initialize(const map<string, string> &options, const std::string &engine_name,
                                  std::string &soc_version) {
+  (void)options;
   FFTS_LOGD("Initialize start, engine_name:[%s]", engine_name.c_str());
   FFTS_TIMECOST_START(EngineMgrInit);
   if (inited_) {
@@ -77,8 +78,10 @@ Status EngineManager::Finalize() {
  * to get the information of Graph Optimizer
  * param[out] the map of Graph Optimizer
  */
-void EngineManager::GetGraphOptimizerObjs(map<string, GraphOptimizerPtr> &graph_optimizers,
-                                          const std::string &engine_name) {
+void EngineManager::GetGraphOptimizerObjs(const map<string, GraphOptimizerPtr> &graph_optimizers,
+                                          const std::string &engine_name) const {
+  (void)graph_optimizers;
+  (void)engine_name;
   FFTS_LOGD("Get GraphOptimizer success.");
 }
 

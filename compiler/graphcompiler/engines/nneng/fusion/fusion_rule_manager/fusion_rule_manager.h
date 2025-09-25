@@ -37,7 +37,7 @@ struct FusionRuleFinder {
 *        and obtaining fusion rules based on rule types. */
 class FusionRuleManager {
  public:
-  explicit FusionRuleManager(OpsKernelInfoStorePtr fe_ops_kernel_info_store_ptr);
+  explicit FusionRuleManager(OpsKernelInfoStorePtr ops_kernel_info_store_ptr);
 
   virtual ~FusionRuleManager();
 

@@ -137,8 +137,8 @@ void L2FusionComm::DisplayTensorL2AllocInfo(const TensorL2AllocMap &input, rtL2C
     FE_LOGD("l2PageN = %lu, l2_addr0 = %lu, l2Addr=%lu, ddr_addr_key = %lu, ddr_addr = %lu.", it->second.l2PageNum,
             it->second.data_in_l2_addr - (l2ctrl.data[it->second.data_in_l2_id].L2_page_offset_base) * page_size,
             it->second.data_in_l2_addr, it->first, l2ctrl.data[it->second.data_in_l2_id].L2_mirror_addr);
-    FE_LOGD("offset = %2u, previous_offset = %2d", (uint32_t)l2ctrl.data[it->second.data_in_l2_id].L2_page_offset_base,
-            (int32_t)l2ctrl.data[it->second.data_in_l2_id].prev_L2_page_offset_base);
+    FE_LOGD("offset = %2u, previous_offset = %2d", static_cast<uint32_t>(l2ctrl.data[it->second.data_in_l2_id].L2_page_offset_base),
+            static_cast<int32_t>(l2ctrl.data[it->second.data_in_l2_id].prev_L2_page_offset_base));
   }
 }
 

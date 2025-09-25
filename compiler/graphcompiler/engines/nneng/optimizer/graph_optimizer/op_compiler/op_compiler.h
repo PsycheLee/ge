@@ -246,7 +246,7 @@ class OpCompiler {
   void MarkDuplicatedNode(const ge::ComputeGraph &graph) const;
 
   Status GenerateFormatTuneResult(ge::ComputeGraph& graph, LxFusionOptimizeResult& buffer_ret,
-                                  bool &need_re_compile) const;
+                                  const bool &need_re_compile) const;
 
   bool init_flag_;
   std::string compiler_name_;
