@@ -135,6 +135,13 @@ const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetV
           },
       },
       {
+          kMuls,
+          {
+              {VfInstructPerf{{kUInt16, kInt16, kUInt32, kInt32}, 5, 2}},
+              {VfInstructPerf{{kFloat16, kFloat32}, 5, 1}},
+          },
+      },
+      {
           kRelu,
           {
               {VfInstructPerf{{kInt32, kFloat16, kFloat32}, 2, 1}},
@@ -149,14 +156,15 @@ const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetV
       {
           kNeg,
           {
-              {VfInstructPerf{{kFloat16, kFloat32}, 5, 1}},
+              {VfInstructPerf{{kInt8, kInt16, kInt32}, 4, 2}},
+              {VfInstructPerf{{kFloat16, kFloat32}, 2, 1}},
           },
       },
       {
           kTrueDiv,
           {
               {VfInstructPerf{{kFloat16}, 19, 8}},
-              {VfInstructPerf{{kFloat16}, 14, 4}},
+              {VfInstructPerf{{kFloat32}, 14, 4}},
           },
       },
       {
@@ -189,6 +197,68 @@ const std::map<std::string, std::vector<VfInstructPerf>> &PerfParamTableV2::GetV
           kPand,
           {
               {VfInstructPerf{{kUInt8}, 4, 2}},
+          },
+      },
+      {
+          kVcadd,
+          {
+              {VfInstructPerf{{kUInt16, kInt16, kUInt32, kInt32}, 13, 1}},
+              {VfInstructPerf{{kFloat16}, 21, 1}},
+              {VfInstructPerf{{kFloat32}, 19, 1}},
+          },
+      },
+      {
+          kVsqz,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 15, 5}},
+          },
+      },
+      {
+          kDuplicate,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 8, 1}},
+          },
+      },
+      {
+          kCompareScalarNE,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
+          },
+      },
+      {
+          kCompareScalarEQ,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
+          },
+      },
+      {
+          kCompareScalarLT,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
+          },
+      },
+      {
+          kAnd,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
+          },
+      },
+      {
+          kSelect,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
+          },
+      },
+      {
+          kXor,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
+          },
+      },
+      {
+          kVshrs,
+          {
+              {VfInstructPerf{{kUInt8, kInt8, kUInt16, kInt16, kUInt32, kInt32, kFloat16, kFloat32, kBfloat16}, 3, 1}},
           },
       },
   };

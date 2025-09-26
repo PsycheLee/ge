@@ -624,3 +624,815 @@ TEST_F(STestAscirPerfV2, TestGetOpHeadCostValid) {
   EXPECT_TRUE(head_cost.GetConstValue(head_cost_val));
   EXPECT_EQ(head_cost_val, 300);
 }
+
+TEST_F(STestAscirPerfV2, TestAbsV2) {
+  auto abs_v2 = ApiPerfFactory::Instance().Create("AbsV2");
+  ASSERT_NE(abs_v2, nullptr);
+  auto abs_v2_perf = abs_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  abs_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "25");
+}
+
+TEST_F(STestAscirPerfV2, TestExpV2) {
+  auto exp_v2 = ApiPerfFactory::Instance().Create("ExpV2");
+  ASSERT_NE(exp_v2, nullptr);
+  auto exp_v2_perf = exp_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  exp_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "45");
+}
+
+TEST_F(STestAscirPerfV2, TestLnV2) {
+  auto ln_v2 = ApiPerfFactory::Instance().Create("LnV2");
+  ASSERT_NE(ln_v2, nullptr);
+  auto ln_v2_perf = ln_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  ln_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "47");
+}
+
+TEST_F(STestAscirPerfV2, TestSqrtV2) {
+  auto sqrt_v2 = ApiPerfFactory::Instance().Create("SqrtV2");
+  ASSERT_NE(sqrt_v2, nullptr);
+  auto sqrt_v2_perf = sqrt_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  sqrt_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "46");
+}
+
+TEST_F(STestAscirPerfV2, TestDivV2) {
+  auto div_v2 = ApiPerfFactory::Instance().Create("DivV2");
+  ASSERT_NE(div_v2, nullptr);
+  auto div_v2_perf = div_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  div_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "46");
+}
+
+TEST_F(STestAscirPerfV2, TestTrueDivV2) {
+  auto div_v2 = ApiPerfFactory::Instance().Create("TrueDivV2");
+  ASSERT_NE(div_v2, nullptr);
+  auto div_v2_perf = div_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  div_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "46");
+}
+
+TEST_F(STestAscirPerfV2, TestRsqrtV2) {
+  auto rsqrt_v2 = ApiPerfFactory::Instance().Create("RsqrtV2");
+  ASSERT_NE(rsqrt_v2, nullptr);
+  auto rsqrt_v2_perf = rsqrt_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  rsqrt_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "61");
+}
+
+TEST_F(STestAscirPerfV2, TestReciprocalV2) {
+  auto reciprocal_v2 = ApiPerfFactory::Instance().Create("ReciprocalV2");
+  ASSERT_NE(reciprocal_v2, nullptr);
+  auto reciprocal_v2_perf = reciprocal_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  reciprocal_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "49");
+}
+
+TEST_F(STestAscirPerfV2, TestReluV2) {
+  auto relu_v2 = ApiPerfFactory::Instance().Create("ReluV2");
+  ASSERT_NE(relu_v2, nullptr);
+  auto relu_v2_perf = relu_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  relu_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "25");
+}
+
+TEST_F(STestAscirPerfV2, TestMaxV2) {
+  auto max_v2 = ApiPerfFactory::Instance().Create("MaxV2");
+  ASSERT_NE(max_v2, nullptr);
+  auto max_v2_perf = max_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  max_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "26");
+}
+
+TEST_F(STestAscirPerfV2, TestAnyV2) {
+  auto any_v2 = ApiPerfFactory::Instance().Create("AnyV2");
+  ASSERT_NE(any_v2, nullptr);
+  auto any_v2_perf = any_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  any_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "26");
+}
+
+TEST_F(STestAscirPerfV2, TestMaximumV2) {
+  auto max_v2 = ApiPerfFactory::Instance().Create("MaximumV2");
+  ASSERT_NE(max_v2, nullptr);
+  auto max_v2_perf = max_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  max_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "26");
+}
+
+TEST_F(STestAscirPerfV2, TestMinV2) {
+  auto min_v2 = ApiPerfFactory::Instance().Create("MinV2");
+  ASSERT_NE(min_v2, nullptr);
+  auto min_v2_perf = min_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  min_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "26");
+}
+
+TEST_F(STestAscirPerfV2, TestAllV2) {
+  auto all_v2 = ApiPerfFactory::Instance().Create("AllV2");
+  ASSERT_NE(all_v2, nullptr);
+  auto all_v2_perf = all_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  all_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "26");
+}
+
+TEST_F(STestAscirPerfV2, TestMinimumV2) {
+  auto min_v2 = ApiPerfFactory::Instance().Create("MinimumV2");
+  ASSERT_NE(min_v2, nullptr);
+  auto min_v2_perf = min_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  min_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "26");
+}
+
+TEST_F(STestAscirPerfV2, TestNegV2) {
+  auto neg_v2 = ApiPerfFactory::Instance().Create("NegV2");
+  ASSERT_NE(neg_v2, nullptr);
+  auto neg_v2_perf = neg_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  neg_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "28");
+}
+
+TEST_F(STestAscirPerfV2, TestMeanV2) {
+  auto mean_v2 = ApiPerfFactory::Instance().Create("MeanV2");
+  ASSERT_NE(mean_v2, nullptr);
+  auto mean_v2_perf = mean_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  mean_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "28");
+}
+
+TEST_F(STestAscirPerfV2, TestAddV2) {
+  auto add_v2 = ApiPerfFactory::Instance().Create("AddV2");
+  ASSERT_NE(add_v2, nullptr);
+  auto add_v2_perf = add_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  add_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "27");
+}
+
+TEST_F(STestAscirPerfV2, TestSubV2) {
+  auto sub_v2 = ApiPerfFactory::Instance().Create("SubV2");
+  ASSERT_NE(sub_v2, nullptr);
+  auto sub_v2_perf = sub_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  sub_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "27");
+}
+
+TEST_F(STestAscirPerfV2, TestMulV2) {
+  auto mul_v2 = ApiPerfFactory::Instance().Create("MulV2");
+  ASSERT_NE(mul_v2, nullptr);
+  auto mul_v2_perf = mul_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  mul_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "28");
+}
+
+TEST_F(STestAscirPerfV2, TestProdV2) {
+  auto prod_v2 = ApiPerfFactory::Instance().Create("ProdV2");
+  ASSERT_NE(prod_v2, nullptr);
+  auto prod_v2_perf = prod_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  prod_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "28");
+}
+
+TEST_F(STestAscirPerfV2, TestLeakyReluV2) {
+  auto leaky_relu_v2 = ApiPerfFactory::Instance().Create("LeakyReluV2");
+  ASSERT_NE(leaky_relu_v2, nullptr);
+  auto leaky_relu_v2_perf = leaky_relu_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float32";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  leaky_relu_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "25");
+}
+
+TEST_F(STestAscirPerfV2, TestCastV2) {
+  auto cast_v2 = ApiPerfFactory::Instance().Create("CastV2");
+  ASSERT_NE(cast_v2, nullptr);
+  auto cast_v2_perf = cast_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float16";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  cast_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "31");
+}
+
+TEST_F(STestAscirPerfV2, TestSumV2) {
+  auto sum_v2 = ApiPerfFactory::Instance().Create("SumV2");
+  ASSERT_NE(sum_v2, nullptr);
+  auto sum_v2_perf = sum_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float16";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  sum_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "(39 + reduce_sum_node)");
+}
+
+TEST_F(STestAscirPerfV2, TestRemovePadV2) {
+  auto removepad_v2 = ApiPerfFactory::Instance().Create("RemovePadV2");
+  ASSERT_NE(removepad_v2, nullptr);
+  auto removepad_v2_perf = removepad_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float16";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  removepad_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "50");
+}
+
+TEST_F(STestAscirPerfV2, TestWhereV2) {
+  auto where_v2 = ApiPerfFactory::Instance().Create("WhereV2");
+  ASSERT_NE(where_v2, nullptr);
+  auto where_v2_perf = where_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float16";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  where_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "36");
+}
+
+TEST_F(STestAscirPerfV2, TestSelectV2) {
+  auto select_v2 = ApiPerfFactory::Instance().Create("SelectV2");
+  ASSERT_NE(select_v2, nullptr);
+  auto select_v2_perf = select_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float16";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  select_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "36");
+}
+
+TEST_F(STestAscirPerfV2, TestPowV2) {
+  auto pow_v2 = ApiPerfFactory::Instance().Create("PowV2");
+  ASSERT_NE(pow_v2, nullptr);
+  auto pow_v2_perf = pow_v2->GetPerfFunc();
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.loc = att::HardwareDef::UB;
+  input.data_type = "float32";
+  att::Expr dim0 = CreateExpr(129);
+  input.dims.push_back(dim0);
+  input_shapes.emplace_back(input);
+  input_shapes.emplace_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float16";
+  output.dims.push_back(dim0);
+  output_shapes.emplace_back(output);
+  ge::AscNodePtr node_ptr;
+  PerfOutputInfo perf_res;
+  pow_v2_perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "97");
+}

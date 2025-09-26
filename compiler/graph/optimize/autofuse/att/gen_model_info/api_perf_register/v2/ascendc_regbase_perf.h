@@ -21,12 +21,40 @@
 #include "api_perf_register/utils/api_perf_utils.h"
 namespace att {
 namespace ascendcperf_v2 {
+// 工具函数，提取重复代码
+struct RepeatParams {
+  Expr repeat_elm;
+  Expr repeat_time;
+};
+RepeatParams CalculateRepeatParams(const ge::DataType& input_dtype, const Expr& cal_count);
+// 注册V2性能
 ge::Status CompareGEPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status CompareEQPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status CompareNEPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status CompareGTPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status CompareLEPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status CompareLTPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status AbsPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status ExpPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status LnPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status SqrtPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status RsqrtPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status DivPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status ReciprocalPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status ReluPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status MaxPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status MinPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status NegPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status MeanPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status AddPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status SubPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status MulPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status LeakyReluPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status CastPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status SumPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status RemovePadPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status WherePerf(const NodeDetail &node_info, PerfOutputInfo &perf);
+ge::Status PowPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 }
 }  // namespace att
 
