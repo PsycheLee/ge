@@ -3918,6 +3918,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcFloorDivStr = {
     #include "floor_div_str.h"
   };
+  const string kAscendcFloorDivRegBaseStr = {
+    #include "floor_div_reg_base.h"
+  };
   const string kAscendcSigmoidStr = {
     #include "sigmoid_str.h"
   };
@@ -3985,6 +3988,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"rsqrt.h", kAscendcRsqrtStr},
       {"scalar_div.h", kAscendcScalar_divStr},
       {"floor_div.h", kAscendcFloorDivStr},
+      {"floor_div_reg_base.h", kAscendcFloorDivRegBaseStr},
       {"sigmoid.h", kAscendcSigmoidStr},
       {"sign.h", kAscendcSignStr},
       {"where.h", kAscendcWhereStr},

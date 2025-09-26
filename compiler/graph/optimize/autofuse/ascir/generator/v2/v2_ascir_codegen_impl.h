@@ -1301,7 +1301,7 @@ class FloorDivAscIrCodegenImplV2 : public AscIrCodegen {
     return "FloorDivExtend";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"floor_div.h"};
+    return {"floor_div_reg_base.h"};
   }
 };
 /*********************************************************************************/
