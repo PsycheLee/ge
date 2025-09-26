@@ -982,6 +982,91 @@ TEST_F(OptimizerStV2, concat_last1dim) {
   EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
 }
 
+TEST_F(OptimizerStV2, LoadToNddmaCase) {
+  AscGraph graph("gen_load_to_nddma");
+
+  auto s0 = graph.CreateSizeVar(129);
+  auto s1 = graph.CreateSizeVar(32);
+  auto s2 = graph.CreateSizeVar(32);
+  auto s3 = graph.CreateSizeVar(68);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.ir_attr.SetIndex(1);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.repeats = {s0, s1, s2, s3};
+  *load0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Load load1("load1");
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.x = data1.y;
+  *load1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.repeats = {s0, s1, s2, One};
+  *load1.y.strides = {s1 * s2, s2, One, Zero};
+
+  Broadcast broadcast1("broadcast1");
+  broadcast1.x = load1.y;
+  broadcast1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *broadcast1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  broadcast1.y.dtype = ge::DT_FLOAT;
+  *broadcast1.y.repeats = {s0, s1, s2, s3};
+  *broadcast1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Mul mul0("mul0");
+  mul0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  mul0.x1 = load0.y;
+  mul0.x2 = broadcast1.y;
+  mul0.y.dtype = ge::DT_FLOAT;
+  *mul0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *mul0.y.repeats = {s0, s1, s2, s3};
+  *mul0.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Sum sum0("sum0");
+  sum0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  sum0.x = mul0.y;
+  sum0.y.dtype = ge::DT_FLOAT;
+  *sum0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *sum0.y.repeats = {s0, One, One, s3};
+  *sum0.y.strides = {s3, Zero, Zero, One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  store_op.x = sum0.y;
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store_op.y.repeats = {s0, One, One, s3};
+  *store_op.y.strides = {s3, Zero, Zero, One};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[3].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 1) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Nddma");
+    }
+  }
+}
+
 /**
  *           data0         data1
  *             |             |

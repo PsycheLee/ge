@@ -13,6 +13,7 @@
 #include "platform/common/base_template_generator.h"
 #include "platform/common/template/brc_inline_template.h"
 #include "platform/v2/template/nddma_template.h"
+#include "platform/v2/template/load_to_nddma_template.h"
 
 namespace optimize {
 class TemplateGeneratorV2 : public BaseTemplateGenerator {
@@ -20,6 +21,7 @@ class TemplateGeneratorV2 : public BaseTemplateGenerator {
   ~TemplateGeneratorV2() override = default;
   explicit TemplateGeneratorV2() {
     strategies_.push_back(ge::ComGraphMakeUnique<NddmaTemplate>());
+    strategies_.push_back(ge::ComGraphMakeUnique<LoadToNddmaTemplate>());
   };
 
   TemplateGeneratorV2(const TemplateGeneratorV2 &) = delete;
