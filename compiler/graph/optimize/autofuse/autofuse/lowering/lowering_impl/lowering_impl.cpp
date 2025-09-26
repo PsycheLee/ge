@@ -124,42 +124,74 @@ graphStatus LowerConcat(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus GetMultiples(const NodePtr &node, std::vector<int64_t> &multiples) {
+  if (AttrUtils::GetListInt(node->GetOpDesc(), "multiples", multiples)) {
+    return GRAPH_SUCCESS;
+  }
+  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  ge::Tensor multiples_tensor;
+  GE_WARN_ASSERT(op.GetInputConstData("multiples", multiples_tensor) == ge::SUCCESS,
+                 "Skip lowering node %s, as: Failed to get multiples dim", node->GetNamePtr());
+
+  const std::vector<int64_t> dims = multiples_tensor.GetTensorDesc().GetShape().GetDims();
+  GE_WARN_ASSERT(dims.size() == 1U, "Skip lowering node %s, as: Multiples dims(%zu) is not 1.", node->GetNamePtr(),
+                 dims.size());
+  GE_WARN_ASSERT(multiples_tensor.GetData() != nullptr, "Skip lowering node %s, as: Multiples_tensor is null.",
+                 node->GetNamePtr());
+
+  const ge::DataType tensor_dtype = multiples_tensor.GetTensorDesc().GetDataType();
+  for (int64_t i = 0L; i < dims[0]; ++i) {
+    if (tensor_dtype == ge::DT_INT32) {
+      auto casted_axis = reinterpret_cast<const int32_t *>(multiples_tensor.GetData() + i * sizeof(int32_t));
+      GE_ASSERT_NOTNULL(casted_axis);
+      int32_t axis = *casted_axis;
+      multiples.emplace_back(axis);
+    } else if (tensor_dtype == ge::DT_INT64) {
+      auto casted_axis = reinterpret_cast<const int64_t *>(multiples_tensor.GetData() + i * sizeof(int64_t));
+      GE_ASSERT_NOTNULL(casted_axis);
+      int64_t axis = *casted_axis;
+      multiples.emplace_back(axis);
+    } else {
+      GE_WARN_ASSERT(false, "Skip lowering node %s, as: Multiples must be int32 or int64", node->GetNamePtr());
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
+bool CanLoweringToBrc(const loop::Index &in_dims, const std::vector<int64_t> &multiples, size_t new_axis_count,
+                         std::vector<loop::BroadcastOp::DimKind> &brc_status, std::deque<size_t> &concat_dims) {
+  bool can_lowering_to_brc = true;
+  for (auto i = 0U; i < in_dims.size(); i++) {
+    auto m_index = i + new_axis_count;
+    GE_WARN_ASSERT(m_index < multiples.size(),
+                   "Skip lowering Tile node, as: multiples index (%zu) out of range (size=%zu)", m_index,
+                   multiples.size());
+    if (multiples[m_index] != 1) {
+      concat_dims.emplace_front(i);
+      can_lowering_to_brc = can_lowering_to_brc && (in_dims[i] == Symbol(1));
+    }
+    if (can_lowering_to_brc) {
+      brc_status.emplace_back(multiples[m_index] == 1L ? loop::BroadcastOp::DimKind::NORMAL
+                                                       : loop::BroadcastOp::DimKind::BROADCAST);
+    }
+  }
+  return can_lowering_to_brc;
+}
+
 /**
- *  Tile/TileD算子Lowering函数，只支持可以等效成Broadcast的场景，判断逻辑如下：
+ *  Tile/TileD算子Lowering函数
  *  1. 获取复制次数 -> multiples
  *  2. 获取输入Shape，若长度 ＜ multiples长度，则从0位置开始补1 -> in_dims
- *  3.
- * 统计每根轴是否需要广播：若in_dims长度小，则标记为补轴，其余轴判断是否需要广播。支持的场景是：in_dims[i]或multiples[i]至少有1个为1。
- *  4. 将 Tile/TileD 算子 Lowering成Broadcast算子
+ *  3. 若in_dims长度小，则标记为补轴
+ *  4.1 支持可以等效成Broadcast的场景，判断逻辑如下：
+ *    统计每根轴是否需要广播：其余轴判断是否需要广播。支持的场景是：in_dims[i]或multiples[i]至少有1个为1。
+ *    将Tile/TileD 算子 Lowering成Broadcast算子
+ *  4.2  支持等效单个concat的场景
  */
 graphStatus LowerTile(const NodePtr &node) {
   // 1. 获取 multiples
   std::vector<int64_t> multiples;
-  if (!AttrUtils::GetListInt(node->GetOpDesc(), "multiples", multiples)) {
-    const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
-    ge::Tensor multiples_tensor;
-    GE_WARN_ASSERT(op.GetInputConstData("multiples", multiples_tensor) == ge::SUCCESS,
-                   "Skip lowering node %s, as: Failed to get multiples dim", node->GetNamePtr());
-
-    const std::vector<int64_t> dims = multiples_tensor.GetTensorDesc().GetShape().GetDims();
-    GE_WARN_ASSERT(dims.size() == 1U, "Skip lowering node %s, as: Multiples dims(%zu) is not 1.",
-                   node->GetNamePtr(), dims.size());
-    GE_WARN_ASSERT(multiples_tensor.GetData() != nullptr,
-                   "Skip lowering node %s, as: Multiples_tensor is null.", node->GetNamePtr());
-
-    const ge::DataType tensor_dtype = multiples_tensor.GetTensorDesc().GetDataType();
-    for (int64_t i = 0L; i < dims[0]; ++i) {
-      if (tensor_dtype == ge::DT_INT32) {
-        int32_t axis = *reinterpret_cast<const int32_t *>(multiples_tensor.GetData() + i * sizeof(int32_t));
-        multiples.emplace_back(axis);
-      } else if (tensor_dtype == ge::DT_INT64) {
-        int64_t axis = *reinterpret_cast<const int64_t *>(multiples_tensor.GetData() + i * sizeof(int64_t));
-        multiples.emplace_back(axis);
-      } else {
-        GE_WARN_ASSERT(false, "Skip lowering node %s, as: Multiples must be int32 or int64", node->GetNamePtr());
-      }
-    }
-  }
+  GE_ASSERT(GetMultiples(node, multiples) == GRAPH_SUCCESS);
 
   // 2. 获取输入Shape
   loop::Index in_dims;
@@ -171,26 +203,39 @@ graphStatus LowerTile(const NodePtr &node) {
 
   // 3. 如果in_dims长度小，则需要从前往后补轴
   GE_WARN_ASSERT(multiples.size() >= in_dims.size(),
-                 "Skip lowering node %s, as: Not support multiples.size=%zu < in_dims.size=%zu",
-                 node->GetNamePtr(), multiples.size(), in_dims.size());
+                 "Skip lowering node %s, as: Not support multiples.size=%zu < in_dims.size=%zu", node->GetNamePtr(),
+                 multiples.size(), in_dims.size());
   auto new_axis_count = multiples.size() - in_dims.size();
   std::vector<loop::BroadcastOp::DimKind> brc_status{new_axis_count, loop::BroadcastOp::DimKind::NEW_AXIS};
-
-  // 4. 然后比较剩余的轴是否需要广播
-  for (auto i = 0U; i < in_dims.size(); i++) {
-    auto m_index = i + new_axis_count;
-    GE_WARN_ASSERT((in_dims[i] == Symbol(1) or multiples[m_index] == 1L),
-                   "Skip lowering node %s, as: Not support in_dims[%zu]=%s and multiples_dims[%zu]=%ld, support in_dims[%zu]=1 or multiples_dims[%zu]=1.",
-                   node->GetNamePtr(), i, in_dims[i].Str().get(), m_index, multiples[m_index], i, m_index);
-    brc_status.emplace_back(multiples[m_index] == 1L ? loop::BroadcastOp::DimKind::NORMAL
-                                                     : loop::BroadcastOp::DimKind::BROADCAST);
+  std::deque<size_t> concat_dims;
+  for (unsigned long i = 0; i < new_axis_count; ++i) {
+    concat_dims.emplace_front(i);
   }
 
-  // 5. 获取输出Shape, Lowering成broadcast
+  // 获取输出Shape
   auto output_anchor = node->GetOutDataAnchor(0);
   GE_ASSERT_NOTNULL(output_anchor);
-  auto brc = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), brc_status);
-  (void)loop::Store(output_anchor, brc);
+  // 4. 判断是否支持等效为广播或concat
+  bool can_lowering_to_brc = CanLoweringToBrc(in_dims, multiples, new_axis_count, brc_status, concat_dims);
+  // 支持Lowering成broadcast
+  if (can_lowering_to_brc) {
+    auto brc = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), brc_status);
+    (void)loop::Store(output_anchor, brc);
+    return GRAPH_SUCCESS;
+  }
+
+  // 支持Lowering成单个concat
+  GE_WARN_ASSERT(concat_dims.size() == 1U, "Skip lowering node %s, as: Not support more than 1 axis to be tiled",
+                 node->GetNamePtr());
+  auto in_anchor = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(in_anchor);
+  auto dim = concat_dims[0];
+  GE_ASSERT(dim + new_axis_count < multiples.size(),
+            "Skip lowering node %s, as: multiples index (%zu) out of range (size=%zu)", node->GetNamePtr(),
+            dim + new_axis_count, multiples.size());
+  auto multiple = multiples[dim + new_axis_count];
+  vector<InDataAnchorPtr> inputs(multiple, in_anchor);
+  loop::StoreConcat(output_anchor, inputs, dim);
   return GRAPH_SUCCESS;
 }
 

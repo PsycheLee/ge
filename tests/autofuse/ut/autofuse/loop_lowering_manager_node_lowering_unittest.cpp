@@ -1032,6 +1032,30 @@ TEST_F(LoopNodeLoweringUT, TileLoweringFailed) {
   ASSERT_NE(LoweringManager::Lowering(tile), GRAPH_SUCCESS);
 }
 
+TEST_F(LoopNodeLoweringUT, TileTensorLoweringConcat) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"2", "s1", "s2"});
+    auto multiplies = CreateConst(*es_graph_, ge::DT_INT32, {3}, std::vector<int32_t>{2, 1, 1});
+    auto tile = es::Tile(data0, multiplies);
+    tile.SetSymbolShape({"4", "s1", "s2"});
+    es_graph_->SetOutput(tile, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tile = cg->FindNode("Tile_1");
+  ASSERT_NE(tile, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(tile), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(tile->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data0:0\")\n"
+            "tmp2 = ops.StoreConcat(\"Tile_1:0\", [tmp0, tmp1], concat_dim=0)\n");
+}
+
 TEST_F(LoopNodeLoweringUT, SquareLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

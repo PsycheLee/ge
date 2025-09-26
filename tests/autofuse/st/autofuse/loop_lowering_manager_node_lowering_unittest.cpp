@@ -1055,4 +1055,30 @@ TEST_F(LoopNodeLoweringUT, LoweringLoadSupportAbsUnsupported) {
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
   ASSERT_EQ(asc_kernel.IsExternKernel(), true);
 }
+
+TEST_F(LoopNodeLoweringUT, LoweringTileToSingleConcat) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "2"});
+    auto multiples = es_graph_->CreateVector({1, 2});
+    multiples.SetSymbolShape({"2"});
+    auto tile = es::Tile(data0, multiples);
+    tile.SetSymbolShape({"s0", "4"});
+    es_graph_->SetOutput(tile, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tile = cg->FindNode("Tile_1");
+  ASSERT_NE(tile, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(tile->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data0:0\")\n"
+            "tmp2 = ops.StoreConcat(\"Tile_1:0\", [tmp0, tmp1], concat_dim=1)\n");
+}
 }  // namespace ge
