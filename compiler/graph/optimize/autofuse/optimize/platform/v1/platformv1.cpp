@@ -32,12 +32,14 @@ std::unique_ptr<BaseTemplateGenerator> PlatformV1::GetTemplateGenerator() {
 std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
   constexpr uint32_t kConcatMaxInputNum = 63;
   constexpr int32_t kConcatAlgTranspose = 0;
+  constexpr uint32_t kMaxLoadNum = 4;
   auto ret = ge::ComGraphMakeUnique<BackendSpec>();
   ret->concat_max_input_num = kConcatMaxInputNum;
   ret->concat_alg = kConcatAlgTranspose;
-  GELOGD("concat_max_input_num = %u", ret->concat_max_input_num);
   ret->gather_spec = {false};
-  GELOGD("platform_v1, enable_non_tail_gather = %d", ret->gather_spec.enable_non_tail_gather);
+  ret->max_load_num = kMaxLoadNum;
+  GELOGD("platform_v1, enable_non_tail_gather = %d, max load_num = %u",
+         ret->gather_spec.enable_non_tail_gather, ret->max_load_num);
   return ret;
 }
 

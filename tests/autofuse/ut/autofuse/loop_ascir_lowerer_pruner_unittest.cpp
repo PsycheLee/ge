@@ -534,60 +534,6 @@ TEST_F(LoopAscIrLowerPrunerUT, DfxAfterAscIrLowerLifting) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
 }
 
-TEST_F(LoopAscIrLowerPrunerUT, TestNoExtraDataOutputAfterCanFuseLiftingBothWithMultiOutNode) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0"});
-    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"s0"});
-    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
-    data2.SetSymbolShape({"s0"});
-    auto abs = es::Abs(data0);
-    abs.SetSymbolShape({"s0"});
-    auto relu = es::Relu(abs);
-    relu.SetSymbolShape({"s0"});
-    auto maximum = es::Maximum(relu, data1);
-    maximum.SetSymbolShape({"s0"});
-    auto square_diff = es::SquaredDifference(relu, maximum);
-    square_diff.SetSymbolShape({"s0"});
-    auto concat = es::ConcatD({relu, data2}, 0);  // no sym for trigger realize
-    es_graph_->SetOutput(square_diff, 0);
-    es_graph_->SetOutput(concat, 1);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ge::AscIrLowerer lowerer;
-  AutoFuseConfig::MutableLoweringConfig().max_fused_loop_loads = 8U;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-  AutoFuseConfig::MutableLoweringConfig().max_fused_loop_loads = 4U;
-  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
-tmp0 = ge.Data(data0, [])
-tmp1 = ge.Data(data1, [])
-tmp2 = ge.Data(data2, [])
-tmp3 = ge.Abs(Abs_0, [tmp0])
-tmp4 = ge.Relu(Relu_1, [tmp3])
-tmp5 = ge.AscBackend(autofuse_pointwise_0_Abs_Relu, [tmp0])
-tmp6 = ge.Maximum(Maximum_2, [tmp1])
-tmp7 = ge.SquaredDifference(SquaredDifference_3, [tmp6])
-tmp8 = ge.AscBackend(autofuse_pointwise_1_Maximum_SquaredDifference, [tmp5, tmp1])
-tmp9 = ge.ConcatD(ConcatD_4, [tmp5, tmp2])
-[tmp10, tmp11] = ge.NetOutput(NetOutput, [tmp8, tmp9])
-ununsed nodes: []
-)");
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
-tmp0 = ge.Data(data0, [])
-tmp1 = ge.Data(data1, [])
-tmp2 = ge.Data(data2, [])
-tmp3 = ge.AscBackend(autofuse_pointwise_0_Abs_Relu, [tmp0])
-tmp4 = ge.AscBackend(autofuse_pointwise_1_Maximum_SquaredDifference, [tmp3, tmp1])
-tmp5 = ge.ConcatD(ConcatD_4, [tmp3, tmp2])
-[tmp6, tmp7] = ge.NetOutput(NetOutput, [tmp4, tmp5])
-ununsed nodes: []
-)");
-}
-
 TEST_F(LoopAscIrLowerPrunerUT, KeepDataOutputAsConcreteEdgeStillInUse) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

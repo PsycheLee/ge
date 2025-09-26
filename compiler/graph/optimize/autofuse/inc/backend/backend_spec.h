@@ -23,6 +23,7 @@ struct BackendSpec {
   uint32_t concat_max_input_num;
   int32_t concat_alg; // 0: by transpose
   GatherSpec gather_spec;
+  uint32_t max_load_num;
 };
 }  // namespace optimize
 

@@ -9,6 +9,7 @@
 
 #include "asc_ir_lowerer.h"
 #include "lowerings.h"
+#include "backend/backend_spec.h"
 #include "utils/auto_fuse_config.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/node_utils.h"
@@ -101,9 +102,12 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
     do_lowered_ = false;
     return GRAPH_SUCCESS;
   }
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_CHECK_NOTNULL(backend_spec);
   LoweringConfig config;
   config.max_loop_ops = AutoFuseConfig::LoweringConfig().max_fused_loop_ops;
-  config.max_loop_loads = AutoFuseConfig::LoweringConfig().max_fused_loop_loads;
+  config.max_loop_loads = backend_spec->max_load_num;
+  GELOGD("Max load num in one Ascbackend is %u.", config.max_loop_loads);
   config.max_buffer_readers = AutoFuseConfig::LoweringConfig().max_buffer_readers;
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph, kAscBackendFuseConfig, counter_));
