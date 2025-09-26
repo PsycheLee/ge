@@ -29,12 +29,11 @@ class PerfParamTableV1 : public PerfParamTable {
   [[nodiscard]] const std::string *GetAscendCApiPerfTable() const override;
   [[nodiscard]] PipeHeadPerfFunc GetPipeHeadPerfFunc(PipeType pipe_type) const override;
   [[nodiscard]] Expr GetOpHeadCost() const override;
+  [[nodiscard]] static Expr GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
 
  private:
   std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;
 };
 // 临时对外，后面AscAttImpl注册后删除
-extern const std::string kParamV1Info;
-Expr GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
-}  // namespace att
+extern const std::string kParamV1Info;}  // namespace att
 #endif  // ATT_UTIL_PARAMS_V1_H_

@@ -369,6 +369,25 @@ TEST_F(TestPipePerfExpr, TestTailRepeatCase2) {
   EXPECT_EQ(Str(ret[1]), "1");
 }
 
+TEST_F(TestPipePerfExpr, TestUpdatePipeHead) {
+  TuningSpacePtr test_tuning_space = std::make_shared<TuningSpace>();
+  NodeInfo node;
+  node.node_type = "Load";
+  node.inputs.push_back(std::make_shared<Tensor>());
+  node.inputs[0]->repeat = {CreateExpr(50), CreateExpr(1000)};
+  node.inputs[0]->data_type_size = 2U;
+  test_tuning_space->node_infos.emplace_back(node);
+  PipePerfExpr pipe_perf(test_tuning_space);
+  std::map<PipeType, Expr> pipe_costs;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  pipe_costs[PipeType::PIPE_NONE] = ge::sym::kSymbolZero;
+  EXPECT_EQ(pipe_perf.UpdatePipeHead(pipe_costs, tenary_ops), ge::SUCCESS);
+  auto iter = pipe_costs.find(PipeType::PIPE_NONE);
+  EXPECT_TRUE(iter != pipe_costs.end());
+  EXPECT_EQ(Str(iter->second),
+            "((32.7200012207031 * block_dim) + 1575.03002929688)");
+}
+
 TEST_F(TestPipePerfExpr, TestUpdatePipeHeadV1) {
   TuningSpacePtr test_tuning_space = std::make_shared<TuningSpace>();
   NodeInfo node;

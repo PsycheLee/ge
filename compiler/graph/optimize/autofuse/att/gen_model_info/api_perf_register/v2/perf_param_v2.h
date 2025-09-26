@@ -35,9 +35,13 @@ class PerfParamTableV2 : public PerfParamTableV1 {
   [[nodiscard]] Expr GetVectorFunctionHeadCost() const override;
   [[nodiscard]] std::string GetApiRegisterVerName() const override;
   [[nodiscard]] Expr GetOpHeadCost() const override;
+  [[nodiscard]] const std::string *GetAscendCApiPerfTable() const override;
+  [[nodiscard]] PipeHeadPerfFunc GetPipeHeadPerfFunc(PipeType pipe_type) const override;
+  [[nodiscard]] static Expr GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
 
  private:
   std::map<std::string, std::vector<VfInstructPerf>> vf_instruct_type_2_api_perf_;
+  std::map<PipeType, PipeHeadPerfFunc> pipes_head_perf;
 };
-}  // namespace att
+extern const std::string kParamV2Info;}  // namespace att
 #endif  // ATT_UTIL_PARAMS_V2_H_

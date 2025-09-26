@@ -30,7 +30,7 @@ const Expr kMte2PipeHeadSmallK = CreateExpr(15.89f);
 const Expr kMte2PipeHeadSmallB = CreateExpr(882.09f);
 const Expr kMte3PipeHeadcost = CreateExpr(497.36f);
 }
-Expr GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+Expr PerfParamTableV1::GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
   Expr mte2_pipe_head;
   Expr max_data_size = ge::sym::kSymbolZero;
   for (const auto &node : node_infos) {
@@ -575,13 +575,13 @@ PipeHeadPerfFunc PerfParamTableV1::GetPipeHeadPerfFunc(PipeType pipe_type) const
       (void)tenary_ops;
       return CreateExpr(0);
     };
-    return &GetMTE2PipeHead;
+    return &PerfParamTableV1::GetMTE2PipeHead;
   }
   return it->second;
 }
 
 PerfParamTableV1::PerfParamTableV1() {
-  pipes_head_perf.emplace(PipeType::AIV_MTE2, &GetMTE2PipeHead);
+  pipes_head_perf.emplace(PipeType::AIV_MTE2, &PerfParamTableV1::GetMTE2PipeHead);
   pipes_head_perf.emplace(PipeType::AIV_MTE3,
                           [](const std::vector<NodeInfo> &node_infos,
                              std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) -> Expr {

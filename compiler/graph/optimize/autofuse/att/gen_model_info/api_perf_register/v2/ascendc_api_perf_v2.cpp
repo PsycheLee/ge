@@ -22,18 +22,70 @@
 #include "api_perf_register/api_perf_factory.h"
 namespace att {
 namespace {
-// 暂时使用V1的性能公式，待V2性能公式完善后替换
+ge::Status GetLoadCase(const NodeDetail &node_info, Expr &blk, int32_t &use_case) {
+  size_t dim_size = node_info.input_dims.size();
+  auto iter1 = kBlkEleMap.find(node_info.input_dtype[0]);
+  GE_ASSERT_TRUE(iter1 != kBlkEleMap.end());
+  Expr blocklen = node_info.input_dims[dim_size - 1UL];
+  Expr blkThr = CreateExpr(256);
+  if (blocklen.IsConstExpr()) {
+    int32_t blklen;
+    int32_t blkthreshold = 256U;
+    blocklen.GetConstValue(blklen);
+    if (blklen > blkthreshold) {  // blocklen大于512B
+      use_case = kCaseOne;
+    } else {
+      use_case = kCaseTwo;
+    }
+  } else {
+    blk = blocklen - blkThr;
+    use_case = kCaseDefault;
+  }
+  GELOGD("input dtype is %s, dim_size[%zu], blocklen[%s], use_case[%d]", node_info.input_dtype[0].c_str(),
+         dim_size, blocklen.Str().get(), use_case);
+  return ge::SUCCESS;
+}
+
 ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  const auto load_perf_func = GetAscendCPerfFunc(kLoad);
-  GE_ASSERT_NOTNULL(load_perf_func);
-  return load_perf_func(node_info, perf);
+  Expr res_normal;
+  Expr res_small_blk;
+  Expr blk;
+  int32_t use_case;
+  GELOGD("Dma with Load: %s", node_info.ToString().c_str());
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0],node_info.output_dtype[0],
+                             node_info.input_dims, CreateExpr(0)}, res_normal));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.input_dims, CreateExpr(0)}, res_small_blk));
+  GE_ASSERT_SUCCESS(GetLoadCase(node_info, blk, use_case));
+  if (use_case == kCaseOne) {
+    perf.pipe_res[PipeType::AIV_MTE2] = res_normal;
+  } else if (use_case == kCaseTwo) {
+    perf.pipe_res[PipeType::AIV_MTE2] = res_small_blk;
+  } else {
+    Expr res = CreateExpr("load_node");
+    std::shared_ptr<IfCase> branch_a = std::make_shared<IfCase>(res_normal);
+    GE_ASSERT_NOTNULL(branch_a);
+    std::shared_ptr<IfCase> branch_b = std::make_shared<IfCase>(res_small_blk);
+    GE_ASSERT_NOTNULL(branch_b);
+    // blocklen < 512B时走branch_b；否则走branch_a
+    TenaryOp tenary_op = TenaryOp(CondType::K_LT, blk, CreateExpr(0), std::move(branch_b), std::move(branch_a));
+    tenary_op.SetVariable(res);
+    perf.tenary_ops[res] = tenary_op;
+    perf.pipe_res[PipeType::AIV_MTE2] = res;
+  }
+  return ge::SUCCESS;
 }
 
 ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  const auto store_perf_func = GetAscendCPerfFunc(kStore);
-  GE_ASSERT_NOTNULL(store_perf_func);
-  return store_perf_func(node_info, perf);
+  Expr res_normal;
+  int32_t use_case;
+  GELOGD("Dma with Load: %s", node_info.ToString().c_str());
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0],node_info.output_dtype[0],
+                             node_info.input_dims, CreateExpr(0)}, res_normal));
+  perf.pipe_res[PipeType::AIV_MTE3] = res_normal;
+  return ge::SUCCESS;
 }
+
 REGISTER_ASCENDC_EVAL_FUNC_TAG(kLoad, V2, LoadPerf);
 REGISTER_ASCENDC_EVAL_FUNC_TAG(kStore, V2, StorePerf);
 }
