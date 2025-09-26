@@ -680,4 +680,22 @@ TEST_F(UTEST_dump_manager, AddDumpProperties_With_DatadumpEnable) {
   DumpManager::GetInstance().Finalize();
   DumpStub::GetInstance().Reset();
 }
+
+TEST_F(UTEST_dump_manager, AddDumpProperties_With_enableDump_On_enableDumpDebug_On) {
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  std::map<std::string, std::string> run_options;
+  DumpManager::GetInstance().Init(run_options);
+
+  GetThreadLocalContext().SetGlobalOption({{"ge.exec.enableDump", "1"},
+                                           {"ge.exec.enableDumpDebug", "1"},
+                                           {"ge.exec.dumpPath", "./"},
+                                           {"ge.exec.dumpData", "stats"}});
+
+  DumpProperties dump_properties;
+  EXPECT_EQ(dump_properties.InitByOptions(), ge::FAILED);
+  DumpManager::GetInstance().RemoveDumpProperties(0);
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
+  DumpManager::GetInstance().Finalize();
+  DumpStub::GetInstance().Reset();
+}
 }  // namespace ge

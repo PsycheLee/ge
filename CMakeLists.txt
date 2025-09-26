@@ -253,7 +253,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
         add_dependencies(select_targets llm_wrapper
                                         llm_datadist_wrapper
                                         metadef_wrapper
-                                        graphtuner_executor)
+                                        graphtuner_executor
+                                        install_ge_py_for_tests)
     elseif(ENABLE_PARSER_ST)
         add_dependencies(select_targets graphtuner_executor st_parser)
     elseif(ENABLE_GE_UT)
@@ -303,7 +304,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
         add_dependencies(select_targets ut_libgraph
                                         metadef_wrapper
                                         llm_wrapper
-                                        llm_datadist_wrapper)
+                                        llm_datadist_wrapper
+                                        install_ge_py_for_tests)
     elseif(ENABLE_PARSER_UT)
         add_dependencies(select_targets ut_libgraph ut_parser)
     elseif(ENABLE_GE_DT)
@@ -358,7 +360,8 @@ else ()
                                         llm_datadist
                                         dflow_runner
                                         llm_datadist_python
-                                        llm_datadist_python_v1)
+                                        llm_datadist_python_v1
+                                        ge_python)
     endif ()
 
     if(MINDSPORE_MODE)
@@ -503,6 +506,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         llm_engine
                         llm_datadist
                         eager_style_graph_builder_base_static
+                        eager_style_graph_builder_base
                         gen_esb
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL

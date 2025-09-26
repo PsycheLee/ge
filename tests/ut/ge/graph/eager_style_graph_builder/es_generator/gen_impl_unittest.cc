@@ -134,15 +134,15 @@ import ctypes
 import os
 from typing import List, Optional
 try:
-    from pyge.es_graph_builder import GraphBuilder, TensorHolder
-    from pyge.graph.types import DataType, AttrDataType, Format
-    from pyge._capi.pyes_graph_builder_wrapper import (
+    from ge.es import GraphBuilder, TensorHolder
+    from ge.graph.types import DataType, Format
+    from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsbTensorPtr,
         EsbGraphPtr
     )
 except ImportError as e:
-    raise ImportError(f"Unable to import pyge module: {e}")
+    raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
 esb_generated_lib = get_generated_lib()
@@ -322,15 +322,15 @@ import ctypes
 import os
 from typing import List, Optional
 try:
-    from pyge.es_graph_builder import GraphBuilder, TensorHolder
-    from pyge.graph.types import DataType, AttrDataType, Format
-    from pyge._capi.pyes_graph_builder_wrapper import (
+    from ge.es import GraphBuilder, TensorHolder
+    from ge.graph.types import DataType, Format
+    from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsbTensorPtr,
         EsbGraphPtr
     )
 except ImportError as e:
-    raise ImportError(f"Unable to import pyge module: {e}")
+    raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
 esb_generated_lib = get_generated_lib()
@@ -405,15 +405,15 @@ import ctypes
 import os
 from typing import List, Optional
 try:
-    from pyge.es_graph_builder import GraphBuilder, TensorHolder
-    from pyge.graph.types import DataType, AttrDataType, Format
-    from pyge._capi.pyes_graph_builder_wrapper import (
+    from ge.es import GraphBuilder, TensorHolder
+    from ge.graph.types import DataType, Format
+    from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsbTensorPtr,
         EsbGraphPtr
     )
 except ImportError as e:
-    raise ImportError(f"Unable to import pyge module: {e}")
+    raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
 esb_generated_lib = get_generated_lib()
@@ -657,15 +657,15 @@ import ctypes
 import os
 from typing import List, Optional
 try:
-    from pyge.es_graph_builder import GraphBuilder, TensorHolder
-    from pyge.graph.types import DataType, AttrDataType, Format
-    from pyge._capi.pyes_graph_builder_wrapper import (
+    from ge.es import GraphBuilder, TensorHolder
+    from ge.graph.types import DataType, Format
+    from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsbTensorPtr,
         EsbGraphPtr
     )
 except ImportError as e:
-    raise ImportError(f"Unable to import pyge module: {e}")
+    raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
 esb_generated_lib = get_generated_lib()
@@ -922,15 +922,15 @@ import ctypes
 import os
 from typing import List, Optional
 try:
-    from pyge.es_graph_builder import GraphBuilder, TensorHolder
-    from pyge.graph.types import DataType, AttrDataType, Format
-    from pyge._capi.pyes_graph_builder_wrapper import (
+    from ge.es import GraphBuilder, TensorHolder
+    from ge.graph.types import DataType, Format
+    from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsbTensorPtr,
         EsbGraphPtr
     )
 except ImportError as e:
-    raise ImportError(f"Unable to import pyge module: {e}")
+    raise ImportError(f"Unable to import ge module: {e}")
 
 # 获取生成产物C实现的so句柄
 esb_generated_lib = get_generated_lib()

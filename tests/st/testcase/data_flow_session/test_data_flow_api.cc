@@ -153,7 +153,6 @@ class DataFlowApiTest : public testing::Test {
   }
 
   void TearDown() {
-    ge::MmpaStub::GetInstance().Reset();
     ge::GEFinalize();
     dflow::DFlowFinalize();
     {
@@ -164,6 +163,7 @@ class DataFlowApiTest : public testing::Test {
         global_options.erase(ge::OPTION_NUMA_CONFIG);
       }
     }
+    ge::MmpaStub::GetInstance().Reset();
   }
 };
 
