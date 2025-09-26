@@ -49,6 +49,7 @@ Status GetExecuteMode(const ge::Node &node, gert::ExecuteMode &exe_mode) {
 }
 
 bool GetOppSoFilePath(const ge::OpDescPtr op_desc, const std::string &opp_path, std::string &so_path) {
+  (void)op_desc;
   const std::string fuzzy_str = ".*";
   std::string so_name = "";
   if (PlatformUtils::Instance().GetShortSocVersion() == kShortSocVersionAscend310P) {

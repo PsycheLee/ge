@@ -32,7 +32,8 @@ public:
    * to get the information of Graph Optimizer
    * param[out] the map of Graph Optimizer
    */
-  void GetGraphOptimizerObjs(map<string, GraphOptimizerPtr> &graph_optimizers, const std::string &engine_name);
+  void GetGraphOptimizerObjs(const map<string, GraphOptimizerPtr> &graph_optimizers,
+                             const std::string &engine_name) const;
 
   std::string GetSocVersion();
 

@@ -1768,7 +1768,7 @@ Status OpCompiler::ReCompileOpAfterLxFusion(ge::ComputeGraph &graph, CompileInfo
 }
 
 Status OpCompiler::GenerateFormatTuneResult(ge::ComputeGraph& graph, LxFusionOptimizeResult& buffer_ret,
-                                            bool &need_re_compile) const {
+                                            const bool &need_re_compile) const {
   std::string aoe_type = "";
   bool need_re_precompile = false;
   (void)FeGraphUtils::GetAoeTypeFromRootGraph(graph, aoe_type);

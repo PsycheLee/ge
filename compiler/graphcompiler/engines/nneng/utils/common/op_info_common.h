@@ -261,9 +261,6 @@ bool GetIsSingleOpFlag(const ge::ComputeGraph& graph, bool &isSingleFlag);
 
 void SetIsSingleOpFlag(ge::ComputeGraph& graph, const bool &isSingleFlag);
 
-void GetCoreTypeAndRatio(const ge::OpDescPtr &op_desc, const int64_t cube_ratio, const int64_t vector_ratio,
-                         std::string &core_type, int32_t &ratio);
-
 bool VerifyCastC0Format(const ge::OpDescPtr op_desc_ptr, ge::Format new_format = ge::FORMAT_MAX);
 }  // namespace fe
 #endif  // FUSION_ENGINE_UTILS_COMMON_OP_INFO_COMMON_H_

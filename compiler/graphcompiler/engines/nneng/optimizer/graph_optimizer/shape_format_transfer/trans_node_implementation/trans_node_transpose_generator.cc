@@ -213,6 +213,7 @@ Status TransNodeTransposeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
 }
 
 Status TransNodeTransposeGenerator::AddNecessaryPeerNodes(ge::ComputeGraph &fused_graph, ge::NodePtr new_node) const {
+  (void)fused_graph;
   ge::OpDescPtr op_desc_ptr = new_node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
 

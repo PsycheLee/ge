@@ -69,7 +69,7 @@ bool GetPgmsk(uint64_t &valid, int32_t &deviceId) {
 }
 
 bool AicoreRtManager::GetAicoreRegInfo(const ge::OpDescPtr &op_desc, std::vector<int64_t> &aic,
-                                       std::vector<int64_t> &aiv) {
+                                       std::vector<int64_t> &aiv) const {
   int nrCore = 25;
   int nrSubCore = 3;
   int32_t deviceId = 0;
@@ -120,7 +120,7 @@ bool AicoreRtManager::GetAicoreRegInfo(const ge::OpDescPtr &op_desc, std::vector
 }
 
 bool AicoreRtManager::InitDyBinData(const ge::OpDescPtr &op_desc, std::vector<int64_t> &aic, std::vector<int64_t> &aiv,
-                                    DevAscendProgram *host_args) {
+                                    DevAscendProgram *host_args) const {
   int64_t block_dim = 0;
   (void)ge::AttrUtils::GetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
   FE_LOGD("Node[%s, %s]: block dim is %ld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), block_dim);
@@ -158,14 +158,14 @@ bool AicoreRtManager::InitDyBinData(const ge::OpDescPtr &op_desc, std::vector<in
     FE_LOGE("Node[%s, %s]: failed to copy core reg addr to device.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return false;
   }
-  FE_LOGD("Node[%s, %s]: aic %d, aiv %d, block dim %d, sharedBuffer %lx, coreRegAddr %lx, workspace size %lu.",
+  FE_LOGD("Node[%s, %s]: aic %u, aiv %u, block dim %u, sharedBuffer %lu, coreRegAddr %lu, workspace size %lu.",
           op_desc->GetNamePtr(), op_desc->GetTypePtr(), host_args->devArgs.nrAic, host_args->devArgs.nrAiv,
           host_args->devArgs.nrValidAic, host_args->devArgs.sharedBuffer, host_args->devArgs.coreRegAddr,
           host_args->workspaceSize);
   return true;
 }
 
-ge::graphStatus AicoreRtManager::TileFwkHiddenInput(const ge::OpDescPtr &op_desc, std::vector<void *> &contexts) {
+ge::graphStatus AicoreRtManager::TileFwkHiddenInput(const ge::OpDescPtr &op_desc, std::vector<void *> &contexts) const {
   auto hit_ret = AicoreRtManager::Instance().GetHiddenInput(op_desc->GetId());
   if (hit_ret != nullptr) {
     contexts.emplace_back(hit_ret);

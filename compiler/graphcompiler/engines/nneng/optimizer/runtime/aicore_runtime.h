@@ -38,7 +38,7 @@ struct DeviceArgs {
     uint64_t taskData;        // initial task data
     uint64_t taskWastTime{0};
 
-    uint64_t GetBlockNum() { return nrValidAic * (nrAiv / nrAic + 1); }
+    uint64_t GetBlockNum() const { return nrValidAic * (nrAiv / nrAic + 1); }
 };
 
 struct DevAscendProgram {
@@ -46,6 +46,10 @@ struct DevAscendProgram {
     uint64_t workspaceSize;
 };
 #pragma pack ()
+
+bool GetPgmsk(uint64_t &valid, int32_t &deviceId);
+
+ge::graphStatus TileFwkHiddenInputsFunc(const ge::OpDescPtr &op_desc, std::vector<void *> &contexts);
 
 class AicoreRtManager {
 public:
@@ -68,10 +72,10 @@ public:
     bool AllocDevAddr(uint8_t **dev_addr, size_t size);
     void InsertHiddenInput(const int64_t &op_id, void *hidden_input);
     void* GetHiddenInput(const int64_t &op_id);
-    bool GetAicoreRegInfo(const ge::OpDescPtr &op_desc, std::vector<int64_t> &aic, std::vector<int64_t> &aiv);
+    bool GetAicoreRegInfo(const ge::OpDescPtr &op_desc, std::vector<int64_t> &aic, std::vector<int64_t> &aiv) const;
     bool InitDyBinData(const ge::OpDescPtr &op_desc, std::vector<int64_t> &aic, std::vector<int64_t> &aiv,
-                       DevAscendProgram *host_args);
-    ge::graphStatus TileFwkHiddenInput(const ge::OpDescPtr &op_desc, std::vector<void *> &contexts);
+                       DevAscendProgram *host_args) const;
+    ge::graphStatus TileFwkHiddenInput(const ge::OpDescPtr &op_desc, std::vector<void *> &contexts) const;
 
 private:
     std::vector<uint8_t *> allocated_addrs_;
