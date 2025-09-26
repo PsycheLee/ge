@@ -41,7 +41,8 @@ target_link_options(ascir_builtin_ops PRIVATE
 target_link_libraries(ascir_builtin_ops PRIVATE aihac_ir_register ascend_protobuf)
 
 target_include_directories(ascir_builtin_ops PRIVATE
-        ../reg_func/default_reg_func.h
+        ../reg_func/v1/default_reg_func.h
+        ../reg_func/v2/default_reg_func_v2.h
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
