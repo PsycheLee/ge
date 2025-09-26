@@ -1866,6 +1866,8 @@ static void GetTilingParse(std::string &tiling_parse, int &vector_core_num) {
 
   ss << " auto tiling_parse_data = extend_context->GetOutputPointer<AfTilingParseData *>(0);" << std::endl;
   ss << " (*tiling_parse_data)->aiv_num = aiv_num;" << std::endl;
+  // 当前A5获取ubsize没减256，和静态编译获取的不一致，临时规避
+  ss << " ub_size -= (ascendc_platform.GetSocVersion() == platform_ascendc::SocVersion::ASCEND910_95 && ub_size % 1024 == 0) ? 256 : 0;" << std::endl;
   ss << " (*tiling_parse_data)->ub_size = ub_size;" << std::endl;
   ss << " return ge::GRAPH_SUCCESS;" << std::endl;
   ss << "}" << std::endl;
