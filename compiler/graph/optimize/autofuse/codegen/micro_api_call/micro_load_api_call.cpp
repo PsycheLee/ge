@@ -22,7 +22,6 @@ constexpr int DTYPE_SIZE_8BYTE = 8;
 namespace codegen {
 Status MicroLoadApiCall::Generate(const TensorManager &tensor_mng, const TPipe &tpipe, CallParam &param,
                                   string &result) {
-  UpdateDistModeByStrideInfo(tpipe);
   std::stringstream ss;
   auto tensor_id = GetOutputTensorIdByIndex(0);
   GE_ASSERT_NOTNULL(tensor_mng.GetTensor(tensor_id));
