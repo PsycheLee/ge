@@ -173,6 +173,7 @@ target_compile_definitions(ge_common PRIVATE
     google=ascend_private
     FUNC_VISIBILITY
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+    CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
 )
 
 target_compile_options(ge_common PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})

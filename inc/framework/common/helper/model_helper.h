@@ -211,6 +211,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   Status SaveSpaceRegistrySoBin(const GeRootModelPtr &ge_root_model, const GeModelPtr &first_ge_model,
                                 string &output_file_name);
   Status SaveOpMasterDeviceSoBin(const GeRootModelPtr &ge_root_model);
+  Status SaveAutofuseSoBin(const GeRootModelPtr &ge_root_model);
 };
 }  // namespace ge
 #endif  // INC_FRAMEWORK_COMMON_HELPER_MODEL_HELPER_H_

@@ -526,6 +526,23 @@ Status ModelHelper::SaveOpMasterDeviceSoBin(const GeRootModelPtr &ge_root_model)
   return SUCCESS;
 }
 
+Status ModelHelper::SaveAutofuseSoBin(const GeRootModelPtr &ge_root_model) {
+  GE_ASSERT_NOTNULL(ge_root_model);
+  auto root_graph = ge_root_model->GetRootGraph();
+  GE_ASSERT_NOTNULL(root_graph);
+  auto bin_file_buffer = root_graph->GetExtAttr<std::map<std::string, ge::OpSoBinPtr>>("bin_file_buffer");
+  if (bin_file_buffer != nullptr) {
+    GELOGD("No need to save autofuse so to om, since bin_file_buffer already exists.");
+    return SUCCESS;
+  }
+  if (!OpSoStoreUtils::IsSoBinType(ge_root_model->GetSoInOmFlag(), SoBinType::kAutofuse)) {
+    return SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(LoadAndStoreOppSo(ge_root_model->GetAutofuseSoList(), SoBinType::kAutofuse));
+  GELOGI("[AutofuseSo]Save to AutofuseSo success.");
+  return SUCCESS;
+}
+
 Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                                   const GeRootModelPtr &ge_root_model, string &output_file_name,
                                                   const GeModelPtr &first_ge_model) {
@@ -537,6 +554,7 @@ Status ModelHelper::SaveSoStoreModelPartitionInfo(std::shared_ptr<OmFileSaveHelp
 
   GE_ASSERT_SUCCESS(SaveSpaceRegistrySoBin(ge_root_model, first_ge_model, output_file_name));
   GE_ASSERT_SUCCESS(SaveOpMasterDeviceSoBin(ge_root_model));
+  GE_ASSERT_SUCCESS(SaveAutofuseSoBin(ge_root_model));
 
   GE_ASSERT_TRUE(op_so_store_.Build(), "Build op so store failed.");
   const auto op_so_data = GetOpSoStoreData();
@@ -729,6 +747,17 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
   std::vector<ge::Buffer> model_buffers(model_names.size());
   std::vector<ge::Buffer> task_buffers(model_names.size());
 
+  is_need_compress_ = true;
+  const auto &root_graph = ge_root_model->GetRootGraph();
+  GE_ASSERT_NOTNULL(root_graph);
+  auto asc_node = root_graph->FindFirstNodeMatchType("AscBackend");
+  if (asc_node != nullptr) {
+    is_offline_ = true;
+    save_to_file_ = false;
+    is_need_compress_ = false;
+    GE_ASSERT_SUCCESS(ge_root_model->CheckAndSetNeedSoInOM(), "Check so in om failed, model id:%u.", ge_root_model->GetModelId());
+  }
+
   string output_file_name = output_file;
   // only save in model index 0
   std::shared_ptr<OmFileSaveHelper> om_file_save_helper = ge::MakeShared<OmFileSaveHelper>();
@@ -741,8 +770,6 @@ Status ModelHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const
 
   size_t cur_index = 0U;
   bool is_partitioned = false;
-  is_need_compress_ = true;
-  const auto &root_graph = ge_root_model->GetRootGraph();
   // shape partitioned scene no need to load root_graph ge_model.
   (void) AttrUtils::GetBool(root_graph,  ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_partitioned);
   if (is_partitioned) {
@@ -1357,6 +1384,23 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
       == SUCCESS) {
     GELOGD("Kernels partition size:%" PRIu64 "", partition_kernel_def.size);
     if (ge_root_model->LoadSoBinData(partition_kernel_def.data, partition_kernel_def.size)) {
+      // 取出AutofuseSo并存放到扩展属性
+      auto root_graph = ge_root_model->GetRootGraph();
+      GE_ASSERT_NOTNULL(root_graph);
+      std::map<std::string, ge::OpSoBinPtr> bin_file_buffer;
+      auto all_so_bin = ge_root_model->GetAllSoBin();
+      auto new_end = std::remove_if(all_so_bin.begin(), all_so_bin.end(),
+        [&](const OpSoBinPtr& op_so_bin_ptr) {
+          if (op_so_bin_ptr != nullptr && op_so_bin_ptr->GetSoBinType() == SoBinType::kAutofuse) {
+            std::string so_path = op_so_bin_ptr->GetVendorName() + op_so_bin_ptr->GetSoName();
+            bin_file_buffer[so_path] = op_so_bin_ptr;
+            GELOGD("Added autofuse so_path:%s", so_path.c_str());
+            root_graph->SetExtAttr<std::map<std::string, ge::OpSoBinPtr>>("bin_file_buffer", bin_file_buffer);
+            return true;
+          }
+          return false;
+      });
+      all_so_bin.erase(new_end, all_so_bin.end()); // 防止后续缓存落盘时重复保存AutofuseSo
       SaveOpSoInfo(ge_root_model);
       GELOGD("Load so bin store success");
     } else {
