@@ -14,7 +14,7 @@
 
 #include <vector>
 #include "pybind11/pybind11.h"
-#include "ge/ge_api.h"
+#include "graph/types.h"
 
 #undef PYBIND11_CHECK_PYTHON_VERSION
 #define PYBIND11_CHECK_PYTHON_VERSION
