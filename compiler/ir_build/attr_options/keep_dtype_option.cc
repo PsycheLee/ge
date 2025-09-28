@@ -21,7 +21,7 @@ namespace {
 const size_t kMaxOpsNum = 10;
 }  // namespace
 
-static void KeepDtypeReportError(const std::vector<std::string> &invalid_list, const std::string &cfg_path) {
+static void LogKeepDtypeWarning(const std::vector<std::string> &invalid_list) {
   std::stringstream err_msg;
   size_t list_size = invalid_list.size();
   err_msg << "config file contains " << list_size;
@@ -48,10 +48,7 @@ static void KeepDtypeReportError(const std::vector<std::string> &invalid_list, c
     }
   }
 
-  REPORT_PREDEFINED_ERR_MSG(
-      "E10003", std::vector<const char_t *>({"parameter", "value", "reason"}),
-      std::vector<const char_t *>({"keep_dtype", cfg_path.c_str(), err_msg.str().c_str()}));
-  GELOGE(FAILED, "%s", err_msg.str().c_str());
+  GELOGW("%s", err_msg.str().c_str());
 }
 
 graphStatus KeepDtypeFunc(const ComputeGraphPtr &graph, const std::string &cfg_path) {
@@ -104,8 +101,7 @@ graphStatus KeepDtypeFunc(const ComputeGraphPtr &graph, const std::string &cfg_p
   ifs.close();
 
   if (!invalid_list.empty()) {
-    KeepDtypeReportError(invalid_list, cfg_path);
-    return GRAPH_PARAM_INVALID;
+    LogKeepDtypeWarning(invalid_list);
   }
 
   return GRAPH_SUCCESS;
