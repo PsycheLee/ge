@@ -554,3 +554,47 @@ class TestGraphBuilder:
                            match="Unsupported attribute type: <class 'list'> for value: \\[1, 'hello', True, 3.14\\]"):
             with attr_scope({"mixed_list": [1, "hello", True, 3.14]}):
                 builder.create_const_float(1.0)
+
+    def test_control_dependency_scope_non_nested(self, builder):
+        """测试非嵌套控制依赖作用域"""
+        from ge.es.graph_builder import control_dependency_scope
+
+        # 在控制依赖作用域外创建tensor，应该没有控制依赖
+        tensor0 = builder.create_const_float(0.0)
+        producer0 = tensor0._get_producer()
+        tensor1 = builder.create_const_float(1.0)
+        producer1 = tensor1._get_producer()
+
+        # 在控制依赖作用域内创建tensor，应该有控制依赖
+        with control_dependency_scope([tensor0, tensor1]):
+            tensor2 = builder.create_const_float(2.0)
+            producer2 = tensor2._get_producer()
+
+        # 验证控制依赖
+        assert len(producer1.get_in_control_nodes()) == 0
+        assert len(producer2.get_in_control_nodes()) == 2
+        assert producer2.get_in_control_nodes()[0].name == producer0.name
+        assert producer2.get_in_control_nodes()[1].name == producer1.name
+
+    def test_control_dependency_scope_nested(self, builder):
+        """测试嵌套控制依赖作用域"""
+        from ge.es.graph_builder import control_dependency_scope
+        tensor1 = builder.create_const_float(1.0)
+        tensor2 = builder.create_const_float(2.0)
+        producer1 = tensor1._get_producer()
+        producer2 = tensor2._get_producer()
+
+        # 外层作用域
+        with control_dependency_scope([tensor1]):
+            tensor3 = builder.create_const_float(3.0)
+            producer3 = tensor3._get_producer()
+            with control_dependency_scope([tensor2]):
+                tensor4 = builder.create_const_float(4.0)
+                producer4 = tensor4._get_producer()
+
+        # 验证控制依赖
+        assert len(producer3.get_in_control_nodes()) == 1
+        assert producer3.get_in_control_nodes()[0].name == producer1.name
+        assert len(producer4.get_in_control_nodes()) == 2
+        assert producer4.get_in_control_nodes()[0].name == producer1.name
+        assert producer4.get_in_control_nodes()[1].name == producer2.name

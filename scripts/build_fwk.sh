@@ -214,6 +214,20 @@ mk_dir() {
   echo "created ${create_dir}"
 }
 
+# run pyge python tests (shared by UT/ST)
+run_pyge_pytests() {
+  echo "----------pyge tests start----------"
+  PYGE_INSTALL_PATH=${BUILD_PATH}/tests/ut/ge/graph/pyge_tests/ge_py_install
+  PYGE_SRC_PATH=${BASEPATH}/python/ge
+  PYGE_LIB_PATH=${PYGE_SRC_PATH}/ge/_capi/
+  cp -f ${PYGE_INSTALL_PATH}/ge/_capi/libeager_style_graph_builder_base.so ${PYGE_LIB_PATH}
+  cp -f ${PYGE_INSTALL_PATH}/ge/_capi/libgraph_wrapper.so ${PYGE_LIB_PATH}
+  export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${PYGE_SRC_PATH}
+  ASAN_OPTIONS=detect_leaks=0 coverage run --source=${PYGE_SRC_PATH}/ge -m pytest ${BASEPATH}/tests/ut/ge/graph/pyge_tests/*_test.py -vv -s
+  rm  ${PYGE_LIB_PATH}/libeager_style_graph_builder_base.so
+  rm  ${PYGE_LIB_PATH}/libgraph_wrapper.so
+}
+
 # GraphEngine build start
 echo "---------------- GraphEngine build start ----------------"
 
@@ -361,9 +375,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/
       echo "----------v1 ut start----------"
       ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/v1
-      echo "----------pyge ut start----------"
-      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BUILD_PATH}/tests/ut/ge/graph/pyge_tests/ge_py_install
-      ASAN_OPTIONS=detect_leaks=0 coverage run -m pytest ${BASEPATH}/tests/ut/ge/graph/pyge_tests/*_test.py -vv -s
+      run_pyge_pytests
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       unset LD_PRELOAD
     fi
@@ -493,9 +505,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/
       echo "----------v1 st start----------"
       ASAN_OPTIONS=detect_leaks=0 coverage run -m unittest discover python_tests/v1/st
-      echo "----------pyge st start----------"
-      export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BUILD_PATH}/tests/ut/ge/graph/pyge_tests/ge_py_install
-      ASAN_OPTIONS=detect_leaks=0 coverage run -m pytest ${BASEPATH}/tests/ut/ge/graph/pyge_tests/*_test.py -vv -s
+      run_pyge_pytests
       export PYTHONPATH=$PYTHON_ORIGINAL_PATH:${BASEPATH}/python/llm_datadist/:${BASEPATH}/python/
       unset LD_PRELOAD
     fi

@@ -140,8 +140,7 @@ class GraphBuilder:
         """Apply current scope control dependency nodes to tensor's producer node"""
         control_dependency_nodes = self._get_current_control_dependency_nodes()
         if control_dependency_nodes:
-            if self.add_control_dependency(tensor_holder, control_dependency_nodes) != 0:
-                raise RuntimeError("Failed to add control dependency")
+            self.add_control_dependency(tensor_holder, control_dependency_nodes)
 
         return tensor_holder
 
