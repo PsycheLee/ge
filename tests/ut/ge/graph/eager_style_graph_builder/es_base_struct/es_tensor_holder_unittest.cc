@@ -208,3 +208,27 @@ TEST_F(EsTensorHolderLLT, OperatorDiv) {
   auto t3 = t1 / t2;
   EXPECT_EQ(t3.GetCTensorHolder(), nullptr);
 }
+
+TEST_F(EsTensorHolderLLT, AddControlEdge_success) {
+  auto tensor0 = builder->CreateInput(0);
+  auto tensor1 = builder->CreateInput(1);
+  auto tensor2 = builder->CreateInput(2);
+  std::vector<EsTensorHolder> ctrl_ins = {tensor1, tensor2};
+  EXPECT_EQ(ge::GRAPH_SUCCESS, tensor0.AddControlEdge(ctrl_ins));
+  auto srd_node = tensor0.GetProducer();
+  auto src_node_ctrl_ins = srd_node->GetInControlNodes();
+  EXPECT_EQ(2, src_node_ctrl_ins.size());
+  ge::AscendString ctrl_in_name;
+  EXPECT_EQ(ge::GRAPH_SUCCESS, src_node_ctrl_ins.at(0)->GetName(ctrl_in_name));
+  EXPECT_EQ(ge::AscendString("input_1"), ctrl_in_name.GetString());
+  EXPECT_EQ(ge::GRAPH_SUCCESS, src_node_ctrl_ins.at(1)->GetName(ctrl_in_name));
+  EXPECT_EQ(ge::AscendString("input_2"), ctrl_in_name.GetString());
+}
+
+TEST_F(EsTensorHolderLLT, AddControlEdge_fail) {
+  auto tensor_invalid = ge::ComGraphMakeUnique<EsTensorHolder>();
+  auto tensor1 = builder->CreateInput(1);
+  auto tensor2 = builder->CreateInput(2);
+  std::vector<EsTensorHolder> ctrl_ins = {tensor1, tensor2};
+  EXPECT_EQ(ge::PARAM_INVALID, tensor_invalid->AddControlEdge(ctrl_ins));
+}

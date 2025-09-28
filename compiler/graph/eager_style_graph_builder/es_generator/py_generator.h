@@ -117,10 +117,11 @@ from typing import List, Optional
 try:
     from ge.es import GraphBuilder, TensorHolder
     from ge.graph.types import DataType, Format
+    from ge.graph.graph import Graph
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
-        EsbTensorPtr,
-        EsbGraphPtr
+        EsCTensorHolderPtr,
+        EsCGraphBuilderPtr
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -133,12 +134,14 @@ esb_generated_lib = get_generated_lib()
   // ==================== 多输出结构体生成 ====================
 
   static void GenMultiOutputStructuresIfNeeded(const OpDescPtr &op, std::stringstream &ss) {
-    if (GetOutputType(op) != OutputType::kMultiOutput) {
-      return;
+    // 支持多输出和动态输出
+    if ((GetOutputType(op) == OutputType::kMultiOutput) || OutputTypeHandler::IsDynamicOutput(op)) {
+      GenCtypesStructDefinition(op, ss);
+      // 只有一个动态输出，不需要定义py的返回结构体
+      if (!DynamicOutputHandler::ShouldReturnList(op)) {
+        GenOutputStructDefinition(op, ss);
+      }
     }
-
-    GenCtypesStructDefinition(op, ss);
-    GenOutputStructDefinition(op, ss);
   }
 
   static void GenCtypesStructDefinition(const OpDescPtr &op, std::stringstream &ss) {
@@ -150,8 +153,15 @@ esb_generated_lib = get_generated_lib()
 
     auto &ir_outputs = op->GetIrOutputs();
     for (const auto &out : ir_outputs) {
-      ss << "        (\"" << OutName(out.first) << "\", " << PyGenConstants::kTensorHolderPtrType
-         << "),  # EsCTensorHolder指针" << std::endl;
+      if (out.second == kIrOutputDynamic) {
+        ss << "        (\"" << OutName(out.first) << "\", ctypes.POINTER(" << PyGenConstants::kTensorHolderPtrType
+           << ")),  # EsCTensorHolder指针数组" << std::endl;
+        ss << "        (\"" << OutName(out.first) << "_num\", " << PyGenConstants::kCtypesInt64 << "),  # 动态输出数量"
+           << std::endl;
+      } else {
+        ss << "        (\"" << OutName(out.first) << "\", " << PyGenConstants::kTensorHolderPtrType
+           << "),  # EsCTensorHolder指针" << std::endl;
+      }
     }
 
     ss << "    ]" << std::endl << std::endl;
@@ -162,7 +172,12 @@ esb_generated_lib = get_generated_lib()
     ss << "class " << NameGenerator::PyOutputStructName(op) << ":" << std::endl;
     ss << "    " << PyGenConstants::kCommentStart << "Output structure for " << op->GetType() << " operator"
        << PyGenConstants::kCommentEnd << std::endl;
-    ss << "    def __init__(self, " << GenOutputStructInitParams(op) << "):" << std::endl;
+
+    if (OutputTypeHandler::IsDynamicOutput(op)) {
+      ss << "    def __init__(self, " << DynamicOutputHandler::GetStructInitParams(op) << "):" << std::endl;
+    } else {
+      ss << "    def __init__(self, " << GetOutputStructInitParams(op) << "):" << std::endl;
+    }
 
     auto &ir_outputs = op->GetIrOutputs();
     for (const auto &out : ir_outputs) {
@@ -172,7 +187,7 @@ esb_generated_lib = get_generated_lib()
     ss << std::endl;
   }
 
-  static std::string GenOutputStructInitParams(const OpDescPtr &op) {
+  static std::string GetOutputStructInitParams(const OpDescPtr &op) {
     std::stringstream params;
     auto &ir_outputs = op->GetIrOutputs();
     bool first = true;
@@ -228,6 +243,12 @@ esb_generated_lib = get_generated_lib()
     if (op->GetIrInputs().empty()) {
       arg_types.emplace_back(PyGenConstants::kGraphBuilderPtrType);  // EsCGraphBuilder指针
     }
+
+    // 添加动态输出个数参数
+    DynamicOutputHandler::AddDynamicOutputCountArgs(op, arg_types);
+
+    // 添加子图参数
+    SubgraphHandler::AddSubgraphArgs(op, arg_types);
 
     // 收集属性参数类型
     auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
@@ -286,7 +307,13 @@ esb_generated_lib = get_generated_lib()
       ss << "owner_graph_builder: " << PyGenConstants::kGraphBuilderType;
     }
 
-    // 在输入参数和属性参数之间添加 *, 使属性成为关键字参数
+    // 添加动态输出个数参数
+    DynamicOutputHandler::AddDynamicOutputCountParams(op, ss);
+
+    // 添加子图参数
+    SubgraphHandler::AddSubgraphParams(op, ss);
+
+    // 在属性参数之前添加 *, 使属性成为关键字参数
     auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
     if (!ir_and_dts.empty()) {
       ss << ", *";
@@ -310,6 +337,8 @@ esb_generated_lib = get_generated_lib()
        << std::endl;
 
     GenInputParameterDocs(op, ss);
+    GenDynamicOutputParameterDocs(op, ss);
+    GenSubgraphParameterDocs(op, ss);
     GenAttributeParameterDocs(op, ss);
     GenReturnParameterDocs(op, ss);
 
@@ -332,6 +361,18 @@ esb_generated_lib = get_generated_lib()
     }
   }
 
+  static void GenDynamicOutputParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
+    for (const auto &out : op->GetIrOutputs()) {
+      if (out.second == kIrOutputDynamic) {
+        ss << "        " << OutName(out.first) << "_num: int - number of dynamic outputs" << std::endl;
+      }
+    }
+  }
+
+  static void GenSubgraphParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
+    SubgraphHandler::GenSubgraphParameterDocs(op, ss);
+  }
+
   static void GenAttributeParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
     auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
     for (const auto &attr : ir_and_dts) {
@@ -351,6 +392,7 @@ esb_generated_lib = get_generated_lib()
   static void GenFunctionBody(const OpDescPtr &op, std::stringstream &ss) {
     ss << std::endl;
     GenDynamicInputConversion(op, ss);
+    GenSubgraphConversion(op, ss);
     GenFunctionCall(op, ss);
     GenReturnHandling(op, ss);
   }
@@ -359,12 +401,16 @@ esb_generated_lib = get_generated_lib()
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputDynamic) {
         ss << "    # 转换动态输入" << std::endl;
-        ss << "    " << InName(in.first) << "_ptrs = [t.handle for t in " << InName(in.first) << "]" << std::endl;
+        ss << "    " << InName(in.first) << "_ptrs = [t._handle for t in " << InName(in.first) << "]" << std::endl;
         ss << "    " << InName(in.first) << "_array = (" << PyGenConstants::kTensorHolderPtrType << " * len("
            << InName(in.first) << "))(*" << InName(in.first) << "_ptrs)" << std::endl;
         ss << std::endl;
       }
     }
+  }
+
+  static void GenSubgraphConversion(const OpDescPtr &op, std::stringstream &ss) {
+    SubgraphHandler::GenSubgraphConversion(op, ss);
   }
 
   static void GenFunctionCall(const OpDescPtr &op, std::stringstream &ss) {
@@ -384,9 +430,9 @@ esb_generated_lib = get_generated_lib()
       first = false;
 
       if (in.second == kIrInputRequired) {
-        ss << InName(in.first) << ".handle";
+        ss << InName(in.first) << "._handle";
       } else if (in.second == kIrInputOptional) {
-        ss << "(" << InName(in.first) << ".handle if " << InName(in.first) << " is not None else "
+        ss << "(" << InName(in.first) << "._handle if " << InName(in.first) << " is not None else "
            << PyGenConstants::kTensorHolderPtrType << "(0))";
       } else {
         ss << InName(in.first) << "_array, len(" << InName(in.first) << ")";
@@ -395,8 +441,14 @@ esb_generated_lib = get_generated_lib()
 
     // 如果没有输入则添加owner_graph_builder
     if (first) {
-      ss << "owner_graph_builder.handle";
+      ss << "owner_graph_builder._handle";
     }
+
+    // 添加动态输出个数参数
+    DynamicOutputHandler::AddDynamicOutputCountCallArgs(op, ss);
+
+    // 添加子图参数
+    SubgraphHandler::AddSubgraphCallArgs(op, ss);
 
     // 处理属性参数
     auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
@@ -430,7 +482,9 @@ esb_generated_lib = get_generated_lib()
   }
 
   static void GenReturnHandling(const OpDescPtr &op, std::stringstream &ss) {
-    if (OutputTypeHandler::IsSingleOutput(GetOutputType(op))) {
+    if (OutputTypeHandler::IsDynamicOutput(op)) {
+      GenDynamicOutputReturn(op, ss);
+    } else if (OutputTypeHandler::IsSingleOutput(GetOutputType(op))) {
       GenSingleOutputReturn(ss);
     } else if (OutputTypeHandler::IsMultiOutput(GetOutputType(op))) {
       GenMultiOutputReturn(op, ss);
@@ -441,8 +495,8 @@ esb_generated_lib = get_generated_lib()
     ss << "    # 创建新的Python包装对象" << std::endl;
     ss << "    _tensor_holder = " << PyGenConstants::kTensorHolderType << "(_result)" << std::endl;
     ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
-    ss << "    _builder = _tensor_holder.get_owner_builder()  # GraphBuilder类型" << std::endl;
-    ss << "    _builder._apply_attrs_to_node(_tensor_holder)" << std::endl;
+    ss << "    _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型" << std::endl;
+    ss << "    _builder._apply_scope_infos_to_node(_tensor_holder)" << std::endl;
     ss << "    return _tensor_holder" << std::endl;
   }
 
@@ -460,9 +514,9 @@ esb_generated_lib = get_generated_lib()
     if (!ir_outputs.empty()) {
       auto first_output = ir_outputs.begin();
       ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
-      ss << "    _builder = " << OutName(first_output->first) << ".get_owner_builder()  # GraphBuilder类型"
+      ss << "    _builder = " << OutName(first_output->first) << "._get_owner_builder()  # GraphBuilder类型"
          << std::endl;
-      ss << "    _builder._apply_attrs_to_node(" << OutName(first_output->first) << ")" << std::endl;
+      ss << "    _builder._apply_scope_infos_to_node(" << OutName(first_output->first) << ")" << std::endl;
     }
 
     // 构造并返回输出结构体
@@ -471,6 +525,10 @@ esb_generated_lib = get_generated_lib()
       ss << "        " << OutName(out.first) << "=" << OutName(out.first) << "," << std::endl;
     }
     ss << "    )" << std::endl;
+  }
+
+  static void GenDynamicOutputReturn(const OpDescPtr &op, std::stringstream &ss) {
+    DynamicOutputHandler::GenReturnCode(op, ss);
   }
 
   // ==================== 类型转换工具 ====================

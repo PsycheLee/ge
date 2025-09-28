@@ -117,6 +117,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/ut/ge/fusion/subgraph_boundary_unittest.cc"
     "${AIR_CODE_DIR}/tests/ut/ge/fusion/graph_rewriter_unittest.cc"
     "${AIR_CODE_DIR}/tests/ut/ge/fusion/match_result_unittest.cc"
+    "${AIR_CODE_DIR}/tests/st/testcase/test_autofuse_offline.cc"
 )
 
 add_dependencies(graph_engine_test mdat)
@@ -124,6 +125,7 @@ add_dependencies(graph_engine_test mdat)
 target_compile_definitions(graph_engine_test PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
     google=ascend_private
+    CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
 )
 
 target_compile_options(graph_engine_test PRIVATE

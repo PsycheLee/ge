@@ -1,0 +1,800 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# -------------------------------------------------------------------
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ======================================================================================================================
+
+"""GraphBuilder module for eager-style graph construction."""
+
+import ctypes
+import contextlib
+import threading
+from enum import Enum
+from typing import List, Optional, Union
+from ge._capi.pyes_graph_builder_wrapper import (
+    esb_lib,
+    EsCGraphBuilderPtr,
+    EsCTensorHolderPtr,
+    c_int64,
+    c_float,
+    c_int32,
+    c_uint64,
+    c_uint32,
+    c_bool,
+    c_char_p
+)
+from ge.graph.types import DataType, Format
+from ge.graph import Graph
+from .tensor_holder import TensorHolder
+
+# use thread local storage to manage attribute scope
+_local = threading.local()
+slot_name_control_dependency_nodes = "control_dependency_nodes"
+slot_name_custom_node_attrs = "custom_node_attrs"
+
+
+class InputType(Enum):
+    DATA = "Data"
+    REF_DATA = "RefData"
+    AIPP_DATA = "AippData"
+    ANY_DATA = "AnyData"
+
+
+class GraphBuilder:
+    """GraphBuilder for eager-style graph construction.
+    
+    This class provides a Pythonic interface for building computation graphs
+    using the eager-style graph builder C API.
+    
+    Example:
+        >>> builder = GraphBuilder("my_graph")
+        >>> input_tensor = builder.create_input(0)
+        >>> const_tensor = builder.create_const_float(1.0)
+        >>> builder.set_graph_output(input_tensor, 0)
+        >>> graph = builder.build()
+    """
+
+    def __init__(self, name: Optional[str] = None) -> None:
+        """Initialize a GraphBuilder.
+        
+        Args:
+            name: Graph name. If None, defaults to "graph".
+            
+        Raises:
+            TypeError: If name is not a string or None.
+            RuntimeError: If graph builder creation fails.
+        """
+        if name is not None and not isinstance(name, str):
+            raise TypeError("Graph name must be a string")
+
+        name_bytes = name.encode('utf-8') if name else None
+        self._handle = esb_lib.EsCreateGraphBuilder(name_bytes)
+        if not self._handle:
+            raise RuntimeError("Failed to create graph builder")
+        self._owns_handle = True
+
+    def __del__(self) -> None:
+        """Destroy the graph builder."""
+        if self._owns_handle:
+            esb_lib.EsDestroyGraphBuilder(self._handle)
+            self._handle = None
+
+    def __copy__(self):
+        """Copy not supported."""
+        raise RuntimeError("GraphBuilder does not support copy")
+
+    def __deepcopy__(self, memodict):
+        """Deepcopy not supported."""
+        raise RuntimeError("GraphBuilder does not support deepcopy")
+
+    @classmethod
+    def _create_from(cls, handle: EsCGraphBuilderPtr, owns_handle: bool = True) -> 'GraphBuilder':
+        """Create a GraphBuilder from a C++ object pointer. (internal use only by e.g TensorHolder._get_owner_builder(),
+         do not use this method directly)
+        
+        Args:
+            handle: C++ EsCGraphBuilder object pointer (EsCGraphBuilderPtr type).
+            owns_handle: Whether to own the handle.
+            
+        Returns:
+            GraphBuilder object representing the builder.
+            
+        Raises:
+            ValueError: If handle is None.
+        """
+        if not handle:
+            raise ValueError("GraphBuilder pointer cannot be None")
+
+        instance = cls.__new__(cls)
+        instance._handle = handle
+        instance._owns_handle = owns_handle
+        return instance
+
+    def _get_current_attrs(self):
+        """Get current scope attributes"""
+        return getattr(_local, slot_name_custom_node_attrs, {})
+
+    def _apply_attrs_to_node(self, tensor_holder: TensorHolder) -> TensorHolder:
+        """Apply current scope attributes to tensor's producer node"""
+        attrs = self._get_current_attrs()
+        if attrs:
+            producer_node = tensor_holder._get_producer()
+
+            for attr_name, attr_value in attrs.items():
+                # set attribute to node
+                producer_node.set_attr(attr_name, attr_value)
+
+        return tensor_holder
+
+    def _get_current_control_dependency_nodes(self):
+        """Get current scope control dependency nodes"""
+        return getattr(_local, slot_name_control_dependency_nodes, [])
+
+    def _apply_control_dependencies_to_node(self, tensor_holder: TensorHolder) -> TensorHolder:
+        """Apply current scope control dependency nodes to tensor's producer node"""
+        control_dependency_nodes = self._get_current_control_dependency_nodes()
+        if control_dependency_nodes:
+            if self.add_control_dependency(tensor_holder, control_dependency_nodes) != 0:
+                raise RuntimeError("Failed to add control dependency")
+
+        return tensor_holder
+
+    def _apply_scope_infos_to_node(self, tensor_holder: TensorHolder) -> TensorHolder:
+        """Apply current scope attributes and control dependency nodes to tensor's producer node"""
+        self._apply_attrs_to_node(tensor_holder)
+        self._apply_control_dependencies_to_node(tensor_holder)
+        return tensor_holder
+
+    def create_input(self, index: int, *, name: Optional[str] = None,
+                     type_str: Optional[InputType] = InputType.DATA, data_type: Optional[DataType] = DataType.DT_FLOAT,
+                     format: Optional[Format] = Format.FORMAT_ND, shape: Optional[List[int]] = None) -> TensorHolder:
+        """Create a graph input.
+        
+        Args:
+            index: Input index, means the index of the input in the graph.
+            name: Input name. If None, defaults to "input_{index}".
+            type_str: Input type using InputType enum, defaults to InputType.DATA, means the type of the input is Data.
+            data_type: Data type using DataType enum, defaults to DataType.DT_FLOAT.
+            format: Data format using Format enum, defaults to Format.FORMAT_ND.
+            shape: List of shape dimensions, If None, means scalar.
+            
+        Returns:
+            TensorHolder representing the input.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+            RuntimeError: If input creation fails.
+        """
+        if not isinstance(index, int):
+            raise TypeError("Input index must be an integer")
+
+        if shape is not None:
+            if not isinstance(shape, list) or not all(isinstance(dim, int) for dim in shape):
+                raise TypeError("Shape must be a list of integers")
+
+        # use detailed input creation
+        name = name or f"input_{index}"
+        name_bytes = name.encode('utf-8')
+        type_bytes = type_str.value.encode('utf-8')
+        dt = data_type.value
+        fmt = format.value
+
+        dim_num = len(shape) if shape is not None else 0
+        shape_ptr = (c_int64 * dim_num)(*shape) if shape is not None else None
+
+        tensor_handle = esb_lib.EsCreateGraphInputWithDetails(
+            self._handle, c_int64(index), name_bytes, type_bytes,
+            ctypes.c_int(dt), ctypes.c_int(fmt), shape_ptr, c_int64(dim_num)
+        )
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create input")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        self._apply_scope_infos_to_node(tensor_holder)
+        return tensor_holder
+
+    def create_const_int64(self, value: Union[int, List[int]], shape: Optional[List[int]] = None) -> TensorHolder:
+        """Create int64 constant tensor.
+        
+        Args:
+            value: Single integer or list of integers.
+            shape: Shape dimensions. If None, inferred from value.
+            
+        Returns:
+            TensorHolder representing the constant.
+            
+        Raises:
+            TypeError: If value is not int or list of ints.
+            RuntimeError: If constant creation fails.
+        """
+        if isinstance(value, int):
+            values = [value]
+            dims = [] if shape is None else shape
+        elif isinstance(value, list):
+            if not all(isinstance(v, int) for v in value):
+                raise TypeError("Value must be an integer or list of integers")
+            values = value
+            dims = shape if shape is not None else [len(value)]
+        else:
+            raise TypeError("Value must be an integer or list of integers")
+
+        c_values = (c_int64 * len(values))(*values)
+        c_dims = (c_int64 * len(dims))(*dims)
+
+        tensor_handle = esb_lib.EsCreateConstInt64(
+            self._handle, c_values, c_dims, c_int64(len(dims))
+        )
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create int64 constant")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_const_float(self, value: Union[float, List[float]], shape: Optional[List[int]] = None) -> TensorHolder:
+        """Create float constant tensor.
+        
+        Args:
+            value: Single float or list of floats.
+            shape: Shape dimensions. If None, inferred from value.
+            
+        Returns:
+            TensorHolder representing the constant.
+            
+        Raises:
+            TypeError: If value is not float or list of floats.
+            RuntimeError: If constant creation fails.
+        """
+        if isinstance(value, (int, float)):
+            values = [float(value)]
+            dims = [] if shape is None else shape
+        elif isinstance(value, list):
+            if not all(isinstance(v, (int, float)) for v in value):
+                raise TypeError("Value must be a float or list of floats")
+            values = [float(v) for v in value]
+            dims = shape if shape is not None else [len(value)]
+        else:
+            raise TypeError("Value must be a float or list of floats")
+
+        c_values = (c_float * len(values))(*values)
+        c_dims = (c_int64 * len(dims))(*dims)
+
+        tensor_handle = esb_lib.EsCreateConstFloat(
+            self._handle, c_values, c_dims, c_int64(len(dims))
+        )
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create float constant")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_const_uint64(self, value: Union[int, List[int]], shape: Optional[List[int]] = None) -> TensorHolder:
+        """Create uint64 constant tensor.
+        
+        Args:
+            value: Single integer or list of integers.
+            shape: Shape dimensions. If None, inferred from value.
+            
+        Returns:
+            TensorHolder representing the constant.
+            
+        Raises:
+            TypeError: If value is not int or list of ints.
+            RuntimeError: If constant creation fails.
+        """
+        if isinstance(value, int):
+            values = [value]
+            dims = [] if shape is None else shape
+        elif isinstance(value, list):
+            if not all(isinstance(v, int) for v in value):
+                raise TypeError("Value must be an integer or list of integers")
+            values = value
+            dims = shape if shape is not None else [len(value)]
+        else:
+            raise TypeError("Value must be an integer or list of integers")
+
+        c_values = (c_uint64 * len(values))(*values)
+        c_dims = (c_int64 * len(dims))(*dims)
+
+        tensor_handle = esb_lib.EsCreateConstUInt64(
+            self._handle, c_values, c_dims, c_int64(len(dims))
+        )
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create uint64 constant")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_const_int32(self, value: Union[int, List[int]], shape: Optional[List[int]] = None) -> TensorHolder:
+        """Create int32 constant tensor.
+        
+        Args:
+            value: Single integer or list of integers.
+            shape: Shape dimensions. If None, inferred from value.
+            
+        Returns:
+            TensorHolder representing the constant.
+            
+        Raises:
+            TypeError: If value is not int or list of ints.
+            RuntimeError: If constant creation fails.
+        """
+        if isinstance(value, int):
+            values = [value]
+            dims = [] if shape is None else shape
+        elif isinstance(value, list):
+            if not all(isinstance(v, int) for v in value):
+                raise TypeError("Value must be an integer or list of integers")
+            values = value
+            dims = shape if shape is not None else [len(value)]
+        else:
+            raise TypeError("Value must be an integer or list of integers")
+
+        c_values = (c_int32 * len(values))(*values)
+        c_dims = (c_int64 * len(dims))(*dims)
+
+        tensor_handle = esb_lib.EsCreateConstInt32(
+            self._handle, c_values, c_dims, c_int64(len(dims))
+        )
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create int32 constant")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_const_uint32(self, value: Union[int, List[int]], shape: Optional[List[int]] = None) -> TensorHolder:
+        """Create uint32 constant tensor.
+        
+        Args:
+            value: Single integer or list of integers.
+            shape: Shape dimensions. If None, inferred from value.
+            
+        Returns:
+            TensorHolder representing the constant.
+            
+        Raises:
+            TypeError: If value is not int or list of ints.
+            RuntimeError: If constant creation fails.
+        """
+        if isinstance(value, int):
+            values = [value]
+            dims = [] if shape is None else shape
+        elif isinstance(value, list):
+            if not all(isinstance(v, int) for v in value):
+                raise TypeError("Value must be an integer or list of integers")
+            values = value
+            dims = shape if shape is not None else [len(value)]
+        else:
+            raise TypeError("Value must be an integer or list of integers")
+
+        c_values = (c_uint32 * len(values))(*values)
+        c_dims = (c_int64 * len(dims))(*dims)
+
+        tensor_handle = esb_lib.EsCreateConstUInt32(
+            self._handle, c_values, c_dims, c_int64(len(dims))
+        )
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create uint32 constant")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_vector_int64(self, value: List[int]) -> TensorHolder:
+        """Create int64 vector tensor.
+        
+        Args:
+            value: List of integers.
+            
+        Returns:
+            TensorHolder representing the vector.
+            
+        Raises:
+            TypeError: If value is not a list of ints.
+            RuntimeError: If vector creation fails.
+        """
+        if not isinstance(value, list) or not all(isinstance(v, int) for v in value):
+            raise TypeError("Value must be a list of integers")
+
+        c_values = (c_int64 * len(value))(*value)
+
+        tensor_handle = esb_lib.EsCreateVectorInt64(
+            self._handle, c_values, c_int64(len(value))
+        )
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create int64 vector")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_scalar_int64(self, value: int) -> TensorHolder:
+        """Create int64 scalar tensor.
+        
+        Args:
+            value: Integer value.
+            
+        Returns:
+            TensorHolder representing the scalar.
+            
+        Raises:
+            TypeError: If value is not an integer.
+            RuntimeError: If scalar creation fails.
+        """
+        if not isinstance(value, int):
+            raise TypeError("Value must be an integer")
+
+        tensor_handle = esb_lib.EsCreateScalarInt64(self._handle, c_int64(value))
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create int64 scalar")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_scalar_int32(self, value: int) -> TensorHolder:
+        """Create int32 scalar tensor.
+        
+        Args:
+            value: Integer value.
+            
+        Returns:
+            TensorHolder representing the scalar.
+            
+        Raises:
+            TypeError: If value is not an integer.
+            RuntimeError: If scalar creation fails.
+        """
+        if not isinstance(value, int):
+            raise TypeError("Value must be an integer")
+
+        tensor_handle = esb_lib.EsCreateScalarInt32(self._handle, c_int32(value))
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create int32 scalar")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_scalar_float(self, value: float) -> TensorHolder:
+        """Create float scalar tensor.
+        
+        Args:
+            value: Float value.
+            
+        Returns:
+            TensorHolder representing the scalar.
+            
+        Raises:
+            TypeError: If value is not a number.
+            RuntimeError: If scalar creation fails.
+        """
+        if not isinstance(value, (int, float)):
+            raise TypeError("Value must be a number")
+
+        tensor_handle = esb_lib.EsCreateScalarFloat(self._handle, c_float(float(value)))
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create float scalar")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def create_variable(self, index: int, name: str) -> TensorHolder:
+        """Create a variable tensor.
+        
+        Args:
+            index: Variable index.
+            name: Variable name.
+            
+        Returns:
+            TensorHolder representing the variable.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+            RuntimeError: If variable creation fails.
+        """
+        if not isinstance(index, int):
+            raise TypeError("Index must be an integer")
+        if not isinstance(name, str):
+            raise TypeError("Name must be a string")
+
+        tensor_handle = esb_lib.EsCreateVariable(
+            self._handle, c_int32(index), name.encode('utf-8')
+        )
+
+        if not tensor_handle:
+            raise RuntimeError("Failed to create variable")
+
+        tensor_holder = TensorHolder._create_from(tensor_handle)
+        return self._apply_scope_infos_to_node(tensor_holder)
+
+    def set_graph_output(self, tensor: TensorHolder, output_index: int) -> None:
+        """Set graph output.
+        
+        Args:
+            tensor: TensorHolder to set as output.
+            output_index: Output index.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(tensor, TensorHolder):
+            raise TypeError("Tensor must be a TensorHolder")
+        if not isinstance(output_index, int):
+            raise TypeError("Output index must be an integer")
+
+        if esb_lib.EsSetGraphOutput(tensor._handle, c_int64(output_index)) != 0:
+            raise RuntimeError(f"Failed to set graph output for graph {self.name} output index {output_index}")
+
+    def set_graph_attr_int64(self, attr_name: str, value: int) -> None:
+        """Set int64 attribute for graph.
+        
+        Args:
+            attr_name: Attribute name.
+            value: Integer value.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(attr_name, str):
+            raise TypeError("Attribute name must be a string")
+        if not isinstance(value, int):
+            raise TypeError("Value must be an integer")
+
+        if esb_lib.EsSetInt64AttrForGraph(
+                self._handle, attr_name.encode('utf-8'), c_int64(value)
+        ) != 0:
+            raise RuntimeError(f"Failed to set graph attribute {attr_name} for graph {self.name}")
+
+    def set_graph_attr_string(self, attr_name: str, value: str) -> None:
+        """Set string attribute for graph.
+        
+        Args:
+            attr_name: Attribute name.
+            value: String value.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(attr_name, str):
+            raise TypeError("Attribute name must be a string")
+        if not isinstance(value, str):
+            raise TypeError("Value must be a string")
+
+        if esb_lib.EsSetStringAttrForGraph(
+                self._handle, attr_name.encode('utf-8'), value.encode('utf-8')
+        ) != 0:
+            raise RuntimeError(f"Failed to set graph attribute {attr_name} for graph {self.name}")
+
+    def set_graph_attr_bool(self, attr_name: str, value: bool) -> None:
+        """Set bool attribute for graph.
+        
+        Args:
+            attr_name: Attribute name.
+            value: Boolean value.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(attr_name, str):
+            raise TypeError("Attribute name must be a string")
+        if not isinstance(value, bool):
+            raise TypeError("Value must be a boolean")
+
+        if esb_lib.EsSetBoolAttrForGraph(
+                self._handle, attr_name.encode('utf-8'), c_bool(value)
+        ) != 0:
+            raise RuntimeError(f"Failed to set graph attribute {attr_name} for graph {self.name}")
+
+    def set_tensor_attr_int64(self, tensor: TensorHolder, attr_name: str, value: int) -> None:
+        """Set int64 attribute for tensor.
+        
+        Args:
+            tensor: TensorHolder object.
+            attr_name: Attribute name.
+            value: Integer value.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(tensor, TensorHolder):
+            raise TypeError("Tensor must be a TensorHolder")
+        if not isinstance(attr_name, str):
+            raise TypeError("Attribute name must be a string")
+        if not isinstance(value, int):
+            raise TypeError("Value must be an integer")
+
+        if esb_lib.EsSetInt64AttrForTensor(
+                tensor._handle, attr_name.encode('utf-8'), c_int64(value)
+        ) != 0:
+            raise RuntimeError(f"Failed to set tensor attribute {attr_name} for tensor {tensor.name}")
+
+    def set_tensor_attr_string(self, tensor: TensorHolder, attr_name: str, value: str) -> None:
+        """Set string attribute for tensor.
+        
+        Args:
+            tensor: TensorHolder object.
+            attr_name: Attribute name.
+            value: String value.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(tensor, TensorHolder):
+            raise TypeError("Tensor must be a TensorHolder")
+        if not isinstance(attr_name, str):
+            raise TypeError("Attribute name must be a string")
+        if not isinstance(value, str):
+            raise TypeError("Value must be a string")
+
+        if esb_lib.EsSetStringAttrForTensor(
+                tensor._handle, attr_name.encode('utf-8'), value.encode('utf-8')
+        ) != 0:
+            raise RuntimeError(f"Failed to set tensor attribute {attr_name} for tensor {tensor.name}")
+
+    def set_tensor_attr_bool(self, tensor: TensorHolder, attr_name: str, value: bool) -> None:
+        """Set bool attribute for tensor.
+        
+        Args:
+            tensor: TensorHolder object.
+            attr_name: Attribute name.
+            value: Boolean value.
+            
+        Returns:
+            Operation result status code.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(tensor, TensorHolder):
+            raise TypeError("Tensor must be a TensorHolder")
+        if not isinstance(attr_name, str):
+            raise TypeError("Attribute name must be a string")
+        if not isinstance(value, bool):
+            raise TypeError("Value must be a boolean")
+
+        if esb_lib.EsSetBoolAttrForTensor(
+                tensor._handle, attr_name.encode('utf-8'), c_bool(value)
+        ) != 0:
+            raise RuntimeError(f"Failed to set tensor attribute {attr_name} for tensor {tensor.name}")
+
+    def set_node_attr_int64(self, tensor: TensorHolder, attr_name: str, value: int) -> None:
+        """Set int64 attribute for node.
+        
+        Args:
+            tensor: TensorHolder object.
+            attr_name: Attribute name.
+            value: Integer value.   
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(tensor, TensorHolder):
+            raise TypeError("Tensor must be a TensorHolder")
+        if not isinstance(attr_name, str):
+            raise TypeError("Attribute name must be a string")
+        if not isinstance(value, int):
+            raise TypeError("Value must be an integer")
+
+        if esb_lib.EsSetInt64AttrForNode(
+                tensor._handle, attr_name.encode('utf-8'), c_int64(value)
+        ) != 0:
+            raise RuntimeError(f"Failed to set node attribute {attr_name} for node {tensor.name}")
+
+    def set_node_attr_string(self, tensor: TensorHolder, attr_name: str, value: str) -> None:
+        """Set string attribute for node.
+        
+        Args:
+            tensor: TensorHolder object.
+            attr_name: Attribute name.
+            value: String value.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(tensor, TensorHolder):
+            raise TypeError("Tensor must be a TensorHolder")
+        if not isinstance(attr_name, str):
+            raise TypeError("Attribute name must be a string")
+        if not isinstance(value, str):
+            raise TypeError("Value must be a string")
+
+        if esb_lib.EsSetStringAttrForNode(
+                tensor._handle, attr_name.encode('utf-8'), value.encode('utf-8')
+        ) != 0:
+            raise RuntimeError(f"Failed to set node attribute {attr_name} for node {tensor.name}")
+
+    def set_node_attr_bool(self, tensor: TensorHolder, attr_name: str, value: bool) -> None:
+        """Set bool attribute for node.
+        
+        Args:
+            tensor: TensorHolder object.
+            attr_name: Attribute name.
+            value: Boolean value.
+            
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(tensor, TensorHolder):
+            raise TypeError("Tensor must be a TensorHolder")
+        if not isinstance(attr_name, str):
+            raise TypeError("Attribute name must be a string")
+        if not isinstance(value, bool):
+            raise TypeError("Value must be a boolean")
+
+        if esb_lib.EsSetBoolAttrForNode(
+                tensor._handle, attr_name.encode('utf-8'), c_bool(value)
+        ) != 0:
+            raise RuntimeError(f"Failed to set node attribute {attr_name} for node {tensor.name}")
+
+    def add_control_dependency(self, dst_tensor: TensorHolder, src_tensors: List[TensorHolder]) -> None:
+        """Add control dependency from src_tensors to dst_tensor.
+
+        Args:
+            dst_tensor: TensorHolder to add control dependency to.
+            src_tensors: List of TensorHolder to add control dependency from.
+        
+        Raises:
+            TypeError: If arguments have incorrect types.
+        """
+        if not isinstance(dst_tensor, TensorHolder):
+            raise TypeError("dst_tensor must be a TensorHolder")
+        if not isinstance(src_tensors, list):
+            raise TypeError("src_tensors must be a list")
+        if not all(isinstance(tensor, TensorHolder) for tensor in src_tensors):
+            raise TypeError("src_tensors must be a list of TensorHolder")
+        raw_src_tensors = [tensor._handle for tensor in src_tensors]
+        raw_src_array = (EsCTensorHolderPtr * len(raw_src_tensors))(*raw_src_tensors)
+        raw_dst_tensor = dst_tensor._handle
+        if esb_lib.EsAddControlEdge(raw_dst_tensor, raw_src_array, len(raw_src_tensors)) != 0:
+            raise RuntimeError(f"Failed to add control dependency for nodes in graph {self.name}")
+
+    def build(self) -> Graph:
+        """Build the graph.
+        
+        Returns:
+            Graph object representing the built graph.
+            
+        Raises:
+            RuntimeError: If graph building fails.
+        """
+        graph_ptr = esb_lib.EsBuildGraph(self._handle)
+        if not graph_ptr:
+            raise RuntimeError("Failed to build graph")
+
+        return Graph._create_from(ctypes.c_void_p(graph_ptr))
+
+
+@contextlib.contextmanager
+def attr_scope(attr_maps):
+    """Attribute scope context manager"""
+    current_attrs = getattr(_local, slot_name_custom_node_attrs, {})
+    new_attrs = {**current_attrs, **attr_maps}
+    try:
+        setattr(_local, slot_name_custom_node_attrs, new_attrs)
+        yield
+    finally:
+        setattr(_local, slot_name_custom_node_attrs, current_attrs)
+
+
+@contextlib.contextmanager
+def control_dependency_scope(tensors: List[TensorHolder]) -> None:
+    """Control dependency scope context manager"""
+    current_control_dependency_nodes = getattr(_local, slot_name_control_dependency_nodes, [])
+    new_control_dependency_nodes = current_control_dependency_nodes + tensors
+    try:
+        setattr(_local, slot_name_control_dependency_nodes, new_control_dependency_nodes)
+        yield
+    finally:
+        setattr(_local, slot_name_control_dependency_nodes, current_control_dependency_nodes)

@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 #include "es_tensor_holder.h"
 #include "es_c_graph_builder.h"
-#include "es_c_tensor_holder.h"
+#include "es_graph_builder.h"
 #include "graph/gnode.h"
 #include "graph/ge_error_codes.h"
 #include "common/checker.h"
@@ -68,5 +68,10 @@ EsTensorHolder EsTensorHolder::operator*(const EsTensorHolder &other) const {
 
 EsTensorHolder EsTensorHolder::operator/(const EsTensorHolder &other) const {
   return EsDiv(tensor_holder_, other.tensor_holder_);
+}
+
+Status EsTensorHolder::AddControlEdge(const std::vector<EsTensorHolder> &ctrl_ins) const {
+  GE_ASSERT_NOTNULL(tensor_holder_);
+  return EsAddControlEdge(tensor_holder_, TensorsToEsCTensorHolders(ctrl_ins).data(), static_cast<int64_t>(ctrl_ins.size()));
 }
 }  // namespace ge::es

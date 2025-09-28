@@ -147,6 +147,11 @@ struct FixedFeatureMemory {
   const std::vector<std::string> &GetOpMasterDeviceSoList() const {
     return op_master_device_so_list_;
   }
+
+  const std::vector<std::string> &GetAutofuseSoList() const {
+    return autofuse_so_list_;
+  }
+
   std::shared_ptr<GeRootModel> Fork();
 
   inline void SetRootGraph(const ComputeGraphPtr &graph) {
@@ -167,6 +172,7 @@ struct FixedFeatureMemory {
  private:
   Status CheckAndSetSpaceRegistry();
   Status CheckAndSetOpMasterDevice();
+  Status CheckAndSetAutofuseSo();
 
   ComputeGraphPtr root_graph_ = nullptr;
   std::map<std::string, GeModelPtr> subgraph_instance_name_to_model_;
@@ -196,6 +202,7 @@ struct FixedFeatureMemory {
   std::map<rtMemType_t, FixedFeatureMemory> fixed_feature_mems_;
   HostResourceCenterPtr host_resource_center_ = ge::MakeShared<HostResourceCenter>();;
   std::vector<std::string> op_master_device_so_list_{};
+  std::vector<std::string> autofuse_so_list_{};
 };
 using GeRootModelPtr = std::shared_ptr<ge::GeRootModel>;
 }  // namespace ge

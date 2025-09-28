@@ -11,12 +11,16 @@
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ESB_FUNCS_H_
 #include <cstdint>
 #include "graph/c_types.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 struct EsCTensorHolder;
 struct EsCGraphBuilder;
+struct EsCTensor;
+struct EsCGraph;
+struct EsCNode;
 /**
  * 创建一个图构建器
  * @param name 可选，图的名字，如果为空则默认为`"graph"`
@@ -83,15 +87,22 @@ uint32_t EsSetOriginSymbolShape(EsCTensorHolder *tensor, const char *const *shap
 
 // 创建const节点的一系列函数, 如要外部保证value内存的合法性
 EsCTensorHolder *EsCreateConstInt64(EsCGraphBuilder *graph, const int64_t *value, const int64_t *dims, int64_t dim_num);
-EsCTensorHolder *EsCreateConstFloat(EsCGraphBuilder *graph, const float *value, const int64_t *dims, int64_t dim_num);
+EsCTensorHolder *EsCreateConstInt32(EsCGraphBuilder *graph, const int32_t *value, const int64_t *dims, int64_t dim_num);
 EsCTensorHolder *EsCreateConstUInt64(EsCGraphBuilder *graph, const uint64_t *value, const int64_t *dims,
                                      int64_t dim_num);
-EsCTensorHolder *EsCreateConstInt32(EsCGraphBuilder *graph, const int32_t *value, const int64_t *dims, int64_t dim_num);
 EsCTensorHolder *EsCreateConstUInt32(EsCGraphBuilder *graph, const uint32_t *value, const int64_t *dims,
                                      int64_t dim_num);
+EsCTensorHolder *EsCreateConstFloat(EsCGraphBuilder *graph, const float *value, const int64_t *dims, int64_t dim_num);
+
 EsCTensorHolder *EsCreateVectorInt64(EsCGraphBuilder *graph, const int64_t *value, int64_t dim);
+EsCTensorHolder *EsCreateVectorInt32(EsCGraphBuilder *graph, const int32_t *value, int64_t dim);
+EsCTensorHolder *EsCreateVectorUInt64(EsCGraphBuilder *graph, const uint64_t *value, int64_t dim);
+EsCTensorHolder *EsCreateVectorUInt32(EsCGraphBuilder *graph, const uint32_t *value, int64_t dim);
+EsCTensorHolder *EsCreateVectorFloat(EsCGraphBuilder *graph, const float *value, int64_t dim);
+
 EsCTensorHolder *EsCreateScalarInt64(EsCGraphBuilder *graph, int64_t value);
 EsCTensorHolder *EsCreateScalarInt32(EsCGraphBuilder *graph, int32_t value);
+EsCTensorHolder *EsCreateScalarUInt64(EsCGraphBuilder *graph, uint64_t value);
 EsCTensorHolder *EsCreateScalarUInt32(EsCGraphBuilder *graph, uint32_t value);
 EsCTensorHolder *EsCreateScalarFloat(EsCGraphBuilder *graph, float value);
 
@@ -124,14 +135,48 @@ EsCGraphBuilder *EsGetOwnerBuilder(EsCTensorHolder *tensor);
  * @param tensor
  * @return 成功非空，失败为空
  */
-void *EsGetProducer(EsCTensorHolder *tensor);
+EsCNode *EsGetProducer(EsCTensorHolder *tensor);
 
 /**
  * 本接口返回`ge::Graph`实例的指针, 所有权转移给调用方
  * @param graph
  * @return 成功非空，失败为空
  */
-void *EsBuildGraph(EsCGraphBuilder *graph);
+EsCGraph *EsBuildGraph(EsCGraphBuilder *graph);
+
+/**
+ * @brief 控制边连接函数
+ * @param dest_ctrl_tensor 控制边连边对象
+ * @param src_ctrl_tensors 控制边输入
+ * @param ctrl_tensors_num 控制边数量
+ * @return 成功为0，其他失败
+ */
+uint32_t EsAddControlEdge(EsCTensorHolder *dest_ctrl_tensor, EsCTensorHolder **src_ctrl_tensors,
+                          int64_t ctrl_tensors_num);
+
+/**
+ * @brief 本接口用于C用户创建EsCTensor
+ * @param data 张量数据指针
+ * @param dim 张量维度数组指针
+ * @param dim_num 张量维度数量
+ * @param data_type 张量的DataType枚举值
+ * @param format 张量格式
+ * @return 张量的匿名指针，所有权交给调用方控制, 失败时返回nullptr
+ */
+EsCTensor *EsCreateEsCTensor(const void *data, const int64_t *dim, int64_t dim_num, C_DataType data_type,
+                             C_Format format);
+
+/**
+ * @brief 本接口用于C用户通过binary文件创建EsCTensor
+ * @param data_file_path 张量binary数据文件路径
+ * @param dim 张量维度数组指针
+ * @param dim_num 张量维度数量
+ * @param data_type 张量的DataType枚举值
+ * @param format 张量格式
+ * @return 张量的匿名指针，所有权交给调用方控制, 失败时返回nullptr
+ */
+EsCTensor *EsCreateEsCTensorFromFile(const char *data_file_path, const int64_t *dim, int64_t dim_num,
+                                     C_DataType data_type, C_Format format);
 
 // 下面是支持自定义属性的接口
 uint32_t EsSetInt64AttrForGraph(EsCGraphBuilder *graph, const char *attr_name, int64_t value);

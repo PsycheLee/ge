@@ -123,9 +123,6 @@ class CompliantNodeBuilderLLT : public ::testing::Test {
     attr_defs_ = {{"attr1", CompliantNodeBuilder::kEsAttrRequired, "Int", attr1_value},
                   {"attr2", CompliantNodeBuilder::kEsAttrOptional, "Float", attr2_value}};
 
-    subgraph_defs_ = {{"subgraph1", CompliantNodeBuilder::kEsSubgraphStatic},
-                      {"subgraph2", CompliantNodeBuilder::kEsSubgraphDynamic}};
-
     shape_ = {1, 2, 3, 4};
     subgraphs_ = {"subgraph_inst1", "subgraph_inst2"};
   }
@@ -136,7 +133,6 @@ class CompliantNodeBuilderLLT : public ::testing::Test {
   std::vector<CompliantNodeBuilder::IrInputDef> input_defs_;
   std::vector<CompliantNodeBuilder::IrOutputDef> output_defs_;
   std::vector<CompliantNodeBuilder::IrAttrDef> attr_defs_;
-  std::vector<CompliantNodeBuilder::IrSubgraphDef> subgraph_defs_;
   std::vector<int64_t> shape_;
   std::vector<std::string> subgraphs_;
 };
@@ -292,36 +288,7 @@ TEST_F(CompliantNodeBuilderLLT, BuildWithOutputDesc) {
   EXPECT_NE(ge::NodeAdapter::GNode2Node(node), nullptr);
 }
 
-// 测试Build流程 - 包含静态子图
-TEST_F(CompliantNodeBuilderLLT, BuildWithStaticSubgraph) {
-  CompliantNodeBuilder builder(test_graph_.get());
-  builder.OpType("TestOp")
-      .Name("TestName")
-      .IrDefSubgraphs({{"subgraph1", CompliantNodeBuilder::kEsSubgraphStatic}})
-      .InstanceSubgraphs("subgraph1", {"inst1"});
-
-  auto node = builder.Build();
-  OpDescChecker checker(node);
-  checker.CheckId(1).CheckName("TestName").CheckType("TestOp").CheckSubgraph({"inst1"});
-  auto ge_node = ge::NodeAdapter::GNode2Node(node);
-  EXPECT_NE(ge_node, nullptr);
-}
-
-// 测试Build流程 - 包含动态子图
-TEST_F(CompliantNodeBuilderLLT, BuildWithDynamicSubgraph) {
-  CompliantNodeBuilder builder(test_graph_.get());
-  builder.OpType("TestOp")
-      .Name("TestName")
-      .IrDefSubgraphs({{"subgraph1", CompliantNodeBuilder::kEsSubgraphDynamic}})
-      .InstanceSubgraphs("subgraph1", {"inst1", "inst2"});
-
-  auto node = builder.Build();
-  OpDescChecker checker(node);
-  checker.CheckSubgraph({"inst1", "inst2"});
-
-  auto ge_node = ge::NodeAdapter::GNode2Node(node);
-  EXPECT_NE(ge_node, nullptr);
-}
+// 测试Build流程 - 动静态算子逻辑去除了
 
 // 测试Build流程 - 包含所有组件
 TEST_F(CompliantNodeBuilderLLT, BuildComplete) {
@@ -331,7 +298,6 @@ TEST_F(CompliantNodeBuilderLLT, BuildComplete) {
       .IrDefInputs(input_defs_)
       .IrDefOutputs(output_defs_)
       .IrDefAttrs(attr_defs_)
-      .IrDefSubgraphs(subgraph_defs_)
       .InstanceDynamicInputNum("input3", 5)
       .InstanceDynamicOutputNum("output2", 3)
       .InstanceOutputShape("output1", shape_)
@@ -345,7 +311,6 @@ TEST_F(CompliantNodeBuilderLLT, BuildComplete) {
   checker.CheckId(1)
       .CheckName("TestName")
       .CheckType("TestOp")
-      .CheckSubgraph({"inst1", "inst2", "inst3"})
       .CheckInputIrInfo({{0, {0, 1}}, {1, {1, 0}}, {2, {2, 5}}})
       .CheckOutputIrInfo({{0, {0, 1}}, {1, {1, 3}}});
   auto ge_node = ge::NodeAdapter::GNode2Node(node);
@@ -374,15 +339,6 @@ TEST_F(CompliantNodeBuilderLLT, BuildWithEmptyOutputs) {
 TEST_F(CompliantNodeBuilderLLT, BuildWithEmptyAttrs) {
   CompliantNodeBuilder builder(test_graph_.get());
   builder.OpType("TestOp").Name("TestName").IrDefInputs(input_defs_).IrDefOutputs(output_defs_).IrDefAttrs({});
-
-  auto node = builder.Build();
-  EXPECT_NE(ge::NodeAdapter::GNode2Node(node), nullptr);
-}
-
-// 测试边界情况 - 空子图
-TEST_F(CompliantNodeBuilderLLT, BuildWithEmptySubgraphs) {
-  CompliantNodeBuilder builder(test_graph_.get());
-  builder.OpType("TestOp").Name("TestName").IrDefInputs(input_defs_).IrDefOutputs(output_defs_).IrDefSubgraphs({});
 
   auto node = builder.Build();
   EXPECT_NE(ge::NodeAdapter::GNode2Node(node), nullptr);

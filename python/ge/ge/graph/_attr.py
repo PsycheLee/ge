@@ -294,7 +294,7 @@ class _AttrValue:
         elif isinstance(value, list) and all(isinstance(v, str) for v in value):
             self.set_list_string(value)
         else:
-            raise RuntimeError(f"Unsupported attribute type: {type(value)}")
+            raise ValueError(f"Unsupported attribute type: {type(value)} for value: {value}")
 
     # String operations
     @_clear_cache_on_success
