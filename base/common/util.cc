@@ -19,7 +19,6 @@
 #include <ctime>
 #include <fstream>
 
-#include "common/util/error_manager/error_manager.h"
 #include "external/ge/ge_api_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/fmk_types.h"

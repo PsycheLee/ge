@@ -12,7 +12,6 @@
 
 #include <cstdint>
 #include <string>
-#include "util/error_manager/error_manager.h"
 
 namespace ffts {
 /** Assigned SYS ID */

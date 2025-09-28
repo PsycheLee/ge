@@ -25,9 +25,10 @@ constexpr uint16_t kStepEnd = 1U;
 ge::Status ProfSetStepInfo(const uint64_t index_id, const uint16_t tag_id, rtStream_t const stream) {
   if ((tag_id != kStepStart) && (tag_id != kStepEnd)) {
     GELOGE(ge::FAILED, "Param tag_id:%u invalid, [0: first run, 1: second run]", static_cast<uint32_t>(tag_id));
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"value", "parameter", "reason"}),
-                       std::vector<std::string>({std::to_string(static_cast<int32_t>(tag_id)), "tag_id",
-                                                 "tag id must be 0 when first run, must be 1 when second run"}));
+    REPORT_PREDEFINED_ERR_MSG(
+        "E10001", std::vector<const char_t *>({"value", "parameter", "reason"}),
+        std::vector<const char_t *>({std::to_string(static_cast<int32_t>(tag_id)).c_str(), "tag_id",
+                                     "tag id must be 0 when first run, must be 1 when second run"}));
     return ge::FAILED;
   }
 
