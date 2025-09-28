@@ -39,8 +39,6 @@ class InnerSession {
 
   Status AddGraphWithCopy(uint32_t graph_id, const Graph &graph, const std::map<std::string, std::string> &options);
 
-  Status LoadGraph(const uint32_t graph_id, const std::map<std::string, std::string> &options,
-                   const std::string &om_file_path);
   Status LoadGraph(const uint32_t graph_id,
                    const std::map<AscendString, AscendString> &options, void *stream);
 
