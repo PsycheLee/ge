@@ -20,7 +20,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "generator/ge_generator.h"
-#include "dflow/compiler/model/pne_model_builder.h"
+#include "dflow/compiler/data_flow_graph/process_point_loader.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 namespace ge {
@@ -128,7 +128,7 @@ Status BuildForPipelinePartitionedGraph(ge::GraphBuilder &graph_builder, uint64_
     auto subgraph = NodeUtils::GetSubgraph(*node, 0);
     GE_CHECK_NOTNULL(subgraph);
 
-    GE_CHK_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(subgraph),
+    GE_CHK_STATUS_RET(ProcessPointLoader::PreProcessSubgraphAttrs(subgraph),
                       "Failed to PreProcessSubGraphAttrs failed, graph[%s].", subgraph->GetName().c_str());
 
     GELOGD("Start to build subgraph: %s", subgraph->GetName().c_str());

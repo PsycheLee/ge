@@ -10,10 +10,10 @@
 #ifndef AIR_COMPILER_PNE_MODEL_PNE_MODEL_BUILDER_H_
 #define AIR_COMPILER_PNE_MODEL_PNE_MODEL_BUILDER_H_
 
-#include "graph/manager/graph_manager_utils.h"
+#include <vector>
+#include <map>
 #include "dflow/inc/data_flow/pne/process_node_engine.h"
 #include "graph/compute_graph.h"
-#include "graph/preprocess/graph_prepare.h"
 
 namespace ge {
 class PneModelBuilder {
@@ -23,10 +23,7 @@ class PneModelBuilder {
                   const std::map<std::string, std::string> &options);
   ~PneModelBuilder();
   Status BuildModel(const std::vector<GeTensor> &inputs, PneModelPtr &pne_model);
-  void SetIsEnginePartitioned(bool is_engine_partitioned);
-
-  static Status PreProcessSubgraphAttrs(const ComputeGraphPtr &subgraph);
-  const ComputeGraphPtr &GetGraph() const;
+  void SetIsNeedAddGraph(bool is_need_add_graph);
 
  private:
   Status PreBuildModel();
@@ -37,10 +34,9 @@ class PneModelBuilder {
 
   ProcessNodeEngine *engine_;
   ComputeGraphPtr pne_graph_;
-  bool is_engine_partitioned_ = false;
+  bool is_need_add_graph_ = false;
   const std::map<std::string, std::string> *options_;
   std::string engine_name_;
-  std::map<ComputeGraphPtr, NodePtr> orig_parent_nodes_;
   std::vector<uint32_t> added_graph_ids_;
 };
 }  // namespace ge
