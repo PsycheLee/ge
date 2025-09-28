@@ -24,6 +24,7 @@
 #include "inc/ffts_type.h"
 #include "common/fe_log.h"
 #include "common/fe_gentask_utils.h"
+#include "common/resource_def.h"
 #include "runtime/rt_model.h"
 #include "external/runtime/rt_error_codes.h"
 #include "graph/ge_tensor.h"

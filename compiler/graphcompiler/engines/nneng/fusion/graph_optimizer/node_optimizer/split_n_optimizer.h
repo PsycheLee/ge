@@ -10,7 +10,6 @@
 #ifndef FUSION_ENGINE_FUSION_GRAPH_OPTIMIZER_NODE_OPTIMIZER_SPLIT_N_OPTIMIZER_H_
 #define FUSION_ENGINE_FUSION_GRAPH_OPTIMIZER_NODE_OPTIMIZER_SPLIT_N_OPTIMIZER_H_
 
-#include <map>
 #include <memory>
 #include <string>
 #include "common/fe_inner_error_codes.h"

@@ -61,21 +61,21 @@ struct NodeGeneralInfo {
 using NodeGeneralInfoPtr = std::shared_ptr<NodeGeneralInfo>;
 class OpStoreAdapter : public OpStoreAdapterBase {
  public:
-  virtual ~OpStoreAdapter() {}
+  virtual ~OpStoreAdapter() override {}
 
   /*
    *  @ingroup fe
    *  @brief   initialize op adapter
    *  @return  SUCCESS or FAILED
    */
-  virtual Status Initialize(const std::map<std::string, std::string> &options) = 0;
+  virtual Status Initialize(const std::map<std::string, std::string> &options) override = 0;
 
   /*
    *  @ingroup fe
    *  @brief   finalize op adapter
    *  @return  SUCCESS or FAILED
    */
-  virtual Status Finalize() = 0;
+  virtual Status Finalize() override = 0;
 
   /*
    *  @ingroup fe
@@ -94,7 +94,7 @@ class OpStoreAdapter : public OpStoreAdapterBase {
 
   virtual Status CompileOp(ScopeNodeIdMap &fusion_nodes_map, map<int64_t, std::string> &json_path_map,
                            std::vector<ge::NodePtr> &buff_fus_compile_failed_nodes,
-                           const std::vector<ge::NodePtr> &buff_fus_to_del_nodes) {
+                           const std::vector<ge::NodePtr> &buff_fus_to_del_nodes) override {
     (void)fusion_nodes_map;
     (void)json_path_map;
     (void)buff_fus_compile_failed_nodes;
@@ -102,7 +102,7 @@ class OpStoreAdapter : public OpStoreAdapterBase {
     return SUCCESS;
   }
 
-  virtual Status CompileOp(CompileInfoParam &compile_info) {
+  virtual Status CompileOp(CompileInfoParam &compile_info) override {
     (void)compile_info;
     return SUCCESS;
   }

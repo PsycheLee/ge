@@ -19,8 +19,6 @@
 #include "register/kernel_registry_impl.h"
 #include "common/checker.h"
 #include "common/sgt_slice_type.h"
-#include "runtime/rt_ffts_plus_define.h"
-#include "runtime/rt_ffts_plus.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "engine/ffts_plus/converter/ffts_plus_proto_transfer.h"
 #include "engine/ffts_plus/converter/ffts_plus_common.h"

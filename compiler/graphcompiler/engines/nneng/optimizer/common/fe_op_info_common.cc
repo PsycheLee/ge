@@ -319,7 +319,7 @@ Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &t
   FE_LOGD("Node[%s, %s]: config_key is %lu.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), config_key);
 
   SubkernelInfo subkernel_info;
-  if (FatbinInfo::Instance().GetFatbinInfo(op_desc->GetType(), config_key, subkernel_info)) {
+  if (FatbinInfo::Instance().GetFatbinInfo(op_desc->GetType(), config_key, subkernel_info) != SUCCESS) {
     FE_LOGE("Node[%s, %s]: failed to get subkernel info by config key %lu.",
             op_desc->GetNamePtr(), op_desc->GetTypePtr(), config_key);
     return FAILED;
@@ -349,7 +349,7 @@ Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &t
       subkernel_bin + kernel_header.dataOffset[static_cast<size_t>(KernelContextType::Kernel)],
       subkernel_bin + kernel_header.dataOffset[static_cast<size_t>(KernelContextType::Kernel)] +
       kernel_header.dataSize[static_cast<size_t>(KernelContextType::Kernel)]);
-  FE_LOGD("Node[%s, %s]: op binary size is %zu, kernel size is %ld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+  FE_LOGD("Node[%s, %s]: op binary size is %zu, kernel size is %zu.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
           op_binary_bin.size(), kernel_bin.size());
   ge::Buffer op_binary_buffer =
       ge::Buffer::CopyFrom(reinterpret_cast<uint8_t*>(op_binary_bin.data()), op_binary_bin.size());

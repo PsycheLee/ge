@@ -12,7 +12,6 @@
 #include <dlfcn.h>
 #include <functional>
 #include <iostream>
-#include <map>
 #include <string>
 #include "graph_optimizer/graph_optimize_register_error_codes.h"
 #include "inc/ffts_log.h"
