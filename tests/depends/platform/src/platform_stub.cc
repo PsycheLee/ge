@@ -99,7 +99,7 @@ uint32_t fe::PlatformInfoManager::InitRuntimePlatformInfos(const string &soc_ver
 }
 
 uint32_t fe::PlatformInfoManager::GetRuntimePlatformInfosByDevice(
-    const uint32_t &device_id, fe::PlatFormInfos &platform_infos) {
+    const uint32_t &device_id, fe::PlatFormInfos &platform_infos, bool need_deep_copy) {
   return 0U;
 }
 
