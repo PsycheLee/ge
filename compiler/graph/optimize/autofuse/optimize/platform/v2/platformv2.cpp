@@ -1,0 +1,66 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "platformv2.h"
+#include "un_alignment_strategy.h"
+#include "pass_runner_v2.h"
+#include "template_generator_v2.h"
+#include "partition/vector_func_partitioner.h"
+
+namespace optimize {
+ge::Status PlatformV2::PartitionSubFunctions(ge::AscGraph &impl_graph) {
+  // 待codegen上库之后使能
+  if (getenv("AUTOFUSE_DISABLE_VF") == nullptr) {
+    VectorFuncPartitioner partitioner(impl_graph);
+    GE_ASSERT_SUCCESS(partitioner.Partition(), "Failed to partition sub funcs for graph [%s].",
+                      impl_graph.GetName().c_str());
+  }
+  return ge::SUCCESS;
+}
+
+std::unique_ptr<BaseAlignmentStrategy> PlatformV2::GetAlignmentStrategy() {
+  return ge::ComGraphMakeUnique<UnAlignmentStrategy>();
+}
+
+unique_ptr<BasePassRunner> PlatformV2::GetPassRunner() {
+  return std::make_unique<PassRunnerV2>();
+}
+
+std::unique_ptr<BaseTemplateGenerator> PlatformV2::GetTemplateGenerator() {
+  return ge::ComGraphMakeUnique<TemplateGeneratorV2>();
+}
+
+std::unique_ptr<BackendSpec> PlatformV2::GetBackendSpec() const {
+  constexpr uint32_t kConcatMaxInputNum = 512;
+  constexpr int32_t kConcatAlgGather = 1;
+  constexpr uint32_t kMaxLoadNum = 7;
+  auto ret = ge::ComGraphMakeUnique<BackendSpec>();
+  ret->concat_max_input_num = kConcatMaxInputNum;
+  ret->concat_alg = kConcatAlgGather;
+  ret->gather_spec = {true};
+  ret->max_load_num = kMaxLoadNum;
+  GELOGD("platform_v2, enable_non_tail_gather = %d, max load_num = %u",
+         ret->gather_spec.enable_non_tail_gather, ret->max_load_num);
+  return ret;
+}
+
+#define REGISTER_PLATFORM_V2(platform_name, suffix) \
+  static PlatformRegistrar<PlatformV2> registrar_##suffix(platform_name)
+
+REGISTER_PLATFORM_V2("Ascend910_9591", 9591);
+REGISTER_PLATFORM_V2("Ascend910_950z", 950z);
+REGISTER_PLATFORM_V2("Ascend910_957b", 957b);
+REGISTER_PLATFORM_V2("Ascend910_957d", 957d);
+REGISTER_PLATFORM_V2("Ascend910_9589", 9589);
+REGISTER_PLATFORM_V2("Ascend910_958a", 958a);
+REGISTER_PLATFORM_V2("Ascend910_958b", 958b);
+REGISTER_PLATFORM_V2("Ascend910_9599", 9599);
+REGISTER_PLATFORM_V2("Ascend910_9581", 9581);
+REGISTER_PLATFORM_V2("Ascend910_9579", 9579);
+}  // namespace optimize

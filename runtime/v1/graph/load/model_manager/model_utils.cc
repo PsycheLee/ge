@@ -1596,7 +1596,8 @@ Status ModelUtils::GetSpaceRegistries(const ge::GeRootModelPtr &root_model,
         const auto &so_path = opp_dir + so_bin->GetSoName();
         GE_ASSERT_GRAPH_SUCCESS(SaveToFile(so_bin, so_path));
         GE_ASSERT_GRAPH_SUCCESS(
-            space_registry->AddSoToRegistry(gert::OppSoDesc{{ge::AscendString(so_path.c_str())}, so_bin->GetSoName().c_str()}));
+            space_registry->AddSoToRegistry(
+                gert::OppSoDesc(std::vector<ge::AscendString>{ge::AscendString(so_path.c_str())}, so_bin->GetSoName().c_str())));
       }
       space_registries->at(static_cast<size_t>(version_2_so_list.first)) = space_registry;
     }

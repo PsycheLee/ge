@@ -27,6 +27,7 @@ class OpSoStoreUtils {
   // 每个bit位表示一种SoBinType类型, 按照从高位到地位的顺序
   // 1000 0000 中的1表示SpaceRegistry
   // 0100 0000 中的1表示OpMasterDevice
+  // 0010 0000 中的1表示Autofuse
   static uint16_t EnableSoBinTypeBit(SoBinType so_bin_type) {
     return 1U << (15U - static_cast<uint16_t>(so_bin_type));
   }

@@ -1,0 +1,61 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "platformv1.h"
+#include "alignment_strategy.h"
+#include "pass_runner_v1.h"
+#include "template_generator_v1.h"
+#include "ascir/meta/ascir_utils.h"
+
+namespace optimize {
+ge::Status PlatformV1::PartitionSubFunctions(ge::AscGraph &impl_graph) {
+  return ge::SUCCESS;
+}
+
+std::unique_ptr<BaseAlignmentStrategy> PlatformV1::GetAlignmentStrategy() {
+  return ge::ComGraphMakeUnique<AlignmentStrategy>();
+}
+unique_ptr<BasePassRunner> PlatformV1::GetPassRunner() {
+  return std::make_unique<PassRunnerV1>();
+}
+
+std::unique_ptr<BaseTemplateGenerator> PlatformV1::GetTemplateGenerator() {
+  return ge::ComGraphMakeUnique<TemplateGeneratorV1>();
+}
+
+std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
+  constexpr uint32_t kConcatMaxInputNum = 63;
+  constexpr int32_t kConcatAlgTranspose = 0;
+  constexpr uint32_t kMaxLoadNum = 4;
+  auto ret = ge::ComGraphMakeUnique<BackendSpec>();
+  ret->concat_max_input_num = kConcatMaxInputNum;
+  ret->concat_alg = kConcatAlgTranspose;
+  ret->gather_spec = {false};
+  ret->max_load_num = kMaxLoadNum;
+  GELOGD("platform_v1, enable_non_tail_gather = %d, max load_num = %u",
+         ret->gather_spec.enable_non_tail_gather, ret->max_load_num);
+  return ret;
+}
+
+#define REGISTER_PLATFORM_V1(platform_name, suffix) \
+  static PlatformRegistrar<PlatformV1> registrar_##suffix(platform_name)
+
+REGISTER_PLATFORM_V1("Ascend910B1", b1);
+REGISTER_PLATFORM_V1("Ascend910B2", b2);
+REGISTER_PLATFORM_V1("Ascend910B2C", b2c);
+REGISTER_PLATFORM_V1("Ascend910B3", b3);
+REGISTER_PLATFORM_V1("Ascend910B4", b4);
+REGISTER_PLATFORM_V1("Ascend910B4-1", b41);
+REGISTER_PLATFORM_V1("Ascend910_9391", 9391);
+REGISTER_PLATFORM_V1("Ascend910_9381", 9381);
+REGISTER_PLATFORM_V1("Ascend910_9372", 9372);
+REGISTER_PLATFORM_V1("Ascend910_9392", 9392);
+REGISTER_PLATFORM_V1("Ascend910_9382", 9382);
+REGISTER_PLATFORM_V1("Ascend910_9362", 9362);
+}  // namespace optimize

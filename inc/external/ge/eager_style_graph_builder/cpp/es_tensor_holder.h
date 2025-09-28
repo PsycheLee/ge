@@ -164,7 +164,7 @@ class EsTensorHolder {
   }
 
   /**
-   * @brief 获取底层的C语言张量持有者指针
+   * @brief 获取底层的C语言张量持有者指针, 返回值的生命周期受EsGraphBuilder管理，使用方不能释放
    * @return 返回C语言张量持有者指针
    */
   EsCTensorHolder *GetCTensorHolder() const {
@@ -177,6 +177,12 @@ class EsTensorHolder {
    */
   GNode *GetProducer();
 
+  /**
+   * @brief 控制边连接函数
+   * @param ctrl_ins 控制边输入，支持多个
+   * @return @return 返回操作状态，成功为SUCCESS，其他失败
+   */
+  Status AddControlEdge(const std::vector<EsTensorHolder> &ctrl_ins) const;
  private:
   friend class EsGraphBuilder;
   EsCTensorHolder *tensor_holder_{nullptr};

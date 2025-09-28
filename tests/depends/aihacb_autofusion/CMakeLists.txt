@@ -10,11 +10,11 @@
 include(${METADEF_DIR}/graph/ascendc_ir/generator/external_generator.cmake)
 file(GLOB_RECURSE ASC_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "src/*.cc"
-        "${AIR_CODE_DIR}/base/ascgen-dev/autofuse/*.cpp"
-        "${AIR_CODE_DIR}/base/ascgen-dev/autofuse/lowering/*.cpp"
-        "${AIR_CODE_DIR}/base/ascgen-dev/autofuse/can_fuse/*.cpp"
-        "${AIR_CODE_DIR}/base/ascgen-dev/autofuse/post_process/*.cpp"
-        "${AIR_CODE_DIR}/base/ascgen-dev/autofuse/utils/*.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/*.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/lowering/*.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/can_fuse/*.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/post_process/*.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/utils/*.cpp"
         )
 
 add_executable(ascir_ops_header_generator
@@ -38,13 +38,15 @@ target_link_libraries(ascir_ops_header_generator PRIVATE
         metadef_headers)
 
 file(GLOB ASCIR_SOURCES
-        "${AIR_CODE_DIR}/base/ascgen-dev/ascir/generator/v1/ascir_builtin_ops.cpp"
-        "${AIR_CODE_DIR}/base/ascgen-dev/ascir/generator/v2/ascir_builtin_ops.cpp"
-        "${AIR_CODE_DIR}/base/ascgen-dev/ascir/reg_func/*.cpp")
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/v1/ascir_builtin_ops.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/v2/ascir_builtin_ops.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v1/*.cpp"
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v2/*.cpp")
 
 add_library(ascir_builtin_ops_stub SHARED ${ASCIR_SOURCES})
 target_include_directories(ascir_builtin_ops_stub PUBLIC
-        ${AIR_CODE_DIR}/base/ascgen-dev/ascir/reg_func/default_reg_func.h
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v1/default_reg_func.h
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v1/default_reg_func_v2.h
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
         ${METADEF_DIR}/inc/graph/ascendc_ir
@@ -89,15 +91,15 @@ target_include_directories(aihacb_autofusion_stub PRIVATE
         "src/"
         ${AIR_CODE_DIR}/
         ${AIR_CODE_DIR}/compiler
-        ${AIR_CODE_DIR}/base/ascgen-dev/autofuse
-        ${AIR_CODE_DIR}/base/ascgen-dev/autofuse/lowering
-        ${AIR_CODE_DIR}/base/ascgen-dev/autofuse/can_fuse
-        ${AIR_CODE_DIR}/base/ascgen-dev/autofuse/post_process
-        ${AIR_CODE_DIR}/base/ascgen-dev/autofuse/utils
-        ${AIR_CODE_DIR}/base/ascgen-dev/inc
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/lowering
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/can_fuse
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/post_process
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/utils
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/inc
         ${METADEF_DIR}/inc/
-        ${AIR_CODE_DIR}/base/ascgen-dev/att/
-        ${AIR_CODE_DIR}/base/ascgen-dev/ascir/meta
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/att/
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/meta
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         ${ops_header_dir}

@@ -15,6 +15,7 @@
 #include "inc/graph/ge_context.h"
 #include "common/host_resource_center/host_resource_serializer.h"
 #include "graph/manager/graph_var_manager.h"
+#include "file_utils.h"
 namespace ge {
 namespace {
 /*
@@ -101,6 +102,7 @@ void GeRootModel::SetSoInOmInfo(const SoInOmInfo &so_info) {
 Status GeRootModel::CheckAndSetNeedSoInOM() {
   GE_ASSERT_SUCCESS(CheckAndSetSpaceRegistry(), "Check space registry failed.");
   GE_ASSERT_SUCCESS(CheckAndSetOpMasterDevice(), "Check op master device failed.");
+  GE_ASSERT_SUCCESS(CheckAndSetAutofuseSo(), "Check autofuse so failed.");
   GELOGI("so in om flag:0x%x", so_in_om_);
   return SUCCESS;
 }
@@ -159,6 +161,22 @@ Status GeRootModel::CheckAndSetSpaceRegistry() {
     }
   }
   GELOGI("[SpaceRegistry]Has no space registry.");
+  return SUCCESS;
+}
+
+Status GeRootModel::CheckAndSetAutofuseSo() {
+  auto nodes = root_graph_->GetAllNodesPtr();
+  for (auto node : nodes) {
+    std::string so_path;
+    if (ge::AttrUtils::GetStr(node->GetOpDesc(), "bin_file_path", so_path)) {
+      autofuse_so_list_.emplace_back(so_path);
+      GELOGD("Added autofuse so %s.", so_path.c_str());
+    }
+  }
+  if (!autofuse_so_list_.empty()) {
+    OpSoStoreUtils::SetSoBinType(SoBinType::kAutofuse, so_in_om_);
+  }
+  GELOGI("[AutofuseSo]The num of so is %zu.", autofuse_so_list_.size());
   return SUCCESS;
 }
 

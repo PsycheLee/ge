@@ -252,7 +252,7 @@ class Node:
         attr_value = _AttrValue()
         attr_value.set_value(value)
         ret = graph_lib.GeApiWrapper_GNode_SetInputAttr(
-            self._handle, attr_name_bytes, ctypes.c_uint32(input_index), value._av_ptr
+            self._handle, attr_name_bytes, ctypes.c_uint32(input_index), attr_value._av_ptr
         )
         if ret != 0:  # GRAPH_SUCCESS
             raise RuntimeError(f"Failed to set Node {self.name} input attribute '{attr_name}' for index {input_index}")
@@ -309,7 +309,7 @@ class Node:
         attr_value = _AttrValue()
         attr_value.set_value(value)
         ret = graph_lib.GeApiWrapper_GNode_SetOutputAttr(
-            self._handle, attr_name_bytes, ctypes.c_uint32(output_index), value._av_ptr
+            self._handle, attr_name_bytes, ctypes.c_uint32(output_index), attr_value._av_ptr
         )
         if ret != 0:  # GRAPH_SUCCESS
             raise RuntimeError(

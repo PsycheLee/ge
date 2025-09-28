@@ -8,6 +8,9 @@
  * ===================================================================================================================*/
 #include <unordered_set>
 #include "es_c_graph_builder.h"
+
+#include <utility>
+#include "utils/extern_math_util.h"
 #include "es_c_tensor_holder.h"
 #include "graph/operator_factory.h"
 #include "graph/operator_reg.h"
@@ -39,7 +42,7 @@ GNode CreateCompliantData(const char_t *name, const char_t *type, int64_t index,
     dims_vec.assign(dims, dims + dim_num);
   }
   auto av = ge::AttrValue();
-  av.SetAttrValue(index);
+  (void) av.SetAttrValue(index);
   auto node = CompliantNodeBuilder(graph)
                   .OpType(type)
                   .Name(name)
@@ -72,10 +75,10 @@ EsCTensorHolder *EsCGraphBuilder::GetTensorHolderFromNode(const ge::GNode &node,
   return GetTensorHolderFromNodeInner(node, output_index);
 }
 EsCTensorHolder *EsCGraphBuilder::GetTensorHolderFromNodeInner(const ge::GNode &node, int32_t output_index) {
-  auto tensor = ge::ComGraphMakeUnique<EsCTensorHolder>(*this, node, output_index);
-  GE_ASSERT_NOTNULL(tensor);
-  tensors_holder_.emplace_back(std::move(tensor));
-  return tensors_holder_.back().get();
+  auto es_c_tensor_holder = ge::ComGraphMakeUnique<EsCTensorHolder>(*this, node, output_index);
+  GE_ASSERT_NOTNULL(es_c_tensor_holder);
+
+  return AddResource(std::move(es_c_tensor_holder));
 }
 EsCGraphBuilder::EsCGraphBuilder(const char *name) : graph_(std::make_unique<ge::Graph>(name)), nodes_num_(0) {
   if (graph_ != nullptr) {
@@ -104,7 +107,7 @@ EsCTensorHolder *EsCGraphBuilder::AddGraphInput(int32_t index, const ge::char_t 
   }
   return GetTensorHolderFromNodeInner(node, 0);
 }
-ge::Status EsCGraphBuilder::SetGraphOutput(EsCTensorHolder *tensor, int32_t output_index) {
+ge::Status EsCGraphBuilder::SetGraphOutput(EsCTensorHolder *tensor, int64_t output_index) {
   GE_ASSERT_NOTNULL(tensor);
   GE_ASSERT_TRUE(output_index >= 0, "Invalid output index %d, must be non-negative", output_index);
   GE_ASSERT_TRUE(output_indexes_to_tensor_.count(output_index) == 0, "Duplicated output index %d", output_index);
@@ -174,4 +177,24 @@ ge::Graph *EsCGraphBuilder::GetGraph() {
 }
 int64_t EsCGraphBuilder::NextNodeIndex() {
   return nodes_num_++;
+}
+
+std::vector<EsCTensorHolder *> *EsCGraphBuilder::CreateDynamicTensorHolderFromNode(const ge::GNode &node,
+                                                                                   int32_t start_idx,
+                                                                                   int32_t output_num) {
+  auto output_tensors = ge::ComGraphMakeUnique<std::vector<EsCTensorHolder *>>();
+  GE_ASSERT_NOTNULL(output_tensors);
+  output_tensors->reserve(output_num);
+  for (int32_t output_idx = start_idx; output_idx < start_idx + output_num; ++output_idx) {
+    output_tensors->push_back(GetTensorHolderFromNode(node, output_idx));
+  }
+
+  return AddResource(std::move(output_tensors));
+}
+
+void *EsCGraphBuilder::AddResource(void *resource_ptr, std::function<void(void*)> deleter) {
+  auto unique_dynamic_outputs = ge::ComGraphMakeUnique<ResourceHolder>(resource_ptr, std::move(deleter));
+  resource_holder_.emplace_back(std::move(unique_dynamic_outputs));
+
+  return resource_holder_.back().get()->resource_ptr_;
 }

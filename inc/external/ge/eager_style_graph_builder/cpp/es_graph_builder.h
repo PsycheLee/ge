@@ -10,9 +10,9 @@
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ES_GRAPH_H_
 
 #include <memory>
-#include <stdexcept>
 #include "es_tensor_holder.h"
 #include "graph/graph.h"
+
 namespace ge {
 namespace es {
 
@@ -47,6 +47,24 @@ std::unique_ptr<Tensor> CreateTensor(const T *value, const int64_t *dims, int64_
   }
   tensor->SetData(static_cast<const uint8_t *>(static_cast<const void *>(value)), sizeof(T) * shape_size);
   return tensor;
+}
+
+/**
+ * @brief 创建指定数据类型和张量形状的张量
+ * @tparam T 张量数据类型
+ * @tparam DT 张量的DataType枚举值
+ * @param data_file_path binary文件数据地址
+ * @param dims 张量维度数组指针
+ * @param format 张量格式，默认为FORMAT_ND
+ * @return 返回创建的张量智能指针，失败时返回nullptr
+ */
+template <typename T, DataType DT>
+std::unique_ptr<Tensor> CreateTensorFromFile(const char *data_file_path, const std::vector<int64_t> dims,
+                                             Format format = FORMAT_ND) {
+  auto es_c_tensor = EsCreateEsCTensorFromFile(data_file_path, dims.data(), dims.size(), static_cast<C_DataType>(DT),
+                                               static_cast<C_Format>(format));
+
+  return std::unique_ptr<Tensor>(static_cast<Tensor *>(static_cast<void *>(es_c_tensor)));
 }
 
 /**
@@ -118,12 +136,98 @@ class EsGraphBuilder {
   }
 
   /**
+   * @brief 创建int64类型的Const算子
+   * @param value 张量数据指针
+   * @param dims 张量维度数组指针
+   * @return 返回创建的Const的张量持有者算子
+   */
+  EsTensorHolder CreateConst(const std::vector<int64_t> &value, const std::vector<int64_t> dims) {
+    return EsCreateConstInt64(graph_builder_.get(), value.data(), dims.data(), dims.size());
+  }
+
+  /**
+   * @brief 创建int32类型的Const算子
+   * @param value 张量数据指针
+   * @param dims 张量维度数组指针
+   * @return 返回创建的Const的张量持有者算子
+   */
+  EsTensorHolder CreateConst(const std::vector<int32_t> &value, const std::vector<int64_t> dims) {
+    return EsCreateConstInt32(graph_builder_.get(), value.data(), dims.data(), dims.size());
+  }
+
+  /**
+   * @brief 创建uint64类型的Const算子
+   * @param value 张量数据指针
+   * @param dims 张量维度数组指针
+   * @return 返回创建的Const的张量持有者算子
+   */
+  EsTensorHolder CreateConst(const std::vector<uint64_t> &value, const std::vector<int64_t> dims) {
+    return EsCreateConstUInt64(graph_builder_.get(), value.data(), dims.data(), dims.size());
+  }
+
+  /**
+   * @brief 创建uint32类型的Const算子
+   * @param value 张量数据指针
+   * @param dims 张量维度数组指针
+   * @return 返回创建的Const的张量持有者算子
+   */
+  EsTensorHolder CreateConst(const std::vector<uint32_t> &value, const std::vector<int64_t> dims) {
+    return EsCreateConstUInt32(graph_builder_.get(), value.data(), dims.data(), dims.size());
+  }
+
+  /**
+   * @brief 创建float类型的Const算子
+   * @param value 张量数据指针
+   * @param dims 张量维度数组指针
+   * @return 返回创建的Const的张量持有者算子
+   */
+  EsTensorHolder CreateConst(const std::vector<float> &value, const std::vector<int64_t> dims) {
+    return EsCreateConstFloat(graph_builder_.get(), value.data(), dims.data(), dims.size());
+  }
+
+  /**
    * @brief 创建int64类型的向量常量
    * @param value 向量值
    * @return 返回创建的向量张量持有者
    */
   EsTensorHolder CreateVector(const std::vector<int64_t> &value) {
     return EsCreateVectorInt64(graph_builder_.get(), value.data(), static_cast<int64_t>(value.size()));
+  }
+
+  /**
+   * @brief 创建int32类型的向量常量
+   * @param value 向量值
+   * @return 返回创建的向量张量持有者
+   */
+  EsTensorHolder CreateVector(const std::vector<int32_t> &value) {
+    return EsCreateVectorInt32(graph_builder_.get(), value.data(), static_cast<int64_t>(value.size()));
+  }
+
+  /**
+   * @brief 创建uint64类型的向量常量
+   * @param value 向量值
+   * @return 返回创建的向量张量持有者
+   */
+  EsTensorHolder CreateVector(const std::vector<uint64_t> &value) {
+    return EsCreateVectorUInt64(graph_builder_.get(), value.data(), static_cast<int64_t>(value.size()));
+  }
+
+  /**
+   * @brief 创建uint32类型的向量常量
+   * @param value 向量值
+   * @return 返回创建的向量张量持有者
+   */
+  EsTensorHolder CreateVector(const std::vector<uint32_t> &value) {
+    return EsCreateVectorUInt32(graph_builder_.get(), value.data(), static_cast<int64_t>(value.size()));
+  }
+
+  /**
+   * @brief 创建float类型的向量常量
+   * @param value 向量值
+   * @return 返回创建的向量张量持有者
+   */
+  EsTensorHolder CreateVector(const std::vector<float> &value) {
+    return EsCreateVectorFloat(graph_builder_.get(), value.data(), static_cast<int64_t>(value.size()));
   }
 
   /**
@@ -142,6 +246,15 @@ class EsGraphBuilder {
    */
   EsTensorHolder CreateScalar(int32_t value) {
     return EsCreateScalarInt32(graph_builder_.get(), value);
+  }
+
+  /**
+   * @brief 创建uint64类型的标量常量
+   * @param value 标量值
+   * @return 返回创建的标量张量持有者
+   */
+  EsTensorHolder CreateScalar(uint64_t value) {
+    return EsCreateScalarUInt64(graph_builder_.get(), value);
   }
 
   /**
@@ -219,7 +332,7 @@ class EsGraphBuilder {
    * 根据已设置的输入、操作和输出构建最终的计算图。
    */
   std::unique_ptr<Graph> Build() const {
-    return std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_builder_.get())));
+    return std::unique_ptr<Graph>(static_cast<Graph *>(static_cast<void *>(EsBuildGraph(graph_builder_.get()))));
   }
 
   /**
@@ -262,6 +375,60 @@ inline std::vector<EsCTensorHolder *> TensorsToEsCTensorHolders(const std::vecto
     esb_tensors.push_back(tensor.GetCTensorHolder());
   }
   return esb_tensors;
+}
+
+/**
+ * @brief ge::DataType集合转换为C_DataType集合
+ * @param data_types ge::DataType类型容器
+ * @return C_DataType类型容器
+ *
+ * 该函数用于在C++接口和C接口之间进行转换。
+ */
+inline std::vector<C_DataType> DataTypesToEsCDataTypes(const std::vector<ge::DataType> &data_types) {
+  std::vector<C_DataType> es_c_data_types;
+  es_c_data_types.reserve(data_types.size());
+  for (const auto &date_type : data_types) {
+    es_c_data_types.push_back(static_cast<C_DataType>(date_type));
+  }
+  return es_c_data_types;
+}
+
+/**
+ * @brief 将ListListType属性入参转换为包含List of Ptrs和List inner size的pair
+ * @tparam T List of List的类型
+ * @param list_list_type ListListType属性入参
+ * @return 包含List of Ptrs和List inner size的pair
+ */
+template <typename T>
+std::pair<std::vector<const T *>, std::vector<int64_t>> ListListTypeToPtrAndCounts(
+    const std::vector<std::vector<T>> &list_list_type) {
+  std::vector<const T *> list_int_ptr;
+  list_int_ptr.reserve(list_list_type.size());
+  std::vector<int64_t> inner_sizes;
+  inner_sizes.reserve(list_list_type.size());
+  for (const auto &list_type : list_list_type) {
+    list_int_ptr.push_back(list_type.data());
+    inner_sizes.emplace_back(list_type.size());
+  }
+
+  return {list_int_ptr, inner_sizes};
+}
+
+/**
+ * @brief 将动态子图转换为匿名指针类型子图容器
+ * @param graphs 控制算子的动态子图入参容器
+ * @return 匿名指针类型的子图容器
+ *
+ * 该函数用于在C++接口和C接口之间进行转换。
+ */
+inline std::vector<EsCGraph *> GeGraphsToEsCGraphs(std::vector<std::unique_ptr<ge::Graph>> graphs) {
+  std::vector<EsCGraph *> esb_subgraphs;
+  esb_subgraphs.reserve(graphs.size());
+  for (auto &subgraph : graphs) {
+    esb_subgraphs.emplace_back(static_cast<EsCGraph *>(static_cast<void *>(subgraph.release())));
+  }
+
+  return esb_subgraphs;
 }
 }  // namespace es
 }  // namespace ge

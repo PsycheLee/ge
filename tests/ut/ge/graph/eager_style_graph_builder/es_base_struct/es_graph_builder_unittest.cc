@@ -7,6 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include <gtest/gtest.h>
+#include <fstream>
+#include <filesystem>
 #include "common/summary_checker.h"
 #include "common/topo_checker.h"
 #include "utils/graph_utils_ex.h"
@@ -15,12 +17,56 @@
 #include "es_c_tensor_holder.h"
 #include "esb_funcs.h"
 #include "c_types.h"
+
 using namespace ge::es;
+namespace fs = std::filesystem;
 class EsGraphBuilderLLT : public ::testing::Test {
  protected:
   void SetUp() override {}
   void TearDown() override {}
+
+  void CreateTmpFileDir() {
+    temp_dir = fs::temp_directory_path() / "binary_file_test";
+    fs::create_directories(temp_dir);
+    file_path = temp_dir / "test_binary.bin";
+  }
+
+  void CleanTmpFileDir() {
+    if (fs::exists(file_path)) {
+      fs::remove(file_path);
+    }
+
+    if (fs::exists(temp_dir) && fs::is_empty(temp_dir)) {
+      fs::remove(temp_dir);
+    }
+  }
+
+  void CreateBinaryFile(const std::vector<char>& data) {
+    std::ofstream file(file_path, std::ios::binary);
+    EXPECT_TRUE(file.is_open()) << "Failed to create file: " << file_path;
+    file.write(data.data(), data.size());
+    file.close();
+  }
+
+  fs::path temp_dir;
+  fs::path file_path;
 };
+
+TEST_F(EsGraphBuilderLLT, CreateTensorFromFileTest) {
+  std::vector<char> test_data = {'1', '2', '3', '4', '5', '6', '7', '8', '9', '0'};
+  CleanTmpFileDir();
+  CreateTmpFileDir();
+  CreateBinaryFile(test_data);
+  EXPECT_TRUE(fs::exists(file_path));
+
+  std::vector<int64_t> dims = {1};
+  auto tensor =
+      CreateTensorFromFile<int64_t, ge::DT_INT64>(file_path.c_str(), dims, ge::FORMAT_ALL);
+  EXPECT_EQ(tensor->GetSize(), 8);
+  auto tensor_data = reinterpret_cast<const char *>(tensor->GetData());
+  EXPECT_NE(tensor_data, nullptr);
+  CleanTmpFileDir();
+}
 
 TEST_F(EsGraphBuilderLLT, CreateInputs) {
   EsGraphBuilder builder("test_graph");
@@ -49,19 +95,105 @@ TEST_F(EsGraphBuilderLLT, CreateInputs) {
   EXPECT_EQ(td4.GetOriginShape().GetDims(), std::vector<int64_t>({2, 2}));
 }
 
-TEST_F(EsGraphBuilderLLT, CreateScalarAndVector) {
+TEST_F(EsGraphBuilderLLT, CreateConsts) {
   EsGraphBuilder builder("test_graph");
+  std::vector<int64_t> dims = {3};
+
+  std::vector<int64_t> vec64 = {1, 2, 3};
+  auto c1 = builder.CreateConst(vec64, dims);
+  EXPECT_NE(c1.GetCTensorHolder(), nullptr);
+  std::vector<int32_t> vec32 = {1, 2, 3};
+  auto c2 = builder.CreateConst(vec32, dims);
+  EXPECT_NE(c2.GetCTensorHolder(), nullptr);
+  std::vector<uint64_t> vecu64 = {1, 2, 3};
+  auto c3 = builder.CreateConst(vecu64, dims);
+  EXPECT_NE(c3.GetCTensorHolder(), nullptr);
+  std::vector<uint32_t> vecu32 = {1, 2, 3};
+  auto c4 = builder.CreateConst(vecu32, dims);
+  EXPECT_NE(c4.GetCTensorHolder(), nullptr);
+  std::vector<float> vecf = {1.1, 2.2, 3.3};
+  auto c5 = builder.CreateConst(vecf, dims);
+  EXPECT_NE(c5.GetCTensorHolder(), nullptr);
+}
+
+TEST_F(EsGraphBuilderLLT, CreateConstValue) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<float> vecf = {1.1, 2.0, 3.2, 4.4};
+  std::vector<int64_t> dims = {4};
+  auto c1 = builder.CreateConst(vecf, dims);
+  EXPECT_NE(c1.GetCTensorHolder(), nullptr);
+  auto graph = builder.Build();
+  EXPECT_NE(graph, nullptr);
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
+  EXPECT_NE(compute_graph, nullptr);
+  auto node = compute_graph->FindNode("Const_0");
+  EXPECT_NE(node, nullptr) << "Node 'Constd_0' not found in graph";
+
+  ge::AnyValue av;
+  auto op_desc = node->GetOpDesc();
+  auto status = op_desc->GetAttr("value", av);
+  EXPECT_EQ(status, ge::GRAPH_SUCCESS) << "Failed to get 'value' attr from node: " << node->GetName();
+  EXPECT_FALSE(av.IsEmpty());
+  auto tensor_attr = av.Get<ge::GeTensor>();
+  EXPECT_TRUE(tensor_attr != nullptr);
+  EXPECT_EQ(tensor_attr->GetTensorDesc().GetDataType(), ge::DT_FLOAT);
+  EXPECT_EQ(tensor_attr->GetData().GetSize(), 16U);
+  EXPECT_FLOAT_EQ((reinterpret_cast<const float *>(tensor_attr->GetData().data()))[3], 4.4);
+}
+
+TEST_F(EsGraphBuilderLLT, CreateScalarsAndVectors) {
+  EsGraphBuilder builder("test_graph");
+
+  std::vector<int64_t> vec64 = {1, 2, 3};
+  auto v1 = builder.CreateVector(vec64);
+  EXPECT_NE(v1.GetCTensorHolder(), nullptr);
+  std::vector<int32_t> vec32 = {1, 2, 3};
+  auto v2 = builder.CreateVector(vec32);
+  EXPECT_NE(v2.GetCTensorHolder(), nullptr);
+  std::vector<uint64_t> vecu64 = {1, 2, 3};
+  auto v3 = builder.CreateVector(vecu64);
+  EXPECT_NE(v3.GetCTensorHolder(), nullptr);
+  std::vector<uint32_t> vecu32 = {1, 2, 3};
+  auto v4 = builder.CreateVector(vecu32);
+  EXPECT_NE(v4.GetCTensorHolder(), nullptr);
+  std::vector<float> vecf = {1.1, 2.2, 3.3};
+  auto v5 = builder.CreateVector(vecf);
+  EXPECT_NE(v5.GetCTensorHolder(), nullptr);
+
   auto s1 = builder.CreateScalar(int64_t(42));
   auto s2 = builder.CreateScalar(int32_t(7));
-  auto s3 = builder.CreateScalar(float(3.14f));
+  auto s3 = builder.CreateScalar(uint64_t(8));
   auto s4 = builder.CreateScalar(uint32_t(8));
-  std::vector<int64_t> vec = {1, 2, 3};
-  auto v1 = builder.CreateVector(vec);
+  auto s5 = builder.CreateScalar(float(3.14f));
   EXPECT_NE(s1.GetCTensorHolder(), nullptr);
   EXPECT_NE(s2.GetCTensorHolder(), nullptr);
   EXPECT_NE(s3.GetCTensorHolder(), nullptr);
   EXPECT_NE(s4.GetCTensorHolder(), nullptr);
+  EXPECT_NE(s5.GetCTensorHolder(), nullptr);
+}
+
+TEST_F(EsGraphBuilderLLT, CreateVectorValue) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<int32_t> vec32 = {1, 2, 3};
+  auto v1 = builder.CreateVector(vec32);
   EXPECT_NE(v1.GetCTensorHolder(), nullptr);
+  auto graph = builder.Build();
+  EXPECT_NE(graph, nullptr);
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(*graph);
+  EXPECT_NE(compute_graph, nullptr);
+  auto node = compute_graph->FindNode("Const_0");
+  EXPECT_NE(node, nullptr) << "Node 'Constd_0' not found in graph";
+
+  ge::AnyValue av;
+  auto op_desc = node->GetOpDesc();
+  auto status = op_desc->GetAttr("value", av);
+  EXPECT_EQ(status, ge::GRAPH_SUCCESS) << "Failed to get 'value' attr from node: " << node->GetName();
+  EXPECT_FALSE(av.IsEmpty());
+  auto tensor_attr = av.Get<ge::GeTensor>();
+  EXPECT_TRUE(tensor_attr != nullptr);
+  EXPECT_EQ(tensor_attr->GetTensorDesc().GetDataType(), ge::DT_INT32);
+  EXPECT_EQ(tensor_attr->GetData().GetSize(), 12U);
+  EXPECT_EQ((reinterpret_cast<const int32_t *>(tensor_attr->GetData().data()))[0], 1);
 }
 
 TEST_F(EsGraphBuilderLLT, CreateScalarValue) {
@@ -226,40 +358,11 @@ TEST_F(EsGraphBuilderLLT, EsGetProducer) {
   EXPECT_NE(builder, nullptr);
 
   // 获取tensor所属的节点
-  auto *producer = EsGetProducer(tensor);
+  auto *producer = static_cast<void *>(EsGetProducer(tensor));
   EXPECT_NE(producer, nullptr);
   ge::AscendString type;
   static_cast<ge::GNode *>(producer)->GetType(type);
   EXPECT_EQ(type, "Data");
-  EsDestroyGraphBuilder(graph);
-}
-
-// 测试EsCreateVector和EsCreateScalar系列函数
-TEST_F(EsGraphBuilderLLT, EsCreateVectorAndScalarFunctions) {
-  auto *graph = EsCreateGraphBuilder("test_graph");
-  ASSERT_NE(graph, nullptr);
-
-  // 测试EsCreateVectorInt64
-  int64_t vec_data[] = {1, 2, 3, 4};
-  auto *vector = EsCreateVectorInt64(graph, vec_data, 4);
-  EXPECT_NE(vector, nullptr);
-
-  // 测试EsCreateScalarInt64
-  auto *scalar64 = EsCreateScalarInt64(graph, 42);
-  EXPECT_NE(scalar64, nullptr);
-
-  // 测试EsCreateScalarInt32
-  auto *scalar32 = EsCreateScalarInt32(graph, 100);
-  EXPECT_NE(scalar32, nullptr);
-
-  // EsCreateScalarUInt32
-  auto *scalaru32 = EsCreateScalarUInt32(graph, 100);
-  EXPECT_NE(scalaru32, nullptr);
-
-  // 测试EsCreateScalarFloat
-  auto *scalarf = EsCreateScalarFloat(graph, 3.14f);
-  EXPECT_NE(scalarf, nullptr);
-
   EsDestroyGraphBuilder(graph);
 }
 
@@ -299,4 +402,41 @@ TEST_F(EsGraphBuilderLLT, EsSetStringAndBoolAttrForGraph) {
 
   EXPECT_NE(builder.SetAttr("str_attr", "world"), ge::SUCCESS);
   EXPECT_NE(builder.SetAttr("bool_attr", false), ge::SUCCESS);
+}
+
+TEST_F(EsGraphBuilderLLT, ListListTypeToPtrAndCounts) {
+  const std::vector<std::vector<int64_t>> list_list_type = {{1,2,3}, {2,3}, {3}};
+  auto list_int_ptr = ListListTypeToPtrAndCounts(list_list_type);
+  EXPECT_EQ(list_int_ptr.first.size(), 3);
+  EXPECT_EQ(list_int_ptr.first.at(1)[1], 3);
+  EXPECT_EQ(list_int_ptr.second.size(), 3);
+  EXPECT_EQ(list_int_ptr.second.at(0), 3);
+  EXPECT_EQ(list_int_ptr.second.at(1), 2);
+  EXPECT_EQ(list_int_ptr.second.at(2), 1);
+}
+
+TEST_F(EsGraphBuilderLLT, GeGraphsToEsCGraphs) {
+  EsGraphBuilder builder1("test_graph1");
+  auto graph1 = builder1.Build();
+  EsGraphBuilder builder2("test_graph2");
+  auto graph2 = builder1.Build();
+  EsGraphBuilder builder3("test_graph3");
+  auto graph3 = builder1.Build();
+  std::vector<std::unique_ptr<ge::Graph>> graph_vec;
+  graph_vec.emplace_back(std::move(graph1));
+  graph_vec.emplace_back(std::move(graph2));
+  graph_vec.emplace_back(std::move(graph3));
+
+  auto es_c_graphs = GeGraphsToEsCGraphs(std::move(graph_vec));
+  EXPECT_EQ(es_c_graphs.size(), 3);
+
+  auto es_c_graph1 = static_cast<ge::Graph *>(static_cast<void *>(es_c_graphs[0]));
+  auto es_c_graph2 = static_cast<ge::Graph *>(static_cast<void *>(es_c_graphs[1]));
+  auto es_c_graph3 = static_cast<ge::Graph *>(static_cast<void *>(es_c_graphs[2]));
+  ge::AscendString graph_name;
+  EXPECT_EQ(es_c_graph1->GetName(graph_name), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(graph_name, ge::AscendString("test_graph1"));
+  delete es_c_graph1;
+  delete es_c_graph2;
+  delete es_c_graph3;
 }

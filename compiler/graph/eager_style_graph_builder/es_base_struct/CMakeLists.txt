@@ -15,7 +15,7 @@ target_include_directories(eager_style_graph_builder_base_headers INTERFACE
 
 add_library(eager_style_graph_builder_base_inner_headers INTERFACE)
 target_include_directories(eager_style_graph_builder_base_inner_headers INTERFACE
-        ${AIR_CODE_DIR}/inc/framework/graph/eager_style_graph_builder/internal
+        ${AIR_CODE_DIR}/inc/framework/graph/eager_style_graph_builder
         )
 
 file(GLOB_RECURSE EAGER_STYLE_GRAPH_BUILDER CONFIGURE_DEPENDS "*.cc")
@@ -29,6 +29,7 @@ target_link_libraries(eager_style_graph_builder_base
         slog_headers
         slog
         error_manager
+        mmpa_headers
         graph
         graph_base
         aihac_symbolizer
@@ -47,6 +48,7 @@ target_link_libraries(eager_style_graph_builder_base_static
         slog_headers
         slog
         error_manager
+        mmpa_headers
         graph
         graph_base
         aihac_symbolizer

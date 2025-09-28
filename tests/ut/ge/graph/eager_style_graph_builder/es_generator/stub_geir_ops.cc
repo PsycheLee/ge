@@ -31,10 +31,30 @@ REG_OP(phony_1opi1i1o)
 
 REG_OP(phony_1i1dyo)
     .INPUT(x, TensorType::All())
-    .INPUT(dx, TensorType::All())
-    .DYNAMIC_OUTPUT(y, TensorType::All())
+    .DYNAMIC_OUTPUT(dy, TensorType::All())
     .ATTR(index, ListInt, {10, 10, 10})
     .OP_END_FACTORY_REG(phony_1i1dyo);
+
+REG_OP(phony_1i1dyo1o)
+    .INPUT(x, TensorType::All())
+    .DYNAMIC_OUTPUT(dy, TensorType::All())
+    .OUTPUT(y, TensorType::All())
+    .ATTR(index, ListInt, {10, 10, 10})
+    .OP_END_FACTORY_REG(phony_1i1dyo1o);
+
+REG_OP(phony_1i1o1dyo)
+    .INPUT(x, TensorType::All())
+    .OUTPUT(y, TensorType::All())
+    .DYNAMIC_OUTPUT(dy, TensorType::All())
+    .ATTR(index, ListInt, {10, 10, 10})
+    .OP_END_FACTORY_REG(phony_1i1o1dyo);
+
+REG_OP(phony_1i2dyo)
+    .INPUT(x, TensorType::All())
+    .DYNAMIC_OUTPUT(dy1, TensorType::All())
+    .DYNAMIC_OUTPUT(dy2, TensorType::All())
+    .ATTR(index, ListInt, {10, 10, 10})
+    .OP_END_FACTORY_REG(phony_1i2dyo);
 
 REG_OP(phony_multi_attr)
     .ATTR(li, ListInt, {10, 10, 10})
@@ -50,8 +70,21 @@ REG_OP(phony_1i2o)
     .OUTPUT(y1, TensorType::All())
     .OUTPUT(y2, TensorType::All())
     .OP_END_FACTORY_REG(phony_1i2o);
+
+// Op with dynamic and static subgraphs
+REG_OP(phony_mix_subgraphs)
+    .OPTIONAL_INPUT(x, TensorType::All())
+    .DYNAMIC_INPUT(dx, TensorType::ALL())
+    .DYNAMIC_OUTPUT(dy, TensorType::ALL())
+    .DYNAMIC_GRAPH(branches)
+    .GRAPH(cond)
+    .OP_END_FACTORY_REG(phony_mix_subgraphs)
+
 // 异常场景
-REG_OP(phony_same_name).INPUT(x, TensorType::All()).ATTR(x, ListInt, {10, 10, 10}).OP_END_FACTORY_REG(phony_same_name);
+REG_OP(phony_same_name)
+    .INPUT(x, TensorType::All())
+    .ATTR(x, ListInt, {10, 10, 10})
+    .OP_END_FACTORY_REG(phony_same_name);
 REG_OP(phony_invalid_attr_value)
     .INPUT(x, TensorType::All())
     .ATTR(dt, Type, ge::DataType(-1))

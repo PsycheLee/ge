@@ -7,6 +7,9 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
+if (BUILD_METADEF)
+    add_subdirectory(graph/optimize/autofuse)
+endif()
 add_subdirectory(graphcompiler)
 add_subdirectory(engines)
 add_subdirectory(offline)
@@ -182,12 +185,6 @@ set(COMPILER_SRC_LIST
     "graph/optimize/summary_optimize.cc"
     "graph/partition/base_partitioner.cc"
     "graph/partition/dynamic_shape_partition.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/flow_graph_partition/flow_graph_merge_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/flow_graph_partition/flow_graph_build_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_merge_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_build_policy.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/graph_deployment_optimizer.cc"
     "graph/partition/base_cluster.cc"
     "graph/partition/engine_place.cc"
@@ -420,7 +417,7 @@ target_include_directories(ge_compiler SYSTEM PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/base
-    ${AIR_CODE_DIR}/base/ascgen-dev/inc
+    ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/inc
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework

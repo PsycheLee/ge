@@ -42,7 +42,7 @@ unset(_cmake_expected_targets)
 # Compute the installation prefix relative to this file.
 set(metadef_COMPILER_PREFIX ${ASCEND_INSTALL_PATH}/compiler)
 set(metadef_RUNTIME_PREFIX ${ASCEND_INSTALL_PATH}/runtime)
-set(metadef_PREFIX ${CMAKE_CURRENT_LIST_DIR}/../../base/ascgen-dev/base/metadef)
+set(metadef_PREFIX ${CMAKE_CURRENT_LIST_DIR}/../../base/metadef)
 
 include(CMakePrintHelpers)
 cmake_print_variables(metadef_COMPILER_PREFIX)

@@ -64,15 +64,18 @@ add_library(esb_generated_static STATIC
         ${CMAKE_CURRENT_BINARY_DIR}/generated_ops/placeholder.cpp
         ${GENERATED_CPP_FILES}
         )
-
+add_library(eager_style_generated SHARED
+        ${CMAKE_CURRENT_BINARY_DIR}/generated_ops/placeholder.cpp
+        ${GENERATED_CPP_FILES})
 # 8. 标记生成的文件属性
 set_source_files_properties(${GENERATED_CPP_FILES}
         PROPERTIES
         GENERATED TRUE
         )
 
-# 9. 确保在生成代码后再构建静态库
+# 9. 确保在生成代码后再构建库
 add_dependencies(esb_generated_static generate_esb_code)
+add_dependencies(eager_style_generated generate_esb_code)
 
 target_compile_options(esb_generated_static PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 target_include_directories(esb_generated_static PUBLIC
@@ -86,7 +89,18 @@ target_link_libraries(esb_generated_static
         c_sec
         intf_pub
         )
+target_compile_options(eager_style_generated PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
+target_include_directories(eager_style_generated PUBLIC
+        ${CMAKE_CURRENT_BINARY_DIR}/generated_ops
+        )
 
+target_link_libraries(eager_style_generated
+        PUBLIC
+        eager_style_graph_builder_base
+        metadef_headers
+        c_sec
+        intf_pub
+        )
 # 10. 创建测试可执行文件
 add_executable(ut_graph_construction
         graph_construction_unittest.cc
