@@ -9,7 +9,16 @@
 #include "utils/autofuse_attrs.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "common/scope_tracing_recorder.h"
+#include "backend/backend_spec.h"
 
+namespace optimize {
+std::unique_ptr<BackendSpec> BackendSpec::GetInstance() {
+  auto instance = std::make_unique<BackendSpec>();
+  instance->concat_max_input_num = 0;
+  instance->concat_alg = 0;
+  return instance;
+}
+}  // namespace optimize
 namespace optimize::autoschedule {
   std::string optimize::autoschedule::AxisGroup::ToString() const {
     std::ostringstream oss;

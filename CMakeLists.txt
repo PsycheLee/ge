@@ -136,9 +136,9 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     set(TARGET_SYSTEM_NAME "Linux")
     set(OP_PROTO_DIR ${ASCEND_INSTALL_PATH}/opp/built-in/op_proto/inc)
 
-    set(METADEF_DIR ${AIR_CODE_DIR}/base/ascgen-dev/base/metadef)
+    set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
     set(PARSER_DIR ${AIR_CODE_DIR}/parser)
-    set(ASCGEN_DIR ${AIR_CODE_DIR}/base/ascgen-dev)
+    set(ASCGEN_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
 
     include(cmake/intf_pub_linux.cmake)
     include(cmake/test_utils.cmake)
@@ -176,6 +176,9 @@ if (GE_C_DT)
 endif ()
 if (ENGINE_DT)
     add_subdirectory(tests/engines)
+endif ()
+if (ENABLE_OPEN_SRC AND RUN_TEST)
+    add_subdirectory(tests/autofuse)
 endif ()
 
 add_custom_target(select_targets)
@@ -361,7 +364,10 @@ else ()
                                         dflow_runner
                                         llm_datadist_python
                                         llm_datadist_python_v1
-                                        ge_python)
+                                        ge_python
+                                        pyautofuse
+                                        aihac_codegen
+                                        aihac_autofusion)
     endif ()
 
     if(MINDSPORE_MODE)
@@ -508,6 +514,9 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         eager_style_graph_builder_base_static
                         eager_style_graph_builder_base
                         gen_esb
+                        pyautofuse
+                        aihac_codegen
+                        aihac_autofusion
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             RUNTIME DESTINATION ${ARCH_LINX_PATH}/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
@@ -536,7 +545,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
             DESTINATION ${ARCH_LINX_PATH}/lib64/plugin/opskernel OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         )
 
-        install(DIRECTORY ${AIR_CODE_DIR}/base/ascgen-dev/base/metadef/inc/external/
+        install(DIRECTORY ${AIR_CODE_DIR}/base/metadef/inc/external/
                           ${AIR_CODE_DIR}/inc/parser/external/
                           ${AIR_CODE_DIR}/inc/external/
             DESTINATION ${ARCH_LINX_PATH}/include

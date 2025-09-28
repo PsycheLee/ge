@@ -116,7 +116,7 @@ cd cann-graph-engine-dev
 git submodule update --init --recursive
 ```
 - ${tag_version}请替换为具体的标签名称，本源码仓与CANN版本的配套关系可参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"。
-- GE源码编译依赖[ascgen-dev](https://gitee.com/ascend/ascgen-dev)和[metadef](https://gitee.com/ascend/metadef)开放仓中源码，`git submodule update --init --recursive`命令会将ascgen-dev仓中的源码自动下载到base/ascgen-dev目录下，同时也会下载metadef仓中的源码到base/ascgen-dev/base/metadef目录下。
+- GE源码编译依赖[metadef](https://gitee.com/ascend/metadef)开放仓中源码，`git submodule update --init --recursive`命令会下载metadef仓中的源码到base/metadef目录下。
 
 ## 配置环境变量<a name="env_set"></a>
 

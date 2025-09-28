@@ -1,0 +1,489 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <utility>
+#include <vector>
+#include <regex>
+
+#include "common/checker.h"
+#include "graph/node.h"
+#include "graph/symbolizer/symbolic.h"
+#include "utils/auto_fuse_config.h"
+#include "asc_overrides.h"
+#include "kernel_box.h"
+#include "loop_common.h"
+#include "loop_ops.h"
+#include "loop_api.h"
+
+namespace ge {
+using namespace autofuse;
+namespace loop {
+class LoweringResultAttrs : public ge::AttrGroupsBase {
+ public:
+  KernelBox Set(const ge::OutDataAnchorPtr &dst, const std::shared_ptr<KernelBoxMeta> &meta) {
+    lowering_results_[dst] = meta;
+    return KernelBox(dst, meta);
+  }
+
+  KernelBox Get(const ge::OutDataAnchorPtr &dst) {
+    auto iter = lowering_results_.find(dst);
+    if (iter != lowering_results_.end()) {
+      return KernelBox(dst, iter->second);
+    }
+    return Set(dst, std::make_shared<KernelBoxMeta>());
+  }
+
+  std::unique_ptr<AttrGroupsBase> Clone() override {
+    // do nothing as can not serialize/deserialize
+    return std::make_unique<LoweringResultAttrs>();
+  }
+
+ private:
+  std::map<ge::OutDataAnchorPtr, std::shared_ptr<KernelBoxMeta>> lowering_results_;
+};
+
+KernelBox GetKernelBox(const ge::OutDataAnchorPtr &dst) {
+  LOWERING_ASSERT_NOTNULL(dst);
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode());
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode()->GetOpDesc());
+  auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
+  LOWERING_ASSERT_NOTNULL(lowered);
+  return lowered->Get(dst);
+}
+
+KernelBox StoreExtern(const ge::OutDataAnchorPtr &dst) {
+  LOWERING_ASSERT_NOTNULL(dst);
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode());
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode()->GetOpDesc());
+  const auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
+  LOWERING_ASSERT_NOTNULL(lowered);
+  return lowered->Set(dst, std::make_shared<KernelBoxMeta>());
+}
+
+namespace {
+KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) {
+  LOWERING_ASSERT_NOTNULL(dst);
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode());
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode()->GetOpDesc());
+  const auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
+  LOWERING_ASSERT_NOTNULL(lowered);
+  auto meta = std::make_shared<KernelBoxMeta>(result);
+  if (meta->type == FuseType::kReduction && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_reduce) {
+    GELOGI(
+        "Drop lower result %s of %s as disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=reduce\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=reduce\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
+  if (meta->type == FuseType::kConcat && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_concat) {
+    GELOGI(
+        "Drop lower result %s of %s as disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=concat\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=concat\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
+  if (meta->type == FuseType::kSliceSplit && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_slice) {
+    GELOGI(
+        "Drop lower result %s of %s as disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=slice\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=slice\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
+  if (meta->type == FuseType::kGather && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_gather) {
+    GELOGI(
+        "Drop lower result %s of %s as disabled, you can enable it by setting "
+        "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=gather\""
+        " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=gather\"",
+        result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
+  return lowered->Set(dst, meta);
+}
+}  // namespace
+
+graphStatus GetScalarFromInput(const ge::InDataAnchorPtr &src, ge::loop::LoopVar &value) {
+  auto out = src->GetPeerOutAnchor();
+  GE_WARN_ASSERT(out != nullptr);
+  auto src_node = out->GetOwnerNodeBarePtr();
+  GE_WARN_ASSERT(src_node != nullptr);
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(out, dims) == GRAPH_SUCCESS);
+  if (!(dims.empty() && (src_node->GetType() == "Const" || src_node->GetType() == "Constant"))) {
+    return GRAPH_FAILED;
+  }
+  auto node = src->GetOwnerNode();
+  GE_WARN_ASSERT(node != nullptr);
+  auto desc = src->GetOwnerNode()->GetOpDesc();
+  GE_WARN_ASSERT(desc != nullptr);
+  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  ge::Tensor val_tensor;
+  GE_WARN_ASSERT(op.GetInputConstData(desc->GetInputNameByIndex(src->GetIdx()).c_str(), val_tensor) == ge::SUCCESS,
+                 "%s %s as failed to get tensor %s", node->GetNamePtr(), node->GetTypePtr(),
+                 desc->GetInputNameByIndex(src->GetIdx()).c_str());
+  GE_WARN_ASSERT(val_tensor.GetData() != nullptr);
+  const ge::DataType dtype = val_tensor.GetTensorDesc().GetDataType();
+  if (dtype == ge::DT_FLOAT) {
+    float tensor_val = *reinterpret_cast<const float *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else if (dtype == ge::DT_INT8) {
+    int8_t tensor_val = *reinterpret_cast<const int8_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else if (dtype == ge::DT_INT32) {
+    int32_t tensor_val = *reinterpret_cast<const int32_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else if (dtype == ge::DT_UINT8 || dtype == ge::DT_BOOL) {
+    uint8_t tensor_val = *reinterpret_cast<const uint8_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), ge::DT_UINT8);
+  } else if (dtype == ge::DT_INT16) {
+    int16_t tensor_val = *reinterpret_cast<const int16_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else if (dtype == ge::DT_UINT16) {
+    uint16_t tensor_val = *reinterpret_cast<const uint16_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  }else if (dtype == ge::DT_UINT32) {
+    uint32_t tensor_val = *reinterpret_cast<const uint32_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else {
+    GE_WARN_ASSERT(dtype == ge::DT_FLOAT16, "Const Scalar only support {DT_FLOAT, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32}");
+    GELOGW("Unable to tran not support DT_FLOAT16");
+    return GRAPH_FAILED;
+  }
+  GELOGD("Node %s create scalar ascir without load ascir", src_node->GetName().c_str());
+  return GRAPH_SUCCESS;
+}
+
+LoopVar Load(const ge::InDataAnchorPtr &src) {
+  GE_WARN_ASSERT(src != nullptr);
+  auto out = src->GetPeerOutAnchor();
+  GE_WARN_ASSERT(out != nullptr);
+  LoopVar value;
+  if (GetScalarFromInput(src, value) == GRAPH_SUCCESS && value.IsValid()) {
+    return value;
+  }
+
+  auto kernel_box = GetKernelBox(out);
+  return kernel_box.Load(src);
+}
+
+LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params, 
+    const ge::InDataAnchorPtr &indices, int64_t axis) {
+  std::vector<Expression> dims;
+  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGE(PARAM_INVALID, "Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+  }
+  
+  std::vector<GatherInput> inputs;
+  std::vector<std::vector<Expression>> input_dims;
+  inputs.emplace_back(GatherInput{params, {}});
+  inputs.emplace_back(GatherInput{indices, {}});
+  input_dims.resize(inputs.size());
+
+  std::vector<ge::OutDataAnchorPtr> outputs;
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    if (inputs[i].input_anchor == nullptr || inputs[i].input_anchor->GetPeerOutAnchor() == nullptr) {
+      GELOGE(PARAM_INVALID, "Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+    }
+
+    outputs.emplace_back(inputs[i].input_anchor->GetPeerOutAnchor());
+
+    const auto buffer = inputs[i].input_anchor->GetPeerOutAnchor().get();
+    if (GetBufferShape(buffer, inputs[i].input_dim) != GRAPH_SUCCESS) {
+      GELOGE(PARAM_INVALID, "Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
+             BufferName(buffer).c_str());
+    }
+  }
+  auto loop_var = LoopVar(std::make_shared<LoadGatherOp>(dst.get(), outputs, inputs, dims, axis));
+  return loop_var;
+}
+
+KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src) {
+  std::vector<Expression> dims;
+  if (loop::GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGI("Drop lower result %s of %s as buffer has no sym shape", src.Readable().c_str(), BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  if (!src.IsValid()) {
+    GELOGI("Drop lower result %s of %s as loop var is invalid", src.Readable().c_str(), BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+
+  return SetLoopKernel(dst, LoopVar(std::make_shared<StoreOp>(dst, src.Op(), dims)));
+}
+
+KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const LoopVar &src,
+                         const std::vector<Expression> &src_dims, const std::vector<size_t> &reduced_axis) {
+  std::vector<Expression> reduced_dims;
+  if (GetBufferShape(dst, reduced_dims) != GRAPH_SUCCESS) {
+    GELOGI("Drop lower result %s of %s as it has no sym shape", src.Readable().c_str(), BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  if (!src.IsValid()) {
+    GELOGI("Drop lower result %s of %s as loop var is invalid", src.Readable().c_str(), BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  const bool is_keep_dim = reduced_dims.size() == src_dims.size();
+  const bool all_one = std::all_of(reduced_axis.begin(), reduced_axis.end(), [src_dims](const size_t &dim) {
+    return src_dims[dim] == Symbol(1);
+  });
+  // reduce的所有轴都为1，可由squeeze进行减轴
+  if (all_one) {
+    const auto node = dst->GetOwnerNodeBarePtr();
+    if (is_keep_dim) {
+      GELOGI("Optimize reduce %s to store as keep dim", node->GetName().c_str());
+      return loop::Store(dst, src);
+    }
+    GELOGI("Optimize reduce %s to squeeze as not keep dim", node->GetName().c_str());
+    auto ordered_reduced_axis = reduced_axis;
+    sort( ordered_reduced_axis.begin(),  ordered_reduced_axis.end());
+    auto x = src;
+    for (size_t i = 0; i <  ordered_reduced_axis.size(); ++i) {
+      x = loop::Squeeze(x, static_cast<int64_t>( ordered_reduced_axis[i] - i));
+    }
+    return loop::Store(dst, x);
+  }
+  std::vector<StoreReductionOp::DimKind> reduce_status;
+  for (size_t i = 0U; i < src_dims.size(); i++) {
+    if (std::find(reduced_axis.begin(), reduced_axis.end(), i) == reduced_axis.end()) {
+      reduce_status.emplace_back(StoreReductionOp::DimKind::NORM);
+    } else {
+      reduce_status.emplace_back(is_keep_dim ? StoreReductionOp::DimKind::REDUCE : StoreReductionOp::DimKind::REMOVE);
+    }
+  }
+  auto loop_var = LoopVar(std::make_shared<StoreReductionOp>(type, dst, src.Op(), src_dims, reduce_status));
+  return SetLoopKernel(dst, loop_var).Realize();
+}
+
+KernelBox StoreConcat(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
+                      size_t concat_dim) {
+  std::vector<Expression> dims;
+  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  std::vector<std::vector<Expression>> input_dims;
+  std::vector<LoopOpPtr> input_buffers;
+  input_dims.resize(inputs.size());
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    if (inputs[i] == nullptr || inputs[i]->GetPeerOutAnchor() == nullptr) {
+      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+      return StoreExtern(dst);
+    }
+    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
+    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
+    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
+    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
+      GELOGI("Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
+             BufferName(buffer).c_str());
+      return StoreExtern(dst);
+    }
+  }
+  auto loop_var = LoopVar(std::make_shared<StoreConcatOp>(dst.get(), input_buffers, input_dims, concat_dim, dims));
+  return SetLoopKernel(dst, loop_var).Realize();
+}
+
+KernelBox StorePack(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
+                    int64_t packed_dim) {
+  std::vector<Expression> dims;
+  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  packed_dim = packed_dim < 0 ? packed_dim + static_cast<int64_t>(dims.size()) : packed_dim;
+  if (packed_dim < 0 || static_cast<size_t>(packed_dim) >= dims.size()) {
+    GELOGW("Drop lower result of %s as packed dim %ld is out of range", BufferName(dst).c_str(), packed_dim);
+    return StoreExtern(dst);
+  }
+  std::vector<Expression> input_dim = dims;
+  input_dim[packed_dim] = Symbol(1);
+  std::vector<std::vector<Expression>> input_dims;
+  input_dims.resize(inputs.size(), input_dim);
+  std::vector<LoopOpPtr> input_buffers;
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    if (inputs[i] == nullptr || inputs[i]->GetPeerOutAnchor() == nullptr) {
+      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+      return StoreExtern(dst);
+    }
+    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
+    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
+  }
+  auto loop_var = LoopVar(std::make_shared<StoreConcatOp>(dst.get(), input_buffers, input_dims, packed_dim, dims));
+  return SetLoopKernel(dst, loop_var).Realize();
+}
+
+bool IsNumber(const std::string& s) {
+  std::regex pattern("^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$");
+  return std::regex_match(s, pattern);
+}
+
+LoopVar Scalar(std::string face, ge::DataType dtype) {
+  GE_WARN_ASSERT(IsNumber(face), "Scalar face %s is not a number", face.c_str());
+  return LoopVar(std::make_shared<ScalarOp>(std::move(face), dtype));
+}
+
+LoopVar Broadcast(const LoopVar &op, std::vector<BroadcastOp::DimKind> status) {
+  GE_WARN_ASSERT(op.IsValid());
+  if (std::all_of(status.begin(), status.end(),
+                  [](const BroadcastOp::DimKind &kind) { return kind == BroadcastOp::DimKind::NORMAL; })) {
+    return op;
+  }
+  return LoopVar(std::make_shared<BroadcastOp>(op.Op(), std::move(status)));
+}
+
+LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Expression> dst) {
+  GE_WARN_ASSERT(op.IsValid());
+  GE_WARN_ASSERT(dst.size() >= src.size());
+  size_t num_new_axis = dst.size() - src.size();
+  std::vector<BroadcastOp::DimKind> status;
+  status.resize(num_new_axis, BroadcastOp::DimKind::NEW_AXIS);
+  auto *src_p = src.data();
+  auto *dst_p = dst.data() + num_new_axis;
+  for (size_t i = 0U; i < src.size(); i++) {
+    // 依赖符号化ShapeEnv的能力增强，例如符号化推导阶段，ge.Add([s0], [s1]) ->
+    // [s0]，s1和s0会guard相等，此时判断s0和s1相等要返回true
+    if (EXPECT_SYMBOL_EQ(src_p[i], dst_p[i])) {
+      status.push_back(BroadcastOp::DimKind::NORMAL);
+    } else if (EXPECT_SYMBOL_EQ(src_p[i], Symbol(1))){
+      status.push_back(BroadcastOp::DimKind::BROADCAST);
+    } else {
+      GELOGW("Failed broadcast %s to %s", src_p[i].Str().get(), dst_p[i].Str().get());
+      return LoopVar(nullptr);
+    }
+  }
+  return LoopVar(Broadcast(op, std::move(status)));
+}
+
+LoopVar Permute(const LoopVar &op, std::vector<size_t> order) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<PermuteOp>(op.Op(), std::move(order)));
+}
+
+LoopVar Squeeze(const LoopVar &op, int64_t dim) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<SqueezeOp>(op.Op(), dim));
+}
+
+LoopVar Unsqueeze(const LoopVar &op, int64_t dim) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<UnsqueezeOp>(op.Op(), dim));
+}
+
+LoopVar LoadSeed(const std::string &name, const LoopVar &offset) {
+  GE_WARN_ASSERT(offset.IsValid());
+  LoopKernel kernel = [name](const std::vector<CseVar> &vars) -> CseVar { return Ops()->LoadSeed(name, vars[0]); };
+  PrintKernel readable = [name](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.LoadSeed(" << name.c_str() << ", " << var_names[0] << ")";
+    return ss.str();
+  };
+  std::vector<LoopOpPtr> inputs = {offset.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LoadSeed", std::move(readable), UnimplementInferDatatype));
+}
+
+LoopVar ReduceThenBroadcast(ReduceType type, const LoopVar &op, int64_t dim) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<ReduceThenBroadcastOp>(type, op.Op(), dim));
+}
+
+LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src_type) {
+  GE_WARN_ASSERT(x.IsValid());
+  LoopKernel kernel = [dst_type, src_type](const std::vector<CseVar> &vars) -> CseVar {
+    return Ops()->ToDtypeBitcast(vars[0], dst_type, src_type);
+  };
+  PrintKernel readable = [dst_type, src_type](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.ToDtypeBitcast(" << var_names[0] << ", " << TypeUtils::DataTypeToSerialString(dst_type) << ", "
+       << TypeUtils::DataTypeToSerialString(src_type) << ")";
+    return ss.str();
+  };
+  std::vector<LoopOpPtr> inputs = {x.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.ToDtypeBitcast", std::move(readable),
+                                               UnimplementInferDatatype));
+}
+
+LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope) {
+  GE_WARN_ASSERT(x.IsValid());
+  LoopKernel kernel = [negative_slope](const std::vector<CseVar> &vars) -> CseVar {
+    return Ops()->LeakyRelu(vars[0], negative_slope);
+  };
+  PrintKernel readable = [negative_slope](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.LeakyRelu(" << var_names[0] << ", " << negative_slope << ")";
+    return ss.str();
+  };
+
+  std::vector<LoopOpPtr> inputs = {x.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LeakyRelu", std::move(readable),
+                                               ASCIR_INFERDTYPE_2_OP_INFERDTYPE(LeakyRelu)));
+}
+
+LoopVar Axpy(const LoopVar &x1, const LoopVar &x2, float32_t alpha) {
+  GE_WARN_ASSERT(x1.IsValid());
+  GE_WARN_ASSERT(x2.IsValid());
+  LoopKernel kernel = [alpha](const std::vector<CseVar> &vars) -> CseVar {
+    return Ops()->Axpy(vars[0], vars[1], alpha);
+  };
+  PrintKernel readable = [alpha](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.Axpy(" << var_names[0] << ", " << var_names[1] << ", " << alpha << ")";
+    return ss.str();
+  };
+
+  std::vector<LoopOpPtr> inputs = {x1.Op(), x2.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.Axpy", std::move(readable),
+                                               ASCIR_INFERDTYPE_2_OP_INFERDTYPE(Axpy)));
+}
+
+LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
+                          const std::vector<Expression> &stride, const std::vector<Expression> &input_dims,
+                          string &not_lowering_reason) {
+  if (src->GetPeerOutAnchor() != nullptr) {
+    const auto &peer_node = src->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
+    const auto &cur_node = src->GetOwnerNodeBarePtr();
+    GE_WARN_ASSERT(peer_node, nullptr);
+    GE_WARN_ASSERT(cur_node, nullptr);
+    GELOGI("peer node name: %s, cur node name: %s", peer_node->GetName().c_str(), cur_node->GetName().c_str());
+    GELOGI("peer node type: %s, cur node type: %s", peer_node->GetType().c_str(), cur_node->GetType().c_str());
+    int64_t index = peer_node->GetType().find("Slice");
+    GELOGI("peer node type find 'Slice' index: %d", index);
+    if (index < 0) {
+      auto kernelBox = loop::GetKernelBox(src->GetPeerOutAnchor());
+      GELOGI("kernelBox name: %s", kernelBox.Name().c_str());
+      kernelBox.Realize();
+    }
+  }
+  std::vector<Expression> output_dims;
+  std::stringstream ss;
+  if (GetBufferShape(dst, output_dims) != GRAPH_SUCCESS) {
+    ss << BufferName(dst).c_str() << " has no sym shape";
+    not_lowering_reason = ss.str();
+    return LoopVar(nullptr);
+  }
+  if (output_dims.size() != input_dims.size()) {
+    ss << "since the input dim " << input_dims.size() << " does not match the output dim " << output_dims.size();
+    not_lowering_reason = ss.str();
+    return LoopVar(nullptr);
+  }
+  if (!output_dims.empty()) {
+    auto index = output_dims.size() - 1;
+    if (output_dims[index] == Symbol(1)) {
+      not_lowering_reason = "output end dim is 1, not lowering";
+      return LoopVar(nullptr);
+    }
+  }
+
+  const auto config = StrideSliceParam(start, stride);
+  return LoopVar(std::make_shared<StoreStridedSliceOp>(dst, Load(src).Op(), config, output_dims, input_dims));
+}
+}  // namespace loop
+}  // namespace ge

@@ -1445,7 +1445,7 @@ set(UDF_COMPILER_TEST_FILES
 
 set(MANUAL_TEST_FILES
     "graph/build/memory_assigner_manual_test.cc"
-    "${AIR_CODE_DIR}/base/ascgen-dev/tests/ut/autofuse/fusion_strategy_solver_manual_test.cpp"
+    "${AIR_CODE_DIR}/tests/autofuse/ut/autofuse/fusion_strategy_solver_manual_test.cpp"
 )
 
 set(SYMBOL_SHAPE_INFER_FILE
@@ -1681,7 +1681,7 @@ target_compile_options(ge_pass_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
 target_include_directories(ge_pass_common PRIVATE
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/base/
-        ${AIR_CODE_DIR}/base/ascgen-dev/inc
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/inc
         ${ASCGEN_DIR}
         ${ASCGEN_DIR}/inc
         ${ASCEND_INSTALL_PATH}/include
@@ -2113,8 +2113,8 @@ target_compile_definitions(ge_manual_test PRIVATE
         )
 
 target_include_directories(ge_manual_test PRIVATE ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
-        ${AIR_CODE_DIR}/base/ascgen-dev/autofuse
-        ${AIR_CODE_DIR}/base/ascgen-dev/ascir/meta
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse
+        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/meta
         ${ASCEND_INSTALL_PATH}/include
         ${ASCGEN_DIR}/inc
 )

@@ -9,7 +9,7 @@
 
 add_subdirectory(slice)
 if (BUILD_METADEF)
-    add_subdirectory(ascgen-dev)
+    add_subdirectory(metadef)
 endif()
 
 ##################################################################
