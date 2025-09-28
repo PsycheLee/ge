@@ -1,0 +1,427 @@
+
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+#include <gtest/gtest.h>
+
+#include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/debug/ge_op_types.h"
+#include "all_ops_cpp.h"
+#include "compliant_op_desc_builder.h"
+#include "esb_graph.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/node_adapter.h"
+
+#include "lowering/loop_api.h"
+#include "lowering/asc_ir_lowerer.h"
+#include "can_fuse/fusion_strategy_solver.h"
+#include "can_fuse/backend/fusion_decider_registry.h"
+#include "can_fuse/backend/asc_backend_fusion_decider.h"
+#include "utils/auto_fuse_config.h"
+#include "inc/graph/attribute_group/attr_group_shape_env.h"
+#include "inc/common/util/mem_utils.h"
+#include "post_process/scheduler_adapter/adaption_fallback_load.h"
+#include "tests/ut/expression/testcase/source_stub.h"
+#include "ascgen_log.h"
+#include "post_process/asc_backend_post_processor.h"
+using namespace std;
+using namespace testing;
+
+namespace ge {
+using namespace autofuse;
+namespace {
+template <typename T>
+es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<int64_t> &dims, std::vector<T> value) {
+  auto result = es::FileConstant(graph, dims, dtype);
+  GeTensorDesc desc(GeShape(dims), ge::FORMAT_ND, dtype);
+  GeTensorPtr tensor =
+      std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(value.data()), sizeof(T) * value.size());
+  AttrUtils::SetTensor(result.GetEsbTensor()->GetProducer()->GetOpDesc(), "value", tensor);
+  result.GetEsbTensor()->GetProducer()->GetOpDesc()->SetType(ge::CONSTANT);
+  return result;
+}
+}  // namespace
+
+class LoweringAndCanfuseST : public testing::Test {
+ public:
+ protected:
+  void SetUp() override {
+    AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+  }
+  void TearDown() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  }
+  std::unique_ptr<es::Graph> es_graph_;
+};
+
+std::string GetAscTensorLoop(const OutDataAnchorPtr &anchor) {
+  auto attr = anchor->GetOwnerNode()->GetOpDesc()->MutableOutputDesc(anchor->GetIdx())->GetAttrsGroup<AscTensorAttr>();
+  if (attr == nullptr || (attr->axis.empty() && attr->repeats.empty() && attr->strides.empty())) {
+    return "";
+  }
+  std::stringstream ss;
+  const static auto kExpressionStr = [](const Expression &e) { return std::string(e.Str().get()); };
+  ss << "axis = " << loop::StrJoin(attr->axis, [](const int64_t &e) { return std::to_string(e); });
+  ss << ", repeats = " << loop::StrJoin(attr->repeats, kExpressionStr);
+  ss << ", strides = " << loop::StrJoin(attr->strides, kExpressionStr);
+  return ss.str();
+}
+
+std::string ReadableAscGraph(const AscGraph &asc_graph, bool trip_scope = true) {
+  std::stringstream ss;
+  std::map<OutDataAnchorPtr, std::string> anchor_name;
+  ss << "AscGraph(" << asc_graph.GetName() << ", axis="
+     << loop::StrJoin(asc_graph.GetAllAxis(),
+                      [](const AxisPtr &axis) { return std::to_string(axis->id) + ":" + axis->size.Str().get(); })
+     << ")" << std::endl;
+  for (const auto &node : asc_graph.GetAllNodes()) {
+    std::vector<std::string> input_names;
+    for (auto &anchor : node->GetAllInDataAnchors()) {
+      auto peer = anchor->GetPeerOutAnchor();
+      if (peer == nullptr) {
+        continue;
+      }
+      input_names.emplace_back(anchor_name[peer]);
+    }
+    std::vector<std::string> output_names;
+    std::map<std::string, std::string> output_loop;
+    for (auto &anchor : node->GetAllOutDataAnchors()) {
+      output_names.emplace_back("tmp" + std::to_string(anchor_name.size()));
+      anchor_name[anchor] = output_names.back();
+      auto loop = GetAscTensorLoop(anchor);
+      if (!loop.empty()) {
+        output_loop[output_names.back()] = loop;
+      }
+    }
+    if (output_names.size() > 1U) {
+      ss << loop::StrJoin(output_names) << " = ";
+    } else if (!output_names.empty()) {
+      ss << output_names[0] << " = ";
+    }
+    std::string name = node->GetName();
+    if (trip_scope) {
+      auto pos = name.find_last_of('/');
+      if (pos != std::string::npos) {
+        name = name.substr(pos + 1);
+      }
+    }
+    ss << "ascir." << node->GetType() << "(" << name << ", " << loop::StrJoin(input_names) << ")" << std::endl;
+    for (auto &loop : output_loop) {
+      ss << loop.first << ".attr = {" << loop.second << "}" << std::endl;
+    }
+  }
+  return ss.str();
+}
+
+TEST_F(LoweringAndCanfuseST, EleAndEleLoweringCanfuse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    auto relu = es::Relu(abs);
+    relu.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(relu);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+    es_graph_->SetOutput(exp, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  for (auto &node : graph->GetAllNodes()) {
+    NodePtr ori_node = NodeAdapter::GNode2Node(node);
+    (void)ge::AttrUtils::SetStr(ori_node->GetOpDesc(), "_op_vectorcore_num", "20");
+    std::string type = ori_node->GetType();
+    std::vector<string> origin_op_types = {ori_node->GetType()};
+    std::vector<string> origin_op_names = {ori_node->GetName()};
+    ge::AttrUtils::SetListStr(ori_node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, origin_op_types);
+    ge::AttrUtils::SetListStr(ori_node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, origin_op_names);
+  }
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+}
+
+TEST_F(LoweringAndCanfuseST, EleAndReduceLoweringCanfuse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    auto relu = es::Relu(abs);
+    relu.SetSymbolShape({"s0", "s1", "s2"});
+    auto sum = es::ReduceSumD(relu, {1}, true);
+    sum.SetSymbolShape({"s0", "1", "s2"});
+    auto abs1 = es::Abs(sum);
+    abs1.SetSymbolShape({"s0", "1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+    es_graph_->SetOutput(exp, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+}
+
+TEST_F(LoweringAndCanfuseST, EleAndTransposeLoweringCanfuse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{2, 1, 0});
+    auto transpose = es::Transpose(add, perms);
+    transpose.SetSymbolShape({"s2", "s1", "s0"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto transpose = cg->FindNode("Transpose_2");
+  ASSERT_NE(transpose, nullptr);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoweringAndCanfuseST, TransposeAndMulLoweringCanfuse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{1, 0, 2});
+    auto transpose = es::Transpose(data0, perms);
+    transpose.SetSymbolShape({"s1", "s0", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data1.SetSymbolShape({"s1", "s0", "s2"});
+    data2.SetSymbolShape({"1", "s0", "s2"});
+    auto add = es::Add(data1, data2);
+    add.SetSymbolShape({"s1", "s0", "s2"});
+    auto tan = es::Tanh(add);
+    tan.SetSymbolShape({"s1", "s0", "s2"});
+    auto mul = es::Mul(transpose, tan);
+    mul.SetSymbolShape({"s1", "s0", "s2"});
+    es_graph_->SetOutput(mul, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(86, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(16, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(1536, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoweringAndCanfuseST, BroadCastAndTransposeLoweringCanfuse1) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2", "s3", "s4", "s5"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "1", "s2", "s3", "1", "1"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2", "s3", "s4", "s5"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {6}, std::vector<int64_t>{2, 1, 0, 3, 4, 5});
+    auto transpose = es::Transpose(add, perms);
+    transpose.SetSymbolShape({"s2", "s1", "s0", "s3", "s4", "s5"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(8, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto s3 = shape_env.CreateSymbol(16, MakeShared<GraphInputShapeSourceStub>(0, 3));
+  auto s4 = shape_env.CreateSymbol(32, MakeShared<GraphInputShapeSourceStub>(0, 4));
+  auto s5 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 5));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoweringAndCanfuseST, BroadCastAndTransposeLoweringCanfuse2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2", "s3", "s4", "s5"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "1", "s2", "s3", "1", "1"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2", "s3", "s4", "s5"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {6}, std::vector<int64_t>{0, 5, 2, 3, 4, 1});
+    auto transpose = es::Transpose(add, perms);
+    transpose.SetSymbolShape({"s0", "s5", "s2", "s3", "s4", "s1"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(8, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto s3 = shape_env.CreateSymbol(16, MakeShared<GraphInputShapeSourceStub>(0, 3));
+  auto s4 = shape_env.CreateSymbol(32, MakeShared<GraphInputShapeSourceStub>(0, 4));
+  auto s5 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 5));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoweringAndCanfuseST, BroadCastAndTransposeLoweringCanfuse3) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2", "s3", "s4", "s5"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "1", "s2", "s3", "1", "1"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2", "s3", "s4", "s5"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {6}, std::vector<int64_t>{5, 1, 2, 3, 4, 0});
+    auto transpose = es::Transpose(add, perms);
+    transpose.SetSymbolShape({"s5", "s1", "s2", "s3", "s4", "s0"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(8, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto s3 = shape_env.CreateSymbol(16, MakeShared<GraphInputShapeSourceStub>(0, 3));
+  auto s4 = shape_env.CreateSymbol(32, MakeShared<GraphInputShapeSourceStub>(0, 4));
+  auto s5 = shape_env.CreateSymbol(64, MakeShared<GraphInputShapeSourceStub>(0, 5));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoweringAndCanfuseST, AbsAndSliceAndConcat) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"32", "32", "6", "64"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"32", "32", "16", "64"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"32", "32", "11", "64"});
+    auto data3 = es_graph_->CreateInput(3, "data3", nullptr);
+    data3.SetSymbolShape({"32", "32", "20", "64"});
+
+    auto abs0 = es::Abs(data0);
+    abs0.SetSymbolShape({"32", "32", "6", "64"});
+    auto abs1 = es::Abs(data1);
+    abs1.SetSymbolShape({"32", "32", "16", "64"});
+    auto abs2 = es::Abs(data2);
+    abs2.SetSymbolShape({"32", "32", "11", "64"});
+    auto abs3 = es::Abs(data3);
+    abs3.SetSymbolShape({"32", "32", "20", "64"});
+
+    const std::vector<int64_t> begin = {0, 0, 0, 0};
+    const std::vector<int64_t> end = {32, 32, 10, 64};
+    const std::vector<int64_t> strides = {1, 1, 1, 1};
+    auto slice = es::StridedSliceD(abs2, begin, end, strides);
+    slice.SetSymbolShape({"32", "32", "10", "64"});
+    auto concat = es::ConcatD({abs0, abs1, slice, abs3}, 2);
+    concat.SetSymbolShape({"32", "32", "52", "64"});
+
+    auto abs5 = es::Abs(concat);
+    abs5.SetSymbolShape({"32", "32", "52", "64"});
+    es_graph_->SetOutput(abs5, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+}
+}  // namespace ge

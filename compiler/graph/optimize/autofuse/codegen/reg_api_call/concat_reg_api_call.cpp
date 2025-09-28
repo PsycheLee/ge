@@ -1,0 +1,123 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "concat_reg_api_call.h"
+#include "api_call/utils/api_call_factory.h"
+
+namespace codegen {
+Status ConcatRegApiCall::ParseAttr(const ascir::NodeView &node) {
+  node_ = node;
+  return ge::SUCCESS;
+}
+
+Status ConcatRegApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                                  const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                  const vector<std::reference_wrapper<const Tensor>> &outputs,
+                                  string &result) const {
+  (void) current_axis;
+  GE_CHK_BOOL_RET_STATUS((!inputs.empty()) && (!outputs.empty()), ge::FAILED,
+                         "Codegen input or output tensor is empty");
+  const auto &x0 = inputs[0].get();
+  const auto &y = outputs[0].get();
+  size_t concat_dim;
+  GE_ASSERT_SUCCESS(ParseConcatDim(x0, y, concat_dim), "Failed to parse concat dim");
+  ConcatTiling concat_tiling;
+  GE_ASSERT_SUCCESS(InitializeTiling(concat_dim, inputs, y, concat_tiling));
+  GE_ASSERT_TRUE(concat_tiling.dst_row_stride.Simplify() == concat_tiling.dst_col_size_expr.Simplify(),
+                 "Padding is not supported by concat yet");
+  std::stringstream ss;
+  if (IsAllAligned(concat_tiling)) {
+    // by copy
+    GE_ASSERT_SUCCESS(GenerateForAllAligned(inputs, y, concat_tiling, tpipe.tiler, ss));
+  } else {
+    // by scatter
+    GE_ASSERT_SUCCESS(GenerateDefault(inputs, y, concat_tiling, tpipe, ss));
+  }
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+ge::Status ConcatRegApiCall::GenerateDefault(const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                             const Tensor &y,
+                                             const ConcatApiCall::ConcatTiling &tiling,
+                                             const TPipe &t_pipe,
+                                             std::stringstream &ss) {
+  std::string dtype_name;
+  (void) Tensor::DtypeName(y.dtype, dtype_name);
+  if (tiling.data_type_size == sizeof(uint64_t)) {
+    auto kB64ToB32 = ge::Symbol(sizeof(uint64_t) / sizeof(uint32_t));
+    ConcatTiling tiling_b32;
+    tiling_b32.total_rows_expr = tiling.total_rows_expr;
+    tiling_b32.dst_col_size_expr = tiling.dst_col_size_expr * kB64ToB32;
+    for (auto &src_col_size : tiling.src_col_size_exprs) {
+      tiling_b32.src_col_size_exprs.emplace_back(src_col_size * kB64ToB32);
+    }
+    DefineConcatTiling(tiling_b32, t_pipe.tiler, ss);
+    dtype_name = "uint32_t";
+  } else if (NeedB8ToB16(tiling)) {
+    GELOGD("can use b16 concat", dtype_name.c_str());
+    ConcatTiling tiling_b16;
+    const auto &kB16ToB8 = ge::Symbol(2);
+    tiling_b16.total_rows_expr = tiling.total_rows_expr;
+    tiling_b16.dst_col_size_expr = tiling.dst_col_size_expr / kB16ToB8;
+    for (auto &src_col_size : tiling.src_col_size_exprs) {
+      tiling_b16.src_col_size_exprs.emplace_back(src_col_size / kB16ToB8);
+    }
+    DefineConcatTiling(tiling_b16, t_pipe.tiler, ss);
+    dtype_name = "uint16_t";
+  } else {
+    DefineConcatTiling(tiling, t_pipe.tiler, ss);
+  }
+
+  GenSrcAddrs(inputs, dtype_name, ss);
+  ss << "concat::ConcatExtend<" << dtype_name << ", " << inputs.size() << ">("
+     << "(" << dtype_name << " *)" << y << ".GetPhyAddr()"
+     << ", " << "concat_src_addrs, "
+     << t_pipe.tmp_buf
+     << ", concat_tiling);" << std::endl;
+  return ge::SUCCESS;
+}
+
+bool ConcatRegApiCall::NeedB8ToB16(const ConcatApiCall::ConcatTiling &tiling) {
+  if (tiling.data_type_size != sizeof(uint8_t)) {
+    return false;
+  }
+  return std::all_of(tiling.src_col_size_exprs.cbegin(), tiling.src_col_size_exprs.cend(),
+                     [](const ge::Expression &src_col_size) -> bool {
+                       return ge::sym::Mod(src_col_size, ge::Symbol(sizeof(uint16_t))) == ge::ops::Zero;
+                     });
+}
+
+void ConcatRegApiCall::DefineConcatTiling(const ConcatApiCall::ConcatTiling &tiling,
+                                          const Tiler &tiler,
+                                          std::stringstream &ss) {
+  ss << "const concat::ConcatTiling<" << tiling.src_col_size_exprs.size() << "> concat_tiling {" << std::endl;
+  ss << "  .num_rows = static_cast<uint32_t>(" << tiler.ActualSize(tiling.total_rows_expr) << "), " << std::endl;
+  ss << "  .num_dst_cols = " << tiler.Size(tiling.dst_col_size_expr, true) << ", " << std::endl;
+  ss << "  .num_srcs_cols = {";
+  for (const auto &src_col_size : tiling.src_col_size_exprs) {
+    ss << tiler.Size(src_col_size, true) << ", ";
+  }
+  ss << "}" << std::endl;
+  ss << "};" << std::endl;
+}
+
+void ConcatRegApiCall::GenSrcAddrs(const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                   const string &dtype_name,
+                                   std::stringstream &ss) {
+  ss << dtype_name << " *concat_src_addrs[] { ";
+  for (auto &input : inputs) {
+    const auto &x = input.get();
+    ss << "(" << dtype_name << " *)" << x << ".GetPhyAddr(), ";
+  }
+  ss << "};" << std::endl;
+}
+
+[[maybe_unused]] static ApiCallRegister<ConcatRegApiCall> register_concat_api_call("ConcatRegApiCall");
+}  // namespace codegen

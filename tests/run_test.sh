@@ -32,6 +32,7 @@ usage() {
   echo "            =aicpu        Build aicpu engine ut"
   echo "            =ffts         Build ffts engine ut"
   echo "        =executor_c       Build executor_c ut"
+  echo "        =autofuse         Build autofuse ut"
   echo "    -s, --st       Build all st"
   echo "        =ge               Build all ge st"
   echo "            =ge_common    Build ge common st"
@@ -45,6 +46,7 @@ usage() {
   echo "            =aicpu        Build aicpu engine st"
   echo "            =ffts         Build ffts engine st"
   echo "        =executor_c       Build executor_c st"
+  echo "        =autofuse         Build autofuse st"
   echo "    -h, --help     Print usage"
   echo "    -c, --cov      Build ut/st with coverage tag"
   echo "                   Please ensure that the environment has correctly installed lcov, gcov, and genhtml."
@@ -99,6 +101,7 @@ checkopts() {
   ENABLE_DVPP="off"
   ENABLE_ST_WHOLE_PROCESS="off"
   ENABLE_GE_C="off"
+  ENABLE_GE_AUTOFUSE="off"
 
   ENABLE_GE_BENCHMARK="off"
 
@@ -198,6 +201,10 @@ checkopts() {
             ENABLE_GE_C="on"
             shift 2
             ;;
+          "autofuse")
+            ENABLE_GE_AUTOFUSE="on"
+            shift 2
+            ;;
           *)
             usage
             exit 1
@@ -286,6 +293,10 @@ checkopts() {
             ;;
           "executor_c")
             ENABLE_GE_C="on"
+            shift 2
+            ;;
+          "autofuse")
+            ENABLE_GE_AUTOFUSE="on"
             shift 2
             ;;
           *)
@@ -452,6 +463,19 @@ main() {
     # executor_c st
     if [ "X$ENABLE_ST" = "Xon" ]; then
       bash scripts/build_executor_c.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
+    fi
+  fi
+
+  # module autofuse
+  if [ "X$ENABLE_GE_AUTOFUSE" == "Xon" ]; then
+    # executor_c ut
+    if [ "X$ENABLE_UT" = "Xon" ]; then
+      bash scripts/test/run_autofuse_test.sh -u -j $THREAD_NUM $VERBOSE $COVERAGE
+    fi
+
+    # executor_c st
+    if [ "X$ENABLE_ST" = "Xon" ]; then
+      bash scripts/test/run_autofuse_test.sh -s -j $THREAD_NUM $VERBOSE $COVERAGE
     fi
   fi
 }

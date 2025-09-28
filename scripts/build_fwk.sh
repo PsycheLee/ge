@@ -613,7 +613,7 @@ generate_package()
 
   find ./lib/fwkacl -name atc.bin -exec cp {} "${OUTPUT_PATH}/${COMPILER_BIN_PATH}" \;
 
-  cp -rf ${BASEPATH}/base/ascgen-dev/base/metadef/inc/external/* ${COMPILER_INCLUDE_PATH}
+  cp -rf ${BASEPATH}/base/metadef/inc/external/* ${COMPILER_INCLUDE_PATH}
   cp -rf ${BASEPATH}/base/parser/inc/external/* ${COMPILER_INCLUDE_PATH}
   cp -rf ${BASEPATH}/inc/external/* ${COMPILER_INCLUDE_PATH}
 
