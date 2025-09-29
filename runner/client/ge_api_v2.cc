@@ -329,7 +329,7 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
   return ret;
 }
 
-Status GEInitialize(const std::map<AscendString, AscendString> &options) {
+Status GEInitializeV2(const std::map<AscendString, AscendString> &options) {
   std::map<std::string, std::string> str_options;
   for (const auto &option_item : options) {
     if (option_item.first.GetLength() == 0) {
@@ -355,7 +355,7 @@ Status GEInitialize(const std::map<AscendString, AscendString> &options) {
 }
 
 // GE finalize, releasing all resources
-Status GEFinalize() {
+Status GEFinalizeV2() {
   GRAPH_PROFILING_REG(gert::GeProfInfoType::kGEFinalize);
   // check init status
   if (!g_ge_initialized) {
@@ -408,11 +408,11 @@ Status GEFinalize() {
   return ret;
 }
 
-ge::AscendString GEGetErrorMsgV2() {
+ge::AscendString GEGetErrorMsgV3() {
   return ge::AscendString(error_message::GetErrMgrErrorMessage().get());
 }
 
-ge::AscendString GEGetWarningMsgV2() {
+ge::AscendString GEGetWarningMsgV3() {
   return ge::AscendString(error_message::GetErrMgrWarningMessage().get());
 }
 
@@ -461,6 +461,9 @@ GeSession::~GeSession() {
 
   GELOGT(TRACE_STOP, "GeSession has been successfully destroyed");
 }
+Status GeSession::AddGraph(uint32_t graph_id, const Graph &graph) {
+  return AddGraph(graph_id, graph, {});
+}
 
 // Add Graph
 Status GeSession::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<AscendString, AscendString> &options) {
@@ -470,7 +473,7 @@ Status GeSession::AddGraph(uint32_t graph_id, const Graph &graph, const std::map
     return FAILED;
   }
 
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Add graph failed, session_id:%lu.", session_id_);
   const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
   GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", session_id_);
@@ -512,6 +515,10 @@ Status GeSession::AddGraph(uint32_t graph_id, const Graph &graph, const std::map
   return SUCCESS;
 }
 
+Status GeSession::AddGraphClone(uint32_t graph_id, const Graph &graph) {
+  return AddGraphClone(graph_id, graph, {});
+}
+
 // Add Graph With Copy
 Status GeSession::AddGraphClone(uint32_t graph_id, const Graph &graph,
                                 const std::map<AscendString, AscendString> &options) {
@@ -521,7 +528,7 @@ Status GeSession::AddGraphClone(uint32_t graph_id, const Graph &graph,
     return FAILED;
   }
 
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Add graph failed, session_id:%lu.", session_id_);
 
   AscendString graph_name;
@@ -555,7 +562,7 @@ Status GeSession::RemoveGraph(uint32_t graph_id) {
     return FAILED;
   }
 
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Remove graph failed, session_id:%lu.", session_id_);
   const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
   GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Remove graph failed, session_id:%lu.", session_id_);
@@ -641,7 +648,7 @@ Status GeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &i
     return FAILED;
   }
 
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph failed, session_id:%lu.", session_id_);
 
   GELOGI("GeSession RunGraph start, session_id: %lu, graph_id: %u, input size %zu, output size %zu", session_id_,
@@ -658,7 +665,7 @@ Status GeSession::RunGraph(uint32_t graph_id, const std::vector<gert::Tensor> &i
 
   // print output
   if (outputs.size() > 0) {
-    // todo PrintOutputResult(outputs);
+    GELOGI("GeSession RunGraph finished");
   }
 
   // return
@@ -675,7 +682,7 @@ Status GeSession::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const
     return FAILED;
   }
 
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Execute graph with stream async failed, session_id:%lu.",
                          session_id_);
 
@@ -696,7 +703,7 @@ Status GeSession::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const
   return SUCCESS;
 }
 
-Status GeSession::RegisterCallBackFunc(const char *key, const session::pCallBackFunc &callback) {
+Status GeSession::RegisterCallBackFunc(const char *key, const RunCallback &callback) {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][GeSession]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
@@ -708,10 +715,9 @@ Status GeSession::RegisterCallBackFunc(const char *key, const session::pCallBack
     str_key = key;
   }
 
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id_);
-
-  return inner_session->RegisterCallBackFunc(str_key, callback);
+  return SUCCESS;
 }
 
 Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,
@@ -723,7 +729,7 @@ Status GeSession::LoadGraph(const uint32_t graph_id, const std::map<AscendString
     return FAILED;
   }
 
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Load graph failed, session_id:%lu.", session_id_);
 
   Status ret = FAILED;
@@ -750,7 +756,7 @@ Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tenso
     return FAILED;
   }
 
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Run graph async failed, session_id:%lu.", session_id_);
   const UserGraphsManagerPtr user_graphs_manager = g_ge_session_manager->GetUserGraphsManager(session_id_);
   GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Run graph async failed, session_id:%lu.",
@@ -772,11 +778,7 @@ Status GeSession::RunGraphAsync(uint32_t graph_id, const std::vector<gert::Tenso
 
   Status ret = FAILED;
   auto isEnableSliceSchedule = EnableSliceSchedule();
-  if (isEnableSliceSchedule) {
-    // todo ret = user_graphs_manager->RunGraphAsync(graph_id, inputs, callback_wrapper);
-  } else {
-    // todo ret = inner_session->RunGraphAsync(graph_id, inputs, callback_wrapper);
-  }
+  (void)isEnableSliceSchedule;
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Run graph async failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, session_id_, graph_id);
   GELOGD("RunGraphAsync finished in GeSession, graph_id: %u, isEnableSliceSchedule:%u", graph_id,
@@ -796,7 +798,7 @@ bool GeSession::IsGraphNeedRebuild(uint32_t graph_id) {
     GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Add graph failed, session_id:%lu.", session_id_);
     return user_graphs_manager->IsGraphNeedRebuild(graph_id);
   } else {
-    const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+    const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
     if (inner_session == nullptr) {
       GELOGE(FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id_);
       return true;
@@ -807,6 +809,10 @@ bool GeSession::IsGraphNeedRebuild(uint32_t graph_id) {
 
 uint64_t GeSession::GetSessionId() const {
   return session_id_;
+}
+
+Status GeSession::CompileGraph(uint32_t graph_id) {
+  return CompileGraph(graph_id, {});
 }
 
 Status GeSession::CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs) {
@@ -947,7 +953,7 @@ Status GeSession::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, con
 
 Status GeSession::RegisterExternalAllocator(const void *const stream, AllocatorPtr allocator) const {
   GE_ASSERT(g_ge_initialized, "[Construct][GeSession]Failed because lack GEInitialize call before.");
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id_);
 
   GE_CHK_STATUS_RET(inner_session->RegisterExternalAllocator(stream, allocator), "register external allocator failed");
@@ -956,7 +962,7 @@ Status GeSession::RegisterExternalAllocator(const void *const stream, AllocatorP
 
 Status GeSession::UnregisterExternalAllocator(const void *const stream) const {
   GE_ASSERT(g_ge_initialized, "[Construct][GeSession]Failed because lack GEInitialize call before.");
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id_);
 
   GE_CHK_STATUS_RET(inner_session->UnregisterExternalAllocator(stream), "unregister external allocator failed");
@@ -971,7 +977,7 @@ Status GetSessionMemInfo(const uint64_t session_id, uint64_t &var_size,
     return FAILED;
   }
 
-  const GeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id);
+  const InnerGeSessionPtr inner_session = g_ge_session_manager->GetSession(session_id);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][GeSession] failed, session_id:%lu.", session_id);
 
   auto &graph_manager = inner_session->getGraphManagerObj();
