@@ -14,6 +14,7 @@
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/util/mem_utils.h"
 #include "common/checker.h"
+#include "framework/common/types.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/debug/ge_attr_define.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
@@ -22,7 +23,6 @@
 #include "graph/serialization/attr_serializer_registry.h"
 #include "dflow/compiler/data_flow_graph/compile_config_json.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_utils.h"
-#include "dflow/compiler/model/pne_model_builder.h"
 #include "dflow/compiler/data_flow_graph/inner_pp_loader.h"
 #include "ir_build/option_utils.h"
 
@@ -822,6 +822,35 @@ Status ProcessPointLoader::SetFlowAttrToGraph(const NodePtr &node, const Compute
   return SUCCESS;
 }
 
+Status ProcessPointLoader::PreProcessSubgraphAttrs(const ComputeGraphPtr &subgraph) {
+  for (const auto &node : subgraph->GetDirectNode()) {
+    if (node->GetType() == DATA) {
+      int64_t parent_node_index = 0;
+      if (AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_node_index)) {
+        (void) node->GetOpDesc()->DelAttr(ATTR_NAME_PARENT_NODE_INDEX);
+        (void) AttrUtils::SetInt(node->GetOpDesc(), ATTR_NAME_INDEX, parent_node_index);
+      }
+      continue;
+    }
+    if (node->GetType() == NETOUTPUT) {
+      for (size_t index = 0UL; index < node->GetOpDesc()->GetAllInputsSize(); index++) {
+        const auto &in_tensor = node->GetOpDesc()->MutableInputDesc(index);
+        GE_CHECK_NOTNULL(in_tensor);
+        size_t parent_node_index = 0;
+        if (AttrUtils::GetInt(in_tensor, ATTR_NAME_PARENT_NODE_INDEX, parent_node_index)) {
+          (void) in_tensor->DelAttr(ATTR_NAME_PARENT_NODE_INDEX);
+        }
+      }
+      continue;
+    }
+  }
+
+  subgraph->SetParentNode(nullptr);
+  subgraph->SetParentGraph(nullptr);
+  GELOGD("[Subgraph][PreProcess] graph name:%s", subgraph->GetName().c_str());
+  return SUCCESS;
+}
+
 Status ProcessPointLoader::RemoveGraphFromParent(const ComputeGraphPtr &root_graph, const ComputeGraphPtr &sub_graph) {
   GE_CHECK_NOTNULL(root_graph);
   GE_CHECK_NOTNULL(sub_graph);
@@ -831,7 +860,7 @@ Status ProcessPointLoader::RemoveGraphFromParent(const ComputeGraphPtr &root_gra
     GELOGI("Remove subgraph[%s] from node[%s] success.", sub_graph->GetName().c_str(), parent_node->GetNamePtr());
   }
   root_graph->RemoveSubgraph(sub_graph->GetName());
-  GE_CHK_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(sub_graph),
+  GE_CHK_STATUS_RET(PreProcessSubgraphAttrs(sub_graph),
                     "Failed to PreProcessSubGraphAttrs failed, graph[%s].", sub_graph->GetName().c_str());
   return SUCCESS;
 }

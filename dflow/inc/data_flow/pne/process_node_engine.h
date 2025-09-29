@@ -16,7 +16,7 @@
 
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/ge_types.h"
-#include "graph/manager/graph_manager_utils.h"
+#include "graph/ge_tensor.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 
 namespace ge {

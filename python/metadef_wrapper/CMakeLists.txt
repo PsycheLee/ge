@@ -26,8 +26,6 @@ if (NOT ENABLE_TEST)
             $<BUILD_INTERFACE:slog_headers>
             $<BUILD_INTERFACE:mmpa_headers>
             alog
-            graph_base
-            graph
     )
 
     set_target_properties(metadef_wrapper

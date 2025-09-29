@@ -192,7 +192,10 @@ esb_lib.EsSetStringAttrForNode.argtypes = [EsCTensorHolderPtr, c_char_p, c_char_
 esb_lib.EsSetBoolAttrForNode.restype = c_uint32
 esb_lib.EsSetBoolAttrForNode.argtypes = [EsCTensorHolderPtr, c_char_p, c_bool]
 
-# 控制边设置 --TTODO: 等C接口上库后再添加
+# 控制边设置
+esb_lib.EsAddControlEdge.restype = c_uint32
+esb_lib.EsAddControlEdge.argtypes = [EsCTensorHolderPtr, ctypes.POINTER(EsCTensorHolderPtr), c_int64]
+
 
 # ============ 操作符函数（仅在生成库可用时定义）============
 def _setup_generated_operators():

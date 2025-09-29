@@ -35,6 +35,7 @@ constexpr int gather_data_num_three = 3;
 constexpr int transpose_two_perms = 2;
 constexpr int transpose_three_perms = 3;
 constexpr int transpose_four_perms = 4;
+constexpr int transpose_five_perms = 5;
 
 constexpr int fp32_help_min_exponent = -126;
 constexpr int fp32_help_rec_one_exponent = 38;
@@ -734,6 +735,12 @@ graphStatus LowerGather(const NodePtr &node) {
 }
 
 bool IsPermSupported(const Permutation &perm) {
+  // 通过环境变量隔离a3 a5支持的场景
+  const char* hw_support_env = std::getenv("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5");
+  if (hw_support_env != nullptr && (std::string(hw_support_env) == "true")) {
+    // 先直接判断是否小于等于5维，后续添加合轴后的维度判断
+    return perm.size() <= transpose_five_perms;
+  }
   switch (perm.size()) {
     case transpose_two_perms:
       return SUPPORTED_TWO_PERMS.find(perm) != SUPPORTED_TWO_PERMS.end();
@@ -1897,30 +1904,6 @@ REGISTER_LOWERING(EluGrad) {
   auto min_res = loop::Minimum(activate_var, zero);
   auto add_res = loop::Add(min_res, one);
   loop::Store(node->GetOutDataAnchor(0), loop::Mul(add_res, grads_var));
-  return GRAPH_SUCCESS;
-}
-
-REGISTER_LOWERING(Softplus) {
-  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
-  const auto input = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(input);
-  GE_ASSERT_NOTNULL(input->GetOwnerNode());
-  GE_ASSERT_NOTNULL(input->GetOwnerNode()->GetOpDesc());
-  const auto desc = input->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(input->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
-  const auto dtype = desc->GetDataType();
-
-  std::vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(input, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
-
-  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  const auto x = loop::Load(node->GetInDataAnchor(0));
-  const loop::LoopVar scalar_one_var = loop::Scalar("1", dtype);
-  const auto one = loop::Broadcast(scalar_one_var, status);
-
-  loop::Store(node->GetOutDataAnchor(0), loop::Ln(loop::Add(loop::Exp(x), one)));
   return GRAPH_SUCCESS;
 }
 

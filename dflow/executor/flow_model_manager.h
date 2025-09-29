@@ -22,8 +22,6 @@ class FlowModelManager {
 
   Status LoadFlowModel(uint32_t &model_id, const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
 
-  // will delete when delete offline
-  Status LoadFlowModelOffline(const ModelData &model, uint32_t &model_id, uint64_t session_id, uint32_t graph_id);
   Status ExecuteFlowModel(GraphId graph_id, uint32_t model_id, const std::vector<GeTensor> &inputs,
                           std::vector<GeTensor> &outputs);
   Status ExecuteFlowModel(GraphId graph_id, uint32_t model_id,

@@ -386,6 +386,32 @@ TEST_F(AtcCommonSTest, pb_model_input_fp16_and_NCIHWC0) {
   };
 }
 
+TEST_F(AtcCommonSTest, keep_dtype_has_invalid_node) {
+  ReInitGe();
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "pb_common_1");
+  std::string model_arg = "--model=st_run_data/origin_model/add.pb";
+  std::string output_arg = "--output=" + om_path;
+  std::string keep_dtype = "--keep_dtype=st_run_data/config/keep_dtype.cfg";
+
+  char *argv[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=3",  // FrameworkType
+                  "--out_nodes=add_test_1:0",
+                  "--soc_version=Ascend910B2",
+                  "--output_type=FP32",
+                  "--input_shape=Placeholder_1:1,256,256,3",
+                  "--sparsity=1",
+                  "--allow_hf32=true",
+                  const_cast<char *>(keep_dtype.c_str()),
+                  "--status_check=0"};
+  auto ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  ReInitGe();  // the main_impl will call GEFinalize, so re-init after call it
+}
+
 TEST_F(AtcCommonSTest, pb_model_auto_tune_mode) {
   ReInitGe();
   auto om_path = PathJoin(GetRunPath().c_str(), "temp");

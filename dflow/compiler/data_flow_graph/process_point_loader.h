@@ -49,6 +49,7 @@ class ProcessPointLoader {
                                         OpDescPtr &flow_func_desc);
   static Status SetCpuNumForFlowFunc(const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
                                      OpDescPtr &flow_func_desc);
+  static Status PreProcessSubgraphAttrs(const ComputeGraphPtr &subgraph);
   static Status SetAttrFuncsForFlowFunc(const dataflow::ProcessPoint &process_point, OpDescPtr &flow_func_desc);
   static Status SetCustomizedAttrsForFlowFunc(const dataflow::ProcessPoint &process_point, OpDescPtr &flow_func_desc);
   static Status AddInputsForFlowFunc(NodePtr &flow_func_node, ComputeGraphPtr &compute_graph);

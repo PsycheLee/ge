@@ -20,7 +20,8 @@ class NddmaTemplate : public BaseTemplate {
   explicit NddmaTemplate() = default;
 
   std::string GenName(const std::string &general_case_name) override;
-  static Status GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &node_brc, ge::AscGraph &new_case);
+  static Status GenNddmaNode(const ge::AscNodePtr &node_load, const ge::AscNodePtr &next_node, ge::AscGraph &new_case);
+  static Status TransposeToNddmaNode(const ge::AscNodePtr &transpose_node, ge::AscGraph& new_case);
   ge::Status Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
                       ge::AscGraph &new_case) override;
   static Status SwapCastBrcAndGenNddma(const ge::AscNodePtr &node_cast, const ge::AscNodePtr &node_load,

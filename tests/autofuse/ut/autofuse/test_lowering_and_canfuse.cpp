@@ -37,6 +37,20 @@ using namespace testing;
 namespace ge {
 using namespace autofuse;
 namespace {
+struct ScopedEnv {
+  explicit ScopedEnv(const char* k, const char* v) : key_(k) {
+    old_ = std::getenv(k);
+    setenv(k, v, 1);
+  }
+  ~ScopedEnv() {
+    if (old_) setenv(key_, old_, 1);
+    else      unsetenv(key_);
+  }
+private:
+  const char* key_;
+  const char* old_;
+};
+
 template <typename T>
 es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<int64_t> &dims, std::vector<T> value) {
   auto result = es::FileConstant(graph, dims, dtype);
@@ -54,6 +68,7 @@ class LoweringAndCanfuseUT : public testing::Test {
  protected:
   void SetUp() override {
     AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
+    AutoFuseConfig::MutableConfig().MutableLoweringConfig().experimental_lowering_transpose = true;
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
@@ -200,7 +215,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfuse) {
     transpose.SetSymbolShape({"s2", "s1", "s0"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -223,7 +237,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfuse) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, TransposeAndMulLoweringCanfuse) {
@@ -245,7 +258,6 @@ TEST_F(LoweringAndCanfuseUT, TransposeAndMulLoweringCanfuse) {
     mul.SetSymbolShape({"s1", "s0", "s2"});
     es_graph_->SetOutput(mul, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(86, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -266,7 +278,6 @@ TEST_F(LoweringAndCanfuseUT, TransposeAndMulLoweringCanfuse) {
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, TransposeAndTransposeLoweringCanfuse) {
@@ -281,7 +292,6 @@ TEST_F(LoweringAndCanfuseUT, TransposeAndTransposeLoweringCanfuse) {
     transpose1.SetSymbolShape({"s1", "s2", "s0"});
     es_graph_->SetOutput(transpose1, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -308,8 +318,168 @@ TEST_F(LoweringAndCanfuseUT, TransposeAndTransposeLoweringCanfuse) {
   auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  // 融合后的计算图应该没有AscBackend节点
+  size_t asc_backend_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == "AscBackend") {
+      asc_backend_node_count++;
+    }
+  }
+  EXPECT_EQ(asc_backend_node_count, 0);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoweringAndCanfuseUT, A5TransposeAndElementwiseCanFuse) {
+  ScopedEnv env2("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5", "true");
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2", "s3", "s4"});
+
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {5}, std::vector<int64_t>{2, 1, 0, 4, 3});
+    auto transpose = es::Transpose(data0, perms);
+    transpose.SetSymbolShape({"s2", "s1", "s0", "s4", "s3"});
+
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s2", "s1", "s0", "s4", "s3"});
+
+    auto add = es::Add(transpose, data1);
+    add.SetSymbolShape({"s2", "s1", "s0", "s4", "s3"});
+    es_graph_->SetOutput(add, 0);
+  }();
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, MakeShared<GraphInputShapeSourceStub>(0, 3));
+  auto s4 = shape_env.CreateSymbol(6, MakeShared<GraphInputShapeSourceStub>(0, 4));
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  // 验证融合后的计算图
+  size_t asc_backend_node_count = 0;
+  size_t non_asc_backend_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == "AscBackend") {
+      asc_backend_node_count++;
+    } else if (node->GetType() != "Data" && node->GetType() != "NetOutput") {
+      non_asc_backend_node_count++;
+    }
+  }
+  EXPECT_EQ(asc_backend_node_count, 1);
+  EXPECT_EQ(non_asc_backend_node_count, 1);
+
+  SetCurShapeEnvContext(nullptr);
+}
+
+TEST_F(LoweringAndCanfuseUT, A5TransposeAndTransposeLoweringCanfuse) {
+  ScopedEnv env2("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5", "true");
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms0 = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{2, 1, 0});
+    auto transpose0 = es::Transpose(data0, perms0);
+    transpose0.SetSymbolShape({"s2", "s1", "s0"});
+    auto perms1 = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{1, 0, 2});
+    auto transpose1 = es::Transpose(transpose0, perms1);
+    transpose1.SetSymbolShape({"s1", "s2", "s0"});
+    es_graph_->SetOutput(transpose1, 0);
+  }();
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  // 验证融合后的计算图
+  size_t asc_backend_node_count = 0;
+  size_t non_asc_backend_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == "AscBackend") {
+      asc_backend_node_count++;
+    } else if (node->GetType() != "Data" && node->GetType() != "NetOutput") {
+      non_asc_backend_node_count++;
+    }
+  }
+  // 支持后开放
+  // EXPECT_EQ(asc_backend_node_count, 1);
+  // EXPECT_EQ(non_asc_backend_node_count, 2);
+  SetCurShapeEnvContext(nullptr);
+}
+
+TEST_F(LoweringAndCanfuseUT, A5ElementwiseAndTransposeCanFuse) {
+  ScopedEnv env2("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5", "true");
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{2, 1, 0});
+    auto transpose = es::Transpose(add, perms);
+    transpose.SetSymbolShape({"s2", "s1", "s0"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+
+  // 验证融合后的计算图
+  size_t asc_backend_node_count = 0;
+  size_t non_asc_backend_node_count = 0;
+  for (const auto &node : cg->GetDirectNode()) {
+    if (node->GetType() == "AscBackend") {
+      asc_backend_node_count++;
+    } else if (node->GetType() != "Data" && node->GetType() != "NetOutput") {
+      non_asc_backend_node_count++;
+    }
+  }
+  EXPECT_EQ(asc_backend_node_count, 0);
+  EXPECT_EQ(non_asc_backend_node_count, 3);
+
+  SetCurShapeEnvContext(nullptr);
 }
 
 TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse1) {
@@ -325,7 +495,6 @@ TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse1) {
     transpose.SetSymbolShape({"s2", "s1", "s0", "s3", "s4", "s5"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -348,7 +517,6 @@ TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse1) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse2) {
@@ -364,7 +532,6 @@ TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse2) {
     transpose.SetSymbolShape({"s0", "s5", "s2", "s3", "s4", "s1"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -384,7 +551,6 @@ TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse2) {
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse3) {
@@ -400,7 +566,6 @@ TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse3) {
     transpose.SetSymbolShape({"s5", "s1", "s2", "s3", "s4", "s0"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -420,7 +585,6 @@ TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse3) {
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm120) {
@@ -432,7 +596,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm120) {
     transpose.SetSymbolShape({"s1", "s2", "s0"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -455,7 +618,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm120) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm201) {
@@ -467,7 +629,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm201) {
     transpose.SetSymbolShape({"s2", "s0", "s1"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -490,7 +651,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm201) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm210) {
@@ -502,7 +662,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm210) {
     transpose.SetSymbolShape({"s2", "s1", "s0"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -525,7 +684,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm210) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm021) {
@@ -537,7 +695,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm021) {
     transpose.SetSymbolShape({"s0", "s2", "s1"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -560,7 +717,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm021) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm102) {
@@ -572,7 +728,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm102) {
     transpose.SetSymbolShape({"s1", "s0", "s2"});
     es_graph_->SetOutput(transpose, 0);
   }();
-  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
   SetCurShapeEnvContext(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
@@ -595,7 +750,6 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm102) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
 TEST_F(LoweringAndCanfuseUT, AbsAndSliceAndConcat) {
