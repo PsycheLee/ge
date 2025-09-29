@@ -1285,7 +1285,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCache) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1322,7 +1322,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkSucc) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1360,7 +1360,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkOutputFailed) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1418,7 +1418,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNumFailed) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1470,7 +1470,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNameFailed) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);

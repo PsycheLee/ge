@@ -119,7 +119,7 @@ Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
   graph_node->SetComputeGraph(root_graph);
 
   FlowModelCache flow_model_cache;
-  GE_CHK_STATUS_RET(flow_model_cache.Init(root_graph, var_accelerate_ctrl_), "Failed to init flow model cache");
+  GE_CHK_STATUS_RET(flow_model_cache.Init(root_graph), "Failed to init flow model cache");
   GE_CHK_STATUS_RET(flow_model_cache.TryLoadFlowModelFromCache(root_graph, flow_model),
                     "Failed to load flow model from cache.");
   if (flow_model != nullptr) {
