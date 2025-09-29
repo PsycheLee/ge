@@ -15,6 +15,7 @@
 #include "common/cache_engine.h"
 #include "llm_datadist.h"
 #include "mmpa/mmpa_api.h"
+#include "common/llm_inner_types.h"
 
 using namespace std;
 using namespace ::testing;
