@@ -1900,30 +1900,6 @@ REGISTER_LOWERING(EluGrad) {
   return GRAPH_SUCCESS;
 }
 
-REGISTER_LOWERING(Softplus) {
-  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
-  const auto input = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(input);
-  GE_ASSERT_NOTNULL(input->GetOwnerNode());
-  GE_ASSERT_NOTNULL(input->GetOwnerNode()->GetOpDesc());
-  const auto desc = input->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(input->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
-  const auto dtype = desc->GetDataType();
-
-  std::vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(input, dims) == GRAPH_SUCCESS,
-                 "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
-
-  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  const auto x = loop::Load(node->GetInDataAnchor(0));
-  const loop::LoopVar scalar_one_var = loop::Scalar("1", dtype);
-  const auto one = loop::Broadcast(scalar_one_var, status);
-
-  loop::Store(node->GetOutDataAnchor(0), loop::Ln(loop::Add(loop::Exp(x), one)));
-  return GRAPH_SUCCESS;
-}
-
 REGISTER_LOWERING(TanhGrad) {
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
