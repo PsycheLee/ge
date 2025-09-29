@@ -22,114 +22,12 @@
 #include "graph/utils/op_type_utils.h"
 #include "util/mem_utils.h"
 #include "framework/common/types.h"
-#include "graph/parallelism/tensor_parallel_attrs.h"
 #include "graph/utils/type_utils.h"
 
 namespace ge {
 namespace {
 constexpr uint32_t kDataIndex = 0U;
 constexpr uint32_t kGetDynamicDimsCount = 1U;
-using DeviceMapping = std::map<tp::DeviceIndex, std::vector<int32_t>>;
-// 工具类挪到本cpp内实现，待llm相关接口可以下线后同步删除
-std::vector<tp::DeviceIndex> GetDeviceIndices(const DeviceMapping &device_mapping) {
-  std::vector<tp::DeviceIndex> ret;
-  ret.reserve(device_mapping.size());
-  for (const auto &device_index_and_logic_device_id : device_mapping) {
-    GELOGI("device_index: %s, id_vec: %s.", device_index_and_logic_device_id.first.DebugString().c_str(),
-           ToString(device_index_and_logic_device_id.second).c_str());
-    ret.emplace_back(device_index_and_logic_device_id.first);
-  }
-  return ret;
-}
-
-void InitDeviceMesh(const std::vector<tp::DeviceIndex> &device_list,
-                    std::map<tp::DeviceIndex, int32_t> &device_index_to_device_id) {
-  std::set<tp::DeviceIndex> devices(device_list.cbegin(), device_list.cend());
-  std::map<std::string, std::vector<int32_t>> device_indexes_per_engine;
-  for (const auto &device_index : devices) {
-    auto &device_indexes = device_indexes_per_engine[device_index.engine_type];
-    const auto device_id = static_cast<int32_t>(device_indexes_per_engine[device_index.engine_type].size());
-    device_indexes.emplace_back(device_id);
-    device_index_to_device_id[device_index] = device_id;
-    GELOGD("Mapping device index to device id, %s -> %d", device_index.DebugString().c_str(), device_id);
-  }
-}
-
-Status AxisSlicesToTensorSlices(const std::vector<std::vector<tp::DimSlice>> &axis_slices,
-    std::vector<std::vector<tp::DimSlice>> &tensor_slices) {
-  if (axis_slices.empty()) { // scalar
-    GELOGD("Is scalar");
-    tensor_slices = std::vector<std::vector<tp::DimSlice>>(1U);
-    return SUCCESS;
-  }
-  size_t num_axes = axis_slices.size();
-  std::vector<size_t> strides(num_axes);
-  size_t stride = 1U;
-  for (size_t i = num_axes; i > 0U; --i) {
-    const size_t axis = i - 1;
-    strides[axis] = stride;
-    const auto num_slices_this_axis = axis_slices[axis].size();
-    GE_CHK_BOOL_RET_STATUS(num_slices_this_axis > 0,
-                           PARAM_INVALID, "Invalid tensor slice info, slice of axis[%zu] is empty", axis);
-    stride *= num_slices_this_axis;
-  }
-
-  size_t num_slices = stride;
-  for (size_t i = 0U; i < num_slices; ++i) {
-    size_t slice_index = i;
-    std::vector<tp::DimSlice> tensor_slice;
-    for (size_t k = 0U; k < num_axes; ++k) {
-      auto dim_index = slice_index / strides[k];
-      slice_index = slice_index % strides[k];
-      tensor_slice.emplace_back(axis_slices[k][dim_index]);
-    }
-    tensor_slices.emplace_back(tensor_slice);
-  }
-  return SUCCESS;
-}
-
-std::string DeviceListToString(const std::set<tp::DeviceIndex> &devices) {
-  std::vector<std::string> device_descs;
-  std::transform(devices.cbegin(), devices.cend(), std::back_inserter(device_descs),
-                 [](const tp::DeviceIndex &device_index) {
-    return device_index.DebugString();
-  });
-  return ToString(device_descs);
-}
-
-Status ParseTensorDeployment(const std::string tensor_deployment_str, const std::set<tp::DeviceIndex> valid_device_indices,
-     std::map<tp::DeviceIndex, std::vector<tp::DimSlice>> &tensor_shardings, bool &tensors_is_sharded) {
-  tp::TensorDeployment tensor_deployment;
-  GE_ASSERT_SUCCESS(tp::TensorParallelAttrs::FromJson(tensor_deployment_str, tensor_deployment),
-                    "Failed to parse json for tensor deployment");
-  const auto &axis_slices = tensor_deployment.shard_deployment.axis_slices;
-  std::vector<std::vector<tp::DimSlice>> tensor_slices;
-  GE_ASSERT_SUCCESS(AxisSlicesToTensorSlices(axis_slices, tensor_slices),
-                    "Failed to invoke AxisSlicesToTensorSlices, tensor_deployment = %s", tensor_deployment_str.c_str());
-  tensors_is_sharded = tensor_slices.size() > 1U;
-  std::set<tp::DeviceIndex> deployed_device_indices;
-  GE_CHK_BOOL_RET_STATUS(tensor_slices.size() == tensor_deployment.shard_deployment.device_indices_each_slice.size(),
-                         PARAM_INVALID,
-                         "umber of tensor slices(%zu) mismatches that of device_indices_each_slice (%zu), "
-                         "tensor_deployment = %s",
-                         tensor_slices.size(), tensor_deployment.shard_deployment.device_indices_each_slice.size(),
-                         tensor_deployment_str.c_str());
-  for (size_t i = 0U; i < tensor_slices.size(); ++i) {
-    for (const auto &device_index : tensor_deployment.shard_deployment.device_indices_each_slice[i]) {
-      deployed_device_indices.emplace(device_index);
-      tensor_shardings[device_index] = tensor_slices[i];
-    }
-  }
-
-  GE_CHK_BOOL_RET_STATUS(valid_device_indices == deployed_device_indices,
-                         PARAM_INVALID,
-                         "Tensor deployment mismatches node deployment, former = %s, latter = %s",
-                         DeviceListToString(valid_device_indices).c_str(),
-                         DeviceListToString(deployed_device_indices).c_str());
-  const std::string deployed_device_indices_str = DeviceListToString(deployed_device_indices);
-  GELOGI("Deployed tensor to devices after parse: %s", deployed_device_indices_str.c_str());
-  return SUCCESS;
-}
 }
 
 CompiledGraphSummary::~CompiledGraphSummary() = default;
@@ -236,13 +134,6 @@ Status CompiledGraphSummary::GetIOIndexesWithSameAddr(std::vector<std::pair<uint
   return SUCCESS;
 }
 
-Status CompiledGraphSummary::GetInputShardMethod(
-    std::map<std::string, std::map<int32_t, std::vector<std::pair<int64_t, int64_t>>>>
-        &device_id_to_tensor_deployment) const {
-  device_id_to_tensor_deployment = data_->GetDistributedRefDataDeployment();
-  return SUCCESS;
-}
-
 CompiledGraphSummaryPtr CompiledGraphSummary::Builder::Build(const GeModelPtr &ge_model,
                                                              const GeRootModelPtr &ge_root_model) {
   CompiledGraphSummaryPtr summary(new (std::nothrow) CompiledGraphSummary());
@@ -254,7 +145,6 @@ CompiledGraphSummaryPtr CompiledGraphSummary::Builder::Build(const GeModelPtr &g
   GE_ASSERT_NOTNULL(root_graph);
   bool is_dsp_partitioned_graph = false;
   (void)AttrUtils::GetBool(root_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dsp_partitioned_graph);
-  GE_ASSERT_SUCCESS(summary->data_->SetDistributedRefDataTensorSize(ge_model));
   summary->data_->is_static_ = !(root_graph->GetGraphUnknownFlag() || is_dsp_partitioned_graph);
   // 支持动态图中静态子图获取对应的fix地址大小数据
   GE_ASSERT_SUCCESS(summary->data_->SetFixedFeatureMemorySize(ge_model, ge_root_model));
@@ -486,84 +376,6 @@ Status CompiledGraphSummary::SummaryData::SetIOIndexesWithSameAddr(const GeModel
     }
   }
 
-  return SUCCESS;
-}
-
-Status CompiledGraphSummary::SummaryData::SetDistributedRefDataTensorSize(const GeModelPtr &ge_model) {
-  const auto &compute_graph = ge_model->GetGraph();
-  GE_ASSERT_NOTNULL(compute_graph);
-  std::string shard_graph_ext_attrs_value;
-  (void)AttrUtils::GetStr(compute_graph, ATTR_NAME_SHARD_GRAPH_EXT_ATTRS, shard_graph_ext_attrs_value);
-  if (shard_graph_ext_attrs_value.empty()) {
-    GELOGD("Attr %s has not been set", ATTR_NAME_SHARD_GRAPH_EXT_ATTRS.c_str());
-    return SUCCESS;
-  }
-  GELOGD("Attr %s has been set, value is:%s", ATTR_NAME_SHARD_GRAPH_EXT_ATTRS.c_str(),
-          shard_graph_ext_attrs_value.c_str());
-  tp::ShardGraphExtAttrs shard_graph_ext_attrs;
-  GE_ASSERT_SUCCESS(tp::TensorParallelAttrs::FromJson(shard_graph_ext_attrs_value, shard_graph_ext_attrs),
-                    "Failed to parse shard_graph_ext_attrs_value");
-  std::map<tp::DeviceIndex, int32_t> device_index_to_device_id;
-  InitDeviceMesh(GetDeviceIndices(shard_graph_ext_attrs.dev_index_to_logic_dev_id), device_index_to_device_id);
-
-  for (const auto &node : compute_graph->GetAllNodes()) {
-    GE_CHECK_NOTNULL(node);
-    if (node->GetType() != REFDATA) {
-      continue;
-    }
-    const auto &op_desc = node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
-    if (refdata_device_to_dim_slices_.find(op_desc->GetName()) != refdata_device_to_dim_slices_.cend()) {
-      continue;
-    }
-
-    auto &device_to_dim_slices = refdata_device_to_dim_slices_[op_desc->GetName()];
-    const auto &tensor_desc = op_desc->MutableInputDesc(0U);
-    GE_CHECK_NOTNULL(tensor_desc);
-    std::string tensor_deployment_value;
-    (void)AttrUtils::GetStr(tensor_desc, ATTR_NAME_TENSOR_DEPLOYMENT, tensor_deployment_value);
-    std::string node_deployment_value;
-    (void)AttrUtils::GetStr(op_desc, ATTR_NAME_NODE_DEPLOYMENT, node_deployment_value);
-    GELOGD("the deployment of [%s, %s] is tensor_deployment:%s, node_deployment:%s", op_desc->GetName().c_str(),
-           op_desc->GetType().c_str(), tensor_deployment_value.c_str(), node_deployment_value.c_str());
-
-    if (node_deployment_value.empty() || tensor_deployment_value.empty()) {
-      GELOGD("[%s] was not shared, as tensor_deployment:%s or node_deployment:%s is empty", op_desc->GetName().c_str(),
-             tensor_deployment_value.c_str(), node_deployment_value.c_str());
-      continue;
-    }
-
-    // Parse node deployment
-    tp::NodeDeployment node_deployment;
-    GE_ASSERT_SUCCESS(tp::TensorParallelAttrs::FromJson(node_deployment_value, node_deployment),
-                      "[%s(%s)] Failed to parse node deployment", op_desc->GetName().c_str(),
-                      op_desc->GetType().c_str());
-    if (node_deployment.devices.empty()) {
-      GELOGD("[%s] was not marked NodeDeployment attr", op_desc->GetName().c_str());
-      continue;
-    }
-
-    std::set<tp::DeviceIndex> valid_device_indices;
-    valid_device_indices.insert(node_deployment.devices.cbegin(), node_deployment.devices.cend());
-    std::map<tp::DeviceIndex, std::vector<tp::DimSlice>> tensor_shardings;
-    bool tensors_is_sharded;
-    GE_CHK_STATUS_RET(ParseTensorDeployment(tensor_deployment_value, valid_device_indices, tensor_shardings,
-        tensors_is_sharded), "[%s] failed to parse input tensor deployment", op_desc->GetName().c_str());
-    for (const auto &iter : tensor_shardings) {
-      auto device_id = -1;
-      const decltype(device_index_to_device_id)::const_iterator it = device_index_to_device_id.find(iter.first);
-      if (it != device_index_to_device_id.cend()) {
-        device_id = it->second;
-      }
-      std::vector<std::pair<int64_t, int64_t>> dim_slices;
-      for (const auto dim_slice : iter.second) {
-        dim_slices.emplace_back(dim_slice.begin, dim_slice.end);
-        GELOGD("RefData %s device id:%d, shard info:[%d,%d]", op_desc->GetName().c_str(), device_id,
-                dim_slice.begin, dim_slice.end);
-      }
-      device_to_dim_slices.emplace(device_id, dim_slices);
-    }
-  }
   return SUCCESS;
 }
 }  // namespace ge
