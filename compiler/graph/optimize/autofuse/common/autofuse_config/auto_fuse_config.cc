@@ -62,8 +62,6 @@ Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string>
   AutoFuseConfigValue<int64_t> corenum_threshold_config_val(80L, std::vector<int64_t>({0, kMaxCorenumThreshold}));
   AutoFuseConfigValue<std::string> att_profiling_val(
       std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
-  AutoFuseConfigValue<std::string> codegen_with_tiling_key_is_val(
-      std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
 
   // 解析具体的配置
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm_config_val, tiling_algorithm, set_env_tiling_algorithm));
@@ -85,8 +83,6 @@ Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string>
                               force_tiling_case, set_force_tiling_case));
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttForceOpName, force_template_op_name_val,
                               force_template_op_name, set_force_template_op_name));
-  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionCodegenWithTilingKeyIs, codegen_with_tiling_key_is_val,
-                              codegen_with_tiling_key_is, set_codegen_with_tiling_key_is));
   return ge::SUCCESS;
 }
 
@@ -113,8 +109,8 @@ Status AttStrategyConfig::Init() {
                                              kExperimentalAutofusionAttProfiling,
                                              kExperimentalAutofusionAttScheduleResult, // 用于强制模板选择，不对外开放
                                              kExperimentalAutofusionAttTilingCase,     // 用于强制模板选择，不对外开放
-                                             kExperimentalAutofusionAttForceOpName,    // 用于强制模板选择，不对外开放
-                                             kExperimentalAutofusionCodegenWithTilingKeyIs}); // todo 临时变量，后续删除，是否使用TILING_KEY_IS生成Kernel代码
+                                             kExperimentalAutofusionAttForceOpName    // 用于强制模板选择，不对外开放
+                                             });
   auto env_configs = env_config_parser.Parse();
   if (env_configs.empty()) {
     GELOGI("No configs found, use default configs");
@@ -124,7 +120,7 @@ Status AttStrategyConfig::Init() {
   std::unordered_map<std::string, std::string> merged_configs;
   GE_ASSERT_SUCCESS(AutofuseEnvParaParse(merged_configs, env_configs));
   GE_ASSERT_SUCCESS(SetEnvVal(merged_configs));
-  GELOGI("Init config [%s=%s], [%s=%ld], [%s=%ld], [%s=%ld], [%s=%s], [%s=%s], [%s=%s], [%s=%ld], [%s=%s], [%s=%s], [%s=%s]",
+  GELOGI("Init config [%s=%s], [%s=%ld], [%s=%ld], [%s=%ld], [%s=%s], [%s=%s], [%s=%s], [%s=%ld], [%s=%s], [%s=%s]",
          kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
          kExperimentalAutofusionAttSolutionAccuracyLevel, solution_accuracy_level,
          kExperimentalAutofusionAttUbThreshold, ub_threshold, kExperimentalAutofusionAttCorenumThreshold,
@@ -132,8 +128,7 @@ Status AttStrategyConfig::Init() {
          kExperimentalAutofusionAttEnableMulticoreUBTradeoff, enable_multicore_ub_tradeoff.c_str(),
          kExperimentalAutofusionAttProfiling, att_profiling.c_str(), kExperimentalAutofusionAttScheduleResult,
          force_schedule_result, kExperimentalAutofusionAttTilingCase, force_tiling_case.c_str(),
-         kExperimentalAutofusionAttForceOpName, force_template_op_name.c_str(),
-         kExperimentalAutofusionCodegenWithTilingKeyIs, codegen_with_tiling_key_is.c_str());
+         kExperimentalAutofusionAttForceOpName, force_template_op_name.c_str());
   return ge::SUCCESS;
 }
 

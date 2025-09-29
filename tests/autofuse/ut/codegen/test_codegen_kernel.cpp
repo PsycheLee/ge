@@ -4155,8 +4155,6 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
 }
 
 TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
-  setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph graph("test_kernel");
   ge::ascir_op::Data x_op("x", graph);
   x_op.ir_attr.SetIndex(0);
@@ -4452,34 +4450,26 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "  REGISTER_TILING_DEFAULT(AutofuseTilingData);\n"
     "  GET_TILING_DATA(t, gm_tiling_data);\n"
     "  if (TILING_KEY_IS(0)) {\n"
-    "    KERNEL_TASK_TYPE(0, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_0_nil_0_nil(x, y, workspace, &t.graph0_result0_g0_tiling_data);\n"
     "    test_kernel_general_3_nil_3_nil(x, y, workspace, &t.graph0_result0_g1_tiling_data);\n"
     "  } else if (TILING_KEY_IS(1)) {\n"
-    "    KERNEL_TASK_TYPE(1, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_0_nil_0_nil(x, y, workspace, &t.graph0_result0_g0_tiling_data);\n"
     "    test_kernel_general_4_nil_4_nil(x, y, workspace, &t.graph0_result0_g1_tiling_data);\n"
     "  } else if (TILING_KEY_IS(2)) {\n"
-    "    KERNEL_TASK_TYPE(2, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_1_nil_1_nil(x, y, workspace, &t.graph0_result0_g0_tiling_data);\n"
     "    test_kernel_general_3_nil_3_nil(x, y, workspace, &t.graph0_result0_g1_tiling_data);\n"
     "  } else if (TILING_KEY_IS(3)) {\n"
-    "    KERNEL_TASK_TYPE(3, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_1_nil_1_nil(x, y, workspace, &t.graph0_result0_g0_tiling_data);\n"
     "    test_kernel_general_4_nil_4_nil(x, y, workspace, &t.graph0_result0_g1_tiling_data);\n"
     "  } else if (TILING_KEY_IS(4)) {\n"
-    "    KERNEL_TASK_TYPE(4, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_2_nil_2_nil(x, y, workspace, &t.graph0_result0_g0_tiling_data);\n"
     "    test_kernel_general_3_nil_3_nil(x, y, workspace, &t.graph0_result0_g1_tiling_data);\n"
     "  } else if (TILING_KEY_IS(5)) {\n"
-    "    KERNEL_TASK_TYPE(5, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_2_nil_2_nil(x, y, workspace, &t.graph0_result0_g0_tiling_data);\n"
     "    test_kernel_general_4_nil_4_nil(x, y, workspace, &t.graph0_result0_g1_tiling_data);\n"
     "  } else if (TILING_KEY_IS(6)) {\n"
-    "    KERNEL_TASK_TYPE(6, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_5_nil_5_nil(x, y, workspace, &t.graph0_result1_g0_tiling_data);\n"
     "  } else if (TILING_KEY_IS(7)) {\n"
-    "    KERNEL_TASK_TYPE(7, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_6_nil_6_nil(x, y, workspace, &t.graph0_result1_g0_tiling_data);\n"
     "  }\n"
     "}\n"});
@@ -4491,13 +4481,9 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
   std::string expect_found = "const uint32_t block_offset = t->ub_size;  // resue as block_offset\n"
                              "block_dim -= block_offset;\n";
   EXPECT_TRUE(kernel_txt.find(expect_found) != std::string::npos);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }
 
 TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
-  setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph graph("test_kernel");
   ge::ascir_op::Data x_op("x", graph);
   x_op.ir_attr.SetIndex(0);
@@ -4689,18 +4675,13 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "  REGISTER_TILING_DEFAULT(AutofuseTilingData);\n"
     "  GET_TILING_DATA(t, gm_tiling_data);\n"
     "  if (TILING_KEY_IS(0)) {\n"
-    "    KERNEL_TASK_TYPE(0, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_0_nil_0_nil(x, y, workspace, &t);\n"
     "  } else if (TILING_KEY_IS(1)) {\n"
-    "    KERNEL_TASK_TYPE(1, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_1_nil_1_nil(x, y, workspace, &t);\n"
     "  } else if (TILING_KEY_IS(2)) {\n"
-    "    KERNEL_TASK_TYPE(2, KERNEL_TYPE_AIV_ONLY);\n"
     "    test_kernel_general_2_nil_2_nil(x, y, workspace, &t);\n"
     "  }\n"
     "}\n"});
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }
 
 TEST(CodegenKernel, DynamicInputsAndOutputs) {

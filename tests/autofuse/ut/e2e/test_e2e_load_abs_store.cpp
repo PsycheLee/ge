@@ -145,8 +145,6 @@ struct AutofuseTilingDataPerf {
 
 TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 {
-  setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph test_graph("test_graph");
   LoadAbsStore_BeforeAutofuse(test_graph);
   LoadAbsStore_AfterInferOutput(test_graph);
@@ -313,6 +311,9 @@ extern "C" int64_t PgoAutofuseTiling(const char* config_file, AutofuseTilingData
 }
 
 #ifndef __CCE_KT_TEST__
+extern "C" bool AutofuseIsStaticShape() {
+  return true;
+}
 extern "C" int64_t FindBestTilingKey(AutofuseTilingData &t)
 {
 
@@ -409,9 +410,6 @@ extern "C" ge::graphStatus GetSymbolTilingCacheKey(gert::TilingSymbolEvalContext
   symbol_src_vec->SetSize(0);
   return ge::GRAPH_SUCCESS;
 }
-extern "C" bool AutofuseIsStaticShape() {
-  return true;
-}
 extern "C" ge::graphStatus DfxInputSymbolInfo(gert::TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
 {
   if (out_symbol_info == nullptr || size == 0) {
@@ -506,10 +504,23 @@ struct AutofuseTilingDataPerf {
 }
 
 
+#ifndef __CCE_KT_TEST__
+std::string kernel_type;
+extern "C" const char* GetTilingKeyKernelTypeForStatic()
+{
+  const std::map<int64_t, std::string> kernel_type_map = {
+  };
+
+  auto tiling_key = FindBestTilingKey(TilingDataValue);
+  auto it = kernel_type_map.find(tiling_key);
+  if (it != kernel_type_map.end()) {
+    kernel_type = it->second;
+  }
+  return kernel_type.c_str();
+}
+#endif
 )rawliteral";
- EXPECT_EQ(tiling_code, expect_code);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
+  EXPECT_EQ(tiling_code, expect_code);
 }
 
 TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Set_Vector_Core_Num)
@@ -1507,6 +1518,14 @@ extern "C" int64_t PgoTilingSearch(char* search_file, char* config_file, Autofus
 }
 
 #ifndef __CCE_KT_TEST__
+extern "C" bool AutofuseIsStaticShape() {
+  return true;
+}
+extern "C" int64_t FindBestTilingKey(AutofuseTilingData &t)
+{
+
+  return -1;
+}
 
 namespace gert {
   class TilingSymbolEvalContext : public TilingContext {
@@ -1578,6 +1597,12 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   auto ret = PgoAutofuseTiling(config_file, tiling_data, &workspace_size, &block_dim, &limit);
   context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = workspace_size;
+
+  auto tiling_key = FindBestTilingKey(*tiling_data);
+  if (tiling_key < 0) {
+    return ge::GRAPH_FAILED;
+  }
+  context->SetTilingKey(static_cast<uint64_t>(tiling_key));
   return ret;
 }
 
@@ -1591,9 +1616,6 @@ extern "C" ge::graphStatus GetSymbolTilingCacheKey(gert::TilingSymbolEvalContext
 
   symbol_src_vec->SetSize(0);
   return ge::GRAPH_SUCCESS;
-}
-extern "C" bool AutofuseIsStaticShape() {
-  return true;
 }
 extern "C" ge::graphStatus DfxInputSymbolInfo(gert::TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
 {
@@ -1689,6 +1711,21 @@ struct AutofuseTilingDataPerf {
 }
 
 
+#ifndef __CCE_KT_TEST__
+std::string kernel_type;
+extern "C" const char* GetTilingKeyKernelTypeForStatic()
+{
+  const std::map<int64_t, std::string> kernel_type_map = {
+  };
+
+  auto tiling_key = FindBestTilingKey(TilingDataValue);
+  auto it = kernel_type_map.find(tiling_key);
+  if (it != kernel_type_map.end()) {
+    kernel_type = it->second;
+  }
+  return kernel_type.c_str();
+}
+#endif
 )rawliteral";
  EXPECT_EQ(tiling_code, expect_code);
 }
