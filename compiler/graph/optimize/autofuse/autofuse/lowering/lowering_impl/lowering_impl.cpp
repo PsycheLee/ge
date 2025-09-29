@@ -35,6 +35,7 @@ constexpr int gather_data_num_three = 3;
 constexpr int transpose_two_perms = 2;
 constexpr int transpose_three_perms = 3;
 constexpr int transpose_four_perms = 4;
+constexpr int transpose_five_perms = 5;
 
 constexpr int fp32_help_min_exponent = -126;
 constexpr int fp32_help_rec_one_exponent = 38;
@@ -734,6 +735,12 @@ graphStatus LowerGather(const NodePtr &node) {
 }
 
 bool IsPermSupported(const Permutation &perm) {
+  // 通过环境变量隔离a3 a5支持的场景
+  const char* hw_support_env = std::getenv("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5");
+  if (hw_support_env != nullptr && (std::string(hw_support_env) == "true")) {
+    // 先直接判断是否小于等于5维，后续添加合轴后的维度判断
+    return perm.size() <= transpose_five_perms;
+  }
   switch (perm.size()) {
     case transpose_two_perms:
       return SUPPORTED_TWO_PERMS.find(perm) != SUPPORTED_TWO_PERMS.end();

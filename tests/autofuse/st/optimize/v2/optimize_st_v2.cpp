@@ -867,6 +867,7 @@ TEST_F(OptimizerStV2, NddmaCaseWithMultiNddma) {
     }
   }
 }
+
 TEST_F(OptimizerStV2, concat_last1dim) {
   ge::AscGraph graph("LoadAbsStore");
   auto s0 = graph.CreateSizeVar("s0");
@@ -1261,6 +1262,58 @@ TEST_F(OptimizerStV2, ConcatTailDim_SplitConcat_ConvertSmallGroup) {
     ++index;
   }
   EXPECT_EQ(groups.size(), 2);
+}
+
+TEST_F(OptimizerStV2, NddmaCaseTranspose021OutputWithSingleRef) {
+  AscGraph graph("Transpose_gen_nddma");
+
+  auto s0 = graph.CreateSizeVar(32);
+  auto s1 = graph.CreateSizeVar(64);
+  auto s2 = graph.CreateSizeVar(16);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.ir_attr.SetIndex(0);
+
+  Load load0("load0");
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.x = data0.y;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  load0.y.dtype = ge::DT_FLOAT;
+  *load0.y.strides = {s1 * s2 , s2 ,  One};
+  *load0.y.repeats = {s0, s1, s2};
+
+  Transpose transpose("transpose");
+  transpose.x = load0.y;
+  transpose.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *transpose.y.axis = {z0.id, z2.id, z1.id};
+  transpose.y.dtype = ge::DT_FLOAT;
+  *transpose.y.strides = {s2 * s1, s1, One};
+  *transpose.y.repeats = {s0, s2, s1};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op.x = transpose.y;
+  *store_op.y.axis = {z0.id, z2.id, z1.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.strides = {s2 * s1, s1, One};
+  *store_op.y.repeats = {s0, s2, s1};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(8);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+  for (const auto &node : fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetOpDesc()->GetId() == 1) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Nddma");
+    }
+  }
 }
 }  // namespace optimize
 }  // namespace
