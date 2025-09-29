@@ -359,9 +359,9 @@ Status FlowModelBuilder::BuildFlowSubgraph(ComputeGraphPtr &graph, const std::ve
 }
 
 Status FlowModelBuilder::BuildGraph(ComputeGraphPtr &graph, const vector<GeTensor> &input_tensors,
-                                    const map<std::string, std::string> &options, bool is_engine_partitioned,
+                                    const map<std::string, std::string> &options, bool is_need_add_graph,
                                     const FlowModelPtr &flow_model) {
-  if (is_engine_partitioned) {
+  if (is_need_add_graph) {
     // dflow subgraph use temp graph prepare to Normalize graph
     GE_CHK_STATUS_RET(GraphPrepare().NormalizeGraph(graph, options, input_tensors),
                       "[Normalize] failed, graph_name = %s", graph->GetName().c_str());
@@ -375,7 +375,7 @@ Status FlowModelBuilder::BuildGraph(ComputeGraphPtr &graph, const vector<GeTenso
                     "Failed to InferShapeBeforePartition, graph[%s].", graph->GetName().c_str());
 
   GELOGD("Graph[%s] was NOT partitioned according to engines.", graph->GetName().c_str());
-  GE_CHK_STATUS_RET(DoBuildGraph(graph, options, input_tensors, is_engine_partitioned, flow_model),
+  GE_CHK_STATUS_RET(DoBuildGraph(graph, options, input_tensors, is_need_add_graph, flow_model),
                     "Failed to build graph, graph[%s].", graph->GetName().c_str());
   GE_CHK_STATUS_RET(FlowModelHelper::EnsureWithModelRelation(flow_model),
                     "Graph[%s] ensure with model relation failed.", graph->GetName().c_str());
@@ -774,7 +774,7 @@ void FlowModelBuilder::Finalize() {
 Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
                                       const std::map<std::string, std::string> &options,
                                       const std::vector<GeTensor> &input_tensors,
-                                      const bool is_engine_partitioned,
+                                      bool is_need_add_graph,
                                       const FlowModelPtr &flow_model) {
   std::string pne_id;
   GE_CHK_STATUS_RET(GetOrAssignDefaultEngine(compute_graph, pne_id), "assign default engine failed.");
@@ -786,7 +786,7 @@ Status FlowModelBuilder::DoBuildGraph(const ComputeGraphPtr &compute_graph,
     UpdateThreadLocalOptions(pne_id);
   }
   PneModelBuilder model_builder(*process_node_engine, compute_graph, options);
-  model_builder.SetIsEnginePartitioned(is_engine_partitioned);
+  model_builder.SetIsNeedAddGraph(is_need_add_graph);
   PneModelPtr pne_model = nullptr;
   GE_CHK_STATUS_RET_NOLOG(model_builder.BuildModel(input_tensors, pne_model));
   if (pne_model != nullptr) {

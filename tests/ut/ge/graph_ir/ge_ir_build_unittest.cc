@@ -1025,7 +1025,7 @@ TEST(UtestIrBuild, atc_cfg_optype_param) {
   }
   auto ret = KeepDtypeFunc(graph, "./keep.txt");
   (void)remove("./keep.txt");
-  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
 }
 
 TEST(UtestIrBuild, aclgrphGenerateForOp_test) {

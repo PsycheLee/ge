@@ -47,17 +47,6 @@ Status FlowModelManager::LoadFlowModel(uint32_t &model_id, const FlowModelPtr &f
   return SUCCESS;
 }
 
-// 黄蓝同步后待删除
-Status FlowModelManager::LoadFlowModelOffline(const ModelData &model, uint32_t &model_id, uint64_t session_id,
-                                              uint32_t graph_id) {
-  (void)model;
-  (void)model_id;
-  (void)session_id;
-  (void)graph_id;
-  GELOGE(FAILED, "[Load][FlowModel] not support offline load flow model.");
-  return FAILED;
-}
-
 Status FlowModelManager::ExecuteFlowModel(GraphId graph_id, uint32_t model_id, const std::vector<GeTensor> &inputs,
                                           std::vector<GeTensor> &outputs) {
   const auto executor = GetHeterogeneousModelExecutor(model_id);

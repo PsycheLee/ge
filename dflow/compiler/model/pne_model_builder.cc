@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "dflow/compiler/model/pne_model_builder.h"
-#include "common/model/model_relation.h"
+#include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
 
 namespace ge {
@@ -27,8 +27,8 @@ PneModelBuilder::~PneModelBuilder() {
   }
 }
 
-void PneModelBuilder::SetIsEnginePartitioned(bool is_engine_partitioned) {
-  is_engine_partitioned_ = is_engine_partitioned;
+void PneModelBuilder::SetIsNeedAddGraph(bool is_need_add_graph) {
+  is_need_add_graph_ = is_need_add_graph;
 }
 
 Status PneModelBuilder::BuildModel(const std::vector<GeTensor> &inputs, PneModelPtr &pne_model) {
@@ -43,8 +43,8 @@ Status PneModelBuilder::BuildModel(const std::vector<GeTensor> &inputs, PneModel
 }
 
 Status PneModelBuilder::PreBuildModel() {
-  if (!is_engine_partitioned_) {
-    GELOGD("Graph [%s] was NOT partitioned by any means", pne_graph_->GetName().c_str());
+  if (!is_need_add_graph_) {
+    GELOGD("Graph [%s] is no need add graph", pne_graph_->GetName().c_str());
     return SUCCESS;
   }
   pne_graph_->SetGraphID(inner_graph_id_gen_++);
@@ -80,38 +80,5 @@ Status PneModelBuilder::BuildGraph(PneModelPtr &pne_model) {
                     engine_name_.c_str());
   GELOGI("[Build][Graph] successfully, subgraph name = %s", pne_graph_->GetName().c_str());
   return SUCCESS;
-}
-
-Status PneModelBuilder::PreProcessSubgraphAttrs(const ComputeGraphPtr &subgraph) {
-  for (const auto &node : subgraph->GetDirectNode()) {
-    if (node->GetType() == DATA) {
-      int64_t parent_node_index = 0;
-      if (AttrUtils::GetInt(node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_node_index)) {
-        (void) node->GetOpDesc()->DelAttr(ATTR_NAME_PARENT_NODE_INDEX);
-        (void) AttrUtils::SetInt(node->GetOpDesc(), ATTR_NAME_INDEX, parent_node_index);
-      }
-      continue;
-    }
-    if (node->GetType() == NETOUTPUT) {
-      for (size_t index = 0UL; index < node->GetOpDesc()->GetAllInputsSize(); index++) {
-        const auto &in_tensor = node->GetOpDesc()->MutableInputDesc(index);
-        GE_CHECK_NOTNULL(in_tensor);
-        size_t parent_node_index = 0;
-        if (AttrUtils::GetInt(in_tensor, ATTR_NAME_PARENT_NODE_INDEX, parent_node_index)) {
-          (void) in_tensor->DelAttr(ATTR_NAME_PARENT_NODE_INDEX);
-        }
-      }
-      continue;
-    }
-  }
-
-  subgraph->SetParentNode(nullptr);
-  subgraph->SetParentGraph(nullptr);
-  GELOGD("[Subgraph][PreProcess] graph name:%s", subgraph->GetName().c_str());
-  return SUCCESS;
-}
-
-const ComputeGraphPtr &PneModelBuilder::GetGraph() const {
-  return pne_graph_;
 }
 }  // namespace ge
