@@ -18,7 +18,7 @@ namespace {
 bool IsLaunchTargetNode(const ge::FastNode *const node) {
   const auto &node_type = node->GetTypePtr();
   // ExecuteOpFunc inner use allocator, so skip, in case workspace addr same with output addr
-  return IsAiCoreLaunchNode(node_type) || IsHcomLaunchNode(node_type);
+  return IsExecuteOplaunchNode(node_type);
 }
 bool IsFreeTargetNode(const ge::FastNode *const node) {
   const auto &node_type = node->GetTypePtr();
@@ -47,7 +47,6 @@ ge::graphStatus ReplaceFreeNode(ge::FastNode *free_node) {
 }
 ge::graphStatus RemoveLaunchFreeEdge::Run(ge::ExecuteGraph *const graph, bool &changed) {
   GE_TIMESTAMP_START(RemoveLaunchFreeEdge);
-  ge::DumpGraph(graph, "RemoveLaunchFreeEdgeBefore");
   const auto launch_nodes = graph->GetAllNodes(IsLaunchTargetNode);
   std::unordered_set<ge::FastNode *> target_free_nodes;
   for (const auto launch_node : launch_nodes) {
@@ -57,16 +56,26 @@ ge::graphStatus RemoveLaunchFreeEdge::Run(ge::ExecuteGraph *const graph, bool &c
     for (const auto out_ctrl_edge : launch_node->GetAllOutControlEdges()) {
       const auto node = out_ctrl_edge->dst;
       if (IsFreeTargetNode(node)) {
-        free_nodes.push_back(node);
-        target_free_nodes.insert(node);
-        launch_free_ctrl_edges.push_back(out_ctrl_edge);
+        bool is_for_host = false;
         for (const auto in_node : node->GetInDataNodes()) {
+          if (IsAllocHostNode(in_node->GetTypePtr())) {
+            is_for_host = true;
+            break;
+          }
           alloc_nodes.push_back(in_node);
+        }
+        if (!is_for_host) {
+          free_nodes.push_back(node);
+          target_free_nodes.insert(node);
+          launch_free_ctrl_edges.push_back(out_ctrl_edge);
         }
       }
     }
 
     for (const auto alloc_node : alloc_nodes) {
+      auto alloc_op_desc = alloc_node->GetOpDescBarePtr();
+      GE_ASSERT_NOTNULL(alloc_op_desc);
+      (void) ge::AttrUtils::SetInt(alloc_op_desc, "remove_launch_free_edge_alloc", 1);
       for (const auto free_node : free_nodes) {
         bool has_edge = false;
         for (const auto in_node : free_node->GetAllInNodes()) {
@@ -98,9 +107,9 @@ ge::graphStatus RemoveLaunchFreeEdge::Run(ge::ExecuteGraph *const graph, bool &c
   }
   if (launch_nodes.size() > 0) {
     changed = true;
+    ge::DumpGraph(graph, "RemoveLaunchFreeEdgeAfter");
+    GE_TIMESTAMP_EVENT_END(RemoveLaunchFreeEdge, "Pass::RemoveLaunchFreeEdge");
   }
-  ge::DumpGraph(graph, "RemoveLaunchFreeEdgeAfter");
-  GE_TIMESTAMP_EVENT_END(RemoveLaunchFreeEdge, "Pass::RemoveLaunchFreeEdge");
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace bg

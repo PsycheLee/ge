@@ -117,12 +117,12 @@ class ExecTask : public LinkNode<ExecTask> {
   void SetForceQuit(bool *force_quit) {
     force_quit_ = force_quit;
   }
-  void SetChangeWatcherInExecute() {
-    is_change_watcher_in_execute_ = true;
+  void SetGenWatcherAfterExecute() {
+    is_gen_watcher_after_execute_ = true;
   }
 
-  bool IsChangeWatcherInExecute() const {
-    return is_change_watcher_in_execute_;
+  bool IsGenWatcherAfterExecute() const {
+    return is_gen_watcher_after_execute_;
   }
 
  private:
@@ -145,7 +145,7 @@ class ExecTask : public LinkNode<ExecTask> {
   bool is_gen_watcher_backup_{false};
   // 标记 不遍历后继watcher
   bool stop_gen_watcher_{false};
-  bool is_change_watcher_in_execute_{false};
+  bool is_gen_watcher_after_execute_{false};
 };
 }  // namespace gert
 

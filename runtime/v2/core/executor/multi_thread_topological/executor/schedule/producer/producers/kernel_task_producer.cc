@@ -14,7 +14,7 @@
 namespace gert {
 namespace {
 const size_t kMaxGenerateTaskNum = 60;
-bool IsChangeWatcherInExecute(const Node *node) {
+bool IsNeedGenWatcherAfterExecute(const Node *node) {
   auto node_type = reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelType();
   if ((node_type != nullptr) &&
       ((strcmp(node_type, "SwitchNotify") == 0 || strcmp(node_type, "CondSwitchNotify") == 0))) {
@@ -71,8 +71,8 @@ ge::Status KernelTaskProducer::Prepare(const void *execution_data) {
     auto &task = all_tasks_[i];
     task->SetIndegree(ed->node_indegrees_backup[i]);
 
-    if (IsChangeWatcherInExecute(ed->base_ed.nodes[i])) {
-      task->SetChangeWatcherInExecute();
+    if (IsNeedGenWatcherAfterExecute(ed->base_ed.nodes[i])) {
+      task->SetGenWatcherAfterExecute();
       continue;
     }
 
@@ -179,7 +179,7 @@ TaskPackage KernelTaskProducer::Produce() {
     GELOGD("produce kernel %s",
            reinterpret_cast<const ExtendedKernelContext *>(&task->GetTaskNodeList()[0]->context)->GetKernelName());
     priority_task_queue_.pop();
-    if (task->IsChangeWatcherInExecute()) {
+    if (task->IsGenWatcherAfterExecute()) {
       latest_target_task_ = task;
       break;
     }
@@ -190,7 +190,7 @@ TaskPackage KernelTaskProducer::Produce() {
 
 ge::Status KernelTaskProducer::Recycle(TaskPackage &package) {
   while (auto task = package.pop_front()) {
-    if (task->IsChangeWatcherInExecute()) {
+    if (task->IsGenWatcherAfterExecute()) {
       produced_tasks_.push(task);
     }
     auto kernel_ret = task->GetKernelRet();
@@ -222,7 +222,7 @@ void KernelTaskProducer::CollectStartTasks(
   task->SetTaskId(ordered_task_id_++);
   priority_start_task_queue.push(task);
 
-  if (task->IsChangeWatcherInExecute()) {
+  if (task->IsGenWatcherAfterExecute()) {
     task->SetIsGenWatcherBackup(false);
     return;
   }
@@ -269,7 +269,7 @@ void KernelTaskProducer::CollectChain(const Node *node) {
          reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName());
   has_generate_task_num_++;
 
-  if (task->IsChangeWatcherInExecute()) {
+  if (task->IsGenWatcherAfterExecute()) {
     task->SetIsGenWatcher(false);
     return;
   }
@@ -313,7 +313,7 @@ void KernelTaskProducer::KernelDone(const Node *node, bool is_gen_watcher) {
   }
   auto execution_data = reinterpret_cast<const ExecutionData *>(execution_data_);
   Watcher *watchers = execution_data->node_watchers[node->node_id];
-  if (cur_task->IsChangeWatcherInExecute()) {
+  if (cur_task->IsGenWatcherAfterExecute()) {
     // 由于SwitchNOtify没有设置Watcher task，所以他的后继节点的入度在这里减掉
     for (size_t i = 0U; i < watchers->watch_num; ++i) {
       all_tasks_[watchers->node_ids[i]]->SubIndegree();

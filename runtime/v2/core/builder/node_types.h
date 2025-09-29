@@ -118,6 +118,14 @@ inline bool IsExecuteOpFuncNode(const char *const node_type) {
   return (strcmp(node_type, "ExecuteOpFunc") == 0);
 }
 
+inline bool IsExecuteOpPrepareNode(const char *const node_type) {
+  return (strcmp(node_type, "ExecuteOpPrepare") == 0);
+}
+
+inline bool IsExecuteOplaunchNode(const char *const node_type) {
+  return (strcmp(node_type, "ExecuteOpLaunch") == 0);
+}
+
 inline bool IsBuildTensorNode(const char *const node_type) {
   return ((strcmp(node_type, "BuildTensor") == 0) || (strcmp(node_type, "BuildTensorStorage") == 0) ||
           (strcmp(node_type, "BuildTensorPureShape") == 0));
@@ -138,7 +146,8 @@ inline bool IsSplitTensorNode(const char *const node_type) {
 inline bool IsLaunchNode(const char *const node_type) {
   return IsAiCoreLaunchNode(node_type) || IsAiCpuLaunchNode(node_type) ||
          (strcmp(node_type, "StarsTaskLaunchKernel") == 0) || IsLaunchFFTSPlusTaskNode(node_type) ||
-         IsHcomLaunchNode(node_type) || IsDavinciModelExecuteNode(node_type) || IsExecuteOpFuncNode(node_type);
+         IsHcomLaunchNode(node_type) || IsDavinciModelExecuteNode(node_type) || IsExecuteOpFuncNode(node_type) ||
+         IsExecuteOplaunchNode(node_type);
 }
 
 inline bool IsCalcSizeNode(const char *const node_type) {
@@ -158,9 +167,14 @@ inline bool IsAllocNode(const char *const node_type) {
   auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
   return std::any_of(kAllocKernels.begin(), kAllocKernels.end(), func);
 }
+inline bool IsAllocHostCpuOutputMemoryNode(const char *const node_type) {
+  return (strcmp(node_type, "AllocHostCpuOutputMemory") == 0);
+}
 inline bool IsAllocHostNode(const char *const node_type) {
-  return (strcmp(node_type, "AllocHostCpuOutputMemory") == 0) || (strcmp(node_type, "AllocMemHost") == 0) ||
-         (strcmp(node_type, "MakeSureTensorAtHost") == 0);
+  static std::vector<const char *> kAllocKernels = {"AllocHostCpuOutputMemory", "AllocMemHost", "MakeSureTensorAtHost",
+                                                    "CopyD2H", "CopyTensorDataH2H"};
+  auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
+  return std::any_of(kAllocKernels.begin(), kAllocKernels.end(), func);
 }
 inline bool IsFreeNode(const char *const node_type) {
   static std::vector<const char *> kFreeKernels = {
@@ -211,6 +225,15 @@ inline bool IsLaunchOrHasSubGraphNode(const ge::FastNode *const node) {
   }
   const auto &subgraph_names = node->GetOpDescBarePtr()->GetSubgraphInstanceNames();
   return !subgraph_names.empty();
+}
+
+inline bool IsCopyAsyncNode(const ge::FastNode *const node) {
+  const auto &node_type = node->GetTypePtr();
+  static std::vector<const char *> kAllocKernels = {"CopyH2D",   "CopyD2H",
+                                                    "MakeSureTensorAtDevice", "CopyD2D",
+                                                    "EnsureTensorAtOutMemory", "CopyFlowLaunch"};
+  auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
+  return std::any_of(kAllocKernels.begin(), kAllocKernels.end(), func);
 }
 }  // namespace gert
 #endif  // AIR_CXX_RUNTIME_V2_CORE_BUILDER_NODE_TYPES_H_

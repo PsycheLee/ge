@@ -24,9 +24,14 @@ const std::map<const std::string, ExecTaskType> critical_to_types = {
 // 2. PackHostKernel ->IdentityAddr -> BuildTensor -> InferShape
 // 3. SplitDataTensor -> BuildTensor
 // 4. MakeSureTensorAtHost - > BuildTensor
+// 特别注意：MakeSureTensorAtHost包含内存申请操作，如果要挪到普通线程则要求所有host内存申请和释放的kernel都放到普通线程上，暂不实施
 bool IsBrokenNormalToMemoryWaterFlowNode(const char *const node_type) {
-  return IsAllocHostNode(node_type) || IsSplitDataTensorNode(node_type) || IsBuildTensorNode(node_type) ||
-         IsIdentityNode(node_type);
+  return IsAllocHostCpuOutputMemoryNode(node_type) || IsSplitDataTensorNode(node_type) ||
+         IsBuildTensorNode(node_type) || IsIdentityNode(node_type);
+}
+
+bool IsMemoryToNormalWaterFlowNode(const char *const node_type) {
+  return IsExecuteOpPrepareNode(node_type);
 }
 }
 
@@ -57,6 +62,9 @@ ExecTaskType KernelTags::UpdateTag(const Node *kernel) {
   // 断流水的内存线程上的kernel只能在线程数为3时放到普通线程上
   if (IsBrokenNormalToMemoryWaterFlowNode(node_type) && (thread_num_ == 3U)) {
     node_tags_[kernel->node_id] = ExecTaskType::NORMAL;
+  }
+  if (IsMemoryToNormalWaterFlowNode(node_type)) {
+    node_tags_[kernel->node_id] = ExecTaskType::MEMORY;
   }
   return node_tags_[kernel->node_id];
 }

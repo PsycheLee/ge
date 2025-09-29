@@ -1,4 +1,4 @@
-/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -18,16 +18,18 @@
 #include "graph_builder/bg_memory.h"
 #include "graph_builder/bg_tensor.h"
 #include "graph_builder/converter_checker.h"
+#include "graph_builder/bg_platform.h"
 #include "graph/anchor.h"
 #include "lowering/placement/placed_lowering_result.h"
 #include "engine/aicore/fe_rt2_common.h"
+#include "register/op_tiling/op_tiling_constants.h"
 
 namespace gert {
 namespace {
 constexpr char const *kAclnnLoweringFunc = "AclnnLoweringFunc";
 constexpr char const *kAttrPrecisionModeEnum = "_precision_mode_enum";
 
-const OpImplKernelRegistry::OpImplFunctions *GetOpImplFunctions(const LowerInput &lower_input,
+const OpImplKernelRegistry::OpImplFunctionsV2 *GetOpImplFunctions(const LowerInput &lower_input,
                                                                 const ge::NodePtr &node) {
   FE_ASSERT_NOTNULL(node);
   FE_ASSERT_NOTNULL(node->GetOpDesc());
@@ -57,19 +59,19 @@ bool BuildOpInputTensors(const ge::NodePtr &node, const LowerInput &lower_input,
     }
     const auto *const_lower_result = peer_node->GetOpDesc()->GetExtAttr<PlacedLoweringResult>(kLoweringResult);
     if (const_lower_result == nullptr) {
-      GELOGE(ge::FAILED, "Lowering result of node [%s, %s] is not found.",
-             peer_node->GetNamePtr(), peer_node->GetTypePtr());
+      GELOGE(ge::FAILED, "Lowering result of node [%s, %s] is not found.", peer_node->GetNamePtr(),
+             peer_node->GetTypePtr());
       return false;
     }
     auto *lower_result = const_cast<PlacedLoweringResult *>(const_lower_result);
     size_t ir_input_index = 0;
     if (ge::OpDescUtils::GetInputIrIndexByInstanceIndex(op_desc, index, ir_input_index)) {
-      GELOGE(ge::FAILED, "Failed to get ir input index by node [%s, %s]'s input[%zu].",
-             op_desc->GetNamePtr(), op_desc->GetTypePtr(), index);
+      GELOGE(ge::FAILED, "Failed to get ir input index by node [%s, %s]'s input[%zu].", op_desc->GetNamePtr(),
+             op_desc->GetTypePtr(), index);
       return false;
     }
-    GELOGD("ir input index of node [%s, %s]'s input[%zu] is [%zu].",
-           op_desc->GetNamePtr(), op_desc->GetTypePtr(), index, ir_input_index);
+    GELOGD("ir input index of node [%s, %s]'s input[%zu] is [%zu].", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+           index, ir_input_index);
     int32_t input_placement = functions->IsHostInput(ir_input_index) ? kOnHost : kOnDeviceHbm;
     // remove last true
     const OutputLowerResult *result = lower_result->GetOutputTensorResult(
@@ -97,9 +99,9 @@ bool BuildOpOutputTensors(const ge::NodePtr &node, const std::vector<bg::ValueHo
                           std::vector<bg::ValueHolderPtr> &op_exe_input_output_addrs) {
   // BuildOutputTensor
   for (size_t i = 0UL; i < output_shapes.size(); ++i) {
-    auto output_tensor = bg::BuildRefTensor(node, static_cast<int32_t>(i),
-                                                 static_cast<TensorPlacement>(output_addrs[i]->GetPlacement()),
-                                                 output_shapes[i], output_addrs[i]);
+    auto output_tensor =
+        bg::BuildRefTensor(node, static_cast<int32_t>(i), static_cast<TensorPlacement>(output_addrs[i]->GetPlacement()),
+                           output_shapes[i], output_addrs[i]);
     if (output_tensor == nullptr) {
       GELOGE(ge::FAILED, "Output tensor[%zu] is null.", i);
       return false;
@@ -122,6 +124,21 @@ bg::ValueHolderPtr FindOpExecuteFunc(const ge::NodePtr &node, const LowerInput &
   };
   return lower_input.global_data->GetOrCreateUniqueValueHolder(
       node->GetType() + "_FindOpExeFunc_" + std::to_string(static_cast<int32_t>(opp_impl_version)), builder)[0];
+}
+
+std::vector<bg::ValueHolderPtr> FindOpExecute2PhaseFunc(const ge::NodePtr &node, const LowerInput &lower_input) {
+  ge::OppImplVersion opp_impl_version = node->GetOpDesc()->GetOppImplVersion();
+  auto builder = [&node, &opp_impl_version, &lower_input]() -> std::vector<bg::ValueHolderPtr> {
+    return bg::FrameSelector::OnInitRoot([&]() -> std::vector<bg::ValueHolderPtr> {
+      auto node_type = bg::ValueHolder::CreateConst(node->GetTypePtr(), node->GetType().size() + 1, true);
+      auto space_registry_addr = lower_input.global_data->GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(opp_impl_version)).get();
+      auto space_registry = bg::ValueHolder::CreateConst(&space_registry_addr, sizeof(void *), false);
+      return bg::ValueHolder::CreateDataOutput("FindOpExe2PhaseFunc", {node_type, space_registry},
+                                               2U);  // prepare & launch func
+    });
+  };
+  return lower_input.global_data->GetOrCreateUniqueValueHolder(
+      node->GetType() + "_FindOpExe2PhaseFunc_" + std::to_string(static_cast<int32_t>(opp_impl_version)), builder);
 }
 
 bg::ValueHolderPtr CreateOpExecuteOption(const ge::NodePtr &node) {
@@ -157,6 +174,7 @@ bg::ValueHolderPtr CreateOpExecuteOption(const ge::NodePtr &node) {
 
 bg::ValueHolderPtr OpExecute(const ge::NodePtr &node, const LowerInput &lower_input,
                              const std::vector<bg::ValueHolderPtr> &op_exe_tensors) {
+  GELOGI("Begin to do lowering for aclnn node[%s, %s], enter OpExecute.", node->GetNamePtr(), node->GetTypePtr());
   // Allocate
   auto allocator_holder =
       lower_input.global_data->GetOrCreateAllocator({kOnDeviceHbm, AllocatorUsage::kAllocNodeWorkspace});
@@ -176,31 +194,71 @@ bg::ValueHolderPtr OpExecute(const ge::NodePtr &node, const LowerInput &lower_in
   op_exe_inputs.emplace_back(op_exe_func);
   return bg::ValueHolder::CreateSingleDataOutput("ExecuteOpFunc", op_exe_inputs);
 }
+
+bg::ValueHolderPtr Op2PhaseExecute(const ge::NodePtr &node, const LowerInput &lower_input,
+                                   const std::vector<bg::ValueHolderPtr> &op_exe_tensors) {
+  GELOGI("Begin to do lowering for aclnn node[%s, %s], enter Op2PhaseExecute.", node->GetNamePtr(), node->GetTypePtr());
+  // Allocate
+  auto allocator_holder =
+      lower_input.global_data->GetOrCreateAllocator({kOnDeviceHbm, AllocatorUsage::kAllocNodeWorkspace});
+  // OpExecuteOptions
+  auto execute_option_holder = CreateOpExecuteOption(node);
+
+  // op exe func
+  auto op_exe_funcs = FindOpExecute2PhaseFunc(node, lower_input);
+  GE_ASSERT_EQ(op_exe_funcs.size(), 2U);  // Prepare & Launch func
+
+  // platform info
+  auto platform_info_holder = bg::AppendCoreTypeToPlatform(node, lower_input.global_data);
+
+  // Assemble fwk data
+  auto aclnn_op_fwk_data_holder = bg::ValueHolder::CreateSingleDataOutput(
+      "BuildAclnnOpFwkData", {op_exe_funcs[0], op_exe_funcs[1], platform_info_holder});
+
+  // Create op execute prepare
+  std::vector<bg::ValueHolderPtr> op_exe_prepare_inputs;
+  (void)op_exe_prepare_inputs.insert(op_exe_prepare_inputs.end(), op_exe_tensors.begin(), op_exe_tensors.end());
+  op_exe_prepare_inputs.emplace_back(execute_option_holder);
+  op_exe_prepare_inputs.emplace_back(aclnn_op_fwk_data_holder);
+
+  auto execute_op_prepare = bg::ValueHolder::CreateDataOutput("ExecuteOpPrepare", op_exe_prepare_inputs,
+                                                              2U);  // op param & workspace size
+
+  // Malloc op execute workspace size
+  auto workspace_addr =
+      bg::ValueHolder::CreateSingleDataOutput("AllocBatchHbm", {allocator_holder, execute_op_prepare[1U]});
+  bg::ValueHolder::CreateVoidGuarder("FreeBatchHbm", workspace_addr, {});
+
+  // Create op execute launch
+  std::vector<bg::ValueHolderPtr> op_exe_launch_inputs;
+  (void)op_exe_launch_inputs.insert(op_exe_launch_inputs.end(), op_exe_tensors.begin(), op_exe_tensors.end());
+  op_exe_launch_inputs.emplace_back(execute_op_prepare[0U]);
+  op_exe_launch_inputs.emplace_back(workspace_addr);
+  op_exe_launch_inputs.emplace_back(execute_op_prepare[1U]);
+  op_exe_launch_inputs.emplace_back(lower_input.global_data->GetStream());
+  op_exe_launch_inputs.emplace_back(aclnn_op_fwk_data_holder);
+  return bg::ValueHolder::CreateVoid<bg::ValueHolder>("ExecuteOpLaunch", op_exe_launch_inputs);
 }
+}  // namespace
 
 LowerResult LoweringAclnnNode(const ge::NodePtr &node, const LowerInput &lower_input) {
-  if ((node == nullptr) || (node->GetOpDesc() == nullptr)) {
-    return {HyperStatus::ErrorStatus(static_cast<const char *>("node or op desc is nullptr")), {}, {}, {}};
-  }
-  GELOGD("Start lowering for aclnn node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
+  GELOGI("Begin to do lowering for aclnn node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
   HyperStatus ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess()) {
     return {ret, {}, {}, {}};
-  }
-  const OpImplKernelRegistry::OpImplFunctions *functions = GetOpImplFunctions(lower_input, node);
-  if (functions == nullptr || functions->op_execute_func == nullptr) {
-    GELOGE(ge::FAILED, "Do not find op execute function of node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
-    return {HyperStatus::ErrorStatus(static_cast<const char *>("Op execute function is not registered.")), {}, {}, {}};
   }
 
   // infershape
   auto output_shapes = bg::InferStorageShape(node, lower_input.input_shapes, *(lower_input.global_data));
   // MallocOutputMemory
   auto output_sizes = bg::CalcTensorSize(node, output_shapes);
-  auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, output_sizes,
-                                            lower_input.input_addrs, *(lower_input.global_data));
+  auto output_addrs =
+      bg::AllocOutputMemory(kOnDeviceHbm, node, output_sizes, lower_input.input_addrs, *(lower_input.global_data));
 
   // op tensors
+  const OpImplKernelRegistry::OpImplFunctionsV2 *functions = GetOpImplFunctions(lower_input, node);
+  GE_ASSERT_NOTNULL(functions, "Do not find op impl functions for node[%s, %s].", node->GetNamePtr(),
+                    node->GetTypePtr());
   std::vector<bg::ValueHolderPtr> op_exe_tensors;
   std::vector<bg::ValueHolderPtr> op_exe_input_output_addrs;
   if (!BuildOpInputTensors(node, lower_input, functions, op_exe_tensors, op_exe_input_output_addrs)) {
@@ -212,26 +270,44 @@ LowerResult LoweringAclnnNode(const ge::NodePtr &node, const LowerInput &lower_i
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Failed to build op output tensor.")), {}, {}, {}};
   }
 
-  // execute op
-  auto block_mem_holder = OpExecute(node, lower_input, op_exe_tensors);
-  if (block_mem_holder == nullptr) {
-    return {HyperStatus::ErrorStatus(static_cast<const char *>("Failed to execute op.")), {}, {}, {}};
-  }
-  // 待两阶段上库后需要将ExecuteOpLaunch连给输入输出的guarder
-  for (size_t i = 0; i < lower_input.input_addrs.size(); ++i) {
-    auto guarder = lower_input.input_addrs[i]->GetGuarder();
-    if (guarder != nullptr) {
-      GE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(block_mem_holder, guarder));
+  if (functions->op_execute_func != nullptr) {
+    // execute op
+    auto execute_op = OpExecute(node, lower_input, op_exe_tensors);
+    LOWER_REQUIRE_NOTNULL(execute_op, "Failed to execute op.");
+    for (size_t i = 0; i < lower_input.input_addrs.size(); ++i) {
+      auto guarder = lower_input.input_addrs[i]->GetGuarder();
+      if (guarder != nullptr) {
+        GE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(execute_op, guarder));
+      }
     }
-  }
-  for (auto &addr : op_exe_input_output_addrs) {
-    auto guarder = addr->GetGuarder();
-    if (guarder != nullptr) {
-      GE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(block_mem_holder, guarder));
+    for (auto &addr : op_exe_input_output_addrs) {
+      auto guarder = addr->GetGuarder();
+      if (guarder != nullptr) {
+        GE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(execute_op, guarder));
+      }
     }
+    return {HyperStatus::Success(), {execute_op}, output_shapes, output_addrs};
+  } else if (functions->op_execute_prepare_func != nullptr && functions->op_execute_launch_func != nullptr) {
+    auto execute_2_phase_op = Op2PhaseExecute(node, lower_input, op_exe_tensors);
+    LOWER_REQUIRE_NOTNULL(execute_2_phase_op, "Failed to execute 2 phase op.");
+    for (auto &exe_tensor : op_exe_tensors) {
+      auto guarder = exe_tensor->GetGuarder();
+      if (guarder != nullptr) {
+        GE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(execute_2_phase_op, guarder));
+      }
+    }
+    for (auto &addr : op_exe_input_output_addrs) {
+      auto guarder = addr->GetGuarder();
+      if (guarder != nullptr) {
+        GE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(execute_2_phase_op, guarder));
+      }
+    }
+    return {HyperStatus::Success(), {execute_2_phase_op}, output_shapes, output_addrs};
+  } else {
+    GELOGE(ge::FAILED, "Do not find op execute function of node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
+    return {HyperStatus::ErrorStatus(static_cast<const char *>("Do not find op execute function.")), {}, {}, {}};
   }
-  return {HyperStatus::Success(), {block_mem_holder}, output_shapes, output_addrs};
 }
 
 REGISTER_NODE_CONVERTER_PLACEMENT(kAclnnLoweringFunc, kOnDeviceHbm, LoweringAclnnNode);
-}
+}  // namespace gert
