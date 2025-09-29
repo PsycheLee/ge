@@ -1,4 +1,4 @@
-/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef GE_SESSION_INNER_SESSION_H_
-#define GE_SESSION_INNER_SESSION_H_
+#ifndef GE_SESSION_V2_INNER_GE_SESSION_H_
+#define GE_SESSION_V2_INNER_GE_SESSION_H_
 
 #include <map>
 #include <string>
@@ -23,64 +23,33 @@
 #include "graph/execute/model_executor.h"
 #include "ge/ge_allocator.h"
 
-#include "dflow/compiler/session/dflow_session_impl.h"
 namespace ge {
-class InnerSession {
+class InnerGeSession {
  public:
-  InnerSession(uint64_t session_id, const std::map<std::string, std::string> &options);
+  InnerGeSession(uint64_t session_id, const std::map<std::string, std::string> &options);
 
-  ~InnerSession() = default;
+  ~InnerGeSession() = default;
 
   Status Initialize();
 
-  Status AddGraph(uint32_t graph_id, const Graph &graph);
+  Status Finalize();
 
   Status AddGraph(uint32_t graph_id, const Graph &graph, const std::map<std::string, std::string> &options);
 
   Status AddGraphWithCopy(uint32_t graph_id, const Graph &graph, const std::map<std::string, std::string> &options);
 
-  Status LoadGraph(const uint32_t graph_id, const std::map<std::string, std::string> &options,
-                   const std::string &om_file_path);
-  Status LoadGraph(const uint32_t graph_id,
-                   const std::map<AscendString, AscendString> &options, void *stream);
+  Status RemoveGraph(uint32_t graph_id);
+
+  Status CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs);
+
+  Status LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options, void *stream);
 
   Status RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs);
 
-  Status RunGraph(uint32_t graph_id, const ContinuousTensorList &inputs, std::vector<Tensor> &outputs);
-
-  Status RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t stream, const std::vector<Tensor> &inputs,
-                                 std::vector<Tensor> &outputs);
-
-  void UpdateThreadContextOptimize(uint32_t graph_id);
-
-  Status ExecuteGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
-                                     const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
-
-  Status RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
-
-  Status RemoveGraph(uint32_t graph_id);
-
-  Status BuildGraph(uint32_t graph_id, const std::vector<InputTensorInfo> &inputs);
-
-  Status BuildGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs);
-
   Status RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &inputs, RunAsyncCallback callback);
 
-  Status RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inputs, RunAsyncCallback callback);
-
-  Status Finalize();
-
-  Status GetAllVariables(std::map<std::string, GeTensorDesc> &all_variables);
-
-  Status GenCheckPointGraph(const std::map<std::string, GeTensorDesc> &all_variables, Graph &graph);
-
-  Status SaveVariables(const Graph &graph, const std::vector<std::string> &var_names,
-                       const std::vector<Tensor> &outputs, std::vector<Tensor> &var_values);
-
-  Status RegisterCallBackFunc(
-      const std::string &key,
-      const std::function<Status(uint32_t, const std::map<std::string, ge::Tensor> &)> &callback);
+  Status RunGraphWithStreamAsync(uint32_t graph_id, const rtStream_t stream,
+                                 const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
   Status RegisterCallBackFunc(
     const std::string &key,
@@ -96,25 +65,6 @@ class InnerSession {
 
   static void SetRtSocVersion();
 
-  Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes, const std::vector<Tensor> &inputs,
-                           const DataFlowInfo &info, int32_t timeout);
-
-  Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes, std::vector<Tensor> &outputs,
-                            DataFlowInfo &info, int32_t timeout);
-
-  Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                           const std::vector<FlowMsgPtr> &inputs, int32_t timeout);
-
-  Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                            std::vector<FlowMsgPtr> &outputs, int32_t timeout);
-
-  Status FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
-                     const DataFlowInfo &info, int32_t timeout) const;
-
-  Status CompileGraph(uint32_t graph_id);
-
-  Status CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs);
-
   Status GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary);
 
   Status SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size);
@@ -128,8 +78,6 @@ class InnerSession {
   Status RegisterExternalAllocator(const void *const stream, AllocatorPtr allocator) const;
 
   Status UnregisterExternalAllocator(const void * const stream) const;
-
-  Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len) const;
 
   /*
    * @brief 将origin_graph_id图的fork一份，fork出的图与原始图共享编译model，fork出的图可以独立加载出新实例并执行
@@ -159,17 +107,13 @@ class InnerSession {
   ModelExecutor model_executor_;
   std::mutex resource_mutex_;  // AddGraph, RemoveGraph and Finalize use
   std::mutex build_run_mutex_;  // BuildGraph and RunGraph use
-  Status CheckPaRemappedResult(const uint64_t va, const uint64_t len,
-                               std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
   Status InitializeVarManager();
   static bool is_dump_server_inited_;
-  DFlowSessionImpl dflow_session_impl_;
   std::mutex set_mutex_;
-  std::set<GraphId> dflow_graph_ids_;
 };
 
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
                                    std::vector<Tensor> &outputs);
 }  // namespace ge
 
-#endif  // GE_SESSION_INNER_SESSION_H_
+#endif  // GE_SESSION_V2_INNER_GE_SESSION_H_
