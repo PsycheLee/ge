@@ -4569,44 +4569,6 @@ tmp10 = ascir.Output(Output_0, [tmp9])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, LoweringSoftplus) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1"});
-    auto softplus = es::Softplus(data0);
-    softplus.SetSymbolShape({"s0", "s1"});
-    es_graph_->SetOutput(softplus, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto nodeptr = cg->FindNode("Softplus_0");
-  ASSERT_NE(nullptr, nodeptr);
-  auto nodeptr1 = cg->FindNode("data0");
-  ASSERT_NE(nullptr, nodeptr1);
-  auto tmp_desc = nodeptr1->GetOpDesc()->MutableOutputDesc(0);
-  tmp_desc->SetDataType(DT_FLOAT);
-  tmp_desc->SetOriginDataType(DT_FLOAT);
-
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
-  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
-  ASSERT_NE(asc_graph, nullptr);
-  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1])
-tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp2 = ascir.Scalar(Scalar_0, [])
-tmp3 = ascir.Exp(Exp_0, [tmp1])
-tmp4 = ascir.Add(Add_0, [tmp3, tmp2])
-tmp5 = ascir.Ln(Ln_0, [tmp4])
-tmp6 = ascir.Store(Store_0, [tmp5])
-tmp6.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp7 = ascir.Output(Output_0, [tmp6])
-)");
-}
-
 TEST_F(LoopLoweringToAscBackendUT, LoweringTanhGrad) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

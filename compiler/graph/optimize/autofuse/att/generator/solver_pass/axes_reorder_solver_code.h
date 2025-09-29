@@ -810,13 +810,13 @@ inline void AxesReorderSolver::SaveInputTilingVars(TilingVariable *tiling_vars,
                                                    TilingVariable *pure_mc_vars,
                                                    TilingVariable *local_buffer_vars) const {
   for (uint32_t i = 0U; i < input_.tiling_vars_size; i++) {
-    tiling_vars[i] = (*input_.tiling_vars)[i];
+    tiling_vars[i] = *(input_.tiling_vars[i]);
   }
   for (uint32_t i = 0U; i < input_.pure_mc_vars_size; i++) {
-    pure_mc_vars[i] = (*input_.pure_mc_vars)[i];
+    pure_mc_vars[i] = *(input_.pure_mc_vars[i]);
   }
   for (uint32_t i = 0U; i < input_.local_buffer_vars_size; i++) {
-    local_buffer_vars[i] = (*input_.local_buffer_vars)[i];
+    local_buffer_vars[i] = *(input_.local_buffer_vars[i]);
   }
 }
 )";
@@ -828,13 +828,13 @@ inline void AxesReorderSolver::RestoreInputTilingVars(const TilingVariable *tili
                                                       const TilingVariable *pure_mc_vars,
                                                       const TilingVariable *local_buffer_vars) const {
   for (uint32_t i = 0U; i < input_.tiling_vars_size; i++) {
-    (*input_.tiling_vars)[i] = tiling_vars[i];
+    *(input_.tiling_vars[i]) = tiling_vars[i];
   }
   for (uint32_t i = 0U; i < input_.pure_mc_vars_size; i++) {
-    (*input_.pure_mc_vars)[i] = pure_mc_vars[i];
+    *(input_.pure_mc_vars[i]) = pure_mc_vars[i];
   }
   for (uint32_t i = 0U; i < input_.local_buffer_vars_size; i++) {
-    (*input_.local_buffer_vars)[i] = local_buffer_vars[i];
+    *(input_.local_buffer_vars[i]) = local_buffer_vars[i];
   }
 }
 )";
