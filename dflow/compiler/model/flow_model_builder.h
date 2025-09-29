@@ -32,7 +32,13 @@ class FlowModelBuilder {
   Status BuildModel(const GraphNodePtr &graph_node,
                     const std::vector<GeTensor> &input_tensors,
                     FlowModelPtr &flow_model);
-
+  /**
+   * @brief Get compiled graph from cache.
+   * @param root graph with session_id and graph_id
+   * @param compiled graph from cache
+   * @return Status get result.
+   */
+  static Status TryLoadCompiledGraphFromCache(const ComputeGraphPtr &root_graph, ComputeGraphPtr &compiled_graph_cached);
  private:
   struct CacheParam {
     bool enable_cache;
