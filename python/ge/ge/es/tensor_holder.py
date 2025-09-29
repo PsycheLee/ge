@@ -37,7 +37,7 @@ class TensorHolder:
         >>> tensor1 = builder.create_const_float(1.0)
         >>> tensor2 = builder.create_const_float(2.0)
         >>> result = tensor1 + tensor2  # Uses operator overloading
-        >>> result = Add(tensor1tensor2)  # Or explicit method call
+        >>> result = Add(tensor1, tensor2)  # Or explicit method call
     """
 
     def __init__(self):

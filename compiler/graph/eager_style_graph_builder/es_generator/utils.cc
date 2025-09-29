@@ -19,11 +19,15 @@ std::unordered_map<std::string, TypeInfo> kAvToTypesInfo{
     {"VT_FLOAT", {false, "VT_FLOAT", "float ", "float "}},
     {"VT_STRING", {false, "VT_STRING", "const char *", "const char *"}},
     {"VT_BOOL", {false, "VT_BOOL", "bool ", "bool "}},
-    {"VT_DATA_TYPE", {false, "VT_DATA_TYPE", "ge::DataType ", "ge::DataType "}},
+    {"VT_DATA_TYPE", {false, "VT_DATA_TYPE", "C_DataType ", "ge::DataType "}},
+    {"VT_TENSOR", {false, "VT_TENSOR", "EsCTensor *", "std::unique_ptr<ge::Tensor> "}},
 
     {"VT_LIST_INT", {true, "VT_LIST_INT", "const int64_t *", "const std::vector<int64_t> &"}},
     {"VT_LIST_FLOAT", {true, "VT_LIST_FLOAT", "const float *", "const std::vector<float> &"}},
     {"VT_LIST_BOOL", {true, "VT_LIST_BOOL", "const bool *", "const std::vector<uint8_t> &"}},
+    {"VT_LIST_DATA_TYPE", {true, "VT_LIST_DATA_TYPE", "const C_DataType *", "const std::vector<ge::DataType> &"}},
+    {"VT_LIST_LIST_INT", {true, "VT_LIST_LIST_INT", "const int64_t **", "const std::vector<std::vector<int64_t>> &"}},
+    {"VT_LIST_STRING", {true, "VT_LIST_STRING", "const char **", "const std::vector<const char *> &"}},
 };
 template <typename T>
 struct IsVectorHelper : std::false_type {};
@@ -41,10 +45,14 @@ class DefaultAttrString {
             {"VT_STRING", GetStr},
             {"VT_BOOL", GetBool},
             {"VT_DATA_TYPE", GetDataType},
+            {"VT_TENSOR", GetTensor},
 
             {"VT_LIST_INT", GetListInt},
             {"VT_LIST_FLOAT", GetListFloat},
             {"VT_LIST_BOOL", GetListBool},
+            {"VT_LIST_DATA_TYPE", GetListDataType},
+            {"VT_LIST_LIST_INT", GetListListInt},
+            {"VT_LIST_STRING", GetListStr},
         };
     const auto iter = av_types_to_default.find(av_type);
     if (iter == av_types_to_default.end()) {
@@ -81,6 +89,8 @@ class DefaultAttrString {
           throw std::runtime_error("Unexpected data type: " + std::to_string(static_cast<int>(value)));
         }
         return "ge::" + dt_str;
+      } else if constexpr (std::is_same_v<std::decay_t<T>, ge::ConstGeTensorPtr>) {
+        return "std::make_unique<ge::Tensor>(ge::Tensor())";
       } else {
         return std::to_string(value);
       }
@@ -100,9 +110,14 @@ class DefaultAttrString {
   GetFunc(Str, std::string);
   GetFunc(Bool, bool);
   GetFunc(DataType, ge::DataType);
+  GetFunc(Tensor, ge::ConstGeTensorPtr);
+
   GetFunc(ListInt, std::vector<int64_t>);
   GetFunc(ListFloat, std::vector<float>);
   GetFunc(ListBool, std::vector<bool>);
+  GetFunc(ListDataType, std::vector<ge::DataType>);
+  GetFunc(ListListInt, std::vector<std::vector<int64_t>>);
+  GetFunc(ListStr, std::vector<std::string>);
 };
 }  // namespace
 const TypeInfo &GetTypeInfoByAvType(const std::string &av_type) {
@@ -125,22 +140,19 @@ bool IsOpSkip(const string &op_type) {
   return false;
 }
 bool IsOpSupport(const OpDescPtr &op, const char **reason) {
-  for (const auto &out : op->GetIrOutputs()) {
-    if (out.second == kIrOutputDynamic) {
-      *reason = "Does not support op with dynamic output";
-      return false;
-    }
+  static const std::unordered_set<std::string> unsupported_v1_control_op_names{
+    "Switch", "StreamSwitch", "Merge", "StreamMerge", "Enter", "Exit", "LoopCond", "NextIteration"};
+  static const std::unordered_set<std::string> already_provided_creation_functions{
+    "Variable"};
+  if (unsupported_v1_control_op_names.count(op->GetName()) > 0) {
+    *reason = "Does not support V1 control Operators";
+    return false;
   }
-  std::unordered_set<std::string> names;
-  for (const auto &ir_in : op->GetIrInputs()) {
-    (void)names.insert(ir_in.first);  // 输入不可能有重名，注册的时候已经保证重名会编译失败
+  if (already_provided_creation_functions.count(op->GetName()) > 0) {
+    *reason = "Following Operators already provided creation functions";
+    return false;
   }
-  for (const auto &ir_attr : op->GetIrAttrNames()) {
-    if (!names.insert(ir_attr).second) {
-      *reason = "Does not support op with duplicate input/attr names";
-      return false;
-    }
-  }
+
   return true;
 }
 void WriteOut(const char *file_path, const std::stringstream &ss) {
@@ -155,6 +167,56 @@ void WriteOut(const char *file_path, const std::stringstream &ss) {
     file.close();
   }
 }
+
+void GenCommentsIfNeeded(const OpDescPtr &op, std::stringstream &h_stream) {
+  std::vector<std::string> subgraphs_name;
+  for (const auto &ir_subgraph : op->GetSubgraphIrNames()) {
+    subgraphs_name.emplace_back(ir_subgraph.first);
+  }
+  std::vector<std::string> tensor_attr_names;
+  for (const auto &ir_attr: GetAllIrAttrsNamesAndTypeInOrder(op)) {
+    if (std::strcmp(ir_attr.type_info.c_api_type, "EsCTensor *") == 0) {
+      tensor_attr_names.emplace_back(ir_attr.name);
+    }
+  }
+  std::vector<std::string> dynamic_output_names;
+  for (const auto &ir_out: op->GetIrOutputs()) {
+    if (ir_out.second == kIrOutputDynamic) {
+      dynamic_output_names.emplace_back(ir_out.first);
+    }
+  }
+
+  std::stringstream comment_stream;
+  if (!subgraphs_name.empty()) {
+    comment_stream << " * @note lifecycles of following subgraph inputs will be transferred to the EsCGraphBuilder:"
+                   << std::endl;
+    for (const auto &subgraph_name : subgraphs_name) {
+      comment_stream << " *   " << SubgraphName(subgraph_name) << std::endl;
+    }
+  }
+  if (!tensor_attr_names.empty()) {
+    comment_stream
+        << " * @note lifecycles of following tensor attribute inputs will be transferred to the EsCGraphBuilder:"
+        << std::endl;
+    for (const auto &tensor_attr_name : tensor_attr_names) {
+      comment_stream << " *   " << AttrName(tensor_attr_name, op) << std::endl;
+    }
+  }
+  if (!dynamic_output_names.empty()) {
+    comment_stream << " * @note user needs to provide following inputs for dynamic output numbers:" << std::endl;
+    for (const auto &dynamic_output_name : dynamic_output_names) {
+      comment_stream << " *   " << OutName(dynamic_output_name, op) << "_num: " << "dynamic output number of "
+                     << dynamic_output_name << std::endl;
+    }
+  }
+
+  if (!comment_stream.str().empty()) {
+    h_stream << "/**" << std::endl;
+    h_stream << comment_stream.str();
+    h_stream << " */" << std::endl;
+  }
+}
+
 std::string MakeGuardFromString(const string &input, const string &prefix, const string &suffix) {
   std::string guard = input;
   for (auto &ch : guard) {

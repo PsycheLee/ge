@@ -34,6 +34,10 @@ std::vector<std::string> GeneratorManager::CollectGeneratedOpTypes() const {
   return op_types;
 }
 
+std::vector<std::string> GeneratorManager::CollectGeneratedUtilNames() const {
+  return std::vector<std::string>{"log"};
+}
+
 void GeneratorManager::ResetAllGeneratorsOnFailure(const OpDescPtr &op) {
   for (auto &generator : generators_) {
     generator->ResetWhenGenFailed(op);
@@ -104,5 +108,16 @@ void GeneratorManager::GenAggregateHeaders() {
   }
 }
 
+void GeneratorManager::SetUtilsGenerator(std::unique_ptr<UtilsGenerator> generator) {
+  utils_generator_ = std::move(generator);
+}
+
+void GeneratorManager::GenUtils(const std::string &output_dir) {
+  auto util_names = CollectGeneratedUtilNames();
+  for (auto &util_name : util_names) {
+    utils_generator_->GenUtils(util_name);
+  }
+  utils_generator_->GenPerUtilFiles(output_dir, util_names);
+}
 }  // namespace es
 }  // namespace ge

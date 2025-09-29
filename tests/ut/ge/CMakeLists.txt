@@ -2344,7 +2344,6 @@ target_link_libraries(ut_jit_execution
 add_executable(ut_eager_style_builder
         ${ES_GRAPH_BUILDER_TEST_SRCS}
         )
-
 target_compile_options(ut_eager_style_builder PRIVATE ${AIR_COMMON_COMPILE_OPTION}
         -Werror=format
         -Wno-deprecated-declarations
@@ -2368,5 +2367,6 @@ target_link_libraries(ut_eager_style_builder
         -Wl,--no-whole-archive
         st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
         )
+#暂时规避gen出来的代码相关测试
 add_subdirectory(graph/eager_style_graph_builder/graph_construction_test)
 add_subdirectory(graph/pyge_tests)

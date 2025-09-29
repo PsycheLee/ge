@@ -154,12 +154,12 @@ esb_generated_lib = get_generated_lib()
     auto &ir_outputs = op->GetIrOutputs();
     for (const auto &out : ir_outputs) {
       if (out.second == kIrOutputDynamic) {
-        ss << "        (\"" << OutName(out.first) << "\", ctypes.POINTER(" << PyGenConstants::kTensorHolderPtrType
+        ss << "        (\"" << OutName(out.first, op) << "\", ctypes.POINTER(" << PyGenConstants::kTensorHolderPtrType
            << ")),  # EsCTensorHolder指针数组" << std::endl;
-        ss << "        (\"" << OutName(out.first) << "_num\", " << PyGenConstants::kCtypesInt64 << "),  # 动态输出数量"
+        ss << "        (\"" << OutName(out.first, op) << "_num\", " << PyGenConstants::kCtypesInt64 << "),  # 动态输出数量"
            << std::endl;
       } else {
-        ss << "        (\"" << OutName(out.first) << "\", " << PyGenConstants::kTensorHolderPtrType
+        ss << "        (\"" << OutName(out.first, op) << "\", " << PyGenConstants::kTensorHolderPtrType
            << "),  # EsCTensorHolder指针" << std::endl;
       }
     }
@@ -181,7 +181,7 @@ esb_generated_lib = get_generated_lib()
 
     auto &ir_outputs = op->GetIrOutputs();
     for (const auto &out : ir_outputs) {
-      ss << "        self." << OutName(out.first) << " = " << OutName(out.first) << std::endl;
+      ss << "        self." << OutName(out.first, op) << " = " << OutName(out.first, op) << std::endl;
     }
 
     ss << std::endl;
@@ -195,7 +195,7 @@ esb_generated_lib = get_generated_lib()
     for (const auto &out : ir_outputs) {
       if (!first) params << ", ";
       first = false;
-      params << OutName(out.first) << ": " << PyGenConstants::kTensorHolderType;
+      params << OutName(out.first, op) << ": " << PyGenConstants::kTensorHolderType;
     }
 
     return params.str();
@@ -322,7 +322,7 @@ esb_generated_lib = get_generated_lib()
     // 处理属性参数
     for (const auto &attr : ir_and_dts) {
       ss << ", ";
-      ss << AttrName(attr.name) << ": " << PythonTypeMapper::GetTypeAnnotation(attr.type_info);
+      ss << AttrName(attr.name, op) << ": " << PythonTypeMapper::GetTypeAnnotation(attr.type_info);
       if (!attr.is_required) {
         ss << " = " << GetPythonDefaultValue(op, attr.name, attr.type_info.av_type);
       }
@@ -364,7 +364,7 @@ esb_generated_lib = get_generated_lib()
   static void GenDynamicOutputParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
     for (const auto &out : op->GetIrOutputs()) {
       if (out.second == kIrOutputDynamic) {
-        ss << "        " << OutName(out.first) << "_num: int - number of dynamic outputs" << std::endl;
+        ss << "        " << OutName(out.first, op) << "_num: int - number of dynamic outputs" << std::endl;
       }
     }
   }
@@ -376,7 +376,7 @@ esb_generated_lib = get_generated_lib()
   static void GenAttributeParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
     auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
     for (const auto &attr : ir_and_dts) {
-      ss << "        " << AttrName(attr.name) << ": " << PythonTypeMapper::GetTypeDescription(attr.type_info);
+      ss << "        " << AttrName(attr.name, op) << ": " << PythonTypeMapper::GetTypeDescription(attr.type_info);
       if (!attr.is_required) {
         ss << " (optional)";
       }
@@ -454,30 +454,30 @@ esb_generated_lib = get_generated_lib()
     auto ir_and_dts = GetAllIrAttrsNamesAndTypeInOrder(op);
     for (const auto &attr : ir_and_dts) {
       ss << ", ";
-      GenAttributeConversion(attr, ss);
+      GenAttributeConversion(op, attr, ss);
     }
   }
 
-  static void GenAttributeConversion(const IrAttrInfo &attr, std::stringstream &ss) {
+  static void GenAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
     if (attr.type_info.is_list_type) {
-      GenListAttributeConversion(attr, ss);
+      GenListAttributeConversion(op, attr, ss);
     } else {
-      GenScalarAttributeConversion(attr, ss);
+      GenScalarAttributeConversion(op, attr, ss);
     }
   }
 
-  static void GenListAttributeConversion(const IrAttrInfo &attr, std::stringstream &ss) {
-    ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << AttrName(attr.name) << "))(*"
-       << AttrName(attr.name) << "), len(" << AttrName(attr.name) << ")";
+  static void GenListAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
+    ss << "(" << PythonTypeMapper::GetCtypesType(attr.type_info) << " * len(" << AttrName(attr.name, op) << "))(*"
+       << AttrName(attr.name, op) << "), len(" << AttrName(attr.name, op) << ")";
   }
 
-  static void GenScalarAttributeConversion(const IrAttrInfo &attr, std::stringstream &ss) {
+  static void GenScalarAttributeConversion(const OpDescPtr &op, const IrAttrInfo &attr, std::stringstream &ss) {
     if (strcmp(attr.type_info.av_type, "VT_STRING") == 0) {
-      ss << AttrName(attr.name) << ".encode('" << PyGenConstants::kUtf8Encoding << "')";
+      ss << AttrName(attr.name, op) << ".encode('" << PyGenConstants::kUtf8Encoding << "')";
     } else if (strcmp(attr.type_info.av_type, "VT_DATA_TYPE") == 0) {
-      ss << "ctypes.c_int(" << AttrName(attr.name) << ".value)";
+      ss << "ctypes.c_int(" << AttrName(attr.name, op) << ".value)";
     } else {
-      ss << AttrName(attr.name);
+      ss << AttrName(attr.name, op);
     }
   }
 
@@ -493,7 +493,7 @@ esb_generated_lib = get_generated_lib()
 
   static void GenSingleOutputReturn(std::stringstream &ss) {
     ss << "    # 创建新的Python包装对象" << std::endl;
-    ss << "    _tensor_holder = " << PyGenConstants::kTensorHolderType << "(_result)" << std::endl;
+    ss << "    _tensor_holder = " << PyGenConstants::kTensorHolderType << "._create_from(_result)" << std::endl;
     ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
     ss << "    _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型" << std::endl;
     ss << "    _builder._apply_scope_infos_to_node(_tensor_holder)" << std::endl;
@@ -506,23 +506,23 @@ esb_generated_lib = get_generated_lib()
     // 先创建各个输出tensor
     auto &ir_outputs = op->GetIrOutputs();
     for (const auto &out : ir_outputs) {
-      ss << "    " << OutName(out.first) << " = " << PyGenConstants::kTensorHolderType << "(_result."
-         << OutName(out.first) << ")" << std::endl;
+      ss << "    " << OutName(out.first, op) << " = " << PyGenConstants::kTensorHolderType << "._create_from(_result."
+         << OutName(out.first, op) << ")" << std::endl;
     }
 
     // 对第一个输出添加apply逻辑
     if (!ir_outputs.empty()) {
       auto first_output = ir_outputs.begin();
       ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
-      ss << "    _builder = " << OutName(first_output->first) << "._get_owner_builder()  # GraphBuilder类型"
+      ss << "    _builder = " << OutName(first_output->first, op) << "._get_owner_builder()  # GraphBuilder类型"
          << std::endl;
-      ss << "    _builder._apply_scope_infos_to_node(" << OutName(first_output->first) << ")" << std::endl;
+      ss << "    _builder._apply_scope_infos_to_node(" << OutName(first_output->first, op) << ")" << std::endl;
     }
 
     // 构造并返回输出结构体
     ss << "    return " << NameGenerator::PyOutputStructName(op) << "(" << std::endl;
     for (const auto &out : ir_outputs) {
-      ss << "        " << OutName(out.first) << "=" << OutName(out.first) << "," << std::endl;
+      ss << "        " << OutName(out.first, op) << "=" << OutName(out.first, op) << "," << std::endl;
     }
     ss << "    )" << std::endl;
   }
