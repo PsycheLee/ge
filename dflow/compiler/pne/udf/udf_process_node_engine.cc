@@ -15,10 +15,9 @@
 #include "common/util/trace_manager/trace_manager.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/graph_utils.h"
-#include "dflow/base/manager/process_node_engine_manager.h"
+#include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "udf_model.h"
 #include "udf_model_builder.h"
-#include "udf_optimizer.h"
 
 namespace ge {
 Status UdfProcessNodeEngine::Initialize(const std::map<std::string, std::string> &options) {
@@ -32,7 +31,7 @@ Status UdfProcessNodeEngine::Finalize() {
 
 Status UdfProcessNodeEngine::OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) {
   (void)inputs;
-  GE_CHK_STATUS_RET(UdfOptimizer::GetInstance().OptimizeGraph(compute_graph), "Failed to optimize graph.");
+  (void)compute_graph;
   return SUCCESS;
 }
 

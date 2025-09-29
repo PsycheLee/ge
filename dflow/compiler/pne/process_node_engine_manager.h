@@ -18,8 +18,8 @@
 #include <atomic>
 
 #include "common/plugin/plugin_manager.h"
-#include "dflow/inc/data_flow/pne/process_node_engine.h"
 #include "framework/common/ge_inner_error_codes.h"
+#include "process_node_engine.h"
 
 namespace ge {
 using CreateFn = ProcessNodeEngine *(*)();

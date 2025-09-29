@@ -12,7 +12,7 @@
 
 #include <vector>
 #include <map>
-#include "dflow/inc/data_flow/pne/process_node_engine.h"
+#include "dflow/compiler/pne/process_node_engine.h"
 #include "graph/compute_graph.h"
 
 namespace ge {

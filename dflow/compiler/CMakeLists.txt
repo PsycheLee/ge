@@ -1,5 +1,5 @@
-add_subdirectory(cpu)
-add_subdirectory(udf)
+add_subdirectory(pne/cpu)
+add_subdirectory(pne/udf)
 
 set(RUNNER_SRC_LIST
     "session/dflow_api.cc"

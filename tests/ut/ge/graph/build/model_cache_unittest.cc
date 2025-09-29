@@ -19,7 +19,7 @@
 #include "common/model/model_deploy_resource.h"
 #include "common/helper/model_parser_base.h"
 #include "framework/common/types.h"
-#include "dflow/compiler/udf/udf_model.h"
+#include "dflow/compiler/pne/udf/udf_model.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
