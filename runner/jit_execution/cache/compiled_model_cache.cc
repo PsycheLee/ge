@@ -10,19 +10,19 @@
 #include <checker.h>
 #include <chrono>
 #include "compiled_model_cache.h"
-#include "dflow/compiler/model/flow_model_cache.h"
+#include "compiler/graph/build/model_cache.h"
 #include "runner/jit_execution/utils/guarded_execution_point_util.h"
 #include "graph/ge_local_context.h"
 
 namespace ge {
 CompiledModelCache::CompiledModelCache(uint32_t user_graph_id, CompileContext &context, InnerSession &inner_session) : user_graph_id_(user_graph_id),
        compile_context_(context), inner_session_(inner_session)	{
-  user_graph_key_ = FlowModelCache::GetGraphKeyFromContext();
+  user_graph_key_ = ModelCache::GetGraphKeyFromContext();
   if (user_graph_key_.empty()) {
     GELOGI("The user_graph_key is not set in the options, cmc will not restore or save cache.");
   }
 
-  const std::string root_dir_origin = FlowModelCache::GetCacheDirFromContext();
+  const std::string root_dir_origin = ModelCache::GetCacheDirFromContext();
   if (root_dir_origin.empty()) { // if user does not set cache_dir in the option, cmc will not generate cache_dir
     GELOGI("The cache_dir is not set in the options, cmc will not restore or save cache.");
   } else {
