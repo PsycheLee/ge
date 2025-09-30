@@ -384,8 +384,6 @@ ge::Status FlowGraphManager::BuildFlowGraph(const std::map<ge::AscendString, ge:
   if (option_iter != options.end()) {
     graph_options[ge::OUTPUT_MAX_SIZE.c_str()] = option_iter->second;
   }
-  // GE_DUMP(ge::GraphUtilsEx::GetComputeGraph(flow_graph_->ToGeGraph()),
-  //         std::string(kLlmFlowGraphDumpName) +flow_graph_->GetName());
 
   auto &ge_api_instance = ge_api != nullptr ? *ge_api : GeApi::GetInstance();
   LLM_CHK_STATUS_RET(ge_api_instance.AddGraph(kDefaultGraphId, flow_graph_->ToGeGraph(), graph_options),

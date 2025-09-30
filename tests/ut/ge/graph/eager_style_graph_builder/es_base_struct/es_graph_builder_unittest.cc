@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 #include <gtest/gtest.h>
 #include <fstream>
-#include <filesystem>
+#include <experimental/filesystem>
 #include "common/summary_checker.h"
 #include "common/topo_checker.h"
 #include "utils/graph_utils_ex.h"
@@ -19,7 +19,7 @@
 #include "c_types.h"
 
 using namespace ge::es;
-namespace fs = std::filesystem;
+namespace fs = std::experimental::filesystem;
 class EsGraphBuilderLLT : public ::testing::Test {
  protected:
   void SetUp() override {}

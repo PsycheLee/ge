@@ -272,19 +272,19 @@ TEST_F(BuildCacheTest, update_model_task_addr) {
 
   GraphRebuildStateCtrl ctrl;
   {
-    ModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(compute_graph, &ctrl);
+    ModelCache model_cache;
+    auto ret = model_cache.Init(compute_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
-    ret = flow_model_cache.TryCacheModel(ge_root_model);
+    ret = model_cache.TryCacheModel(ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
   }
 
   {
-    ModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(compute_graph, &ctrl);
+    ModelCache model_cache_for_load;
+    auto ret = model_cache_for_load.Init(compute_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
     GeRootModelPtr load_model;
-    ret = flow_model_cache_for_load.TryLoadModelFromCache(compute_graph, load_model);
+    ret = model_cache_for_load.TryLoadModelFromCache(compute_graph, load_model);
     EXPECT_EQ(ret, SUCCESS);
     ASSERT_NE(load_model, nullptr);
   }

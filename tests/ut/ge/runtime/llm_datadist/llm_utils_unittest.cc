@@ -101,13 +101,7 @@ class LLMUtilsTest : public ::testing::Test {
         {"ge.socVersion", "Ascend910B1"},
         {"ge.graphRunMode", "0"},
         {llm::LLM_OPTION_ROLE, server_type.c_str()},
-        {llm::LLM_OPTION_OM_CACHE_PATH, "./"},
         {llm::LLM_OPTION_CLUSTER_INFO, deploy_cluster_path},
-        {llm::LLM_OPTION_MODEL_INPUTS_SHAPES, "2,8192,8192;2,8192,8192;2,8192,8192;2,8192,8192"},
-        {llm::LLM_OPTION_MODEL_INPUTS_DTYPES, "0;0;0;0"},
-        {llm::LLM_OPTION_MODEL_KV_CACHE_SHAPES, ref_shapes.c_str()},
-        {llm::LLM_OPTION_MODEL_KV_CACHE_DTYPES, ref_dtype.c_str()},
-        {llm::LLM_OPTION_OUTPUT_NUM, "1"},
     };
     return options;
   }
@@ -223,15 +217,9 @@ TEST_F(LLMUtilsTest, TestParserOptions) {
       {"ge.socVersion", "Ascend910B1"},
       {"ge.graphRunMode", "0"},
       {llm::LLM_OPTION_ROLE, "decoder"},
-      {llm::LLM_OPTION_OM_CACHE_PATH, "/tmp/om_cache_paths"},
       {"ge.distributed_cluster_build", "1"},
       {"RESOURCE_CONFIG_PATH", "/tmp/numa_config_path"},
-      {llm::LLM_OPTION_INPUT_WAIT_TIME, "1"},
-      {llm::LLM_OPTION_PROCESS_REQUEST_WAIT_TIME, "1000"},
       {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "20"},
-      {llm::LLM_OPTION_NN_EXECUTE_WAIT_TIME, "100"},
-      {llm::LLM_OPTION_ENABLE_BUF_CFG, "1"},
-      {llm::LLM_OPTION_HCOM_CLUSTER_CONFIG, "hcom_cluster_config.c_str()"},
   };
 
   llm::DecoderWaitTimeInfo wait_time_info;

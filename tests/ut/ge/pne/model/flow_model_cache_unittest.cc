@@ -19,7 +19,7 @@
 #include "common/model/model_deploy_resource.h"
 #include "common/helper/model_parser_base.h"
 #include "framework/common/types.h"
-#include "dflow/compiler/udf/udf_model.h"
+#include "dflow/compiler/pne/udf/udf_model.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
@@ -353,9 +353,6 @@ bool CheckCacheResult(const std::string &cache_dir, const std::string &graph_key
   }
   for (auto &idx : cache_file_list) {
     idx.cache_file_name = cache_dir + "/" + idx.cache_file_name;
-    if (!idx.var_desc_file_name.empty()) {
-      idx.var_desc_file_name = cache_dir + "/" + idx.var_desc_file_name;
-    }
   }
   if (cache_file_list.size() != expect_cache_size) {
     std::cout << "Cache file size[" << cache_file_list.size() << "] error, expect = " << expect_cache_size << std::endl;
@@ -377,13 +374,6 @@ bool CheckCacheResult(const std::string &cache_dir, const std::string &graph_key
     if (check_ret != 0) {
       std::cout << "Cache om file:" << cache_index.cache_file_name << " is not exist" << std::endl;
       return false;
-    }
-    if (!cache_index.var_desc_file_name.empty()) {
-      check_ret = mmAccess(cache_index.var_desc_file_name.c_str());
-      if (check_ret != 0) {
-        std::cout << "Cache desc file:" << cache_index.var_desc_file_name << " is not exist" << std::endl;
-        return false;
-      }
     }
   }
   return true;
@@ -630,7 +620,7 @@ std::map<std::string, std::string> FlowModelCacheTest::origin_graph_options_;
 TEST_F(FlowModelCacheTest, save_cache_no_need_cache) {
   FlowModelCache flow_model_cache;
   auto graph1 = FakeComputeGraph("graph1");
-  auto ret = flow_model_cache.Init(graph1, nullptr);
+  auto ret = flow_model_cache.Init(graph1);
   EXPECT_EQ(ret, SUCCESS);
 
   FlowModelPtr flow_model;
@@ -642,7 +632,7 @@ TEST_F(FlowModelCacheTest, save_cache_init_graph_no_need_cache) {
   FlowModelCache flow_model_cache;
   auto graph1 = FakeComputeGraph("graph1_init_by_20000");
   (void)AttrUtils::SetStr(graph1, "_suspend_graph_original_name", "graph1");
-  auto ret = flow_model_cache.Init(graph1, nullptr);
+  auto ret = flow_model_cache.Init(graph1);
   EXPECT_EQ(ret, SUCCESS);
 
   FlowModelPtr flow_model;
@@ -654,7 +644,7 @@ TEST_F(FlowModelCacheTest, save_cache_only_cache_dir_option) {
   SetCacheDirOption("./ut_cache_dir/");
   auto graph1 = FakeComputeGraph("graph1");
   FlowModelCache flow_model_cache;
-  auto ret = flow_model_cache.Init(graph1, nullptr);
+  auto ret = flow_model_cache.Init(graph1);
   EXPECT_EQ(ret, SUCCESS);
   FlowModelPtr flow_model;
   ret = flow_model_cache.TryCacheFlowModel(flow_model);
@@ -665,7 +655,7 @@ TEST_F(FlowModelCacheTest, save_cache_only_graph_key_option) {
   SetGraphKeyOption("graph_key_1");
   FlowModelCache flow_model_cache;
   auto graph1 = FakeComputeGraph("graph1");
-  auto ret = flow_model_cache.Init(graph1, nullptr);
+  auto ret = flow_model_cache.Init(graph1);
   EXPECT_EQ(ret, SUCCESS);
   FlowModelPtr flow_model;
   ret = flow_model_cache.TryCacheFlowModel(flow_model);
@@ -677,7 +667,7 @@ TEST_F(FlowModelCacheTest, save_cache_cache_dir_not_exit) {
   SetGraphKeyOption("graph_key_1");
   FlowModelCache flow_model_cache;
   auto graph1 = FakeComputeGraph("graph1");
-  auto ret = flow_model_cache.Init(graph1, nullptr);
+  auto ret = flow_model_cache.Init(graph1);
   EXPECT_NE(ret, SUCCESS);
 }
 
@@ -689,19 +679,21 @@ TEST_F(FlowModelCacheTest, save_and_load_ge_root_model) {
   FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
   flow_model->AddSubModel(ge_root_model, PNE_ID_NPU);
   GraphRebuildStateCtrl ctrl;
+  dlog_setlevel(0,0,0);
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_1", 1);
     EXPECT_EQ(check_ret, true);
   }
+  dlog_setlevel(0,3,0);
 
   {
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(graph, load_flow_model);
@@ -720,7 +712,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -731,7 +723,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model) {
     auto fake_graph = FakeComputeGraph("test_load_graph");
     AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
@@ -751,7 +743,7 @@ TEST_F(FlowModelCacheTest, save_and_load_with_subgraph) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(root_graph, &ctrl);
+    auto ret = flow_model_cache.Init(root_graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -764,7 +756,7 @@ TEST_F(FlowModelCacheTest, save_and_load_with_subgraph) {
     auto fake_graph = FakeComputeGraph("test_load_graph");
     AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
@@ -786,7 +778,7 @@ TEST_F(FlowModelCacheTest, fake_load_flow_model_failed) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(root_graph, &ctrl);
+    auto ret = flow_model_cache.Init(root_graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -833,7 +825,7 @@ TEST_F(FlowModelCacheTest, save_flow_init_graph_model) {
   {
     SetGraphKeyOption("other_graph_key");
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -851,7 +843,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_with_constant) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -862,7 +854,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_with_constant) {
     auto fake_graph = FakeComputeGraphWithConstant("test_load_graph");
     AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
@@ -883,7 +875,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_with_var) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -894,7 +886,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_with_var) {
     auto fake_graph = FakeComputeGraphWithVar("test_load_graph");
     AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
@@ -926,7 +918,7 @@ TEST_F(FlowModelCacheTest, save_and_load_with_compile_resource) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     static_cast<MockExecutionRuntime*>(execute_runtime)->SetDevResFlag();
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -937,7 +929,7 @@ TEST_F(FlowModelCacheTest, save_and_load_with_compile_resource) {
     auto fake_graph = FakeComputeGraph("test_load_graph");
     AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
@@ -971,7 +963,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_with_invalid_graph_key) {
   FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   FlowModelCache flow_model_cache;
-  auto ret = flow_model_cache.Init(graph, &ctrl);
+  auto ret = flow_model_cache.Init(graph);
   EXPECT_EQ(ret, PARAM_INVALID);
 }
 
@@ -987,7 +979,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_with_udf) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1000,7 +992,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_with_udf) {
     auto fake_graph = FakeComputeGraph("test_load_graph");
     AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
@@ -1053,7 +1045,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_check_rang_id_and_priority) 
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1064,7 +1056,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_check_rang_id_and_priority) 
     auto fake_graph = FakeComputeGraph("test_load_graph");
     AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
@@ -1106,7 +1098,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_compile_and_deploy) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     GELOGD("flow_model_cache after TryCacheModel");
@@ -1118,7 +1110,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_compile_and_deploy) {
     auto fake_graph = FakeComputeGraph("test_load_graph");
     AttrUtils::SetStr(*fake_graph, ATTR_NAME_SESSION_GRAPH_ID, "100_99");
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
@@ -1156,7 +1148,7 @@ TEST_F(FlowModelCacheTest, load_and_save_flow_model) {
   FlowModelPtr load_flow_model;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     // not match
     ret = flow_model_cache.TryLoadFlowModelFromCache(fake_graph, load_flow_model);
@@ -1184,7 +1176,7 @@ TEST_F(FlowModelCacheTest, load_and_save_flow_model) {
   }
   {
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(fake_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(fake_graph);
     EXPECT_EQ(ret, SUCCESS);
     
     // resume var
@@ -1438,7 +1430,7 @@ TEST_F(FlowModelCacheTest, save_flow_model_open_lock_file_failed) {
   FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   FlowModelCache flow_model_cache;
-  auto ret = flow_model_cache.Init(graph, &ctrl);
+  auto ret = flow_model_cache.Init(graph);
   EXPECT_EQ(ret, FAILED);
   MmpaStub::GetInstance().Reset();
 }
@@ -1451,7 +1443,7 @@ TEST_F(FlowModelCacheTest, save_flow_model_open_lock_failed) {
   FlowModelPtr flow_model = BuildFlowModelWithoutUdf("flow_model1", graph);
   GraphRebuildStateCtrl ctrl;
   FlowModelCache flow_model_cache;
-  auto ret = flow_model_cache.Init(graph, &ctrl);
+  auto ret = flow_model_cache.Init(graph);
   EXPECT_EQ(ret, FAILED);
   MmpaStub::GetInstance().Reset();
 }
@@ -1511,7 +1503,7 @@ TEST_F(FlowModelCacheTest, update_model_task_addr) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(compute_graph, &ctrl);
+    auto ret = flow_model_cache.Init(compute_graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1521,7 +1513,7 @@ TEST_F(FlowModelCacheTest, update_model_task_addr) {
 
   {
     FlowModelCache flow_model_cache_for_load;
-    auto ret = flow_model_cache_for_load.Init(compute_graph, &ctrl);
+    auto ret = flow_model_cache_for_load.Init(compute_graph);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;
     ret = flow_model_cache_for_load.TryLoadFlowModelFromCache(compute_graph, load_flow_model);

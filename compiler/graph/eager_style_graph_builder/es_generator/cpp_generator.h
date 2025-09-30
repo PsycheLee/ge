@@ -32,6 +32,11 @@ class DefaultValueHelper {
     if (has_required_attr) {
       return;
     }
+    for (const auto& ir_out: op->GetIrOutputs()) {
+      if (ir_out.second == kIrOutputDynamic) {
+        return ;
+      }
+    }
     for (const auto &ir_in : op->GetIrInputs()) {
       if (ir_in.second == kIrInputOptional) {
         input_names_to_default_[ir_in.first] = true;
@@ -59,6 +64,8 @@ class CppGenerator : public ICodeGenerator {
     // 只有一个hpp
     std::stringstream h_stream("");
     GenPerOpHHead(op->GetType(), h_stream);
+    GenOutputStructIfNeeded(op, h_stream);
+    GenCommentsIfNeeded(op, h_stream);
     GenDeclaration(op, h_stream);
     GenFuncBody(op, h_stream);
     GenPerOpHTail(h_stream);
@@ -180,13 +187,75 @@ namespace es {
       } else {
         ss << "  EsTensorHolder ";
       }
-      ss << OutName(ir_out.first) << ";" << std::endl;
+      ss << OutName(ir_out.first, op) << ";" << std::endl;
     }
     ss << "};";
     return ss.str();
   }
-  static std::string GetAttrDeclaration(const IrAttrInfo &attr) {
-    return attr.type_info.cpp_api_type + AttrName(attr.name);
+  static std::string GetCppDynamicOutputDef(const OpDescPtr &op) {
+    if (op->GetIrOutputs().size() == 1) {
+      return "inline std::vector<EsTensorHolder> ";
+    } else {
+      std::stringstream ss;
+      ss << "inline " << CppOutputStructName(op) << " ";
+      return ss.str();
+    }
+  }
+  static std::string GetAttrDeclaration(const OpDescPtr &op, const IrAttrInfo &attr) {
+    return attr.type_info.cpp_api_type + AttrName(attr.name, op);
+  }
+  static std::vector<std::string> GetDynamicOutputSizeParam(const OpDescPtr &op) {
+    std::vector<std::string> dynamic_output_sizes;
+    for (const auto &ir_out : op->GetIrOutputs()) {
+      if (ir_out.second == kIrOutputDynamic) {
+        dynamic_output_sizes.emplace_back("int64_t " + OutName(ir_out.first, op) + "_num");
+      }
+    }
+    return dynamic_output_sizes;
+  }
+  static std::string GenSubgraphDeclaration(const OpDescPtr &op) {
+    std::stringstream ss;
+    for (const auto& ir_subgraph: op->GetSubgraphIrNames()) {
+      ss << ", ";
+      if (ir_subgraph.second == kStatic) {
+        ss << "std::unique_ptr<ge::Graph> " << SubgraphName(ir_subgraph.first);
+      } else {
+        ss << "std::vector<std::unique_ptr<ge::Graph>> " << SubgraphName(ir_subgraph.first);
+      }
+    }
+    return ss.str();
+  }
+  static std::string GenSubgraphPassIn(const OpDescPtr &op) {
+    std::stringstream ss;
+    for (const auto& ir_subgraph: op->GetSubgraphIrNames()) {
+      ss << ", ";
+      if (ir_subgraph.second == kStatic) {
+        ss << "static_cast<EsCGraph *>(static_cast<void *>(" << SubgraphName(ir_subgraph.first) << ".release()))";
+      } else {
+        ss << "GeGraphsToEsCGraphs(std::move(" << SubgraphName(ir_subgraph.first) << ")).data()";
+        ss << ", ";
+        ss << "static_cast<int64_t>(" << SubgraphName(ir_subgraph.first) << ".size())";
+      }
+    }
+    return ss.str();
+  }
+
+  static void GenOutputStructIfNeeded(const OpDescPtr &op, std::stringstream &hss) {
+    switch (GetOutputType(op)) {
+      case OutputType::kNoOutput:
+      case OutputType::kOneOutput:
+        break;
+      case OutputType::kDynamicOutput:
+        if (op->GetIrOutputs().size() > 1) {
+          hss << GenCppOutputStructDef(op) << std::endl;
+        }
+        break;
+      case OutputType::kMultiOutput:
+        hss << GenCppOutputStructDef(op) << std::endl;
+        break;
+      default:
+        throw std::runtime_error("Invalid output type");
+    }
   }
 
   static void GenDeclaration(const OpDescPtr &op, std::stringstream &hss) {
@@ -195,8 +264,10 @@ namespace es {
       case OutputType::kOneOutput:
         hss << "inline EsTensorHolder ";
         break;
+      case OutputType::kDynamicOutput:
+        hss << GetCppDynamicOutputDef(op);
+        break;
       case OutputType::kMultiOutput:
-        hss << GenCppOutputStructDef(op) << std::endl;
         hss << "inline " << CppOutputStructName(op) << " ";
         break;
       default:
@@ -225,19 +296,32 @@ namespace es {
       hss << "const EsGraphBuilder &owner_graph";
     }
 
+    for (const auto& dynamic_output_size: GetDynamicOutputSizeParam(op)) {
+      hss << ", " << dynamic_output_size;
+    }
+
+    hss << GenSubgraphDeclaration(op);
+
     for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
       hss << ", ";
-      hss << GetAttrDeclaration(attr);
+      hss << GetAttrDeclaration(op, attr);
       if (dv.IsAttrHasDefault(attr.name)) {
         hss << "=" << GetDefaultValueString(op, attr.name, attr.type_info.av_type);
       }
     }
+
     hss << ")";
   }
   static void GenPassInputs(const OpDescPtr &op, std::stringstream &hss) {
     bool first = true;
+    std::string fisrt_input_name;
     for (const auto &in : op->GetIrInputs()) {
       if (first) {
+        if (in.second == kIrInputDynamic) {
+          fisrt_input_name = InName(in.first) + ".at(0)";
+        } else {
+          fisrt_input_name = InName(in.first);
+        }
         first = false;
       } else {
         hss << ", ";
@@ -252,20 +336,69 @@ namespace es {
       hss << "owner_graph.GetCGraphBuilder()";
     }
 
+    for (const auto& ir_out: op->GetIrOutputs()) {
+      if (ir_out.second == kIrOutputDynamic) {
+        hss << ", ";
+        hss << OutName(ir_out.first, op) << "_num";
+      }
+    }
+
+    hss << GenSubgraphPassIn(op);
+
     for (const auto &attr : GetAllIrAttrsNamesAndTypeInOrder(op)) {
       hss << ", ";
       if (attr.type_info.is_list_type) {
         if (strcmp(attr.type_info.av_type, "VT_LIST_BOOL") == 0) {
-          hss << "static_cast<const bool *>(static_cast<const void *>(" << AttrName(attr.name)
-              << ".data())), static_cast<int64_t>(" << AttrName(attr.name) << ".size())";
+          hss << "static_cast<const bool *>(static_cast<const void *>(" << AttrName(attr.name, op)
+              << ".data())), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+        } else if (strcmp(attr.type_info.av_type, "VT_LIST_LIST_INT") == 0) {
+          hss << "ListListTypeToPtrAndCounts<int64_t>(" << AttrName(attr.name, op) << ").first.data(), static_cast<int64_t>("
+          << AttrName(attr.name, op) << ".size()), "
+          << "ListListTypeToPtrAndCounts<int64_t>(" << AttrName(attr.name, op) << ").second.data()";
+        } else if (strcmp(attr.type_info.av_type, "VT_LIST_DATA_TYPE") == 0) {
+          hss << "DataTypesToEsCDataTypes(" << AttrName(attr.name, op) << ").data(), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
+        } else if (strcmp(attr.type_info.av_type, "VT_LIST_STRING") == 0) {
+          hss << "const_cast<const char **>(" << AttrName(attr.name, op) << ".data()), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
         } else {
-          hss << AttrName(attr.name) << ".data(), static_cast<int64_t>(" << AttrName(attr.name) << ".size())";
+          hss << AttrName(attr.name, op) << ".data(), static_cast<int64_t>(" << AttrName(attr.name, op) << ".size())";
         }
+      } else if (strcmp(attr.type_info.av_type, "VT_DATA_TYPE") == 0) {
+        hss << "static_cast<C_DataType>(" << AttrName(attr.name, op) << ")";
+      } else if (strcmp(attr.type_info.av_type, "VT_TENSOR") == 0)  {
+        hss << "static_cast<EsCTensor *>(static_cast<void *>(" + AttrName(attr.name, op) + ".release()))";
       } else {
-        hss << AttrName(attr.name);
+        hss << AttrName(attr.name, op);
       }
     }
   }
+
+  static bool GenDynamicOutputReturnIfNeeded(const OpDescPtr &op, std::stringstream &hss) {
+    std::stringstream dyn_ret_ss;
+    dyn_ret_ss << "  return {";
+    bool first = true;
+    for (const auto &ir_out : op->GetIrOutputs()) {
+      if (first) {
+        first = false;
+      } else {
+        dyn_ret_ss << ", ";
+      }
+      if (ir_out.second == kIrOutputDynamic) { // output is a dynamic output
+        hss << "  std::vector<EsTensorHolder> " << OutName(ir_out.first, op) << "_dynamic_outs;" << std::endl;
+        hss << "  " << OutName(ir_out.first, op) << "_dynamic_outs" << ".reserve(out." << OutName(ir_out.first, op) <<"_num);" << std::endl;
+        hss << "  for (int64_t dyn_idx = 0; dyn_idx < out." << OutName(ir_out.first, op) << "_num; ++dyn_idx) {" << std::endl;
+        hss << "    " << OutName(ir_out.first, op) << "_dynamic_outs" << ".emplace_back(out."<< OutName(ir_out.first, op) << "[dyn_idx]);" << std::endl;
+        hss << "  }" << std::endl;
+        dyn_ret_ss << OutName(ir_out.first, op) << "_dynamic_outs";
+      } else { // output is not a dynamic output
+        dyn_ret_ss<< "out." << OutName(ir_out.first, op);
+      }
+    }
+    dyn_ret_ss << "};" << std::endl;
+    hss << dyn_ret_ss.str();
+
+    return true;
+  }
+
   static void GenFuncBody(const OpDescPtr &op, std::stringstream &hss) {
     hss << " {" << std::endl;
     for (const auto &in : op->GetIrInputs()) {
@@ -284,6 +417,9 @@ namespace es {
       case OutputType::kOneOutput:
         hss << "  return out;" << std::endl;
         break;
+      case OutputType::kDynamicOutput:
+        GenDynamicOutputReturnIfNeeded(op, hss);
+        break;
       case OutputType::kMultiOutput: {
         hss << "  return {";
         bool first = true;
@@ -293,10 +429,7 @@ namespace es {
           } else {
             hss << ", ";
           }
-          if (ir_out.second == kIrOutputDynamic) {
-            throw std::runtime_error("Does not support op with dynamic output");
-          }
-          hss << "out." << OutName(ir_out.first);
+          hss << "out." << OutName(ir_out.first, op);
         }
         hss << "};" << std::endl;
         break;

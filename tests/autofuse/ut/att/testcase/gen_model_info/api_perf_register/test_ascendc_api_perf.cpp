@@ -1922,7 +1922,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectCase1) {
 
   // 构造输入形状
   att::TensorShapeInfo input;
-  input.data_type = "float16";
+  input.data_type = "uint8";
   input.dims = {CreateExpr(32), CreateExpr(64)};
   input.repeats = {CreateExpr(32), CreateExpr(64)};
   input.strides = {CreateExpr(64), CreateExpr(1)};
@@ -1933,6 +1933,12 @@ TEST_F(UTestAscendcApiPerf, TestSelectCase1) {
   input2.repeats = {CreateExpr(32), CreateExpr(64)};
   input2.strides = {CreateExpr(64), CreateExpr(1)};
   input_shapes.push_back(input2);
+  att::TensorShapeInfo input3;
+  input3.data_type = "float32";
+  input3.dims = {CreateExpr(32), CreateExpr(64)};
+  input3.repeats = {CreateExpr(32), CreateExpr(64)};
+  input3.strides = {CreateExpr(64), CreateExpr(1)};
+  input_shapes.push_back(input3);
 
   // 构造输出形状
   att::TensorShapeInfo output;
@@ -1949,7 +1955,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectCase1) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "6528.07641657702");
+  EXPECT_EQ(Str(res), "where_base_node");
 }
 
 // 测试 Select API
@@ -1959,7 +1965,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectCase2) {
 
   // 构造输入形状
   att::TensorShapeInfo input;
-  input.data_type = "float16";
+  input.data_type = "uint8";
   input.dims = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
   input.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
   input.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
@@ -1970,6 +1976,12 @@ TEST_F(UTestAscendcApiPerf, TestSelectCase2) {
   input2.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
   input2.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
   input_shapes.push_back(input2);
+  att::TensorShapeInfo input3;
+  input2.data_type = "float16";
+  input2.dims = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input2.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input2.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
+  input_shapes.push_back(input3);
 
   // 构造输出形状
   att::TensorShapeInfo output;
@@ -1986,7 +1998,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectCase2) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "241248.447741353");
+  EXPECT_EQ(Str(res), "where_base_node");
 }
 
 // 测试 SetVectorMask API
@@ -2329,9 +2341,17 @@ TEST_F(UTestAscendcApiPerf, TestZerosLike) {
 
   // 构造输入形状
   att::TensorShapeInfo input;
-  input.data_type = "float16";
+  input.data_type = "uint8";
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input_shapes.push_back(input);
+  att::TensorShapeInfo input2;
+  input2.data_type = "float16";
+  input2.dims = {CreateExpr(64), CreateExpr(128)};
+  input_shapes.push_back(input2);
+  att::TensorShapeInfo input3;
+  input3.data_type = "float16";
+  input3.dims = {CreateExpr(64), CreateExpr(128)};
+  input_shapes.push_back(input3);
 
   // 构造输出形状
   att::TensorShapeInfo output;
@@ -2355,14 +2375,14 @@ TEST_F(UTestAscendcApiPerf, TestZerosLike) {
   EXPECT_EQ(Str(res), Str(expected_value));
 }
 
-// 测试 Where API
-TEST_F(UTestAscendcApiPerf, TestWhere) {
+// 测试Where API的WhereBase分支
+TEST_F(UTestAscendcApiPerf, TestWhereBase) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
 
   // 构造输入形状
   att::TensorShapeInfo input;
-  input.data_type = "float16";
+  input.data_type = "uint8";
   input.dims = {CreateExpr(32), CreateExpr(64)};
   input.repeats = {CreateExpr(32), CreateExpr(64)};
   input.strides = {CreateExpr(64), CreateExpr(1)};
@@ -2373,6 +2393,12 @@ TEST_F(UTestAscendcApiPerf, TestWhere) {
   input2.repeats = {CreateExpr(32), CreateExpr(64)};
   input2.strides = {CreateExpr(64), CreateExpr(1)};
   input_shapes.push_back(input2);
+  att::TensorShapeInfo input3;
+  input3.data_type = "float16";
+  input3.dims = {CreateExpr(32), CreateExpr(64)};
+  input3.repeats = {CreateExpr(32), CreateExpr(64)};
+  input3.strides = {CreateExpr(64), CreateExpr(1)};
+  input_shapes.push_back(input3);
 
   // 构造输出形状
   att::TensorShapeInfo output;
@@ -2389,7 +2415,50 @@ TEST_F(UTestAscendcApiPerf, TestWhere) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "7539.01399191729");
+  EXPECT_EQ(Str(res), "where_base_node");
+}
+
+// 测试Where API的WhereExtend分支
+TEST_F(UTestAscendcApiPerf, TestWhereExtend) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  // 构造输入形状
+  att::TensorShapeInfo input;
+  input.data_type = "uint8";
+  input.dims = {CreateExpr(32), CreateExpr(64)};
+  input.repeats = {CreateExpr(32), CreateExpr(64)};
+  input.strides = {CreateExpr(64), CreateExpr(0)};
+  input_shapes.push_back(input);
+  att::TensorShapeInfo input2;
+  input2.data_type = "float16";
+  input2.dims = {CreateExpr(32), CreateExpr(64)};
+  input2.repeats = {CreateExpr(32), CreateExpr(64)};
+  input2.strides = {CreateExpr(64), CreateExpr(0)};
+  input_shapes.push_back(input2);
+  att::TensorShapeInfo input3;
+  input3.data_type = "float16";
+  input3.dims = {CreateExpr(32), CreateExpr(64)};
+  input3.repeats = {CreateExpr(32), CreateExpr(64)};
+  input3.strides = {CreateExpr(64), CreateExpr(0)};
+  input_shapes.push_back(input3);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(32), CreateExpr(64)};
+  output.repeats = {CreateExpr(32), CreateExpr(64)};
+  output.strides = {CreateExpr(64), CreateExpr(0)};
+  output_shapes.push_back(output);
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Where";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), "3707.78800158992");
 }
 
 // 测试 Constant API
@@ -4144,7 +4213,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectFloat32) {
 
   // 构造输入形状
   att::TensorShapeInfo input;
-  input.data_type = "float32";
+  input.data_type = "uint8";
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
@@ -4155,6 +4224,12 @@ TEST_F(UTestAscendcApiPerf, TestSelectFloat32) {
   input2.repeats = {CreateExpr(64), CreateExpr(128)};
   input2.strides = {CreateExpr(128), CreateExpr(1)};
   input_shapes.push_back(input2);
+  att::TensorShapeInfo input3;
+  input3.data_type = "float32";
+  input3.dims = {CreateExpr(64), CreateExpr(128)};
+  input3.repeats = {CreateExpr(64), CreateExpr(128)};
+  input3.strides = {CreateExpr(128), CreateExpr(1)};
+  input_shapes.push_back(input3);
 
   // 构造输出形状
   att::TensorShapeInfo output;
@@ -4171,7 +4246,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectFloat32) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "10706.6480471921");
+  EXPECT_EQ(Str(res), "where_base_node");
 }
 
 // 测试 WholeReduceMax API - float32类型

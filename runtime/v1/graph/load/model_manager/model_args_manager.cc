@@ -858,7 +858,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
 
   node_basic_info.level = static_cast<uint16_t>(MSPROF_REPORT_NODE_LEVEL);
   node_basic_info.type = MSPROF_REPORT_NODE_BASIC_INFO_TYPE;
-  node_basic_info.timeStamp = begin_time;
+  node_basic_info.timeStamp = end_time;
   node_basic_info.threadId = static_cast<uint32_t>(tid);
 
   GE_ASSERT_MSPROF_OK(MsprofReportCompactInfo(static_cast<uint32_t>(true), &node_basic_info,

@@ -12,8 +12,7 @@ set(UDF_COMPILER_SRC_LIST
     "system_utils.cc"
     "udf_model_builder.cc"
     "udf_model.cc"
-    "udf_optimizer.cc"
-    "udf_process_node_engine.cc"
+        "udf_process_node_engine.cc"
 )
 
 ############ libudf_compiler.so ############

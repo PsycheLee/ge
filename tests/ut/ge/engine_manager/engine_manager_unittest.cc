@@ -12,12 +12,12 @@
 #include "macro_utils/dt_public_scope.h"
 #include "init/gelib.h"
 #include "framework/omg/ge_init.h"
-#include "dflow/base/manager/process_node_engine_manager.h"
+#include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "engines/manager/engine_manager/dnnengine_manager.h"
 #include "graph/op_desc.h"
 #include "graph/debug/ge_attr_define.h"
-#include "dflow/compiler/npu/npu_process_node_engine.h"
-#include "dflow/compiler/cpu/cpu_process_node_engine.h"
+#include "dflow/compiler/pne/npu/npu_process_node_engine.h"
+#include "dflow/compiler/pne/cpu/cpu_process_node_engine.h"
 #include "macro_utils/dt_public_unscope.h"
 
 namespace ge {

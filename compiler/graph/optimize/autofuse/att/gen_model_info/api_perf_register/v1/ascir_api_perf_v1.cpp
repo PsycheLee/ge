@@ -1140,30 +1140,108 @@ ge::Status CastSelectNormalPerf(const std::string &src1_dtype, const std::string
   return ge::SUCCESS;
 }
 
-ge::Status WhereExtendPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  auto input_dims_size = node_info.input_dims.size();
-  Expr first_axis = input_dims_size == 1U ? ge::sym::kSymbolOne : node_info.input_dims[kNumZero];
-  Expr last_axis = input_dims_size == 1U ? node_info.input_dims[kNumZero] : node_info.input_dims[kNumOne];
+ge::Status SafeCastPerf(const std::string &input_dtype, const std::string &output_dtype, const Expr &do_size, PerfOutputInfo &perf) {
+  PerfOutputInfo cast_perf;
+  GE_ASSERT_SUCCESS(ascendcperf::CastPerf(GenNodeDetail(input_dtype, output_dtype, {do_size}), cast_perf), "Gen Cast perf failed,"
+                    " input_dtype is %s, output_dtype is %s, do_size is %s.", input_dtype.c_str(), output_dtype.c_str(),
+                    ge::SymbolicUtils::ToString(do_size).c_str());
+  perf.pipe_res[PipeType::AIV_VEC] = GetPipeCost(cast_perf, PipeType::AIV_VEC);
+  return ge::SUCCESS;
+}
+
+ge::Status DoSelectPerf(const std::string &output_dtype, const Expr &do_size, Expr &repeat_times, PerfOutputInfo &perf) {
+  PerfOutputInfo safe_cast_perf1;
+  PerfOutputInfo eq_perf;
+  PerfOutputInfo select_perf;
+  PerfOutputInfo safe_cast_perf2;
+  GE_ASSERT_SUCCESS(SafeCastPerf("uint8", "float16", do_size, safe_cast_perf1));
+  Expr cmp_size = ge::sym::Floor((do_size + kRptSizeHalf - ge::sym::kSymbolOne) / (kRptSizeHalf * kRptSizeHalf));
+  GE_ASSERT_SUCCESS(ascendcperf::CompareScalarEQPerf(GenNodeDetail("float16", "float16", {cmp_size}), eq_perf), "Gen CompareScalarEQ perf Failed.");
+  GE_ASSERT_SUCCESS(ascendcperf::SelectPerf(GenNodeDetail("float32", "float32", {repeat_times * kRptSizeFloat}), select_perf), "Gen Select perf Failed.");
+  GE_ASSERT_SUCCESS(SafeCastNormalPerf("float32", output_dtype, do_size, safe_cast_perf2));
+  perf.pipe_res[PipeType::AIV_VEC] = GetPipeCost(safe_cast_perf1, PipeType::AIV_VEC)
+      + GetPipeCost(eq_perf, PipeType::AIV_VEC)
+      + GetPipeCost(select_perf, PipeType::AIV_VEC)
+      + GetPipeCost(safe_cast_perf2, PipeType::AIV_VEC);
+  return ge::SUCCESS;
+}
+
+Expr CastBeforeSelectPerf(const std::string &src1_dtype, const std::string &src2_dtype,
+                                const std::string &dst_dtype,
+                                const Expr &do_size, Expr repeat_times) {
+  PerfOutputInfo safe_cast_perf1;
+  PerfOutputInfo safe_cast_perf2;
+  PerfOutputInfo select_perf;
+  GE_ASSERT_SUCCESS(SafeCastPerf(src1_dtype, "float32", do_size, safe_cast_perf1));
+  GE_ASSERT_SUCCESS(SafeCastPerf(src2_dtype, "float32", do_size, safe_cast_perf2));
+  GE_ASSERT_SUCCESS(DoSelectPerf(dst_dtype, do_size, repeat_times, select_perf));
+  return GetPipeCost(safe_cast_perf1, PipeType::AIV_VEC) + GetPipeCost(safe_cast_perf2, PipeType::AIV_VEC)
+         + GetPipeCost(select_perf, PipeType::AIV_VEC);
+}
+
+ge::Status WhereBasePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
+  GELOGD("WhereBasePerf: node info is %s.", node_info.ToString().c_str());
   Expr one_rpt_size = kRptSizeFloat;
-  Expr element_extent = ge::sym::Div(last_axis, one_rpt_size);
+  Expr size = node_info.input_dims[kNumZero];
+  GELOGD("one_rpt_size: [%s], dim size is [%s]", ge::SymbolicUtils::ToString(one_rpt_size).c_str(), ge::SymbolicUtils::ToString(size).c_str());
+  Expr max_do_size = kMaxRepeatTime * one_rpt_size; // 16320
+  GELOGD("max_do_size is [%s]", ge::SymbolicUtils::ToString(max_do_size).c_str());
+  Expr branch_max_repeat_cost = CastBeforeSelectPerf(node_info.input_dtype[kNumOne], node_info.input_dtype[kNumTwo],
+                                                     node_info.output_dtype[kNumZero], max_do_size, kMaxRepeatTime);
+  GELOGD("branch_max_repeat_cost is [%s]", ge::SymbolicUtils::ToString(branch_max_repeat_cost).c_str());
+  Expr left_repeat_times = (size - max_do_size) / kSymFour; // 三元表达式的max_do_size <= size可以保证left_repeat_times >= 0
+  Expr left_sign = ge::sym::Ceiling(left_repeat_times / (left_repeat_times + ge::sym::kSymbolOne)); // 判断left_repeat_times是否为0
+  Expr left_do_size = left_repeat_times * kRptSizeFloat;
+  GELOGD("left_sign is [%s], left_repeat_times is [%s], left_do_size is [%s]", ge::SymbolicUtils::ToString(left_sign).c_str(),
+         ge::SymbolicUtils::ToString(left_repeat_times).c_str(), ge::SymbolicUtils::ToString(left_do_size).c_str());
+  Expr branch_left_repeat_cost = CastBeforeSelectPerf(node_info.input_dtype[kNumOne], node_info.input_dtype[kNumTwo],
+                                                      node_info.output_dtype[kNumZero], left_do_size, left_repeat_times);
+  GELOGD("branch_left_repeat_cost is [%s]", ge::SymbolicUtils::ToString(branch_left_repeat_cost).c_str());
+  Expr repeat_times = size / kSymFour;
+  Expr do_size = repeat_times * kRptSizeFloat;
+  GELOGD("repeat_times is [%s], do_size is [%s]", ge::SymbolicUtils::ToString(repeat_times).c_str(), ge::SymbolicUtils::ToString(do_size).c_str());
+  Expr branch_small_repeat_cost = CastBeforeSelectPerf(node_info.input_dtype[kNumOne], node_info.input_dtype[kNumTwo],
+                                                       node_info.output_dtype[kNumZero], do_size, repeat_times);
+  GELOGD("branch_small_repeat_cost is [%s]", ge::SymbolicUtils::ToString(branch_small_repeat_cost).c_str());
+  Expr res = CreateExpr("where_base_node");
+  TenaryOp tenary_op = TenaryOp(CondType::K_LE, max_do_size, size, branch_max_repeat_cost + left_sign * branch_left_repeat_cost,
+                                branch_small_repeat_cost);
+  tenary_op.SetVariable(res);
+  perf.tenary_ops[res] = tenary_op;
+  perf.pipe_res[PipeType::AIV_VEC] = res;
+  return ge::SUCCESS;
+}
+
+ge::Status WhereExtendPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
+  GELOGD("WhereExtendPerf: node info is %s.", node_info.ToString().c_str());
+  Expr one_rpt_size = kRptSizeFloat;
+  GELOGD("one_rpt_size: [%s]", ge::SymbolicUtils::ToString(one_rpt_size).c_str());
+  Expr first_axis = node_info.input_dims[kNumZero];
+  Expr last_axis = node_info.input_dims[kNumOne];
+  GELOGD("first_axis is [%s], last_axis is [%s]", ge::SymbolicUtils::ToString(first_axis).c_str(),
+         ge::SymbolicUtils::ToString(last_axis).c_str());
+  Expr element_extent = ge::sym::Floor(last_axis / one_rpt_size);
   Expr max_buf_size = ge::sym::Div(kTempBufSize, kSymEight);
   Expr max_buf_rpt_num = ge::sym::Div(max_buf_size, one_rpt_size);
   Expr max_do_rpt_num = ge::sym::Min(kMaxRepeatTime, max_buf_rpt_num);
-  Expr repeat_throw_for_extent = ge::sym::Div(first_axis, max_do_rpt_num);
+  GELOGD("max_do_rpt_num is [%s]", ge::SymbolicUtils::ToString(max_do_rpt_num).c_str());
+  GE_ASSERT_TRUE(max_do_rpt_num != ge::sym::kSymbolZero);
+  Expr repeat_throw_for_extent = ge::sym::Floor(first_axis / max_do_rpt_num);
   Expr repeat_reminder = ge::sym::Mod(first_axis, max_do_rpt_num);
   Expr repeat_sign = ge::sym::Ceiling(repeat_reminder / (repeat_reminder + ge::sym::kSymbolOne));
+  GELOGD("element_extent is [%s], repeat_sign is [%s], repeat_reminder is [%s], repeat_throw_for_extent is [%s]",
+         ge::SymbolicUtils::ToString(element_extent).c_str(), ge::SymbolicUtils::ToString(repeat_sign).c_str(),
+         ge::SymbolicUtils::ToString(repeat_reminder).c_str(), ge::SymbolicUtils::ToString(repeat_throw_for_extent).c_str());
   PerfOutputInfo cast_select_perf1;
   PerfOutputInfo cast_select_perf2;
-  PerfOutputInfo cast_select_perf3;
-  GE_ASSERT_SUCCESS(CastSelectNormalPerf(node_info.input_dtype[kNumZero], node_info.input_dtype[kNumOne],
+  GE_ASSERT_SUCCESS(CastSelectNormalPerf(node_info.input_dtype[kNumOne], node_info.input_dtype[kNumTwo],
                                          node_info.output_dtype[kNumZero], max_do_rpt_num, cast_select_perf1));
-  GE_ASSERT_SUCCESS(CastSelectNormalPerf(node_info.input_dtype[kNumZero], node_info.input_dtype[kNumOne],
+  GELOGD("cast_select_perf1 is [%s]", ge::SymbolicUtils::ToString(GetPipeCost(cast_select_perf1, PipeType::AIV_VEC)).c_str());
+  GE_ASSERT_SUCCESS(CastSelectNormalPerf(node_info.input_dtype[kNumOne], node_info.input_dtype[kNumTwo],
                                          node_info.output_dtype[kNumZero], repeat_reminder, cast_select_perf2));
-  GE_ASSERT_SUCCESS(CastSelectNormalPerf(node_info.input_dtype[kNumZero], node_info.input_dtype[kNumOne],
-                                         node_info.output_dtype[kNumZero], ge::sym::kSymbolOne, cast_select_perf3));
-  perf.pipe_res[PipeType::AIV_VEC] = element_extent * (element_extent * GetPipeCost(cast_select_perf1, PipeType::AIV_VEC)
-      + repeat_sign * GetPipeCost(cast_select_perf2, PipeType::AIV_VEC))
-      + first_axis * GetPipeCost(cast_select_perf3, PipeType::AIV_VEC);
+  GELOGD("cast_select_perf2 is [%s]", ge::SymbolicUtils::ToString(GetPipeCost(cast_select_perf2, PipeType::AIV_VEC)).c_str());
+  perf.pipe_res[PipeType::AIV_VEC] = element_extent * (repeat_throw_for_extent * GetPipeCost(cast_select_perf1, PipeType::AIV_VEC)
+      + repeat_sign * GetPipeCost(cast_select_perf2, PipeType::AIV_VEC));
   return ge::SUCCESS;
 }
 
@@ -1171,15 +1249,25 @@ ge::Status WhereApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_sh
                     [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     PerfOutputInfo &perf_res) {
-  GE_ASSERT_TRUE(input_shapes.size() >= 2U && !output_shapes.empty());
+  GE_ASSERT_TRUE(input_shapes.size() >= 3U && !output_shapes.empty());
+  auto merged_output_shapes = output_shapes[0];
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kWhere, GetNodeOutTensorName(node, 0), merged_output_shapes));
   NodeDetail node_info;
   Expr outer_repeat;
   vector<Expr> used_dims;
-  GE_ASSERT_SUCCESS(GetOuterParams(output_shapes[0].dims, outer_repeat, used_dims));
+  GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims));
   GE_ASSERT_SUCCESS(SetNodeDetail(input_shapes, output_shapes, node_info));
   GE_ASSERT_SUCCESS(SetDims(used_dims, node_info));
-  GE_ASSERT_SUCCESS(WhereExtendPerf(node_info, perf_res));
+  auto input_dims_size = node_info.input_dims.size();
+  GELOGD("input_dims_size is {%u}", input_dims_size);
+  if (input_dims_size == 1U) {
+    GE_ASSERT_SUCCESS(WhereBasePerf(node_info, perf_res));
+  } else {
+    GE_ASSERT_SUCCESS(WhereExtendPerf(node_info, perf_res));
+  }
   perf_res.pipe_res[PipeType::AIV_VEC] = outer_repeat * GetPipeCost(perf_res, PipeType::AIV_VEC);
+  GELOGD("outer_repeat is [%s]", ge::SymbolicUtils::ToString(outer_repeat).c_str());
+  GELOGD("Result is [%s]", ge::SymbolicUtils::ToString(GetPipeCost(perf_res, PipeType::AIV_VEC)).c_str());
   return ge::SUCCESS;
 }
 

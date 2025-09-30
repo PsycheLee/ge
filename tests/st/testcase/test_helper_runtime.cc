@@ -90,8 +90,8 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "init_ge.h"
 
-#include "dflow/compiler/udf/udf_process_node_engine.h"
-#include "dflow/base/manager/process_node_engine_manager.h"
+#include "dflow/compiler/pne/udf/udf_process_node_engine.h"
+#include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "dflow/deployer/executor/model_events_builder.h"
 #include "external/flow_graph/data_flow.h"
 #include "proto/dflow.pb.h"
@@ -106,7 +106,7 @@
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
-#include "dflow/compiler/cpu/cpu_process_node_engine.h"
+#include "dflow/compiler/pne/cpu/cpu_process_node_engine.h"
 
 using namespace std;
 using namespace ::testing;

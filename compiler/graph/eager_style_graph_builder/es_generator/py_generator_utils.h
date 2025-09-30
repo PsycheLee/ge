@@ -46,6 +46,7 @@ constexpr const char *kCtypesCharP = "ctypes.c_char_p";
 constexpr const char *kCtypesFloat = "ctypes.c_float";
 constexpr const char *kCtypesBool = "ctypes.c_bool";
 constexpr const char *kCtypesInt = "ctypes.c_int";
+constexpr const char *kEsCTensor = "EsCTensor";
 
 // 字符串处理常量
 constexpr const char *kTrueValue = "true";
@@ -82,7 +83,11 @@ class PythonTypeMapper {
         {"VT_DATA_TYPE", {PyGenConstants::kCtypesInt, "DataType", "DataType enum"}},
         {"VT_LIST_INT", {PyGenConstants::kCtypesInt64, "List[int]", "list of integers"}},
         {"VT_LIST_FLOAT", {PyGenConstants::kCtypesFloat, "List[float]", "list of floats"}},
-        {"VT_LIST_BOOL", {PyGenConstants::kCtypesBool, "List[bool]", "list of booleans"}}};
+        {"VT_LIST_BOOL", {PyGenConstants::kCtypesBool, "List[bool]", "list of booleans"}},
+        {"VT_TENSOR", {PyGenConstants::kEsCTensor, "EsCTensor", "EsCTensor value"}},
+        {"VT_LIST_DATA_TYPE", {PyGenConstants::kCtypesInt64, "List[DataType]", "list of DataType"}},
+        {"VT_LIST_LIST_INT", {PyGenConstants::kCtypesFloat, "List[List[int]]", "list of list of integers"}},
+        {"VT_LIST_STRING", {PyGenConstants::kCtypesBool, "List[str]", "list of strings"}}};
 
     auto it = type_map.find(av_type);
     if (it == type_map.end()) {
@@ -263,9 +268,9 @@ class DynamicOutputHandler {
       first = false;
 
       if (out.second == kIrOutputDynamic) {
-        params << OutName(out.first) << ": List[" << PyGenConstants::kTensorHolderType << "]";
+        params << OutName(out.first, op) << ": List[" << PyGenConstants::kTensorHolderType << "]";
       } else {
-        params << OutName(out.first) << ": " << PyGenConstants::kTensorHolderType;
+        params << OutName(out.first, op) << ": " << PyGenConstants::kTensorHolderType;
       }
     }
 
@@ -291,7 +296,7 @@ class DynamicOutputHandler {
   static void AddDynamicOutputCountParams(const OpDescPtr &op, std::stringstream &ss) {
     for (const auto &out : op->GetIrOutputs()) {
       if (out.second == kIrOutputDynamic) {
-        ss << ", " << OutName(out.first) << "_num: int";
+        ss << ", " << OutName(out.first, op) << "_num: int";
       }
     }
   }
@@ -302,7 +307,7 @@ class DynamicOutputHandler {
   static void AddDynamicOutputCountCallArgs(const OpDescPtr &op, std::stringstream &ss) {
     for (const auto &out : op->GetIrOutputs()) {
       if (out.second == kIrOutputDynamic) {
-        ss << ", " << OutName(out.first) << "_num";
+        ss << ", " << OutName(out.first, op) << "_num";
       }
     }
   }
@@ -322,11 +327,11 @@ class DynamicOutputHandler {
   static void GenSingleDynamicOutputList(const OpDescPtr &op, std::stringstream &ss) {
     auto dynamic_out = op->GetIrOutputs().begin();
     ss << "    # 创建动态输出列表" << std::endl;
-    GenDynamicOutputListCode(dynamic_out->first, ss);
+    GenDynamicOutputListCode(op, dynamic_out->first, ss);
     ss << std::endl;
 
-    GenScopeInfoApplication(dynamic_out->first, true, ss);
-    ss << "    return " << OutName(dynamic_out->first) << "_list" << std::endl;
+    GenScopeInfoApplication(op, dynamic_out->first, true, ss);
+    ss << "    return " << OutName(dynamic_out->first, op) << "_list" << std::endl;
   }
 
   static void GenDynamicOutputStruct(const OpDescPtr &op, std::stringstream &ss) {
@@ -338,20 +343,20 @@ class DynamicOutputHandler {
  private:
   // ==================== 辅助函数 ====================
 
-  static void GenDynamicOutputListCode(const std::string &output_name, std::stringstream &ss) {
-    ss << "    " << OutName(output_name) << "_list = [" << PyGenConstants::kTensorHolderType << "(_result."
-       << OutName(output_name) << "[i]) for i in range(_result." << OutName(output_name) << "_num)]";
+  static void GenDynamicOutputListCode(const OpDescPtr &op, const std::string &output_name, std::stringstream &ss) {
+    ss << "    " << OutName(output_name, op) << "_list = [" << PyGenConstants::kTensorHolderType << "._create_from(_result."
+       << OutName(output_name, op) << "[i]) for i in range(_result." << OutName(output_name, op) << "_num)]";
   }
 
   static void GenOutputObjects(const OpDescPtr &op, std::stringstream &ss) {
     for (const auto &out : op->GetIrOutputs()) {
       if (out.second == kIrOutputDynamic) {
         ss << "    # 创建动态输出列表: " << out.first << std::endl;
-        GenDynamicOutputListCode(out.first, ss);
+        GenDynamicOutputListCode(op, out.first, ss);
         ss << std::endl;
       } else {
-        ss << "    " << OutName(out.first) << " = " << PyGenConstants::kTensorHolderType << "(_result."
-           << OutName(out.first) << ")" << std::endl;
+        ss << "    " << OutName(out.first, op) << " = " << PyGenConstants::kTensorHolderType << "._create_from(_result."
+           << OutName(out.first, op) << ")" << std::endl;
       }
     }
     ss << std::endl;
@@ -361,19 +366,19 @@ class DynamicOutputHandler {
     if (op->GetIrOutputs().empty()) return;
 
     auto first_output = op->GetIrOutputs().begin();
-    GenScopeInfoApplication(first_output->first, first_output->second == kIrOutputDynamic, ss);
+    GenScopeInfoApplication(op, first_output->first, first_output->second == kIrOutputDynamic, ss);
   }
 
-  static void GenScopeInfoApplication(const std::string &output_name, bool is_dynamic, std::stringstream &ss) {
+  static void GenScopeInfoApplication(const OpDescPtr &op, const std::string &output_name, bool is_dynamic, std::stringstream &ss) {
     ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
     if (is_dynamic) {
-      ss << "    if " << OutName(output_name) << "_list:" << std::endl;
-      ss << "        _builder = " << OutName(output_name) << "_list[0]._get_owner_builder()  # GraphBuilder类型"
+      ss << "    if " << OutName(output_name, op) << "_list:" << std::endl;
+      ss << "        _builder = " << OutName(output_name, op) << "_list[0]._get_owner_builder()  # GraphBuilder类型"
          << std::endl;
-      ss << "        _builder._apply_scope_infos_to_node(" << OutName(output_name) << "_list[0])" << std::endl;
+      ss << "        _builder._apply_scope_infos_to_node(" << OutName(output_name, op) << "_list[0])" << std::endl;
     } else {
-      ss << "    _builder = " << OutName(output_name) << "._get_owner_builder()  # GraphBuilder类型" << std::endl;
-      ss << "    _builder._apply_scope_infos_to_node(" << OutName(output_name) << ")" << std::endl;
+      ss << "    _builder = " << OutName(output_name, op) << "._get_owner_builder()  # GraphBuilder类型" << std::endl;
+      ss << "    _builder._apply_scope_infos_to_node(" << OutName(output_name, op) << ")" << std::endl;
     }
     ss << std::endl;
   }
@@ -382,9 +387,9 @@ class DynamicOutputHandler {
     ss << "    return " << NameGenerator::PyOutputStructName(op) << "(" << std::endl;
     for (const auto &out : op->GetIrOutputs()) {
       if (out.second == kIrOutputDynamic) {
-        ss << "        " << OutName(out.first) << "=" << OutName(out.first) << "_list," << std::endl;
+        ss << "        " << OutName(out.first, op) << "=" << OutName(out.first, op) << "_list," << std::endl;
       } else {
-        ss << "        " << OutName(out.first) << "=" << OutName(out.first) << "," << std::endl;
+        ss << "        " << OutName(out.first, op) << "=" << OutName(out.first, op) << "," << std::endl;
       }
     }
     ss << "    )" << std::endl;
@@ -422,8 +427,9 @@ class OutputTypeHandler {
         return PyGenConstants::kTensorHolderPtrType + std::string("  # EsCTensorHolder指针");
       case OutputType::kMultiOutput:
         return NameGenerator::CtypesStructName(op) + "  # " + CGenerator::OutputStructName(op);
+      default:
+        return "";
     }
-    return "";
   }
 
   static std::string GetReturnTypeAnnotation(const OpDescPtr &op) {
@@ -445,8 +451,9 @@ class OutputTypeHandler {
         return " -> " + std::string(PyGenConstants::kTensorHolderType);
       case OutputType::kMultiOutput:
         return " -> " + NameGenerator::PyOutputStructName(op);
+      default:
+        return "";
     }
-    return "";
   }
 
   static std::string GetReturnDescription(const OpDescPtr &op) {
@@ -470,8 +477,8 @@ class OutputTypeHandler {
         return "        New TensorHolder object";
       case OutputType::kMultiOutput:
         return "        " + NameGenerator::PyOutputStructName(op) + " object containing multiple outputs";
+      default: return "";
     }
-    return "";
   }
 };
 

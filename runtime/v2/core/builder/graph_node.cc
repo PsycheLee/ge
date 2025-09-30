@@ -12,6 +12,7 @@
 #include "graph/utils/fast_node_utils.h"
 #include "common/checker.h"
 #include "core/utils/executor_utils.h"
+#include "utils/utils.h"
 
 namespace gert {
 namespace {
@@ -353,13 +354,26 @@ ge::graphStatus GraphNode::ReadInTopoInfo(const std::pair<ge::FastNode *, Node *
 // 多线程执行器要求node执行严格按照计算图topo序，需要在topo序相邻的节点之间增加控制关系
 ge::graphStatus GraphNode::EnsureNodeExeInOrderInSubgraph(const ge::ExecuteGraph *sub_exe_graph) {
   std::map<int64_t, std::unordered_set<ge::FastNode *>> priority_to_target_nodes;
+  std::map<int64_t, std::unordered_set<ge::FastNode *>> priority_to_use_rt_api_with_addr_nodes;
   for (const auto &node : sub_exe_graph->GetDirectNode()) {
-    if (!IsLaunchOrHasSubGraphNode(node)) {
-      continue;
+    if (IsLaunchOrHasSubGraphNode(node)) {
+      int64_t priority = std::numeric_limits<int64_t>::max();
+      (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), "priority", priority);
+      (void)priority_to_target_nodes[priority].insert(node);
     }
-    int64_t priority = std::numeric_limits<int64_t>::max();
-    (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), "priority", priority);
-    (void)priority_to_target_nodes[priority].insert(node);
+    auto op_desc = node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    if (ge::AttrUtils::HasAttr(op_desc, "remove_launch_free_edge_alloc")) {
+      auto nodes = node->GetOutDataNodes();
+      nodes.emplace_back(node);
+      for (const auto &target_node : nodes) {
+        if (IsCopyAsyncNode(target_node)) {
+          int64_t priority = std::numeric_limits<int64_t>::max();
+          (void)ge::AttrUtils::GetInt(target_node->GetOpDescBarePtr(), "priority", priority);
+          (void)priority_to_use_rt_api_with_addr_nodes[priority].insert(target_node);
+        }
+      }
+    }
   }
 
   for (auto it = priority_to_target_nodes.begin(); it != priority_to_target_nodes.end(); ++it) {
@@ -368,7 +382,13 @@ ge::graphStatus GraphNode::EnsureNodeExeInOrderInSubgraph(const ge::ExecuteGraph
       break;
     }
     const auto group_end_nodes = GetGroupEndNodes(it->second);
-    const auto group_start_nodes = GetGroupStartNodes(next_it->second);
+    std::vector<ge::FastNode *> group_start_nodes = GetGroupStartNodes(next_it->second);
+    if (!priority_to_use_rt_api_with_addr_nodes.empty()) {
+      auto use_rt_api_with_addr_iter = priority_to_use_rt_api_with_addr_nodes.find(next_it->first);
+      if (use_rt_api_with_addr_iter != priority_to_use_rt_api_with_addr_nodes.end()) {
+        group_start_nodes = GetGroupStartNodes(use_rt_api_with_addr_iter->second);
+      }
+    }
     for (auto &end_node : group_end_nodes) {
       for (auto &start_node : group_start_nodes) {
         if (!IsNodeConnected(end_node, start_node)) {

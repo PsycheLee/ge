@@ -17,42 +17,6 @@ std::set<int64_t> g_sessions;
 std::mutex g_session_mu_;
 }  // namespace
 
-void LlmEngineOptionBuilder::SetModelIoOptions() {
-  std::vector<std::string> input_shape_strs;
-  input_shape_strs.reserve(input_shapes_.size());
-  for (const auto &input_shape : input_shapes_) {
-    input_shape_strs.emplace_back(llm::StringUtils::Join(input_shape.cbegin(), input_shape.cend(), ","));
-  }
-  const auto input_shapes_option_val = llm::StringUtils::Join(input_shape_strs.cbegin(), input_shape_strs.cend(), ";");
-  llm_options_[llm::LLM_OPTION_MODEL_INPUTS_SHAPES] = input_shapes_option_val.c_str();
-  const auto input_types_option_val = llm::StringUtils::Join(input_dtypes_.cbegin(), input_dtypes_.cend(), ";");
-  llm_options_[llm::LLM_OPTION_MODEL_INPUTS_DTYPES] = input_types_option_val.c_str();
-
-  if (!batch_dim_indices_.empty()) {
-    const auto option_val = llm::StringUtils::Join(batch_dim_indices_.cbegin(), batch_dim_indices_.cend(), ";");
-    llm_options_[llm::LLM_OPTION_INPUTS_BATCH_DIM_INDEX] = option_val.c_str();
-  }
-  llm_options_.emplace(llm::LLM_OPTION_OUTPUT_NUM, "1");
-}
-void LlmEngineOptionBuilder::SetPostProcessOptions() {
-  if (enable_post_process_) {
-    llm_options_.emplace(llm::LLM_OPTION_POSTPROCESS_MODEL_INPUTS_SHAPES, "2,8192;2,1");
-    llm_options_.emplace(llm::LLM_OPTION_POSTPROCESS_MODEL_INPUTS_DTYPES, "0;0");
-    llm_options_.emplace(llm::LLM_OPTION_POSTPROCESS_MODEL_OM_CACHE_PATH, "./");
-    llm_options_.emplace(llm::LLM_OPTION_POSTPROCESS_OUTPUT_NUM, "3");
-  }
-}
-void LlmEngineOptionBuilder::SetPipelineOptions() {
-  if (num_stages_ > 1) {
-    std::vector<std::string> kv_count_list(num_stages_, "1");
-    const auto &kv_counts = llm::StringUtils::Join(kv_count_list.cbegin(), kv_count_list.cend(), ";");
-    llm_options_.emplace(llm::LLM_OPTION_KV_CACHE_COUNTS, kv_counts.c_str());
-  }
-
-  if (!enable_pipeline_execution_) {
-    llm_options_[llm::LLM_OPTION_PIPELINE_EXECUTION] = "disable";
-  }
-}
 void LlmEngineOptionBuilder::SetKvCacheOptions() {
   const uint32_t kv_size = num_stages_;
   std::string ref_shapes;
@@ -66,8 +30,6 @@ void LlmEngineOptionBuilder::SetKvCacheOptions() {
       ref_dtype.append("1");
     }
   }
-  llm_options_[llm::LLM_OPTION_MODEL_KV_CACHE_SHAPES] = ref_shapes.c_str();
-  llm_options_[llm::LLM_OPTION_MODEL_KV_CACHE_DTYPES] = ref_dtype.c_str();
 }
 
 void LlmEngineOptionBuilder::SetDeployInfoOptions() {
@@ -101,29 +63,13 @@ std::map<ge::AscendString, ge::AscendString> &LlmEngineOptionBuilder::Build() {
       {"ge.socVersion", "Ascend910B1"},
       {"ge.graphRunMode", "0"},
       {llm::LLM_OPTION_ROLE, role_.c_str()},
-      {llm::LLM_OPTION_OM_CACHE_PATH, om_cache_paths.c_str()},
       {"ge.distributed_cluster_build", "1"},
       {"RESOURCE_CONFIG_PATH", numa_config_path},
-      {llm::LLM_OPTION_INPUT_WAIT_TIME, "1"},
-      {llm::LLM_OPTION_PROCESS_REQUEST_WAIT_TIME, "1000"},
       {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "20"},
-      {llm::LLM_OPTION_NN_EXECUTE_WAIT_TIME, "100"},
-      {llm::LLM_OPTION_ENABLE_BUF_CFG, "1"},
-      {llm::LLM_OPTION_HCOM_CLUSTER_CONFIG, hcom_cluster_config.c_str()},
   };
-
-  if (!batch_model_.empty()) {
-    llm_options_.emplace(llm::LLM_OPTION_BATCH_MODE, batch_model_.c_str());
-  }
-  if (role_ == "Decoder" && batch_dim_indices_.empty()) {
-    batch_dim_indices_ = default_batch_dim_indices_;
-  }
 
   SetDeployInfoOptions();
   SetKvCacheOptions();
-  SetModelIoOptions();
-  SetPostProcessOptions();
-  SetPipelineOptions();
 
   return llm_options_;
 }
@@ -141,16 +87,6 @@ LlmEngineOptionBuilder &LlmEngineOptionBuilder::Role(llm::RoleType role_type) {
 }
 
 
-LlmEngineOptionBuilder &LlmEngineOptionBuilder::PipelineExecution(bool enabled) {
-  enable_pipeline_execution_ = enabled;
-  return *this;
-}
-
-LlmEngineOptionBuilder &LlmEngineOptionBuilder::PostProcess(bool enabled) {
-  enable_post_process_ = enabled;
-  return *this;
-}
-
 LlmEngineOptionBuilder &LlmEngineOptionBuilder::NumStages(int32_t num_stages) {
   num_stages_ = num_stages;
   return *this;
@@ -163,11 +99,6 @@ LlmEngineOptionBuilder &LlmEngineOptionBuilder::InputShapes(const vector<std::ve
 
 LlmEngineOptionBuilder &LlmEngineOptionBuilder::InputDataTypes(const vector<DataType> &input_dtypes) {
   input_dtypes_ = input_dtypes;
-  return *this;
-}
-
-LlmEngineOptionBuilder &LlmEngineOptionBuilder::InputBatchDimIndices(const vector<int64_t> &batch_dim_indices) {
-  batch_dim_indices_ = batch_dim_indices;
   return *this;
 }
 

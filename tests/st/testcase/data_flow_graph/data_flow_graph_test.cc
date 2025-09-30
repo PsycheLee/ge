@@ -21,8 +21,8 @@
 #include "proto/dflow.pb.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "nlohmann/json.hpp"
-#include "dflow/base/manager/process_node_engine_manager.h"
-#include "dflow/compiler/udf/udf_process_node_engine.h"
+#include "dflow/compiler/pne/process_node_engine_manager.h"
+#include "dflow/compiler/pne/udf/udf_process_node_engine.h"
 #include "dflow/compiler/model/flow_model_cache.h"
 #include "dflow/compiler/data_flow_graph/function_compile.h"
 #include "depends/runtime/src/runtime_stub.h"
@@ -604,9 +604,6 @@ bool CheckCacheResult(const std::string &cache_dir, const std::string &graph_key
   }
   for (auto &idx : cache_file_list) {
     idx.cache_file_name = cache_dir + "/" + idx.cache_file_name;
-    if (!idx.var_desc_file_name.empty()) {
-      idx.var_desc_file_name = cache_dir + "/" + idx.var_desc_file_name;
-    }
   }
   if (cache_file_list.size() != expect_cache_size) {
     std::cout << "Cache file size[" << cache_file_list.size() << "] error, expect = " << expect_cache_size << std::endl;
@@ -628,13 +625,6 @@ bool CheckCacheResult(const std::string &cache_dir, const std::string &graph_key
     if (check_ret != 0) {
       std::cout << "Cache om file:" << cache_index.cache_file_name << " is not exist" << std::endl;
       return false;
-    }
-    if (!cache_index.var_desc_file_name.empty()) {
-      check_ret = mmAccess(cache_index.var_desc_file_name.c_str());
-      if (check_ret != 0) {
-        std::cout << "Cache desc file:" << cache_index.var_desc_file_name << " is not exist" << std::endl;
-        return false;
-      }
     }
   }
   return true;
