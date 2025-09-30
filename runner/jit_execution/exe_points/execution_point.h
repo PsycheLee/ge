@@ -63,7 +63,6 @@ class ExecutionPoint {
   // todo io relation between sliced_graph and remaining graph
 
   GuardCheckCache models_{MAX_GUARD_CACHE_COUNT, this};
-  friend class ExecutionPointUtil;
 };
 }  // namespace ge
 

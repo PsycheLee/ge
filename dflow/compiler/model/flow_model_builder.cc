@@ -861,15 +861,4 @@ Status InferShapeUtils::InferShapeBeforePartition(ComputeGraphPtr &root_graph) {
   GELOGD("[InferShape] succeeded, graph_name = %s", root_graph->GetName().c_str());
   return SUCCESS;
 }
-
-Status FlowModelBuilder::TryLoadCompiledGraphFromCache(const ComputeGraphPtr &root_graph, ComputeGraphPtr &compiled_graph_cached) {
-  FlowModelCache flow_model_cache;
-  FlowModelPtr flow_model;
-  GraphRebuildStateCtrl ctrl;
-  GE_CHK_STATUS_RET(flow_model_cache.Init(root_graph, &ctrl));
-  GE_CHK_STATUS_RET(flow_model_cache.TryLoadFlowModelFromCache(root_graph, flow_model), "Failed to load flow model from cache.");
-  GE_ASSERT_NOTNULL(flow_model);
-  compiled_graph_cached = flow_model->GetRootGraph();
-  return SUCCESS;
-}
 }  // namespace ge

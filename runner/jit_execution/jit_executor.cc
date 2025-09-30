@@ -69,18 +69,17 @@ Status FreeInputsAllocByJit(std::vector<MemBlock *> &input_blocks) {
 }
 }  // namespace
 JitExecutor::JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
-                         CompileContext &compile_context, CompiledModelCache &cmc, std::mutex &mutex)
+                         CompileContext &compile_context, std::mutex &mutex)
     : inner_session_(inner_session),
       task_queue_(task_queue),
       order_(order),
       compile_context_(compile_context),
-      cmc_(cmc),
       mutex_(mutex) {}
 
 std::unique_ptr<JitExecutor> JitExecutor::Create(InnerSession &inner_session, UserGraphExecutionQueue &task_queue,
                                                  ExecutionOrder &order, CompileContext &compile_context,
-                                                 CompiledModelCache &cmc, std::mutex &mutex) {
-  auto jit = std::unique_ptr<JitExecutor>(new JitExecutor(inner_session, task_queue, order, compile_context, cmc, mutex));
+                                                 std::mutex &mutex) {
+  auto jit = std::unique_ptr<JitExecutor>(new JitExecutor(inner_session, task_queue, order, compile_context, mutex));
   GE_ASSERT_NOTNULL(jit);
 
   // add rt context before create jix executor
@@ -370,9 +369,7 @@ Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, Guar
     GELOGI("Start to compile GEP[%u] for EP[%ld].", instance_id, gep->GetOwnerEp()->GetId());
     GE_ASSERT_TRUE(geps_to_inner_ge_graph_id_.emplace(gep, instance_id).second);
 
-    std::map<std::string, std::string> options;
-    GE_ASSERT_SUCCESS(cmc_.CreateKeyOptionForGuardedExecutionPoint(gep, options));
-    GE_ASSERT_SUCCESS(compile_context_.Compile(instance_id, gep->GetGraph(), inputs, options));
+    GE_ASSERT_SUCCESS(compile_context_.Compile(instance_id, gep->GetGraph(), inputs));
     GE_ASSERT_RT_OK(rtSetDevice(device_id_));
     // todo 编译失败的时候，需要处理死锁问题
     compiled_ge_graph_id_.emplace_back(instance_id);
