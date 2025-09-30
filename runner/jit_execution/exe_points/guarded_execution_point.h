@@ -77,7 +77,6 @@ class GuardedExecutionPoint {
   bool compiled_{false};
   uint32_t compiled_graph_id_{0U};
   std::vector<uint32_t> forked_graph_ids_;
-  friend class GuardedExecutionPointUtil;
 };
 }  // namespace ge
 
