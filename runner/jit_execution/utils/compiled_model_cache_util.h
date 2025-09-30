@@ -12,14 +12,14 @@
 
 #include <checker.h>
 #include <chrono>
-#include <fstream>
+#include "dflow/compiler/model/flow_model_cache.h"
 #include "runner/jit_execution/exe_points/execution_point.h"
 #include "runner/jit_execution/exe_points/guarded_execution_point.h"
+#include "dflow/compiler/model/flow_model_builder.h"
 #include "compiler/graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "external/graph/graph.h"
 #include "graph/ge_local_context.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "compiler/graph/build/model_cache.h"
 #include "mmpa/mmpa_api.h"
 
 namespace ge {

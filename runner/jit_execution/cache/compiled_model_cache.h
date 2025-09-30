@@ -11,7 +11,6 @@
 #define COMPILED_MODEL_CACHE_H
 #include <vector>
 #include <mutex>
-#include <fstream>
 
 #include "runner/jit_execution/exe_points/execution_order.h"
 #include "runner/jit_execution/compile_context.h"
