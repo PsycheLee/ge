@@ -9,22 +9,11 @@
 
 #include <chrono>
 #include "guarded_execution_point_util.h"
+#include "dflow/compiler/model/flow_model_cache.h"
+#include "dflow/compiler/model/flow_model_builder.h"
 #include "graph/debug/ge_attr_define.h"
 
 namespace ge {
-namespace {
-static Status TryLoadCompiledGraphFromCache(const ComputeGraphPtr &root_graph, ComputeGraphPtr &compiled_graph_cached) {
-    ModelCache model_cache;
-    GeRootModelPtr root_model;
-    GraphRebuildStateCtrl ctrl;
-    GE_CHK_STATUS_RET(model_cache.Init(root_graph, &ctrl));
-    GE_CHK_STATUS_RET(model_cache.TryLoadModelFromCache(root_graph, root_model), "Failed to load model from cache.");
-    GE_ASSERT_NOTNULL(root_model);
-    compiled_graph_cached = root_model->GetRootGraph();
-    return SUCCESS;
-}
-}
-
 void to_json(nlohmann::json &json_obj, const GuardedExecutionPointInfo &info) {
   json_obj = Json();
   json_obj[kGuardedExecutionPointInfoKeyName] = info.gep_graph_key;
@@ -161,7 +150,7 @@ Status GuardedExecutionPointUtil::RestoreGuardedExecutionPoint(const std::string
   /* load the flow_model from the .om file, and restore the Guard func stored in the .om file */
   gep->compiled_ = false;
   ComputeGraphPtr compiled_graph_cached;
-  GE_CHK_STATUS_RET(TryLoadCompiledGraphFromCache(exec_point.GetSlicedGraph(), compiled_graph_cached),
+  GE_CHK_STATUS_RET(FlowModelBuilder::TryLoadCompiledGraphFromCache(exec_point.GetSlicedGraph(), compiled_graph_cached),
     "Failed to load compiled graph from cache.");
   gep->compiled_graph_ = compiled_graph_cached; // set compiled_graph_ in the gep
 

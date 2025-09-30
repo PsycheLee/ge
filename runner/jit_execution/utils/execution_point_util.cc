@@ -9,6 +9,8 @@
 
 #include <chrono>
 #include "execution_point_util.h"
+#include "dflow/compiler/model/flow_model_cache.h"
+#include "dflow/compiler/model/flow_model_builder.h"
 
 namespace ge {
 void from_json(const nlohmann::json &json_obj, GuardedExecutionPointInfo &info) {
