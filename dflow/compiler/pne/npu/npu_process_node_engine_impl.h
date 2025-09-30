@@ -7,36 +7,26 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef UDF_UDF_PROCESS_NODE_ENGINE_H
-#define UDF_UDF_PROCESS_NODE_ENGINE_H
+#ifndef AIR_COMPILER_PNE_NPU_NPU_PROCESS_NODE_ENGINE_IMPL_H_
+#define AIR_COMPILER_PNE_NPU_NPU_PROCESS_NODE_ENGINE_IMPL_H_
 
-#include "dflow/inc/data_flow/pne/process_node_engine.h"
+#include <atomic>
+#include "dflow/compiler/pne/process_node_engine.h"
+#include "graph/manager/graph_manager.h"
 
 namespace ge {
-class UdfProcessNodeEngine : public ProcessNodeEngine {
+class NpuProcessNodeEngineImpl : public ProcessNodeEngineImpl {
  public:
-  UdfProcessNodeEngine() {
-    engine_id_ = PNE_ID_UDF;
-  }
-  ~UdfProcessNodeEngine() override = default;
+  explicit NpuProcessNodeEngineImpl(GraphManager *graph_manager);
+  ~NpuProcessNodeEngineImpl() override = default;
 
-  Status Initialize(const std::map<std::string, std::string> &options) override;
-
-  Status Finalize() override;
-
+  Status AddGraph(const ComputeGraphPtr &compute_graph, const std::map<std::string, std::string> &options) const;
+  Status RemoveGraph(const uint32_t inner_graph_id) const;
   Status OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) override;
-
   Status BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) override;
 
-  const std::string &GetEngineName(const ge::NodePtr &node_ptr = nullptr) const override {
-    (void)node_ptr;
-    return engine_id_;
-  }
-
-  void SetImpl(ProcessNodeEngineImplPtr impl) override {
-    impl_ = impl;
-  }
+ private:
+  GraphManager *graph_manager_;
 };
 }  // namespace ge
-
-#endif  // UDF_UDF_PROCESS_NODE_ENGINE_H_
+#endif  // AIR_COMPILER_PNE_NPU_NPU_PROCESS_NODE_ENGINE_IMPL_H_

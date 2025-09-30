@@ -15,6 +15,7 @@
 #include <string>
 #include <unordered_map>
 #include "generator_interface.h"
+#include "utils_generator.h"
 
 namespace ge {
 namespace es {
@@ -47,9 +48,23 @@ class GeneratorManager {
     return generators_;
   }
 
+  // 获取Utils生成器, 目前仅生成一个es_elog.h
+  const std::unique_ptr<UtilsGenerator> &GetUtilGenerator() const {
+    return utils_generator_;
+  }
+
+  // 配置UtilsGenerator
+  void SetUtilsGenerator(std::unique_ptr<UtilsGenerator> generator);
+
+  // 生成Utils文件
+  void GenUtils(const std::string &output_dir);
+
  private:
   // 收集已生成的算子类型（排序）
   std::vector<std::string> CollectGeneratedOpTypes() const;
+
+  // 收集已生需要生成的utils名字
+  std::vector<std::string> CollectGeneratedUtilNames() const;
 
   // 重置所有生成器的失败状态
   void ResetAllGeneratorsOnFailure(const OpDescPtr &op);
@@ -59,6 +74,7 @@ class GeneratorManager {
                                  std::unordered_map<std::string, std::vector<std::string>> &unsupported_reasons_to_ops);
 
   std::vector<std::unique_ptr<ICodeGenerator>> generators_;
+  std::unique_ptr<UtilsGenerator> utils_generator_;
 };
 
 }  // namespace es

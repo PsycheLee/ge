@@ -24,16 +24,10 @@
 
 namespace llm {
 constexpr const char OPTION_DATA_FLOW_DEPLOY_INFO_PATH[] = "ge.experiment.data_flow_deploy_info_path";
-constexpr int32_t kDefaultInputWaitTime = 1;
 constexpr int32_t kDefaultSyncKvWaitTime = 1000;
-constexpr int32_t kDefaultNnExecuteWaitTime = 1000;
-constexpr int32_t kDefaultProcessReqWaitTime = 3000;
 
 struct DecoderWaitTimeInfo {
-  int32_t input_wait_time{kDefaultInputWaitTime};
   int32_t sync_kv_wait_time{kDefaultSyncKvWaitTime};
-  int32_t nn_execute_wait_time{kDefaultNnExecuteWaitTime};
-  int32_t process_req_wait_time{kDefaultProcessReqWaitTime};
 };
 
 enum class ServerType : uint32_t { Prompt = 0U, Decoder };

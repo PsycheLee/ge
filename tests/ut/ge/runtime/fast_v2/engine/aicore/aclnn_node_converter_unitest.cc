@@ -23,6 +23,7 @@
 #include "faker/global_data_faker.h"
 #include "common/bg_test.h"
 #include "common/topo_checker.h"
+#include "common/summary_checker.h"
 #include "register/op_impl_registry.h"
 #include "register/op_tiling_info.h"
 #include "aicore/converter/bg_kernel_launch.h"
@@ -46,6 +47,12 @@ ge::graphStatus InferShapeStub(InferShapeContext *context) { return SUCCESS;}
 IMPL_OP(Conv2d).InferShape(InferShapeStub);
 IMPL_OP(Relu).InferShape(InferShapeStub);
 UINT32 OpExecuteFuncStub(gert::OpExecuteContext *tiling_context) {
+  return 1;
+}
+UINT32 OpExecutePrepareStub(gert::OpExecutePrepareContext *op_exe_prepare_context) {
+  return 1;
+}
+UINT32 OpExecuteLaunchStub(gert::OpExecuteLaunchContext *op_exe_launch_context) {
   return 1;
 }
 } // namespace
@@ -98,5 +105,119 @@ TEST_F(AclnnNodeConverterUT, TestHgl) {
   space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOpp)) = space_registry_stub;
   global_data.SetSpaceRegistriesV2(*space_registry_array);
   auto add_ret = LoweringAclnnNode(add_node, add_input);
+}
+
+TEST_F(AclnnNodeConverterUT, TestHgl_Twostages) {
+  auto graph = ShareGraph::AicoreGraph();
+  auto add_node = graph->FindNode("add1");
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  bg::LowerConstDataNode(global_data);
+  LowerInput data_input = {{}, {}, &global_data};
+
+  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+
+  ASSERT_TRUE(data1_ret.result.IsSuccess());
+  ASSERT_TRUE(data2_ret.result.IsSuccess());
+
+  LowerInput add_input = {{data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
+                          {data1_ret.out_addrs[0], data2_ret.out_addrs[0]},
+                          &global_data};
+
+  graph->FindNode("data1")->GetOpDesc()->SetExtAttr("_lowering_result", gert::PlacedLoweringResult(graph->FindNode("data1"), std::move(data1_ret)));
+  graph->FindNode("data2")->GetOpDesc()->SetExtAttr("_lowering_result", gert::PlacedLoweringResult(graph->FindNode("data2"), std::move(data2_ret)));
+  auto data_guarder = bg::DevMemValueHolder::CreateSingleDataOutput("FreeAdd", {add_input.input_addrs[1]}, 0);
+  add_input.input_addrs[0]->SetGuarder(data_guarder);
+
+
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
+
+  gert::OpImplSpaceRegistryV2Ptr space_registry_stub = std::make_shared<gert::OpImplSpaceRegistryV2>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
+  op_impl_func.op_execute_func = nullptr;
+  op_impl_func.op_execute_prepare_func = OpExecutePrepareStub;
+  op_impl_func.op_execute_launch_func = OpExecuteLaunchStub;
+  registry_holder->AddTypesToImpl("Add", op_impl_func);
+  space_registry_stub->AddRegistry(registry_holder);
+  auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
+  space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOpp)) = space_registry_stub;
+  global_data.SetSpaceRegistriesV2(*space_registry_array);
+  bg::LowerConstDataNode(global_data);
+  auto add_ret = LoweringAclnnNode(add_node, add_input);
+
+  auto frame = bg::ValueHolder::PopGraphFrame();
+  ASSERT_NE(frame, nullptr);
+  auto exe_graph = frame->GetExecuteGraph().get();
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph, "AclnnNodeConverterUT");
+
+  // check main 图中节点数量, 由于没走CEM, main图上有俩InnerData连给PrepareCacheableTilingFwkData
+  ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 4},
+                                                                  {"Const", 9},
+                                                                  {"AllocBatchHbm", 1},
+                                                                  {"AllocMemHbm", 1},
+                                                                  {"BuildAclnnOpFwkData", 1},
+                                                                  {"BuildRefTensor", 3},
+                                                                  {"CalcTensorSizeFromShape", 1},
+                                                                  {"CalcTensorSizeFromStorage", 2},
+                                                                  {"ExecuteOpLaunch", 1},
+                                                                  {"ExecuteOpPrepare", 1},
+                                                                  {"FreeAdd", 1},
+                                                                  {"FreeBatchHbm", 1},
+                                                                  {"FreeMemory", 3},
+                                                                  {"InferShape", 1},
+                                                                  {"InnerData", 8},
+                                                                  {"MakeSureTensorAtDevice", 2},
+                                                                  {"SelectL1Allocator", 1},
+                                                                  {"SelectL2Allocator", 1},
+                                                                  {"SplitDataTensor", 2},
+                                                                  {"SplitRtStreams", 1}}),
+            "success");
+}
+
+TEST_F(AclnnNodeConverterUT, TestHgl_Twostages_Failed) {
+  auto graph = ShareGraph::AicoreGraph();
+  auto add_node = graph->FindNode("add1");
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  bg::LowerConstDataNode(global_data);
+  LowerInput data_input = {{}, {}, &global_data};
+
+  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+
+  ASSERT_TRUE(data1_ret.result.IsSuccess());
+  ASSERT_TRUE(data2_ret.result.IsSuccess());
+
+  LowerInput add_input = {{data1_ret.out_shapes[0], data2_ret.out_shapes[0]},
+                          {data1_ret.out_addrs[0], data2_ret.out_addrs[0]},
+                          &global_data};
+
+  graph->FindNode("data1")->GetOpDesc()->SetExtAttr("_lowering_result", gert::PlacedLoweringResult(graph->FindNode("data1"), std::move(data1_ret)));
+  graph->FindNode("data2")->GetOpDesc()->SetExtAttr("_lowering_result", gert::PlacedLoweringResult(graph->FindNode("data2"), std::move(data2_ret)));
+  auto data_guarder = bg::DevMemValueHolder::CreateSingleDataOutput("FreeAdd", {add_input.input_addrs[1]}, 0);
+  add_input.input_addrs[0]->SetGuarder(data_guarder);
+
+
+  gert::GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::DumpType>({gert::DumpType::kExceptionDump}));
+
+  gert::OpImplSpaceRegistryV2Ptr space_registry_stub = std::make_shared<gert::OpImplSpaceRegistryV2>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  gert::OpImplKernelRegistry::OpImplFunctionsV2 op_impl_func;
+  op_impl_func.op_execute_func = nullptr;
+  op_impl_func.op_execute_prepare_func = nullptr;
+  op_impl_func.op_execute_launch_func = nullptr;
+  registry_holder->AddTypesToImpl("Add", op_impl_func);
+  space_registry_stub->AddRegistry(registry_holder);
+  auto space_registry_array = ge::MakeShared<gert::OpImplSpaceRegistryV2Array>();
+  space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOpp)) = space_registry_stub;
+  global_data.SetSpaceRegistriesV2(*space_registry_array);
+  bg::LowerConstDataNode(global_data);
+  auto add_ret = LoweringAclnnNode(add_node, add_input);
+  ASSERT_EQ(strcmp(add_ret.result.GetErrorMessage(), "Do not find op execute function."), 0);
 }
 }

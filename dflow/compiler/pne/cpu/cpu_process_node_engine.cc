@@ -7,30 +7,15 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef UDF_UDF_OPTIMIZER_H
-#define UDF_UDF_OPTIMIZER_H
+#include "cpu_process_node_engine.h"
 
-#include "framework/common/ge_inner_error_codes.h"
-#include "graph/compute_graph.h"
-
+#include "dflow/compiler/pne/process_node_engine_manager.h"
+#include "base/err_msg.h"
 namespace ge {
-class UdfOptimizer {
- public:
-  static UdfOptimizer &GetInstance() {
-    static UdfOptimizer instance;
-    return instance;
-  }
+const std::string &CPUProcessNodeEngine::GetEngineName(const NodePtr &node_ptr) const {
+  (void) node_ptr;
+  return PNE_ID_CPU;
+}
 
-  Status OptimizeGraph(const ComputeGraphPtr &graph) const;
-
- private:
-  UdfOptimizer() = default;
-  ~UdfOptimizer() = default;
-  UdfOptimizer(const UdfOptimizer &) = delete;
-  UdfOptimizer &operator=(const UdfOptimizer &) = delete;
-  UdfOptimizer(UdfOptimizer &&) = delete;
-  UdfOptimizer &operator=(UdfOptimizer &&) = delete;
-};
+REGISTER_PROCESS_NODE_ENGINE(PNE_ID_CPU, CPUProcessNodeEngine);
 }  // namespace ge
-
-#endif  // UDF_UDF_OPTIMIZER_H

@@ -17,10 +17,10 @@
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager.h"
-#include "dflow/base/manager/process_node_engine_manager.h"
+#include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "dflow/compiler/model/pne_model_builder.h"
-#include "dflow/compiler/npu/npu_process_node_engine.h"
-#include "dflow/compiler/npu/npu_process_node_engine_impl.h"
+#include "dflow/compiler/pne/npu/npu_process_node_engine.h"
+#include "dflow/compiler/pne/npu/npu_process_node_engine_impl.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -119,7 +119,7 @@ Status FlowModelBuilder::BuildModel(const GraphNodePtr &graph_node,
   graph_node->SetComputeGraph(root_graph);
 
   FlowModelCache flow_model_cache;
-  GE_CHK_STATUS_RET(flow_model_cache.Init(root_graph, var_accelerate_ctrl_), "Failed to init flow model cache");
+  GE_CHK_STATUS_RET(flow_model_cache.Init(root_graph), "Failed to init flow model cache");
   GE_CHK_STATUS_RET(flow_model_cache.TryLoadFlowModelFromCache(root_graph, flow_model),
                     "Failed to load flow model from cache.");
   if (flow_model != nullptr) {

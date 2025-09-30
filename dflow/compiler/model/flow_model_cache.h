@@ -21,15 +21,8 @@ namespace ge {
 struct CacheFileIndex {
   std::string graph_key;
   std::string cache_file_name;
-  std::string var_desc_file_name;
 };
 
-struct VarDescCache {
-  std::unordered_map<std::string, ge::GeTensorDesc> var_desc_map;
-  std::unordered_map<std::string, std::vector<TransNodeInfo>> var_trans_roads_map;
-  std::vector<std::string> changed_var_names;
-  std::unordered_map<std::string, ge::GeTensorDesc> staged_var_desc_map;
-};
 
 struct CacheConfig {
   bool cache_manual_check = false;
@@ -59,7 +52,7 @@ class FlowModelCache {
    * @return Status SUCCESS:init cache success.
    *                Other:failed.
    */
-  Status Init(const ComputeGraphPtr &root_graph, GraphRebuildStateCtrl *ctrl);
+  Status Init(const ComputeGraphPtr &root_graph);
 
   static std::string GetCacheDirFromContext();
   static std::string GetGraphKeyFromContext();
@@ -110,17 +103,6 @@ class FlowModelCache {
   Status SaveCacheIndexFile() const;
   Status GetRealFileName(std::string &cache_file_name) const;
   void GenerateCacheFile();
-  Status RefreshVariableDesc(const ComputeGraphPtr &root_graph, const VarDescCache &update_var_desc);
-  static void InitVarDescFromProto(const deployer::VarDescInfo &desc_proto, VarDescCache &var_desc);
-  static bool CompareVarDesc(uint64_t session_id, const VarDescCache &var_descs);
-  static Status MatchVariableDesc(uint64_t session_id,
-                                  const std::string &var_desc_file_name,
-                                  bool &matched,
-                                  VarDescCache &update_var_desc);
-  Status SaveVarDescToFile();
-  Status TryMatchVarDescWithCache(bool &is_matched, VarDescCache &update_var_desc);
-  Status RenewVarDesc(uint64_t session_id, const VarDescCache &update_var_desc) const;
-  Status RenewVarDesc(uint64_t session_id, const std::string &var_name, const VarTransRoad &fusion_road) const;
   static std::string NormalizeDirPath(const std::string &dir_path);
   static Status CreateDir(const std::string &dir_path);
   static Status ReadJsonFile(const std::string &file_path, nlohmann::json &json_obj);
@@ -128,7 +110,7 @@ class FlowModelCache {
   Status TryMatchCacheForSubGraph(bool &is_match) const;
   Status TryAddCacheForUdfGraph() const;
   Status TryMatchCacheForUdfSubGraph(bool &is_match) const;
-  Status CheckCacheFile(const ComputeGraphPtr &root_graph, bool &need_load);
+  Status CheckCacheFile(bool &need_load);
   Status CacheBuildInfo() const;
   std::string GetSubmodelPneId() const;
   static Status ReadCacheConfig(const std::string &config_file, CacheConfig &cache_config);
@@ -142,11 +124,10 @@ class FlowModelCache {
   std::string cache_file_time_str_;
   std::string index_file_;
   std::vector<CacheFileIndex> matched_file_list_;
-  deployer::VarDescInfo var_desc_before_compile_;
   uint64_t session_id_ = UINT64_MAX;
   uint64_t graph_id_ = UINT32_MAX;
   int32_t lock_file_fd_ = -1;
-  GraphRebuildStateCtrl *var_accelerate_ctrl_ = nullptr;
+
   bool is_subgraph_cache_ = false;
   std::string build_info_path_;
   ComputeGraphPtr root_graph_ = nullptr;

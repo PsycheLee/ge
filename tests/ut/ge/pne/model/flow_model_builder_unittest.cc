@@ -14,13 +14,13 @@
 #include "common/util/mem_utils.h"
 #include "common/share_graph.h"
 #include "macro_utils/dt_public_scope.h"
-#include "dflow/inc/data_flow/pne/process_node_engine.h"
+#include "dflow/compiler/pne/process_node_engine.h"
 #include "dflow/compiler/model/flow_model_builder.h"
-#include "dflow/compiler/cpu/cpu_process_node_engine.h"
-#include "dflow/compiler/npu/npu_process_node_engine.h"
-#include "dflow/compiler/npu/npu_process_node_engine_impl.h"
-#include "dflow/compiler/udf/udf_process_node_engine.h"
-#include "dflow/base/manager/process_node_engine_manager.h"
+#include "dflow/compiler/pne/cpu/cpu_process_node_engine.h"
+#include "dflow/compiler/pne/npu/npu_process_node_engine.h"
+#include "dflow/compiler/pne/npu/npu_process_node_engine_impl.h"
+#include "dflow/compiler/pne/udf/udf_process_node_engine.h"
+#include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -422,6 +422,10 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition) {
 
   auto root_graph = ToComputeGraph(dynamic_graph);
   (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
+  std::string logic_device_id = "0:0:0:0";
+  std::string redundant_logic_device_id = "0:0:1:0";
+  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_LOGIC_DEV_ID, logic_device_id);
+  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_REDUNDANT_LOGIC_DEV_ID, redundant_logic_device_id);
   uint32_t graph_id = 1U;
   root_graph->SetGraphID(graph_id);
 
@@ -444,6 +448,9 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition) {
   FlowModelPtr flow_model;
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model), SUCCESS);
   EXPECT_TRUE(CheckFlowModelIsFlattened(flow_model));
+  ASSERT_EQ(flow_model->GetSubmodels().size(), 1);
+  EXPECT_EQ(flow_model->GetSubmodels().cbegin()->second->GetLogicDeviceId(), logic_device_id);
+  EXPECT_EQ(flow_model->GetSubmodels().cbegin()->second->GetRedundantLogicDeviceId(), redundant_logic_device_id);
 }
 
 // with flow attr, flow model need generate model relation and flatten.
@@ -1285,7 +1292,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCache) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1322,7 +1329,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkSucc) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1360,7 +1367,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkOutputFailed) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1418,7 +1425,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNumFailed) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);
@@ -1470,7 +1477,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNameFailed) {
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
-    auto ret = flow_model_cache.Init(graph, &ctrl);
+    auto ret = flow_model_cache.Init(graph);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
     EXPECT_EQ(ret, SUCCESS);

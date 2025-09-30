@@ -334,15 +334,15 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_cache.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/flow_model_helper.cc"
     "${AIR_CODE_DIR}/dflow/compiler/model/pne_model_builder.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/npu/npu_process_node_engine.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/npu/npu_process_node_engine_impl.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/cpu/cpu_process_node_engine.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/udf/udf_process_node_engine.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/udf/udf_attr_utils.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/udf/udf_model.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/udf/udf_model_builder.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/pne/process_node_engine_manager.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/pne/npu/npu_process_node_engine.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/pne/npu/npu_process_node_engine_impl.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/pne/cpu/cpu_process_node_engine.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/pne/udf/udf_process_node_engine.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/pne/udf/udf_attr_utils.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/pne/udf/udf_model.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/pne/udf/udf_model_builder.cc"
     "${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/udf/udf_optimizer.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/graph_deployment_optimizer.cc"
     "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
     "${UDF_PROTO_SRCS}"
@@ -490,7 +490,7 @@ set(GRAPH_BUILD_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_impl.cc"
     "${AIR_CODE_DIR}/runner/session/session_manager.cc"
     "${AIR_CODE_DIR}/dflow/compiler/session/dflow_session_manager.cc"
-    "${AIR_CODE_DIR}/dflow/base/manager/process_node_engine_manager.cc"
+    "${AIR_CODE_DIR}/dflow/compiler/pne/process_node_engine_manager.cc"
     "${AIR_CODE_DIR}/base/exec_runtime/execution_runtime.cc"
 )
 
@@ -2344,7 +2344,6 @@ target_link_libraries(ut_jit_execution
 add_executable(ut_eager_style_builder
         ${ES_GRAPH_BUILDER_TEST_SRCS}
         )
-
 target_compile_options(ut_eager_style_builder PRIVATE ${AIR_COMMON_COMPILE_OPTION}
         -Werror=format
         -Wno-deprecated-declarations
@@ -2368,5 +2367,6 @@ target_link_libraries(ut_eager_style_builder
         -Wl,--no-whole-archive
         st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
         )
+#暂时规避gen出来的代码相关测试
 add_subdirectory(graph/eager_style_graph_builder/graph_construction_test)
 add_subdirectory(graph/pyge_tests)

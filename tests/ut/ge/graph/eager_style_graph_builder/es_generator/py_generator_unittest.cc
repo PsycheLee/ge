@@ -35,7 +35,7 @@ class GenPyImplLLT : public ::testing::Test {
 };
 // Python的参数顺序和C,C++的顺序保持一致，都是[输入，必选属性，可选属性]， 注意属性的顺序会调整，但是对python影响不大
 // 因为属性是关键字参数
-// 测试动态输出算子phony_1i1dyo的Python生成
+// 测试动态输出算子phony_1i_1dyo的Python生成
 TEST_F(GenPyImplLLT, Phony1i1dyoOpPythonGeneration) {
   std::string expected_py_content = R"(#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
@@ -69,22 +69,22 @@ except ImportError as e:
 esb_generated_lib = get_generated_lib()
 
 
-# 为 phony_1i1dyo 定义ctypes结构体
-class Cphony_1i1dyoOutput(ctypes.Structure):
-    """ctypes structure corresponding to Esphony_1i1dyoOutput"""
+# 为 phony_1i_1dyo 定义ctypes结构体
+class Cphony_1i_1dyoOutput(ctypes.Structure):
+    """ctypes structure corresponding to Esphony_1i_1dyoOutput"""
     _fields_ = [
         ("dy", ctypes.POINTER(EsCTensorHolderPtr)),  # EsCTensorHolder指针数组
         ("dy_num", ctypes.c_int64),  # 动态输出数量
     ]
 
-# 定义 phony_1i1dyo 函数原型
-esb_generated_lib.Esphony_1i1dyo.argtypes = [EsCTensorHolderPtr, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64]
-esb_generated_lib.Esphony_1i1dyo.restype = Cphony_1i1dyoOutput  # Esphony_1i1dyoOutput
+# 定义 phony_1i_1dyo 函数原型
+esb_generated_lib.Esphony_1i_1dyo.argtypes = [EsCTensorHolderPtr, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64]
+esb_generated_lib.Esphony_1i_1dyo.restype = Cphony_1i_1dyoOutput  # Esphony_1i_1dyoOutput
 
 # 创建Python包装函数
-def phony_1i1dyo(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10, 10]) -> List[TensorHolder]:
+def phony_1i_1dyo(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10, 10]) -> List[TensorHolder]:
     """
-    Python wrapper for Esphony_1i1dyo function
+    Python wrapper for Esphony_1i_1dyo function
     Args:
         x: TensorHolder object
         dy_num: int - number of dynamic outputs
@@ -93,11 +93,11 @@ def phony_1i1dyo(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10, 10
         List of TensorHolder objects
     """
     # 调用C函数
-    _result = esb_generated_lib.Esphony_1i1dyo(x._handle, dy_num, (ctypes.c_int64 * len(index))(*index), len(index))
+    _result = esb_generated_lib.Esphony_1i_1dyo(x._handle, dy_num, (ctypes.c_int64 * len(index))(*index), len(index))
 
     # 处理动态输出结果
     # 创建动态输出列表
-    dy_list = [TensorHolder(_result.dy[i]) for i in range(_result.dy_num)]
+    dy_list = [TensorHolder._create_from(_result.dy[i]) for i in range(_result.dy_num)]
 
     # 尝试获取scope内信息设置到节点上
     if dy_list:
@@ -108,14 +108,14 @@ def phony_1i1dyo(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10, 10
 )";
 
   // 验证python包装器内容 - 直接比较内容是否一致
-  const char *op_type = "phony_1i1dyo";
+  const char *op_type = "phony_1i_1dyo";
   py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
   EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
       << "Generated python wrapper content does not match expected content";
 }
 
-// 测试混合动态输出算子phony_1i1dyo1o的Python生成
+// 测试混合动态输出算子phony_1i_1dyo1o的Python生成
 TEST_F(GenPyImplLLT, Phony1i1dyo1oOpPythonGeneration) {
   std::string expected_py_content = R"(#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
@@ -149,57 +149,57 @@ except ImportError as e:
 esb_generated_lib = get_generated_lib()
 
 
-# 为 phony_1i1dyo1o 定义ctypes结构体
-class Cphony_1i1dyo1oOutput(ctypes.Structure):
-    """ctypes structure corresponding to Esphony_1i1dyo1oOutput"""
+# 为 phony_1i_1dyo1o 定义ctypes结构体
+class Cphony_1i_1dyo1oOutput(ctypes.Structure):
+    """ctypes structure corresponding to Esphony_1i_1dyo1oOutput"""
     _fields_ = [
         ("dy", ctypes.POINTER(EsCTensorHolderPtr)),  # EsCTensorHolder指针数组
         ("dy_num", ctypes.c_int64),  # 动态输出数量
         ("y", EsCTensorHolderPtr),  # EsCTensorHolder指针
     ]
 
-# 为 phony_1i1dyo1o 定义输出结构体
-class phony_1i1dyo1oOutput:
-    """Output structure for phony_1i1dyo1o operator"""
+# 为 phony_1i_1dyo1o 定义输出结构体
+class phony_1i_1dyo1oOutput:
+    """Output structure for phony_1i_1dyo1o operator"""
     def __init__(self, dy: List[TensorHolder], y: TensorHolder):
         self.dy = dy
         self.y = y
 
 
-# 定义 phony_1i1dyo1o 函数原型
-esb_generated_lib.Esphony_1i1dyo1o.argtypes = [EsCTensorHolderPtr, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64]
-esb_generated_lib.Esphony_1i1dyo1o.restype = Cphony_1i1dyo1oOutput  # Esphony_1i1dyo1oOutput
+# 定义 phony_1i_1dyo1o 函数原型
+esb_generated_lib.Esphony_1i_1dyo1o.argtypes = [EsCTensorHolderPtr, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64]
+esb_generated_lib.Esphony_1i_1dyo1o.restype = Cphony_1i_1dyo1oOutput  # Esphony_1i_1dyo1oOutput
 
 # 创建Python包装函数
-def phony_1i1dyo1o(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10, 10]) -> phony_1i1dyo1oOutput:
+def phony_1i_1dyo1o(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10, 10]) -> phony_1i_1dyo1oOutput:
     """
-    Python wrapper for Esphony_1i1dyo1o function
+    Python wrapper for Esphony_1i_1dyo1o function
     Args:
         x: TensorHolder object
         dy_num: int - number of dynamic outputs
         index: list of integers (optional)
     Returns:
-        phony_1i1dyo1oOutput object containing dynamic and/or multiple outputs
+        phony_1i_1dyo1oOutput object containing dynamic and/or multiple outputs
     """
     # 调用C函数
-    _result = esb_generated_lib.Esphony_1i1dyo1o(x._handle, dy_num, (ctypes.c_int64 * len(index))(*index), len(index))
+    _result = esb_generated_lib.Esphony_1i_1dyo1o(x._handle, dy_num, (ctypes.c_int64 * len(index))(*index), len(index))
 
     # 处理动态输出结果
     # 创建动态输出列表: dy
-    dy_list = [TensorHolder(_result.dy[i]) for i in range(_result.dy_num)]
-    y = TensorHolder(_result.y)
+    dy_list = [TensorHolder._create_from(_result.dy[i]) for i in range(_result.dy_num)]
+    y = TensorHolder._create_from(_result.y)
 
     # 尝试获取scope内信息设置到节点上
     if dy_list:
         _builder = dy_list[0]._get_owner_builder()  # GraphBuilder类型
         _builder._apply_scope_infos_to_node(dy_list[0])
 
-    return phony_1i1dyo1oOutput(
+    return phony_1i_1dyo1oOutput(
         dy=dy_list,
         y=y,
     )
 )";
-  const char *op_type = "phony_1i1dyo1o";
+  const char *op_type = "phony_1i_1dyo1o";
   // 验证python包装器内容 - 直接比较内容是否一致
   py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
@@ -207,7 +207,7 @@ def phony_1i1dyo1o(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10, 
       << "Generated python wrapper content does not match expected content";
 }
 
-// 测试两个动态输出算子phony_1i2dyo的Python生成
+// 测试两个动态输出算子phony_1i_2dyo的Python生成
 TEST_F(GenPyImplLLT, Phony1i2dyoOpPythonGeneration) {
   std::string expected_py_content = R"(#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
@@ -241,9 +241,9 @@ except ImportError as e:
 esb_generated_lib = get_generated_lib()
 
 
-# 为 phony_1i2dyo 定义ctypes结构体
-class Cphony_1i2dyoOutput(ctypes.Structure):
-    """ctypes structure corresponding to Esphony_1i2dyoOutput"""
+# 为 phony_1i_2dyo 定义ctypes结构体
+class Cphony_1i_2dyoOutput(ctypes.Structure):
+    """ctypes structure corresponding to Esphony_1i_2dyoOutput"""
     _fields_ = [
         ("dy1", ctypes.POINTER(EsCTensorHolderPtr)),  # EsCTensorHolder指针数组
         ("dy1_num", ctypes.c_int64),  # 动态输出数量
@@ -251,58 +251,58 @@ class Cphony_1i2dyoOutput(ctypes.Structure):
         ("dy2_num", ctypes.c_int64),  # 动态输出数量
     ]
 
-# 为 phony_1i2dyo 定义输出结构体
-class phony_1i2dyoOutput:
-    """Output structure for phony_1i2dyo operator"""
+# 为 phony_1i_2dyo 定义输出结构体
+class phony_1i_2dyoOutput:
+    """Output structure for phony_1i_2dyo operator"""
     def __init__(self, dy1: List[TensorHolder], dy2: List[TensorHolder]):
         self.dy1 = dy1
         self.dy2 = dy2
 
 
-# 定义 phony_1i2dyo 函数原型
-esb_generated_lib.Esphony_1i2dyo.argtypes = [EsCTensorHolderPtr, ctypes.c_int64, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64]
-esb_generated_lib.Esphony_1i2dyo.restype = Cphony_1i2dyoOutput  # Esphony_1i2dyoOutput
+# 定义 phony_1i_2dyo 函数原型
+esb_generated_lib.Esphony_1i_2dyo.argtypes = [EsCTensorHolderPtr, ctypes.c_int64, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64]
+esb_generated_lib.Esphony_1i_2dyo.restype = Cphony_1i_2dyoOutput  # Esphony_1i_2dyoOutput
 
 # 创建Python包装函数
-def phony_1i2dyo(x: TensorHolder, dy1_num: int, dy2_num: int, *, index: List[int] = [10, 10, 10]) -> phony_1i2dyoOutput:
+def phony_1i_2dyo(x: TensorHolder, dy1_num: int, dy2_num: int, *, index: List[int] = [10, 10, 10]) -> phony_1i_2dyoOutput:
     """
-    Python wrapper for Esphony_1i2dyo function
+    Python wrapper for Esphony_1i_2dyo function
     Args:
         x: TensorHolder object
         dy1_num: int - number of dynamic outputs
         dy2_num: int - number of dynamic outputs
         index: list of integers (optional)
     Returns:
-        phony_1i2dyoOutput object containing dynamic and/or multiple outputs
+        phony_1i_2dyoOutput object containing dynamic and/or multiple outputs
     """
     # 调用C函数
-    _result = esb_generated_lib.Esphony_1i2dyo(x._handle, dy1_num, dy2_num, (ctypes.c_int64 * len(index))(*index), len(index))
+    _result = esb_generated_lib.Esphony_1i_2dyo(x._handle, dy1_num, dy2_num, (ctypes.c_int64 * len(index))(*index), len(index))
 
     # 处理动态输出结果
     # 创建动态输出列表: dy1
-    dy1_list = [TensorHolder(_result.dy1[i]) for i in range(_result.dy1_num)]
+    dy1_list = [TensorHolder._create_from(_result.dy1[i]) for i in range(_result.dy1_num)]
     # 创建动态输出列表: dy2
-    dy2_list = [TensorHolder(_result.dy2[i]) for i in range(_result.dy2_num)]
+    dy2_list = [TensorHolder._create_from(_result.dy2[i]) for i in range(_result.dy2_num)]
 
     # 尝试获取scope内信息设置到节点上
     if dy1_list:
         _builder = dy1_list[0]._get_owner_builder()  # GraphBuilder类型
         _builder._apply_scope_infos_to_node(dy1_list[0])
 
-    return phony_1i2dyoOutput(
+    return phony_1i_2dyoOutput(
         dy1=dy1_list,
         dy2=dy2_list,
     )
 )";
 
   // 验证python包装器内容 - 直接比较内容是否一致
-  const char *op_type = "phony_1i2dyo";
+  const char *op_type = "phony_1i_2dyo";
   py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
   EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
       << "Generated python wrapper content does not match expected content";
 }
-// 测试单输入单输出算子phony_1i1o的Python生成
+// 测试单输入单输出算子phony_1i_1o的Python生成
 TEST_F(GenPyImplLLT, Phony1i1oOpPythonGeneration) {
   std::string expected_py_content = R"(#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
@@ -336,14 +336,14 @@ except ImportError as e:
 esb_generated_lib = get_generated_lib()
 
 
-# 定义 phony_1i1o 函数原型
-esb_generated_lib.Esphony_1i1o.argtypes = [EsCTensorHolderPtr, ctypes.c_int64]
-esb_generated_lib.Esphony_1i1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
+# 定义 phony_1i_1o 函数原型
+esb_generated_lib.Esphony_1i_1o.argtypes = [EsCTensorHolderPtr, ctypes.c_int64]
+esb_generated_lib.Esphony_1i_1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
 
 # 创建Python包装函数
-def phony_1i1o(x: TensorHolder, *, index: int = 0) -> TensorHolder:
+def phony_1i_1o(x: TensorHolder, *, index: int = 0) -> TensorHolder:
     """
-    Python wrapper for Esphony_1i1o function
+    Python wrapper for Esphony_1i_1o function
     Args:
         x: TensorHolder object
         index: int value (optional)
@@ -351,10 +351,10 @@ def phony_1i1o(x: TensorHolder, *, index: int = 0) -> TensorHolder:
         New TensorHolder object
     """
     # 调用C函数
-    _result = esb_generated_lib.Esphony_1i1o(x._handle, index)
+    _result = esb_generated_lib.Esphony_1i_1o(x._handle, index)
 
     # 创建新的Python包装对象
-    _tensor_holder = TensorHolder(_result)
+    _tensor_holder = TensorHolder._create_from(_result)
     # 尝试获取scope内信息设置到节点上
     _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型
     _builder._apply_scope_infos_to_node(_tensor_holder)
@@ -362,14 +362,14 @@ def phony_1i1o(x: TensorHolder, *, index: int = 0) -> TensorHolder:
 )";
 
   // 验证python包装器内容 - 直接比较内容是否一致
-  const char *op_type = "phony_1i1o";
+  const char *op_type = "phony_1i_1o";
   py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
   EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
       << "Generated python wrapper content does not match expected content";
 }
 
-// 测试多输出算子phony_1i2o的Python生成
+// 测试多输出算子phony_1i_2o的Python生成
 TEST_F(GenPyImplLLT, Phony1i2oOpPythonGeneration) {
   std::string expected_py_content = R"(#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
@@ -403,52 +403,52 @@ except ImportError as e:
 esb_generated_lib = get_generated_lib()
 
 
-# 为 phony_1i2o 定义ctypes结构体
-class Cphony_1i2oOutput(ctypes.Structure):
-    """ctypes structure corresponding to Esphony_1i2oOutput"""
+# 为 phony_1i_2o 定义ctypes结构体
+class Cphony_1i_2oOutput(ctypes.Structure):
+    """ctypes structure corresponding to Esphony_1i_2oOutput"""
     _fields_ = [
         ("y1", EsCTensorHolderPtr),  # EsCTensorHolder指针
         ("y2", EsCTensorHolderPtr),  # EsCTensorHolder指针
     ]
 
-# 为 phony_1i2o 定义输出结构体
-class phony_1i2oOutput:
-    """Output structure for phony_1i2o operator"""
+# 为 phony_1i_2o 定义输出结构体
+class phony_1i_2oOutput:
+    """Output structure for phony_1i_2o operator"""
     def __init__(self, y1: TensorHolder, y2: TensorHolder):
         self.y1 = y1
         self.y2 = y2
 
 
-# 定义 phony_1i2o 函数原型
-esb_generated_lib.Esphony_1i2o.argtypes = [EsCTensorHolderPtr]
-esb_generated_lib.Esphony_1i2o.restype = Cphony_1i2oOutput  # Esphony_1i2oOutput
+# 定义 phony_1i_2o 函数原型
+esb_generated_lib.Esphony_1i_2o.argtypes = [EsCTensorHolderPtr]
+esb_generated_lib.Esphony_1i_2o.restype = Cphony_1i_2oOutput  # Esphony_1i_2oOutput
 
 # 创建Python包装函数
-def phony_1i2o(x: TensorHolder) -> phony_1i2oOutput:
+def phony_1i_2o(x: TensorHolder) -> phony_1i_2oOutput:
     """
-    Python wrapper for Esphony_1i2o function
+    Python wrapper for Esphony_1i_2o function
     Args:
         x: TensorHolder object
     Returns:
-        phony_1i2oOutput object containing multiple outputs
+        phony_1i_2oOutput object containing multiple outputs
     """
     # 调用C函数
-    _result = esb_generated_lib.Esphony_1i2o(x._handle)
+    _result = esb_generated_lib.Esphony_1i_2o(x._handle)
 
     # 处理多输出结果
-    y1 = TensorHolder(_result.y1)
-    y2 = TensorHolder(_result.y2)
+    y1 = TensorHolder._create_from(_result.y1)
+    y2 = TensorHolder._create_from(_result.y2)
     # 尝试获取scope内信息设置到节点上
     _builder = y1._get_owner_builder()  # GraphBuilder类型
     _builder._apply_scope_infos_to_node(y1)
-    return phony_1i2oOutput(
+    return phony_1i_2oOutput(
         y1=y1,
         y2=y2,
     )
 )";
 
   // 验证python包装器内容 - 直接比较内容是否一致
-  const char *op_type = "phony_1i2o";
+  const char *op_type = "phony_1i_2o";
   py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
   EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
@@ -512,7 +512,7 @@ def phony_multi_attr(owner_graph_builder: GraphBuilder, *, li: List[int] = [10, 
     _result = esb_generated_lib.Esphony_multi_attr(owner_graph_builder._handle, (ctypes.c_int64 * len(li))(*li), len(li), f, s.encode('utf-8'), b, (ctypes.c_float * len(lf))(*lf), len(lf), (ctypes.c_bool * len(lb))(*lb), len(lb))
 
     # 创建新的Python包装对象
-    _tensor_holder = TensorHolder(_result)
+    _tensor_holder = TensorHolder._create_from(_result)
     # 尝试获取scope内信息设置到节点上
     _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型
     _builder._apply_scope_infos_to_node(_tensor_holder)
@@ -527,7 +527,7 @@ def phony_multi_attr(owner_graph_builder: GraphBuilder, *, li: List[int] = [10, 
       << "Generated python wrapper content does not match expected content";
 }
 
-// 测试动态输入算子phony_1i1dyi1o的Python生成
+// 测试动态输入算子phony_1i1dyi_1o的Python生成
 TEST_F(GenPyImplLLT, Phony1i1dyi1oOpPythonGeneration) {
   std::string expected_py_content = R"(#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
@@ -561,14 +561,14 @@ except ImportError as e:
 esb_generated_lib = get_generated_lib()
 
 
-# 定义 phony_1i1dyi1o 函数原型
-esb_generated_lib.Esphony_1i1dyi1o.argtypes = [EsCTensorHolderPtr, ctypes.POINTER(EsCTensorHolderPtr), ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64]
-esb_generated_lib.Esphony_1i1dyi1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
+# 定义 phony_1i1dyi_1o 函数原型
+esb_generated_lib.Esphony_1i1dyi_1o.argtypes = [EsCTensorHolderPtr, ctypes.POINTER(EsCTensorHolderPtr), ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64]
+esb_generated_lib.Esphony_1i1dyi_1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
 
 # 创建Python包装函数
-def phony_1i1dyi1o(x: TensorHolder, dx: List[TensorHolder], *, index: List[int] = [10, 10, 10]) -> TensorHolder:
+def phony_1i1dyi_1o(x: TensorHolder, dx: List[TensorHolder], *, index: List[int] = [10, 10, 10]) -> TensorHolder:
     """
-    Python wrapper for Esphony_1i1dyi1o function
+    Python wrapper for Esphony_1i1dyi_1o function
     Args:
         x: TensorHolder object
         dx: TensorHolder object list
@@ -581,10 +581,10 @@ def phony_1i1dyi1o(x: TensorHolder, dx: List[TensorHolder], *, index: List[int] 
     dx_array = (EsCTensorHolderPtr * len(dx))(*dx_ptrs)
 
     # 调用C函数
-    _result = esb_generated_lib.Esphony_1i1dyi1o(x._handle, dx_array, len(dx), (ctypes.c_int64 * len(index))(*index), len(index))
+    _result = esb_generated_lib.Esphony_1i1dyi_1o(x._handle, dx_array, len(dx), (ctypes.c_int64 * len(index))(*index), len(index))
 
     # 创建新的Python包装对象
-    _tensor_holder = TensorHolder(_result)
+    _tensor_holder = TensorHolder._create_from(_result)
     # 尝试获取scope内信息设置到节点上
     _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型
     _builder._apply_scope_infos_to_node(_tensor_holder)
@@ -592,14 +592,14 @@ def phony_1i1dyi1o(x: TensorHolder, dx: List[TensorHolder], *, index: List[int] 
 )";
 
   // 验证python包装器内容 - 直接比较内容是否一致
-  const char *op_type = "phony_1i1dyi1o";
+  const char *op_type = "phony_1i1dyi_1o";
   py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
   EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
       << "Generated python wrapper content does not match expected content";
 }
 
-// 测试可选输入算子phony_1opi1i1o的Python生成
+// 测试可选输入算子phony_1opi1i_1o的Python生成
 TEST_F(GenPyImplLLT, Phony1opi1i1oOpPythonGeneration) {
   std::string expected_py_content = R"(#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
@@ -633,14 +633,14 @@ except ImportError as e:
 esb_generated_lib = get_generated_lib()
 
 
-# 定义 phony_1opi1i1o 函数原型
-esb_generated_lib.Esphony_1opi1i1o.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr, ctypes.c_bool, ctypes.c_int]
-esb_generated_lib.Esphony_1opi1i1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
+# 定义 phony_1opi1i_1o 函数原型
+esb_generated_lib.Esphony_1opi1i_1o.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr, ctypes.c_bool, ctypes.c_int]
+esb_generated_lib.Esphony_1opi1i_1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
 
 # 创建Python包装函数
-def phony_1opi1i1o(x: TensorHolder, dx: Optional[TensorHolder] = None, *, flag: bool, dt: DataType = DataType.DT_FLOAT) -> TensorHolder:
+def phony_1opi1i_1o(x: TensorHolder, dx: Optional[TensorHolder] = None, *, flag: bool, dt: DataType = DataType.DT_FLOAT) -> TensorHolder:
     """
-    Python wrapper for Esphony_1opi1i1o function
+    Python wrapper for Esphony_1opi1i_1o function
     Args:
         x: TensorHolder object
         dx: TensorHolder object (optional)
@@ -650,10 +650,10 @@ def phony_1opi1i1o(x: TensorHolder, dx: Optional[TensorHolder] = None, *, flag: 
         New TensorHolder object
     """
     # 调用C函数
-    _result = esb_generated_lib.Esphony_1opi1i1o(x._handle, (dx._handle if dx is not None else EsCTensorHolderPtr(0)), flag, ctypes.c_int(dt.value))
+    _result = esb_generated_lib.Esphony_1opi1i_1o(x._handle, (dx._handle if dx is not None else EsCTensorHolderPtr(0)), flag, ctypes.c_int(dt.value))
 
     # 创建新的Python包装对象
-    _tensor_holder = TensorHolder(_result)
+    _tensor_holder = TensorHolder._create_from(_result)
     # 尝试获取scope内信息设置到节点上
     _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型
     _builder._apply_scope_infos_to_node(_tensor_holder)
@@ -661,16 +661,17 @@ def phony_1opi1i1o(x: TensorHolder, dx: Optional[TensorHolder] = None, *, flag: 
 )";
 
   // 验证python包装器内容 - 直接比较内容是否一致
-  const char *op_type = "phony_1opi1i1o";
+  const char *op_type = "phony_1opi1i_1o";
   py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
   EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
       << "Generated python wrapper content does not match expected content";
 }
 
-// 测试单输入单输出单动态输出算子phony_1i1o1dyo的Python生成
+// 测试单输入单输出单动态输出算子phony_1i_1o1dyo的Python生成
 TEST_F(GenPyImplLLT, Phony1i1o1dyoOpPythonGeneration) {
-  std::string expected_py_content = R"(#!/usr/bin/env python3
+  std::string expected_py_content = R"(
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
 
@@ -702,56 +703,58 @@ except ImportError as e:
 esb_generated_lib = get_generated_lib()
 
 
-# 为 phony_1i1o1dyo 定义ctypes结构体
-class Cphony_1i1o1dyoOutput(ctypes.Structure):
-    """ctypes structure corresponding to Esphony_1i1o1dyoOutput"""
+# 为 phony_1i_1o1dyo 定义ctypes结构体
+class Cphony_1i_1o1dyoOutput(ctypes.Structure):
+    """ctypes structure corresponding to Esphony_1i_1o1dyoOutput"""
     _fields_ = [
         ("y", EsCTensorHolderPtr),  # EsCTensorHolder指针
         ("dy", ctypes.POINTER(EsCTensorHolderPtr)),  # EsCTensorHolder指针数组
         ("dy_num", ctypes.c_int64),  # 动态输出数量
     ]
 
-# 为 phony_1i1o1dyo 定义输出结构体
-class phony_1i1o1dyoOutput:
-    """Output structure for phony_1i1o1dyo operator"""
+# 为 phony_1i_1o1dyo 定义输出结构体
+class phony_1i_1o1dyoOutput:
+    """Output structure for phony_1i_1o1dyo operator"""
     def __init__(self, y: TensorHolder, dy: List[TensorHolder]):
         self.y = y
         self.dy = dy
 
 
-# 定义 phony_1i1o1dyo 函数原型
-esb_generated_lib.Esphony_1i1o1dyo.argtypes = [EsCTensorHolderPtr, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64), ctypes.c_int64]
-esb_generated_lib.Esphony_1i1o1dyo.restype = Cphony_1i1o1dyoOutput  # Esphony_1i1o1dyoOutput
+# 定义 phony_1i_1o1dyo 函数原型
+esb_generated_lib.Esphony_1i_1o1dyo.argtypes = [EsCTensorHolderPtr, ctypes.c_int64]
+esb_generated_lib.Esphony_1i_1o1dyo.restype = Cphony_1i_1o1dyoOutput  # Esphony_1i_1o1dyoOutput
 
 # 创建Python包装函数
-def phony_1i1o1dyo(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10, 10]) -> phony_1i1o1dyoOutput:
+def phony_1i_1o1dyo(x: TensorHolder, dy_num: int) -> phony_1i_1o1dyoOutput:
     """
-    Python wrapper for Esphony_1i1o1dyo function
+    Python wrapper for Esphony_1i_1o1dyo function
     Args:
         x: TensorHolder object
         dy_num: int - number of dynamic outputs
-        index: list of integers (optional)
     Returns:
-        phony_1i1o1dyoOutput object containing dynamic and/or multiple outputs
+        phony_1i_1o1dyoOutput object containing dynamic and/or multiple outputs
     """
     # 调用C函数
-    _result = esb_generated_lib.Esphony_1i1o1dyo(x._handle, dy_num, (ctypes.c_int64 * len(index))(*index), len(index))
+    _result = esb_generated_lib.Esphony_1i_1o1dyo(x._handle, dy_num)
+
     # 处理动态输出结果
-    y = TensorHolder(_result.y)
+    y = TensorHolder._create_from(_result.y)
     # 创建动态输出列表: dy
-    dy_list = [TensorHolder(_result.dy[i]) for i in range(_result.dy_num)]
+    dy_list = [TensorHolder._create_from(_result.dy[i]) for i in range(_result.dy_num)]
 
     # 尝试获取scope内信息设置到节点上
-   _builder=y._get_owner_builder()#GraphBuilder类型
-   _builder._apply_scope_infos_to_node(y)
-    return phony_1i1o1dyoOutput(
+    _builder = y._get_owner_builder()  # GraphBuilder类型
+    _builder._apply_scope_infos_to_node(y)
+
+    return phony_1i_1o1dyoOutput(
         y=y,
         dy=dy_list,
     )
+
 )";
 
   // 验证python包装器内容 - 直接比较内容是否一致
-  const char *op_type = "phony_1i1o1dyo";
+  const char *op_type = "phony_1i_1o1dyo";
   py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
   EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
@@ -766,7 +769,8 @@ TEST_F(GenPyImplLLT, PhonyMixSubgraphsOpPythonGeneration) {
   op_desc->RegisterSubgraphIrName("cond", ge::kStatic);
   op_desc->RegisterSubgraphIrName("branches", ge::kDynamic);
 
-  std::string expected_py_content = R"(#!/usr/bin/env python3
+  std::string expected_py_content = R"(
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # -------------------------------------------------------------------
 
@@ -802,48 +806,49 @@ esb_generated_lib = get_generated_lib()
 class Cphony_mix_subgraphsOutput(ctypes.Structure):
     """ctypes structure corresponding to Esphony_mix_subgraphsOutput"""
     _fields_ = [
-        ("dy", ctypes.POINTER(EsCTensorHolderPtr)),  # EsCTensorHolder指针数组
-        ("dy_num", ctypes.c_int64),  # 动态输出数量
+        ("output", ctypes.POINTER(EsCTensorHolderPtr)),  # EsCTensorHolder指针数组
+        ("output_num", ctypes.c_int64),  # 动态输出数量
     ]
+
 
 # 定义 phony_mix_subgraphs 函数原型
 esb_generated_lib.Esphony_mix_subgraphs.argtypes = [EsCTensorHolderPtr, ctypes.POINTER(EsCTensorHolderPtr), ctypes.c_int64, ctypes.c_int64, ctypes.POINTER(ctypes.POINTER(EsCGraph)), ctypes.c_int64, ctypes.POINTER(EsCGraph)]
 esb_generated_lib.Esphony_mix_subgraphs.restype = Cphony_mix_subgraphsOutput  # Esphony_mix_subgraphsOutput
 
 # 创建Python包装函数
-def phony_mix_subgraphs(x: Optional[TensorHolder] = None, dx: List[TensorHolder], dy_num: int, branches: List[Graph], cond: Graph) -> List[TensorHolder]:
+def phony_mix_subgraphs(opt_input: Optional[TensorHolder] = None, input: List[TensorHolder], output_num: int, branches: List[Graph], cond: Graph) -> List[TensorHolder]:
     """
     Python wrapper for Esphony_mix_subgraphs function
     Args:
-        x: TensorHolder object (optional)
-        dx: TensorHolder object list
-        dy_num: int - number of dynamic outputs
+        opt_input: TensorHolder object (optional)
+        input: TensorHolder object list
+        output_num: int - number of dynamic outputs
         branches: List[Graph] - list of subgraphs
         cond: Graph object
     Returns:
         List of TensorHolder objects
     """
     # 转换动态输入
-    dx_ptrs = [t._handle for t in dx]
-    dx_array = (EsCTensorHolderPtr * len(dx))(*dx_ptrs)
+    input_ptrs = [t._handle for t in input]
+    input_array = (EsCTensorHolderPtr * len(input))(*input_ptrs)
 
     # 转换动态子图
     branches_handles = [g._handle for g in branches]
-    branches_array = (ctypes.POINTER(EsCGraph)*len(branches))(*branches_handles)
+    branches_array = (ctypes.POINTER(EsCGraph) * len(branches))(*branches_handles)
 
     # 调用C函数
-    _result = esb_generated_lib.Esphony_mix_subgraphs((x._handle if x is not None else EsCTensorHolderPtr(0)), dx_array, len(dx), dy_num, branches_array, len(branches), cond._handle)
+    _result = esb_generated_lib.Esphony_mix_subgraphs((opt_input._handle if opt_input is not None else EsCTensorHolderPtr(0)), input_array, len(input), output_num, branches_array, len(branches), cond._handle)
 
     # 处理动态输出结果
     # 创建动态输出列表
-    dy_list = [TensorHolder(_result.dy[i]) for i in range(_result.dy_num)]
-
+    output_list = [TensorHolder._create_from(_result.output[i]) for i in range(_result.output_num)]
     # 尝试获取scope内信息设置到节点上
-    if dy_list:
-        _builder = dy_list[0]._get_owner_builder()  # GraphBuilder类型
-        _builder._apply_scope_infos_to_node(dy_list[0])
+    if output_list:
+        _builder = output_list[0]._get_owner_builder()  # GraphBuilder类型
+        _builder._apply_scope_infos_to_node(output_list[0])
 
-    return dy_list
+    return output_list
+
 )";
 
   // 验证python包装器内容 - 直接比较内容是否一致

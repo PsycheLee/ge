@@ -157,7 +157,6 @@ class LlmDataDistUTest : public ::testing::Test {
     std::map<ge::AscendString, ge::AscendString> options = {
         {"ge.socVersion", "Ascend910B1"},
         {"ge.graphRunMode", "0"},
-        {llm::LLM_OPTION_RUN_MODE, "CacheEngine"},
         {llm::LLM_OPTION_ROLE, role.c_str()},
         {llm::LLM_OPTION_CLUSTER_INFO, deploy_cluster_info.c_str()},
         {"RESOURCE_CONFIG_PATH", numa_config_path},

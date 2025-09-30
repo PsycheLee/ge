@@ -7,12 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "dflow/compiler//udf/system_utils.h"
-#include <unistd.h>
-#include <cstdlib>
-#include "mmpa/mmpa_api.h"
-#include "common/debug/ge_log.h"
-#include "common/debug/log.h"
+#include "dflow/compiler/pne/udf/system_utils.h"
 
 namespace ge {
 Status SystemUtils::System(const std::string &cmd, bool print_err) {

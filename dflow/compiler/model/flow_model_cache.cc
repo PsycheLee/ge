@@ -34,7 +34,6 @@ namespace {
 constexpr const char *kFileNamePattern = R"(^[A-Za-z0-9_\-]{1,128}$)";
 constexpr const char *kJsonFieldCacheFileList = "cache_file_list";
 constexpr const char *kJsonFieldCacheFileName = "cache_file_name";
-constexpr const char *kJsonFielVarDescFileName = "var_desc_file_name";
 constexpr const char *kJsonFieldGraphKey = "graph_key";
 constexpr const char *kJsonFielCacheManualCheck = "cache_manual_check";
 constexpr const char *kJsonFieldCacheDebugMode = "cache_debug_mode";
@@ -122,7 +121,7 @@ Status FlowModelCache::InitSubmodelCache(const ComputeGraphPtr &root_graph,
   return SUCCESS;
 }
 
-Status FlowModelCache::Init(const ComputeGraphPtr &root_graph, GraphRebuildStateCtrl *ctrl) {
+Status FlowModelCache::Init(const ComputeGraphPtr &root_graph) {
   cache_enable_ = false;
   GE_CHECK_NOTNULL(root_graph);
   std::string original_graph_name;
@@ -147,7 +146,6 @@ Status FlowModelCache::Init(const ComputeGraphPtr &root_graph, GraphRebuildState
     cache_index_.graph_key = GetGraphKeyFromContext();
   }
 
-  var_accelerate_ctrl_ = ctrl;
   if (cache_dir_.empty() || cache_index_.graph_key.empty()) {
     GELOGI("Cache is disable due to cache dir[%s] or graph key[%s] is empty. No need to load cache.",
            cache_dir_.c_str(), cache_index_.graph_key.c_str());
@@ -229,17 +227,12 @@ Status FlowModelCache::ReadIndex(const std::string &index_file,
       idx.cache_file_name = cache_dir_ + idx.cache_file_name;
       GELOGD("Add cache dir to cache file name[%s].", idx.cache_file_name.c_str());
     }
-    if ((!idx.var_desc_file_name.empty()) && (idx.var_desc_file_name.find("/") == std::string::npos)) {
-      idx.var_desc_file_name = cache_dir_ + idx.var_desc_file_name;
-      GELOGD("Add cache dir to cache var desc file name[%s].", idx.var_desc_file_name.c_str());
-    }
   }
   return SUCCESS;
 }
 
 void FlowModelCache::GenerateCacheFile() {
   cache_index_.cache_file_name = cache_dir_ + cache_file_prefix_ + "_" + cache_file_time_str_ + ".om";
-  cache_index_.var_desc_file_name = cache_dir_ + cache_file_prefix_ + "_" + cache_file_time_str_ + ".rdcpkt";
 }
 
 Status FlowModelCache::InitCacheFileByIdx(const std::string &cache_path) {
@@ -253,13 +246,9 @@ Status FlowModelCache::InitCacheFileByIdx(const std::string &cache_path) {
         GE_CHK_BOOL_RET_STATUS(CheckFileExist(idx.cache_file_name), FAILED,
                                "cache file[%s] in cache index file[%s] does not exist.",
                                idx.cache_file_name.c_str(), index_file_.c_str());
-        GE_CHK_BOOL_RET_STATUS((idx.var_desc_file_name.empty() || CheckFileExist(idx.cache_file_name)),
-                               FAILED,
-                               "var desc file[%s] in cache index file[%s] does not exist.",
-                               idx.var_desc_file_name.c_str(), index_file_.c_str());
-        GELOGI("Matched graph_key[%s] success, cache om file = %s, cache var desc file = %s, cache dir = %s.",
+        GELOGI("Matched graph_key[%s] success, cache om file = %s, cache dir = %s.",
                cache_index_.graph_key.c_str(), idx.cache_file_name.c_str(),
-               idx.var_desc_file_name.c_str(), cache_path.c_str());
+               cache_path.c_str());
         matched_file_list_.emplace_back(idx);
       }
     }
@@ -268,165 +257,9 @@ Status FlowModelCache::InitCacheFileByIdx(const std::string &cache_path) {
   if (matched_file_list_.empty()) {
     // not found, need generate a new file.
     GenerateCacheFile();
-    GELOGI("No graph_key[%s] found in cache index file[%s], generate cache om file[%s], var desc file[%s]",
+    GELOGI("No graph_key[%s] found in cache index file[%s], generate cache om file[%s]",
            cache_index_.graph_key.c_str(), index_file_.c_str(),
-           cache_index_.cache_file_name.c_str(), cache_index_.var_desc_file_name.c_str());
-  }
-  return SUCCESS;
-}
-
-Status FlowModelCache::RenewVarDesc(uint64_t session_id, const VarDescCache &update_var_desc) const {
-  for (const auto &it : update_var_desc.staged_var_desc_map) {
-    const auto &var_name = it.first;
-    GE_CHECK_NOTNULL(VarManager::Instance(session_id));
-    GE_CHK_STATUS_RET(ge::VarManager::Instance(session_id)->RenewCurVarDesc(var_name, it.second),
-                      "[Renew][Descriptor] for node:%s failed, session_id:%lu",
-                      var_name.c_str(), session_id);
-  }
-  return SUCCESS;
-}
-
-Status FlowModelCache::RenewVarDesc(uint64_t session_id,
-                                    const std::string &var_name,
-                                    const VarTransRoad &fusion_road) const {
-  // renew var desc if the trans_road is all reshape or reformat
-  for (const auto &road : fusion_road) {
-    if (kDataUnChangedNodeType.count(road.node_type) == 0) {
-      return SUCCESS;
-    }
-  }
-
-  if (!fusion_road.empty()) {
-    auto end_iter = fusion_road.rbegin();
-    GE_CHK_STATUS_RET(VarManager::Instance(session_id)->RenewCurVarDesc(var_name, end_iter->output),
-                      "Failed to refresh trans_roads of var[%s]", var_name.c_str());
-  }
-  return SUCCESS;
-}
-
-Status FlowModelCache::RefreshVariableDesc(const ComputeGraphPtr &root_graph,
-                                           const VarDescCache &update_var_desc) {
-  const uint64_t session_id = root_graph->GetSessionID();
-  const uint32_t graph_id = root_graph->GetGraphID();
-  GE_CHK_STATUS_RET(RenewVarDesc(session_id, update_var_desc), "Failed to renew var desc.");
-  GE_CHECK_NOTNULL(var_accelerate_ctrl_);
-  for (const auto &var_name : update_var_desc.changed_var_names) {
-    auto trans_roads_it = update_var_desc.var_trans_roads_map.find(var_name);
-    GE_CHK_BOOL_RET_STATUS(trans_roads_it != update_var_desc.var_trans_roads_map.end(), FAILED,
-                           "Failed to get var[%s] trans road from cache.", var_name.c_str());
-    const auto &desc_it = update_var_desc.var_desc_map.find(var_name);
-    GE_CHK_BOOL_RET_STATUS(desc_it != update_var_desc.var_desc_map.end(), FAILED,
-                           "Failed to get var[%s] desc from cache.", var_name.c_str());
-    const auto &trans_roads = trans_roads_it->second;
-    GE_CHECK_NOTNULL(VarManager::Instance(session_id));
-    GE_CHK_STATUS_RET(VarManager::Instance(session_id)->SetTransRoad(var_name, trans_roads),
-                      "Failed to refresh trans_roads of var[%s]", var_name.c_str());
-    GE_CHK_STATUS_RET_NOLOG(VarManager::Instance(session_id)->SetChangedGraphId(var_name, graph_id));
-    var_accelerate_ctrl_->SetStateChanged(var_name);
-    GE_CHK_STATUS_RET(RenewVarDesc(session_id, var_name, trans_roads),
-                      "Failed to refresh trans_roads of var[%s]", var_name.c_str());
-    GELOGI("Refresh var[%s] desc and trans_roads success.", var_name.c_str());
-  }
-  return SUCCESS;
-}
-
-void FlowModelCache::InitVarDescFromProto(const deployer::VarDescInfo &desc_proto, VarDescCache &var_desc) {
-  for (const auto &x : desc_proto.cur_var_tensor_desc_map()) {
-    GeTensorDesc tensor_desc;
-    GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&x.second, tensor_desc);
-    var_desc.var_desc_map[x.first] = tensor_desc;
-  }
-
-  for (const auto &x : desc_proto.var_to_trans_road()) {
-    std::vector<TransNodeInfo> trans_node_info_vec;
-    for (int32_t i = 0; i < x.second.node_info_size(); i++) {
-      TransNodeInfo trans_node_info;
-      trans_node_info.node_type = x.second.node_info(i).node_type();
-      const proto::TensorDescriptor &input_tensor_desc = x.second.node_info(i).input();
-      const proto::TensorDescriptor &output_tensor_desc = x.second.node_info(i).output();
-      GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&input_tensor_desc, trans_node_info.input);
-      GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&output_tensor_desc, trans_node_info.output);
-      trans_node_info_vec.emplace_back(trans_node_info);
-    }
-    var_desc.var_trans_roads_map[x.first] = trans_node_info_vec;
-  }
-
-  for (const auto &x : desc_proto.changed_var_names()) {
-    var_desc.changed_var_names.emplace_back(x);
-  }
-
-  for (const auto &x : desc_proto.staged_var_tensor_desc_map()) {
-    GeTensorDesc tensor_desc;
-    GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&x.second, tensor_desc);
-    var_desc.staged_var_desc_map[x.first] = tensor_desc;
-  }
-  GELOGI("Var match info, var desc size = %zu, trans road size = %zu, changed var names size = %zu",
-         desc_proto.cur_var_tensor_desc_map().size(),
-         desc_proto.var_to_trans_road().size(),
-         var_desc.changed_var_names.size());
-}
-
-bool FlowModelCache::CompareVarDesc(uint64_t session_id, const VarDescCache &var_descs) {
-  for (const auto &var_desc_it : var_descs.var_desc_map) {
-    const auto &var_name = var_desc_it.first;
-    const auto &var_desc = var_desc_it.second;
-    GeTensorDesc current_tensor_desc;
-    GE_CHECK_NOTNULL(VarManager::Instance(session_id));
-    if (VarManager::Instance(session_id)->GetCurVarDesc(var_name, current_tensor_desc) != SUCCESS) {
-      GELOGI("The var[%s] does not exist in var manager, can not load from cache.", var_name.c_str());
-      return false;
-    }
-
-    if (var_desc == current_tensor_desc) {
-      continue;
-    } else {
-      GELOGI("The var[%s] desc of var manager is not the same with cache, can not load from cache.", var_name.c_str());
-      return false;
-    }
-  }
-  return true;
-}
-
-Status FlowModelCache::MatchVariableDesc(uint64_t session_id,
-                                         const std::string &var_desc_file_name,
-                                         bool &matched,
-                                         VarDescCache &update_var_desc) {
-  if (var_desc_file_name.empty()) {
-    GELOGD("The file of var desc[%s] does not exist, no need match var desc.", var_desc_file_name.c_str());
-    matched = true;
-    return SUCCESS;
-  }
-
-  std::string real_path = RealPath(var_desc_file_name.c_str());
-  GE_CHK_BOOL_RET_STATUS(!real_path.empty(), FAILED,
-                         "The path[%s] of var desc cache file is invalid.", var_desc_file_name.c_str());
-  std::ifstream file_stream(real_path, std::ifstream::in);
-  GE_CHK_BOOL_RET_STATUS(file_stream.is_open(), FAILED, "[Open][File] %s failed.", real_path.c_str());
-  deployer::VarMatchInfo var_match_info;
-  GE_CHK_BOOL_RET_STATUS(var_match_info.ParseFromIstream(&file_stream), FAILED, "[Parse][VarDesc] failed.");
-
-  VarDescCache var_desc_after_compile;
-  InitVarDescFromProto(var_match_info.desc_info_after_compile(), var_desc_after_compile);
-  GELOGI("Try match var desc with after compile cache, after compile descs size = %zu",
-         var_desc_after_compile.var_desc_map.size());
-  matched = CompareVarDesc(session_id, var_desc_after_compile);
-  if (matched) {
-    GELOGI("After compiled var desc compare success, cache var desc size = %zu.",
-           var_desc_after_compile.var_desc_map.size());
-    return SUCCESS;
-  }
-
-  VarDescCache var_desc_before_compile;
-  InitVarDescFromProto(var_match_info.desc_info_before_compile(), var_desc_before_compile);
-  GELOGI("Try match var desc with before compile cache, before compile descs size = %zu",
-         var_desc_before_compile.var_desc_map.size());
-  GeTensorDesc var_tensor_desc;
-  matched = CompareVarDesc(session_id, var_desc_before_compile);
-  if (matched) {
-    GELOGI("Before compiled var desc compare success, cache var desc size = %zu.",
-           var_desc_before_compile.var_desc_map.size());
-    update_var_desc = std::move(var_desc_after_compile);
-    return SUCCESS;
+           cache_index_.cache_file_name.c_str());
   }
   return SUCCESS;
 }
@@ -474,27 +307,6 @@ bool FlowModelCache::TryLoadCompileResultFromCache(CacheCompileResult &cache_com
   return match_cache;
 }
 
-Status FlowModelCache::TryMatchVarDescWithCache(bool &is_matched, VarDescCache &update_var_desc) {
-  is_matched = false;
-  if (matched_file_list_.empty()) {
-    GELOGD("cache file does not exist, no need load cache.");
-    return SUCCESS;
-  }
-
-  for (const auto &index : matched_file_list_) {
-    GE_CHK_STATUS_RET(MatchVariableDesc(session_id_,
-                                        index.var_desc_file_name,
-                                        is_matched,
-                                        update_var_desc),
-                      "Failed to match var desc.");
-    if (is_matched) {
-      cache_index_ = index;
-      GELOGI("Match variable tensor descs success, load from cache[%s].", cache_index_.cache_file_name.c_str());
-      break;
-    }
-  }
-  return SUCCESS;
-}
 
 Status FlowModelCache::UpdateFlowModelCache(const std::set<PneModelPtr> &refreshed_models) {
   if (refreshed_models.empty()) {
@@ -538,11 +350,8 @@ Status FlowModelCache::TryLoadFlowModelFromCache(const ComputeGraphPtr &root_gra
     return SUCCESS;
   }
 
-  GE_DISMISSABLE_GUARD(record_var_desc, ([this]() {
-    GE_CHK_STATUS(VarManager::Instance(session_id_)->VarDescInfoToSerial(session_id_, var_desc_before_compile_));
-  }));
   bool is_need_load = true;
-  GE_CHK_STATUS_RET(CheckCacheFile(root_graph, is_need_load), "Check file can be loaded failed.");
+  GE_CHK_STATUS_RET(CheckCacheFile(is_need_load), "Check file can be loaded failed.");
   if (!is_need_load) {
     GELOGD("Cache not matched or submodel cache is udf.");
     return SUCCESS;
@@ -570,12 +379,11 @@ Status FlowModelCache::TryLoadFlowModelFromCache(const ComputeGraphPtr &root_gra
 
   const std::string trace_log = "loading flow model cache by key[" + cache_index_.graph_key + "]";
   GE_COMPILE_TRACE_TIMESTAMP_END(LoadFlowModel, trace_log.c_str());
-  GE_DISMISS_GUARD(record_var_desc);
   GELOGI("load flow model from cache file:%s success.", cache_index_.cache_file_name.c_str());
   return SUCCESS;
 }
 
-Status FlowModelCache::CheckCacheFile(const ComputeGraphPtr &root_graph, bool &need_load) {
+Status FlowModelCache::CheckCacheFile(bool &need_load) {
   need_load = false;
   if (is_subgraph_cache_) {
     bool is_matched = false;
@@ -592,15 +400,12 @@ Status FlowModelCache::CheckCacheFile(const ComputeGraphPtr &root_graph, bool &n
         return SUCCESS;
     }
   } else {
-    bool is_matched = false;
-    VarDescCache update_var_desc;
-    GE_CHK_STATUS_RET(TryMatchVarDescWithCache(is_matched, update_var_desc), "Failed to match Var desc with cache.");
-    if (!is_matched) {
-      GELOGI("cache var desc file is not matched, can not load cache.");
-      return SUCCESS;
-    }
-    GE_CHK_STATUS_RET(RefreshVariableDesc(root_graph, update_var_desc),
-                      "Failed to refresh variable desc.");
+      if (matched_file_list_.empty()) {
+        GELOGD("cache file does not exist, no need load cache.");
+        return SUCCESS;
+      } else {
+        cache_index_ = matched_file_list_[0];
+      }
   }
   need_load = true;
   return SUCCESS;
@@ -644,7 +449,6 @@ Status FlowModelCache::TryCacheFlowModel(const FlowModelPtr &flow_model) {
   GELOGI("cache flow model success, cache file:%s", cache_index_.cache_file_name.c_str());
 
   if (!is_subgraph_cache_) {
-    GE_CHK_STATUS_RET(SaveVarDescToFile(), "Failed to save var desc to file");
     GE_CHK_STATUS_RET(SaveCacheIndexFile(), "Failed to save cache file index, cache_file:%s, cache file index:%s",
                       cache_index_.cache_file_name.c_str(), index_file_.c_str());
   }
@@ -664,66 +468,6 @@ Status FlowModelCache::GetSplitOmDataBaseDir(std::string &split_om_data_base_dir
   } else {
     GELOGI("There is no om data file path result of current model may not flow model.");
   }
-  return SUCCESS;
-}
-
-Status FlowModelCache::SaveVarDescToFile() {
-  deployer::VarDescInfo var_desc_after_compile;
-  GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
-  GE_CHK_STATUS_RET(VarManager::Instance(session_id_)->VarDescInfoToSerial(session_id_, var_desc_after_compile));
-  // var manager is empty, no need to save var cache
-  if (var_desc_before_compile_.cur_var_tensor_desc_map().size() == 0 &&
-      var_desc_after_compile.cur_var_tensor_desc_map().size() == 0) {
-    cache_index_.var_desc_file_name.clear();
-    GELOGI("The number of var is 0, no need to cache var desc.");
-    return SUCCESS;
-  }
-  deployer::VarMatchInfo match_info;
-  *match_info.mutable_desc_info_before_compile() = std::move(var_desc_before_compile_);
-  *match_info.mutable_desc_info_after_compile() = std::move(var_desc_after_compile);
-  auto changed_var_names = VarManager::Instance(session_id_)->GetChangedVarNames(graph_id_);
-  for (const auto &var_name : changed_var_names) {
-    match_info.mutable_desc_info_after_compile()->add_changed_var_names(var_name);
-  }
-  auto changed_var_descs = VarManager::Instance(session_id_)->GetStagedVarDescs(graph_id_);
-  for (const auto &info : changed_var_descs) {
-    proto::TensorDescriptor tensor_desc_proto;
-    GeTensorSerializeUtils::GeTensorDescAsProto(info.second, &tensor_desc_proto);
-    (void)match_info.mutable_desc_info_after_compile()->mutable_staged_var_tensor_desc_map()->insert(
-        {info.first, tensor_desc_proto});
-  }
-
-  std::string match_info_str;
-  GE_CHK_BOOL_RET_STATUS(match_info.SerializeToString(&match_info_str), FAILED,
-                         "VarMatchInfo serialize to string failed.");
-
-  const mmMode_t kAccess = static_cast<mmMode_t>(static_cast<uint32_t>(M_IRUSR) | static_cast<uint32_t>(M_IWUSR));
-  const int32_t fd = mmOpen2(cache_index_.var_desc_file_name.c_str(),
-                             static_cast<int32_t>(static_cast<uint32_t>(M_WRONLY) |
-                                                  static_cast<uint32_t>(M_CREAT) |
-                                                  static_cast<uint32_t>(O_TRUNC)),
-                             kAccess);
-  GE_CHK_BOOL_RET_STATUS(fd >= 0, FAILED, "Failed to open file, path = %s", cache_index_.var_desc_file_name.c_str());
-  (void) mmClose(fd);
-  GE_DISMISSABLE_GUARD(file_guard, [this]() {
-    (void) std::remove(cache_index_.var_desc_file_name.c_str());
-  });
-  std::ofstream file_stream(cache_index_.var_desc_file_name, std::ios::out | std::ios::binary);
-  GE_CHK_BOOL_RET_STATUS(file_stream.good(),
-                         FAILED,
-                         "Failed to open file for write, path = %s",
-                         cache_index_.var_desc_file_name.c_str());
-  file_stream << match_info_str;
-  GE_CHK_BOOL_RET_STATUS(file_stream.good(), FAILED,
-                         "Failed to write cache desc file[%s], error msg = %s",
-                         cache_index_.var_desc_file_name.c_str(), strerror(errno));
-  GE_DISMISS_GUARD(file_guard);
-  GELOGI("Save var descs to cache file[%s] success, before cache var desc size = %zu, "
-         "after cache var desc size = %zu, cache_size = %zu",
-         cache_index_.var_desc_file_name.c_str(),
-         var_desc_before_compile_.cur_var_tensor_desc_map().size(),
-         var_desc_after_compile.cur_var_tensor_desc_map().size(),
-         match_info_str.size());
   return SUCCESS;
 }
 
@@ -837,11 +581,6 @@ Status FlowModelCache::SaveCacheIndexFile() const {
   CacheFileIndex new_cache_index = cache_index_;
   GE_CHK_STATUS_RET(GetRealFileName(new_cache_index.cache_file_name), "Get real cache file name failed by[%s].",
                     cache_index_.cache_file_name.c_str());
-  if (!new_cache_index.var_desc_file_name.empty()) {
-    GE_CHK_STATUS_RET(GetRealFileName(new_cache_index.var_desc_file_name),
-                      "Get real cache file name failed by[%s].",
-                      cache_index_.var_desc_file_name.c_str());
-  }
   cache_file_list.emplace_back(new_cache_index);
   nlohmann::json json_obj;
   try {
@@ -873,18 +612,11 @@ Status FlowModelCache::CreateIndexFile(const std::string &index_file) {
 void from_json(const nlohmann::json &json_obj, CacheFileIndex &cache_file_index) {
   json_obj.at(kJsonFieldGraphKey).get_to(cache_file_index.graph_key);
   json_obj.at(kJsonFieldCacheFileName).get_to(cache_file_index.cache_file_name);
-  auto iter = json_obj.find(kJsonFielVarDescFileName);
-  if (iter != json_obj.end()) {
-    cache_file_index.var_desc_file_name = iter.value().get<std::string>();
-  }
 }
 
 void to_json(nlohmann::json &json_obj, const CacheFileIndex &cache_file_index) {
   json_obj = nlohmann::json{{kJsonFieldGraphKey, cache_file_index.graph_key},
                             {kJsonFieldCacheFileName, cache_file_index.cache_file_name}};
-  if (!cache_file_index.var_desc_file_name.empty()) {
-    json_obj[kJsonFielVarDescFileName] = cache_file_index.var_desc_file_name;
-  }
 }
 
 Status FlowModelCache::CreateDir(const std::string &dir_path) {

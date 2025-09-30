@@ -11,7 +11,7 @@
 #define COMPILE_PROCESS_NODE_ENGINE_CPU_PROCESS_NODE_ENGINE_H_
 
 #include <string>
-#include "dflow/compiler/npu/npu_process_node_engine.h"
+#include "dflow/compiler/pne/npu/npu_process_node_engine.h"
 #include "framework/common/ge_types.h"
 
 namespace ge {

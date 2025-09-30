@@ -28,8 +28,7 @@
 #include "graph/manager/graph_external_weight_manager.h"
 #include "host_cpu_engine/host_cpu_engine.h"
 #include "engines/manager/opskernel_manager/ops_kernel_builder_manager.h"
-#include "dflow/base/manager/process_node_engine_manager.h"
-
+#include "dflow/compiler/pne/process_node_engine_manager.h"
 
 namespace ge {
 namespace {

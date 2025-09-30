@@ -14,27 +14,50 @@
 #include "exe_graph/runtime/op_execute_context.h"
 #include "kernel/memory/multi_stream_mem_block.h"
 #include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/critical_section_config.h"
+#include "core/utils/tensor_utils.h"
+#include "core/debug/kernel_tracing.h"
 
 namespace gert {
 namespace kernel {
-ge::graphStatus FindOpExeFunc(KernelContext *context) {
+const OpImplKernelRegistry::OpImplFunctionsV2 *GetOpImplFunctions(KernelContext *context) {
   auto node_type = context->GetInputValue<char *>(0);
   if (node_type == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Failed to find op execute func, node type is nullptr");
-    return ge::GRAPH_FAILED;
+    return nullptr;
   }
   auto space_registry = context->GetInputValue<gert::OpImplSpaceRegistryV2 *>(1);
   if (space_registry == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Failed to find op execute func, space registry is nullptr");
+    return nullptr;
+  }
+  return space_registry->GetOpImpl(node_type);
+}
+
+ge::graphStatus FindOpExeFunc(KernelContext *context) {
+  auto op_fun_ptr = context->GetOutputPointer<OpImplKernelRegistry::OpExecuteFunc>(0);
+  auto functions = GetOpImplFunctions(context);
+  if (functions == nullptr) {
     return ge::GRAPH_FAILED;
   }
-  auto op_fun_ptr = context->GetOutputPointer<OpImplKernelRegistry::OpExecuteFunc>(0);
-  auto functions = space_registry->GetOpImpl(node_type);
-  if (functions == nullptr || functions->op_execute_func == nullptr || op_fun_ptr == nullptr) {
+  if (functions->op_execute_func == nullptr || op_fun_ptr == nullptr) {
     GELOGE(ge::PARAM_INVALID, "Failed to find op execute func, op impl functions is nullptr");
     return ge::GRAPH_FAILED;
   }
   *op_fun_ptr = functions->op_execute_func;
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus FindOpExe2PhaseFunc(KernelContext *context) {
+  auto op_prepare_fun_ptr = context->GetOutputPointer<OpImplRegisterV2::OpExecPrepareFunc>(0);
+  auto op_launch_fun_ptr = context->GetOutputPointer<OpImplRegisterV2::OpExecLaunchFunc>(1);
+  auto functions = GetOpImplFunctions(context);
+  if (functions == nullptr || functions->op_execute_prepare_func == nullptr ||
+      functions->op_execute_launch_func == nullptr || op_prepare_fun_ptr == nullptr || op_launch_fun_ptr == nullptr) {
+    GELOGE(ge::PARAM_INVALID, "Failed to find op execute func, op impl functions is nullptr");
+    return ge::GRAPH_FAILED;
+  }
+  *op_prepare_fun_ptr = functions->op_execute_prepare_func;
+  *op_launch_fun_ptr = functions->op_execute_launch_func;
   return ge::GRAPH_SUCCESS;
 }
 
@@ -59,10 +82,76 @@ static ge::graphStatus CreateBlockMemoryOutput(const ge::FastNode *node, KernelC
   return ge::GRAPH_SUCCESS;
 }
 
+static void *GetFwkDataByIndex(KernelContext *context, size_t index) {
+  auto *extended_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  const size_t input_num = extended_kernel_context->GetComputeNodeInputNum();
+  const size_t output_num = extended_kernel_context->GetComputeNodeOutputNum();
+  auto inner_data = context->GetInputPointer<void *>(input_num + output_num + index);
+  if (inner_data == nullptr) {
+    return nullptr;
+  }
+  return *inner_data;
+}
+
+ge::graphStatus ExecuteOpPrepare(KernelContext *context) {
+  auto *op_prepare_context = reinterpret_cast<OpExecutePrepareContext *>(context);
+  auto aclnn_op_fwk_data = reinterpret_cast<AclnnOpFwkData *>(
+      GetFwkDataByIndex(context, static_cast<size_t>(OpExecutePrepareInputExtendIndex::kFwkData)));
+  GE_ASSERT_NOTNULL(aclnn_op_fwk_data);
+  const auto op_execute_prepare_func =
+      reinterpret_cast<OpImplRegisterV2::OpExecPrepareFunc>(aclnn_op_fwk_data->op_execute_prepare_func);
+  GE_ASSERT_NOTNULL(op_execute_prepare_func);
+  GE_ASSERT_SUCCESS(op_execute_prepare_func(op_prepare_context));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus ExecuteOpLaunch(KernelContext *context) {
+  auto *op_launch_context = reinterpret_cast<OpExecuteLaunchContext *>(context);
+  auto aclnn_op_fwk_data = reinterpret_cast<AclnnOpFwkData *>(
+      GetFwkDataByIndex(context, static_cast<size_t>(OpExecuteLaunchInputIndex::kFwkData)));
+  GE_ASSERT_NOTNULL(aclnn_op_fwk_data);
+  const auto op_execute_launch_func =
+      reinterpret_cast<OpImplRegisterV2::OpExecLaunchFunc>(aclnn_op_fwk_data->op_execute_launch_func);
+  GE_ASSERT_NOTNULL(op_execute_launch_func);
+  GE_ASSERT_SUCCESS(op_execute_launch_func(op_launch_context));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus BuildAclnnOpFwkData(KernelContext *context) {
+  const auto fwk_data = context->GetOutputPointer<AclnnOpFwkData>(0UL);
+  GE_ASSERT_NOTNULL(fwk_data);
+  const auto execute_op_prepare_func =
+      context->GetInputValue<void *>(static_cast<size_t>(AclnnOpFwkDataInput::kExecutePrepareFunc));
+  GE_ASSERT_NOTNULL(execute_op_prepare_func);
+  const auto execute_op_launch_func =
+      context->GetInputValue<void *>(static_cast<size_t>(AclnnOpFwkDataInput::kExecuteLaunchFunc));
+  GE_ASSERT_NOTNULL(execute_op_launch_func);
+  const auto platform_info =
+      context->GetInputValue<fe::PlatFormInfos *>(static_cast<size_t>(AclnnOpFwkDataInput::kPlatformInfo));
+  GE_ASSERT_NOTNULL(platform_info);
+  fwk_data->op_execute_prepare_func = execute_op_prepare_func;
+  fwk_data->op_execute_launch_func = execute_op_launch_func;
+  fwk_data->platform_info = platform_info;
+  return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus CreateAclnnOpFwkDataOutput(const ge::FastNode *node, KernelContext *context) {
+  (void)node;
+  auto fwk_data_av = context->GetOutput(0UL);
+  GE_ASSERT_NOTNULL(fwk_data_av);
+  auto fwk_data_ptr = new (std::nothrow) AclnnOpFwkData();
+  fwk_data_av->SetWithDefaultDeleter(fwk_data_ptr);
+  return ge::GRAPH_SUCCESS;
+}
+
 REGISTER_KERNEL(FindOpExeFunc).RunFunc(FindOpExeFunc);
+REGISTER_KERNEL(FindOpExe2PhaseFunc).RunFunc(FindOpExe2PhaseFunc);
 REGISTER_KERNEL(ExecuteOpFunc)
     .RunFunc(ExecuteOpFunc)
     .OutputsCreator(CreateBlockMemoryOutput)
     .ConcurrentCriticalSectionKey(kKernelUseMemory);
-}
-}
+REGISTER_KERNEL(ExecuteOpPrepare).RunFunc(ExecuteOpPrepare);
+REGISTER_KERNEL(ExecuteOpLaunch).RunFunc(ExecuteOpLaunch);
+REGISTER_KERNEL(BuildAclnnOpFwkData).RunFunc(BuildAclnnOpFwkData).OutputsCreator(CreateAclnnOpFwkDataOutput);
+}  // namespace kernel
+}  // namespace gert

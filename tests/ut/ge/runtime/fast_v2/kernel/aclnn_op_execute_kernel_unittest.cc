@@ -24,6 +24,14 @@ ge::graphStatus OpExecuteDoNothing(OpExecuteContext *) {
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus OpExecutePrepareDoNothing(OpExecutePrepareContext *) {
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus OpExecuteLaunchDoNothing(OpExecuteLaunchContext *) {
+  return ge::GRAPH_SUCCESS;
+}
+
 TEST_F(AclNNOpExecuteKernelUT, AclNNOpExecuteKernelUT_GetSpaceRegistryV2_success) {
   const std::string node_type = "FOO_OP_EXEC";
 
@@ -43,6 +51,40 @@ TEST_F(AclNNOpExecuteKernelUT, AclNNOpExecuteKernelUT_GetSpaceRegistryV2_success
   auto find_func = registry.FindKernelFuncs("FindOpExeFunc");
   ASSERT_NE(find_func, nullptr);
   ASSERT_EQ(find_func->run_func(run_context), ge::SUCCESS);
+  DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry_bak);
+}
+
+TEST_F(AclNNOpExecuteKernelUT, AclNNOpExecuteKernelUT_TwoStages_GetSpaceRegistryV2_success) {
+  const std::string node_type = "FOO_OP_EXEC";
+
+  OpImplRegistryHolderPtr registry_holder = make_shared<OpImplRegistryHolder>();
+  registry_holder->GetTypesToImpl()["FOO_OP_EXEC"].op_execute_prepare_func = OpExecutePrepareDoNothing;
+  registry_holder->GetTypesToImpl()["FOO_OP_EXEC"].op_execute_launch_func = OpExecuteLaunchDoNothing;
+  auto space_registry_bak = DefaultOpImplSpaceRegistryV2::GetInstance().GetSpaceRegistry();
+  auto space_registry = ge::MakeShared<OpImplSpaceRegistryV2>();
+  space_registry->AddRegistry(registry_holder);
+  DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry);
+
+  auto run_context = BuildKernelRunContext(3, 2);
+
+  ASSERT_NE(nullptr, space_registry);
+  run_context.value_holder[0].Set(const_cast<char *>(node_type.c_str()), nullptr);
+  run_context.value_holder[1].Set(space_registry.get(), nullptr);
+
+  auto find_func = registry.FindKernelFuncs("FindOpExe2PhaseFunc");
+  ASSERT_NE(find_func, nullptr);
+  ASSERT_EQ(find_func->run_func(run_context), ge::SUCCESS);
+
+  auto failed_run_context1 = BuildKernelRunContext(3, 2);
+  failed_run_context1.value_holder[0].Set(nullptr, nullptr);
+  failed_run_context1.value_holder[1].Set(space_registry.get(), nullptr);
+  ASSERT_NE(find_func->run_func(failed_run_context1), ge::SUCCESS);
+
+  auto failed_run_context2 = BuildKernelRunContext(3, 2);
+  failed_run_context2.value_holder[0].Set(const_cast<char *>(node_type.c_str()), nullptr);
+  failed_run_context2.value_holder[1].Set(nullptr, nullptr);
+  ASSERT_NE(find_func->run_func(failed_run_context2), ge::SUCCESS);
+  
   DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(space_registry_bak);
 }
 }  // namespace gert

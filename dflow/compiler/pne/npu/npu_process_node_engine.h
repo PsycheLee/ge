@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-#include "dflow/inc/data_flow/pne/process_node_engine.h"
+#include "dflow/compiler/pne/process_node_engine.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/ge_types.h"
 #include "graph/types.h"

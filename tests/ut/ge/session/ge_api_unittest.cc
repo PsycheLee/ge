@@ -50,8 +50,8 @@
 #include "nlohmann/json.hpp"
 #include "graph/ge_local_context.h"
 #include "graph/ge_global_options.h"
-#include "dflow/compiler/udf/udf_process_node_engine.h"
-#include "dflow/base/manager/process_node_engine_manager.h"
+#include "dflow/compiler/pne/udf/udf_process_node_engine.h"
+#include "dflow/compiler/pne/process_node_engine_manager.h"
 using namespace std;
 
 extern ge::SessionManager *GetSessionManager();

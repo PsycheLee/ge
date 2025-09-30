@@ -48,6 +48,10 @@ std::unique_ptr<GeneratorManager> CreateGenerators(const std::string &module_nam
   py_gen->SetModuleName(module_name);
   manager->AddGenerator(std::move(py_gen));
 
+  // 创建Utils生成器
+  auto util_gen = std::make_unique<UtilsGenerator>();
+  manager->SetUtilsGenerator(std::move(util_gen));
+
   return manager;
 }
 
@@ -150,6 +154,16 @@ void GenerateAggregateFiles(const std::string &output_dir, GeneratorManager &man
   }
 }
 
+void GeneratePerUtilFiles(const std::string &output_dir, GeneratorManager &manager) {
+  manager.GenUtils(output_dir);
+
+  std::cout << "Generated util files:" << std::endl;
+  std::cout << "  " << manager.GetUtilGenerator()->GetGeneratorName() << ":" << std::endl;
+  for (const auto &util_name: manager.GetUtilGenerator()->GetUtilFileNames()) {
+    std::cout << "    " << output_dir<< util_name << std::endl;
+  }
+}
+
 /**
  * 初始化代码生成器
  * @param module_name 模块名
@@ -209,6 +223,9 @@ void ExecuteCodeGeneration(const std::string &output_dir, GeneratorManager &mana
 
   // 生成聚合文件
   GenerateAggregateFiles(output_dir, manager);
+
+  // 生成utils文件， 目前仅es_log.h
+  GeneratePerUtilFiles(output_dir, manager);
 
   std::cout << "Generated files in: " << output_dir << std::endl;
 }

@@ -22,6 +22,8 @@
 
 namespace llm {
 const std::string PNE_ID_NPU = "NPU";
+constexpr uint64_t kInvalidReqId = UINT64_MAX;
+constexpr uint64_t kInvalidPrefixId = UINT64_MAX;
 
 // deleted file runtime/llm_datadist/v1/priority_schedule/priority_schedule_manager.h, which defined RoleType
 enum class RoleType : uint32_t { PROMPT = 0, DECODER, ROLE_TYPE_END };

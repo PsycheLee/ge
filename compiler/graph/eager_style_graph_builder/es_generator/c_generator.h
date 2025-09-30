@@ -16,10 +16,22 @@
 #include "generator_interface.h"
 
 namespace {
+inline constexpr const char *const kIndentTwo = "  ";       // 4个空格
 inline constexpr const char *const kIndentFour = "    ";       // 4个空格
 inline constexpr const char *const kIndentSix = "      ";      // 6个空格
 inline constexpr const char *const kIndentEight = "        ";  // 8个空格
 inline constexpr const char *const kIndentTen = "          ";  // 10个空格
+inline constexpr const char *const kIndentTwelve = "            ";  // 12个空格
+
+enum AssertType {
+  Es_NOTNULL = 0,
+  Es_SUCCESS,
+  Es_GRAPH_SUCCESS,
+  Es_RT_OK,
+  Es_EOK,
+  Es_TRUE,
+  Es_HYPER_SUCCESS,
+};
 }  // namespace
 
 namespace ge {
@@ -135,15 +147,51 @@ class CGenerator : public ICodeGenerator {
   }
 
  private:
+  class IndexCalculator {
+  public:
+    std::string Index() {
+      std::stringstream index;
+      index << index_++;
+      for (const auto &name : dynamic_num_names_) {
+        index << " + " << name;
+      }
+      return index.str();
+    }
+    std::string DynamicIndex(const std::string &num_name, const char *relative_index) {
+      std::stringstream index;
+      index << index_;
+      if (dynamic_num_names_set_.insert(num_name).second) {
+        dynamic_num_names_.emplace_back(num_name);
+      }
+      for (const auto &name : dynamic_num_names_) {
+        if (name == num_name) {
+          continue;
+        }
+        index << " + " << name;
+      }
+      if (relative_index != nullptr) {
+        index << " + " << relative_index;
+      }
+      return index.str();
+    }
+  private:
+    int32_t index_ = 0;
+    std::unordered_set<std::string> dynamic_num_names_set_;
+    std::vector<std::string> dynamic_num_names_;
+  };
+
   std::stringstream GenOpHeaderStream(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts) {
     std::stringstream h_stream;
 
     // 生成头文件头部（版权信息、保护宏、包含文件等）
     GenPerOpHHead(op->GetType(), h_stream);
-
+    
     // 生成输出结构体定义（如果需要）
     GenOutputStructIfNeeded(op, h_stream);
 
+    // 生成函数注释（如果需要）
+    GenCommentsIfNeeded(op, h_stream);
+    
     // 生成完整函数声明
     auto declare = GenDeclaration(op, ir_and_dts);
     h_stream << declare << ";" << std::endl;
@@ -171,6 +219,7 @@ class CGenerator : public ICodeGenerator {
 
   static void GenOutputStructIfNeeded(const OpDescPtr &op, std::stringstream &h_stream) {
     switch (GetOutputType(op)) {
+      case OutputType::kDynamicOutput:
       case OutputType::kMultiOutput:
         h_stream << std::endl << GenOutputStructDef(op) << std::endl;
         break;
@@ -184,17 +233,24 @@ class CGenerator : public ICodeGenerator {
 
   static void GenOpFunctionBody(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts,
                                 std::stringstream &cc_stream) {
+    // 生成完整函数声明
     auto declare = GenDeclaration(op, ir_and_dts);
     cc_stream << declare << " {" << std::endl;
 
     // 生成输入检查代码
     GenInputValidationCode(op, cc_stream);
 
+    // 生成Tensor属性存储代码
+    GenAttrTensorPreNodeIfNeeded(op, ir_and_dts, cc_stream);
+
     // 生成节点构建代码
     GenNodeConstruction(op, ir_and_dts, cc_stream);
 
     // 生成边连接代码
     GenLinkEdges(op, cc_stream);
+
+    // 生成子图添加代码
+    GenAddSubgraphIfNeeded(op, cc_stream);
 
     // 生成返回值代码
     GenReturn(op, cc_stream);
@@ -204,9 +260,31 @@ class CGenerator : public ICodeGenerator {
 
   static void GenInputValidationCode(const OpDescPtr &op, std::stringstream &cc_stream) {
     if (op->GetIrInputs().empty()) {
-      GenInputsCheckForNoIrInputs(cc_stream, op);
+      GenInputsCheckForNoIrInputs(cc_stream);
     } else {
       GenInputsCheck(op, cc_stream);
+    }
+
+    // 子图检查与转移
+    GenSubgraphPreNodeIfNeed(op, cc_stream);
+  }
+
+  static std::string GetAttrTensorStoringFun(const OpDescPtr &op, const std::string &attr_tensor_name) {
+    return "builder.AddResource(std::make_unique<ge::Tensor>(*static_cast<ge::Tensor *>(static_cast<void *>(" +
+           AttrName(attr_tensor_name, op) + "))));";
+  }
+
+  static std::string GetStoredAttrTensorName(const OpDescPtr &op, const std::string &attr_tensor_name) {
+    return AttrName(attr_tensor_name, op) + "_stored";
+  }
+
+  static void GenAttrTensorPreNodeIfNeeded(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts,
+                                           std::stringstream &cc_stream) {
+    for (auto const &attr : ir_and_dts) {
+      if (strcmp(attr.type_info.c_api_type, "EsCTensor *") == 0) {
+        cc_stream << "  auto " << GetStoredAttrTensorName(op, attr.name) << " = "
+                  << GetAttrTensorStoringFun(op, attr.name) << std::endl;
+      }
     }
   }
 
@@ -236,12 +314,66 @@ class CGenerator : public ICodeGenerator {
     ss << "\n#include \"" << PerOpHeaderFileName(op_type) << "\"\n";
     ss << "#include \"es_c_graph_builder.h\"\n";
     ss << "#include \"compliant_node_builder.h\"\n";
-    ss << "#include \"utils/extern_math_util.h\"\n\n";
+    ss << "#include \"utils/extern_math_util.h\"\n";
+    ss << "#include \"es_log.h\"\n\n";
     ss << "#ifdef __cplusplus\nextern \"C\" {\n#endif\n";
   }
   static void GenPerOpCcTail(std::stringstream &ss) {
     ss << "#ifdef __cplusplus\n}\n#endif\n";
   }
+  static void GenAssertCheck(std::stringstream &css, const std::string exp,
+                             const AssertType assert_type, const std::string &indent = kIndentTwo) {
+    switch (assert_type) {
+      case Es_NOTNULL:
+        css << indent << "ES_ASSERT_NOTNULL(" << exp << ");" << std::endl;
+        break;
+      case Es_SUCCESS:
+        css << indent << "ES_ASSERT_SUCCESS(" << exp << ");" << std::endl;
+        break;
+      case Es_GRAPH_SUCCESS:
+        css << indent << "ES_ASSERT_GRAPH_SUCCESS(" << exp << ");" << std::endl;
+        break;
+      case Es_RT_OK:
+        css << indent << "ES_ASSERT_RT_OK(" << exp << ");" << std::endl;
+        break;
+      case Es_EOK:
+        css << indent << "ES_ASSERT_EOK(" << exp << ");" << std::endl;
+        break;
+      case Es_TRUE:
+        css << indent << "ES_ASSERT_TRUE(" << exp << ");" << std::endl;
+        break;
+      case Es_HYPER_SUCCESS:
+        css << indent << "ES_ASSERT_HYPER_SUCCESS(" << exp << ");" << std::endl;
+        break;
+      default:
+        break;
+    }
+  }
+
+  static std::vector<std::string> GenDynamicOutputSizeParam(const OpDescPtr &op) {
+    std::vector<std::string> output_size_str;
+    for (const auto &ir_out : op->GetIrOutputs()) {
+      if (ir_out.second == kIrOutputDynamic) {
+        output_size_str.emplace_back("int64_t " + OutName(ir_out.first, op) + "_num");
+      }
+    }
+    return output_size_str;
+  }
+  static std::string GetSubgraphDeclaration(const OpDescPtr &op) {
+    std::stringstream ss;
+    for (const auto& ir_subgraph: op->GetSubgraphIrNames()) {
+      ss << ", ";
+      if (ir_subgraph.second == kStatic) {
+        ss << "EsCGraph *" << SubgraphName(ir_subgraph.first);
+      } else {
+        ss << "EsCGraph **" << SubgraphName(ir_subgraph.first);
+        ss << ", ";
+        ss << "int64_t " << SubgraphName(ir_subgraph.first) << "_num";
+      }
+    }
+    return ss.str();
+  }
+
   /**
    * 函数定义：EsTensor *Es<OpType>(<all_inputs>, <all_required_attrs>, <all_optional_attrs>)
    * @param op
@@ -250,12 +382,12 @@ class CGenerator : public ICodeGenerator {
    */
   static std::string GenDeclaration(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts) {
     std::stringstream ss;
-
     switch (GetOutputType(op)) {
       case OutputType::kNoOutput:
       case OutputType::kOneOutput:
         ss << "EsCTensorHolder *";
         break;
+      case OutputType::kDynamicOutput: // 与Multioutput逻辑一致
       case OutputType::kMultiOutput:
         ss << OutputStructName(op) << ' ';
         break;
@@ -278,21 +410,36 @@ class CGenerator : public ICodeGenerator {
     if (first) {  // no inputs
       ss << "EsCGraphBuilder *owner_graph_builder";
     }
+    for (const auto& dynamic_output_size: GenDynamicOutputSizeParam(op)) {
+      ss << ", " << dynamic_output_size;
+    }
+
+    ss << GetSubgraphDeclaration(op);
 
     for (const auto &attr : ir_and_dts) {
       ss << ", ";
-      ss << GetAttrDeclaration(attr);
+      ss << GetAttrDeclaration(op, attr);
     }
-
     ss << ")";
     return ss.str();
   }
 
-  static std::string GetAttrDeclaration(const IrAttrInfo &attr) {
+  static bool IsListListIntType(const IrAttrInfo &attr) {
+    return strcmp(attr.type_info.c_api_type, "const int64_t **");
+  }
+
+  static std::string GetAttrDeclaration(const OpDescPtr &op, const IrAttrInfo &attr) {
     if (attr.type_info.is_list_type) {
-      return attr.type_info.c_api_type + AttrName(attr.name) + ", int64_t " + AttrName(attr.name) + "_num";
+      if (IsListListIntType(attr) == 0) {
+        return attr.type_info.c_api_type + AttrName(attr.name, op) + ", int64_t " +
+               AttrName(attr.name, op) + "_num" + ", const int64_t *" +
+               AttrName(attr.name, op) + "_inner_num";
+      } else {
+        return attr.type_info.c_api_type + AttrName(attr.name, op) + ", int64_t " +
+               AttrName(attr.name, op) + "_num";
+      }
     } else {
-      return attr.type_info.c_api_type + AttrName(attr.name);
+      return attr.type_info.c_api_type + AttrName(attr.name, op);
     }
   }
 
@@ -301,17 +448,17 @@ class CGenerator : public ICodeGenerator {
     ss << "typedef struct {" << std::endl;
     for (const auto &ir_out : op->GetIrOutputs()) {
       if (ir_out.second == kIrOutputDynamic) {
-        throw std::runtime_error("Does not support op with dynamic output");
+        ss << "  EsCTensorHolder **" << OutName(ir_out.first, op) << ";" << std::endl;
+        ss << "  int64_t " << OutName(ir_out.first, op) << "_num;" << std::endl;
+      } else {
+        ss << "  EsCTensorHolder *" << OutName(ir_out.first, op) << ";" << std::endl;
       }
-      ss << "  EsCTensorHolder *" << OutName(ir_out.first) << ";" << std::endl;
     }
     ss << "} " << OutputStructName(op) << ";";
     return ss.str();
   }
-  static void GenInputsCheckForNoIrInputs(std::stringstream &css, const OpDescPtr &op) {
-    css << "  if (owner_graph_builder == nullptr) {" << std::endl;
-    GenErrorReturn(op, css);
-    css << "  }" << std::endl;
+  static void GenInputsCheckForNoIrInputs(std::stringstream &css) {
+    GenAssertCheck(css, "owner_graph_builder", Es_NOTNULL);
     css << "  auto &builder = *owner_graph_builder;" << std::endl;
     css << "  auto ge_graph = builder.GetGraph();" << std::endl;
     css << std::endl;
@@ -321,72 +468,28 @@ class CGenerator : public ICodeGenerator {
            " does not produce an output, so the returned EsTensor cannot be used to connect edges.";
   }
 
-  // 辅助函数：根据输出类型生成错误返回值
-  static void GenErrorReturn(const OpDescPtr &op, std::stringstream &css, const std::string &indent = kIndentFour) {
-    if (GetOutputType(op) == OutputType::kMultiOutput) {
-      css << indent << "return " << OutputStructName(op) << "{};" << std::endl;
-    } else {
-      css << indent << "return nullptr;" << std::endl;
-    }
-  }
-
-  class IndexCalculator {
-   public:
-    std::string Index() {
-      std::stringstream index;
-      index << index_++;
-      for (const auto &name : dynamic_num_names_) {
-        index << " + " << name;
-      }
-      return index.str();
-    }
-    std::string DynamicIndex(const std::string &num_name, const char *relative_index) {
-      std::stringstream index;
-      index << index_;
-      if (dynamic_num_names_set_.insert(num_name).second) {
-        dynamic_num_names_.emplace_back(num_name);
-      }
-      for (const auto &name : dynamic_num_names_) {
-        if (name == num_name) {
-          continue;
-        }
-        index << " + " << name;
-      }
-      index << " + " << relative_index;
-      return index.str();
-    }
-
-   private:
-    int32_t index_ = 0;
-    std::unordered_set<std::string> dynamic_num_names_set_;
-    std::vector<std::string> dynamic_num_names_;
-  };
-
   static void GenInputsCheck(const OpDescPtr &op, std::stringstream &css) {
     std::string non_null_tensor_name;
     for (const auto &in : op->GetIrInputs()) {
       if (in.second == kIrInputRequired) {
-        css << "  if (" << InName(in.first) << " == nullptr) {" << std::endl;
-        GenErrorReturn(op, css);
-        css << "  }" << std::endl;
+        GenAssertCheck(css, InName(in.first), Es_NOTNULL);
         if (non_null_tensor_name.empty()) {
           non_null_tensor_name = InName(in.first);
         }
       } else if (in.second == kIrInputDynamic) {
-        css << "  if (!ge::IntegerChecker<int32_t>::Compat(" << InName(in.first) << "_num)) {" << std::endl;
-        GenErrorReturn(op, css);
-        css << "  }" << std::endl;
+        GenAssertCheck(css, "ge::IntegerChecker<int32_t>::Compat(" + InName(in.first) + "_num)", Es_TRUE);
       }
     }
 
     // 找到一个非空的`graph`，用于后续的`AddNode`操作
     if (non_null_tensor_name.empty()) {
       css << "  EsCTensorHolder *non_null_in = nullptr;" << std::endl;
+      bool found_input = false;
       for (const auto &in : op->GetIrInputs()) {
+        GenAssertCheck(css, InName(in.first), Es_NOTNULL);
         if (in.second == kIrInputOptional) {
-          css << "  if (non_null_in == nullptr) {" << std::endl;
-          css << "    non_null_in = " << InName(in.first) << ";" << std::endl;
-          css << "  }" << std::endl;
+          css << "  non_null_in = " << InName(in.first) << ";" << std::endl;
+          found_input = true;
         } else if (in.second == kIrInputDynamic) {
           css << "  if (non_null_in == nullptr) {" << std::endl;
           css << "    for (int64_t i = 0; i < " << InName(in.first) << "_num; ++i) {" << std::endl;
@@ -396,11 +499,13 @@ class CGenerator : public ICodeGenerator {
           css << "      }" << std::endl;
           css << "    }" << std::endl;
           css << "  }" << std::endl;
+          GenAssertCheck(css, "non_null_in", Es_NOTNULL);
+          found_input = true;
         }
-        css << "  if (non_null_in == nullptr) {" << std::endl;
-        GenErrorReturn(op, css);
-        css << "  }" << std::endl;
-        non_null_tensor_name = "non_null_in";
+        if (found_input) {
+          non_null_tensor_name = "non_null_in";
+          break;
+        }
       }
     }
     css << "  auto &builder = " << non_null_tensor_name << "->GetOwnerBuilder();" << std::endl;
@@ -429,27 +534,45 @@ class CGenerator : public ICodeGenerator {
         throw std::invalid_argument("Invalid Ir output type");
     }
   }
-  static std::string GenAttrValueInit(const IrAttrInfo &attr) {
+  static std::string GenAttrValueInit(const OpDescPtr &op, const IrAttrInfo &attr) {
     std::stringstream ss;
     ss << "ge::CreateFrom(";
     if (strcmp(attr.type_info.c_api_type, "int64_t ") == 0) {
-      ss << "static_cast<int64_t>(" << AttrName(attr.name) << ")";
+      ss << "static_cast<int64_t>(" << AttrName(attr.name, op) << ")";
     } else if (strcmp(attr.type_info.c_api_type, "float ") == 0) {
-      ss << "static_cast<float>(" << AttrName(attr.name) << ")";
+      ss << "static_cast<float>(" << AttrName(attr.name, op) << ")";
     } else if (strcmp(attr.type_info.c_api_type, "const char *") == 0) {
-      ss << "ge::AscendString(" << AttrName(attr.name) << ")";
+      ss << "ge::AscendString(" << AttrName(attr.name, op) << ")";
     } else if (strcmp(attr.type_info.c_api_type, "bool ") == 0) {
-      ss << "static_cast<bool>(" << AttrName(attr.name) << ")";
-    } else if (strcmp(attr.type_info.c_api_type, "ge::DataType ") == 0) {
-      ss << "static_cast<ge::DataType>(" << AttrName(attr.name) << ")";
+      ss << "static_cast<bool>(" << AttrName(attr.name, op) << ")";
+    } else if (strcmp(attr.type_info.c_api_type, "C_DataType ") == 0) {
+      ss << "static_cast<ge::DataType>(" << AttrName(attr.name, op) << ")";
+    } else if (strcmp(attr.type_info.c_api_type, "EsCTensor *") == 0) {
+      ss << GetStoredAttrTensorName(op, attr.name);
     } else if (strcmp(attr.type_info.c_api_type, "const int64_t *") == 0) {
-      ss << "std::vector<int64_t>(" << AttrName(attr.name) << ", " << AttrName(attr.name) << " + "
-         << AttrName(attr.name) << "_num)";
+      ss << "std::vector<int64_t>(" << AttrName(attr.name, op) << ", " << AttrName(attr.name, op) << " + "
+         << AttrName(attr.name, op) << "_num)";
     } else if (strcmp(attr.type_info.c_api_type, "const float *") == 0) {
-      ss << "std::vector<float>(" << AttrName(attr.name) << ", " << AttrName(attr.name) << " + " << AttrName(attr.name)
+      ss << "std::vector<float>(" << AttrName(attr.name, op) << ", " << AttrName(attr.name, op) << " + " << AttrName(attr.name, op)
          << "_num)";
     } else if (strcmp(attr.type_info.c_api_type, "const bool *") == 0) {
-      ss << "std::vector<bool>(" << AttrName(attr.name) << ", " << AttrName(attr.name) << " + " << AttrName(attr.name)
+      ss << "std::vector<bool>(" << AttrName(attr.name, op) << ", " << AttrName(attr.name, op) << " + " << AttrName(attr.name, op)
+         << "_num)";
+    } else if (strcmp(attr.type_info.c_api_type, "const C_DataType *") == 0) {
+      ss << "std::vector<ge::DataType>([](const C_DataType *es_type_list, int64_t es_type_list_size) {" << " ";
+      ss << "std::vector<ge::DataType> ge_type_list(es_type_list_size);" << " ";
+      ss << "std::transform(es_type_list, es_type_list + es_type_list_size, ge_type_list.begin(), [](C_DataType es_type) {" << " ";
+      ss << "return static_cast<ge::DataType>(es_type);});" << " ";
+      ss << "return ge_type_list;" << " ";
+      ss << "}(" << AttrName(attr.name, op) << ", " << AttrName(attr.name, op) << "_num))";
+    } else if (IsListListIntType(attr) == 0) {
+      ss << "std::vector<std::vector<int64_t>>([](const int64_t** data, int64_t size, const int64_t *inner_sizes) {" << " ";
+      ss << "std::vector<std::vector<int64_t>> ret;" << " ";
+      ss << "for (int64_t i = 0; i < size; i++) ret.emplace_back(data[i], data[i] + inner_sizes[i]);" << " ";
+      ss << "return ret;" << " ";
+      ss << "} (" << AttrName(attr.name, op) << ", " << AttrName(attr.name, op) << "_num, " << AttrName(attr.name, op) << "_inner_num))";
+    } else if (strcmp(attr.type_info.c_api_type, "const char **") == 0) {
+      ss << "std::vector<ge::AscendString>(" << AttrName(attr.name, op) << ", " << AttrName(attr.name, op) << " + " << AttrName(attr.name, op)
          << "_num)";
     } else {
       // 这里已经在代码生成的过程中了，出现不支持，只能中止当前op的代码生成
@@ -459,6 +582,89 @@ class CGenerator : public ICodeGenerator {
     }
     ss << ")";
     return ss.str();
+  }
+  static void GenSubgraphCheckAndStore(std::stringstream &css, const std::string& subgraph_name,
+                                       const std::string &input_num, const std::string &output_num,
+                                       const bool subgraph_compare_output_num = true,
+                                       const std::string &indent = kIndentTwo) {
+    css << indent << "auto " << subgraph_name << "_node_type = ge::AscendString();" << std::endl;
+    css << indent << "int net_output_num_of_" << subgraph_name << " = 0;" << std::endl;
+    css << indent << "std::unordered_set<int64_t> " << subgraph_name << "_data_indexes;" << std::endl;
+    css << indent << "" << subgraph_name << "_data_indexes.reserve("<< input_num <<");" << std::endl;
+    css << indent << "for (auto &sub_graph_node : input_subgraph->GetDirectNode()) {" << std::endl;
+    GenAssertCheck(css, "sub_graph_node.GetType(" + subgraph_name + "_node_type)", Es_GRAPH_SUCCESS, indent + kIndentTwo);
+    css << indent << "  if (" << subgraph_name << "_node_type != \"Data\") {" << std::endl;
+    css << indent << "    if (" << subgraph_name << "_node_type == \"NetOutput\") {" << std::endl;
+    GenAssertCheck(css, "net_output_num_of_" + subgraph_name + " <= 1", Es_TRUE, indent + kIndentSix);
+    css << indent << "      net_output_num_of_" << subgraph_name <<"++;" << std::endl;
+    GenAssertCheck(css, "ge::IntegerChecker<int32_t>::Compat(" + output_num + ")", Es_TRUE, indent + kIndentSix);
+    if (subgraph_compare_output_num) {
+      css << indent << "      auto subgraph_output_cnt = sub_graph_node.GetInputsSize();" << std::endl;
+      GenAssertCheck(css, "static_cast<int64_t>(subgraph_output_cnt)  == " + output_num, Es_TRUE, indent + kIndentEight);
+    }
+    css << indent << "    }" << std::endl;
+    css << indent << "    continue;" << std::endl;
+    css << indent << "  }" << std::endl;
+    css << indent << "  int64_t index_value;" << std::endl;
+    GenAssertCheck(css, "sub_graph_node.GetAttr(\"index\", index_value)", Es_GRAPH_SUCCESS, indent + kIndentTwo);
+    GenAssertCheck(css, subgraph_name + "_data_indexes.insert(index_value).second", Es_TRUE, indent + kIndentTwo);
+    GenAssertCheck(css, "index_value < " + input_num, Es_TRUE, indent + kIndentTwo);
+    css << indent << "}" << std::endl;
+    GenAssertCheck(css, "net_output_num_of_" + subgraph_name + " == 1", Es_TRUE, indent);
+  }
+
+  static void GenSubgraphPreNodeIfNeed(const OpDescPtr &op, std::stringstream &css) {
+    std::string input_num;
+    std::string output_num;
+
+    for (const auto &ir_in: op->GetIrInputs()) {
+      if (ir_in.second == kIrInputDynamic) { // 获取第一个动态输入的个数
+        input_num = InName(ir_in.first) + "_num";
+        break;
+      }
+    }
+
+    for (const auto &ir_out: op->GetIrOutputs()) {
+      if (ir_out.second == kIrOutputDynamic) { // 获取第一个动态输出的个数
+        output_num = OutName(ir_out.first, op) + "_num";
+        break;
+      }
+    }
+
+    bool has_subgraph = false;
+    bool subgraph_compare_output_num = true;
+    for (const auto &ir_subgraph : op->GetSubgraphIrNames()) {
+      if (!has_subgraph) {
+        has_subgraph = true;
+        css << "  ge::Graph* input_subgraph;" << std::endl;
+      }
+      if (op->GetName() == "While" && ir_subgraph.first == "cond") {  // 剔除While算子cond子图特例
+        subgraph_compare_output_num = false;
+      } else {
+        subgraph_compare_output_num = true;
+      }
+      if (ir_subgraph.second == kStatic) {
+        css << "  input_subgraph = static_cast<ge::Graph *>(static_cast<void *>(" << SubgraphName(ir_subgraph.first) << "));" << std::endl;
+        GenSubgraphCheckAndStore(css, SubgraphName(ir_subgraph.first), input_num, output_num,
+                                 subgraph_compare_output_num, kIndentTwo);
+        css << "  auto " << SubgraphName(ir_subgraph.first) << "_ptr = builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph));"
+            << std::endl;
+        css << std::endl;
+      } else {
+        css << "  std::vector<ge::Graph> " << DynamicSubgraphVectorName(ir_subgraph.first) << ";" << std::endl;
+        css << "  for (int64_t subgraph_idx = 0; subgraph_idx < " << SubgraphName(ir_subgraph.first)
+            << "_num; subgraph_idx++) {" << std::endl;
+        css << "    const auto subgraph_instance = " << SubgraphName(ir_subgraph.first) << "[subgraph_idx];"
+            << std::endl;
+        css << "    input_subgraph = static_cast<ge::Graph *>(static_cast<void *>(subgraph_instance));" << std::endl;
+        GenSubgraphCheckAndStore(css, SubgraphName(ir_subgraph.first), input_num, output_num,
+                                 subgraph_compare_output_num, kIndentFour);
+        css << "    " << DynamicSubgraphVectorName(ir_subgraph.first)
+            << ".emplace_back(*builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph)));" << std::endl;
+        css << "  }" << std::endl;
+        css << std::endl;
+      }
+    }
   }
   static void GenNodeConstruction(const OpDescPtr &op, const std::vector<IrAttrInfo> &ir_and_dts,
                                   std::stringstream &css) {
@@ -480,7 +686,7 @@ class CGenerator : public ICodeGenerator {
       css << "              \"" << attr.name << "\"," << std::endl;
       css << "              " << attr.GetRequiredString() << "," << std::endl;
       css << "              \"" << attr.type_info.av_type << "\"," << std::endl;
-      css << "              " << GenAttrValueInit(attr) << std::endl;
+      css << "              " << GenAttrValueInit(op, attr) << std::endl;
       css << "          }," << std::endl;
     }
     css << "      })" << std::endl;
@@ -488,6 +694,12 @@ class CGenerator : public ICodeGenerator {
       if (in.second == kIrInputDynamic) {
         css << "      .InstanceDynamicInputNum(\"" << in.first << "\", static_cast<int32_t>(" << InName(in.first)
             << "_num))" << std::endl;
+      }
+    }
+    for (const auto &out : op->GetIrOutputs()) {
+      if (out.second == kIrOutputDynamic) {
+        css << "      .InstanceDynamicOutputNum(\"" << out.first << "\", static_cast<int32_t>("
+            << OutName(out.first, op) << "_num))" << std::endl;
       }
     }
     css << "      .Build();" << std::endl;
@@ -499,11 +711,10 @@ class CGenerator : public ICodeGenerator {
       const auto &in = op->GetIrInputs()[i];
       if (in.second == kIrInputOptional) {
         css << "  if (" << InName(in.first) << " != nullptr) {" << std::endl;
-        css << "    if (ge_graph->AddDataEdge(" << InName(in.first) << "->GetProducer(), " << InName(in.first)
-            << "->GetOutIndex(), "
-            << "node, " << input_index.Index() << ") != ge::GRAPH_SUCCESS) {" << std::endl;
-        GenErrorReturn(op, css, kIndentSix);
-        css << "    }" << std::endl;
+        GenAssertCheck(css,
+                       "ge_graph->AddDataEdge(" + InName(in.first) + "->GetProducer(), " + InName(in.first) +
+                           "->GetOutIndex(), node, " + input_index.Index() + ")",
+                       Es_GRAPH_SUCCESS, kIndentFour);
         css << "  }" << std::endl;
       } else if (in.second == kIrInputDynamic) {
         std::string one_name = "one_" + in.first;
@@ -511,23 +722,58 @@ class CGenerator : public ICodeGenerator {
         css << "  if ((" << InName(in.first) << " != nullptr) && (" << num_name << " > 0)) {" << std::endl;
         css << "    for (int64_t i = 0; i < " << num_name << "; ++i) {" << std::endl;
         css << "      auto " << one_name << " = " << InName(in.first) << "[i];" << std::endl;
-        css << "      if (" << one_name << " == nullptr) {" << std::endl;
-        GenErrorReturn(op, css, kIndentEight);
-        css << "      }" << std::endl;
-        css << "      if (ge_graph->AddDataEdge(" << one_name << "->GetProducer(), " << one_name << "->GetOutIndex(), "
-            << "node, " << input_index.DynamicIndex(num_name, "i") << ") != ge::GRAPH_SUCCESS) {" << std::endl;
-        GenErrorReturn(op, css, kIndentEight);
-        css << "      }" << std::endl;
+        GenAssertCheck(css, one_name, Es_NOTNULL, kIndentSix);
+        GenAssertCheck(css,
+                       "ge_graph->AddDataEdge(" + one_name + "->GetProducer(), " + one_name +
+                           "->GetOutIndex(), node, " + input_index.DynamicIndex(num_name, "i") + ")",
+                       Es_GRAPH_SUCCESS, kIndentSix);
         css << "    }" << std::endl;
         css << "  }" << std::endl;
       } else {
-        css << "  if (ge_graph->AddDataEdge(" << InName(in.first) << "->GetProducer(), " << InName(in.first)
-            << "->GetOutIndex(), "
-            << "node, " << input_index.Index() << ") != ge::GRAPH_SUCCESS) {" << std::endl;
-        GenErrorReturn(op, css);
-        css << "  }" << std::endl;
+        GenAssertCheck(css,
+                       "ge_graph->AddDataEdge(" + InName(in.first) + "->GetProducer(), " + InName(in.first) +
+                           "->GetOutIndex(), node, " + input_index.Index() + ")",
+                       Es_GRAPH_SUCCESS);
       }
     }
+  }
+  static void GenAddSubgraphIfNeeded(const OpDescPtr &op, std::stringstream &css) {
+    bool has_subgraph = false;
+    for (const auto& ir_subgraph: op->GetSubgraphIrNames()) {
+      if (!has_subgraph) {
+        has_subgraph = true;
+        css << std::endl;
+      }
+      if (ir_subgraph.second == kStatic) {
+        css << "  node.SetSubgraph(\"" << SubgraphName(ir_subgraph.first) << "\", *"<< SubgraphName(ir_subgraph.first) <<"_ptr);" << std::endl;
+      } else {
+        css << "  node.SetSubgraphs(\"" << SubgraphName(ir_subgraph.first) << "\", "<< DynamicSubgraphVectorName(ir_subgraph.first) <<");" << std::endl;
+      }
+    }
+    if (has_subgraph) {
+      css << std::endl;
+    }
+  }
+  static void GenDynamicOutput(const OpDescPtr &op, std::stringstream &css) {
+    IndexCalculator input_index;
+
+    std::stringstream dyn_ret_ss;
+    std::string num_name;
+    dyn_ret_ss << "  return " << OutputStructName(op) << "{" << std::endl;
+    for (const auto &ir_out : op->GetIrOutputs()) {
+      if (ir_out.second == kIrOutputDynamic) {
+        num_name = OutName(ir_out.first, op) + "_num";
+        css << "  auto " << OutName(ir_out.first, op) << "_holders = builder.CreateDynamicTensorHolderFromNode(node, "
+            << input_index.DynamicIndex(num_name, nullptr) << ", " << num_name << ");" << std::endl;
+
+        dyn_ret_ss << "      " << OutName(ir_out.first, op) << "_holders->data()," << std::endl;
+        dyn_ret_ss << "      static_cast<int64_t>(" << OutName(ir_out.first, op) << "_holders->size())," << std::endl;
+      } else {
+        dyn_ret_ss << "      builder.GetTensorHolderFromNode(node, " << input_index.Index() << ")," << std::endl;
+      }
+    }
+    dyn_ret_ss << "  };" << std::endl;
+    css << dyn_ret_ss.str();
   }
   static void GenReturn(const OpDescPtr &op, std::stringstream &css) {
     switch (GetOutputType(op)) {
@@ -541,22 +787,22 @@ class CGenerator : public ICodeGenerator {
         css << "  return " << OutputStructName(op) << "{" << std::endl;
         auto &ir_outputs = op->GetIrOutputs();
         for (size_t i = 0U; i < ir_outputs.size(); ++i) {
-          const auto &out = ir_outputs[i];
-          if (out.second == kIrOutputDynamic) {
-            throw std::runtime_error("Does not support op with dynamic output");
-          }
           css << "      builder.GetTensorHolderFromNode(node, " << i << ")," << std::endl;
         }
         css << "};" << std::endl;
         break;
       }
-    }
+      case OutputType::kDynamicOutput:
+        GenDynamicOutput(op, css);
+        break;
+      }
   }
 
  private:
   std::stringstream hss_;
   std::unordered_map<std::string, std::stringstream> op_type_to_hss_;
   std::unordered_map<std::string, std::stringstream> op_type_to_css_;
+  std::unordered_map<std::string, std::unordered_set<std::string>> op_to_input_names_;
   std::string module_name_{};
   std::string h_guard_prefix_{};
 };
