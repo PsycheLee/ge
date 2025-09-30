@@ -221,7 +221,7 @@ def ascendc_clean(temp_dir):
     os.chdir(src_directory)
 
 
-def static_shape_kernel_proc(kernel_src, temp_dir):
+def static_shape_kernel_proc(kernel_src, temp_dir, kernel_type):
     import re
     base_device_files = os.path.basename(kernel_src)
     kernel_file = os.path.join(temp_dir, "device", base_device_files)
@@ -232,7 +232,8 @@ def static_shape_kernel_proc(kernel_src, temp_dir):
     # 使用正则表达式进行替换
     code = re.sub(r'GET_TILING_DATA\(t, gm_tiling_data\);', 'const AutofuseTilingData t;', code)
     code = re.sub(r'GM_ADDR workspace, AutofuseTilingData& t', 'GM_ADDR workspace, const AutofuseTilingData& t', code)
-
+    if kernel_type is not None:
+        code = re.sub(r'KERNEL_TASK_TYPE_DEFAULT\(.*\)', f'KERNEL_TASK_TYPE_DEFAULT({kernel_type})', code)
     # 将修改后的内容写回文件
     with open(kernel_file, 'w', encoding='utf-8') as file:
         file.write(code)
@@ -254,8 +255,7 @@ def static_shape_compile(kernel_name, temp_dir, graph_name):
 
     CommonUtility.print_compile_log("", f"static shape compile", AscendCLogLevel.LOG_INFO)
     ascendc_clean(temp_dir)
-    # 修改kernel文件
-    static_shape_kernel_proc(kernel_src, temp_dir)
+
     lib.GenConstTilingData.argtypes = []
     lib.GenConstTilingData.restype = ctypes.c_char_p
     result = lib.GenConstTilingData(ctypes.c_char_p(pgo_config_path.encode('utf-8')),
@@ -269,6 +269,16 @@ def static_shape_compile(kernel_name, temp_dir, graph_name):
     with open(tiling_data, "w") as file:
         file.write(const_tiling_data)
 
+    # 静态shape可以在编译期间获取kernel_type
+    kernel_type = None
+    if hasattr(lib, 'GetTilingKeyKernelTypeForStatic'):
+        lib.GetTilingKeyKernelTypeForStatic.argtypes = []
+        lib.GetTilingKeyKernelTypeForStatic.restype = ctypes.c_char_p
+        kernel_type_result = lib.GetTilingKeyKernelTypeForStatic()
+        kernel_type = kernel_type_result.decode('utf-8')
+
+    # 修改kernel文件
+    static_shape_kernel_proc(kernel_src, temp_dir, kernel_type)
 
 def is_static_compile(params, tiling_func_srcs):
     import re

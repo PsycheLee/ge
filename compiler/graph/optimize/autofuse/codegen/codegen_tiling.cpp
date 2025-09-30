@@ -81,6 +81,37 @@ void GenMulGroupFindBestTilingKey(const ascir::FusedScheduledResult &fused_sched
   }
   ss << std::endl;
 }
+
+bool HasWorkSpaceNode(const ge::AscGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (node->GetType() == "Workspace") {
+      return true;
+    }
+  }
+  return false;
+}
+
+void CodegenTilingKeyKerneType(std::stringstream &ss, const std::vector<std::vector<bool>> &per_group_conditions,
+                               std::vector<bool> &current, uint32_t depth, uint32_t &tiling_key) {
+  if (per_group_conditions.size() == depth) {
+    bool has_workspace_node = false;
+    for (const auto &workspace_node : current) {
+      if (workspace_node) {
+        has_workspace_node = true;
+        break;
+      }
+    }
+    std::string kernel_type = (has_workspace_node ? kKernelTaskTypeMixAIVOneZero : kKernelTaskTypeAIVOnly);
+    ss << "    {" << std::to_string(tiling_key) << ",\"" << kernel_type  << "\"}," << std::endl;
+    tiling_key++;
+    return;
+  }
+  for (const auto &condition : per_group_conditions[depth]) {
+    current.push_back(condition);
+    CodegenTilingKeyKerneType(ss, per_group_conditions, current, depth + 1, tiling_key);
+    current.pop_back();
+  }
+}
 }
 
 TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name) {
@@ -919,6 +950,11 @@ std::map<std::string, std::string> TilingLib::Generate(const ascir::FusedSchedul
   ss << TilingFuncDef(fused_schedule_result, shape_info, pgo_dir, core_num) << std::endl;
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false) << std::endl;
+  ss << kTilingHeadCceKtTestGuard << std::endl;
+  if (CanUseTilingKey(fused_schedule_result) && IsStaticSchedResult(fused_schedule_result)) {
+    ss << GenGetTilingKeyKernelTypeForStatic(fused_schedule_result);
+  }
+  ss << "#endif" << std::endl;
   tiling_file_name_to_content[kTilingDefAndConstIdentify] += ss.str();
 
   return tiling_file_name_to_content;
@@ -1046,14 +1082,14 @@ std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_sc
   ss << this->GenGetWorkspaceSizeFunc(tiling_data_name, fused_schedule_result) << std::endl;
   ss << this->GenTilingFunc(shape_info, fused_schedule_result, tiling_func_name, tiling_data_name) << std::endl;
   ss << kTilingHeadCceKtTestGuard << std::endl;
+  // 生成判断是否为静态shape的接口
+  bool is_static = IsStaticSchedResult(fused_schedule_result);
+  ss << GenCheckStaticShapeFunc(is_static);
   if (ascgen_utils::CanUseTilingKey(fused_schedule_result)) {
     ss << this->GenFindBestTilingKeyFunc(fused_schedule_result, tiling_data_name);
   }
   ss << this->GenExternTilingFunc(fused_schedule_result, shape_info, tiling_data_name, pgo_dir, core_num) << std::endl;
   ss << this->GenTilingCacheFunc(fused_schedule_result, shape_info);
-  // 生成判断是否为静态shape的接口
-  bool is_static = IsStaticSchedResult(fused_schedule_result);
-  ss << GenCheckStaticShapeFunc(is_static);
   ss << this->GenDfxInputSymbolInfo(fused_schedule_result, shape_info);
   ss << "#endif" << std::endl;
 
@@ -2392,6 +2428,42 @@ std::string TilingLib::GenFindBestTilingKeyFunc(const ascir::FusedScheduledResul
   }
   ss << "  return -1;" << std::endl;
   ss << "}" << std::endl;
+  return ss.str();
+}
+
+std::string TilingLib::GenGetTilingKeyKernelTypeForStatic(const ascir::FusedScheduledResult &fused_schedule_result) const {
+  std::stringstream ss;
+  ss << "std::string kernel_type;" << std::endl;
+  ss << "extern \"C\" const char* GetTilingKeyKernelTypeForStatic()" << std::endl;
+  ss << "{" << std::endl;
+  ss << "  const std::map<int64_t, std::string> kernel_type_map = {" << std::endl;
+  uint32_t tiling_key = 0U;
+  for (const auto &scheduled_results : fused_schedule_result.node_idx_to_scheduled_results) {
+    for (const auto &scheduled_result : scheduled_results) {
+      auto schedule_groups = scheduled_result.schedule_groups;
+      std::vector<std::vector<bool>> per_group_conditions;
+      for (const auto &schedule_group : schedule_groups) {
+        auto schedule_graphs = schedule_group.impl_graphs;
+        std::vector<bool> conditions;
+        for (const auto &schedule_graph : schedule_graphs) {
+          bool has_workspace_node = HasWorkSpaceNode(schedule_graph);
+          conditions.emplace_back(has_workspace_node);
+        }
+        per_group_conditions.emplace_back(std::move(conditions));
+      }
+      std::vector<bool> current;
+      CodegenTilingKeyKerneType(ss, per_group_conditions, current, 0, tiling_key);
+    }
+  }
+  ss << "  };" << std::endl;
+  ss << R"(
+  auto tiling_key = FindBestTilingKey(TilingDataValue);
+  auto it = kernel_type_map.find(tiling_key);
+  if (it != kernel_type_map.end()) {
+    kernel_type = it->second;
+  }
+  return kernel_type.c_str();
+})" << std::endl;
   return ss.str();
 }
 

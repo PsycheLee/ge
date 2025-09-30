@@ -3509,9 +3509,7 @@ Status Kernel::GenSingleGroupKernelWithRegTilingKey(const ascir::FusedScheduledR
   std::vector<TilingFuncCall> current;
   std::vector<std::vector<TilingFuncCall>> per_group_func_calls;
   per_group_func_calls.emplace_back(std::move(func_calls));
-
-  Kernel::AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key);
-
+  AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key);
   return ge::SUCCESS;
 }
 
@@ -3555,7 +3553,7 @@ Status Kernel::GenMulGroupKernelWithRegTilingKey(const ascir::FusedScheduledResu
         per_group_func_calls.emplace_back(std::move(func_calls));
       }
       std::vector<TilingFuncCall> current;
-      Kernel::AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key);
+      AppendFuncCall(ss1, per_group_func_calls, current, 0, tiling_key);
     }
   }
 
@@ -3726,15 +3724,6 @@ void Kernel::AppendFuncCall(std::stringstream &ss,
                             std::vector<TilingFuncCall> &current, size_t depth, uint32_t &tiling_key) {
   if (depth == per_group_func_calls.size())  {
     ss << (tiling_key == 0U ? "  if " : " else if ") << "(TILING_KEY_IS(" << std::to_string(tiling_key) << ")) {" << std::endl;
-    bool has_workspace = false;
-    for (const auto &tiling_func_call : current) {
-      if (tiling_func_call.has_workspace_node_) {
-        has_workspace = true;
-        break;
-      }
-    }
-    ss << "    KERNEL_TASK_TYPE(" << std::to_string(tiling_key) << ", "
-       << (has_workspace ? kKernelTaskTypeMixAIVOneZero : kKernelTaskTypeAIVOnly) << ");" << std::endl;
     for (const auto &tiling_func_call : current) {
       ss << "    " << tiling_func_call.func_call_ << std::endl;
       if (tiling_func_call.need_sync_all_) {

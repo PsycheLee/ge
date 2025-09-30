@@ -590,9 +590,6 @@ bool IsSingleGroup(const ascir::FusedScheduledResult &fused_schedule_result) {
 }
 
 bool CanUseTilingKey(const ascir::FusedScheduledResult &fused_schedule_result) {
-  if (att::AutoFuseConfig::GetAttStrategyConfig().codegen_with_tiling_key_is != "true") {
-    return false;
-  }
   for (const auto &schedule_result_list : fused_schedule_result.node_idx_to_scheduled_results) {
     for (const auto &schedule_result : schedule_result_list) {
       if (schedule_result.enable_group_parallel || schedule_result.schedule_groups.size() > kMaxGroupPerCompileUnit) {

@@ -7,7 +7,6 @@
 #include "schedule_result.h"
 #include <fstream>
 #include <filesystem>
-#include "autofuse_config/auto_fuse_config.h"
 
 namespace {
 std::pair<int, std::string> execute_command(const std::string& command) {
@@ -682,9 +681,10 @@ namespace gert {
  */
 
 TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncFor1Group) {
-  setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph graph1("graph1");
+  ge::ascir_op::Workspace workspace("workspace");
+  graph1.AddNode(workspace);
+
   ge::AscGraph graph2("graph2");
   ge::AscGraph graph3("graph3");
 
@@ -718,13 +718,9 @@ TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncFor1Group) {
   auto pos = res["tiling_def_and_tiling_const"].find("extern \"C\" int64_t FindBestTilingKey(AutofuseTilingData &t)");
   auto func = res["tiling_def_and_tiling_const"].substr(pos, expect.size());
   ASSERT_EQ(func, expect);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }
 
 TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForMultiResult) {
-  setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   ge::AscGraph graph1("graph1");
   ge::AscGraph graph2("graph2");
 
@@ -783,8 +779,6 @@ TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForMultiResult) {
   auto pos = res["tiling_def_and_tiling_const"].find("extern \"C\" int64_t FindBestTilingKey(AutofuseTilingData &t)");
   auto func = res["tiling_def_and_tiling_const"].substr(pos, expect.size());
   ASSERT_EQ(func, expect);
-  unsetenv("AUTOFUSE_DFX_FLAGS");
-  att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
 }
 
 TEST_F(TestCodegenTiling, TestGenFindBestTilingKeyFuncForEnableParallel) {
