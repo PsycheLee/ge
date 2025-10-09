@@ -614,5 +614,6 @@ const std::string NODE_NAME_ATOMIC_MEMSET = "atomic_memset";
 const uint32_t TRUE_STREAM_ID = 0U;
 const uint32_t STREAM_SWITCH_INPUT_NUM = 2U;
 
+const std::string COMPILED_INFERENCE_RULE_BINARY = "_inference_rule_binary";
 const std::string NODE_NAME_GLOBAL_STEP = "ge_global_step";
 }  // namespace ge

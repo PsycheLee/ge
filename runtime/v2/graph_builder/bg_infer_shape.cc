@@ -20,6 +20,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/node_utils.h"
+#include "graph/utils/inference_rule.h"
 #include "bg_compatible_utils.h"
 #include "framework/common/types.h"
 #include "register/node_converter_registry.h"
@@ -36,15 +37,15 @@ struct LowerIOShapes {
   std::vector<ValueHolderPtr> input_shapes;
   std::vector<ValueHolderPtr> output_shapes;
 };
-bool NeedInferShapeCompatible(const std::string &type, const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
+bool IsInferShapeRegistered(const std::string &type, const gert::OpImplSpaceRegistryV2Ptr &space_registry) {
   if (space_registry == nullptr) {
-    return true;
+    return false;
   }
   auto op_funcs = space_registry->GetOpImpl(type.c_str());
   if ((op_funcs == nullptr) || (op_funcs->infer_shape == nullptr)) {
-    return true;
+    return false;
   }
-  return false;
+  return true;
 }
 
 bool NeedSymbolInferShape(const ge::NodePtr &node) {
@@ -158,6 +159,38 @@ std::vector<ValueHolderPtr> BuildSymbolInferShapeGraph(const ge::NodePtr &node,
     return bg::ValueHolder::CreateDataOutput("InferShape", inputs_holders, output_num);
   }
 }
+
+/*
+ *     InferShapeByRule
+ *           |
+ *     LoadShapeRuleFromBinary/LoadShapeRuleFromJson
+ *           |             \                 \
+ *     Const(rule binary) Const(rule size)  Const(rule json)
+ */
+std::vector<ValueHolderPtr> BuildInferShapeGraphByRule(const std::string &rule, const ge::Buffer &compiled_rule,
+                                                       const std::vector<ValueHolderPtr> &input_shapes,
+                                                       const size_t num_outputs, LoweringGlobalData &global_data) {
+  auto builder = [&rule, &compiled_rule]() -> std::vector<bg::ValueHolderPtr> {
+    return bg::FrameSelector::OnInitRoot([&]() -> std::vector<bg::ValueHolderPtr> {
+      auto rule_json_holder = ValueHolder::CreateConst(rule.c_str(), rule.size() + 1, true);
+      if (compiled_rule.size() > 0U) {
+        auto rule_binary_holder = ValueHolder::CreateConst(compiled_rule.data(), compiled_rule.size(), false);
+        const size_t rule_binary_size = compiled_rule.size();
+        auto rule_binary_size_holder = ValueHolder::CreateConst(&rule_binary_size, sizeof(size_t), false);
+        return {ValueHolder::CreateSingleDataOutput("LoadShapeRuleFromBinary",
+                                                    {rule_binary_holder, rule_binary_size_holder, rule_json_holder})};
+      }
+      return {ValueHolder::CreateSingleDataOutput("LoadShapeRuleFromJson", {rule_json_holder})};
+    });
+  };
+
+  const auto holders = global_data.GetOrCreateUniqueValueHolder(rule, builder);
+  GE_ASSERT_EQ(holders.size(), 1U);
+  std::vector<bg::ValueHolderPtr> inputs_holders = input_shapes;
+  inputs_holders.emplace_back(holders.back());
+
+  return bg::ValueHolder::CreateDataOutput("InferShapeByRule", inputs_holders, num_outputs);
+}
 } // namespace
 
 // 在convert中打开函数放到global_data中
@@ -177,13 +210,21 @@ std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node, const std
   }
   auto real_inputs_size = node->GetInDataNodesAndAnchors().size();
   GE_ASSERT_EQ(input_shapes.size(), real_inputs_size);
-  // To compatible with old version infer_fun, build differnt exe graph for infershape
-  if (NeedInferShapeCompatible(type, global_data.GetSpaceRegistryV2(static_cast<gert::OppImplVersionTag>(
-                                         node->GetOpDesc()->GetOppImplVersion())))) {
-    GELOGW("Node %s type %s not support v2 infershape. Turns to v1 infershape.", node->GetName().c_str(), type.c_str());
-    return BuildCompatibleInferShapeGraph(node, input_shapes, global_data);
+  if (IsInferShapeRegistered(type, global_data.GetSpaceRegistryV2(
+                                       static_cast<gert::OppImplVersionTag>(node->GetOpDesc()->GetOppImplVersion())))) {
+    return BuildInferShapeGraph(node, input_shapes, global_data);
   }
-  return BuildInferShapeGraph(node, input_shapes, global_data);
+  const std::string infer_rule = ge::InferenceRule::GetInferenceRule(node->GetOpDesc());
+  if (!infer_rule.empty()) {
+    ge::Buffer compiled_rule;
+    ge::AttrUtils::GetBytes(node->GetOpDesc(), ge::COMPILED_INFERENCE_RULE_BINARY, compiled_rule);
+    GELOGD("Node %s type %s infer shape by rule: %s.", node->GetName().c_str(), type.c_str(), infer_rule.c_str());
+    return BuildInferShapeGraphByRule(infer_rule, compiled_rule, input_shapes, node->GetOpDesc()->GetOutputsSize(),
+                                      global_data);
+  }
+  // To compatible with old version infer_fun, build differnt exe graph for infershape
+  GELOGW("Node %s type %s not support v2 infershape. Turns to v1 infershape.", node->GetName().c_str(), type.c_str());
+  return BuildCompatibleInferShapeGraph(node, input_shapes, global_data);
 }
 
 HyperStatus LowerInnerData(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
