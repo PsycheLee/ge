@@ -611,7 +611,8 @@ graphStatus GetShapeAndRangeAccordingToFormat(const OpDescPtr &op_desc, const Id
 }
 
 Status ModifyTensorDescStorageFormatAndShape(const OpDescPtr &op_desc, Idx2TensorDesc &idx_2_tensor_desc,
-                                             Format storage_format, const std::vector<int64_t> &storage_shape_dims) {
+                                             Format storage_format, const std::vector<int64_t> &storage_shape_dims,
+                                             bool use_align_size = true) {
   if ((storage_format == FORMAT_FRACTAL_ZN_RNN) || (storage_format == FORMAT_ND_RNN_BIAS)) {
     // this two storage format relyed on attrs on node, not support defined by user.
     const std::string reason = "Not support user define storage format " +
@@ -638,7 +639,12 @@ Status ModifyTensorDescStorageFormatAndShape(const OpDescPtr &op_desc, Idx2Tenso
 
   if (!idx_2_tensor_desc.second->MutableShape().IsUnknownShape()) {
     int64_t size = 0;
-    graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(*idx_2_tensor_desc.second, size);
+    graphStatus graph_status = GRAPH_FAILED;
+    if (use_align_size) {
+      graph_status = TensorUtils::GetTensorMemorySizeInBytes(*idx_2_tensor_desc.second, size);
+    } else {
+      graph_status = TensorUtils::GetTensorSizeInBytes(*idx_2_tensor_desc.second, size);
+    }
     if (graph_status != ge::GRAPH_SUCCESS) {
       REPORT_INNER_ERR_MSG("E19999", "Get output tensor size failed, op:%s(%s), index:%u", op_desc->GetName().c_str(),
                         op_desc->GetType().c_str(), idx_2_tensor_desc.first);
@@ -1884,16 +1890,18 @@ Status GraphPrepare::UpdateDataByStorageFormat(const NodePtr &data_node) const {
   for (auto &to_update_tensor_desc : data_io_tensor_dsec) {
     Idx2TensorDesc idx_2_tensor_desc = std::make_pair(to_update_tensor_desc.index, to_update_tensor_desc.tensor_desc);
     GE_ASSERT_SUCCESS(ModifyTensorDescStorageFormatAndShape(to_update_tensor_desc.op_desc, idx_2_tensor_desc,
-                                                            storage_format, dst_shape_dims),
+                                                            storage_format, dst_shape_dims, false),
                       "[Modify][DataNetOutputFormatAndShape] for input failed, op:%s",
                       to_update_tensor_desc.op_desc->GetName().c_str());
 
     const std::string io_type = (to_update_tensor_desc.io_type == IO::kInput) ? "input" : "output";
-    GELOGI("[UpdateStorageFormat]Modify node %s[%s] %s %u %s[%s] -> %s[%s] success",
+    int64_t tensor_size;
+    TensorUtils::GetSize(*idx_2_tensor_desc.second, tensor_size);
+    GELOGI("[UpdateStorageFormat]Modify node %s[%s] %s %u %s[%s] -> %s[%s] success, tensor size %ld",
            to_update_tensor_desc.op_desc->GetName().c_str(), to_update_tensor_desc.op_desc->GetType().c_str(),
            io_type.c_str(), to_update_tensor_desc.index, ge::TypeUtils::FormatToSerialString(origin_format).c_str(),
            origin_shape.ToString().c_str(), ge::TypeUtils::FormatToSerialString(storage_format).c_str(),
-           output->GetShape().ToString().c_str());
+           output->GetShape().ToString().c_str(), tensor_size);
   }
   return SUCCESS;
 }
