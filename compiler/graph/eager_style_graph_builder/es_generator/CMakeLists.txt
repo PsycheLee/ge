@@ -50,7 +50,7 @@ target_link_libraries(gen_esb_impl PRIVATE
         )
 add_executable(gen_esb main.cc)
 target_compile_options(gen_esb PRIVATE ${AIR_COMMON_COMPILE_OPTION})
-target_link_libraries(gen_esb PRIVATE gen_esb_impl intf_pub cmd_flag_info_static)
+target_link_libraries(gen_esb PRIVATE gen_esb_impl intf_pub cmd_flag_info_static metadef)
 install(TARGETS gen_esb OPTIONAL
         RUNTIME DESTINATION ${INSTALL_RUNTIME_DIR})
 

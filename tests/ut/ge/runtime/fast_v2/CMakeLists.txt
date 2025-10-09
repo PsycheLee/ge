@@ -12,6 +12,7 @@ add_executable(ut_fast_runtime2_test
         "${AIR_CODE_DIR}/tests/depends/graph_tuner/rt2_src/graph_tunner_rt2_stub.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/ffts_plus_proto_tools.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
+        "${AIR_CODE_DIR}/tests/depends/op_stub/op_impl/autotiling/norm.cc"
          ${RUNTIME2_TEST_SRCS})
 
 target_compile_options(ut_fast_runtime2_test PRIVATE
@@ -46,6 +47,7 @@ target_link_libraries(ut_fast_runtime2_test PRIVATE
         intf_pub
         ${AIR_COMMON_LINK_OPTION}
         metadef_headers
+        datagw_headers
         GTest::gtest
         GTest::gmock
         GTest::gtest_main
@@ -58,7 +60,8 @@ target_link_libraries(ut_fast_runtime2_test PRIVATE
         davinci_executor 
         hybrid_executor
         ge_common
-        ge_common_base)
+        ge_common_base
+        )
 
 include(CTest)
 enable_testing()

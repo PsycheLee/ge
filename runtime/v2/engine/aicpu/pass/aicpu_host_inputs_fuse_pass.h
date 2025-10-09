@@ -11,8 +11,8 @@
 #define AIR_CXX_RUNTIME_V2_ENGINE_AICPU_PASS_AICPU_HOST_INPUTS_FUSE_PASS_H_
 
 #include "lowering/pass/pass.h"
-#include "inc/graph/utils/fast_node_utils.h"
-#include "inc/graph/utils/execute_graph_utils.h"
+#include "graph/utils/fast_node_utils.h"
+#include "graph/utils/execute_graph_utils.h"
 
 namespace gert {
 namespace bg {

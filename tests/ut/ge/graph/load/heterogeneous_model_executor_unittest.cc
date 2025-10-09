@@ -16,7 +16,7 @@
 #include "dflow/executor/heterogeneous_model_executor.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "inc/graph/utils/tensor_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include "exec_runtime/execution_runtime.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "macro_utils/dt_public_unscope.h"

@@ -137,11 +137,23 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     set(OP_PROTO_DIR ${ASCEND_INSTALL_PATH}/opp/built-in/op_proto/inc)
 
     set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
+
+    # 兼容处理
+    if (EXISTS ${METADEF_DIR}/proto)
+        set(GE_METADEF_DIR ${METADEF_DIR})
+        set(GE_METADEF_INC_DIR ${METADEF_DIR}/inc)
+    else ()
+        set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
+        set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
+    endif ()
     set(PARSER_DIR ${AIR_CODE_DIR}/parser)
     set(ASCGEN_DIR ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse)
 
     include(cmake/intf_pub_linux.cmake)
     include(cmake/test_utils.cmake)
+    if (BUILD_METADEF AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
+        add_subdirectory(${METADEF_DIR})
+    endif ()
 else ()
     # 黄区编译
     set(PARSER_DIR ${TOP_DIR}/parser)
@@ -149,16 +161,34 @@ else ()
     set(OP_PROTO_DIR ${TOP_DIR}/asl/ops/cann/ops/built-in/op_proto/inc)
     set(ASCGEN_DIR ${TOP_DIR}/asl/devtools/ascgen)
 
+    # 兼容处理
+    if(NOT IS_SYMLINK ${METADEF_DIR}/proto)
+        set(GE_METADEF_DIR ${METADEF_DIR})
+        set(GE_METADEF_INC_DIR ${METADEF_DIR}/inc)
+    else ()
+        set(GE_METADEF_DIR ${AIR_CODE_DIR}/graph_metadef)
+        set(GE_METADEF_INC_DIR ${AIR_CODE_DIR}/inc/graph_metadef)
+    endif ()
 endif ()
 include(cmake/python_depends.cmake)
 include(${METADEF_DIR}/cmake/common_funcs.cmake)
 
-set(METADEF_PROTO_DIR ${METADEF_DIR}/proto)
+set(METADEF_PROTO_DIR ${GE_METADEF_DIR}/proto)
+
 message("metadef proto dir is ${METADEF_PROTO_DIR}")
 
 cmake_print_variables(METADEF_DIR)
+cmake_print_variables(GE_METADEF_DIR)
 cmake_print_variables(PARSER_DIR)
 cmake_print_variables(METADEF_PROTO_DIR)
+
+if (TARGET metadef_headers AND (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC))
+    add_subdirectory(${AIR_CODE_DIR}/inc/graph_metadef)
+endif()
+
+if ((BUILD_METADEF OR ENABLE_GE_UT) AND (NOT ${METADEF_DIR} STREQUAL ${GE_METADEF_DIR}))
+    add_subdirectory(${GE_METADEF_DIR})
+endif()
 
 add_subdirectory(base)
 add_subdirectory(runtime)
@@ -262,7 +292,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
         add_dependencies(select_targets graphtuner_executor st_parser)
     elseif(ENABLE_GE_UT)
         if(ENABLE_RT2_UT)
-            add_dependencies(select_targets ut_libgraph
+            add_dependencies(select_targets ut_register ut_exe_graph ut_ascendc_ir
+                                            ut_libgraph
                                             ut_libge_multiparts_utest
                                             ut_libge_symbol_infer_utest
                                             ut_libge_others_utest
@@ -283,7 +314,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_jit_execution
                                             ut_eager_style_builder)
         else()
-            add_dependencies(select_targets ut_libgraph
+            add_dependencies(select_targets ut_libgraph ut_graph
                                             ut_libge_multiparts_utest
                                             ut_libge_symbol_infer_utest
                                             ut_libge_others_utest
@@ -297,7 +328,10 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_sc_check)
         endif()
     elseif(ENABLE_RT2_UT)
-        add_dependencies(select_targets ut_libgraph
+        add_dependencies(select_targets ut_register ut_exe_graph ut_ascendc_ir
+                                        ut_libge_distinct_load_utest
+                                        ut_libge_kernel_utest
+                                        ut_libgraph
                                         ut_libge_helper_utest
                                         ut_flow_graph
                                         ut_llm_engine_utest

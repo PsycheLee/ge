@@ -21,7 +21,7 @@
 #include "kernel/tensor_attr.h"
 #include "graph_builder/converter_checker.h"
 #include "kernel/common_kernel_impl/build_tensor.h"
-#include "inc/graph/utils/tensor_utils.h"
+#include "graph/utils/tensor_utils.h"
 #include "inc/exe_graph/runtime/gert_tensor_data.h"
 #include "formats/utils/formats_trans_utils.h"
 #include "graph_builder/value_holder_generator.h"

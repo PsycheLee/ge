@@ -15,6 +15,8 @@ target_include_directories(gert_op_impl PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
+        ${CMAKE_BINARY_DIR}/proto/gert_proto
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         )
 target_compile_definitions(gert_op_impl PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -24,9 +26,14 @@ target_compile_definitions(gert_op_impl PRIVATE
         )
 target_link_libraries(gert_op_impl
         PRIVATE
+            intf_pub
             metadef_headers
             ${AIR_COMMON_LINK_OPTION}
          #   metadef_graph
+            c_sec_headers
+            c_sec
+            json
+            ascend_protobuf
             -Wl,--whole-archive
             rt2_registry_static
             -Wl,--no-whole-archive
@@ -45,6 +52,8 @@ target_include_directories(gert_op_impl2 PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
+        ${CMAKE_BINARY_DIR}/proto/gert_proto
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         )
 target_compile_definitions(gert_op_impl2 PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -54,10 +63,14 @@ target_compile_definitions(gert_op_impl2 PRIVATE
         )
 target_link_libraries(gert_op_impl2
         PRIVATE
+        intf_pub
         metadef_headers
         ${AIR_COMMON_LINK_OPTION}
+        c_sec_headers
+        c_sec
+        json
+        ascend_protobuf
         gert
-        #metadef_graph
         -Wl,--whole-archive
         rt2_registry_static
         -Wl,--no-whole-archive
@@ -68,6 +81,7 @@ file(GLOB_RECURSE AUTOFUSE_SRC CONFIGURE_DEPENDS "autofuse_impl/*.cc")
 add_library(autofuse_stub SHARED ${AUTOFUSE_SRC})
 target_include_directories(autofuse_stub PRIVATE
         ${AIR_CODE_DIR}/inc/external
+        ${ASCEND_INSTALL_PATH}/include
 )
 target_compile_definitions(autofuse_stub PRIVATE
         PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -77,9 +91,13 @@ target_compile_definitions(autofuse_stub PRIVATE
 )
 target_link_libraries(autofuse_stub
         PRIVATE
+        intf_pub
         metadef_headers
         ${AIR_COMMON_LINK_OPTION}
         #   metadef_graph
+        c_sec_headers
+        c_sec
+        json
         -Wl,--whole-archive
         rt2_registry_static
         -Wl,--no-whole-archive
@@ -100,11 +118,46 @@ target_compile_definitions(slice_autofuse_stub PRIVATE
 )
 target_link_libraries(slice_autofuse_stub
         PRIVATE
+        intf_pub
         metadef_headers
         ${AIR_COMMON_LINK_OPTION}
         #   metadef_graph
+        c_sec_headers
+        c_sec
+        json
         -Wl,--whole-archive
         rt2_registry_static
         -Wl,--no-whole-archive
 )
 target_compile_options(slice_autofuse_stub PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+
+add_library(gert_op_impl_static STATIC ${OPIMPL_SRCS} ${AUTOFUSE_SRC} ${SLICE_AUTOFUSE_SRC})
+target_include_directories(gert_op_impl_static PRIVATE
+        ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/inc/framework
+        ${CMAKE_BINARY_DIR}/proto/gert_proto
+        ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+        )
+target_compile_definitions(gert_op_impl_static PRIVATE
+        PROTOBUF_INLINE_NOT_IN_HEADERS=0
+        google=ascend_private
+        $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+        )
+target_link_libraries(gert_op_impl_static
+        PRIVATE
+        intf_pub
+        metadef_headers
+        ${AIR_COMMON_LINK_OPTION}
+        c_sec_headers
+        c_sec
+        json
+        ascend_protobuf
+        -Wl,--whole-archive
+        rt2_registry_static
+        -Wl,--no-whole-archive
+        )
+target_compile_options(gert_op_impl_static PRIVATE ${AIR_COMMON_COMPILE_OPTION})

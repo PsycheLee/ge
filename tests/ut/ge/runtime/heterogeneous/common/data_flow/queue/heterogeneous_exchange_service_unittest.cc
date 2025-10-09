@@ -24,7 +24,7 @@
 #include "framework/common/runtime_tensor_desc.h"
 #include "graph/ge_local_context.h"
 #include "rt_error_codes.h"
-#include "inc/common/util/sanitizer_options.h"
+#include "common/util/sanitizer_options.h"
 
 using namespace ::testing;
 bool enqueue_dequeue_error_flag = false;

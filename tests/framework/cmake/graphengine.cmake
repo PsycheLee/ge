@@ -16,65 +16,60 @@ endif()
 
 # ----metadef Proto generate ----
 set(PROTO_LIST
-    "${METADEF_DIR}/proto/om.proto"
-    "${METADEF_DIR}/proto/ge_ir.proto"
-    "${METADEF_DIR}/proto/insert_op.proto"
-    "${METADEF_DIR}/proto/task.proto"
-    "${METADEF_DIR}/proto/dump_task.proto"
-    "${METADEF_DIR}/proto/fwk_adapter.proto"
-    "${METADEF_DIR}/proto/op_mapping.proto"
-    "${METADEF_DIR}/proto/ge_api.proto"
-    "${METADEF_DIR}/proto/optimizer_priority.proto"
-    "${METADEF_DIR}/proto/onnx/ge_onnx.proto"
-    "${METADEF_DIR}/proto/tensorflow/attr_value.proto"
-    "${METADEF_DIR}/proto/tensorflow/function.proto"
-    "${METADEF_DIR}/proto/tensorflow/graph.proto"
-    "${METADEF_DIR}/proto/tensorflow/graph_library.proto"
-    "${METADEF_DIR}/proto/tensorflow/node_def.proto"
-    "${METADEF_DIR}/proto/tensorflow/op_def.proto"
-    "${METADEF_DIR}/proto/tensorflow/resource_handle.proto"
-    "${METADEF_DIR}/proto/tensorflow/tensor.proto"
-    "${METADEF_DIR}/proto/tensorflow/tensor_shape.proto"
-    "${METADEF_DIR}/proto/tensorflow/types.proto"
-    "${METADEF_DIR}/proto/tensorflow/versions.proto"
-    "${METADEF_DIR}/proto/var_manager.proto"
-    "${METADEF_DIR}/proto/flow_model.proto"
-    "${METADEF_DIR}/proto/attr_group_base.proto"
-    "${METADEF_DIR}/proto/ascendc_ir.proto"
+    "${METADEF_PROTO_DIR}/om.proto"
+    "${METADEF_PROTO_DIR}/ge_ir.proto"
+    "${METADEF_PROTO_DIR}/insert_op.proto"
+    "${METADEF_PROTO_DIR}/task.proto"
+    "${METADEF_PROTO_DIR}/dump_task.proto"
+    "${METADEF_PROTO_DIR}/fwk_adapter.proto"
+    "${METADEF_PROTO_DIR}/op_mapping.proto"
+    "${METADEF_PROTO_DIR}/ge_api.proto"
+    "${METADEF_PROTO_DIR}/optimizer_priority.proto"
+    "${METADEF_PROTO_DIR}/onnx/ge_onnx.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/attr_value.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/function.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/graph.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/graph_library.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/node_def.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/op_def.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/resource_handle.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/tensor.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/tensor_shape.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/types.proto"
+    "${METADEF_PROTO_DIR}/tensorflow/versions.proto"
+    "${METADEF_PROTO_DIR}/var_manager.proto"
+    "${METADEF_PROTO_DIR}/flow_model.proto"
+    "${METADEF_PROTO_DIR}/attr_group_base.proto"
+    "${METADEF_PROTO_DIR}/ascendc_ir.proto"
     "${AIR_CODE_DIR}/dflow/base/proto/udf_attr.proto"
     "${AIR_CODE_DIR}/dflow/base/proto/udf_def.proto"
 )
 
-protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF_DIR}/proto" TARGET)
+protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}" TARGET)
 
 # ---- File glob by group ----
 file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
-    "${METADEF_DIR}/graph/*.cc"
-    "${METADEF_DIR}/graph/*.cpp"
-    "${METADEF_DIR}/base/utils/file_utils.cc"
-    "${METADEF_DIR}/base/common/plugin/plugin_manager.cc"
-    "${METADEF_DIR}/base/attr_store.cc"
-    "${METADEF_DIR}/base/any_value.cc"
-    "${METADEF_DIR}/base/utils/aligned_ptr.cc"
-    "${METADEF_DIR}/exe_graph/*.cc"
-    "${METADEF_DIR}/register/*.cc"
-    "${METADEF_DIR}/register/op_tiling/*.cc"
-    "${METADEF_DIR}/register/*.cpp"
-    "${METADEF_DIR}/ops/*.cc"
-    "${METADEF_DIR}/third_party/transformer/src/*.cc"
-    "${METADEF_DIR}/base/*.cc"
+    "${GE_METADEF_DIR}/graph/*.cc"
+    "${GE_METADEF_DIR}/graph/*.cpp"
+    "${GE_METADEF_DIR}/exe_graph/*.cc"
+    "${GE_METADEF_DIR}/register/*.cc"
+    "${GE_METADEF_DIR}/register/op_tiling/*.cc"
+    "${GE_METADEF_DIR}/register/*.cpp"
+    "${GE_METADEF_DIR}/ops/*.cc"
+    "${GE_METADEF_DIR}/third_party/transformer/src/*.cc"
+    "${GE_METADEF_DIR}/ops/op_imp.cpp"
 )
 
 file(GLOB_RECURSE ASCIR_EXCLUDE_SOURCE CONFIGURE_DEPENDS
-        "${METADEF_DIR}/graph/ascendc_ir/utils/mem_utils.cc"
+        "${GE_METADEF_DIR}/graph/ascendc_ir/utils/mem_utils.cc"
         )
 
 list(REMOVE_ITEM METADEF_SRCS ${ASCIR_EXCLUDE_SOURCE})
 
 file(GLOB_RECURSE METADEF_REGISTER_SRCS CONFIGURE_DEPENDS
-    "${METADEF_DIR}/register/*.cc"
-    "${METADEF_DIR}/register/op_tiling/*.cc"
-    "${METADEF_DIR}/register/*.cpp"
+    "${GE_METADEF_DIR}/register/*.cc"
+    "${GE_METADEF_DIR}/register/op_tiling/*.cc"
+    "${GE_METADEF_DIR}/register/*.cpp"
 )
 
 file(GLOB_RECURSE PARSER_SRCS CONFIGURE_DEPENDS
@@ -194,7 +189,7 @@ target_include_directories(graphengine_inc INTERFACE
     "${CMAKE_BINARY_DIR}"
     "${CMAKE_BINARY_DIR}/proto/ge"
     "${CMAKE_BINARY_DIR}/proto/ge/proto"
-    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
+    "${CMAKE_BINARY_DIR}/proto/data_flow_protos"
 )
 
 add_library(ge_metadef_inc INTERFACE)
@@ -214,8 +209,10 @@ list(APPEND STUB_LIBS
     profiler_stub
     hccl_stub
     qos_manager_stub
-    error_manager_stub
+    error_manager
     ascend_protobuf
+    metadef
+    opp_registry
     json
 )
 
@@ -255,8 +252,45 @@ target_link_libraries(metadef_graph PUBLIC
         ge_metadef_inc
         symengine
         Boost::boost
+        ascendalog
+        slog_stub
+        error_manager
         )
 
+# ---- Target : librt2_registry_static.a ----
+add_library(rt2_registry_static STATIC
+        "${METADEF_DIR}/base/registry/op_impl_registry.cc"
+        "${METADEF_DIR}/base/registry/op_ct_impl_registry.cc"
+        "${METADEF_DIR}/base/registry/op_impl_functions.cc"
+        "${METADEF_DIR}/register/op_bin_info.cc"
+        )
+
+target_compile_definitions(rt2_registry_static PRIVATE
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+        FMK_SUPPORT_DUMP
+        FUNC_VISIBILITY
+        )
+
+target_compile_definitions(rt2_registry_static PUBLIC
+        google=ascend_private
+        )
+
+target_compile_options(rt2_registry_static PRIVATE  ${AIR_COMMON_COMPILE_OPTION})
+
+target_include_directories(rt2_registry_static PRIVATE
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/inc/framework
+        )
+
+target_link_libraries(rt2_registry_static PUBLIC
+        intf_pub
+        metadef_headers
+        runtime_headers
+        ${AIR_COMMON_LINK_OPTION}
+        ${STUB_LIBS}
+        ge_metadef_inc
+        )
 
 # ---- Target : Local engine ----
 
@@ -377,45 +411,10 @@ target_link_libraries(graphengine PUBLIC
     aihacb_autofusion_stub
 )
 
-# ---- Target : librt2_registry_static.a ----
-add_library(rt2_registry_static STATIC
-        "${METADEF_DIR}/base/registry/op_impl_registry.cc"
-        "${METADEF_DIR}/base/registry/op_ct_impl_registry.cc"
-        )
-
-target_compile_definitions(rt2_registry_static PRIVATE
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-        FMK_SUPPORT_DUMP
-        FUNC_VISIBILITY
-        )
-
-target_compile_definitions(rt2_registry_static PUBLIC
-        google=ascend_private
-        )
-
-target_compile_options(rt2_registry_static PRIVATE ${AIR_COMMON_COMPILE_OPTION})
-
-target_include_directories(rt2_registry_static PRIVATE
-        ${AIR_CODE_DIR}/inc
-        ${AIR_CODE_DIR}/inc/external
-        ${AIR_CODE_DIR}/inc/framework
-        )
-
-target_link_libraries(rt2_registry_static PUBLIC
-        intf_pub
-        metadef_headers
-        runtime_headers
-        ${AIR_COMMON_LINK_OPTION}
-        ${STUB_LIBS}
-        ge_metadef_inc
-        )
-
 add_dependencies(graphengine local_engine nnengine engine_conf_json optimizer_priority_pbtxt)
 
 stub_module(graph metadef_graph)
 stub_module(graph_base metadef_graph)
-stub_module(metadef metadef_graph)
-stub_module(error_manager metadef_graph)
 stub_module(register metadef_graph)
 stub_module(exe_graph metadef_graph)
 stub_module(lowering metadef_graph)
@@ -424,4 +423,3 @@ stub_module(aihac_ir metadef_graph)
 stub_module(aihac_symbolizer metadef_graph)
 stub_module(aihac_ir_register metadef_graph)
 stub_module(metadef_graph_protos_obj metadef_graph)
-stub_module(opp_registry metadef_graph)

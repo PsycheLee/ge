@@ -40,9 +40,9 @@ set (UDF_PROTO_LIST
     "${AIR_CODE_DIR}/dflow/base/proto/udf_def.proto"
 )
 
-protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
-protobuf_generate_grpc(deployer_proto DEPLOYER_PROTO_SRCS DEPLOYER_PROTO_HDRS ${DEPLOYER_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
-protobuf_generate(ge UDF_PROTO_SRCS UDF_PROTO_HDRS ${UDF_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
+protobuf_generate(ge PROTO_SRCS PROTO_HDRS ${PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
+protobuf_generate_grpc(deployer_proto DEPLOYER_PROTO_SRCS DEPLOYER_PROTO_HDRS ${DEPLOYER_PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
+protobuf_generate(ge UDF_PROTO_SRCS UDF_PROTO_HDRS ${UDF_PROTO_LIST} "--proto_path=${METADEF_PROTO_DIR}")
 
 # include directories
 include_directories(${CMAKE_CURRENT_LIST_DIR})
@@ -1473,7 +1473,7 @@ list(APPEND COMMON_SHARED_LIBRARIES
     hccl_stub
     qos_manager_stub
     amct_stub
-    error_manager_stub
+    error_manager
     ascend_protobuf
     json
 )
@@ -1660,7 +1660,7 @@ target_link_libraries(ge_build_common PRIVATE
     c_sec
     ascend_protobuf
     json
-    gert_static
+    gert
     qos_manager_headers
     ascendcl_stub
 )
@@ -2042,12 +2042,13 @@ target_link_libraries(ut_libge_distinct_load_utest
     intf_pub
     metadef_headers
     ascendcl_stub
+    datagw_headers
     msprof_headers
     flow_graph
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
     ge_common_base
-    gert gert_op_impl ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
+    gert_op_impl ge_single_op ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_ut_common ge_ut_common_format ge_graph_dsl ge_runtime_stub
     profiler_stub eager_graph_builder_lib
     -Wl,--no-whole-archive
     ge_running_env GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lpthread -lgcov

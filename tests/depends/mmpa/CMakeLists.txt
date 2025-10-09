@@ -9,6 +9,10 @@
 
 add_library(mmpa_stub SHARED src/mmpa_stub.cc)
 target_compile_options(mmpa_stub PRIVATE -g)
+target_link_options(mmpa_stub PRIVATE
+        -Wl,-Bsymbolic
+        )
+
 target_include_directories(mmpa_stub PRIVATE
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external

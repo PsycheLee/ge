@@ -50,7 +50,6 @@ set(GE_FUSION_MODEL_PROTO_SRCS
     "${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto/optimizer_priority.pb.cc"
 )
 
-
 add_library(ge_fusion_model_protos_obj OBJECT ${GE_FUSION_MODEL_PROTO_SRCS})
 
 add_dependencies(ge_fusion_model_protos_obj graphengine_protos)

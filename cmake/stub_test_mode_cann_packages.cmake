@@ -17,7 +17,7 @@ if (GE_DT)
 
     set(METADEF_DIR ${CMAKE_CURRENT_LIST_DIR}/../base/metadef)
     if (NOT BUILD_METADEF)
-        add_library(metadef_headers INTERFACE)
+        find_package(metadef MODULE REQUIRED)
         target_include_directories(metadef_headers INTERFACE
             ${METADEF_DIR}
             ${METADEF_DIR}/inc
@@ -33,7 +33,6 @@ if (GE_DT)
             ${METADEF_DIR}/third_party/transformer/src
             ${METADEF_DIR}/exe_graph
             ${METADEF_DIR}/graph
-            ${METADEF_DIR}/graph/debug
             ${METADEF_DIR}/register
             ${METADEF_DIR}/register/op_tiling
             ${METADEF_DIR}/inc/graph/ascendc_ir/
