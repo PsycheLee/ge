@@ -3,6 +3,7 @@
 #include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
+#include "common_utils.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -152,7 +153,8 @@ void LoadRprodStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
   rprod->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rprod->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rprod);
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(rprod->GetType());
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = impl->CalcTmpBufSize(*rprod);
   for (auto &buf_desc : buffers) {
     if (buf_desc != nullptr) {
       ge::TmpBuffer temp_buffer;

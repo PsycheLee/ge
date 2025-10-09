@@ -5057,7 +5057,8 @@ TEST(CodegenKernel, DichotomyReduceApiTest_RAPatternReduceMean) {
   rmean->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rmean->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rmean);
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(rmean->GetType());
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = impl->CalcTmpBufSize(*rmean);
   for (auto &buf_desc : buffers) {
     if (buf_desc != nullptr) {
       ge::TmpBuffer temp_buffer;
@@ -5261,7 +5262,8 @@ TEST(CodegenKernel, DichotomyReduceApiTest_MultiMerge_RAPatternReduceMean) {
   rmean->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rmean->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rmean);
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(rmean->GetType());
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = impl->CalcTmpBufSize(*rmean);
   for (auto &buf_desc : buffers) {
     if (buf_desc != nullptr) {
       ge::TmpBuffer temp_buffer;

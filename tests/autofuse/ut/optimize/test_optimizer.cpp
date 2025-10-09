@@ -35,7 +35,7 @@
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "platform/platform_factory.h"
-
+#include "runtime_stub.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -90,9 +90,13 @@ class GraphBuilder {
 class TestOptimizer : public ::testing::Test {
  protected:
   void SetUp() override {
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v1 = std::make_shared<RuntimeStub>();
+    RuntimeStub::SetInstance(stub_v1);
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
   void TearDown() override {
+    ge::PlatformContext::GetInstance().Reset();
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
   optimize::Optimizer optimizer;

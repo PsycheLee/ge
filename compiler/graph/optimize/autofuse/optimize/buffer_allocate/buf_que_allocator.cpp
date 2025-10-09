@@ -385,9 +385,6 @@ Status BufQueAllocator::GetAndSetNodeTempBuffer(const ge::AscNodePtr &node) {
   GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
   std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers =
       impl->CalcTmpBufSize(*node);  // 新注册方式获取路径，在impl里注册
-  if (buffers.empty()) {
-    buffers = ge::ascir::CalcAscNodeTmpSize(*node);  // 老注册方式获取路径，后续废弃
-  }
   GE_LOGI_IF(buffers.empty(), "Node(%s/%s) temporary buffers are empty.", node->GetTypePtr(), node->GetNamePtr());
   for (const auto &b : buffers) {
     GELOGD("Node(%s/%s) temp buffer size=%s, axis=%ld", node->GetTypePtr(), node->GetNamePtr(), b->size.Str().get(),
