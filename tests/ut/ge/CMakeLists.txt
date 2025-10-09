@@ -286,6 +286,12 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/fusion/pattern_matcher.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/subgraph_boundary.cc"
     "${AIR_CODE_DIR}/compiler/graph/fusion/graph_rewriter.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/fusion_utils.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/pass/decompose_pass.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/pass/pattern_fusion_pass.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/pass/fusion_pass_reg.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/pass/pass_registry.cc"
+    "${AIR_CODE_DIR}/compiler/graph/fusion/pass/fusion_pass_executor.cc"   
     "${AIR_CODE_DIR}/compiler/graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "${AIR_CODE_DIR}/compiler/graph/manager/graph_context.cc"
     "${AIR_CODE_DIR}/compiler/graph/manager/graph_manager.cc"
@@ -1071,6 +1077,10 @@ set(PASS_TEST_FILES
     "fusion/pattern_matcher_unittest.cc"
     "fusion/match_result_unittest.cc"
     "fusion/fusion_component_test.cc"
+    "fusion/pass/pattern_fusion_pass_unittest.cc"
+    "fusion/pass/decompose_pass_unittest.cc"
+    "fusion/pass/reg_pass_unittest.cc"
+    "fusion/pass/fusion_pass_executor_unittest.cc"
 )
 
 set(KERNEL_TEST_FILES

@@ -117,6 +117,10 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/ut/ge/fusion/subgraph_boundary_unittest.cc"
     "${AIR_CODE_DIR}/tests/ut/ge/fusion/graph_rewriter_unittest.cc"
     "${AIR_CODE_DIR}/tests/ut/ge/fusion/match_result_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/pattern_fusion_pass_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/decompose_pass_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/reg_pass_unittest.cc"
+    "${AIR_CODE_DIR}/tests/ut/ge/fusion/pass/fusion_pass_executor_unittest.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_autofuse_offline.cc"
 )
 

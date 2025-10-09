@@ -19,6 +19,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/op_desc_utils.h"
+#include "graph/utils/constant_utils.h"
 #include "common/topo_checker.h"
 #include "graph/debug/ge_attr_define.h"
 
@@ -155,6 +156,7 @@ TEST_F(UtestMatchReplacer, InvalidBoundary_HasMultiOwnerGraph) {
 }
 
 /**
+ *  1 to 1
  * single node match
  *      data
  *        |
@@ -286,6 +288,18 @@ TEST_F(UtestMatchReplacer, TwoNode_2Input_1Output_WithConst_Replace) {
       auto checker = gert::NodeTopoChecker(node);
       EXPECT_EQ(checker.StrictConnectFrom({{DATA}, {CONSTANT}}), "success");
       EXPECT_EQ(checker.StrictConnectTo(0, {{"Relu"}}), "success");
+      auto new_const = node->GetInDataNodes().at(1);
+      EXPECT_STREQ(new_const->GetType().c_str(), CONSTANT);
+
+      // check value
+      ConstGeTensorPtr weight;
+      EXPECT_TRUE(ConstantUtils::GetWeight(new_const->GetOpDesc(), 0, weight));
+      int64_t *out_data = (int64_t *)weight->GetData().data();
+      vector<int64_t> shape_in_const;
+      for (size_t i = 0; i < x_reshape_const_data.size(); ++i) {
+        shape_in_const.emplace_back(out_data[i]);
+      }
+      EXPECT_EQ(shape_in_const, x_reshape_const_data);
     }
   }
 }
@@ -296,8 +310,8 @@ TEST_F(UtestMatchReplacer, TwoNode_2Input_1Output_WithConst_Replace) {
  *    data                data                 data
  *     |                   |                   /   \
  *    abs1                abs1              relu   abs
- *   /   \               /  \
- *  exp  relu          exp   relu
+ *   /   \               /  \                |     |
+ *  exp  relu          exp   relu            netoutput
  *                       \   /
  *                       add
  *                        |
@@ -344,6 +358,198 @@ TEST_F(UtestMatchReplacer, InputMultiConsumer_1Input_2Output_Replace) {
     if (node->GetType() == "Add") {
       auto checker = gert::NodeTopoChecker(node);
       EXPECT_EQ(checker.StrictConnectFrom({{"Relu"},{"Abs"}}),
+                "success");
+    }
+  }
+}
+
+/**
+ * pattern graph:    target graph:          replace graph:
+ *
+ *    data                   data                      data
+ *     |                   /     \                     /   \
+ *    abs1                abs1   cast               relu   abs
+ *   /   \               /  \      |                 |      |
+ *  exp  relu          exp   relu  |                netoutput
+ *                       \   /     |
+ *                       add      |
+ *                        |     /
+ *                     netoutput
+ *
+ *
+ */
+TEST_F(UtestMatchReplacer, ProducerHasConsumerOutOfBoundary) {
+  // build target graph
+  auto target_graph_builder = es::Graph("target");
+  auto target_esb_graph = target_graph_builder.GetEsbGraph();
+  auto data = EsCreateGraphInput(target_esb_graph, 0);
+  auto abs = EsAbs(data);
+  auto exp = EsExp(abs,0,0,0);
+  auto relu = EsRelu(abs);
+  auto add = EsAdd(exp, relu);
+  auto cast = EsCast(data, DT_INT64);
+  target_esb_graph->SetGraphOutput(add, 0);
+  target_esb_graph->SetGraphOutput(cast, 1);
+  auto target_graph = target_esb_graph->BuildGraph();
+  auto target_compute_graph = GraphUtilsEx::GetComputeGraph(*target_graph);
+
+  // build boundary
+  SubgraphBoundary boundary;
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetName() != "Abs_0") {
+      continue;
+    }
+    auto out_nodes = node->GetOutDataNodes();
+    EXPECT_EQ(out_nodes.size(), 2);
+    boundary = BuildBoundary({{{node, 0}}}, {{out_nodes.at(0), 0}, {out_nodes.at(1), 0}});
+  }
+
+  // build replacement graph
+  auto replace_graph_builder = es::Graph("repalce");
+  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
+  auto relu_r = EsRelu(data_replace);
+  auto abs_r = EsAbs(data_replace);
+  replace_esb_graph->SetGraphOutput(relu_r, 0);
+  replace_esb_graph->SetGraphOutput(abs_r, 1);
+  auto replace_graph = replace_graph_builder.Build();
+
+  // replace
+  GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "before_replace_abs");
+  EXPECT_EQ(SubgraphRewriter::Replace(boundary, *replace_graph), SUCCESS);
+  GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "after_replace_abs");
+
+  // check replace result
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetName() == "data1") {
+      auto checker = gert::NodeTopoChecker(node);
+      EXPECT_EQ(checker.StrictConnectTo(0, {{"Relu"}, {"Abs"}, {"Cast"}}), "success");
+    }
+    if (node->GetType() == "Add") {
+      auto checker = gert::NodeTopoChecker(node);
+      EXPECT_EQ(checker.StrictConnectFrom({{"Relu"},{"Abs"}}),
+                "success");
+    }
+  }
+}
+
+/**
+ * pattern graph:    target graph:          replace graph:            expect:
+ *
+ *    data                   data                      data                     data
+ *     |                   /     \                     /   \                  /  \   \
+ *    abs1                abs1   cast                 |   abs                |   abs  cast
+ *   /   \               /  \      |                   \  /                   \   /    \
+ *  exp  relu          exp   relu  |                  netoutput                add     |
+ *                       \   /     |                                            \     /
+ *                       add      |                                             netoutput
+ *                        |     /
+ *                     netoutput
+ *
+ *
+ */
+TEST_F(UtestMatchReplacer, ReplaceDataConnectToNetoutput) {
+  // build target graph
+  auto target_graph_builder = es::Graph("target");
+  auto target_esb_graph = target_graph_builder.GetEsbGraph();
+  auto data = EsCreateGraphInput(target_esb_graph, 0);
+  auto abs = EsAbs(data);
+  auto exp = EsExp(abs,0,0,0);
+  auto relu = EsRelu(abs);
+  auto add = EsAdd(exp, relu);
+  auto cast = EsCast(data, DT_INT64);
+  target_esb_graph->SetGraphOutput(add, 0);
+  target_esb_graph->SetGraphOutput(cast, 1);
+  auto target_graph = target_esb_graph->BuildGraph();
+  auto target_compute_graph = GraphUtilsEx::GetComputeGraph(*target_graph);
+
+  // build boundary
+  SubgraphBoundary boundary;
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetName() != "Abs_0") {
+      continue;
+    }
+    auto out_nodes = node->GetOutDataNodes();
+    EXPECT_EQ(out_nodes.size(), 2);
+    boundary = BuildBoundary({{{node, 0}}}, {{out_nodes.at(0), 0}, {out_nodes.at(1), 0}});
+  }
+
+  // build replacement graph
+  auto replace_graph_builder = es::Graph("repalce");
+  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
+  auto abs_r = EsAbs(data_replace);
+  replace_esb_graph->SetGraphOutput(data_replace, 0);
+  replace_esb_graph->SetGraphOutput(abs_r, 1);
+  auto replace_graph = replace_graph_builder.Build();
+
+  // replace
+  GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "before_replace_abs");
+  EXPECT_EQ(SubgraphRewriter::Replace(boundary, *replace_graph), SUCCESS);
+  GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "after_replace_abs");
+
+  // check replace result
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetName() == "data1") {
+      auto checker = gert::NodeTopoChecker(node);
+      EXPECT_EQ(checker.StrictConnectTo(0, {{"Relu"}, {"Abs"}, {"Cast"}}), "success");
+    }
+    if (node->GetType() == "Add") {
+      auto checker = gert::NodeTopoChecker(node);
+      EXPECT_EQ(checker.StrictConnectFrom({{"Data"},{"Abs"}}),
+                "success");
+    }
+  }
+}
+
+/**
+ * N to 0
+  * pattern graph:    target graph:          replace graph:
+  *
+  *    data                data                 data
+  *     |                   |                   /   \
+  *    abs1                abs1               netoutput
+  *   /   \               /  \
+  *  exp  relu          exp   relu
+  *                       \   /
+  *                       add
+  *                        |
+  *                     netoutput
+ */
+TEST_F(UtestMatchReplacer, delete_nodes_in_boundary) {
+  ComputeGraphPtr target_compute_graph = gert::ShareGraph::BuildStaticAbsReluExpAddNodeGraph();
+  auto target_graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(target_compute_graph);
+
+  // build boundary
+  SubgraphBoundary boundary;
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetName() != "abs1") {
+      continue;
+    }
+    auto out_nodes = node->GetOutDataNodes();
+    EXPECT_EQ(out_nodes.size(), 2);
+    boundary = BuildBoundary({{{node, 0}}}, {{out_nodes.at(0), 0}, {out_nodes.at(1), 0}});
+  }
+
+  // build replacement graph
+  auto replace_graph_builder = es::Graph("repalce");
+  auto replace_esb_graph = replace_graph_builder.GetEsbGraph();
+  auto data_replace = EsCreateGraphInput(replace_esb_graph, 0);
+  replace_esb_graph->SetGraphOutput(data_replace, 0);
+  replace_esb_graph->SetGraphOutput(data_replace, 1);
+  auto replace_graph = replace_graph_builder.Build();
+
+  GraphUtils::DumpGEGraphToOnnx(*GraphUtilsEx::GetComputeGraph(*replace_graph), "replace");
+  // replace
+  GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "before_replace_abs");
+  EXPECT_EQ(SubgraphRewriter::Replace(boundary, *replace_graph), SUCCESS);
+  GraphUtils::DumpGEGraphToOnnx(*target_compute_graph, "after_replace_abs");
+
+  // check replace result
+  for (const auto &node : target_compute_graph->GetDirectNode()) {
+    if (node->GetType() == "Add") {
+      auto checker = gert::NodeTopoChecker(node);
+      EXPECT_EQ(checker.StrictConnectFrom({{"Data"},{"Data"}}),
                 "success");
     }
   }

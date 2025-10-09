@@ -19,12 +19,10 @@
 #include "common/checker.h"
 #include "common/helper/model_parser_base.h"
 #include "common/helper/model_helper.h"
-#include "custom_pass_helper.h"
 #include "graph_utils_ex.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
-#include "register/register_custom_pass.h"
-#include "register/custom_pass_context_impl.h"
 #include "base/err_msg.h"
+#include "graph/fusion/pass/fusion_pass_executor.h"
 
 namespace {
 const char *const kVectorCore = "VectorCore";
@@ -177,12 +175,10 @@ Status GraphOptimize::OptimizeOriginalGraph(const ComputeGraphPtr &compute_graph
       }
     }
   }
-  CustomPassContext context;
-  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
+  fusion::FusionPassExecutor fusion_pass_executor;
   GE_TRACE_START(RunCustomPassAfterBuiltinFusionPass);
-  GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Run(graph, context, CustomPassStage::kAfterBuiltinFusionPass),
-                    "Run after built-in fusion pass for graph [%s] failed, reason: %s.", compute_graph->GetName().c_str(),
-                    context.GetErrorMessage().GetString());
+  GE_ASSERT_SUCCESS(fusion_pass_executor.RunPassesWithLegacyCustom(compute_graph, CustomPassStage::kAfterBuiltinFusionPass),
+                    "Run after built-in fusion pass for graph [%s] failed.", compute_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(RunCustomPassAfterBuiltinFusionPass, "GraphManager::RunCustomPassAfterBuiltinFusionPass");
   GE_DUMP(compute_graph, "RunCustomPassAfterBuiltinFusionPass");
   return ret;

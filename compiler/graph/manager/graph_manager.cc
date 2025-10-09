@@ -104,6 +104,7 @@
 #include "graph/passes/memory_optimize/swap_space_pass.h"
 #include "graph/passes/feature/recompute_pass.h"
 #include "graph/passes/memory_conflict/hccl_memcpy_pass.h"
+#include "graph/fusion/pass/fusion_pass_executor.h"
 #include "graph/build/label_allocator.h"
 #include "graph/build/graph_compile_summary_impl.h"
 #include "graph/build/stream/stream_utils.h"
@@ -114,8 +115,6 @@
 #include "graph/utils/op_type_utils.h"
 #include "inc/pass_manager.h"
 #include "ir_build/option_utils.h"
-#include "register/custom_pass_helper.h"
-#include "register/custom_pass_context_impl.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "common/helper/file_saver.h"
 #include "engines/manager/engine_manager/dnnengine_manager.h"
@@ -1156,13 +1155,11 @@ Status GraphManager::UnfoldDynamicShapeGraph(ComputeGraphPtr &compute_graph) con
 
 Status GraphManager::RunCustomPass(ConstGraphPtr const_graph) const {
   auto comp_graph = GraphUtilsEx::GetComputeGraph(*const_graph);
-
   GE_CHECK_NOTNULL(comp_graph);
+  fusion::FusionPassExecutor fusion_pass_executor;
   GE_TRACE_START(RunCustomPass);
-  GraphPtr graph = std::const_pointer_cast<Graph>(const_graph);
-  CustomPassContext context;
-  GE_CHK_STATUS_RET(CustomPassHelper::Instance().Run(graph, context, CustomPassStage::kBeforeInferShape),
-                    "Run custom pass for graph [%s] failed.", comp_graph->GetName().c_str());
+  GE_ASSERT_SUCCESS(fusion_pass_executor.RunPassesWithLegacyCustom(comp_graph, CustomPassStage::kBeforeInferShape),
+                    "Run custom pass for graph [%s] in stage [BeforeInferShape] failed.", comp_graph->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(RunCustomPass, "GraphManager::RunCustomPass");
   GE_DUMP(comp_graph, "RunCustomPassBeforeInfershape");
   return SUCCESS;
