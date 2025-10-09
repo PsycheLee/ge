@@ -1672,68 +1672,6 @@ TEST_F(UtestGeApi, GetSessionManager_test) {
   EXPECT_NE(GetSessionManager(), nullptr);
 }
 
-TEST_F(UtestGeApi, run_graph_distribute) {
-  gert::GertRuntimeStub rtstub;
-  rtstub.GetRtsRuntimeStub().Clear();
-  rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
-  rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
-
-  OpsKernelBuilderPtr builder = MakeShared<GeFakeOpsKernelBuilder>();
-  OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameAiCore, builder);
-  OpsKernelBuilderRegistry::GetInstance().Register(kEngineNameGeLocal, builder);
-  vector<Tensor> inputs;
-  vector<Tensor> outputs;
-  ge::Tensor tensor1;
-  TensorDesc tensor_desc1(Shape({3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
-  tensor1.SetTensorDesc(tensor_desc1);
-  std::vector<uint8_t> data({1, 2, 3, 4});
-  tensor1.SetData(data);
-  inputs.emplace_back(tensor1);
-
-  ge::Tensor tensor2;
-  TensorDesc tensor_desc2(Shape({1, 3, 3}), FORMAT_NCHW, DT_FLOAT);
-  tensor2.SetTensorDesc(tensor_desc2);
-  std::vector<uint8_t> data2({1, 2, 3, 4});
-  tensor2.SetData(data2);
-  outputs.emplace_back(tensor2);
-
-  std::map<std::string, std::string> options;
-  options[ge::OPTION_GRAPH_RUN_MODE] = "0";
-  ge::GetThreadLocalContext().SetGraphOption(options);
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  Session session(options);
-  ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);
-  (void)ge::AttrUtils::SetBool(com_graph, ge::ATTR_SINGLE_OP_SCENE, true);
-
-  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
-  std::map<int32_t, std::vector<Tensor>> device_to_outputs;
-
-  GraphId graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
-  EXPECT_EQ(session.CompileGraph(graph_id), SUCCESS);
-  ASSERT_NE(session.GetCompiledGraphSummary(graph_id), nullptr);
-
-  EXPECT_EQ(session.SetGraphFixedFeatureMemoryBase(graph_id, (void *)0x3558, 4000000), SUCCESS);
-
-  auto ret = session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs);
-  ASSERT_NE(ret, SUCCESS);
-
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
-
-TEST_F(UtestGeApi, run_graph_distribute_not_initalize) {
-  GraphId graph_id = 1;
-  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
-  std::map<int32_t, std::vector<Tensor>> device_to_outputs;
-  std::map<std::string, std::string> options;
-  options[ge::OPTION_GRAPH_RUN_MODE] = "0";
-  ge::GetThreadLocalContext().SetGraphOption(options);
-  Session session(options);
-  auto ret = session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs);
-  ASSERT_NE(ret, SUCCESS);
-}
-
 TEST_F(UtestGeApi, add_graph_and_shard_graphs) {
   std::map<std::string, std::string> options;
   EXPECT_EQ(GEInitialize(options), SUCCESS);

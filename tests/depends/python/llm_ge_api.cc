@@ -98,23 +98,9 @@ ge::Status GeApi::RunGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inp
   return ge::SUCCESS;
 }
 
-ge::Status GeApi::RunGraphDistribute(uint32_t graph_id,
-                                     const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
-                                     std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
-  ge::Tensor output_tensor;
-  llm::LLMTestUtils::BuildInput(output_tensor, {1, 256}, 1 * 256);
-  device_to_outputs[-1].push_back(output_tensor);
-  return ge::SUCCESS;
-}
-
 ge::CompiledGraphSummaryPtr GeApi::GetCompiledGraphSummary(uint32_t graph_id) {
   ge::CompiledGraphSummaryPtr summary = nullptr;
   return summary;
-}
-
-ge::Status GeApi::LoadGraph(const uint32_t graph_id, const std::map<ge::AscendString, ge::AscendString> &options,
-                             const std::string &om_file_path) {
-  return ge::SUCCESS;
 }
 
 std::unique_ptr<GeApi> GeApi::NewSession(const std::map<ge::AscendString, ge::AscendString> &options) {

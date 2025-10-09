@@ -96,23 +96,8 @@ ge::Status GeApi::RunGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inp
   return sess_->RunGraph(graph_id, inputs, outputs);
 }
 
-ge::Status GeApi::RunGraphDistribute(uint32_t graph_id,
-                                     const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
-                                     std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
-  return sess_->RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs);
-}
-
 ge::CompiledGraphSummaryPtr GeApi::GetCompiledGraphSummary(uint32_t graph_id) {
   return sess_->GetCompiledGraphSummary(graph_id);
-}
-
-ge::Status GeApi::LoadGraph(const uint32_t graph_id, const std::map<ge::AscendString, ge::AscendString> &options,
-                             const std::string &om_file_path) {
-  std::map<std::string, std::string> load_options;
-  for (const auto &iter : options) {
-    load_options.emplace(iter.first.GetString(), iter.second.GetString());
-  }
-  return sess_->LoadGraph(graph_id, load_options, om_file_path);
 }
 
 std::unique_ptr<GeApi> GeApi::NewSession(const std::map<ge::AscendString, ge::AscendString> &options) {

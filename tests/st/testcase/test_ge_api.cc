@@ -230,7 +230,6 @@ TEST_F(GeApiTest, AddGraph_test_fail) {
     {AscendString("ge.optionInvalid"), AscendString("invalid")}};
   (void)session.AddGraph(graph_id, graph, ascend_options);
   (void)session.AddGraphWithCopy(graph_id, graph, ascend_options);
-  (void)session.LoadGraph(graph_id, options, "");
   EXPECT_EQ(GEFinalize(), SUCCESS);
   ReInitGe();
 }
@@ -565,34 +564,6 @@ TEST_F(GeApiTest, ExecuteGraphWithStreamAsync_Ok_StaticGraphEnableGeProfiling) {
   ReInitGe();
 }
 
-/**
- * 用例描述：Session LoadGraph 接口加载普通的GeRootModel 离线om
- *
- * 预置条件:
- * 1.包含GerootModel的离线om
- *
- * 测试步骤：
- * 1. new session
- * 2. session加载有效包含GeRootModel的om
- *
- * 预期结果：
- * 1. 执行失败，本接口不支持加载非异构的离线om
- */
-TEST_F(GeApiTest, ge_session_load_root_graph) {
-  std::map<std::string, std::string> options;
-  uint32_t graph_id = 0;
-  {
-    Session session(options);
-    EXPECT_NE(session.LoadGraph(graph_id, options, ""), SUCCESS); // not init
-  }
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
-  {
-    Session session(options);
-    EXPECT_EQ(session.LoadGraph(graph_id, options, "st_run_data/origin_model/root_model.om"), FAILED);
-  }
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-  ReInitGe();
-}
 
 /**
  * 用例描述：GetModelDistributeDesc 接口加载根据内存信息查看模型信息
@@ -634,68 +605,6 @@ TEST_F(GeApiTest, get_flow_model_distribute_desc_succ) {
   ret = GetModelDistributeDesc(model.model_data, model.model_len, model_dist_desc);
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(model_dist_desc.logic_device_number, 2);
-}
-/**
- * 用例描述：GetModelDistributeDesc 接口加载根据内存信息查看模型信息
- *
- * 预置条件:
- * 1.入参传递合法的内存指针
- *
- * 测试步骤：
- * 1. 构造不符合预期的model数据
- * 2. 调用接口
- *
- * 预期结果：
- * 1. 执行失败
- */
-TEST_F(GeApiTest, get_ge_root_model_distribute_desc_failed) {
-  ModelData model;
-  model.model_data = new uint8_t[sizeof(ModelFileHeader)];
-  model.model_len = sizeof(ModelFileHeader);
-  GE_MAKE_GUARD(model_guard, [&model]() {
-    if (model.model_data != nullptr) {
-      delete[] static_cast<char_t *>(model.model_data);
-      model.model_data = nullptr;
-    }
-  });
-  ModelDistibuteDesc model_dist_desc;
-  EXPECT_EQ(GetModelDistributeDesc(nullptr, 0, model_dist_desc), FAILED);
-  const auto ret = GetModelDistributeDesc(model.model_data, model.model_len, model_dist_desc);
-  EXPECT_EQ(ret, FAILED);
-}
-TEST_F(GeApiTest, run_graph_distribute_with_device_tensor) {
-  vector<std::string> engine_list = {"AIcoreEngine"};
-  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
-  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
-  auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
-  auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
-    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
-  };
-
-  auto graph = ToGeGraph(g1);
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-
-  map<AscendString, AscendString> options;
-  Session session(options);
-  session.AddGraph(1, graph, options);
-
-  std::vector<ge::Tensor> inputs;
-  std::vector<float> input_data(1 * 224 * 224, 0);
-  for (int i = 0; i < 2; ++i) {
-    TensorDesc desc(Shape({1, 1, 224, 224}));
-    desc.SetPlacement(Placement::kPlacementDevice);
-    inputs.emplace_back(desc, (uint8_t *)input_data.data(), input_data.size() * sizeof(float));
-  }
-  std::vector<ge::Tensor> outputs;
-  std::map<int32_t, std::vector<ge::Tensor>> device_to_inputs;
-  device_to_inputs.insert({-1, inputs});
-  std::map<int32_t, std::vector<ge::Tensor>> device_to_outputs;
-  EXPECT_NE(session.RunGraphDistribute(1, device_to_inputs, device_to_outputs), SUCCESS);
-  ReInitGe();
 }
 
 bool test_callback_called = false;
