@@ -349,7 +349,6 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/pne/udf/udf_model.cc"
     "${AIR_CODE_DIR}/dflow/compiler/pne/udf/udf_model_builder.cc"
     "${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/graph_deployment_optimizer.cc"
     "${SYMBOL_SHAPE_INFER_FUNCS_SRCS}"
     "${UDF_PROTO_SRCS}"
     "${DATA_FLOW_GRAPH_SRC_FILES}"
