@@ -1085,4 +1085,124 @@ TEST_F(VfPartition, test_scalar_brc_multi_output) {
   auto brc_in_root = graph.FindNode("brc0");
   ASSERT_EQ(brc_in_root, nullptr);
 }
+
+TEST_F(VfPartition, test_vf_no_cache) {
+  ge::AscGraph graph("brc_abs");
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs0("abs0");
+  abs0.x = load.y;
+  abs0.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = abs0.y;
+  abs1.attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis;
+  abs1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs2("abs2");
+  abs2.x = abs0.y;
+  abs2.attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitFusedBroadcastAxis;
+  abs2.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = abs1.y;
+  store0.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Output out("out");
+  out.x = store0.y;
+  out.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = abs2.y;
+  store1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Output out1("out1");
+  out1.x = store1.y;
+  out1.ir_attr.SetIndex(1);
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(1)});
+  eg.Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  ASSERT_EQ(sub_graphs.size(), 1UL);
+  auto brc_in_root = graph.FindNode("brc0");
+  ASSERT_EQ(brc_in_root, nullptr);
+  for (const auto &node : graph.GetAllNodes()) {
+    if (ge::ops::IsOps<ge::ascir_op::VectorFunc>(node)) {
+      EXPECT_EQ(node->attr.sched.exec_condition, ge::ExecuteCondition::kNoCache);
+    }
+  }
+}
+
+TEST_F(VfPartition, test_vf_cache) {
+  ge::AscGraph graph("brc_abs");
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load("load0");
+  load.x = data0.y;
+  load.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs0("abs0");
+  abs0.x = load.y;
+  abs0.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = abs0.y;
+  abs1.attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis;
+  abs1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Abs abs2("abs2");
+  abs2.x = abs0.y;
+  abs2.attr.sched.exec_condition = ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis;
+  abs2.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = abs1.y;
+  store0.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Output out("out");
+  out.x = store0.y;
+  out.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = abs2.y;
+  store1.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Output out1("out1");
+  out1.x = store1.y;
+  out1.ir_attr.SetIndex(1);
+
+  auto eg = ge::EaseAscGraph(graph).Loops({ge::Symbol(1)});
+  eg.Build();
+
+  ASSERT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), ge::SUCCESS);
+
+  VectorFuncPartitioner partitioner(graph);
+  ASSERT_EQ(partitioner.Partition(), ge::SUCCESS);
+
+  ::ascir::utils::DumpImplGraphs({graph}, "AfterPartition");
+  std::vector<ge::AscGraph> sub_graphs;
+  EXPECT_EQ(graph.GetAllSubGraphs(sub_graphs), ge::SUCCESS);
+  ASSERT_EQ(sub_graphs.size(), 1UL);
+  auto brc_in_root = graph.FindNode("brc0");
+  ASSERT_EQ(brc_in_root, nullptr);
+  for (const auto &node : graph.GetAllNodes()) {
+    if (ge::ops::IsOps<ge::ascir_op::VectorFunc>(node)) {
+      EXPECT_EQ(node->attr.sched.exec_condition, ge::ExecuteCondition::kCacheBlockSplitOriginBroadcastAxis);
+    }
+  }
+}
 }  // namespace optimize
