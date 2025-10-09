@@ -14,6 +14,7 @@
 #include "graph/graph.h"
 #include "graph/c_types.h"
 #include "es_c_tensor_holder.h"
+
 struct EsCGraphBuilder {
  public:
   /**
@@ -64,7 +65,7 @@ struct EsCGraphBuilder {
    * @param output_index 输出索引
    * @return 操作状态
    */
-  ge::Status SetGraphOutput(EsCTensorHolder *tensor, int32_t output_index);
+  ge::Status SetGraphOutput(EsCTensorHolder *tensor, int64_t output_index);
 
   /**
    * @brief 获取内部的图对象
@@ -85,7 +86,35 @@ struct EsCGraphBuilder {
    */
   ge::AscendString GenerateNodeName(const ge::char_t *node_type);
 
+  /**
+   * @brief 从图节点获取动态输出的张量
+   * @param node 图节点
+   * @param start_idx 输出索引起始点
+   * @param output_num 总动态输出数量
+   * @return 动态输出容器持有者指针
+   */
+  std::vector<EsCTensorHolder *> *CreateDynamicTensorHolderFromNode(const ge::GNode& node, int32_t start_idx, int32_t output_num);
+
+  /**
+   * @brief 将传入的资源转移给EsCGraphBuilder进行管理
+   * @tparam T 将被转移的资源类型
+   * @param value 将被转移的资源
+   * @param deleter 资源析构函数
+   * @return 资源持有者指针
+   */
+  template <typename T>
+  T *AddResource(std::unique_ptr<T> value, std::function<void(void*)> deleter = DefaultDeleter<T>) {
+    return static_cast<T *>(AddResource(value.release(), deleter));
+  }
+
  private:
+  /**
+   * @brief 创建资源并存入EsCGraphBuilder进行生命周期管理
+   * @param resource_ptr 资源指针
+   * @param deleter 资源析构函数
+   */
+  void *AddResource(void *resource_ptr, std::function<void(void*)> deleter);
+
   /**
    * @brief 检查图是否有效
    * @return 图是否有效
@@ -100,15 +129,33 @@ struct EsCGraphBuilder {
    */
   EsCTensorHolder *GetTensorHolderFromNodeInner(const ge::GNode &node, int32_t output_index);
 
- private:
   int64_t NextNodeIndex();
 
- private:
+  template<typename T>
+  static void DefaultDeleter(void *ptr) {
+    delete static_cast<T *>(ptr);
+  }
+  /**
+   * 资源管理struct
+   * resource_ptr_ 资源指针
+   * deleter_ 析构函数
+   */
+  struct ResourceHolder{
+    void *resource_ptr_;
+    std::function<void(void*)> deleter_;
+    ResourceHolder(void *resource_ptr, std::function<void(void*)> deleter) :
+    resource_ptr_(resource_ptr), deleter_(std::move(deleter)) {}
+    ~ResourceHolder() {
+      if (resource_ptr_ != nullptr) {
+        deleter_(resource_ptr_);
+      }
+    }
+  };
   std::unique_ptr<ge::Graph> graph_;
-  std::list<std::unique_ptr<EsCTensorHolder>> tensors_holder_;
+  std::list<std::unique_ptr<ResourceHolder>> resource_holder_;
   std::set<int32_t> graph_input_indexes_;
   std::map<int32_t, EsCTensorHolder *> output_indexes_to_tensor_;
-  int64_t nodes_num_;
+  int64_t nodes_num_;  // Node name 自生成计数
 };
 
 #endif  // AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ESC_GRAPH_BUILDER_H_
