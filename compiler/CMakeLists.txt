@@ -168,6 +168,12 @@ set(COMPILER_SRC_LIST
     "graph/fusion/pattern_matcher.cc"
     "graph/fusion/subgraph_boundary.cc"
     "graph/fusion/graph_rewriter.cc"
+    "graph/fusion/fusion_utils.cc"
+    "graph/fusion/pass/decompose_pass.cc"
+    "graph/fusion/pass/pattern_fusion_pass.cc"
+    "graph/fusion/pass/fusion_pass_reg.cc"
+    "graph/fusion/pass/pass_registry.cc"
+    "graph/fusion/pass/fusion_pass_executor.cc"
     "graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "graph/label/case_op_label_maker.cc"
     "graph/label/if_op_label_maker.cc"
@@ -456,6 +462,7 @@ target_link_libraries(ge_compiler
         slog
         runtime_headers
         aihac_symbolizer
+        Boost::boost
         -Wl,--as-needed
         json
         -lrt

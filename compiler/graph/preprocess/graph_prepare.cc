@@ -88,8 +88,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/runtime/expand_dims_type.h"
 #include "register/register_custom_pass.h"
-#include "register/custom_pass_helper.h"
-#include "register/custom_pass_context_impl.h"
+#include "graph/fusion/pass/fusion_pass_executor.h"
 
 namespace ge {
 namespace {
@@ -1777,10 +1776,9 @@ Status GraphPrepare::TryDoAipp() {
 }
 
 Status GraphPrepare::RunCustomPass() const {
+  fusion::FusionPassExecutor fusion_pass_executor;
   GE_TRACE_START(RunCustomPass);
-  CustomPassContext context;
-  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph_);
-  GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Run(graph, context, CustomPassStage::kAfterInferShape),
+  GE_ASSERT_SUCCESS(fusion_pass_executor.RunPassesWithLegacyCustom(compute_graph_, CustomPassStage::kAfterInferShape),
                     "Run custom pass for graph [%s] failed.", compute_graph_->GetName().c_str());
   GE_COMPILE_TRACE_TIMESTAMP_END(RunCustomPass, "RunCustomPass_AfterInferShape");
   GE_DUMP(compute_graph_, "RunCustomPass_AfterInferShape");
