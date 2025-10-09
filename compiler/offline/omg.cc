@@ -24,7 +24,7 @@
 #include "graph/optimize/params.h"
 #include "graph/utils/type_utils.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "framework/omg/parser/model_parser.h"
 #include "framework/omg/parser/parser_factory.h"
 #include "framework/omg/parser/weights_parser.h"

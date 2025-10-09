@@ -29,7 +29,7 @@ graphengine:
       - compiler/host_kernels/
       - compiler/inc/
       - compiler/api/gelib/
-      - compiler/ir_build/
+      - compiler/api/aclgrph/
       - compiler/engines/local_engine/
       - compiler/offline/
       - compiler/engines/manager/opskernel_manager/

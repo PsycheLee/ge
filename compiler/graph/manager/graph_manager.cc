@@ -115,7 +115,7 @@
 #include "graph/utils/op_desc_utils_ex.h"
 #include "graph/utils/op_type_utils.h"
 #include "inc/pass_manager.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "common/helper/file_saver.h"
 #include "engines/manager/engine_manager/dnnengine_manager.h"

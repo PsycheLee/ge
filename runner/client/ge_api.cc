@@ -40,7 +40,7 @@
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/type_utils.h"
 #include "api/gelib/gelib.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "proto/ge_api.pb.h"
 #include "register/op_registry.h"
 #include "runtime/v2/core/debug/kernel_tracing.h"

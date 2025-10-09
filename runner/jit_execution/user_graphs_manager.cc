@@ -11,7 +11,7 @@
 #include "common/checker.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "common/memory/tensor_trans_utils.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 
 namespace ge {
 

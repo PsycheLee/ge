@@ -32,7 +32,7 @@
 #include "graph/partition/dynamic_shape_partition.h"
 #include "graph/passes/variable_optimize/variable_op_pass.h"
 #include "graph/utils/tensor_adapter.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "formats/utils/formats_trans_utils.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "graph/ops_stub.h"

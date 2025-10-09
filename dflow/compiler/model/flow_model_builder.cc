@@ -24,7 +24,7 @@
 #include "dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_model_relation_builder.h"
 #include "dflow/compiler/model/flow_model_cache.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/base/deploy/deploy_planner.h"
 #include "common/thread_pool.h"

@@ -21,7 +21,7 @@
 #include "common/math/math_util.h"
 #include "common/context/local_context.h"
 #include "register/op_registry.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "formats/utils/formats_trans_utils.h"
 
 namespace ge {

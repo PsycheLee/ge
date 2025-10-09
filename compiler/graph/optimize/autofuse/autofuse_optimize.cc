@@ -17,7 +17,7 @@
 #include "graph/operator_factory.h"
 #include "common/plugin/ge_make_unique_util.h"
 #include "common/checker.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_post_processor.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"

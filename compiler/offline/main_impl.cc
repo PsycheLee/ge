@@ -29,7 +29,7 @@
 #include "graph/utils/type_utils_inner.h"
 #include "graph/utils/tensor_adapter.h"
 #include "api/gelib/gelib.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "common/single_op_parser.h"
 #include "parser/common/op_registration_tbe.h"

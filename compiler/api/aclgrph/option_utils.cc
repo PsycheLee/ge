@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 
 #include "base/err_msg.h"
 

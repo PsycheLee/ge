@@ -30,7 +30,7 @@
 #include "graph/build/label_allocator.h"
 #include "graph/utils/tensor_adapter.h"
 #include "inc/pass_manager.h"
-#include "ir_build/option_utils.h"
+#include "api/aclgrph/option_utils.h"
 #include "common/context/local_context.h"
 #include "common/omg_util.h"
 #include "formats/utils/formats_trans_utils.h"

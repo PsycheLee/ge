@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <vector>
-#include "ir_build/attr_options/attr_options.h"
+#include "api/aclgrph/attr_options/attr_options.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/omg_util.h"
