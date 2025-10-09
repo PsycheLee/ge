@@ -3900,6 +3900,20 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBroadcastTo) {
                       .OutputNum(1)
                       .Build();
   ASSERT_NE(func.first(infer_context), ge::GRAPH_SUCCESS);
+
+  // shape_value中包含-1
+  builder.Destroy();
+  input_shape = gert::SymbolShape({s0, s1});
+  symbol_value = {Symbol(-1), Symbol(-1), s1};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor({Symbol(2)}, true, &symbol_value)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto out_shape = infer_context->GetOutputSymbolShape(0);
+  ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
+  ASSERT_EQ(out_shape->GetDim(1), s0);
+  ASSERT_EQ(out_shape->GetDim(2), s1);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConfusionSoftmaxGrad) {
