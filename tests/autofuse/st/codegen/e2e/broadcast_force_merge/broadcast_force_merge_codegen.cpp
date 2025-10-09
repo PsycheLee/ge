@@ -28,8 +28,6 @@ class BroadcastForceMergeUT : public testing::Test {
 };
 
 TEST_F(BroadcastForceMergeUT, BroadcastForceMergeCodegen) {
-  setenv("AUTOFUSE_DFX_FLAGS","--codegen_with_tiling_key_is=true",1);
-  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   bool gen_success = true;
   ge::AscGraph test_graph("broadcast_force_merge");
   std::string tilig_stub = R"(
@@ -71,8 +69,6 @@ TEST_F(BroadcastForceMergeUT, BroadcastForceMergeCodegen) {
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
-    unsetenv("AUTOFUSE_DFX_FLAGS");
-    att::AutoFuseConfig::MutableAttStrategyConfig().codegen_with_tiling_key_is = "false";
   }
   catch (...) {
     gen_success = false;

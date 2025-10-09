@@ -11,7 +11,10 @@ target_include_directories(test_codegen PRIVATE
         ${CODE_ROOT_DIR}/../../../../tests/autofuse/depends/runtime/src
 )
 target_link_libraries(test_codegen
+    -Wl,--no-as-needed
     codegen
+    ascir_builtin_ops
+    ascir_ops_headers
     aihac_ir
     graph_base
     graph

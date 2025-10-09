@@ -6,11 +6,14 @@ add_library(e2e SHARED
     ./e2e_broadcast.cpp
     )
 target_link_libraries(e2e PUBLIC
+    -Wl,--no-as-needed
     ascir
     optimize
     codegen
     aihac_ir
     aihac_ir_register
+    ascir_builtin_ops
+    ascir_ops_headers
     ascgen_common
     graph
     error_manager

@@ -34,8 +34,6 @@ constexpr char_t kExperimentalAutofusionAttSolutionAccuracyLevel[] = "att_accura
 constexpr char_t kExperimentalAutofusionAttScheduleResult[] = "force_schedule_result";
 constexpr char_t kExperimentalAutofusionAttTilingCase[] = "force_tiling_case";
 constexpr char_t kExperimentalAutofusionAttForceOpName[] = "force_template_op_name";
-// todo 临时变量，后续删除，是否使用TILING_KEY_IS生成Kernel代码
-constexpr char_t kExperimentalAutofusionCodegenWithTilingKeyIs[] = "codegen_with_tiling_key_is";
 
 template <typename T>
 class AutoFuseConfigValue {
@@ -116,7 +114,6 @@ class AttStrategyConfig : AutoFuseConfigBase {
   std::string force_tiling_case; // 强制选择的tiling case
   int64_t force_schedule_result{-1L}; // 强制选择的schedule result
   std::string force_template_op_name; // 指定强制模板选择的op名
-  std::string codegen_with_tiling_key_is{"false"}; // todo 临时变量，后续删除，是否使用TILING_KEY_IS生成Kernel代码
   std::string enable_small_shape_strategy{"false"};  // 是否开启小shape快速求解策略(false:不开启，true:开启)
   int64_t ub_threshold{20};  // ub利用率阈值，百分比，范围0-100，如果超过阈值，考虑多核和ub平衡
   int64_t corenum_threshold{40};  // 核数利用率阈值，百分比，范围0-100，如果超过少于阈值，ub停止增加，平衡多核占用
@@ -134,8 +131,6 @@ class AttStrategyConfig : AutoFuseConfigBase {
   bool set_force_tiling_case{false};
   bool set_force_schedule_result{false};
   bool set_force_template_op_name{false};
-  // todo 临时变量，后续删除，是否使用TILING_KEY_IS生成Kernel代码
-  bool set_codegen_with_tiling_key_is{false};
 };
 
 class PgoStrategyConfig : AutoFuseConfigBase {

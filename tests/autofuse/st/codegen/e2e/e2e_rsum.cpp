@@ -3,6 +3,7 @@
 #include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
+#include "common_utils.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -152,7 +153,8 @@ void LoadRsumStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
   rsum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rsum->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rsum);
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(rsum->GetType());
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = impl->CalcTmpBufSize(*rsum);
   for (auto &buf_desc : buffers) {
     if (buf_desc != nullptr) {
       ge::TmpBuffer temp_buffer;
@@ -321,7 +323,8 @@ void LoadRsumRAStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) 
   rsum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rsum->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rsum);
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(rsum->GetType());
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = impl->CalcTmpBufSize(*rsum);
   for (auto &buf_desc : buffers) {
     if (buf_desc != nullptr) {
       ge::TmpBuffer temp_buffer;
@@ -437,7 +440,8 @@ void LoadRsumUbStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) 
   rsum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rsum->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rsum);
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(rsum->GetType());
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = impl->CalcTmpBufSize(*rsum);
   for (auto &buf_desc : buffers) {
     if (buf_desc != nullptr) {
       ge::TmpBuffer temp_buffer;
@@ -610,7 +614,8 @@ void LoadRsumInvalidAxisStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType da
   rsum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rsum->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rsum);
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(rsum->GetType());
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = impl->CalcTmpBufSize(*rsum);
   for (auto &buf_desc : buffers) {
     if (buf_desc != nullptr) {
       ge::TmpBuffer temp_buffer;

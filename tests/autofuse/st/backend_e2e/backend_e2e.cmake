@@ -6,10 +6,15 @@ function(do_backend_e2e_st_test)
         CODEGEN # Codegen library source file
         KERNEL_SRC # Kernel source file that codegen will generate
         TEST_SRC # Test case source file
+        TILING_KEY
         )
 
     set(TEST_NAME ${ARGV0})
     cmake_parse_arguments(PARSE_ARGV 1 ARG "" "${one_value_arg}" "${mul_value_arg}")
+
+    if(NOT ARG_TILING_KEY)
+        set(ARG_TILING_KEY 0)
+    endif()
 
     message(STATUS "ARG_WORKDIR=${ARG_WORKDIR}")
 
@@ -60,7 +65,7 @@ function(do_backend_e2e_st_test)
     add_dependencies(${E2E_ST2_EXE_KERNEL_EXE_NAME} call_${E2E_ST1_GENERATOR_EXE_NAME})
     target_include_directories(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE ${ARG_WORKDIR})
     target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} -Wl,--start-group dl platform register optiling graph_base tiling_api tikicpulib_ascend910B1 GTest::gtest GTest::gtest_main -Wl,--end-group)
-    target_compile_options(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE -DAUTO_FUSE_DEVICE=1)
+    target_compile_options(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE -DAUTO_FUSE_DEVICE=1 -DTILING_KEY_VAR=${ARG_TILING_KEY})
     #gtest_discover_tests(${E2E_ST2_EXE_KERNEL_EXE_NAME})
 endfunction()
 

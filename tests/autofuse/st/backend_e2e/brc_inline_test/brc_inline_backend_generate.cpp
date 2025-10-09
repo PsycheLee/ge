@@ -11,12 +11,12 @@
 #include <vector>
 #include <string>
 #include <sstream>
+#include "autofuse_config/auto_fuse_config.h"
 
 class TestBackendAddAbsE2e : public testing::Test {
 };
 
 TEST_F(TestBackendAddAbsE2e, BrcInlineE2eCodegen) {
-
   bool gen_success = true;
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)

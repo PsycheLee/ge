@@ -17,7 +17,7 @@
 #include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
-
+#include "runtime_stub.h"
 #include "graph_utils_ex.h"
 
 #define private public
@@ -41,8 +41,14 @@ using namespace optimize;
 namespace optimize {
 class BufQueAllocatorUT : public ::testing::Test {
  protected:
-  void SetUp() override {}
-  void TearDown() override {}
+  void SetUp() override {
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v1 = std::make_shared<RuntimeStub>();
+    RuntimeStub::SetInstance(stub_v1);
+  }
+  void TearDown() override {
+    ge::PlatformContext::GetInstance().Reset();
+  }
 };
 }  // namespace optimize
 

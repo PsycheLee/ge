@@ -29,6 +29,8 @@
 namespace ascgen_utils {
   const string INVALID_TILING = "invalid_tiling";
   constexpr int32_t NOT_SUPPORT_BRC_INLINE = -1;
+  const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
+  const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
 
   std::string CamelToLowerSneak(const std::string& str);
   std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to);

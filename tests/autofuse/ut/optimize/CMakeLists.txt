@@ -40,10 +40,13 @@ target_compile_options(optimize_ut PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
 )
 
 target_link_libraries(optimize_ut ${ASCGEN_COMMON_LINK_OPTION}
+        -Wl,--no-as-needed
         optimize
         ascir
         aihac_ir
         aihac_ir_register
+        ascir_builtin_ops
+        ascir_ops_headers
         ascgen_common
         asc_slog_stub
         runtime_stub
