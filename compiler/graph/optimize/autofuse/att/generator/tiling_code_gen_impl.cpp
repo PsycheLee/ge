@@ -1945,7 +1945,7 @@ static TilingOption tiling_option_default{};
    }
    tiling_func_.AddLine(" protected:");
 
-   tiling_func_.AddLine(" std::unordered_map<std::string, std::vector<" + tiling_data_key_word + ">> filter_map;");
+   tiling_func_.AddLine(" std::unordered_map<std::string, std::vector<" + tiling_data_key_word + ">> filter_map{};");
    GE_ASSERT_SUCCESS(GenPreTiling(model_info), "Generate pretiling failed.");
    if (config_.enable_small_shape_strategy) {
      GE_ASSERT_SUCCESS(GenSmallShapeTiling(model_info), "Generate small shape tiling failed.");
