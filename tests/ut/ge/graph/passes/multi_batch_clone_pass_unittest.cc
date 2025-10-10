@@ -21,6 +21,7 @@
 #include "register/op_registry.h"
 #include "graph_builder_utils.h"
 #include "graph/preprocess/multi_batch_copy_graph.h"
+#include "graph/preprocess/multi_batch_options.h"
 #include "graph/passes/multi_batch/multi_batch_clone_pass.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
@@ -407,6 +408,22 @@ TEST_F(UtestMultiBatchClonePass, compute_graph_with_data) {
   EXPECT_EQ(GetLocalOmgContext().batch_shapes[1], batch_shape_expect[1]);
   EXPECT_EQ(GetLocalOmgContext().batch_shapes[2], batch_shape_expect[2]);
   EXPECT_EQ(GetLocalOmgContext().batch_shapes[3], batch_shape_expect[3]);
+}
+
+TEST_F(UtestMultiBatchClonePass, compute_graph_with_data_empty_tensor) {
+  MultiBatchClonePass multi_batch_clone(0);
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+  GraphWithDataAndGetNext(graph);
+  GetLocalOmgContext().need_multi_batch = true;
+  GetLocalOmgContext().dynamic_node_type = DATA;
+  GetLocalOmgContext().dynamic_dims = "0,3,3,1;0,1,3,3;0,2,6,6;0,1,1,2";
+  EXPECT_EQ(multi_batch_clone.Run(graph), SUCCESS);
+  EXPECT_EQ(GetLocalOmgContext().data_nodes.size(), 4);
+}
+
+TEST_F(UtestMultiBatchClonePass, compute_graph_with_data_error) {
+  std::vector<std::vector<int64_t>> shapes = {{-1,3,3,1},{-1,1,3,3}};
+  EXPECT_EQ(ge::multibatch::CheckDynamicParams(shapes), PARAM_INVALID);
 }
 
 // compute_graph with data from DATA with symbolic
