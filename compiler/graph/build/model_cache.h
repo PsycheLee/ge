@@ -68,11 +68,14 @@ class ModelCache {
    */
   Status TryCacheModel(GeRootModelPtr &ge_root_model);
 
+  static bool CheckFileExist(const std::string &file_path);
+  static Status ReadJsonFile(const std::string &file_path, nlohmann::json &json_obj);
+  static Status WriteJsonFile(const std::string &file_path, const nlohmann::json &json_obj);
+
  private:
   static Status SaveModelToGeRootModel(GeRootModelPtr &ge_root_model, const std::string &cache_file_name);
   static Status SerializeModel(const GeRootModelPtr &ge_root_model, ModelBufferData &model_buff);
   static bool IsMatchFileName(const std::string &str);
-  static bool CheckFileExist(const std::string &file_path);
   static Status CreateIndexFile(const std::string &index_file);
   Status ReadIndex(const std::string &index_file, std::vector<CacheFileIdx> &cache_file_list) const;
   Status InitCacheFileInfo();
@@ -93,8 +96,6 @@ class ModelCache {
   Status RenewVarDesc(uint64_t session_id, const std::string &var_name, const VarTransRoad &fusion_road) const;
   static std::string NormalizeDirPath(const std::string &dir_path);
   static Status CreateDir(const std::string &dir_path);
-  static Status ReadJsonFile(const std::string &file_path, nlohmann::json &json_obj);
-  static Status WriteJsonFile(const std::string &file_path, const nlohmann::json &json_obj);
   static Status LoadToGeRootModel(const std::string &model_path, GeRootModelPtr &ge_root_model);
   static Status AssignConstantVarMem(const GeRootModelPtr &ge_root_model,
       const std::string &model_path, const uint64_t session_id, const uint32_t graph_id);

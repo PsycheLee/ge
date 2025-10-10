@@ -21,6 +21,7 @@
 
 #include "compile_context.h"
 #include "exe_points/execution_order.h"
+#include "cache/compiled_model_cache.h"
 #include "jit_executor.h"
 #include "common/thread_pool.h"
 
@@ -51,8 +52,13 @@ class UserGraphControl {
         order_(UserGraph({user_graph_id, graph})),
         compile_context_(compile_context),
         inner_session_(inner_session),
-        jit_exe_thread_pool_("jit_exe", kDefaultJitExeThreadPoolSize, true) {
+        jit_exe_thread_pool_("jit_exe", kDefaultJitExeThreadPoolSize, true),
+        cmc_(user_graph_id_, compile_context_, inner_session_) {
     user_graph_exe_thread_ = std::thread(&UserGraphControl::ExecuteUserGraph, this);
+   const auto ret = cmc_.RestoreCache(order_);
+   if (ret != SUCCESS) {
+     GELOGE(ge::FAILED, "CompiledModelCache RestoreCache failed. The cache files are not valid. user_graph[%u].", user_graph_id);
+   }
   }
   ~UserGraphControl() {
     (void)Finalize();
@@ -94,6 +100,7 @@ class UserGraphControl {
   std::map<AscendString, AscendString> load_options_;
   std::map<uint32_t, uint32_t> user_graph_id_to_ins_id;
   // std::vector<std::unique_ptr<JitExecutor>> executors_; // 实例
+  CompiledModelCache cmc_;
 };
 }  // namespace ge
 

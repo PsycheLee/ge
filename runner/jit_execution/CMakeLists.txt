@@ -28,6 +28,7 @@ target_compile_options(jit_exe PRIVATE ${AIR_COMMON_COMPILE_OPTION}
         -Wno-error=unused-parameter # TODO remove
         -Wno-error=ignored-qualifiers # TODO remove
         -fPIC
+        -Dgoogle=ascend_private
 )
 target_link_options(jit_exe PRIVATE ${AIR_COMMON_LINK_OPTION})
 target_link_libraries(jit_exe PRIVATE
@@ -43,6 +44,7 @@ target_link_libraries(jit_exe PRIVATE
         slog
         json
         static_mmpa
+        ge_compiler
 )
 
 install(TARGETS jit_exe OPTIONAL
