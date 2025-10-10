@@ -31,7 +31,6 @@
 #include "init/gelib.h"
 #include "external/ge/ge_api.h"
 #include "macro_utils/dt_public_unscope.h"
-#include "graph/parallelism/tensor_parallel_attrs.h"
 #include "graph/attribute_group/attr_group_shape_env.h"
 
 namespace ge {
