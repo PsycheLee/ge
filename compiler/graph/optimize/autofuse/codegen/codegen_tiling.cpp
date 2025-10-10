@@ -17,6 +17,7 @@
 #include "graph/symbolizer/symbolic_utils.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "graph/ge_context.h"
+#include "platform_context.h"
 
 namespace codegen {
 using namespace ge::ascir_op;
@@ -111,6 +112,18 @@ void CodegenTilingKeyKerneType(std::stringstream &ss, const std::vector<std::vec
     CodegenTilingKeyKerneType(ss, per_group_conditions, current, depth + 1, tiling_key);
     current.pop_back();
   }
+}
+
+bool IsNeedFfts() {
+  constexpr size_t start_index = 0;
+  constexpr size_t end_index = 12;
+  const std::string platform_name = "Ascend910_95";
+  ge::PlatformInfo platform_info;
+  ge::PlatformContext::GetInstance().GetCurrentPlatform(platform_info);
+  if (platform_info.name.compare(start_index, end_index, platform_name) == 0) {
+    return false;
+  }
+  return true;
 }
 }
 
@@ -318,6 +331,59 @@ void TilingLib::GenPgoAppendSearchTilingData(const ascir::FusedScheduledResult &
   ss << "}" << std::endl;
 }
 
+void TilingLib::GenPgoKernelLaunchOpArgs(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
+  ss << "struct AivKernelLaunchOpArgs {" << std::endl;
+  ss << PGOSearchStructInputOutputDef(fused_schedule_result);
+  ss << "  uint64_t workspace_addr;" << std::endl;
+  ss << "  uint64_t tiling_addr;" << std::endl;
+  ss << "  AutofuseTilingData tiling_data;" << std::endl;
+  ss << "};" << std::endl;
+
+  ss << "struct MixKernelLaunchOpArgs {" << std::endl;
+  if (IsNeedFfts()) {
+    ss << "  uint64_t ffts;" << std::endl;
+  }
+  ss << PGOSearchStructInputOutputDef(fused_schedule_result);
+  ss << "  uint64_t workspace_addr;" << std::endl;
+  ss << "  uint64_t tiling_addr;" << std::endl;
+  ss << "  AutofuseTilingData tiling_data;" << std::endl;
+  ss << "};" << std::endl;
+}
+
+void TilingLib::GenPgoMixTilingTable(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
+  for (auto graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
+    const auto& scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+    ss << "std::vector<uint32_t> g_mix_graph" << graph_id << "_tiling_keys = {" << std::endl;
+    for (auto result_id = 0; result_id < scheduled_results.size(); result_id++) {
+      const auto& schedule_groups = scheduled_results[result_id].schedule_groups;
+      bool has_workspace_node = false;
+      for (auto group_id = 0; group_id < schedule_groups.size() - 1; group_id++) {
+        const auto &impl_graphs = schedule_groups[group_id].impl_graphs;
+        has_workspace_node = std::any_of(impl_graphs.begin(), impl_graphs.end(),
+                                         [](const auto &graph) { return HasWorkSpaceNode(graph); });
+      }
+      if (has_workspace_node) {
+        ss << "    " << result_id << "," << std::endl;
+      }
+    }
+    ss << "};" << std::endl;
+  }
+}
+void TilingLib::GenPgoCheckTilingIsMix(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
+  ss << "bool IsMixTiling(const AutofuseTilingData& t) {" << std::endl;
+  if (!ascgen_utils::IsSingleGroup(fused_schedule_result)) {
+    for (auto graph_id = 0; graph_id < fused_schedule_result.node_idx_to_scheduled_results.size(); graph_id++) {
+      ss << "  if (!g_mix_graph" << graph_id << "_tiling_keys.empty() && std::find(g_mix_graph" << graph_id
+         << "_tiling_keys.begin(), g_mix_graph" << graph_id << "_tiling_keys.end(), t.graph" << graph_id
+         << "_tiling_key) != g_mix_graph" << graph_id << "_tiling_keys.end()) {" << std::endl;
+      ss << "    return true;" << std::endl;
+      ss << "  }" << std::endl;
+    }
+  }
+  ss << "  return false;" << std::endl;
+  ss << "}" << std::endl;
+}
+
 void TilingLib::GenPgoToolFunction(const ascir::FusedScheduledResult &fused_schedule_result,
                                    const std::string &pgo_dir, std::stringstream &ss) const {
   std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
@@ -326,6 +392,11 @@ void TilingLib::GenPgoToolFunction(const ascir::FusedScheduledResult &fused_sche
   std::string kernel_path = pgo_dir + "/lib" + graph_name + ".so";
   std::string npu_lock_path = pgo_dir + "/npu_lock_" + std::to_string(ge::GetContext().DeviceId()) + ".lock";
   ss << "namespace {" << std::endl;
+  GenPgoMixTilingTable(fused_schedule_result, ss);
+  GenPgoCheckTilingIsMix(fused_schedule_result, ss);
+  ss << "const bool g_is_mix_operator = "
+     << (IsMixKernelTaskType(fused_schedule_result) ? "true;" : "false;") << std::endl;
+  ss << "static bool g_is_static_kernel = false;" << std::endl;
   ss << "const char *config_file = \"" << config_path << "\";" << std::endl;
   ss << "const char *search_file = \"" << search_path << "\";" << std::endl;
   ss << "const char *kernel_file = \"" << kernel_path << "\";" << std::endl;
@@ -339,16 +410,8 @@ void TilingLib::GenPgoToolFunction(const ascir::FusedScheduledResult &fused_sche
 
   GenPgoCardLock(ss);
   GenPgoAppendSearchTilingData(fused_schedule_result, ss);
+  GenPgoKernelLaunchOpArgs(fused_schedule_result, ss);
 
-  ss << "struct KernelLaunchOpArgs {" << std::endl;
-  if (IsMixKernelTaskType(fused_schedule_result)) {
-    ss << "  uint64_t ffts;" << std::endl;
-  }
-  ss << PGOSearchStructInputOutputDef(fused_schedule_result);
-  ss << "  uint64_t workspace_addr;" << std::endl;
-  ss << "  uint64_t tiling_addr;" << std::endl;
-  ss << "  AutofuseTilingData tiling_data;" << std::endl;
-  ss << "};" << std::endl;
   GenDynamicLibraryLoaderCode(ss);
 
   ss << "aclrtStream g_stream;" << std::endl;
@@ -377,14 +440,21 @@ void TilingLib::GenPgoWrapperParmCall(const ascir::FusedScheduledResult &fused_s
   ss << "    return -1;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  uint32_t block_dim = tiling_data->block_dim;" << std::endl;
-  ss << "  auto ret = aclrtMemcpy((void *)kArgs.tiling_addr, sizeof(AutofuseTilingData), (void *)tiling_data, "
+  ss << "  auto ret = aclrtMemcpy((void *)kAivArgs.tiling_addr, sizeof(AutofuseTilingData), (void *)tiling_data, "
         "sizeof(AutofuseTilingData), ACL_MEMCPY_HOST_TO_DEVICE);"
      << std::endl;
   ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
   ss << "    DLOG() << \"" << graph_name
      << " memcpy tiling data to device failed, ERROR: \" << ret << std::endl;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  kArgs.tiling_data = *tiling_data;" << std::endl;
+  ss << "  ret = aclrtMemcpy((void *)kMixArgs.tiling_addr, sizeof(AutofuseTilingData), (void *)tiling_data, "
+        "sizeof(AutofuseTilingData), ACL_MEMCPY_HOST_TO_DEVICE);"
+     << std::endl;
+  ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
+  ss << "    DLOG() << \"" << graph_name
+     << " memcpy tiling data to device failed, ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  kAivArgs.tiling_data = kMixArgs.tiling_data = *tiling_data;" << std::endl;
   ss << "  void *workspace = nullptr;" << std::endl;
   ss << "  if (workspace_size > 0) {" << std::endl;
   ss << "    auto ret = aclrtMalloc(&workspace, workspace_size, ACL_MEM_MALLOC_HUGE_FIRST);" << std::endl;
@@ -394,8 +464,40 @@ void TilingLib::GenPgoWrapperParmCall(const ascir::FusedScheduledResult &fused_s
   ss << "        return FAILED;" << std::endl;
   ss << "      }" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  kArgs.workspace_addr = reinterpret_cast<uint64_t>(workspace);" << std::endl;
-  ss << "  args.args = reinterpret_cast<void*>(&kArgs);" << std::endl;
+  ss << "  kAivArgs.workspace_addr = kMixArgs.workspace_addr = reinterpret_cast<uint64_t>(workspace);" << std::endl;
+  ss << "  aiv_args.args = reinterpret_cast<void*>(&kAivArgs);" << std::endl;
+  ss << "  mix_args.args = reinterpret_cast<void*>(&kMixArgs);" << std::endl;
+}
+
+void TilingLib::GenPgoWrapperKernelLaunch(const ascir::FusedScheduledResult &fused_schedule_result,
+                                          std::stringstream &ss) const {
+  std::string graph_name = CamelToLowerSneak(fused_schedule_result.fused_graph_name.GetString());
+  ss << "  int64_t tiling_key = 0;" << std::endl;
+  if (CanUseTilingKey(fused_schedule_result)) {
+    ss << "  if (find_best_tiling_key_fn != nullptr) {" << std::endl;
+    ss << "    tiling_key = find_best_tiling_key_fn(*tiling_data);" << std::endl;
+    ss << "    if (tiling_key == -1) {" << std::endl;
+    ss << "      DLOG() << \"" << graph_name << " find best tiling file failed\" << std::endl;" << std::endl;
+    ss << "      return FAILED;" << std::endl;
+    ss << "    }" << std::endl;
+    ss << "  } else {" << std::endl;
+    ss << "    DLOG() << \"find best tiling key func is null\" << std::endl;" << std::endl;
+    ss << "    return FAILED;" << std::endl;
+    ss << "  }" << std::endl;
+  }
+  ss << "  if (g_is_mix_operator) {" << std::endl;
+  ss << "    if (!g_is_static_kernel || IsMixTiling(*tiling_data)) {" << std::endl;
+  ss << "      ret = rtKernelLaunchWithHandleV2(mix_bin_handle, tiling_key, block_dim, &mix_args, nullptr, g_stream, &cfg);"
+     << std::endl;
+  ss << "    } else {" << std::endl;
+  ss << "      ret = rtKernelLaunchWithHandleV2(aiv_bin_handle, tiling_key, block_dim, &aiv_args, nullptr, g_stream, &cfg);"
+     << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  } else {" << std::endl;
+  ss << "    ret = rtKernelLaunchWithHandleV2(aiv_bin_handle, tiling_key, block_dim, &aiv_args, nullptr, g_stream, &cfg);"
+     << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  auto ret_async = aclrtSynchronizeStream(g_stream);" << std::endl;
 }
 
 void TilingLib::GenPgoWrapper(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const {
@@ -403,35 +505,39 @@ void TilingLib::GenPgoWrapper(const ascir::FusedScheduledResult &fused_schedule_
   ss << "typedef void (*GetKernelBinType)(std::vector<char>& kernel_bin);" << std::endl;
   ss << "GetKernelBinType get_kernel_bin_fn = reinterpret_cast<GetKernelBinType>(GetFunc(\"GetKernelBin\"));"
      << std::endl;
+  if (CanUseTilingKey(fused_schedule_result)) {
+    ss << "typedef int64_t (*FindBestTilingKeyType)(AutofuseTilingData &t);" << std::endl;
+    ss << "FindBestTilingKeyType find_best_tiling_key_fn = reinterpret_cast<FindBestTilingKeyType>(GetFunc(\"FindBestTilingKey\"));"
+       << std::endl;
+  }
   ss << "int WrapperOnlyLaunch(" << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result)
      << "uint32_t workspace_size, AutofuseTilingData *tiling_data) {" << std::endl;
   ss << "  static bool inited = false;" << std::endl;
   ss << "  static std::vector<char> kernelBin;" << std::endl;
-  ss << "  static rtDevBinary_t binary;" << std::endl;
-  ss << "  static void *bin_handle = nullptr;" << std::endl;
+  ss << "  static rtDevBinary_t aiv_binary = {}, mix_binary = {};" << std::endl;
+  ss << "  static void *aiv_bin_handle = nullptr, *mix_bin_handle = nullptr;" << std::endl;
   ss << "  static rtTaskCfgInfo_t cfg = {};" << std::endl;
-  ss << "  static KernelLaunchOpArgs kArgs;" << std::endl;
-  ss << "  static rtArgsEx_t args = {};" << std::endl;
+  ss << "  static AivKernelLaunchOpArgs kAivArgs;" << std::endl;
+  ss << "  static MixKernelLaunchOpArgs kMixArgs;" << std::endl;
+  ss << "  static rtArgsEx_t aiv_args = {}, mix_args = {};" << std::endl;
   GenPgoLaunchKernelInit(fused_schedule_result, ss);
   GenPgoWrapperParmCall(fused_schedule_result, ss);
-  ss << "  auto ret_kernel = rtKernelLaunchWithHandleV2(bin_handle, 0, block_dim, &args, nullptr, g_stream, &cfg);"
-     << std::endl;
-  ss << "  auto ret_async = aclrtSynchronizeStream(g_stream);" << std::endl;
+  GenPgoWrapperKernelLaunch(fused_schedule_result, ss);
   ss << "  if (workspace != nullptr) {" << std::endl;
-  ss << "    ret = aclrtFree(workspace);" << std::endl;
+  ss << "    auto ret = aclrtFree(workspace);" << std::endl;
   ss << "    if (ret != ACL_SUCCESS) {" << std::endl;
   ss << "      DLOG() << \"" << graph_name
      << " kernel free workspace failed, size: \" << workspace_size << \", ERROR: \" << ret << std::endl;"
      << std::endl;
   ss << "    }" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  if (ret_kernel != ACL_SUCCESS) {" << std::endl;
+  ss << "  if (ret != ACL_SUCCESS) {" << std::endl;
   ss << "    DLOG() << \"" << graph_name << " rtKernelLaunchWithHandleV2 failed, ERROR: \" << ret << std::endl;"
      << std::endl;
   ss << "    return FAILED;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  if (ret_async != ACL_SUCCESS) {" << std::endl;
-  ss << "    DLOG() << \"" << graph_name << " aclrtSynchronizeStream failed, ERROR: \" << ret << std::endl;"
+  ss << "    DLOG() << \"" << graph_name << " aclrtSynchronizeStream failed, ERROR: \" << ret_async << std::endl;"
      << std::endl;
   ss << "    return FAILED;" << std::endl;
   ss << "  }" << std::endl;
@@ -686,7 +792,9 @@ void TilingLib::GenPgoProfilingCallback(const ascir::FusedScheduledResult &fused
   ss << "  for (const auto& pair : g_profiling_map) {" << std::endl;
   ss << "    msptiActivityKernel* kernel = reinterpret_cast<msptiActivityKernel*>(pair.second);" << std::endl;
   ss << "    durations.push_back(kernel->end - kernel->start);" << std::endl;
+  ss << "    DLOG() << kernel->end - kernel->start << \", \";" << std::endl;
   ss << "  }" << std::endl;
+  ss << "  DLOG() << std::endl;" << std::endl;
   ss << "  std::sort(durations.begin(), durations.end(), std::greater<int>());" << std::endl;
   ss << "  for (size_t i = 1; i < 6; ++i) {" << std::endl;
   ss << "    total_duration += durations[i];" << std::endl;
@@ -826,6 +934,7 @@ void TilingLib::GenPgoMain(const ascir::FusedScheduledResult &fused_schedule_res
   ss << "  if (type == 0) {" << std::endl;
   ss << "    ret = pgo();" << std::endl;
   ss << "  } else if (type == 1) {" << std::endl;
+  ss << "    g_is_static_kernel = true;" << std::endl;
   ss << "    ret = static_pgo(config_file);" << std::endl;
   ss << "  } else {" << std::endl;
   ss << "    DLOG() << \"Invalid type: \" << type << std::endl;" << std::endl;
@@ -861,54 +970,62 @@ void TilingLib::GenPgoEnvInit(const ascir::FusedScheduledResult &fused_schedule_
   ss << PGOSearchTensorMallocDef(fused_schedule_result) << std::endl;
 }
 
-void TilingLib::GenPgoLaunchKernelInit(const ascir::FusedScheduledResult &fused_schedule_result,
-                                              std::stringstream &ss) const {
-  ss << "  if (!inited) {" << std::endl;
+void TilingLib::GenPgoDevBinaryInit(std::stringstream &ss) const {
   ss << "    if (get_kernel_bin_fn == nullptr) {" << std::endl;
   ss << "      std::cerr << \"GetKernelBin func not found\" << std::endl;" << std::endl;
   ss << "      return -1;" << std::endl;
   ss << "    }" << std::endl;
   ss << "    get_kernel_bin_fn(kernelBin);" << std::endl;
-  ss << "    binary.version = 0U;" << std::endl;
-  ss << "    binary.data = kernelBin.data();" << std::endl;
-  ss << "    binary.length = kernelBin.size();" << std::endl;
-  if (IsMixKernelTaskType(fused_schedule_result)) {
-    ss << "    binary.magic = RT_DEV_BINARY_MAGIC_ELF;" << std::endl;
-    ss << "    kArgs.ffts = reinterpret_cast<uint64_t>(reinterpret_cast<void *>(0));" << std::endl;
-  } else {
-    ss << "    binary.magic = RT_DEV_BINARY_MAGIC_ELF_AIVEC;" << std::endl;
-  }
-  ss << "    auto ret = rtRegisterAllKernel(&binary, &bin_handle);" << std::endl;
+  ss << "    aiv_binary.version = mix_binary.version = 0U;" << std::endl;
+  ss << "    aiv_binary.data = mix_binary.data = kernelBin.data();" << std::endl;
+  ss << "    aiv_binary.length = mix_binary.length = kernelBin.size();" << std::endl;
+  ss << "    aiv_binary.magic = RT_DEV_BINARY_MAGIC_ELF_AIVEC;" << std::endl;
+  ss << "    mix_binary.magic = RT_DEV_BINARY_MAGIC_ELF;" << std::endl;
+  ss << "    auto ret = rtRegisterAllKernel(&aiv_binary, &aiv_bin_handle);" << std::endl;
   ss << "    if (ret != RT_ERROR_NONE) {" << std::endl;
   ss << "      DLOG() << \"rtRegisterAllKernel failed. ERROR: \" << ret << std::endl;" << std::endl;
   ss << "      return FAILED;" << std::endl;
   ss << "    }" << std::endl;
-  ss << PGOSearchFuncInputOutputStructAssignDef(fused_schedule_result, "    kArgs");
+  ss << "    ret = rtRegisterAllKernel(&mix_binary, &mix_bin_handle);" << std::endl;
+  ss << "    if (ret != RT_ERROR_NONE) {" << std::endl;
+  ss << "      DLOG() << \"rtRegisterAllKernel failed. ERROR: \" << ret << std::endl;" << std::endl;
+  ss << "      return FAILED;" << std::endl;
+  ss << "    }" << std::endl;
+}
+
+void TilingLib::GenPgoLaunchKernelInit(const ascir::FusedScheduledResult &fused_schedule_result,
+                                              std::stringstream &ss) const {
+  ss << "  if (!inited) {" << std::endl;
+  GenPgoDevBinaryInit(ss);
+  if (IsNeedFfts()) {
+    ss << "    uint32_t len = 0;" << std::endl;
+    ss << "    ret = rtGetC2cCtrlAddr(&ffts, &len);" << std::endl;
+    ss << "    kMixArgs.ffts = ffts;" << std::endl;
+  }
+  ss << PGOSearchFuncInputOutputStructAssignDef(fused_schedule_result, "    kAivArgs");
+  ss << PGOSearchFuncInputOutputStructAssignDef(fused_schedule_result, "    kMixArgs");
   ss << "    void *tiling_device_addr = nullptr;" << std::endl;
   ss << "    ret = aclrtMalloc(&tiling_device_addr, sizeof(AutofuseTilingData), ACL_MEM_MALLOC_HUGE_FIRST);" << std::endl;
   ss << "    if (ret != ACL_SUCCESS) {" << std::endl;
   ss << "      DLOG() << \"acl malloc tiling data failed, ERROR: \" << ret << std::endl;" << std::endl;
   ss << "      return FAILED;" << std::endl;
   ss << "    }" << std::endl;
-  ss << "    kArgs.tiling_addr = reinterpret_cast<uint64_t>(tiling_device_addr);" << std::endl;
-  ss << "    args.args = reinterpret_cast<void*>(&kArgs);" << std::endl;
-  ss << "    args.argsSize = sizeof(KernelLaunchOpArgs);" << std::endl;
-  ss << "    args.hostInputInfoNum = 0;" << std::endl;
-  ss << "    args.hostInputInfoPtr = nullptr;" << std::endl;
-  ss << "    args.tilingAddrOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result);
-  if (IsMixKernelTaskType(fused_schedule_result)) {
-    ss << " + 2) * sizeof(uint64_t);" << std::endl;
+  ss << "    kAivArgs.tiling_addr = kMixArgs.tiling_addr = reinterpret_cast<uint64_t>(tiling_device_addr);" << std::endl;
+  ss << "    aiv_args.args = reinterpret_cast<void*>(&kAivArgs);" << std::endl;
+  ss << "    mix_args.args = reinterpret_cast<void*>(&kMixArgs);" << std::endl;
+  ss << "    aiv_args.argsSize = sizeof(AivKernelLaunchOpArgs);" << std::endl;
+  ss << "    mix_args.argsSize = sizeof(MixKernelLaunchOpArgs);" << std::endl;
+  ss << "    aiv_args.tilingAddrOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result) << " + 1) * sizeof(uint64_t);" << std::endl;
+  ss << "    aiv_args.tilingDataOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result) << " + 2) * sizeof(uint64_t);" << std::endl;
+  if (IsNeedFfts()) {
+    ss << "    mix_args.tilingAddrOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result) << " + 2) * sizeof(uint64_t);" << std::endl;
+    ss << "    mix_args.tilingDataOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result) << " + 3) * sizeof(uint64_t);" << std::endl;
   } else {
-    ss << " + 1) * sizeof(uint64_t);" << std::endl;
+    ss << "    mix_args.tilingAddrOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result) << " + 1) * sizeof(uint64_t);" << std::endl;
+    ss << "    mix_args.tilingDataOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result) << " + 2) * sizeof(uint64_t);" << std::endl;
   }
-  ss << "    args.tilingDataOffset = (" << PGOSearchFuncGetInputOutputCount(fused_schedule_result);
-  if (IsMixKernelTaskType(fused_schedule_result)) {
-    ss << " + 3) * sizeof(uint64_t);" << std::endl;
-  } else {
-    ss << " + 2) * sizeof(uint64_t);" << std::endl;
-  }
-  ss << "    args.hasTiling = 1;" << std::endl;
-  ss << "    args.isNoNeedH2DCopy = false;" << std::endl;
+  ss << "    aiv_args.hasTiling = mix_args.hasTiling = 1;" << std::endl;
+  ss << "    aiv_args.isNoNeedH2DCopy = mix_args.isNoNeedH2DCopy = false;" << std::endl;
   ss << "    inited = true;" << std::endl;
   ss << "  }" << std::endl;
 }
@@ -2165,6 +2282,7 @@ std::string TilingLib::PGOSearchTensorInputOutputDef(const ascir::FusedScheduled
       ss << "void* output" << index++ << ";" << std::endl;
     }
   }
+  ss << "uint64_t ffts;" << std::endl;
 
   return ss.str();
 }

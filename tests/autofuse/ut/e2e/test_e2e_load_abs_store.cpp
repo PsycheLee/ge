@@ -613,6 +613,16 @@ TEST_F(E2E_LoadAbsStore, Codegen_PGO_Code)
 #include "mspti.h"
 #include "tiling/platform/platform_ascendc.h"
 namespace {
+std::vector<uint32_t> g_mix_graph0_tiling_keys = {
+};
+bool IsMixTiling(const AutofuseTilingData& t) {
+  if (!g_mix_graph0_tiling_keys.empty() && std::find(g_mix_graph0_tiling_keys.begin(), g_mix_graph0_tiling_keys.end(), t.graph0_tiling_key) != g_mix_graph0_tiling_keys.end()) {
+    return true;
+  }
+  return false;
+}
+const bool g_is_mix_operator = false;
+static bool g_is_static_kernel = false;
 const char *config_file = "/test_graph_config.txt";
 const char *search_file = "/test_graph_search.txt";
 const char *kernel_file = "/libtest_graph.so";
@@ -682,7 +692,13 @@ void AppendPgoSearchTilingData(AutofuseTilingData& tiling_data, double best_perf
 
   return;
 }
-struct KernelLaunchOpArgs {
+struct AivKernelLaunchOpArgs {
+  uint64_t workspace_addr;
+  uint64_t tiling_addr;
+  AutofuseTilingData tiling_data;
+};
+struct MixKernelLaunchOpArgs {
+  uint64_t ffts;
   uint64_t workspace_addr;
   uint64_t tiling_addr;
   AutofuseTilingData tiling_data;
@@ -720,6 +736,7 @@ inline void *GetFunc(const char *func_name) {
   return func;
 }
 aclrtStream g_stream;
+uint64_t ffts;
 
 struct ResLimit {
     uint32_t valid_num = 0;
@@ -737,44 +754,58 @@ inline bool IsEqual(double a, double b) {
 } // namespace
 typedef void (*GetKernelBinType)(std::vector<char>& kernel_bin);
 GetKernelBinType get_kernel_bin_fn = reinterpret_cast<GetKernelBinType>(GetFunc("GetKernelBin"));
+typedef int64_t (*FindBestTilingKeyType)(AutofuseTilingData &t);
+FindBestTilingKeyType find_best_tiling_key_fn = reinterpret_cast<FindBestTilingKeyType>(GetFunc("FindBestTilingKey"));
 int WrapperOnlyLaunch(uint32_t workspace_size, AutofuseTilingData *tiling_data) {
   static bool inited = false;
   static std::vector<char> kernelBin;
-  static rtDevBinary_t binary;
-  static void *bin_handle = nullptr;
+  static rtDevBinary_t aiv_binary = {}, mix_binary = {};
+  static void *aiv_bin_handle = nullptr, *mix_bin_handle = nullptr;
   static rtTaskCfgInfo_t cfg = {};
-  static KernelLaunchOpArgs kArgs;
-  static rtArgsEx_t args = {};
+  static AivKernelLaunchOpArgs kAivArgs;
+  static MixKernelLaunchOpArgs kMixArgs;
+  static rtArgsEx_t aiv_args = {}, mix_args = {};
   if (!inited) {
     if (get_kernel_bin_fn == nullptr) {
       std::cerr << "GetKernelBin func not found" << std::endl;
       return -1;
     }
     get_kernel_bin_fn(kernelBin);
-    binary.version = 0U;
-    binary.data = kernelBin.data();
-    binary.length = kernelBin.size();
-    binary.magic = RT_DEV_BINARY_MAGIC_ELF_AIVEC;
-    auto ret = rtRegisterAllKernel(&binary, &bin_handle);
+    aiv_binary.version = mix_binary.version = 0U;
+    aiv_binary.data = mix_binary.data = kernelBin.data();
+    aiv_binary.length = mix_binary.length = kernelBin.size();
+    aiv_binary.magic = RT_DEV_BINARY_MAGIC_ELF_AIVEC;
+    mix_binary.magic = RT_DEV_BINARY_MAGIC_ELF;
+    auto ret = rtRegisterAllKernel(&aiv_binary, &aiv_bin_handle);
     if (ret != RT_ERROR_NONE) {
       DLOG() << "rtRegisterAllKernel failed. ERROR: " << ret << std::endl;
       return FAILED;
     }
+    ret = rtRegisterAllKernel(&mix_binary, &mix_bin_handle);
+    if (ret != RT_ERROR_NONE) {
+      DLOG() << "rtRegisterAllKernel failed. ERROR: " << ret << std::endl;
+      return FAILED;
+    }
+    uint32_t len = 0;
+    ret = rtGetC2cCtrlAddr(&ffts, &len);
+    kMixArgs.ffts = ffts;
     void *tiling_device_addr = nullptr;
     ret = aclrtMalloc(&tiling_device_addr, sizeof(AutofuseTilingData), ACL_MEM_MALLOC_HUGE_FIRST);
     if (ret != ACL_SUCCESS) {
       DLOG() << "acl malloc tiling data failed, ERROR: " << ret << std::endl;
       return FAILED;
     }
-    kArgs.tiling_addr = reinterpret_cast<uint64_t>(tiling_device_addr);
-    args.args = reinterpret_cast<void*>(&kArgs);
-    args.argsSize = sizeof(KernelLaunchOpArgs);
-    args.hostInputInfoNum = 0;
-    args.hostInputInfoPtr = nullptr;
-    args.tilingAddrOffset = (0 + 1) * sizeof(uint64_t);
-    args.tilingDataOffset = (0 + 2) * sizeof(uint64_t);
-    args.hasTiling = 1;
-    args.isNoNeedH2DCopy = false;
+    kAivArgs.tiling_addr = kMixArgs.tiling_addr = reinterpret_cast<uint64_t>(tiling_device_addr);
+    aiv_args.args = reinterpret_cast<void*>(&kAivArgs);
+    mix_args.args = reinterpret_cast<void*>(&kMixArgs);
+    aiv_args.argsSize = sizeof(AivKernelLaunchOpArgs);
+    mix_args.argsSize = sizeof(MixKernelLaunchOpArgs);
+    aiv_args.tilingAddrOffset = (0 + 1) * sizeof(uint64_t);
+    aiv_args.tilingDataOffset = (0 + 2) * sizeof(uint64_t);
+    mix_args.tilingAddrOffset = (0 + 2) * sizeof(uint64_t);
+    mix_args.tilingDataOffset = (0 + 3) * sizeof(uint64_t);
+    aiv_args.hasTiling = mix_args.hasTiling = 1;
+    aiv_args.isNoNeedH2DCopy = mix_args.isNoNeedH2DCopy = false;
     inited = true;
   }
   if (tiling_data == nullptr) {
@@ -782,11 +813,15 @@ int WrapperOnlyLaunch(uint32_t workspace_size, AutofuseTilingData *tiling_data) 
     return -1;
   }
   uint32_t block_dim = tiling_data->block_dim;
-  auto ret = aclrtMemcpy((void *)kArgs.tiling_addr, sizeof(AutofuseTilingData), (void *)tiling_data, sizeof(AutofuseTilingData), ACL_MEMCPY_HOST_TO_DEVICE);
+  auto ret = aclrtMemcpy((void *)kAivArgs.tiling_addr, sizeof(AutofuseTilingData), (void *)tiling_data, sizeof(AutofuseTilingData), ACL_MEMCPY_HOST_TO_DEVICE);
   if (ret != ACL_SUCCESS) {
     DLOG() << "test_graph memcpy tiling data to device failed, ERROR: " << ret << std::endl;
   }
-  kArgs.tiling_data = *tiling_data;
+  ret = aclrtMemcpy((void *)kMixArgs.tiling_addr, sizeof(AutofuseTilingData), (void *)tiling_data, sizeof(AutofuseTilingData), ACL_MEMCPY_HOST_TO_DEVICE);
+  if (ret != ACL_SUCCESS) {
+    DLOG() << "test_graph memcpy tiling data to device failed, ERROR: " << ret << std::endl;
+  }
+  kAivArgs.tiling_data = kMixArgs.tiling_data = *tiling_data;
   void *workspace = nullptr;
   if (workspace_size > 0) {
     auto ret = aclrtMalloc(&workspace, workspace_size, ACL_MEM_MALLOC_HUGE_FIRST);
@@ -795,22 +830,42 @@ int WrapperOnlyLaunch(uint32_t workspace_size, AutofuseTilingData *tiling_data) 
         return FAILED;
       }
   }
-  kArgs.workspace_addr = reinterpret_cast<uint64_t>(workspace);
-  args.args = reinterpret_cast<void*>(&kArgs);
-  auto ret_kernel = rtKernelLaunchWithHandleV2(bin_handle, 0, block_dim, &args, nullptr, g_stream, &cfg);
+  kAivArgs.workspace_addr = kMixArgs.workspace_addr = reinterpret_cast<uint64_t>(workspace);
+  aiv_args.args = reinterpret_cast<void*>(&kAivArgs);
+  mix_args.args = reinterpret_cast<void*>(&kMixArgs);
+  int64_t tiling_key = 0;
+  if (find_best_tiling_key_fn != nullptr) {
+    tiling_key = find_best_tiling_key_fn(*tiling_data);
+    if (tiling_key == -1) {
+      DLOG() << "test_graph find best tiling file failed" << std::endl;
+      return FAILED;
+    }
+  } else {
+    DLOG() << "find best tiling key func is null" << std::endl;
+    return FAILED;
+  }
+  if (g_is_mix_operator) {
+    if (!g_is_static_kernel || IsMixTiling(*tiling_data)) {
+      ret = rtKernelLaunchWithHandleV2(mix_bin_handle, tiling_key, block_dim, &mix_args, nullptr, g_stream, &cfg);
+    } else {
+      ret = rtKernelLaunchWithHandleV2(aiv_bin_handle, tiling_key, block_dim, &aiv_args, nullptr, g_stream, &cfg);
+    }
+  } else {
+    ret = rtKernelLaunchWithHandleV2(aiv_bin_handle, tiling_key, block_dim, &aiv_args, nullptr, g_stream, &cfg);
+  }
   auto ret_async = aclrtSynchronizeStream(g_stream);
   if (workspace != nullptr) {
-    ret = aclrtFree(workspace);
+    auto ret = aclrtFree(workspace);
     if (ret != ACL_SUCCESS) {
       DLOG() << "test_graph kernel free workspace failed, size: " << workspace_size << ", ERROR: " << ret << std::endl;
     }
   }
-  if (ret_kernel != ACL_SUCCESS) {
+  if (ret != ACL_SUCCESS) {
     DLOG() << "test_graph rtKernelLaunchWithHandleV2 failed, ERROR: " << ret << std::endl;
     return FAILED;
   }
   if (ret_async != ACL_SUCCESS) {
-    DLOG() << "test_graph aclrtSynchronizeStream failed, ERROR: " << ret << std::endl;
+    DLOG() << "test_graph aclrtSynchronizeStream failed, ERROR: " << ret_async << std::endl;
     return FAILED;
   }
   return ret;
@@ -1031,7 +1086,9 @@ extern "C" long int PGOGetProfiling(void* stream, uint32_t workspace_size, Autof
   for (const auto& pair : g_profiling_map) {
     msptiActivityKernel* kernel = reinterpret_cast<msptiActivityKernel*>(pair.second);
     durations.push_back(kernel->end - kernel->start);
+    DLOG() << kernel->end - kernel->start << ", ";
   }
+  DLOG() << std::endl;
   std::sort(durations.begin(), durations.end(), std::greater<int>());
   for (size_t i = 1; i < 6; ++i) {
     total_duration += durations[i];
@@ -1126,6 +1183,7 @@ int main(int argc, char *argv[]) {
   if (type == 0) {
     ret = pgo();
   } else if (type == 1) {
+    g_is_static_kernel = true;
     ret = static_pgo(config_file);
   } else {
     DLOG() << "Invalid type: " << type << std::endl;
