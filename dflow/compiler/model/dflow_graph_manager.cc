@@ -15,6 +15,7 @@
 #include "opt_info/ge_opt_info.h"
 #include "graph/ge_context.h"
 #include "common/context/local_context.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 
 namespace ge {
@@ -146,8 +147,9 @@ Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTe
     GE_CHECK_NOTNULL(graph_node);
     preparer_.PrepareInit(graph_node, compute_graph->GetSessionID());
     flow_model_builder_.Initialize(&preparer_, nullptr);
-    GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),
-        "Build graph failed.");
+    GE_TIMESTAMP_START(BuildModel);
+    GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model), "Build graph failed.");
+    GE_TIMESTAMP_EVENT_END(BuildModel, "FlowModelBuild");
     graph_node->SetCompiledFlag(true);
   } else {
     // todo real compile procedure
