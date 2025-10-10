@@ -12,7 +12,6 @@
 #include "runtime/rt_error_codes.h"
 #include "runtime/rt.h"
 #include "graph/ge_context.h"
-#include "util/error_manager/error_manager.h"
 #include "common/debug/ge_log.h"
 #include "common/checker.h"
 #include "common/ge_common/util.h"

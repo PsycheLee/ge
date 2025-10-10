@@ -41,14 +41,6 @@ class CacheEngineGeApi : public llm::GeApi {
     return llm::MakeUnique<CacheEngineGeApi>();
   }
 
-  ge::Status LoadGraph(const uint32_t graph_id,
-                       const std::map<ge::AscendString, ge::AscendString> &options,
-                       const std::string &om_file_path) override;
-
-  ge::Status RunGraphDistribute(uint32_t graph_id,
-                                const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
-                                std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) override;
-
   std::map<uint32_t, std::vector<ge::Tensor>> index_to_output_tensors_;
   std::vector<ge::Tensor> cache_get_tensors_;
   class MockFlowNode;

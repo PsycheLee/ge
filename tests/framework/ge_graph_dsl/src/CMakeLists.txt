@@ -15,4 +15,4 @@ target_include_directories(ge_graph_dsl
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${AIR_CODE_DIR}/inc
 )
 
-target_link_libraries(ge_graph_dsl PUBLIC intf_pub ge_graph_dsl_inc easy_graph metadef_graph)
+target_link_libraries(ge_graph_dsl PUBLIC intf_pub opp_registry metadef ge_graph_dsl_inc easy_graph metadef_graph)

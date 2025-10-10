@@ -50,7 +50,6 @@ set(GE_FUSION_MODEL_PROTO_SRCS
     "${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto/optimizer_priority.pb.cc"
 )
 
-
 add_library(ge_fusion_model_protos_obj OBJECT ${GE_FUSION_MODEL_PROTO_SRCS})
 
 add_dependencies(ge_fusion_model_protos_obj graphengine_protos)
@@ -191,7 +190,6 @@ set(COMPILER_SRC_LIST
     "graph/optimize/summary_optimize.cc"
     "graph/partition/base_partitioner.cc"
     "graph/partition/dynamic_shape_partition.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/graph_deployment_optimizer.cc"
     "graph/partition/base_cluster.cc"
     "graph/partition/engine_place.cc"
     "graph/partition/engine_partitioner.cc"

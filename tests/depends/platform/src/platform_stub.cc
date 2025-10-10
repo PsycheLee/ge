@@ -144,12 +144,23 @@ bool fe::PlatFormInfos::GetPlatformResWithLock(std::string const &label,
                                                std::allocator<std::pair<std::string const, std::string> > > &res) {
   if (label == "SoCInfo") {
     res = {{"ai_core_cnt", "24"}, {"vector_core_cnt", "24"}, {"cube_core_cnt", "24"}};
+  } else if (label == "DtypeMKN") {
+    res = {{"DT_UINT8", "16,32,16"},
+        {"DT_INT8", "16,32,16"},
+        {"DT_INT4", "16,64,16"},
+        {"DT_INT2", "16,128,16"},
+        {"DT_UINT2", "16,128,16"},
+        {"DT_UINT1", "16,256,16"}};
   }
   return true;
 }
 
 bool fe::PlatFormInfos::GetPlatformResWithLock(const string &label, const string &key, string &val) {
-  val = "0";
+  if (label == "DtypeMKN" && key == "Default") {
+    val = "16,16,16";
+  } else {
+    val = "0";
+  }
   return true;
 }
 

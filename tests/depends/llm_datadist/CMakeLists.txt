@@ -103,6 +103,7 @@ add_library(llm_datadist_base SHARED
 )
 
 target_include_directories(llm_datadist_base PRIVATE
+        ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
@@ -115,6 +116,12 @@ target_include_directories(llm_datadist_base PRIVATE
 
 target_link_libraries(llm_datadist_base PRIVATE
         intf_pub
+        runtime_headers
+        json
+        c_sec
+        slog_stub
+        msprof_headers
+        hccl_headers
         gert_op_impl ge_runtime_stub llm_mmpa_stub
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}

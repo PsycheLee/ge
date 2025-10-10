@@ -42,7 +42,6 @@
 #include "common/math/math_util.h"
 #include "inc/pass_manager.h"
 #include "base/err_msg.h"
-#include "common/util/error_manager/error_manager.h"
 
 namespace {
 const uint32_t kWeightsStartOffset = 512;

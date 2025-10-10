@@ -114,7 +114,7 @@ int SlogStub::Format(char *buff, size_t buff_len, int module_id, int level, cons
   struct tm *lt = localtime(&t);
 
   auto pos =
-      snprintf(buff, buff_len, "%s %s(%lu,ut):%04d-%02d-%02d-%02d:%02d:%02d.%03d.%03d ", GetLevelStr(level),
+      snprintf(buff, buff_len, "%s %s(%u,ut):%04d-%02d-%02d-%02d:%02d:%02d.%03d.%03d ", GetLevelStr(level),
                GetModuleIdStr(module_id), getpid(), (lt->tm_year + 1900), (lt->tm_mon + 1), lt->tm_mday, lt->tm_hour,
                lt->tm_min, lt->tm_sec, static_cast<int>(ts.tv_usec / 1000), static_cast<int>(ts.tv_usec % 1000));
   if (pos < 0) {

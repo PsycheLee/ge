@@ -104,8 +104,8 @@ Status RefInputTask::RefOneByOne(const TaskContext &context) const {
         std::string reason = node_name_ + "(" + node_type_ + ") index[" + std::to_string(out_index);
         (void)reason.append(std::string("] mem size out of range! Expected size: ") + std::to_string(expected_size));
         (void)reason.append(std::string(", but given input size: ") + std::to_string(output->GetSize()));
-        REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"situation", "reason"}),
-                           std::vector<std::string>({situation, reason}));
+        REPORT_PREDEFINED_ERR_MSG("E19025", std::vector<const char_t *>({"situation", "reason"}),
+                                  std::vector<const char_t *>({situation.c_str(), reason.c_str()}));
         return GRAPH_PARAM_INVALID;
       }
       GE_CHK_RT_RET(rtMemcpyAsync(output->MutableData(), output->GetSize(), input->GetData(),

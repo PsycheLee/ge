@@ -938,71 +938,6 @@ TEST_F(UtestModelManagerModelManager, test_execute_model1_davincimodel) {
   ModelManager::GetInstance().model_map_.clear();
 }
 
-TEST_F(UtestModelManagerModelManager, TestLoadHeterogeneousModel) {
-  ExecutionRuntime::SetExecutionRuntime(make_shared<MockExecutionRuntime>());
-  auto graph = std::make_shared<ComputeGraph>("root-graph");
-  auto root_model = std::make_shared<GeRootModel>();
-  root_model->Initialize(graph);
-  auto flow_root_model = ge::MakeShared<ge::FlowModel>();
-  EXPECT_NE(flow_root_model, nullptr);
-  flow_root_model->root_graph_ = std::make_shared<ComputeGraph>("root-graph");
-  flow_root_model->model_relation_.reset(new ModelRelation());
-  (void)flow_root_model->AddSubModel(root_model);
-
-  ModelManager model_manager;
-  GraphNodePtr graph_node = MakeShared<GraphNode>(0);
-
-  uint32_t model_id = 666;
-  ASSERT_FALSE(model_manager.UnloadHeterogeneousModel(model_id));
-  ASSERT_EQ(model_manager.LoadFlowModelOnline(model_id, flow_root_model, graph_node), SUCCESS);
-  ASSERT_EQ(model_id, model_id);
-  ASSERT_TRUE(model_manager.IsHeterogeneous(model_id));
-  ASSERT_TRUE(model_manager.GetHeterogeneousModelExecutor(model_id) != nullptr);
-  ASSERT_EQ(model_manager.Start(model_id), SUCCESS);
-  ASSERT_EQ(model_manager.Stop(model_id), SUCCESS);
-
-  Command cmd;
-  cmd.cmd_params.push_back("heterogeneous_host");
-  cmd.cmd_params.push_back("1");
-  unsetenv("GE_PROFILING_TO_STD_OUT");
-
-  auto ret = model_manager.HandleProfStartCommand(cmd);
-  EXPECT_EQ(ret, SUCCESS);
-
-  ret = model_manager.HandleProfStopCommand(cmd);
-  EXPECT_EQ(ret, SUCCESS);
-  setenv("GE_PROFILING_TO_STD_OUT", "1", 1); // Reset for it`s set in main.
-
-  ASSERT_EQ(model_manager.Unload(model_id), SUCCESS);
-  ASSERT_FALSE(model_manager.IsHeterogeneous(model_id));
-  ASSERT_TRUE(model_manager.GetHeterogeneousModelExecutor(model_id) == nullptr);
-  ExecutionRuntime::SetExecutionRuntime(nullptr);
-}
-
-TEST_F(UtestModelManagerModelManager, TestUnloadHeterogeneousModel) {
-  ExecutionRuntime::SetExecutionRuntime(nullptr);
-  ModelManager model_manager;
-  model_manager.heterogeneous_model_map_[666] =
-      make_shared<HeterogeneousModelExecutor>(std::make_shared<FlowModel>(), DeployResult{});
-  uint32_t model_id = 666;
-  ASSERT_FALSE(model_manager.UnloadHeterogeneousModel(model_id));  // execution runtime not set
-  ASSERT_TRUE(model_manager.IsHeterogeneous(model_id));
-
-  ExecutionRuntime::SetExecutionRuntime(make_shared<MockExecutionRuntime>());
-  auto &model_deploy = (MockModelDeployer &) ExecutionRuntime::GetInstance()->GetModelDeployer();
-  EXPECT_CALL(model_deploy, Undeploy).Times(1).WillOnce(testing::Return(SUCCESS));
-  ASSERT_TRUE(model_manager.UnloadHeterogeneousModel(model_id));
-  ASSERT_FALSE(model_manager.IsHeterogeneous(model_id));
-  ASSERT_TRUE(model_manager.GetHeterogeneousModelExecutor(model_id) == nullptr);
-  ExecutionRuntime::SetExecutionRuntime(nullptr);
-}
-
-TEST_F(UtestModelManagerModelManager, TestExecuteHeterogeneousModel_InvalidModelId) {
-  ModelManager model_manager;
-  std::vector<GeTensor> output_tensors;
-  ASSERT_EQ(model_manager.ExecuteHeterogeneousModel(0, 555, {}, output_tensors), PARAM_INVALID);
-}
-
 TEST_F(UtestModelManagerModelManager, TestLoadModelWithQueueFromDataFailed) {
   uint32_t model_id = 1;
   ModelManager model_manager;
@@ -1590,17 +1525,6 @@ TEST_F(UtestModelManagerModelManager, TestLoadModelWithoutQ) {
 
   // init davinci model failed, model's graph is nullptr
   ASSERT_EQ(model_manager.LoadModelWithoutQ(model_id, root_model, 0), INTERNAL_ERROR);
-}
-
-TEST_F(UtestModelManagerModelManager, GetRootGrpahAndFlowModelNullptr) {
-  auto flow_model = std::make_shared<FlowModel>();
-  ModelManager mm;
-  mm.heterogeneous_model_map_[100] = nullptr;
-  EXPECT_EQ(mm.GetFlowModelByModelId(100), nullptr);
-  DeployResult deploy_result;
-  auto executor = MakeShared<HeterogeneousModelExecutor>(flow_model, deploy_result);
-  mm.heterogeneous_model_map_[100] = executor;
-  EXPECT_EQ(mm.GetFlowModelByModelId(100), flow_model);
 }
 
 TEST_F(UtestModelManagerModelManager, register_for_dump) {

@@ -7,11 +7,8 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-add_subdirectory(depends/slog)
 add_subdirectory(depends/mmpa)
-add_subdirectory(depends/error_manager)
 add_subdirectory(depends/graph)
-add_subdirectory(depends/platform)
 
 add_subdirectory(ut)
 add_subdirectory(st)

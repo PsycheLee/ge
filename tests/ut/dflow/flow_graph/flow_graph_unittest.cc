@@ -14,7 +14,6 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
 #include "external/graph/operator_reg.h"
-#include "inc/common/util/error_manager/error_manager.h"
 #include "graph/operator_factory_impl.h"
 
 using namespace ge::dflow;

@@ -810,8 +810,9 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY long GetFileLength(const std::s
   }
 
   if ((file_length == 0) || (file_length > kMaxFileSizeLimit)) {
-    REPORT_INPUT_ERROR("E19015", std::vector<std::string>({ "file", "size", "maxsize" }),
-        std::vector<std::string>({ input_file, std::to_string(file_length), std::to_string(kMaxFileSizeLimit) }));
+    REPORT_PREDEFINED_ERR_MSG("E19015", std::vector<const char *>({"file", "size", "maxsize"}),
+                              std::vector<const char *>({input_file.c_str(), std::to_string(file_length).c_str(),
+                                                         std::to_string(kMaxFileSizeLimit).c_str()}));
     GELOGE(FAILED, "[Check][Param] File[%s] size %lld is out of range(0,%d).",
            input_file.c_str(), file_length, kMaxFileSizeLimit);
     return -1;

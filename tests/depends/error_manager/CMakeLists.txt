@@ -14,4 +14,6 @@ target_link_libraries(error_manager_stub
         c_sec
     PUBLIC
         metadef_headers
+        json
+        mmpa
 )

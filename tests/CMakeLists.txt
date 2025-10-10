@@ -8,6 +8,7 @@
 # ======================================================================================================================
 
 set(METADEF_DIR ${AIR_CODE_DIR}/base/metadef)
+set(GE_METADEF_TEST_DIR ${AIR_CODE_DIR}/tests/graph_metadef)
 set(AIR_COMMON_COMPILE_OPTION ${AIR_COMMON_COMPILE_OPTION} -fno-access-control)
 
 add_subdirectory(depends/slog)
@@ -16,7 +17,6 @@ add_subdirectory(depends/runtime)
 add_subdirectory(depends/hccl)
 add_subdirectory(depends/amct)
 add_subdirectory(depends/profiler)
-add_subdirectory(depends/error_manager)
 add_subdirectory(depends/op_stub)
 add_subdirectory(depends/graph_tuner)
 add_subdirectory(depends/aoe)
@@ -33,3 +33,4 @@ add_subdirectory(st)
 add_subdirectory(bin)
 add_subdirectory(parser)
 add_subdirectory(test_c)
+add_subdirectory(graph_metadef)

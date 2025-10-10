@@ -56,6 +56,8 @@ class GraphPrepare {
                                         ResourceContextMgr *resource_mgr);
   Status CheckAippInsert();
  private:
+  // Remove magic attributes (should be added by compile) to prevent compilation result injection.
+  void RemoveMagicCompiledAttrs() const;
   Status CheckGraphAndUpdateOriginShape() const;
   Status Init(const ge::Graph &graph, uint64_t session_id = 0,
               GraphRebuildStateCtrl *graph_rebuild_state_ctrl = nullptr,

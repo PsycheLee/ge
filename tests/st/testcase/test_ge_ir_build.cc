@@ -421,19 +421,6 @@ TEST_F(GeIrBuildTest, TestBuildModelWithShapeRange) {
   aclgrphBuildFinalize();
 }
 
-TEST_F(GeIrBuildTest, TestBuildModelByMultiUnsupported) {
-  std::map<AscendString, AscendString> init_options;
-  init_options[ge::OPTION_HOST_ENV_OS] = "linux";
-  init_options[ge::OPTION_HOST_ENV_CPU] = "x86_64";
-  EXPECT_EQ(aclgrphBuildInitialize(init_options), SUCCESS);
-
-  auto graph = GraphFactory::SingeOpGraph2();
-  std::map<string, string> build_options;
-  ModelBufferData model_buffer_data{};
-  EXPECT_EQ(aclgrphBuildModel({graph, graph}, build_options, model_buffer_data), FAILED);
-  std::map<AscendString, AscendString> ascend_build_options;
-  EXPECT_EQ(aclgrphBuildModel({graph, graph}, ascend_build_options, model_buffer_data), FAILED);
-}
 
 TEST_F(GeIrBuildTest, TestBuildModelWithShapeRangeInvalidInput) {
   std::map<AscendString, AscendString> init_options;

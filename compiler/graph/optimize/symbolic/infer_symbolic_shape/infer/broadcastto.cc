@@ -12,9 +12,12 @@
 #include "common/types.h"
 #include "graph/utils/type_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace ge {
 namespace {
+const Symbol kSymbolMinusOne(-1);
+
 graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
   auto shape_tensor = context->GetInputSymbolTensor(1);
   GE_UNSUPPORTED_IF_NULL(shape_tensor);
@@ -29,17 +32,24 @@ graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
   auto in_dims_num = in_shape->GetDimNum();
   GE_ASSERT_TRUE(shape_size >= in_dims_num, "tensor shape size %zu should greater than or equal input shape dim"
                  " num %zu.", shape_size, in_dims_num);
-  auto diff = shape_size - in_dims_num;
-  for (size_t i = 0UL; i < shape_size; i++) {
-    if (i < diff) {
-      continue;
-    }
-    GE_ASSERT_TRUE(EXPECT_SYMBOL_OR(sym::Eq(shape_value->at(i), in_shape->GetDim(i - diff)),
-                                    sym::Eq(in_shape->GetDim(i - diff), Symbol(1))));
-  }
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   out_shape->MutableDims() = *shape_value;
+  auto diff = static_cast<int32_t>(shape_size - in_dims_num);
+  for (int32_t i = (shape_size - 1); i >= 0; i--) {
+    if (SymbolicUtils::StaticCheckEq(shape_value->at(i), kSymbolMinusOne) == TriBool::kTrue) {
+      if (i >= diff) {
+        out_shape->MutableDim(i) = in_shape->GetDim(i - diff);
+      } else {
+        out_shape->MutableDim(i) = kSymbolOne;
+      }
+    }
+    if (i < diff) {
+      continue;
+    }
+    GE_ASSERT_TRUE(EXPECT_SYMBOL_OR(sym::Eq(out_shape->GetDim(i), in_shape->GetDim(i - diff)),
+                                    sym::Eq(in_shape->GetDim(i - diff), kSymbolOne)));
+  }
   return ge::GRAPH_SUCCESS;
 }
 

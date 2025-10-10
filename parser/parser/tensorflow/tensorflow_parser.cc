@@ -1024,8 +1024,8 @@ Status TensorFlowModelParser::ParseNodeDef(TensorFlowModelParser *parser, ge::Co
       }
       return SUCCESS;
     } else {
-      REPORT_INPUT_ERROR("E10501", std::vector<std::string>({"opname", "optype"}),
-                         std::vector<std::string>({node_name, op_type}));
+      REPORT_PREDEFINED_ERR_MSG("E10501", std::vector<const char_t *>({"opname", "optype"}),
+                                std::vector<const char_t *>({node_name.c_str(), op_type.c_str()}));
       GELOGE(INTERNAL_ERROR, "op[%s] type[%s] have no ir factory.]", node_name.c_str(), op_type.c_str());
       return FAILED;
     }

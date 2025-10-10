@@ -10,7 +10,7 @@
 #include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
 #include "graph/optimize/mem_layout_conflict_optimize/checker/check_register.h"
 #include "graph/optimize/mem_layout_conflict_optimize/checker/checker_log.h"
-#include "inc/graph/utils/op_type_utils.h"
+#include "graph/utils/op_type_utils.h"
 #include "common/checker.h"
 
 namespace ge {

@@ -29,7 +29,6 @@
 #include "graph/ge_global_options.h"
 #include "common/checker.h"
 #include "register/op_impl_registry_holder_manager.h"
-#include "dflow/base/model/flow_model_om_loader.h"
 #include "framework/runtime/rt_session.h"
 #include "common/op_so_store/op_so_store_utils.h"
 #include "common/global_variables/diagnose_switch.h"
@@ -601,7 +600,6 @@ ModelManager::~ModelManager() {
   const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
   model_map_.clear();
   hybrid_model_map_.clear();
-  heterogeneous_model_map_.clear();
   model_aicpu_kernel_.clear();
   sess_id_to_device_ids_.clear();
   cust_aicpu_so_.clear();
@@ -611,16 +609,6 @@ ModelManager::~ModelManager() {
   builtin_aicpu_so_.clear();
   built_in_op_master_so_names_to_bin_.clear();
   ClearMonitorThread();
-}
-
-FlowModelPtr ModelManager::GetFlowModelByModelId(const uint32_t model_id) {
-  const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
-  const auto iter = heterogeneous_model_map_.find(model_id);
-  if ((iter == heterogeneous_model_map_.cend()) || (iter->second == nullptr)) {
-    GELOGW("Can not get valid flow model.");
-    return nullptr;
-  }
-  return iter->second->GetFlowModel();
 }
 
 Status ModelManager::GetRuntimeModelId(const uint32_t model_id, uint32_t &model_runtime_id) {
@@ -776,22 +764,6 @@ Status ModelManager::LoadModelOnline(uint32_t &model_id, const GeRootModelPtr &g
   return SUCCESS;
 }
 
-Status ModelManager::LoadFlowModelOnline(uint32_t &model_id, const FlowModelPtr &flow_model,
-                                         const GraphNodePtr &graph_node) {
-  GenModelId(model_id);
-  GELOGD("Generate new model_id:%u", model_id);
-
-  ProfilingManager::Instance().SetGraphIdToModelMap(graph_node->GetGraphId(), model_id);
-  GELOGI("Set graph id to model map, graph_id: %u, model_id: %u.", graph_node->GetGraphId(), model_id);
-
-  domi::GetContext().is_online_model = true;
-  {
-    const std::lock_guard<std::mutex> lk(dump_properties_mutex_);
-    dump_properties_ = DumpManager::GetInstance().GetDumpProperties(GetContext().SessionId());
-  }
-  const OmeContext ome_context = graph_node->GetOmeContext();
-  return LoadAsHeterogeneousModel(model_id, flow_model, ome_context);
-}
 
 void ModelManager::InsertModel(const uint32_t model_id, const std::shared_ptr<DavinciModel> &davinci_model) {
   GE_CHK_BOOL_EXEC(davinci_model != nullptr, return, "[Check][Param] davinci_model ptr is null, id:%u", model_id);
@@ -806,10 +778,6 @@ void ModelManager::InsertModel(const uint32_t model_id, const shared_ptr<hybrid:
 }
 
 Status ModelManager::DeleteModel(const uint32_t id) {
-  if (UnloadHeterogeneousModel(id)) {
-    return SUCCESS;
-  }
-
   // 使用临时变量延长davinci model对象的生命周期，在lk析构后再做davinci model对象的析构，较少时间占用锁资源
   std::shared_ptr<DavinciModel> davinci_model_delay_destruction;
   std::shared_ptr<hybrid::HybridDavinciModel> hybrid_davinci_model_delay_destruction;
@@ -1014,13 +982,6 @@ Status ModelManager::DataInputTensorHybrid(const uint32_t model_id, std::shared_
 /// @author
 ///
 Status ModelManager::Start(const uint32_t model_id) {
-  const auto &heterogeneous_model = GetHeterogeneousModelExecutor(model_id);
-  if (heterogeneous_model != nullptr) {
-    GE_CHK_STATUS_RET_NOLOG(heterogeneous_model->ModelRunStart());
-    GELOGI("Start heterogeneous model %u success.", model_id);
-    return SUCCESS;
-  }
-
   const auto &hybrid_model = GetHybridModel(model_id);
   if (hybrid_model != nullptr) {
     GE_CHK_STATUS_RET_NOLOG(hybrid_model->ModelRunStart());
@@ -1049,13 +1010,6 @@ Status ModelManager::Start(const uint32_t model_id) {
 /// @author
 ///
 Status ModelManager::Stop(const uint32_t model_id) {
-  const auto &heterogeneous_model = GetHeterogeneousModelExecutor(model_id);
-  if (heterogeneous_model != nullptr) {
-    GE_CHK_STATUS_RET_NOLOG(heterogeneous_model->ModelRunStop());
-    GELOGI("Stop heterogeneous model %u success.", model_id);
-    return SUCCESS;
-  }
-
   const auto &hybrid_model = GetHybridModel(model_id);
   if (hybrid_model != nullptr) {
     GE_CHK_STATUS_RET_NOLOG(hybrid_model->ModelRunStop());
@@ -1524,17 +1478,6 @@ Status ModelManager::GetAippType(const uint32_t model_id, const uint32_t index,
   GE_CHK_BOOL_RET_STATUS(davinci_model != nullptr, ACL_ERROR_GE_EXEC_MODEL_ID_INVALID,
       "[Get][Model] failed, invalid model_id is %u.", model_id);
   return davinci_model->GetAippType(index, type, aipp_index);
-}
-
-// tobe deleted
-Status ModelManager::LoadFlowModelOffline(const ModelData &model, uint32_t &model_id,
-                                          const uint64_t session_id, const uint32_t graph_id) {
-  (void)model;
-  (void)model_id;
-  (void)session_id;
-  (void)graph_id;
-  GELOGE(FAILED, "[Load][FlowModel] not support offline load flow model.");
-  return FAILED;
 }
 
 Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &model_param, uint32_t &model_id,
@@ -2391,7 +2334,8 @@ Status ModelManager::GetModelMemAndWeightSize(const ModelData &model, size_t &me
   const auto root_partition_table = *(reinterpret_cast<ModelPartitionTable *>(model_data));
   if ((!is_dynamic_model) && (root_partition_table.num == 1U)) {
     const std::string reason = "The model cannot be executed. For static models, table number must be greater than 1.";
-    REPORT_INPUT_ERROR("E10055", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
+    REPORT_PREDEFINED_ERR_MSG("E10055", std::vector<const char_t *>({"reason"}),
+                              std::vector<const char_t *>({reason.c_str()}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] om model is error, please use executable om model");
     return ACL_ERROR_GE_PARAM_INVALID;
   }
@@ -2672,74 +2616,6 @@ Status ModelManager::CheckAicpuOpList(const GeModelPtr &ge_model) {
   return SUCCESS;
 }
 
-Status ModelManager::LoadAsHeterogeneousModel(const uint32_t model_id,
-                                              const FlowModelPtr &flow_model,
-                                              const OmeContext &ome_context) {
-  auto *const execution_runtime = ExecutionRuntime::GetInstance();
-  GE_CHECK_NOTNULL(execution_runtime);
-  auto &model_deployer = execution_runtime->GetModelDeployer();
-  DeployResult deploy_result;
-  GE_CHK_STATUS_RET_NOLOG(model_deployer.DeployModel(flow_model, deploy_result));
-  auto executor = MakeShared<HeterogeneousModelExecutor>(flow_model, deploy_result);
-  GE_CHECK_NOTNULL(executor);
-  executor->SetModelId(model_id);
-  executor->SetOmeContext(ome_context);
-  GE_CHK_STATUS_RET_NOLOG(executor->Initialize());
-
-  const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
-  (void)heterogeneous_model_map_.emplace(model_id, std::move(executor));
-  return SUCCESS;
-}
-
-bool ModelManager::UnloadHeterogeneousModel(const uint32_t model_id) {
-  const auto executor = GetHeterogeneousModelExecutor(model_id);
-  if (executor == nullptr) {
-    return false;
-  }
-  auto *const execution_runtime = ExecutionRuntime::GetInstance();
-  GE_RT_FALSE_CHECK_NOTNULL(execution_runtime);
-
-  const auto deployed_model_id = executor->GetDeployedModelId();
-  {
-    // minimize lock time
-    const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
-    (void)heterogeneous_model_map_.erase(model_id);
-  }
-
-  (void)execution_runtime->GetModelDeployer().Undeploy(deployed_model_id);
-  return true;
-}
-
-bool ModelManager::IsHeterogeneous(const uint32_t model_id) const {
-  return heterogeneous_model_map_.find(model_id) != heterogeneous_model_map_.end();
-}
-
-std::shared_ptr<HeterogeneousModelExecutor> ModelManager::GetHeterogeneousModelExecutor(const uint32_t model_id) {
-  const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
-  const auto it = heterogeneous_model_map_.find(model_id);
-  if (it == heterogeneous_model_map_.end()) {
-    return nullptr;
-  }
-  return it->second;
-}
-
-Status ModelManager::ExecuteHeterogeneousModel(const GraphId graph_id,
-                                               const uint32_t model_id,
-                                               const std::vector<GeTensor> &inputs,
-                                               std::vector<GeTensor> &outputs) {
-  const auto executor = GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(executor);
-  return executor->Execute(graph_id, inputs, outputs);
-}
-
-Status ModelManager::ExecuteHeterogeneousModel(const GraphId graph_id, const uint32_t model_id,
-                                               const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                               std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
-  const auto executor = GetHeterogeneousModelExecutor(model_id);
-  GE_CHECK_NOTNULL(executor);
-  return executor->Execute(graph_id, device_to_inputs, device_to_outputs);
-}
-
 uint32_t ModelManager::GetRunningFlag(const uint32_t model_id) {
   const auto hybrid_model = GetHybridModel(model_id);
   if (hybrid_model != nullptr) {
@@ -2932,15 +2808,6 @@ Status ModelManager::SetCallBackFuncForDumpManager() {
   is_dump_registered_ = true;
   GELOGI("Finish to set funcs for dump manager.");
   return SUCCESS;
-}
-
-bool ModelManager::HasLogicalDeviceId(const FlowModelPtr &flow_model) {
-  for (const auto &name_and_submodel : flow_model->GetSubmodels()) {
-    if (name_and_submodel.second->GetLogicDeviceId().empty()) {
-      return false;
-    }
-  }
-  return true;
 }
 
 Status ModelManager::ExternalAllocatorMalloc(const GraphId graph_id, const uint32_t model_id,

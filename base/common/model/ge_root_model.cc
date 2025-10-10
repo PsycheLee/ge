@@ -12,7 +12,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "common/checker.h"
-#include "inc/graph/ge_context.h"
+#include "graph/ge_context.h"
 #include "common/host_resource_center/host_resource_serializer.h"
 #include "graph/manager/graph_var_manager.h"
 #include "file_utils.h"

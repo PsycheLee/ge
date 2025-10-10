@@ -27,7 +27,6 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "external/ge/ge_api_error_codes.h"
 #include "common/plugin/ge_make_unique_util.h"
-#include "common/util/error_manager/error_manager.h"
 #include "base/err_msg.h"
 
 namespace ge {

@@ -860,36 +860,6 @@ Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, con
   return SUCCESS;
 }
 
-Status Session::RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                   std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
-  if (!g_ge_initialized) {
-    GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
-    REPORT_INNER_ERR_MSG("E19999", "Creating session failed because lack GEInitialize call before.");
-    return FAILED;
-  }
-
-  const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
-  GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "[Get][Session] failed, session_id:%lu.", sessionId_);
-
-  GELOGI("Session RunGraphDistribute start, session_id: %lu, graph_id: %u, input size %zu, output size %zu",
-         sessionId_, graph_id, device_to_inputs.size(), device_to_outputs.size());
-
-
-  // call RunGraph
-  const Status ret = inner_session->RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs);
-  // check return status
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Run][GraphDistribute]Failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999", "Remove graph failed, error code:%u, session_id:%lu, graph_id:%u", ret, sessionId_,
-                      graph_id);
-    return FAILED;
-  }
-
-  // return
-  GELOGI("Session RunGraphDistribute finished");
-  return ret;
-}
-
 // Register Call Back
 Status Session::RegisterCallBackFunc(const std::string &key, const pCallBackFunc &callback) {
   if (!g_ge_initialized) {
@@ -940,15 +910,6 @@ Status Session::BuildGraph(uint32_t graph_id, const std::vector<InputTensorInfo>
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Build graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          sessionId_, graph_id);
   return SUCCESS;
-}
-
-Status Session::LoadGraph(const uint32_t graph_id, const std::map<std::string, std::string> &options,
-                          const std::string &om_file_path) const {
-  (void)graph_id;
-  (void)options;
-  (void)om_file_path;
-  GELOGE(FAILED, "Current interface is not supported.");
-  return FAILED;
 }
 
 Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, AscendString> &options,

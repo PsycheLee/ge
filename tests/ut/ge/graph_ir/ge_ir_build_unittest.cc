@@ -787,18 +787,6 @@ TEST(UtestIrBuild, check_data_op_attr_index_invalid_0) {
   EXPECT_EQ(ret, GRAPH_FAILED);
 }
 
-TEST(UtestIrBuild, graph_build_multi_graph_not_supported) {
-  ComputeGraphPtr compute_graph = BuildComputeGraph();
-  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
-  const map<string, string> build_options = {};
-  ModelBufferData model;
-  graphStatus ret = aclgrphBuildModel({graph, graph}, build_options, model);
-  EXPECT_EQ(ret, GRAPH_FAILED);
-  const map<AscendString, AscendString> build_options1 = {};
-  ret = aclgrphBuildModel({graph, graph}, build_options1, model);
-  EXPECT_EQ(ret, GRAPH_FAILED);
-}
-
 TEST(UtestIrBuild, check_tensor_attr_success) {
   ComputeGraphPtr compute_graph = BuildComputeGraph();
   GeTensorDesc tensor_desc(GeShape({1024}));

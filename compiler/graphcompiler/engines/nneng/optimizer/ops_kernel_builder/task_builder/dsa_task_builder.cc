@@ -25,7 +25,6 @@
 #include "graph/utils/type_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "util/error_manager/error_manager.h"
 #include "runtime/rt_error_codes.h"
 #include "runtime/rt_model.h"
 #include "runtime/mem.h"

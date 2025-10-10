@@ -387,23 +387,6 @@ ge::Status CacheEngineGeApi::BuildGraph(uint32_t graph_id, const std::vector<ge:
   return ge::SUCCESS;
 }
 
-ge::Status CacheEngineGeApi::LoadGraph(const uint32_t graph_id,
-                                       const std::map<ge::AscendString, ge::AscendString> &options,
-                                       const std::string &om_file_path) {
-  LLMLOGI("Stub LoadGraph");
-  return ge::SUCCESS;
-}
-
-ge::Status CacheEngineGeApi::RunGraphDistribute(uint32_t graph_id,
-                                                const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
-                                                std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
-  LLMLOGI("Stub RunGraphDistribute");
-  ge::Tensor output_tensor;
-  llm::LLMTestUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
-  device_to_outputs[-1].push_back(output_tensor);
-  return ge::SUCCESS;
-}
-
 CacheEngineGeApi::CacheEngineGeApi() {
   this->udf_node_.reset(new MockFlowNode());
 }
