@@ -12,6 +12,7 @@
 #include "register/kernel_registry_impl.h"
 #include "kernel/tensor_attr.h"
 #include "kernel/kernel_log.h"
+#include "core/debug/kernel_tracing.h"
 
 namespace gert {
 namespace kernel {
@@ -53,8 +54,15 @@ ge::graphStatus CheckOutputShapesEmpty(KernelContext *context) {
     GELOGE(ge::FAILED, "[R2][Kernel][CheckOutShape]Output pointer is null.");
     return ge::GRAPH_FAILED;
   }
-  GELOGD("Node[%s] check output empty result is:%d.", compute_node_info->GetNodeName(), all_empty);
-  (*cond) = all_empty ? 0U : 1U;
+  if (all_empty) {
+    (*cond) = 0U;
+    KERNEL_TRACE(
+        "All outputs of Node[%s] are empty tensors. Setting ge::OPTION_ALL_TENSOR_NOT_EMPTY to 1 is not allowed.",
+        compute_node_info->GetNodeName());
+  } else {
+    (*cond) = 1U;
+    KERNEL_TRACE("Not all outputs of Node[%s] are empty tensors", compute_node_info->GetNodeName());
+  }
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(CheckOutputShapesEmpty).RunFunc(CheckOutputShapesEmpty);
