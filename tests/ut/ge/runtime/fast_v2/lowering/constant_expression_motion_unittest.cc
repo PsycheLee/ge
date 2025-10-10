@@ -669,6 +669,63 @@ TEST_F(ConstantExpressionsMotionUT, If_Success_CeOnThen) {
             ge::GRAPH_SUCCESS);
   ASSERT_FALSE(changed);
 }
+
+TEST_F(ConstantExpressionsMotionUT, If_Success_OnlyConstConnectToIf) {
+  auto c0 = ValueHolder::CreateConst("Hello", 5, true);;
+  auto if_outputs = bg::If<bg::ValueHolder>(
+      c0,
+      [&]() -> std::vector<ValueHolderPtr> {
+        auto c1 = ValueHolder::CreateConst("Hello", 5, true);
+        auto foo1 = ValueHolder::CreateSingleDataOutput("Foo1", {c1});
+        return {foo1};
+      },
+      [&]() -> std::vector<ValueHolderPtr> {
+        auto c2 = ValueHolder::CreateConst("Hello", 5, true);
+        return {ValueHolder::CreateSingleDataOutput("Foo2", {c2})};
+      });
+  auto foo3 = ValueHolder::CreateSingleDataOutput("Foo3", {if_outputs});
+  auto main_frame = ValueHolder::PopGraphFrame({foo3}, {}, "NetOutput");
+  auto root_frame = ValueHolder::PopGraphFrame();
+  ASSERT_NE(root_frame, nullptr);
+  ASSERT_NE(main_frame, nullptr);
+
+  bool changed = false;
+  LoweringGlobalData global_data;
+  ASSERT_EQ(ConstantExpressionMotion(&global_data).Run(root_frame->GetExecuteGraph().get(), changed),
+            ge::GRAPH_SUCCESS);
+  ASSERT_TRUE(changed);
+
+  EXPECT_EQ(ExeGraphSummaryChecker(main_frame->GetExecuteGraph().get())
+                .StrictDirectNodeTypes(
+                    std::map<std::string, size_t>{{"Foo3", 1}, {"If", 1}, {"InnerData", 3}, {"NetOutput", 1}}),
+            "success");
+  EXPECT_EQ(ExeGraphSummaryChecker(init_frame_->GetExecuteGraph().get())
+                .StrictDirectNodeTypes(std::map<std::string, size_t>{{"Const", 3}, {"InnerNetOutput", 1}}),
+            "success");
+  EXPECT_EQ(de_init_frame_->GetExecuteGraph()->GetDirectNodesSize(), 0);
+
+  auto if_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(main_frame->GetExecuteGraph().get(), "If");
+  ASSERT_NE(if_node, nullptr);
+  auto then_graph = ge::FastNodeUtils::GetSubgraphFromNode(if_node, 1U);
+  ASSERT_NE(then_graph, nullptr);
+  auto else_graph = ge::FastNodeUtils::GetSubgraphFromNode(if_node, 2U);
+  ASSERT_NE(else_graph, nullptr);
+
+  EXPECT_EQ(
+      ExeGraphSummaryChecker(then_graph)
+          .StrictDirectNodeTypes(std::map<std::string, size_t>{{"Foo1", 1}, {"InnerData", 1}, {"InnerNetOutput", 1}}),
+      "success");
+  EXPECT_EQ(
+      ExeGraphSummaryChecker(else_graph)
+          .StrictDirectNodeTypes(std::map<std::string, size_t>{{"InnerData", 1}, {"Foo2", 1}, {"InnerNetOutput", 1}}),
+      "success");
+
+  changed = false;
+  ASSERT_EQ(ConstantExpressionMotion(&global_data).Run(root_frame->GetExecuteGraph().get(), changed),
+            ge::GRAPH_SUCCESS);
+  ASSERT_FALSE(changed);
+
+}
 /*
  * main graph:
  * NetOutput                          NetOutput
