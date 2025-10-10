@@ -1319,7 +1319,7 @@ class PowAscIrCodegenImplV2 : public AscIrCodegen {
     return "Pow";
   }
   virtual std::vector<std::string> LoadApiHeaderFiles() const {
-    return {"pow.h"};
+    return {"pow_reg_base.h"};
   }
 
   bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {

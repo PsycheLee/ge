@@ -631,7 +631,11 @@ build_backend() {
                     add_abs_int8_scalar_test_e2e_v2 \
                     add_abs_half_scalar_test_e2e_v2 \
                     add_abs_float_scalar_test_e2e_v2 \
+                    abs_brc_add_test_e2e_v2 \
+                    ub_scalar_brc_abs_add_test_e2e_v2 \
+                    floordiv_mul_le_select_test_e2e_v2 \
                     load_bitwise_and_store_test_e2e_v2 \
+                    tail_brc_tail_reduce_test_e2e_v2 \
                     axpy_abs_half_test_e2e \
                     pgo_add_abs_test_e2e \
                     axpy_abs_test_e2e \

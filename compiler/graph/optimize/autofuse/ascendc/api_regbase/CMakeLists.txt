@@ -9,6 +9,7 @@ set(ascendc_api_regbase_extend_src
         logical_not.h
         logical.h
         floor_div.h
+        pow.h
 )
 
 set(generated_regbase_files)

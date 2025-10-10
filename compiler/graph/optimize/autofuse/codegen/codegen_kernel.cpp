@@ -3949,6 +3949,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcLogicalRegBaseStr = {
     #include "logical_reg_base.h"
   };
+  const string kAscendcPowRegBaseStr = {
+    #include "pow_reg_base.h"
+  };
 
   std::unordered_map<std::string, std::reference_wrapper<const std::string>> call2file{
       {"bitwise_and.h", kAscendcBitwise_andStr},
@@ -3968,6 +3971,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"logical_not.h", kAscendcLogical_notStr},
       {"logical.h", kAscendcLogicalStr},
       {"pow.h", kAscendcPowStr},
+      {"pow_reg_base.h", kAscendcPowRegBaseStr},
       {"axpy.h", kAscendcAxpyStr},
       {"reciprocal.h", kAscendcReciprocalStr},
       {"reduce_init.h", kAscendcReduce_initStr},

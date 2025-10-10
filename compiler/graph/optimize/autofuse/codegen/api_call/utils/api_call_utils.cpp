@@ -321,11 +321,12 @@ void SaveApiLoopAxisParams(const VectorizedAxisLoopMergeStatus &merge_info, ApiL
   }
 }
 
-static bool ShouldIgnoreZeroAxis(const std::vector<Tensor> &inputs, int64_t cur_index) {
-  if (inputs.empty()) {
+bool ShouldIgnoreZeroAxis(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, int64_t cur_index) {
+  if (inputs.empty() && outputs.empty()) {
     return false;
   }
-  return std::all_of(inputs.begin(), inputs.end(), [cur_index](const Tensor &input) {
+
+  bool inputs_all_zero = std::all_of(inputs.begin(), inputs.end(), [cur_index](const Tensor &input) {
     int64_t idx = cur_index - 1;
     if (idx < 0 || idx >= static_cast<int64_t>(input.vectorized_strides.size())) {
       return false;
@@ -334,19 +335,43 @@ static bool ShouldIgnoreZeroAxis(const std::vector<Tensor> &inputs, int64_t cur_
     return (ge::SymbolicUtils::StaticCheckEq(stride, One) == ge::TriBool::kTrue) ||
            (ge::SymbolicUtils::StaticCheckEq(stride, Zero) == ge::TriBool::kTrue);
   });
+
+  bool outputs_all_zero = std::all_of(outputs.begin(), outputs.end(), [cur_index](const Tensor &output) {
+    int64_t idx = cur_index - 1;
+    if (idx < 0 || idx >= static_cast<int64_t>(output.vectorized_strides.size())) {
+      return false;
+    }
+    const auto &stride = output.vectorized_strides[idx];
+    return (ge::SymbolicUtils::StaticCheckEq(stride, One) == ge::TriBool::kTrue) ||
+           (ge::SymbolicUtils::StaticCheckEq(stride, Zero) == ge::TriBool::kTrue);
+  });
+
+  return inputs_all_zero && outputs_all_zero;
 }
 
-static bool IsInputStrideAllZero(const std::vector<Tensor> &inputs, int64_t cur_index) {
-  if (inputs.empty()) {
+bool IsInputOutputStrideAllZero(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                                int64_t cur_index) {
+  if (inputs.empty() && outputs.empty()) {
     return false;
   }
-  return std::all_of(inputs.begin(), inputs.end(), [cur_index](const Tensor &input) {
+
+  bool inputs_all_zero = std::all_of(inputs.begin(), inputs.end(), [cur_index](const Tensor &input) {
     if (cur_index < 0 || cur_index >= static_cast<int64_t>(input.vectorized_strides.size())) {
       return false;
     }
     const auto &stride = input.vectorized_strides[cur_index];
     return ge::SymbolicUtils::StaticCheckEq(stride, Zero) == ge::TriBool::kTrue;
   });
+
+  bool outputs_all_zero = std::all_of(outputs.begin(), outputs.end(), [cur_index](const Tensor &output) {
+    if (cur_index < 0 || cur_index >= static_cast<int64_t>(output.vectorized_strides.size())) {
+      return false;
+    }
+    const auto &stride = output.vectorized_strides[cur_index];
+    return ge::SymbolicUtils::StaticCheckEq(stride, Zero) == ge::TriBool::kTrue;
+  });
+
+  return inputs_all_zero && outputs_all_zero;
 }
 
 bool GenerateVectorizedAxisMergeStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
@@ -373,8 +398,8 @@ bool GenerateVectorizedAxisMergeStatus(const std::vector<Tensor> &inputs, const 
   int64_t vec_cur_idx = base_tensor.vectorized_axis.size() - 1;
   bool has_non_zero_axis = false;
   while (vec_cur_idx >= 0) {
-    bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 || ShouldIgnoreZeroAxis(inputs, vec_cur_idx);
-    if (ignore_zero_axis && IsInputStrideAllZero(inputs, vec_cur_idx)) {
+    bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 || ShouldIgnoreZeroAxis(inputs, outputs, vec_cur_idx);
+    if (ignore_zero_axis && IsInputOutputStrideAllZero(inputs, outputs, vec_cur_idx)) {
       vec_cur_idx--;
       continue;
     }
