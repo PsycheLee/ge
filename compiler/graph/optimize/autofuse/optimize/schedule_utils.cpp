@@ -813,4 +813,17 @@ Status ScheduleUtils::RemoveNodeDst(const ascir::ImplGraph &impl_graph, const ge
   ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(impl_graph), node);
   return ge::SUCCESS;
 }
+
+bool ScheduleUtils::IsOutNodeWithMultiInputs(const ge::AscNodePtr &node) {
+  GE_CHECK_NOTNULL(node);
+  for (const auto &out_node : node->GetOutAllNodes()) {
+    GE_CHECK_NOTNULL(out_node);
+    if (out_node->GetInDataNodes().size() != 1UL) {
+      GELOGD("Node %s out node %s has multiple input nodes.", node->GetNamePtr(), out_node->GetNamePtr());
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace optimize
