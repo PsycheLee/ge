@@ -23,6 +23,7 @@ class FusionUtils {
   static Status MarkPassNameOnReplacementNodes(const std::unique_ptr<Graph> &replacement,
                                                const std::unique_ptr<SubgraphBoundary> &subgraph,
                                                const std::string &pass_name);
+  static std::string ToString(const std::unique_ptr<Graph> &graph);
 };
 
 struct InnerSubgraphBoundary {

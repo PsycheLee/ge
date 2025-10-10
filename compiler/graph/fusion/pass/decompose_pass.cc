@@ -10,7 +10,6 @@
 #include "ge/fusion/pass/decompose_pass.h"
 #include "graph/utils/node_adapter.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "graph/utils/op_type_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/checker.h"
 #include "common/plugin/ge_make_unique_util.h"
@@ -51,20 +50,6 @@ std::unique_ptr<SubgraphBoundary> BuildSubgraphBoundary(const NodePtr &node) {
     subgraph_outputs.emplace_back(node_output);
   }
   return ge::MakeUnique<SubgraphBoundary>(subgraph_inputs, subgraph_outputs);
-}
-
-std::string ToString(const std::unique_ptr<Graph> &replacement_graph) {
-  std::stringstream ss;
-  auto compute_grpah = GraphUtilsEx::GetComputeGraph(*replacement_graph);
-  ss << "[";
-  for (const auto &node : compute_grpah->GetDirectNode()) {
-    if (OpTypeUtils::IsDataNode(node->GetType()) || OpTypeUtils::IsGraphOutputNode(node->GetType())) {
-      continue;
-    }
-    ss << "{" << node->GetTypePtr() << "}";
-  }
-  ss << "]";
-  return ss.str();
 }
 
 bool IsMatchAnyOfType(const std::string &op_type,  const std::vector<AscendString> &matched_op_types) {
@@ -114,7 +99,7 @@ Status fusion::DecomposePass::Run(GraphPtr &graph, CustomPassContext &pass_conte
     if (!is_changed) {
       is_changed = true;
     }
-    GELOGI("Replace node[%s][%s] with %s", node->GetNamePtr(), node->GetTypePtr(), ToString(replacement).c_str());
+    GELOGI("Replace node[%s][%s] with %s", node->GetNamePtr(), node->GetTypePtr(), FusionUtils::ToString(replacement).c_str());
   }
   return is_changed ? SUCCESS : NOT_CHANGED;
 }
