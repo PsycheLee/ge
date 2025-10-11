@@ -375,9 +375,9 @@ std::string Tiler::Offset(const std::vector<ascir::AxisId> &current_axis, const 
     if (stride == 0) {
       ss << "0";
     } else if (stride == 1) {
-      ss << this->GetAxis(*iter);
+      ss << "(int64_t)" << this->GetAxis(*iter);
     } else {
-      ss << this->GetAxis(*iter) << " * " << this->Size(stride);
+      ss << "(int64_t)" << this->GetAxis(*iter) << " * " << "(int64_t)" << this->Size(stride);
     }
   }
 
