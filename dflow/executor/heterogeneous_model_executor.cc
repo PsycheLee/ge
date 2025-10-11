@@ -1144,9 +1144,6 @@ Status HeterogeneousModelExecutor::GetTimeoutFromOption(int32_t &timeout) {
 
 Status HeterogeneousModelExecutor::EnqueueInputTensors(const std::vector<GeTensor> &inputs, const size_t replica_num) {
   GELOGD("Start to enqueue inputs with replica, size = %zu, replica_num = %zu.", inputs.size(), replica_num);
-  if (is_multi_batch_) {
-    GE_CHK_STATUS_RET_NOLOG(ValidateInputOfMultiBatch(inputs));
-  }
   for (size_t i = 0U; i < replica_num; ++i) {
     if (ExecutionRuntime::IsMbufAllocatorEnabled()) {
       GE_CHK_STATUS_RET(MbufEnqueueInputTensors(inputs), "Failed to mbuf_enqueue input tensors.");
@@ -2265,47 +2262,6 @@ Status HeterogeneousModelExecutor::ModelRunStop() {
 
 void HeterogeneousModelExecutor::SetModelId(const uint32_t model_id) {
   model_id_ = model_id;
-}
-
-void HeterogeneousModelExecutor::SetOmeContext(const OmeContext &ome_context) {
-  ome_context_ = ome_context;
-}
-
-Status HeterogeneousModelExecutor::ValidateInputOfMultiBatch(const vector<GeTensor> &inputs) const {
-  std::vector<std::vector<int64_t>> real_input_dims;
-  for (const auto &input : inputs) {
-    real_input_dims.emplace_back(input.GetTensorDesc().GetShape().GetDims());
-  }
-
-  const auto &user_input_dims = ome_context_.user_input_dims;
-  if (real_input_dims.size() != user_input_dims.size()) {
-    GELOGE(FAILED, "The input count of user:%zu should be equel to the data count of graph:%zu", real_input_dims.size(),
-           user_input_dims.size());
-    return FAILED;
-  }
-
-  std::vector<int32_t> cur_dynamic_dims;
-  for (size_t i = 0U; i < user_input_dims.size(); ++i) {
-    const auto &user_input_dim = user_input_dims.at(i).second;
-    if (real_input_dims[i].size() != user_input_dim.size()) {
-      GELOGE(FAILED, "The shape size:%zu of dynamic input:%s should equal to input shape:%zu",
-             real_input_dims[i].size(), user_input_dims[i].first.c_str(), user_input_dim.size());
-      return FAILED;
-    }
-    for (size_t j = 0U; j < user_input_dim.size(); ++j) {
-      if (user_input_dim.at(j) < 0) {
-        cur_dynamic_dims.emplace_back(static_cast<int32_t>(real_input_dims[i][j]));
-      }
-    }
-  }
-  GELOGI("Cur dynamic dims is %s.", ToString(cur_dynamic_dims).c_str());
-  for (const auto &dynamic_dim : ome_context_.dynamic_shape_dims) {
-    if (dynamic_dim == cur_dynamic_dims) {
-      return SUCCESS;
-    }
-  }
-  GELOGE(FAILED, "[Check][Param] Cur dynamic dims is %s, does not exist in options.", ToString(cur_dynamic_dims).c_str());
-  return FAILED;
 }
 
 Status HeterogeneousModelExecutor::FeedEmptyEosData(ExchangeService::ControlInfo &control_info) const {

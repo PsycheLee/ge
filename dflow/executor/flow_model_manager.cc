@@ -18,8 +18,7 @@ FlowModelManager &FlowModelManager::GetInstance() {
   return instance;
 }
 
-Status FlowModelManager::LoadAsHeterogeneousModel(uint32_t model_id, const FlowModelPtr &flow_model,
-                                                  const OmeContext &ome_context) {
+Status FlowModelManager::DoLoadFlowModel(uint32_t model_id, const FlowModelPtr &flow_model) {
   auto *const execution_runtime = ExecutionRuntime::GetInstance();
   GE_CHECK_NOTNULL(execution_runtime);
   auto &model_deployer = execution_runtime->GetModelDeployer();
@@ -28,7 +27,6 @@ Status FlowModelManager::LoadAsHeterogeneousModel(uint32_t model_id, const FlowM
   auto executor = MakeShared<HeterogeneousModelExecutor>(flow_model, deploy_result);
   GE_CHECK_NOTNULL(executor);
   executor->SetModelId(model_id);
-  executor->SetOmeContext(ome_context);
   GE_CHK_STATUS_RET_NOLOG(executor->Initialize());
 
   const std::lock_guard<std::mutex> lk(map_mutex_);
@@ -36,14 +34,12 @@ Status FlowModelManager::LoadAsHeterogeneousModel(uint32_t model_id, const FlowM
   return SUCCESS;
 }
 
-Status FlowModelManager::LoadFlowModel(uint32_t &model_id, const FlowModelPtr &flow_model,
-                                       const GraphNodePtr &graph_node) {
+Status FlowModelManager::LoadFlowModel(uint32_t &model_id, const FlowModelPtr &flow_model) {
   GenModelId(model_id);
   GELOGD("Generate new model_id:%u", model_id);
 
   domi::GetContext().is_online_model = true;
-  const OmeContext &ome_context = graph_node->GetOmeContext();
-  LoadAsHeterogeneousModel(model_id, flow_model, ome_context);
+  GE_CHK_STATUS_RET(DoLoadFlowModel(model_id, flow_model), "load flow model failed, model_id=%u.", model_id);
   return SUCCESS;
 }
 
