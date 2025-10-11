@@ -50,22 +50,25 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_normal;
   Expr res_small_blk;
   Expr blk;
+  Expr res_stride;
   int32_t use_case;
   GELOGD("Dma with Load: %s", node_info.ToString().c_str());
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0],node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res_normal));
   GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res_small_blk));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.input_dims, node_info.gm_stride}, res_stride));
   GE_ASSERT_SUCCESS(GetLoadCase(node_info, blk, use_case));
   if (use_case == kCaseOne) {
-    perf.pipe_res[PipeType::AIV_MTE2] = res_normal;
+    perf.pipe_res[PipeType::AIV_MTE2] = res_normal + res_stride;
   } else if (use_case == kCaseTwo) {
-    perf.pipe_res[PipeType::AIV_MTE2] = res_small_blk;
+    perf.pipe_res[PipeType::AIV_MTE2] = res_small_blk + res_stride;
   } else {
     Expr res = CreateExpr("load_node");
-    std::shared_ptr<IfCase> branch_a = std::make_shared<IfCase>(res_normal);
+    std::shared_ptr<IfCase> branch_a = std::make_shared<IfCase>(res_normal + res_stride);
     GE_ASSERT_NOTNULL(branch_a);
-    std::shared_ptr<IfCase> branch_b = std::make_shared<IfCase>(res_small_blk);
+    std::shared_ptr<IfCase> branch_b = std::make_shared<IfCase>(res_small_blk + res_stride);
     GE_ASSERT_NOTNULL(branch_b);
     // blocklen < 512B时走branch_b；否则走branch_a
     TenaryOp tenary_op = TenaryOp(CondType::K_LT, blk, CreateExpr(0), std::move(branch_b), std::move(branch_a));
@@ -79,10 +82,13 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
 ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_normal;
   int32_t use_case;
+  Expr res_stride;
   GELOGD("Dma with Load: %s", node_info.ToString().c_str());
-  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0],node_info.output_dtype[0],
+  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm, node_info.input_dtype[0],node_info.output_dtype[0],
                              node_info.input_dims, CreateExpr(0)}, res_normal));
-  perf.pipe_res[PipeType::AIV_MTE3] = res_normal;
+  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.input_dims, node_info.gm_stride}, res_stride));
+  perf.pipe_res[PipeType::AIV_MTE3] = res_normal + res_stride;
   return ge::SUCCESS;
 }
 
