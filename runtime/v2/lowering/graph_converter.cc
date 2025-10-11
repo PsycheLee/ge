@@ -891,14 +891,15 @@ ge::ExecuteGraphPtr GraphConverter::ConvertComputeGraphToExecuteGraph(const ge::
 
   const auto root_graph_nodes = exe_graph->GetAllNodes();
   const auto main_graph_nodes = main_graph->GetAllNodes();
-  GE_TIMESTAMP_START(AppendGraphLevelData);
-  GE_ASSERT_SUCCESS(AppendGraphLevelData(*root_frame, graph, exe_graph.get(), root_graph_nodes));
-  GE_TIMESTAMP_EVENT_END(AppendGraphLevelData, "ConvertComputeGraphToExecuteGraph::AppendGraphLevelData");
 
   GE_TIMESTAMP_START(CalculatePriority);
   GE_ASSERT_SUCCESS(
       bg::NodePriorityCalculator(*root_frame).CalcNodeExecutionPriorities(main_graph_nodes, root_graph_nodes.size()));
   GE_TIMESTAMP_EVENT_END(CalculatePriority, "ConvertComputeGraphToExecuteGraph::CalculatePriority");
+
+  GE_TIMESTAMP_START(AppendGraphLevelData);
+  GE_ASSERT_SUCCESS(AppendGraphLevelData(*root_frame, graph, exe_graph.get(), root_graph_nodes));
+  GE_TIMESTAMP_EVENT_END(AppendGraphLevelData, "ConvertComputeGraphToExecuteGraph::AppendGraphLevelData");
 
   GE_ASSERT_SUCCESS(ValidateExeGraph(main_graph_nodes));
   // todo 这个extattr会被删除，因为compute graph无法序列化，删除后通过其他方式传给subscriber
