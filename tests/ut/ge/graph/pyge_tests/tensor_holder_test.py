@@ -47,10 +47,13 @@ class TestTensorHolder:
         assert isinstance(tensor, TensorHolder)
         assert tensor._handle is not None
 
-    def test_tensor_holder_invalid_handle(self):
+    def test_tensor_holder_invalid_handle(self, builder):
         """测试无效句柄创建 TensorHolder"""
         with pytest.raises(ValueError, match="Tensor handle cannot be None"):
-            TensorHolder._create_from(None)
+            TensorHolder._create_from(None, builder)
+        with pytest.raises(ValueError, match="Owner builder cannot be None"):
+            from ge._capi.pyes_graph_builder_wrapper import EsCTensorHolderPtr, EsCTensorHolder
+            TensorHolder._create_from(EsCTensorHolderPtr(EsCTensorHolder()), None)
 
     def test_set_data_type(self, tensor_holder):
         """测试设置数据类型"""
@@ -162,17 +165,18 @@ class TestTensorHolder:
 
         assert isinstance(tensor, TensorHolder)
 
-    def test_get_producer(self, builder):
+    def test_get_node_snapshot(self, builder):
         """测试获取producer节点"""
         # 创建一个tensor
         tensor = builder.create_const_float(1.0)
 
         # 获取producer节点
-        producer_node = tensor._get_producer()
+        producer_node = tensor._get_node_snapshot()
 
         # 验证返回的是Node对象
         from ge.graph import Node
         assert isinstance(producer_node, Node)
+        assert producer_node.name == tensor.name
 
         # 验证Node对象不拥有所有权（快照模式）
         assert producer_node._owns_handle == False
@@ -184,33 +188,89 @@ class TestTensorHolder:
         assert hasattr(producer_node, 'get_attr')
         assert producer_node._handle is not None
 
-    def test_get_owner_builder(self, builder):
-        """测试获取owner builder"""
-        # 创建一个tensor
-        tensor = builder.create_const_float(1.0)
+    def test_tensor_holder_strong_reference(self):
+        """测试tensor holder的强引用"""
 
-        # 获取owner builder
-        owner_builder = tensor._get_owner_builder()
+        def create_tensor_and_release_builder():
+            builder = GraphBuilder("test_graph")
+            tensor = builder.create_const_float(1.0)
+            assert tensor.name == "Const_0"
+            return tensor, builder.build()
 
-        # 验证返回的是GraphBuilder对象
-        from ge.es.graph_builder import GraphBuilder
-        assert isinstance(owner_builder, GraphBuilder)
+        tensor, graph = create_tensor_and_release_builder()
+        assert graph is not None
+        assert tensor.name == "Const_0"
+        assert tensor._builder is not None
+        with pytest.raises(RuntimeError, match="Cannot set data type: GraphBuilder has already been built. Create a new GraphBuilder to build another graph"):
+            tensor.set_data_type(DataType.DT_FLOAT)
 
-        # 验证GraphBuilder对象不拥有所有权（快照模式）
-        assert owner_builder._handle is not None
-        assert owner_builder._owns_handle == False
 
-        # 验证原始builder拥有所有权
-        assert builder._owns_handle == True
+    def test_different_builder_operations(self, builder):
+        """测试不同builder的操作"""
+        builder1 = GraphBuilder("test_graph1")
+        builder2 = GraphBuilder("test_graph2")
+        tensor1 = builder1.create_const_float(1.0)
+        tensor2 = builder2.create_const_float(2.0)
+        with pytest.raises(ValueError, match="Cannot perform add: tensors from different GraphBuilders"):
+            tensor1 + tensor2
 
-        # 验证GraphBuilder对象有基本属性和方法
-        assert hasattr(owner_builder, '_handle')
-        assert hasattr(owner_builder, 'create_const_float')
-        assert hasattr(owner_builder, 'create_input')
-        assert hasattr(owner_builder, 'build')
+    def test_arithmetic_operations_with_mocked_lib(self, builder, monkeypatch):
+        """测试模拟生成库时的算术运算"""
+        from unittest.mock import Mock, MagicMock
 
-        # 验证可以通过owner builder创建新的tensor
-        new_tensor = owner_builder.create_const_float(2.0)
-        assert isinstance(new_tensor, TensorHolder)
-        # 调用scope设置
-        owner_builder._apply_attrs_to_node(new_tensor)
+        # 创建两个tensor
+        tensor1 = builder.create_const_float(2.0)
+        tensor2 = builder.create_const_float(3.0)
+
+        # 创建一个新的tensor作为mock返回值的基础
+        mock_result_tensor = builder.create_const_float(5.0)
+        mock_result_handle = mock_result_tensor._handle
+
+        # Mock生成的库
+        mock_lib = Mock()
+        mock_lib.EsAdd = MagicMock(return_value=mock_result_handle)
+        mock_lib.EsSub = MagicMock(return_value=mock_result_handle)
+        mock_lib.EsMul = MagicMock(return_value=mock_result_handle)
+        mock_lib.EsDiv = MagicMock(return_value=mock_result_handle)
+
+        # Mock is_generated_lib_available 和 get_generated_lib
+        import ge.es.tensor_holder as th_module
+        monkeypatch.setattr(th_module, 'is_generated_lib_available', lambda: True)
+        monkeypatch.setattr(th_module, 'get_generated_lib', lambda: mock_lib)
+
+        # 测试加法
+        result_add = tensor1.add(tensor2)
+        assert isinstance(result_add, TensorHolder)
+        assert result_add._builder is tensor1._builder
+        assert mock_lib.EsAdd.call_count >= 1
+
+        # 测试减法
+        result_sub = tensor1.sub(tensor2)
+        assert isinstance(result_sub, TensorHolder)
+        assert result_sub._builder is tensor1._builder
+        assert mock_lib.EsSub.call_count >= 1
+
+        # 测试乘法
+        result_mul = tensor1.mul(tensor2)
+        assert isinstance(result_mul, TensorHolder)
+        assert result_mul._builder is tensor1._builder
+        assert mock_lib.EsMul.call_count >= 1
+
+        # 测试除法
+        result_div = tensor1.div(tensor2)
+        assert isinstance(result_div, TensorHolder)
+        assert result_div._builder is tensor1._builder
+        assert mock_lib.EsDiv.call_count >= 1
+
+        # 测试操作符重载
+        result_add_op = tensor1 + tensor2
+        assert isinstance(result_add_op, TensorHolder)
+
+        result_sub_op = tensor1 - tensor2
+        assert isinstance(result_sub_op, TensorHolder)
+
+        result_mul_op = tensor1 * tensor2
+        assert isinstance(result_mul_op, TensorHolder)
+
+        result_div_op = tensor1 / tensor2
+        assert isinstance(result_div_op, TensorHolder)

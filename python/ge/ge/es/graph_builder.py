@@ -51,6 +51,12 @@ class GraphBuilder:
     
     This class provides a Pythonic interface for building computation graphs
     using the eager-style graph builder C API.
+
+    IMPORTANT LIFECYCLE NOTES:
+    **Keep builder alive**: All TensorHolder objects created by this builder
+       maintain a reference to it. The builder will not be garbage collected
+       as long as any of its tensors are still referenced.
+    
     
     Example:
         >>> builder = GraphBuilder("my_graph")
@@ -58,6 +64,7 @@ class GraphBuilder:
         >>> const_tensor = builder.create_const_float(1.0)
         >>> builder.set_graph_output(input_tensor, 0)
         >>> graph = builder.build()
+        >>> builder.create_const_float(2.0)  # Would raise error
     """
 
     def __init__(self, name: Optional[str] = None) -> None:
@@ -70,20 +77,28 @@ class GraphBuilder:
             TypeError: If name is not a string or None.
             RuntimeError: If graph builder creation fails.
         """
+        # Never store strong references to TensorHolder in GraphBuilder, now or in the future,
+        # to avoid reference cycles.
         if name is not None and not isinstance(name, str):
             raise TypeError("Graph name must be a string")
 
-        name_bytes = name.encode('utf-8') if name else None
+        name_bytes = name.encode('utf-8') if name else "graph".encode('utf-8')
+        self._name = name_bytes.decode('utf-8')
         self._handle = esb_lib.EsCreateGraphBuilder(name_bytes)
         if not self._handle:
             raise RuntimeError("Failed to create graph builder")
-        self._owns_handle = True
+        self._is_built = False
+
+    def _check_usable(self, operation: str) -> None:
+        """Check if the graph builder is usable"""
+        if self._is_built:
+            raise RuntimeError(f"Cannot {operation}: GraphBuilder has already been built. "
+                               "Create a new GraphBuilder to build another graph.")
 
     def __del__(self) -> None:
         """Destroy the graph builder."""
-        if self._owns_handle:
-            esb_lib.EsDestroyGraphBuilder(self._handle)
-            self._handle = None
+        esb_lib.EsDestroyGraphBuilder(self._handle)
+        self._handle = None
 
     def __copy__(self):
         """Copy not supported."""
@@ -93,28 +108,14 @@ class GraphBuilder:
         """Deepcopy not supported."""
         raise RuntimeError("GraphBuilder does not support deepcopy")
 
-    @classmethod
-    def _create_from(cls, handle: EsCGraphBuilderPtr, owns_handle: bool = True) -> 'GraphBuilder':
-        """Create a GraphBuilder from a C++ object pointer. (internal use only by e.g TensorHolder._get_owner_builder(),
-         do not use this method directly)
+    @property
+    def name(self) -> str:
+        """Get graph builder name.
         
-        Args:
-            handle: C++ EsCGraphBuilder object pointer (EsCGraphBuilderPtr type).
-            owns_handle: Whether to own the handle.
-            
         Returns:
-            GraphBuilder object representing the builder.
-            
-        Raises:
-            ValueError: If handle is None.
+            Graph builder name.
         """
-        if not handle:
-            raise ValueError("GraphBuilder pointer cannot be None")
-
-        instance = cls.__new__(cls)
-        instance._handle = handle
-        instance._owns_handle = owns_handle
-        return instance
+        return self._name
 
     def _get_current_attrs(self):
         """Get current scope attributes"""
@@ -124,7 +125,7 @@ class GraphBuilder:
         """Apply current scope attributes to tensor's producer node"""
         attrs = self._get_current_attrs()
         if attrs:
-            producer_node = tensor_holder._get_producer()
+            producer_node = tensor_holder._get_node_snapshot()
 
             for attr_name, attr_value in attrs.items():
                 # set attribute to node
@@ -170,6 +171,8 @@ class GraphBuilder:
             TypeError: If arguments have incorrect types.
             RuntimeError: If input creation fails.
         """
+        self._check_usable("create input")
+
         if not isinstance(index, int):
             raise TypeError("Input index must be an integer")
 
@@ -195,7 +198,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create input")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         self._apply_scope_infos_to_node(tensor_holder)
         return tensor_holder
 
@@ -213,6 +216,8 @@ class GraphBuilder:
             TypeError: If value is not int or list of ints.
             RuntimeError: If constant creation fails.
         """
+        self._check_usable("create constant")
+
         if isinstance(value, int):
             values = [value]
             dims = [] if shape is None else shape
@@ -234,7 +239,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create int64 constant")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def create_const_float(self, value: Union[float, List[float]], shape: Optional[List[int]] = None) -> TensorHolder:
@@ -251,6 +256,8 @@ class GraphBuilder:
             TypeError: If value is not float or list of floats.
             RuntimeError: If constant creation fails.
         """
+        self._check_usable("create constant")
+
         if isinstance(value, (int, float)):
             values = [float(value)]
             dims = [] if shape is None else shape
@@ -272,7 +279,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create float constant")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def create_const_uint64(self, value: Union[int, List[int]], shape: Optional[List[int]] = None) -> TensorHolder:
@@ -289,6 +296,8 @@ class GraphBuilder:
             TypeError: If value is not int or list of ints.
             RuntimeError: If constant creation fails.
         """
+        self._check_usable("create constant")
+
         if isinstance(value, int):
             values = [value]
             dims = [] if shape is None else shape
@@ -310,7 +319,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create uint64 constant")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def create_const_int32(self, value: Union[int, List[int]], shape: Optional[List[int]] = None) -> TensorHolder:
@@ -327,6 +336,8 @@ class GraphBuilder:
             TypeError: If value is not int or list of ints.
             RuntimeError: If constant creation fails.
         """
+        self._check_usable("create constant")
+
         if isinstance(value, int):
             values = [value]
             dims = [] if shape is None else shape
@@ -348,7 +359,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create int32 constant")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def create_const_uint32(self, value: Union[int, List[int]], shape: Optional[List[int]] = None) -> TensorHolder:
@@ -365,6 +376,8 @@ class GraphBuilder:
             TypeError: If value is not int or list of ints.
             RuntimeError: If constant creation fails.
         """
+        self._check_usable("create constant")
+
         if isinstance(value, int):
             values = [value]
             dims = [] if shape is None else shape
@@ -386,7 +399,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create uint32 constant")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def create_vector_int64(self, value: List[int]) -> TensorHolder:
@@ -402,6 +415,8 @@ class GraphBuilder:
             TypeError: If value is not a list of ints.
             RuntimeError: If vector creation fails.
         """
+        self._check_usable("create vector")
+
         if not isinstance(value, list) or not all(isinstance(v, int) for v in value):
             raise TypeError("Value must be a list of integers")
 
@@ -414,7 +429,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create int64 vector")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def create_scalar_int64(self, value: int) -> TensorHolder:
@@ -430,6 +445,8 @@ class GraphBuilder:
             TypeError: If value is not an integer.
             RuntimeError: If scalar creation fails.
         """
+        self._check_usable("create scalar")
+
         if not isinstance(value, int):
             raise TypeError("Value must be an integer")
 
@@ -438,7 +455,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create int64 scalar")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def create_scalar_int32(self, value: int) -> TensorHolder:
@@ -454,6 +471,8 @@ class GraphBuilder:
             TypeError: If value is not an integer.
             RuntimeError: If scalar creation fails.
         """
+        self._check_usable("create scalar")
+
         if not isinstance(value, int):
             raise TypeError("Value must be an integer")
 
@@ -462,7 +481,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create int32 scalar")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def create_scalar_float(self, value: float) -> TensorHolder:
@@ -478,6 +497,8 @@ class GraphBuilder:
             TypeError: If value is not a number.
             RuntimeError: If scalar creation fails.
         """
+        self._check_usable("create scalar")
+
         if not isinstance(value, (int, float)):
             raise TypeError("Value must be a number")
 
@@ -486,7 +507,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create float scalar")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def create_variable(self, index: int, name: str) -> TensorHolder:
@@ -503,6 +524,8 @@ class GraphBuilder:
             TypeError: If arguments have incorrect types.
             RuntimeError: If variable creation fails.
         """
+        self._check_usable("create variable")
+
         if not isinstance(index, int):
             raise TypeError("Index must be an integer")
         if not isinstance(name, str):
@@ -515,7 +538,7 @@ class GraphBuilder:
         if not tensor_handle:
             raise RuntimeError("Failed to create variable")
 
-        tensor_holder = TensorHolder._create_from(tensor_handle)
+        tensor_holder = TensorHolder._create_from(tensor_handle, self)
         return self._apply_scope_infos_to_node(tensor_holder)
 
     def set_graph_output(self, tensor: TensorHolder, output_index: int) -> None:
@@ -528,6 +551,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set graph output")
+
         if not isinstance(tensor, TensorHolder):
             raise TypeError("Tensor must be a TensorHolder")
         if not isinstance(output_index, int):
@@ -546,6 +571,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set graph attribute")
+
         if not isinstance(attr_name, str):
             raise TypeError("Attribute name must be a string")
         if not isinstance(value, int):
@@ -566,6 +593,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set graph attribute")
+
         if not isinstance(attr_name, str):
             raise TypeError("Attribute name must be a string")
         if not isinstance(value, str):
@@ -586,6 +615,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set graph attribute")
+
         if not isinstance(attr_name, str):
             raise TypeError("Attribute name must be a string")
         if not isinstance(value, bool):
@@ -607,6 +638,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set tensor attribute")
+
         if not isinstance(tensor, TensorHolder):
             raise TypeError("Tensor must be a TensorHolder")
         if not isinstance(attr_name, str):
@@ -630,6 +663,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set tensor attribute")
+
         if not isinstance(tensor, TensorHolder):
             raise TypeError("Tensor must be a TensorHolder")
         if not isinstance(attr_name, str):
@@ -656,6 +691,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set tensor attribute")
+
         if not isinstance(tensor, TensorHolder):
             raise TypeError("Tensor must be a TensorHolder")
         if not isinstance(attr_name, str):
@@ -679,6 +716,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set node attribute")
+
         if not isinstance(tensor, TensorHolder):
             raise TypeError("Tensor must be a TensorHolder")
         if not isinstance(attr_name, str):
@@ -702,6 +741,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set node attribute")
+
         if not isinstance(tensor, TensorHolder):
             raise TypeError("Tensor must be a TensorHolder")
         if not isinstance(attr_name, str):
@@ -725,6 +766,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("set node attribute")
+
         if not isinstance(tensor, TensorHolder):
             raise TypeError("Tensor must be a TensorHolder")
         if not isinstance(attr_name, str):
@@ -747,6 +790,8 @@ class GraphBuilder:
         Raises:
             TypeError: If arguments have incorrect types.
         """
+        self._check_usable("add control dependency")
+
         if not isinstance(dst_tensor, TensorHolder):
             raise TypeError("dst_tensor must be a TensorHolder")
         if not isinstance(src_tensors, list):
@@ -761,17 +806,20 @@ class GraphBuilder:
 
     def build(self) -> Graph:
         """Build the graph.
-        
+           After calling build(), the builder enters a built state
+           and cannot be used to create new tensors. Create a new GraphBuilder
+           for building another graph.
         Returns:
             Graph object representing the built graph.
             
         Raises:
             RuntimeError: If graph building fails.
         """
+        self._check_usable("build")
         graph_ptr = esb_lib.EsBuildGraph(self._handle)
         if not graph_ptr:
             raise RuntimeError("Failed to build graph")
-
+        self._is_built = True
         return Graph._create_from(ctypes.c_void_p(graph_ptr))
 
 

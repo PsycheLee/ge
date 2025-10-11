@@ -440,3 +440,12 @@ TEST_F(EsGraphBuilderLLT, GeGraphsToEsCGraphs) {
   delete es_c_graph2;
   delete es_c_graph3;
 }
+
+TEST_F(EsGraphBuilderLLT, BuildStateCheck) {
+  EsGraphBuilder builder("test_graph");
+  auto graph = builder.Build();
+  EXPECT_NE(graph, nullptr);
+  // cannot build again
+  auto graph2 = builder.Build();
+  EXPECT_EQ(graph2, nullptr);
+}

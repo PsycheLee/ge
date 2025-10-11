@@ -92,17 +92,19 @@ def phony_1i_1dyo(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10, 1
     Returns:
         List of TensorHolder objects
     """
+    # 获取owner_graph_builder
+    owner_graph_builder = x._builder
+
     # 调用C函数
     _result = esb_generated_lib.Esphony_1i_1dyo(x._handle, dy_num, (ctypes.c_int64 * len(index))(*index), len(index))
 
     # 处理动态输出结果
     # 创建动态输出列表
-    dy_list = [TensorHolder._create_from(_result.dy[i]) for i in range(_result.dy_num)]
+    dy_list = [TensorHolder._create_from(_result.dy[i], owner_graph_builder) for i in range(_result.dy_num)]
 
     # 尝试获取scope内信息设置到节点上
     if dy_list:
-        _builder = dy_list[0]._get_owner_builder()  # GraphBuilder类型
-        _builder._apply_scope_infos_to_node(dy_list[0])
+        owner_graph_builder._apply_scope_infos_to_node(dy_list[0])
 
     return dy_list
 )";
@@ -181,18 +183,20 @@ def phony_1i_1dyo1o(x: TensorHolder, dy_num: int, *, index: List[int] = [10, 10,
     Returns:
         phony_1i_1dyo1oOutput object containing dynamic and/or multiple outputs
     """
+    # 获取owner_graph_builder
+    owner_graph_builder = x._builder
+
     # 调用C函数
     _result = esb_generated_lib.Esphony_1i_1dyo1o(x._handle, dy_num, (ctypes.c_int64 * len(index))(*index), len(index))
 
     # 处理动态输出结果
     # 创建动态输出列表: dy
-    dy_list = [TensorHolder._create_from(_result.dy[i]) for i in range(_result.dy_num)]
-    y = TensorHolder._create_from(_result.y)
+    dy_list = [TensorHolder._create_from(_result.dy[i], owner_graph_builder) for i in range(_result.dy_num)]
+    y = TensorHolder._create_from(_result.y, owner_graph_builder)
 
     # 尝试获取scope内信息设置到节点上
     if dy_list:
-        _builder = dy_list[0]._get_owner_builder()  # GraphBuilder类型
-        _builder._apply_scope_infos_to_node(dy_list[0])
+        owner_graph_builder._apply_scope_infos_to_node(dy_list[0])
 
     return phony_1i_1dyo1oOutput(
         dy=dy_list,
@@ -275,19 +279,21 @@ def phony_1i_2dyo(x: TensorHolder, dy1_num: int, dy2_num: int, *, index: List[in
     Returns:
         phony_1i_2dyoOutput object containing dynamic and/or multiple outputs
     """
+    # 获取owner_graph_builder
+    owner_graph_builder = x._builder
+
     # 调用C函数
     _result = esb_generated_lib.Esphony_1i_2dyo(x._handle, dy1_num, dy2_num, (ctypes.c_int64 * len(index))(*index), len(index))
 
     # 处理动态输出结果
     # 创建动态输出列表: dy1
-    dy1_list = [TensorHolder._create_from(_result.dy1[i]) for i in range(_result.dy1_num)]
+    dy1_list = [TensorHolder._create_from(_result.dy1[i], owner_graph_builder) for i in range(_result.dy1_num)]
     # 创建动态输出列表: dy2
-    dy2_list = [TensorHolder._create_from(_result.dy2[i]) for i in range(_result.dy2_num)]
+    dy2_list = [TensorHolder._create_from(_result.dy2[i], owner_graph_builder) for i in range(_result.dy2_num)]
 
     # 尝试获取scope内信息设置到节点上
     if dy1_list:
-        _builder = dy1_list[0]._get_owner_builder()  # GraphBuilder类型
-        _builder._apply_scope_infos_to_node(dy1_list[0])
+        owner_graph_builder._apply_scope_infos_to_node(dy1_list[0])
 
     return phony_1i_2dyoOutput(
         dy1=dy1_list,
@@ -350,14 +356,16 @@ def phony_1i_1o(x: TensorHolder, *, index: int = 0) -> TensorHolder:
     Returns:
         New TensorHolder object
     """
+    # 获取owner_graph_builder
+    owner_graph_builder = x._builder
+
     # 调用C函数
     _result = esb_generated_lib.Esphony_1i_1o(x._handle, index)
 
     # 创建新的Python包装对象
-    _tensor_holder = TensorHolder._create_from(_result)
+    _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
     # 尝试获取scope内信息设置到节点上
-    _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型
-    _builder._apply_scope_infos_to_node(_tensor_holder)
+    owner_graph_builder._apply_scope_infos_to_node(_tensor_holder)
     return _tensor_holder
 )";
 
@@ -432,15 +440,17 @@ def phony_1i_2o(x: TensorHolder) -> phony_1i_2oOutput:
     Returns:
         phony_1i_2oOutput object containing multiple outputs
     """
+    # 获取owner_graph_builder
+    owner_graph_builder = x._builder
+
     # 调用C函数
     _result = esb_generated_lib.Esphony_1i_2o(x._handle)
 
     # 处理多输出结果
-    y1 = TensorHolder._create_from(_result.y1)
-    y2 = TensorHolder._create_from(_result.y2)
+    y1 = TensorHolder._create_from(_result.y1, owner_graph_builder)
+    y2 = TensorHolder._create_from(_result.y2, owner_graph_builder)
     # 尝试获取scope内信息设置到节点上
-    _builder = y1._get_owner_builder()  # GraphBuilder类型
-    _builder._apply_scope_infos_to_node(y1)
+    owner_graph_builder._apply_scope_infos_to_node(y1)
     return phony_1i_2oOutput(
         y1=y1,
         y2=y2,
@@ -512,10 +522,9 @@ def phony_multi_attr(owner_graph_builder: GraphBuilder, *, li: List[int] = [10, 
     _result = esb_generated_lib.Esphony_multi_attr(owner_graph_builder._handle, (ctypes.c_int64 * len(li))(*li), len(li), f, s.encode('utf-8'), b, (ctypes.c_float * len(lf))(*lf), len(lf), (ctypes.c_bool * len(lb))(*lb), len(lb))
 
     # 创建新的Python包装对象
-    _tensor_holder = TensorHolder._create_from(_result)
+    _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
     # 尝试获取scope内信息设置到节点上
-    _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型
-    _builder._apply_scope_infos_to_node(_tensor_holder)
+    owner_graph_builder._apply_scope_infos_to_node(_tensor_holder)
     return _tensor_holder
 )";
 
@@ -576,6 +585,9 @@ def phony_1i1dyi_1o(x: TensorHolder, dx: List[TensorHolder], *, index: List[int]
     Returns:
         New TensorHolder object
     """
+    # 获取owner_graph_builder
+    owner_graph_builder = x._builder
+
     # 转换动态输入
     dx_ptrs = [t._handle for t in dx]
     dx_array = (EsCTensorHolderPtr * len(dx))(*dx_ptrs)
@@ -584,10 +596,9 @@ def phony_1i1dyi_1o(x: TensorHolder, dx: List[TensorHolder], *, index: List[int]
     _result = esb_generated_lib.Esphony_1i1dyi_1o(x._handle, dx_array, len(dx), (ctypes.c_int64 * len(index))(*index), len(index))
 
     # 创建新的Python包装对象
-    _tensor_holder = TensorHolder._create_from(_result)
+    _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
     # 尝试获取scope内信息设置到节点上
-    _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型
-    _builder._apply_scope_infos_to_node(_tensor_holder)
+    owner_graph_builder._apply_scope_infos_to_node(_tensor_holder)
     return _tensor_holder
 )";
 
@@ -649,14 +660,16 @@ def phony_1opi1i_1o(x: TensorHolder, dx: Optional[TensorHolder] = None, *, flag:
     Returns:
         New TensorHolder object
     """
+    # 获取owner_graph_builder
+    owner_graph_builder = x._builder
+
     # 调用C函数
     _result = esb_generated_lib.Esphony_1opi1i_1o(x._handle, (dx._handle if dx is not None else EsCTensorHolderPtr(0)), flag, ctypes.c_int(dt.value))
 
     # 创建新的Python包装对象
-    _tensor_holder = TensorHolder._create_from(_result)
+    _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
     # 尝试获取scope内信息设置到节点上
-    _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型
-    _builder._apply_scope_infos_to_node(_tensor_holder)
+    owner_graph_builder._apply_scope_infos_to_node(_tensor_holder)
     return _tensor_holder
 )";
 
@@ -734,17 +747,19 @@ def phony_1i_1o1dyo(x: TensorHolder, dy_num: int) -> phony_1i_1o1dyoOutput:
     Returns:
         phony_1i_1o1dyoOutput object containing dynamic and/or multiple outputs
     """
+    # 获取owner_graph_builder
+    owner_graph_builder = x._builder
+
     # 调用C函数
     _result = esb_generated_lib.Esphony_1i_1o1dyo(x._handle, dy_num)
 
     # 处理动态输出结果
-    y = TensorHolder._create_from(_result.y)
+    y = TensorHolder._create_from(_result.y, owner_graph_builder)
     # 创建动态输出列表: dy
-    dy_list = [TensorHolder._create_from(_result.dy[i]) for i in range(_result.dy_num)]
+    dy_list = [TensorHolder._create_from(_result.dy[i], owner_graph_builder) for i in range(_result.dy_num)]
 
     # 尝试获取scope内信息设置到节点上
-    _builder = y._get_owner_builder()  # GraphBuilder类型
-    _builder._apply_scope_infos_to_node(y)
+    owner_graph_builder._apply_scope_infos_to_node(y)
 
     return phony_1i_1o1dyoOutput(
         y=y,
@@ -766,8 +781,6 @@ TEST_F(GenPyImplLLT, PhonyMixSubgraphsOpPythonGeneration) {
   // 手动设置子图信息
   auto op = ge::OperatorFactory::CreateOperator("op_test", "phony_mix_subgraphs");
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  op_desc->RegisterSubgraphIrName("cond", ge::kStatic);
-  op_desc->RegisterSubgraphIrName("branches", ge::kDynamic);
 
   std::string expected_py_content = R"(
 #!/usr/bin/env python3
@@ -828,6 +841,9 @@ def phony_mix_subgraphs(opt_input: Optional[TensorHolder] = None, input: List[Te
     Returns:
         List of TensorHolder objects
     """
+    # 获取owner_graph_builder
+    owner_graph_builder = opt_input._builder if opt_input is not None else input[0]._builder
+
     # 转换动态输入
     input_ptrs = [t._handle for t in input]
     input_array = (EsCTensorHolderPtr * len(input))(*input_ptrs)
@@ -841,11 +857,10 @@ def phony_mix_subgraphs(opt_input: Optional[TensorHolder] = None, input: List[Te
 
     # 处理动态输出结果
     # 创建动态输出列表
-    output_list = [TensorHolder._create_from(_result.output[i]) for i in range(_result.output_num)]
+    output_list = [TensorHolder._create_from(_result.output[i], owner_graph_builder) for i in range(_result.output_num)]
     # 尝试获取scope内信息设置到节点上
     if output_list:
-        _builder = output_list[0]._get_owner_builder()  # GraphBuilder类型
-        _builder._apply_scope_infos_to_node(output_list[0])
+        owner_graph_builder._apply_scope_infos_to_node(output_list[0])
 
     return output_list
 
@@ -854,6 +869,146 @@ def phony_mix_subgraphs(opt_input: Optional[TensorHolder] = None, input: List[Te
   // 验证python包装器内容 - 直接比较内容是否一致
   py_gen_->GenOp(op_desc);
   const std::stringstream &py_content = py_gen_->GetPerOpContents().at("phony_mix_subgraphs");
+  EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
+      << "Generated python wrapper content does not match expected content";
+}
+
+TEST_F(GenPyImplLLT, Phony3opi_1oOpPythonGeneration) {
+  std::string expected_py_content = R"(
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# -------------------------------------------------------------------
+
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ===================================================================================================================
+""" This file is GENERATED by bin/gen_esb, do not edit it manually"""
+import ctypes
+import os
+from typing import List, Optional
+try:
+    from ge.es import GraphBuilder, TensorHolder
+    from ge.graph.types import DataType, Format
+    from ge.graph.graph import Graph
+    from ge._capi.pyes_graph_builder_wrapper import (
+        get_generated_lib,
+        EsCTensorHolderPtr,
+        EsCGraphBuilderPtr
+    )
+except ImportError as e:
+    raise ImportError(f"Unable to import ge module: {e}")
+
+# 获取生成产物C实现的so句柄
+esb_generated_lib = get_generated_lib()
+
+
+# 定义 phony_3opi_1o 函数原型
+esb_generated_lib.Esphony_3opi_1o.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr, EsCTensorHolderPtr]
+esb_generated_lib.Esphony_3opi_1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
+
+# 创建Python包装函数
+def phony_3opi_1o(x1: Optional[TensorHolder] = None, x2: Optional[TensorHolder] = None, x3: Optional[TensorHolder] = None) -> TensorHolder:
+    """
+    Python wrapper for Esphony_3opi_1o function
+    Args:
+        x1: TensorHolder object (optional)
+        x2: TensorHolder object (optional)
+        x3: TensorHolder object (optional)
+    Returns:
+        New TensorHolder object
+    """
+    # 获取owner_graph_builder
+    owner_graph_builder = x1._builder if x1 is not None else x2._builder if x2 is not None else x3._builder
+
+    # 调用C函数
+    _result = esb_generated_lib.Esphony_3opi_1o((x1._handle if x1 is not None else EsCTensorHolderPtr(0)), (x2._handle if x2 is not None else EsCTensorHolderPtr(0)), (x3._handle if x3 is not None else EsCTensorHolderPtr(0)))
+
+    # 创建新的Python包装对象
+    _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
+    # 尝试获取scope内信息设置到节点上
+    owner_graph_builder._apply_scope_infos_to_node(_tensor_holder)
+    return _tensor_holder
+
+)";
+
+  // 验证python包装器内容 - 直接比较内容是否一致
+  const char *op_type = "phony_3opi_1o";
+  py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
+  const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
+  EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
+      << "Generated python wrapper content does not match expected content";
+}
+
+TEST_F(GenPyImplLLT, Phony2opi1i_1oOpPythonGeneration) {
+  std::string expected_py_content = R"(
+  #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# -------------------------------------------------------------------
+
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ===================================================================================================================
+""" This file is GENERATED by bin/gen_esb, do not edit it manually"""
+import ctypes
+import os
+from typing import List, Optional
+try:
+    from ge.es import GraphBuilder, TensorHolder
+    from ge.graph.types import DataType, Format
+    from ge.graph.graph import Graph
+    from ge._capi.pyes_graph_builder_wrapper import (
+        get_generated_lib,
+        EsCTensorHolderPtr,
+        EsCGraphBuilderPtr
+    )
+except ImportError as e:
+    raise ImportError(f"Unable to import ge module: {e}")
+
+# 获取生成产物C实现的so句柄
+esb_generated_lib = get_generated_lib()
+
+
+# 定义 phony_2opi1i_1o 函数原型
+esb_generated_lib.Esphony_2opi1i_1o.argtypes = [EsCTensorHolderPtr, EsCTensorHolderPtr, EsCTensorHolderPtr]
+esb_generated_lib.Esphony_2opi1i_1o.restype = EsCTensorHolderPtr  # EsCTensorHolder指针
+
+# 创建Python包装函数
+def phony_2opi1i_1o(x1: Optional[TensorHolder] = None, x2: Optional[TensorHolder] = None, x3: TensorHolder) -> TensorHolder:
+    """
+    Python wrapper for Esphony_2opi1i_1o function
+    Args:
+        x1: TensorHolder object (optional)
+        x2: TensorHolder object (optional)
+        x3: TensorHolder object
+    Returns:
+        New TensorHolder object
+    """
+    # 获取owner_graph_builder
+    owner_graph_builder = x1._builder if x1 is not None else x2._builder if x2 is not None else x3._builder
+
+    # 调用C函数
+    _result = esb_generated_lib.Esphony_2opi1i_1o((x1._handle if x1 is not None else EsCTensorHolderPtr(0)), (x2._handle if x2 is not None else EsCTensorHolderPtr(0)), x3._handle)
+
+    # 创建新的Python包装对象
+    _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
+    # 尝试获取scope内信息设置到节点上
+    owner_graph_builder._apply_scope_infos_to_node(_tensor_holder)
+    return _tensor_holder
+
+)";
+  const char *op_type = "phony_2opi1i_1o";
+  py_gen_->GenOp(ge::OpDescUtils::GetOpDescFromOperator(ge::OperatorFactory::CreateOperator("op_test", op_type)));
+  const std::stringstream &py_content = py_gen_->GetPerOpContents().at(op_type);
   EXPECT_EQ(Normalize(py_content.str()), Normalize(expected_py_content))
       << "Generated python wrapper content does not match expected content";
 }

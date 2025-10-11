@@ -31,6 +31,7 @@ constexpr const char *kOutputSuffix = "Output";
 constexpr const char *kCtypesPrefix = "C";
 constexpr const char *kPerOpFilePrefix = "es_";
 constexpr const char *kPerOpFileSuffix = ".py";
+constexpr const char *kOwnerGraphBuilder = "owner_graph_builder";
 
 // 类型相关常量
 constexpr const char *kTensorHolderType = "TensorHolder";
@@ -344,8 +345,9 @@ class DynamicOutputHandler {
   // ==================== 辅助函数 ====================
 
   static void GenDynamicOutputListCode(const OpDescPtr &op, const std::string &output_name, std::stringstream &ss) {
-    ss << "    " << OutName(output_name, op) << "_list = [" << PyGenConstants::kTensorHolderType << "._create_from(_result."
-       << OutName(output_name, op) << "[i]) for i in range(_result." << OutName(output_name, op) << "_num)]";
+    ss << "    " << OutName(output_name, op) << "_list = [" << PyGenConstants::kTensorHolderType
+       << "._create_from(_result." << OutName(output_name, op) << "[i], " << PyGenConstants::kOwnerGraphBuilder
+       << ") for i in range(_result." << OutName(output_name, op) << "_num)]";
   }
 
   static void GenOutputObjects(const OpDescPtr &op, std::stringstream &ss) {
@@ -356,7 +358,7 @@ class DynamicOutputHandler {
         ss << std::endl;
       } else {
         ss << "    " << OutName(out.first, op) << " = " << PyGenConstants::kTensorHolderType << "._create_from(_result."
-           << OutName(out.first, op) << ")" << std::endl;
+           << OutName(out.first, op) << ", " << PyGenConstants::kOwnerGraphBuilder << ")" << std::endl;
       }
     }
     ss << std::endl;
@@ -369,16 +371,16 @@ class DynamicOutputHandler {
     GenScopeInfoApplication(op, first_output->first, first_output->second == kIrOutputDynamic, ss);
   }
 
-  static void GenScopeInfoApplication(const OpDescPtr &op, const std::string &output_name, bool is_dynamic, std::stringstream &ss) {
+  static void GenScopeInfoApplication(const OpDescPtr &op, const std::string &output_name, bool is_dynamic,
+                                      std::stringstream &ss) {
     ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
     if (is_dynamic) {
       ss << "    if " << OutName(output_name, op) << "_list:" << std::endl;
-      ss << "        _builder = " << OutName(output_name, op) << "_list[0]._get_owner_builder()  # GraphBuilder类型"
-         << std::endl;
-      ss << "        _builder._apply_scope_infos_to_node(" << OutName(output_name, op) << "_list[0])" << std::endl;
+      ss << "        " << PyGenConstants::kOwnerGraphBuilder << "._apply_scope_infos_to_node("
+         << OutName(output_name, op) << "_list[0])" << std::endl;
     } else {
-      ss << "    _builder = " << OutName(output_name, op) << "._get_owner_builder()  # GraphBuilder类型" << std::endl;
-      ss << "    _builder._apply_scope_infos_to_node(" << OutName(output_name, op) << ")" << std::endl;
+      ss << "    " << PyGenConstants::kOwnerGraphBuilder << "._apply_scope_infos_to_node(" << OutName(output_name, op)
+         << ")" << std::endl;
     }
     ss << std::endl;
   }
@@ -477,7 +479,8 @@ class OutputTypeHandler {
         return "        New TensorHolder object";
       case OutputType::kMultiOutput:
         return "        " + NameGenerator::PyOutputStructName(op) + " object containing multiple outputs";
-      default: return "";
+      default:
+        return "";
     }
   }
 };
@@ -562,6 +565,36 @@ class StringConverter {
   }
 };
 
+static std::string GetOwnerGraphBuilderRecursively(const std::vector<std::pair<std::string, IrInputType>> &input_infos,
+                                                   size_t index) {
+  if (index >= input_infos.size()) {
+    throw std::runtime_error("GetOwnerGraphBuilderRecursively: index out of range: " + std::to_string(index));
+  }
+
+  const auto &input = input_infos[index];
+  const std::string &input_name = InName(input.first);
+  const IrInputType &input_type = input.second;
+
+  if (input_type == kIrInputRequired) {
+    // 必需输入，直接返回
+    return input_name + "._builder";
+  } else if (input_type == kIrInputDynamic) {
+    // 动态输入，使用列表的第一个元素
+    return input_name + "[0]._builder";
+  } else if (input_type == kIrInputOptional) {
+    // 可选输入，需要检查是否为None
+    if (index + 1 < input_infos.size()) {
+      std::string fallback = GetOwnerGraphBuilderRecursively(input_infos, index + 1);
+      return input_name + "._builder if " + input_name + " is not None else " + fallback;
+    } else {
+      // 最后一个输入，直接使用
+      return input_name + "._builder";
+    }
+  } else {
+    throw std::runtime_error("GetOwnerGraphBuilderRecursively: input type: " + std::to_string(input_type) +
+                             " is not valid");
+  }
+}
 }  // namespace es
 }  // namespace ge
 

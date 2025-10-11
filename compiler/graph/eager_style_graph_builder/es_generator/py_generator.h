@@ -88,8 +88,6 @@ class PyGenerator : public ICodeGenerator {
   }
 
  private:
-  // TTODO：因当前C的动态输出能力不具备
-  // 需要处理动态输出场景, 复杂属性等场景
   static std::stringstream GenOpImpl(const OpDescPtr &op) {
     std::stringstream ss;
     GenHeader(ss);
@@ -156,8 +154,8 @@ esb_generated_lib = get_generated_lib()
       if (out.second == kIrOutputDynamic) {
         ss << "        (\"" << OutName(out.first, op) << "\", ctypes.POINTER(" << PyGenConstants::kTensorHolderPtrType
            << ")),  # EsCTensorHolder指针数组" << std::endl;
-        ss << "        (\"" << OutName(out.first, op) << "_num\", " << PyGenConstants::kCtypesInt64 << "),  # 动态输出数量"
-           << std::endl;
+        ss << "        (\"" << OutName(out.first, op) << "_num\", " << PyGenConstants::kCtypesInt64
+           << "),  # 动态输出数量" << std::endl;
       } else {
         ss << "        (\"" << OutName(out.first, op) << "\", " << PyGenConstants::kTensorHolderPtrType
            << "),  # EsCTensorHolder指针" << std::endl;
@@ -304,7 +302,7 @@ esb_generated_lib = get_generated_lib()
 
     // 如果没有输入则添加owner_graph
     if (first) {
-      ss << "owner_graph_builder: " << PyGenConstants::kGraphBuilderType;
+      ss << PyGenConstants::kOwnerGraphBuilder << ": " << PyGenConstants::kGraphBuilderType;
     }
 
     // 添加动态输出个数参数
@@ -357,7 +355,8 @@ esb_generated_lib = get_generated_lib()
     }
 
     if (op->GetIrInputs().empty()) {
-      ss << "        owner_graph_builder: " << PyGenConstants::kGraphBuilderType << " object" << std::endl;
+      ss << "        " << PyGenConstants::kOwnerGraphBuilder << ": " << PyGenConstants::kGraphBuilderType << " object"
+         << std::endl;
     }
   }
 
@@ -391,10 +390,24 @@ esb_generated_lib = get_generated_lib()
 
   static void GenFunctionBody(const OpDescPtr &op, std::stringstream &ss) {
     ss << std::endl;
+    GenOwnerGraphBuilderExtraction(op, ss);
     GenDynamicInputConversion(op, ss);
     GenSubgraphConversion(op, ss);
     GenFunctionCall(op, ss);
     GenReturnHandling(op, ss);
+  }
+
+  static void GenOwnerGraphBuilderExtraction(const OpDescPtr &op, std::stringstream &ss) {
+    const auto &input_infos = op->GetIrInputs();
+    if (input_infos.empty()) {
+      // 如果没有输入，owner_graph_builder已经作为参数传入，不需要额外处理
+      return;
+    }
+    // 如果有输入，按顺序找到第一个可以获取到GraphBuilder的输入
+    ss << "    # 获取owner_graph_builder" << std::endl;
+    ss << "    " << PyGenConstants::kOwnerGraphBuilder << " = " << GetOwnerGraphBuilderRecursively(input_infos, 0)
+       << std::endl;
+    ss << std::endl;
   }
 
   static void GenDynamicInputConversion(const OpDescPtr &op, std::stringstream &ss) {
@@ -441,7 +454,7 @@ esb_generated_lib = get_generated_lib()
 
     // 如果没有输入则添加owner_graph_builder
     if (first) {
-      ss << "owner_graph_builder._handle";
+      ss << PyGenConstants::kOwnerGraphBuilder << "._handle";
     }
 
     // 添加动态输出个数参数
@@ -493,10 +506,10 @@ esb_generated_lib = get_generated_lib()
 
   static void GenSingleOutputReturn(std::stringstream &ss) {
     ss << "    # 创建新的Python包装对象" << std::endl;
-    ss << "    _tensor_holder = " << PyGenConstants::kTensorHolderType << "._create_from(_result)" << std::endl;
+    ss << "    _tensor_holder = " << PyGenConstants::kTensorHolderType << "._create_from(_result, "
+       << PyGenConstants::kOwnerGraphBuilder << ")" << std::endl;
     ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
-    ss << "    _builder = _tensor_holder._get_owner_builder()  # GraphBuilder类型" << std::endl;
-    ss << "    _builder._apply_scope_infos_to_node(_tensor_holder)" << std::endl;
+    ss << "    " << PyGenConstants::kOwnerGraphBuilder << "._apply_scope_infos_to_node(_tensor_holder)" << std::endl;
     ss << "    return _tensor_holder" << std::endl;
   }
 
@@ -507,16 +520,15 @@ esb_generated_lib = get_generated_lib()
     auto &ir_outputs = op->GetIrOutputs();
     for (const auto &out : ir_outputs) {
       ss << "    " << OutName(out.first, op) << " = " << PyGenConstants::kTensorHolderType << "._create_from(_result."
-         << OutName(out.first, op) << ")" << std::endl;
+         << OutName(out.first, op) << ", " << PyGenConstants::kOwnerGraphBuilder << ")" << std::endl;
     }
 
     // 对第一个输出添加apply逻辑
     if (!ir_outputs.empty()) {
       auto first_output = ir_outputs.begin();
       ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
-      ss << "    _builder = " << OutName(first_output->first, op) << "._get_owner_builder()  # GraphBuilder类型"
-         << std::endl;
-      ss << "    _builder._apply_scope_infos_to_node(" << OutName(first_output->first, op) << ")" << std::endl;
+      ss << "    " << PyGenConstants::kOwnerGraphBuilder << "._apply_scope_infos_to_node("
+         << OutName(first_output->first, op) << ")" << std::endl;
     }
 
     // 构造并返回输出结构体

@@ -35,6 +35,20 @@ REG_OP(phony_1i1opi_1o)
     .REQUIRED_ATTR(flag, Bool)
     .OP_END_FACTORY_REG(phony_1i1opi_1o);
 
+REG_OP(phony_3opi_1o)
+    .OPTIONAL_INPUT(x1, TensorType::All())
+    .OPTIONAL_INPUT(x2, TensorType::All())
+    .OPTIONAL_INPUT(x3, TensorType::All())
+    .OUTPUT(y, TensorType::All())
+    .OP_END_FACTORY_REG(phony_3opi_1o);
+
+REG_OP(phony_2opi1i_1o)
+    .OPTIONAL_INPUT(x1, TensorType::All())
+    .OPTIONAL_INPUT(x2, TensorType::All())
+    .INPUT(x3, TensorType::All())
+    .OUTPUT(y, TensorType::All())
+    .OP_END_FACTORY_REG(phony_2opi1i_1o);
+
 REG_OP(phony_1opi1i_1o)
     .INPUT(x, TensorType::All())
     .OPTIONAL_INPUT(dx, TensorType::All())
