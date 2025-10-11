@@ -70,7 +70,6 @@ file(GLOB_RECURSE TO_EXCLUDE
     ${GE_METADEF_DIR}/graph/debug/*.*
     ${GE_METADEF_DIR}/graph/fast_graph/*.*
     ${GE_METADEF_DIR}/graph/hcom/*.*
-    ${GE_METADEF_DIR}/graph/parallelism/*.*
     ${GE_METADEF_DIR}/graph/stub/*.*
     ${METADEF_DIR}/base/context_builder/*.*
 )

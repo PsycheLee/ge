@@ -16,6 +16,7 @@
 #include "ge/fusion/graph_rewriter.h"
 #include "ge/fusion/pattern_matcher.h"
 #include <boost/core/demangle.hpp>
+#include "graph/utils/graph_utils_ex.h"
 
 namespace ge {
 namespace fusion {
@@ -46,7 +47,7 @@ Status PatternFusionPass::Run(GraphPtr &graph, CustomPassContext &pass_context) 
       if (!is_changed) {
         is_changed = true;
       }
-      GELOGI("Replace [%s] to [%s] success", match_result->ToAscendString().GetString(), "");
+      GELOGI("Replace [%s] to [%s] success", match_result->ToAscendString().GetString(), FusionUtils::ToString(replacement).c_str());
     }
   }
   return is_changed ? SUCCESS : NOT_CHANGED;

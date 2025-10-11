@@ -9,6 +9,7 @@
 
 #include "fusion_utils.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/op_type_utils.h"
 #include "register/graph_optimizer/fusion_common/graph_pass_util.h"
 
 namespace ge {
@@ -23,6 +24,20 @@ Status FusionUtils::MarkPassNameOnReplacementNodes(const std::unique_ptr<Graph> 
     GE_ASSERT_SUCCESS(fe::GraphPassUtil::StoreAndUpdataOriginFusionPassName(node->GetOpDesc(), inner_boundary.GetNodes(), pass_name));
   }
   return SUCCESS;
+}
+
+std::string FusionUtils::ToString(const std::unique_ptr<Graph> &graph) {
+  std::stringstream ss;
+  auto compute_grpah = GraphUtilsEx::GetComputeGraph(*graph);
+  ss << "[";
+  for (const auto &node : compute_grpah->GetDirectNode()) {
+    if (OpTypeUtils::IsDataNode(node->GetType()) || OpTypeUtils::IsGraphOutputNode(node->GetType())) {
+      continue;
+    }
+    ss << "{" << node->GetTypePtr() << "}";
+  }
+  ss << "]";
+  return ss.str();
 }
 }
 }  // namespace ge

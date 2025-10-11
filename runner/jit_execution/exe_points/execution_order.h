@@ -55,6 +55,7 @@ class ExecutionOrder {
   // todo add io relation between slicing graph later
   std::vector<Tensor> graph_inputs_;
   bool is_unknown_input_shape_;
+  friend class ExecutionOrderUtil;
 };
 }  // namespace ge
 
