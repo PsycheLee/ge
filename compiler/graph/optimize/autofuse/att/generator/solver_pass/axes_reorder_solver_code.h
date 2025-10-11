@@ -164,7 +164,7 @@ inline std::string GenDestructor() {
   return codes;
 }
 
-inline std::string GenAxesReorderSolver() {
+inline std::string GenAxesReorderSolver(int64_t pgo_step_max) {
   std::string codes;
   codes += "class AxesReorderSolver {\n";
   codes += "public:\n";
@@ -210,6 +210,7 @@ private:
                                            std::vector<std::vector<uint32_t>> &ans, int32_t step_max = 16);
 )";
   codes += function_define;
+  codes += "int64_t pgo_step_max_{" + std::to_string(pgo_step_max) + "};";
   codes += "};\n";
   codes += "\n";
   return codes;
@@ -617,13 +618,10 @@ inline std::string GenPgoSolverGenerateAllTilingDataHead() {
   std::vector<std::vector<uint32_t>> ans;
   OP_LOGI(OP_NAME, "Start PgoSolverGenerate AllTilingData");
   int32_t step_max = 16;
-  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_STEP_MAX");
-  if (var != nullptr) {
-      auto step_value = std::stoi(var);
-      if ((step_value % 2) == 0) {
-        step_max = step_value;
-      }
-  };
+  auto step_value = pgo_step_max_;
+  if ((step_value % 2) == 0) {
+    step_max = step_value;
+  }
   PgoSolverGenerateAllTilingDataInner(index, ans_item, ans, step_max);
   availiable_tiling_data_list_ = ans;
   OP_LOGI(OP_NAME, "Gen PgoSolverGenerate AllTilingData %d.", ans.size());
@@ -1093,7 +1091,7 @@ bool AxesReorderSolver::Run(const bool is_trade_off, const bool enable_auto_tune
   return codes;
 }
 
-inline string GetAxesSolverSolverHead() {
+inline string GetAxesSolverSolverHead(int64_t pgo_step_max) {
   string general_solver;
   general_solver += GenConstraintType();
   general_solver += GenStructDef();
@@ -1101,7 +1099,7 @@ inline string GetAxesSolverSolverHead() {
   general_solver += GenConstraint();
   general_solver += GenTilingVariable();
   general_solver += GenAxesReorderSolverInput();
-  general_solver += GenAxesReorderSolver();
+  general_solver += GenAxesReorderSolver(pgo_step_max);
   return general_solver;
 }
 
@@ -1130,7 +1128,6 @@ inline string GetAxesSolverSolverFunc() {
   return general_solver;
 }
 
-inline const std::string AXES_SOLVER_CODE_HEAD = GetAxesSolverSolverHead();
 inline const std::string AXES_SOLVER_CODE_FUNC = GetAxesSolverSolverFunc();
 }
 #endif

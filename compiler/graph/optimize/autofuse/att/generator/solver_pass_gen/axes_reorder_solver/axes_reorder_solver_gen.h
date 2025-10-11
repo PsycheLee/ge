@@ -23,6 +23,7 @@
 #include "code_printer.h"
 #include "util/base_types_printer.h"
 #include "generator/solver_pass_gen/solver_gen.h"
+#include "autofuse_config/auto_fuse_config.h"
 namespace att {
   enum class ConsType
   {
@@ -139,6 +140,9 @@ namespace att {
     void SetArrangeCode(const std::string &arrange_code) {
       arrange_code_ = arrange_code;
     }
+    void SetAutofusePGOStepMax(int64_t pgo_step_max) {
+      pgo_step_max_ = pgo_step_max;
+    }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -209,6 +213,7 @@ namespace att {
     double corenum_threshold_{0.4};
     bool enable_multicore_ub_tradeoff_{false};
     bool enable_autofuse_pgo_{false};
+    int64_t pgo_step_max_{16};
     bool enable_high_perf_{false};
     std::string input_output_def_;
     std::string input_output_call_;
