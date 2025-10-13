@@ -701,6 +701,9 @@ Status BackendUtils::FusedApplyViewOpBroadcast(const AscNodeAttr *node_attr, Asc
     output_attr->repeats[index] = kSymbolOne;
     output_attr->strides[index] = kSymbolZero;
   }
+  if (!attr_info.broadcast_info.empty()) {
+    output_attr->strides = ContiguousStrides(output_attr->repeats);  // slice和broadcast不共存于同一节点，可刷load strides
+  }
   return SUCCESS;
 }
 
@@ -934,6 +937,10 @@ Status BackendUtils::UpdateBroadcastInfoToLoad(AscGraph &asc_graph) {
           load_output_attr->repeats[index] = kSymbolOne;
           load_output_attr->strides[index] = kSymbolZero;
         }
+        if (!attr_info.broadcast_info.empty()) {
+          load_output_attr->strides =
+              ContiguousStrides(load_output_attr->repeats);  // slice和broadcast不共存于同一节点，可刷load strides
+        }
       }
       pre_node = cur_node;
       cur_node = next_node;
@@ -1029,7 +1036,7 @@ Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, co
   output_attr->strides = src_output_attr->strides;
   output_attr->axis = src_output_attr->axis;
   node_attr->sched.axis = src_node_attr->sched.axis;
-  for (const auto &axis_id : broadcast_info) {
+  for (const auto &axis_id : broadcast_info) { // 此处目前只有水平融合会走
     GE_ASSERT_TRUE(static_cast<size_t>(axis_id) < output_attr->strides.size(), "%lu VS %zu.", axis_id,
                    output_attr->strides.size());
     output_attr->strides[axis_id] = kSymbolZero;
