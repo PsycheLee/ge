@@ -2088,6 +2088,7 @@ REGISTER_LOWERING(Axpy) {
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
     indata_anchors.emplace_back(in_anchor);
   }
+
   GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
   GE_WARN_ASSERT(indices.size() == 2,
                  "Skip lowering node %s, as: Input size is not 2.", node->GetNamePtr());

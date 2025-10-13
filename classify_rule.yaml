@@ -13,7 +13,18 @@ graphengine:
       - compiler/analyzer/
       - compiler/engines/manager/engine_manager/
       - compiler/generator/
-      - compiler/graph/
+      - compiler/graph/build/
+      - compiler/graph/common/
+      - compiler/graph/eager_style_graph_builder/
+      - compiler/graph/fusion/
+      - compiler/graph/fuzz_compile/
+      - compiler/graph/label/
+      - compiler/graph/manager/
+      - compiler/graph/partition/
+      - compiler/graph/passes/
+      - compiler/graph/preprocess/
+      - compiler/graph/optimize/mem_layout_conflict_optimize/
+      - compiler/graph/optimize/symbolic/
       - compiler/host_kernels/
       - compiler/inc/
       - compiler/init/
@@ -80,7 +91,6 @@ graphengine:
       - cmake
       - scripts/build_fwk.sh
       - base/CMakeLists.txt
-      - compiler/graph/optimize/autofuse
       - base/parser
       - dflow/deployer/daemon/deployer_daemon.cc
       - dflow/deployer/common/utils/process_utils.cc
