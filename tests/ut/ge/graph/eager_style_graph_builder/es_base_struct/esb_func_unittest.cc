@@ -47,10 +47,11 @@ class EsbFuncsLLT : public ::testing::Test {
     }
   }
 
-  void CreateBinaryFile(const std::vector<char>& data) {
+  template<typename T>
+  void CreateBinaryFile(const std::vector<T>& data) {
     std::ofstream file(file_path, std::ios::binary);
     EXPECT_TRUE(file.is_open()) << "Failed to create file: " << file_path;
-    file.write(data.data(), data.size());
+    file.write(reinterpret_cast<const char*>(data.data()), data.size() * sizeof(T));
     file.close();
   }
 
@@ -113,27 +114,35 @@ TEST_F(EsbFuncsLLT, EsCreateVectorAndScalarFunctions) {
 }
 
 TEST_F(EsbFuncsLLT, EsCreateEsCTensorFromFile_success) {
-  std::vector<char> test_data = {'1', '2', '3', '4', '5', '6', '7', '8', '9', '0'};
+  std::vector<int64_t> test_data = {1, 2, 3};
   CleanTmpFileDir();
   CreateTmpFileDir();
   CreateBinaryFile(test_data);
   EXPECT_TRUE(fs::exists(file_path));
+  int64_t dims[] = {3};
   auto es_tensor =
-      EsCreateEsCTensorFromFile(file_path.c_str(), nullptr, 1, C_DT_INT64, C_FORMAT_ALL);
+      EsCreateEsCTensorFromFile(file_path.c_str(), dims, 1, C_DT_INT64, C_FORMAT_ALL);
     CleanTmpFileDir();
   EXPECT_NE(es_tensor, nullptr);
   auto inner_tensor = static_cast<const ge::Tensor *>(static_cast<void *>(es_tensor));
   EXPECT_NE(inner_tensor, nullptr);
+  EXPECT_EQ((reinterpret_cast<const int64_t *>(inner_tensor->GetData()))[0], 1);
+  EXPECT_EQ((reinterpret_cast<const int64_t *>(inner_tensor->GetData()))[1], 2);
+  EXPECT_EQ((reinterpret_cast<const int64_t *>(inner_tensor->GetData()))[2], 3);
   delete inner_tensor;
   CleanTmpFileDir();
 }
 
 TEST_F(EsbFuncsLLT, EsCreateEsCTensor_float) {
-  std::vector<float> data = {5.0};
-  auto es_tensor = EsCreateEsCTensor(data.data(), nullptr, 1, C_DT_FLOAT, C_FORMAT_ND);
+  std::vector<float> data = {5.0, 6.1};
+  int64_t dims[] = {2};
+  auto tmp = data.data();
+  auto es_tensor = EsCreateEsCTensor(tmp, dims, 1, C_DT_FLOAT, C_FORMAT_ND);
   EXPECT_NE(es_tensor, nullptr);
   auto inner_tensor = static_cast<const ge::Tensor *>(static_cast<void *>(es_tensor));
   EXPECT_NE(inner_tensor, nullptr);
+  EXPECT_FLOAT_EQ((reinterpret_cast<const float *>(inner_tensor->GetData()))[0], 5.0);
+  EXPECT_FLOAT_EQ((reinterpret_cast<const float *>(inner_tensor->GetData()))[1], 6.1);
   delete inner_tensor;
 }
 TEST_F(EsbFuncsLLT, EsCreateEsCTensor_float16) {
@@ -201,19 +210,27 @@ TEST_F(EsbFuncsLLT, EsCreateEsCTensor_uint32) {
   delete inner_tensor;
 }
 TEST_F(EsbFuncsLLT, EsCreateEsCTensor_uint64) {
-  std::vector<uint64_t> data = {5};
-  auto es_tensor = EsCreateEsCTensor(data.data(), nullptr, 1, C_DT_UINT64, C_FORMAT_ND);
+  std::vector<uint64_t> data = {5, 6};
+  int64_t dims[] = {2};
+  auto es_tensor = EsCreateEsCTensor(data.data(), dims, 1, C_DT_UINT64, C_FORMAT_ND);
   EXPECT_NE(es_tensor, nullptr);
   auto inner_tensor = static_cast<const ge::Tensor *>(static_cast<void *>(es_tensor));
   EXPECT_NE(inner_tensor, nullptr);
+  EXPECT_EQ((reinterpret_cast<const uint64_t *>(inner_tensor->GetData()))[0], 5);
+  EXPECT_EQ((reinterpret_cast<const uint64_t *>(inner_tensor->GetData()))[1], 6);
   delete inner_tensor;
 }
 TEST_F(EsbFuncsLLT, EsCreateEsCTensor_bool) {
-  std::vector<uint8_t> data = {true};
-  auto es_tensor = EsCreateEsCTensor(data.data(), nullptr, 1, C_DT_BOOL, C_FORMAT_ND);
+  std::vector<uint8_t> data = {true, false, true, false};
+  int64_t dims[] = {4};
+  auto es_tensor = EsCreateEsCTensor(data.data(), dims, 1, C_DT_BOOL, C_FORMAT_ND);
   EXPECT_NE(es_tensor, nullptr);
   auto inner_tensor = static_cast<const ge::Tensor *>(static_cast<void *>(es_tensor));
   EXPECT_NE(inner_tensor, nullptr);
+  EXPECT_EQ((reinterpret_cast<const bool *>(inner_tensor->GetData()))[0], true);
+  EXPECT_EQ((reinterpret_cast<const bool *>(inner_tensor->GetData()))[1], false);
+  EXPECT_EQ((reinterpret_cast<const bool *>(inner_tensor->GetData()))[2], true);
+  EXPECT_EQ((reinterpret_cast<const bool *>(inner_tensor->GetData()))[3], false);
   delete inner_tensor;
 }
 TEST_F(EsbFuncsLLT, EsCreateEsCTensor_unsupport) {

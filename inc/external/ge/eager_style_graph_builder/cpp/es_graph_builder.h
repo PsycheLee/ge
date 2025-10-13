@@ -82,6 +82,34 @@ class EsGraphBuilder {
   explicit EsGraphBuilder(const char *name) : graph_builder_(EsCreateGraphBuilder(name), EsDestroyGraphBuilder) {}
 
   /**
+   * @brief 创建指定数据类型和张量形状的张量
+   * @tparam T 张量数据类型
+   * @tparam DT 张量的DataType枚举值
+   * @param value 张量数据指针
+   * @param dims 张量维度数组指针
+   * @param format 张量格式，默认为FORMAT_ND
+   * @return 返回创建的张量智能指针，失败时返回nullptr
+   */
+  template <typename T, DataType DT>
+  std::unique_ptr<Tensor> CreateTensor(const std::vector<T> &value, const std::vector<int64_t> &dims,
+                                       Format format = FORMAT_ND) {
+    EsCTensor *ret_esc_tensor;
+    if constexpr (std::is_same_v<T, bool>) {
+      std::vector<uint8_t> converted_value{};
+      converted_value.reserve(value.size());
+      std::transform(value.begin(), value.end(), std::back_inserter(converted_value),
+                     [](const bool &ele) { return ele ? 1 : 0; });
+      ret_esc_tensor = EsCreateEsCTensor(converted_value.data(), dims.data(), static_cast<int64_t>(dims.size()),
+                                                static_cast<C_DataType>(DT), static_cast<C_Format>(format));
+    } else {
+      ret_esc_tensor = EsCreateEsCTensor(
+          value.data(), dims.data(), static_cast<int64_t>(dims.size()), static_cast<C_DataType>(DT), static_cast<C_Format>(format));
+    }
+
+    return std::unique_ptr<Tensor>(static_cast<Tensor *>(static_cast<void *>(ret_esc_tensor)));
+  }
+
+  /**
    * @brief 创建图输入节点
    * @param index 输入节点的索引
    * @param name 输入节点的名称
