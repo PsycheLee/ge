@@ -3461,7 +3461,7 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
                        "Gen GetResultSummary failed, asc_graph_id = %zu, tiling data name = %s.",
                        asc_graph_id, config_.tiling_data_type_name.c_str());
      for (const auto &graph_info : asc_graph_map) {
-       GenGetScheduleResult(asc_graph_id, graph_info.first, graph_info.second, hardware_map, var_relations_[graph_info.first]);
+       GenGetScheduleResult(asc_graph_id, graph_info.first, graph_info.second, hardware_map, var_relations_[asc_graph_id][graph_info.first]);
      }
      tiling_func_.AddLine(GenScheduleResultFuncTypeDefine(config_.tiling_data_type_name));
      tiling_func_.AddLine(GenScheduleResultFuncsDefine(asc_graph_map));
@@ -3539,7 +3539,7 @@ void TilingCodeGenImpl::GenTilingHeadMultiGroup() {
       size_t asc_graph_id = asc_graph_map_iter.first;
       tiling_func_.AddLine("namespace AscGraph" + std::to_string(asc_graph_id) + " {");
       for (const auto &graph_info : asc_graph_map) {
-        GenPGOByCoreNumGetScheduleResult(asc_graph_id, graph_info.first, graph_info.second, hardware_map, var_relations_[graph_info.first]);
+        GenPGOByCoreNumGetScheduleResult(asc_graph_id, graph_info.first, graph_info.second, hardware_map, var_relations_[asc_graph_id][graph_info.first]);
       }
       tiling_func_.AddLine(GenPGOByCoreNumScheduleResultFuncTypeDefine());
       tiling_func_.AddLine(GenScheduleResultFuncsDefine(asc_graph_map, "PGOByCoreNum"));
