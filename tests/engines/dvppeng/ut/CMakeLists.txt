@@ -12,33 +12,33 @@ set(proto_src_files
 )
 
 set(proto_dvpp_src_files
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/proto/dvpp_attr.proto
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/proto/dvpp_node_def.proto
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/proto/dvpp_tensor.proto
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/proto/dvpp_tensor_shape.proto
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/proto/dvpp_attr.proto
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/proto/dvpp_node_def.proto
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/proto/dvpp_tensor.proto
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/proto/dvpp_tensor_shape.proto
 )
 
 protobuf_generate(dvpp PROTO_SRCS PROTO_HDRS ${proto_src_files})
 protobuf_generate(dvpp PROTO_DVPP_SRCS PROTO_DVPP_HDRS ${proto_dvpp_src_files})
 
 set(dvpp_engine_src_file
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/adapter/dvpp_engine.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/adapter/dvpp_graph_optimizer.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/adapter/dvpp_ops_kernel_builder.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/adapter/dvpp_ops_kernel_info_store.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/ascend310p/dvpp_builder_310p.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/ascend310p/dvpp_info_store_310p.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/ascend910b/dvpp_builder_910b.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/ascend910b/dvpp_info_store_910b.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/ascend910b/dvpp_optimizer_910b.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/common/dvpp_builder.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/common/dvpp_chip_capability.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/common/dvpp_info_store.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/common/dvpp_ops_checker.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/common/dvpp_ops_lib.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/common/dvpp_optimizer.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/util/util.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/util/json_file_operator.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/adapter/dvpp_engine.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/adapter/dvpp_graph_optimizer.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/adapter/dvpp_ops_kernel_builder.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/adapter/dvpp_ops_kernel_info_store.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend310p/dvpp_builder_310p.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend310p/dvpp_info_store_310p.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend910b/dvpp_builder_910b.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend910b/dvpp_info_store_910b.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/ascend910b/dvpp_optimizer_910b.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/common/dvpp_builder.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/common/dvpp_chip_capability.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/common/dvpp_info_store.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/common/dvpp_ops_checker.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/common/dvpp_ops_lib.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/common/dvpp_optimizer.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/util/util.cc
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/util/json_file_operator.cc
     ${PROTO_HDRS}
     ${PROTO_DVPP_SRCS}
 )
@@ -71,10 +71,10 @@ add_executable(dvpp_engine_utest
 
 target_include_directories(dvpp_engine_utest PRIVATE
     ${AIR_CODE_DIR}/compiler/graphcompiler/engines/
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/adapter
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/common
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/dvppeng/util
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/adapter
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/common
+    ${AIR_CODE_DIR}/compiler/engines/dvpp_engine/util
     ${AIR_CODE_DIR}/tests/engines/dvppeng/stub
     ${AIR_CODE_DIR}/tests/engines/dvppeng
     ${AIR_CODE_DIR}

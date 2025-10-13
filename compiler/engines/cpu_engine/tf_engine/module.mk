@@ -12,8 +12,8 @@ local_lib_src_files :=	engine/tf_engine.cc \
 						config/ir2tf_json_file.cc \
 
 local_lib_inc_path := ${LOCAL_PATH} \
-                      ${TOPDIR}air/compiler/graphcompiler/engines/cpueng \
-					  ${TOPDIR}air/compiler/graphcompiler/engines/cpueng/common \
+                      ${TOPDIR}air/compiler/engines/cpu_engine \
+					  ${TOPDIR}air/compiler/engines/cpu_engine/common \
 					  ${TOPDIR}metadef/inc \
                       ${TOPDIR}graphengine/inc \
                       ${TOPDIR}inc \

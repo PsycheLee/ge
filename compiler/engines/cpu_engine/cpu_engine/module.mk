@@ -7,8 +7,8 @@ local_lib_src_files := engine/aicpu_engine.cpp \
 		               optimizer/aicpu_optimizer.cpp \
 
 local_lib_inc_path := ${LOCAL_PATH} \
-                      ${TOPDIR}air/compiler/graphcompiler/engines/cpueng \
-		              ${TOPDIR}air/compiler/graphcompiler/engines/cpueng/common \
+                      ${TOPDIR}air/compiler/engines/cpu_engine \
+		              ${TOPDIR}air/compiler/engines/cpu_engine/common \
 					  ${TOPDIR}metadef/inc \
                       ${TOPDIR}graphengine/inc \
 		              ${TOPDIR}inc \

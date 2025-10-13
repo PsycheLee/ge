@@ -7,7 +7,7 @@ compiler/graphcompiler/engines/CMakeLists.txt
 compiler/graphcompiler/engines/fftseng
 
 [aicpu]
-compiler/graphcompiler/engines/cpueng
+compiler/engines/cpu_engine
 
 [fe_llt]
 tests/engines/nneng

@@ -7,13 +7,13 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
+add_subdirectory(engines)
+add_subdirectory(graph/eager_style_graph_builder)
 if (BUILD_METADEF)
     add_subdirectory(graph/optimize/autofuse)
 endif()
 add_subdirectory(graphcompiler)
-add_subdirectory(engines)
 add_subdirectory(offline)
-add_subdirectory(graph/eager_style_graph_builder)
 
 set(GRAPHENGINE_PROTO_LIST
     "${METADEF_PROTO_DIR}/om.proto"

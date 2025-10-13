@@ -7,5 +7,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
+add_subdirectory(cpu_engine)
+add_subdirectory(dvpp_engine)
 add_subdirectory(local_engine)
 add_subdirectory(manager/engine)
