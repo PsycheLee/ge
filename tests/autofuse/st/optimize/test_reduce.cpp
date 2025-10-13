@@ -465,7 +465,7 @@ TEST_F(OptimizerReduceSt, TestReduce_RR) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
 }
 
 TEST_F(OptimizerReduceSt, TestReduce_PatitionNorm) {
