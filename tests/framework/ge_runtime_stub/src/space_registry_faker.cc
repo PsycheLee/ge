@@ -24,6 +24,18 @@ const std::string kInner = "built-in";
 const std::string kVendor = "vendors";
 const std::string kx86OpsProtoPath = "/op_proto/lib/linux/x86_64/";
 const std::string kx86OpMasterPath = "/op_impl/ai_core/tbe/op_tiling/lib/linux/x86_64/";
+void *handle = nullptr;
+using GetImplFunctions = ge::graphStatus (*)(TypesToImpl *imp, size_t impl_num);
+
+#define MERGE_FUNCTION(merged_funcs, src_funcs, op_type, func_name)                                                    \
+  if ((((merged_funcs).func_name) == nullptr) and ((src_funcs).func_name != nullptr)) {                                \
+    ((merged_funcs).func_name) = ((src_funcs).func_name);                                                              \
+    GELOGD("op type %s %s func registered", (op_type), #func_name);                                                    \
+  } else if (((merged_funcs).func_name) != nullptr) {                                                                  \
+    GELOGW("op type %s %s func has been registered", (op_type), #func_name);                                           \
+  } else {                                                                                                             \
+    /* 空分支，无需操作 */                                                                                                \
+  }
 
 void CopyStubSoToOppPath(const std::string &path_stub_so, const std::string &opp_path, const std::string &suffix) {
   std::string inner_x86_opmaster_path = opp_path + suffix + kx86OpMasterPath;
@@ -162,23 +174,48 @@ void CreateOpmasterSoEnvInfoFunc(std::string opp_path) {
   system(command.c_str());
 }
 
+void CloseHandle(void *&handle) {
+  if (handle != nullptr) {
+    GELOGI("start close handle, handle[%p].", handle);
+    if (mmDlclose(handle) != 0) {
+      const ge::char_t *error = mmDlerror();
+      error = (error == nullptr) ? "" : error;
+      GELOGE(ge::FAILED, "[Close][Handle] failed, reason:%s", error);
+      return;
+    }
+  }
+  handle = nullptr;
+}
+
+SpaceRegistryFaker::~SpaceRegistryFaker() {
+  CloseHandle(handle);
+}
+
+int32_t SpaceRegistryFaker::GetAllOpImplFunctions(const char *so_path,
+                                                  std::shared_ptr<gert::OpImplSpaceRegistryV2> &space_registry) {
+  handle = mmDlopen(
+      so_path, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) | static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
+  if (handle == nullptr) {
+    GELOGW("Failed to dlopen %s! errmsg:%s", so_path, mmDlerror());
+    return ge::GRAPH_FAILED;
+  }
+
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  if (registry_holder->GetOpImplFunctionsByHandle(handle, so_path) != ge::GRAPH_SUCCESS) {
+    GELOGW("Failed to get funcs from so!");
+    CloseHandle(handle);
+    return ge::GRAPH_FAILED;
+  }
+  space_registry->AddRegistry(registry_holder);
+  return static_cast<int32_t>(ge::GRAPH_SUCCESS);
+}
 
 OpImplSpaceRegistryV2Ptr SpaceRegistryFaker::Build() {
-  auto impl_num = GetRegisteredOpNum();
-  auto impl_funcs = std::unique_ptr<TypesToImpl[]>(new (std::nothrow) TypesToImpl[impl_num]);
-  auto ret = GetOpImplFunctions(reinterpret_cast<TypesToImpl *>(impl_funcs.get()), impl_num);
-  if (ret != ge::GRAPH_SUCCESS) {
-    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
-    return nullptr;
-  }
-  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
-  auto &types_to_impl = registry_holder->GetTypesToImpl();
-  for (size_t i = 0U; i < impl_num; ++i) {
-    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
-  }
-  GELOGI("ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
   auto space_registry = std::make_shared<gert::OpImplSpaceRegistryV2>();
-  space_registry->AddRegistry(registry_holder);
+  std::string cmake_binary_path = CMAKE_BINARY_DIR;
+  auto op_impl_path = cmake_binary_path + "/tests/depends/op_stub/libgert_op_impl2.so";
+  GetAllOpImplFunctions(op_impl_path.c_str(), space_registry);
+  GELOGI("ori size:%zu, after size:%zu", 0U, space_registry->impl_->merged_types_to_impl_.size());
   return space_registry;
 }
 
@@ -200,6 +237,10 @@ OpTypesToImplMap *SpaceRegistryFaker::SavePreRegisteredSpaceRegistry() {
       implMap = space_registry->impl_->merged_types_to_impl_;
     }
   }
+  for (auto iter : implMap) {
+    GELOGI("Save type: %s infer_shape:%p", iter.first.GetString(),
+           (void*)iter.second.infer_shape);
+  }
   return &implMap;
 }
 
@@ -209,8 +250,48 @@ void SpaceRegistryFaker::RestorePreRegisteredSpaceRegistry() {
     return;
   }
 
+  // 获取主进程里的注册算子
+  auto impl_num = GetRegisteredOpNum();
+  auto impl_funcs = std::unique_ptr<TypesToImpl[]>(new(std::nothrow) TypesToImpl[impl_num]);
+  auto ret = GetOpImplFunctions(reinterpret_cast<TypesToImpl *>(impl_funcs.get()), impl_num);
+
+  if (ret !=  ge::GRAPH_SUCCESS) {
+    GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
+    return;
+  }
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  for (size_t i = 0U; i < impl_num; ++i) {
+    types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
+  }
+  GELOGI("ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
+  std::string cmake_binary_path = CMAKE_BINARY_DIR;
+  auto op_impl_path = cmake_binary_path + "/tests/depends/op_stub/libgert_op_impl2.so";
+  GetAllOpImplFunctions(op_impl_path.c_str(), space_registry);
+  space_registry->AddRegistry(registry_holder);
   for (auto iter : *SavePreRegisteredSpaceRegistry()) {
-    space_registry->impl_->merged_types_to_impl_[iter.first.GetString()].infer_symbol_shape = iter.second.infer_symbol_shape;
+    auto &merged_funcs = space_registry->impl_->merged_types_to_impl_[iter.first.GetString()];
+    auto &src_funcs = iter.second;
+    std::string op_type = iter.first.GetString();
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_shape)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_symbol_shape)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_shape_range)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_datatype)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), tiling_parse)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), compile_info_creator)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), compile_info_deleter)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), tiling)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), op_execute_func)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), op_execute_prepare_func)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), op_execute_launch_func)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), gen_simplifiedkey)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), infer_format_func)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), calc_op_param)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), gen_task)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), check_support)
+    MERGE_FUNCTION(merged_funcs, src_funcs, op_type.c_str(), op_select_format)
+    GELOGI("Save type: %s infer_shape:%p", iter.first.GetString(),
+           (void*)space_registry->impl_->merged_types_to_impl_[iter.first.GetString()].infer_shape);
   }
 }
 
@@ -224,6 +305,7 @@ void SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry() {
       return;
     }
   }
+
   auto impl_num = GetRegisteredOpNum();
   auto impl_funcs = std::unique_ptr<TypesToImpl[]>(new(std::nothrow) TypesToImpl[impl_num]);
   auto ret = GetOpImplFunctions(reinterpret_cast<TypesToImpl *>(impl_funcs.get()), impl_num);
@@ -231,6 +313,7 @@ void SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry() {
     GELOGE(ge::FAILED, "Get functions from OpImplRegistry failed!");
     return;
   }
+
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
   auto &types_to_impl = registry_holder->GetTypesToImpl();
   for (size_t i = 0U; i < impl_num; ++i) {

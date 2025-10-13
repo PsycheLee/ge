@@ -59,19 +59,18 @@ protobuf_generate(ge DUP_PROTO_SRCS DUP_PROTO_HDRS ${DUPLICATE_PROTO_LIST})
 ################################################################################
 file(GLOB_RECURSE METADEF_BASE_FILES
     ${METADEF_DIR}/base/*.cc
-    ${METADEF_DIR}/register/op_lib_register.cc
-    ${METADEF_DIR}/graph/*.cc
+    ${GE_METADEF_DIR}/register/op_lib_register.cc
+    ${GE_METADEF_DIR}/graph/*.cc
 )
 
 file(GLOB_RECURSE TO_EXCLUDE
-    ${METADEF_DIR}/graph/ascendc_ir/*.*
-    ${METADEF_DIR}/graph/expression/*.*
-    ${METADEF_DIR}/graph/cache_policy/*.*
-    ${METADEF_DIR}/graph/debug/*.*
-    ${METADEF_DIR}/graph/fast_graph/*.*
-    ${METADEF_DIR}/graph/hcom/*.*
-    ${METADEF_DIR}/graph/parallelism/*.*
-    ${METADEF_DIR}/graph/stub/*.*
+    ${GE_METADEF_DIR}/graph/ascendc_ir/*.*
+    ${GE_METADEF_DIR}/graph/expression/*.*
+    ${GE_METADEF_DIR}/graph/cache_policy/*.*
+    ${GE_METADEF_DIR}/graph/debug/*.*
+    ${GE_METADEF_DIR}/graph/fast_graph/*.*
+    ${GE_METADEF_DIR}/graph/hcom/*.*
+    ${GE_METADEF_DIR}/graph/stub/*.*
     ${METADEF_DIR}/base/context_builder/*.*
 )
 
@@ -79,23 +78,25 @@ list(REMOVE_ITEM METADEF_BASE_FILES ${TO_EXCLUDE})
 
 set(MATEDEF_SRC_FILES
     ${METADEF_BASE_FILES}
-    "${METADEF_DIR}/ops/op_imp.cpp"
-    "${METADEF_DIR}/third_party/transformer/src/axis_util.cc"
-    "${METADEF_DIR}/third_party/transformer/src/expand_dimension.cc"
-    "${METADEF_DIR}/third_party/transformer/src/transfer_shape_according_to_format.cc"
-    "${METADEF_DIR}/third_party/transformer/src/transfer_shape_utils.cc"
+    "${GE_METADEF_DIR}/ops/op_imp.cpp"
+    "${GE_METADEF_DIR}/third_party/transformer/src/axis_util.cc"
+    "${GE_METADEF_DIR}/third_party/transformer/src/expand_dimension.cc"
+    "${GE_METADEF_DIR}/third_party/transformer/src/transfer_shape_according_to_format.cc"
+    "${GE_METADEF_DIR}/third_party/transformer/src/transfer_shape_utils.cc"
 )
 
 # include directories
 include_directories(${CMAKE_CURRENT_LIST_DIR})
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR}/inc/graph)
-include_directories(${METADEF_DIR}/inc/external)
-include_directories(${METADEF_DIR}/inc/external/graph)
-include_directories(${METADEF_DIR}/graph)
-include_directories(${METADEF_DIR}/register)
-include_directories(${METADEF_DIR}/third_party/transformer/inc)
-include_directories(${METADEF_DIR}/third_party/transformer/src)
+include_directories(${GE_METADEF_INC_DIR})
+include_directories(${GE_METADEF_INC_DIR}/graph)
+include_directories(${GE_METADEF_INC_DIR}/external)
+include_directories(${GE_METADEF_INC_DIR}/external/graph)
+include_directories(${GE_METADEF_INC_DIR}/graph)
+include_directories(${GE_METADEF_INC_DIR}/register)
+include_directories(${GE_METADEF_DIR}/third_party/transformer/inc)
+include_directories(${GE_METADEF_DIR}/third_party/transformer/src)
 include_directories(${METADEF_DIR})
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge/proto)
@@ -126,42 +127,42 @@ target_link_libraries(ut_parser_graph PRIVATE
 
 ################################################################################
 set(REGISTER_SRC_FILES
-    "${METADEF_DIR}/register/auto_mapping_util.cpp"
-    "${METADEF_DIR}/register/graph_optimizer/buffer_fusion/buffer_fusion_pass_base.cc"
-    "${METADEF_DIR}/register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.cc"
-    "${METADEF_DIR}/register/graph_optimizer/buffer_fusion/buffer_fusion_pattern.cc"
-    "${METADEF_DIR}/register/graph_optimizer/fusion_statistic/fusion_statistic_recorder.cc"
-    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/fusion_pass_registry.cc"
-    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/fusion_pattern.cc"
-    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/graph_fusion_pass_base.cc"
-    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/pattern_fusion_base_pass.cc"
-    "${METADEF_DIR}/register/graph_optimizer/graph_fusion/pattern_fusion_base_pass_impl.cc"
-    "${METADEF_DIR}/register/host_cpu_context.cc"
-    "${METADEF_DIR}/register/infer_data_slice_registry.cc"
-    "${METADEF_DIR}/register/ops_kernel_builder_registry.cc"
-    "${METADEF_DIR}/register/op_kernel_registry.cpp"
-    "${METADEF_DIR}/register/op_tiling/op_tiling.cc"
-    "${METADEF_DIR}/register/op_tiling/op_tiling_registry.cc"
-    "${METADEF_DIR}/register/register.cpp"
-    "${METADEF_DIR}/register/register_custom_pass.cpp"
-    "${METADEF_DIR}/register/scope/scope_graph.cc"
-    "${METADEF_DIR}/register/scope/scope_pass.cc"
-    "${METADEF_DIR}/register/scope/scope_pass_registry.cc"
-    "${METADEF_DIR}/register/scope/scope_pattern.cc"
-    "${METADEF_DIR}/register/scope/scope_util.cc"
-    "${METADEF_DIR}/register/tensor_assign.cpp"
-    "${METADEF_DIR}/register/prototype_pass_registry.cc"
+    "${GE_METADEF_DIR}/register/auto_mapping_util.cpp"
+    "${GE_METADEF_DIR}/register/graph_optimizer/buffer_fusion/buffer_fusion_pass_base.cc"
+    "${GE_METADEF_DIR}/register/graph_optimizer/buffer_fusion/buffer_fusion_pass_registry.cc"
+    "${GE_METADEF_DIR}/register/graph_optimizer/buffer_fusion/buffer_fusion_pattern.cc"
+    "${GE_METADEF_DIR}/register/graph_optimizer/fusion_statistic/fusion_statistic_recorder.cc"
+    "${GE_METADEF_DIR}/register/graph_optimizer/graph_fusion/fusion_pass_registry.cc"
+    "${GE_METADEF_DIR}/register/graph_optimizer/graph_fusion/fusion_pattern.cc"
+    "${GE_METADEF_DIR}/register/graph_optimizer/graph_fusion/graph_fusion_pass_base.cc"
+    "${GE_METADEF_DIR}/register/graph_optimizer/graph_fusion/pattern_fusion_base_pass.cc"
+    "${GE_METADEF_DIR}/register/graph_optimizer/graph_fusion/pattern_fusion_base_pass_impl.cc"
+    "${GE_METADEF_DIR}/register/host_cpu_context.cc"
+    "${GE_METADEF_DIR}/register/infer_data_slice_registry.cc"
+    "${GE_METADEF_DIR}/register/ops_kernel_builder_registry.cc"
+    "${GE_METADEF_DIR}/register/op_kernel_registry.cpp"
+    "${GE_METADEF_DIR}/register/op_tiling/op_tiling.cc"
+    "${GE_METADEF_DIR}/register/op_tiling/op_tiling_registry.cc"
+    "${GE_METADEF_DIR}/register/register.cpp"
+    "${GE_METADEF_DIR}/register/register_custom_pass.cpp"
+    "${GE_METADEF_DIR}/register/scope/scope_graph.cc"
+    "${GE_METADEF_DIR}/register/scope/scope_pass.cc"
+    "${GE_METADEF_DIR}/register/scope/scope_pass_registry.cc"
+    "${GE_METADEF_DIR}/register/scope/scope_pattern.cc"
+    "${GE_METADEF_DIR}/register/scope/scope_util.cc"
+    "${GE_METADEF_DIR}/register/tensor_assign.cpp"
+    "${GE_METADEF_DIR}/register/prototype_pass_registry.cc"
 )
 
 # include directories
 include_directories(${CMAKE_CURRENT_LIST_DIR})
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
-include_directories(${METADEF_DIR})
-include_directories(${METADEF_DIR}/graph)
-include_directories(${METADEF_DIR}/register)
-include_directories(${METADEF_DIR}/inc)
-include_directories(${METADEF_DIR}/inc/external)
-include_directories(${METADEF_DIR}/inc/register)
+include_directories(${GE_METADEF_DIR})
+include_directories(${GE_METADEF_DIR}/graph)
+include_directories(${GE_METADEF_DIR}/register)
+include_directories(${GE_METADEF_INC_DIR})
+include_directories(${GE_METADEF_INC_DIR}/external)
+include_directories(${GE_METADEF_INC_DIR}/register)
 
 ############ libut_parser_register.a ############
 add_library(ut_parser_register STATIC
@@ -332,6 +333,6 @@ target_link_libraries(ut_parser
     msprof_headers
     ut_parser_proto
     -Wl,--whole-archive ut_parser_common -Wl,--no-whole-archive
-    attr_util_stub ut_parser_graph ut_parser_register error_manager_stub_parser parser_mmpa_stub platform_stub_parser
+    attr_util_stub ut_parser_graph ut_parser_register error_manager parser_mmpa_stub platform_stub_parser
     GTest::gtest GTest::gtest_main parser_slog_stub ascend_protobuf c_sec json -lrt -ldl -lgcov
 )

@@ -28,6 +28,7 @@
 #include "common/env_path.h"
 
 using namespace ge;
+
 namespace gert {
 namespace {
 const char *const kEnvName = "ASCEND_OPP_PATH";

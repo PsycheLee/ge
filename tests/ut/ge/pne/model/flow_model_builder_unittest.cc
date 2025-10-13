@@ -27,7 +27,6 @@
 #include "graph/operator_factory_impl.h"
 #include "graph/manager/graph_manager.h"
 #include "macro_utils/dt_public_unscope.h"
-#include "graph/parallelism/tensor_parallel_attrs.h"
 #include "proto/dflow.pb.h"
 #include "dflow/inc/data_flow/flow_graph/model_pp.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"

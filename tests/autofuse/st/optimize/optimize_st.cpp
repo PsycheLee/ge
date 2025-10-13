@@ -5377,10 +5377,10 @@ TEST_F(OptimizerSt, LoadOpSequenceAdjustCase) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
     }
     if (node->GetOpDesc()->GetId() == 3) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
     }
     if (node->GetOpDesc()->GetId() == 4) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
     }
     if (node->GetOpDesc()->GetId() == 5) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");

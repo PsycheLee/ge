@@ -50,7 +50,6 @@ set(GE_FUSION_MODEL_PROTO_SRCS
     "${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto/optimizer_priority.pb.cc"
 )
 
-
 add_library(ge_fusion_model_protos_obj OBJECT ${GE_FUSION_MODEL_PROTO_SRCS})
 
 add_dependencies(ge_fusion_model_protos_obj graphengine_protos)
@@ -168,6 +167,12 @@ set(COMPILER_SRC_LIST
     "graph/fusion/pattern_matcher.cc"
     "graph/fusion/subgraph_boundary.cc"
     "graph/fusion/graph_rewriter.cc"
+    "graph/fusion/fusion_utils.cc"
+    "graph/fusion/pass/decompose_pass.cc"
+    "graph/fusion/pass/pattern_fusion_pass.cc"
+    "graph/fusion/pass/fusion_pass_reg.cc"
+    "graph/fusion/pass/pass_registry.cc"
+    "graph/fusion/pass/fusion_pass_executor.cc"
     "graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "graph/label/case_op_label_maker.cc"
     "graph/label/if_op_label_maker.cc"
@@ -185,7 +190,6 @@ set(COMPILER_SRC_LIST
     "graph/optimize/summary_optimize.cc"
     "graph/partition/base_partitioner.cc"
     "graph/partition/dynamic_shape_partition.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/graph_deployment_optimizer.cc"
     "graph/partition/base_cluster.cc"
     "graph/partition/engine_place.cc"
     "graph/partition/engine_partitioner.cc"
@@ -456,6 +460,7 @@ target_link_libraries(ge_compiler
         slog
         runtime_headers
         aihac_symbolizer
+        Boost::boost
         -Wl,--as-needed
         json
         -lrt

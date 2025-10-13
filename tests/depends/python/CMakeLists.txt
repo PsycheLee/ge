@@ -85,6 +85,11 @@ target_include_directories(llm_datadist_wrapper PRIVATE
 
 target_link_libraries(llm_datadist_wrapper PRIVATE
         intf_pub
+        runtime_headers
+        msprof_headers
+        c_sec
+        json
+        slog_stub
         llm_datadist_base ge_runtime_stub
         -Wl,-as-needed
         ${AIR_COMMON_LINK_OPTION}

@@ -43,14 +43,17 @@ target_compile_definitions(ut_flow_graph PRIVATE
 )
 
 target_link_libraries(ut_flow_graph PRIVATE
+        intf_pub
+        -lgcov
         metadef_headers
         ascend_protobuf
         c_sec_headers
         c_sec
+        slog_stub
+        json
         graph
         graph_base
         flow_graph_protos_obj
-        -lgcov
         -Wl,--no-as-needed
         -lstdc++fs
         GTest::gtest GTest::gtest_main -lrt -ldl

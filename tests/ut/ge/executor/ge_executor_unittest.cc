@@ -1664,7 +1664,7 @@ TEST_F(UtestGeExecutor, finalize_after_reset_device) {
   EXPECT_EQ(GeExecutor::ReleaseResource(), SUCCESS);
 
   RuntimeStub::GetInstance()->rtDeviceReset(device_id);
-
+  gert::memory::RtsCachingMemAllocator::device_id_to_allocators_.clear();
   // Expect free all memory before Finalize
   EXPECT_EQ(executor.Finalize(), SUCCESS);
   RuntimeStub::SetInstance(nullptr);

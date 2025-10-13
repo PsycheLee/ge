@@ -709,7 +709,7 @@ void TensorFlowModelParser::UpdateInputTensor(ge::OpDescPtr &op_desc, const std:
       ge::graphStatus ret = op_desc->UpdateInputDesc(op_desc->GetInputNameByIndex(i), input_desc[i]);
       if (ret != ge::GRAPH_SUCCESS) {
         // UpdateInputDesc for dynamic intput will be failed, but it will be added in later op parser.
-        GELOGI("op [%s], type[%s], input(%zu) with name %s is not updated", op_desc->GetName().c_str(),
+        GELOGI("op [%s], type[%s], input(%zu) with name[%s] is not updated", op_desc->GetName().c_str(),
                op_desc->GetType().c_str(), i, op_desc->GetInputNameByIndex(i).c_str());
       }
     } else {
@@ -718,7 +718,7 @@ void TensorFlowModelParser::UpdateInputTensor(ge::OpDescPtr &op_desc, const std:
       ge::graphStatus ret = op_desc->UpdateInputDesc(op_desc->GetInputNameByIndex(i), input_tensor);
       if (ret != ge::GRAPH_SUCCESS) {
         // UpdateInputDesc for dynamic intput will be failed, but it will be added in later op parser.
-        GELOGI("op [%s], type[%s], input(%zu) with name %s is not updated", op_desc->GetName().c_str(),
+        GELOGI("op [%s], type[%s], input(%zu) with name[%s] is not updated", op_desc->GetName().c_str(),
                op_desc->GetType().c_str(), i, op_desc->GetInputNameByIndex(i).c_str());
       }
     }
@@ -734,7 +734,7 @@ void TensorFlowModelParser::UpdateOutputTensor(ge::OpDescPtr &op_desc, const std
       ge::graphStatus ret = op_desc->UpdateOutputDesc(op_desc->GetOutputNameByIndex(i), output_desc[i]);
       if (ret != ge::GRAPH_SUCCESS) {
         // UpdateOutputDesc for dynamic output will be failed, but it will be added in later op parser.
-        GELOGI("op [%s], type[%s], output(%zu) with name %s is not updated", op_desc->GetName().c_str(),
+        GELOGI("op [%s], type[%s], output(%zu) with name[%s] is not updated", op_desc->GetName().c_str(),
                op_desc->GetType().c_str(), i, op_desc->GetInputNameByIndex(i).c_str());
       }
     } else {
@@ -743,7 +743,7 @@ void TensorFlowModelParser::UpdateOutputTensor(ge::OpDescPtr &op_desc, const std
       ge::graphStatus ret = op_desc->UpdateOutputDesc(op_desc->GetOutputNameByIndex(i), output_tensor);
       if (ret != ge::GRAPH_SUCCESS) {
         // UpdateOutputDesc for dynamic output will be failed, but it will be added in later op parser.
-        GELOGI("op [%s], type[%s], output(%zu) with name %s is not updated", op_desc->GetName().c_str(),
+        GELOGI("op [%s], type[%s], output(%zu) with name[%s] is not updated", op_desc->GetName().c_str(),
                op_desc->GetType().c_str(), i, op_desc->GetInputNameByIndex(i).c_str());
       }
     }
@@ -1024,8 +1024,8 @@ Status TensorFlowModelParser::ParseNodeDef(TensorFlowModelParser *parser, ge::Co
       }
       return SUCCESS;
     } else {
-      REPORT_INPUT_ERROR("E10501", std::vector<std::string>({"opname", "optype"}),
-                         std::vector<std::string>({node_name, op_type}));
+      REPORT_PREDEFINED_ERR_MSG("E10501", std::vector<const char_t *>({"opname", "optype"}),
+                                std::vector<const char_t *>({node_name.c_str(), op_type.c_str()}));
       GELOGE(INTERNAL_ERROR, "op[%s] type[%s] have no ir factory.]", node_name.c_str(), op_type.c_str());
       return FAILED;
     }

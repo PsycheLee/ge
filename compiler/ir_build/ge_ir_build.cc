@@ -1220,26 +1220,6 @@ graphStatus aclgrphBuildModel(const ge::Graph &graph, const std::map<AscendStrin
   return builder.BuildModel(graph, tmp_build_options, model);
 }
 
-graphStatus aclgrphBuildModel(const std::vector<ge::Graph> &graphs,
-                              const std::map<std::string, std::string> &build_options,
-                              ModelBufferData &model) {
-  (void)graphs;
-  (void)build_options;
-  (void)model;
-  GELOGE(FAILED, "This interface in the current version has been taken offline.");
-  return FAILED;
-}
-
-graphStatus aclgrphBuildModel(const std::vector<ge::Graph> &graphs,
-                              const std::map<AscendString, AscendString> &build_options,
-                              ModelBufferData &model) {
-  (void)graphs;
-  (void)build_options;
-  (void)model;
-  GELOGE(FAILED, "This interface in the current version has been taken offline.");
-  return FAILED;
-}
-
 graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_with_options, const uint64_t session_id) {
   std::map<std::string, GeTensorDesc> var_desc_map;
   for (const auto &graph_options : graph_with_options) {

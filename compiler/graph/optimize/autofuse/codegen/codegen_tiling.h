@@ -78,20 +78,21 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     std::string GenGetTilingSizeFunc(const std::string graph_name, const std::string tiling) const;
     std::string GenTilingFunc(const std::map<std::string, std::string> &shape_info,
                               const ascir::FusedScheduledResult& fused_schedule_result, const std::string func,
-                              const std::string tiling) const;
+                              const std::string tiling, const std::string &core_num) const;
     std::string GenTilingFuncForInductor(const ascir::FusedScheduledResult& fused_schedule_result,
                                          const std::string func, const std::string tiling) const;
     std::string GenPgoTilingFunc(const ascir::FusedScheduledResult& fused_schedule_result,
                                  const std::string& func, const std::string& tiling,
                                  codegen::PgoShapeStringStream &pgo_shape_dim,
-                                 bool is_inductor_scene) const;
+                                 bool is_inductor_scene, const std::string &core_num="48") const;
     std::string GenPgoAutofuseTiling(const ascir::FusedScheduledResult& fused_schedule_result,
                                      codegen::PgoShapeStringStream &pgo_shape_dim,
                                      const std::string &tiling, bool is_inductor_scene) const;
 
     std::string GenPgoTilingSearchPGO(const ascir::FusedScheduledResult& fused_schedule_result,
                                       codegen::PgoShapeStringStream &pgo_shape_dim, 
-                                      const std::string &tiling, bool is_inductor_scene) const;
+                                      const std::string &tiling, bool is_inductor_scene,
+                                      const std::string &core_num) const;
 
     std::string GenPgoTilingSearch(const ascir::FusedScheduledResult& fused_schedule_result,
                                    codegen::PgoShapeStringStream &pgo_shape_dim,
@@ -100,10 +101,10 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                           std::string tiling_data_perf_list_name,
                                           const ascir::FusedScheduledResult& fused_schedule_result,
                                           bool is_inductor_scene) const;
-    std::string GenGetMaxBlockDimFromInput() const;
+    std::string GenGetMaxBlockDimFromInput(const std::string &core_num) const;
     std::string GenPgoTilingSearchByCoreNum(const ascir::FusedScheduledResult& fused_schedule_result,
                                             codegen::PgoShapeStringStream &pgo_shape_dim, const std::string &tiling,
-										                        bool is_inductor_scene) const;
+										                        bool is_inductor_scene, const std::string &core_num) const;
     std::string GenPGOGetTilingKey(const std::string tiling) const;
     std::string GenSavePGOSearchTilingDataFunc(const ascir::FusedScheduledResult& fused_schedule_result,
                                                const std::string func, const std::string tiling) const;
@@ -111,6 +112,7 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
                                                const std::string func, const std::string tiling) const;
     void GenPgoAppendSearchTilingData(const ascir::FusedScheduledResult& fused_schedule_result,
                                       std::stringstream& ss) const;
+    void GenPgoKernelLaunchOpArgs(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
     void GenSavePGOSingleGroup(const ascir::ScheduleGroup& schedule_group, std::stringstream& ss) const;
     void GenSavePGOProcessMultiGroup(uint64_t graph_id, uint64_t result_id, const std::vector<ascir::ScheduleGroup> &schedule_groups,
                                      std::stringstream &ss) const;
@@ -124,12 +126,16 @@ const std::string kTilingDefAndConstIdentify = "tiling_def_and_tiling_const";
     void GenPgoEnvInit(const ascir::FusedScheduledResult &fused_schedule_result,
                        std::stringstream &ss) const;
     void GenPgoCardLock(std::stringstream &ss) const;
+    void GenPgoMixTilingTable(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
+    void GenPgoCheckTilingIsMix(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
     void GenPgoToolFunction(const ascir::FusedScheduledResult &fused_schedule_result, const std::string &pgo_dir,
                             std::stringstream &ss) const;
+    void GenPgoDevBinaryInit(std::stringstream &ss) const;
     void GenPgoLaunchKernelInit(const ascir::FusedScheduledResult &fused_schedule_result,
                                 std::stringstream &ss) const;
     void GenPgoDeinit(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
     void GenPgoWrapperParmCall(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
+    void GenPgoWrapperKernelLaunch(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
     void GenPgoWrapper(const ascir::FusedScheduledResult &fused_schedule_result, std::stringstream &ss) const;
     void GenPgoProfilingConstants(std::stringstream &ss) const;
     void GenPgoMsptiStringTable(std::stringstream &ss) const;

@@ -107,6 +107,44 @@ TEST_F(MultiDimsSTest, MultiBatch) {
   ge_env.InstallDefault();
 }
 
+TEST_F(MultiDimsSTest, MultiBatch_empty_tensor) {
+  GeRunningEnvFaker ge_env;
+  FakeMultiDimsEngine(ge_env);
+
+  auto om_path = PathJoin(GetRunPath().c_str(), "temp");
+  Mkdir(om_path.c_str());
+  om_path = PathJoin(om_path.c_str(), "ms_1");
+  auto path = ModelFactory::GenerateModel_1();
+  std::string model_arg = "--model="+path;
+  std::string output_arg = "--output="+om_path;
+  char *argv[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=1", // FrameworkType
+                  "--out_nodes=relu:0",
+                  "--soc_version=Ascend310",
+                  "--input_format=NCHW",
+                  "--output_type=FP32",
+                  "--virtual_type=0",
+                  "--input_shape=data1:-1,3,16,16",
+                  "--dynamic_batch_size=0,2,4,8",
+                  "--input_shape_range=",
+  };
+  DUMP_GRAPH_WHEN("PreRunAfterPrepare")
+  auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
+  EXPECT_EQ(ret, 0);
+  ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
+
+  CHECK_GRAPH(PreRunAfterPrepare) {
+    EXPECT_EQ(graph->GetDirectNodesSize(), 7);
+    EXPECT_EQ(graph->GetAllNodesSize(), 7 + 5 * 4);
+    EXPECT_EQ(graph->GetAllSubgraphs().size(), 4);
+  };
+
+  ge_env.Reset();
+  ge_env.InstallDefault();
+}
+
 TEST_F(MultiDimsSTest, MultiBatch_switch) {
   setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
   GeRunningEnvFaker ge_env;

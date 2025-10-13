@@ -115,8 +115,7 @@ Status MultiBatchClonePass::Run(ComputeGraphPtr graph) {
   GE_ASSERT_SUCCESS(SortDynamicDimsWithIndex());
   (void)AttrUtils::GetStr(graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id_);
   ComputeGraphPtr branch = MakeShared<ComputeGraph>(graph->GetName());
-  GE_IF_BOOL_EXEC(branch == nullptr,
-                  REPORT_INNER_ERR_MSG("E19999", "New ComputeGraph failed");
+  GE_IF_BOOL_EXEC(branch == nullptr, REPORT_INNER_ERR_MSG("E19999", "New ComputeGraph failed");
                   GELOGE(OUT_OF_MEMORY, "[New][ComputeGraph] failed"); return OUT_OF_MEMORY);
   (void)AttrUtils::SetStr(branch, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id_);
   branch->SetGraphID(graph->GetGraphID());
@@ -1184,7 +1183,10 @@ Status MultiBatchClonePass::SetMaxShapeToData(const NodePtr &node, size_t out_an
   for (size_t i = 0; i < batch_shapes_.size(); ++i) {
     int64_t size = 1;
     for (auto dim : data_to_dynamic_info_.at(data_name).at(i)) {
-      if ((dim == 0) || (INT64_MAX / dim < size)) {
+      if (dim == 0) {
+        continue;
+      }
+      if (INT64_MAX / dim < size) {
         REPORT_INNER_ERR_MSG("E19999", "The shape %s size will overflow after multi",
                            ToString(data_to_dynamic_info_.at(data_name).at(i)).c_str());
         GELOGE(PARAM_INVALID, "[Check][Param] The shape %s size overflow",

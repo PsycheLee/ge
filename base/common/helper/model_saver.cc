@@ -21,7 +21,6 @@
 #include "framework/common/debug/log.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
-#include "common/util/error_manager/error_manager.h"
 
 namespace {
 constexpr size_t kMaxErrStrLength = 128U;

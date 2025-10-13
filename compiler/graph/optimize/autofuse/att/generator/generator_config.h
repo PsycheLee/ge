@@ -20,6 +20,7 @@
 #include <sstream>
 #include "autofuse_config/auto_fuse_config_utils.h"
 #include "base/base_types.h"
+#include "autofuse_config/auto_fuse_config.h"
 namespace att {
 enum class TilingImplType {
     HIGH_PERF,
@@ -46,6 +47,7 @@ struct TilingCodeGenConfig {
     bool enable_small_shape_strategy{false};
     bool enable_multicore_ub_tradeoff{false};
     bool enable_autofuse_pgo{false};
+    int64_t pgo_step_max{16};
     bool enable_score_func{false};
     bool is_autofuse{false};
     bool is_inductor_scene{false};

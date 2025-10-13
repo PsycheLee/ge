@@ -13,7 +13,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/share_graph.h"
 #include "base/graph/manager/graph_var_manager.h"
-#include "inc/graph/utils/tensor_utils.h"
+#include "graph/utils/tensor_utils.h"
 
 using namespace ge;
 class UtestVarMemAssignUtil : public testing::Test {

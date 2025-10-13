@@ -21,7 +21,7 @@
 
 namespace att {
 ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
-  std::string basic_solvers_head = SolverPassManager::GenAxesReorderBaseClassesHead();
+  std::string basic_solvers_head = SolverPassManager::GenAxesReorderBaseClassesHead(config_.pgo_step_max);
   tiling_head_.AddLine(basic_solvers_head);
   std::string basic_solvers_func = SolverPassManager::GenAxesReorderBaseClassesFunc();
   tiling_func_.AddLine(basic_solvers_func);
@@ -35,6 +35,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_
   solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
   solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff || model_info.enable_ub_mc_tradeoff);
   solver_pass_manager.SetEnableAutofusePGO(config_.enable_autofuse_pgo);
+  solver_pass_manager.SetAutofusePGOStepMax(config_.pgo_step_max);
   solver_pass_manager.SetHasHeavyOp(model_info.contains_heavy_op);
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
   solver_pass_manager.SetHighPerfTiling(config_.high_precision);
@@ -51,6 +52,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff ||
                                                    model_info.enable_ub_mc_tradeoff);
   solver_pass_manager.SetEnableAutofusePGO(config_.enable_autofuse_pgo);
+  solver_pass_manager.SetAutofusePGOStepMax(config_.pgo_step_max);
   solver_pass_manager.SetHasHeavyOp(model_info.contains_heavy_op);
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
   solver_pass_manager.SetHighPerfTiling(config_.high_precision);

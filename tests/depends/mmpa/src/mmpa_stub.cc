@@ -208,14 +208,7 @@ INT32 mmGetTid() {
 }
 
 INT32 mmGetSystemTime(mmSystemTime_t *sysTime) {
-  // Beijing olympics
-  sysTime->wYear = 2008;
-  sysTime->wMonth = 8;
-  sysTime->wDay = 8;
-  sysTime->wHour = 20;
-  sysTime->wMinute = 8;
-  sysTime->wSecond = 0;
-  return 0;
+  return ge::MmpaStub::GetInstance().GetImpl()->mmGetSystemTime(sysTime);
 }
 
 INT32 mmAccess(const CHAR *path_name) {
@@ -273,7 +266,7 @@ INT32 mmAccess2(const CHAR *pathName, INT32 mode)
 }
 
 INT32 mmGetTimeOfDay(mmTimeval *timeVal, mmTimezone *timeZone) {
-  return gettimeofday(reinterpret_cast<timeval *>(timeVal), reinterpret_cast<struct timezone *>(timeZone));
+  return ge::MmpaStub::GetInstance().GetImpl()->mmGetTimeOfDay(timeVal, timeZone);
 }
 
 INT32 mmRealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen)
@@ -632,6 +625,23 @@ INT32 mmGetOptInd(VOID) {
 
 INT32 mmUmask(INT32 pmode) {
   return 0;
+}
+
+ge::MmpaStub& ge::MmpaStub::GetInstance() {
+  static ge::MmpaStub instance;
+  return instance;
+}
+
+void ge::MmpaStub::SetImpl(const std::shared_ptr<ge::MmpaStubApiGe> &impl) {
+  impl_ = impl;
+}
+
+ge::MmpaStubApiGe* ge::MmpaStub::GetImpl() {
+  return impl_.get();
+}
+
+void ge::MmpaStub::Reset() {
+  impl_ = std::make_shared<ge::MmpaStubApiGe>();
 }
 #ifdef __cplusplus
 }

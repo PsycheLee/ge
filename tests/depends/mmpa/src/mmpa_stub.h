@@ -167,26 +167,44 @@ class MmpaStubApiGe {
     }
     return EN_OK;
   }
+
+  virtual INT32 mmGetTimeOfDay(mmTimeval *timeVal, mmTimezone *timeZone)
+  {
+    if (timeVal == nullptr) {
+      return EN_ERR;
+    }
+    return gettimeofday(reinterpret_cast<timeval *>(timeVal), nullptr);
+  }
+
+  virtual INT32 mmGetSystemTime(mmSystemTime_t *sysTime) {
+    if (sysTime == nullptr) {
+      return EN_ERR;
+    }
+    // Beijing olympics
+    sysTime->wYear = 2008;
+    sysTime->wMonth = 8;
+    sysTime->wDay = 8;
+    sysTime->wHour = 20;
+    sysTime->wMinute = 8;
+    sysTime->wSecond = 0;
+    return EN_OK;
+  }
+
+  virtual INT32 mmScandir(const CHAR *path, mmDirent ***entryList, mmFilter filterFunc,  mmSort sort)
+  {
+    return scandir(path, entryList, filterFunc, sort);
+  }
 };
 
 class MmpaStub {
  public:
-  static MmpaStub& GetInstance() {
-    static MmpaStub instance;
-    return instance;
-  }
+  static MmpaStub& GetInstance();
 
-  void SetImpl(const std::shared_ptr<MmpaStubApiGe> &impl) {
-    impl_ = impl;
-  }
+  void SetImpl(const std::shared_ptr<MmpaStubApiGe> &impl);
 
-  MmpaStubApiGe* GetImpl() {
-    return impl_.get();
-  }
+  MmpaStubApiGe* GetImpl();
 
-  void Reset() {
-    impl_ = std::make_shared<MmpaStubApiGe>();
-  }
+  void Reset();
 
  private:
   MmpaStub(): impl_(std::make_shared<MmpaStubApiGe>()) {

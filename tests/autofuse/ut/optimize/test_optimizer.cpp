@@ -6509,10 +6509,10 @@ TEST_F(TestOptimizer, LoadOpSequenceAdjustCase1) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
     }
     if (node->GetOpDesc()->GetId() == 3) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
     }
     if (node->GetOpDesc()->GetId() == 4) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
     }
     // broadcast应该被schedule优化掉了
     if (node->GetOpDesc()->GetId() == 5) {
@@ -6654,16 +6654,16 @@ TEST_F(TestOptimizer, LoadOpSequenceAdjustCase2) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
     }
     if (node->GetOpDesc()->GetId() == 3) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
-    }
-    if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
     }
-    if (node->GetOpDesc()->GetId() == 5) {
+    if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Scalar");
     }
-    if (node->GetOpDesc()->GetId() == 6) {
+    if (node->GetOpDesc()->GetId() == 5) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Add");
+    }
+    if (node->GetOpDesc()->GetId() == 6) {
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");
     }
     if (node->GetOpDesc()->GetId() == 7) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Mul");

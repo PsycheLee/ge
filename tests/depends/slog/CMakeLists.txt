@@ -6,11 +6,14 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
-
+set(CMAKE_CXX_STANDARD 17)
 file(GLOB_RECURSE SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "src/*.cc")
-add_library(slog_stub SHARED ${SRC_FILES})
-target_link_libraries(slog_stub PRIVATE intf_pub
-                                PUBLIC slog_headers
-)
 
-stub_module(slog slog_stub)
+add_library(ascendalog SHARED ${SRC_FILES})
+target_compile_options(ascendalog PRIVATE -g -O0)
+target_link_libraries(ascendalog PRIVATE intf_pub
+        PUBLIC slog_headers
+        )
+stub_module(slog ascendalog)
+stub_module(slog_stub ascendalog)
+stub_module(parser_slog_stub ascendalog)

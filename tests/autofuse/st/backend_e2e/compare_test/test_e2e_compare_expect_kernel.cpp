@@ -67,8 +67,7 @@ TEST_P(E2E_BackendCompare_Code, CalculateCorrect) {
     }
   }
 
-  // TODO 这里暂时注释，待精度问题解决后放开
-  //EXPECT_EQ(diff_count, 0) << " of " << test_size;
+  EXPECT_EQ(diff_count, 0) << " of " << test_size;
 
   AscendC::GmFree(x1);
   AscendC::GmFree(x2);

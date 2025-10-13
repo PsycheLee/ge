@@ -36,11 +36,6 @@ class GeApi {
   virtual ge::Status RunGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs,
                               std::vector<ge::Tensor> &outputs);
   virtual ge::CompiledGraphSummaryPtr GetCompiledGraphSummary(uint32_t graph_id);
-  virtual ge::Status RunGraphDistribute(uint32_t graph_id,
-                                        const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
-                                        std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs);
-  virtual ge::Status LoadGraph(const uint32_t graph_id, const std::map<ge::AscendString, ge::AscendString> &options,
-                               const std::string &om_file_path);
   virtual void DestroySession();
   virtual size_t NumSessions() const;
 

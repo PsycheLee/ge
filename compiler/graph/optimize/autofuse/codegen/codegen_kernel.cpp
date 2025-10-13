@@ -375,9 +375,9 @@ std::string Tiler::Offset(const std::vector<ascir::AxisId> &current_axis, const 
     if (stride == 0) {
       ss << "0";
     } else if (stride == 1) {
-      ss << this->GetAxis(*iter);
+      ss << "(int64_t)" << this->GetAxis(*iter);
     } else {
-      ss << this->GetAxis(*iter) << " * " << this->Size(stride);
+      ss << "(int64_t)" << this->GetAxis(*iter) << " * " << "(int64_t)" << this->Size(stride);
     }
   }
 
@@ -3949,6 +3949,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcLogicalRegBaseStr = {
     #include "logical_reg_base.h"
   };
+  const string kAscendcPowRegBaseStr = {
+    #include "pow_reg_base.h"
+  };
 
   std::unordered_map<std::string, std::reference_wrapper<const std::string>> call2file{
       {"bitwise_and.h", kAscendcBitwise_andStr},
@@ -3968,6 +3971,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"logical_not.h", kAscendcLogical_notStr},
       {"logical.h", kAscendcLogicalStr},
       {"pow.h", kAscendcPowStr},
+      {"pow_reg_base.h", kAscendcPowRegBaseStr},
       {"axpy.h", kAscendcAxpyStr},
       {"reciprocal.h", kAscendcReciprocalStr},
       {"reduce_init.h", kAscendcReduce_initStr},

@@ -155,8 +155,8 @@ Status BuildTaskUtils::SetQosCfg(const OpDescPtr &op_desc, rtTaskCfgInfo_t &cfg)
     if (reserved) {
       const std::string reason = "Single op task parallel group id must not be reserved, opname:" + op_desc->GetName() +
                                  ", group id=" + std::to_string(parallel_group_id);
-      REPORT_INPUT_ERROR("E14002", std::vector<std::string>({"attribute", "reason"}),
-                         std::vector<std::string>({ATTR_NAME_PARALLEL_GROUP_ID, reason}));
+      REPORT_PREDEFINED_ERR_MSG("E14002", std::vector<const char_t *>({"attribute", "reason"}),
+                                std::vector<const char_t *>({ATTR_NAME_PARALLEL_GROUP_ID.c_str(), reason.c_str()}));
       GELOGE(INTERNAL_ERROR,
              "Single op task parallel group id must not be reserved, group id:0x%x, deviceid:%d, opname:%s",
              parallel_group_id, device_id, op_desc->GetName().c_str());

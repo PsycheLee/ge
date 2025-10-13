@@ -614,9 +614,9 @@ Status CheckDynamicParams(const std::vector<std::vector<int64_t>> &shapes) {
       return PARAM_INVALID;
     }
     for (auto dim : shape) {
-      if (dim <= 0) {
+      if (dim < 0) {
         REPORT_PREDEFINED_ERR_MSG("E10038", std::vector<const char *>({"dim"}), std::vector<const char *>({std::to_string(dim).c_str()}));
-        GELOGE(PARAM_INVALID, "[Check][Param] Invalid dim %ld, all dims must be greater than 0", dim);
+        GELOGE(PARAM_INVALID, "[Check][Param] Invalid dim %ld, all dims must not be less than 0", dim);
         return PARAM_INVALID;
       }
     }
@@ -701,7 +701,7 @@ Status StampDynamicType(const OpDescPtr &op_desc) {
 bool CheckDynamicBatchShape(const std::vector<int64_t> &shape, const std::string &data_name) {
   if (shape[0] == kDynmaicDims) {
     for (size_t i = 1; i < shape.size(); ++i) {
-      if (shape[i] < 1) {
+      if (shape[i] < 0) {
         REPORT_PREDEFINED_ERR_MSG(
             "E10018", std::vector<const char *>({"index", "shape"}),
             std::vector<const char *>({std::to_string(i).c_str(), std::to_string(shape[i]).c_str()}));

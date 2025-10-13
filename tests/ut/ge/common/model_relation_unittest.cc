@@ -15,7 +15,6 @@
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "utils/graph_utils.h"
 #include "graph/passes/graph_builder_utils.h"
-#include "graph/parallelism/tensor_parallel_attrs.h"
 #include "graph/utils/op_desc_utils.h"
 #include "ge_graph_dsl/graph_dsl.h"
 

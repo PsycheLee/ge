@@ -19,3 +19,5 @@ target_link_libraries(platform
         intf_pub
 )
 target_compile_options(platform PRIVATE -g)
+
+stub_module(platform_stub_parser platform)

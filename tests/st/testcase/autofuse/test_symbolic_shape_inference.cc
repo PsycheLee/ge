@@ -1764,6 +1764,51 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_input_to_shape_unsuppo
   ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
 }
 
+TEST_F(SymbolicShapeInferenceST, InferShapeForBroadcastTo_with_negone_shape) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "shape", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1"}).data(), 2), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"3"}).data(), 1), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+
+  auto data_node = data1->GetProducer();
+  auto sym0 = Symbol("s0");
+  auto sym1 = Symbol("s1");
+  auto neg_one = Symbol(-1);
+  auto ptr = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr, nullptr);
+  ptr->emplace_back(neg_one);
+  ptr->emplace_back(neg_one);
+  ptr->emplace_back(sym1);
+  auto output_desc = data_node->GetOpDesc()->MutableOutputDesc(0);
+  ASSERT_NE(output_desc, nullptr);
+  auto out_desc_attr = output_desc->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(out_desc_attr, nullptr);
+  out_desc_attr->symbolic_tensor.SetSymbolicValue(std::move(ptr));
+  output_desc->SetDataType(DT_INT32);
+
+  auto broadcastto = EsBroadcastTo(data0, data1);
+  ASSERT_EQ(EsSetGraphOutput(broadcastto, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  auto node = cg->FindFirstNodeMatchType("BroadcastTo");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(1), sym0, sym1}));
+}
+
 TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormBetaGammaBackpropV2Neg) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);

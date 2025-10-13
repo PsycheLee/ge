@@ -19,10 +19,16 @@ target_include_directories(jit_exe PRIVATE
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
 )
+
+target_compile_definitions(jit_exe PRIVATE
+        google=ascend_private
+        )
+
 target_compile_options(jit_exe PRIVATE ${AIR_COMMON_COMPILE_OPTION}
         -Wno-error=unused-parameter # TODO remove
         -Wno-error=ignored-qualifiers # TODO remove
         -fPIC
+        -Dgoogle=ascend_private
 )
 target_link_options(jit_exe PRIVATE ${AIR_COMMON_LINK_OPTION})
 target_link_libraries(jit_exe PRIVATE
@@ -38,6 +44,7 @@ target_link_libraries(jit_exe PRIVATE
         slog
         json
         static_mmpa
+        ge_compiler
 )
 
 install(TARGETS jit_exe OPTIONAL

@@ -183,7 +183,7 @@ Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
 auto tenary_ops = perf_res.tenary_ops;
 auto ret = ConcursiveReplaceVars(tenary_ops);
 EXPECT_EQ(Str(res.Replace(ret)),
-"TenaryOp(((7 * z4t_size) + -256) < 0, ((13328 * z0z1t_size * z4t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 15.0100002288818), ((13328 * z0z1t_size * z4t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 34.0))");
+"TenaryOp(((7 * z4t_size) + -256) < 0, ((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 * z0z1t_size * z4t_size / (((6.40880012512207 / (block_dim)) + 13.1354999542236))) + 15.0100002288818), ((((238 * z4t_size) + -7) * 10.2340003475547 * z0z1t_size) + (13328 * z0z1t_size * z4t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 34.0))");
 }
 
 TEST_F(STestAscirPerfV2, TestStoreApiForType) {
@@ -219,7 +219,7 @@ Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
 auto tenary_ops = perf_res.tenary_ops;
 auto ret = ConcursiveReplaceVars(tenary_ops);
 EXPECT_EQ(Str(res.Replace(ret)),
-"((1904 * z0z1t_size * z6t_size / (((6.61549997329712 / (block_dim)) + 11.8291997909546))) + 34.0)");
+"((1904 * z0z1t_size * z6t_size / (((10.2650003433228 / (block_dim)) + 11.7740001678467))) + (63.8714996539056 * z0z1t_size * z6t_size) + 160.0)");
 }
 
 TEST_F(STestAscirPerfV2, TestMicroApiPerfTableSize) {

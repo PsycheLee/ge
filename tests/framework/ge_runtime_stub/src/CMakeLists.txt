@@ -27,17 +27,23 @@ target_include_directories(ge_runtime_stub PUBLIC
         ${AIR_CODE_DIR}/tests
         ${OP_PROTO_DIR}
         ${AIR_CODE_DIR}/tests/depends/runtime/src
+        ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
 )
 
-target_link_libraries(ge_runtime_stub PUBLIC
+target_link_libraries(ge_runtime_stub PRIVATE
         intf_pub
+        msprof_headers
+        runtime_headers
+        opp_registry
+        json
+        -Wl,--whole-archive
+        rt2_registry_static
+        -Wl,--no-whole-archive
         datagw_headers
         ${AIR_COMMON_LINK_OPTION}
         ge_runtime_stub_inc
         ge_graph_dsl
-        )
-
-target_link_libraries(ge_runtime_stub PRIVATE
         ge_common
         ge_common_base
+        eager_graph_builder_lib
         )

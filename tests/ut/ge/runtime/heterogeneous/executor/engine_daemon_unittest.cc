@@ -24,7 +24,7 @@
 #include "runtime/rt.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "depends/mmpa/src/mmpa_stub.h"
-#include "inc/common/util/sanitizer_options.h"
+#include "common/util/sanitizer_options.h"
 
 using namespace std;
 using namespace ::testing;

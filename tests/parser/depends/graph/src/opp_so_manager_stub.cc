@@ -14,6 +14,15 @@ void OppSoManager::LoadOpsProtoPackage() const {}
 
 void OppSoManager::LoadOppPackage() const {}
 
+void LoadOpsProtoSo(gert::OppImplVersionTag version,
+                    std::vector<std::pair<std::string, gert::OppSoDesc>> &package_to_opp_so_desc,
+                    bool is_split = true) {}
+void LoadOpMasterSo(gert::OppImplVersionTag version,
+                    std::vector<std::pair<std::string, gert::OppSoDesc>> &package_to_opp_so_desc,
+                    bool is_split = true) {}
+void LoadSoAndInitDefault(const std::vector<AscendString> &so_list,
+                          gert::OppImplVersionTag opp_version_tag,
+                          const std::string &package_name) {}
 void OppSoManager::LoadOpsProtoSo(gert::OppImplVersionTag version, std::vector<std::pair<std::string, gert::OppSoDesc>> &package_to_opp_so_desc, bool is_split) const {}
 
 void OppSoManager::LoadOpMasterSo(gert::OppImplVersionTag version, std::vector<std::pair<std::string, gert::OppSoDesc>> &package_to_opp_so_desc, bool is_split) const {}

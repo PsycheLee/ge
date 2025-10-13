@@ -14,7 +14,8 @@ add_executable(st_fast_runtime2_test
         "${AIR_CODE_DIR}/tests/ut/ge/ffts_plus_proto_tools.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/test_tools_task_info.cc"
         "${AIR_CODE_DIR}/tests/st/testcase/dump/dynamic_shape/dynamic_shape_dump_test.cc"
-        ${RUNTIME2_TEST_SRCS})
+        ${RUNTIME2_TEST_SRCS}
+        "${AIR_CODE_DIR}/tests/graph_metadef/depends/faker/plugin_manager_stub.cc")
 
 target_link_libraries(st_fast_runtime2_test PRIVATE intf_pub ${AIR_COMMON_LINK_OPTION})
 target_compile_options(st_fast_runtime2_test PRIVATE ${AIR_COMMON_COMPILE_OPTION}
@@ -66,6 +67,7 @@ target_link_libraries(st_fast_runtime2_test PRIVATE
         ge_running_env
         ge_compiler
         st_stubs
+        eager_graph_builder_lib
       )
 
 include(CTest)

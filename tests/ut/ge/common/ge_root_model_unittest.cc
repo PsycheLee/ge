@@ -23,7 +23,7 @@
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "tests/ut/ge/graph/passes/graph_builder_utils.h"
 #include "base/graph/manager/graph_manager_utils.h"
-#include "inc/graph/ge_local_context.h"
+#include "graph/ge_local_context.h"
 #include "compiler/graph/manager/graph_manager.h"
 using namespace std;
 using namespace testing;

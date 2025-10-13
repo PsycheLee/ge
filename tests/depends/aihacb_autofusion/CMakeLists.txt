@@ -7,7 +7,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
 
-include(${METADEF_DIR}/graph/ascendc_ir/generator/external_generator.cmake)
+include(${GE_METADEF_DIR}/graph/ascendc_ir/generator/external_generator.cmake)
 file(GLOB_RECURSE ASC_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "src/*.cc"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/*.cpp"
@@ -18,16 +18,16 @@ file(GLOB_RECURSE ASC_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         )
 
 add_executable(ascir_ops_header_generator
-        ${METADEF_DIR}/graph/ascendc_ir/generator/ascir_ops_generator_main.cc
-        ${METADEF_DIR}/graph/ascendc_ir/generator/generator.cc
+        ${GE_METADEF_DIR}/graph/ascendc_ir/generator/ascir_ops_generator_main.cc
+        ${GE_METADEF_DIR}/graph/ascendc_ir/generator/generator.cc
         )
 target_include_directories(ascir_ops_header_generator PUBLIC
         ${ASCEND_INSTALL_PATH}/include/experiment
         ${METADEF_DIR}/inc/external
         ${C_SEC_INCLUDE}
-        ${METADEF_DIR}/graph
-        ${METADEF_DIR}/inc
-        ${METADEF_DIR}/inc/graph
+        ${GE_METADEF_DIR}/graph
+        ${GE_METADEF_INC_DIR}
+        ${GE_METADEF_INC_DIR}/graph
         )
 target_link_libraries(ascir_ops_header_generator PRIVATE
         -Wl,--no-as-needed
@@ -41,7 +41,8 @@ file(GLOB ASCIR_SOURCES
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/v1/ascir_builtin_ops.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/generator/v2/ascir_builtin_ops.cpp"
         "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v1/*.cpp"
-        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v2/*.cpp")
+        "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v2/*.cpp"
+        "${AIR_CODE_DIR}/tests/graph_metadef/ut/ascendc_ir/stub/*.cc")
 
 add_library(ascir_builtin_ops_stub SHARED ${ASCIR_SOURCES})
 target_include_directories(ascir_builtin_ops_stub PUBLIC
@@ -49,11 +50,14 @@ target_include_directories(ascir_builtin_ops_stub PUBLIC
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/reg_func/v1/default_reg_func_v2.h
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascendc_ir
-        ${METADEF_DIR}/inc/graph/ascendc_ir/ascendc_ir_core
-        ${METADEF_DIR}/inc/external
-        ${METADEF_DIR}/graph
-        ${METADEF_DIR}/graph/ascendc_ir/generator
+        ${GE_METADEF_DIR}/graph/ascendc_ir/generator
+        ${GE_METADEF_INC_DIR}
+        ${GE_METADEF_INC_DIR}/graph
+        ${GE_METADEF_INC_DIR}/graph/attribute_group
+        ${GE_METADEF_INC_DIR}/graph/ascendc_ir
+        ${GE_METADEF_INC_DIR}/graph/ascendc_ir/ascendc_ir_core
+        ${GE_METADEF_INC_DIR}/external
+        ${GE_METADEF_DIR}/graph
         ${C_SEC_INCLUDE}
         ${CMAKE_BINARY_DIR}/proto/ge/
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
@@ -70,6 +74,8 @@ target_link_options(ascir_builtin_ops_stub PRIVATE
 target_link_libraries(ascir_builtin_ops_stub PUBLIC aihac_ir_register ascend_protobuf)
 
 set(ops_header_dir ${CMAKE_CURRENT_BINARY_DIR})
+
+message("ops_header_dir is " ${ops_header_dir}/ascir_ops.h)
 ascir_generate(ascir_builtin_ops_stub
         ${ops_header_dir}
         ${CMAKE_BINARY_DIR}/tests/depends/aihacb_autofusion/libascir_builtin_ops_stub.so
@@ -98,6 +104,9 @@ target_include_directories(aihacb_autofusion_stub PRIVATE
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse/utils
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/inc
         ${METADEF_DIR}/inc/
+        ${GE_METADEF_INC_DIR}/
+        ${GE_METADEF_INC_DIR}/graph/ascendc_ir
+        ${GE_METADEF_INC_DIR}/graph/ascendc_ir/ascendc_ir_core
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/att/
         ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/ascir/meta
         ${CMAKE_BINARY_DIR}/proto/metadef_protos

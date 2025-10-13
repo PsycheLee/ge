@@ -15,7 +15,7 @@ endif()
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS exe_graph lowering error_manager graph graph_base register rt2_registry_static metadef_headers)
+foreach(_cmake_expected_target IN ITEMS error_manager metadef opp_registry rt2_registry_static1 metadef_headers)
   list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
   if(TARGET "${_cmake_expected_target}")
     list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -49,39 +49,21 @@ cmake_print_variables(metadef_COMPILER_PREFIX)
 cmake_print_variables(metadef_RUNTIME_PREFIX)
 cmake_print_variables(metadef_PREFIX)
 
-add_library(exe_graph SHARED IMPORTED)
-
-add_library(lowering SHARED IMPORTED)
-
 add_library(error_manager SHARED IMPORTED)
 
 set_target_properties(error_manager PROPERTIES
   INTERFACE_LINK_LIBRARIES "metadef_headers"
 )
 
-add_library(graph SHARED IMPORTED)
+add_library(metadef SHARED IMPORTED)
 
-set_target_properties(graph PROPERTIES
-  INTERFACE_LINK_LIBRARIES "metadef_headers"
-)
+add_library(opp_registry SHARED IMPORTED)
 
-add_library(graph_base SHARED IMPORTED)
+add_library(rt2_registry_static1 STATIC IMPORTED)
 
-set_target_properties(graph_base PROPERTIES
-  INTERFACE_LINK_LIBRARIES "metadef_headers"
-)
-
-add_library(register SHARED IMPORTED)
-
-set_target_properties(register PROPERTIES
-  INTERFACE_LINK_LIBRARIES "metadef_headers"
-)
-
-add_library(rt2_registry_static STATIC IMPORTED)
-
-set_target_properties(rt2_registry_static PROPERTIES
-  INTERFACE_LINK_LIBRARIES "metadef_headers"
-)
+set_target_properties(rt2_registry_static1 PROPERTIES
+        INTERFACE_LINK_LIBRARIES "metadef_headers"
+        )
 
 add_library(metadef_headers INTERFACE IMPORTED)
 
@@ -106,19 +88,6 @@ if(CMAKE_VERSION VERSION_LESS 3.0.0)
   message(FATAL_ERROR "This file relies on consumers using CMake 3.0.0 or greater.")
 endif()
 
-set_property(TARGET exe_graph APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-set_target_properties(exe_graph PROPERTIES
-  IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "c_sec;slog"
-  IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libexe_graph.so"
-  IMPORTED_SONAME_DEBUG "libexe_graph.so"
-)
-
-set_property(TARGET lowering APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-set_target_properties(lowering PROPERTIES
-  IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "c_sec;slog;ascend_protobuf;graph;register"
-  IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/liblowering.so"
-  IMPORTED_SONAME_DEBUG "liblowering.so"
-)
 
 set_property(TARGET error_manager APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(error_manager PROPERTIES
@@ -127,32 +96,24 @@ set_target_properties(error_manager PROPERTIES
   IMPORTED_SONAME_DEBUG "liberror_manager.so"
 )
 
-set_property(TARGET graph APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-set_target_properties(graph PROPERTIES
-  IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "graph_base;c_sec;slog;platform;error_manager"
-  IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libgraph.so"
-  IMPORTED_SONAME_DEBUG "libgraph.so"
-)
+set_property(TARGET metadef APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
+set_target_properties(metadef PROPERTIES
+        IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "error_manager;c_sec;alog;"
+        IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libmetadef.so"
+        IMPORTED_SONAME_DEBUG "libmetadef.so"
+        )
 
-set_property(TARGET graph_base APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-set_target_properties(graph_base PROPERTIES
-  IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "c_sec;slog;ascend_protobuf;error_manager"
-  IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libgraph_base.so"
-  IMPORTED_SONAME_DEBUG "libgraph_base.so"
-)
+set_property(TARGET opp_registry APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
+set_target_properties(opp_registry PROPERTIES
+        IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "metadef;c_sec;alog;platform"
+        IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libopp_registry.so"
+        IMPORTED_SONAME_DEBUG "libopp_registry.so"
+        )
 
-set_property(TARGET register APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-set_target_properties(register PROPERTIES
-  IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "ascend_protobuf;c_sec;slog;platform;graph"
-  IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libregister.so"
-  IMPORTED_SONAME_DEBUG "libregister.so"
-)
-
-set_property(TARGET rt2_registry_static APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-set_target_properties(rt2_registry_static PROPERTIES
-  IMPORTED_LINK_INTERFACE_LANGUAGES_DEBUG "CXX"
-  IMPORTED_LOCATION_DEBUG "${metadef_RUNTIME_PREFIX}/lib64/librt2_registry.a"
-)
-
+set_property(TARGET rt2_registry_static1 APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
+set_target_properties(rt2_registry_static1 PROPERTIES
+        IMPORTED_LINK_INTERFACE_LANGUAGES_DEBUG "CXX"
+        IMPORTED_LOCATION_DEBUG "${metadef_RUNTIME_PREFIX}/lib64/librt2_registry.a"
+        )
 # Cleanup temporary variables.
 set(metadef_COMPILER_PREFIX)

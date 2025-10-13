@@ -124,6 +124,10 @@ bool IsConnectedToNetOutput(const ge::FastNode *const node) {
   return false;
 }
 
+bool IsNodeHasSubgraph(const ge::FastNode *const node) {
+  return !node->GetOpDescBarePtr()->GetSubgraphInstanceNames().empty();
+}
+
 bool IsStart(ge::FastNode *const node, size_t variant_num, ConstantExpressionMotion &cem, CeNode &ce_node) {
   const auto node_type = node->GetTypePtr();
   if (IsConstType(node_type)) {
@@ -150,7 +154,7 @@ bool IsStart(ge::FastNode *const node, size_t variant_num, ConstantExpressionMot
 bool IsStop(const ge::FastNode *const node) {
   const auto node_type = node->GetTypePtr();
   return IsStateful(node) || IsOutputType(node_type) || IsInnerOutput(node_type) || IsAllocNode(node_type) ||
-         IsConnectedToNetOutput(node);
+         IsConnectedToNetOutput(node) || IsNodeHasSubgraph(node);
 }
 
 ge::graphStatus CollectCeAndInnerData(ConstantExpressionMotion &cem, ge::ExecuteGraph *const graph, CeNodes &ce_nodes) {

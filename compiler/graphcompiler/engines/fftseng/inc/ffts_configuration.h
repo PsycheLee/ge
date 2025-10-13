@@ -12,6 +12,7 @@
 
 #include <map>
 #include <string>
+#include <mutex>
 #include <vector>
 #include "inc/ffts_error_codes.h"
 namespace ffts {

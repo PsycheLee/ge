@@ -657,13 +657,19 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
                     impl_graph_.GetName().c_str());
 
   int64_t parent_out_idx = 0;
+  bool is_all_input_same_cache = true;
   for (const auto &iter : store_to_peed_in_anchors) {
     const auto &out_anchor = iter.first;
     GE_ASSERT_NOTNULL(out_anchor);
     auto pre_node = std::dynamic_pointer_cast<ge::AscNode>(out_anchor->GetOwnerNode());
     GE_ASSERT_NOTNULL(pre_node);
-    vf_node->attr.sched = pre_node->attr.sched;
-    vf_node->attr.api = {ge::ApiType::kAPITypeCompute, ge::ComputeType::kComputeElewise, ge::ComputeUnit::kUnitVector};
+    if (parent_out_idx == 0) {
+      vf_node->attr.sched = pre_node->attr.sched;
+      vf_node->attr.api = {ge::ApiType::kAPITypeCompute, ge::ComputeType::kComputeElewise,
+                           ge::ComputeUnit::kUnitVector};
+    } else {
+      is_all_input_same_cache &= (vf_node->attr.sched.exec_condition == pre_node->attr.sched.exec_condition);
+    }
     vf_node->outputs[parent_out_idx].attr = pre_node->outputs[out_anchor->GetIdx()].attr;
     for (const auto &in_anchor : iter.second) {
       GE_ASSERT_NOTNULL(in_anchor);
@@ -675,6 +681,9 @@ ge::Status VectorFuncPartitioner::BuildSubgraph(const ClusterPtr &cluster, ge::A
     GE_ASSERT_SUCCESS(InsertStoreAndOutputNode(vf_graph, *pre_node, out_anchor->GetIdx(), parent_out_idx));
 
     ++parent_out_idx;
+  }
+  if (!is_all_input_same_cache) {
+    vf_node->attr.sched.exec_condition = ge::ExecuteCondition::kNoCache;
   }
 
   return ge::SUCCESS;

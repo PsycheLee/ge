@@ -31,6 +31,7 @@ void CreateVendorsOppSo(const std::string &opp_path, const std::string &customiz
 void CreateBuiltInSplitAndUpgradedSo(std::vector<std::string> &paths);
 class SpaceRegistryFaker {
  public:
+  ~SpaceRegistryFaker();
   OpImplSpaceRegistryV2Ptr Build();
 
   std::shared_ptr<OpImplSpaceRegistryV2Array> BuildRegistryArray();
@@ -41,6 +42,8 @@ class SpaceRegistryFaker {
   static void SetefaultSpaceRegistryNull() {
     gert::DefaultOpImplSpaceRegistryV2::GetInstance().SetSpaceRegistry(nullptr);
   }
+
+  static int32_t GetAllOpImplFunctions(const char *so_path, std::shared_ptr<gert::OpImplSpaceRegistryV2> &space_registry);
 };
 }  // namespace gert
 #endif  //AIR_CXX_TESTS_UT_GE_RUNTIME_V2_SPACE_REGISTRY_FAKER_H_

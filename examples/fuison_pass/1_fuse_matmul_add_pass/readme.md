@@ -58,37 +58,30 @@
    make esb_generated_shared
    ```
    编译完成后，在**build**/gen_es_api目录下生成libesb_generated_shared.so 
-   将so拷贝到ASCEND_PATH下lib64目录下
+   将so拷贝到ASCEND_PATH下lib64目录下。其中8.x.RCx为安装包版本号，请以环境实际版本替换。
    ```
-   cp gen_es_api/libesb_generated_shared.so ${INSTALL_PATH}/x86_64-linux/lib64
+   cp gen_es_api/libesb_generated_shared.so ${INSTALL_PATH}/8.x.RCx/x86_64-linux/lib64
    ln -sf ${INSTALL_PATH}/x86_64-linux/lib64/libesb_generated_shared.so ${INSTALL_PATH}/latest/compiler/lib64/libesb_generated_shared.so
    ```
    若为arm环境，目标路径调整为
    ```
-   cp gen_es_api/libesb_generated_shared.so ${INSTALL_PATH}/latest/aarch64-linux/lib64
+   cp gen_es_api/libesb_generated_shared.so ${INSTALL_PATH}/8.x.RCx/aarch64-linux/lib64
    ```
 4. 执行如下命令编译自定义pass so
    ```
    make
    ```
    编译结束后，在**build**目录下生成动态库文件**libfuse_matmul_add_pass.so**。
-   将**libfuse_matmul_add_pass.so**拷贝到$\{ASCEND\_PATH\}/opp/vendors/xxx/custom\_fusion\_passes/目录下。其中“xxx”为用户自定义目录。
+   将**libfuse_matmul_add_pass.so**拷贝到${INSTALL_PATH}/latest/opp/vendors/xxx/custom_fusion_passes/目录下。其中“xxx”为用户自定义目录。
 
 ## 程序运行<a name="section4524573456563512"></a>
 
 1. 配置环境变量。
 
-   - 若运行环境上安装的“Ascend-cann-toolkit”包，环境变量设置如下：
+   - 以运行环境上安装分包为例，如“CANN-compiler*.run”,“CANN-runtime*.run”包，环境变量设置如下：
 
      ```
-     source ${INSTALL_PATH}/toolkit/latest/bin/set_env.bash
-     ```
-
-     “${INSTALL_PATH}”请替换相关软件包的实际安装路径。
-   - 若运行环境上安装的分包，如“CANN-compiler*.run”,“CANN-runtime*.run”包，环境变量设置如下：
-
-     ```
-     source ${INSTALL_PATH}/latest/bin/set_env.bash
+     source ${INSTALL_PATH}/latest/bin/setenv.bash
      ```
 
      “${INSTALL_PATH}”请替换相关软件包的实际安装路径。
