@@ -55,7 +55,6 @@ graphengine:
       - compiler/CMakeLists.txt
       - runtime/v2/CMakeLists.txt
       - runtime/stub/tiny_stub.cc
-      - tests/autofuse
       - tests/benchmark
       - tests/bin
       - tests/depends
@@ -169,6 +168,18 @@ dvpp:
     unrelease:
       - tests/engines/dvppeng
       - compiler/graphcompiler/engines/dvppeng/ascend910b/dvpp_optimizer_910b.cc
+  llt:
+    ut_check:true
+    st_check:true
+ge_autofuse:
+  commiter:
+    "xxx"
+  team: "ge_autofuse"
+  src:
+    release:
+      - compiler/graph/optimize/autofuse
+    unrelease:
+      - tests/autofuse
   llt:
     ut_check:true
     st_check:true

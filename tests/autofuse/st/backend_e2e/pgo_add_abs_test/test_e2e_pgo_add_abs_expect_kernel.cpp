@@ -138,8 +138,8 @@ protected:
 TEST_P(E2E_BackendPgoAddAbs_Code, PgoByCoreNum) {
   uint32_t ws_size = 0;
 
-  int result = PgoTilingSearch("./tests/st/backend_e2e/pgo_add_abs_test/search.txt",
-                               "./tests/st/backend_e2e/pgo_add_abs_test/config.txt", &tiling_data, &ws_size, &block_dim,
+  int result = PgoTilingSearch("./tests/autofuse/st/backend_e2e/pgo_add_abs_test/search.txt",
+                               "./tests/autofuse/st/backend_e2e/pgo_add_abs_test/config.txt", &tiling_data, &ws_size, &block_dim,
                                &g_no_limit_res, (void *)input1, (void *)input2, (void *)y, nullptr, StubPgoGetProfiling,
                                StubPgoGetProfilingBatch);
   EXPECT_EQ(result, 0);
@@ -148,8 +148,8 @@ TEST_P(E2E_BackendPgoAddAbs_Code, PgoByCoreNum) {
 TEST_P(E2E_BackendPgoAddAbs_Code, PgoByFilter) {
   uint32_t ws_size = 0;
   setenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM", "0", 1);
-  int result = PgoTilingSearch("./tests/st/backend_e2e/pgo_add_abs_test/search.txt",
-                               "./tests/st/backend_e2e/pgo_add_abs_test/config.txt", &tiling_data, &ws_size, &block_dim,
+  int result = PgoTilingSearch("./tests/autofuse/st/backend_e2e/pgo_add_abs_test/search.txt",
+                               "./tests/autofuse/st/backend_e2e/pgo_add_abs_test/config.txt", &tiling_data, &ws_size, &block_dim,
                                &g_no_limit_res, (void *)input1, (void *)input2, (void *)y, nullptr, StubPgoGetProfiling,
                                StubPgoGetProfilingBatch);
   unsetenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
