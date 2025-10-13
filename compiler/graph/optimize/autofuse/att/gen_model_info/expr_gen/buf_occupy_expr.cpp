@@ -19,7 +19,6 @@
 #include "api_perf_register/ascendc_api_perf.h"
 
 namespace att {
-constexpr int32_t kKernelInitBufferSize = 8 * 1024;
 const std::unordered_map<HardwareDef, std::string> kScope2Str = {
     {HardwareDef::L1, "L1"},   {HardwareDef::UB, "UB"},
     {HardwareDef::L0A, "L0A"}, {HardwareDef::L0B, "L0B"},
@@ -120,14 +119,18 @@ ge::Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareD
       SummaryBufferOccup(buffer_occup, HardwareDef::UB, container_exprs[arg_name]);
       GELOGD("Add temp buffer %s [%s] occupy for UB", arg_name.c_str(), pair.second.Str().get());
     } else {
-      container_exprs[kArgsNameTmpBuffer] = ge::sym::Max(pair.second, CreateExpr(kKernelInitBufferSize));
+      constexpr int32_t kMinTmpBufferSize = 8 * 1024;
+      container_exprs[kArgsNameTmpBuffer] = ge::sym::Max(pair.second, CreateExpr(kMinTmpBufferSize));
       SummaryBufferOccup(buffer_occup, HardwareDef::UB, container_exprs[kArgsNameTmpBuffer]);
       GELOGD("Add temp buffer %s [%s] occupy for UB", kArgsNameTmpBuffer, container_exprs[kArgsNameTmpBuffer].Str().get());
     }
   }
   auto builtin_tmp_buffer = ArgListManager::GetInstance().GetArgExpr(kArgsNameBuiltInTmpBuffer);
   SummaryBufferOccup(buffer_occup, HardwareDef::UB, builtin_tmp_buffer);
-  auto kernel_init_buf_size = CreateExpr(kKernelInitBufferSize);
+  Expr kernel_init_buf_size = CreateExpr(0);
+  for (const auto &reserved_ub : tuning_space_->reserve_ub) {
+    kernel_init_buf_size = kernel_init_buf_size + CreateExpr(reserved_ub.second);
+  }
   SummaryBufferOccup(buffer_occup, HardwareDef::UB, kernel_init_buf_size);
   GELOGD("Add temp buffer %s [%s] and init buf %s occupy for UB", kArgsNameBuiltInTmpBuffer,
          builtin_tmp_buffer.Str().get(), kernel_init_buf_size.Str().get());
