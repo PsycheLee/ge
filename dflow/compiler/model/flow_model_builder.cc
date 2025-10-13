@@ -11,18 +11,16 @@
 #include "common/debug/log.h"
 #include "common/model/model_relation.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
-#include "graph/ge_global_options.h"
 #include "external/ge/ge_api_types.h"
-#include "framework/common/ge_inner_error_codes.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager.h"
+#include "graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "dflow/compiler/pne/process_node_engine_manager.h"
 #include "dflow/compiler/model/pne_model_builder.h"
 #include "dflow/compiler/pne/npu/npu_process_node_engine.h"
 #include "dflow/compiler/pne/npu/npu_process_node_engine_impl.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
-#include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_type_utils.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.h"
@@ -53,9 +51,8 @@ std::string GetInputStr(const std::map<int32_t, std::string> &inputs_info) {
 }  // namespace
 
 namespace ge {
-void FlowModelBuilder::Initialize(GraphPrepare *graph_prepare, GraphRebuildStateCtrl *ctrl) {
+void FlowModelBuilder::Initialize(GraphPrepare *graph_prepare) {
   graph_prepare_ = graph_prepare;
-  var_accelerate_ctrl_ = ctrl;
 }
 
 Status FlowModelBuilder::CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,

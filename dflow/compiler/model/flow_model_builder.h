@@ -18,7 +18,6 @@
 #include "dflow/compiler/model/pne_model_builder.h"
 #include "common/model/executor.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph.h"
-#include "graph/manager/util/graph_rebuild_state_ctrl.h"
 #include "common/ge_common/util.h"
 
 namespace ge {
@@ -27,7 +26,7 @@ class FlowModelBuilder {
  public:
   Status InitProcessNodeEngines(const std::map<std::string, std::string> &options,
                                 GraphManager *impl);
-  void Initialize(GraphPrepare *graph_prepare, GraphRebuildStateCtrl *ctrl);
+  void Initialize(GraphPrepare *graph_prepare);
   void Finalize();
   Status BuildModel(const GraphNodePtr &graph_node,
                     const std::vector<GeTensor> &input_tensors,
@@ -117,7 +116,6 @@ class FlowModelBuilder {
 
   GraphPrepare *graph_prepare_ = nullptr;
   std::map<std::string, ProcessNodeEnginePtr> process_node_engines_;
-  GraphRebuildStateCtrl *var_accelerate_ctrl_ = nullptr;
 };
 
 class InferShapeUtils {
