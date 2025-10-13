@@ -99,7 +99,7 @@ class OpTask {
   virtual Status UpdateRunInfo();
   virtual Status UpdateArgTable(const SingleOpModelParam &param);
   void SetModelArgs(const std::string &model_name, const uint32_t model_id);
-  Status GetTaskIdAndStreamId();
+  Status GetTaskIdAndStreamId(rtStream_t const stream);
   Status ReportProfilingData(const uint64_t begin_time) const;
   Status ReportProfAdditionalInfo(const uint64_t end_time, const uint64_t op_name_hash, const int32_t tid) const;
   virtual Status ReportProfExtendInfo(const uint64_t end_time, const uint64_t op_name_hash, const int32_t tid) const {

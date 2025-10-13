@@ -36,6 +36,8 @@
 #include "common/dump/exception_dumper.h"
 #include "framework/runtime/subscriber/global_dumper.h"
 #include "inc/graph/small_vector.h"
+#include "runtime/rts/rts_stream.h"
+#include "runtime/rts/rts_kernel.h"
 
 using namespace ge;
 
@@ -70,11 +72,11 @@ thread_local MixVectorProf mix_prof_data;
 
 // call after kernel launch
 std::string PrintStreamIdAndTaskId(const KernelContext *context) {
-  (void)context;
+  auto stream = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kStream));
   std::stringstream ss;
   uint32_t stream_id = 0U;
   uint32_t flip_task_id = 0U;
-  if (rtGetTaskIdAndStreamID(&flip_task_id, &stream_id) == RT_ERROR_NONE) {
+  if ((rtsGetThreadLastTaskId(&flip_task_id) == RT_ERROR_NONE) && (rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id)) == RT_ERROR_NONE)) {
     const uint32_t task_id = flip_task_id & 0xFFFF; // lower 16bits
     const uint32_t flip_num = flip_task_id >> 16U;   // high 16bits
     ss << "stream_id=" << stream_id << ", task_id=" << task_id << ", flip_num=" << flip_num

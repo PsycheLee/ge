@@ -1665,8 +1665,32 @@ TEST_F(ExecutorDumperUT, DataDump_ReloadTask_WhenDavinciModelNotNull) {
 }
 
 TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddrs) {
+  SpaceRegistryFaker::SetefaultSpaceRegistryNull();
   ge::diagnoseSwitch::EnableExceptionDump();
-  auto graph = std::make_shared<ge::ComputeGraph>("test");
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::BuildSingleNodeGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+
+  GertRuntimeStub fakeRuntime;
+  fakeRuntime.GetKernelStub().StubTiling();
+  ge::GeRootModelPtr root_model = std::make_shared<ge::GeRootModel>();
+  root_model->SetRootGraph(graph);
+  ge::ModelData model_data{};
+  model_data.om_name = "test";
+  auto model_executor = ModelV2Executor::Create(exe_graph, model_data, root_model);
+  auto dumper = model_executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
+  ASSERT_NE(dumper, nullptr);
+  EXPECT_TRUE(dumper->is_inited_);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  auto mem_block = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
+  auto outputs = FakeTensors({2048}, 1);
+  auto inputs = FakeTensors{{2048}, 2, mem_block.get()};
 
   ge::GeShape shape({1, 2, 3});
   ge::GeTensorDesc tensor_desc(shape);
@@ -1680,8 +1704,6 @@ TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddr
                      .Build();
   auto fake_node = graph->AddNode(op_data);
   auto executor = BuildExecutorFromSingleNodeForDump();
-  auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
-  dumper->node_names_to_extra_units_["fake"] = ExceptionDumpUint();
   auto &exception_dump_unit = dumper->node_names_to_extra_units_["fake"];
   exception_dump_unit.tiling_data = "-- tiling data --";
   exception_dump_unit.args = 100U;
@@ -1701,10 +1723,18 @@ TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddr
   dump_unit.input_shapes.resize(3, nullptr);
   dump_unit.output_shapes.resize(1, nullptr);
   ge::DumpStub::GetInstance().ClearOpInfos();
-  EXPECT_EQ(dumper->PrepareExceptionDump("LaunchKernelWithHandle", dump_unit), ge::SUCCESS);
+
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  auto fake_node_1 = FakeNodeHelper::FakeNode("add1", "AicpuLaunchCCKernel", FindFirstNonEmptyId(dumper));
+  EXPECT_EQ(dumper->PrepareExceptionDump(fake_node_1.node, "LaunchKernelWithHandle", dump_unit), ge::SUCCESS);
   const auto &dump_op_infos = ge::DumpStub::GetInstance().GetOpInfos();
-  EXPECT_EQ(dump_op_infos.size(), 1U);
-  EXPECT_EQ(dump_op_infos[0].tensorInfos.size(), 4U);  // 2 input, 1 output, 1 workspace
+  EXPECT_EQ(dump_op_infos.size(), 2U);
+  EXPECT_EQ(dump_op_infos[0].tensorInfos.size(), 19U);
   EXPECT_EQ(dump_op_infos[0].tensorInfos[0].argsOffSet, std::numeric_limits<uint32_t>::max());
   EXPECT_EQ(dump_op_infos[0].tensorInfos[2].argsOffSet, std::numeric_limits<uint32_t>::max());
   ge::DumpStub::GetInstance().ClearOpInfos();
@@ -1717,6 +1747,11 @@ TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddr
   EXPECT_EQ(exception_dump_unit.tiling_key, 0U);
   EXPECT_EQ(exception_dump_unit.args, 0U);
   EXPECT_EQ(exception_dump_unit.args_size, 0U);
+  ge::diagnoseSwitch::DisableDumper();
+  EXPECT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper),
+            nullptr);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  rtStreamDestroy(stream);
   ge::diagnoseSwitch::DisableDumper();
 }
 

@@ -509,7 +509,8 @@ void KernelTaskInfo::UpdateSKTTaskId() {
 
 void KernelTaskInfo::UpdateTaskId() {
   if (davinci_model_ != nullptr) {
-    GE_CHK_RT_EXEC(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_), return);
+    GE_CHK_RT_EXEC(rtsGetThreadLastTaskId(&task_id_), return);
+    GE_CHK_RT_EXEC(rtsStreamGetId(stream_, reinterpret_cast<int32_t*>(&stream_id_)), return);
     GELOGD("UpdateTaskId:UpdateTaskId [%u], stream id [%u]:", task_id_, stream_id_);
   }
 }
@@ -773,7 +774,8 @@ Status KernelTaskInfo::DistributeAicoreTask() {
       break;
   }
 
-  GE_CHK_RT_RET(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_));
+  GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id_));
+  GE_CHK_RT_RET(rtsStreamGetId(stream_, reinterpret_cast<int32_t*>(&stream_id_)));
   std::shared_ptr<TilingContextAddr> default_ctx_ptr = nullptr;
   std::shared_ptr<TilingContextAddr> tiling_context_addr =
       op_desc_->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);

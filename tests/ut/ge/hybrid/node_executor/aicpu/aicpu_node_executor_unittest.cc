@@ -933,6 +933,12 @@ TEST_F(UtestAicpuNodeExecutor, check_overflow_test) {
   task_context.execution_context_->dump_properties.is_train_op_debug_ = true;
   ASSERT_EQ(aicpu_node_task.CheckOverflow(task_context), SUCCESS);
 
+  const char_t *const kAicpuEnvOverFlowPath = "SYNCSTREAM_OVERFLOW_RET";
+  char_t aicpu_over_flow_path[MMPA_MAX_PATH] = "aicpu";
+  mmSetEnv(kAicpuEnvOverFlowPath, &aicpu_over_flow_path[0U], MMPA_MAX_PATH);
+  ASSERT_EQ(aicpu_node_task.CheckOverflow(task_context), SUCCESS);
+  unsetenv(kAicpuEnvOverFlowPath);
+
   const char_t *const kEnvRecordPath = "CONSTANT_FOLDING_PASS_9";
   char_t record_path[MMPA_MAX_PATH] = "mock_fail";
   mmSetEnv(kEnvRecordPath, &record_path[0U], MMPA_MAX_PATH);

@@ -533,7 +533,7 @@ class BuiltinSubscribersST : public bg::BgTest {
               ge::GRAPH_SUCCESS);
 
     Adx::OperatorInfo info;
-    EXPECT_TRUE(ge::DumpStub::GetInstance().GetOpInfo(0, 0, 0, info));  // deviceId 0, streamId 0, taskId 0
+    EXPECT_TRUE(ge::DumpStub::GetInstance().GetOpInfo(0, 1, 0, info));  // deviceId 0, streamId 1, taskId 0
 
     //  check turn off dumper
     ge::diagnoseSwitch::DisableDumper();

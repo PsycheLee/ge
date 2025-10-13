@@ -24,6 +24,9 @@
 #include "proto/ge_ir.pb.h"
 #include "proto/op_mapping.pb.h"
 #include "runtime/rt.h"
+#include "runtime/rts/rts_stream.h"
+#include "runtime/rts/rts_kernel.h"
+#include "runtime/rts/rts_device.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/attr_utils.h"
@@ -38,6 +41,7 @@ constexpr ge::char_t const *kDumpModeInput = "input";
 constexpr ge::char_t const *kDumpModeAll = "all";
 constexpr ge::char_t const *kDumpKernelsDumpOp = "DumpDataInfo";
 constexpr uint32_t k16BitsMask = 0x0000FFFFU;  // 16 bits, 1111,1111,1111,1111
+constexpr int32_t k16BitWidth = 16;
 constexpr ge::char_t const *kDumpDataDefaultValue = "stats";
 constexpr uint32_t kInputBitsMask = 0x01U;
 constexpr uint32_t kOutputBitsMask = 0x02U;
@@ -643,11 +647,16 @@ Status DumpOp::LaunchDumpOp(const bool is_single_op_dump, bool need_device_args)
   GELOGI("Dump step is %s, dump path is %s in Launch dump op", dump_properties_.GetDumpStep().c_str(),
          dump_path.c_str());
   if ((task_id_ == 0U) || (stream_id_ == 0U)) {
-    GE_CHK_RT(rtGetTaskIdAndStreamID(&task_id_, &stream_id_));
+    GE_CHK_RT(rtsGetThreadLastTaskId(&task_id_));
+    GE_CHK_RT(rtsStreamGetId(stream_, reinterpret_cast<int32_t*>(&stream_id_)));
   }
-  const uint32_t task_id = task_id_ & k16BitsMask;
+  int32_t bit_width;
+  GE_CHK_RT(rtsDeviceGetCapability(device_id, RT_FEATURE_SYSTEM_TASKID_BIT_WIDTH, &bit_width));
+  if (bit_width == k16BitWidth) {
+    task_id_ = task_id_ & k16BitsMask;
+  }
   toolkit::aicpu::dump::Task task;
-  DumpTask(task, task_id);
+  DumpTask(task, task_id_);
   const Status status = LaunchDump(task);
   if (status != SUCCESS) {
     return status;

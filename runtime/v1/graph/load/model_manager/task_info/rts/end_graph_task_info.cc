@@ -54,12 +54,8 @@ Status EndGraphTaskInfo::Distribute() {
     }
   }
 
-  rt_ret = rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_);
-  if (rt_ret != RT_ERROR_NONE) {
-    REPORT_INNER_ERR_MSG("E19999", "Call rtModelGetTaskId failed, ret:%d", rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtModelGetTaskId] failed, ret:%d", rt_ret);
-    return RT_ERROR_TO_GE_STATUS(rt_ret);
-  }
+  GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id_));
+  GE_CHK_RT_RET(rtsStreamGetId(stream_, reinterpret_cast<int32_t*>(&stream_id_)));
   davinci_model_->SetEndGraphId(task_id_, stream_id_);
 
   is_support_redistribute_ = true;

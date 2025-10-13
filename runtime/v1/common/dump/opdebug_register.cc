@@ -44,7 +44,7 @@ Status OpdebugRegister::RegisterDebugForModel(rtModel_t const model_handle, cons
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   GELOGD("debug_task_id:%u, debug_stream_id:%u in model overflow", debug_task_id, debug_stream_id);
-  data_dumper.SaveOpDebugId(debug_task_id, debug_stream_id, p2p_debug_addr_, true);
+  GE_CHK_STATUS_RET(data_dumper.SaveOpDebugId(debug_task_id, debug_stream_id, p2p_debug_addr_, true));
   return SUCCESS;
 }
 
@@ -108,9 +108,9 @@ Status OpdebugRegister::RegisterDebugForStream(rtStream_t const stream, const ui
 
   GELOGD("debug_task_id:%u, debug_stream_id:%u in stream overflow.",
          op_debug_task->debug_task_id_, op_debug_task->debug_stream_id_);
-  
+
   GE_CHK_STATUS_RET(MallocP2PDebugMem(op_debug_task->op_debug_addr_));
-  data_dumper.SaveOpDebugId(op_debug_task->debug_task_id_, op_debug_task->debug_stream_id_, p2p_debug_addr_, true);
+  GE_CHK_STATUS_RET(data_dumper.SaveOpDebugId(op_debug_task->debug_task_id_, op_debug_task->debug_stream_id_, p2p_debug_addr_, true));
   return SUCCESS;
 }
 

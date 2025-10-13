@@ -22,6 +22,8 @@
 #include "proto/task.pb.h"
 #include "runtime/rt_dfx.h"
 #include "toolchain/prof_api.h"
+#include "runtime/rts/rts_stream.h"
+#include "runtime/rts/rts_kernel.h"
 
 namespace ge {
 class DavinciModel;
@@ -511,8 +513,7 @@ class TaskProfGuarder {
   ~TaskProfGuarder() noexcept {
     auto &prof_api = task_info_->MutableProfApi();
     prof_api.end_time = MsprofSysCycleTime();
-    uint32_t task_id = 0U;
-    (void)rtGetTaskIdAndStreamID(&task_id, &prof_api.stream_id);
+    (void)rtsStreamGetId(reinterpret_cast<rtStream_t>(task_info_->GetTaskStream()), reinterpret_cast<int32_t*>(&prof_api.stream_id));
   }
 
  private:

@@ -1188,7 +1188,7 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_TRUE(model.IsDumpWatcherModelEnable());
   }
 
-  {   
+  {
     // Scene 8: dump on op_ranges
     DavinciModel model(0, nullptr);
     DumpProperties dump_properties;
@@ -1201,8 +1201,8 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     model.Assign(ge_model);
     EXPECT_EQ(model.Init(), SUCCESS);
     EXPECT_TRUE(model.OpNeedDump("square"));
-    EXPECT_TRUE(model.OpNeedDump("deque"));         
-  }  
+    EXPECT_TRUE(model.OpNeedDump("deque"));
+  }
 
   graph_options[STATIC_MEMORY_POLICY] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
@@ -5727,6 +5727,36 @@ TEST_F(UtestDavinciModel, SuperKernelUpdateTaskId_fail) {
   EXPECT_TRUE(skt_task_id == 0);
 }
 
+TEST_F(UtestDavinciModel, SuperKernelUpdateTaskId_GetThreadLastTaskId_fail) {
+  DavinciModel model(0, nullptr);
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  model.Assign(ge_model);
+
+  uint32_t skt_task_id = 100; // 初始值不为0，用于验证是否被重置
+  g_runtime_stub_mock = "rtsGetThreadLastTaskId"; // 模拟第一个函数调用失败
+
+  model.SuperKernelUpdateTaskId(skt_task_id);
+
+  // 由于第一个函数调用失败，函数应该直接返回，skt_task_id保持不变
+  EXPECT_EQ(skt_task_id, 100);
+}
+
+TEST_F(UtestDavinciModel, SuperKernelUpdateTaskId_StreamGetId_fail) {
+  DavinciModel model(0, nullptr);
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  model.Assign(ge_model);
+
+  uint32_t skt_task_id = 100;
+  // 需要设置第一个函数成功，第二个函数失败
+  // 这取决于您的mock框架如何实现多函数mock
+  g_runtime_stub_mock = "rtsStreamGetId"; // 模拟第二个函数调用失败
+
+  model.SuperKernelUpdateTaskId(skt_task_id);
+
+  // 由于第二个函数调用失败，函数应该直接返回
+  EXPECT_EQ(skt_task_id, 100);
+}
+
 TEST_F(UtestDavinciModel, CheckModelNoInputAndOutput) {
   DavinciModel model(0, nullptr);
   auto flag = model.CheckModelNoInputAndOutput();
@@ -6270,7 +6300,7 @@ TEST_F(UtestDavinciModel, NnExecute_triggerZeroCopyMemoryInsufficientError) {
   GetThreadLocalContext().SetGraphOption(graph_options);
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
-  
+
   ProfilingProperties::Instance().is_load_profiling_ = true;
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -8599,7 +8629,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensorHugeData_OK) {
       EXPECT_EQ(std::memcmp(input2_addr, (void*)input_data_2.data(), 2150400000), 0);
     }
   }
- 
+
   options_map.clear();
   GetThreadLocalContext().SetGraphOption(options_map);
   unsetenv(kEnvRecordPath1);
