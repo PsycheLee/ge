@@ -584,7 +584,7 @@ Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::v
     return GenerateTaskForTilingSink(node, op_exe_res_ctx, task_defs);
   }
   const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-                                  .GetDefaultSpaceRegistry(node.GetOpDesc()->GetOppImplVersion());
+                                  .GetDefaultSpaceRegistry(ge::OppImplVersion::kOpp);
   if (space_registry == nullptr) {
     FE_LOGW("Node [%s, %s]: Failed to get default space registry", node.GetNamePtr(), node.GetTypePtr());
     return SUCCESS;
