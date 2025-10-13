@@ -170,7 +170,7 @@ void WriteOut(const char *file_path, const std::stringstream &ss) {
 
 void GenCommentsIfNeeded(const OpDescPtr &op, std::stringstream &h_stream) {
   std::vector<std::string> subgraphs_name;
-  for (const auto &ir_subgraph : op->GetSubgraphIrNames()) {
+  for (const auto &ir_subgraph : op->GetOrderedSubgraphIrNames()) {
     subgraphs_name.emplace_back(ir_subgraph.first);
   }
   std::vector<std::string> tensor_attr_names;

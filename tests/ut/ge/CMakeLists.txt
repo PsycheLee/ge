@@ -2377,6 +2377,5 @@ target_link_libraries(ut_eager_style_builder
         -Wl,--no-whole-archive
         st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
         )
-#暂时规避gen出来的代码相关测试
 add_subdirectory(graph/eager_style_graph_builder/graph_construction_test)
 add_subdirectory(graph/pyge_tests)

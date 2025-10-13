@@ -215,7 +215,7 @@ namespace es {
   }
   static std::string GenSubgraphDeclaration(const OpDescPtr &op) {
     std::stringstream ss;
-    for (const auto& ir_subgraph: op->GetSubgraphIrNames()) {
+    for (const auto& ir_subgraph: op->GetOrderedSubgraphIrNames()) {
       ss << ", ";
       if (ir_subgraph.second == kStatic) {
         ss << "std::unique_ptr<ge::Graph> " << SubgraphName(ir_subgraph.first);
@@ -227,7 +227,7 @@ namespace es {
   }
   static std::string GenSubgraphPassIn(const OpDescPtr &op) {
     std::stringstream ss;
-    for (const auto& ir_subgraph: op->GetSubgraphIrNames()) {
+    for (const auto& ir_subgraph: op->GetOrderedSubgraphIrNames()) {
       ss << ", ";
       if (ir_subgraph.second == kStatic) {
         ss << "static_cast<EsCGraph *>(static_cast<void *>(" << SubgraphName(ir_subgraph.first) << ".release()))";

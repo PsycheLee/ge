@@ -2659,12 +2659,12 @@ typedef struct {
 } Esphony_IfOutput;
 /**
  * @note lifecycles of following subgraph inputs will be transferred to the EsCGraphBuilder:
- *   else_branch
  *   then_branch
+ *   else_branch
  * @note user needs to provide following inputs for dynamic output numbers:
  *   output_num: dynamic output number of output
  */
-Esphony_IfOutput Esphony_If(EsCTensorHolder *cond, EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *else_branch, EsCGraph *then_branch);
+Esphony_IfOutput Esphony_If(EsCTensorHolder *cond, EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *then_branch, EsCGraph *else_branch);
 #ifdef __cplusplus
 }
 #endif
@@ -2710,14 +2710,14 @@ namespace es {
 
 /**
  * @note lifecycles of following subgraph inputs will be transferred to the EsCGraphBuilder:
- *   else_branch
  *   then_branch
+ *   else_branch
  * @note user needs to provide following inputs for dynamic output numbers:
  *   output_num: dynamic output number of output
  */
-inline std::vector<EsTensorHolder> phony_If(const EsTensorHolder &cond, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> else_branch, std::unique_ptr<ge::Graph> then_branch) {
+inline std::vector<EsTensorHolder> phony_If(const EsTensorHolder &cond, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> then_branch, std::unique_ptr<ge::Graph> else_branch) {
   auto esb_input = TensorsToEsCTensorHolders(input);
-  auto out = Esphony_If(cond.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(else_branch.release())), static_cast<EsCGraph *>(static_cast<void *>(then_branch.release())));
+  auto out = Esphony_If(cond.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(then_branch.release())), static_cast<EsCGraph *>(static_cast<void *>(else_branch.release())));
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
@@ -3030,12 +3030,12 @@ typedef struct {
 } EsWhileOutput;
 /**
  * @note lifecycles of following subgraph inputs will be transferred to the EsCGraphBuilder:
- *   body
  *   cond
+ *   body
  * @note user needs to provide following inputs for dynamic output numbers:
  *   output_num: dynamic output number of output
  */
-EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *body, EsCGraph *cond, int64_t parallel_iterations);
+EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *cond, EsCGraph *body, int64_t parallel_iterations);
 #ifdef __cplusplus
 }
 #endif
@@ -3079,7 +3079,7 @@ TEST_F(GenImplLLT, While_OpCppGeneration) {
 #ifdef __cplusplus
 extern "C" {
 #endif
-EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *body, EsCGraph *cond, int64_t parallel_iterations) {
+EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *cond, EsCGraph *body, int64_t parallel_iterations) {
   ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(input_num));
   EsCTensorHolder *non_null_in = nullptr;
   ES_ASSERT_NOTNULL(input);
@@ -3096,6 +3096,29 @@ EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output
   auto ge_graph = builder.GetGraph();
 
   ge::Graph* input_subgraph;
+  input_subgraph = static_cast<ge::Graph *>(static_cast<void *>(cond));
+  auto cond_node_type = ge::AscendString();
+  int net_output_num_of_cond = 0;
+  std::unordered_set<int64_t> cond_data_indexes;
+  cond_data_indexes.reserve(input_num);
+  for (auto &sub_graph_node : input_subgraph->GetDirectNode()) {
+    ES_ASSERT_GRAPH_SUCCESS(sub_graph_node.GetType(cond_node_type));
+    if (cond_node_type != "Data") {
+      if (cond_node_type == "NetOutput") {
+        ES_ASSERT_TRUE(net_output_num_of_cond <= 1);
+        net_output_num_of_cond++;
+        ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(output_num));
+      }
+      continue;
+    }
+    int64_t index_value;
+    ES_ASSERT_GRAPH_SUCCESS(sub_graph_node.GetAttr("index", index_value));
+    ES_ASSERT_TRUE(cond_data_indexes.insert(index_value).second);
+    ES_ASSERT_TRUE(index_value < input_num);
+  }
+  ES_ASSERT_TRUE(net_output_num_of_cond == 1);
+  auto cond_ptr = builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph));
+
   input_subgraph = static_cast<ge::Graph *>(static_cast<void *>(body));
   auto body_node_type = ge::AscendString();
   int net_output_num_of_body = 0;
@@ -3120,29 +3143,6 @@ EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output
   }
   ES_ASSERT_TRUE(net_output_num_of_body == 1);
   auto body_ptr = builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph));
-
-  input_subgraph = static_cast<ge::Graph *>(static_cast<void *>(cond));
-  auto cond_node_type = ge::AscendString();
-  int net_output_num_of_cond = 0;
-  std::unordered_set<int64_t> cond_data_indexes;
-  cond_data_indexes.reserve(input_num);
-  for (auto &sub_graph_node : input_subgraph->GetDirectNode()) {
-    ES_ASSERT_GRAPH_SUCCESS(sub_graph_node.GetType(cond_node_type));
-    if (cond_node_type != "Data") {
-      if (cond_node_type == "NetOutput") {
-        ES_ASSERT_TRUE(net_output_num_of_cond <= 1);
-        net_output_num_of_cond++;
-        ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(output_num));
-      }
-      continue;
-    }
-    int64_t index_value;
-    ES_ASSERT_GRAPH_SUCCESS(sub_graph_node.GetAttr("index", index_value));
-    ES_ASSERT_TRUE(cond_data_indexes.insert(index_value).second);
-    ES_ASSERT_TRUE(index_value < input_num);
-  }
-  ES_ASSERT_TRUE(net_output_num_of_cond == 1);
-  auto cond_ptr = builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph));
 
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("While")
       .Name( builder.GenerateNodeName("While").GetString())
@@ -3172,8 +3172,8 @@ EsWhileOutput EsWhile(EsCTensorHolder **input, int64_t input_num, int64_t output
     }
   }
 
-  node.SetSubgraph("body", *body_ptr);
   node.SetSubgraph("cond", *cond_ptr);
+  node.SetSubgraph("body", *body_ptr);
 
   auto output_holders = builder.CreateDynamicTensorHolderFromNode(node, 0, output_num);
   return EsWhileOutput{
@@ -3225,14 +3225,14 @@ namespace es {
 
 /**
  * @note lifecycles of following subgraph inputs will be transferred to the EsCGraphBuilder:
- *   body
  *   cond
+ *   body
  * @note user needs to provide following inputs for dynamic output numbers:
  *   output_num: dynamic output number of output
  */
-inline std::vector<EsTensorHolder> While(const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> body, std::unique_ptr<ge::Graph> cond, int64_t parallel_iterations=10) {
+inline std::vector<EsTensorHolder> While(const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> cond, std::unique_ptr<ge::Graph> body, int64_t parallel_iterations=10) {
   auto esb_input = TensorsToEsCTensorHolders(input);
-  auto out = EsWhile(esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(body.release())), static_cast<EsCGraph *>(static_cast<void *>(cond.release())), parallel_iterations);
+  auto out = EsWhile(esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(cond.release())), static_cast<EsCGraph *>(static_cast<void *>(body.release())), parallel_iterations);
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
@@ -3299,12 +3299,12 @@ typedef struct {
 } Esphony_mix_subgraphsOutput;
 /**
  * @note lifecycles of following subgraph inputs will be transferred to the EsCGraphBuilder:
- *   branches
  *   cond
+ *   branches
  * @note user needs to provide following inputs for dynamic output numbers:
  *   output_num: dynamic output number of output
  */
-Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph **branches, int64_t branches_num, EsCGraph *cond);
+Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *cond, EsCGraph **branches, int64_t branches_num);
 #ifdef __cplusplus
 }
 #endif
@@ -3348,7 +3348,7 @@ TEST_F(GenImplLLT, phony_mix_subgraphs_OpCppGeneration) {
 #ifdef __cplusplus
 extern "C" {
 #endif
-Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph **branches, int64_t branches_num, EsCGraph *cond) {
+Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, EsCTensorHolder **input, int64_t input_num, int64_t output_num, EsCGraph *cond, EsCGraph **branches, int64_t branches_num) {
   ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(input_num));
   EsCTensorHolder *non_null_in = nullptr;
   ES_ASSERT_NOTNULL(opt_input);
@@ -3357,6 +3357,31 @@ Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, Es
   auto ge_graph = builder.GetGraph();
 
   ge::Graph* input_subgraph;
+  input_subgraph = static_cast<ge::Graph *>(static_cast<void *>(cond));
+  auto cond_node_type = ge::AscendString();
+  int net_output_num_of_cond = 0;
+  std::unordered_set<int64_t> cond_data_indexes;
+  cond_data_indexes.reserve(input_num);
+  for (auto &sub_graph_node : input_subgraph->GetDirectNode()) {
+    ES_ASSERT_GRAPH_SUCCESS(sub_graph_node.GetType(cond_node_type));
+    if (cond_node_type != "Data") {
+      if (cond_node_type == "NetOutput") {
+        ES_ASSERT_TRUE(net_output_num_of_cond <= 1);
+        net_output_num_of_cond++;
+        ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(output_num));
+        auto subgraph_output_cnt = sub_graph_node.GetInputsSize();
+          ES_ASSERT_TRUE(static_cast<int64_t>(subgraph_output_cnt)  == output_num);
+      }
+      continue;
+    }
+    int64_t index_value;
+    ES_ASSERT_GRAPH_SUCCESS(sub_graph_node.GetAttr("index", index_value));
+    ES_ASSERT_TRUE(cond_data_indexes.insert(index_value).second);
+    ES_ASSERT_TRUE(index_value < input_num);
+  }
+  ES_ASSERT_TRUE(net_output_num_of_cond == 1);
+  auto cond_ptr = builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph));
+
   std::vector<ge::Graph> dynamic_branches;
   for (int64_t subgraph_idx = 0; subgraph_idx < branches_num; subgraph_idx++) {
     const auto subgraph_instance = branches[subgraph_idx];
@@ -3386,31 +3411,6 @@ Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, Es
     dynamic_branches.emplace_back(*builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph)));
   }
 
-  input_subgraph = static_cast<ge::Graph *>(static_cast<void *>(cond));
-  auto cond_node_type = ge::AscendString();
-  int net_output_num_of_cond = 0;
-  std::unordered_set<int64_t> cond_data_indexes;
-  cond_data_indexes.reserve(input_num);
-  for (auto &sub_graph_node : input_subgraph->GetDirectNode()) {
-    ES_ASSERT_GRAPH_SUCCESS(sub_graph_node.GetType(cond_node_type));
-    if (cond_node_type != "Data") {
-      if (cond_node_type == "NetOutput") {
-        ES_ASSERT_TRUE(net_output_num_of_cond <= 1);
-        net_output_num_of_cond++;
-        ES_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(output_num));
-        auto subgraph_output_cnt = sub_graph_node.GetInputsSize();
-          ES_ASSERT_TRUE(static_cast<int64_t>(subgraph_output_cnt)  == output_num);
-      }
-      continue;
-    }
-    int64_t index_value;
-    ES_ASSERT_GRAPH_SUCCESS(sub_graph_node.GetAttr("index", index_value));
-    ES_ASSERT_TRUE(cond_data_indexes.insert(index_value).second);
-    ES_ASSERT_TRUE(index_value < input_num);
-  }
-  ES_ASSERT_TRUE(net_output_num_of_cond == 1);
-  auto cond_ptr = builder.AddResource(std::unique_ptr<ge::Graph>(input_subgraph));
-
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_mix_subgraphs")
       .Name( builder.GenerateNodeName("phony_mix_subgraphs").GetString())
       .IrDefInputs({
@@ -3437,8 +3437,8 @@ Esphony_mix_subgraphsOutput Esphony_mix_subgraphs(EsCTensorHolder *opt_input, Es
     }
   }
 
-  node.SetSubgraphs("branches", dynamic_branches);
   node.SetSubgraph("cond", *cond_ptr);
+  node.SetSubgraphs("branches", dynamic_branches);
 
   auto output_holders = builder.CreateDynamicTensorHolderFromNode(node, 0, output_num);
   return Esphony_mix_subgraphsOutput{
@@ -3490,14 +3490,14 @@ namespace es {
 
 /**
  * @note lifecycles of following subgraph inputs will be transferred to the EsCGraphBuilder:
- *   branches
  *   cond
+ *   branches
  * @note user needs to provide following inputs for dynamic output numbers:
  *   output_num: dynamic output number of output
  */
-inline std::vector<EsTensorHolder> phony_mix_subgraphs(const EsTensorHolder &opt_input, const std::vector<EsTensorHolder> &input, int64_t output_num, std::vector<std::unique_ptr<ge::Graph>> branches, std::unique_ptr<ge::Graph> cond) {
+inline std::vector<EsTensorHolder> phony_mix_subgraphs(const EsTensorHolder &opt_input, const std::vector<EsTensorHolder> &input, int64_t output_num, std::unique_ptr<ge::Graph> cond, std::vector<std::unique_ptr<ge::Graph>> branches) {
   auto esb_input = TensorsToEsCTensorHolders(input);
-  auto out = Esphony_mix_subgraphs(opt_input.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, GeGraphsToEsCGraphs(std::move(branches)).data(), static_cast<int64_t>(branches.size()), static_cast<EsCGraph *>(static_cast<void *>(cond.release())));
+  auto out = Esphony_mix_subgraphs(opt_input.GetCTensorHolder(), esb_input.data(), static_cast<int64_t>(esb_input.size()), output_num, static_cast<EsCGraph *>(static_cast<void *>(cond.release())), GeGraphsToEsCGraphs(std::move(branches)).data(), static_cast<int64_t>(branches.size()));
   std::vector<EsTensorHolder> output_dynamic_outs;
   output_dynamic_outs.reserve(out.output_num);
   for (int64_t dyn_idx = 0; dyn_idx < out.output_num; ++dyn_idx) {
