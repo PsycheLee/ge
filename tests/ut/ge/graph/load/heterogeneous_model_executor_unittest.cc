@@ -716,29 +716,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestFetchDataEOS) {
   EXPECT_EQ(outputs.size(), 0UL);
 }
 
-TEST_F(HeterogeneousModelExecutorTest, ValidateInputOfMultiBatch) {
-  GetThreadLocalContext().graph_options_["ge.inputShape"] = "-1,1,224,224;-1,1,224,224";
-  GetThreadLocalContext().graph_options_["ge.dynamicDims"] = "2,2;10,10,";
-  GetThreadLocalContext().graph_options_["ge.dynamicNodeType"] = "1";
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-  std::vector<GeTensor> input_tensors;
-  for (size_t i = 0; i < default_executor_->input_queue_attrs_.size(); ++i) {
-    auto tensor_desc = default_executor_->input_tensor_desc_[i];
-    auto tensor_size = default_executor_->input_tensor_sizes_[i];
-    default_executor_->input_is_no_tiling_[i] = true;
-    GeTensor tensor(*tensor_desc, std::vector<uint8_t>(tensor_size));
-    input_tensors.emplace_back(tensor);
-  }
-  default_executor_->ome_context_.user_input_dims = {{"input1",{-1,1,224,224}},{"input2",{-1,1,224,224}}};
-  default_executor_->ome_context_.dynamic_shape_dims = {{2,2},{10,10}};
-  default_executor_->ome_context_.dynamic_node_type = "1";
-  default_executor_->ome_context_.is_subgraph_multi_batch = true;
-  default_executor_->is_multi_batch_ = true;
-  ASSERT_EQ(default_executor_->EnqueueInputTensors(input_tensors, 0U), FAILED);
-  default_executor_->ome_context_.dynamic_shape_dims = {{1,1},{2,2},{10,10}};
-  ASSERT_EQ(default_executor_->EnqueueInputTensors(input_tensors, 0U), SUCCESS);
-}
-
 TEST_F(HeterogeneousModelExecutorTest, TestMbufEnqueueSuccess) {
   constexpr int32_t kQueueDefaultTimeout = 10 * 60 * 1000;
   ASSERT_EQ(default_executor_->Initialize(), SUCCESS);

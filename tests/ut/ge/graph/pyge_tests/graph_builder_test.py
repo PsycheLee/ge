@@ -41,12 +41,12 @@ class TestGraphBuilder:
         builder = GraphBuilder("my_graph")
         assert builder is not None
         assert hasattr(builder, '_handle')
-        assert hasattr(builder, '_owns_handle')
 
     def test_graph_builder_creation_with_default_name(self):
         """测试使用默认名称创建 GraphBuilder"""
         builder = GraphBuilder()
         assert builder is not None
+        assert builder.name == "graph"
 
     def test_graph_builder_invalid_name(self):
         """测试无效名称创建 GraphBuilder"""
@@ -231,7 +231,7 @@ class TestGraphBuilder:
     def test_set_tensor_attributes(self, builder):
         """测试设置tensor属性"""
         tensor = builder.create_const_float(1.0)
-        producer = tensor._get_producer()
+        producer = tensor._get_node_snapshot()
 
         # 测试设置 int64 属性
         builder.set_tensor_attr_int64(tensor, "int_attr", 42)
@@ -269,7 +269,7 @@ class TestGraphBuilder:
     def test_set_node_attributes(self, builder):
         """测试设置节点属性"""
         tensor = builder.create_const_float(1.0)
-        producer = tensor._get_producer()
+        producer = tensor._get_node_snapshot()
 
         # 测试设置 int64 属性
         builder.set_node_attr_int64(tensor, "int_attr", 42)
@@ -410,7 +410,7 @@ class TestGraphBuilder:
 
         # 在属性作用域外创建tensor，应该没有属性
         tensor1 = builder.create_const_float(1.0)
-        producer1 = tensor1._get_producer()
+        producer1 = tensor1._get_node_snapshot()
 
         # 在属性作用域内创建tensor，应该有属性
         with attr_scope({
@@ -422,7 +422,7 @@ class TestGraphBuilder:
             "flags": [True, False, True]
         }):
             tensor2 = builder.create_const_float(2.0)
-            producer2 = tensor2._get_producer()
+            producer2 = tensor2._get_node_snapshot()
 
             # 验证属性已设置
             assert producer2.get_attr("node_type") == "custom_node"
@@ -452,7 +452,7 @@ class TestGraphBuilder:
         }):
             # 在外层作用域创建tensor
             tensor1 = builder.create_const_float(1.0)
-            producer1 = tensor1._get_producer()
+            producer1 = tensor1._get_node_snapshot()
 
             # 验证外层属性
             assert producer1.get_attr("outer_attr") == "outer_value"
@@ -470,7 +470,7 @@ class TestGraphBuilder:
             }):
                 # 在内层作用域创建tensor
                 tensor2 = builder.create_const_float(2.0)
-                producer2 = tensor2._get_producer()
+                producer2 = tensor2._get_node_snapshot()
 
                 # 验证内层属性（包括继承的外层属性）
                 assert producer2.get_attr("outer_attr") == "outer_value"
@@ -484,7 +484,7 @@ class TestGraphBuilder:
 
             # 回到外层作用域，创建新的tensor
             tensor3 = builder.create_const_float(3.0)
-            producer3 = tensor3._get_producer()
+            producer3 = tensor3._get_node_snapshot()
 
             # 验证只有外层属性，内层属性应该不存在
             assert producer3.get_attr("outer_attr") == "outer_value"
@@ -522,7 +522,7 @@ class TestGraphBuilder:
 
             # 验证所有tensor的producer都有相同的属性
             for tensor in [tensor1, tensor2, tensor4]:
-                producer = tensor._get_producer()
+                producer = tensor._get_node_snapshot()
 
                 # 基本类型
                 assert producer.get_attr("int_attr") == 42
@@ -561,14 +561,14 @@ class TestGraphBuilder:
 
         # 在控制依赖作用域外创建tensor，应该没有控制依赖
         tensor0 = builder.create_const_float(0.0)
-        producer0 = tensor0._get_producer()
+        producer0 = tensor0._get_node_snapshot()
         tensor1 = builder.create_const_float(1.0)
-        producer1 = tensor1._get_producer()
+        producer1 = tensor1._get_node_snapshot()
 
         # 在控制依赖作用域内创建tensor，应该有控制依赖
         with control_dependency_scope([tensor0, tensor1]):
             tensor2 = builder.create_const_float(2.0)
-            producer2 = tensor2._get_producer()
+            producer2 = tensor2._get_node_snapshot()
 
         # 验证控制依赖
         assert len(producer1.get_in_control_nodes()) == 0
@@ -581,16 +581,16 @@ class TestGraphBuilder:
         from ge.es.graph_builder import control_dependency_scope
         tensor1 = builder.create_const_float(1.0)
         tensor2 = builder.create_const_float(2.0)
-        producer1 = tensor1._get_producer()
-        producer2 = tensor2._get_producer()
+        producer1 = tensor1._get_node_snapshot()
+        producer2 = tensor2._get_node_snapshot()
 
         # 外层作用域
         with control_dependency_scope([tensor1]):
             tensor3 = builder.create_const_float(3.0)
-            producer3 = tensor3._get_producer()
+            producer3 = tensor3._get_node_snapshot()
             with control_dependency_scope([tensor2]):
                 tensor4 = builder.create_const_float(4.0)
-                producer4 = tensor4._get_producer()
+                producer4 = tensor4._get_node_snapshot()
 
         # 验证控制依赖
         assert len(producer3.get_in_control_nodes()) == 1

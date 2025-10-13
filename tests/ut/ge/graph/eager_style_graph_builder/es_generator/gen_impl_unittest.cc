@@ -160,6 +160,8 @@ extern "C" {
 #include "es_phony_1i_2o_c.h"
 #include "es_phony_1i_2o1dyo_c.h"
 #include "es_phony_1opi1i_1o_c.h"
+#include "es_phony_2opi1i_1o_c.h"
+#include "es_phony_3opi_1o_c.h"
 #include "es_phony_Case_c.h"
 #include "es_phony_If_c.h"
 #include "es_phony_PartitionedCall_c.h"
@@ -226,6 +228,8 @@ from .es_phony_1i_2dyo import *
 from .es_phony_1i_2o import *
 from .es_phony_1i_2o1dyo import *
 from .es_phony_1opi1i_1o import *
+from .es_phony_2opi1i_1o import *
+from .es_phony_3opi_1o import *
 from .es_phony_Case import *
 from .es_phony_If import *
 from .es_phony_PartitionedCall import *

@@ -180,7 +180,7 @@ class EsTensorHolder {
   /**
    * @brief 控制边连接函数
    * @param ctrl_ins 控制边输入，支持多个
-   * @return @return 返回操作状态，成功为SUCCESS，其他失败
+   * @return 返回操作状态，成功为SUCCESS，其他失败
    */
   Status AddControlEdge(const std::vector<EsTensorHolder> &ctrl_ins) const;
  private:

@@ -107,8 +107,6 @@ class HeterogeneousModelExecutor {
 
   void SetModelId(const uint32_t model_id);
 
-  void SetOmeContext(const OmeContext &ome_context);
-
   Status FeedData(const std::vector<uint32_t> &indexes, const std::vector<GeTensor> &inputs, const DataFlowInfo &info,
                   int32_t timeout);
 
@@ -312,8 +310,6 @@ class HeterogeneousModelExecutor {
   std::atomic_bool run_flag_{false};
   GEThreadLocalContext run_context_;
   BlockingQueue<std::shared_ptr<RunAsyncRequest>> input_queue_;
-  OmeContext ome_context_;
-  bool is_multi_batch_ = false;
   std::string input_model_name_;
   std::map<std::string, ModelIndices> model_indices_;
   std::mutex output_mutex_;
