@@ -61,7 +61,7 @@ bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
   }
   // 这些算子自行定义了gentask方法，依赖ffts+流程，注册关键字IMPL_OP_CT
   auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
-                            .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion());
+                            .GetDefaultSpaceRegistry(ge::OppImplVersion::kOpp);
   bool has_space_registry_func = false;
   uint32_t impl_version = 0;
   if (space_registry != nullptr) {
