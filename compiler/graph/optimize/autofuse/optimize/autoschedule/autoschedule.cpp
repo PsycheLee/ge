@@ -218,26 +218,27 @@ Status AutoSchedule::DoAutoSchedule() {
   for (size_t index = 0UL; index < tiling_cases.size(); ++index) {
     TilingCase &tiling_case = tiling_cases[index];
     const std::string graph_name = GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case);
-    ascir::Graph optimize_graph(graph_name.c_str());
-    GE_ASSERT_TRUE(optimize_graph.CopyFrom(graph_), "Failed to copy graph for tiling case %zu in graph: [%s]", index,
-                   graph_.GetName().c_str());
+    AutoScheduleOutput output(graph_name.c_str());
+    GE_ASSERT_TRUE(output.scheduled_graph.CopyFrom(graph_), "Failed to copy graph for tiling case %zu in graph: [%s]",
+                   index, graph_.GetName().c_str());
 
-    Scheduler scheduler(optimize_graph, axes_group_, tiling_case, is_last_axis_reduce, reduce_template_);
+    Scheduler scheduler(output.scheduled_graph, axes_group_, tiling_case, is_last_axis_reduce, reduce_template_);
     GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Scheduler failed for tiling case %zu in graph: [%s]", index,
                       graph_name.c_str());
-
     if (tiling_case.reduce_is_block) {
-      (void)optimize_graph.BindBlock(tiling_case.block_tiling_id, tiling_case.reduce_block_tiling.second->id);
-      var_relations_[index]["Rm_org_size"] = tiling_case.rm_org_size;
-      var_relations_[index]["A_org_size"] = tiling_case.a_org_size;
+      GE_ASSERT_TRUE(
+          output.scheduled_graph.BindBlock(tiling_case.block_tiling_id, tiling_case.reduce_block_tiling.second->id));
+      output.var_relations_["Rm_org_size"] = tiling_case.rm_org_size;
+      output.var_relations_["A_org_size"] = tiling_case.a_org_size;
     }
 
-    GE_CHK_STATUS_RET(SelectLoopAxis(optimize_graph), "Failed to select loop axis for tiling case %zu in graph: [%s]",
-                      index, graph_name.c_str());
-    sch_graphs_.emplace_back(std::move(optimize_graph));
+    GE_CHK_STATUS_RET(SelectLoopAxis(output.scheduled_graph),
+                      "Failed to select loop axis for tiling case %zu in graph: [%s]", index, graph_name.c_str());
+
+    schd_outputs_.emplace_back(output);
   }
   // 多模板
-  GE_CHK_STATUS_RET(TemplateGeneratorHandler::GenerateTemplates(graph_, sch_graphs_),
+  GE_CHK_STATUS_RET(TemplateGeneratorHandler::GenerateTemplates(graph_, schd_outputs_),
                     "Failed to generate templates for graph: [%s]", graph_.GetName().c_str());
   return ge::SUCCESS;
 }

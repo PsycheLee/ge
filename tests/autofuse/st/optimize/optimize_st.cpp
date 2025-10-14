@@ -2000,8 +2000,8 @@ TEST_F(OptimizerSt, DoTilingOk) {
   y.x = store.y;
   y.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
 
-  std::vector<ge::AscGraph> impl_graphs;
-  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  std::vector<autoschedule::AutoScheduleOutput> schedule_outputs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, schedule_outputs);
   autoschedule.axes_group_.x_group = {z0.id};
   autoschedule.axes_group_.y_group = {z4.id};
   autoschedule.axes_group_.r_group = {z1.id, z3.id};

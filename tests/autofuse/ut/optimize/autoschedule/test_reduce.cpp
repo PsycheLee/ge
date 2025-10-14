@@ -225,7 +225,7 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_rara_tilingcase) {
   auto store = graph.FindNode("b3_store");
   std::vector<ge::AxisId> axes = store->attr.sched.axis;
 
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   EXPECT_EQ(TilingGroup::GenTilingGroup(graph, autoschedule.axes_group_), 0);
   TilingGroup::NormGroup(autoschedule.axes_group_);
@@ -246,7 +246,7 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_rara_fusion) {
   ge::AscGraph except_graph("Reduce_RARA_1");
   except_graph.CopyFrom(graph);
 
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 4);
@@ -283,7 +283,7 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_tilingcase) {
   auto store = graph.FindNode("b3_store");
   std::vector<ge::AxisId> axes = store->attr.sched.axis;
 
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   EXPECT_EQ(TilingGroup::GenTilingGroup(graph, autoschedule.axes_group_), 0);
   TilingGroup::NormGroup(autoschedule.axes_group_);
@@ -304,7 +304,7 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_fusion) {
   ge::AscGraph except_graph("Reduce_ARAR_1");
   except_graph.CopyFrom(graph);
 
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 4);
@@ -317,7 +317,7 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_fusion_rcore) {
   ge::AscGraph except_graph("Reduce_ARAR_1");
   except_graph.CopyFrom(graph);
 
-  std::vector<ge::AscGraph> impl_graphs;
+  std::vector<autoschedule::AutoScheduleOutput> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs, true);
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 4);

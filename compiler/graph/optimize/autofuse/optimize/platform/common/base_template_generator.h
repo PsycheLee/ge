@@ -12,6 +12,7 @@
 
 #include "ascendc_ir.h"
 #include "base_template.h"
+#include "autoschedule/autoschedule_defs.h"
 
 namespace optimize {
 class BaseTemplateGenerator {
@@ -19,16 +20,14 @@ class BaseTemplateGenerator {
   virtual ~BaseTemplateGenerator() = default;
   explicit BaseTemplateGenerator() = default;
 
-  virtual ge::Status Generate(BaseTemplate &strategy, const ge::AscGraph &origin_graph,
-                              const std::vector<ge::AscGraph> &based_cases,       // 原模板，基于此生成新的模板
-                              std::vector<ge::AscGraph> &generated_cases,         // 生成后的模板
-                              std::unordered_set<std::string> &drop_case_names);  // 需要删除的模板
+  virtual ge::Status Generate(
+      BaseTemplate &strategy, const ge::AscGraph &origin_graph,
+      const std::vector<autoschedule::AutoScheduleOutput> &based_cases,  // 原模板，基于此生成新的模板
+      std::vector<autoschedule::AutoScheduleOutput> &generated_cases,    // 生成后的模板
+      std::unordered_set<std::string> &drop_case_names);                 // 需要删除的模板
 
-  virtual std::vector<ge::AscGraph> GetBasedCasesByGenMode(GenerationMode mode,
-                                                           const std::vector<ge::AscGraph> &tiling_cases,
-                                                           const std::vector<ge::AscGraph> &generated_cases);
-
-  virtual ge::Status GenerateTemplates(const ge::AscGraph &origin_graph, std::vector<ge::AscGraph> &tiling_cases);
+  virtual ge::Status GenerateTemplates(const ge::AscGraph &origin_graph,
+                                       std::vector<autoschedule::AutoScheduleOutput> &tiling_cases);
 
   BaseTemplateGenerator(const BaseTemplateGenerator &) = delete;
   BaseTemplateGenerator &operator=(const BaseTemplateGenerator &) = delete;
