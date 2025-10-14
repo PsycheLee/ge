@@ -117,9 +117,6 @@ class DefaultGeApiStub : public llm::GeApi {
 
   ge::CompiledGraphSummaryPtr GetCompiledGraphSummary(uint32_t graph_id);
 
-  ge::Status RunGraphDistribute(uint32_t graph_id,
-                                const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
-                                std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs);
   ge::Status LoadGraph(const uint32_t graph_id, const std::map<ge::AscendString, ge::AscendString> &options,
                        const std::string &om_file_path);
   unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override;

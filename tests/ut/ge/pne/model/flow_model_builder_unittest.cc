@@ -233,11 +233,6 @@ class MockExecutor : public Executor {
                                std::vector<gert::Tensor> &outputs) override {
     return SUCCESS;
   }
-  Status RunGraphDistribute(const GraphNodePtr &graph_node, const GraphId graph_id,
-                            const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs) override {
-    return SUCCESS;
-  }
   Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,
                   const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) override {
     return SUCCESS;

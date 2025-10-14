@@ -110,7 +110,7 @@ class GraphManager {
                                      const std::vector<gert::Tensor> &inputs, std::vector<gert::Tensor> &outputs);
 
   /// @ingroup ge_graph
-  /// @brief run distributed graph
+  /// @brief run distributed graph, will be deleted after sync libs
   /// @param [in] graphId graph id
   /// @param [in] device id respond to inputs input data
   /// @param [out] device id respond to outputs output data
