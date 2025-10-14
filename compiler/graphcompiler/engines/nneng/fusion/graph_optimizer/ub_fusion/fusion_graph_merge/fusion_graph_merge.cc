@@ -1769,7 +1769,7 @@ static bool IsNeedCreateOriginalFusion() {
   FE_LOGD("The value of dump ge graph is [%s] and the value of dump graph level is [%s].",
           env_ge_graph.c_str(), env_graph_level.c_str());
   if ((env_ge_graph.empty()) || (env_graph_level.empty())) {
-    FE_LOGD("The environment variable of DUMP_GE_GRAPH or DUMP_GRAPH_LEVEL is not exists, do not need to create "
+    FE_LOGD("The environment variable of DUMP_GE_GRAPH or DUMP_GRAPH_LEVEL does not exist, do not need to create "
             "original fusion graph.");
     return true;
   } else if (env_graph_level != kMaxDumpGraphLevel) {

@@ -633,7 +633,7 @@ void GetL2ToOpStructFromJson(ge::OpDescPtr& op_desc_ptr, ToOpStructPtr& l2_info_
   extra_l2_info_ptr = op_desc_ptr->TryGetExtAttr(fe::ATTR_NAME_L2_FUSION_EXTEND_PTR, extra_l2_info_ptr);
   if (extra_l2_info_ptr == nullptr) {
     (void)ge::AttrUtils::GetStr(op_desc_ptr, L2_FUSION_TO_OP_STRUCT, str_l2_info);
-    FE_LOGD("Successfully retrieved L2 info %s for operation [%s].", str_l2_info.c_str(), op_desc_ptr->GetName().c_str());
+    FE_LOGD("Successfully retrieved L2 info [%s] for operation [%s].", str_l2_info.c_str(), op_desc_ptr->GetName().c_str());
     if (str_l2_info.empty()) {
       FE_LOGD("L2 info is empty.");
       l2_info_ptr = extra_l2_info_ptr;

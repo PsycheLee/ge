@@ -739,7 +739,7 @@ Status FusionConfigParser::CheckFusionConfigJsonFormat(nlohmann::json pass_switc
   FE_LOGD("Start to check [%s] fusion config file.", owner_type.c_str());
 
   if (pass_switch_file_json == nullptr) {
-    FE_LOGD("The [%s] fusion config file is not exist, don't need to check.", owner_type.c_str());
+    FE_LOGD("The [%s] fusion config file does not exist, don't need to check.", owner_type.c_str());
     return SUCCESS;
   }
 
