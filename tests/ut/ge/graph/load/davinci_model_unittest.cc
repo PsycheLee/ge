@@ -5541,24 +5541,6 @@ TEST_F(UtestDavinciModel, test_InitCase) {
   EXPECT_EQ(model.InitCase(op_desc), SUCCESS);
 }
 
-TEST_F(UtestDavinciModel, test_InitEntryTask) {
-  DavinciModel model(0, nullptr);
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
-  ge_model->SetGraph(graph);
-  const auto model_def = MakeShared<domi::ModelTaskDef>();
-  ge_model->SetModelTaskDef(model_def);
-  model.Assign(ge_model);
-  model.InitStreamInfoOfTask(graph);
-
-  model.deploy_type_ = (rtAicpuDeployType_t)0x2;
-
-  EXPECT_EQ(model.InitEntryTask(), INTERNAL_ERROR);
-
-  model.active_stream_list_ = std::vector<rtStream_t>({(rtStream_t)1, (rtStream_t)2});
-  EXPECT_EQ(model.InitEntryTask(), SUCCESS);
-}
-
 TEST_F(UtestDavinciModel, TransAllVarData_fail) {
   DavinciModel model(0, nullptr);
   GeModelPtr ge_model = MakeShared<GeModel>();

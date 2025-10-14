@@ -170,18 +170,7 @@ class TaskWorkerImpl : public TaskWorker {
     if ((ret == RT_ERROR_NONE) && (ctx != nullptr)) {
       return;
     }
-    int32_t deviceId;
-    auto rtErr = rtGetDevice(&deviceId);
-    if (rtErr != RT_ERROR_NONE) {
-      GELOGW("Failed to get device id, ret %d", rtErr);
-      REPORT_INNER_ERR_MSG("E19999", "Get device id failed, ret %d", rtErr);
-    }
-    ret = rtGetPriCtxByDeviceId(deviceId, &ctx);
-    if ((ret == RT_ERROR_NONE) && (ctx != nullptr)) {
-      return;
-    }
     GELOGW("Failed to get current context, ret %d", ret);
-    return;
   }
 
   void SaveCurrentThreadId() {

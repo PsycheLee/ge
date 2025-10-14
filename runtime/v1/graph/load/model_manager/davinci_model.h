@@ -1267,7 +1267,6 @@ class DavinciModel {
 
   Status CpuStaticInputShapeValidate();
 
-  Status InitEntryTask();
   Status AddHeadStream();
 
   /// @ingroup ge
@@ -1526,7 +1525,6 @@ class DavinciModel {
   bool is_pure_head_stream_{false};
   rtStream_t rt_head_stream_{nullptr};
   rtStream_t rt_entry_stream_{nullptr};
-  rtAicpuDeployType_t deploy_type_{AICPU_DEPLOY_RESERVED};
 
   // ACL queue schedule, save queue ids for Init.
   std::unordered_map<uint32_t, bool> is_queue_data_;  // key:data_index

@@ -56,7 +56,6 @@ std::vector<FakeOp> fake_ops = {
     FakeOp(NEG).InfoStoreAndBuilder("AicpuLib"),
     FakeOp(FRAMEWORKOP).InfoStoreAndBuilder("AicpuLib"),
     FakeOp(CONSTANTOP).InfoStoreAndBuilder("AicpuLib"),
-    FakeOp(MODELEXIT).InfoStoreAndBuilder("AicpuLib"),
     FakeOp(GETDYNAMICDIMS).InfoStoreAndBuilder("AicpuLib"),
 
     FakeOp(DROPOUTGENMASK).InfoStoreAndBuilder("AicpuLib"),

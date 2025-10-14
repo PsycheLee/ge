@@ -466,7 +466,6 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/rts/label_switch_by_index_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/rts/memcpy_addr_async_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/rts/memcpy_async_task_info.cc"
-    "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/rts/model_exit_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/ge/profiler_trace_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/rts/stream_active_task_info.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/rts/stream_switch_task_info.cc"

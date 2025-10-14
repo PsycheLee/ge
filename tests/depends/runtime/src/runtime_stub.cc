@@ -1471,14 +1471,6 @@ rtError_t rtFreeHostSharedMemory(rtFreeHostSharedMemoryIn *in)
   return RT_ERROR_NONE;
 }
 
-ADD_STUB_RETURN_VALUE(rtGetAicpuDeploy, rtError_t);
-ADD_STUB_OUTBOUND_VALUE(rtGetAicpuDeploy, rtAicpuDeployType_t, value);
-rtError_t rtGetAicpuDeploy(rtAicpuDeployType_t *deplyType)
-{
-  *deplyType = GET_STUB_OUTBOUND_VALUE(rtGetAicpuDeploy, rtAicpuDeployType_t, value, AICPU_DEPLOY_CROSS_PROCESS);
-  return GET_STUB_RETURN_VALUE(rtGetAicpuDeploy, rtError_t, RT_ERROR_NONE);
-}
-
 rtError_t rtDebugRegister(rtModel_t model, uint32_t flag, const void *addr, uint32_t *streamId, uint32_t *taskId)
 {
   return RT_ERROR_NONE;
@@ -1494,11 +1486,6 @@ rtError_t rtDumpAddrSet(rtModel_t model, void *addr, uint32_t dumpSize, uint32_t
   if (__FUNCTION__ == g_runtime_stub_mock) {
     return -1;
   }
-  return RT_ERROR_NONE;
-}
-
-rtError_t rtSetCtxINFMode(bool mode)
-{
   return RT_ERROR_NONE;
 }
 
@@ -1539,11 +1526,6 @@ rtError_t rtGetMaxStreamAndTask(uint32_t streamType, uint32_t *maxStrCount, uint
     *maxTaskCount = 8192;
   }
   return RT_ERROR_NONE;
-}
-
-rtError_t rtModelExit(rtModel_t model, rtStream_t stream)
-{
- return RT_ERROR_NONE;
 }
 
 rtError_t rtGetTaskIdAndStreamID(uint32_t *taskId, uint32_t *streamId)
@@ -1898,15 +1880,6 @@ rtError_t rtNpuClearFloatStatus(uint32_t checkMode, rtStream_t stm) {
 
 rtError_t rtCtxGetDevice(int32_t *device) {
   *device = 0;
-  return RT_ERROR_NONE;
-}
-
-rtError_t rtGetPriCtxByDeviceId(int32_t device, rtContext_t *ctx) {
-  if (__FUNCTION__ == g_runtime_stub_mock_v2) {
-    return -1;
-  }
-  uintptr_t x = 1;
-  *ctx = (rtContext_t *)x;
   return RT_ERROR_NONE;
 }
 
