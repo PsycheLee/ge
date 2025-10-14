@@ -1170,8 +1170,6 @@ class DavinciModel {
 
   Status InitStreamActive(const OpDescPtr &op_desc);
 
-  Status InitStreamSwitchN(const OpDescPtr &op_desc);
-
   /// @ingroup ge
   /// @brief Case Op Init.
   /// @return Status

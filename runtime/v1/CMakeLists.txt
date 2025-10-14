@@ -95,7 +95,6 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/ge/profiler_trace_task_info.cc
     graph/load/model_manager/task_info/rts/stream_active_task_info.cc
     graph/load/model_manager/task_info/rts/stream_switch_task_info.cc
-    graph/load/model_manager/task_info/rts/stream_switchn_task_info.cc
     graph/load/model_manager/task_info/fe/super_kernel/super_kernel.cc
     graph/load/model_manager/task_info/fe/super_kernel/super_kernel_factory.cc
     graph/load/model_manager/task_info/task_info.cc

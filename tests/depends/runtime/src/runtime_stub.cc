@@ -1154,7 +1154,6 @@ rtError_t rtMetadataRegister(void *handle, const char *meta_data) {
   }
   return RT_ERROR_NONE;
 }
-rtError_t rtSetTaskGenCallback(rtTaskGenCallback callback) { return RT_ERROR_NONE; }
 
 rtError_t rtModelCreate(rtModel_t *model, uint32_t flag) {
   const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_3";
@@ -1364,11 +1363,6 @@ rtError_t rtProfilerTraceEx(uint64_t id, uint64_t modelId, uint16_t tagId, rtStr
 rtError_t rtMemSetRC(const void *dev_ptr, uint64_t size, uint32_t read_count) { return RT_ERROR_NONE; }
 
 rtError_t rtStreamSwitch(void *ptr, rtCondition_t condition, int64_t value, rtStream_t true_stream, rtStream_t stream) {
-  return RT_ERROR_NONE;
-}
-
-rtError_t rtStreamSwitchN(void *ptr, uint32_t size, void *valuePtr, rtStream_t *trueStreamPtr, uint32_t elementSize,
-                          rtStream_t stream, rtSwitchDataType_t dataType) {
   return RT_ERROR_NONE;
 }
 
@@ -1686,10 +1680,6 @@ rtError_t rtGetDevMsg(rtGetDevMsgType_t getMsgType, rtGetMsgCallback callback) {
 rtError_t rtSetTaskTag(const char *taskTag) {
   return ge::RuntimeStub::GetInstance()->rtSetTaskTag(taskTag);
 
-}
-
-rtError_t rtSetAicpuAttr(const char *key, const char *val) {
-  return RT_ERROR_NONE;
 }
 
 rtError_t rtRegTaskFailCallbackByModule(const char *moduleName, rtTaskFailCallback callback) {

@@ -1477,25 +1477,6 @@ TEST_F(UtestDavinciModel, Init_hcom_op) {
   EXPECT_EQ(model.HasHcclTask(), true);
 }
 
-TEST_F(UtestDavinciModel, init_stream_switchn) {
-  DavinciModel model(0, g_local_call_back);
-  model.ge_model_ = MakeShared<GeModel>();
-  model.runtime_param_.mem_size = 51200;
-  model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(malloc(model.runtime_param_.mem_size));
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
-
-  OpDescPtr op_desc = CreateOpDesc("switch_n", STREAMSWITCHN);
-  EXPECT_TRUE(AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, {}));
-  EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_BATCH_NUM, 0));
-  graph->AddNode(op_desc);
-
-  ge::ExecutionRuntime::EnableInHeterogeneousExecutor();
-  EXPECT_EQ(model.InitNodes(graph), SUCCESS);
-  ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
-  free(reinterpret_cast<void *>(model.runtime_param_.mem_base));
-  model.runtime_param_.mem_base = 0;
-}
-
 TEST_F(UtestDavinciModel, init_constant_op) {
   DavinciModel model(0, g_local_call_back);
   model.ge_model_ = MakeShared<GeModel>();
@@ -5539,19 +5520,6 @@ TEST_F(UtestDavinciModel, test_InitStreamSwitch) {
   AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list);
 
   EXPECT_EQ(model.InitStreamSwitch(op_desc), SUCCESS);
-}
-
-TEST_F(UtestDavinciModel, test_InitStreamSwitchN) {
-  DavinciModel model = DavinciModel(0, nullptr);
-  GeModelPtr ge_model = make_shared<GeModel>();
-  model.Assign(ge_model);
-
-  OpDescPtr op_desc = CreateOpDesc("var", VARIABLE);
-  EXPECT_EQ(model.InitStreamSwitchN(op_desc), INTERNAL_ERROR);
-
-  std::vector<uint32_t> active_stream_list = {1, 2};
-  AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list);
-  EXPECT_EQ(model.InitStreamSwitchN(op_desc), FAILED);
 }
 
 TEST_F(UtestDavinciModel, test_InitCase) {

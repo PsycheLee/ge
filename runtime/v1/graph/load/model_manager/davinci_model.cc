@@ -1514,7 +1514,6 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   static std::map<std::string, OpDescCall> op_desc_handle = {
       {STREAMACTIVE, &DavinciModel::InitStreamActive},
       {STREAMSWITCH, &DavinciModel::InitStreamSwitch},
-      {STREAMSWITCHN, &DavinciModel::InitStreamSwitchN},
       {LABELSET, &DavinciModel::InitLabelSet},
       {CASE, &DavinciModel::InitCase},
   };
@@ -6835,33 +6834,6 @@ Status DavinciModel::InitStreamSwitch(const OpDescPtr &op_desc) {
   GELOGI("flowctrl_op_index_map node:%s, true_stream_id=%u.", op_desc->GetName().c_str(), true_stream_id);
 
   return SUCCESS;
-}
-
-Status DavinciModel::InitStreamSwitchN(const OpDescPtr &op_desc) {
-  std::vector<uint32_t> active_stream_list;
-  if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
-                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-    GELOGE(INTERNAL_ERROR, "[Get][Attr] %s from op:%s(%s) fail, model_id:%u", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
-           op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-    return INTERNAL_ERROR;
-  }
-
-  for (size_t j = 0U; j < active_stream_list.size(); ++j) {
-    (void)active_stream_indication_.insert(active_stream_list[j]);
-    GELOGI("StreamSwitchNOp node:%s, active_stream_id=%u.", op_desc->GetName().c_str(), active_stream_list[j]);
-  }
-
-  uint32_t batch_num = 0U;
-  if (!AttrUtils::GetInt(op_desc, ATTR_NAME_BATCH_NUM, batch_num)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", ATTR_NAME_BATCH_NUM.c_str(),
-                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-    GELOGE(FAILED, "[Get][Attr] %s from op:%s(%s) fail, model_id:%u", ATTR_NAME_BATCH_NUM.c_str(),
-           op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-    return FAILED;
-  }
-
-  return SetDynamicBatchInfo(op_desc, batch_num);
 }
 
 Status DavinciModel::SetDynamicBatchInfo(const OpDescPtr &op_desc, const uint32_t batch_num) {

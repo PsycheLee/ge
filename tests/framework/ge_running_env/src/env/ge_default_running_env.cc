@@ -37,7 +37,6 @@ std::vector<FakeOp> fake_ops = {
     FakeOp(LOOPCOND).InfoStoreAndBuilder("RTSLib"),
     FakeOp(STREAMMERGE).InfoStoreAndBuilder("RTSLib"),
     FakeOp(STREAMSWITCH).InfoStoreAndBuilder("RTSLib"),
-    FakeOp(STREAMSWITCHN).InfoStoreAndBuilder("RTSLib"),
     FakeOp(STREAMACTIVE).InfoStoreAndBuilder("RTSLib"),
     FakeOp(EXIT).InfoStoreAndBuilder("RTSLib"),
     FakeOp(SEND).InfoStoreAndBuilder("RTSLib"),
