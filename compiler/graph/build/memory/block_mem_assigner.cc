@@ -535,6 +535,40 @@ bool SizeIndependentOfBatch(const std::string &node_type) {
   return (kSizeIndependentOps.count(node_type) != 0UL);
 }
 
+void GetDiffStreamMinLifeTime(const Node *const node, const int64_t src_stream,
+                              const DiffStreamEdgeLife &in_stream_edge, int64_t &min_life_time) {
+  const auto node_op_desc = node->GetOpDescBarePtr();
+  const auto dst_stream = GetStreamId(node_op_desc);
+  if (dst_stream == src_stream) {
+    min_life_time = node_op_desc->GetId();
+    GELOGI("same stream, node[%s] id as min life[%ld]", node_op_desc->GetNamePtr(), min_life_time);
+    return;
+  }
+
+  const auto it = in_stream_edge.find(dst_stream);
+  if (it != in_stream_edge.cend()) {
+    const auto edges_it = it->second.find(src_stream);
+    if (edges_it != it->second.cend()) {
+      auto edge_it = edges_it->second.lower_bound({static_cast<size_t>(node_op_desc->GetId()), 0UL});
+      if (edge_it != edges_it->second.end()) {
+        if ((edge_it->node_id > static_cast<size_t>(node_op_desc->GetId())) && (edge_it != edges_it->second.begin())) {
+          --edge_it;
+        }
+        if (edge_it->node_id <= static_cast<size_t>(node_op_desc->GetId())) {
+          min_life_time = (*edge_it).peer_node_id;
+          GELOGI("diff stream, get min life[%ld], node[%s], id[%ld], stream_id:[%ld<-%ld] life_time:[%zu<-%zu]",
+                 min_life_time, node_op_desc->GetNamePtr(), node_op_desc->GetId(), dst_stream, src_stream,
+                 (*edge_it).node_id, min_life_time);
+          return;
+        }
+      }
+    }
+  }
+  min_life_time = kMinLifeTime;
+  GELOGI("diff stream, get default min life[%ld], node[%s], id[%ld], stream_id[%ld<-%ld]",
+         min_life_time, node_op_desc->GetNamePtr(), node_op_desc->GetId(), dst_stream, src_stream);
+}
+
 void GetDiffStreamMaxLifeTime(const Node *const node, const int64_t stream_id,
                               const DiffStreamEdgeLife &diff_stream_edge_life, int64_t &max_life_time) {
   max_life_time = kMaxLifeTime;
@@ -554,7 +588,8 @@ void GetDiffStreamMaxLifeTime(const Node *const node, const int64_t stream_id,
   if (edges_it == it->second.cend()) {
     return;
   }
-  auto edge_it = edges_it->second.lower_bound({static_cast<size_t>(node_op_desc->GetId()), 0UL});
+  const auto edge_it =
+      edges_it->second.lower_bound({static_cast<size_t>(node_op_desc->GetId()), 0UL});
   if (edge_it == edges_it->second.end()) {
     return;
   }
@@ -2049,8 +2084,13 @@ bool IsSeparateCleanContinuousInputNode(const Node *const node) {
   return false;
 }
 
-bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index, std::string &peer_name,
-                                                   uint32_t &peer_input_index, bool &is_reuse_zero_copy,
+/*
+ * 1. NoPadding连续输入，仅首个输入分配一个block，所有输入使用这一个block
+ * 2. 带Padding连续输入，每个输入有自己的block，连续在一起。
+ *   （如果ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION为true，或设置了单独清零，等同于NoPadding连续输入了）
+ */
+bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index,
+                                                   InDataAnchor *&continuous_in_anchor, bool &is_reuse_zero_copy,
                                                    std::set<int64_t> &streams) {
   if (out_index >= n->GetAllOutDataAnchorsSize()) {
     return false;
@@ -2083,48 +2123,51 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
      * new_peer不一定是n的直连输出，也可能是n经过一个或多个RefNod连接的输出节点
      */
     GE_ASSERT_NOTNULL(new_peer_in_anchor);
-    const auto new_peer = new_peer_in_anchor->GetOwnerNodeBarePtr();
-    GE_ASSERT_NOTNULL(new_peer);
+    const auto continuous_node = new_peer_in_anchor->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(continuous_node);
 
     // lx_fusion memory only assign first input, broadcast's input some are variable some are not, reassign later
     // In CleanSeparately policy, padding continuous input only allocate index 0 input
-    const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(new_peer);
-    if (CheckIsZeroMemNodeType(new_peer->GetTypePtr()) ||
+    const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(continuous_node);
+    if (CheckIsZeroMemNodeType(continuous_node->GetTypePtr()) ||
         ((has_lx_fusion_attr || is_separate_clean_continuous_input) && (new_peer_in_anchor->GetIdx() != 0))) {
       GELOGI("Node[%s] output[%u] peer node[%s] type[%s] input[%u].", n->GetNamePtr(), out_index,
-             new_peer->GetNamePtr(), new_peer->GetTypePtr(), new_peer_in_anchor->GetIdx());
+             continuous_node->GetNamePtr(), continuous_node->GetTypePtr(), new_peer_in_anchor->GetIdx());
       return false;
     }
 
+    // 到这里continuous_node有两种，一种是noPadding连续输入节点，且n是第0个输入。另一种是带Padding连续输入节点，n不一定是第0个输入
     if (n->GetOwnerComputeGraphBarePtr() == nullptr) {
       continue;
     }
     GELOGI("%s name[%s] output[%u] peer[%s] input[%d] need continuous, input size[%u].",
             n->GetOwnerComputeGraphBarePtr()->GetName().c_str(), n->GetNamePtr(), out_index,
-           new_peer->GetNamePtr(), new_peer_in_anchor->GetIdx(),
-           new_peer->GetAllInDataAnchorsSize());
+           continuous_node->GetNamePtr(), new_peer_in_anchor->GetIdx(),
+           continuous_node->GetAllInDataAnchorsSize());
 
     // Only set attr one times.
-    if (node_continuous_input_blocks_[new_peer->GetNamePtr()].size() == 0U) {
+    const auto continuous_op_desc = continuous_node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(continuous_op_desc);
+    if (node_continuous_input_blocks_[continuous_op_desc->GetId()].size() == 0U) {
       is_reuse_zero_copy = false;
       // lx fusion case assign max size for first block, so reuse as none continuous
       // In CleanSeparately policy, need to calculate the size of the input application memory of index 0 through
       // is_out_node_continuous_input
       if (has_lx_fusion_attr || is_separate_clean_continuous_input) {
-        is_op_reuse_mem_ = IsContinuousMemoryReuse(n.get(), new_peer, out_index, streams);
+        is_op_reuse_mem_ = IsContinuousMemoryReuse(n.get(), out_index, continuous_node, streams);
         is_out_node_continuous_input = is_separate_clean_continuous_input ? true : is_out_node_continuous_input;
         is_separate_clean_continuous_inputs_ = is_separate_clean_continuous_input;
         continue;
       }
-      node_continuous_input_counts_[new_peer->GetNamePtr()] = std::make_pair(
-          new_peer->GetTypePtr(), new_peer->GetAllInDataAnchorsSize());
+      node_continuous_input_counts_[continuous_op_desc->GetId()] = std::make_pair(
+          continuous_node->GetTypePtr(), continuous_node->GetAllInDataAnchorsSize());
     }
-    peer_input_index = new_peer_in_anchor->GetIdx();
-    peer_name = new_peer->GetNamePtr();
+    continuous_in_anchor = new_peer_in_anchor;
     is_out_node_continuous_input = true;
   }
   return is_out_node_continuous_input;
 }
+
 /*
  * 直连或经过RefNode间接连接连续输入节点的，有些情况只给第0个输入分配内存，大小是所有输入的总大小，其他输入不分配内存。
  * 1. NoPadding连续输入只给第0个输入分配内存
@@ -2162,8 +2205,8 @@ Status BlockMemAssigner::GetNoNeedAssignMemoryFlag(const NodePtr &n, uint32_t ou
      * new_peer不一定是n的直连输出，也可能是n经过一个或多个RefNod连接的输出节点
      */
     GE_ASSERT_NOTNULL(new_peer_in_anchor);
-    const auto new_peer = new_peer_in_anchor->GetOwnerNodeBarePtr();
-    GE_ASSERT_NOTNULL(new_peer);
+    const auto continuous_node = new_peer_in_anchor->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(continuous_node);
 
     if (new_peer_in_anchor->GetIdx() == 0) {
       no_need_assign_memory = false;
@@ -2172,7 +2215,7 @@ Status BlockMemAssigner::GetNoNeedAssignMemoryFlag(const NodePtr &n, uint32_t ou
     if (continuous) {
       // lx_fusion memory only assign first input, broadcast's input some are variable some are not, reassign later
       // In CleanSeparately policy, padding continuous input only allocate index 0 input
-      const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(new_peer);
+      const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(continuous_node);
       if (!(has_lx_fusion_attr || is_separate_clean_continuous_input)) {
         continue;
       }
@@ -2181,8 +2224,8 @@ Status BlockMemAssigner::GetNoNeedAssignMemoryFlag(const NodePtr &n, uint32_t ou
     GELOGI("%s name[%s] output[%u] peer[%s] input[%d] need continuous, input size[%u], nopadding_continuous[%d], "
         "continuous[%d], has_lx_fusion_attr[%d]",
         n->GetOwnerComputeGraphBarePtr()->GetName().c_str(), n->GetNamePtr(), out_index,
-        new_peer->GetNamePtr(), new_peer_in_anchor->GetIdx(),
-        new_peer->GetAllInDataAnchorsSize(), nopadding_continuous, continuous, has_lx_fusion_attr);
+        continuous_node->GetNamePtr(), new_peer_in_anchor->GetIdx(),
+        continuous_node->GetAllInDataAnchorsSize(), nopadding_continuous, continuous, has_lx_fusion_attr);
   }
   GELOGI("%s name[%s] output[%u] no_need_assign_memory:%d.",
          n->GetOwnerComputeGraphBarePtr()->GetName().c_str(), n->GetNamePtr(), out_index, no_need_assign_memory);
@@ -2190,14 +2233,14 @@ Status BlockMemAssigner::GetNoNeedAssignMemoryFlag(const NodePtr &n, uint32_t ou
 }
 
 Status BlockMemAssigner::CalNodeAsContinuousInputMaxLife(const Node *const n, uint32_t out_index,
-                                                         const Node *const peer_node, int64_t &first_node_max_life,
-                                                         std::set<int64_t> &streams) {
+                                                         const Node *const continuous_node,
+                                                         int64_t &first_node_max_life, std::set<int64_t> &streams) {
   // n,peer_node_desc have been checked
   auto node_desc = n->GetOpDescBarePtr();
-  auto peer_node_desc = peer_node->GetOpDescBarePtr();
+  auto peer_node_desc = continuous_node->GetOpDescBarePtr();
   life_begin_ = static_cast<size_t>(node_desc->GetId());
   // lx fusion case check all continuous input node, firt input node's life time should be min
-  for (const auto &in_anchor : peer_node->GetAllInDataAnchorsPtr()) {
+  for (const auto &in_anchor : continuous_node->GetAllInDataAnchorsPtr()) {
     GE_CHECK_NOTNULL(in_anchor);
     if (in_anchor->GetPeerOutAnchor() == nullptr) {
       continue;
@@ -2210,16 +2253,32 @@ Status BlockMemAssigner::CalNodeAsContinuousInputMaxLife(const Node *const n, ui
     auto peer_out_node_desc = in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
     Node *src_node = nullptr;
     int32_t src_out_index = 0;
-    GE_ASSERT_SUCCESS(MemReuseUtils::GetSrcNodeThroughRefNode(peer_node, in_anchor->GetIdx(), src_node, src_out_index));
+    GE_ASSERT_SUCCESS(MemReuseUtils::GetSrcNodeThroughRefNode(continuous_node, in_anchor->GetIdx(), src_node,
+                                                              src_out_index));
     (void)src_out_index;
     GE_ASSERT_NOTNULL(src_node->GetOpDescBarePtr());
-    if (static_cast<size_t>(src_node->GetOpDescBarePtr()->GetId()) < life_begin_) {
-      life_begin_ = static_cast<size_t>(src_node->GetOpDescBarePtr()->GetId());
+    /*
+     *  a(stream 0)
+     *  |
+     *  b(stream 0)--+
+     *  |            |
+     *  c(stream 0)  d(stream 1)
+     *   \          /
+     *    Phonyconcat
+     *
+     *  如果Phonyconcat的所有输入的流相同，则取id最小的作为life_begin_
+     *  如果有的输入与首个输入流不同，例如c是首个输入，而d的流不同，则找stream1 <- stream0的入边，本例子会找到b
+     */
+    int64_t min_life_time = kMinLifeTime;
+    GetDiffStreamMinLifeTime(src_node, GetStreamId(n->GetOpDescBarePtr()), in_stream_edges_, min_life_time);
+    if (static_cast<size_t>(min_life_time) < life_begin_) {
+      life_begin_ = static_cast<size_t>(min_life_time);
       GELOGI(
-          "Node[%s] life[%ld] output[%u] is not continuous input node[%s] life[%ld]'s min life time,"
-          "min is node[%s] life[%zu]",
+          "Node[%s] life[%ld] output[%u] is not continuous input node[%s] life[%ld]'s min life time, "
+          "min is life[%zu], src_node[%s], life[%ld], stream_id[%ld]",
           n->GetNamePtr(), node_desc->GetId(), out_index, peer_node_desc->GetNamePtr(), peer_node_desc->GetId(),
-          src_node->GetNamePtr(), life_begin_);
+          min_life_time, src_node->GetNamePtr(), src_node->GetOpDescBarePtr()->GetId(),
+          GetStreamId(src_node->GetOpDescBarePtr()));
     }
     // when node5's first input node2's life time is not max(node6 > node5), set it to max
     int64_t max_node_life_time_by_symbol = 0;
@@ -2242,14 +2301,14 @@ Status BlockMemAssigner::CalNodeAsContinuousInputMaxLife(const Node *const n, ui
 /// @ingroup GE
 /// @brief Check continuous memory reuseable
 /// @return void
-bool BlockMemAssigner::IsContinuousMemoryReuse(const Node *const n, const Node *const peer_node, uint32_t out_index,
-                                               std::set<int64_t> &streams) {
+bool BlockMemAssigner::IsContinuousMemoryReuse(const Node *const n, uint32_t out_index,
+                                               const Node *const continuous_node, std::set<int64_t> &streams) {
   if (!is_op_reuse_mem_) {
     return false;
   }
 
   int64_t first_node_max_life = 0;
-  if (CalNodeAsContinuousInputMaxLife(n, out_index, peer_node, first_node_max_life, streams) != SUCCESS) {
+  if (CalNodeAsContinuousInputMaxLife(n, out_index, continuous_node, first_node_max_life, streams) != SUCCESS) {
     return false;
   }
   life_end_ = static_cast<size_t>(first_node_max_life);
@@ -2393,11 +2452,11 @@ void BlockMemAssigner::InitReuseFlag() {
 
 /*
  * 输出使用同一个memory_block的当成一组，在进行复用时，要么同时复用某个节点，要么同时不复用某个节点，共同进退。这里只需要处理不同流的，
- * StreamMerge/Merge输入必然不同流，NoPaddingContinuousInput节点对于同流的已有单独处理。
+ * StreamMerge/Merge输入必然不同流，NoPaddingContinuousInput 会计算同流或不同流的所有输入最小life_begin_。
  */
 void BlockMemAssigner::InitDiffStreamSameOutTable() {
   for (auto &node : compute_graph_->GetAllNodesPtr()) {
-    if ((!MemReuseUtils::IsMergeNode(node)) && (!MemReuseUtils::IsNoPaddingContinuousInput(node))) {
+    if (!MemReuseUtils::IsMergeNode(node)) {
       continue;
     }
     std::list<OutDataAnchor *> same_out_anchor;
@@ -3879,8 +3938,7 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
     bool ret = ge::AttrUtils::GetInt(output_tensor_desc, ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
     GE_IF_BOOL_EXEC((ret && (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY))), size = 0;);
 
-    std::string peer_name;
-    uint32_t peer_input_index = 0U;
+    InDataAnchor *continuous_in_anchor = nullptr;
     bool out_node_set_continuous_input = false;
     bool no_need_assign_memory = (is_zero_mem_node || is_buffer_pool_mem_supported || (size == 0));
     if ((!no_need_assign_memory) && continuous_mem_mng_.IsFound(node.get(), i)) {
@@ -3891,7 +3949,7 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
     std::set<int64_t> streams;
     if (!no_need_assign_memory) {
       out_node_set_continuous_input =
-          IsOutNodeSetContinuousInput(node, i, peer_name, peer_input_index, is_reuse_zero_copy, streams);
+          IsOutNodeSetContinuousInput(node, i, continuous_in_anchor, is_reuse_zero_copy, streams);
       GE_ASSERT_SUCCESS(GetNoNeedAssignMemoryFlag(node, i, no_need_assign_memory));
       no_need_assign_memory = (no_need_assign_memory ||
                                IsAtomicOutputMemory(node, i, is_atomic, out_node_set_continuous_input) ||
@@ -3915,8 +3973,11 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
     if (mem_block != nullptr) {
       mem_block->SetOutStreamCount(streams.size());
       mem_block->is_reuse_zero_copy_ = (is_reuse_zero_copy && mem_block->is_reuse_zero_copy_);
-      GE_IF_BOOL_EXEC(out_node_set_continuous_input,
-                      node_continuous_input_blocks_[peer_name][peer_input_index] = mem_block);
+      if (continuous_in_anchor != nullptr) {
+        const auto continuous_op_desc = continuous_in_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
+        node_continuous_input_blocks_[continuous_op_desc->GetId()][continuous_in_anchor->GetIdx()]
+            = mem_block;
+      }
       auto iter = anchor_to_symbol_.find(node_index_io.ToString());
       if (iter != anchor_to_symbol_.end()) {
         symbol_blocks_[iter->second] = mem_block;
@@ -4266,14 +4327,14 @@ void ReAssignContinuousBlocks(const std::vector<MemoryBlock *> &org_blocks,
 }
 
 void BlockMemAssigner::AssignContinuousBlocks() {
-  for (auto &block_map : node_continuous_input_blocks_) {
+  for (const auto &block_map : node_continuous_input_blocks_) {
     std::vector<MemoryBlock *> dest_memory_blocks;
     std::map<MemoryBlock *, uint32_t> continuous_block_map;
     std::vector<MemoryBlock *> continuous_blocks;
-    auto it = node_continuous_input_counts_.find(block_map.first);
+    const auto it = node_continuous_input_counts_.find(block_map.first);
     GE_IF_BOOL_EXEC(it == node_continuous_input_counts_.end(), continue);
     const bool size_independent = SizeIndependentOfBatch(it->second.first);
-    GELOGI("Node:%s continuous input block count:%zu input count:%u, size_independent:%d", block_map.first.c_str(),
+    GELOGI("Node %ld continuous input block count:%zu input count:%u, size_independent:%d", block_map.first,
            block_map.second.size(), it->second.second, static_cast<int32_t>(size_independent));
     GE_IF_BOOL_EXEC(it->second.second != block_map.second.size(), continue);
 
@@ -4286,7 +4347,7 @@ void BlockMemAssigner::AssignContinuousBlocks() {
       }
     }
     if (continuous_block_map.size() != continuous_blocks.size()) {
-      GELOGW("Node:%s continuous input map size:%zu vector size:%zu", block_map.first.c_str(),
+      GELOGW("Node %ld continuous input map size:%zu vector size:%zu", block_map.first,
              continuous_block_map.size(), continuous_blocks.size());
       continue;
     }

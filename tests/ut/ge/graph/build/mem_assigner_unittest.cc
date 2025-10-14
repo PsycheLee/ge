@@ -411,17 +411,18 @@ class UtestMemoryAssignerTest : public testing::Test {
     graph->TopologicalSorting();
   }
 
-  //
-  //        A:0(s:0) (two out data anchor, but only has one output node)
+  //       data
   //        |
-  //        B:1(s:0)  C:2(s:1)
+  //        A:1(s:0) (two out data anchor, but only has one output node)
+  //        |
+  //        B:2(s:0)  C:3(s:1)
   //        \         /
-  //          D:3(s:0) (nopadding continuous input)
-  //
-  // 输出使用同一个memory_block的当成一组，在进行复用时，要么同时复用某个节点，要么同时不复用某个节点，共同进退
-  // B C输出同符号，B不能复用A的第2个输出，因为A和C可能并发执行
+  //          D:4(s:0) (nopadding continuous input)
   //
   void MakeDiffStreamSameOutGraphWithNoPaddingContinousInput2(ge::ComputeGraphPtr &graph, const string &type = "some") {
+    ge::OpDescPtr op_def_data = CreateOpWithWsSize("data", 0, DATA, 2048);
+    op_def_data->AddOutputDesc(op_def_data->GetOutputDesc(0));
+    op_def_data->SetStreamId(0);
     ge::OpDescPtr op_def_a = CreateOpWithWsSize("A", 0, type, 2048);
     op_def_a->AddOutputDesc(op_def_a->GetOutputDesc(0));
     op_def_a->SetStreamId(0);
@@ -446,15 +447,141 @@ class UtestMemoryAssignerTest : public testing::Test {
     op_def_d->AddInputDesc(desc_temp);
 
     // add node
+    ge::NodePtr node_data = graph->AddNode(op_def_data);
     ge::NodePtr node_a = graph->AddNode(op_def_a);
     ge::NodePtr node_b = graph->AddNode(op_def_b);
     ge::NodePtr node_c = graph->AddNode(op_def_c);
     ge::NodePtr node_d = graph->AddNode(op_def_d);
 
     // add edge
+    ge::GraphUtils::AddEdge(node_data->GetOutDataAnchor(0), node_a->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_b->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(node_b->GetOutDataAnchor(0), node_d->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(node_c->GetOutDataAnchor(0), node_d->GetInDataAnchor(1));
+
+    graph->TopologicalSorting();
+  }
+
+
+  //       data
+  //        |
+  //        A:1(s:0)--+ (two out data anchor, but only has one output node)
+  //        |         |(ctrl)
+  //        B:2(s:0)  C:3(s:1)
+  //        \         /
+  //          D:4(s:0) (nopadding continuous input)
+  //
+  // 输出使用同一个memory_block的当成一组，在进行复用时，要么同时复用某个节点，要么同时不复用某个节点，共同进退
+  // B C输出同符号，B的block是流0，因此life begin得是流0上的id。由于c是流1，因此找in_stream_edge，找到了A. 因此life_begin_为A(1)
+  //
+  void MakeDiffStreamSameOutGraphWithNoPaddingContinousInput3(ge::ComputeGraphPtr &graph, const string &type = "some") {
+    ge::OpDescPtr op_def_data = CreateOpWithWsSize("data", 0, type, 2048);
+    op_def_data->AddOutputDesc(op_def_data->GetOutputDesc(0));
+    op_def_data->SetStreamId(0);
+    ge::OpDescPtr op_def_a = CreateOpWithWsSize("A", 0, type, 2048);
+    op_def_a->AddOutputDesc(op_def_a->GetOutputDesc(0));
+    op_def_a->SetStreamId(0);
+    ge::OpDescPtr op_def_b = CreateOpWithWsSize("B", 0, type, 2048);
+    op_def_b->SetStreamId(0);
+    ge::OpDescPtr op_def_c = CreateOpWithWsSize("C", 0, type, 2048);
+    op_def_c->SetStreamId(1);
+    ge::OpDescPtr op_def_d = CreateOpWithWsSize("D", 0, type, 4096);
+    op_def_d->SetStreamId(0);
+
+    ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetInt(op_def_d, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+    ge::AttrUtils::SetBool(op_def_d, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+    auto output_tensordesc = op_def_d->MutableOutputDesc(0);
+    ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
+    uint32_t reuse_input_index = 0;
+    ge::TensorUtils::SetReuseInputIndex(*output_tensordesc, reuse_input_index);
+
+    auto desc_temp_ptr = std::make_shared<ge::GeTensorDesc>();
+    auto desc_temp = *desc_temp_ptr;
+    TensorUtils::SetSize(desc_temp, 1024);
+    op_def_d->AddInputDesc(desc_temp);
+
+    // add node
+    ge::NodePtr node_data = graph->AddNode(op_def_data);
+    ge::NodePtr node_a = graph->AddNode(op_def_a);
+    ge::NodePtr node_b = graph->AddNode(op_def_b);
+    ge::NodePtr node_c = graph->AddNode(op_def_c);
+    ge::NodePtr node_d = graph->AddNode(op_def_d);
+
+    // add edge
+    ge::GraphUtils::AddEdge(node_data->GetOutDataAnchor(0), node_a->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_b->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(node_b->GetOutDataAnchor(0), node_d->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(node_c->GetOutDataAnchor(0), node_d->GetInDataAnchor(1));
+    ge::GraphUtils::AddEdge(node_a->GetOutControlAnchor(), node_c->GetInControlAnchor() );
+
+    graph->TopologicalSorting();
+  }
+
+  //       data:0(s:0)
+  //        |
+  //        A:1(s:0)--+ (two out data anchor, but only has one output node)
+  //        |         |(ctrl)
+  //        |         B:2(s:1)
+  //        |         |
+  //        C:3(s:0)  D:4(s:1)
+  //        \         /
+  //          E:5(s:0) (nopadding continuous input)
+  //           |
+  //           F:5(s:1)
+  //
+  // C的block是流0，因此life begin得是流0上的id。由于D是流1，因此找in_stream_edge stream1<-stream0
+  // 一共有life time[2<-1] and [5<-4]，由于2小于D(4)，因此使用边[2<-1]， 确定life_begin_为1
+  //
+  void MakeDiffStreamSameOutGraphWithNoPaddingContinousInput4(ge::ComputeGraphPtr &graph, const string &type = "some") {
+    ge::OpDescPtr op_def_data = CreateOpWithWsSize("data", 0, DATA, 2048);
+    op_def_data->AddOutputDesc(op_def_data->GetOutputDesc(0));
+    op_def_data->SetStreamId(0);
+    ge::OpDescPtr op_def_a = CreateOpWithWsSize("A", 0, type, 2048);
+    op_def_a->AddOutputDesc(op_def_a->GetOutputDesc(0));
+    op_def_a->SetStreamId(0);
+    ge::OpDescPtr op_def_b = CreateOpWithWsSize("B", 0, type, 2048);
+    op_def_b->AddOutputDesc(op_def_b->GetOutputDesc(0));
+    op_def_b->SetStreamId(1);
+    ge::OpDescPtr op_def_c = CreateOpWithWsSize("C", 0, type, 2048);
+    op_def_c->SetStreamId(0);
+    ge::OpDescPtr op_def_d = CreateOpWithWsSize("D", 0, type, 2048);
+    op_def_d->SetStreamId(1);
+    ge::OpDescPtr op_def_e = CreateOpWithWsSize("E", 0, type, 4096);
+    op_def_e->SetStreamId(0);
+    ge::OpDescPtr op_def_f = CreateOpWithWsSize("F", 0, type, 1024);
+    op_def_f->SetStreamId(1);
+
+    ge::AttrUtils::SetBool(op_def_e, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+    (void)ge::AttrUtils::SetInt(op_def_e, ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+    ge::AttrUtils::SetBool(op_def_e, ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+    auto output_tensordesc = op_def_e->MutableOutputDesc(0);
+    ge::TensorUtils::SetReuseInput(*output_tensordesc, true);
+    uint32_t reuse_input_index = 0;
+    ge::TensorUtils::SetReuseInputIndex(*output_tensordesc, reuse_input_index);
+
+    auto desc_temp_ptr = std::make_shared<ge::GeTensorDesc>();
+    auto desc_temp = *desc_temp_ptr;
+    TensorUtils::SetSize(desc_temp, 1024);
+    op_def_e->AddInputDesc(desc_temp);
+
+    // add node
+    ge::NodePtr node_data = graph->AddNode(op_def_data);
+    ge::NodePtr node_a = graph->AddNode(op_def_a);
+    ge::NodePtr node_b = graph->AddNode(op_def_b);
+    ge::NodePtr node_c = graph->AddNode(op_def_c);
+    ge::NodePtr node_d = graph->AddNode(op_def_d);
+    ge::NodePtr node_e = graph->AddNode(op_def_e);
+    ge::NodePtr node_f = graph->AddNode(op_def_f);
+
+    // add edge
+    ge::GraphUtils::AddEdge(node_data->GetOutDataAnchor(0), node_a->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_c->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(node_b->GetOutDataAnchor(0), node_d->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(node_c->GetOutDataAnchor(0), node_e->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(node_d->GetOutDataAnchor(0), node_e->GetInDataAnchor(1));
+    ge::GraphUtils::AddEdge(node_e->GetOutDataAnchor(0), node_f->GetInDataAnchor(0));
+    ge::GraphUtils::AddEdge(node_a->GetOutControlAnchor(), node_b->GetInControlAnchor());
 
     graph->TopologicalSorting();
   }
@@ -2902,14 +3029,16 @@ TEST_F(UtestMemoryAssignerTest, DiffMergeInputNodesNotReuse) {
 }
 
 //
-//        A:0(s:0) (two out data anchor, but only has one output node)
+//       data:0
 //        |
-//        B:1(s:0)  C:2(s:1)
+//        A:1(s:0) (two out data anchor, but only has one output node)
+//        |
+//        B:2(s:0)  C:3(s:1)
 //        \         /
-//          D:3(s:0) (nopadding continuous input)
+//          D:4(s:0) (nopadding continuous input)
 //
 // 输出使用同一个memory_block的当成一组，在进行复用时，要么同时复用某个节点，要么同时不复用某个节点，共同进退
-// B C输出同符号，B不能复用A的第2个输出，因为A和C可能并发执行
+// B C输出同符号，B的block是流0，因此life begin得是流0上的id。由于c是流1，因此找in_stream_edge，由于没有stream1<-stream0的边，因此life_begin_为默认最小值1
 //
 TEST_F(UtestMemoryAssignerTest, DiffStreamNoPaddingContinuousInputNotReuse) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
@@ -2919,6 +3048,56 @@ TEST_F(UtestMemoryAssignerTest, DiffStreamNoPaddingContinuousInputNotReuse) {
   size_t zero_memory_size = 0;
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
   EXPECT_TRUE(CheckNotReuse(graph, "A", 1, "B", 0));
+}
+
+//       data
+//        |
+//        A:1(s:0)--+ (two out data anchor, but only has one output node)
+//        |         |(ctrl)
+//        B:2(s:0)  C:3(s:1)
+//        \         /
+//          D:4(s:0) (nopadding continuous input)
+//
+// 输出使用同一个memory_block的当成一组，在进行复用时，要么同时复用某个节点，要么同时不复用某个节点，共同进退
+// B C输出同符号，B的block是流0，因此life begin得是流0上的id。由于c是流1，因此找in_stream_edge，找到了A. 因此life_begin_为A(1)
+//
+TEST_F(UtestMemoryAssignerTest, DiffStreamNoPaddingContinuousInputHasEdgeCanReuse) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
+  MakeDiffStreamSameOutGraphWithNoPaddingContinousInput3(graph);
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+  EXPECT_EQ(CheckReuse(memory_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"A", kOutput, 1},
+                        {"B", kOutput, 0}}), GRAPH_SUCCESS);
+}
+
+//       data:0(s:0)
+//        |
+//        A:1(s:0)--+ (two out data anchor, but only has one output node)
+//        |         |(ctrl)
+//        |         B:2(s:1)
+//        |         |
+//        C:3(s:0)  D:4(s:1)
+//        \         /
+//          E:5(s:0) (nopadding continuous input)
+//           |
+//           F:5(s:1)
+//
+// C的block是流0，因此life begin得是流0上的id。由于D是流1，因此找in_stream_edge stream1<-stream0
+// 一共有life time[2<-1] and [5<-4]，由于2小于D(4)，因此使用边[2<-1]， 确定life_begin_为1
+//
+TEST_F(UtestMemoryAssignerTest, DiffStreamNoPaddingContinuousInput_CanNotReuse_HasEdgeButLifeTimeTooBig) {
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
+  MakeDiffStreamSameOutGraphWithNoPaddingContinousInput4(graph);
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+  EXPECT_EQ(CheckReuse(memory_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"A", kOutput, 1},
+                        {"C", kOutput, 0}}), GRAPH_SUCCESS);
 }
 
 /**     a:1
