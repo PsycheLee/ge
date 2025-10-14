@@ -2736,10 +2736,11 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
     no_reuse = ((workspace_reuse_flag.size() > param.out_index) && !workspace_reuse_flag[param.out_index]);
   }
   const bool mod_life_begin = ((param.mem_type != kWorkspace) && (it_life_time_begin != cascade_min_life_time_.end())
-      && (it_life_time_begin->second < static_cast<size_t>(node_op_desc->GetId()))) || no_reuse || (!pre_reuse);
+      && (it_life_time_begin->second < life_begin_)) || no_reuse || (!pre_reuse);
   if (mod_life_begin) {
     // no pre reuse set life time begin to 1
     life_begin_ = ((!pre_reuse) || no_reuse) ? kMinLifeTime : it_life_time_begin->second;
+    GELOGD("Node %s output %u life_begin_ change to %zu", n->GetNamePtr(), param.out_index, life_begin_);
   }
   bool diff_stream_prior = false;
   bool post_reuse_flag = IsPostReuse(symbol, diff_stream_prior);

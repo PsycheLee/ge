@@ -196,7 +196,7 @@ void MemConflictShareGraph::SetSizeForAllNodes(ComputeGraphPtr &graph) {
       auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
       int64_t tensor_size = 0;
       TensorUtils::CalcTensorMemSize(out_tensor->GetShape(), out_tensor->GetFormat(), out_tensor->GetDataType(), tensor_size);
-      tensor_size = (tensor_size + 32 - 1) / 32 + 32;
+      tensor_size = (tensor_size + 32 - 1) / 32 * 32 + 32;
       TensorUtils::SetSize(*out_tensor, tensor_size);
     }
 
@@ -204,7 +204,7 @@ void MemConflictShareGraph::SetSizeForAllNodes(ComputeGraphPtr &graph) {
       auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
       int64_t tensor_size = 0;
       TensorUtils::CalcTensorMemSize(in_tensor->GetShape(), in_tensor->GetFormat(), in_tensor->GetDataType(), tensor_size);
-      tensor_size = (tensor_size + 32 - 1) / 32 + 32;
+      tensor_size = (tensor_size + 32 - 1) / 32 * 32 + 32;
       TensorUtils::SetSize(*in_tensor, tensor_size);
     }
   }

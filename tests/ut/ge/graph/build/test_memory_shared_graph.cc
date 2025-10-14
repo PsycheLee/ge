@@ -2687,5 +2687,50 @@ ComputeGraphPtr BuildContinuousOutInVisitLastNodeFirst() {
   MemConflictShareGraph::TopologicalSortingMock(graph, {"hcom1", "hcom3", "hcom2"});
   return graph;
 }
+/*
+ *         a
+ *         |
+ * d   c   b
+ *  \ / \ /
+ *  pc1 pc2
+ *   |  |
+ *   e  f
+ *   \  /
+ *  netoutput
+ *
+ *   topo order: b < d < c, pc2 < pc1
+ */
+ComputeGraphPtr BuildOneNodeConnectTwoPhonyConcat() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("c", RELU)->NODE("pc1", PHONYCONCAT));
+    CHAIN(NODE("c", RELU)->NODE("pc2", PHONYCONCAT));
+    CHAIN(NODE("d", RELU)->NODE("pc1", PHONYCONCAT)->NODE("e", RELU)->NODE("netoutput", NETOUTPUT));
+    CHAIN(NODE("a", RELU)->NODE("b", RELU)->NODE("pc2", PHONYCONCAT)->NODE("f", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(g1);
+  MemConflictShareGraph::SetNoPaddingContinuousInput(graph, "pc1");
+  MemConflictShareGraph::SetNoPaddingContinuousInput(graph, "pc2");
+  MemConflictShareGraph::SetShapeForAllNodes(graph, {1, 1, 448, 224});
+  for (auto &node : graph->GetAllNodes()) {
+    const auto node_name = node->GetName();
+    if (node_name == "pc1" || node_name == "pc2" || node_name == "e" || node_name == "f" || node_name == "a") {
+      for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+        auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+        out_tensor->SetShape(GeShape{{1, 1, 448, 448}});
+      }
+    }
+
+    if (node_name == "e" || node_name == "f" || node_name == "netoutput"|| node_name == "b") {
+      for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+        auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+        in_tensor->SetShape(GeShape{{1, 1, 448, 448}});
+      }
+    }
+  }
+  MemConflictShareGraph::SetSizeForAllNodes(graph);
+  MemConflictShareGraph::TopologicalSortingMock(graph, {"a", "b", "d", "c", "pc2", "pc1"});
+  return graph;
+}
 }  // namespace block_mem_ut
 } // namespace ge

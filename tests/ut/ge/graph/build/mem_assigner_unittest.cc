@@ -811,7 +811,7 @@ class UtestMemoryAssignerTest : public testing::Test {
      *          g    h   i
      *          |___|___|
      *              |
-     *              jd
+     *              j
      */
     // h and j are nopading continuous input, no need to alloc a's memory
 
@@ -3019,7 +3019,18 @@ TEST_F(UtestMemoryAssignerTest, graph_cascade_continuous_memory_reuse) {
 
   EXPECT_EQ(offset, 13312);
 }
-
+/**
+ *
+ *           a(0)    b(2)   c(4)
+ *           |       |      |
+ *           d(1)    e(3)  f(5)
+ *           |______|______|
+ *                  |
+ *          g(7)    h(6)   i(8)  (h output reuse input 1)
+ *          |______|______|
+ *                 |
+ *                 j(9)
+ */
 TEST_F(UtestMemoryAssignerTest, graph_ref_continuous_input_memory_reuse) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph_cascade_continuous");
   MakeRefContinuousInputGraph(graph);
@@ -3033,7 +3044,7 @@ TEST_F(UtestMemoryAssignerTest, graph_ref_continuous_input_memory_reuse) {
     offset = it->second;
   }
 
-  EXPECT_EQ(offset, 15360);
+  EXPECT_EQ(offset, 17408);
 }
 
 TEST_F(UtestMemoryAssignerTest, graph_continuous_output_memory_reuse) {
@@ -4385,6 +4396,27 @@ TEST_F(UtestMemoryAssignerTest, AtomicCleanMerge_Sucess_ConsiderSpltMemory) {
       }
     }
   }
+}
+
+/*
+ *         a
+ *         |
+ * d   c   b
+ *  \ / \ /
+ *  pc1 pc2
+ *   |  |
+ *   e  f
+ *   \  /
+ *  netoutput
+ *
+ *   topo order: b < d < c
+ */
+TEST_F(UtestMemoryAssignerTest, OneNodeConnectTwoPhonyConcat) {
+  auto graph = block_mem_ut::BuildOneNodeConnectTwoPhonyConcat();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
 }
 
 TEST_F(UtestMemoryAssignerTest, ValidWorkSpaceNeg1) {
