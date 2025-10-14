@@ -1,5 +1,5 @@
 LOCAL_PATH := $(call my-dir)
-engine_common_src_path = ../../../../air/compiler/graphcompiler/engines/cpueng/common/
+engine_common_src_path = ../../../../air/compiler/engines/cpu_engine/common/
 engine_common_src_files := $(engine_common_src_path)aicpu_ops_kernel_info_store/aicpu_ops_kernel_info_store.cc \
                            $(engine_common_src_path)aicpu_ops_kernel_info_store/kernel_info.cc \
                            $(engine_common_src_path)aicpu_graph_optimizer/aicpu_graph_optimizer.cc \
@@ -18,8 +18,8 @@ engine_common_src_files := $(engine_common_src_path)aicpu_ops_kernel_info_store/
 engine_common_src_test_files := st_main.cpp \
 
 engine_common_includes := $(TOPDIR)llt/aicpu/aicpu_host/stub/ \
-                          $(TOPDIR)air/compiler/graphcompiler/engines/cpueng/common/ \
-                          $(TOPDIR)air/compiler/graphcompiler/engines/cpueng/ \
+                          $(TOPDIR)air/compiler/engines/cpu_engine/common/ \
+                          $(TOPDIR)air/compiler/engines/cpu_engine/ \
                           ${TOPDIR}inc/ \
                           ${TOPDIR}inc/external \
                           ${TOPDIR}metadef/inc \
@@ -72,9 +72,9 @@ cpu_engine_src_files := ../../../../aicpu/aicpu_host/aicpu_engine/engine/aicpu_e
                         ../../../../aicpu/aicpu_host/aicpu_engine/kernel_builder/aicpu_kernel_builder.cpp \
 
 cpu_engine_includes :=  $(TOPDIR)llt/aicpu/aicpu_host/stub/ \
-                        $(TOPDIR)air/compiler/graphcompiler/engines/cpueng/aicpu_engine/ \
-                        ${TOPDIR}air/compiler/graphcompiler/engines/cpueng \
-                        ${TOPDIR}air/compiler/graphcompiler/engines/cpueng/common \
+                        $(TOPDIR)air/compiler/engines/cpu_engine/aicpu_engine/ \
+                        ${TOPDIR}air/compiler/engines/cpu_engine \
+                        ${TOPDIR}air/compiler/engines/cpu_engine/common \
                         ${TOPDIR}inc \
                         ${TOPDIR}inc/external \
                         ${TOPDIR}metadef/inc \

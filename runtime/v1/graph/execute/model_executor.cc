@@ -621,7 +621,7 @@ Status ModelExecutor::ModelLoad(const FlowModelPtr &flow_model, const GraphNodeP
   Status ret;
   uint32_t model_id = INVALID_MODEL_ID;
   if (IsNeedHeterogeneousLoad()) {
-    ret = FlowModelLoad(flow_model, graph_node);
+    ret = FlowModelLoad(flow_model);
   } else {
     auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
     GE_CHECK_NOTNULL(graph_model);
@@ -1141,10 +1141,10 @@ Status ModelExecutor::CheckAndReleaseEvent(const FlowModelPtr &flow_model, const
   return FAILED;
 }
 
-Status ModelExecutor::FlowModelLoad(const FlowModelPtr &flow_model, const GraphNodePtr &graph_node) {
+Status ModelExecutor::FlowModelLoad(const FlowModelPtr &flow_model) {
   uint32_t model_id = INVALID_MODEL_ID;
   auto &model_mgr = FlowModelManager::GetInstance();
-  GE_CHK_STATUS_RET(model_mgr.LoadFlowModel(model_id, flow_model, graph_node),
+  GE_CHK_STATUS_RET(model_mgr.LoadFlowModel(model_id, flow_model),
                     "Failed to load model: %s", flow_model->GetModelName().c_str());
   flow_model->SetModelId(model_id);
   const auto ret = model_mgr.Start(model_id);

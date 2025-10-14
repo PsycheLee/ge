@@ -81,6 +81,10 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
     }
   }
 
+  GELOGI(
+      "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][Gather can only vertically fuse "
+      "with elementwise]", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+      ge::NotFuseReasonCode(ge::NotFuseReason::kGatherCanOnlyVerticallyFuseWithElementwise));
   return false;
 }
 

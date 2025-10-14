@@ -79,7 +79,7 @@ int64_t BufferPool::AllocateTBuf(const int64_t group_id, const bool can_reuse_ot
   constexpr auto tbuf = ge::AllocType::kAllocTypeBuffer;
   // 优先复用输入TBuf空间（inplace计算）
   int64_t buf_id = ge::kIdNone;
-  if (pre_tensor_reusable) {
+  if (pre_tensor_reusable && can_reuse_other) {
     buf_id = input_buf_id;
   }
   // 其次考虑复用空闲的TBuf空间

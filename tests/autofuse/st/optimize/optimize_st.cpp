@@ -2000,8 +2000,8 @@ TEST_F(OptimizerSt, DoTilingOk) {
   y.x = store.y;
   y.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
 
-  std::vector<ge::AscGraph> impl_graphs;
-  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  std::vector<autoschedule::AutoScheduleOutput> schedule_outputs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, schedule_outputs);
   autoschedule.axes_group_.x_group = {z0.id};
   autoschedule.axes_group_.y_group = {z4.id};
   autoschedule.axes_group_.r_group = {z1.id, z3.id};
@@ -3911,7 +3911,7 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   const auto &impl_graph2_abs0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("abs0"));
   EXPECT_EQ(impl_graph2_brc1->outputs[0].attr.buf.id, 0);
   EXPECT_EQ(impl_graph2_rpd->outputs[0].attr.buf.id, 1);
-  EXPECT_EQ(impl_graph2_abs0->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(impl_graph2_abs0->outputs[0].attr.buf.id, 2);
   EXPECT_EQ(impl_graph2_add0->outputs[0].attr.buf.id, 0);
 }
 

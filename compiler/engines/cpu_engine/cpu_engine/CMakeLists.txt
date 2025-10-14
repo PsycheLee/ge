@@ -42,8 +42,8 @@ set(local_aicpu_const_folding_src_files
 
 set(local_lib_inc_path
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common
+    ${AIR_CODE_DIR}/compiler/engines/cpu_engine
+    ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
     ${METADEF_DIR}/inc
@@ -81,8 +81,8 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     # 蓝区编译
     target_include_directories(aicpu_const_folding PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
         ${METADEF_DIR}/inc
@@ -91,8 +91,8 @@ else ()
     # 黄区编译
     target_include_directories(aicpu_const_folding PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
         ${METADEF_DIR}/inc

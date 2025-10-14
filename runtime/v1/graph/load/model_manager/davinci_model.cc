@@ -43,6 +43,8 @@
 #include "framework/runtime/model_rt_var_manager.h"
 #include "common/platform_info_util.h"
 #include "external/hcom/hcom_topo_info.h"
+#include "runtime/rts/rts_stream.h"
+#include "runtime/rts/rts_kernel.h"
 
 namespace ge {
 namespace {
@@ -7916,7 +7918,8 @@ void DavinciModel::SuperKernelSaveTask(const OpDescPtr &op_desc, const SktTaskIn
 void DavinciModel::SuperKernelUpdateTaskId(uint32_t &skt_task_id) {
   uint32_t task_id = 0U;
   uint32_t stream_id = 0U;
-  GE_CHK_RT_EXEC(rtModelGetTaskId(rt_model_handle_, &task_id, &stream_id), return);
+  GE_CHK_RT_EXEC(rtsGetThreadLastTaskId(&task_id), return);
+  GE_CHK_RT_EXEC(rtsStreamGetId(skt_info_.last_stream, reinterpret_cast<int32_t*>(&stream_id)), return);
 
   skt_task_id = task_id;
   skt_info_.last_task_id = task_id;

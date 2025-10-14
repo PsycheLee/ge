@@ -155,6 +155,7 @@ bool EsCGraphBuilder::IsGraphValid() const {
 }
 
 std::unique_ptr<ge::Graph> EsCGraphBuilder::BuildGraph() {
+  GE_ASSERT_NOTNULL(graph_, "Cannot build graph again");
   GE_ASSERT_TRUE(IsGraphValid());
 
   auto node = ge::CreateCompliantNetOutput(static_cast<int32_t>(output_indexes_to_tensor_.size()), graph_.get());

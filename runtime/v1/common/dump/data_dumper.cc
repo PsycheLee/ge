@@ -23,6 +23,8 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/file_utils.h"
 #include "framework/common/runtime_tensor_desc.h"
+#include "runtime/rt.h"
+#include "runtime/rts/rts_device.h"
 
 namespace {
 constexpr uint32_t kAicpuLoadFlag = 1U;
@@ -31,6 +33,8 @@ constexpr uint64_t kOpDebugSize = 2048U;
 constexpr uint64_t kOpDebugShape = 2048U;
 constexpr uint64_t kDumpL1FusionOpMByteSize = 2097152U;  // 2 * 1024 * 1024
 constexpr int8_t kDecimalFormat = 10;
+constexpr uint32_t k16BitsMask = 0x0000FFFFU;  // 16 bits, 1111,1111,1111,1111
+constexpr int32_t k16BitWidth = 16;
 constexpr uint32_t kAddrLength = static_cast<uint32_t>(sizeof(void *));
 constexpr ge::char_t const *kDumpOutput = "output";
 constexpr ge::char_t const *kDumpInput = "input";
@@ -127,13 +131,26 @@ void DataDumper::SaveEndGraphId(const uint32_t task_id, const uint32_t stream_id
   end_graph_stream_id_ = stream_id;
 }
 
-void DataDumper::SaveOpDebugId(const uint32_t task_id, const uint32_t stream_id, const void *const op_debug_addr,
-                               const bool is_op_debug) {
-  // device侧的task_id只有16位，host侧有32位，为了保证device侧能够正确匹配，屏蔽掉高16位的数据。
-  op_debug_task_id_ = (task_id & UINT16_MAX);
+Status DataDumper::SaveOpDebugId(const uint32_t task_id, const uint32_t stream_id, const void *const op_debug_addr,
+                                const bool is_op_debug) {
+  int32_t bit_width;
+  int32_t device_id = 0;
+
+  GE_CHK_RT(rtGetDevice(&device_id));
+  GE_RETURN_WITH_LOG_IF_TRUE(device_id < 0, "Check device_id %d failed", device_id);
+
+  GE_CHK_RT(rtsDeviceGetCapability(device_id, RT_FEATURE_SYSTEM_TASKID_BIT_WIDTH, &bit_width));
+  if (bit_width == k16BitWidth) {
+    op_debug_task_id_ = task_id & k16BitsMask;
+  } else {
+    op_debug_task_id_ = task_id;
+  }
+
   op_debug_stream_id_ = stream_id;
   op_debug_addr_ = op_debug_addr;
   is_op_debug_ = is_op_debug;
+
+  return SUCCESS;
 }
 
 void DataDumper::SetWorkSpaceAddr(const std::shared_ptr<OpDesc> &op_desc, const std::vector<uint64_t> &space_addr) {

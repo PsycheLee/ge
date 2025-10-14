@@ -9,7 +9,7 @@
 
 #ifndef AIR_CXX_RUNTIME_V2_RTS_STUB_H_
 #define AIR_CXX_RUNTIME_V2_RTS_STUB_H_
- 
+
 #include <stdlib.h>
 #include "runtime/kernel.h"
 

@@ -88,8 +88,7 @@ class DataDumper {
 
   void SetOmName(const std::string &om_name) { om_name_ = om_name; }
   void SetSingleOpDebug() { is_single_op_debug_ = true; }
-  void SaveOpDebugId(const uint32_t task_id, const uint32_t stream_id, const void *const op_debug_addr,
-                     const bool is_op_debug);
+  Status SaveOpDebugId(const uint32_t task_id, const uint32_t stream_id, const void *const op_debug_addr, const bool is_op_debug);
 
   Status LoadDumpInfo();
 

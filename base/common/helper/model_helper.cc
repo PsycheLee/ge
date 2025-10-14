@@ -1392,7 +1392,7 @@ Status ModelHelper::LoadOpSoBin(const OmFileLoadHelper &om_load_helper,
       auto new_end = std::remove_if(all_so_bin.begin(), all_so_bin.end(),
         [&](const OpSoBinPtr& op_so_bin_ptr) {
           if (op_so_bin_ptr != nullptr && op_so_bin_ptr->GetSoBinType() == SoBinType::kAutofuse) {
-            std::string so_path = op_so_bin_ptr->GetVendorName() + op_so_bin_ptr->GetSoName();
+            std::string so_path = op_so_bin_ptr->GetVendorName() + "/" + op_so_bin_ptr->GetSoName();
             bin_file_buffer[so_path] = op_so_bin_ptr;
             GELOGD("Added autofuse so_path:%s", so_path.c_str());
             root_graph->SetExtAttr<std::map<std::string, ge::OpSoBinPtr>>("bin_file_buffer", bin_file_buffer);

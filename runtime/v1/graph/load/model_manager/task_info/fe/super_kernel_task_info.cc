@@ -1003,7 +1003,8 @@ Status SuperKernelV2TaskInfo::SetQosCfg() {
 
 void SuperKernelV2TaskInfo::UpdateTaskId() {
   if (davinci_model_ != nullptr) {
-    GE_CHK_RT_EXEC(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_), return);
+    GE_CHK_RT_EXEC(rtsGetThreadLastTaskId(&task_id_), return);
+    GE_CHK_RT_EXEC(rtsStreamGetId(stream_, reinterpret_cast<int32_t*>(&stream_id_)), return);
     GELOGD("UpdateTaskId:UpdateTaskId [%u], stream id [%u]:", task_id_, stream_id_);
   }
 }

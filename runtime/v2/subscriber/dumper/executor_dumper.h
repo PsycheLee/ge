@@ -230,7 +230,7 @@ private:
   ge::Status FillDumpInfoByKernel(const Node &node);
   ge::Status FillExceptionDumpInfoByKernel(const Node &node);
   ge::Status FillExtraDumpInfo(const Node &node);
-  ge::Status PrepareExceptionDump(const char *kernel_type, NodeDumpUnit &dump_unit);
+  ge::Status PrepareExceptionDump(const Node &node, const char *kernel_type, NodeDumpUnit &dump_unit);
 
   void LoadDumpTaskForDavinciModels(const bool dump_enable) const;
   bool IsDavinciModelExist() const;

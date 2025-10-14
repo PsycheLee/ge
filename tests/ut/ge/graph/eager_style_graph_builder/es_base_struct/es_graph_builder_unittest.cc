@@ -17,6 +17,7 @@
 #include "es_c_tensor_holder.h"
 #include "esb_funcs.h"
 #include "c_types.h"
+#include "common/fp16_t.h"
 
 using namespace ge::es;
 namespace fs = std::experimental::filesystem;
@@ -194,6 +195,7 @@ TEST_F(EsGraphBuilderLLT, CreateVectorValue) {
   EXPECT_EQ(tensor_attr->GetTensorDesc().GetDataType(), ge::DT_INT32);
   EXPECT_EQ(tensor_attr->GetData().GetSize(), 12U);
   EXPECT_EQ((reinterpret_cast<const int32_t *>(tensor_attr->GetData().data()))[0], 1);
+  EXPECT_EQ((reinterpret_cast<const int32_t *>(tensor_attr->GetData().data()))[1], 2);
 }
 
 TEST_F(EsGraphBuilderLLT, CreateScalarValue) {
@@ -439,4 +441,125 @@ TEST_F(EsGraphBuilderLLT, GeGraphsToEsCGraphs) {
   delete es_c_graph1;
   delete es_c_graph2;
   delete es_c_graph3;
+}
+
+TEST_F(EsGraphBuilderLLT, CreateTensor_float) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<float> data = {-5.0};
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<float, ge::DT_FLOAT>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 4U);
+  EXPECT_FLOAT_EQ((reinterpret_cast<const float *>(tensor->GetData()))[0], -5.0);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_float16) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<ge::fp16_t> data = {ge::fp16_t(5.0)};
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<ge::fp16_t, ge::DT_FLOAT16>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 2U);
+  auto ret_data = reinterpret_cast<const ge::fp16_t *>(tensor->GetData())[0];
+  EXPECT_TRUE(ret_data >= ge::fp16_t(static_cast<float>(4.999)) && ret_data <= ge::fp16_t(static_cast<float>(5.001)));
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_int8) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<int8_t> data = {-5};
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<int8_t, ge::DT_INT8>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 1U);
+  EXPECT_EQ((reinterpret_cast<const int8_t *>(tensor->GetData()))[0], -5);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_int16) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<int16_t> data = {-5};
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<int16_t, ge::DT_INT16>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 2U);
+  EXPECT_EQ((reinterpret_cast<const int16_t *>(tensor->GetData()))[0], -5);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_int32) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<int32_t> data = {-5};
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<int32_t, ge::DT_INT32>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 4U);
+  EXPECT_EQ((reinterpret_cast<const int32_t *>(tensor->GetData()))[0], -5);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_int64) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<int64_t> data = {-5};
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<int64_t, ge::DT_INT64>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 8U);
+  EXPECT_EQ((reinterpret_cast<const int64_t *>(tensor->GetData()))[0], -5);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_uint8) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<uint8_t> data = {5};
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<uint8_t, ge::DT_UINT8>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 1U);
+  EXPECT_EQ((reinterpret_cast<const uint8_t *>(tensor->GetData()))[0], 5);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_uint16) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<uint16_t> data = {5};
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<uint16_t, ge::DT_UINT16>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 2U);
+  EXPECT_EQ((reinterpret_cast<const uint16_t *>(tensor->GetData()))[0], 5);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_uint32) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<uint32_t> data = {5};
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<uint32_t, ge::DT_UINT32>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 4U);
+  EXPECT_EQ((reinterpret_cast<const uint32_t *>(tensor->GetData()))[0], 5);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_uint64) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<uint64_t> data = {5, 6};
+  std::vector<int64_t> dims = {2};
+  auto tensor = builder.CreateTensor<uint64_t, ge::DT_UINT64>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 16U);
+  EXPECT_EQ((reinterpret_cast<const uint64_t *>(tensor->GetData()))[0], 5);
+  EXPECT_EQ((reinterpret_cast<const uint64_t *>(tensor->GetData()))[1], 6);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_bool) {
+  EsGraphBuilder builder("test_graph");
+  std::vector data = {true, false, true, false};
+  std::vector<int64_t> dims = {4};
+  auto tensor = builder.CreateTensor<bool, ge::DT_BOOL>(data, dims);
+  EXPECT_NE(tensor, nullptr);
+  EXPECT_EQ(tensor->GetSize(), 4U);
+  EXPECT_EQ((reinterpret_cast<const bool *>(tensor->GetData()))[0], true);
+  EXPECT_EQ((reinterpret_cast<const bool *>(tensor->GetData()))[1], false);
+  EXPECT_EQ((reinterpret_cast<const uint8_t *>(tensor->GetData()))[2], 1);
+  EXPECT_EQ((reinterpret_cast<const uint8_t *>(tensor->GetData()))[3], 0);
+}
+TEST_F(EsGraphBuilderLLT, CreateTensor_unsupport) {
+  std::vector<int64_t> data = {5};
+  EsGraphBuilder builder("test_graph");
+  std::vector<int64_t> dims = {};
+  auto tensor = builder.CreateTensor<int64_t, ge::DT_STRING>(data, dims);
+  EXPECT_EQ(tensor, nullptr);
+}
+
+TEST_F(EsGraphBuilderLLT, BuildStateCheck) {
+  EsGraphBuilder builder("test_graph");
+  auto graph = builder.Build();
+  EXPECT_NE(graph, nullptr);
+  // cannot build again
+  auto graph2 = builder.Build();
+  EXPECT_EQ(graph2, nullptr);
 }

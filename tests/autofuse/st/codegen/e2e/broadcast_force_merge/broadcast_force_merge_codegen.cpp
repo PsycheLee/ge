@@ -28,9 +28,6 @@ class BroadcastForceMergeUT : public testing::Test {
 };
 
 TEST_F(BroadcastForceMergeUT, BroadcastForceMergeCodegen) {
-  setenv("AUTOFUSE_FLAGS", "--autofuse_enable_pgo=true", 1);
-  setenv("AUTOFUSE_DFX_FLAGS","--autofuse_pgo_algo=core_select;--autofuse_pgo_step_max=32",1);
-  att::AutoFuseConfig::MutableAttStrategyConfig().Init();
   bool gen_success = true;
   ge::AscGraph test_graph("broadcast_force_merge");
   std::string tilig_stub = R"(
@@ -52,7 +49,6 @@ TEST_F(BroadcastForceMergeUT, BroadcastForceMergeCodegen) {
   std::string kernel_src_file_name = parts[0];      // load_abs_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_abs_store_tiling.cpp
   std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
-  att::AutoFuseConfig::MutablePgoStrategyConfig().is_first_init = true;
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -73,11 +69,6 @@ TEST_F(BroadcastForceMergeUT, BroadcastForceMergeCodegen) {
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
-    EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().enable_autofuse_pgo, "true");
-    EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_select, "core_select");
-    EXPECT_EQ(att::AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_step_max, 32);
-    unsetenv("AUTOFUSE_FLAGS");
-    unsetenv("AUTOFUSE_DFX_FLAGS");
   }
   catch (...) {
     gen_success = false;

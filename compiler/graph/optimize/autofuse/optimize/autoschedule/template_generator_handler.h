@@ -11,11 +11,12 @@
 #define OPTIMIZE_AUTOSCHEDULE_TEMPLATE_GENERATOR_HANDLER_H
 
 #include "platform/platform_factory.h"
+#include "autoschedule_defs.h"
 
 namespace optimize::autoschedule {
 class TemplateGeneratorHandler {
  public:
-  static ge::Status GenerateTemplates(const ge::AscGraph &origin_graph, std::vector<ge::AscGraph> &tiling_cases);
+  static ge::Status GenerateTemplates(const ge::AscGraph &origin_graph, std::vector<AutoScheduleOutput> &tiling_cases);
 };
 }  // namespace optimize::autoschedule
 

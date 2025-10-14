@@ -31,6 +31,7 @@ constexpr const char *kOutputSuffix = "Output";
 constexpr const char *kCtypesPrefix = "C";
 constexpr const char *kPerOpFilePrefix = "es_";
 constexpr const char *kPerOpFileSuffix = ".py";
+constexpr const char *kOwnerGraphBuilder = "owner_graph_builder";
 
 // 类型相关常量
 constexpr const char *kTensorHolderType = "TensorHolder";
@@ -133,17 +134,17 @@ class SubgraphHandler {
   // ==================== 子图类型判断 ====================
 
   static bool HasSubgraph(const OpDescPtr &op) {
-    return !op->GetSubgraphIrNames().empty();
+    return !op->GetOrderedSubgraphIrNames().empty();
   }
 
   static bool HasStaticSubgraph(const OpDescPtr &op) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     return std::any_of(subgraph_names.begin(), subgraph_names.end(),
                        [](const auto &pair) { return pair.second == kStatic; });
   }
 
   static bool HasDynamicSubgraph(const OpDescPtr &op) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     return std::any_of(subgraph_names.begin(), subgraph_names.end(),
                        [](const auto &pair) { return pair.second == kDynamic; });
   }
@@ -154,7 +155,7 @@ class SubgraphHandler {
    * 为ctypes argtypes添加子图参数
    */
   static void AddSubgraphArgs(const OpDescPtr &op, std::vector<std::string> &arg_types) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kStatic) {
         arg_types.emplace_back(PyGenConstants::kGraphPtrType);  // EsCGraph* 静态子图
@@ -169,7 +170,7 @@ class SubgraphHandler {
    * 为Python函数参数添加子图参数
    */
   static void AddSubgraphParams(const OpDescPtr &op, std::stringstream &ss) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kStatic) {
         ss << ", " << SubgraphName(subgraph.first) << ": " << PyGenConstants::kGraphType;
@@ -183,7 +184,7 @@ class SubgraphHandler {
    * 为C函数调用添加子图参数
    */
   static void AddSubgraphCallArgs(const OpDescPtr &op, std::stringstream &ss) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kStatic) {
         ss << ", " << SubgraphName(subgraph.first) << "._handle";
@@ -197,7 +198,7 @@ class SubgraphHandler {
    * 生成子图参数转换代码
    */
   static void GenSubgraphConversion(const OpDescPtr &op, std::stringstream &ss) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kDynamic) {
         ss << "    # 转换动态子图" << std::endl;
@@ -214,7 +215,7 @@ class SubgraphHandler {
    * 生成子图参数文档
    */
   static void GenSubgraphParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kStatic) {
         ss << "        " << SubgraphName(subgraph.first) << ": " << PyGenConstants::kGraphType << " object"
@@ -344,8 +345,9 @@ class DynamicOutputHandler {
   // ==================== 辅助函数 ====================
 
   static void GenDynamicOutputListCode(const OpDescPtr &op, const std::string &output_name, std::stringstream &ss) {
-    ss << "    " << OutName(output_name, op) << "_list = [" << PyGenConstants::kTensorHolderType << "._create_from(_result."
-       << OutName(output_name, op) << "[i]) for i in range(_result." << OutName(output_name, op) << "_num)]";
+    ss << "    " << OutName(output_name, op) << "_list = [" << PyGenConstants::kTensorHolderType
+       << "._create_from(_result." << OutName(output_name, op) << "[i], " << PyGenConstants::kOwnerGraphBuilder
+       << ") for i in range(_result." << OutName(output_name, op) << "_num)]";
   }
 
   static void GenOutputObjects(const OpDescPtr &op, std::stringstream &ss) {
@@ -356,7 +358,7 @@ class DynamicOutputHandler {
         ss << std::endl;
       } else {
         ss << "    " << OutName(out.first, op) << " = " << PyGenConstants::kTensorHolderType << "._create_from(_result."
-           << OutName(out.first, op) << ")" << std::endl;
+           << OutName(out.first, op) << ", " << PyGenConstants::kOwnerGraphBuilder << ")" << std::endl;
       }
     }
     ss << std::endl;
@@ -369,16 +371,16 @@ class DynamicOutputHandler {
     GenScopeInfoApplication(op, first_output->first, first_output->second == kIrOutputDynamic, ss);
   }
 
-  static void GenScopeInfoApplication(const OpDescPtr &op, const std::string &output_name, bool is_dynamic, std::stringstream &ss) {
+  static void GenScopeInfoApplication(const OpDescPtr &op, const std::string &output_name, bool is_dynamic,
+                                      std::stringstream &ss) {
     ss << "    # 尝试获取scope内信息设置到节点上" << std::endl;
     if (is_dynamic) {
       ss << "    if " << OutName(output_name, op) << "_list:" << std::endl;
-      ss << "        _builder = " << OutName(output_name, op) << "_list[0]._get_owner_builder()  # GraphBuilder类型"
-         << std::endl;
-      ss << "        _builder._apply_scope_infos_to_node(" << OutName(output_name, op) << "_list[0])" << std::endl;
+      ss << "        " << PyGenConstants::kOwnerGraphBuilder << "._apply_scope_infos_to_node("
+         << OutName(output_name, op) << "_list[0])" << std::endl;
     } else {
-      ss << "    _builder = " << OutName(output_name, op) << "._get_owner_builder()  # GraphBuilder类型" << std::endl;
-      ss << "    _builder._apply_scope_infos_to_node(" << OutName(output_name, op) << ")" << std::endl;
+      ss << "    " << PyGenConstants::kOwnerGraphBuilder << "._apply_scope_infos_to_node(" << OutName(output_name, op)
+         << ")" << std::endl;
     }
     ss << std::endl;
   }
@@ -477,7 +479,8 @@ class OutputTypeHandler {
         return "        New TensorHolder object";
       case OutputType::kMultiOutput:
         return "        " + NameGenerator::PyOutputStructName(op) + " object containing multiple outputs";
-      default: return "";
+      default:
+        return "";
     }
   }
 };
@@ -562,6 +565,36 @@ class StringConverter {
   }
 };
 
+static std::string GetOwnerGraphBuilderRecursively(const std::vector<std::pair<std::string, IrInputType>> &input_infos,
+                                                   size_t index) {
+  if (index >= input_infos.size()) {
+    throw std::runtime_error("GetOwnerGraphBuilderRecursively: index out of range: " + std::to_string(index));
+  }
+
+  const auto &input = input_infos[index];
+  const std::string &input_name = InName(input.first);
+  const IrInputType &input_type = input.second;
+
+  if (input_type == kIrInputRequired) {
+    // 必需输入，直接返回
+    return input_name + "._builder";
+  } else if (input_type == kIrInputDynamic) {
+    // 动态输入，使用列表的第一个元素
+    return input_name + "[0]._builder";
+  } else if (input_type == kIrInputOptional) {
+    // 可选输入，需要检查是否为None
+    if (index + 1 < input_infos.size()) {
+      std::string fallback = GetOwnerGraphBuilderRecursively(input_infos, index + 1);
+      return input_name + "._builder if " + input_name + " is not None else " + fallback;
+    } else {
+      // 最后一个输入，直接使用
+      return input_name + "._builder";
+    }
+  } else {
+    throw std::runtime_error("GetOwnerGraphBuilderRecursively: input type: " + std::to_string(input_type) +
+                             " is not valid");
+  }
+}
 }  // namespace es
 }  // namespace ge
 

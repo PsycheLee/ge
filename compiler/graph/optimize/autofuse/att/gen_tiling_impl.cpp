@@ -59,9 +59,6 @@ void PgoEnvConfigInit(TilingCodeGenConfig &generator_config)
     if (AutoFuseConfig::GetPgoStrategyConfig().set_env_enable_autofuse_pgo) {
       generator_config.enable_autofuse_pgo = (AutoFuseConfig::GetPgoStrategyConfig().enable_autofuse_pgo == "true");
     }
-    if (AutoFuseConfig::GetPgoStrategyConfig().set_env_autofuse_pgo_algo_step_max) {
-      generator_config.pgo_step_max = AutoFuseConfig::GetPgoStrategyConfig().autofuse_pgo_algo_step_max;
-    }
   }
 }
 

@@ -50,6 +50,8 @@
 #include "graph/utils/attr_utils.h"
 #include "exe_graph/lowering/value_holder_utils.h"
 #include "graph/utils/execute_graph_utils.h"
+#include "runtime/rts/rts_stream.h"
+#include "runtime/rts/rts_kernel.h"
 
 namespace gert {
 namespace {
@@ -229,13 +231,14 @@ bool GetKeyAndCallbackByKernel(const std::string &kernel_type, const KernelConte
 }
 
 ge::Status NormalProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *dumper, NodeDumpUnit &dump_unit,
-                           ge::ExtraOpInfo &extra_dump_unit) {
+                           ge::ExtraOpInfo &extra_dump_unit, rtStream_t &stream) {
   if (UpdateAddrsForExceptionDump(dump_unit, true, extra_dump_unit.input_addrs) == ge::SUCCESS &&
       UpdateAddrsForExceptionDump(dump_unit, false, extra_dump_unit.output_addrs) == ge::SUCCESS) {
     uint32_t task_id = 0U;
     uint32_t stream_id = 0U;
     int32_t device_id = 0;
-    GE_CHK_RT_RET(rtGetTaskIdAndStreamID(&task_id, &stream_id));
+    GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id));
+    GE_CHK_RT_RET(rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id)));
     GE_CHK_RT_RET(rtGetDevice(&device_id));
     ge::OpDescInfoId id(task_id, stream_id, device_id);
     dumper->SaveDumpOpInfo(op_desc, extra_dump_unit, id, true);
@@ -244,7 +247,8 @@ ge::Status NormalProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *du
 }
 
 ge::Status FftsPlusProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *dumper, NodeDumpUnit &dump_unit,
-                             ge::ExtraOpInfo &extra_dump_unit) {
+                             ge::ExtraOpInfo &extra_dump_unit, rtStream_t &stream) {
+  (void) stream;
   int32_t device_id = 0;
   GE_CHK_RT_RET(rtGetDevice(&device_id));
   ge::OpDescInfoId id(UINT32_MAX, UINT32_MAX, device_id);
@@ -270,7 +274,7 @@ ge::Status FftsPlusProcessor(const ge::OpDescPtr &op_desc, ge::ExceptionDumper *
 
 enum class ProcessorType { kNormal = 0U, kFftsPlus, kEnd };
 const std::array<
-    std::function<ge::Status(const ge::OpDescPtr &, ge::ExceptionDumper *, NodeDumpUnit &, ge::ExtraOpInfo &)>,
+    std::function<ge::Status(const ge::OpDescPtr &, ge::ExceptionDumper *, NodeDumpUnit &, ge::ExtraOpInfo &, rtStream_t &)>,
     static_cast<uint32_t>(ProcessorType::kEnd)>
     processors = {NormalProcessor, FftsPlusProcessor};
 
@@ -1204,10 +1208,10 @@ ge::Status ExecutorDumper::FillExceptionDumpInfoByKernel(const Node &node) {
   GE_ASSERT_NOTNULL(ext_info);
   GE_ASSERT_SUCCESS(FillDumpInfoByKernel(node));
   GE_ASSERT_SUCCESS(FillExtraDumpInfo(node));
-  return PrepareExceptionDump(ext_info->GetKernelType(), iter->second);
+  return PrepareExceptionDump(node, ext_info->GetKernelType(), iter->second);
 }
 
-ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDumpUnit &dump_unit) {
+ge::Status ExecutorDumper::PrepareExceptionDump(const Node &node, const char *kernel_type, NodeDumpUnit &dump_unit) {
   if (!IsLaunchWithHandleNode(kernel_type) && !IsLaunchWithFlagNode(kernel_type) &&
       !IsAiCpuLaunchNode(kernel_type) && !IsUpdateContext(kernel_type)) {
     return ge::SUCCESS;
@@ -1245,9 +1249,17 @@ ge::Status ExecutorDumper::PrepareExceptionDump(const char *kernel_type, NodeDum
   extra_op_info.workspace_info = std::move(extra_dump_unit.workspace_info);
   extra_op_info.is_host_args = extra_dump_unit.is_host_args;
 
+  const auto execution_data = static_cast<const ExecutionData *>(
+      extend_info_->executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
+  const auto stream_idx = CalcArgIndex(execution_data->base_ed.input_num, ExecuteArgIndex::kStream);
+  auto rt_streams =
+      reinterpret_cast<Chain *>(execution_data->base_ed.input_values[stream_idx])->GetValue<ContinuousVector *>();
+  GE_ASSERT_NOTNULL(rt_streams);
+  auto stream = *(reinterpret_cast<rtStream_t *>(rt_streams->MutableData()) + 0U);
+  GE_ASSERT_SUCCESS(GetKernelStream(&node, stream));
   const auto processor_type = dump_unit.context_list.empty() ? ProcessorType::kNormal : ProcessorType::kFftsPlus;
   GE_ASSERT_SUCCESS(processors[static_cast<uint32_t>(processor_type)](op_desc_dump, dumper, dump_unit,
-                    extra_op_info));
+                    extra_op_info, stream));
   extra_op_info.DebugLogString();
 
   // reset dump info

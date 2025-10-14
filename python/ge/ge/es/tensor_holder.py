@@ -13,7 +13,7 @@
 """TensorHolder module for tensor operations in eager-style graph construction."""
 
 import ctypes
-from typing import List, Optional
+from typing import List, Optional, TYPE_CHECKING
 from ge._capi.pyes_graph_builder_wrapper import (
     esb_lib,
     EsCTensorHolderPtr,
@@ -25,6 +25,10 @@ from ge._capi.pyes_graph_builder_wrapper import (
 
 from ge.graph.types import DataType, Format
 
+if TYPE_CHECKING:
+    from ge.es.graph_builder import GraphBuilder
+    from ge.graph.node import Node
+
 
 class TensorHolder:
     """TensorHolder for tensor operations in eager-style graph construction.
@@ -32,12 +36,22 @@ class TensorHolder:
     This class provides a Pythonic interface for tensor operations using
     the eager-style graph builder C API.
     
+    The TensorHolder automatically resolves and maintains a strong reference to its
+    GraphBuilder to ensure that the underlying C++ resources remain valid as long
+    as the TensorHolder object exists. This prevents dangling references when the
+    GraphBuilder is garbage collected while TensorHolder objects are still in use.
+
+
+    Note:
+        # TensorHolder cannot call setter methods after GraphBuilder.build() is called.
+
     Example:
         >>> builder = GraphBuilder("my_graph")
         >>> tensor1 = builder.create_const_float(1.0)
         >>> tensor2 = builder.create_const_float(2.0)
         >>> result = tensor1 + tensor2  # Uses operator overloading
         >>> result = Add(tensor1, tensor2)  # Or explicit method call
+        >>> # Even if 'builder' goes out of scope, 'tensor1' and 'tensor2' remain valid
     """
 
     def __init__(self):
@@ -45,24 +59,62 @@ class TensorHolder:
         raise RuntimeError("TensorHolder objects should not be created directly")
 
     @classmethod
-    def _create_from(cls, handle: EsCTensorHolderPtr) -> 'TensorHolder':
+    def _create_from(cls, handle: EsCTensorHolderPtr, owner_builder: 'GraphBuilder') -> 'TensorHolder':
         """Create TensorHolder object from C++ pointer. (internal use only by e.g GraphBuilder.create_input(),
          do not use this method directly)
-
+        
         Args:
             handle: C++ EsCTensorHolder object pointer.
+            owner_builder: The GraphBuilder that owns this tensor.
 
         Returns:
             TensorHolder object.
 
         Raises:
-            ValueError: If handle is None.
+            ValueError: If handle or owner_builder is None.
         """
         if not handle:
             raise ValueError("Tensor handle cannot be None")
+        if not owner_builder:
+            raise ValueError("Owner builder cannot be None")
+
         instance = cls.__new__(cls)
         instance._handle = handle
+        instance._builder = owner_builder
+
         return instance
+
+    def _check_usable(self, operation: str) -> None:
+        """Check if tensor holder is usable.
+        
+        Args:
+            operation: Operation name.
+        """
+        self._builder._check_usable(operation)
+
+    def _validate_operation(self, other: 'TensorHolder', op_name: str) -> None:
+        """Validate operation between two tensor holders.
+
+        Args:
+            other: Another TensorHolder object.
+            op_name: Operation name.
+        """
+        if self._builder is not other._builder:
+            raise ValueError(
+                f"Cannot perform {op_name}: tensors from different GraphBuilders "
+                f"('{self._builder.name}' vs '{other._builder.name}')"
+            )
+        other._check_usable(op_name)
+        self._check_usable(op_name)
+
+    @property
+    def name(self) -> str:
+        """Get node name.
+        
+        Returns:
+            Producer node name.
+        """
+        return self._get_node_snapshot().name
 
     def set_data_type(self, data_type: DataType) -> None:
         """Set tensor data type.
@@ -72,7 +124,10 @@ class TensorHolder:
             
         Raises:
             TypeError: If data_type is not a DataType enum.
+            RuntimeError: If operation fails.
         """
+        self._check_usable("set data type")
+
         if not isinstance(data_type, DataType):
             raise TypeError("Data type must be a DataType enum")
 
@@ -87,7 +142,10 @@ class TensorHolder:
             
         Raises:
             TypeError: If format is not a Format enum.
+            RuntimeError: If operation fails.
         """
+        self._check_usable("set format")
+
         if not isinstance(format, Format):
             raise TypeError("Format must be a Format enum")
 
@@ -102,7 +160,10 @@ class TensorHolder:
             
         Raises:
             TypeError: If shape is not a list of integers.
+            RuntimeError: If operation fails.
         """
+        self._check_usable("set shape")
+
         if not isinstance(shape, list):
             raise TypeError("Shape must be a list of integers")
 
@@ -144,13 +205,15 @@ class TensorHolder:
         if not isinstance(other, TensorHolder):
             raise TypeError("Operand must be a TensorHolder")
 
+        self._validate_operation(other, "add")
         self._check_generated_lib()
         generated_lib = get_generated_lib()
 
         result_handle = generated_lib.EsAdd(self._handle, other._handle)
         if not result_handle:
             raise RuntimeError("Failed to create add operation")
-        return TensorHolder._create_from(result_handle)
+
+        return TensorHolder._create_from(result_handle, self._builder)
 
     def sub(self, other: 'TensorHolder') -> 'TensorHolder':
         """Subtract two tensors.
@@ -165,16 +228,19 @@ class TensorHolder:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
+
         if not isinstance(other, TensorHolder):
             raise TypeError("Operand must be a TensorHolder")
 
+        self._validate_operation(other, "sub")
         self._check_generated_lib()
         generated_lib = get_generated_lib()
 
         result_handle = generated_lib.EsSub(self._handle, other._handle)
         if not result_handle:
             raise RuntimeError("Failed to create sub operation")
-        return TensorHolder._create_from(result_handle)
+
+        return TensorHolder._create_from(result_handle, self._builder)
 
     def mul(self, other: 'TensorHolder') -> 'TensorHolder':
         """Multiply two tensors.
@@ -189,16 +255,19 @@ class TensorHolder:
             TypeError: If other is not a TensorHolder.
             RuntimeError: If operation fails or library is not available.
         """
+
         if not isinstance(other, TensorHolder):
             raise TypeError("Operand must be a TensorHolder")
 
+        self._validate_operation(other, "mul")
         self._check_generated_lib()
         generated_lib = get_generated_lib()
 
         result_handle = generated_lib.EsMul(self._handle, other._handle)
         if not result_handle:
             raise RuntimeError("Failed to create mul operation")
-        return TensorHolder._create_from(result_handle)
+
+        return TensorHolder._create_from(result_handle, self._builder)
 
     def div(self, other: 'TensorHolder') -> 'TensorHolder':
         """Divide two tensors.
@@ -216,13 +285,15 @@ class TensorHolder:
         if not isinstance(other, TensorHolder):
             raise TypeError("Operand must be a TensorHolder")
 
+        self._validate_operation(other, "div")
         self._check_generated_lib()
         generated_lib = get_generated_lib()
 
         result_handle = generated_lib.EsDiv(self._handle, other._handle)
         if not result_handle:
             raise RuntimeError("Failed to create div operation")
-        return TensorHolder._create_from(result_handle)
+
+        return TensorHolder._create_from(result_handle, self._builder)
 
     # Operator overloading support
     def __add__(self, other: 'TensorHolder') -> 'TensorHolder':
@@ -257,15 +328,15 @@ class TensorHolder:
         """Support right division operator."""
         return other.div(self)
 
-    def _get_producer(self) -> 'Node':
-        """Get the producer node of this tensor. (internal use by internal api)
+    def _get_node_snapshot(self) -> 'Node':
+        """Get a snapshot of the producer node of this tensor. (internal use by internal api)
         
         Returns:
-            Node object representing the producer node.
+            Node object representing the producer node snapshot.
             The returned Node object is a snapshot and does not own the underlying pointer.
             
         Raises:
-            RuntimeError: If getting producer fails.
+            RuntimeError: If getting node snapshot fails.
         """
         from ge.graph.node import Node
 
@@ -274,22 +345,3 @@ class TensorHolder:
             raise RuntimeError("Failed to get producer node")
 
         return Node._create_from(ctypes.c_void_p(node_ptr), owns_handle=False)
-
-    def _get_owner_builder(self) -> 'GraphBuilder':
-        """Get the owner builder from this tensor. (internal use by e.g es generated api)
-
-        Returns:
-            GraphBuilder object representing the builder.
-            The returned GraphBuilder object is a snapshot and does not own the underlying pointer.
-
-        Raises:
-            RuntimeError: If getting builder fails.
-        """
-
-        from ge.es.graph_builder import GraphBuilder
-
-        graph_builder_ptr = esb_lib.EsGetOwnerBuilder(self._handle)
-        if not graph_builder_ptr:
-            raise RuntimeError("Failed to get owner builder")
-
-        return GraphBuilder._create_from(graph_builder_ptr, owns_handle=False)

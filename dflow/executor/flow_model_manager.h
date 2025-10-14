@@ -20,7 +20,7 @@ class FlowModelManager {
  public:
   static FlowModelManager &GetInstance();
 
-  Status LoadFlowModel(uint32_t &model_id, const FlowModelPtr &flow_model, const GraphNodePtr &graph_node);
+  Status LoadFlowModel(uint32_t &model_id, const FlowModelPtr &flow_model);
 
   Status ExecuteFlowModel(GraphId graph_id, uint32_t model_id, const std::vector<GeTensor> &inputs,
                           std::vector<GeTensor> &outputs);
@@ -55,7 +55,7 @@ class FlowModelManager {
 
   void GenModelId(uint32_t &id);
 
-  Status LoadAsHeterogeneousModel(uint32_t model_id, const FlowModelPtr &flow_model, const OmeContext &ome_context);
+  Status DoLoadFlowModel(uint32_t model_id, const FlowModelPtr &flow_model);
 
   std::mutex map_mutex_;
   std::map<uint32_t, std::shared_ptr<HeterogeneousModelExecutor>> heterogeneous_model_map_;

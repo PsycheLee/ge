@@ -45,6 +45,7 @@ add_library(runtime_headers INTERFACE)
 target_include_directories(runtime_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment
     ${ASCEND_INSTALL_PATH}/include/experiment/runtime
+    ${ASCEND_INSTALL_PATH}/include/experiment/runtime/runtime
     ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external
     ${ASCEND_INSTALL_PATH}/include/experiment/runtime/external/runtime
 )

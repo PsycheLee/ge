@@ -20,6 +20,8 @@
 #include "toolchain/prof_common.h"
 #include "toolchain/prof_data_config.h"
 #include "runtime/dev.h"
+#include "runtime/rts/rts_stream.h"
+#include "runtime/rts/rts_kernel.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "common/global_variables/diagnose_switch.h"
@@ -252,12 +254,8 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
 
   uint32_t task_id = 0U;
   uint32_t stream_id = 0U;
-  rt_ret = rtGetTaskIdAndStreamID(&task_id, &stream_id);
-  if (rt_ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[Get][RtsInfo]Task_id and stream_id failed, ret %d", rt_ret);
-    REPORT_INNER_ERR_MSG("E19999", "Get task_id and stream_id failed, ret %d", rt_ret);
-    return RT_ERROR_TO_GE_STATUS(rt_ret);
-  }
+  GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id));
+  GE_CHK_RT_RET(rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id)));
   GELOGD("[Profiling] Get args, task_id[%u], stream_id[%u]", task_id, stream_id);
   MsprofGeProfStepData step_info{};
   step_info.modelId = model_id;

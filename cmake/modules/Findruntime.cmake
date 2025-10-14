@@ -78,7 +78,7 @@ if(runtime_FOUND)
 
     add_library(runtime_headers INTERFACE IMPORTED)
     set_target_properties(runtime_headers PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${runtime_INCLUDE_DIR};${runtime_INCLUDE_DIR}/runtime;${runtime_INCLUDE_DIR}/runtime/external;${runtime_INCLUDE_DIR}/runtime/external/runtime"
+        INTERFACE_INCLUDE_DIRECTORIES "${runtime_INCLUDE_DIR};${runtime_INCLUDE_DIR}/runtime;${runtime_INCLUDE_DIR}/runtime/runtime;${runtime_INCLUDE_DIR}/runtime/external;${runtime_INCLUDE_DIR}/runtime/external/runtime"
     )
 
     include(CMakePrintHelpers)

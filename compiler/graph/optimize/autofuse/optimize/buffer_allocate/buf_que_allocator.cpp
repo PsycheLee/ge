@@ -459,7 +459,7 @@ void BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph, TensorReuseAtt
       } else {
         // vec复用vec
         output->attr.buf.id =
-            pool.AllocateTBuf(group, sch_attr.can_be_reused, reuse_sch_attr.can_be_reused, input_buf_id, ref_count);
+            pool.AllocateTBuf(group, sch_attr.can_reuse_other_mem, reuse_sch_attr.can_be_reused, input_buf_id, ref_count);
       }
     }
 
@@ -511,6 +511,7 @@ static void MarkUnReusableTensor(const ascir::NodeView &node, TensorReuseAttrMap
     // 当前节点缓存，子节点不缓存，那当前节点输出空间不可被复用
     if (next_in_node != nullptr && !ascgen_utils::IsNodeCacheable(next_in_node)) {
       tensor_attr_to_sch_attr[&out_tensor->attr].can_be_reused = false;
+      tensor_attr_to_sch_attr[&out_tensor->attr].can_reuse_other_mem = false;
     }
   }
 }

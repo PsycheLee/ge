@@ -9,16 +9,12 @@
 
 #ifndef AIR_CXX_RUNTIME_V2_KERNEL_LAUNCH_KERNEL_AICPU_JSON_LOAD_MANAGER_H_
 #define AIR_CXX_RUNTIME_V2_KERNEL_LAUNCH_KERNEL_AICPU_JSON_LOAD_MANAGER_H_
- 
+
 #include <string>
 #include <mutex>
 #include "external/ge/ge_api_error_codes.h"
-#ifdef ONLY_COMPILE_OPEN_SRC
-#include "rts_stub.h"
-#else
-#include "rts/rts_kernel.h"
-#endif
- 
+#include "runtime/rts/rts_kernel.h"
+
 namespace gert {
 class JsonLoadManger {
 public:
