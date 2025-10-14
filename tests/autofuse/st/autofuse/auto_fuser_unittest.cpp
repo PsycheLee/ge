@@ -18,13 +18,19 @@
 #include "utils/autofuse_utils.h"
 #include "autofuse_frame/autofuse_frames.h"
 #include "graph_utils.h"
+#include "op_creator_register.h"
 
 namespace ge {
 class AutofuserTest : public testing::Test {
  public:
  protected:
-  void SetUp() override {}
-  void TearDown() override {}
+  void SetUp() override {
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
+  }
+  void TearDown() override {
+  }
+  std::unique_ptr<es::Graph> es_graph_;
 
   static ComputeGraphPtr CreateGraphEleAndEle() {
     auto es_graph_ = std::make_unique<es::Graph>("graph");
@@ -255,5 +261,59 @@ TEST_F(AutofuserTest, SubGraphOk) {
   for (const auto &subgraph : cg->GetAllSubgraphs()) {
     ASSERT_EQ(autofuser.Fuse(subgraph), SUCCESS);
   }
+}
+
+TEST_F(AutofuserTest, CastCastRemoveOK) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1"});
+    auto cast1 = es::Cast(data, DT_FLOAT);
+    cast1.SetSymbolShape({"s0", "s1"});
+    auto cast2 = es::Cast(cast1, DT_FLOAT);
+    cast2.SetSymbolShape({"s0", "s1"});
+    auto abs = es::Abs(cast2);
+    abs.SetSymbolShape({"s0", "s1"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(abs1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto cast1 = cg->FindNode("Cast_0");
+  ASSERT_NE(cast1, nullptr);
+  auto cast_desc1 = cast1->GetOpDesc()->MutableOutputDesc(0);
+  cast_desc1->SetDataType(DT_FLOAT);
+  cast_desc1->SetOriginDataType(DT_FLOAT);
+
+  auto cast2 = cg->FindNode("Cast_1");
+  ASSERT_NE(cast2, nullptr);
+  auto cast_desc2 = cast2->GetOpDesc()->MutableOutputDesc(0);
+  cast_desc2->SetDataType(DT_FLOAT);
+  cast_desc2->SetOriginDataType(DT_FLOAT);
+
+  auto abs3 = cg->FindNode("Abs_2");
+  ASSERT_NE(abs3, nullptr);
+  auto abs_desc1 = abs3->GetOpDesc()->MutableOutputDesc(0);
+  abs_desc1->SetDataType(DT_FLOAT);
+  abs_desc1->SetOriginDataType(DT_FLOAT);
+  auto abs_desc2 = abs3->GetOpDesc()->MutableInputDesc(0);
+  abs_desc2->SetDataType(DT_FLOAT);
+  abs_desc2->SetOriginDataType(DT_FLOAT);
+
+  auto abs4 = cg->FindNode("Abs_3");
+  ASSERT_NE(abs4, nullptr);
+  auto abs1_desc1 = abs4->GetOpDesc()->MutableOutputDesc(0);
+  abs1_desc1->SetDataType(DT_FLOAT);
+  abs1_desc1->SetOriginDataType(DT_FLOAT);
+  auto abs1_desc2 = abs4->GetOpDesc()->MutableInputDesc(0);
+  abs1_desc2->SetDataType(DT_FLOAT);
+  abs1_desc2->SetOriginDataType(DT_FLOAT);
+  AutofuserOptions options;
+  Autofuser autofuser(options);
+  ASSERT_EQ(autofuser.Fuse(cg), SUCCESS);
+  auto after_autofuse_cast1 = cg->FindNode("Cast_0");
+  ASSERT_EQ(after_autofuse_cast1, nullptr);
 }
 }  // namespace ge

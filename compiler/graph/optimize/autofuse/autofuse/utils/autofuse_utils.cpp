@@ -501,4 +501,55 @@ bool AutofuseUtils::IsUbScalar(const std::vector<ge::Expression> &repeats) {
   });
 }
 
+Status AutofuseUtils::DelOneNodeInGraph(const ComputeGraphPtr &graph, const NodePtr &node) {
+// 把node前后的节点连接起来
+  const auto in_data_anchor = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(in_data_anchor);
+  const auto out_data_anchor = node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(out_data_anchor);
+  const auto src_anchor = in_data_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src_anchor);
+  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(src_anchor, in_data_anchor));
+  for (const auto &dst_anchor : out_data_anchor->GetPeerInDataAnchors()) {
+    GE_ASSERT_NOTNULL(dst_anchor);
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(out_data_anchor, dst_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(src_anchor, dst_anchor));
+  }
+
+// 删除del node和边
+  GELOGD("Remove node: %s(%s) from graph:%s.", node->GetName().c_str(), node->GetType().c_str(),
+         graph->GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNode(graph, node),
+                          "[Remove][JustNode] failed, graph:%s, node:%s.", graph->GetName().c_str(),
+                          node->GetName().c_str());
+  NodeUtils::UnlinkAll(*node);
+  return SUCCESS;
+}
+
+Status AutofuseUtils::RemoveUnusefulCastPattern(const ComputeGraphPtr &graph) {
+/**
+
+找到图中级联的无意义的cast节点，删除
+*/
+  for (ge::NodePtr &node : graph->GetDirectNode()) {
+    auto op_type = node->GetOpDesc()->GetType();
+    if ((op_type == "Cast") && (node->GetOutNodesSize() == 1U)) {
+      const auto &input_desc = node->GetOpDesc()->GetInputDesc(0U);
+      auto after_node = node->GetOutNodes().at(0);
+
+      GE_CHECK_NOTNULL(after_node);
+      if (after_node->GetOpDesc()->GetType() == "Cast") {
+        auto output_desc = after_node->GetOpDesc()->GetOutputDesc(0U);
+        if (output_desc.GetDataType() == input_desc.GetDataType()) {
+          GE_ASSERT_SUCCESS(AutofuseUtils::DelOneNodeInGraph(graph, node));
+          GE_ASSERT_SUCCESS(AutofuseUtils::DelOneNodeInGraph(graph, after_node));
+          GELOGI("Success to detect two useless cast node, node1 name is %s, node2 name is %s",
+                 node->GetName().c_str(), after_node->GetName().c_str());
+        }
+      }
+    }
+  }
+  return SUCCESS;
+}
+
 }  // namespace ge

@@ -113,6 +113,10 @@ class AutofuseUtils {
 
   static bool IsUbScalar(const std::vector<ge::Expression> &repeats);
 
+  static Status DelOneNodeInGraph(const ComputeGraphPtr &graph, const NodePtr &node);
+
+  static Status RemoveUnusefulCastPattern(const ComputeGraphPtr &graph);
+
  private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);
 

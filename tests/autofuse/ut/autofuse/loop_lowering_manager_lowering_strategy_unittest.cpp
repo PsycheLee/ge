@@ -145,14 +145,12 @@ class LoopGraphLoweringStrategyUT : public testing::Test {
  public:
  protected:
   void SetUp() override {
-    dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
     RegisterOpCreatorV2("ZeroLikeStub", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
     RegisterOpCreatorV2("AbsRepeat5", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   }
   void TearDown() override {
-    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   }
   std::unique_ptr<es::Graph> es_graph_;
 };

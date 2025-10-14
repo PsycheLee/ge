@@ -116,10 +116,8 @@ class LoopAscIrLowerPrunerUT : public testing::Test {
     AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
-    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   }
   void TearDown() override {
-    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   }
   std::unique_ptr<es::Graph> es_graph_;
 };
