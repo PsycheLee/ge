@@ -119,7 +119,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -445,8 +446,7 @@ esb_generated_lib = get_generated_lib()
       if (in.second == kIrInputRequired) {
         ss << InName(in.first) << "._handle";
       } else if (in.second == kIrInputOptional) {
-        ss << "(" << InName(in.first) << "._handle if " << InName(in.first) << " is not None else "
-           << PyGenConstants::kTensorHolderPtrType << "(0))";
+        ss << "(" << InName(in.first) << "._handle if " << InName(in.first) << " is not None else None)";
       } else {
         ss << InName(in.first) << "_array, len(" << InName(in.first) << ")";
       }

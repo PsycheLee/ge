@@ -58,7 +58,7 @@ class TestTensorHolder:
     def test_set_data_type(self, tensor_holder):
         """测试设置数据类型"""
         result = tensor_holder.set_data_type(DataType.DT_INT32)
-        assert result is None
+        assert isinstance(result, TensorHolder)
 
     def test_set_data_type_invalid(self, tensor_holder):
         """测试无效数据类型设置"""
@@ -68,7 +68,7 @@ class TestTensorHolder:
     def test_set_format(self, tensor_holder):
         """测试设置格式"""
         result = tensor_holder.set_format(Format.FORMAT_NCHW)
-        assert result is None
+        assert isinstance(result, TensorHolder)
 
     def test_set_format_invalid(self, tensor_holder):
         """测试无效格式设置"""
@@ -78,7 +78,7 @@ class TestTensorHolder:
     def test_set_shape(self, tensor_holder):
         """测试设置形状"""
         result = tensor_holder.set_shape([1, 3, 224, 224])
-        assert result is None
+        assert isinstance(result, TensorHolder)
 
     def test_set_shape_invalid(self, tensor_holder):
         """测试无效形状设置"""
@@ -124,7 +124,7 @@ class TestTensorHolder:
     def test_set_different_data_types(self, tensor_holder, data_type):
         """测试设置不同数据类型"""
         result = tensor_holder.set_data_type(data_type)
-        assert result is None
+        assert isinstance(result, TensorHolder)
 
     @pytest.mark.parametrize("format", [
         Format.FORMAT_NCHW,
@@ -136,7 +136,7 @@ class TestTensorHolder:
     def test_set_different_formats(self, tensor_holder, format):
         """测试设置不同格式"""
         result = tensor_holder.set_format(format)
-        assert result is None
+        assert isinstance(result, TensorHolder)
 
     @pytest.mark.parametrize("shape", [
         [],
@@ -149,7 +149,7 @@ class TestTensorHolder:
     def test_set_different_shapes(self, tensor_holder, shape):
         """测试设置不同形状"""
         result = tensor_holder.set_shape(shape)
-        assert result is None
+        assert isinstance(result, TensorHolder)
 
     def test_complex_tensor_operations(self, builder):
         """测试复杂tensor操作"""
@@ -274,3 +274,9 @@ class TestTensorHolder:
 
         result_div_op = tensor1 / tensor2
         assert isinstance(result_div_op, TensorHolder)
+
+    def test_set_data_type_and_format_and_shape(self, builder):
+        """测试设置数据类型、格式和形状"""
+        tensor = builder.create_const_float(1.0).set_data_type(DataType.DT_FLOAT).set_format(
+            Format.FORMAT_NCHW).set_shape([1, 2, 3, 4])
+        assert isinstance(tensor, TensorHolder)

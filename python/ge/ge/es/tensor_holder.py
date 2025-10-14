@@ -116,11 +116,14 @@ class TensorHolder:
         """
         return self._get_node_snapshot().name
 
-    def set_data_type(self, data_type: DataType) -> None:
+    def set_data_type(self, data_type: DataType) -> 'TensorHolder':
         """Set tensor data type.
         
         Args:
             data_type: Data type using DataType enum.
+
+        Returns:
+            TensorHolder object.
             
         Raises:
             TypeError: If data_type is not a DataType enum.
@@ -134,11 +137,16 @@ class TensorHolder:
         if esb_lib.EsSetDataType(self._handle, ctypes.c_int(data_type.value)) != 0:
             raise RuntimeError(f"Failed to set data type")
 
-    def set_format(self, format: Format) -> None:
+        return self
+
+    def set_format(self, format: Format) -> 'TensorHolder':
         """Set tensor data format.
         
         Args:
             format: Data format using Format enum.
+
+        Returns:
+            TensorHolder object.
             
         Raises:
             TypeError: If format is not a Format enum.
@@ -152,11 +160,16 @@ class TensorHolder:
         if esb_lib.EsSetFormat(self._handle, ctypes.c_int(format.value)) != 0:
             raise RuntimeError(f"Failed to set format")
 
-    def set_shape(self, shape: List[int]) -> None:
+        return self
+
+    def set_shape(self, shape: List[int]) -> 'TensorHolder':
         """Set tensor shape.
         
         Args:
             shape: List of shape dimensions.
+            
+        Returns:
+            TensorHolder object.
             
         Raises:
             TypeError: If shape is not a list of integers.
@@ -174,6 +187,8 @@ class TensorHolder:
         shape_array = (c_int64 * dim_num)(*shape)
         if esb_lib.EsSetShape(self._handle, shape_array, c_int64(dim_num)) != 0:
             raise RuntimeError(f"Failed to set shape")
+
+        return self
 
     def _check_generated_lib(self) -> None:
         """Check if generated operator library is available.

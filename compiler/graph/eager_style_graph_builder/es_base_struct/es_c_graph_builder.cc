@@ -88,6 +88,7 @@ EsCGraphBuilder::EsCGraphBuilder(const char *name) : graph_(std::make_unique<ge:
 EsCTensorHolder *EsCGraphBuilder::AddGraphInput(int32_t index, const ge::char_t *name, const ge::char_t *type,
                                                 C_DataType data_type, C_Format format, const int64_t *dims,
                                                 int64_t dim_num) {
+  GE_ASSERT_NOTNULL(graph_, "Graph has been build and reset, cannot add graph input");
   GE_ASSERT_TRUE(index >= 0, "Invalid input index %d, must be non-negative", index);
   GE_ASSERT_TRUE(graph_input_indexes_.insert(index).second, "Duplicated graph input index %d", index);
 
