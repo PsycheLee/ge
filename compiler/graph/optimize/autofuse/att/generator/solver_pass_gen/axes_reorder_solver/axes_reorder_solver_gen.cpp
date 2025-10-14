@@ -913,6 +913,8 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "    " + class_name + " solver(input);\n";
   std::string high_perf_val = "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
+  const ge::char_t* env_var_core = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
+
   // 使能PGO时再修改对应代码
   // 仅显式指定为0时为剪枝算法，默认为控核
   if (enable_high_perf_) {
