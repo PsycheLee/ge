@@ -146,7 +146,7 @@ Status DflowGraphManager::CompileGraph(uint32_t graph_id, const std::vector<GeTe
     GE_CHK_STATUS_RET(graph_manager_->GetGraphNode(graph_id, graph_node), "Get graph node failed.");
     GE_CHECK_NOTNULL(graph_node);
     preparer_.PrepareInit(graph_node, compute_graph->GetSessionID());
-    flow_model_builder_.Initialize(&preparer_, nullptr);
+    flow_model_builder_.Initialize(&preparer_);
     GE_TIMESTAMP_START(BuildModel);
     GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model), "Build graph failed.");
     GE_TIMESTAMP_EVENT_END(BuildModel, "FlowModelBuild");

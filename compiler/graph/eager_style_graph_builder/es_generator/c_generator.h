@@ -361,7 +361,7 @@ class CGenerator : public ICodeGenerator {
   }
   static std::string GetSubgraphDeclaration(const OpDescPtr &op) {
     std::stringstream ss;
-    for (const auto& ir_subgraph: op->GetSubgraphIrNames()) {
+    for (const auto& ir_subgraph: op->GetOrderedSubgraphIrNames()) {
       ss << ", ";
       if (ir_subgraph.second == kStatic) {
         ss << "EsCGraph *" << SubgraphName(ir_subgraph.first);
@@ -633,7 +633,7 @@ class CGenerator : public ICodeGenerator {
 
     bool has_subgraph = false;
     bool subgraph_compare_output_num = true;
-    for (const auto &ir_subgraph : op->GetSubgraphIrNames()) {
+    for (const auto &ir_subgraph : op->GetOrderedSubgraphIrNames()) {
       if (!has_subgraph) {
         has_subgraph = true;
         css << "  ge::Graph* input_subgraph;" << std::endl;
@@ -739,7 +739,7 @@ class CGenerator : public ICodeGenerator {
   }
   static void GenAddSubgraphIfNeeded(const OpDescPtr &op, std::stringstream &css) {
     bool has_subgraph = false;
-    for (const auto& ir_subgraph: op->GetSubgraphIrNames()) {
+    for (const auto& ir_subgraph: op->GetOrderedSubgraphIrNames()) {
       if (!has_subgraph) {
         has_subgraph = true;
         css << std::endl;

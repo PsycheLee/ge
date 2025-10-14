@@ -134,17 +134,17 @@ class SubgraphHandler {
   // ==================== 子图类型判断 ====================
 
   static bool HasSubgraph(const OpDescPtr &op) {
-    return !op->GetSubgraphIrNames().empty();
+    return !op->GetOrderedSubgraphIrNames().empty();
   }
 
   static bool HasStaticSubgraph(const OpDescPtr &op) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     return std::any_of(subgraph_names.begin(), subgraph_names.end(),
                        [](const auto &pair) { return pair.second == kStatic; });
   }
 
   static bool HasDynamicSubgraph(const OpDescPtr &op) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     return std::any_of(subgraph_names.begin(), subgraph_names.end(),
                        [](const auto &pair) { return pair.second == kDynamic; });
   }
@@ -155,7 +155,7 @@ class SubgraphHandler {
    * 为ctypes argtypes添加子图参数
    */
   static void AddSubgraphArgs(const OpDescPtr &op, std::vector<std::string> &arg_types) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kStatic) {
         arg_types.emplace_back(PyGenConstants::kGraphPtrType);  // EsCGraph* 静态子图
@@ -170,7 +170,7 @@ class SubgraphHandler {
    * 为Python函数参数添加子图参数
    */
   static void AddSubgraphParams(const OpDescPtr &op, std::stringstream &ss) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kStatic) {
         ss << ", " << SubgraphName(subgraph.first) << ": " << PyGenConstants::kGraphType;
@@ -184,7 +184,7 @@ class SubgraphHandler {
    * 为C函数调用添加子图参数
    */
   static void AddSubgraphCallArgs(const OpDescPtr &op, std::stringstream &ss) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kStatic) {
         ss << ", " << SubgraphName(subgraph.first) << "._handle";
@@ -198,7 +198,7 @@ class SubgraphHandler {
    * 生成子图参数转换代码
    */
   static void GenSubgraphConversion(const OpDescPtr &op, std::stringstream &ss) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kDynamic) {
         ss << "    # 转换动态子图" << std::endl;
@@ -215,7 +215,7 @@ class SubgraphHandler {
    * 生成子图参数文档
    */
   static void GenSubgraphParameterDocs(const OpDescPtr &op, std::stringstream &ss) {
-    const auto &subgraph_names = op->GetSubgraphIrNames();
+    const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kStatic) {
         ss << "        " << SubgraphName(subgraph.first) << ": " << PyGenConstants::kGraphType << " object"

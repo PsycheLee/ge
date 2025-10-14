@@ -193,6 +193,9 @@ class RuntimeStubImpl : public ge::RuntimeStub {
   rtError_t rtLaunchSqeUpdateTask(uint32_t streamId, uint32_t taskId, void *src, uint64_t cnt, rtStream_t stm) override;
   rtError_t rtModelCreate(rtModel_t *model, uint32_t flag) override;
   rtError_t rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_t *stream_id) override;
+  rtError_t rtsStreamGetId(void *stm, int32_t *streamId) override;
+  rtError_t rtsGetThreadLastTaskId(uint32_t *taskId) override;
+  rtError_t rtsDeviceGetCapability(int32_t deviceId, int32_t devFeatureType, int32_t *val) override;
   rtError_t rtSetExceptionExtInfo(const rtArgsSizeInfo_t * const sizeInfo) override;
 
   rtError_t rtModelExecute(rtModel_t model, rtStream_t stream, uint32_t flag) override;
@@ -209,7 +212,7 @@ class RuntimeStubImpl : public ge::RuntimeStub {
   rtError_t rtsFuncGetByName(const rtBinHandle binHandle, const char *kernelName,
                              rtFuncHandle *funcHandle) override;
   rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,
-                               const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo) override; 
+                               const rtKernelLaunchCfg_t *cfg, rtCpuKernelArgs_t *argsInfo) override;
  public:
   rtError_t rtSetTaskTag(const char *taskTag) override;
   rtError_t rtGetAvailStreamNum(uint32_t streamType, uint32_t *const streamCount) override;

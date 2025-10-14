@@ -162,7 +162,7 @@ aicpu:
   team: "cpu_engine"
   src:
     release:
-      - compiler/graphcompiler/engines/cpueng
+      - compiler/engines/cpu_engine
     unrelease:
       - tests/engines/cpueng
   llt:
@@ -174,10 +174,10 @@ dvpp:
   team: "dvpp_engine"
   src:
     release:
-      - compiler/graphcompiler/engines/dvppeng
+      - compiler/engines/dvpp_engine
     unrelease:
       - tests/engines/dvppeng
-      - compiler/graphcompiler/engines/dvppeng/ascend910b/dvpp_optimizer_910b.cc
+      - compiler/engines/dvpp_engine/ascend910b/dvpp_optimizer_910b.cc
   llt:
     ut_check:true
     st_check:true

@@ -825,19 +825,19 @@ class Cphony_mix_subgraphsOutput(ctypes.Structure):
 
 
 # 定义 phony_mix_subgraphs 函数原型
-esb_generated_lib.Esphony_mix_subgraphs.argtypes = [EsCTensorHolderPtr, ctypes.POINTER(EsCTensorHolderPtr), ctypes.c_int64, ctypes.c_int64, ctypes.POINTER(ctypes.POINTER(EsCGraph)), ctypes.c_int64, ctypes.POINTER(EsCGraph)]
+esb_generated_lib.Esphony_mix_subgraphs.argtypes = [EsCTensorHolderPtr, ctypes.POINTER(EsCTensorHolderPtr), ctypes.c_int64, ctypes.c_int64, ctypes.POINTER(EsCGraph), ctypes.POINTER(ctypes.POINTER(EsCGraph)), ctypes.c_int64]
 esb_generated_lib.Esphony_mix_subgraphs.restype = Cphony_mix_subgraphsOutput  # Esphony_mix_subgraphsOutput
 
 # 创建Python包装函数
-def phony_mix_subgraphs(opt_input: Optional[TensorHolder] = None, input: List[TensorHolder], output_num: int, branches: List[Graph], cond: Graph) -> List[TensorHolder]:
+def phony_mix_subgraphs(opt_input: Optional[TensorHolder] = None, input: List[TensorHolder], output_num: int, cond: Graph, branches: List[Graph]) -> List[TensorHolder]:
     """
     Python wrapper for Esphony_mix_subgraphs function
     Args:
         opt_input: TensorHolder object (optional)
         input: TensorHolder object list
         output_num: int - number of dynamic outputs
-        branches: List[Graph] - list of subgraphs
         cond: Graph object
+        branches: List[Graph] - list of subgraphs
     Returns:
         List of TensorHolder objects
     """
@@ -853,7 +853,7 @@ def phony_mix_subgraphs(opt_input: Optional[TensorHolder] = None, input: List[Te
     branches_array = (ctypes.POINTER(EsCGraph) * len(branches))(*branches_handles)
 
     # 调用C函数
-    _result = esb_generated_lib.Esphony_mix_subgraphs((opt_input._handle if opt_input is not None else EsCTensorHolderPtr(0)), input_array, len(input), output_num, branches_array, len(branches), cond._handle)
+    _result = esb_generated_lib.Esphony_mix_subgraphs((opt_input._handle if opt_input is not None else EsCTensorHolderPtr(0)), input_array, len(input), output_num, cond._handle, branches_array, len(branches))
 
     # 处理动态输出结果
     # 创建动态输出列表

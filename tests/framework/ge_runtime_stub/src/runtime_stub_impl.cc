@@ -332,6 +332,46 @@ rtError_t RuntimeStubImpl::rtModelGetTaskId(void *handle, uint32_t *task_id, uin
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStubImpl::rtsStreamGetId(void *stm, int32_t *streamId)
+{
+  const std::lock_guard<std::mutex> lk(mtx_);
+  (void) stm;
+
+  *streamId = static_cast<uint32_t>(last_stream_);
+
+  if (!all_launch_args_.empty()) {
+    all_launch_args_.back().SetStreamId(*streamId);
+  }
+  return RT_ERROR_NONE;
+}
+
+rtError_t RuntimeStubImpl::rtsGetThreadLastTaskId(uint32_t *taskId)
+{
+  const std::lock_guard<std::mutex> lk(mtx_);
+
+  *taskId = stream_to_task_id_[last_stream_];
+
+  auto it = stream_to_task_id_.find(last_stream_);
+  if (it != stream_to_task_id_.end()) {
+    *taskId = it->second;
+  } else {
+    *taskId = 0;
+  }
+
+  if (!all_launch_args_.empty()) {
+    all_launch_args_.back().SetTaskId(*taskId);
+  }
+  return RT_ERROR_NONE;
+}
+
+rtError_t RuntimeStubImpl::rtsDeviceGetCapability(int32_t deviceId, int32_t devFeatureType, int32_t *val)
+{
+  (void) deviceId;
+  (void) devFeatureType;
+  *val = 16;
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStubImpl::rtSetExceptionExtInfo(const rtArgsSizeInfo_t * const sizeInfo) {
   lite_exception_args_.emplace_back(reinterpret_cast<uintptr_t>(sizeInfo->infoAddr));
   return RT_ERROR_NONE;
@@ -398,14 +438,14 @@ rtError_t RuntimeStubImpl::rtsBinaryLoadFromFile(const char * const binPath, con
                                                  rtBinHandle *binHandle)
 {
   rtBinHandle tmp_binHandle = nullptr;
-  *binHandle = &tmp_binHandle;  
+  *binHandle = &tmp_binHandle;
   return RT_ERROR_NONE;
 }
 rtError_t RuntimeStubImpl::rtsFuncGetByName(const rtBinHandle binHandle, const char *kernelName,
                                             rtFuncHandle *funcHandle)
 {
   rtFuncHandle tmp_funcHandle = nullptr;
-  *funcHandle = &tmp_funcHandle;  
+  *funcHandle = &tmp_funcHandle;
   return RT_ERROR_NONE;
 }
 rtError_t RuntimeStubImpl::rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,

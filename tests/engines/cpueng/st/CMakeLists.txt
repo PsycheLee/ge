@@ -24,7 +24,7 @@ set(proto_src_files
     ${METADEF_PROTO_DIR}/tensorflow/op_def.proto
     ${METADEF_PROTO_DIR}/tensorflow/versions.proto
     ${METADEF_PROTO_DIR}/task.proto
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/tf_engine/proto/fwk_adapter.proto
+    ${AIR_CODE_DIR}/compiler/engines/cpu_engine/tf_engine/proto/fwk_adapter.proto
 )
 
 set(proto_context_src_files
@@ -37,7 +37,7 @@ set(proto_context_src_files
 protobuf_generate(aicpu PROTO_SRCS PROTO_HDRS ${proto_src_files})
 protobuf_generate(aicpu PROTO_CONTEXT_SRCS PROTO_CONTEXT_HDRS ${proto_context_src_files})
 
-set(engine_common_src_path ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common)
+set(engine_common_src_path ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common)
 
 set(engine_common_src_files
     ${engine_common_src_path}/aicpu_ops_kernel_info_store/aicpu_ops_kernel_info_store.cc
@@ -53,7 +53,7 @@ set(engine_common_src_files
     ${engine_common_src_path}/error_code/error_code.cc
     ${engine_common_src_path}/engine/base_engine.cc
     ${engine_common_src_path}/util/util.cc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/common/util/cpu_engine_util.cc
+    ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/common/util/cpu_engine_util.cc
     ${engine_common_src_path}/config/ops_parallel_rule_json_file.cpp
     ${PROTO_HDRS}
     ${PROTO_CONTEXT_HDRS}
@@ -71,16 +71,16 @@ set(engine_common_src_test_files
 
 set(engine_common_includes
     ${AIR_CODE_DIR}/tests/engines/cpueng/stub/
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common
+    ${AIR_CODE_DIR}/compiler/engines/cpu_engine
+    ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
     ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/common/util
+    ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/common/util
     ${CMAKE_BINARY_DIR}/proto/aicpu
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
     ${OP_PROTO_DIR}
 )
 
-set(cpueng_src_path ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng)
+set(cpueng_src_path ${AIR_CODE_DIR}/compiler/engines/cpu_engine)
 
 set(tf_engine_src_files
     ${cpueng_src_path}/tf_engine/engine/tf_engine.cc
@@ -108,7 +108,7 @@ set(tf_engine_src_test_files
 )
 
 set(tf_engine_includes
-    ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/tf_engine/
+    ${AIR_CODE_DIR}/compiler/engines/cpu_engine/tf_engine/
     ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
     ${CMAKE_BINARY_DIR}/proto/aicpu/proto
     ${CMAKE_BINARY_DIR}/proto/aicpu/
@@ -132,11 +132,11 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
     # 蓝区编译
     set(cpu_engine_includes
         ${AIR_CODE_DIR}/tests/engines/cpueng/stub/
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/common/util
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/common/util
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
         ${METADEF_DIR}/inc
@@ -145,11 +145,11 @@ else ()
     # 黄区编译
     set(cpu_engine_includes
         ${AIR_CODE_DIR}/tests/engines/cpueng/stub/
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/common
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/common
         ${AIR_CODE_DIR}/compiler/graphcompiler/engines/nneng/inc
-        ${AIR_CODE_DIR}/compiler/graphcompiler/engines/cpueng/cpu_engine/common/util
+        ${AIR_CODE_DIR}/compiler/engines/cpu_engine/cpu_engine/common/util
         ${CMAKE_BINARY_DIR}/proto/aicpu
         ${CMAKE_BINARY_DIR}/proto/aicpu/proto
         ${METADEF_DIR}/inc

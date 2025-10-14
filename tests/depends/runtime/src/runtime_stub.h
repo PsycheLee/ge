@@ -15,7 +15,9 @@
 #include <mutex>
 #include "mmpa/mmpa_api.h"
 #include "runtime/rt.h"
-#include "rts_stub.h"
+#include "runtime/rts/rts_stream.h"
+#include "runtime/rts/rts_kernel.h"
+#include "runtime/rts/rts_device.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -231,6 +233,9 @@ class RuntimeStub {
   virtual rtError_t rtModelBindStream(rtModel_t model, rtStream_t stream, uint32_t flag);
   virtual rtError_t rtModelUnbindStream(rtModel_t model, rtStream_t stream);
   virtual rtError_t rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_t *stream_id);
+  virtual rtError_t rtsStreamGetId(void *stm, int32_t *streamId);
+  virtual rtError_t rtsGetThreadLastTaskId(uint32_t *taskId);
+  virtual rtError_t rtsDeviceGetCapability(int32_t deviceId, int32_t devFeatureType, int32_t *val);
 
   virtual rtError_t rtModelExecute(rtModel_t model, rtStream_t stream, uint32_t flag){
     return RT_ERROR_NONE;
@@ -305,13 +310,13 @@ class RuntimeStub {
   virtual rtError_t rtsBinaryLoadFromFile(const char * const binPath, const rtLoadBinaryConfig_t *const optionalCfg,
                                           rtBinHandle *binHandle) {
     rtBinHandle tmp_binHandle = nullptr;
-    *binHandle = &tmp_binHandle;                         
+    *binHandle = &tmp_binHandle;
     return RT_ERROR_NONE;
   }
   virtual rtError_t rtsFuncGetByName(const rtBinHandle binHandle, const char *kernelName,
                                      rtFuncHandle *funcHandle) {
     rtFuncHandle tmp_funcHandle = nullptr;
-    *funcHandle = &tmp_funcHandle;  
+    *funcHandle = &tmp_funcHandle;
     return RT_ERROR_NONE;
   }
   virtual rtError_t rtsLaunchCpuKernel(const rtFuncHandle funcHandle, const uint32_t blockDim, rtStream_t st,

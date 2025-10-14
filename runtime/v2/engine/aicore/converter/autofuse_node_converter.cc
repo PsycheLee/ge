@@ -95,8 +95,8 @@ ge::Status CreateSoPathHolder(const ge::NodePtr &node, bg::ValueHolderPtr &so_pa
   GE_ASSERT_NOTNULL(graph);
   auto bin_file_buffer = graph->GetExtAttr<std::map<std::string, ge::OpSoBinPtr>>("bin_file_buffer");
   if (bin_file_buffer == nullptr) {
-    GELOGD("Not exist bin_file_buffer.");
     // bin_file_buffer不存在，走so_path流程
+    GELOGD("Not exist bin_file_buffer.");
     return ge::SUCCESS;
   }
   auto buffer = bin_file_buffer->find(so_path);

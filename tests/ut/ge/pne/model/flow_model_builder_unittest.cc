@@ -318,7 +318,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_EnginePartitioned) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
@@ -373,7 +373,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_ParallelPartitioned) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
@@ -436,7 +436,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
@@ -499,7 +499,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_NoPartition_but_with_flow_a
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   map<string, string> options;
   EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
@@ -566,7 +566,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithSubgraph) {
 
   GraphPrepare graph_prepare;
   FlowModelBuilder flow_model_builder;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
 
   GraphManager graph_manager;
   graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
@@ -634,7 +634,7 @@ TEST_F(FlowModelBuilderTest, FlowModelBuild) {
 
   GraphPrepare graph_prepare;
   FlowModelBuilder flow_model_builder;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
 
   GraphManager graph_manager;
   graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
@@ -854,7 +854,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_SUCCESS) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
   map<string, string> options;
@@ -991,7 +991,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_DataFlowGraph_FAILED) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
   map<string, string> options;
@@ -1100,7 +1100,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_Invoke_modelpp_SUCCESS) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
   map<string, string> options;
@@ -1209,7 +1209,7 @@ TEST_F(FlowModelBuilderTest, BuildModel_Failed) {
   npu_engine->SetImpl(std::make_shared<MockNpuEngineImpl>(&graph_manager));
   FlowModelBuilder flow_model_builder;
   GraphPrepare graph_prepare;
-  flow_model_builder.Initialize(&graph_prepare, nullptr);
+  flow_model_builder.Initialize(&graph_prepare);
   flow_model_builder.process_node_engines_[PNE_ID_NPU] = npu_engine;
   flow_model_builder.process_node_engines_[PNE_ID_UDF] = std::make_shared<UdfProcessNodeEngine>();
   map<string, string> options;
@@ -1288,7 +1288,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCache) {
   FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
   flow_model->AddSubModel(ge_root_model1, PNE_ID_NPU);
 
-  GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
     auto ret = flow_model_cache.Init(graph);
@@ -1301,7 +1300,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCache) {
   graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  flow_model_builder.var_accelerate_ctrl_ = &ctrl;
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), SUCCESS);
   VarManager::Instance(0)->Destory();
 }
@@ -1325,7 +1323,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkSucc) {
   FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
   flow_model->AddSubModel(ge_root_model1, PNE_ID_NPU);
 
-  GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
     auto ret = flow_model_cache.Init(graph);
@@ -1339,7 +1336,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkSucc) {
   graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  flow_model_builder.var_accelerate_ctrl_ = &ctrl;
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), SUCCESS);
   VarManager::Instance(0)->Destory();
 }
@@ -1363,7 +1359,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkOutputFailed) {
   FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
   flow_model->AddSubModel(ge_root_model1, PNE_ID_NPU);
 
-  GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
     auto ret = flow_model_cache.Init(graph);
@@ -1397,7 +1392,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkOutputFailed) {
   graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  flow_model_builder.var_accelerate_ctrl_ = &ctrl;
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), FAILED);
   VarManager::Instance(0)->Destory();
 }
@@ -1421,7 +1415,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNumFailed) {
   FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
   flow_model->AddSubModel(ge_root_model1, PNE_ID_NPU);
 
-  GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
     auto ret = flow_model_cache.Init(graph);
@@ -1449,7 +1442,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNumFailed) {
   graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  flow_model_builder.var_accelerate_ctrl_ = &ctrl;
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), FAILED);
   VarManager::Instance(0)->Destory();
 }
@@ -1473,7 +1465,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNameFailed) {
   FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
   flow_model->AddSubModel(ge_root_model1, PNE_ID_NPU);
 
-  GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;
     auto ret = flow_model_cache.Init(graph);
@@ -1500,7 +1491,6 @@ TEST_F(FlowModelBuilderTest, FlowModelBuildWithCacheIOChkInputNameFailed) {
   graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(graph));
   FlowModelPtr flow_model1;
   FlowModelBuilder flow_model_builder;
-  flow_model_builder.var_accelerate_ctrl_ = &ctrl;
   EXPECT_EQ(flow_model_builder.BuildModel(graph_node, {}, flow_model1), FAILED);
   VarManager::Instance(0)->Destory();
 }

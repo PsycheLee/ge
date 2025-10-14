@@ -29,6 +29,8 @@
 #include "runtime/kernel.h"
 #include "common/dump/dump_utils.h"
 #include "common/error_tracking/error_tracking.h"
+#include "runtime/rts/rts_stream.h"
+#include "runtime/rts/rts_kernel.h"
 
 namespace ge {
 namespace {
@@ -135,9 +137,10 @@ Status OpTask::OpenDump(rtStream_t const stream) {
   return SUCCESS;
 }
 
-Status OpTask::GetTaskIdAndStreamId() {
+Status OpTask::GetTaskIdAndStreamId(rtStream_t const stream) {
   if (ProfilingManager::Instance().ProfilingModelLoadOn()) {
-    GE_CHK_RT_RET(rtGetTaskIdAndStreamID(&task_id_, &stream_id_));
+    GE_CHK_RT_RET(rtsGetThreadLastTaskId(&task_id_));
+    GE_CHK_RT_RET(rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id_)));
   }
   return SUCCESS;
 }
@@ -154,7 +157,8 @@ void OpTask::SetTaskTag() const {
 Status OpTask::PostProcess(rtStream_t const stream) {
   GE_CHK_STATUS_RET(OpenDump(stream), "[Open][Dump]failed, single op:%s.",
                     GetOpdesc()->GetName().c_str());
-  GE_ASSERT_RT_OK(rtGetTaskIdAndStreamID(&task_id_, &stream_id_));
+  GE_ASSERT_RT_OK(rtsGetThreadLastTaskId(&task_id_));
+  GE_ASSERT_RT_OK(rtsStreamGetId(stream, reinterpret_cast<int32_t*>(&stream_id_)));
   ErrorTracking::GetInstance().SaveSingleOpTaskOpdescInfo(op_desc_, task_id_, stream_id_);
   GE_CHK_STATUS(SaveExceptionDumpInfo(), "Save Exception dump failed.");
   ResetDumperResource();
@@ -741,7 +745,7 @@ Status TbeOpTask::DoLaunchKernel(rtStream_t const stream) {
   GE_PROFILING_START(kRt2tKernelLaunch);
   GE_CHK_RT_RET(static_cast<rtError_t>(DoLaunchKernelWithArgsEx(stream)));
   GE_PROFILING_END(gert::profiling::kUnknownName, gert::profiling::kStaticSingleOpKernelLaunch, kRt2tKernelLaunch);
-  GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId());
+  GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId(stream));
   return SUCCESS;
 }
 
@@ -1263,7 +1267,7 @@ Status AiCpuTask::LaunchKernel(rtStream_t const stream) {
     REPORT_INNER_ERR_MSG("E19999", "invoke rtKernelLaunchEx failed, ret = %d, task = %s", ret, this->op_type_.c_str());
     return RT_ERROR_TO_GE_STATUS(ret);
   }
-  GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId());
+  GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId(stream));
   GELOGI("[TASK_INFO] %" PRIu64 "/%s", kernel_id_, op_type_.c_str());
 
   GELOGD("Done launch kernel successfully. task = %s", this->op_type_.c_str());
@@ -1711,7 +1715,7 @@ Status AiCpuCCTask::LaunchKernel(rtStream_t const stream) {
     REPORT_INNER_ERR_MSG("E19999", "invoke rtCpuKernelLaunchWithFlag failed, ret:%d.", ret);
     return RT_ERROR_TO_GE_STATUS(ret);
   }
-  GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId());
+  GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId(stream));
   GELOGI("[TASK_INFO] %" PRIu64 "/%s", kernel_id_, op_type_.c_str());
   GELOGD("Invoke rtCpuKernelLaunch succeeded");
 
@@ -1744,7 +1748,7 @@ Status MemcpyAsyncTask::LaunchKernel(rtStream_t const stream) {
   const uint32_t qos_cfg =
           ((static_cast<uint32_t>(cfg_.qos) & 0XFU) | ((static_cast<uint32_t>(cfg_.partId) & 0xFFU) << 4U));
   GE_CHK_RT_RET(ge::rtMemcpyAsyncWithCfg(memcpy_info, static_cast<rtMemcpyKind_t>(kind_), stream, qos_cfg));
-  GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId());
+  GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId(stream));
   return SUCCESS;
 }
 
