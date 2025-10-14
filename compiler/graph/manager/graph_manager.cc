@@ -4897,41 +4897,10 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
 Status GraphManager::RunGraphDistribute(uint32_t graph_id,
                                         const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
                                         std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
-  std::lock_guard<std::mutex> lock(run_mutex_);
-  GE_CHECK_NOTNULL(executor_);
-  GELOGI("[RunGraphDistribute] start to run graph distribute, graph_id = %u, is_train_graph: %d", graph_id,
-         GetTrainFlag());
-
-  if (device_to_inputs.empty()) {
-    GELOGI("[RunGraphDistribute] initialize sub graph has no inputs");
-  }
-
-  // find graph
-  GraphNodePtr graph_node = nullptr;
-  GE_ASSERT_SUCCESS(GetGraphNode(graph_id, graph_node), "Graph:%u does not exist in graph_map, check invalid", graph_id);
-  GE_ASSERT_NOTNULL(graph_node, "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
-
-  // todo 确认下flag
-  if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is already running, can't be run again, graph_id:%u, check invalid", graph_id);
-    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_id);
-    return GE_GRAPH_ALREADY_RUNNING;
-  }
-
-  if (!graph_node->GetBuildFlag()) {
-    REPORT_INNER_ERR_MSG("E19999", "Graph is not build, can't be run, graph_id:%u, check invalid", graph_id);
-    GELOGE(GE_GRAPH_UNSUPPORTED, "Graph is not build, can't be run, graph_id:%u, check invalid", graph_id);
-    return GE_GRAPH_UNSUPPORTED;
-  }
-
-  UpdateLocalOmgContext(graph_id);
-  GE_CHECK_NOTNULL(graph_node->GetGraph());
-  // set graph's run flag
-  graph_node->SetRunFlag(true);
-  // excute graph
-  const Status ret = executor_->RunGraphDistribute(graph_node, graph_id, device_to_inputs, device_to_outputs);
-  GELOGI("[RunGraphDistribute] run graph distribute finish ret = %u, graph_id = %u.", ret, graph_id);
-  return ret;
+  (void)graph_id;
+  (void)device_to_inputs;
+  (void)device_to_outputs;
+  return SUCCESS;
 }
 
 const std::vector<GraphId> &GraphManager::GetOrderedGraphIds() const {

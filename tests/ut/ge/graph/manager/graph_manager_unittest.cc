@@ -549,11 +549,6 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
-  Status RunGraphDistribute(const GraphNodePtr &graph_node, const GraphId graph_id,
-                            const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs) override {
-    return SUCCESS;
-  }
   Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,
                     const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) override {
     return SUCCESS;
@@ -593,11 +588,6 @@ class StubExecutorFail : public Executor {
     return FAILED;
   }
 
-  Status RunGraphDistribute(const GraphNodePtr &graph_node, const GraphId graph_id,
-                            const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs) override {
-    return FAILED;
-  }
   Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,
                     const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) override {
     return SUCCESS;
@@ -4695,30 +4685,6 @@ TEST_F(UtestGraphManagerTest, GetFlowModelNodeIsNull) {
   GraphManager graph_manager;
   graph_manager.AddGraphNode(1, nullptr);
   EXPECT_EQ(graph_manager.GetFlowModel(1), nullptr);
-}
-
-TEST_F(UtestGraphManagerTest, RunGraphDistributeFailed) {
-  GraphId graph_id = 1;
-  GraphManager graph_manager;
-  StubExecutor executor;
-  graph_manager.executor_ = &executor;
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-
-  graph_manager.AddGraphNode(graph_id, graph_node);
-  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
-  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
-
-  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
-  std::map<int32_t, std::vector<Tensor>> device_to_outputs;
-  graph_node->SetRunFlag(true);
-  EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), GE_GRAPH_ALREADY_RUNNING);
-
-  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
-  graph_node->SetGraph(graph);
-  graph_node->SetRunFlag(false);
-  EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), GE_GRAPH_UNSUPPORTED);
-  graph_node->SetBuildFlag(true);
-  EXPECT_EQ(graph_manager.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
 }
 
 namespace {

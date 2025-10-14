@@ -188,15 +188,6 @@ ge::CompiledGraphSummaryPtr DefaultGeApiStub::GetCompiledGraphSummary(uint32_t g
   return summary;
 }
 
-ge::Status DefaultGeApiStub::RunGraphDistribute(uint32_t graph_id,
-                                                const map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
-                                                map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
-  ge::Tensor output_tensor;
-  llm::LLMTestUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
-  device_to_outputs[-1].push_back(output_tensor);
-  return ge::SUCCESS;
-}
-
 ge::Status DefaultGeApiStub::LoadGraph(const uint32_t graph_id,
                                        const map<ge::AscendString, ge::AscendString> &options,
                                        const string &om_file_path) {
