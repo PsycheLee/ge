@@ -56,7 +56,7 @@ Status SetTransposeOrder(ge::Format input_format, ge::Format output_format,
   }
   auto output_iter = format_index_map.find(output_format);
   if (output_iter == format_index_map.end()) {
-    FE_LOGW("Cannot find output format0 %u in format map!", input_format);
+    FE_LOGW("Cannot find output format %u in format map!", output_format);
     return SUCCESS;
   }
   if (perm_value_vector.empty()) {

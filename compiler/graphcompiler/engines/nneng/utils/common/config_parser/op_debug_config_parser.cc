@@ -43,7 +43,7 @@ Status OpDebugConfigParser::InitializeFromOptions(const std::map<std::string, st
   string file_path = iter->second;
   std::string real_path = GetRealPath(file_path);
   if (real_path.empty()) {
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, kOpDebugConfig, "real_path is not existed"});
+    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, kOpDebugConfig, "real_path does not exist"});
     ReportErrorMessage(err_msg);
     FE_LOGE("op_debug_configs real_path is null.");
     return FAILED;
@@ -51,7 +51,7 @@ Status OpDebugConfigParser::InitializeFromOptions(const std::map<std::string, st
   FE_LOGI("The real path of config is %s.", real_path.c_str());
   std::ifstream ifs(real_path);
   if (!ifs.is_open()) {
-    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {iter->second, kOpDebugConfig, "File or path is not existed"});
+    ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {iter->second, kOpDebugConfig, "File or path does not exist"});
     ReportErrorMessage(err_msg);
     FE_LOGE("[Configuration][GetConfigValueByKey] Config file %s does not exist.", iter->second.c_str());
     return FAILED;
