@@ -1016,6 +1016,20 @@ TEST(UtestIrBuild, atc_cfg_optype_param) {
   EXPECT_EQ(ret, GRAPH_SUCCESS);
 }
 
+TEST(UtestIrBuild, atc_cfg_optype_param_nok) {
+  ComputeGraphPtr graph = BuildComputeGraph1();
+  FILE *fp = fopen("./keep.txt", "w+");
+  if (fp) {
+    fprintf(fp, "Test\n");
+    fprintf(fp, "OpType::mul\n");
+    fprintf(fp, "Optype::sub\n");
+    fclose(fp);
+  }
+  auto ret = KeepDtypeFunc(graph, "./keep.txt");
+  (void)remove("./keep.txt");
+  EXPECT_EQ(ret, GRAPH_PARAM_INVALID);
+}
+
 TEST(UtestIrBuild, aclgrphGenerateForOp_test) {
   ge::AscendString type("Add");
   ge::TensorDesc tensor_desc;
