@@ -27,7 +27,6 @@
 #include "generator/solver_pass_gen/l0_solver/l0_solver_gen.h"
 #include "generator/solver_pass_gen/l2_solver/l2_solver_gen.h"
 #include "util/base_types_printer.h"
-#include "autofuse_config/auto_fuse_config.h"
 
 namespace att
 {
@@ -48,7 +47,7 @@ namespace att
     std::pair<std::string, std::string> GenFuncPass(bool force_search = false);
     std::pair<std::string, std::string> GenDtPass();
     
-    static std::string GenAxesReorderBaseClassesHead(int64_t pgo_step_max);
+    static std::string GenAxesReorderBaseClassesHead();
     static std::string GenAxesReorderBaseClassesFunc();
     std::string GenAxesReorderClass();
     std::pair<std::string, std::string> GenAxesReorderFunc(const std::string &arrange_code);
@@ -63,9 +62,6 @@ namespace att
     }
     void SetEnableAutofusePGO(bool enable_autofuse_pgo) {
       enable_autofuse_pgo_ = enable_autofuse_pgo;
-    }
-    void SetAutofusePGOStepMax(int64_t pgo_step_max) {
-      pgo_step_max_ = pgo_step_max;
     }
     void SetVariableReplace(bool &do_variable_replace) {
       do_variable_replace_ = do_variable_replace;
@@ -131,7 +127,6 @@ namespace att
     bool training_{false};
     bool enable_multicore_ub_tradeoff_{false};
     bool enable_autofuse_pgo_{false};
-    int64_t pgo_step_max_{16};
     bool do_variable_replace_{false};
     bool enable_high_perf_{false};
     double ub_threshold_{0.5};
