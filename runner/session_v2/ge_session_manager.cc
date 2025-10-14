@@ -72,7 +72,7 @@ Status GeSessionManager::CreateSession(const std::map<std::string, std::string> 
     return nextSessionIdRet;
   }
 
-  GeSessionPtr sessionPtr = MakeShared<InnerGeSession>(next_session_id, options);
+  InnerGeSessionPtr sessionPtr = MakeShared<InnerGeSession>(next_session_id, options);
   if (sessionPtr == nullptr) {
     return MEMALLOC_FAILED;
   }
@@ -86,7 +86,7 @@ Status GeSessionManager::CreateSession(const std::map<std::string, std::string> 
     return ret;
   }
 
-  (void)session_manager_map_.emplace(std::pair<SessionId, GeSessionPtr>(next_session_id, sessionPtr));
+  (void)session_manager_map_.emplace(std::pair<SessionId, InnerGeSessionPtr>(next_session_id, sessionPtr));
   (void)user_graphs_manager_map_.emplace(std::pair<SessionId, UserGraphsManagerPtr>(next_session_id,
                                                                                     userGraphsManagerPtr));
   session_id = next_session_id;
@@ -115,7 +115,7 @@ Status GeSessionManager::DestroySession(SessionId session_id) {
   // Unified destruct rt_context
   RtContextUtil::GetInstance().DestroyRtContexts(session_id);
 
-  const GeSessionPtr &innerSession = it->second;
+  const InnerGeSessionPtr &innerSession = it->second;
   const auto ret = innerSession->Finalize();
   if (ret != SUCCESS) {
     return ret;
@@ -124,7 +124,7 @@ Status GeSessionManager::DestroySession(SessionId session_id) {
   return ret;
 }
 
-GeSessionPtr GeSessionManager::GetSession(SessionId session_id) {
+InnerGeSessionPtr GeSessionManager::GetSession(SessionId session_id) {
   if (!init_flag_) {
     GELOGE(GE_SESSION_MANAGER_NOT_INIT, "[Get][GeSession]fail for GeSession manager is not initialized, session_id:%lu.",
            session_id);

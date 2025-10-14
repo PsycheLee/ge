@@ -22,7 +22,7 @@
 #include "runtime/base.h"
 
 namespace ge {
-using GeSessionPtr = std::shared_ptr<InnerGeSession>;
+using InnerGeSessionPtr = std::shared_ptr<InnerGeSession>;
 using UserGraphsManagerPtr = std::shared_ptr<UserGraphsManager>;
 
 class GeSessionManager {
@@ -58,8 +58,8 @@ class GeSessionManager {
   /// @ingroup ge_session
   /// @brief get session with specific session id
   /// @param [in] session_id session id
-  /// @return GeSessionPtr session
-  GeSessionPtr GetSession(SessionId session_id);
+  /// @return InnerGeSessionPtr session
+  InnerGeSessionPtr GetSession(SessionId session_id);
 
   /// @ingroup ge_session
   /// @brief get userGraphManager with specific session id
@@ -72,7 +72,7 @@ class GeSessionManager {
 
   Status SetRtContext(SessionId session_id, rtContext_t rt_context) const;
 
-  std::map<SessionId, GeSessionPtr> session_manager_map_;
+  std::map<SessionId, InnerGeSessionPtr> session_manager_map_;
   std::map<SessionId, UserGraphsManagerPtr> user_graphs_manager_map_;
   std::mutex mutex_;
   bool init_flag_ = false;
