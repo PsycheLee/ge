@@ -96,6 +96,7 @@ NodePtr AddConstNodeToGraph(GeTensorPtr &tensor, ComputeGraphPtr &graph) {
 
   GE_IF_BOOL_EXEC(graph == nullptr, GELOGW("input param graph is null"); return nullptr);
   (void) AttrUtils::SetListStr(const_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, std::move(std::vector<std::string>()));
+  (void) AttrUtils::SetBool(const_desc, "_is_from_constant_folding", true);
   return graph->AddNodeFront(const_desc);
 }
 
