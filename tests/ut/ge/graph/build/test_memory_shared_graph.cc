@@ -320,7 +320,6 @@ ComputeGraphPtr BuildNoPaddingContinuousMultiInputDiffStream() {
 
   auto graph = ToComputeGraph(g1);
   MemConflictShareGraph::TopologicalSortingMock(graph, {"a", "b", "c", "d"});
-  graph->TopologicalSortingGraph();
   for (auto n : graph->GetDirectNode()) {
     std::cout << n->GetName() << " ";
   }

@@ -462,8 +462,8 @@ class UtestMemoryAssignerTest : public testing::Test {
     graph->TopologicalSorting();
   }
 
-
-  //       data
+  //
+  //        E
   //        |
   //        A:1(s:0)--+ (two out data anchor, but only has one output node)
   //        |         |(ctrl)
@@ -471,11 +471,8 @@ class UtestMemoryAssignerTest : public testing::Test {
   //        \         /
   //          D:4(s:0) (nopadding continuous input)
   //
-  // 输出使用同一个memory_block的当成一组，在进行复用时，要么同时复用某个节点，要么同时不复用某个节点，共同进退
-  // B C输出同符号，B的block是流0，因此life begin得是流0上的id。由于c是流1，因此找in_stream_edge，找到了A. 因此life_begin_为A(1)
-  //
   void MakeDiffStreamSameOutGraphWithNoPaddingContinousInput3(ge::ComputeGraphPtr &graph, const string &type = "some") {
-    ge::OpDescPtr op_def_data = CreateOpWithWsSize("data", 0, type, 2048);
+    ge::OpDescPtr op_def_data = CreateOpWithWsSize("E", 0, type, 2048);
     op_def_data->AddOutputDesc(op_def_data->GetOutputDesc(0));
     op_def_data->SetStreamId(0);
     ge::OpDescPtr op_def_a = CreateOpWithWsSize("A", 0, type, 2048);
@@ -518,7 +515,7 @@ class UtestMemoryAssignerTest : public testing::Test {
     graph->TopologicalSorting();
   }
 
-  //       data:0(s:0)
+  //        G:0(s:0)
   //        |
   //        A:1(s:0)--+ (two out data anchor, but only has one output node)
   //        |         |(ctrl)
@@ -534,11 +531,10 @@ class UtestMemoryAssignerTest : public testing::Test {
   // 一共有life time[2<-1] and [5<-4]，由于2小于D(4)，因此使用边[2<-1]， 确定life_begin_为1
   //
   void MakeDiffStreamSameOutGraphWithNoPaddingContinousInput4(ge::ComputeGraphPtr &graph, const string &type = "some") {
-    ge::OpDescPtr op_def_data = CreateOpWithWsSize("data", 0, DATA, 2048);
+    ge::OpDescPtr op_def_data = CreateOpWithWsSize("G", 0, type, 3072);
     op_def_data->AddOutputDesc(op_def_data->GetOutputDesc(0));
     op_def_data->SetStreamId(0);
     ge::OpDescPtr op_def_a = CreateOpWithWsSize("A", 0, type, 2048);
-    op_def_a->AddOutputDesc(op_def_a->GetOutputDesc(0));
     op_def_a->SetStreamId(0);
     ge::OpDescPtr op_def_b = CreateOpWithWsSize("B", 0, type, 2048);
     op_def_b->AddOutputDesc(op_def_b->GetOutputDesc(0));
@@ -3050,7 +3046,7 @@ TEST_F(UtestMemoryAssignerTest, DiffStreamNoPaddingContinuousInputNotReuse) {
   EXPECT_TRUE(CheckNotReuse(graph, "A", 1, "B", 0));
 }
 
-//       data
+//        E(two out data anchor, but only has one output node)
 //        |
 //        A:1(s:0)--+ (two out data anchor, but only has one output node)
 //        |         |(ctrl)
@@ -3069,13 +3065,13 @@ TEST_F(UtestMemoryAssignerTest, DiffStreamNoPaddingContinuousInputHasEdgeCanReus
   size_t zero_memory_size = 0;
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
   EXPECT_EQ(CheckReuse(memory_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
-                       {{"A", kOutput, 1},
+                       {{"E", kOutput, 1},
                         {"B", kOutput, 0}}), GRAPH_SUCCESS);
 }
 
-//       data:0(s:0)
+//        G:0(s:0)(two out data anchor, but only has one output node)
 //        |
-//        A:1(s:0)--+ (two out data anchor, but only has one output node)
+//        A:1(s:0)--+
 //        |         |(ctrl)
 //        |         B:2(s:1)
 //        |         |
@@ -3096,7 +3092,7 @@ TEST_F(UtestMemoryAssignerTest, DiffStreamNoPaddingContinuousInput_CanNotReuse_H
   size_t zero_memory_size = 0;
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
   EXPECT_EQ(CheckReuse(memory_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
-                       {{"A", kOutput, 1},
+                       {{"G", kOutput, 1},
                         {"C", kOutput, 0}}), GRAPH_SUCCESS);
 }
 

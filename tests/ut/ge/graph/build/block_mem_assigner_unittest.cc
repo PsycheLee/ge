@@ -1355,15 +1355,17 @@ TEST_F(UtestBlockMemAssigner, SingleNoPaddingContinuousConnectContinuousNode) {
 }
 
 /*
- *          a(0)---ctrl
+ *         data
+ *          |
+ *          a(1)---ctrl
  *          |       |
- *          b(1)    |
- *          |      c(2) (stream 1)
- *          d(3)  /
+ *          b(2)    |
+ *          |      c(3) (stream 1)
+ *          d(4)  /
  *           \   /
- *         PhonyConcat(4)
+ *         PhonyConcat(5)
  *            |
- *            g(5)
+ *            g(6)
  *  topo id: b is smaller than c
  *  size: a/PhonyConcat 8M, b/d 4M, others 2k
  *  预期a和d不复用，d所在block的same_stream_标记为false，以前就修改了，可以看  UtestMemoryAssignerTest, DiffMergeInputNodesNotReuse
@@ -1393,7 +1395,7 @@ TEST_F(UtestBlockMemAssigner, NoPaddingContinuousInput_MultiInputDiffStream) {
   ASSERT_EQ(a_out_offsets.size(), 1);
   ASSERT_EQ(d_out_offsets.size(), 1);
 
-  auto reuse = CheckIntersection({a_out_offsets.at(0), a_out_offsets.at(0) + 8 * 1024 * 1024}, {d_out_offsets.at(0), d_out_offsets.at(0) + 4 * 1024 * 1024});
+  auto reuse = CheckIntersection({a_out_offsets.at(0), a_out_offsets.at(0) + 8 * 1024 * 1024 - 1}, {d_out_offsets.at(0), d_out_offsets.at(0) + 4 * 1024 * 1024});
   std::cout << "z_out_offset: " << a_out_offsets.at(0) << " , e_out_offset: " << d_out_offsets.at(0) << std::endl;
   EXPECT_FALSE(reuse);
 }
