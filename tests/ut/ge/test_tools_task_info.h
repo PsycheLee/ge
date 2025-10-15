@@ -94,8 +94,6 @@ void InitEndGraphDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def
 void InitHcclTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def, const std::string &op_name,
                      const std::string &hccl_type);
 
-void InitModelExitTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def);
-
 void InitProfilerTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def);
 
 void InitEventTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def);

@@ -553,6 +553,7 @@ class MockExecutorContext : public ExecutorContext {
   MockExecutorContext(int32_t load_mode) : ExecutorContext(), load_mode_(load_mode) {}
  protected:
   ExecutorContext::ModelHandle *GetOrCreateModelHandle(uint32_t root_model_id, uint32_t model_id) override {
+    std::lock_guard<std::mutex> lk(mu_);
     auto &submodels = model_handles_[root_model_id];
     const auto &it = submodels.find(model_id);
     if (it != submodels.cend()) {

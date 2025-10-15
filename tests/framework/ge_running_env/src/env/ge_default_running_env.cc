@@ -37,7 +37,6 @@ std::vector<FakeOp> fake_ops = {
     FakeOp(LOOPCOND).InfoStoreAndBuilder("RTSLib"),
     FakeOp(STREAMMERGE).InfoStoreAndBuilder("RTSLib"),
     FakeOp(STREAMSWITCH).InfoStoreAndBuilder("RTSLib"),
-    FakeOp(STREAMSWITCHN).InfoStoreAndBuilder("RTSLib"),
     FakeOp(STREAMACTIVE).InfoStoreAndBuilder("RTSLib"),
     FakeOp(EXIT).InfoStoreAndBuilder("RTSLib"),
     FakeOp(SEND).InfoStoreAndBuilder("RTSLib"),
@@ -57,7 +56,6 @@ std::vector<FakeOp> fake_ops = {
     FakeOp(NEG).InfoStoreAndBuilder("AicpuLib"),
     FakeOp(FRAMEWORKOP).InfoStoreAndBuilder("AicpuLib"),
     FakeOp(CONSTANTOP).InfoStoreAndBuilder("AicpuLib"),
-    FakeOp(MODELEXIT).InfoStoreAndBuilder("AicpuLib"),
     FakeOp(GETDYNAMICDIMS).InfoStoreAndBuilder("AicpuLib"),
 
     FakeOp(DROPOUTGENMASK).InfoStoreAndBuilder("AicpuLib"),

@@ -298,28 +298,28 @@ ComputeGraphPtr BuildSingleNoPaddingContinuousConnectContinuousInputNode() {
   return graph;
 }
 /*
- *          a(0)---ctrl
+ *         data
+ *          |
+ *          a(1)---ctrl
  *          |       |
- *          b(1)    |
- *          |      c(2) (stream 1)
- *          d(3)  /
+ *          b(2)    |
+ *          |      c(3) (stream 1)
+ *          d(4)  /
  *           \   /
- *         PhonyConcat(4)
+ *         PhonyConcat(5)
  *            |
- *            g(5)
+ *            g(6)
  *  topo id: b is smaller than c
  *  size: a/PhonyConcat 8M, b/d 4M, others 2k
  */
 ComputeGraphPtr BuildNoPaddingContinuousMultiInputDiffStream() {
   DEF_GRAPH(g1) {
-    CHAIN(NODE("a", CAST)->NODE("b", CAST)->NODE("d", CAST)->NODE("PhonyConcat", PHONYCONCAT)->NODE("g", CAST));
+    CHAIN(NODE("data", DATA)->NODE("a", CAST)->NODE("b", CAST)->NODE("d", CAST)->NODE("PhonyConcat", PHONYCONCAT)->NODE("g", CAST));
     CHAIN(NODE("a", CAST)->Ctrl()->NODE("c", CAST)->NODE("PhonyConcat", PHONYCONCAT));
   };
 
   auto graph = ToComputeGraph(g1);
-  graph->TopologicalSortingGraph();
-  graph->FindNode("b")->GetOpDesc()->SetId(1);
-  graph->FindNode("c")->GetOpDesc()->SetId(2);
+  MemConflictShareGraph::TopologicalSortingMock(graph, {"a", "b", "c", "d"});
   for (auto n : graph->GetDirectNode()) {
     std::cout << n->GetName() << " ";
   }
@@ -2685,6 +2685,51 @@ ComputeGraphPtr BuildContinuousOutInVisitLastNodeFirst() {
   MemConflictShareGraph::SetSizeForAllNodes(graph);
 
   MemConflictShareGraph::TopologicalSortingMock(graph, {"hcom1", "hcom3", "hcom2"});
+  return graph;
+}
+/*
+ *         a
+ *         |
+ * d   c   b
+ *  \ / \ /
+ *  pc1 pc2
+ *   |  |
+ *   e  f
+ *   \  /
+ *  netoutput
+ *
+ *   topo order: b < d < c, pc2 < pc1
+ */
+ComputeGraphPtr BuildOneNodeConnectTwoPhonyConcat() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("c", RELU)->NODE("pc1", PHONYCONCAT));
+    CHAIN(NODE("c", RELU)->NODE("pc2", PHONYCONCAT));
+    CHAIN(NODE("d", RELU)->NODE("pc1", PHONYCONCAT)->NODE("e", RELU)->NODE("netoutput", NETOUTPUT));
+    CHAIN(NODE("a", RELU)->NODE("b", RELU)->NODE("pc2", PHONYCONCAT)->NODE("f", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(g1);
+  MemConflictShareGraph::SetNoPaddingContinuousInput(graph, "pc1");
+  MemConflictShareGraph::SetNoPaddingContinuousInput(graph, "pc2");
+  MemConflictShareGraph::SetShapeForAllNodes(graph, {1, 1, 448, 224});
+  for (auto &node : graph->GetAllNodes()) {
+    const auto node_name = node->GetName();
+    if (node_name == "pc1" || node_name == "pc2" || node_name == "e" || node_name == "f" || node_name == "a") {
+      for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+        auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+        out_tensor->SetShape(GeShape{{1, 1, 448, 448}});
+      }
+    }
+
+    if (node_name == "e" || node_name == "f" || node_name == "netoutput"|| node_name == "b") {
+      for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+        auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+        in_tensor->SetShape(GeShape{{1, 1, 448, 448}});
+      }
+    }
+  }
+  MemConflictShareGraph::SetSizeForAllNodes(graph);
+  MemConflictShareGraph::TopologicalSortingMock(graph, {"a", "b", "d", "c", "pc2", "pc1"});
   return graph;
 }
 }  // namespace block_mem_ut

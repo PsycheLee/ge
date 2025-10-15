@@ -32,7 +32,6 @@ namespace ge {
 class LlmEngineOptionBuilder {
  public:
   std::map<ge::AscendString, ge::AscendString> &Build();
-  const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &GetModelTypeToModelBufferDatas() const;
 
   LlmEngineOptionBuilder &Role(llm::RoleType role_type);
   LlmEngineOptionBuilder &NumStages(int32_t num_stages);
@@ -50,7 +49,6 @@ class LlmEngineOptionBuilder {
   std::string role_;
   std::atomic_uint64_t req_id_{0UL};
   std::map<ge::AscendString, ge::AscendString> llm_options_;
-  std::map<ge::AscendString, std::vector<ge::ModelBufferData>> model_type_to_model_buffer_datas_;
   std::vector<std::vector<int64_t>> input_shapes_ = {{2, 8192}, {2, 8192}, {2, 8192}, {2, 8192}};
   std::vector<DataType> input_dtypes_ = {DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT};
   std::vector<int64_t> default_batch_dim_indices_ = {0, 0, 0, 0};
@@ -119,9 +117,6 @@ class DefaultGeApiStub : public llm::GeApi {
 
   ge::CompiledGraphSummaryPtr GetCompiledGraphSummary(uint32_t graph_id);
 
-  ge::Status RunGraphDistribute(uint32_t graph_id,
-                                const std::map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
-                                std::map<int32_t, std::vector<ge::Tensor>> &device_to_outputs);
   ge::Status LoadGraph(const uint32_t graph_id, const std::map<ge::AscendString, ge::AscendString> &options,
                        const std::string &om_file_path);
   unique_ptr<GeApi> NewSession(const map<ge::AscendString, ge::AscendString> &options) override;

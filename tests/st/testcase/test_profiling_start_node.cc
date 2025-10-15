@@ -112,7 +112,6 @@ static void BuildAddGraphModel(ComputeGraphPtr &graph, GeModelPtr &ge_model, TBE
   InitEndGraphDef(graph, *model_task_def, "Node_Output");
 
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
 
   ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);

@@ -21,7 +21,6 @@
 #include "graph/load/model_manager/task_info/fe/fusion_start_task_info.h"
 #include "graph/load/model_manager/task_info/fe/fusion_stop_task_info.h"
 #include "graph/load/model_manager/task_info/rts/label_switch_by_index_task_info.h"
-#include "graph/load/model_manager/task_info/rts/model_exit_task_info.h"
 #include "graph/load/model_manager/task_info/rts/stream_active_task_info.h"
 #include "graph/load/model_manager/task_info/task_info.h"
 #include "graph/load/model_manager/reusable_stream_allocator.h"
@@ -493,46 +492,6 @@ TEST_F(UtestScatteredCollection, LabelSwitchByIndexTaskInfo_test) {
 
   AttrUtils::SetListInt(op_desc, ATTR_NAME_LABEL_SWITCH_LIST, {0, 1});
   EXPECT_EQ(task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), INTERNAL_ERROR);
-}
-
-// model_exit_task_info.cc
-TEST_F(UtestScatteredCollection, testModelExitTaskInfo) {
-  ModelExitTaskInfo meti;
-
-  domi::TaskDef task_def;
-  task_def.set_stream_id(0);
-  auto davinci_model = new DavinciModel(0, nullptr);
-
-  auto ret = meti.Init(task_def, davinci_model);
-  EXPECT_EQ(ret, FAILED);
-
-  ret = meti.Distribute();
-  EXPECT_EQ(ret, SUCCESS);
-  domi::GetContext().is_online_model = true;
-  EXPECT_TRUE(meti.IsSupportReDistribute());
-  ret = meti.Distribute();
-  domi::GetContext().is_online_model = false;
-  EXPECT_EQ(ret, SUCCESS);
-
-  delete davinci_model;
-}
-
-TEST_F(UtestScatteredCollection, testModelExitTaskInfo_Init_Success) {
-  ModelExitTaskInfo meti;
-
-  domi::TaskDef task_def;
-  task_def.set_stream_id(0);
-  auto davinci_model = new DavinciModel(0, nullptr);
-
-  rtStream_t stream = nullptr;
-  davinci_model->reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
-  davinci_model->reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  davinci_model->stream_list_ = { stream };
-
-  auto ret = meti.Init(task_def, davinci_model);
-  EXPECT_EQ(ret, SUCCESS);
-
-  delete davinci_model;
 }
 
 // stream_active_task_info.cc

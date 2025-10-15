@@ -13,10 +13,13 @@
 """Graph module for GraphEngine graph operations."""
 
 import ctypes
-from typing import List, Optional, Any
+from typing import List, Optional, Any, TYPE_CHECKING
 from ge._capi.pygraph_wrapper import graph_lib
 from .node import Node
 from ._attr import _AttrValue
+
+if TYPE_CHECKING:
+    from ge.es.graph_builder import GraphBuilder
 
 
 class Graph:
@@ -24,6 +27,14 @@ class Graph:
 
     This class provides a Pythonic interface for graph operations
     using the GraphEngine C API.
+    
+    OWNERSHIP MANAGEMENT:
+    Graph objects can be in two ownership states:
+    1. Python-owned (default): Python is responsible for releasing C++ resources
+    2. C++-owned: C++ side manages the resource, Python is only a snapshot of the graph
+    
+    When a Graph is passed as a subgraph parameter to operators (e.g., If, While, Case),
+    ownership is automatically transferred to the C++ side to avoid double-free issues.
 
     Example:
         >>> graph = Graph("my_graph")
@@ -50,11 +61,15 @@ class Graph:
         self._handle = graph_lib.GeApiWrapper_Graph_CreateGraph(name_bytes)
         if not self._handle:
             raise RuntimeError("Failed to create Graph")
+        self._owns_handle = True  # Python owns the resource by default
+        self._owner = None  # Track the owner if ownership is transferred
 
     def __del__(self) -> None:
-        """Clean up resources."""
-        graph_lib.GeApiWrapper_Graph_DestroyGraph(self._handle)  # _handle must be valid
-        self._handle = None
+        """Clean up resources only if we own them."""
+        # Only destroy the graph if Python owns the handle
+        if self._owns_handle:
+            graph_lib.GeApiWrapper_Graph_DestroyGraph(self._handle)
+            self._handle = None
 
     def __copy__(self) -> None:
         """Copy is not supported."""
@@ -82,7 +97,33 @@ class Graph:
             raise ValueError("Graph pointer cannot be None")
         instance = cls.__new__(cls)
         instance._handle = handle
+        instance._owns_handle = True
+        instance._owner = None
         return instance
+
+    def _transfer_ownership_when_pass_as_subgraph(self, new_owner: 'GraphBuilder') -> None:
+        """Transfer ownership of the C++ resource to new_owner.
+        
+        After calling this method, Python will no longer destroy the underlying
+        C++ Graph object. This is called automatically when a Graph is passed
+        as a subgraph parameter to operators(i.e., If, While, Case inner_graph).
+        
+        Args:
+            new_owner: The object that will manage the C++ resource (typically a GraphBuilder).
+                       this Graph will hold a reference to keep the new_owner alive.
+           
+        Example:
+            >>> sub_graph = create_subgraph()
+            >>> result = If(..., then_graph=sub_graph, ...)
+            >>>  # sub_graph._transfer_ownership_when_pass_as_subgraph(main_builder) is called automatically
+            >>>  # sub_graph._owner now holds a reference to main_builder
+            >>>  # As long as sub_graph exists, main_builder won't be GC'd
+        """
+        if self._owner is not None:
+            raise RuntimeError("Graph :{} already has an new owner builder :{}, cannot transfer ownership again"
+                               .format(self.name, self._owner.name))
+        self._owns_handle = False
+        self._owner = new_owner  # Keep reference to prevent premature GC
 
     @property
     def name(self) -> str:

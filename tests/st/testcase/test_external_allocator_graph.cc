@@ -318,7 +318,6 @@ TEST_F(ExternalAllocatorGraphTest, dynamic_multi_batch_run_success) {
   ge_env.Install(FakeOp("LabelGotoEx").InfoStoreAndBuilder("RTSLib"));
   ge_env.Install(FakeOp(STREAMMERGE).InfoStoreAndBuilder("RTSLib"));
   ge_env.Install(FakeOp(STREAMSWITCH).InfoStoreAndBuilder("RTSLib"));
-  ge_env.Install(FakeOp(STREAMSWITCHN).InfoStoreAndBuilder("RTSLib"));
   ge_env.Install(FakeOp(IDENTITY).InfoStoreAndBuilder("RTSLib"));
   ge_env.Install(FakeOp(STREAMACTIVE).InfoStoreAndBuilder("RTSLib"));
   std::map<AscendString, AscendString> options;
@@ -398,7 +397,6 @@ TEST_F(ExternalAllocatorGraphTest, dynamic_multi_batch_run_and_execute_success) 
   ge_env.Install(FakeOp("LabelGotoEx").InfoStoreAndBuilder("RTSLib"));
   ge_env.Install(FakeOp(STREAMMERGE).InfoStoreAndBuilder("RTSLib"));
   ge_env.Install(FakeOp(STREAMSWITCH).InfoStoreAndBuilder("RTSLib"));
-  ge_env.Install(FakeOp(STREAMSWITCHN).InfoStoreAndBuilder("RTSLib"));
   ge_env.Install(FakeOp(IDENTITY).InfoStoreAndBuilder("RTSLib"));
   ge_env.Install(FakeOp(STREAMACTIVE).InfoStoreAndBuilder("RTSLib"));
   std::map<AscendString, AscendString> options;

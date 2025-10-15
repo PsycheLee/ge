@@ -38,7 +38,6 @@
 #include "exec_runtime/execution_runtime.h"
 #include "faker/space_registry_faker.h"
 #include "register/op_impl_registry.h"
-#include "graph/load/model_manager/task_info/rts/stream_switchn_task_info.h"
 #include "graph/load/model_manager/task_info/rts/memcpy_async_task_info.h"
 #include "faker/aicpu_ext_info_faker.h"
 #include "inc/external/register/op_tiling_info.h"
@@ -811,7 +810,6 @@ void BuildAddGraphModel(ComputeGraphPtr &graph, GeModelPtr &ge_model) {
   InitEndGraphDef(graph, *model_task_def, NODE_NAME_NET_OUTPUT);
 
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
 
   const size_t logic_var_base = VarManager::Instance(graph->GetSessionID())->GetVarMemLogicBase();
   ge_model = MakeShared<GeModel>();
@@ -1165,7 +1163,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_with_sub_mem) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("all");
@@ -1388,7 +1386,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_input_align_attrs) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("all");
@@ -1555,7 +1553,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_dumpok) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("all");
@@ -1669,7 +1667,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_dumpok_with_op_range) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   const uint64_t session_id = graph->GetSessionID();
   DumpProperties dump_properties;
@@ -1777,7 +1775,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_exception_dumpok) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -1830,7 +1828,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_control_output) {
   InitKernelTaskDef_TE(graph, *model_task_def, "assert", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
   InitFusionTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -1953,7 +1951,7 @@ void TestDavinciModelExecuteWithSoftSyncOp(bool is_exception_dump_enabled = fals
   InitKernelWithHandleTaskDef_TE(graph, *model_task_def, "add", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
   InitFusionTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -2052,7 +2050,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_reuse_binary) {
   InitKernelWithHandleTaskDef_TE(graph, *model_task_def, "relu", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
   InitFusionTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -2120,7 +2118,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_ifa_memcheck) {
   InitKernelWithHandleTaskDef_TE(graph, *model_task_def, "IncreFlashAttention", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
   InitFusionTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   auto &task_def = *(model_task_def->mutable_task(0));
   auto &kernel_def = *task_def.mutable_kernel_with_handle();
@@ -2187,7 +2185,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_ifa_memcheck_args_li
   InitKernelWithHandleTaskDef_TE(graph, *model_task_def, "IncreFlashAttention", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
   InitFusionTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   auto &task_def = *(model_task_def->mutable_task(0));
   auto &kernel_def = *task_def.mutable_kernel_with_handle();
@@ -2260,7 +2258,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_batch_memcheck) {
   InitKernelWithHandleTaskDef_TE(graph, *model_task_def, "Batch", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
   InitFusionTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   auto &task_def = *(model_task_def->mutable_task(0));
   auto &kernel_def = *task_def.mutable_kernel_with_handle();
@@ -2328,7 +2326,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_static_shape_batch_memcheck_no_ar
   InitKernelWithHandleTaskDef_TE(graph, *model_task_def, "Batch", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
   InitFusionTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   auto &task_def = *(model_task_def->mutable_task(0));
   auto &kernel_def = *task_def.mutable_kernel_with_handle();
@@ -2405,7 +2403,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_with_attached_vector_core) {
   InitKernelWithHandleTaskDef_Attached(graph, *model_task_def, "relu", tbe_kernel_store);
   InitEventTaskDef(graph, *model_task_def);
   InitFusionTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -2500,7 +2498,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_atomic_clean_task) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("all");
@@ -3032,7 +3030,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_no_tiling_without_q) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -3239,7 +3237,7 @@ TEST_F(DavinciModelTest, davinci_model_with_non_zero_cpy_inpouts) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("all");
@@ -3366,7 +3364,7 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   DumpProperties dump_properties;
   dump_properties.SetDumpMode("all");
@@ -3443,101 +3441,6 @@ TEST_F(DavinciModelTest, davinci_model_error_tracking_test) {
     EXPECT_EQ(ge_executor.UnloadModel(model_id), SUCCESS);
     ge::ExecutionRuntime::in_heterogeneous_executor_ = false;
   }
-}
-
-TEST_F(DavinciModelTest, stream_switchn_task_success) {
-  DavinciModel model(0, nullptr);
-  model.runtime_param_.event_num = 1;
-  model.runtime_param_.mem_size = 0x40000;
-
-  rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
-  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  model.stream_list_.push_back(stream);
-
-  uint32_t element_size = 1;
-  GeTensorDesc desc;
-  auto op_desc = std::make_shared<OpDesc>("stream_switch_n", STREAMSWITCHN);
-  AttrUtils::SetInt(op_desc, ATTR_NAME_BATCH_NUM, element_size);
-  AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, {0});
-  op_desc->SetStreamId(0);
-  op_desc->SetId(2);
-  op_desc->AddInputDesc(desc);
-  op_desc->SetInputOffset({8});
-  model.op_list_[op_desc->GetId()] = op_desc;
-
-  domi::TaskDef task_def;
-  task_def.set_stream_id(0);
-  domi::StreamSwitchNDef *switch_n_def = task_def.mutable_stream_switch_n();
-  switch_n_def->set_op_index(op_desc->GetId());
-  switch_n_def->set_size(1);
-  switch_n_def->add_target_value(1);
-
-  StreamSwitchNTaskInfo task_info;
-  TaskRunParam task_run_param = {};
-  EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &model, task_run_param), SUCCESS);
-  PisToArgs pis_to_args = {};
-  const PisToPersistentWorkspace pis_to_workspace = {};
-  IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
-                        std::move(task_run_param.parsed_workspace_addrs)};
-  int64_t op_index = task_info.ParseOpIndex(task_def);
-  EXPECT_EQ(op_index, op_desc->GetId());
-  EXPECT_EQ(task_info.Init(task_def, &model, pis_to_args, pis_to_workspace, iow_addrs), SUCCESS);
-  EXPECT_EQ(task_info.Distribute(), SUCCESS);
-}
-
-TEST_F(DavinciModelTest, stream_switchn_task_fail) {
-  DavinciModel model(0, nullptr);
-  domi::TaskDef task_def;
-  task_def.set_stream_id(0);
-
-  rtStream_t stream = nullptr;
-  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
-  model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
-  model.stream_list_.push_back(stream);
-
-  domi::StreamSwitchNDef *switch_n_def = task_def.mutable_stream_switch_n();
-  switch_n_def->set_op_index(0);
-  StreamSwitchNTaskInfo task_info;
-
-  PisToArgs pis_to_args = {};
-  PisToPersistentWorkspace pis_to_workspace = {};
-  IowAddrs iow_addrs = {{}, {}, {}};
-
-  // fail for OpDesc not found.
-  EXPECT_EQ(task_info.Init(task_def, &model, pis_to_args, pis_to_workspace, iow_addrs), FAILED);
-
-  // fail for target_value
-  auto op_desc = std::make_shared<OpDesc>("stream_switch_n", STREAMSWITCHN);
-  model.op_list_[0] = op_desc;
-  EXPECT_EQ(task_info.Init(task_def, &model, pis_to_args, pis_to_workspace, iow_addrs), FAILED);
-
-  // fail for BATCH_NUM
-  switch_n_def->add_target_value(1);
-  EXPECT_EQ(task_info.Init(task_def, &model, pis_to_args, pis_to_workspace, iow_addrs), FAILED);
-
-  // fail for ACTIVE_STREAM_LIST
-  AttrUtils::SetInt(op_desc, ATTR_NAME_BATCH_NUM, 1);
-  EXPECT_EQ(task_info.Init(task_def, &model, pis_to_args, pis_to_workspace, iow_addrs), FAILED);
-
-  AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, {0,1});
-  EXPECT_EQ(task_info.Init(task_def, &model, pis_to_args, pis_to_workspace, iow_addrs), FAILED);
-
-  AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, {1});
-  EXPECT_EQ(task_info.Init(task_def, &model, pis_to_args, pis_to_workspace, iow_addrs), FAILED);
-
-  AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, {});
-  EXPECT_EQ(task_info.Init(task_def, &model, pis_to_args, pis_to_workspace, iow_addrs), FAILED);
-
-  // fail for INPUT_MEM_TYPE_LIST
-  AttrUtils::SetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, {0});
-  AttrUtils::SetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, {RT_MEMORY_TS});
-  iow_addrs.input_logic_addrs = {{0x1a23, (uint64_t)ge::MemoryAppType::kMemoryTypeFix}};
-  EXPECT_EQ(task_info.Init(task_def, &model, pis_to_args, pis_to_workspace, iow_addrs), FAILED);
-
-  // fail for input size
-  TaskRunParam task_run_param = {};
-  EXPECT_EQ(task_info.ParseTaskRunParam(task_def, &model, task_run_param), FAILED);
 }
 
 TEST_F(DavinciModelTest, memcpy_async_task_success) {
@@ -4119,7 +4022,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_hcom_continuous_input) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -4211,7 +4114,7 @@ TEST_F(DavinciModelTest, DavinciModelExecute_LiteException_Ok) {
   InitFusionTaskDef(graph, *model_task_def);
   InitEndGraphDef(graph, *model_task_def, "output");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
+  
 
   DumpManager::GetInstance().Init({{"ge.exec.enable_exception_dump", "2"}});
   DumpProperties dump_properties;

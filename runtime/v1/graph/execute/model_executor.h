@@ -93,17 +93,6 @@ class ModelExecutor : public Executor {
   /// @ingroup ge
   /// @brief Run graph for distributed model.
   /// @param [in] graph_node: node of graph.
-  /// @param [in] graph_id: graph identifier.
-  /// @param [in] inputs: input data for the graph running.
-  /// @param [out] outputs: output data of the graph running
-  /// @return Status result of function
-  Status RunGraphDistribute(const GraphNodePtr &graph_node, const GraphId graph_id,
-                            const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs) override;
-
-  /// @ingroup ge
-  /// @brief Run graph for distributed model.
-  /// @param [in] graph_node: node of graph.
   /// @param [in] va virtual memory
   /// @param [in] new_pa new physical memory
   /// @param [in] len the lens of va to remap

@@ -63,6 +63,7 @@ EsCTensorHolder *EsCreateConst(EsCGraphBuilder *graph, const T *value, const int
   GE_ASSERT_NOTNULL(tensor);
   auto av = ge::AttrValue();
   GE_ASSERT_GRAPH_SUCCESS(av.SetAttrValue(*tensor));
+  GE_ASSERT_NOTNULL(graph->GetGraph(), "Graph has been build and reset, cannot create const tensor");
   auto node = ge::CompliantNodeBuilder(graph->GetGraph())
                   .OpType("Const")
                   .Name(graph->GenerateNodeName("Const").GetString())
@@ -263,7 +264,7 @@ EsCTensorHolder *EsCreateVariable(EsCGraphBuilder *graph, int32_t index, const c
   auto av_index = ge::AttrValue();
   auto index_value = static_cast<int64_t>(index);
   (void) av_index.SetAttrValue(index_value);
-
+  GE_ASSERT_NOTNULL(graph->GetGraph(), "Graph has been build and reset, cannot create variable");
   auto node = ge::CompliantNodeBuilder(graph->GetGraph())
                   .OpType("Variable")
                   .Name(name)
@@ -301,7 +302,7 @@ uint32_t EsSetFormat(EsCTensorHolder *tensor, C_Format format) {
   uint32_t EsSet##type##AttrForGraph(EsCGraphBuilder *graph, const char *attr_name, value_type value) { \
     GE_ASSERT_NOTNULL(graph);                                                                           \
     auto ge_graph = graph->GetGraph();                                                                  \
-    GE_ASSERT_NOTNULL(ge_graph, "You can not set attr for graph after build graph");                    \
+    GE_ASSERT_NOTNULL(ge_graph, "Graph has been build and reset, cannot set attr for graph");           \
     GE_ASSERT_TRUE(ge_graph->IsValid(), "You can not set attr for empty graph, add some node firstly"); \
     ge::AttrValue av;                                                                                   \
     GE_ASSERT_GRAPH_SUCCESS(av.SetAttrValue(value_expr));                                               \

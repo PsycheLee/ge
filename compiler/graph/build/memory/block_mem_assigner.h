@@ -816,14 +816,15 @@ class BlockMemAssigner : public MemAssigner {
   bool IsZeroCopyBlock(const NodePtr &node, uint32_t output_index, bool continuous, size_t output_size = 0) const;
   bool IsAtomicOutputMemory(const ge::NodePtr &node, uint32_t output_index, bool is_atomic,
                             bool out_node_set_continuous_input) const;
-  bool IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index, std::string &peer_name,
-                                   uint32_t &peer_input_index, bool &is_reuse_zero_copy, std::set<int64_t> &streams);
+  bool IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index,
+                                   InDataAnchor *&continuous_in_anchor, bool &is_reuse_zero_copy,
+                                   std::set<int64_t> &streams);
   Status GetNoNeedAssignMemoryFlag(const NodePtr &n, uint32_t out_index, bool &no_need_assign_memory) const;
 
-  bool IsContinuousMemoryReuse(const Node *const n, const Node *const peer_node, uint32_t out_index,
+  bool IsContinuousMemoryReuse(const Node *const n, uint32_t out_index, const Node *const continuous_node,
                                std::set<int64_t> &streams);
 
-  Status CalNodeAsContinuousInputMaxLife(const Node *const n, uint32_t out_index, const Node *const peer_node,
+  Status CalNodeAsContinuousInputMaxLife(const Node *const n, uint32_t out_index, const Node *const continuous_node,
                                          int64_t &first_node_max_life, std::set<int64_t> &streams);
 
   void CalExitSymbolNodeLifeTime(const Node *const n, uint32_t out_index, size_t &max_life_time);
@@ -891,10 +892,12 @@ class BlockMemAssigner : public MemAssigner {
 
   std::unordered_map<std::string, MemoryBlock *> symbol_desc_blocks_;
 
-  // <nodeName,<input_index, blockPtr>>
-  std::map<std::string, std::unordered_map<uint32_t, MemoryBlock *>> node_continuous_input_blocks_;
+  // 用于给带Padding连续输入节点分配连续的内存，记录所有输入的block
+  // <int64_t, <input_index, blockPtr>>
+  std::unordered_map<int64_t, std::unordered_map<uint32_t, MemoryBlock *>> node_continuous_input_blocks_;
 
-  std::map<std::string, std::pair<std::string, uint32_t>> node_continuous_input_counts_;
+  // 记录带Padding连续输入节点
+  std::unordered_map<int64_t, std::pair<std::string, uint32_t>> node_continuous_input_counts_;
 
   std::unordered_map<std::string, size_t> cascade_min_life_time_;
 

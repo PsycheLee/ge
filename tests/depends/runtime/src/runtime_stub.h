@@ -415,9 +415,6 @@ RTS_STUB_OUTBOUND_EXTERN(rtNotifyCreate, uint32_t, notify_id);
 
 RTS_STUB_RETURN_EXTERN(rtQueryFunctionRegistered, rtError_t);
 
-RTS_STUB_RETURN_EXTERN(rtGetAicpuDeploy, rtError_t);
-RTS_STUB_OUTBOUND_EXTERN(rtGetAicpuDeploy, rtAicpuDeployType_t, value);
-
 RTS_STUB_RETURN_EXTERN(rtProfilerTraceEx, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtNpuGetFloatStatus, rtError_t);

@@ -1005,12 +1005,6 @@ void InitHcclTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def
   kernel_hccl_def.set_hccl_type(hccl_type);
 }
 
-void InitModelExitTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
-  auto &task_def = *model_def.add_task();
-  task_def.set_type(RT_MODEL_TASK_MODEL_EXIT);
-  task_def.set_stream_id(0);
-}
-
 void InitProfilerTaskDef(const ComputeGraphPtr &graph, domi::ModelTaskDef &model_def) {
   auto &task_def = *model_def.add_task();
   task_def.set_type(RT_MODEL_TASK_PROFILER_TRACE);

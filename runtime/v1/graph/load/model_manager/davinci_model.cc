@@ -621,8 +621,7 @@ Status DavinciModel::InitRuntimeParams() {
 ///
 Status DavinciModel::BindModelStream() {
   // Stream not in active_stream_indication_ is active stream.
-  if (((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty())) ||
-      (deploy_type_ == AICPU_DEPLOY_CROSS_THREAD)) {
+  if ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty())) {
     for (size_t i = 0UL; i < stream_list_.size(); ++i) {
       if (active_stream_indication_.count(static_cast<uint32_t>(i)) == 0U) {
         active_stream_list_.push_back(stream_list_[i]);
@@ -752,16 +751,13 @@ Status DavinciModel::DoTaskSink() {
     return SUCCESS;
   }
 
-  GE_CHK_RT_RET(rtGetAicpuDeploy(&deploy_type_));
-  GELOGI("Do task sink. AiCpu deploy type is: %x.", deploy_type_);
-
   GE_CHK_STATUS_RET(BindModelStream(), "[Bind][ModelStream] failed, model_id: %u.", model_id_);
 
   GE_CHK_STATUS_RET(InitL1DataDumperArgs(), "[Init][L1DataDumperArgs] failed, model_id: %u.", model_id_);
 
   GE_CHK_STATUS_RET(InitTaskInfo(*model_task_def), "[Init][TaskInfo] failed, model_id: %u.", model_id_);
 
-  GE_CHK_STATUS_RET(InitEntryTask(), "[Init][EntryTask] failed, model_id: %u.", model_id_);
+  GE_CHK_STATUS_RET(LoadWithQueue(), "[Init][LoadWithQueue] failed, model_id: %u.", model_id_);
 
   auto &model_mgr = ModelManager::GetInstance();
   GE_CHK_STATUS_RET(model_mgr.LaunchCustAicpuSo(), "[Launch][CustAicpuSo] failed, model_id: %u.", model_id_);
@@ -1061,13 +1057,6 @@ Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
   GE_CHK_STATUS_RET(DoTaskSink(), "[Call][DoTaskSink] failed, model_id: %u.", model_id_);
   GetStageTimestampEnd(kDoTaskSink);
   (void)CopyOnlyAddrCheck();
-
-  std::string fp_ceiling_mode;
-  if (AttrUtils::GetStr(ge_model_, ATTR_FP_CEILING_MODE, fp_ceiling_mode)) {
-    GELOGI("Get attr ATTR_FP_CEILING_MODE from model, value is %s.", fp_ceiling_mode.c_str());
-    // mode 0: Do not perform saturation processing. By default, IEEE754 is used.
-    GE_CHK_RT_RET(rtSetCtxINFMode((fp_ceiling_mode != "0")));
-  }
 
   SetProfileTime(ModelProcStage::MODEL_LOAD_END);
 
@@ -1514,7 +1503,6 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   static std::map<std::string, OpDescCall> op_desc_handle = {
       {STREAMACTIVE, &DavinciModel::InitStreamActive},
       {STREAMSWITCH, &DavinciModel::InitStreamSwitch},
-      {STREAMSWITCHN, &DavinciModel::InitStreamSwitchN},
       {LABELSET, &DavinciModel::InitLabelSet},
       {CASE, &DavinciModel::InitCase},
   };
@@ -6837,33 +6825,6 @@ Status DavinciModel::InitStreamSwitch(const OpDescPtr &op_desc) {
   return SUCCESS;
 }
 
-Status DavinciModel::InitStreamSwitchN(const OpDescPtr &op_desc) {
-  std::vector<uint32_t> active_stream_list;
-  if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
-                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-    GELOGE(INTERNAL_ERROR, "[Get][Attr] %s from op:%s(%s) fail, model_id:%u", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
-           op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-    return INTERNAL_ERROR;
-  }
-
-  for (size_t j = 0U; j < active_stream_list.size(); ++j) {
-    (void)active_stream_indication_.insert(active_stream_list[j]);
-    GELOGI("StreamSwitchNOp node:%s, active_stream_id=%u.", op_desc->GetName().c_str(), active_stream_list[j]);
-  }
-
-  uint32_t batch_num = 0U;
-  if (!AttrUtils::GetInt(op_desc, ATTR_NAME_BATCH_NUM, batch_num)) {
-    REPORT_INNER_ERR_MSG("E19999", "Get Attr:%s from op:%s(%s) fail, model_id:%u", ATTR_NAME_BATCH_NUM.c_str(),
-                       op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-    GELOGE(FAILED, "[Get][Attr] %s from op:%s(%s) fail, model_id:%u", ATTR_NAME_BATCH_NUM.c_str(),
-           op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-    return FAILED;
-  }
-
-  return SetDynamicBatchInfo(op_desc, batch_num);
-}
-
 Status DavinciModel::SetDynamicBatchInfo(const OpDescPtr &op_desc, const uint32_t batch_num) {
   batch_info_.clear();
   combined_batch_info_.clear();
@@ -7199,15 +7160,6 @@ Status DavinciModel::AddHeadStream() {
                                                                     RT_STREAM_AICPU));
   GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, rt_entry_stream_, static_cast<uint32_t>(RT_HEAD_STREAM)));
   return SUCCESS;
-}
-
-Status DavinciModel::InitEntryTask() {
-  if (deploy_type_ == AICPU_DEPLOY_CROSS_THREAD) {
-    GE_CHK_STATUS_RET(AddHeadStream(), "[Add][HeadStream] failed.");
-    return CpuActiveStream();
-  } else {
-    return LoadWithQueue();
-  }
 }
 
 uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {

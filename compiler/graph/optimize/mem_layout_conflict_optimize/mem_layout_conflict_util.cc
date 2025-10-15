@@ -392,7 +392,7 @@ bool MemLayoutConflictUtil::IsSupportUserInputNopaddingContinuousOutput(const Co
 bool MemLayoutConflictUtil::IsAddressRefreshable(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node);
   const auto type = node->GetType();
-  if ((type == STREAMSWITCH) || (type == STREAMSWITCHN) || (type == LABELSWITCHBYINDEX)) {
+  if ((type == STREAMSWITCH) || (type == LABELSWITCHBYINDEX)) {
     return false;
   }
 
@@ -408,7 +408,7 @@ bool MemLayoutConflictUtil::IsAddressRefreshable(const NodePtr &node) {
 bool MemLayoutConflictUtil::IsPhysicalAddressRefreshable(const NodePtr &node) {
   GE_ASSERT_NOTNULL(node);
   const auto type = node->GetType();
-  if ((type == STREAMSWITCH) || (type == STREAMSWITCHN) ||(type == LABELSWITCHBYINDEX)) {
+  if ((type == STREAMSWITCH) || (type == LABELSWITCHBYINDEX)) {
     return false;
   }
   return true;
@@ -416,7 +416,7 @@ bool MemLayoutConflictUtil::IsPhysicalAddressRefreshable(const NodePtr &node) {
 
 /*
  * 开启动态图和静态图复用为true，纯静态图虚拟地址不变化，但是物理地址会变化。
- * 静态图中有3种rts算子STREAMSWITCHN/STREAMSWITCH/LABELSWITCHBYINDEX会使用物理地址，因此不支持地址刷新。
+ * 静态图中有2种rts算子STREAMSWITCH/LABELSWITCHBYINDEX会使用物理地址，因此不支持地址刷新。
  * 所以如果开启了动静态内存复用，需要将feature map分为2段，这3种算子的内存在feature map单独一段，其虚拟地址和物理地址不会变化。
  */
 bool MemLayoutConflictUtil::HasNotSupportPhysicalMemoryRefreshNode(const CheckFuncContext &context) {

@@ -374,47 +374,6 @@ Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId gra
 
 ///
 /// @ingroup ge
-/// @brief Run graph for synchronize model.
-/// @param [in] graph_node: node of graph.
-/// @param [in] graph_id: graph identifier.
-/// @param [in] inputs: input data for the graph running.
-/// @param [out] outputs: output data of the graph running
-/// @return Status result of function
-///
-Status ModelExecutor::RunGraphDistribute(const GraphNodePtr &graph_node, const GraphId graph_id,
-                                         const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                         std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
-  const auto &flow_model = graph_node->GetFlowModel();
-  GE_ASSERT_TRUE((flow_model != nullptr) && (!flow_model->GetSubmodels().empty()), "ge_root_model is null, graph_id:%u",
-                 graph_id);
-
-  const auto model_id = flow_model->GetModelId();
-  if (FlowModelManager::GetInstance().IsLoadedByFlowModel(model_id)) {
-    GE_ASSERT_SUCCESS(
-        FlowModelManager::GetInstance().ExecuteFlowModel(graph_id, model_id, device_to_inputs, device_to_outputs));
-  } else {
-    auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
-    GE_CHECK_NOTNULL(graph_model);
-    const auto ge_root_model = graph_model->GetGeRootModel();
-    GE_CHECK_NOTNULL(ge_root_model);
-    GE_ASSERT_TRUE(((device_to_inputs.size() == 1UL) && (device_to_inputs.find(-1) != device_to_inputs.cend())),
-                   "Input check valid, only support the size of device_to_inputs is 1 and key is -1");
-    std::vector<GeTensor> ge_inputs;
-    std::vector<GeTensor> ge_outputs;
-    for (const auto &item : device_to_inputs.at(-1)) {
-      ge_inputs.emplace_back(TensorAdapter::AsGeTensor(item));
-    }
-    GE_ASSERT_SUCCESS(graph_executor_.ExecuteGraph(graph_id, ge_root_model, ge_inputs, ge_outputs));
-    for (const auto &item : ge_outputs) {
-      device_to_outputs[-1].emplace_back(TensorAdapter::AsTensor(item));
-    }
-  }
-  graph_node->SetRunFlag(false);
-  return SUCCESS;
-}
-
-///
-/// @ingroup ge
 /// @brief Run graph for NN synchronize model.
 /// @param [in] graph_node: node of graph.
 /// @param [in] graph_id: graph identifier.

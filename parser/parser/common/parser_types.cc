@@ -353,7 +353,6 @@ const char_t * const VARISINITIALIZEDOP = "VarIsInitializedOp";
 const char_t * const LogTimeStamp = "LogTimeStamp";
 const char_t * const ISVARIABLEINITIALIZED = "IsVariableInitialized";
 const char_t * const STREAMSWITCH = "StreamSwitch";
-const char_t * const STREAMSWITCHN = "StreamSwitchN";
 const char_t * const STREAMACTIVE = "StreamActive";
 const char_t * const MEMCPYASYNC = "MemcpyAsync";
 const char_t * const MEMCPYADDRASYNC = "MemcpyAddrAsync";
