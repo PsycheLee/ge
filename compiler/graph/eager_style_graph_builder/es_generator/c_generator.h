@@ -270,7 +270,7 @@ class CGenerator : public ICodeGenerator {
   }
 
   static std::string GetAttrTensorStoringFun(const OpDescPtr &op, const std::string &attr_tensor_name) {
-    return "builder.AddResource(std::make_unique<ge::Tensor>(*static_cast<ge::Tensor *>(static_cast<void *>(" +
+    return "builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(" +
            AttrName(attr_tensor_name, op) + "))));";
   }
 

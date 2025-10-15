@@ -82,3 +82,12 @@ TEST_F(EsCGraphBuilderLLT, Test_AddGraphInput_failed) {
   auto c_builder = builder.GetCGraphBuilder();
   EXPECT_EQ(c_builder->AddGraphInput(0, "test", "invalid_type"), nullptr);
 }
+
+TEST_F(EsCGraphBuilderLLT, Test_AddResource) {
+  EsGraphBuilder builder("test_graph");
+  std::vector<int64_t> data{1, 3, 4};
+  auto tensor = CreateTensor<int64_t, ge::DT_INT64>(data.data(), nullptr, 0);
+  auto req_tensor_stored = builder.GetCGraphBuilder()->AddResource(
+      std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(tensor.release()))));
+  EXPECT_NE(req_tensor_stored, nullptr);
+}

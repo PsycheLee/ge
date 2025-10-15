@@ -1860,7 +1860,7 @@ Esphony_1i1dyi_2o2dyo1oOutput Esphony_1i1dyi_2o2dyo1o(EsCTensorHolder *x, EsCTen
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto value_stored = builder.AddResource(std::make_unique<ge::Tensor>(*static_cast<ge::Tensor *>(static_cast<void *>(value))));
+  auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_1i1dyi_2o2dyo1o")
       .Name( builder.GenerateNodeName("phony_1i1dyi_2o2dyo1o").GetString())
       .IrDefInputs({
@@ -2301,7 +2301,7 @@ EsCTensorHolder *Esphony_req_attrs(EsCTensorHolder *x, C_DataType req_data_type,
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto req_tensor_stored = builder.AddResource(std::make_unique<ge::Tensor>(*static_cast<ge::Tensor *>(static_cast<void *>(req_tensor))));
+  auto req_tensor_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(req_tensor))));
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_req_attrs")
       .Name( builder.GenerateNodeName("phony_req_attrs").GetString())
       .IrDefInputs({
@@ -2504,7 +2504,7 @@ EsCTensorHolder *Esphony_opt_attrs(EsCTensorHolder *x, C_DataType opt_data_type,
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto opt_tensor_stored = builder.AddResource(std::make_unique<ge::Tensor>(*static_cast<ge::Tensor *>(static_cast<void *>(opt_tensor))));
+  auto opt_tensor_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(opt_tensor))));
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_opt_attrs")
       .Name( builder.GenerateNodeName("phony_opt_attrs").GetString())
       .IrDefInputs({
@@ -3624,7 +3624,7 @@ Esphony_dup_nameOutput Esphony_dup_name(EsCTensorHolder *x, EsCTensorHolder **dx
   auto &builder = x->GetOwnerBuilder();
   auto ge_graph = builder.GetGraph();
 
-  auto value_stored = builder.AddResource(std::make_unique<ge::Tensor>(*static_cast<ge::Tensor *>(static_cast<void *>(value))));
+  auto value_stored = builder.AddResource(std::unique_ptr<ge::Tensor>(static_cast<ge::Tensor *>(static_cast<void *>(value))));
   auto node = ge::CompliantNodeBuilder(ge_graph).OpType("phony_dup_name")
       .Name( builder.GenerateNodeName("phony_dup_name").GetString())
       .IrDefInputs({
