@@ -15,6 +15,7 @@
 #include "common/platform_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "ops_kernel_builder/task_builder/task_builder.h"
+#include "ops_kernel_builder/task_builder/superkernel_args_format_utils.h"
 #include "adapter/common/op_store_adapter_manager.h"
 #include "graph_optimizer/json_parser/tbe_json_parse.h"
 #include "graph/compute_graph.h"
@@ -29,7 +30,6 @@
 #include "adapter/tbe_adapter/kernel_launch/tbe_kernel_launch.h"
 #include "register/op_ext_gentask_registry.h"
 #include "framework/common/taskdown_common.h"
-
 
 namespace fe {
 namespace {
@@ -620,12 +620,7 @@ Status SuperkernelTaskBuilder::GenerateSuperKernelTask(const ge::Node &node,
     return FAILED;
   }
   GEEVENT("[FE] End to compile for sk node, begin to gentask for sk node.");
-  auto sk_gentask = OpExtGenTaskRegistry::GetInstance().FindSKRegisterFunc(node.GetType());
-  if (sk_gentask == nullptr) {
-    REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] has no gentask func.", node.GetNamePtr(), node.GetTypePtr());
-    return FAILED;
-  }
-  if (sk_gentask(node, sub_tasks, sub_nodes, tasks) != SUCCESS) {
+  if (fe::GenTaskForSuperKernel(node, sub_tasks, sub_nodes, tasks) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] failed to gentask.", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
