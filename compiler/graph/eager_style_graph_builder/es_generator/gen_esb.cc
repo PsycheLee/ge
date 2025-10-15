@@ -117,13 +117,18 @@ void Gen(GeneratorManager &manager) {
 
   std::cout << "Generate done, generated num " << supported_num << ", unsupported: " << std::endl;
 
-  // 输出不支持的算子信息到控制台
+  // 输出不支持的算子信息到控制台，使用ANSI支持醒目颜色输出
   for (const auto &iter : unsupported_reasons_to_ops) {
-    std::cout << iter.first << "(" << iter.second.size() << "): [";
+    std::cout << "\033[1;33m" << iter.first << "(" << iter.second.size() << "): [";
+    bool first = true;
     for (const auto &op : iter.second) {
-      std::cout << op << ", ";
+      if (!first) {
+        std::cout << ", ";
+      }
+      std::cout << op;
+      first = false;
     }
-    std::cout << ']' << std::endl;
+    std::cout << "]\033[0m" << std::endl;
   }
 
   // 输出不支持的算子信息到所有生成器的注释中
