@@ -40,7 +40,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
     // compare mask必须是连续的，所以dst_repeat_stride为8
     BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
     if (src1.GetSize() * sizeof(T) == 32){
-      repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+      repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
     }
     AscendC::PipeBarrier<PIPE_V>();
     Compare(compare_out, src0, src1, mode, mask, repeat_times, repeat_params);
@@ -69,7 +69,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
         PipeBarrier<PIPE_V>();
         BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
         if (src1.GetSize() * sizeof(T) == 32) {
-          repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+          repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
           Compare(compare_out, src0[outer_for * elem_in_one_repeat], src1[0], mode, mask, repeat_times, repeat_params);
         } else {
           Compare(compare_out, src0[outer_for * elem_in_one_repeat], src1[outer_for * elem_in_one_repeat], mode, mask,
@@ -91,7 +91,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
         AscendC::PipeBarrier<PIPE_V>();
         BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
         if (src1.GetSize() * sizeof(T) == 32) {
-          repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+          repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
           Compare(compare_out, src0[element_extent * elem_in_one_repeat], src1[0], mode, mask, repeat_times,
                   repeat_params);
         } else {
@@ -120,10 +120,18 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
       for (auto outer_for = 0; outer_for < repeat_times; outer_for++) {
         PipeBarrier<PIPE_V>();
         if (src1.GetSize() * sizeof(T) == 32) {
-          CompareScalar(compare_out, src0[outer_for * input_last_dim_stride], src1.GetValue(0), mode, last_axis);
+          event_t eventid_v_to_s = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
+          SetFlag<HardEvent::V_S>(eventid_v_to_s);
+          WaitFlag<HardEvent::V_S>(eventid_v_to_s);
+          auto scalar_value = src1.GetValue(0);
+          event_t eventid_s_to_v = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
+          SetFlag<HardEvent::S_V>(eventid_s_to_v);
+          WaitFlag<HardEvent::S_V>(eventid_s_to_v);
+          CompareScalar(compare_out, src0[outer_for * input_last_dim_stride], scalar_value, mode, last_axis);
         } else {
+          uint32_t calcount_aligned = (last_axis + elem_in_one_repeat - 1) / elem_in_one_repeat * elem_in_one_repeat;
           Compare(compare_out, src0[outer_for * input_last_dim_stride], src1[outer_for * input_last_dim_stride], mode,
-                  last_axis);
+                  calcount_aligned);
         }
         PipeBarrier<PIPE_V>();
         Duplicate<half>(select_out, static_cast<half>(1), last_axis);
@@ -158,7 +166,7 @@ inline __aicore__ void CompareExtendInt32Gt(const AscendC::LocalTensor<uint8_t> 
     BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
     AscendC::PipeBarrier<PIPE_V>();
     if (src1.GetSize() * sizeof(int32_t) == 32) {
-      repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+      repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
     }
     AscendC::Sub(inter_buf, src0, src1, mask, repeat_times, repeat_params);
     AscendC::PipeBarrier<PIPE_V>();
@@ -184,7 +192,7 @@ inline __aicore__ void CompareExtendInt32Gt(const AscendC::LocalTensor<uint8_t> 
         BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
         AscendC::PipeBarrier<PIPE_V>();
         if (src1.GetSize() * sizeof(int32_t) == 32) {
-          repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+          repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
           AscendC::Sub(inter_buf, src0[outer_for * elem_in_one_repeat], src1[0], mask, repeat_times, repeat_params);
         } else {
           AscendC::Sub(inter_buf, src0[outer_for * elem_in_one_repeat], src1[outer_for * elem_in_one_repeat], mask,
@@ -211,7 +219,7 @@ inline __aicore__ void CompareExtendInt32Gt(const AscendC::LocalTensor<uint8_t> 
         BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
         AscendC::PipeBarrier<PIPE_V>();
         if (src1.GetSize() * sizeof(int32_t) == 32) {
-          repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+          repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
           AscendC::Sub(inter_buf, src0[element_extent * elem_in_one_repeat], src1[0], mask, repeat_times,
                        repeat_params);
         } else {
@@ -238,7 +246,7 @@ inline __aicore__ void CompareExtendInt32Gt(const AscendC::LocalTensor<uint8_t> 
       for (auto outer_for = 0; outer_for < repeat_times; outer_for++) {
         AscendC::PipeBarrier<PIPE_V>();
         if (src1.GetSize() * sizeof(int32_t) == 32) {
-          BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+          BinaryRepeatParams repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
           AscendC::Sub(inter_buf, src0[outer_for * input_last_dim_stride], src1[0], elem_in_one_repeat, element_extent,
                        repeat_params);
           if (element_reminder != 0) {
@@ -301,7 +309,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
     BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
     AscendC::PipeBarrier<PIPE_V>();
     if (src1.GetSize() * sizeof(int64_t) == 32) {
-      repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+      repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
     }
     AscendC::Sub(sub_res_buf, src0_new, src1_new, mask * 2, repeat_times, repeat_params);
     UnaryRepeatParams unary_repeat_params = {1, 1, 8, 8};
@@ -327,7 +335,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
         BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
         AscendC::PipeBarrier<PIPE_V>();
         if (src1.GetSize() * sizeof(int64_t) == 32) {
-          repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+          repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
           AscendC::Sub(sub_res_buf, src0_new[outer_for * elem_in_one_repeat * 2], src1_new[0], mask * 2, repeat_times,
                        repeat_params);
         } else {
@@ -341,7 +349,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
         unary_repeat_params = {1, 1, 8, 8};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask, DivCeil(repeat_times, 2), unary_repeat_params);
-        repeat_params = {1, 1, 1, 8, 0, 0};
+        repeat_params = {1, 0, 0, 8, 0, 0};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::Select<half, uint8_t, true>(sel_res_buf, cmp_res_buf, all_one_buf, (half)0,
                                              AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE,
@@ -357,7 +365,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
         BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
         AscendC::PipeBarrier<PIPE_V>();
         if (src1.GetSize() * sizeof(int64_t) == 32) {
-          repeat_params = {1, 1, 1, 8, src_repeat_stride, 0};
+          repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
           AscendC::Sub(sub_res_buf, src0_new[element_extent * elem_in_one_repeat * 2], src1_new[0], mask * 2,
                        repeat_times, repeat_params);
         } else {
@@ -371,7 +379,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
         unary_repeat_params = {1, 1, 8, 8};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask, DivCeil(repeat_times, 2), unary_repeat_params);
-        repeat_params = {1, 1, 1, 8, 0, 0};
+        repeat_params = {1, 0, 0, 8, 0, 0};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::Select<half, uint8_t, true>(sel_res_buf, cmp_res_buf, all_one_buf, (half)0,
                                              AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, 128, DivCeil(repeat_times, 4),
@@ -389,7 +397,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
         BinaryRepeatParams repeat_params = {1, 1, 1, 8, 8, 8};
         AscendC::PipeBarrier<PIPE_V>();
         if (src1.GetSize() * sizeof(int64_t) == 32) {
-          repeat_params = {1, 1, 1, 8, 8, 0};
+          repeat_params = {1, 1, 0, 8, 8, 0};
           AscendC::Sub(sub_res_buf, src0_new[outer_for * input_last_dim_stride * 2], src1_new[0], mask * 2,
                        element_extent, repeat_params);
         } else {
@@ -404,7 +412,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask, DivCeil(element_extent, 2),
                                unary_repeat_params);
-        repeat_params = {1, 1, 1, 8, 0, 0};
+        repeat_params = {1, 0, 0, 8, 0, 0};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::Select<half, uint8_t, true>(sel_res_buf, cmp_res_buf, all_one_buf, (half)0,
                                              AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, 128,
@@ -419,7 +427,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
           BinaryRepeatParams repeat_params = {1, 1, 1, 8, 8, 8};
           AscendC::PipeBarrier<PIPE_V>();
           if (src1.GetSize() * sizeof(int64_t) == 32) {
-            repeat_params = {1, 1, 1, 8, 8, 0};
+            repeat_params = {1, 1, 0, 8, 8, 0};
             AscendC::Sub(sub_res_buf, src0_new[outer_for * input_last_dim_stride * 2 + element_extent *
                          elem_in_one_repeat * 2], src1_new[0], mask * 2, 1, repeat_params);
           } else {
@@ -433,7 +441,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
           unary_repeat_params = {1, 1, 8, 8};
           AscendC::PipeBarrier<PIPE_V>();
           AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask, 1, unary_repeat_params);
-          repeat_params = {1, 1, 1, 8, 0, 0};
+          repeat_params = {1, 0, 0, 8, 0, 0};
           AscendC::PipeBarrier<PIPE_V>();
           AscendC::Select<half, uint8_t, true>(sel_res_buf, cmp_res_buf, all_one_buf, (half)0,
                                               AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, 128, 1, repeat_params);
@@ -459,7 +467,7 @@ inline __aicore__ void GetSignBitTensorNormal(const AscendC::LocalTensor<uint16_
   AscendC::PipeBarrier<PIPE_V>();
   BinaryRepeatParams repeat_params = {1, 1, 1, dst_stride, src_repeat_stride, 0};
   if (src.GetSize() * sizeof(int64_t) == 32) {
-    repeat_params = {1, 1, 1, dst_stride, 0, 0};
+    repeat_params = {1, 0, 0, dst_stride, 0, 0};
   }
   AscendC::And(dst, src_tmp, inner_dup_tmp, mask * 4, repeat_times, repeat_params);
   AscendC::LocalTensor<int32_t> dst_tmp = dst.ReinterpretCast<int32_t>();
@@ -578,7 +586,7 @@ inline __aicore__ void CompareExtendInt64GtGeLe(const AscendC::LocalTensor<uint8
     repeat_params = {1, 1, 1, dst_stride, src_repeat_stride, src_repeat_stride};
     AscendC::And(src0_bits, src0_tmp, inner_dup_tmp, mask * 4, repeat_times, repeat_params);
     if (src1.GetSize() * sizeof(int64_t) == 32) {
-      repeat_params = {1, 1, 1, dst_stride, 0, src_repeat_stride};
+      repeat_params = {1, 0, 1, dst_stride, 0, src_repeat_stride};
     }
     AscendC::And(src1_bits, src1_tmp, inner_dup_tmp, mask * 4, repeat_times, repeat_params);
     // step 6. sub the two value bits interval, and change the result into 0/1/-1
@@ -655,7 +663,7 @@ inline __aicore__ void CompareExtendInt64GtGeLe(const AscendC::LocalTensor<uint8
       AscendC::LocalTensor<uint16_t> src0_tmp = src0[outer_for * elem_in_one_repeat].ReinterpretCast<uint16_t>();
       AscendC::And(src0_bits, src0_tmp, inner_dup_tmp, mask * 4, repeat_times, repeat_params);
       if (src1.GetSize() * sizeof(int64_t) == 32) {
-        repeat_params = {1, 1, 1, dst_stride, 0, src_repeat_stride};
+        repeat_params = {1, 0, 1, dst_stride, 0, src_repeat_stride};
         AscendC::LocalTensor<uint16_t> src1_tmp = src1.ReinterpretCast<uint16_t>();
         AscendC::And(src1_bits, src1_tmp, inner_dup_tmp, mask * 4, repeat_times, repeat_params);
       } else {
@@ -736,7 +744,7 @@ inline __aicore__ void CompareExtendInt64GtGeLe(const AscendC::LocalTensor<uint8
       AscendC::LocalTensor<uint16_t> src0_tmp = src0[element_extent * elem_in_one_repeat].ReinterpretCast<uint16_t>();
       AscendC::And(src0_bits, src0_tmp, inner_dup_tmp, mask * 4, repeat_times, repeat_params);
       if (src1.GetSize() * sizeof(int64_t) == 32) {
-        repeat_params = {1, 1, 1, dst_stride, 0, src_repeat_stride};
+        repeat_params = {1, 0, 1, dst_stride, 0, src_repeat_stride};
         AscendC::LocalTensor<uint16_t> src1_tmp = src1.ReinterpretCast<uint16_t>();
         AscendC::And(src1_bits, src1_tmp, inner_dup_tmp, mask * 4, repeat_times, repeat_params);
       } else {
