@@ -27,7 +27,6 @@ class HeterogeneousModelDeployer {
  private:
   static Status DoDeployModel(DeployContext &deploy_context, DeployState &deploy_state);
   static Status DoDeployModelWithFlow(DeployContext &deploy_context, DeployState &deploy_state);
-  static Status DoDeployModelWithData(DeployContext &deploy_context, DeployState &deploy_state);
   static Status BuildDeployPlan(DeployState &deploy_state);
   static Status LoadSubmodels(DeployContext &deploy_context, DeployState &deploy_state);
   static Status LoadLocalModel(DeployContext &deploy_context, uint32_t root_model_id);

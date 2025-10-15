@@ -222,14 +222,6 @@ std::string DeployState::GetRelativeWorkingDir() const {
   return std::to_string(GetSessionId()) + "/" + std::to_string(GetRootModelId()) + "/";
 }
 
-void DeployState::SetDeployWithFlow(bool deploy_with_flow) {
-  deploy_with_flow_ = deploy_with_flow;
-}
-
-bool DeployState::DeployWithFlow() const {
-  return deploy_with_flow_;
-}
-
 const std::vector<deployer::SubmodelDesc> *DeployState::GetLocalSubmodels(
     const ExecutorManager::ExecutorKey &key) const {
   const auto &it = local_submodel_descs_.find(key);

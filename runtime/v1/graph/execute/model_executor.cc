@@ -357,7 +357,7 @@ Status ModelExecutor::RunGraph(const GraphNodePtr &graph_node, const GraphId gra
   const auto model_id = flow_model->GetModelId();
   if (FlowModelManager::GetInstance().IsLoadedByFlowModel(model_id)) {
     GELOGI("[ExecuteGraph] SyncExecuteModel via heterogeneous model executor, modelId=%u", model_id);
-    ret = FlowModelManager::GetInstance().ExecuteFlowModel(graph_id, model_id, inputs, outputs);
+    ret = FlowModelManager::GetInstance().ExecuteFlowModel(model_id, inputs, outputs);
   } else {
     auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
     GE_CHECK_NOTNULL(graph_model);

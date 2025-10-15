@@ -82,7 +82,6 @@ class MasterModelDeployer : public ModelDeployer {
   Status CreateRankTable(HcomRankTable &rank_table);
   static Status GetReplicaNum(const DeployState &state, size_t &replica_num);
   Status SetDeployResult(const DeployState &state, DeployResult &deploy_result);
-  static bool DeployWithFlow(const FlowModelPtr &flow_model);
   static void SetTrimmingModelInstanceNames(
       const std::map<std::string, std::vector<std::string>> &org_model_instance_names,
       std::vector<std::unordered_set<std::string>> &processed_model_instance_names);
@@ -91,8 +90,7 @@ class MasterModelDeployer : public ModelDeployer {
                                             std::vector<std::vector<DeployQueueAttr>> &broadcast_input_queue_attrs);
   void AbnormalStatusMonitorInitialize();
   void AbnormalStatusMonitorFinalize();
-  Status DeployStateUpdate(DeployState &deploy_state, uint32_t root_model_id, const FlowModelPtr &flow_model,
-                           bool deploy_with_flow);
+  Status DeployStateUpdate(DeployState &deploy_state, uint32_t root_model_id, const FlowModelPtr &flow_model);
   void IncDeployingRootModelNum();
   void DecreaseDeployingRootModelNum();
   void DelCallback(const uint32_t root_model_id);
