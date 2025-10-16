@@ -1194,7 +1194,10 @@ class ErfAscIrCodegenImplV2 : public AscIrCodegen {
     return "UnaryApiTmpV2Call";
   }
   [[nodiscard]] std::string GetApiName() const override {
-    return "Erf";
+    return "ErfExtend";
+  }
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"erf_reg_base.h"};
   }
 };
 

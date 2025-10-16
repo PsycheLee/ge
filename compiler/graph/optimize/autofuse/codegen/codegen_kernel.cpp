@@ -2336,7 +2336,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     GE_CHK_STATUS_RET(call->Init(node), "ApiCall Init failed, ascir type:%s", node->GetTypePtr());
     current_loop->AddCall(call);
     call->exec_condition = node->attr.sched.exec_condition;
-    call->enable_cache = this->is_graph_has_reduce_node 
+    call->enable_cache = this->is_graph_has_reduce_node
                               ? IsNodeSplitB(node, tiler, call->enable_cache_with_condition, current_loop->is_ar)
                               : IsValidCacheCondition(call->exec_condition);
     call->axis = current_loop->axis_id;
@@ -3885,7 +3885,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   };
   const string kAscendcAxpyStr = {
     #include "axpy_str.h"
-  };  
+  };
   const string kAscendcReciprocalStr = {
     #include "reciprocal_str.h"
   };
@@ -3958,6 +3958,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   const string kAscendcPowRegBaseStr = {
     #include "pow_reg_base.h"
   };
+  const string kAscendcErfRegBaseStr = {
+    #include "erf_reg_base.h"
+  };
 
   const string kAscendcSplitRegBaseStr = {
     #include "split_reg_base.h"
@@ -3981,6 +3984,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"logical.h", kAscendcLogicalStr},
       {"pow.h", kAscendcPowStr},
       {"pow_reg_base.h", kAscendcPowRegBaseStr},
+      {"erf_reg_base.h", kAscendcErfRegBaseStr},
       {"axpy.h", kAscendcAxpyStr},
       {"reciprocal.h", kAscendcReciprocalStr},
       {"reduce_init.h", kAscendcReduce_initStr},

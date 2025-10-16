@@ -363,5 +363,3 @@ TEST_F(ConcatRegApiCallUTest, Unalign_B64) {
             "concat::ConcatExtend<uint32_t, 2>((uint32_t *)local_3.GetPhyAddr(), concat_src_addrs, tmp_buf, concat_tiling);\n");
 }
 }  // namespace codegen
-
-
