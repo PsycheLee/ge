@@ -765,6 +765,9 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm102) {
 }
 
 TEST_F(LoweringAndCanfuseUT, EleAndSplitLoweringCanfusePerm102) {
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"o0", "(3 * o1)", "o2"});
@@ -824,7 +827,7 @@ TEST_F(LoweringAndCanfuseUT, EleAndSplitLoweringCanfusePerm102) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
-  unsetenv("ENABLE_LOWER_TRANSPOSE");
+  RuntimeStub::Reset();
 }
 
 TEST_F(LoweringAndCanfuseUT, AbsAndSliceAndConcat) {
