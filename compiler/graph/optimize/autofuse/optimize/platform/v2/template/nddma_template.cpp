@@ -97,6 +97,18 @@ Status NddmaTemplate::TransposeToNddmaNode(const ge::AscNodePtr &transpose_node,
 }
 
 /**
+ * load如果是slice的load，并且不满足前面的条件生成NDDMA节点，具体逻辑如下：
+ * 1. 将load节点的type改为nddma
+ */
+Status NddmaTemplate::GenSliceNddmaNode(const ge::AscNodePtr &node_load) {
+  GE_CHECK_NOTNULL(node_load);
+  GE_CHECK_NOTNULL(node_load->GetOpDesc());
+  // 继承自Load节点，把Load节点的offset信息和是否brc缓存信息同步继承过来
+  node_load->GetOpDesc()->SetType("Nddma");
+  node_load->attr.type = "Nddma";
+  return ge::SUCCESS;
+}
+/**
  * 生成NDDMA模版，具体逻辑如下：
  * 1. 遍历图上所有节点，找到load节点时，判断是否为输出多引用，若不是则继续执行步骤2
  * 2.判断原图是否有Transpose，若有则将transpose移到nddma节点，随路操作
@@ -130,6 +142,10 @@ ge::Status NddmaTemplate::Generate(const ge::AscGraph &origin_graph, const ge::A
     }
     if (ge::ops::IsOps<ge::ascir_op::Cast>(out_node) &&
         SwapCastBrcAndGenNddma(std::dynamic_pointer_cast<ge::AscNode>(out_node), node, new_case) == ge::SUCCESS) {
+      is_nddma_generated = true;
+    }
+    if ((ScheduleUtils::IsVectorizedAxisContinuousInGM(node->outputs[0].attr) != true)) {
+      GE_ASSERT_SUCCESS(GenSliceNddmaNode(node));
       is_nddma_generated = true;
     }
   }
