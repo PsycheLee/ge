@@ -486,7 +486,6 @@ TEST_F(MemLayoutConflictTest, ImmutableOutAndOtherType_InsertIdentity_Success) {
   options[OPTION_FEATURE_BASE_REFRESHABLE] = "1";
   Session session(options);
   session.AddGraph(4, GraphUtilsEx::CreateGraphFromComputeGraph(root_graph), options);
-
   std::vector<InputTensorInfo> inputs;
   auto ret = session.BuildGraph(4, inputs);
   EXPECT_EQ(ret, SUCCESS);
