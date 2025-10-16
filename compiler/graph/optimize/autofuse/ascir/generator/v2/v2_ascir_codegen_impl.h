@@ -1016,7 +1016,7 @@ class WhereAscIrCodegenImplV2 : public AscIrCodegen {
     return "Where";
   }
   [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
-    return {"duplicate.h", "where.h"};
+    return {"duplicate.h", "where_reg_base.h"};
   }
 
   [[nodiscard]] bool IsScalarInputSupported(const std::vector<bool> &is_scalar_list) const override {

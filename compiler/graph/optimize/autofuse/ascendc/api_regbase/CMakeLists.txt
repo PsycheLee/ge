@@ -11,6 +11,7 @@ set(ascendc_api_regbase_extend_src
         floor_div.h
         pow.h
         split.h
+        where.h
 )
 
 set(generated_regbase_files)
