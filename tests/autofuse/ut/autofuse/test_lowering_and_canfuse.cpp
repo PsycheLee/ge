@@ -24,6 +24,9 @@
 #include "can_fuse/fusion_strategy_solver.h"
 #include "can_fuse/backend/fusion_decider_registry.h"
 #include "can_fuse/backend/asc_backend_fusion_decider.h"
+#include "backend/backend_spec.h"
+#include "runtime_stub.h"
+#include "platform/v2/platformv2.h"
 #include "utils/auto_fuse_config.h"
 #include "inc/graph/attribute_group/attr_group_shape_env.h"
 #include "inc/common/util/mem_utils.h"
@@ -330,7 +333,9 @@ TEST_F(LoweringAndCanfuseUT, TransposeAndTransposeLoweringCanfuse) {
 }
 
 TEST_F(LoweringAndCanfuseUT, A5TransposeAndElementwiseCanFuse) {
-  ScopedEnv env2("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5", "true");
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2", "s3", "s4"});
@@ -382,10 +387,13 @@ TEST_F(LoweringAndCanfuseUT, A5TransposeAndElementwiseCanFuse) {
   EXPECT_EQ(non_asc_backend_node_count, 1);
 
   SetCurShapeEnvContext(nullptr);
+  RuntimeStub::Reset();
 }
 
 TEST_F(LoweringAndCanfuseUT, A5TransposeAndTransposeLoweringCanfuse) {
-  ScopedEnv env2("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5", "true");
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -429,10 +437,13 @@ TEST_F(LoweringAndCanfuseUT, A5TransposeAndTransposeLoweringCanfuse) {
   // EXPECT_EQ(asc_backend_node_count, 1);
   // EXPECT_EQ(non_asc_backend_node_count, 2);
   SetCurShapeEnvContext(nullptr);
+  RuntimeStub::Reset();
 }
 
 TEST_F(LoweringAndCanfuseUT, A5ElementwiseAndTransposeCanFuse) {
-  ScopedEnv env2("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5", "true");
+  ge::PlatformContext::GetInstance().Reset();
+  auto stub_v2 = std::make_shared<RuntimeStubV2>();
+  RuntimeStub::SetInstance(stub_v2);
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -480,6 +491,7 @@ TEST_F(LoweringAndCanfuseUT, A5ElementwiseAndTransposeCanFuse) {
   EXPECT_EQ(non_asc_backend_node_count, 3);
 
   SetCurShapeEnvContext(nullptr);
+  RuntimeStub::Reset();
 }
 
 TEST_F(LoweringAndCanfuseUT, BroadCastAndTransposeLoweringCanfuse1) {

@@ -14,6 +14,7 @@
 #include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "utils/not_fuse_reason_code.h"
+#include "backend/backend_spec.h"
 
 namespace ge {
 bool TransposeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
@@ -22,10 +23,10 @@ bool TransposeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
   constexpr uint64_t pointwise_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
-  const char* hw_support_env = std::getenv("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5");
-  if (hw_support_env != nullptr && (std::string(hw_support_env) == "true")) {
-    // 在A5硬件支持下，支持transpose与transpose融合以及transpose向后融合elementwise
-    // transpose与transpose的融合后续支持
+  auto const backend_spec = optimize::BackendSpec::GetInstance();
+  uint32_t transpose_mode = backend_spec->transpose_mode;
+  if (transpose_mode == static_cast<uint32_t>(optimize::TransposeMode::TRANSPOSE_MODE_UNNORMAL)) { // 1:非normal模式
+    // A5支持transpose向后融合elementwise
     if (attr1->HasFuseType(loop::FuseType::kTranspose) && attr2->HasFuseType(loop::FuseType::kTranspose)) {
       return false;
     }

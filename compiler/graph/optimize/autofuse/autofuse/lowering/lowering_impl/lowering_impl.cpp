@@ -734,10 +734,8 @@ graphStatus LowerGather(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
-bool IsPermSupported(const Permutation &perm) {
-  // 通过环境变量隔离a3 a5支持的场景
-  const char* hw_support_env = std::getenv("EXPERIMENTAL_TRANSPOSE_AUTOFUSE_A5");
-  if (hw_support_env != nullptr && (std::string(hw_support_env) == "true")) {
+bool IsPermSupported(const Permutation &perm, uint32_t transpose_mode) {
+  if (transpose_mode == static_cast<uint32_t>(optimize::TransposeMode::TRANSPOSE_MODE_UNNORMAL)) { // 1:非normal模式
     // 先直接判断是否小于等于5维，后续添加合轴后的维度判断
     return perm.size() <= transpose_five_perms;
   }
@@ -811,7 +809,11 @@ graphStatus LowerTranspose(const NodePtr &node) {
   if (ret != GRAPH_SUCCESS) {
     return ret;
   }
-  auto transpose_can_lower = IsPermSupported(perm);
+
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  GE_CHECK_NOTNULL(backend_spec);
+  uint32_t transpose_mode = backend_spec->transpose_mode;
+  auto transpose_can_lower = IsPermSupported(perm, transpose_mode);
   if (transpose_can_lower != true) {
     GELOGI("dims or perm is not supported, not lowering.");
     return GRAPH_FAILED;

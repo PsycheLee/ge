@@ -40,6 +40,7 @@ std::unique_ptr<BackendSpec> PlatformV1::GetBackendSpec() const {
   ret->max_load_num = kMaxLoadNum;
   GELOGD("platform_v1, enable_non_tail_gather = %d, max load_num = %u",
          ret->gather_spec.enable_non_tail_gather, ret->max_load_num);
+  ret->transpose_mode = static_cast<uint32_t>(TransposeMode::TRANSPOSE_MODE_NORMAL);
   return ret;
 }
 
