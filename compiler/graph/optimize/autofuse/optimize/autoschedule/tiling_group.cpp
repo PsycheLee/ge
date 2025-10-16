@@ -548,8 +548,8 @@ Status TilingGroup::GenSplitTilingGroup(ge::AscNode &node, AxisGroup &axes_group
       axes_group.n_group.push_back(axes[i]);
     }
   }
-  // 由于concat的输入和输出大小不同，codegen需要输入输出在concat_dim上用不同符号来表达
-  // 因此需要同时将输入和输出的concat_dim的axis_id加到中ngroup中
+  // 由于split的输入和输出大小不同，codegen需要输入输出在split_dim上用不同符号来表达
+  // 因此需要同时将输入和输出的split_dim的axis_id加到中ngroup中
   for (auto &input_view : node.outputs()) {
     if (input_view->attr.axis.size() > split_dim) {
       axes_group.n_group.push_back(input_view->attr.axis[split_dim]);

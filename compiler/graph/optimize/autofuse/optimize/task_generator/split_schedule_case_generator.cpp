@@ -46,7 +46,6 @@ Status SplitFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<a
     GELOGI("split on first dim, num_inputs = %u, 1 template was generated", split_node->inputs.Size());
     return ge::SUCCESS;
   }
-
   auto platform = PlatformFactory::GetInstance().GetPlatform();
   GE_ASSERT_NOTNULL(platform);
 
@@ -58,7 +57,7 @@ Status SplitFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<a
   if (split_node->outputs().size() <= kMaxOutputNum) {
     graphs.emplace_back(graph);
   }
-
+  
   // case3. 在ub不全载的case的图中, 对split进行分组
   split_node = FindSplitNodes(optimized_graph).front();
   bool split = false;
@@ -170,6 +169,8 @@ Status SplitFusionCaseGenerator::Prepare(const ge::AscNodePtr &split_node, size_
     offsets_.emplace_back(offset_expr);
     dim_offset = dim_offset + split_node->outputs[static_cast<uint32_t>(out_anchor->GetIdx())].attr.repeats[split_dim];
   }
+  split_axis_id_ = split_node->attr.sched.axis[split_dim];
+  split_dim_ = split_dim;
   return ge::SUCCESS;
 }
 
@@ -211,8 +212,81 @@ Status SplitFusionCaseGenerator::ReplaceWithLoad(::ascir::ImplGraph &owner_graph
   }
 
   /*  根据oriload节点查找data节点，连边 */
-  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(ori_in_data_node_->GetOutDataAnchor(0), load_node->GetInDataAnchor(0)),
-                    "Failed to RemoveEdge");
+  GE_CHK_STATUS_RET(SplitDataForConvertLoad(owner_graph, split_node, split_out_anchor, load_node), "Failed to SplitData");
+  std::vector<ge::AscNodePtr> nodes;
+  GE_CHK_STATUS_RET(CollectBackwardNodes(load_node, nodes), "Failed to SplitData");
+  GE_CHK_STATUS_RET(SplitOutReplaceAxis(owner_graph, nodes, split_node, load_node, out_index), "Failed to replace axis");
+  return ge::SUCCESS;
+}
+
+ge::Status SplitFusionCaseGenerator::SplitDataForConvertLoad(ascir::ImplGraph &owner_graph, const ge::AscNodePtr &split_node,
+                                                         const ge::OutDataAnchorPtr &split_out_anchor, ge::AscNodePtr &new_load_node) {
+  const auto out_index = split_out_anchor->GetIdx();
+  std::string node_name = ori_in_data_node_->GetName() + std::string("_splitforconvertload") + std::to_string(out_index);
+  ge::ascir_op::Data data(node_name.c_str());
+  auto data_node = owner_graph.AddNode(data);
+  GE_ASSERT_NOTNULL(data_node);
+  data_node->attr = ori_in_data_node_->attr;
+  data_node->outputs[0].attr = ori_in_data_node_->outputs[0].attr;
+  auto new_out_anchor = data_node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(new_out_anchor);
+
+  /* 将新创建的load节点和data节点，连边 */
+  GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(new_out_anchor, new_load_node->GetInDataAnchor(0)), "Failed to AddEdge");
+  return ge::SUCCESS;
+}
+
+ge::Status SplitFusionCaseGenerator::CollectBackwardNodes(const ge::AscNodePtr &load_node,
+                                                           std::vector<ge::AscNodePtr> &nodes) {
+  std::set<ge::Node *> visited_nodes{load_node.get()};
+  std::queue<ge::NodePtr> next_nodes;
+  for (const auto &out_data_node : load_node->GetOutDataNodes()) {
+    if (visited_nodes.emplace(out_data_node.get()).second) {
+      next_nodes.push(out_data_node);
+    }
+  }
+  while (!next_nodes.empty()) {
+    auto &top = next_nodes.front();
+    auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(top);
+    GE_ASSERT_NOTNULL(asc_node);
+    nodes.emplace_back(asc_node);
+    for (const auto &in_node : top->GetInDataNodes()) {
+      if (visited_nodes.emplace(in_node.get()).second) {
+        next_nodes.emplace(in_node);
+      }
+    }
+    for (const auto &out_node : top->GetOutDataNodes()) {
+      if (visited_nodes.emplace(out_node.get()).second) {
+        next_nodes.emplace(out_node);
+      }
+    }
+    next_nodes.pop();
+  }
+  std::sort(nodes.begin(), nodes.end(), [](const ge::AscNodePtr &lhs, const ge::AscNodePtr &rhs) -> bool {
+    return lhs->GetOpDesc()->GetId() < rhs->GetOpDesc()->GetId();
+  });
+  return ge::SUCCESS;
+}
+
+ge::Status SplitFusionCaseGenerator::SplitOutReplaceAxis(ascir::ImplGraph &owner_graph,
+                                                  std::vector<ge::AscNodePtr> &nodes,
+                                                  const ge::AscNodePtr &split_node,
+                                                  const ge::AscNodePtr &load_node_new,
+                                                  int32_t out_index) {
+  ascir::Axis split_axis = *(owner_graph.GetAllAxis().at(split_axis_id_));
+  const auto &output_repeats = split_node->outputs[out_index].attr.repeats;
+  auto new_split_axis = owner_graph.CreateAxis(split_axis.name + "_ss_" + std::to_string(out_index),
+                                                output_repeats[split_dim_]);
+  GELOGD("New axis %s, size = %s", new_split_axis.name.c_str(),
+         ge::SymbolicUtils::ToString(new_split_axis.size).c_str());
+  owner_graph.TryApplyAxisReplace(load_node_new, split_axis, new_split_axis);
+  GELOGD("Replace axis for node: %s(%s) success", load_node_new->GetNamePtr(), load_node_new->GetTypePtr());
+  for (const auto &asc_node : nodes) {
+    if (!ScheduleUtils::IsBuffer(asc_node)) {
+      owner_graph.TryApplyAxisReplace(asc_node, split_axis, new_split_axis);
+      GELOGD("Replace axis for node: %s(%s) success", asc_node->GetNamePtr(), asc_node->GetTypePtr());
+    }
+  }
   return ge::SUCCESS;
 }
 
@@ -224,6 +298,8 @@ Status SplitFusionCaseGenerator::RemoveUnusedNodes(const ge::AscNodePtr &split_n
   GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(split_node), "Failed to remote node: %s", split_node->GetNamePtr());
   GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(ori_load_node_), "Failed to remote node: %s",
                     ori_load_node_->GetNamePtr());
+  GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(ori_in_data_node_), "Failed to remote node: %s",
+                    ori_in_data_node_->GetNamePtr());
   return ge::SUCCESS;
 }
 

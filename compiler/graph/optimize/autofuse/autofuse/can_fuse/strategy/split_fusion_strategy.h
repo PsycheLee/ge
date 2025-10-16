@@ -28,9 +28,6 @@ public:
   // 获取融合对的优先级
   uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
 
-  // 检查两个节点是否可以循环合并
-  bool CanMergeLoop(const NodePtr &node1, const NodePtr &node2) override;
-
   // 检查是否是和node2中的slice节点融合
   bool CanNotMergeSplit(const NodePtr &node1, const NodePtr &node2);
 };

@@ -248,6 +248,7 @@ class AutoFuseConfig {
     bool enable_lowering_concat = false;
     bool enable_lowering_reduce = false;
     bool enable_lowering_slice = false;
+    bool enable_lowering_split = false;
     bool enable_lowering_transpose = false;
     bool enable_lowering_gather = false;
     size_t recomputation_threshold = 1U;
@@ -255,15 +256,17 @@ class AutoFuseConfig {
     LoweringEnableConfigUpdate(enable_lowering_concat, "concat", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_reduce, "reduce", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_slice, "slice", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_split, "split", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_transpose, "transpose", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_gather, "gather", all_flags);
     LoweringRecomputationThresholdConfigUpdate(recomputation_threshold, all_flags);
     // remove old env soon
     this->lowering_strategy_config_.experimental_lowering_concat =
         enable_lowering_concat || ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
+    this->lowering_strategy_config_.experimental_lowering_split =
+        enable_lowering_split || ReadBoolEnv("EXPERIMENTAL_LOWERING_SPLIT", false);
     this->lowering_strategy_config_.experimental_lowering_reduce =
         enable_lowering_reduce || ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);
-    ;
     this->lowering_strategy_config_.experimental_lowering_slice =
         enable_lowering_slice || ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
     this->lowering_strategy_config_.experimental_lowering_transpose =

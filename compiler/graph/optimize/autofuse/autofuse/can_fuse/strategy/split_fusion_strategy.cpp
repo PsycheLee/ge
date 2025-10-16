@@ -12,6 +12,7 @@
 #include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "split_fusion_strategy.h"
+#include "utils/not_fuse_reason_code.h"
 
 namespace ge {
 bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
@@ -20,45 +21,27 @@ bool SplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
 
-  // node2为slice和split类型时，不支持垂直向前融合
-  if (BackendUtils::IsVertical(node1, node2) && 
-      (attr1->GetFuseType() != loop::FuseType::kSplit && attr2->HasFuseType(loop::FuseType::kSplit))) {
-    return CanNotMergeSplit(node1, node2);
-  }
-  // split不向后融concat
-  if (BackendUtils::IsVertical(node1, node2) &&
-      (attr1->GetFuseType() == loop::FuseType::kSplit && attr2->HasFuseType(loop::FuseType::kConcat))) {
-    return false;
-  }
-  return true;
-}
-
-bool SplitFusionStrategy::CanNotMergeSplit(const NodePtr &node1, const NodePtr &node2) {
-  ComputeGraphPtr graph1;
-  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
-
-  NodeFuseInfo node_fuse_info;
-  GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
-  for (const auto &subgraph_link: node_fuse_info.GetNode1ToNode2LinkMap()) {
-    std::vector<ViewOpAttrInfo> attr_infos;
-    if (BackendUtils::CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos)) {
-      GELOGD("node %s(%s) input index(%d) is simplest load, can fuse.", node2->GetName().c_str(),
-             node2->GetType().c_str(), subgraph_link.second);
-      return true;
+  if (BackendUtils::IsVertical(node1, node2)) {
+    // node2 为 Split 类型时，不支持向前融合
+    if (attr2->HasFuseType(loop::FuseType::kSplit)) {
+      GELOGI(
+          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, "
+          "and node2 is split, split can not fuse forward]", node1->GetNamePtr(), node1->GetType().c_str(),
+          node2->GetNamePtr(), node2->GetType().c_str(),
+          ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseForward));
+      return false;
     }
-  }
-  return false;
-}
 
-bool SplitFusionStrategy::CanMergeLoop(const NodePtr &node1, const NodePtr &node2) {
-  auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
-  GE_ASSERT_NOTNULL(attr1);
-  auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
-  GE_ASSERT_NOTNULL(attr2);
-  // split不能循环合并，有FusedAscBackend场景使用HasFuseType判断
-  if (!attr2->HasFuseType(loop::FuseType::kPointwise) || !attr2->HasFuseType(loop::FuseType::kSplit)) {
-    GELOGI("node1 %s(*) and node2 %s(Split) can not merge.", node1->GetNamePtr(), node2->GetNamePtr());
-    return false;
+    // Split 不向后融合到 Concat
+    if (attr1->HasFuseType(loop::FuseType::kSplit) &&
+        attr2->HasFuseType(loop::FuseType::kConcat)) {
+        GELOGI(
+            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [%s][node1 and node2 are vertical fuse, "
+            "node1 is split, node2 is concat, split can not fuse concat backward]",
+            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+            ge::NotFuseReasonCode(ge::NotFuseReason::kSplitCanNotFuseConcatBackward));
+              return false;
+    }
   }
   return true;
 }

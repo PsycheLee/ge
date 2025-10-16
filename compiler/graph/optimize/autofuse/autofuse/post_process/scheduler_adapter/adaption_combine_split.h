@@ -35,7 +35,7 @@ inline Status GetSplitInfos(AscGraph &asc_graph, bool &has_split, std::map<NodeP
     if (it != connect_split_load_nodes.end()) {
       it->second++;
     } else {
-      connect_split_load_nodes[peer_out_node] = 1;
+      connect_split_load_nodes[peer_out_node] = 1U;
     }
   }
 
@@ -52,22 +52,15 @@ inline Status GetSplitInfos(AscGraph &asc_graph, bool &has_split, std::map<NodeP
 }
 
 inline NodePtr CreateSplitNode(AscGraph &asc_graph, const NodePtr &load_node, uint32_t out_num) {
-  OpDescBuilder split_op_desc_builder("Split_Combine_"+ load_node->GetName() , kSplitType);
-  split_op_desc_builder.AddInput("x");
-  split_op_desc_builder.AddDynamicOutput("y", out_num);
-  auto split_op_desc = split_op_desc_builder.Build();
-  GE_ASSERT_NOTNULL(split_op_desc);
-  split_op_desc->AppendIrInput("x", ge::kIrInputRequired);
-  split_op_desc->AppendIrOutput("y", ge::kIrOutputDynamic);
-  split_op_desc->SetAttr("index",ge::AnyValue::CreateFrom(0U));
-  auto op = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(split_op_desc));
-  GE_ASSERT_NOTNULL(op);
-  return asc_graph.AddNode(*op);
+  ge::ascir_op::Split split_op(("Split_Combine_"+ load_node->GetName()).c_str());
+  split_op.InstanceOutputy(out_num);
+  auto split_node = asc_graph.AddNode(split_op);
+  return split_node;
 }
 
 inline Status UpdateSplitNodeAttrs(const NodePtr &b_node, const std::vector<int64_t> &current_split_axis,
-                                       std::vector<ge::Expression> &current_split_repeats,
-                                       std::vector<ge::Expression> &current_split_strides, int32_t output_index) {
+                                   std::vector<ge::Expression> &current_split_repeats,
+                                   std::vector<ge::Expression> &current_split_strides, int32_t output_index) {
   const auto b_opdesc = b_node->GetOpDesc();
   GE_ASSERT_NOTNULL(b_opdesc);
   const auto b_output_tensor_desc = b_opdesc->MutableOutputDesc(output_index);
@@ -135,7 +128,8 @@ inline Status CreatNewSplitNodeAndModifyEdge(AscGraph &asc_graph, const NodePtr 
   };
   std::sort(old_nodes_lists.begin(), old_nodes_lists.end(),cmp);
   GE_CHK_STATUS(GraphUtils::ReplaceNodesDataAnchors(new_nodes_lists, old_nodes_lists, inputs_map, outputs_map));
-  GE_ASSERT_SUCCESS(ConnectNodeAfterLoad(load_node, b_node));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(load_node->GetOutDataAnchor(0), b_node->GetInDataAnchor(0)));
+  GELOGD("del node %s(%u).", load_node->GetName().c_str(), load_node->GetAllOutDataAnchorsSize());
   GE_ASSERT_SUCCESS(UpdateSplitNodeSchedInfo(b_node, load_node_attr->sched.axis));
   auto compute_graph = AscGraphUtils::GetComputeGraph(asc_graph);
   for (auto del_node : old_nodes_lists) {
@@ -170,7 +164,6 @@ inline Status SplitCombine(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &
 }
 
 inline Status SplitCombineForBackend(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
-  // TransposeBackward临时流程，因为后端目前只支持一个ascgraph里面有1个transpose节点，后续删除,删除此流程时需要把反推transpose接口打开
   GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, SplitCombine, "COMBINE_SPLIT"));
   return SUCCESS;
 }

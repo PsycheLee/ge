@@ -282,7 +282,7 @@ class SplitScheduleCaseGeneratorTest : public ::testing::Test {
     auto cg0 = ge::AscGraphUtils::GetComputeGraph(generated_graphs[0]);
     auto cg1 = ge::AscGraphUtils::GetComputeGraph(generated_graphs[1]);
     EXPECT_EQ(cg0->GetAllNodesSize(), 9UL);
-    EXPECT_EQ(cg1->GetAllNodesSize(), 10UL);
+    EXPECT_EQ(cg1->GetAllNodesSize(), 12UL);
   }
 
   // ok
@@ -391,7 +391,7 @@ class SplitScheduleCaseGeneratorTest : public ::testing::Test {
 
     auto cg0 = ge::AscGraphUtils::GetComputeGraph(generated_graphs[0]);
     printf("node size is %ld", cg0->GetAllNodesSize());
-    EXPECT_EQ(cg0->GetAllNodesSize(), 10UL);
+    EXPECT_EQ(cg0->GetAllNodesSize(), 12UL);
   }
 
   TEST_F(SplitScheduleCaseGeneratorTest, SplitScoreFunc_Aligned) {

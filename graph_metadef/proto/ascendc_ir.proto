@@ -27,6 +27,7 @@ message IrDef {
   repeated int64 output_ir_type = 4; // IR上的输出类型
   string type = 5; // IR的类型
   repeated int64 input_nums = 6; // IR的输入个数
+  repeated int64 output_nums = 7; // IR的输入个数
 }
 
 message AscNodeDef {
