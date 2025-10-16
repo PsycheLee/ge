@@ -11,6 +11,7 @@
 #include <iostream>
 #include <sstream>
 #include <vector>
+#include <regex>
 #include "ir_build/attr_options/attr_options.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/util.h"
@@ -19,36 +20,48 @@
 namespace ge {
 namespace {
 const size_t kMaxOpsNum = 10;
+const std::regex kPascalCaseRegex(R"(^[A-Z][a-zA-Z0-9]*$)");
 }  // namespace
 
-static void LogKeepDtypeWarning(const std::vector<std::string> &invalid_list) {
-  std::stringstream err_msg;
+inline bool IsValidOpType(const std::string &name) {
+  return std::regex_match(name, kPascalCaseRegex);
+}
+
+static bool KeepDtypeReportError(const std::vector<std::string> &invalid_list, const std::string &cfg_path) {
+  std::stringstream warn_msg;
   size_t list_size = invalid_list.size();
-  err_msg << "config file contains " << list_size;
+  warn_msg << "config file contains " << list_size;
   if (list_size == 1) {
-    err_msg << " operator not in the graph, ";
+    warn_msg << " operator not in the graph, ";
   } else {
-    err_msg << " operators not in the graph, ";
+    warn_msg << " operators not in the graph, ";
   }
   std::string cft_type;
   for (size_t i = 0; i < list_size; i++) {
     if (i == kMaxOpsNum) {
-      err_msg << "..";
+      warn_msg << "..";
       break;
     }
     bool istype = IsContainOpType(invalid_list[i], cft_type);
     if (!istype) {
-      err_msg << "op name:";
+      warn_msg << "op name:[";
+    } else if (cft_type.empty() || !IsValidOpType(cft_type)) {
+      std::stringstream err_msg;
+      err_msg << "The operator type [" << cft_type << "] in the config file is invalid. It must be in PascalCase.";
+      REPORT_PREDEFINED_ERR_MSG("E10003", std::vector<const char_t *>({"parameter", "value", "reason"}),
+                                std::vector<const char_t *>({"keep_dtype", cfg_path.c_str(), err_msg.str().c_str()}));
+      GELOGE(FAILED, "%s", err_msg.str().c_str());
+      return true;
     } else {
-      err_msg << "op type:";
+      warn_msg << "op type:[";
     }
-    err_msg << cft_type;
+    warn_msg << cft_type << "]";
     if (i != (list_size - 1)) {
-      err_msg << " ";
+      warn_msg << " ";
     }
   }
-
-  GELOGW("%s", err_msg.str().c_str());
+  GELOGW("%s", warn_msg.str().c_str());
+  return false;
 }
 
 graphStatus KeepDtypeFunc(const ComputeGraphPtr &graph, const std::string &cfg_path) {
@@ -100,8 +113,8 @@ graphStatus KeepDtypeFunc(const ComputeGraphPtr &graph, const std::string &cfg_p
   }
   ifs.close();
 
-  if (!invalid_list.empty()) {
-    LogKeepDtypeWarning(invalid_list);
+  if (!invalid_list.empty() && KeepDtypeReportError(invalid_list, cfg_path)) {
+    return GRAPH_PARAM_INVALID;
   }
 
   return GRAPH_SUCCESS;

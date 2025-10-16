@@ -1154,7 +1154,6 @@ rtError_t rtMetadataRegister(void *handle, const char *meta_data) {
   }
   return RT_ERROR_NONE;
 }
-rtError_t rtSetTaskGenCallback(rtTaskGenCallback callback) { return RT_ERROR_NONE; }
 
 rtError_t rtModelCreate(rtModel_t *model, uint32_t flag) {
   const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_3";
@@ -1367,11 +1366,6 @@ rtError_t rtStreamSwitch(void *ptr, rtCondition_t condition, int64_t value, rtSt
   return RT_ERROR_NONE;
 }
 
-rtError_t rtStreamSwitchN(void *ptr, uint32_t size, void *valuePtr, rtStream_t *trueStreamPtr, uint32_t elementSize,
-                          rtStream_t stream, rtSwitchDataType_t dataType) {
-  return RT_ERROR_NONE;
-}
-
 rtError_t rtStreamSwitchEx(void *ptr, rtCondition_t condition, void *value_ptr, rtStream_t true_stream,
                            rtStream_t stream, rtSwitchDataType_t data_type) {
   return ge::RuntimeStub::GetInstance()->rtStreamSwitchEx(ptr, condition, value_ptr, true_stream, stream, data_type);
@@ -1477,14 +1471,6 @@ rtError_t rtFreeHostSharedMemory(rtFreeHostSharedMemoryIn *in)
   return RT_ERROR_NONE;
 }
 
-ADD_STUB_RETURN_VALUE(rtGetAicpuDeploy, rtError_t);
-ADD_STUB_OUTBOUND_VALUE(rtGetAicpuDeploy, rtAicpuDeployType_t, value);
-rtError_t rtGetAicpuDeploy(rtAicpuDeployType_t *deplyType)
-{
-  *deplyType = GET_STUB_OUTBOUND_VALUE(rtGetAicpuDeploy, rtAicpuDeployType_t, value, AICPU_DEPLOY_CROSS_PROCESS);
-  return GET_STUB_RETURN_VALUE(rtGetAicpuDeploy, rtError_t, RT_ERROR_NONE);
-}
-
 rtError_t rtDebugRegister(rtModel_t model, uint32_t flag, const void *addr, uint32_t *streamId, uint32_t *taskId)
 {
   return RT_ERROR_NONE;
@@ -1500,11 +1486,6 @@ rtError_t rtDumpAddrSet(rtModel_t model, void *addr, uint32_t dumpSize, uint32_t
   if (__FUNCTION__ == g_runtime_stub_mock) {
     return -1;
   }
-  return RT_ERROR_NONE;
-}
-
-rtError_t rtSetCtxINFMode(bool mode)
-{
   return RT_ERROR_NONE;
 }
 
@@ -1545,11 +1526,6 @@ rtError_t rtGetMaxStreamAndTask(uint32_t streamType, uint32_t *maxStrCount, uint
     *maxTaskCount = 8192;
   }
   return RT_ERROR_NONE;
-}
-
-rtError_t rtModelExit(rtModel_t model, rtStream_t stream)
-{
- return RT_ERROR_NONE;
 }
 
 rtError_t rtGetTaskIdAndStreamID(uint32_t *taskId, uint32_t *streamId)
@@ -1686,10 +1662,6 @@ rtError_t rtGetDevMsg(rtGetDevMsgType_t getMsgType, rtGetMsgCallback callback) {
 rtError_t rtSetTaskTag(const char *taskTag) {
   return ge::RuntimeStub::GetInstance()->rtSetTaskTag(taskTag);
 
-}
-
-rtError_t rtSetAicpuAttr(const char *key, const char *val) {
-  return RT_ERROR_NONE;
 }
 
 rtError_t rtRegTaskFailCallbackByModule(const char *moduleName, rtTaskFailCallback callback) {
@@ -1908,15 +1880,6 @@ rtError_t rtNpuClearFloatStatus(uint32_t checkMode, rtStream_t stm) {
 
 rtError_t rtCtxGetDevice(int32_t *device) {
   *device = 0;
-  return RT_ERROR_NONE;
-}
-
-rtError_t rtGetPriCtxByDeviceId(int32_t device, rtContext_t *ctx) {
-  if (__FUNCTION__ == g_runtime_stub_mock_v2) {
-    return -1;
-  }
-  uintptr_t x = 1;
-  *ctx = (rtContext_t *)x;
   return RT_ERROR_NONE;
 }
 

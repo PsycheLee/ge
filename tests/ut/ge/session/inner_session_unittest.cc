@@ -104,12 +104,6 @@ class StubExecutor : public Executor {
     return SUCCESS;
   }
 
-  Status RunGraphDistribute(const GraphNodePtr &graph_node, const GraphId graph_id,
-                            const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs) override {
-    return SUCCESS;
-  }
-
   Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,
                     const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) override {
     return SUCCESS;
@@ -447,33 +441,6 @@ TEST_F(UtestInnerSession, AddGraph) {
   EXPECT_NE(inner_session.AddGraph(1, g), SUCCESS);
   options["ge.autoTuneMode"] = "RA";
   EXPECT_EQ(inner_session.AddGraph(1, g, options), FAILED);
-}
-
-TEST_F(UtestInnerSession, RunGraphDistribute) {
-  std::map<std::string, std::string> options = {
-    {"ge.exec.disableReuseMemory", "100"}
-  };
-  uint64_t session_id = 1;
-  dlog_setlevel(0, 0, 0);
-  InnerSession inner_session(session_id, options);
-  uint32_t graph_id = 0;
-  std::map<int32_t, std::vector<Tensor>> device_to_inputs;
-  std::map<int32_t, std::vector<Tensor>> device_to_outputs;
-  inner_session.is_initialized_ = true;
-  EXPECT_NE(inner_session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
-  StubExecutor executor;
-  inner_session.graph_manager_.executor_= &executor;
-  graph_id = 1;
-  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
-  inner_session.graph_manager_.AddGraphNode(graph_id, graph_node);
-  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
-  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
-  auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph);
-  graph_node->SetGraph(graph);
-  graph_node->SetRunFlag(false);
-  graph_node->SetBuildFlag(true);
-  EXPECT_EQ(inner_session.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs), SUCCESS);
-  dlog_setlevel(3, 3, 3);
 }
 
 TEST_F(UtestInnerSession, BuildGraph) {

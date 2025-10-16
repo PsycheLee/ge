@@ -259,6 +259,206 @@ class GraphBuilder:
 
 ---
 
+### 问题 5: Graph 对象的所有权管理冲突
+
+#### 场景描述
+
+Python 的 `Graph` 对象与 C++ 的 `ge::Graph*` 在不同使用场景下有**相反的所有权语义**，导致资源管理冲突。
+
+#### 两种使用场景的所有权矛盾
+
+**场景1：GraphBuilder.build() 返回**
+
+```python
+builder = GraphBuilder("my_graph")
+x = builder.create_input(0)
+builder.set_graph_output(x, 0)
+graph = builder.build()
+# 此时：Python 的 graph 对象拥有 C++ Graph* 的所有权
+```
+
+C++ 侧实现：
+```cpp
+EsCGraph *EsBuildGraph(EsCGraphBuilder *builder) {
+    return static_cast<EsCGraph *>(
+        static_cast<void *>(builder->BuildGraph().release())  // release() 转移所有权
+    );
+}
+```
+
+**所有权**：Python 拥有，Python 负责释放 ✅
+
+---
+
+**场景2：Graph 作为子图参数传入**
+
+```python
+sub_graph = create_subgraph()  # Python 拥有所有权
+
+main_builder = GraphBuilder()
+result = If(condition=..., then_graph=sub_graph, ...)
+# 问题：sub_graph 的 C++ 资源被 C++ 侧接管
+```
+
+C++ 侧实现：
+```cpp
+Esphony_IfOutput Esphony_If(..., EsCGraph *then_branch, ...) {
+    auto &builder = ...->GetOwnerBuilder();
+    
+    // AddResource 接管 then_branch 的所有权
+    auto then_ptr = builder.AddResource(
+        std::unique_ptr<ge::Graph>(then_branch)  // C++ 接管所有权
+    );
+    // ...
+}
+```
+
+**所有权**：C++ 拥有，C++ 负责释放
+
+**冲突**：如果 Python 也尝试释放 → 双重释放！
+
+#### 具体问题
+
+**问题 5.1：双重释放 (Double Free)**
+
+```python
+branch_graph = create_subgraph()
+result = If(..., then_graph=branch_graph, ...)
+
+# 问题：
+# 1. C++ 侧通过 AddResource 接管了 branch_graph 的所有权
+# 2. Python 的 branch_graph.__del__() 也会调用 DestroyGraph()
+# → 双重释放！
+```
+
+**问题 5.2：子图 Python 对象变成悬空引用**
+
+```python
+sub_graph = create_subgraph()
+
+main_builder = GraphBuilder()
+result = If(..., then_graph=sub_graph, ...)
+# sub_graph 所有权已转移
+
+final_graph = main_builder.build()
+del main_builder  # 显示del或者脱离作用域main_builder 被 GC
+
+#  sub_graph._handle 指向已释放的内存
+print(sub_graph.name)  # 访问野指针！
+```
+
+#### 问题根源
+
+**所有权语义的场景依赖性**：
+
+| 场景 | Python 应该释放？ | C++ 应该释放？ | 期望行为 |
+|------|-----------------|--------------|---------|
+| build() 返回 | ✅ 是 | ❌ 否 | Python 独自拥有 |
+| 作为子图传入 | ❌ 否 | ✅ 是 | C++ 独自拥有 |
+
+但 `Graph` 类的 `__del__()` 无法区分这两种场景！
+
+```python
+class Graph:
+    def __del__(self):
+        # ❌ 问题：不知道是哪种场景
+        # 场景1：应该释放
+        # 场景2：不应该释放
+        destroy_graph(self._handle)  # 可能导致双重释放！
+```
+
+#### 解决方案
+
+**引入所有权标记机制**
+
+```python
+class Graph:
+    def __init__(self, name="graph"):
+        self._handle = create_graph(...)
+        self._owns_handle = True   # ✅ 所有权标记
+        self._owner = None         # ✅ 所有权接管者引用
+    
+    def __del__(self):
+        # ✅ 根据所有权标记决定是否释放
+        if self._owns_handle:
+            destroy_graph(self._handle)
+    
+    def _transfer_ownership_when_pass_as_subgraph(self, new_owner: GraphBuilder):
+        """转移所有权到 C++ 侧
+        
+        Args:
+            new_owner: 接管所有权的 GraphBuilder，
+                      保持引用以防止其被提前 GC
+        """
+        self._owns_handle = False    # Python 不再释放
+        self._owner = new_owner      # 保持引用，防止 new_owner 被 GC
+```
+
+**自动化处理：代码生成器插入所有权转移**
+
+```cpp
+// py_generator_utils.h - GenSubgraphConversion()
+static void GenSubgraphConversion(...) {
+    // 生成：subgraph._transfer_ownership_when_pass_as_subgraph(owner_graph_builder)
+    ss << subgraph_name << "._transfer_ownership_when_pass_as_subgraph(" 
+       << "owner_graph_builder" << ")\n";
+}
+```
+
+生成的 Python 代码：
+```python
+def If(..., then_graph, else_graph, ...):
+    owner_graph_builder = ...
+    
+    # ✅ 自动生成：转移所有权
+    then_graph._transfer_ownership_when_pass_as_subgraph(owner_graph_builder)
+    else_graph._transfer_ownership_when_pass_as_subgraph(owner_graph_builder)
+    
+    result = c_lib.EsphonyIf(...)
+    return result
+```
+
+#### 问题解决效果
+
+**问题 5.1 - 双重释放**：✅ 已解决
+- `_transfer_ownership_when_pass_as_subgraph()` 设置 `_owns_handle=False`
+- Python 的 `__del__()` 不再释放资源
+- 只有 C++ 侧释放
+
+**问题 5.2 - 子图悬空引用**：✅ 已解决
+- `sub_graph._owner` 持有 `main_builder` 的引用
+- 只要 `sub_graph` 存在，`main_builder` 就不会被 GC
+- 只要 `main_builder` 存在，C++ 资源就有效
+
+#### 引用链保护机制
+
+```python
+sub_graph = create_subgraph()
+result = If(..., then_graph=sub_graph, ...)
+```
+```
+Python 引用链:
+
+    sub_graph (Graph)
+        │
+        └─ _owner ──────────┐
+                            ↓
+    result (TensorHolder)   main_builder (GraphBuilder)
+        │                       │
+        └─ _builder ────────────┘
+                                └─ _handle → EsCGraphBuilder
+                                              └─ resource_holder_
+                                                   └─ [sub_graph 的 C++ Graph*]
+
+保证：
+1. result 存在 → main_builder 存在 → C++ 资源有效
+2. sub_graph 存在 → main_builder 存在 → C++ 资源有效
+```
+
+**当前代码状态**：✅ 已实现并测试
+
+---
+
 
 
 

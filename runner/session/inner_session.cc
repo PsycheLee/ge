@@ -598,33 +598,6 @@ Status InnerSession::RunGraphWithStreamAsync(uint32_t graph_id, rtStream_t strea
   return SUCCESS;
 }
 
-Status InnerSession::RunGraphDistribute(uint32_t graph_id,
-                                        const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                        std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
-  GELOGI("[InnerSession:%lu] Run graph on session, graph_id=%u.", session_id_, graph_id);
-  if (mutex_.try_lock()) {
-    std::lock_guard<std::mutex> lock(mutex_, std::adopt_lock);
-    UpdateThreadContext(graph_id);
-    device_to_outputs.clear();
-    const Status ret = graph_manager_.RunGraphDistribute(graph_id, device_to_inputs, device_to_outputs);
-    domi::GetContext().out_nodes_map.clear();
-    domi::GetContext().user_out_nodes.clear();
-    if (ret != SUCCESS) {
-      GELOGE(ret, "[Run][Graph]failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-      REPORT_INNER_ERR_MSG("E19999", "GraphManager RunGraph failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-      return ret;
-    }
-    GELOGI("[InnerSession:%lu] run graph success, graph_id=%u.", session_id_, graph_id);
-    return SUCCESS;
-  } else {
-    GELOGE(GE_SESS_ALREADY_RUNNING, "[Run][Graph]failed, InnerSession:%lu, graph_id=%u.", session_id_, graph_id);
-    REPORT_INNER_ERR_MSG("E19999",
-                       "RunGraphDistribute failed because mutex try_lock false, InnerSession:%lu, graph_id=%u.",
-                       session_id_, graph_id);
-    return GE_SESS_ALREADY_RUNNING;
-  }
-}
-
 Status InnerSession::RemoveGraph(uint32_t graph_id) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
   const auto device_id = GetContext().DeviceId();

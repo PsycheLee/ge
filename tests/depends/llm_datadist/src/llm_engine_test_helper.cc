@@ -49,8 +49,6 @@ void LlmEngineOptionBuilder::SetDeployInfoOptions() {
   llm_options_[llm::LLM_OPTION_CLUSTER_INFO] = deploy_cluster_path.c_str();
 }
 
-
-
 std::map<ge::AscendString, ge::AscendString> &LlmEngineOptionBuilder::Build() {
   std::vector<std::string> om_cache_path_list(num_stages_ * 2, "./");
   const auto &om_cache_paths = llm::StringUtils::Join(om_cache_path_list.cbegin(), om_cache_path_list.cend(), ";");
@@ -73,6 +71,7 @@ std::map<ge::AscendString, ge::AscendString> &LlmEngineOptionBuilder::Build() {
 
   return llm_options_;
 }
+
 const vector<std::vector<int64_t>> &LlmEngineOptionBuilder::GetInputShapes() const {
   return input_shapes_;
 }
@@ -100,10 +99,6 @@ LlmEngineOptionBuilder &LlmEngineOptionBuilder::InputShapes(const vector<std::ve
 LlmEngineOptionBuilder &LlmEngineOptionBuilder::InputDataTypes(const vector<DataType> &input_dtypes) {
   input_dtypes_ = input_dtypes;
   return *this;
-}
-
-const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &LlmEngineOptionBuilder::GetModelTypeToModelBufferDatas() const {
-  return model_type_to_model_buffer_datas_;
 }
 
 ge::Status DefaultGeApiStub::Initialize(const map<ge::AscendString, ge::AscendString> &options) {
@@ -186,15 +181,6 @@ ge::CompiledGraphSummaryPtr DefaultGeApiStub::GetCompiledGraphSummary(uint32_t g
   LLMLOGI("Stub RunGraph");
   ge::CompiledGraphSummaryPtr summary = nullptr;
   return summary;
-}
-
-ge::Status DefaultGeApiStub::RunGraphDistribute(uint32_t graph_id,
-                                                const map<int32_t, std::vector<ge::Tensor>> &device_to_inputs,
-                                                map<int32_t, std::vector<ge::Tensor>> &device_to_outputs) {
-  ge::Tensor output_tensor;
-  llm::LLMTestUtils::BuildInput(output_tensor, {8192, 8192}, 8192 * 8192);
-  device_to_outputs[-1].push_back(output_tensor);
-  return ge::SUCCESS;
 }
 
 ge::Status DefaultGeApiStub::LoadGraph(const uint32_t graph_id,

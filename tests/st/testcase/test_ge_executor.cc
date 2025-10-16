@@ -423,7 +423,6 @@ void BuildGraphModel(ComputeGraphPtr &graph, GeModelPtr &ge_model, uint32_t mem_
 
   InitHcclTaskDef(graph, *model_task_def, "HcomAllreduce", "HcomBroadcast");
   InitProfilerTaskDef(graph, *model_task_def);
-  InitModelExitTaskDef(graph, *model_task_def);
   InitCmoTaskDef(graph, *model_task_def);
   InitCmoAddrTaskDef(graph, *model_task_def, "cmo1");
   InitCmoAddrTaskDef(graph, *model_task_def, "cmo2", 10);

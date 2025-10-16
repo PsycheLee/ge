@@ -60,7 +60,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -142,7 +143,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -236,7 +238,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -333,7 +336,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -402,7 +406,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -490,7 +495,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -561,7 +567,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -635,7 +642,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -664,7 +672,7 @@ def phony_1opi1i_1o(x: TensorHolder, dx: Optional[TensorHolder] = None, *, flag:
     owner_graph_builder = x._builder
 
     # 调用C函数
-    _result = esb_generated_lib.Esphony_1opi1i_1o(x._handle, (dx._handle if dx is not None else EsCTensorHolderPtr(0)), flag, ctypes.c_int(dt.value))
+    _result = esb_generated_lib.Esphony_1opi1i_1o(x._handle, (dx._handle if dx is not None else None), flag, ctypes.c_int(dt.value))
 
     # 创建新的Python包装对象
     _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
@@ -707,7 +715,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -806,7 +815,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -848,12 +858,19 @@ def phony_mix_subgraphs(opt_input: Optional[TensorHolder] = None, input: List[Te
     input_ptrs = [t._handle for t in input]
     input_array = (EsCTensorHolderPtr * len(input))(*input_ptrs)
 
-    # 转换动态子图
-    branches_handles = [g._handle for g in branches]
+    # 转移静态子图所有权到C++侧，并保持对owner的引用
+    cond._transfer_ownership_when_pass_as_subgraph(owner_graph_builder)
+
+    # 转移动态子图所有权到C++侧，并保持对owner的引用
+    for _subgraph in branches:
+        _subgraph._transfer_ownership_when_pass_as_subgraph(owner_graph_builder)
+
+    # 转换动态子图句柄
+    branches_handles = [ctypes.cast(g._handle, ctypes.POINTER(EsCGraph)) for g in branches]
     branches_array = (ctypes.POINTER(EsCGraph) * len(branches))(*branches_handles)
 
     # 调用C函数
-    _result = esb_generated_lib.Esphony_mix_subgraphs((opt_input._handle if opt_input is not None else EsCTensorHolderPtr(0)), input_array, len(input), output_num, cond._handle, branches_array, len(branches))
+    _result = esb_generated_lib.Esphony_mix_subgraphs((opt_input._handle if opt_input is not None else None), input_array, len(input), output_num, ctypes.cast(cond._handle,ctypes.POINTER(EsCGraph)), branches_array, len(branches))
 
     # 处理动态输出结果
     # 创建动态输出列表
@@ -898,7 +915,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -926,7 +944,7 @@ def phony_3opi_1o(x1: Optional[TensorHolder] = None, x2: Optional[TensorHolder] 
     owner_graph_builder = x1._builder if x1 is not None else x2._builder if x2 is not None else x3._builder
 
     # 调用C函数
-    _result = esb_generated_lib.Esphony_3opi_1o((x1._handle if x1 is not None else EsCTensorHolderPtr(0)), (x2._handle if x2 is not None else EsCTensorHolderPtr(0)), (x3._handle if x3 is not None else EsCTensorHolderPtr(0)))
+    _result = esb_generated_lib.Esphony_3opi_1o((x1._handle if x1 is not None else None), (x2._handle if x2 is not None else None), (x3._handle if x3 is not None else None))
 
     # 创建新的Python包装对象
     _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)
@@ -969,7 +987,8 @@ try:
     from ge._capi.pyes_graph_builder_wrapper import (
         get_generated_lib,
         EsCTensorHolderPtr,
-        EsCGraphBuilderPtr
+        EsCGraphBuilderPtr,
+        EsCGraph
     )
 except ImportError as e:
     raise ImportError(f"Unable to import ge module: {e}")
@@ -997,7 +1016,7 @@ def phony_2opi1i_1o(x1: Optional[TensorHolder] = None, x2: Optional[TensorHolder
     owner_graph_builder = x1._builder if x1 is not None else x2._builder if x2 is not None else x3._builder
 
     # 调用C函数
-    _result = esb_generated_lib.Esphony_2opi1i_1o((x1._handle if x1 is not None else EsCTensorHolderPtr(0)), (x2._handle if x2 is not None else EsCTensorHolderPtr(0)), x3._handle)
+    _result = esb_generated_lib.Esphony_2opi1i_1o((x1._handle if x1 is not None else None), (x2._handle if x2 is not None else None), x3._handle)
 
     # 创建新的Python包装对象
     _tensor_holder = TensorHolder._create_from(_result, owner_graph_builder)

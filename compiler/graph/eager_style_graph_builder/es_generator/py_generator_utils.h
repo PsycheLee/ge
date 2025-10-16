@@ -187,7 +187,7 @@ class SubgraphHandler {
     const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
       if (subgraph.second == kStatic) {
-        ss << ", " << SubgraphName(subgraph.first) << "._handle";
+        ss << ", ctypes.cast(" << SubgraphName(subgraph.first) << "._handle, " << PyGenConstants::kGraphPtrType << ")";
       } else if (subgraph.second == kDynamic) {
         ss << ", " << SubgraphName(subgraph.first) << "_array, len(" << SubgraphName(subgraph.first) << ")";
       }
@@ -200,10 +200,22 @@ class SubgraphHandler {
   static void GenSubgraphConversion(const OpDescPtr &op, std::stringstream &ss) {
     const auto &subgraph_names = op->GetOrderedSubgraphIrNames();
     for (const auto &subgraph : subgraph_names) {
-      if (subgraph.second == kDynamic) {
-        ss << "    # 转换动态子图" << std::endl;
-        ss << "    " << SubgraphName(subgraph.first) << "_handles = [g._handle for g in "
-           << SubgraphName(subgraph.first) << "]" << std::endl;
+      if (subgraph.second == kStatic) {
+        // 静态子图：转移所有权并传递 owner_graph_builder
+        ss << "    # 转移静态子图所有权到C++侧，并保持对owner的引用" << std::endl;
+        ss << "    " << SubgraphName(subgraph.first) << "._transfer_ownership_when_pass_as_subgraph("
+           << PyGenConstants::kOwnerGraphBuilder << ")" << std::endl;
+        ss << std::endl;
+      } else if (subgraph.second == kDynamic) {
+        // 动态子图：先转移所有权（传递 owner），再转换
+        ss << "    # 转移动态子图所有权到C++侧，并保持对owner的引用" << std::endl;
+        ss << "    for _subgraph in " << SubgraphName(subgraph.first) << ":" << std::endl;
+        ss << "        _subgraph._transfer_ownership_when_pass_as_subgraph(" << PyGenConstants::kOwnerGraphBuilder
+           << ")" << std::endl;
+        ss << std::endl;
+        ss << "    # 转换动态子图句柄" << std::endl;
+        ss << "    " << SubgraphName(subgraph.first) << "_handles = [ctypes.cast(g._handle, "
+           << PyGenConstants::kGraphPtrType << ") for g in " << SubgraphName(subgraph.first) << "]" << std::endl;
         ss << "    " << SubgraphName(subgraph.first) << "_array = (" << PyGenConstants::kGraphPtrType << " * len("
            << SubgraphName(subgraph.first) << "))(*" << SubgraphName(subgraph.first) << "_handles)" << std::endl;
         ss << std::endl;

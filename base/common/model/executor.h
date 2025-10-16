@@ -105,19 +105,6 @@ class Executor {
     return SUCCESS;
   }
 
-  /**
- * @ingroup ge
- * @brief Run graph for distributed model.
- * @param [in] graph_node: node of graph.
- * @param [in] graph_id: graph identifier.
- * @param [in] inputs: input data for the graph running.
- * @param [out] outputs: output data of the graph running
- * @return Status result of function
- */
-  virtual Status RunGraphDistribute(const GraphNodePtr &graph_node, const GraphId graph_id,
-                                    const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                    std::map<int32_t, std::vector<Tensor>> &device_to_outputs) = 0;
-
   virtual Status PaRemapped(const GraphNodePtr &graph_node, const uint64_t va, const uint64_t new_pa,
                             const uint64_t len, std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) = 0;
 };

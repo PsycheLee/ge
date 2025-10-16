@@ -165,3 +165,25 @@ class TestGraph:
         for attr_name, expected_value in attrs.items():
             retrieved_attr = graph.get_attr(attr_name)
             assert retrieved_attr == expected_value
+
+    def test_transfer_ownership(self):
+        """测试所有权转移"""
+        from ge.es.graph_builder import GraphBuilder
+        builder = GraphBuilder()
+        graph = builder.build()
+        assert graph.name == "graph"
+        assert graph._owner is None
+        assert graph._owns_handle is True
+        assert graph._handle is not None
+        # 测试所有权转移, 当graph作为子图参数传递给builder时, 所有权转移给builder, 
+        # 因转移是在es gen的If, While, Case等操作中C接口自动完成的, 所以这里仅仅是覆盖率测试
+        graph._transfer_ownership_when_pass_as_subgraph(builder)
+        assert graph._owner is not None
+        assert graph._owner == builder
+        assert graph._owns_handle is False
+        assert graph._handle is not None
+        assert graph.name == "graph"
+        with pytest.raises(RuntimeError, match="Graph :graph already has an new owner builder :graph, cannot transfer ownership again"):
+            graph._transfer_ownership_when_pass_as_subgraph(builder)
+        # 还原为了避免内存泄漏
+        graph._owns_handle = True
