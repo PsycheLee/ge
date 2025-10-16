@@ -204,50 +204,6 @@ Status FlowModelHelper::TransModelDataToFlowModel(const ge::ModelData &model_dat
   return ge::SUCCESS;
 }
 
-Status FlowModelHelper::MergeFlowModels(const std::vector<ge::FlowModelPtr> &flow_models,
-                                        FlowModelPtr &root_flow_model) {
-  // 图结构不重要, Data/NetOutput一致就行, 暂先简单构图
-  root_flow_model = ge::MakeShared<ge::FlowModel>(flow_models[0]->GetRootGraph());
-  GE_ASSERT_NOTNULL(root_flow_model);
-  // set this attribute to enable LoadModelWithData
-  (void) ge::AttrUtils::SetBool(root_flow_model->GetRootGraph(), ge::ATTR_NAME_PARALLEL_SHARDED, true);
-  auto model_relation = ge::MakeShared<ge::ModelRelation>();
-  GE_ASSERT_NOTNULL(model_relation);
-  for (const auto &node : root_flow_model->GetRootGraph()->GetDirectNode()) {
-    const auto op_type = ge::NodeUtils::GetNodeType(node);
-    if (ge::OpTypeUtils::IsDataNode(op_type)) {
-      model_relation->endpoints.emplace_back(node->GetName(), ge::EndpointType::kQueue);
-      model_relation->root_model_endpoint_info.input_endpoint_names.emplace_back(node->GetName());
-    } else if (op_type == ge::NETOUTPUT) {
-      for (size_t i = 0U; i < node->GetOpDesc()->GetInputsSize(); ++i) {
-        const std::string endpoint_name = "Output_" + std::to_string(i);
-        model_relation->endpoints.emplace_back(endpoint_name, ge::EndpointType::kQueue);
-        model_relation->root_model_endpoint_info.output_endpoint_names.emplace_back(endpoint_name);
-      }
-    }
-  }
-  for (size_t i = 0U; i < flow_models.size(); ++i) {
-    const auto &flow_model = flow_models[i];
-    const auto &submodel = flow_model->GetSubmodels().begin()->second;
-    const auto logical_device_id = submodel->GetLogicDeviceId();
-    GE_CHK_BOOL_RET_STATUS(!logical_device_id.empty(),
-                           ge::PARAM_INVALID,
-                           "logical_device_id is empty, model_name = %s",
-                           submodel->GetModelName().c_str());
-    GE_CHK_STATUS_RET(submodel->SetLogicDeviceId(logical_device_id), "Failed to set logical dev id");
-    GELOGI("[%s] set logical_device_id: %s", submodel->GetModelName().c_str(), logical_device_id.c_str());
-    GE_CHK_STATUS_RET(root_flow_model->MergeHcomClusterInfo(*flow_model), "Failed to merge hcom cluster");
-    GE_CHK_STATUS_RET(root_flow_model->AddSubModel(submodel, submodel->GetModelType()));
-    auto submodel_endpoint_info = model_relation->root_model_endpoint_info;
-    if (i != 0U) {
-      submodel_endpoint_info.output_endpoint_names.clear();
-    }
-    model_relation->submodel_endpoint_infos[submodel->GetModelName()] = std::move(submodel_endpoint_info);
-  }
-  root_flow_model->SetModelRelation(model_relation);
-  return ge::SUCCESS;
-}
-
 PneModelPtr FlowModelHelper::ToPneModel(const GeRootModelPtr &root_model, const std::string &model_type) {
   GE_ASSERT_NOTNULL(root_model);
   auto graph_model = MakeShared<ge::GraphModel>(root_model);

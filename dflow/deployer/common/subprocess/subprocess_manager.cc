@@ -280,9 +280,7 @@ bool SubprocessManager::FileExist(const std::string &file_path) {
 }
 
 Status SubprocessManager::GetFlowGwBinDir(const std::string &bin_dir, std::string &flowgw_bin_dir) {
-  if (FileExist(kDefaultFlowGwBinDir)) {
-    flowgw_bin_dir = kDefaultFlowGwBinDir;
-  } else if (FileExist(bin_dir + "/queue_schedule")) {
+  if (FileExist(bin_dir + "/queue_schedule")) {
     flowgw_bin_dir = RealPath((bin_dir + "/queue_schedule").c_str());
   }
   GELOGI("flowgw bin dir = %s.", flowgw_bin_dir.c_str());
