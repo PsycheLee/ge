@@ -272,6 +272,7 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/dsa_ops_kernel_builder.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/task_builder.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/superkernel_task_builder.cc
+        ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/superkernel_args_format_utils.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/ffts_task_builder.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/dsa_task_builder.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/cmo_task_builder.cc
