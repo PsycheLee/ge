@@ -9,6 +9,7 @@
 
 #include "vector_func_partitioner.h"
 #include <sstream>
+#include <queue>
 #include "graph/utils/graph_utils.h"
 #include "common/checker.h"
 #include "common_utils.h"
@@ -387,9 +388,6 @@ bool VectorFuncPartitioner::CanMergeClusters(const Cluster &from, const Cluster 
 }
 
 ge::Status VectorFuncPartitioner::MergeByPriority() {
-  const ge::CycleDetectorSharedPtr cycle_detector = ge::GraphUtils::CreateSharedCycleDetector(root_graph_);
-  GE_ASSERT_NOTNULL(cycle_detector);
-
   for (const auto &node : impl_graph_.GetAllNodes()) {
     if (!IsScalarBrc(node)) {
       continue;
@@ -402,9 +400,7 @@ ge::Status VectorFuncPartitioner::MergeByPriority() {
       if (!out_cluster->meta_data_.enable_vf) {
         continue;
       }
-      std::vector<ge::NodePtr> node_lists{brc_cluster->nodes_.begin(), brc_cluster->nodes_.end()};
-      node_lists.insert(node_lists.end(), out_cluster->nodes_.begin(), out_cluster->nodes_.end());
-      if (cycle_detector->HasDetectedCycle({node_lists})) {
+      if (HasDetectedCycle(brc_cluster.get(), out_cluster)) {
         GELOGD("There exists cycle between %zu and %zu, will skip to merge.", brc_cluster->Id(), out_cluster->Id());
         continue;
       }
@@ -426,26 +422,22 @@ ge::Status VectorFuncPartitioner::MergeByPriority() {
 }
 
 ge::Status VectorFuncPartitioner::MergeClusters() {
-  const ge::CycleDetectorSharedPtr cycle_detector = ge::GraphUtils::CreateSharedCycleDetector(root_graph_);
-  GE_ASSERT_NOTNULL(cycle_detector);
-
   // Merge clusters according to the linking relationship
   for (const auto &cluster : cluster_dict_.GetAllClusters()) {
     const auto cluster_inputs = cluster->Inputs();
     for (const auto &in_cluster : cluster_inputs) {
-      if (CanMergeClusters(*in_cluster, *cluster)) {
-        std::vector<ge::NodePtr> node_lists{in_cluster->nodes_.begin(), in_cluster->nodes_.end()};
-        node_lists.insert(node_lists.end(), cluster->nodes_.begin(), cluster->nodes_.end());
-        if (cycle_detector->HasDetectedCycle({node_lists})) {
-          GELOGD("There exists cycle between %zu and %zu, will skip to merge.", in_cluster->Id(), cluster->Id());
-          continue;
-        }
-        cluster->MergeFrom(*in_cluster);
-        for (const auto &node : in_cluster->Nodes()) {
-          cluster_dict_.SetNodeClusterPair(node, cluster);
-        }
-        GELOGD("Merge cluster from %zu to %zu.", in_cluster->Id(), cluster->Id());
+      if (!CanMergeClusters(*in_cluster, *cluster)) {
+        continue;
       }
+      if (HasDetectedCycle(in_cluster, cluster.get())) {
+        GELOGD("There exists cycle between %zu and %zu, will skip to merge.", in_cluster->Id(), cluster->Id());
+        continue;
+      }
+      cluster->MergeFrom(*in_cluster);
+      for (const auto &node : in_cluster->Nodes()) {
+        cluster_dict_.SetNodeClusterPair(node, cluster);
+      }
+      GELOGD("Merge cluster from %zu to %zu.", in_cluster->Id(), cluster->Id());
     }
   }
   return ge::SUCCESS;
@@ -851,6 +843,40 @@ ge::Status VectorFuncPartitioner::BuildSubgraphs() {
     graph_attr->axis = all_axis;
   }
   return ge::SUCCESS;
+}
+
+bool VectorFuncPartitioner::HasDetectedCycle(const Cluster *const src, const Cluster *const dst) {
+  if (src->out_nodes_.empty() || dst->inputs_.empty()) {
+    return false;
+  }
+
+  std::queue<Cluster *> q;
+  std::unordered_set<Cluster *> visited;
+  for (Cluster *neighbor : src->outputs_) {
+    if (neighbor == dst) {
+      continue;
+    }
+    if (visited.find(neighbor) == visited.end()) {
+      q.push(neighbor);
+      visited.insert(neighbor);
+    }
+  }
+
+  while (!q.empty()) {
+    Cluster *current = q.front();
+    q.pop();
+    if (current == dst) {
+      return true;
+    }
+
+    for (Cluster *next : current->outputs_) {
+      if (visited.find(next) == visited.end()) {
+        visited.insert(next);
+        q.push(next);
+      }
+    }
+  }
+  return false;
 }
 
 ge::Status VectorFuncPartitioner::TopologicalSortingForVfGraph(ge::AscGraph &graph) {
