@@ -48,6 +48,7 @@ if [ -d ${METADEF_DIR} ]; then
       copy_dir "${GE_METADEF_DIR}/proto" "${METADEF_DIR}/proto"
       copy_dir "${GE_METADEF_DIR}/exe_graph" "${METADEF_DIR}/exe_graph"
       copy_dir "${GE_METADEF_DIR}/third_party" "${METADEF_DIR}/third_party"
+      copy_dir "${GE_METADEF_DIR}/register" "${METADEF_DIR}/register"
     fi
 
     if [ ! -d ${TOP_DIR}/air/inc/graph_metadef ]; then
