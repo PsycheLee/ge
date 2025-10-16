@@ -16,15 +16,15 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/autofuse_utils.h"
 #include "utils/auto_fuse_config.h"
-#include "lowering/asc_overrides.h"
-#include "lowering/loop_common.h"
-#include "lowering/stridedslice.h"
-#include "graph/symbolizer/symbolic_utils.h"
+#include "lowering/asc_lowerer/asc_overrides.h"
+#include "lowering/asc_lowerer/loop_common.h"
+#include "lowering/op_helper/stridedslice.h"
 #include "backend/backend_spec.h"
-#include "lowering/cube.h"
+#include "lowering/op_helper/cube.h"
 
 namespace ge {
 using namespace autofuse;

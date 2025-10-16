@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "graph/node.h"
-#include "lowering/loop_api.h"
+#include "lowering/asc_lowerer/loop_api.h"
 #include "lowering/lowerings.h"
 
 namespace ge {
