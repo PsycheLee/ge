@@ -764,6 +764,69 @@ TEST_F(LoweringAndCanfuseUT, EleAndTransposeLoweringCanfusePerm102) {
   SetCurShapeEnvContext(nullptr);
 }
 
+TEST_F(LoweringAndCanfuseUT, EleAndSplitLoweringCanfusePerm102) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"o0", "(3 * o1)", "o2"});
+  }();
+  auto desc = ge::CompliantOpDescBuilder().OpType("SplitD")
+  .Name("SplitD")
+  .IrDefInputs({
+  {"x", ge::kIrInputRequired, ""},
+  })
+  .IrDefOutputs({
+  {"y", ge::kIrOutputDynamic, ""},
+  })
+  .InstanceDynamicOutputNum("y", 3)
+  .IrDefAttrs({
+    {
+    "split_dim",
+    ge::kAttrRequired,
+    "VT_INT",
+    ge::AnyValue::CreateFrom(static_cast<int64_t>(1))
+    },
+  {
+  "num_split",
+  ge::kAttrRequired,
+  "VT_INT",
+  ge::AnyValue::CreateFrom(static_cast<int64_t>(3))
+  },
+  })
+  .Build();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->AddNode(desc);
+  auto x = cg->FindNode("data0");
+  ASSERT_NE(x, nullptr);
+  ASSERT_EQ(ge::GraphUtils::AddEdge(x->GetOutDataAnchor(0), node->GetInDataAnchor(0)), GRAPH_SUCCESS);
+  auto esb_graph = es_graph_->GetEsbGraph();
+  auto split_out0 = esb_graph->GetEsbTensorFromNode(node, 0);
+  auto split_out1 = esb_graph->GetEsbTensorFromNode(node, 1);
+  auto split_out2 = esb_graph->GetEsbTensorFromNode(node, 2);
+  split_out0->SetSymbolShape({Symbol("o0"), Symbol("o1"), Symbol("o2")});
+  split_out1->SetSymbolShape({Symbol("o0"), Symbol("o1"), Symbol("o2")});
+  split_out2->SetSymbolShape({Symbol("o0"), Symbol("o1"), Symbol("o2")});
+  es_graph_->SetOutput(split_out0, 0);
+  es_graph_->SetOutput(split_out1, 1);
+  es_graph_->SetOutput(split_out2, 2);
+
+  auto split = cg->FindNode("SplitD");
+  ASSERT_NE(split, nullptr);
+
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
+  SetCurShapeEnvContext(nullptr);
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
 TEST_F(LoweringAndCanfuseUT, AbsAndSliceAndConcat) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

@@ -117,6 +117,7 @@ REG_ASC_IR_ATT_V2_CLASS_DEFINE(Transpose);
 REG_ASC_IR_ATT_V2_CLASS_DEFINE(FloorDiv);
 REG_ASC_IR_ATT_V2_CLASS_DEFINE(Gelu);
 REG_ASC_IR_ATT_V2_CLASS_DEFINE(Axpy);
+REG_ASC_IR_ATT_V2_CLASS_DEFINE(Split);
 }  // namespace ascir
 }  // namespace ge
 

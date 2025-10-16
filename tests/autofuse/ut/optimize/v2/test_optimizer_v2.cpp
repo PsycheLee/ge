@@ -1295,7 +1295,7 @@ TEST_F(TestOptimizerV2, LoadOpSequenceAdjustCase1) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
     }
     if (node->GetOpDesc()->GetId() == 3) {
-      EXPECT_EQ(node->GetOpDesc()->GetType(), "Broadcast");
+      EXPECT_EQ(node->GetOpDesc()->GetType(), "Abs");
     }
     if (node->GetOpDesc()->GetId() == 4) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Load");

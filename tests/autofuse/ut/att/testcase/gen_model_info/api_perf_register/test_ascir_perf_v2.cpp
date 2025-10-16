@@ -27,7 +27,7 @@ using namespace ge::sym;
 using namespace ge::ascir;
 class UTestAscirPerfV2 : public ::testing::Test {
 public:
- static ge::RuntimeStubV2 stub_v_2;
+ static ge::RuntimeStubV2Common stub_v_2;
  static void TearDownTestCase()
  {
    ge::RuntimeStub::UnInstall(&stub_v_2);
@@ -47,7 +47,7 @@ public:
  {
  }
 };
-ge::RuntimeStubV2 UTestAscirPerfV2::stub_v_2;
+ge::RuntimeStubV2Common UTestAscirPerfV2::stub_v_2;
 
 // 测试 LoadApi API 边界条件
 TEST_F(UTestAscirPerfV2, TestLoadApiEmptyInput) {

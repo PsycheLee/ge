@@ -434,7 +434,7 @@ Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
 Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
                                                         std::set<std::pair<int64_t, int64_t>> &non_continuous_pair) {
   for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsConcat(node)) {
+    if (ScheduleUtils::IsConcat(node) || (ScheduleUtils::IsSplit(node))) {
       const std::vector<ge::Expression> &input_repeats = node->inputs[0].attr.repeats;
       const std::vector<ge::Expression> &output_repeats = node->outputs[0].attr.repeats;
       GE_ASSERT_TRUE((input_repeats.size() == output_repeats.size()),

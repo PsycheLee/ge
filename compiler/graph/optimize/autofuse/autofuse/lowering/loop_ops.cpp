@@ -338,6 +338,29 @@ graphStatus StoreConcatOp::RealizeImpl() {
   return GRAPH_SUCCESS;
 }
 
+graphStatus StoreSplitOp:: RealizeImpl() {
+  LoopCtx loop_ctx(input_dims_);
+  auto load_index = std::make_shared<Index>(loop_ctx.loop_axis.axis);
+
+  auto input = inputs_[0].get();
+  loop_ctx.load_2_index[input] = load_index;
+  auto desc = TensorLoopDesc(input_dims_, ContiguousStrides(input_dims_));
+  loop_ctx.load_2_god_desc.emplace(input, LoopCtx::GodLoadSpec(desc, desc));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_ctx.loop_axis.axis, this, loop_ctx));
+  Ops()->SetLoopAxis(loop_ctx.loop_axis);
+  const auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
+    const auto result = op->Compute(loop_ctx);
+    GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
+    loop_ctx.Set(op, result);
+    return GRAPH_SUCCESS;
+  });
+  for (auto &output: outputs_) {
+    GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(output).c_str());
+  }
+  GE_WARN_ASSERT(loop_ctx.Get(this).IsValid());
+  return GRAPH_SUCCESS;
+}
+
 bool StoreConcatOp::InferDataType(const std::vector<DataType> &input_dtypes,
                                   std::vector<DataType> &expect_output_dtypes) const {
   std::vector<DataType> concat_input_dtypes;

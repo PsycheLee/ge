@@ -4181,7 +4181,7 @@ TEST_F(OptimizerSt, concat_last1dim) {
   auto load_node = impl_graph.FindNode("load");
   ASSERT_NE(nullptr, load_node);
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "4");
-  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "0");
   auto concat_node = impl_graph.FindNode("concat");
   ASSERT_NE(nullptr, concat_node);
   EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[0].Str().get()), "4");
@@ -4290,7 +4290,7 @@ TEST_F(OptimizerSt, concat_last1dim_small_tail_api) {
   auto load_node = impl_graph.FindNode("load");
   ASSERT_NE(nullptr, load_node);
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "1");
-  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "0");
   auto concat_node = impl_graph.FindNode("concat");
   ASSERT_NE(nullptr, concat_node);
   EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[0].Str().get()), "2");
@@ -5710,8 +5710,8 @@ TEST_F(OptimizerSt, transpose_fp32) {
   auto stode_node = graph.FindNode("store");
   ASSERT_NE(stode_node, nullptr);
 
-  std::vector<Expression> golden_strides = {Symbol(16), Symbol(1)};
-  std::vector<Expression> golden_strides1 = {Symbol(16), Symbol(1)};
+  std::vector<Expression> golden_strides = {Symbol(16), Symbol(0)};
+  std::vector<Expression> golden_strides1 = {Symbol(16), Symbol(0)};
   EXPECT_EQ(load0_node->outputs[0].attr.vectorized_strides, golden_strides);
   EXPECT_EQ(stode_node->outputs[0].attr.vectorized_strides, golden_strides);
 }

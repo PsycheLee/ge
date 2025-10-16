@@ -194,6 +194,94 @@ namespace {
     compute_graph->SetGraphOutNodesInfo(output_nodes);
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
+/*
+ *      data
+ *    /     \
+ * load1   load2
+ *   |       |
+ * split1  split2
+ *   |       |
+ * store1  store2
+*/
+  std::shared_ptr<AscGraph> CreatSplitDoubleOutputAscGraph(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("x1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_FLOAT16;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, E};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Load x1Local("x1Local");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1Local.y.dtype = DT_FLOAT16;
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {A, B, C, D, E};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Split split1("x1split");
+    split1.InstanceOutputy(1);
+    split1.ir_attr.SetIndex(0);
+    split1.x = x1Local.y;
+    split1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    split1.y[0].dtype = DT_FLOAT16;
+    AscOutputAttrDataType x1Local_output_data_type(&split1, 0);
+    x1Local_output_data_type = ge::DT_FLOAT16;
+    *split1.y[0].axis = {a.id, b.id, c.id, d.id, e.id};
+    *split1.y[0].repeats = {A, B, C, D, E};
+    *split1.y[0].strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Store x1_out("x1_out");
+    x1_out.x = split1.y[0];
+    x1_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1_out.attr.sched.loop_axis = c.id;
+    x1_out.y.dtype = DT_FLOAT16;
+    *x1_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1_out.y.repeats = {A, B, C, D, E};
+    *x1_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Split split2("x2split");
+    split2.InstanceOutputy(1);
+    split1.ir_attr.SetIndex(1);
+    split2.x = x1Local.y;
+    split2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    split2.y[0].dtype = DT_FLOAT16;
+    AscOutputAttrDataType x2Local_output_data_type(&split2, 0);
+    x2Local_output_data_type = ge::DT_FLOAT16;
+    *split2.y[0].axis = {a.id, b.id, c.id, d.id, e.id};
+    *split2.y[0].repeats = {A, B, C, D, E};
+    *split2.y[0].strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Store x2_out("x2_out");
+    x2_out.x = split2.y[0];
+    x2_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x2_out.attr.sched.loop_axis = c.id;
+    x2_out.y.dtype = DT_FLOAT16;
+    *x2_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x2_out.y.repeats = {A, B, C, D, E};
+    *x2_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x1_out_node = graph.FindNode("x1_out");
+    auto x2_out_node = graph.FindNode("x2_out");
+    auto compute_graph = x2_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x1_out_node, 0},{x2_out_node, 1}};
+    compute_graph->SetOutputSize(2U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
 
   std::shared_ptr<AscGraph> TransposeAscGraphWithDataTensorOK(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
@@ -9378,6 +9466,52 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeats_OK) {
       AutofuseUtils::VectorToStr(attr->repeats).c_str(),
       TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
+}
+
+TEST_F(AscBackendPostProcessorTest, Split_Pass_OK) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(CreatSplitDoubleOutputAscGraph(add_graph1),loop::FuseType::kSplit);
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    printf("AscAdapterTest_Ok node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    // attr->dtype = DT_FLOAT16;
+    printf("AscAdapterTest_Ok To find node to change precision, current node(%s), type:%s, repeats %s, dtype:%s in graph %s.\n",
+      node->GetName().c_str(), node->GetType().c_str(),
+      AutofuseUtils::VectorToStr(attr->repeats).c_str(),
+      TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
+  }
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
 }
 
 // 测试两个不同dtype的cast不做cse消除，两个相同的dtype的cast会做cse消除

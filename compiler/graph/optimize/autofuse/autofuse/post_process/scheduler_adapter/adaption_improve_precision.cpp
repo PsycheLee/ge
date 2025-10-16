@@ -464,7 +464,7 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
   // 后端不支持concat后有cast的情况，当前分析不出这是concat特例还是搬运类算子的普遍情况，暂时先跳过concat，如果是普遍情况还需要和后端Scheduler讨论处理方案
   const auto asc_node_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
   GE_ASSERT_NOTNULL(asc_node_attr);
-  if (asc_node_attr->HasFuseType(loop::FuseType::kConcat)) {
+  if (asc_node_attr->HasFuseType(loop::FuseType::kConcat)||asc_node_attr->HasFuseType(loop::FuseType::kSplit)) {
     GELOGI("graph %s fuse type is concat, don't improve precision.", asc_graph.GetName().c_str());
     return SUCCESS;
   }

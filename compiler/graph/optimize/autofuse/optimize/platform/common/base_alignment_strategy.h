@@ -61,6 +61,7 @@ class BaseAlignmentStrategy {
   virtual ge::Status LoadAlignmentInferFunc(const ge::AscNodePtr &node);
   virtual ge::Status StoreAlignmentInferFunc(const ge::AscNodePtr &node);
   virtual ge::Status ReduceAlignmentInferFunc(const ge::AscNodePtr &node);
+  virtual ge::Status SplitAlignmentInferFunc(const ge::AscNodePtr &node);
 
   static ge::Status SetAlignWidth(const ascir::ImplGraph &impl_graph);
   ge::Status InferAlignmentForOneNode(const ge::AscNodePtr &node);

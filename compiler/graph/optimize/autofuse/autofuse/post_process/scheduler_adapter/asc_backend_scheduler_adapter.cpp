@@ -20,6 +20,7 @@
 #include "adaption_fallback_scalar.h"
 #include "adaption_transpose_backward.h"
 #include "adaption_optimized_fallback.h"
+#include "adaption_combine_split.h"
 
 namespace ge {
 Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) const {
@@ -45,6 +46,9 @@ Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) co
 }
 
 Status AscBackendSchedulerAdapter::DoAfterPass(const ComputeGraphPtr &graph) const {
+  // 后端需要前端将split合并为一个split
+  GE_ASSERT_SUCCESS(asc_adapt::SplitCombineForBackend(graph));
+
   // 给ascGraph的节点补充index属性
   GE_ASSERT_SUCCESS(asc_adapt::CompleteIndexAttrForAscGraph(graph));
 

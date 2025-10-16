@@ -1502,4 +1502,227 @@ TEST_F(TilingGroupUT, get_loop_strides_case3) {
   }
 }
 
+TEST_F(TilingGroupUT, gen_first_axis_split_axis_group) {
+  ge::AscGraph graph("test_graph");
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
+  auto s0 = graph.CreateSizeVar(1);
+  auto s1 = graph.CreateSizeVar(1);
+  auto si = graph.CreateSizeVar("si");
+  auto sj = graph.CreateSizeVar("sj");
+  auto sk = graph.CreateSizeVar("sk");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto so = graph.CreateSizeVar("so");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  auto zo = graph.CreateAxis("zo", so);
+
+  ge::ascir_op::Data data("data", graph);
+  data.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  data.y.dtype = ge::DT_FLOAT16;
+  *data.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load("load");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load.y.repeats = {s0, s1, so, s2};
+  *load.y.strides = {s1 * so * s2, so * s2, s2, ge::ops::One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Split split("split");
+  split.InstanceOutputy(3U);
+  split.x = load.y;
+  split.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  split.attr.api.compute_type = ComputeType::kComputeSplit;
+
+  split.y[0].dtype = ge::DT_FLOAT16;
+  *split.y[0].axis = {z0.id, z1.id, zo.id, z2.id};
+  *split.y[0].repeats = {s0, s1, si, s2};
+  *split.y[0].strides = {s1 * si * s2, si * s2, s2, ge::ops::One};
+
+  split.y[1].dtype = ge::DT_FLOAT16;
+  *split.y[1].axis = {z0.id, z1.id, zo.id, z2.id};
+  *split.y[1].repeats = {s0, s1, sj, s2};
+  *split.y[1].strides = {s1 * sj * s2, sj * s2, s2, ge::ops::One}; 
+
+  split.y[2].dtype = ge::DT_FLOAT16;
+  *split.y[2].axis = {z0.id, z1.id, zo.id, z2.id};
+  *split.y[2].repeats = {s0, s1, sk, s2};
+  *split.y[2].strides = {s1 * sk * s2, sk * s2, s2, ge::ops::One};   
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = split.y[0];
+  store0.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  store0.y.dtype = ge::DT_FLOAT16;
+  *store0.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *store0.y.repeats = {s0, s1, si, s2};
+  *store0.y.strides = {s1 * si * s2, si * s2, s2, ge::ops::One};
+  store0.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = split.y[1];
+  store1.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  store1.y.dtype = ge::DT_FLOAT16;
+  *store1.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *store1.y.repeats = {s0, s1, sj, s2};
+  *store1.y.strides = {s1 * sj * s2, sj * s2, s2, ge::ops::One};
+  store1.attr.api.compute_type = ComputeType::kComputeStore;
+  
+  ge::ascir_op::Store store2("store2");
+  store2.x = split.y[2];
+  store2.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  store2.y.dtype = ge::DT_FLOAT16;
+  *store2.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *store2.y.repeats = {s0, s1, sk, s2};
+  *store2.y.strides = {s1 * sk * s2, sk * s2, s2, ge::ops::One};
+  store2.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output y0("y0");
+  y0.x = store0.y;
+  y0.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  y0.y.dtype = ge::DT_FLOAT16;
+  *y0.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  y0.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Output y1("y1");
+  y1.x = store1.y;
+  y1.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  y1.y.dtype = ge::DT_FLOAT16;
+  *y1.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  y1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  
+  ge::ascir_op::Output y2("y2");
+  y2.x = store2.y;
+  y2.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  y2.y.dtype = ge::DT_FLOAT16;
+  *y2.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  y2.attr.api.compute_type = ComputeType::kComputeInvalid;  
+
+  auto split_node = graph.FindNode("split");
+  AxisGroup res;
+  EXPECT_EQ(TilingGroup::GenSplitTilingGroup(*split_node, res), 0);
+  std::vector<int64_t> golden_y{0, 1, 3, 2};
+  std::vector<size_t> golden_order{0, 1, 2, 3};
+  EXPECT_EQ(res.y_group, golden_y);
+  EXPECT_EQ(res.axes_order, golden_order);
+  EXPECT_TRUE(res.n_group.empty());
+}
+
+
+TEST_F(TilingGroupUT, gen_not_first_axis_split_axis_group) {
+  ge::AscGraph graph("test_graph");
+  graph.SetGraphType(ge::AscGraphType::kImplGraph);
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto si = graph.CreateSizeVar("si");
+  auto sj = graph.CreateSizeVar("sj");
+  auto sk = graph.CreateSizeVar("sk");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto so = graph.CreateSizeVar("so");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  auto zo = graph.CreateAxis("zo", so);
+
+  ge::ascir_op::Data data("data", graph);
+  data.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  data.y.dtype = ge::DT_FLOAT16;
+  *data.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load("load");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *load.y.repeats = {s0, s1, so, s2};
+  *load.y.strides = {s1 * so * s2, so * s2, s2, ge::ops::One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Split split("split");
+  split.InstanceOutputy(3U);
+  split.x = load.y;
+  split.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  split.attr.api.compute_type = ComputeType::kComputeSplit;
+
+  split.y[0].dtype = ge::DT_FLOAT16;
+  *split.y[0].axis = {z0.id, z1.id, zo.id, z2.id};
+  *split.y[0].repeats = {s0, s1, si, s2};
+  *split.y[0].strides = {s1 * si * s2, si * s2, s2, ge::ops::One};
+
+  split.y[1].dtype = ge::DT_FLOAT16;
+  *split.y[1].axis = {z0.id, z1.id, zo.id, z2.id};
+  *split.y[1].repeats = {s0, s1, sj, s2};
+  *split.y[1].strides = {s1 * sj * s2, sj * s2, s2, ge::ops::One}; 
+
+  split.y[2].dtype = ge::DT_FLOAT16;
+  *split.y[2].axis = {z0.id, z1.id, zo.id, z2.id};
+  *split.y[2].repeats = {s0, s1, sk, s2};
+  *split.y[2].strides = {s1 * sk * s2, sk * s2, s2, ge::ops::One};   
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = split.y[0];
+  store0.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  store0.y.dtype = ge::DT_FLOAT16;
+  *store0.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *store0.y.repeats = {s0, s1, si, s2};
+  *store0.y.strides = {s1 * si * s2, si * s2, s2, ge::ops::One};
+  store0.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = split.y[1];
+  store1.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  store1.y.dtype = ge::DT_FLOAT16;
+  *store1.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *store1.y.repeats = {s0, s1, sj, s2};
+  *store1.y.strides = {s1 * sj * s2, sj * s2, s2, ge::ops::One};
+  store1.attr.api.compute_type = ComputeType::kComputeStore;
+  
+  ge::ascir_op::Store store2("store2");
+  store2.x = split.y[2];
+  store2.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  store2.y.dtype = ge::DT_FLOAT16;
+  *store2.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  *store2.y.repeats = {s0, s1, sk, s2};
+  *store2.y.strides = {s1 * sk * s2, sk * s2, s2, ge::ops::One};
+  store2.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output y0("y0");
+  y0.x = store0.y;
+  y0.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  y0.y.dtype = ge::DT_FLOAT16;
+  *y0.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  y0.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Output y1("y1");
+  y1.x = store1.y;
+  y1.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  y1.y.dtype = ge::DT_FLOAT16;
+  *y1.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  y1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  
+  ge::ascir_op::Output y2("y2");
+  y2.x = store2.y;
+  y2.attr.sched.axis = {z0.id, z1.id, zo.id, z2.id};
+  y2.y.dtype = ge::DT_FLOAT16;
+  *y2.y.axis = {z0.id, z1.id, zo.id, z2.id};
+  y2.attr.api.compute_type = ComputeType::kComputeInvalid;  
+
+  auto split_node = graph.FindNode("split");
+  AxisGroup res;
+  EXPECT_EQ(TilingGroup::GenSplitTilingGroup(*split_node, res), 0);
+  std::vector<int64_t> golden_y{0, 1};
+  EXPECT_EQ(res.y_group, golden_y);
+  std::vector<size_t> golden_order{0, 1};
+  EXPECT_EQ(res.axes_order, golden_order);
+  std::vector<int64_t> golden_n{3, 2, 3, 3, 3};
+  EXPECT_EQ(res.n_group, golden_n);
+}
 }  // namespace optimize

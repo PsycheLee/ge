@@ -23,6 +23,8 @@
 #include "loop_ops.h"
 #include "loop_api.h"
 
+#include "backend/backend_spec.h"
+
 namespace ge {
 using namespace autofuse;
 namespace loop {
@@ -90,6 +92,14 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
         "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=concat\""
         " and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=concat\"",
         result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
+  if (meta->type == FuseType::kSplit && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_split) {
+    GELOGI(
+      "Drop lower result %s of %s as disabled, you can enable it by setting "
+      "AUTOFUSE_FLAGS=\"--autofuse_enable_pass=split\""
+      "and unsetting AUTOFUSE_FLAGS=\"--autofuse_disable_pass=split\"",
+           result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
   if (meta->type == FuseType::kSliceSplit && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_slice) {
@@ -484,6 +494,59 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
 
   const auto config = StrideSliceParam(start, stride);
   return LoopVar(std::make_shared<StoreStridedSliceOp>(dst, Load(src).Op(), config, output_dims, input_dims));
+}
+
+std::vector<LoopVar> StoreSplit(const std::vector<OutDataAnchorPtr> &outputs, const InDataAnchorPtr &src, size_t split_dim, string &not_lowering_reason) {
+  if (src->GetPeerOutAnchor() != nullptr) {
+    const auto &split_peer_node = src->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
+    int64_t index = split_peer_node->GetType().find("Slice");
+    GELOGI("peer node type find 'Slice' index: %d", index);
+    if (index < 0) {
+      auto kernelBox = loop::GetKernelBox(src->GetPeerOutAnchor());
+      GELOGI("kernelBox name: %s", kernelBox.Name().c_str());
+      kernelBox.Realize();
+    }
+  }
+  vector<ge::Expression> input_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(src, input_dims));
+  GE_ASSERT(!input_dims.empty());
+  std::vector<std::vector<Expression>> output_dims;
+  std::stringstream ss;
+  for (auto &out_anchor : outputs) {
+    std::vector<Expression> outputx_dims;
+    GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, outputx_dims));
+    if (GetBufferShape(out_anchor, outputx_dims) != GRAPH_SUCCESS) {
+      ss << BufferName(out_anchor).c_str() << " has no sym shape";
+      not_lowering_reason = ss.str();
+      return {};
+    }
+    if (outputx_dims.size() != input_dims.size()) {
+      ss << "since the input dim " << input_dims.size() << " does not match the output dim " << output_dims.size();
+      not_lowering_reason = ss.str();
+      return {};
+    }
+
+    if (outputx_dims.size() != input_dims.size()) {
+      ss << "since the input dim " << input_dims.size() << " does not match the output dim " << output_dims.size();
+      not_lowering_reason = ss.str();
+      return {};
+    }
+    output_dims.emplace_back(outputx_dims);
+  }
+  char soc_version[128] = {};
+  auto res = rtGetSocVersion(soc_version, 128U);
+  GELOGI("soc_version: %s", soc_version);
+  size_t idx = 0U;
+  std::vector<LoopVar> ret;
+  auto src_op=Load(src).Op();
+  for (auto output: outputs) {
+    auto op = std::make_shared<StoreSplitOp>(outputs, src_op, output_dims, input_dims,split_dim);
+    op->SetIndex(idx++);
+    auto loop_var = LoopVar(op);
+    ret.emplace_back(loop_var);
+    SetLoopKernel(output, loop_var).Realize();
+  }
+  return ret;
 }
 }  // namespace loop
 }  // namespace ge

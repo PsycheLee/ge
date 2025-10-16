@@ -126,7 +126,8 @@ uint64_t InferFuseType(const ge::AscGraph &graph) {
       {ge::ComputeType::kComputeReduce, ge::loop::FuseType::kReduction},
       {ge::ComputeType::kComputeConcat, ge::loop::FuseType::kConcat},
       {ge::ComputeType::kComputeTranspose, ge::loop::FuseType::kTranspose},
-      {ge::ComputeType::kComputeGather, ge::loop::FuseType::kGather}};
+      {ge::ComputeType::kComputeGather, ge::loop::FuseType::kGather},
+      {ge::ComputeType::kComputeSplit, ge::loop::FuseType::kSplit}};
 
   uint64_t fuse_type = (1UL << static_cast<uint64_t>(ge::loop::FuseType::kExtern));
   if (optimize::AscGraphInfoComplete::CompleteApiInfo(graph) == ge::SUCCESS) {
@@ -193,7 +194,7 @@ int ApiInfo::set(PyObject *self, PyObject *value, void *closure) {
       {"store", ge::ComputeType::kComputeStore},         {"elemwise", ge::ComputeType::kComputeElewise},
       {"broadcast", ge::ComputeType::kComputeBroadcast}, {"reduce", ge::ComputeType::kComputeReduce},
       {"transpose", ge::ComputeType::kComputeTranspose}, {"concat", ge::ComputeType::kComputeConcat},
-      {"gather", ge::ComputeType::kComputeGather},
+      {"gather", ge::ComputeType::kComputeGather},       {"split", ge::ComputeType::kComputeSplit},
   };
 
   auto type_iter = name_to_type.find(string(val));
@@ -219,6 +220,7 @@ PyObject *ApiInfo::get(PyObject *self, void *closure) {
       {ge::ComputeType::kComputeElewise, "elewise"},     {ge::ComputeType::kComputeBroadcast, "broadcast"},
       {ge::ComputeType::kComputeReduce, "reduce"},       {ge::ComputeType::kComputeTranspose, "transpose"},
       {ge::ComputeType::kComputeConcat, "concat"},       {ge::ComputeType::kComputeGather, "gather"},
+      {ge::ComputeType::kComputeSplit, "split"},
   };
 
   auto type_iter = type_to_name.find(hint_type->api_info->compute_type);

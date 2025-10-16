@@ -59,6 +59,10 @@ ge::Status BaseAlignmentStrategy::StoreAlignmentInferFunc(const ge::AscNodePtr &
   return DefaultAlignmentInferFunc(node);
 }
 
+ge::Status BaseAlignmentStrategy::SplitAlignmentInferFunc(const ge::AscNodePtr &node) {
+  return DefaultAlignmentInferFunc(node);
+}
+
 void BaseAlignmentStrategy::InitAlignmentInferFunc() {
   compute_type_to_infer_func_[ge::ComputeType::kComputeElewise] = [this](const std::shared_ptr<ge::AscNode> &node) {
     return this->EleWiseAlignmentInferFunc(node);
@@ -78,6 +82,9 @@ void BaseAlignmentStrategy::InitAlignmentInferFunc() {
   compute_type_to_infer_func_[ge::ComputeType::kComputeReduce] = [this](const std::shared_ptr<ge::AscNode> &node) {
     return this->ReduceAlignmentInferFunc(node);
   };
+  compute_type_to_infer_func_[ge::ComputeType::kComputeSplit] = [this](const std::shared_ptr<ge::AscNode> &node) {
+    return this->SplitAlignmentInferFunc(node);
+  };  
 }
 
 ge::Status BaseAlignmentStrategy::ReduceAlignmentInferFunc(const ge::AscNodePtr &node) {
@@ -425,7 +432,8 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForOneNode(const ge::AscNo
         }
         size_product = aligned_stride * repeat;
       } else {
-        if (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
+        if ((ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue)
+           || (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
           current_stride = ge::sym::kSymbolZero;
         } else {
           current_stride = size_product;

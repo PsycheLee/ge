@@ -208,6 +208,7 @@ enum class FuseType : int32_t {
   kPointwise,
   kReduction,
   kConcat,
+  kSplit,
   kSliceSplit,
   kGather,
   kTranspose,
@@ -224,6 +225,8 @@ inline std::string FuseTypeToString(FuseType type) {
       return "reduce";
     case FuseType::kConcat:
       return "concat";
+    case FuseType::kSplit:
+      return "split";
     case FuseType::kSliceSplit:
       return "slice";
     case FuseType::kGather:

@@ -28,11 +28,15 @@
 #include "utils/auto_fuse_config.h"
 #include "compliant_op_desc_builder.h"
 
+#include "depends/runtime/src/runtime_stub.h"
+#include "platform/v2/platformv2.h"
+
 using namespace std;
 using namespace testing;
 namespace ge {
 using namespace autofuse;
 const static bool _ = []() {
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_split = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_slice = true;
@@ -145,12 +149,37 @@ class LoopGraphLoweringStrategyUT : public testing::Test {
  public:
  protected:
   void SetUp() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
     RegisterAllOpCreator();
     RegisterOpCreatorV2("ZeroLikeStub", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
     RegisterOpCreatorV2("AbsRepeat5", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   }
   void TearDown() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  }
+  std::unique_ptr<es::Graph> es_graph_;
+};
+
+class LoopGraphLoweringStrategyUTV2 : public testing::Test {
+public:
+protected:
+  void SetUp() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v2 = std::make_shared<RuntimeStubV2Common>();
+    RuntimeStub::SetInstance(stub_v2);
+    es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
+    RegisterOpCreatorV2("ZeroLikeStub", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+    RegisterOpCreatorV2("AbsRepeat5", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+  }
+  void TearDown() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+    RuntimeStub::Reset();
+    ge::PlatformContext::GetInstance().Reset();
+    auto stub_v1 = std::make_shared<RuntimeStub>();
+    RuntimeStub::SetInstance(stub_v1);
   }
   std::unique_ptr<es::Graph> es_graph_;
 };
@@ -372,6 +401,32 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipConcatAsDisabled) {
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
   auto kernel = ge::loop::GetKernelBox(concat->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
+TEST_F(LoopGraphLoweringStrategyUTV2, SkipSplitAsDisabled) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data", nullptr);
+    data.SetSymbolShape({"6", "s1", "s2"});
+    auto split_dim = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    auto outputs = es::Split(split_dim,data, 2,2);
+    outputs[0].SetSymbolShape({"3", "s1", "s2"});
+    outputs[1].SetSymbolShape({"3", "s1", "s2"});
+    es_graph_->SetOutput(outputs[0], 0);
+    es_graph_->SetOutput(outputs[1], 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto split = cg->FindNode("Split_1");
+  ASSERT_NE(split, nullptr);
+
+  auto origin = AutoFuseConfig::LoweringConfig().experimental_lowering_split;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().experimental_lowering_split = origin; });
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_split = false;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(split->GetOutDataAnchor(0));
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 

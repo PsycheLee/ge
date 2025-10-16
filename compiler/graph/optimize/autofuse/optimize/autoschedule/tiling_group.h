@@ -58,6 +58,7 @@ class TilingGroup {
   static Status GenReduceTilingGroupFullLoad(ge::AscNode &node, AxisGroup &axes_group);
   static Status GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
   static Status GenTransposeTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
+  static Status GenSplitTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
   static GroupType GetGroupType(const AxisGroup &axes_group);
 };
 }  // namespace optimize::autoschedule

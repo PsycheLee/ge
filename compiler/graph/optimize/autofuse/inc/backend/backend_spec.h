@@ -28,6 +28,7 @@ struct BackendSpec {
   uint32_t concat_max_input_num;
   int32_t concat_alg; // 0: by transpose
   GatherSpec gather_spec;
+  bool lowering_split;
   uint32_t max_load_num;
   uint32_t transpose_mode; // 0: normal模式（A2/3不走NDDMA模板）; 1: 非normal模式 A5
 };

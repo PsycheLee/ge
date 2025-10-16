@@ -296,6 +296,7 @@ inline const std::string kConcat = "Concat";
 inline const std::string kNop = "Nop";
 inline const std::string kTranspose = "Transpose";
 inline const std::string kNddma = "Nddma";
+inline const std::string kSplit = "Split";
 #define JOIN(a, b) a##b
 #define JOIN_A_B_C(a, b, c) a##b##c
 }  // namespace att

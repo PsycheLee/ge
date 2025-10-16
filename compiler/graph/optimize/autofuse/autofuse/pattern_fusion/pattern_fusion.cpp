@@ -12,6 +12,7 @@
 #include "utils/auto_fuse_config.h"
 
 #include "flatten_concat_pass.h"
+#include "flatten_split_pass.h"
 #include "pattern_fusion.h"
 
 namespace ge {
@@ -19,6 +20,8 @@ namespace ge {
 graphStatus PatternFusion::RunAllPatternFusion(const ComputeGraphPtr &graph) {
   FlattenConcatPass multiConcatConnect;
   GE_ASSERT_GRAPH_SUCCESS(multiConcatConnect.Run(graph));
+  FlattenSplitPass multiSplitConnect;
+  GE_ASSERT_GRAPH_SUCCESS(multiSplitConnect.Run(graph));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

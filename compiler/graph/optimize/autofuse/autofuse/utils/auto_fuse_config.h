@@ -152,6 +152,7 @@ class AutoFuseConfig {
     size_t recomputation_threshold{1U};  // 单输出节点重计算阈值，节点输出output个数大于该值将realize
     bool experimental_lowering_reduce{false};
     bool experimental_lowering_concat{false};
+    bool experimental_lowering_split{false};
     bool experimental_lowering_slice{false};
     bool experimental_lowering_transpose{false};
     bool experimental_lowering_gather{false};

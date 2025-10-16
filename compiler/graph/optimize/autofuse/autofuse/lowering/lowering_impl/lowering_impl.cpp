@@ -633,6 +633,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
 }
 
 graphStatus LowerSplit(const NodePtr &node) {
+  GELOGI("LowerSplit start lowering node %s.", node->GetNamePtr());
   const int32_t input_idx = node->GetType() == "Split" ? 1 : 0;
   const auto x_anchor = node->GetInDataAnchor(input_idx);
   GE_ASSERT_NOTNULL(x_anchor);
@@ -647,34 +648,50 @@ graphStatus LowerSplit(const NodePtr &node) {
   GE_ASSERT_TRUE(split_dim < static_cast<int64_t>(x_dims.size()) && split_dim >= -static_cast<int64_t>(x_dims.size()),
                  "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
 
-  vector<Expression> start;
-  vector<Expression> stride;
-  vector<Expression> size_splits;
-  for (size_t i = 0; i < x_dims.size(); ++i) {
-    stride.push_back(Symbol(1));
-    start.push_back(Symbol(0));
-  }
-  if (split_dim < 0) {
-    split_dim += static_cast<int64_t>(x_dims.size());
-  }
-  GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
+  const auto backend_spec = optimize::BackendSpec::GetInstance();
+  if (!backend_spec->lowering_split) {
+    vector<Expression> start;
+    vector<Expression> stride;
+    vector<Expression> size_splits;
+    GELOGI("A2/A3 environment is detected, lowering Split as StridedSlices");
+    for (size_t i = 0; i < x_dims.size(); ++i) {
+      stride.push_back(Symbol(1));
+      start.push_back(Symbol(0));
+    }
+    if (split_dim < 0) {
+      split_dim += static_cast<int64_t>(x_dims.size());
+    }
+    GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
 
-  if (CheckEndDimHasOne(node)) {
-    return GRAPH_FAILED;
-  }
-  Expression offset = Symbol(0);
-  int32_t index = 0;
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    start[split_dim] = offset;
+    if (CheckEndDimHasOne(node)) {
+      return GRAPH_FAILED;
+    }
+    Expression offset = Symbol(0);
+    int32_t index = 0;
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      start[split_dim] = offset;
+      string not_lowering_reason;
+      auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
+      if (!not_lowering_reason.empty()) {
+        GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
+        loop::StoreExtern(out_anchor);
+        continue;
+      }
+      loop::Store(out_anchor, split_lowering);
+      offset = offset + size_splits[index++];
+    }
+  } else {
+    vector<OutDataAnchorPtr> outputs;
+    GELOGI("A5 environment is detected, do normal Split lowering ");
+    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+      outputs.emplace_back(out_anchor);
+    }
     string not_lowering_reason;
-    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
+    auto split = loop::StoreSplit(outputs, x_anchor, static_cast<size_t>(split_dim), not_lowering_reason);
     if (!not_lowering_reason.empty()) {
       GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
-      loop::StoreExtern(out_anchor);
-      continue;
+      loop::StoreExtern(node->GetOutDataAnchor(0));
     }
-    loop::Store(out_anchor, split_lowering);
-    offset = offset + size_splits[index++];
   }
   return GRAPH_SUCCESS;
 }
@@ -730,7 +747,6 @@ graphStatus LowerGather(const NodePtr &node) {
         loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), axis[0]);
     (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();
   }
-
   return GRAPH_SUCCESS;
 }
 
@@ -892,6 +908,8 @@ REGISTER_LOWERING_WITH_EXISTED(StridedSlice, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(StridedSliceD, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(Split, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitD, LowerSplit);
+REGISTER_LOWERING_WITH_EXISTED(SplitV, LowerSplit);
+REGISTER_LOWERING_WITH_EXISTED(SplitVD, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(Transpose, LowerTranspose);
 REGISTER_LOWERING_WITH_EXISTED(TransposeD, LowerTranspose);
 

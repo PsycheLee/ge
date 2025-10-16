@@ -1132,6 +1132,23 @@ class ConcatAscIrCodegenImplV2 : public AscIrCodegen {
   }
 };
 /*********************************************************************************/
+class SplitAscIrCodegenImplV2 : public AscIrCodegen {
+public:
+  [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {
+    return CalcSplitTmpSizeV2(node);
+  }
+
+  [[nodiscard]] std::string GetApiCallName() const override {
+    return "SplitRegApiCall";
+  }
+  [[nodiscard]] std::string GetApiName() const override {
+    return "Split";
+  }
+  [[nodiscard]] std::vector<std::string> LoadApiHeaderFiles() const override {
+    return {"split_reg_base.h"};
+  }
+};
+/*********************************************************************************/
 class GatherAscIrCodegenImplV2 : public AscIrCodegen {
  public:
   [[nodiscard]] std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) override {

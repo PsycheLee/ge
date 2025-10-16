@@ -312,6 +312,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/codegen.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_api_call_utils.cpp
     ${CODEGEN_DIR}/reg_api_call/concat_reg_api_call.cpp
+    ${CODEGEN_DIR}/reg_api_call/split_reg_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_store_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_load_api_call.cpp
     ${CODEGEN_DIR}/reg_api_call/reg_broadcast_api_call.cpp

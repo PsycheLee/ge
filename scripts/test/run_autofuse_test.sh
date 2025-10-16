@@ -626,6 +626,7 @@ build_backend() {
                     load_brc_test_e2e_v2 \
                     cast_abs_test_e2e_v2 \
                     cast_nan_test_e2e_v2 \
+                    split_test_e2e_v2 \
                     load_leaky_relu_store_test_e2e_v2 \
                     cast_abs_float16_float_test_e2e_v2 \
                     add_abs_int8_scalar_test_e2e_v2 \

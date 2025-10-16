@@ -56,6 +56,10 @@ class ScheduleUtils {
     return node->attr.api.compute_type == ge::ComputeType::kComputeConcat;
   }
 
+  static bool IsSplit(const ge::AscNodePtr &node) {
+    return node->attr.api.compute_type == ge::ComputeType::kComputeSplit;
+  }
+
   static bool IsGather(const ge::AscNodePtr &node) {
     return node->attr.api.compute_type == ge::ComputeType::kComputeGather;
   }

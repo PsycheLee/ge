@@ -3103,18 +3103,21 @@ bool Kernel::CollectOutputDtypes(const ascir::NodeView &node, std::vector<ge::Da
     output_dtypes.emplace_back(node->inputs()[0]->attr.dtype);
     return true;
   }
+  std::set<ge::DataType> unique_dtypes;
   for (auto output : node->outputs()) {
     if (output->attr.dtype == ge::DT_UNDEFINED) {
       return true;
     }
-    output_dtypes.emplace_back(output->attr.dtype);
+    unique_dtypes.insert(output->attr.dtype);
   }
+  GE_ASSERT_TRUE(unique_dtypes.size() == 1U, "%s dynamic_input should have uniform dtypes", node->GetOpDesc()->GetNamePtr());
+  output_dtypes.push_back(*unique_dtypes.begin());  
   return true;
 }
 
 Status Kernel::IsDataTypeSupported(const ascir::ImplGraph &graph) const {
   std::set<string> ignore_node_type = {"Ge", "Eq", "Ne", "Gt", "Le", "Broadcast", "Nop", "Sign", "LogicalNot",
-                                       "LogicalOr", "LogicalAnd", "Concat", "Select", "Where", "Ub2ub", "BitwiseAnd"};
+                                       "LogicalOr", "LogicalAnd", "Concat", "Select", "Where", "Ub2ub", "BitwiseAnd", "Split"};
   for (const auto &node : graph.GetAllNodes()) {
     // 对于动态输入和动态输出的节点，不进行类型检测
     const auto &ir_inputs = node->GetOpDescBarePtr()->GetIrInputs();
@@ -3953,6 +3956,9 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
     #include "pow_reg_base.h"
   };
 
+  const string kAscendcSplitRegBaseStr = {
+    #include "split_reg_base.h"
+  };
   std::unordered_map<std::string, std::reference_wrapper<const std::string>> call2file{
       {"bitwise_and.h", kAscendcBitwise_andStr},
       {"duplicate.h", kAscendcDuplicateStr},
@@ -3994,7 +4000,8 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
       {"utils_reg_base.h", kAscendcUtilsRegBaseStr},
       {"logical_not_reg_base.h", kAscendcLogicalNotStr},
       {"clipbyvalue_reg_base.h", kAscendcClipByValueRegStr},
-      {"logical_reg_base.h", kAscendcLogicalRegBaseStr}};
+      {"logical_reg_base.h", kAscendcLogicalRegBaseStr},
+      {"split_reg_base.h", kAscendcSplitRegBaseStr}};
   for (const auto &node : graph.GetAllNodes()) {
     auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
     GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
