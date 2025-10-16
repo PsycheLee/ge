@@ -187,6 +187,10 @@ TEST_F(UtestGeLocalOpsKernelBuilder, GenerateTask) {
   OpDescPtr test_opdesc11 = std::make_shared<OpDesc>("test", "UnsqueezeV3");
   NodePtr test_node11 = std::make_shared<Node>(test_opdesc11, test_graph);
   EXPECT_EQ(p->GenerateTask(*test_node11, runContext, tasks), SUCCESS);
+
+  OpDescPtr test_opdesc12 = std::make_shared<OpDesc>("test", "FlattenV2");
+  NodePtr test_node12 = std::make_shared<Node>(test_opdesc12, test_graph);
+  EXPECT_EQ(p->GenerateTask(*test_node12, runContext, tasks), SUCCESS);
 }
 
 TEST_F(UtestGeLocalOpsKernelBuilder, SetSizeForStringInput) {

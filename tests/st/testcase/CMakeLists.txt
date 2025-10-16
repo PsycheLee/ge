@@ -91,6 +91,7 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_dump.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/ffts_dump_test.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_local_engine.cc"
+    "${AIR_CODE_DIR}/tests/st/testcase/test_ge_local_engine.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_infershape_and_folding.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_optimize_stage1.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_v1_loop.cc"

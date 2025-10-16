@@ -34,6 +34,7 @@ std::map<std::string, CalcOpParamCall> GeLocalOpsKernelBuilder::calc_op_param_ca
   {PHONYSPLIT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonySplitNodeOffset},
   {"Bitcast", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
   {"Flatten", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
+  {"FlattenV2", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
   {"ExpandDims", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
   {"ReFormat", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
   {"Squeeze", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},

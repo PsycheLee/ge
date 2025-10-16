@@ -22,7 +22,6 @@ const std::unordered_set<std::string> ForbiddenClosedPass = {
         "DynamicGRUV2GradFusionPass",
         "DynamicRNNGradFusionPass",
         "DynamicRNNInsertTransposePass",
-        "FlattenV2Pass",
         "HostBNFusionPass",
         "ALSTMFusionPass",
         "MapIndexFusionPass",
